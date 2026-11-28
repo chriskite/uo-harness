@@ -949,7 +949,10 @@ Shared plumbing moved to `harness/agent_link.py`: `Link` (control + state ports,
      returns."; the house: user 2026-10-21): at home a remembered mount not in view is `resting`, no
      detour, and after the recall out `mount_after_recall` checks we ride (not after the recall into
      the guild house, where it rests again). A remembered mount not back after the recall out is the
-     same juncture. Trip row `mount` {pet, mounted, resting, why}.
+     same juncture, unless the server rested it again since the recall out ("Your mount finds a quiet
+     place to rest safely." with no "Your mount returns." after it, `mount.rests_now`; live 2026-11-28
+     witcher_181, an escape off the landing walked into such a place): `resting`, no juncture, and the
+     server gives it back as we walk out. Trip row `mount` {pet, mounted, resting, why}.
   2. **Out** (`go_out`): from home. Unless already at the grove (its area + 10) or no farther from
      it than the landing, recall to the landing (`lumber_opt.landing_for`, chosen once a run; the
      route check plans on the map with the Mover's planner and caches answers, `--no-map`: cached

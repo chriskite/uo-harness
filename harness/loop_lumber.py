@@ -613,6 +613,7 @@ class LumberLoop:
         self.pre_stats = {}          # this trip's steps at home before it (resupply, mount), for its trip row
         self.hatchets_out = False    # the last top-up at home left us short: the shelf and chest had no more (hatchets_ready)
         self.mount_warned = False    # the missing-mount juncture went out this run
+        self.out_mark = 0            # link.events index just before the last recall out (go_out)
         self.pre_trip = None         # (time, mover steps, blocked) when resupply_home began this trip
         self.aspect_hue = aspects.HARVEST_HUE   # worn armor in this hue counts as Harvest-aspected (aspect_ensure)
         self.aspect_warned = set()   # aspect problems already posted as a juncture this run
@@ -4558,6 +4559,9 @@ class LumberLoop:
         returns.", live 2026-10-05). One that followed us instead (the house refused it:
         mount_home's `deferred`; live 2026-10-08 after a death the horse walked with Dan, and the
         whole trip went on foot) gets the double-click here once it's in reach (mount.mount_up).
+        One that came back and was sent to rest again since (an escape off the landing walked us into a
+        place that rests mounts: live 2026-11-28 witcher_181, mount.rests_now) is `resting`: the server
+        gives it back when we walk out, so no double-click and no juncture.
         The trip row's `mount.mounted` says whether we ride; a juncture when we still don't."""
         known = mount_mod.remembered(self.memory, self.home_name)
         if self.args.mount == "off" or known is None:
@@ -4567,6 +4571,11 @@ class LumberLoop:
             time.sleep(0.1)
         rec = self.stats.setdefault("mount", {"pet": f"0x{known:08X}"})
         rec["mounted"] = mount_mod.mounted(self.state())
+        if not rec["mounted"] and mount_mod.rests_now(self.since(self.out_mark)):
+            rec["resting"] = True
+            log(f"mount: resting where we stand ({mount_mod.RESTS!r} since the recall out); it comes back as we "
+                "walk out of here")
+            return
         if not rec["mounted"]:
             self.doing("mount", "Mounting our pet")
             io, end = escape_mod.LinkIO(self.link), time.time() + MOUNT_FOLLOW_S
@@ -4708,6 +4717,7 @@ class LumberLoop:
         self.doing("recall_out", f"Recalling to {row['name']}", (row["x"], row["y"]))
         self.human.wait("use")
         before = self.supplies_now(self.link.state())
+        self.out_mark = len(self.link.events)    # mount_after_recall: the mount messages since this recall
         try:
             res = escape_mod.escape(escape_mod.LinkIO(self.link), int(leg["book"], 16), attempts=2, log=log,
                                     rune=row["name"], entry=row.get("entry"))

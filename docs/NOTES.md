@@ -10467,6 +10467,24 @@ Fixes (2026-11-27):
   abort is tried again 10 s later, 3 tries in all, before the run exits where it stands: "recall home after the
   abort: …; again in 10 s (1/3)". Live at the next `ctl run`. Test: `test_loop_lumber.py unit_home_on_abort`.
 
+## The mount rested off a landing read as a missing mount (live 2026-11-28 15:43-15:44, lumber-20261128-154330-2216)
+
+witcher_181, DTF landing '181' (4252, 927): army, fire and very hungry ants, a wolf, bears, and "Nino the barkeep",
+"Chandler the stablemaster", "Nyrna the house steward" and the "@W181" vendors by it. Capture session_20261128_123127:
+the recall out landed at 15:43:53.17 with "Your mount returns." (0xAE from Dan's own serial, the mount item 0x4816EF0E
+"deck", graphic 0x3EA1, onto layer 0x19). A grizzly bear at 6 tiles started an escape at once. At 15:43:58.55, on the
+step to (4235, 917), the server took the mount item away (0x1D 0x4816EF0E, the horse 0x0154FE11 shown and deleted)
+with "Your mount finds a quiet place to rest safely." No lawless notice came, so this is some other place that rests
+mounts [INFERENCE: a town or tavern region by the W181 vendors]. `mount_after_recall` ran after the escape
+("already out at the spot") at 15:44:03 and found no pet within 3 tiles. At 15:44:09 it posted `low_supplies`
+(item mount, juncture 3727). 0.7 s later, at (4229, 917), "Your mount returns." came and Dan rode on.
+
+Fix (2026-11-28): `mount.rests_now(events)` (the last of RESTS / RETURNS is RESTS). `go_out` keeps `out_mark`, the
+events index just before the recall out. When `mount_after_recall` finds us not riding and the mount was rested
+since that mark, it logs "mount: resting where we stand (…); it comes back as we walk out of here". The trip row's
+`mount.resting` is set, with no double-click and no juncture. Live at the next `ctl run`. Test: `test_loop_lumber.py
+landing_rests_mount` (it fails without the fix with the live juncture).
+
 ## Tidal Tomb level 2: stuck in the arrival nook by an awake soulcatcher (live 2026-11-22 20:07-20:17, hunt-20261122-190724-5bf4)
 
 Level 2 shift, Logan with AlaFlambe 0x0026EF56 and an eldritch mephit 0x004C4BF6, the §5 level 2 command. Visits 1-3

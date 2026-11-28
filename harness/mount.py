@@ -17,6 +17,10 @@ horse; docs/NOTES.md "Our mount").
   there (not ridden in: live 2026-10-08 after a death the horse followed Dan home on foot) can't be
   ridden there: "Your mount refuses to let you ride it while in this area." (REFUSED); it can once
   we're out (the runner mounts after the recall).
+- Some places out in the world rest a ridden mount when we walk into them and give it back when we walk out
+  (RESTS, then RETURNS; live 2026-11-28 15:43:58-15:44:09, lumber-20261128-154330-2216: an escape from the
+  witcher_181 landing '181' walked Dan into one at (4235, 917), by the W181 vendors and a stable master, and he
+  rode again at (4229, 917); lawless regions do the same, guards.py). `rests_now` reads it from the messages.
 
 IO-agnostic like room.py: `io` has send(pkt) and poll() -> (state, new world events)."""
 
@@ -37,6 +41,17 @@ HUMAN_BODIES = frozenset([*range(0x190, 0x194), *range(0xB7, 0xBB), *range(0x25D
                           0x2B6, 0x2B7, 0x3DB, 0x3DF, 0x3E2, 0x2E8, 0x2E9, 0x4E5])
 OWN_MOUNTS_KEY = "own_mounts"       # memory-store meta: {character: {serial, name, t}}
 REFUSED = "Your mount refuses to let you ride it while in this area."   # live 2026-10-08, the DTF guild house
+RESTS = "Your mount finds a quiet place to rest safely."
+RETURNS = "Your mount returns."
+
+
+def rests_now(events) -> bool:
+    """Our ridden mount was sent to rest and hasn't come back: the last of RESTS / RETURNS among `events`
+    (world events in order, as the server sent them) is RESTS."""
+    for e in reversed(events):
+        if e.get("ev") == "speech_heard" and e.get("text") in (RESTS, RETURNS):
+            return e["text"] == RESTS
+    return False
 
 
 def _serial(v) -> int:

@@ -4347,6 +4347,17 @@ freeze read as a stalled walk").
 - *Rejected*: a longer `CONFIRM_TIMEOUT_S` (slows the reaction to real silent rejections everywhere) and a runner-side
   wait on `stalled` (the stall only clears on a confirm or seed, which never come while agent walks are gated).
 
+## A mount rested where we stand is not a missing mount (live 2026-11-28 15:44, lumber-20261128-154330-2216)
+
+An escape off the witcher_181 landing walked Dan into a place that rests mounts. `mount_after_recall` then posted a
+`low_supplies` mount juncture for a horse the server gave back 11 s later (docs/NOTES.md "The mount rested off a
+landing").
+
+- *Decided*: the server's own messages since the recall out decide it (`mount.rests_now`): a RESTS not followed by a
+  RETURNS means `resting`, with no juncture.
+- *Rejected*: waiting longer for the mount (the walk out of such a place has no bound), and treating any unseen mount
+  as resting (a mount truly lost after the recall out must still raise the juncture).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

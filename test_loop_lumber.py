@@ -577,6 +577,8 @@ class World:
         self.mount_resting = False        # it rests now (no mount item); a recall out of the guild house returns it
         self.no_ride_home = False         # horse_follows: riding refused within 10 tiles of the home landing (live
         #                                   2026-10-08, the DTF guild house); the following horse comes along a recall out
+        self.rest_off_landing = False     # landing_rests_mount: a ridden mount rests on any step off the library rune's
+        #                                   landing within 30 tiles (live 2026-11-28 witcher_181: the escape's walk)
         self.horse_menus = 0              # context menus asked for on it
         self.horse_dclicks = []           # per double-click on it: was it a ghost then
         self.shelf_gumps = {}             # shelf gump serial -> "home" | "guild", open
@@ -1448,6 +1450,8 @@ class World:
                 self.door_open = False
             self.send(bytes([0x22, seq, 0x01]))
             self.update_view()
+            if self.rest_off_landing and self.mounted and tuple(self.pos) != RUNE_POS and self.cheb(RUNE_POS) <= 30:
+                self.mount_rests()                       # live: "Your mount finds a quiet place to rest safely."
             if self.wary_late and not self.wary_shown and self.facet == 0 and self.pos[0] >= 103 \
                     and abs(self.pos[1] - 200) <= 3:     # zone_on_way: it comes into view by the near tree
                 self.wary_shown = True
@@ -2844,6 +2848,38 @@ async def horse_follows():
           code == 0 and [e["outcome"] for e in eps] == ["stored"]
           and not any(j["data"].get("item") == "mount" for j in store.junctures()),
           f"exit {code} {[(e.get('outcome'), e.get('why')) for e in eps]}")
+    store.close()
+
+
+async def landing_rests_mount():
+    """Live 2026-11-28 15:43:53-15:44:09 (lumber-20261128-154330-2216, witcher_181): the recall out gave Dan his
+    horse back ("Your mount returns."), a creature by the landing sent him off at once, and 5 s into the escape's walk
+    the server rested the horse ("Your mount finds a quiet place to rest safely.") until he walked out 11 s later.
+    mount_after_recall, run after the escape, found no pet in reach and posted a `low_supplies` mount juncture. A
+    mount rested since the recall out is `resting`: no double-click, no juncture."""
+    print("\n== the mount rests where the landing's escape took us: resting, no mount juncture ==")
+    world = World("landing_monster")
+    world.horse = {"dead": False}
+    world.mount_resting = True                         # resting at home: the recall out gives it back
+    world.rest_off_landing = True
+
+    def remembered(db):
+        import mount as mount_mod
+        mem = memory.Memory(db)
+        mount_mod.remember(mem, CHAR_NAME, HORSE, "a horse")
+        mem.close()
+    text, code, store, _ = await run_scenario(world, "landing_rests_mount", [LIB_TREE],
+                                              ["--trips", "1", "--logs-per-trip", "100", "--human", "off",
+                                               "--regrow-min", "0.05"], spot_extra=LANDER_SPOT, prepare=remembered)
+    eps = store.episodes("lumber")
+    check("rested off the landing after the escape: 'resting where we stand', no double-click, no mount juncture",
+          "ESCAPE 1/" in text and world.mount_rested >= 1 and "mount: resting where we stand" in text
+          and world.horse_dclicks == [] and not any(j["data"].get("item") == "mount" for j in store.junctures()),
+          f"rested {world.mount_rested} dclicks {world.horse_dclicks} "
+          f"{[j['data'] for j in store.junctures() if j['data'].get('item') == 'mount']}\n{text[-900:]}")
+    check("the trip stored (exit 0); its row's mount: resting",
+          code == 0 and [e["outcome"] for e in eps] == ["stored"] and (eps[0].get("mount") or {}).get("resting") is True,
+          f"exit {code} {[(e.get('outcome'), e.get('why'), e.get('mount')) for e in eps]}")
     store.close()
 
 
@@ -5547,7 +5583,8 @@ if __name__ == "__main__":
             resupply, resupply_book,
             convert_stacks,
             landing_escape, stockpile_store,
-            ghost_horse, horse_follows, hatchet_swap, hatchet_back, hatchet_chest, hatchet_none, hatchet_breaks,
+            ghost_horse, horse_follows, landing_rests_mount, hatchet_swap, hatchet_back, hatchet_chest, hatchet_none,
+            hatchet_breaks,
             staff_in_view,
             hop,
             unit_hatchet, unit_hit_verdict, unit_recall_reagents, unit_tree_rethink, unit_smart_range,
