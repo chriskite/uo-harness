@@ -10816,6 +10816,24 @@ The user: "Run another Petram level 3 shift so we get more data for the simulato
     lands 0.5 s later.
   - **The terathan broodguard:** a ranged hit too, after its action 5, at 5-11 tiles (3 on Logan, 29-37).
 
+## The Ossuary: dead to four reds on level 2 (2026-11-28 22:44:36, hunt-20261128-223659-cc54)
+
+Pets NightmareB and a volt wisp (the wisp's first hunt with the runner). 7 min in, 11 kills, 5,960 gp carried.
+
+- **The reds:** AIice Cooper, Magus Toxotai, Dkdarkestdayz and Shadyville, together. First seen 22:44:04 at 17-18
+  tiles, (5662-5664, 1260-1262), north-east of Logan at (5647, 1277); level 2's only gate, the crimson (5672, 1277), is
+  124 steps round from there and its way runs past them.
+- **The flight** (32 s): "LEAVING by the moongate: red player 0x137450 in view at 18 tiles", "every way from here does
+  (a dead end): past them at once". A 3.5 s hold ("held in place", cause not read), a rope west to (5629, 1275), then the loop north and east
+  along y 1251 back toward them; "away from them first, toward (5665, 1271)" (Shadyville behind); at 22:44:30
+  Dkdarkestdayz at 2 tiles and a second 3.5 s hold; a rope to (5665, 1257), in sight of all 4; dead at (5663, 1263).
+  Two heal potions and the vet kept him at 51-100 until the last seconds.
+- **The same shape** as Petram's 2026-11-27 12:51 death (above): the only gate behind the reds, the flight through
+  them. Logan has no Hiding or Magery (bard tamer: Taming, Lore, Vet, Herding 120; the bard skills 80), so the
+  flight and the pets are all he has.
+- The user chose again not to change the red flight ("record it, keep collecting data") and to resume the shift once
+  Logan is resurrected and home with the pets.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
