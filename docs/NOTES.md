@@ -10834,6 +10834,34 @@ Pets NightmareB and a volt wisp (the wisp's first hunt with the runner). 7 min i
 - The user chose again not to change the red flight ("record it, keep collecting data") and to resume the shift once
   Logan is resurrected and home with the pets.
 
+## Tidal Tomb level 2: dead to a red mage on the dead-end flight (2026-11-29 15:28:02, hunt-20261129-150921-5c7c)
+
+The shift (SeerLoganWolf2, pets NightmareB 0x000DDEF7 and a volt wisp 0x00045995, runner as of e5fdb02): level 1
+hunt-20261129-120743-0d84 (12:07-13:24) 222 kills, 79,916 gp, 5 leaves (two for reds, gate and recall clean); then on
+the user's "Switch to level 2 runs" hunt-20261129-132533-5659 (13:25-15:03) 197 kills, 189,127 gp, home. The second
+level 2 run died on visit 1, 31 kills, 38,711 gp carried. Capture 20261129_120128, replayed through `WorldRuntime`.
+
+- **The red:** Jararaca [URU], notoriety 6, a mage, came into view 15:27:43.25 at (6883, 1998), 18 tiles SE of
+  Logan at (6873, 1980), between him and both crimson gates.
+- **The leave:** "to the moongate at (6897, 1992): the easiest of 2 (24 steps +20 danger past them cut off 15 before
+  it; (6913, 2071) 99 +20 danger past them cut off 90 before it)", "every way from here does (a dead end): past them at
+  once". The first leg's rope landed east at (6882, 1980), toward him (9 tiles off by then); at 45.45 the way flipped to
+  a 114-step loop west, back the way Logan came, through the level's monsters.
+- **His spells:** Des Mani (Weaken) at 45.5, 46.9, 49.0 and 52.1 from 7-9 tiles ("Jararaca is attacking you!" 48.68,
+  -11); Ort Por Ylem at 56.5 ("Jararaca has applied telekinesis to you.", 57.97); Vas Ort Flam 58.1; a Greater
+  Explosion potion stuck at 58.52 (overhead count 5..1, as NOTES' earlier telekinesis reds); Por Corp Wis 00.36.
+- **On Logan, 89 -> 0 in 6.5 s:** a razorfin's bite -21 (56.07, bleed) and fins -32 (56.53), then -10, -10, -10 (the
+  Explosion and the bleed [INFERENCE: not told apart]), the stuck potion's -25 at 02.57, -4. One heal potion (56.48,
+  68 -> 89); the vet channel from 58.00 never finished. dmg_scan over 15:27-15:29 (red 39, toxic zoa 32, razorfin 21,
+  kelpdweller 20) gives the fins' -32 to the zoa; by the system lines the monsters dealt 53 of it, the red 35+.
+- **The same shape** as the Petram (2026-11-27) and Ossuary (2026-11-28) deaths above and level 2's 2026-11-10: the
+  red between Logan and every gate, the flight's loop through spawns, the red's damage the smaller part. Level 2's
+  other way off the floor, the north strip (6884, 1929) down to level 3's arrival 51 tiles north of Logan and away from
+  the red, is no leave target of the flight (only `--leave-gate`s are) [INFERENCE: whether a teleport breaks a red's
+  chase was never observed].
+- Logan a ghost at (6848, 1980), both pets alive beside the body (wisp 91, NightmareB 45); the Report Murder gump
+  declined. Held for the user.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
