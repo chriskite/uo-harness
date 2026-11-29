@@ -316,6 +316,7 @@ its trip. Other `info` rows are history (`ctl junctures`, or `wait --include-inf
 | `threat` (lumber, `action: keep_running`) | urgent | runner (lumber) | Since 2026-10-05: recalls away from a creature failed twice (`run_and_recall`); the runner keeps running from it and recasting and never stops in the field by itself. `{action, why, failure, fails, pos, trip, spot, threat}`. Next: find out why the recall fails (`failure`: mana, reagents, blocked rune, no charges, restricted…) and fix it with `ctl act` when you can (e.g. reagents from the pack), else tell the user; `ctl stop` ends the run where Dan stands. |
 | `theft_suspected` | attention | runner | Backpack count dropped without our action, or a snoop message. `{graphic, before, after}` |
 | `death` | urgent | runner; ctl (`wait`) | Hits 0 / ghost body. `{pos, facet}`. Since 2026-10-24 `wait` also posts one (`data.no_task: true`) when the character is dead with no task running and no death juncture in the last 10 min. It checks every 5 s, once per death. Live 2026-10-24 01:10:48, Logan died idle on Maus 2 after a failed run and the waiting Seer saw nothing for 11 min. |
+| `ghost_home` | attention (home) / urgent (stopped) | runner (hunt) | Since 2026-11-29 (user: after a death "extract our ghost from the dungeon ... resurrect at Totem ... recall home ... resurrect the pets at Totem too"): the run's ghost run home after its `death` juncture (docs/HUNT_LOOP.md "After a death: the ghost home"). `{ok, why, from, gate, to, dest, resurrected, pets_dead, pets_resurrected, home, stage, ghost_s[, failure, at, at_home]}`. ok: Logan home alive; `pets_dead` minus `pets_resurrected` are still ghosts; a pet missing from both stayed in the dungeon (`pet_left_behind` too). Stopped: `stage` (gate, healer, pets, recall home) and `failure`; `at` where he stands, a ghost or alive. |
 | `low_supplies` | attention | runner | Tools, reagents or gold below the trip's needs. `{item, have, need}`. The hunt runner posts `{item: "heal", have: {mana, potions}, need: {mana, reagents}, hits, why}` once per visit when it must heal and can neither drink a heal potion nor cast Heal or Greater Heal (mana, reagents; healing.py). `need.reagents` lists Heal's missing reagents. |
 | `low_supplies` (hunt `--pets`, `item: "veterinary supplies"`) | attention | runner (hunt) | Since 2026-10-12: a pet (or we, with no heal potion ready) needed the vet supplies and none are in the pack. Once per run; the fight goes on, the pets leave at `--pet-leave-at`. `{item, why}`. Next: tell the user; restock before the next run. |
 | `low_supplies` (hunt, `item: "repair bench charges"`) | attention | runner (hunt) | Since 2026-10-27 (`--repair`): at home before a recall in, the house's repair bench answered "That repair bench is out of charges …"; the run ended at home unrepaired. `{item, bench}`. Next: tell the user (a repair kit on the bench adds its uses) and start nothing until they answer; `--no-repair` only if they say so. |
@@ -919,10 +920,18 @@ Paste this (or point the session at this section) to start an overseer.
 >
 >    **`death`** (the runner's, or `ctl wait`'s own when no task runs: `data.no_task`), **`pet_left_behind`**
 >    or **`pet_down`**: `ctl say "@user …"` at once with the position and the log line, and start nothing
->    until the user answers. A ghost can't recall out. After a death, decline every Report Murder gump (button
->    3). Pets left in the dungeon are fine (user): the stablemaster PizzaParty in the DTF guild hall
->    (4134, 1435) brings them back with "Retrieve Lost Followers". That isn't automated yet, so ask the
->    user; never go back in without every pet the run started with.
+>    until the user answers. After a death, decline every Report Murder gump (button 3; the ghost run declines it
+>    itself). **Since 2026-11-29 the
+>    runner brings the ghost home by itself** (user: "when we die on a run, the runner should extract our ghost from
+>    the dungeon ... and resurrect at Totem"): "ghost: dead at …", the nearest moongate (a death gate only a ghost
+>    sees, a gold gate, a leave gate) to Totem, the healer Jacinda's resurrection, hers for the dead pets, the wait for
+>    11 mana and the tome home; then a `ghost_home` juncture and the last line "ABORTED: died (…): … (the ghost out by
+>    the moongate at (x, y), resurrected at Totem; pets resurrected: …; home)". Wait for its `task_failed` before
+>    anything else and pass the user that line too; don't act for Logan while it runs. "ghost home failed at the
+>    <stage>: …" (an urgent `ghost_home`): tell the user where he stands; a ghost still in the dungeon is theirs to
+>    walk. Pets left in the dungeon alive are fine (user): the stablemaster PizzaParty in the DTF guild hall
+>    (4134, 1435) brings them back with "Retrieve Lost Followers". That isn't automated yet, so ask the user; never go
+>    back in without every pet the run started with.
 > 8. **Ending the shift or stopping a run** (the user says so, a server patch coming): **`ctl stop
 >    --after-trip`**: the run finishes the fight on Logan and its loot, goes out by the crimson gate to
 >    Totem and the tome home with the pets, drops off and exits 0 at home. Wait for its `task_done`

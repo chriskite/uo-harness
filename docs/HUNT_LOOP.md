@@ -43,6 +43,7 @@ python harness/loop_hunt.py --enter-recall 0x57C3DEB6 --enter-rune "Urukton Bluf
 | `--drop-off` / `--no-drop-off` | on | Home after a recall (Logan's default rune is the house): the walk to the landing tile and the drop-off (homes.json `dropoff`), then back in from there; a drop-off that can't run (not at home, an item out of reach) ends the run at home. |
 | `--repair` / `--no-repair` | on | Before each recall in from home: double-click the house's repair bench (homes.json `repair_bench`): worn armor and the pack's instruments repaired; an empty bench (or no answer) ends the run at home ("Recall in, recall out"). |
 | `--go-home` | off | No hunting: from wherever the character stands, home, then the drop-off; exit 0 at home. Inside a dungeon that allows no recall, the escape's way out ("Guards": an error inside escapes home); elsewhere the recall with `--leave-recall`; at home already, the drop-off only. Give it the hunt's own arguments (the Seer: docs/OVERSEER.md §5's command plus `--go-home`). No pet in view: it goes without them. |
+| `--no-ghost-home` | off | After a death the run ends where the ghost stands. Default since 2026-11-29: the ghost run home ("After a death: the ghost home"), with `--gate-dest` and `--leave-recall`. |
 | `--no-oxygen` | off | No oxygen rule under water (Tidal Tomb's levels 2+; "Oxygen" below): no refill legs to the dolphins, `--heal-at` as given while deprived. |
 | `--heal-at` | `0.75` (`--pets` 0.80) | Heal below this share of max hits (healing.py: a heal potion if one can be drunk, else a spell). |
 | `--gheal-min-missing` | the mana break-even for your Magery (19 at 60) | Missing hits from which the heal spell is Greater Heal; below it, Heal. |
@@ -455,6 +456,46 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   to Maus Near 2). A refused step still lets the run go on. The simulator has no home (`--no-drop-off` in run.py's
   defaults); it counts what we carried at each landing home as banked (docs/SIM.md "Red players", "Gold banked").
 - `--return-at auto` (default) | `off` | `GOLD` (a fixed value).
+
+### After a death: the ghost home (user request 2026-11-29; `HuntLoop.ghost_home`, `harness/healer.py`)
+
+The user, after Logan's death on Tidal Tomb level 2 (docs/NOTES.md "Tidal Tomb level 2: dead to a red mage on the
+dead-end flight"): "from now on when we die on a run, the runner should extract our ghost from the dungeon (either via
+ghost gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has enough mana it should recall home. Oh
+and it should resurrect the pets at Totem too if they're dead." Before, a death ended the run where the ghost lay
+(`died`: the `death` juncture, halt "dead") and the user walked it by hand.
+
+Now `on_error` runs the ghost run after the death juncture when the run has `--gate-dest` and `--leave-recall` (not
+with `--no-ghost-home`). The guards are off for it (`check_guards`: a ghost drinks nothing, flees nobody, nothing hurts
+it), and so are the monsters' danger zones on the routes. Its log lines start "ghost: ".
+1. **Out** (`ghost_out`): "All Follow Me" and Team.follow's wait (a bonded ghost pet follows its master anyway; whether
+   a live pet obeys a dead master was never seen [INFERENCE]: on without it). The nearest moongate by route
+   (`ghost_gate_way`) among the moongates in view (a ghost is also sent the **death gates**, wiki Moongates:
+   "Monochrome. Seen only by dead players, scattered throughout dungeons much more than Dungeon Gates"; live 0x40049EB9,
+   hue 2825, at (6863, 1982, -88) on Tidal Tomb level 2), the dungeon's gold gates (escape.py) and the `--leave-gate`
+   ones. None in reach: the `--leave-via` teleporters up first. Beside it the pets again, then the step onto it (a
+   ghost's step opens the menu: NOTES "Corpse run"; no menu: a double-click), `moongate.travel` to `--gate-dest`. No
+   menu or no `--gate-dest` on it: the next nearest, 4 gates at most. "ghost: to the moongate at (x, y): N steps, the
+   nearest of M". [INFERENCE: a death gate's menu is the gold gates' one with Totem; never opened.] A Report Murder
+   gump up meanwhile: Decline (user 2026-10-10).
+2. **The healer** (`ghost_resurrect`): `healer.HEALERS[--gate-dest]` (Totem: Jacinda at (3862, 2883), ~27 steps from
+   the gate's landing). The walk stops the moment the "Resurrection" gump 0xB04C9A31 opens (it comes as the ghost
+   moves into the healer's range; moving off after it can void the Accept, "You have moved too far from your original
+   location to be resurrected.", though live 2026-11-29 two steps after it still worked), then Accept (button 1). No
+   offer or no resurrection: off 8 tiles and back, 3 walks.
+   "ghost: resurrected at (x, y, z): hits 100/100, mana 10".
+3. **The pets** (`ghost_pets`): dead pets in view get the healer's "Resurrect Followers" gump 0x4C1DAFEB, which comes
+   as we (alive, dead pets with us) move into his range, not while we stand there (live 17:19:02: the user walked 9
+   tiles off and back). Off 8 tiles, back, every pet's toggle (button 10, 11, …) pressed, Accept (2): "ghost: the healer
+   resurrected NightmareB, a volt wisp". Still dead after 3 walks: on home, named in the result.
+4. **Home** (`ghost_recall`): mana 10 after the resurrection; the wait for `escape.RECALL_MANA` (11: a tome charge
+   costs it too; ~3 s at the live 0.4 a second), "All Follow Me", the recall home, `home_landed` (the drop-off).
+
+The run then ends as a death does (exit 1, task_failed) with the outcome on its last line: "ABORTED: died (pk): …
+(the ghost out by the moongate at (x, y), resurrected at Totem; pets resurrected: …; home)", or "ghost home failed
+at the <stage>: …". A `ghost_home` job event and juncture (attention home, urgent when it stopped; docs/OVERSEER.md).
+A live pet left in the dungeon shows in neither `pets_dead` nor `pets_resurrected`, and home's landing check posts its
+`pet_left_behind`. Simulator: docs/SIM.md "The ghost run home".
 
 ## Soul jars (`--soul-jars`; `harness/soul_jar.py`; user request 2026-10-17)
 

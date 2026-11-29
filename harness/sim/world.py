@@ -147,6 +147,34 @@ BAG_GUMP = 0x3D
 CORPSE_GUMP = 0x09
 TOME_ROW_BUTTON0 = 100    # the tome's rows: 100 + row index (test_loop_hunt's layout, escape parses it)
 GHOST_BODY = 0x192
+# The ghost run home (docs/SIM.md "The ghost run home"; capture 20261129_120128, the user's ghost walk to a healer at
+# Prevalia 17:17-17:19): the scenario's `death_gates` (sent only to a ghost) and `healers` (their two offers)
+RES_GUMP, RES_ACCEPT = 0xB04C9A31, 1          # "Resurrection": Accept 1, Decline 2 (live 17:18:11.94)
+RES_LINES = ["Resurrection", "Do you wish to resurrect at this time?", "Accept", "Decline"]
+TEXT_RES_MOVED = "You have moved too far from your original location to be resurrected."   # docs/NOTES.md 1468
+# Accept from farther than this off the tile the gump opened on: TEXT_RES_MOVED and nothing else (docs/NOTES.md 1468: "any
+# step after it opens makes Accept fail"). But live 17:18:11.94-13.58 Logan ran 2 steps W after it opened (1688 -> 1686,
+# 1554) and Accept took: the server tolerates 2 at least [INFERENCE: 0 keeps the notes' rule; 2 the observed tolerance]
+RES_MOVE_R = 0
+RES_MANA = 10             # our mana at the resurrection (live 17:18:13.62: body 0x190, hits 100/100, mana 10)
+HEALER_FX = 14186         # the healer's offer: this effect on us with each gump (live 0xC0 type 3, speed 10, duration 16)
+PET_RES_GUMP = 0x4C1DAFEB  # "Resurrect Followers": a toggle per dead pet from PET_RES_TOGGLE0, Guide 1, Accept 2, Decline 3
+PET_RES_TOGGLE0, PET_RES_ACCEPT = 10, 2
+PET_RES_LINES = ["Resurrect Followers", "An offer has been made to", "resurrect these followers", "Guide", "Accept",
+                 "Decline"]
+PET_RES_ROW_DY = 106      # the toggles' rows (live: y 173 and 279)
+PET_RES_HITS = 0.10       # a pet the healer raised: this share of its max hits (live 17:19:05.43, both pets 10/100)
+TEXT_PETS_TENDED = "I shall tend to thy creatures."   # the healer's line at the pets' Accept (live)
+HEALER_LABEL_HUE = 53     # live: '<name> the healer', 0x1C kind 6
+LIVE_PETS_OBEY_GHOST = False   # a live pet takes a ghost master's spoken command [INFERENCE: never observed; ghost pets
+#                                follow a dead master anyway (live 17:17:32 both 1-2 tiles behind the walking ghost)]
+# Mana: back a point every MANA_REGEN_S while alive (live after the resurrection 10 -> 18 -> 27 -> 38 in 28 / 47 / 69 s:
+# ~0.4 a second) [INFERENCE: the same rate before a death; nothing else here spends mana]; a tome charge recall needs
+# RECALL_MANA and spends it at its arrival (docs/NOTES.md "Mana": 74 -> 63), below it NO_MANA_CLILOC "Insufficient mana
+# for this spell." and no cast (RunUO Spell.Cast: before the power words)
+MANA_REGEN_S = 2.46
+RECALL_MANA = escape.RECALL_MANA
+NO_MANA_CLILOC = 502625
 ROW_HUES = (63, 2655)     # the default row's text hue, other rows'
 ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensnare"}   # scenario specials rolled on a
 # monster's hit ("ensnare" on its spell's only)
@@ -413,6 +441,13 @@ class World:
         self.gate_n = 0x7800                  # moongate menus' serials
         self.gate_gump = None                 # (serial, gate, picked destination) of the menu up
         self.gate_last = scenario.get("player", {}).get("gate_last")   # the menu opens with it selected
+        self.healer_n = 0x7900                # the healers' gumps' serials
+        self.res_offer = None                 # the resurrection gump up: (serial, the tile it opened on, healer serial)
+        self.pet_res_offer = None             # the pets' one: {serial, healer, pets (serials, toggle order), selected}
+        self.mana_next = None                 # when our mana regains its next point (MANA_REGEN_S), below max
+        self.doomed = None                    # a test's death to come (doom): (time, tile, radius, the pets too)
+        self.death_gates = set()              # serials of the moongates only a ghost sees (scenario `death_gates`)
+        self.healers = []                     # the healer Mobs (scenario `healers`)
         self.recall_at = None                 # (arrival time, destination row)
         self.spawn_due = []                   # (time, spawn index)
         self.player_log = []                  # (time, source, damage (a heal < 0), hits after, kind, cheb to the hitter): 15 s
@@ -475,12 +510,16 @@ class World:
         self.items[self.gold_pile] = {"graphic": combat.GOLD_GRAPHIC, "amount": lo.get("gold", 0),
                                       "container": self.backpack, "kind": "gold"}
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
-        for g in sc.get("gates", []):
+        # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect)
+        for g in sc.get("gates", []) + [{**g, "ghost_only": True} for g in sc.get("death_gates", [])]:
             x, y = g["at"][:2]
             s = g.get("serial") or self._item_serial()
             self.items[s] = {"kind": "gate", "graphic": g.get("graphic", 0x0F6C), "x": x, "y": y,
-                             "z": self.stand_z(x, y, g["at"][2] if len(g["at"]) > 2 else 0), "name": g.get("name")}
+                             "z": self.stand_z(x, y, g["at"][2] if len(g["at"]) > 2 else 0), "name": g.get("name"),
+                             "hue": g.get("hue", 0)}
             self.gates[(x, y)] = g
+            if g.get("ghost_only"):
+                self.death_gates.add(s)
         self.spawns = []
         for s in sc["spawns"]:
             self.spawns.append({**s, "mob": None})
@@ -488,6 +527,13 @@ class World:
             self._spawn(i)
         if self.others_on:
             self._others_setup()
+        for i, h in enumerate(sc.get("healers", [])):
+            # a town healer (its offers: _healer_offers); serials of their own, so the monsters' stay as they were
+            x, y = h["at"][:2]
+            m = Mob(0x00200001 + i, "healer", "healer", h["name"], h.get("body", 0x190), x, y,
+                    self.stand_z(x, y, h["at"][2] if len(h["at"]) > 2 else 0), noto=h.get("noto", 7), spec=h)
+            self.mobs[m.serial] = m
+            self.healers.append(m)
 
     def _spawn(self, i, respawn: bool = False):
         sp = self.spawns[i]
@@ -882,6 +928,10 @@ class World:
         elif m.kind == "otherpet":
             # live, other players' pets: "(bonded)" 6308, "(summoned)" 2128, "(tame)" 20 sightings (docs/NOTES.md)
             self.send(P.says(m.serial, m.name, m.spec.get("tag", "(bonded)"), kind=0, hue=946, body=m.body))
+        elif m.kind == "healer":
+            # live: '<name> the healer', kind 6, hue 53 (capture 20261129_120128, Prevalia's healers)
+            self.send(P.says(m.serial, m.name, f"{m.name} {m.spec.get('title', '')}".strip(), kind=6,
+                             hue=HEALER_LABEL_HUE, body=m.body))
         elif m.kind == "monster" and m.serial not in self.met:
             # the monsters we meet on the hunting level, by type (sim/parity.py against the captures' first sightings)
             self.met.add(m.serial)
@@ -908,7 +958,7 @@ class World:
                     self.send(P.delete(s))
         for s, it in self.items.items():
             if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud"):
-                near = cheb((it["x"], it["y"]), self.player.pos) <= VIEW
+                near = cheb((it["x"], it["y"]), self.player.pos) <= VIEW and (self.player.ghost or s not in self.death_gates)
                 if near and s not in self.viewing_items:
                     self.viewing_items.add(s)
                     if it["kind"] == "eerie" and not it.get("seen"):
@@ -1149,8 +1199,11 @@ class World:
                  "pets": {p.name: "dead" if p.ghost else [p.pct(), cheb(p.pos, m.pos)] for p in self.pets()},
                  "doing_15s": doing,
                  "intents": [[round(t - self.t, 1), kind, text] for t, kind, text in list(self.intent_log)[-12:]]})
-            self.send(P.hits(m.serial, 0, int(m.hits_max)),
+            # live (capture 20261129_120128): the ghost's body, hits 0, mana 0; the death gates in view come with it
+            m.mana, self.res_offer, self.pet_res_offer = 0, None, None
+            self.send(P.hits(m.serial, 0, int(m.hits_max)), P.mana(m.serial, 0, m.mana_max),
                       P.mobile(m.serial, GHOST_BODY, m.x, m.y, m.z, noto=1, d=m.d))
+            self._view()
             return
         if m.kind == "pet":
             m.hits, m.ghost, m.target, m.mode = 0, True, None, "follow"
@@ -1307,12 +1360,15 @@ class World:
         self._moved(m)
 
     def _teleport(self, m: Mob, to):
+        old = m.pos
         m.x, m.y = to[0], to[1]
         m.z = self.stand_z(to[0], to[1], to[2] if len(to) > 2 else 0)
         m.path = []
         if m.kind == "player":
             self.send(P.mobile(m.serial, GHOST_BODY if m.ghost else m.body, m.x, m.y, m.z, noto=1, d=m.d))
         self._view()
+        if m.kind == "player":
+            self._healer_offers(old)
 
     # ------------------------------------------------------------ the world's clock
     def run_until(self, t: float):
@@ -1322,10 +1378,19 @@ class World:
 
     def _tick(self):
         t = self.t
+        if self.doomed is not None and not self.player.ghost:
+            dt, tile, r, with_pets = self.doomed
+            if (dt is not None and t >= dt) or (tile is not None and cheb(self.player.pos, tile) <= r):
+                self.doomed = None
+                for m in [p for p in self.pets() if with_pets and p.alive and not p.ghost] + [self.player]:
+                    self.die(m, None)
         if self.recall_at and t >= self.recall_at[0]:
             _, dest = self.recall_at
             self.recall_at = None
-            if not self.player.ghost:            # died during the cast: no arrival
+            pl = self.player
+            if not pl.ghost:                     # died during the cast: no arrival
+                pl.mana = max(0, pl.mana - RECALL_MANA)   # spent at the cast's end (RunUO CheckSequence)
+                self.send(P.mana(pl.serial, pl.mana, pl.mana_max))
                 self._land(dest)
         if self.vet_end and t >= self.vet_end:
             self._vet_finish()
@@ -1463,6 +1528,14 @@ class World:
             pl.stam += 1
             self.stam_next = None if pl.stam >= pl.stam_max else self.stam_next + STAM_REGEN_S
             self.send(P.stam(pl.serial, pl.stam, pl.stam_max))
+        if pl.ghost or pl.mana >= pl.mana_max:
+            self.mana_next = None
+        elif self.mana_next is None:
+            self.mana_next = t + MANA_REGEN_S
+        elif t >= self.mana_next:
+            pl.mana += 1
+            self.mana_next = None if pl.mana >= pl.mana_max else self.mana_next + MANA_REGEN_S
+            self.send(P.mana(pl.serial, pl.mana, pl.mana_max))
         if self.trace is not None:
             self.trace.tick(self)
 
@@ -1783,7 +1856,7 @@ class World:
             m.seen_target_t = t
         reds = [o for o in self.reds.mobs() if not o.hidden_until]       # players too (sim/reds.py)
         cands = [o for o in self.team() + self.others() + reds if cheb(o.pos, m.pos) <= max(m.spec["aggro_range"], 12)
-                 and o.serial not in held]
+                 and o.serial not in held and not o.ghost]       # a ghost (we, dead) is no one's target
         if m.key in self.sc["defaults"].get("pets_first", ()):
             # scenario defaults pets_first_note: the Tank, else a pet, over Logan
             ours = [o for o in cands if o.kind == "pet" and not o.ghost]
@@ -3288,9 +3361,9 @@ class World:
     def _walk(self, p):
         pl = self.player
         seq, d = p[2], p[1] & 7
-        if pl.ghost or pl.held_until > self.t or pl.rooted_until > self.t or self.rope_landing is not None:
+        if pl.held_until > self.t or pl.rooted_until > self.t or self.rope_landing is not None:
             # transfixed, entangled (live 2026-10-30 18:29:29.18: the step after the pinch denied), or a rope's jump on
-            # its way
+            # its way. A ghost walks (live 2026-11-29 17:17-17:18, the user's ghost to the healer at Prevalia)
             self.send(P.deny_walk(seq, pl.x, pl.y, pl.z, pl.d))
             return
         if self.paralyzed_until > self.t:
@@ -3320,9 +3393,10 @@ class World:
         # our own pets never block (the captures since 10-13: steps into GraveRobber's or AlaFlambe's tile went through
         # 1,257 of 1,278 times, 244 of 255 below full stamina, 14 with a shove's cliloc) [INFERENCE: the owner walks
         # through, or the pet steps aside first]
-        blocker = None if to is None else next((m for m in self.mobs.values() if m.alive and not m.ghost
-                                                and m.kind != "pet" and (m.x, m.y) == to[:2]
-                                                and m.serial != pl.serial), None)
+        # a ghost walks through every mobile [INFERENCE: ServUO Mobile.CanMoveOver, the dead move over anyone]
+        blocker = None if to is None or pl.ghost else next((m for m in self.mobs.values() if m.alive and not m.ghost
+                                                            and m.kind != "pet" and (m.x, m.y) == to[:2]
+                                                            and m.serial != pl.serial), None)
         if to is None or (blocker is not None and pl.stam < pl.stam_max):
             self.metrics["denied_steps"] += 1
             self.send(P.deny_walk(seq, pl.x, pl.y, pl.z, pl.d))
@@ -3335,6 +3409,7 @@ class World:
             k = "player" if blocker.kind in ("other", "red") else blocker.key
             by[k] = by.get(k, 0) + 1
             self.send(P.cliloc(SHOVE_HIDDEN_CLILOC if blocker.hidden_until > self.t else SHOVE_CLILOC))
+        old = pl.pos
         pl.x, pl.y, pl.z = to
         self.send(P.confirm_walk(seq))
         self.metrics["steps"] += 1
@@ -3357,9 +3432,11 @@ class World:
             self.reds.player_teleported((pl.x, pl.y))
             self._move_party(tp["to"], follow_r=VIEW)
         gate = self.gates.get((pl.x, pl.y))
-        if gate is not None:
-            self._gate_menu(gate)
+        if gate is not None and (pl.ghost or not gate.get("ghost_only")):
+            self._gate_menu(gate)       # a ghost's too: live it walks onto a gate for its menu (docs/NOTES.md 1465)
         self._view()
+        if tp is None:
+            self._healer_offers(old)
 
     # speech: pet commands
     def _speech(self, p):
@@ -3376,7 +3453,10 @@ class World:
             self.metrics["silenced"] += 1
             self._sys(HELD_SILENCED_TEXT)
             return
-        pets = [m for m in self.pets() if m.alive and not m.ghost and cheb(m.pos, self.player.pos) <= COMMAND_R]
+        pl = self.player
+        # a ghost's command reaches its ghost pets (they follow it anyway), its live ones only with LIVE_PETS_OBEY_GHOST
+        pets = [m for m in self.pets() if cheb(m.pos, pl.pos) <= COMMAND_R
+                and ((m.ghost or (LIVE_PETS_OBEY_GHOST and m.alive)) if pl.ghost else (m.alive and not m.ghost))]
         if text == "all guard me":
             self.metrics["guard_commands"] += 1
             for m in pets:
@@ -3683,6 +3763,8 @@ class World:
         if pl.held_until > self.t:
             self._sys(HELD_NO_USE_TEXT)           # transfixed: potions and vet refused (live, 3 tries)
             return
+        if kind == "gate" and s in self.death_gates and not pl.ghost:
+            return                                # a death gate: the living don't have it (never sent to them)
         if kind == "gate":
             # live 20:58:44 (20261013_204518): double-clicked from a tile away, the menu at once
             if cheb((it["x"], it["y"]), pl.pos) > 1:
@@ -3988,6 +4070,12 @@ class World:
         if self.gate_gump is not None and f.get("serial") == self.gate_gump[0]:
             self._gate_reply(f.get("button_id", 0))
             return
+        if self.res_offer is not None and f.get("serial") == self.res_offer[0]:
+            self._res_reply(f.get("button_id", 0))
+            return
+        if self.pet_res_offer is not None and f.get("serial") == self.pet_res_offer["serial"]:
+            self._pet_res_reply(f.get("button_id", 0))
+            return
         if f.get("serial") != self.gump_n:
             return
         row = f.get("button_id", 0) - TOME_ROW_BUTTON0
@@ -3997,6 +4085,13 @@ class World:
         if self.t < self.cast_recover_until:
             self.send(P.cliloc(502644))     # "You have not yet recovered from casting a spell." (SPELL_INTERRUPTS.md)
             return
+        pl = self.player
+        if pl.mana < RECALL_MANA:
+            self.send(P.cliloc(NO_MANA_CLILOC))   # "Insufficient mana for this spell.": no words, no cast
+            self.count("recall_no_mana")
+            return
+        self.metrics.setdefault("recall_casts", []).append({"t": round(self.t, 1), "mana": pl.mana,
+                                                            "dest": rows[row].get("name"), "at": list(pl.pos)})
         self._overhead(self.player, "Kal Ort Por", kind=10)
         if not self.recall_allowed(self.player.pos):
             # live 2026-10-17 18:28:35 and 2026-11-04 21:36:28.11 (a tome charge recall in the Mausoleum, 0.05 s after
@@ -4162,10 +4257,125 @@ class World:
             if to is not None:
                 self.metrics["gate_travels"] = self.metrics.get("gate_travels", 0) + 1
                 self.gate_last = rows[picked]["name"]
+                ghost = self.player.ghost
                 self._move_party(to)
                 self._apply_penalty()                   # live: at once after a moongate (stationary.py)
+                self.metrics.setdefault("gate_log", []).append(
+                    {"t": round(self.t, 1), "gate": list(gate["at"][:2]), "dest": rows[picked]["name"],
+                     "ghost": ghost, "death_gate": bool(gate.get("ghost_only")),
+                     "pets": {p.name: "dead" if p.ghost else "alive" for p in self.pets()
+                              if cheb(p.pos, self.player.pos) <= 3}})
 
     def _apply_penalty(self):
         self.penalty = PENALTY_STEPS
         self.send(P.penalty_buff(self.player.serial, PENALTY_STEPS))
         self._sys("A stationary penalty is in effect (must move 5 tiles to remove).")
+
+    # a test's death at a chosen moment or place
+    def doom(self, t: float | None = None, tile=None, r: int = 0, pets: bool = False):
+        """We die (with `pets`, our live pets with us) at game time `t` or on coming within `r` of `tile`, whichever
+        comes first (_tick; World.die, as a monster's last hit would)."""
+        self.doomed = (t, tuple(tile[:2]) if tile is not None else None, r, pets)
+
+    # the healers (scenario `healers`; docs/SIM.md "The ghost run home"): their two offers
+    def _fx(self, m: Mob):
+        """The healer's effect on `m` with an offer and a resurrection (live 0xC0 type 3, 14186, speed 10, 16)."""
+        self.send(P.effect(3, m.serial, m.serial, HEALER_FX, m.x, m.y, m.z, m.x, m.y, m.z, speed=10, duration=16,
+                           fixed_dir=1))
+
+    def _healer_offers(self, old):
+        """Our move from `old` into a healer's `range` (in its sight, from a tile out of it): a ghost gets the
+        resurrection gump; the living with a dead bonded pet within the healer's `pet_range` of us the pets' one."""
+        pl = self.player
+        for h in self.healers:
+            r = h.spec.get("range", 4)
+            if cheb(pl.pos, h.pos) > r or cheb(old, h.pos) <= r or not self.can_see(h, pl):
+                continue
+            if pl.ghost:
+                self.healer_n += 1
+                self.res_offer = (self.healer_n, (pl.x, pl.y), h.serial)
+                layout = ("{ page 0 }{ resizepic 0 0 2600 400 300 }{ text 150 30 2655 0 18 0 1 0 0 0 }"
+                          "{ text 60 80 2655 1 18 0 1 0 0 0 }"
+                          "{ button 60 220 4005 4007 1 0 1 }{ text 95 221 2655 2 18 0 1 0 0 0 }"
+                          "{ button 220 220 4005 4007 1 0 2 }{ text 255 221 2655 3 18 0 1 0 0 0 }")
+                self._fx(pl)
+                self.send(P.gump(self.healer_n, RES_GUMP, layout, RES_LINES))
+                self._ev("healer", offer="resurrect", healer=h.serial)
+            else:
+                dead = [p for p in self.pets() if p.ghost and cheb(p.pos, pl.pos) <= h.spec.get("pet_range", 12)]
+                if dead:
+                    self._fx(pl)
+                    self._pet_res_gump(h.serial, [p.serial for p in dead], set())
+                    self._ev("healer", offer="pets", healer=h.serial)
+            return
+
+    def _pet_res_gump(self, healer: int, pets: list, selected: set):
+        """"Resurrect Followers": the live layout's buttons, a toggle per dead pet (ids from PET_RES_TOGGLE0, `selected`
+        drawn 9724 9721), Guide 1, Accept 2, Decline 3; a new serial each time, as live [INFERENCE: the texts' places,
+        the background]."""
+        self.healer_n += 1
+        self.pet_res_offer = {"serial": self.healer_n, "healer": healer, "pets": list(pets), "selected": set(selected)}
+        parts = ["{ page 0 }{ resizepic 0 0 9200 340 " + str(200 + PET_RES_ROW_DY * len(pets)) + " }",
+                 "{ button 23 18 2094 2095 1 0 1 }{ text 58 18 2655 3 18 0 1 0 0 0 }",
+                 "{ text 110 20 2655 0 18 0 1 0 0 0 }{ text 60 45 2655 1 18 0 1 0 0 0 }{ text 60 65 2655 2 18 0 1 0 0 0 }",
+                 "{ button 135 95 2151 2151 1 0 2 }{ text 170 96 2655 4 18 0 1 0 0 0 }",
+                 "{ button 246 95 9721 9721 1 0 3 }{ text 281 96 2655 5 18 0 1 0 0 0 }"]
+        for i in range(len(pets)):
+            art = "9724 9721" if i in selected else "9721 9724"
+            parts.append(f"{{ button 52 {173 + PET_RES_ROW_DY * i} {art} 1 0 {PET_RES_TOGGLE0 + i} }}")
+        self.send(P.gump(self.healer_n, PET_RES_GUMP, "".join(parts), PET_RES_LINES))
+
+    def _res_reply(self, button: int):
+        _, tile, healer = self.res_offer
+        self.res_offer = None
+        pl = self.player
+        if button != RES_ACCEPT or not pl.ghost:
+            return                                   # Decline, closed: nothing
+        if cheb(pl.pos, tile) > RES_MOVE_R:
+            self._sys(TEXT_RES_MOVED)
+            self.count("res_moved")
+            return
+        self._resurrect(self.mobs.get(healer))
+
+    def _resurrect(self, healer: Mob | None):
+        """Alive again where we stand (live 17:18:13.62): body, full hits, RES_MANA mana; the death gates deleted (0x1D);
+        the pets stay ghosts."""
+        pl = self.player
+        pl.ghost, pl.hits, pl.mana = False, pl.hits_max, RES_MANA
+        self.mana_next = None
+        self.send(P.mobile(pl.serial, pl.body, pl.x, pl.y, pl.z, noto=1, d=pl.d),
+                  P.hits(pl.serial, int(pl.hits), int(pl.hits_max)), P.mana(pl.serial, pl.mana, pl.mana_max))
+        self._fx(pl)
+        for s in sorted(self.death_gates & self.viewing_items):
+            self.viewing_items.discard(s)
+            self.send(P.delete(s))
+        self.metrics.setdefault("resurrections", []).append(
+            {"t": round(self.t, 1), "at": list(pl.pos), "healer": healer.name if healer else None, "mana": pl.mana})
+        self._ev("healer", res="player")
+        self._view()
+
+    def _pet_res_reply(self, button: int):
+        off = self.pet_res_offer
+        self.pet_res_offer = None
+        i = button - PET_RES_TOGGLE0
+        if 0 <= i < len(off["pets"]):
+            # live 17:19:03.76 / 04.29: each press re-sent with that toggle drawn selected [INFERENCE: a second press
+            # unselects it]
+            self._pet_res_gump(off["healer"], off["pets"], off["selected"] ^ {i})
+            return
+        if button != PET_RES_ACCEPT:
+            return                                   # Guide, Decline, closed: nothing [INFERENCE: the Guide's page]
+        pets = [self.mobs[off["pets"][k]] for k in sorted(off["selected"]) if off["pets"][k] in self.mobs]
+        pets = [m for m in pets if m.ghost]
+        if not pets or self.player.ghost:
+            return                                   # Accept with none selected: nothing
+        h = self.mobs.get(off["healer"])
+        if h is not None:
+            self._overhead(h, TEXT_PETS_TENDED)
+        for m in pets:
+            # live 17:19:05.43: each pet 0xA1 10/100, 0xBF sub 0x19 alive, the effect on it
+            m.ghost, m.mode, m.res_t, m.target, m.kill = False, "follow", self.t, None, None
+            m.hits = max(1.0, m.hits_max * PET_RES_HITS)
+            self.send(P.hits(m.serial, m.pct(), 100), P.pet_dead(m.serial, False))
+            self._fx(m)
+            self.count("healer_pet_res", m.name)

@@ -68,6 +68,8 @@ from combat import (ATTACK_MIN_HP, CORPSE_GRAPHIC, DROP_AUTO, GOLD_GRAPHIC, LOOT
                     MAGERY_SPELLS, NOTORIETY, VIEW_RANGE)
 import combat  # noqa: E402
 import healing  # noqa: E402
+from healer import (REPORT_MURDER_DECLINE, REPORT_MURDER_GUMP_ID, RESURRECT_ACCEPT,  # noqa: E402  (after a death)
+                    RESURRECT_GUMP_ID)
 import nav  # noqa: E402
 import task_wrap as tw  # noqa: E402
 import room  # noqa: E402
@@ -156,15 +158,13 @@ GOTO_Z_TOL = 10                      # goto --z / ground item: stand within this
 GROUND_RANGE = 12                    # status: ground items within this many tiles
 GROUND_MAX = 20
 EVENT_WAIT_S = 3.0
-# The healer's "Resurrection" gump (live 2026-09-30 Minka, 2026-10-03 Galatea, 2026-10-05 Shawn: Accept 1,
+# The healer's "Resurrection" gump (healer.py; live 2026-09-30 Minka, 2026-10-03 Galatea, 2026-10-05 Shawn: Accept 1,
 # Decline 2). After Accept the character stands up in a death robe; `act gump` then takes it off.
-RESURRECT_GUMP_ID, RESURRECT_ACCEPT = 0xB04C9A31, 1
 DEATH_ROBES = (0x1F03, 0x204E)        # "death robe" (live 2026-10-05, layer robe 0x16); RunUO DeathRobe 0x204E
 LAYER_ROBE = 0x16
 RESURRECT_WAIT_S = 8.0               # Accept -> the body is a living one again
-# The "Report Murder" gump after a death by players (live 2026-10-03 and 2026-10-10: id 0x1F3940C6, Accept 2 /
-# Decline 3). User 2026-10-10: always decline; `act gump` sends only Decline or a close.
-REPORT_MURDER_GUMP_ID, REPORT_MURDER_DECLINE = 0x1F3940C6, 3
+# The "Report Murder" gump after a death by players (healer.py): `act gump` sends only Decline or a close (user
+# 2026-10-10: always decline).
 # What `journal` shows: what a player reads on screen (messages, gumps, menus).
 JOURNAL_EVS = ("speech_heard", "cliloc", "gump_open", "gump_response", "popup", "buy_list",
                "menu", "quest_arrow", "quest_arrow_set", "target", "map_change")

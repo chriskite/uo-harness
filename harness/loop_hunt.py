@@ -155,6 +155,7 @@ import localmap  # noqa: E402
 import los  # noqa: E402
 import nav  # noqa: E402
 import pathfind  # noqa: E402
+import healer  # noqa: E402
 import moongate  # noqa: E402
 import oxygen  # noqa: E402
 import threats  # noqa: E402
@@ -165,6 +166,7 @@ import task_wrap  # noqa: E402
 from agent_link import (Abort, GatePaused, Link, Mover, WalkFailed, bank_opened, cheb,  # noqa: E402
                         containers_to_open, find_banker, log, same_floor, serial_of)
 from humanize import PROFILES, Human  # noqa: E402
+from room import labelled_button  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
 
 ROPE_GRAPHIC = 0x14FA         # an adventurer's rope (a stack of 15 in Logan's pack, 20261014_173858)
@@ -382,6 +384,18 @@ GOLD_GATE_STEPS = 120        # --enter-via: a hostile player on the walk in: fle
 # own way
 ESCAPE_TRIES = 3
 ESCAPE_RETRY_S = 5.0
+# After a death, the ghost home (ghost_home; user 2026-11-29: "when we die on a run, the runner should extract our ghost
+# from the dungeon (either via ghost gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has enough mana
+# it should recall home ... resurrect the pets at Totem too if they're dead"). healer.py has the healer's two gumps.
+GHOST_GATE_TRIES = 4          # moongates tried (no menu, none with --gate-dest) before the ghost run gives up
+GHOST_HEALER_R = 1            # the walk to the healer's spot ends this close (the offer comes on the way, ~4 off)
+GHOST_RES_TRIES = 3           # walks into the healer's range for an offer (each after a walk away: ghost_away)
+GHOST_AWAY = 8                # ...that far from the healer first (live 17:19:00-02: 9 tiles off and back brought the pets')
+GHOST_TOWN_MOVES = 120        # a walk in the town (Totem's landing to Jacinda is ~27 steps)
+GHOST_GUMP_WAIT_S = 3.0       # an offer after the walk stopped; a toggle's gump sent again (live 0.05 s)
+GHOST_RES_WAIT_S = 8.0        # Accept -> the body a living one (live 0.04 s; ctl.RESURRECT_WAIT_S)
+GHOST_PET_RES_WAIT_S = 5.0    # the pets' Accept -> them alive (live 0.04 s)
+GHOST_MANA_WAIT_S = 300.0     # after the resurrection (mana 10, ~0.4 a second live) for escape.RECALL_MANA
 PET_BUSY_R = 2                # a pet in war mode this close to a monster in war mode is fighting it (patrol_hold)
 JAR_DEFER_S = tamer.AT_ONCE_S  # --pets: an eerie corpse whose walk stopped on the pull budget waits this long (past the
 #                               "no other way on" memory, so the retry stops at the same place again); a hold ("letting
@@ -503,6 +517,7 @@ class HuntLoop:
         self.leave_short_air = None              # why this leave's fought leg ended for the air: no looting on the way
         self.escape_tried = False                # escape_home ran: an error after it ends the run where it stands
         self.halt = None                         # why an error ends the run without the escape (a death)
+        self.ghost = False                       # the ghost run home after a death (ghost_home): the guards are off
         self.rope_next = 0.0                     # --rope: the next rope jump not before
         self.rope_refused = set()                # --rope: (x, y) landings the server refused this run
         self.hostile_seen = {}                   # serial -> ((x, y), monotonic time, name) of hostile players (hostile_spots)
@@ -615,6 +630,8 @@ class HuntLoop:
         mv = st["movement"]
         if mv["stalled"]:
             raise Abort(f"movement stalled ({mv['rejects_in_row']} walks rejected in a row)")
+        if self.ghost:
+            return False      # the ghost run home (ghost_home): a ghost drinks nothing and flees nobody; nothing hurts it
         if threats.is_dead(st) or st["world"]["self"].get("dead"):
             self.died(st, "ghost body")
         self.track(st)
@@ -3946,6 +3963,11 @@ class HuntLoop:
         'ABORTED:' line, which names the error and the escape. A death, a pause of the agent gate (GatePaused) and
         `ctl stop` (KeyboardInterrupt) never escape (halt; main). A crash with no escape is raised again, as before."""
         what = str(e) if isinstance(e, Abort) else f"{type(e).__name__}: {e}"
+        if self.halt == "dead" and self.ghost_wanted():
+            end = self.ghost_end(self.ghost_home(what))
+            log(f"ABORTED: {what} ({end})")
+            stop_intent(self, f"Stopped: {what} ({end})")
+            return 1
         if self.no_escape() is not None:
             if not isinstance(e, Abort):
                 raise e
@@ -3979,6 +4001,8 @@ class HuntLoop:
             except Exception:  # noqa: BLE001 - the proxy gone
                 at = None
             end = f"escape failed: {res['failure']}"
+            if self.halt == "dead" and self.ghost_wanted():
+                end += f"; {self.ghost_end(self.ghost_home(what))}"
             log(f"escape failed: {res['failure']}")
             self.memory.juncture("hunt", "escape", f"Escape home failed after an error inside the dungeon: {what}; "
                                  f"{res['failure']}; Logan still inside at {at}"[:300], "urgent",
@@ -4157,6 +4181,286 @@ class HuntLoop:
         if self.team is not None:
             self.team.landed(self.state(), "gate")
         return self.recall_home(True)
+
+    # ------------------------------------------------------------ after a death: the ghost home
+    def ghost_wanted(self) -> bool:
+        """The ghost run home after a death: on unless --no-ghost-home; it needs --gate-dest (the healer's town) and
+        --leave-recall (the recall home from there)."""
+        return not self.args.no_ghost_home and self.args.leave_recall is not None and bool(self.args.gate_dest)
+
+    @staticmethod
+    def ghost_end(res: dict) -> str:
+        """The ghost run's outcome for the run's last line ('ABORTED: ...')."""
+        if not res["ok"]:
+            return f"ghost home failed at the {res['stage']}: {res.get('failure')}"
+        pets = f"; pets resurrected: {', '.join(res['pets_resurrected'])}" if res["pets_resurrected"] else ""
+        dead = [p for p in res["pets_dead"] if p not in res["pets_resurrected"]]
+        return (f"the ghost out by the moongate at {tuple(res['gate'])}, resurrected at {res['dest']}{pets}"
+                + (f"; still dead: {', '.join(dead)}" if dead else "") + "; home")
+
+    @staticmethod
+    def is_dead(st) -> bool:
+        return bool(threats.is_dead(st) or st["world"]["self"].get("dead"))
+
+    def ghost_home(self, why: str) -> dict:
+        """After a death (died: halt "dead"; on_error), the way home the user asked for (2026-11-29): the ghost out of
+        the dungeon by the nearest moongate to --gate-dest (ghost_out), the healer's resurrection there
+        (ghost_resurrect), his offer for the dead pets (ghost_pets), the wait for the recall's mana and the recall home
+        with --leave-recall (ghost_recall). The guards are off meanwhile (check_guards: a ghost drinks nothing and
+        flees nobody; nothing hurts it), the monsters' danger zones too (the routes go straight). A `ghost_home` job
+        event and juncture (attention home, urgent otherwise). -> {ok, why, from, gate, to, dest, resurrected,
+        pets_dead, pets_resurrected, home, stage, ghost_s[, failure]}."""
+        self.ghost = self.escaping = self.fleeing = True
+        self.mover.danger, self.mover.avoid, self.mover.danger_tiles = {}, {}, set()
+        t0 = time.monotonic()
+        st = self.link.state()
+        out = {"ok": False, "why": why, "from": list(self.pos(st)[:3]), "gate": None, "to": None,
+               "dest": self.args.gate_dest, "resurrected": False, "pets_dead": [], "pets_resurrected": [],
+               "home": False, "stage": "gate"}
+        log(f"ghost: dead at {tuple(out['from'])}: out by the nearest moongate to {self.args.gate_dest}, the healer "
+            f"there, then home")
+        try:
+            self.ghost_out(out)
+            out["stage"] = "healer"
+            self.ghost_resurrect(out)
+            out["stage"] = "pets"
+            self.ghost_pets(out)
+            out["stage"] = "recall home"
+            self.ghost_recall(out)
+            out["ok"] = True
+        except (Abort, WalkFailed, moongate.GateError) as e:
+            out["failure"] = str(e)
+            log(f"ghost: stopped at the {out['stage']}: {e}")
+        out["ghost_s"] = round(time.monotonic() - t0, 1)
+        st = self.link.state()
+        at = list(self.pos(st)[:3])
+        self.memory.job_event("hunt", "ghost_home", out, **self._where(st))
+        if out["ok"]:
+            self.memory.juncture("hunt", "ghost_home", f"Home after the death: {self.ghost_end(out)}"[:300],
+                                 "attention", out)
+        else:
+            self.memory.juncture("hunt", "ghost_home", f"Ghost run home stopped at the {out['stage']}: "
+                                 f"{out.get('failure')}; {'a ghost' if self.is_dead(st) else 'alive'} at {at}"[:300],
+                                 "urgent", {**out, "at": at})
+        return out
+
+    def ghost_out(self, out: dict):
+        """The ghost out of the dungeon to --gate-dest: 'All Follow Me' and Team.follow's wait for the pets (a bonded
+        ghost follows us anyway; a live pet may not obey a dead master [INFERENCE: never seen]: on without it), then the
+        nearest moongate by route (ghost_gate_way): a death gate in view (wiki Moongates: "Seen only by dead players";
+        live 0x40049EB9, hue 2825, on Tidal Tomb level 2 at the death 2026-11-29 15:28:02), a gold gate of the dungeon
+        or a --leave-gate; none in reach, the --leave-via teleporters up first. Beside it the pets again, then onto it
+        (a ghost's step opens the menu: docs/NOTES.md "Corpse run" 2026-10-03, 2026-10-14), else a double-click on it,
+        and moongate.travel to --gate-dest. A gate with no menu or no --gate-dest on it: the next nearest. A Report
+        Murder gump up meanwhile: declined (decline_report)."""
+        dest = self.args.gate_dest
+        if self.team is not None:
+            self.team.follow()
+        self.decline_report()
+        tried = set()
+        for _ in range(GHOST_GATE_TRIES):
+            st = self.link.state()
+            way = self.ghost_gate_way(st, tried)
+            if way is None and self.args.leave_via and not self.left_level:
+                tiles = [tuple(t) for t in self.args.leave_via]
+                if (k := self.escape_teleporter(st, tiles)) is not None:
+                    log(f"ghost: no moongate in reach: up through the teleporters from {tiles[k][0]},{tiles[k][1]}")
+                    for tile in tiles[k:]:
+                        self.ghost_teleporter(tile)
+                    self.left_level = True
+                    st = self.link.state()
+                    way = self.ghost_gate_way(st, tried)
+            if way is None:
+                raise Abort(f"no moongate in reach of {tuple(self.pos(st)[:2])}"
+                            + (f" (tried {sorted(tried)})" if tried else ""))
+            gate, steps, n = way
+            tried.add(gate)
+            log(f"ghost: to the moongate at {gate}: {steps} steps, the nearest of {n}")
+            self.doing("leave", f"Dead: the ghost to the moongate at {gate[0]},{gate[1]}", gate)
+            self.mover.walk_to(lambda: gate, 1, "ghost: to the moongate", gate=gate, max_moves=max(250, 3 * steps))
+            if self.team is not None:
+                self.team.follow()                 # within FOLLOW_R: they come through with us
+            mark = len(self.link.events)
+            self.mover.walk_to(lambda: gate, 0, "ghost: onto the moongate", gate=gate, max_moves=10)
+            try:
+                try:
+                    res = moongate.travel(self.link, self.human, dest, since=mark, log=log)
+                except moongate.NoDestination:
+                    raise
+                except moongate.GateError as e:
+                    serial = moongate.gate_at(self.link.state(), gate)
+                    if serial is None:
+                        raise
+                    log(f"ghost: the moongate at {gate}: {e}; double-clicking it")
+                    mark = len(self.link.events)
+                    self.link.act(actions.dclick(serial))
+                    res = moongate.travel(self.link, self.human, dest, since=mark, log=log)
+            except moongate.GateError as e:
+                log(f"ghost: the moongate at {gate}: {e}; the next nearest")
+                continue
+            if not res["ok"]:
+                log(f"ghost: the moongate at {gate}: {res.get('error')}; the next nearest")
+                continue
+            out["gate"], out["to"] = list(gate), res["to"]
+            self.decline_report()
+            return
+        raise Abort(f"no moongate took us to {dest} ({len(tried)} tried: {sorted(tried)})")
+
+    def ghost_gate_way(self, st, tried) -> tuple | None:
+        """The nearest moongate by route not in `tried` -> (its tile, route steps, how many there were), else None:
+        the moongate items in view (moongate.GATE_GRAPHICS; a ghost is sent the death gates too), the gold gates of the
+        dungeon we stand in (escape.gold_gates) and the --leave-gate ones."""
+        here, facet = tuple(self.pos(st)[:2]), st["world"]["self"].get("map")
+        seen = [(it["x"], it["y"]) for it in (st["world"].get("items") or {}).values()
+                if it.get("graphic") in moongate.GATE_GRAPHICS and not it.get("container") and it.get("x") is not None]
+        gold, _ = escape_mod.gold_gates(here, facet)
+        gates = list(dict.fromkeys([*seen, *gold, *self.leave_gates]))
+        best = None
+        for g in gates:
+            if g in tried:
+                continue
+            path, _ = self.mover.plan(st, nav.within(g, 0), mobiles=False)
+            if path and (best is None or len(path) - 1 < best[1]):
+                best = (g, len(path) - 1)
+        return None if best is None else (*best, len(gates))
+
+    def ghost_teleporter(self, tile):
+        """A --leave-via teleporter for the ghost: beside it, then the step onto it (_onto)."""
+        label = f"ghost: to the teleporter at {tile[0]},{tile[1]}"
+        path, _ = self.mover.plan(self.link.state(), nav.within(tile, 0), mobiles=False)
+        if not path:
+            raise Abort(f"{label}: no route onto it")
+        if len(path) >= 2:
+            near = tuple(path[-2])
+            self.mover.walk_to(lambda: near, 0, label)
+        self._onto(tile, label)
+
+    def ghost_resurrect(self, out: dict):
+        """At --gate-dest: to its healer (healer.HEALERS), the walk stopped the moment his resurrection offer opens (a
+        step after it makes Accept fail), Accept, alive. No offer, or Accept refused: away (ghost_away) and back,
+        GHOST_RES_TRIES walks."""
+        spots = healer.HEALERS.get(self.args.gate_dest)
+        if not spots:
+            raise Abort(f"no healer known at {self.args.gate_dest!r} (healer.HEALERS)")
+        spot = spots[0]
+        for n in range(GHOST_RES_TRIES):
+            if n:
+                self.ghost_away(spot, out, "ghost: off the healer")
+            self.doing("leave", f"Dead: the ghost to the healer at {spot[0]},{spot[1]}", spot)
+            g = self.walk_for_offer(spot, healer.RESURRECT_GUMP_ID, "ghost: to the healer")
+            if g is None:
+                log(f"ghost: no resurrection offer by the healer's spot {spot} (walk {n + 1} of {GHOST_RES_TRIES})")
+                continue
+            mark = len(self.link.events)
+            self.press(g, labelled_button(g, "Accept") or healer.RESURRECT_ACCEPT)
+            if self.link.wait(lambda s: not self.is_dead(s), GHOST_RES_WAIT_S) is not None:
+                st = self.link.state()
+                me = st["world"]["self"]
+                out["resurrected"] = True
+                log(f"ghost: resurrected at {tuple(self.pos(st)[:3])}: hits {me.get('hits')}/{me.get('hits_max')}, "
+                    f"mana {me.get('mana')}")
+                return
+            far = any(e.get("ev") == "speech_heard" and e.get("text") == healer.TEXT_MOVED_TOO_FAR
+                      for e in self.link.events[mark:])
+            log("ghost: Accept didn't resurrect us" + (f" ('{healer.TEXT_MOVED_TOO_FAR}')" if far else "")
+                + f" (walk {n + 1} of {GHOST_RES_TRIES})")
+        raise Abort(f"no resurrection by the healer at {spot} after {GHOST_RES_TRIES} walks")
+
+    def ghost_pets(self, out: dict):
+        """Alive at the healer: the dead pets in view resurrected by his offer ("Resurrect Followers", sent as we move
+        into his range with dead pets: ghost_away and back), every pet's toggle pressed, then Accept. Pets still dead
+        after GHOST_RES_TRIES walks: on home anyway, named in the result (pets_dead)."""
+        if self.team is None:
+            return
+        dead = {p["serial"]: p["name"] for p in self.team.pets(self.link.state()) if p["dead"]}
+        out["pets_dead"] = sorted(dead.values())
+        if not dead:
+            log("ghost: no dead pet with us")
+            return
+        spot = healer.HEALERS[self.args.gate_dest][0]
+        self.team.follow()
+
+        def still_dead(s) -> list[str]:
+            return sorted(p["name"] for p in self.team.pets(s) if p["serial"] in dead and p["dead"])
+        for n in range(GHOST_RES_TRIES):
+            self.ghost_away(spot, out, "off the healer for the pets' offer")
+            self.doing("leave", f"To the healer for the pets ({', '.join(out['pets_dead'])})", spot)
+            g = self.walk_for_offer(spot, healer.PET_RES_GUMP_ID, "to the healer for the pets")
+            if g is None:
+                log(f"ghost: no offer for the pets by the healer's spot {spot} (walk {n + 1} of {GHOST_RES_TRIES})")
+                continue
+            for b in healer.pet_toggles(g):
+                if moongate.selected(g, b):
+                    continue
+                mark = len(self.link.events)
+                self.press(g, b)
+                if self.link.wait(lambda s: healer.opened_since(self.link, healer.PET_RES_GUMP_ID, mark),
+                                  GHOST_GUMP_WAIT_S) is None:
+                    break
+                g = healer.opened_since(self.link, healer.PET_RES_GUMP_ID, mark)
+            self.press(g, labelled_button(g, "Accept") or healer.PET_RES_ACCEPT)
+            if self.link.wait(lambda s: not still_dead(s), GHOST_PET_RES_WAIT_S) is not None:
+                out["pets_resurrected"] = sorted(dead.values())
+                log(f"ghost: the healer resurrected {', '.join(out['pets_resurrected'])}")
+                return
+            log(f"ghost: the pets' Accept left {', '.join(still_dead(self.link.state()))} dead "
+                f"(walk {n + 1} of {GHOST_RES_TRIES})")
+        gone = still_dead(self.link.state())
+        out["pets_resurrected"] = sorted(v for v in dead.values() if v not in gone)
+        log(f"ghost: {', '.join(gone)} still dead after {GHOST_RES_TRIES} walks: on home")
+
+    def ghost_recall(self, out: dict):
+        """Mana for the recall (escape.RECALL_MANA; a tome charge costs it too: docs/NOTES.md), 'All Follow Me', the
+        recall home with --leave-recall, then home as after a leave (home_landed: its drop-off's refusal noted)."""
+        need = escape_mod.RECALL_MANA
+        mana = self.link.state()["world"]["self"].get("mana") or 0
+        if mana < need:
+            log(f"ghost: mana {mana}: waiting for {need} to recall home")
+            self.doing("rest", f"Waiting for the mana to recall home ({mana}/{need})")
+            if self.link.wait(lambda s: (s["world"]["self"].get("mana") or 0) >= need, GHOST_MANA_WAIT_S) is None:
+                raise Abort(f"no {need} mana for the recall home after {GHOST_MANA_WAIT_S:.0f} s")
+        if self.team is not None:
+            self.team.follow()
+        res = self.recall_home(False)
+        if not res["ok"]:
+            raise Abort(f"the recall home failed ({res['failure']})")
+        out["home"] = True
+        try:
+            self.home_landed(res)
+        except Abort as e:
+            out["at_home"] = str(e)
+            log(f"ghost: home: {e}")
+
+    def walk_for_offer(self, spot, gump_id: int, label: str) -> dict | None:
+        """To within GHOST_HEALER_R of the healer's `spot`, stopped the moment gump `gump_id` opens (the healer's
+        offer as we come into his range; a step after it voids the resurrection) -> the open gump, else None."""
+        mark = len(self.link.events)
+        self.mover.walk_to(lambda: spot, GHOST_HEALER_R, label, max_moves=GHOST_TOWN_MOVES,
+                           stop=lambda s: "offered" if healer.opened_since(self.link, gump_id, mark) else None)
+        self.link.wait(lambda s: healer.opened_since(self.link, gump_id, mark), GHOST_GUMP_WAIT_S)
+        return healer.opened_since(self.link, gump_id, mark)
+
+    def ghost_away(self, spot, out: dict, label: str):
+        """GHOST_AWAY or more from the healer's `spot` (his offers come as we move into his range, not while we stand in
+        it): the gate's landing when it is that far, else as far east of him."""
+        if cheb(tuple(self.pos(self.link.state())[:2]), spot) >= GHOST_AWAY:
+            return
+        land = tuple(out["to"][:2]) if out.get("to") else None
+        away = land if land is not None and cheb(land, spot) >= GHOST_AWAY else (spot[0] + GHOST_AWAY, spot[1])
+        self.mover.walk_to(lambda: away, 1, label, max_moves=GHOST_TOWN_MOVES)
+
+    def press(self, g: dict, button: int):
+        """A reply to gump row `g` with `button`, after a reading pause."""
+        self.human.wait("menu")
+        self.link.act(actions.gump_reply(serial_of(g["serial"]), serial_of(g["gump_id"]), button,
+                                         g.get("layout") or "", g.get("lines") or []))
+
+    def decline_report(self):
+        """Every open "Report Murder" gump (a death by players) declined (user 2026-10-10: always decline)."""
+        for g in self.link.state()["world"].get("gumps") or []:
+            if g.get("open") and serial_of(g["gump_id"]) == healer.REPORT_MURDER_GUMP_ID:
+                log("ghost: the Report Murder gump: Decline")
+                self.press(g, healer.REPORT_MURDER_DECLINE)
 
     def go_home(self):
         """--go-home (the Seer, after a run left Logan somewhere): no hunting. Inside a dungeon that allows no recall,
@@ -5839,6 +6143,11 @@ def arg_parser() -> argparse.ArgumentParser:
                          "level's gold moongate, the hunt level's --leave-gate, a middle level's remaining --enter-via "
                          "teleporters, then the gate); elsewhere the recall with --leave-recall; then the drop-off. "
                          "Give it the hunt's own arguments")
+    ap.add_argument("--no-ghost-home", action="store_true",
+                    help="after a death, end the run where the ghost stands. Default (user 2026-11-29): the ghost "
+                         "out by the nearest moongate (a death gate, a gold gate, a --leave-gate) to --gate-dest, the "
+                         "healer's resurrection there and his for the dead pets, then the recall home with "
+                         "--leave-recall once the mana allows")
     return ap
 
 

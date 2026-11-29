@@ -4358,6 +4358,24 @@ landing").
 - *Rejected*: waiting longer for the mount (the walk out of such a place has no bound), and treating any unseen mount
   as resting (a mount truly lost after the recall out must still raise the juncture).
 
+## After a death, the ghost home by itself (user 2026-11-29)
+
+The user, after the Tidal Tomb level 2 death of 15:28:02: "from now on when we die on a run, the runner should extract
+our ghost from the dungeon (either via ghost gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has
+enough mana it should recall home. Oh and it should resurrect the pets at Totem too if they're dead."
+
+- *Decided*: the hunt runner's `on_error` runs `ghost_home` after a death (default on; `--no-ghost-home` off; needs
+  `--gate-dest` and `--leave-recall`). It takes the nearest moongate by route among the death gates in view, the
+  dungeon's gold gates and the leave gates, then `--gate-dest`'s healer (`healer.HEALERS`, Totem: Jacinda), the
+  healer's offer for the dead pets, the wait for 11 mana, and the tome home. The healer's gumps, their buttons, and when
+  they come are from the user's own ghost walk the same day (docs/NOTES.md "The ghost and the healer's two offers").
+  The run still ends as a death (exit 1, `death` juncture first), so the Seer still holds for the user's word.
+- *Rejected*: Logan's own vet supplies for the pets (the user asked for Totem's healer; whether the pack's contents
+  survive a death wasn't checked); waiting at the body for a player's resurrection (offered three times live, but by
+  strangers in a players' fight).
+- *Open*: a death gate's menu (assumed the gold gates' one with Totem); whether a live pet obeys a dead master's 'All
+  Follow Me' (today the pets died at the body within 14 s); the corpse and the gold on it stay in the dungeon.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

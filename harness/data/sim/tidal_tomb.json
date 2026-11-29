@@ -400,6 +400,24 @@
   }
  ],
  "gates_note": "the moongates seen (captures): golden 0x4003D7B5 at the arrival (6652, 2095), 0x4003D7B7 (6642, 2062) and 0x4003D7B6 (6685, 2064) on level 1; crimson 0x4003D7B8 (6913, 2071, -100) and 0x4003D7B9 (6897, 1992, -126) on level 2, the second 8 tiles S of the strip down to level 3. Every menu opened (0x4003D7B8 2026-10-24 11:14:05, 20:05:17, 20:20:27; 0x4003D7B6 19:41:11; 0x4003D7B9 21:04:35 and 2026-10-25 11:36:55) listed the same 'Moongate Destinations' rows, Anchor's Rest .. Corpse Creek, and 'Travel to Destination' with Totem put Logan at a different tile each time: (3867, 2900), (3870, 2891), (3846, 2876), (3848, 2867), (3882, 2893), (3859, 2890), z -40 or -19 (the Mausoleum's crimson gate landed at (3859, 2890)); the sim keeps one. The golden gates' rows are the same [INFERENCE for 0x4003D7B5 and 0x4003D7B7, never opened]. A crimson gate 0x4001AA04 (hue 2820, the crimson gates' hue; 2822 the golden ones') stands on the arrival gate's tile too, in all three captures (2026-10-24, -25, -26); the user's in-game map shows both there (2026-10-26). In the sim since 2026-10-26, first on the tile as live (it came first in the captures), its rows the golden one's [INFERENCE: never opened]; World.gates keys the menu by tile, the same rows either way. Level 3 has its own: crimson 0x4003D7BA at (7107, 2055, -30) in its middle room (capture 20261027_220057 22:26:53; the user left by it 22:34:05.46 from (7109, 2054) to Totem (3884, 2901, -40); its rows not decoded, taken as the others' [INFERENCE])",
+ "death_gates": [
+  {
+   "name": "death gate",
+   "serial": 1074044601,
+   "at": [6863, 1982, -88],
+   "graphic": 3948,
+   "hue": 2825,
+   "destinations": [
+    {"name": "Anchor's Rest"}, {"name": "Andaria"}, {"name": "Cambria"}, {"name": "Horseshoe Bay"}, {"name": "Outpost"},
+    {"name": "Prevalia"}, {"name": "Terran"}, {"name": "Totem", "at": [3867, 2900, -40]}, {"name": "Corpse Creek"}
+   ]
+  }
+ ],
+ "death_gates_note": "moongates the server sends only while we are a ghost (wiki Moongates: 'Monochrome. Seen only by dead players, scattered throughout dungeons much more than Dungeon Gates'): live 2026-11-29 (capture 20261129_120128, docs/NOTES.md 'The ghost run home') at Logan's death on level 2 the item 0x40049EB9, graphic 0x0F6C, hue 2825, at (6863, 1982, -88), 15 tiles from his body. World sends them at the death and deletes them (0x1D) at the resurrection; a ghost stepping onto one gets the 'Moongate Destinations' menu as on the gold and crimson gates. Its menu was never opened live [INFERENCE: the gold gates' rows, Totem among them, landing where theirs do]",
+ "healers": [
+  {"name": "Jacinda", "title": "the healer", "at": [3862, 2883, -35], "body": 400, "noto": 7, "range": 4, "pet_range": 12}
+ ],
+ "healers_note": "town healers (World: the resurrection offers, docs/SIM.md 'The ghost run home'): Jacinda the healer at Totem (docs/NOTES.md 1465-1469: the Totem gate lands ~27 steps from her at (3862, 2883); the sim's Totem landing (3867, 2900) is 17 steps off). Body 0x190 and notoriety 7 as the healers sent live (capture 20261129_120128 17:17:46-17:18:04: Sergio, Kenton, Dario, Koressa at Prevalia, all notoriety 7), their click label '<name> the healer' (0x1C kind 6, hue 53). `range`: the move that brings a ghost within it (Chebyshev, in sight, from a tile out of it) gets the resurrection gump (live 17:18:11.94, Logan 2-4 tiles from Sergio; RunUO BaseHealer.OnMovement: InRange 4, not from the old location, InLOS); the same move of the living with a dead bonded pet within `pet_range` of us gets the pets' one (live 17:19:02.61 after a walk 9 tiles off and back) [INFERENCE: `pet_range` 12, the pets' distance at the live offer not measured]",
  "runner": {
   "leave_gates": [[6652, 2095], [6642, 2062], [6685, 2064]],
   "gate_dest": "Totem",

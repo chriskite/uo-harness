@@ -5099,31 +5099,38 @@ MAUS2_STUCK = (5507, 691, -8)    # live 2026-10-24 00:40:32 (hunt-20261024-00084
 SIM_HOME = (4134, 1429)         # the scenario tome's first row, the default rune: home
 
 
-def main_in_sim(start, extra=(), walk_to=None, seed=7, scenario="mausoleum"):
+def main_in_sim(start, extra=(), walk_to=None, seed=7, scenario="mausoleum", level=None, at_hunt=False, setup=None,
+                job="escape"):
     """loop_hunt.main() as `ctl run hunt` starts it, with the scenario's arguments (run.runner_args: --pets --crawl
     --leave-recall --leave-gate --gate-dest --enter-recall --enter-rune --enter-via, as docs/OVERSEER.md §5's) and
     `extra`, on the simulator: Logan at `start` (x, y, z), both pets beside him, the store knowing the scenario's
     teleporters (as the live one does from the walks in). `walk_to(orig, mover, *a, **k)` stands in for
-    Mover.walk_to (a failure injected). -> (exit code, the runner's log, world, the store's `escape` junctures, its
-    `escape` job events)."""
+    Mover.walk_to (a failure injected). `level`: the scenario's level (scenario.select_level: its ways in and out),
+    `at_hunt`: run.py's --at-hunt arguments (no way in), `setup(world)`: before the run (World.doom). -> (exit code,
+    the runner's log, world, the store's `job` junctures, its `job` job events)."""
     import tempfile
     import agent_link
     import loop_hunt
     import memory
     from sim import run as simrun
+    from sim.scenario import select_level
     sc = load(scenario)
+    select_level(sc, level)
     sc["spawns"] = []
     sc["player"]["start"] = list(start)
     w = World(sc, seed=seed)
     for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
         w._teleport(p, (start[0] + d[0], start[1] + d[1], start[2]))
+    if setup is not None:
+        setup(w)
     link, clock = link_for(w)
     db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
     store = memory.Memory(db)
     for tp in sc["teleporters"]:
         store.teleporter_record(0, tp["from"][0], tp["from"][1], 0, *tp["to"])
     store.close()
-    argv = simrun.runner_args(sc, ["--no-songs", *extra], 10) + ["--memory", db, "--seed", "1", "--human", "off"]
+    argv = simrun.runner_args(sc, ["--no-songs", *extra], 10, at_hunt) + ["--memory", db, "--seed", "1", "--human",
+                                                                          "off"]
     saved = loop_hunt.Link, sys.argv, agent_link.Mover.walk_to
     orig = saved[2]
     loop_hunt.Link = lambda *a, **k: link
@@ -5142,10 +5149,10 @@ def main_in_sim(start, extra=(), walk_to=None, seed=7, scenario="mausoleum"):
         loop_hunt.Link, sys.argv, agent_link.Mover.walk_to = saved
         simclock.uninstall(patched)
     store = memory.Memory(db)
-    js = [j for j in store.junctures(limit=1000) if j["kind"] == "escape"]
+    js = [j for j in store.junctures(limit=1000) if j["kind"] == job]
     evs = store.job_events("hunt")
     store.close()
-    return code, buf.getvalue(), w, js, [e for e in evs if e["kind"] == "escape"]
+    return code, buf.getvalue(), w, js, [e for e in evs if e["kind"] == job]
 
 
 def no_route_once(label):
@@ -5218,6 +5225,217 @@ def test_go_home_tidal_level3():
           + " | ".join(ln for ln in out.splitlines() if "go-home" in ln or "escape" in ln or "ABORTED" in ln)[-500:])
     check("...both pets came home with him", all(sim_cheb(p.pos, w.player.pos) <= 3 for p in w.pets()),
           str([(p.name, p.pos) for p in w.pets()]))
+
+
+TT2_DEATH = (6855, 1992, -56)   # Tidal Tomb level 2: 15 route steps from the death gate (live Logan died 15 tiles from
+TT2_DEATH_GATE = (6863, 1982)   # it, 2026-11-29), 49 from the nearest crimson gate (6897, 1992)
+TOTEM_HEALER = (3862, 2883)     # Jacinda the healer (the scenario's `healers`)
+
+
+def _route(w, goal, r=0):
+    """The directions of a shortest walk of our player to within `r` of `goal` on the sim's map (BFS)."""
+    start = w.player.pos
+    prev, q = {start[:2]: None}, collections.deque([start])
+    while q:
+        t = q.popleft()
+        if sim_cheb(t, goal) <= r:
+            out = []
+            while prev[t[:2]] is not None:
+                d, t = prev[t[:2]]
+                out.append(d)
+            return out[::-1]
+        for d in range(8):
+            u = w.walk.can_walk(t[0], t[1], t[2], d)
+            if u and u[:2] not in prev:
+                prev[u[:2]] = (d, t)
+                q.append(tuple(u))
+    return None
+
+
+def test_ghost_sim_tidal():
+    print("== the ghost run home's server side (docs/SIM.md 'The ghost run home'): the death gate only for the ghost, its "
+          "walk and menu, the healer's two offers, the mana for the recall ==")
+    import escape
+    import healer
+    import moongate
+    from sim import world as sw
+    sc = load("tidal_tomb")
+    sc["spawns"] = []
+    sc["player"]["start"] = list(TT2_DEATH)
+    w = World(sc, seed=1)
+    for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
+        w._teleport(p, (TT2_DEATH[0] + d[0], TT2_DEATH[1] + d[1], TT2_DEATH[2]))
+    link, clock = link_for(w)
+    gate_key = f"0x{next(iter(w.death_gates)):08X}"
+
+    def walk(goal, r=0, stop=None):
+        for d in _route(w, goal, r) or []:
+            if w.player.d != d:
+                link.send(actions.walk(d, run=True))
+            link.send(actions.walk(d, run=True))
+            clock.advance(0.2)
+            if stop is not None and stop():
+                return True
+        return False
+
+    def gumps(gid):
+        return [g for g in link.state()["world"].get("gumps") or [] if g.get("open") and int(str(g["gump_id"]), 0) == gid]
+
+    def reply(g, button):
+        link.send(actions.gump_reply(int(str(g["serial"]), 0), int(str(g["gump_id"]), 0), button, g.get("layout") or "",
+                                     g.get("lines") or []))
+        clock.advance(0.1)
+
+    def heard(since):
+        return [e.get("text") for e in link.events[since:] if e.get("ev") == "speech_heard"]
+
+    alive_view = gate_key in link.state()["world"]["items"]
+    w.doom(t=w.t + 0.3, pets=True)
+    clock.advance(0.5)
+    st = link.state()
+    it = st["world"]["items"].get(gate_key) or {}
+    check("the death gate: not sent to the living; at the death, graphic 0x0F6C hue 2825, the body a ghost's, mana 0",
+          not alive_view and it.get("graphic") == 0x0F6C and it.get("hue") == 2825 and st["world"]["self"].get("dead")
+          and st["world"]["self"].get("mana") == 0 and all(p.ghost for p in w.pets()),
+          f"alive view {alive_view} item {it} self {st['world']['self'].get('dead'), st['world']['self'].get('mana')}")
+    walk(TT2_DEATH_GATE)
+    clock.advance(3.0)
+    menu = gumps(sw.GATE_GUMP)
+    check("the ghost walks onto it (15 steps), its 'Moongate Destinations' menu with Totem; the ghost pets beside",
+          w.player.pos[:2] == TT2_DEATH_GATE and bool(menu) and "Totem" in (menu[-1].get("lines") or [])
+          and all(sim_cheb(p.pos, w.player.pos) <= 3 for p in w.pets()),
+          f"at {w.player.pos} menu {bool(menu)} pets {[(p.name, p.pos) for p in w.pets()]}")
+    from room import labelled_button
+    reply(menu[-1], labelled_button(menu[-1], "Totem"))
+    reply(gumps(sw.GATE_GUMP)[-1], 2)
+    clock.advance(0.5)
+    check("...through it to Totem, still a ghost, the ghost pets with it",
+          sim_cheb(w.player.pos, TOTEM_HEALER) < 20 and w.player.ghost and all(p.ghost and sim_cheb(p.pos, w.player.pos)
+                                                                              <= 3 for p in w.pets()),
+          f"at {w.player.pos} pets {[(p.name, p.ghost, p.pos) for p in w.pets()]}")
+    labels = link.state()["world"].get("labels") or {}
+    hm = w.healers[0]
+    check("Jacinda the healer at Totem: body 0x190, notoriety 7, her label",
+          labels.get(f"0x{hm.serial:08X}") == "Jacinda the healer" and hm.body == 0x190 and hm.noto == 7, str(labels))
+    walk(TOTEM_HEALER, 1, lambda: bool(gumps(sw.RES_GUMP)))
+    offer = gumps(sw.RES_GUMP)
+    at = w.player.pos
+    check("the resurrection gump on the step into her range (4)", bool(offer) and sim_cheb(at, TOTEM_HEALER) == 4
+          and offer[-1].get("lines") == sw.RES_LINES, f"at {at} gump {bool(offer)}")
+    walk(TOTEM_HEALER, 3)
+    n = len(link.events)
+    reply(offer[-1], healer.RESURRECT_ACCEPT)
+    check("...a step, then Accept: 'moved too far', still a ghost", w.player.ghost
+          and heard(n) == [healer.TEXT_MOVED_TOO_FAR], str(heard(n)))
+    walk(TOTEM_HEALER, 3)
+    check("...no new offer while it stays in range", not gumps(sw.RES_GUMP))
+    walk((TOTEM_HEALER[0] + 4, TOTEM_HEALER[1] + 10))
+    walk(TOTEM_HEALER, 1, lambda: bool(gumps(sw.RES_GUMP)))
+    reply(gumps(sw.RES_GUMP)[-1], 2)
+    check("...back into range: offered again; Decline: nothing", w.player.ghost)
+    walk((TOTEM_HEALER[0] + 4, TOTEM_HEALER[1] + 10))
+    walk(TOTEM_HEALER, 1, lambda: bool(gumps(sw.RES_GUMP)))
+    reply(gumps(sw.RES_GUMP)[-1], healer.RESURRECT_ACCEPT)
+    me = link.state()["world"]["self"]
+    check("...Accept where it opened: alive, body 0x190, full hits, mana 10, the pets still ghosts",
+          not w.player.ghost and not me.get("dead") and me.get("body") == 0x190 and me.get("hits") == me.get("hits_max")
+          and me.get("mana") == 10 and all(p.ghost for p in w.pets()),
+          f"{me.get('body'), me.get('hits'), me.get('mana')} pets {[p.ghost for p in w.pets()]}")
+    n = len(link.events)
+    walk(TOTEM_HEALER, 1)
+    check("no pets' offer standing beside her after the resurrection",
+          not any(e.get("ev") == "gump_open" for e in link.events[n:]))
+    walk((TOTEM_HEALER[0] + 4, TOTEM_HEALER[1] + 10))
+    walk(TOTEM_HEALER, 1, lambda: bool(gumps(sw.PET_RES_GUMP)))
+    pg = gumps(sw.PET_RES_GUMP)
+    check("alive with dead pets, back into her range: 'Resurrect Followers', a toggle per dead pet (10, 11)",
+          bool(pg) and pg[-1].get("lines") == sw.PET_RES_LINES and healer.pet_toggles(pg[-1]) == [10, 11],
+          str(pg[-1].get("layout") if pg else None))
+    reply(pg[-1], healer.PET_RES_ACCEPT)
+    check("...Accept with none selected: nothing", all(p.ghost for p in w.pets()))
+    walk((TOTEM_HEALER[0] + 4, TOTEM_HEALER[1] + 10))
+    walk(TOTEM_HEALER, 1, lambda: bool(gumps(sw.PET_RES_GUMP)))
+    reply(gumps(sw.PET_RES_GUMP)[-1], 10)
+    g = gumps(sw.PET_RES_GUMP)[-1]
+    sel = (moongate.selected(g, 10), moongate.selected(g, 11))
+    reply(g, 11)
+    g = gumps(sw.PET_RES_GUMP)[-1]
+    check("...each toggle re-sends it with that toggle selected (9724 9721)",
+          sel == (True, False) and moongate.selected(g, 10) and moongate.selected(g, 11), str(sel))
+    n = len(link.events)
+    reply(g, healer.PET_RES_ACCEPT)
+    mobs = link.state()["world"]["mobiles"]
+    check("...Accept: 'I shall tend to thy creatures.', both pets alive at 10 %",
+          sw.TEXT_PETS_TENDED in heard(n) and all(not p.ghost and p.pct() == 10 for p in w.pets())
+          and all(not mobs[f"0x{p.serial:08X}"].get("dead") and mobs[f"0x{p.serial:08X}"].get("hits") == 10
+                  for p in w.pets()), f"{heard(n)} {[(p.name, p.ghost, p.pct()) for p in w.pets()]}")
+    tome = w.sc["recall"]["tome"]
+
+    def recall_home():
+        link.send(actions.dclick(tome))
+        clock.advance(0.3)
+        g = [g for g in link.state()["world"]["gumps"] if g.get("open")
+             and int(str(g["gump_id"]), 0) == escape.RUNETOME_GUMP][-1]
+        n = len(link.events)
+        reply(g, 100)
+        clock.advance(2.4)
+        return [e.get("cliloc") for e in link.events[n:] if e.get("ev") == "cliloc"]
+    w.player.mana, w.mana_next = sw.RECALL_MANA - 1, None
+    refused = recall_home()
+    check("a tome recall below 11 mana: 'Insufficient mana for this spell.' (502625), no recall",
+          refused == [sw.NO_MANA_CLILOC] and sim_cheb(w.player.pos, TOTEM_HEALER) <= 4, f"{refused} at {w.player.pos}")
+    clock.advance(sw.MANA_REGEN_S)
+    mana = w.player.mana
+    recall_home()
+    check("...~0.4 mana a second back; at 11 the recall lands home and spends it", mana >= sw.RECALL_MANA
+          and sim_cheb(w.player.pos, SIM_HOME) <= 5 and w.player.mana < mana, f"mana {mana} -> {w.player.mana} at "
+                                                                               f"{w.player.pos}")
+    w2 = World(sc, seed=1)
+    link2, clock2 = link_for(w2)
+    w2.doom(t=w2.t + 0.2)
+    clock2.advance(0.5)
+    seen = gate_key in link2.state()["world"]["items"]
+    w2._resurrect(None)
+    clock2.advance(0.1)
+    check("the death gate in view goes (0x1D) at the resurrection", seen
+          and gate_key not in link2.state()["world"]["items"])
+
+
+def test_ghost_home_tidal():
+    print("== Tidal Tomb level 2, dead with both pets: the ghost out by the nearest moongate (the death gate) to Totem, "
+          "resurrected by Jacinda, the pets too, the recall home once mana allows ==")
+    # user 2026-11-29: "when we die on a run, the runner should extract our ghost from the dungeon (either via ghost
+    # gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has enough mana it should recall home. Oh
+    # and it should resurrect the pets at Totem too if they're dead."
+    code, out, w, js, evs = main_in_sim(TT2_DEATH, scenario="tidal_tomb", level="2", at_hunt=True, job="ghost_home",
+                                        setup=lambda w: w.doom(t=3.0, pets=True))
+    ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+    tail = " | ".join(ghost)[-900:] or "\n".join(out.splitlines()[-15:])
+    deaths = w.metrics.get("death_causes") or []
+    check("dead on level 2 near the chosen spot (the runner's first 3 s of crawl), its 'ghost: ...' lines",
+          w.metrics["deaths"] == 1 and bool(deaths) and sim_cheb(deaths[0]["at"], TT2_DEATH) <= 10 and bool(ghost),
+          f"deaths {w.metrics['deaths']} at {[d['at'] for d in deaths]}: {tail}")
+    gl = w.metrics.get("gate_log") or []
+    check("...the ghost through the nearest moongate, the death gate, to Totem, the ghost pets with it",
+          bool(gl) and gl[0]["ghost"] and gl[0]["death_gate"] and gl[0]["dest"] == "Totem"
+          and gl[0]["pets"] == {p.name: "dead" for p in w.pets()}, str(gl))
+    res = w.metrics.get("resurrections") or []
+    check("...resurrected once, by Jacinda at Totem", len(res) == 1 and res[0]["healer"] == "Jacinda"
+          and sim_cheb(res[0]["at"], TOTEM_HEALER) <= 4, str(res))
+    check("...both pets resurrected by her", sorted((w.metrics.get("healer_pet_res") or {})) == sorted(
+        p.name for p in w.pets()) and all(not p.ghost for p in w.pets()), str(w.metrics.get("healer_pet_res")))
+    casts = w.metrics.get("recall_casts") or []
+    home = [c for c in casts if c["dest"] == "Home"]
+    check("...the recall home cast only at mana >= 11, after the resurrection, never refused for mana",
+          bool(home) and bool(res) and all(c["mana"] >= 11 and c["t"] > res[0]["t"] for c in home)
+          and not w.metrics.get("recall_no_mana"), f"casts {casts} refused {w.metrics.get('recall_no_mana')}")
+    end = next((ln for ln in out.splitlines() if "ABORTED: died" in ln), "")
+    check("...the run ends at home, alive, both pets alive beside him; a `ghost_home` job event, the ending says so",
+          not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5
+          and all(not p.ghost and sim_cheb(p.pos, w.player.pos) <= 3 for p in w.pets()) and bool(evs)
+          and "resurrected at Totem" in end and end.endswith("home)"),
+          f"exit {code} at {w.player.pos} pets {[(p.name, p.ghost, p.pos) for p in w.pets()]} events {len(evs)}: "
+          f"{end}: {tail}")
 
 
 def test_tidal_gate_no_dest():
@@ -10114,7 +10332,7 @@ def main():
               test_wait_pets_attacked, test_tele_dash, test_tele_dash_blocked, test_tele_occupied,
               test_walk_in_red_first_level,
               test_walk_in_red_second_level, test_escape_after_walk_in_error, test_go_home, test_go_home_tidal_level3,
-              test_tidal_gate_no_dest,
+              test_tidal_gate_no_dest, test_ghost_sim_tidal, test_ghost_home_tidal,
               test_no_escape_on_death_or_stop, test_soul_jar, test_soul_jar_guards, test_soul_jar_defer,
               test_transfixed_walk, test_walk_failed_carries_on, test_career_junctures, test_armor,
               test_tamer_scan_rows, test_pet_aggro_setting, test_party_validation, test_pet_builds, test_anchors_pinned,

@@ -3178,6 +3178,51 @@ Live 00:07-00:17 an idle soulcatcher on the stairs south of level 2's arrival no
 
   The cap changes nothing measurable: in the batches no hold reaches 120 s (the Mausoleum's runs are identical).
 
+### The ghost run home (2026-11-29)
+
+User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there
+resurrect it and the dead pets, waits for the mana and recalls home (docs/HUNT_LOOP.md). The simulator answers it as the
+live server did in capture `20261129_120128` (the user's ghost walk to Sergio at Prevalia, 17:17-17:19).
+
+- **Death:** body 0x192, hits 0, mana 0. The scenario's `death_gates` (Tidal Tomb level 2's 0x40049EB9 at (6863, 1982,
+  -88), graphic 0x0F6C, hue 2825) are sent then, only to a ghost, and deleted (0x1D) at the resurrection.
+- **The ghost** walks through every mobile, no monster takes it as a target, and stepping onto a gate (a death gate
+  too) opens its "Moongate Destinations" menu. Its "All Follow Me" reaches its ghost pets, which follow it anyway; live
+  pets don't take a ghost's command (`world.LIVE_PETS_OBEY_GHOST`). Ghost pets within 3 come along through a gate or a
+  recall, as live ones do.
+- **Healers** (scenario `healers`): Jacinda the healer at Totem (3862, 2883), body 0x190, notoriety 7, labelled "Jacinda
+  the healer". The sim's Totem landing is 17 steps from her. The move that brings us within 4 of her, in her sight,
+  from a tile outside that range:
+  - as a ghost: the resurrection gump 0xB04C9A31 (Accept 1, Decline 2) with the effect 14186 on us. Accept on the tile
+    it opened on brings us back alive at full hits and mana 10. From farther than `RES_MOVE_R` (0) we get "You have moved
+    too far from your original location to be resurrected." and nothing else.
+  - alive with a dead bonded pet within 12 of us: "Resurrect Followers" 0x4C1DAFEB, one toggle per dead pet (10, 11,
+    ...), Guide 1, Accept 2, Decline 3. A toggle press sends the gump again with that toggle drawn `9724 9721`. Accept
+    with toggles selected: "I shall tend to thy creatures." and those pets alive at 10 %. With none selected: nothing.
+- **Mana:** a point every 2.46 s while alive (live after the resurrection 10 -> 38 in 69 s). A tome charge recall needs
+  11 (`escape.RECALL_MANA`) and spends it at the arrival (docs/NOTES.md: 74 -> 63). Below that we get cliloc 502625
+  "Insufficient mana for this spell." and no power words.
+- **Tests:** `World.doom(t, tile, r, pets)` kills us (and the pets) at a chosen moment or place.
+  - `test_ghost_sim_tidal`: the server side packet by packet.
+  - `test_ghost_home_tidal`: the runner on level 2 (`--at-hunt`), dead 3 s in.
+  - The ghost leaves by the death gate (the nearest, 15 steps; the crimson gate is 49). It is resurrected by Jacinda,
+    then the pets. The recall home is cast at mana 12, and the run ends at home with both pets.
+
+**[INFERENCE]:**
+
+- The death gate's menu, never opened live: the gold gates' rows, Totem landing where theirs do.
+- The resurrection gump's layout (the live packet was cut at 64 bytes); the pets' gump's texts and background (its
+  buttons are live).
+- The 12-tile reach for dead pets, and a toggle's second press unselecting it.
+- Mana regeneration before a death at the post-resurrection rate. The recall is all the sim spends mana on.
+- A ghost passing through mobiles (ServUO's `CanMoveOver`).
+- `RES_MOVE_R` 0 follows docs/NOTES.md 1468 ("any step after it opens makes Accept fail"). It is stricter than live:
+  at 17:18:11.94 the gump opened with Logan at (1688, 1554), he ran 2 steps west (confirms 17:18:12.14 and .24), and
+  Accept from (1686, 1554) at 13.58 worked. The failure distance behind NOTES 1468 wasn't recorded. The strict rule proves
+  the runner stops on the gump.
+- Only Tidal Tomb's scenario has `death_gates` and `healers`. In the other scenarios a ghost leaves by their gold or
+  crimson gates, and no healer waits at Totem.
+
 ## The Ossuary (2026-10-28)
 
 User 2026-10-28: "I've done a couple of runs of the Ossuary dungeon today, add it to the combat simulator". The third

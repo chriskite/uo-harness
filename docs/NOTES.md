@@ -10862,6 +10862,36 @@ level 2 run died on visit 1, 31 kills, 38,711 gp carried. Capture 20261129_12012
 - Logan a ghost at (6848, 1980), both pets alive beside the body (wisp 91, NightmareB 45); the Report Murder gump
   declined. Held for the user.
 
+## The ghost and the healer's two offers (the user's ghost walk, 2026-11-29 15:28-17:19, capture 20261129_120128)
+
+After the 15:28:02 death above, replayed through `WorldRuntime`:
+- **The pets died 6 and 14 s after Logan** (0xBF sub 0x19 dead: NightmareB 15:28:08, the volt wisp 15:28:16) by his
+  body, and from then followed his ghost as bonded ghosts do.
+- **A death gate came into view at the death:** a moongate item 0x40049EB9, graphic 0x0F6C, hue 2825, at (6863, 1982,
+  -88), 15 tiles off, sent at 15:28:02.60, 0.01 s after the ghost body. The wiki (Moongates): "Death. Monochrome.
+  Seen only by dead players, these gates are scattered throughout dungeons much more than Dungeon Gates". Its menu was
+  never opened. The hue-2820 gate on level 1's arrival tile (0x4001AA04) was seen alive, so it is no death gate.
+- **Other players offered resurrection in the dungeon:** gump 0xB04C9A31 at 15:41:06, 15:41:17 and 15:41:22 while
+  vanillaSprinkles said "An Corp" beside the body (a players' fight with Jararaca's group there). None was answered;
+  the server closed them at the 15:57:10 move.
+- **The server moved the ghost every 30 min** ("Your spirit grows weak and you seek resurrection.") as for
+  Hackworth: 15:57:10 to (1778, 1487), 16:27:16 (1587, 1501), 16:57:22 (1672, 1602) near Prevalia; the ghost pets
+  came along each time.
+- **The resurrection:** the user walked from 17:17:32; at 17:18:11.94 the "Resurrection" gump (0xB04C9A31, lines
+  "Resurrection", "Do you wish to resurrect at this time?", "Accept", "Decline"; Accept button 1) came with effect
+  14186 on him at (1688, 1554), Sergio the healer at (1684, 1554). He ran 2 steps west after it (17:18:12.14, .24) and
+  Accept at 17:18:13.58 from (1686, 1554) still worked (NOTES 1468's "moved too far" distance stays unrecorded): alive
+  0.04 s later at (1686, 1554, 45): hits 100/100, **mana 10**, "Your mount returns.". The ghost pets stayed ghosts.
+- **The pets' resurrection:** no offer while he stood beside Sergio. He walked 9 tiles east to (1695, 1554) and back;
+  at (1689, 1554) 17:19:02.61 the gump 0x4C1DAFEB "Resurrect Followers" ("An offer has been made to", "resurrect these
+  followers", "Guide", "Accept", "Decline") came, effect 14186 again. Its buttons: toggles 10 and 11 (one per dead
+  pet, art 9721/9724), Guide 1, Accept 2, Decline 3. He pressed 11, then 10 (each re-sent the gump with that toggle's
+  art 9724/9721), then Accept: Sergio "I shall tend to thy creatures.", both pets alive (0xBF dead 0) at 10 % hits
+  0.04 s later. No gold was asked (none was carried).
+- **Mana:** 10 at the resurrection, 18 at +28 s, 27 at +47 s, 38 at +69 s (~0.4 a second). The user recalled home
+  with the tome at 38 ("Kal Ort Por", "You generate mana for your spell.", home 17:19:24).
+- The runner does this itself now (docs/HUNT_LOOP.md "After a death: the ghost home"), to Totem's healer Jacinda.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
