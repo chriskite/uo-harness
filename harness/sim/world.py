@@ -208,6 +208,27 @@ ROPE_LAND_S = 0.8         # the rope's target answered -> on the landing tile (l
 # Logan's death 5 s later (docs/NOTES.md "Walled in the east wing"); its life [INFERENCE: RunUO's WallOfStoneSpell, 10 s]
 WALL_OF_STONE_GRAPHIC = 0x4D1B
 WALL_OF_STONE_S = 10.0
+# An energy field across a corridor: live 2026-11-30 16:49:59.15 five 0x3956 items at (6932, 2056-2060) on Tidal Tomb
+# level 2, the way to the crimson gate (6913, 2071), with TAZZY on Logan 23 tiles east of it (no words seen for it: its
+# caster unseen [INFERENCE]); the same serials still there out of view and back at 16:50:15-16.55 (17.4 s+); its life
+# [INFERENCE: RunUO's EnergyFieldSpell, (15 + Magery.Fixed / 5) / 7 s, ~30 s at GM Magery] (sim/fight1649.py)
+ENERGY_FIELD_GRAPHIC = 0x3956
+ENERGY_FIELD_S = 30.0
+# Our pets' damage on a player (a red, or a gray who attacked us, on 'All Kill': the blocked flight): wiki Animal
+# Taming "Follower PvP Damage Caps": melee at most 10 a control slot over 3 s to one player; ranged and spells at most 7
+# a slot over 3 s, and only within 8 tiles
+PET_PVP_MELEE = 10.0
+PET_PVP_RANGED = 7.0
+PET_PVP_WINDOW_S = 3.0
+PET_PVP_RANGE = 8
+# Heat of Battle (patch 2020-09-28, knowledge 8074-8075; wiki Heat of Battle): a hostile act of ours on a red, gray or
+# orange player starts a 30 s timer (a criminal one 2 min, at most 5 min) in which every moongate, recall and inn room
+# is refused, RunUO's "Wouldst thou flee during the heat of battle??" (HOB_CLILOC). Ours: 'All Kill' answered with such a
+# player, and each hit of our pets on him (HOB_BY_PETS) [INFERENCE: whether a follower's hit is its owner's act is
+# unrecorded; counted, the longer lock]
+HOB_S = 30.0
+HOB_BY_PETS = True
+HOB_CLILOC = 1005564
 OTHERS = ("other", "otherpet")   # Mob kinds of other players and their pets (never ours: not in `team()`)
 FLAG_PLAYER = 0x20               # live: every other player's 0x20/0x77 carries it (threats.FLAG_PLAYER_HINT)
 ATTACKED_TEXT = " is attacking you!"   # the server's line over us when a player makes us its target (loop_hunt.ATTACKED_BY)
@@ -425,6 +446,8 @@ class World:
         self.potion_ready = 0.0
         self.vet_end = None                   # the running vet channel's finish time
         self.heals_due = []                   # (time, Mob, amount, source): Overheal's ticks, a devour's later ticks
+        self.hob_until = 0.0                  # Heat of Battle on us until (HOB_S): no moongate, no recall
+        self.pet_pvp = {}                     # (pet serial, player serial) -> [(time, damage)]: PET_PVP_* windows
         self.medic_until = {}                 # serial -> the end of the codex's Combat Medic / Immunize window
         self.last_step_t = 0.0
         self.steps_taken = 0                  # our confirmed steps: a stamina point every STEP_STAM_EVERY of them
@@ -798,11 +821,26 @@ class World:
             self._step_toward(m, owner.pos, 1)
 
     # ------------------------------------------------------------ red players (sim/reds.py; module docstring)
-    def add_red(self, x, y, z=None, name="Ticket Tongje", spec=None, route=(), kit="mage") -> Mob:
+    def add_red(self, x, y, z=None, name="Ticket Tongje", spec=None, route=(), kit="mage", noto=6) -> Mob:
         """A red player at (x, y) (z: the surface nearest ours) that attacks us on sight and knows where we are, with
         the scenario's `reds.kits[kit]` numbers (`spec` over them); `route`: (x, y, seconds) tiles it walks first, each
-        that long after the last (a live red's own path), before it comes at us."""
-        return self.reds.add(x, y, z, name=name, kit=kit, spec=spec, route=route, attacker=True)
+        that long after the last (a live red's own path), before it comes at us. `noto` 1: a blue who turns gray (4)
+        with his attack line (live TAZZY, 2026-11-30 16:49:55.58)."""
+        return self.reds.add(x, y, z, name=name, kit=kit, spec=spec, route=route, attacker=True, noto=noto)
+
+    def _pet_pvp_cap(self, pet: Mob, victim: Mob, amount: float, kind: str) -> float:
+        """`amount` of pet `pet`'s `kind` on the player `victim` within Outlands' follower PvP caps (PET_PVP_*): what
+        the window's room left takes; a ranged one or a spell beyond PET_PVP_RANGE none."""
+        melee = kind == "melee"
+        if not melee and cheb(pet.pos, victim.pos) > PET_PVP_RANGE:
+            return 0.0
+        cap = (PET_PVP_MELEE if melee else PET_PVP_RANGED) * pet.spec.get("slots", 1)
+        win = [e for e in self.pet_pvp.get((pet.serial, victim.serial), []) if self.t - e[0] < PET_PVP_WINDOW_S]
+        amount = min(amount, cap - sum(n for _, n in win))
+        if amount > 0:
+            win.append((self.t, amount))
+        self.pet_pvp[(pet.serial, victim.serial)] = win
+        return amount
 
     def add_wall(self, tiles, life_s: float = WALL_OF_STONE_S, graphic: int = WALL_OF_STONE_GRAPHIC):
         """A Wall of Stone on `tiles` for `life_s` (a red's In Sanct Ylem; the live-death replay sim/fight2343.py):
@@ -1069,6 +1107,12 @@ class World:
             amount *= 1 + self.song("provoke")
         if victim.kind == "monster" and by is not None and by.kind != "monster" and victim.spec.get("size_per_player"):
             self._size_up(victim, by)
+        if victim.kind == "red" and by is not None and by.kind == "pet":
+            amount = self._pet_pvp_cap(by, victim, amount, kind)
+            if amount <= 0:
+                return
+            if HOB_BY_PETS:
+                self.hob_until = max(self.hob_until, self.t + HOB_S)
         n = max(1, int(round(amount)))
         victim.hits -= n
         self._ev("hurt", v=victim.serial, by=by.serial if by is not None else None, n=n, kind=kind, h=int(victim.hits))
@@ -1119,7 +1163,14 @@ class World:
         if victim.kind == "red" and victim.rs.get("cast") is not None:
             victim.rs["cast"] = None                 # a hit disturbs its cast (RunUO Spell.OnCasterHurt)
             victim.rs["cast_ready"] = self.t + 0.5
-        if victim.kind in OTHERS + ("red",):
+        if victim.kind == "red" and any(p.serial in victim.damage_by for p in self.pets()):
+            # under our pets ('All Kill' in a blocked flight): his potion and Greater Heal, a flight when low, and dead
+            # at 0 (sim/reds.py; live one red of ~50 appearances died); a monster's hits alone as before
+            if victim.hits <= 0:
+                self.reds.died(victim, by)
+            else:
+                self.reds.hurt(victim)
+        elif victim.kind in OTHERS + ("red",):
             if victim.hits < victim.hits_max * 0.25:
                 victim.hits = victim.hits_max    # they heal themselves and never die here [INFERENCE]
         elif victim.hits <= 0:
@@ -1411,7 +1462,9 @@ class World:
                 self._remove_corpse(s)
             elif it.get("kind") in ("fire", "bubble", "wall", "mud") and t >= it["until"]:
                 del self.items[s]
-                if s in self.viewing_items:
+                if s in self.viewing_items or it["kind"] == "wall":
+                    # a wall out of our view stays in the client model to its 24-tile prune (the simulator sends no
+                    # 0xC8; live the client dropped the field at 19 tiles): gone with it, not kept stale
                     self.viewing_items.discard(s)
                     self.send(P.delete(s))
                 if it["kind"] == "bubble":
@@ -3610,7 +3663,12 @@ class World:
         tgt = self.mobs.get(serial)
         if tgt is not None and tgt.kind == "pet":
             self.metrics["violations"].append({"t": round(self.t, 1), "what": f"{pend['kind']} at our pet"})
-        if tgt is None or not tgt.alive or tgt.kind != "monster":
+        if tgt is not None and pend["kind"] == "kill" and tgt.kind in OTHERS + ("red",) and tgt.alive \
+                and not (tgt.kind == "red" and tgt.noto in (4, 6)):
+            self.metrics["violations"].append({"t": round(self.t, 1), "what": "'All Kill' at an innocent player"})
+            return
+        if tgt is None or not tgt.alive or tgt.kind not in ("monster", "red") \
+                or (tgt.kind == "red" and pend["kind"] != "kill"):
             return
         pl = self.player
         # 'All Kill' reaches the view (VIEW), the bard skills the bard range: live 2026-10-12 to 11-01 (every capture,
@@ -3631,7 +3689,13 @@ class World:
             for m in self.pets():
                 if m.alive and not m.ghost:
                     m.mode, m.kill, m.target = "kill", serial, serial
-            self._act(tgt, self.sc["bard"]["act_threat"])
+            if tgt.kind == "red":
+                # a red (or a gray who attacked us) under our pets (the blocked flight, HuntLoop.pets_on_attacker): their
+                # damage on him capped as Outlands caps a follower's on players (hurt, PET_PVP_*)
+                self.count("kill_on_reds")
+                self.hob_until = max(self.hob_until, self.t + HOB_S)
+            else:
+                self._act(tgt, self.sc["bard"]["act_threat"])
             return
         if kind == "provoke" and "first" not in pend:
             self._sys(tamer.TEXT_INCITE_SECOND)
@@ -4093,6 +4157,10 @@ class World:
         self.metrics.setdefault("recall_casts", []).append({"t": round(self.t, 1), "mana": pl.mana,
                                                             "dest": rows[row].get("name"), "at": list(pl.pos)})
         self._overhead(self.player, "Kal Ort Por", kind=10)
+        if self.hob_until > self.t:
+            self.send(P.cliloc(HOB_CLILOC))       # RunUO RecallSpell.CheckCast: SpellHelper.CheckCombat
+            self.count("hob_refused")
+            return
         if not self.recall_allowed(self.player.pos):
             # live 2026-10-17 18:28:35 and 2026-11-04 21:36:28.11 (a tome charge recall in the Mausoleum, 0.05 s after
             # the button): a System line, no cliloc
@@ -4238,7 +4306,12 @@ class World:
         return "".join(parts), ["Moongate Destinations", "Travel to Destination"] + [r["name"] for r in rows]
 
     def _gate_menu(self, gate, picked=None):
-        """The menu; it opens with our last destination selected (live, both captures)."""
+        """The menu; it opens with our last destination selected (live, both captures). In the heat of battle
+        (hob_until) none: HOB_CLILOC (RunUO Moongate.CheckTravel)."""
+        if picked is None and self.hob_until > self.t and not self.player.ghost:
+            self.send(P.cliloc(HOB_CLILOC))
+            self.count("hob_refused")
+            return
         if picked is None:
             picked = next((i for i, r in enumerate(gate["destinations"]) if r["name"] == self.gate_last), None)
         self.gate_n += 1

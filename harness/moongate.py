@@ -33,6 +33,7 @@ ARRIVAL_WAIT_S = 5.0                 # Travel -> the position jump (live 0.75 s)
 JUMP_TILES = 10
 SELECTED_ART = 9724                  # a radio button's normal art when selected (live, both captures)
 GATE_GRAPHICS = (0x0F6C, 0x0DDA)     # moongate art (the Mausoleum's red and gold gates: 0x0F6C)
+HOB_CLILOC = 1005564                 # "Wouldst thou flee during the heat of battle??" (escape.py's; RunUO Moongate)
 
 
 def gate_at(st: dict, tile) -> int | None:
@@ -51,6 +52,11 @@ class GateError(Exception):
 class NoDestination(GateError):
     """The menu has no row for the destination asked (closed again: button 0). The hunt runner's leave then takes its
     next --leave-gate (loop_hunt.HuntLoop.leave_by_gate)."""
+
+
+class HeatOfBattle(GateError):
+    """No menu: the gate refused us in the heat of battle (HOB_CLILOC; our own hostile act on a player within 30 s,
+    patch 2020-09-28). The hunt runner's flight kites till it's over and tries again (loop_hunt leave_by_one_gate)."""
 
 
 def selected(g: dict, button: int) -> bool:
@@ -78,15 +84,23 @@ def _press(link, human, g: dict, button: int, urgent: bool = False):
                                 g.get("lines") or []))
 
 
+def _refused(link, since: int) -> bool:
+    """The gate's heat-of-battle refusal since event `since`."""
+    return any(e.get("ev") == "cliloc" and e.get("cliloc") == HOB_CLILOC for e in link.events[since:])
+
+
 def travel(link, human, dest: str, since: int = 0, log=print, urgent: bool = False) -> dict:
     """Pick `dest` on the destinations menu opened since event `since` (waits MENU_WAIT_S for it),
     then Travel on the re-sent menu (on this one when `dest` is already selected); done when we
     jumped JUMP_TILES or more. `urgent` (a leave to survive): the buttons at a macro's pace (the user's escape
     macro, humanize "gate_macro"). -> {ok, from, to, elapsed_s[, error]}; GateError when there's no menu,
-    NoDestination (the menu closed again) when it has no such destination."""
+    NoDestination (the menu closed again) when it has no such destination, HeatOfBattle when the gate refused us so."""
     t0 = time.monotonic()
     start = tuple(link.state()["movement"]["pos"][:2])
-    if link.wait(lambda s: _menus(link, since), MENU_WAIT_S) is None:
+    link.wait(lambda s: _menus(link, since) or _refused(link, since), MENU_WAIT_S)
+    if not _menus(link, since):
+        if _refused(link, since):
+            raise HeatOfBattle(f"'Wouldst thou flee during the heat of battle??' at {start}")
         raise GateError(f"no 'Moongate Destinations' menu at {start}")
     g = _menus(link, since)[-1]
     pick = labelled_button(g, dest)

@@ -93,6 +93,7 @@ python harness/sim/fight1031.py 1157|1149|1123 1-24 [--log] [--harness DIR]   # 
 python harness/sim/fight1805.py [1805|1804] 1-24 [--log] [--harness DIR]   # Tidal Tomb level 2 2026-10-31 18:05: dead between two zoas, a shellpod on him (docs/NOTES.md "Tidal Tomb level 2: dead between two zoas")
 python harness/sim/fight1136.py [1136|1507] 1-24 [--log] [--harness DIR] [--set M.N=V] [-- runner args]   # Tidal Tomb level 2's walk out through the gate pocket, 2026-11-01 11:36 / 10-31 15:07 (docs/NOTES.md "Tidal Tomb level 2: the gate pocket's crossfire")
 python harness/sim/fight2233.py 1-24 [--chase] [--log] [--trace DIR] [--harness DIR] [--set M.N=V]   # Tidal Tomb level 2 2026-11-10 22:33: the flight from two reds, the stand among the monsters (docs/NOTES.md "Tidal Tomb level 2: dead fleeing reds")
+python harness/sim/fight1649.py 1-24 [--recast S] [--log] [--trace DIR] [--harness DIR] [--set M.N=V]   # Tidal Tomb level 2 2026-11-30 16:49: TAZZY and a field across the way out (docs/NOTES.md "Tidal Tomb level 2: TAZZY's field across the way out")
 python harness/sim/fight2321.py 1-48 [--stam 24] [--no-hit-stam] [--log] [--harness DIR] [--set M.N=V] [-- runner args]   # Maus 2's walk-in fight 2026-11-03 23:20:59: the cover onto an abomination's tile, 47 -> 8 (docs/NOTES.md "A cover onto an abomination")
 python harness/sim/fight2333.py 1-96 [--log] [--trace DIR] [--harness DIR]   # Maus 3's walk out 2026-11-03 23:32:37: an idle shadowguard by the way, ensnared twice, dead (docs/NOTES.md "Ensnared on the walk out")
 python harness/sim/fight2136.py 1-24 [--live-box] [--log] [--harness DIR]   # Maus 3's mini-boss room 2026-11-04 21:36:25: --go-home from (5242, 587) under a custodian stand-in, IDLE_S 120 s after an abort (docs/NOTES.md "Dead in Maus 3's mini-boss room after a double step back")
@@ -3006,6 +3007,42 @@ fleeing reds"; the rule in docs/HUNT_LOOP.md "Out of view: a way clear of where 
   them out of view is rare there [INFERENCE: a batch's reds come at us from Tracking, rarely stop out of view as the
   live two did over Petal]. No regression on Maus 3.
 - **Test:** `test_tidal_red_unseen` (seeds 1-3 of the replay: dead in all 3 before).
+
+### Tidal Tomb: TAZZY's field across the way out (2026-11-30)
+
+Live 16:49:55-16:50:11 a field across level 2's only corridor west held the flight in TAZZY's spells until the user
+took over (docs/NOTES.md "Tidal Tomb level 2: TAZZY's field across the way out"; the rule docs/HUNT_LOOP.md "Blocked").
+
+- **The world, new:** our pets on 'All Kill' at a red or a gray who attacked us fight him (`World._target`; at a
+  blue or a green it's a violation and nothing), their damage within Outlands' follower PvP caps (`PET_PVP_*`, wiki
+  Animal Taming: 10 a control slot over 3 s melee, 7 ranged within 8). A red under our pets drinks a heal potion,
+  casts his Greater Heal (now 41-50, not the whole bar), runs off when low and dies at 0 (sim/reds.py "Under our
+  pets"); a monster's hits alone still never kill one, as before (a batch's reds unchanged). Monsters already took reds
+  as targets by the nearest-in-sight rule (the lure's premise). `add_red(noto=1)`: a blue who turns gray with his
+  line (live TAZZY). A kit's `wall`: a field laid at its live tiles and time (`ENERGY_FIELD_GRAPHIC` 0x3956,
+  `ENERGY_FIELD_S` 30 s [INFERENCE]), again with `--recast` (not live). **Heat of Battle** (`HOB_S` 30 s after our
+  'All Kill' at a player and, `HOB_BY_PETS`, each pet hit on him [INFERENCE]): the gate's menu and a recall refused
+  with 1005564. An expired wall is deleted from the client model even out of view (before, the client kept it to its
+  24-tile prune and the flight saw a stale field for 95 s in a first run).
+- **The replay** (`sim/fight1649.py`, seeds 1-24; level 2's spawns, those near Logan's live tiles of 16:45-16:50
+  dropped as cleared, the two live awake shooters; TAZZY's live tiles to 16:50:00.07 then the mage kit; the scenario's
+  pets standing in for the harvestman and volt wisp; before = 62d56e2 with this simulator):
+
+  | runner | deaths | through the gate | to the gate s (median) | hits lost (monsters / TAZZY) | lowest under 30 | pets dead / left behind | 'All Kill' at him | TAZZY dead | gate refused in the heat of battle |
+  |---|---|---|---|---|---|---|---|---|---|
+  | before | 10 | 14 | 46.7 | 4,338 (1,109 / 3,229) | 19 | 0 / 0 | 0 | 0 | 0 |
+  | **after** | **0** | **24** | 52.4 | 3,716 (1,669 / 2,047) | 7 | 0 / 4 | 24 | 23 | 8 (each retried) |
+  | after, `BLOCKED_KILL_LEFT_S` 30 | 12 | 12 | 42.5 | 3,779 (533 / 3,246) | 16 | 0 / 6 | 0 | 0 | 0 |
+
+  Before, the flight stood or bounced in his spells till the field went (10 dead to him). After, the pets on him kill
+  him in 23 of 24 (his potion and heals included) and the walk out waits the 30 s of heat of battle away from him;
+  monsters do more of the damage (the shooters on us while the pets are off on him). Holding the pets back unless the
+  field outlasts the lock (the strict variant: an energy field never does) is the old flight: 12 dead. Stood 1+ s in
+  his sight: 65.4 s over the 24 before, 109.7 after (longer alive; the 'All Kill' aim stands ~1 s). Open: a pet left
+  behind at the gate in 4 runs (a guard's fight at the heat of battle's end).
+- **Level 2 batch** (`run.py --scenario tidal_tomb --level 2 --runs 8 --compare --reds 1.2`, this simulator): before
+  1 death (seed 7), banked 116.0k an hour, kills 158.4; after 0 deaths, 124.9k, 157.5. No regression.
+- **Test:** `test_tidal_blocked_flight` (seeds 1-3: no 'All Kill' and 2 of 3 dead before).
 
 ### Tidal Tomb: the bottomfeeder on the teleporter (2026-11-10)
 

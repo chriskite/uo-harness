@@ -4376,6 +4376,26 @@ enough mana it should recall home. Oh and it should resurrect the pets at Totem 
 - *Open*: a death gate's menu (assumed the gold gates' one with Totem); whether a live pet obeys a dead master's 'All
   Follow Me' (today the pets died at the body within 14 s); the corpse and the gold on it stay in the dungeon.
 
+## A blocked flight: the pets on the attacker, the heat of battle waited out (user 2026-11-30)
+
+Live 16:49:55-16:50:11 on Tidal Tomb level 2 (docs/NOTES.md "Tidal Tomb level 2: TAZZY's field across the way out") a
+field across the only corridor west held the flight "looking again till it goes" in TAZZY's spells until the user
+took over. User: "this build on Logan doesn't have magery so we have no way to dispel a field ... probably when escape
+is blocked, the runner should have the pets attack the player attacking us and keep running from him and healing. If
+possible, a common tactic is to try to get mobs to aggro onto the attacker and not us"; then "we can't gate out while
+we have 'heat of battle' from attacking a player, so we would need to fight to the death or until the PK flees".
+
+- *Decided*: an exception to the standing "no PvP" rule above, for this case only: while the flight is blocked (no
+  route to the gate, no other gate's way open and clear of them), "All Kill" at the player attacking us (a red, or a
+  gray named in "<name> is attacking you!": never a blue or a green; Logan himself never targets him), the kiting and
+  the heals going on, cover tiles that put idle monsters on his way after us. Once the way opens (or he's dead or
+  gone), "All Follow Me", no more aggression, away from him till our Heat of Battle (30 s after the last act, the
+  pets' hits counted) is over, then the gate; a gate refused for it is retried after more kiting. docs/HUNT_LOOP.md
+  "Blocked".
+- *Rejected*: dispelling (no Magery on Logan); the user's own up-the-stairs-and-back juke (he called it too complex);
+  walking out by the dungeon entrance to wait out the heat of battle (also called complex; the flight's kiting covers
+  the 30 s); sending the pets at once on any hostile player (the lock would hold an open gate shut).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

@@ -5037,18 +5037,23 @@ class Team:
             time.sleep(0.05)
         return None
 
-    def _aim(self, cur, serial: int, rng: int, bard: bool = False) -> bool:
+    def _aim(self, cur, serial: int, rng: int, bard: bool = False, player: bool = False) -> bool:
         """Answer the cursor `cur` with `serial` after a hotkey-paced aim (humanize "hotkey_aim") and a fresh
         read: the target still live (the monsters-only guard) and no leave rule firing, and for a bard skill no
-        potion to drink first (potion_first); else the stock Esc."""
+        potion to drink first (potion_first); else the stock Esc. `player`: a player attacking us instead (the flight
+        blocked, HuntLoop.lawful_attackers: still one we may fight, in view and sight; the leave rule is ours already)."""
         h = self.h
         h.human.wait("hotkey_aim")
         st = h.state()
         if not h.cursor_still(st, cur):
             log("the cursor went away before the target answer")
             return False
-        mob, why = h.live_target(st, serial, rng)
-        if mob is None or h.leave_reason(st) or (bard and self.potion_first(st)):
+        if player:
+            foe = h.lawful_attackers(st, serial)
+            mob, why = (foe[0][3], "") if foe else (None, "no longer one attacking us in view and sight")
+        else:
+            mob, why = h.live_target(st, serial, rng)
+        if mob is None or (not player and h.leave_reason(st)) or (bard and self.potion_first(st)):
             log(f"not answering the cursor with 0x{serial:08X}: {why or 'a leave rule fired or a potion is due'}; "
                 f"cancelling")
             h.cancel(cur)
@@ -5306,8 +5311,9 @@ class Team:
             left = max(left, SONG_S if ends is None else ends - time.time())
         return left
 
-    def all_kill(self, serial: int):
-        """'All Kill' and the target cursor answered with `serial` (a mob already on us)."""
+    def all_kill(self, serial: int, player: bool = False):
+        """'All Kill' and the target cursor answered with `serial` (a mob already on us; `player`: a player attacking
+        us, HuntLoop.pets_on_attacker)."""
         h = self.h
         self.kill_t[serial] = time.monotonic()
         mob = (h.link.last["world"]["mobiles"].get(f"0x{serial:08X}") or {})
@@ -5318,7 +5324,7 @@ class Team:
         if cur is None:
             log("'All Kill': no target cursor")
             return
-        if not self._aim(cur, serial, combat.VIEW_RANGE):
+        if not self._aim(cur, serial, combat.VIEW_RANGE, player=player):
             return
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), 0.6)
         if any(e.get("ev") == "cliloc" and e.get("cliloc") in NO_LOS_CLILOCS for e in h.link.events[mark:]):

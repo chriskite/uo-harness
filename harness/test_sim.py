@@ -3474,6 +3474,25 @@ def test_tidal_red_unseen():
                      for r, n in zip(rows, stood)))
 
 
+def test_tidal_blocked_flight():
+    print("== Tidal Tomb level 2, a field across the only way out with TAZZY on us: the pets on him, away from him and "
+          "healing, through the gate once the field and the heat of battle are over; seeds 1-3 ==")
+    # live 2026-11-30 16:49:55-16:50:11 (hunt-20261130-151317-af02): "no route ...: a field of energy at (6932, 2060)
+    # cuts the way; looking again till it goes" 12 s with the pets on 'All Follow Me' until the user took over (docs/NOTES.md
+    # "Tidal Tomb level 2: TAZZY's field across the way out"). sim/fight1649.py: no 'All Kill' at him before (62d56e2)
+    from sim import fight1649
+    rows = []
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        for seed in (1, 2, 3):
+            rows.append(fight1649.one(seed))
+    check("blocked said, the pets sent at him, alive through a gate (a gate refused in the heat of battle retried), no "
+          "'All Kill' at an innocent", all(r["blocked"] and r["kills_on_red"] >= 1 and r["gate"] and not r["dead"]
+                                           and not r["violations"] for r in rows),
+          " | ".join(f"seed {r['seed']}: blocked {r['blocked']} kills {r['kills_on_red']} gate {r['gate']} dead "
+                     f"{r['dead']} hob refused {r['hob_refused']} low {r['low']} stood {r['stood_in_sight_s']}"
+                     for r in rows))
+
+
 def test_ledge_attacker():
     print("== on the walk in, a monster on a ledge 25 above hitting a pet: no target, the walk goes on ==")
     # live 2026-10-19 19:34:43-35:50 (hunt-20261019-192245-e3d7): an insane reanimator at (5507, 660, 30) over
@@ -10303,7 +10322,7 @@ def main():
               test_gate_after_vet, test_gate_one_follow,
               test_bard_sight, test_bard_peek, test_bard_peek_corner, test_bard_kill_tile_spot, test_bard_skip_logged,
               test_bard_other_on_pets, test_bard_provoke, test_rope_sight, test_red_flight,
-              test_red_out_of_view, test_red_walled, test_tidal_red_unseen,
+              test_red_out_of_view, test_red_walled, test_tidal_red_unseen, test_tidal_blocked_flight,
               test_rope_cancel_attacked, test_rope_combat_cooldown, test_rope_ranged, test_red_caster_sight,
               test_red_hamstring, test_red_breaks_recall, test_red_follows_teleporter, test_gold_banked,
               test_ledge_attacker,

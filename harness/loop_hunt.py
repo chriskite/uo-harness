@@ -279,6 +279,25 @@ FLEE_HOLD_S = 0.5             # far enough and the way still passes them: a look
 FLEE_LEGS_MAX = 200           # legs, ropes and looks of a flight at most (flee_out)
 RED_UNSEEN_S = 1.0            # a hostile player last seen longer ago than this is out of view (note_hostiles, every check)
 FLEE_NEAR_FAILS = 6           # failed walks toward the gate a flight tries again from (refused steps expire) before it ends
+# The flight blocked (flee_out: no route to any gate, a spell field across the way or refused steps, no other gate's way
+# open and clear of them; user 2026-11-30, after the field across Tidal Tomb level 2's way to the crimson gate with TAZZY
+# on Logan: "when escape is blocked, the runner should have the pets attack the player attacking us and keep running
+# from him and healing")
+ATTACKER_LAWFUL_S = 120.0     # a gray player (notoriety 4) named in '<name> is attacking you!' this recently is ours to
+#                               fight back (live 2026-11-30 16:49:55.58 TAZZY turned from 1 to 4 with the line)
+#                               [INFERENCE: RunUO's aggressor entries last 2 min after the last aggressive act]
+BLOCKED_KILL_S = 8.0          # 'All Kill' at him again no sooner than this once the pets took it and drifted off him
+# Heat of Battle (patch 2020-09-28, knowledge 8074: a hostile act on a red, gray or orange player starts a 30 s timer, a
+# criminal one 2 min; wiki: it bars every moongate and recall; user 2026-11-30: "we can't gate out while we have 'heat
+# of battle' from attacking a player"): our 'All Kill' at him, and while the pets are on him their hits (hob_mark)
+# [INFERENCE: whether a follower's hit counts as its owner's act is unrecorded; counted, the longer lock]
+HOB_S = 30.0
+HOB_RETRY_S = 5.0             # a gate refused for it ("Wouldst thou flee during the heat of battle??"): kite this long more
+HOB_GATE_TRIES = 4
+HOB_REGROUP_S = 6.0           # 'All Follow Me' this long before it's over (the pets with us at the gate)
+BLOCKED_KILL_LEFT_S = 0.0     # 'All Kill' while blocked only with a field this long or more yet to go (field_left)
+FIELD_LIFE_S = {0x4D1B: 10.0}  # a field's life by its art [INFERENCE: RunUO's Wall of Stone 10 s; ...
+FIELD_LIFE_DEFAULT_S = 30.0   # ... its Energy Field (15 + Magery.Fixed / 5) / 7 s at GM; live 2026-11-30 17.4 s+ in view]
 NO_LOS_CLILOCS = (500446, 500237)   # "That is too far away." / "Target cannot be seen."
 CORPSE_WAIT_S = 4.0           # a dead mob's corpse item shows up within this
 LOOT_DEFER_S = 1.0            # a corpse in an area hitter's reach (tamer.Team.loot_tile): looked at again this soon
@@ -469,6 +488,14 @@ def key_of(serial: int) -> str:
     return f"0x{serial:08X}"
 
 
+def seg_point(a, b, p) -> tuple[int, int]:
+    """The tile of the straight way from `a` to `b` nearest `p` (HuntLoop.lure_weight)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dy * dy
+    u = 0.0 if n == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n))
+    return round(a[0] + u * dx), round(a[1] + u * dy)
+
+
 def hostile_player(t) -> bool:
     """A player the hunt runs from: a red, or a known PK (known_pks) whatever his notoriety but an ally's."""
     return t.player and (t.kind == "red" or (t.reason or "").startswith("known PK"))
@@ -527,12 +554,15 @@ class HuntLoop:
         self.ghost = False                       # the ghost run home after a death (ghost_home): the guards are off
         self.rope_next = 0.0                     # --rope: the next rope jump not before
         self.rope_refused = set()                # --rope: (x, y) landings the server refused this run
+        self.hob_until = 0.0                     # monotonic end of our Heat of Battle as we count it (hob_mark)
+        self.field_seen = {}                     # (x, y, graphic) of a spell field -> monotonic time first seen
         self.hostile_seen = {}                   # serial -> ((x, y), monotonic time, name) of hostile players (hostile_spots)
         self._drinking = False
         self._looking = False                    # in look(): a pause inside the threat checks sleeps plainly
         self._looked_t = -1e9
         self.attack_scan = 0                     # "... is attacking you!" scan cursor into link.events
         self.pk_scan = 0                         # the same lines' cursor for the known-PK marks (mark_attackers)
+        self.attacked_t = {}                     # threats.pk_key(name) -> monotonic time of his last attack line on us
         self.pk_left_t = None                    # monotonic time of the last leave from a hostile player
         self.out_steps = 0                       # route steps from the fight spot back to the spot (per visit)
         self.leave_gates = [tuple(g) for g in args.leave_gate or []]   # --leave-gate's moongates (repeatable)
@@ -2542,7 +2572,7 @@ class HuntLoop:
         TAZZY and Tazo Corleone went for Logan on Tidal Tomb level 2): hostile on sight in this run and every later one,
         the lumber runner's flee list too. A monster's line ("a shade wolf is attacking you!") starts lowercase; a name
         a monster in view bears is skipped too. The serial when he's in view, else the last seen with that name
-        (hostile_seen)."""
+        (hostile_seen). Each such line's time goes to attacked_t (lawful_attackers: the pets may fight him back)."""
         ev, names = self.link.events, []
         for e in ev[self.pk_scan:]:
             text = e.get("text") or ""
@@ -2554,6 +2584,7 @@ class HuntLoop:
             key = threats.pk_key(name)
             if not key or any(not t.player and threats.pk_key(t.name) == key for t in a.threats):
                 continue
+            self.attacked_t[key] = time.monotonic()
             serial = next((t.serial for t in a.threats if t.player and threats.pk_key(t.name) == key), None)
             if serial is None:
                 serial = next((s for s, (_, _, n) in self.hostile_seen.items() if threats.pk_key(n) == key), None)
@@ -2692,13 +2723,17 @@ class HuntLoop:
 
     def cover_tile(self, st, spots: dict, failed=()):
         """No route to the gate in a flight (a red's Wall of Stone across the only corridor: live 2026-10-30
-        23:43:31-36 Logan stood 4.7 s in three casters' spells "looking again" and died): the tile to wait in
+        23:43:31-36 Logan stood 4.7 s in three casters' spells "looking again" and died; a field across Tidal Tomb level
+        2's way to the crimson gate, live 2026-11-30 16:49:59-16:50:11 with TAZZY on Logan): the tile to wait in
         meanwhile. Of the tiles the walk rules reach within FLEE_SEARCH_R in at most FLEE_DETOUR times their distance
-        (no mobile on it, no known teleporter, not `failed`): from ranged ones (ranged_fight) the one fewest of them
-        see (sight_count), then the fewest steps (the least of the way in their sight), then the farthest from the
-        nearest of them; from melee ones, whose reach is their distance, the farthest from the nearest of them (up to
-        FLEE_FAR_R), the fewest steps. -> ((x, y), seen here, seen there), or None when none beats here: fewer seeing
-        it, or as many and FLEE_GAIN farther."""
+        (no mobile on it, no known teleporter, not `failed`, none where idle monsters worth more than --pull-budget
+        would wake to us): from ranged ones (ranged_fight) the one fewest of them see (sight_count), then the least
+        idle monsters' weight that would wake to us there (aggro.View.wakes), then the most that would wake to him
+        first on his way after us (lure_weight), then the fewest steps (the least of the way in their sight), then the
+        farthest from the nearest of them; from melee ones, whose reach is their distance, the least waking to us, the
+        most to him, then the farthest from the nearest of them (up to FLEE_FAR_R), the fewest steps. -> ((x, y), seen
+        here, seen there, the monsters on his way there), or None when none beats here: fewer seeing it, or as many
+        and fewer waking to us, or as many and more to him, or FLEE_GAIN farther."""
         walk = self.mover.walk_map(st)
         sight = los.sight_for(self.mover.walkers, st["world"]["self"].get("map")) if walk is not None else None
         if sight is None or not spots:
@@ -2707,9 +2742,16 @@ class HuntLoop:
         here = (x, y, los.surface_z(walk, x, y, z))
         ranged = self.ranged_fight(st)
         seen = self.sight_count(st, spots, sight, here[2]) if ranged else (lambda t: 0)
+        v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+        idle = [m for m in v.mobs if not m["war"] and not m["never"]]
+        foe = min(spots.values(), key=lambda p: cheb(p, here))
+        budget = self.args.pull_budget
 
         def far(t) -> int:
             return min(FLEE_FAR_R, *(cheb(t, xy) for xy in spots.values()))
+
+        def wake(t3) -> float:
+            return sum(m["weight"] for m in idle if v.sees(m, t3, m["r"] + 1))
         skip = self.mover.occupied(st) | self.mover.teleporter_tiles(st["world"]["self"].get("map")) \
             | {tuple(t[:2]) for t in failed}
         best = None
@@ -2717,15 +2759,39 @@ class HuntLoop:
             if n > FLEE_DETOUR * cheb(here, t) or t in skip:
                 continue
             t3 = (t[0], t[1], los.surface_z(walk, t[0], t[1], here[2]))
-            key = (seen(t3), n, -far(t)) if ranged else (0, -far(t), n)
+            w = wake(t3)
+            if budget > 0 and w > budget:
+                continue
+            lure = self.lure_weight(v, idle, here, t3, foe)[0] if idle else 0.0
+            key = (seen(t3), w, -lure, n, -far(t)) if ranged else (0, w, -lure, -far(t), n)
             if best is None or key < best[0]:
-                best = (key, t)
+                best = (key, t3)
         if best is None:
             return None
-        n0, n1 = seen(here), best[0][0]
-        if n1 < n0 or (n1 == n0 and far(best[1]) >= far(here) + FLEE_GAIN):
-            return best[1], n0, n1
+        n0, w0, l0 = seen(here), wake(here), self.lure_weight(v, idle, here, here, foe)[0] if idle else 0.0
+        n1, w1, l1 = best[0][0], best[0][1], -best[0][2]
+        if n1 < n0 or (n1 == n0 and (w1 < w0 or (w1 == w0 and (l1 > l0 or far(best[1]) >= far(here) + FLEE_GAIN)))):
+            return best[1][:2], n0, n1, self.lure_weight(v, idle, here, best[1], foe)[1]
         return None
+
+    @staticmethod
+    def lure_weight(v, idle: list, here, tile, foe) -> tuple[float, list]:
+        """(weight, kinds) of the idle monsters (aggro.View mobs) that a hostile player at `foe` coming after us to
+        `tile` would wake on first, 'him first in its eyes' as tamer's pets-first walks put a pet there (user
+        2026-11-30: "a common tactic is to try to get mobs to aggro onto the attacker and not us"): his straight way
+        from `foe` to `tile` comes within its aggro range in its sight, while neither our way from `here` (straight,
+        a tile of margin) nor `tile` does, and he isn't in its range already (then it would be on him, or isn't for
+        him). The simulator's monsters take the nearest of us they see (sim/world.py), as the wake rules here."""
+        w, kinds = 0.0, []
+        for m in idle:
+            mp, r = m["pos"], m["r"]
+            if cheb(mp, foe) <= r or cheb(mp, tile) <= r + 1 or cheb(seg_point(here, tile, mp), mp) <= r + 1:
+                continue
+            c = seg_point(foe, tile, mp)
+            if cheb(c, mp) <= r and v.sees(m, c, r):
+                w += m["weight"]
+                kinds.append(m["kind"])
+        return w, kinds
 
     def field_cut(self, st, near):
         """The spell field (Mover.fields: a Wall of Stone too, tiledata "wall of stone" 0x4D1B) the way to `near`
@@ -2734,9 +2800,130 @@ class HuntLoop:
         fields = self.mover.fields(st)
         if not fields:
             return None
+        now = time.monotonic()
+        for it in fields.values():
+            self.field_seen.setdefault((it["x"], it["y"], it.get("graphic")), now)
         path, _ = self.mover.plan(st, nav.within(near, 0), mobiles=False, through_fields=True)
         on = self.mover.fields_on(path, fields) if path else []
         return on[0][1] if on else None
+
+    def field_left(self, field) -> float:
+        """Seconds the spell field `field` (field_cut's item) has yet to stand by its art's life (FIELD_LIFE_S) from
+        when we first saw it (field_seen) [INFERENCE: lives by RunUO's spells; it may have been up before we saw it]."""
+        key = (field["x"], field["y"], field.get("graphic"))
+        life = FIELD_LIFE_S.get(field.get("graphic"), FIELD_LIFE_DEFAULT_S)
+        return self.field_seen.get(key, time.monotonic()) + life - time.monotonic()
+
+    def hob_mark(self, st=None):
+        """Our Heat of Battle from now (HOB_S): an 'All Kill' at a player answered, or the pets on one (Team.kill_order
+        a hostile player's serial: their hits) [INFERENCE: a follower's hit counted as ours, the longer lock]."""
+        self.hob_until = max(self.hob_until, time.monotonic() + HOB_S)
+
+    def hob_left(self, st) -> float:
+        """Seconds of Heat of Battle on us yet: as we count it (hob_mark, the pets still on a player refreshing it), or
+        a buff on us titled so ("The Heat of Battle flag is now a visible buff", wiki) [INFERENCE: its title and icon
+        never seen on Logan]."""
+        team = self.team
+        if team is not None and team.kill_order is not None and team.kill_order in self.hostile_seen:
+            self.hob_mark(st)
+        left = self.hob_until - time.monotonic()
+        for b in ((st["world"].get("buffs") or {}).get(key_of(self.me(st))) or {}).values():
+            if "heat of battle" in (b.get("title") or "").lower() and not b.get("expired"):
+                ends = b.get("ends_t")
+                left = max(left, HOB_S if ends is None else ends - time.time())
+        return max(0.0, left)
+
+    def open_gate(self, st, gate, gates=(), choose=None):
+        """(gate, the tile beside it) of another gate than `gate` whose way is open now (no spell field across it) and
+        passes none of the hostile players (passes_hostile), the fewest steps of it they can cut off first (exposed),
+        then the cheapest; None without one. `gates` (several --leave-gate): from gate_ways; else `choose`'s pick (the
+        walk in's gold gates, gold_gate_way: no field's way) when it's another gate, clear of them and open. A field
+        across this gate's way is waited out only with no such gate (flee_out's blocked): it lasts (live 2026-11-30 the
+        field across Tidal Tomb level 2's way stood 17.4 s+ in view; RunUO's Energy Field ~30 s [INFERENCE]) while the
+        attacker is on us."""
+        if gates:
+            ways = [w for w in self.gate_ways(st, self.hostile_spots(st), skip={gate})
+                    if w["path"] and w["near"] is not None and not w["field"] and w["passes"] is None]
+            w = min(ways, key=lambda w: (w["exposed"], w["cost"]), default=None)
+            return None if w is None else (w["gate"], w["near"])
+        if choose is not None and (alt := choose(st)) is not None and alt[0] != gate and alt[2] \
+                and self.mover.plan(st, nav.within(alt[1], 0), mobiles=False)[0]:
+            return alt[0], alt[1]
+        return None
+
+    def lawful_attackers(self, st, serial: int | None = None) -> list:
+        """[(serial, name, distance, mob)], nearest first, of the hostile players (hostile_seen) in view now and in our
+        sight that the pets may fight: a red (notoriety 6), or a gray (4) named in '<name> is attacking you!' within
+        ATTACKER_LAWFUL_S (attacked_t: we're the lawful defenders; live TAZZY turned 1 -> 4 with his line). Never a
+        blue (1), a green ally (2) nor a known PK who hasn't attacked us now. `serial`: only that one."""
+        world, now, out = st["world"], time.monotonic(), []
+        here = self.pos(st)
+        walk = self.mover.walk_map(st)
+        sight = los.sight_for(self.mover.walkers, world["self"].get("map")) if walk is not None else None
+        for s, (_, t, name) in self.hostile_seen.items():
+            if (serial is not None and s != serial) or now - t > RED_UNSEEN_S:
+                continue
+            mob = world["mobiles"].get(key_of(s)) or {}
+            if mob.get("x") is None or s in self.dead:
+                continue
+            noto = mob.get("notoriety")
+            if noto != 6 and not (noto == 4 and now - self.attacked_t.get(threats.pk_key(mob.get("name") or name), -1e9)
+                                  <= ATTACKER_LAWFUL_S):
+                continue
+            d = cheb(here, (mob["x"], mob["y"]))
+            if d > combat.VIEW_RANGE:
+                continue
+            if sight is not None:
+                eye = (here[0], here[1], los.surface_z(walk, here[0], here[1], here[2]) + los.EYE)
+                him = (mob["x"], mob["y"], los.surface_z(walk, mob["x"], mob["y"], mob.get("z") or here[2]) + los.EYE)
+                if sight.point_blocked(eye, him) is not None:
+                    continue
+            out.append((s, mob.get("name") or name, d, mob))
+        return sorted(out, key=lambda a: a[2])
+
+    def pets_on_attacker(self, st, left: float | None = None) -> bool:
+        """While the flight is blocked (flee_out): 'All Kill' at the nearest lawful attacker (lawful_attackers) in view
+        and sight (user 2026-11-30: "when escape is blocked, the runner should have the pets attack the player attacking
+        us and keep running from him and healing"). Not with the field across the way due to go within
+        BLOCKED_KILL_LEFT_S (`left`, field_left): the order starts our Heat of Battle (hob_mark: no moongate till 30 s
+        after the pets' last hit on him). Once: again only when the order is over (Team.kill_order_over: he left the
+        view, then back) after tamer.KILL_AFTER_S, or BLOCKED_KILL_S after the last with no pet within 2 of him (they
+        drifted back to us); never while a 'cannot be seen' answer holds (Team.kill_unseen). True when it went out."""
+        team = self.team
+        if team is None or (left is not None and left < BLOCKED_KILL_LEFT_S):
+            return False
+        team.kill_order_over(st)
+        foes = self.lawful_attackers(st)
+        if not foes:
+            return False
+        s, name, d, mob = foes[0]
+        now = time.monotonic()
+        since = now - team.kill_t.get(s, -1e9)
+        if team.kill_order == s:
+            if since < BLOCKED_KILL_S or any(cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= 2
+                                             for p in team.pets(st) if not p["dead"]):
+                return False
+            again = "again: the pets off him"
+        elif since < tamer.KILL_AFTER_S:
+            return False
+        else:
+            again = "attacked us"
+        if team.kill_unseen(st, s, now):
+            return False
+        log(f"the pets on {name} at {d} tiles ({again}); no moongate till {HOB_S:.0f} s after their last hit on him "
+            f"(heat of battle)")
+        team.all_kill(s, player=True)
+        if team.kill_order == s:
+            self.hob_mark(st)
+        return True
+
+    def flee_hold(self, seconds: float):
+        """A flight's stand of `seconds` (flee_out's looks again) that reads the state every 0.1 s, so the guards run
+        meanwhile (check_guards: drink_on_the_run's potion and vet supplies), not a blind sleep."""
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            time.sleep(min(0.1, left))
+            self.state()
 
     def rope_jump(self, goal, spots: dict | None = None, off_route: bool = True) -> bool:
         """One Adventurer's Rope jump toward `goal` (Logan's escapes: '[Rope', then the ground target;
@@ -3024,6 +3211,7 @@ class HuntLoop:
         t_walk = time.monotonic()
         jump = {"last": tuple(self.pos(self.link.state())[:2]), "through": False}
         dash = False                    # attacked near the gate on a planned walk out: through it at once
+        near = None                     # the tile beside the gate the walk goes to (with the pets)
         reds = set()                    # several gates: the hostile players a planned walk's stop knows of
 
         def through(s) -> bool:
@@ -3152,37 +3340,50 @@ class HuntLoop:
                                 "called_off": f"the pets aren't with us at the gate ({', '.join(t for _, t in apart)})",
                                 "dest": self.args.gate_dest}
             fast = urgent or dash
-            mark = len(self.link.events)
-            st = self.link.state()
-            me = st["world"]["self"]
-            due = (self.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic()
-            if me.get("hits") is not None and self.frac(me) < self.args.heal_at and 0 < due <= GATE_POTION_WAIT_S \
-                    and healing.heal_potions(st["world"], self.me(st)):
-                time.sleep(due)    # live 20261015_115604 12:53:42-43.5: due 0.4 s after the gate's click, dead at 43/100
-            st = self.state()                                # its guards: a potion if one is due
-            serial = moongate.gate_at(st, gate)
-            if serial is not None and cheb(self.pos(st), gate) <= 1:
-                self.human.wait("gate_macro")         # the user's gate macro, planned leave or not
-                for _ in range(GATE_CLICK_TRIES):
-                    # an item use just before (the guards' vet supplies on the run, a potion) makes the server answer
-                    # 500119 "You must wait to perform another action." and send no menu: again once it's over (live
-                    # 2026-10-19 10:19:32.55 the vet, 32.75 the gate refused, the run aborted beside it, Logan dying)
-                    mark = len(self.link.events)
-                    self.link.act(actions.dclick(serial))
-                    self.wait_for(lambda s: any(e.get("ev") in ("gump_open", "cliloc") for e in self.link.events[mark:]),
-                                  GATE_CLICK_WAIT_S)
-                    if not any(e.get("ev") == "cliloc" and e.get("cliloc") == tamer.CLILOC_ACTION_WAIT
-                               for e in self.link.events[mark:]):
-                        break
-                    log("the moongate: 'You must wait to perform another action.'; clicking it again")
-                    time.sleep(tamer.USE_RETRY_S)
-            else:
-                self.mover.walk_to(lambda: gate, 0, "onto the moongate", gate=gate, urgent=fast,
-                                   max_moves=max(250, 3 * self.out_steps))
-            # a leave to survive: the gate's menu at the user's macro pace (live 20261015_210709 21:57:21-25.4 the red's
-            # flight took 4.2 s from the gate's tile to Totem: a second "All Follow Me", the reader's pauses; the user:
-            # "My macro gets me out basically instantly")
-            return moongate.travel(self.link, self.human, self.args.gate_dest, since=mark, log=log, urgent=True)
+            for attempt in range(HOB_GATE_TRIES):
+                mark = len(self.link.events)
+                st = self.link.state()
+                me = st["world"]["self"]
+                due = (self.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic()
+                if me.get("hits") is not None and self.frac(me) < self.args.heal_at and 0 < due <= GATE_POTION_WAIT_S \
+                        and healing.heal_potions(st["world"], self.me(st)):
+                    time.sleep(due)    # live 20261015_115604 12:53:42-43.5: due 0.4 s after the gate's click, dead at 43
+                st = self.state()                                # its guards: a potion if one is due
+                serial = moongate.gate_at(st, gate)
+                if serial is not None and cheb(self.pos(st), gate) <= 1:
+                    self.human.wait("gate_macro")         # the user's gate macro, planned leave or not
+                    for _ in range(GATE_CLICK_TRIES):
+                        # an item use just before (the guards' vet supplies on the run, a potion) makes the server
+                        # answer 500119 "You must wait to perform another action." and send no menu: again once it's
+                        # over (live 2026-10-19 10:19:32.55 the vet, 32.75 the gate refused, the run aborted beside it,
+                        # Logan dying)
+                        mark = len(self.link.events)
+                        self.link.act(actions.dclick(serial))
+                        self.wait_for(lambda s: any(e.get("ev") in ("gump_open", "cliloc")
+                                                    for e in self.link.events[mark:]), GATE_CLICK_WAIT_S)
+                        if not any(e.get("ev") == "cliloc" and e.get("cliloc") == tamer.CLILOC_ACTION_WAIT
+                                   for e in self.link.events[mark:]):
+                            break
+                        log("the moongate: 'You must wait to perform another action.'; clicking it again")
+                        time.sleep(tamer.USE_RETRY_S)
+                else:
+                    self.mover.walk_to(lambda: gate, 0, "onto the moongate", gate=gate, urgent=fast,
+                                       max_moves=max(250, 3 * self.out_steps))
+                # a leave to survive: the gate's menu at the user's macro pace (live 20261015_210709 21:57:21-25.4 the
+                # red's flight took 4.2 s from the gate's tile to Totem: a second "All Follow Me", the reader's pauses;
+                # the user: "My macro gets me out basically instantly")
+                try:
+                    return moongate.travel(self.link, self.human, self.args.gate_dest, since=mark, log=log, urgent=True)
+                except moongate.HeatOfBattle as e:
+                    # our pets' fight with a player (the blocked flight, pets_on_attacker) locks every gate 30 s after
+                    # (patch 2020-09-28): not the gate failing; away from him till it's over, then the gate again
+                    if not flee or near is None or attempt == HOB_GATE_TRIES - 1:
+                        raise
+                    self.hob_until = max(self.hob_until, time.monotonic() + HOB_RETRY_S)
+                    log(f"the moongate: {e}; away from them till the heat of battle is over, then again")
+                    gate, near = self.flee_out(gate, near, through, choose=self.gate_choice if several else None,
+                                               gates=self.leave_gates if several else ())
+                    self.leave_gate = gate
         except moongate.NoDestination as e:
             # several --leave-gate: the next one (leave_by_gate); the menu is closed again
             self.gate_no_dest.add(gate)
@@ -3313,12 +3514,19 @@ class HuntLoop:
         No route to the gate (a red's Wall of Stone across the only way, field_cut; refused steps) never stands us in
         their sight: the leg goes to cover_tile's tile meanwhile and looks again from there (live 2026-10-30
         23:43:31-36 six looks on one tile in three casters' spells, dead); a field that cuts it doesn't count against
-        FLEE_NEAR_FAILS (it goes). Refused steps with `choose`: another gate when it picks one. `gates` (several
-        --leave-gate): a dead end only when the way to every one of them passes them (dead_end's `others`).
+        FLEE_NEAR_FAILS (it goes). Refused steps with `choose`: another gate when it picks one; a field: another gate
+        whose way is open and clear of them (open_gate). With none the flight is blocked (user 2026-11-30, after a
+        field across Tidal Tomb level 2's way with TAZZY on Logan: "the runner should have the pets attack the player
+        attacking us and keep running from him and healing"): said once, the pets on the attacker (pets_on_attacker)
+        while cover_tile's legs keep us from him, its tiles chosen to put idle monsters on his way after us
+        (lure_weight), the guards on every hold (flee_hold); once the way is open again (or the gate reached) "All
+        Follow Me" so the pets come through with us. `gates` (several --leave-gate): a dead end only when the way to
+        every one of them passes them (dead_end's `others`).
         -> (gate, beside it) of the gate the flight ended at."""
         t_end = time.monotonic() + FLEE_MAX_S
         leg = {"start": 0, "known": set(), "past": False}
         said, failed, blocked = [None], set(), set()     # blocked: gates whose walk failed (refused steps)
+        stuck = {"why": None, "at": None, "item": None}   # the flight blocked: why (said once), the field (its tile)
 
         def stop(s):
             if through(s):
@@ -3337,14 +3545,86 @@ class HuntLoop:
                 log(line)
         near_fails, cover = 0, None
         unseen = [None]     # (gate, beside it) taken by a way clear of where they were last seen, while they're unseen
+
+        def unstick(why):
+            """Blocked no more: 'All Follow Me' (the pets on 'All Kill' come through the gate only following us; no
+            more fighting him: the heat of battle runs from here, hob_mark)."""
+            if stuck["why"] is None:
+                return
+            stuck["why"] = None
+            log(f"to the moongate: {why}; 'All Follow Me', on to the gate")
+            if self.team is not None:
+                if self.team.kill_order is not None and self.team.kill_order in self.hostile_seen:
+                    self.hob_mark()
+                self.team.follow("urgent", wait=False)
+                self.team.kill_order = None
+
+        def opened(s) -> bool:
+            """The way blocked by a field open again: a route with the field's tile in view (out of view a field isn't
+            in the client's world, so every plan from there passes it)."""
+            return cheb(self.pos(s), stuck["at"]) <= combat.VIEW_RANGE \
+                and bool(self.mover.plan(s, nav.within(near, 0), mobiles=False)[0])
+        hob_said = [False]
         try:
             for _ in range(FLEE_LEGS_MAX):
                 st = self.link.state()
                 here = tuple(self.pos(st)[:2])
-                if cheb(here, gate) <= 1 or through(st):
+                if through(st):
                     return gate, near
                 spots = self.hostile_spots(st)
                 self.hostile_zones(spots)
+                if stuck["why"] is not None:
+                    if stuck["at"] is not None and opened(st):
+                        unstick(f"the way from {here} is open again")
+                    elif cover is None:
+                        # not on the way to a cover tile (cover_tile): out of their spells first, then the order (its
+                        # cursor and aim stand us ~1 s; test_sim test_red_walled)
+                        if not self.pets_on_attacker(st, self.field_left(stuck["item"]) if stuck["item"] else None) \
+                                and self.team is not None and self.team.kill_order is None and self.attackers(st):
+                            # no player of ours to fight (gone, dead, unseen) and monsters on us while we wait: the
+                            # pets guard (Team.guard, its own pace); 'All Follow Me' again once the way opens
+                            self.team.guard()
+                hob = self.hob_left(st) if stuck["why"] is None else 0.0
+                if hob > 0:
+                    # the gate refuses us till it's over ("Wouldst thou flee during the heat of battle??"; user
+                    # 2026-11-30: "we can't gate out while we have 'heat of battle' from attacking a player"): away
+                    # from him meanwhile, never fighting him; with no one in view, beside the gate
+                    if not hob_said[0]:
+                        hob_said[0] = True
+                        log(f"to the moongate: the heat of battle on us {hob:.0f} s more (our pets on a player): no "
+                            f"moongate till it's over; away from them meanwhile")
+                    if self.team is not None and hob <= HOB_REGROUP_S:
+                        if not self.team.on_follow:
+                            # its last seconds: the pets back with us for the gate (a guard's fight left behind took a
+                            # pet off the gate in 9 of 24 sim/fight1649 runs)
+                            self.team.follow("urgent", wait=False)
+                    elif not spots and self.team is not None and self.attackers(st):
+                        # no player in view these RED_RECENT_S: the pets guard us from what's on us (a guard's fight
+                        # with a player would be ours again: only with none about)
+                        self.team.guard()
+                    found = self.cover_tile(st, spots, failed) if spots else None
+                    to = found[0] if found is not None else near if not spots and here != tuple(near[:2]) else None
+                    if to is None:
+                        self.flee_hold(min(hob, 1.0))
+                        continue
+                    leg["start"], leg["known"] = self.mover.steps, set(spots)
+                    try:
+                        self.mover.walk_to(lambda: to, 0, "away till the heat of battle is over" if found else
+                                           "to the moongate", urgent=True, max_moves=max(250, 3 * self.out_steps),
+                                           stop=stop)
+                    except WalkFailed as e:
+                        log(f"away till the heat of battle is over: {e}")
+                        failed.add(to)
+                        self.flee_hold(min(hob, 1.0))
+                    continue
+                if hob_said[0]:
+                    hob_said[0] = False
+                    log("to the moongate: the heat of battle over; on to the gate")
+                    if self.team is not None and not self.team.on_follow:
+                        self.team.follow("urgent", wait=False)
+                if cheb(here, gate) <= 1:
+                    unstick(f"beside the gate at {here}")
+                    return gate, near
                 if unseen[0] is not None and (unseen[0][0] != gate or not self.out_of_view(spots)):
                     unseen[0] = None
                 if spots and unseen[0] is None and choose is not None and (alt := choose(st)) is not None \
@@ -3357,6 +3637,7 @@ class HuntLoop:
                         say(f"to the moongate: the way to {gate} {why}; to the one at {alt[0]} instead"
                             + (f" (cut off {alt[3]} before it)" if alt[3] else ""))
                         gate, near = alt[0], alt[1]
+                        unstick(f"to the one at {gate}")
                 goal, label = near, "to the moongate"
                 leg["past"] = False
                 shelter, cover = cover, None
@@ -3394,7 +3675,7 @@ class HuntLoop:
                             if alt is None:
                                 say(f"to the moongate: the way passes {who} at {xy}; {FLEE_FAR_R}+ tiles from them "
                                     f"here, looking again")
-                                time.sleep(FLEE_HOLD_S)
+                                self.flee_hold(FLEE_HOLD_S)
                                 continue
                             say(f"to the moongate: the way passes {who} at {xy}, out of view; "
                                 + (f"to the one at {alt[0]} instead" if alt[0] != gate else "on")
@@ -3418,11 +3699,19 @@ class HuntLoop:
                     if goal == near:
                         st = self.link.state()
                         field = self.field_cut(st, near)
+                        if field is not None and (alt := self.open_gate(st, gate, gates, choose)) is not None:
+                            say(f"to the moongate: {e}: a {combat.item_name(field) or 'field'} at ({field['x']}, "
+                                f"{field['y']}) cuts the way; to the one at {alt[0]} instead, its way open and clear "
+                                f"of them")
+                            gate, near = alt
+                            unstick(f"to the one at {gate}")
+                            continue
                         if field is None and choose is not None and (alt := choose(st)) is not None \
                                 and alt[0] != gate and alt[0] not in blocked:
                             blocked.add(gate)
                             say(f"to the moongate: {e}; to the one at {alt[0]} instead")
                             gate, near = alt[0], alt[1]
+                            unstick(f"to the one at {gate}")
                             continue
                         if field is None:
                             # live 2026-10-22 22:03:06: "no route from (5223, 657)" on a stair with Flat Lander on it
@@ -3437,27 +3726,48 @@ class HuntLoop:
                             # corridor west: no route; it goes, so no count against the flight
                             why = (f"{e}: a {combat.item_name(field) or 'field'} at ({field['x']}, {field['y']}) cuts "
                                    f"the way; looking again till it goes")
+                        if stuck["why"] is None:
+                            # blocked: no other gate either; the pets on him while we keep from him (live 2026-11-30
+                            # 16:49:59-16:50:11 the pets only followed Logan's cover legs until the user took over)
+                            stuck["at"] = (field["x"], field["y"]) if field is not None else None
+                            stuck["why"] = (f"a {combat.item_name(field) or 'field'} at ({field['x']}, {field['y']}) "
+                                            f"across the way to {gate}" if field is not None else f"no route to {gate}")
+                            foes = self.lawful_attackers(st)
+                            left = self.field_left(field) if field is not None else None
+                            plan = ("away from them, the pets not on him: it goes before the heat of battle would"
+                                    if left is not None and left < BLOCKED_KILL_LEFT_S else
+                                    f"the pets on {foes[0][1]}, away from him meanwhile" if foes else
+                                    "away from them meanwhile, the pets on the one attacking us once in sight")
+                            log(f"to the moongate: blocked ({stuck['why']}"
+                                + ("" if left is None else f", ~{left:.0f} s to go")
+                                + f"; no other gate's way open and clear of them): {plan}")
+                        stuck["item"] = field
                         # never standing in their spells meanwhile (live 23:43:32-36 6 looks in 4.7 s, dead): the tile
                         # in reach fewest of them see, else farther from them (cover_tile)
                         found = self.cover_tile(st, self.hostile_spots(st), failed)
                         if found is not None:
-                            tile, n0, n1 = found
+                            tile, n0, n1, lured = found
                             what = "out of their sight" if n1 == 0 else \
                                 "out of the sight of more of them" if n1 < n0 else "away from them"
                             cover = (tile, what)
-                            log(f"{why}; {what} meanwhile, toward {tile} (seen by {n0} -> {n1})")
+                            log(f"{why}; {what} meanwhile, toward {tile} (seen by {n0} -> {n1}"
+                                + (f"; {', '.join(lured)} on his way after us" if lured else "") + ")")
                             continue
                         if field is None:
                             log(f"{why}; nowhere better in reach")
                         else:
                             say(f"{why}; nowhere better in reach")
-                        time.sleep(FLEE_HOLD_S)
+                        self.pets_on_attacker(st, self.field_left(field) if field is not None else None)
+                        self.flee_hold(FLEE_HOLD_S)
                         continue
                     log(f"away from them: {e}")
                     failed.add(goal)
                     continue
-                if why == "through the gate" or (not why and goal == near):
+                if goal == near and stuck["why"] is not None and (stuck["at"] is None or opened(self.link.state())):
+                    unstick(f"the way from {here} is open again")
+                if why == "through the gate" or (not why and goal == near and self.hob_left(self.link.state()) <= 0):
                     return gate, near
+            unstick("the flight's legs spent")
             return gate, near
         finally:
             self.hostile_zones({})

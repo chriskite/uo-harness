@@ -24,13 +24,19 @@ patch notes, forums):
   - **archer**: shots within range in sight after standing `aim_s`; melee (and Hamstring) when adjacent.
   Some bring a summon or pet whose chip damage (`summon`) adds to theirs. A red's hit or spell breaks our recall
   (World.hurt) and flags us in PvP (our rope's 2-minute cooldown, PvP heals: World.flagged).
-- **Monsters take them as targets by the rules they take anyone** (World._think); they heal themselves and don't die
-  here [INFERENCE: one red of ~50 live appearances died]; they never fight monsters or our pets (live: none did), and
-  a hit on a casting red breaks its cast.
+- **Monsters take them as targets by the rules they take anyone** (World._think); they never fight monsters or our
+  pets (live: none did), and a hit on a casting red breaks its cast; a monster's hits alone never kill one (under 25 %
+  the bar back) [INFERENCE: one red of ~50 live appearances died]. **Under our pets** ('All Kill' in a blocked flight,
+  their damage within Outlands' follower PvP caps, World._pet_pvp_cap): a heal potion below `heal_potion.below` (live
+  TAZZY 69 -> 107/120 1.05 s after a -24, 2026-11-30 16:50:21-22; 10 s cooldown as ours), a mage's Greater Heal in its
+  mix (`self`, RunUO's Magery x 0.4 + 1-10), and below `flee.below` with the potion spent the fight dropped for
+  `flee.s`, running away from us [INFERENCE]; at 0 dead and gone.
+- A kit's `wall` (a replay's, sim/fight1649.py): a spell field laid on its tiles `at_s` after it came, `life_s`, and
+  again `recast_s` after each one goes (None: once) while we're alive [INFERENCE: who laid the live one is unseen].
 - After our death they stand by the corpse (`loot_s`), then roam.
 
 `World.add_red` places one directly (tests, the live-death replays sim/fight*.py): an attacker that knows where we are,
-optionally walking a live red's own route first.
+optionally walking a live red's own route first; `noto` 1 a blue who turns gray (4) with his attack line (live TAZZY).
 """
 from __future__ import annotations
 
@@ -171,9 +177,11 @@ class Reds:
         self.group_n = 0
         self.groups = {}                  # group id -> {"size", "sightings", "last_view_t"}
         self.pending = []                 # (time, group id, spot, stay, at the fight level): a group's later members
+        self.potions_due = []             # (time, red serial, hits): heal potions drunk (hurt), landing then
         self.m = {"groups_arrived": 0, "reds_arrived": 0, "level_s": 0.0, "walkin_s": 0.0, "appearances": [],
                   "jumps": 0, "hamstrings": 0, "paralyzes": 0, "potions_stuck": 0, "spells": {}, "damage": 0,
-                  "monster_on_red_s": 0.0, "disturbed_recalls": 0, "stealth": 0}
+                  "monster_on_red_s": 0.0, "disturbed_recalls": 0, "stealth": 0, "potions": 0, "fled": 0, "died": 0,
+                  "walls": 0}
         if self.on:
             world.metrics["reds"] = self.m
 
@@ -224,6 +232,8 @@ class Reds:
 
     def tick(self):
         w, t = self.w, self.w.t
+        if self.potions_due:
+            self._potions()
         if not self.on:                                  # only placed reds (add_red): when each last saw us
             for m in self.mobs():
                 if m.serial in w.viewing:
@@ -293,7 +303,7 @@ class Reds:
             m.rs["leave_t"] = w.t + stay
         self.m["reds_arrived"] += 1
 
-    def add(self, x, y, z=None, name="Ticket Tongje", kit="mage", spec=None, route=(), attacker=True):
+    def add(self, x, y, z=None, name="Ticket Tongje", kit="mage", spec=None, route=(), attacker=True, noto=6):
         """A red at (x, y) (z: the surface nearest ours) with `kit`'s numbers (scenario `reds.kits`, `spec` over
         them); `route`: (x, y, seconds) tiles it walks first, each that long after the last (a live red's own path);
         `attacker` True: it attacks on sight wherever it is (World.add_red); None: it decides at its first sight of us
@@ -305,7 +315,7 @@ class Reds:
         spec = {**base, **((cfg.get("kits") or {}).get(kit) or {}), "kit": kit, **(spec or {})}
         z = w.stand_z(x, y, w.player.z if z is None else z)
         hp = spec.get("hits", 120)
-        m = Mob(w._serial(), "red", "red player", name, 0x190, x, y, z, hits=hp, hits_max=hp, noto=6, spec=spec)
+        m = Mob(w._serial(), "red", "red player", name, 0x190, x, y, z, hits=hp, hits_max=hp, noto=noto, spec=spec)
         r = self.rng
         tr = spec.get("tracking") or {}
         m.rs = {"route": list(route), "route_t": w.t + (route[0][2] if route else 0.0),
@@ -319,7 +329,8 @@ class Reds:
                 "summon_next": w.t, "step_s": self.roll(spec.get("step_s", 0.2)), "group": None,
                 "last_view_t": -1e9, "app": None, "open_r": self.roll(spec.get("open_r", [7, 14])),
                 "keep": self.roll(spec.get("keep_r", [1, 4])), "stealth": r.random() < spec.get("stealth_p", 0.0),
-                "loot_until": None, "hand": None, "range": None, "hand_serial": w._item_serial()}
+                "loot_until": None, "hand": None, "range": None, "hand_serial": w._item_serial(),
+                "added_t": w.t, "wall_t": None, "heal_potion_ready": w.t, "flee_until": 0.0}
         hands = spec.get("hands") or []
         if hands:
             h = r.choices(hands, weights=[x[2] for x in hands])[0]
@@ -374,10 +385,14 @@ class Reds:
         w, t, pl = self.w, self.w.t, self.w.player
         s, sp = m.rs, m.spec
         self._resolve(m)
+        self._wall(m)
         if t >= s["regen_t"]:
             s["regen_t"] = t + 1.0
             s["mana"] = min(sp.get("mana", 100), s["mana"] + 1.0 / sp.get("mana_regen_s", 1.0))
             s["stam"] = min(sp.get("stam", 100), s["stam"] + 1.0 / sp.get("stam_regen_s", 1.0))
+        if s["flee_until"] > t:
+            self._flee(m)
+            return
         if s["route"]:
             if t >= s["route_t"]:
                 x, y, _ = s["route"].pop(0)
@@ -601,6 +616,86 @@ class Reds:
         if goal is not None:
             self._walk_to(m, goal, radius)
 
+    def hurt(self, m):
+        """Hurt and alive (World.hurt): a heal potion below `heal_potion.below` when ready (its cooldown), and below
+        `flee.below` with the potion spent the fight dropped for `flee.s`, running from us (_flee) [INFERENCE]."""
+        t, s, sp = self.w.t, m.rs, m.spec
+        hp = sp.get("heal_potion") or {}
+        if hp and m.hits < m.hits_max * hp.get("below", 0.6) and t >= s["heal_potion_ready"]:
+            s["heal_potion_ready"] = t + hp.get("cd_s", 10.0)
+            self.potions_due.append((t + self.roll(hp.get("delay_s", [0.5, 1.2])), m.serial,
+                                     self.roll(hp.get("heal", [25, 40]))))
+            self.m["potions"] += 1
+        fl = sp.get("flee") or {}
+        if fl and m.hits < m.hits_max * fl.get("below", 0.3) and s["flee_until"] <= t and t < s["heal_potion_ready"]:
+            s["flee_until"] = t + self.roll(fl.get("s", [6, 12]))
+            m.target, s["cast"], s["held"] = None, None, None
+            self.w._warm(m, False)
+            self.m["fled"] += 1
+
+    def _potions(self):
+        """The heal potions drunk (hurt) landing when due (tick)."""
+        w, t = self.w, self.w.t
+        for item in [h for h in self.potions_due if h[0] <= t]:
+            self.potions_due.remove(item)
+            m = w.mobs.get(item[1])
+            if m is not None and m.alive:
+                self._heal(m, item[2])
+
+    def _heal(self, m, n: float):
+        """`n` hits back on red `m` (its potion, its Greater Heal), its bar updated in our view (no '+N' over another
+        player: live none over TAZZY's 69 -> 107)."""
+        m.hits = min(m.hits_max, m.hits + n)
+        if m.serial in self.w.viewing:
+            self.w.send(P.hits(m.serial, m.pct(), 100))
+
+    def died(self, m, by):
+        """Dead (World.hurt at 0): gone from the world (its corpse not modelled), our pets on it back to following as
+        after any 'All Kill' (World.die)."""
+        w = self.w
+        m.alive = False
+        self.m["died"] += 1
+        w.count("red_deaths_by", by.kind if by is not None else "other")
+        for p in w.pets():
+            if p.kill == m.serial:
+                p.kill, p.mode, p.target = None, "follow", None
+        self._gone(m)
+
+    def _flee(self, m):
+        """Fleeing (hurt): a step a tile farther from us by the walk graph each `step_s`, none back toward us."""
+        w, t, pl = self.w, self.w.t, self.w.player
+        if t < m.next_step or m.hidden_until:
+            return
+        g = self.graph
+        node, pn = g.node(m.pos), g.near_node(pl.pos)
+        if node is None or pn is None:
+            m.next_step = t + m.rs["step_s"]
+            return
+        f = g.field(pn)
+        cur = f.get(node, -1)
+        best = max((n for n in g.adj.get(node) or () if cheb(n, m.pos) <= 1 and not w._occupied(n[0], n[1], m.serial)
+                    and f.get(n, -1) > cur), key=lambda n: f[n], default=None)
+        m.next_step = w._due(m.next_step, m.rs["step_s"])
+        if best is not None:
+            w._place(m, best)
+
+    def _wall(self, m):
+        """A kit's `wall` (sim/fight1649.py): its field laid `at_s` after the red came, again `recast_s` after each
+        one goes while it is alive and we are."""
+        wl = m.spec.get("wall")
+        if not wl or self.w.player.ghost:
+            return
+        from sim.world import ENERGY_FIELD_GRAPHIC, ENERGY_FIELD_S
+        s, t = m.rs, self.w.t
+        if s["wall_t"] is None:
+            s["wall_t"] = s["added_t"] + wl.get("at_s", 0.0)
+        if t < s["wall_t"]:
+            return
+        life = wl.get("life_s", ENERGY_FIELD_S)
+        self.w.add_wall([tuple(x) for x in wl["tiles"]], life_s=life, graphic=wl.get("graphic", ENERGY_FIELD_GRAPHIC))
+        s["wall_t"] = t + life + wl["recast_s"] if wl.get("recast_s") is not None else math.inf
+        self.m["walls"] += 1
+
     def _stealth(self, m):
         """A Stealth red (kit `stealth_p`) hides out of our view or sight as it closes in (hiding needs it unseen:
         wiki Hiding #14157), and walks at Stealth's pace until its first swing reveals it."""
@@ -658,6 +753,11 @@ class Reds:
     def _attack_line(self, m):
         w, t, pl = self.w, self.w.t, self.w.player
         m.target = pl.serial
+        if m.noto == 1:
+            # a blue attacking us turns gray to us with his line (live TAZZY 1 -> 4 at 2026-11-30 16:49:55.58)
+            m.noto = 4
+            if m.serial in w.viewing:
+                w.send(P.mobile(m.serial, m.body, m.x, m.y, m.z, noto=m.noto, flags=w._flags(m, True), d=m.d))
         w._warm(m, True)
         w.send(P.says(pl.serial, pl.name, m.name + ATTACKED_TEXT, kind=0, hue=34, body=pl.body))
         w.attacked_by_player_t = w.pvp_t = t
@@ -755,7 +855,7 @@ class Reds:
             spl = sp["spells"][c["key"]]
             if spl.get("self"):                         # a heal on itself (Greater Heal): no target to wait for
                 s["held"] = None
-                m.hits = m.hits_max
+                self._heal(m, self.roll(spl["heal"]) if spl.get("heal") else m.hits_max)
                 s["cast_ready"] = t + self.roll(sp.get("recover_s", [0.2, 0.6]))
             elif d <= sp.get("spell_r", 12) and sees:
                 s["held"] = None

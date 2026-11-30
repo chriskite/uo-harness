@@ -10883,6 +10883,44 @@ step-in (docs/HUNT_LOOP.md "Teleporter tiles", "Nor a crash"). The user's escape
 carry on from wherever the user leaves Logan. test_mover failed both new tests before (the two ValueErrors), passes
 after.
 
+## Tidal Tomb level 2: TAZZY's field across the way out (live 2026-11-30 16:47-16:50, hunt-20261130-151317-af02)
+
+The leave before the crash above, from the task log and capture 20261130_151024 (replayed through `WorldRuntime`;
+the scan was a throwaway script over `replay.timed_packets`):
+- **TAZZY** (serial 0x00000678, "[MILK]", "Legendary Alchemist", 120/120 hits, an earth elemental summon at 9 -> 3/100)
+  was a **blue** (notoriety 1) in view from 16:49:08, walking about Logan; at 16:49:55.58 "TAZZY is attacking you!"
+  and his notoriety turned **4** (gray) in the same packet batch. Then Ort Por Ylem (55.86; "TAZZY has applied
+  telekinesis to you.", a Greater Explosion potion stuck at 57.21, count 4..1, -24 at 16:50:02.20), Vas Ort Flam
+  (57.86, 16:50:05.23), Corp Por (00.25, 08.33, 10.92). He kept 3-8 tiles from Logan and at 16:50:04-05 walked west
+  along y 2057 to (6942, 2057), between Logan and the field.
+- **The field:** five energy field items, graphic 0x3956, at (6932, 2056-2060), sent 16:49:59.15, **no spell words
+  seen for it** and TAZZY 23 tiles east of it (beyond a spell's 12), so who laid it is unknown [INFERENCE: a second
+  player out of view, or an item]. The same five serials stayed: dropped from the client model when Logan stood 19+
+  tiles off (16:50:11.95, as it prunes past 18), sent again at 16:50:15.36 and pruned one by one as he went north (the
+  server's own 0x1D only for 0x67ECEC37 at 16:50:16.559). So it stood **17.4 s+**, not re-cast; its life is unknown
+  [INFERENCE: RunUO's Energy Field (15 + Magery.Fixed / 5) / 7 s, ~30 s at GM]. The escape at 16:50:11 planned both
+  gates "through a field": the corridor at x 6932 is the only way west from that ground to either crimson gate.
+- **The flight:** "LEAVING by the moongate: TAZZY is attacking us (server notice)" at 16:49:57 ("All Follow Me" at
+  55.86), the rope to (6950, 2057) at 59, then 12 s of "no route ...: a field of energy at (6932, 2060) cuts the way;
+  looking again till it goes; out of their sight meanwhile, toward (x, y) (seen by 1 -> 0)" between tiles 3-5 apart
+  round (6943-6952, 2055-2061), the pets following him. Logan 77 -> 100 (potion 59.58), -23, -24, vet twice, 66 at
+  16:50:11 (potion). TAZZY's own hits 120 -> 88 at 16:49:59.96 and 93 -> 69 at 16:50:21.14 (the level's monsters'
+  area hits; 0x3967 is such a hit's graphic, not a spell field) and **69 -> 107 at 16:50:22.19** (a heal potion, 1.05 s
+  after). He followed Logan up the teleporter to level 1 (6717, 1983) at 16:50:25.9 and back.
+- **The user:** "this build on Logan doesn't have magery so we have no way to dispel a field, in this case I just ran
+  back up the stairs to level 1 and then juked him and came back down to level 2 once his field had expired", then:
+  "probably when escape is blocked, the runner should have the pets attack the player attacking us and keep running
+  from him and healing. If possible, a common tactic is to try to get mobs to aggro onto the attacker and not us", and
+  "we can't gate out while we have 'heat of battle' from attacking a player".
+- **Heat of Battle** (patch 2020-09-28, store knowledge 8074): a hostile act on a red, **gray** or orange player starts
+  a **30 s** timer (a criminal one 2 min, at most 5 min); the wiki: it bars every moongate and recall, and is shown as a
+  buff (its title and icon never seen on Logan). RunUO's refusal is cliloc 1005564 "Wouldst thou flee during the heat
+  of battle??" (escape.py already reads it for recalls) [INFERENCE: that the crimson gate answers with it].
+- **Our pets against a player** (wiki Animal Taming, "Follower PvP Damage Caps"): melee at most 10 a control slot over
+  3 s to one player, ranged and spells at most 7 a slot over 3 s and only within 8 tiles.
+- The runner's answer: docs/HUNT_LOOP.md "Blocked" (the pets on him while blocked, the heat of battle waited out away
+  from him before the gate); the replay `sim/fight1649.py` (docs/SIM.md "Tidal Tomb: TAZZY's field").
+
 ## The ghost and the healer's two offers (the user's ghost walk, 2026-11-29 15:28-17:19, capture 20261129_120128)
 
 After the 15:28:02 death above, replayed through `WorldRuntime`:

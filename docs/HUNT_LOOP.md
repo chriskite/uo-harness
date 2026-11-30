@@ -1790,6 +1790,38 @@ moongate, and never near a red one).
     way past them. Simulator `sim/fight2343.py` (the walls as live): standing 1+ s in a red's sight after a "no route"
     26.9 s in 11 of 24 runs before, 1.2 s in 1 after; deaths 21 of 24 (3 more left alive by the 6 looks' abort) and 24
     of 24 after.
+    **Blocked: the pets on the attacker, the heat of battle waited out** (since 2026-11-30; live 16:49:59-16:50:11 on
+    Tidal Tomb level 2 an energy field across the only corridor west to both crimson gates held the flight "looking
+    again till it goes" in TAZZY's spells, the pets following, until the user took over; NOTES "Tidal Tomb level 2:
+    TAZZY's field across the way out"; user: "when escape is blocked, the runner should have the pets attack the player
+    attacking us and keep running from him and healing"; "we can't gate out while we have 'heat of battle'"). A field
+    across the way first sends the flight to another `--leave-gate` (or gold gate) whose way is open and passes none of
+    them (`open_gate`: "…: a field of energy at (x, y) cuts the way; to the one at (x, y) instead, its way open and clear
+    of them"). With none it is blocked, said once: "to the moongate: blocked (a field of energy at (x, y) across the way
+    to (x, y), ~N s to go; no other gate's way open and clear of them): the pets on <name>, away from him meanwhile".
+    - **The pets on him** (`pets_on_attacker`): "All Kill" at the nearest player in view and our sight who is red, or
+      gray and named in "<name> is attacking you!" within 2 min (`lawful_attackers`; never a blue or a green; Logan
+      himself never targets him): "the pets on TAZZY at 9 tiles (attacked us); no moongate till 30 s after their last
+      hit on him (heat of battle)". Not on the way to a cover tile (out of his spells first; the cursor and aim stand
+      us ~1 s), again only once the order is over (out of view and back, after 4 s) or 8 s on with no pet within 2 of
+      him. With no such player and monsters on us, "All Guard Me". `BLOCKED_KILL_LEFT_S` (default 0): no order with a
+      field due to go sooner (its life by art, 10 s a Wall of Stone, 30 s otherwise [INFERENCE: RunUO's]); 30 s lost 10
+      of 24 runs in `sim/fight1649.py` against 0 (docs/SIM.md).
+    - **Kiting and healing go on**: cover_tile's legs, its tiles now also kept out of idle monsters' wake (the least
+      weight waking to us, none past `--pull-budget`) and preferring those that put idle monsters on his straight way
+      after us, out of ours ("him first in its eyes", `lure_weight`: "…(seen by 1 -> 0; a soulcatcher on his way after
+      us)"); every hold reads the state (`flee_hold`), so the potion and vet guards run in it.
+    - **Open again** (a route with the field's tile in view; out of view the client has no field, so a plan from there
+      proves nothing): "to the moongate: the way from (x, y) is open again; 'All Follow Me', on to the gate". Then no
+      more aggression: our Heat of Battle (30 s after the last act, patch 2020-09-28: a hostile act on a red, gray or
+      orange player; the pets' hits counted [INFERENCE], or a buff on us titled so) is waited out away from him:
+      "to the moongate: the heat of battle on us N s more (our pets on a player): no moongate till it's over; away
+      from them meanwhile" (cover legs from him; with no one in view, beside the gate, the pets guarding if monsters
+      are on us), "All Follow Me" 6 s before its end, then "to the moongate: the heat of battle over; on to the gate".
+      A gate that refuses us anyway ("Wouldst thou flee during the heat of battle??", 1005564, `moongate.HeatOfBattle`)
+      is no failure: "the moongate: …; away from them till the heat of battle is over, then again" (4 tries).
+    Not done: dispelling (no Magery), the user's up-the-stairs-and-back juke, the walk out by the dungeon entrance
+    (docs/PLAN.md "A blocked flight"). test_sim `test_tidal_blocked_flight`.
     **The rope while hamstrung, and its combat cooldown** (since 2026-10-22; NOTES "Hinder, Hamstring and the
     rope"). Hamstrung (buff icon 53: 3 s at a walk's pace, from a player's hit), the rope goes even with a player on
     us (user: rope when slowed even if attacked; live the rope jumped during one). A rope used within 20 s of a
