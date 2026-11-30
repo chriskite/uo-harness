@@ -684,6 +684,54 @@ def test_user_steering():
     check("no teleporter counted or remembered", mv.teleports == 0 and store.teleporters(0) == {},
           f"{mv.teleports} {store.teleporters(0)}")
 
+
+def test_user_steering_during_guard():
+    print("== the user walks the character while the guard drinks after our step: replan, no step remembered ==")
+    # live hunt-20261130-151317-af02 16:50:11: a heal potion after the step, the user running Logan from reds in the
+    # client meanwhile; the next look had him 2 tiles from the step's start, "(6946, 2060) -> (6948, 2059) is not a
+    # single step" (a ValueError out of WalkMemory.add_step that ended the run)
+    import tempfile
+    import memory
+    link = FakeLink((0, 0), facing=2)
+    mv = Mover(link, memory.Memory(os.path.join(tempfile.mkdtemp(), "harness.db")), Human("off"), use_map=True)
+    mv.walkers.put(0, GridWalk({(x, y) for x in range(-1, 9) for y in range(-2, 3)}))
+    real, done = mv.guard, []
+
+    def guard(st):
+        real(st)
+        if tuple(link.here) == (2, 0) and not done:
+            done.append(1)
+            link.events.append({"ev": "walk", "dir": 2})
+            link.here[0] += 1
+            return True                                   # the guard acted: the next look is a new state
+        return False
+
+    mv.guard = guard
+    try:
+        msg = walk_msg(mv, (6, 0))
+    except ValueError as e:
+        msg = f"ValueError: {e}"
+    check("the walk replans from where the user put us and arrives", msg == "arrived" and tuple(link.here) == (6, 0),
+          f"{msg} at {link.here}")
+    check("the 2-tile move isn't remembered as a step", ((1, 0), (3, 0)) not in mv.mem.edges, str(mv.mem.edges))
+
+
+def test_step_tiles_steered():
+    print("== a pet-first step-in path with the user steering us off it: stop, no crash ==")
+    # live hunt-20261130-151317-af02 16:50:16: "front at the earth elemental ...: 4 steps to (6947, 2040)" planned
+    # from (6947, 2039), the user had Logan at (6944, 2036) by the first step: "(6944, 2036) -> (6948, 2040) is not a
+    # single step"
+    import types
+    import tamer
+    sent = []
+    mover = types.SimpleNamespace(pace=lambda *a: None, step=lambda d, run, st=None: sent.append(d) or "moved")
+    h = types.SimpleNamespace(mover=mover, state=lambda: {"world": {"mobiles": {}}}, pos=lambda st: [6944, 2036, 0, 0])
+    try:
+        out = tamer.Team.step_tiles(types.SimpleNamespace(h=h), [(6948, 2040), (6947, 2040)], None)
+    except ValueError as e:
+        out = f"ValueError: {e}"
+    check("step_tiles stops (False) and sends no walk", out is False and not sent, f"{out} {sent}")
+
 def test_step_back_lands_home():
     print("== a step back whose walk crosses another teleporter that puts us back where we were: done, no second ==")
     # live 2026-11-04 21:35:31-33 (hunt-20261104-211543-d101): off the tank onto (5244, 612) put Logan in Maus 3's
@@ -1008,6 +1056,8 @@ def main():
     test_not_above()
     test_teleporter()
     test_user_steering()
+    test_user_steering_during_guard()
+    test_step_tiles_steered()
     test_step_back_lands_home()
     test_moongate_gumps()
     print(f"\nmover: {'ALL PASS' if not FAILURES else f'{len(FAILURES)} FAILURES'}")

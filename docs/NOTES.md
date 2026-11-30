@@ -10862,6 +10862,27 @@ level 2 run died on visit 1, 31 kills, 38,711 gp carried. Capture 20261129_12012
 - Logan a ghost at (6848, 1980), both pets alive beside the body (wisp 91, NightmareB 45); the Report Murder gump
   declined. Held for the user.
 
+## Tidal Tomb level 2: the user's red escape crashed the run (live 2026-11-30 16:50:11-17, hunt-20261130-151317-af02)
+
+Visit 6 of a run of 252 kills (~221k gp) on level 2, leaving under reds: the user took over in the client ("I took
+over to do a much better red escape than the runner was capable of") while the runner walked "to the moongate" at
+(6913, 2071). Two crashes:
+
+- 16:50:11 "heal potion: 66 -> 65 hits", then `ValueError: (6946, 2060) -> (6948, 2059) is not a single step` out of
+  `WalkMemory.add_step` in `Mover._walk_to`. `Mover.step` judged the step a one-tile move, then the guard drank
+  (`_after` dropped), and the fresh look after it had Logan two tiles from the step's start: the user's client walks
+  had landed meanwhile. `on_error` -> "ERROR inside the dungeon at (6949, 2059, -126); escaping home".
+- 16:50:16 the escape's fought walk: "moved to (6947, 2039, -126) by 14 walk(s) from the client (the user steering)",
+  then "front at the earth elemental ...: 4 steps to (6947, 2040)", and `Team.step_tiles` (tamer.py) stepped from
+  where the user had Logan by then, (6944, 2036): "(6944, 2036) -> (6948, 2040) is not a single step". "escape
+  failed", ABORTED, the urgent `escape` juncture. Logan alive (81 -> 100 hits), walked by the user to level 1's
+  down-teleporter (6719, 1983).
+
+Fix (2026-11-30): both places check the step is one tile from where we stand and otherwise replan / stop the
+step-in (docs/HUNT_LOOP.md "Teleporter tiles", "Nor a crash"). The user's escape itself is fine; the runner should
+carry on from wherever the user leaves Logan. test_mover failed both new tests before (the two ValueErrors), passes
+after.
+
 ## The ghost and the healer's two offers (the user's ghost walk, 2026-11-29 15:28-17:19, capture 20261129_120128)
 
 After the 15:28:02 death above, replayed through `WorldRuntime`:

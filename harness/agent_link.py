@@ -1562,6 +1562,12 @@ class Mover:
                     after = self.fresh_state()
                     here = self.link.pos(after)
                     new = tuple(here[:2])
+                    if cheb(cur, new) != 1:
+                        # our step and the client's walks in one look (live hunt-20261130-151317-af02 16:50:11: the
+                        # user steering Logan away from reds, (6946, 2060) -> (6948, 2059)): no step to remember
+                        log(f"{label}: at {new} after the step from {cur}, moved by the client too; replanning")
+                        replan = True
+                        break
                     self.mem.add_step(cur, new)
                     visits[new] += 1
                     if visits[new] >= WALK_REVISITS:

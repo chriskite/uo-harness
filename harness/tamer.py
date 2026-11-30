@@ -2632,6 +2632,11 @@ class Team:
                     log("step-in: it woke on the way up")
                     return False
             pos = self.h.pos(st)
+            if cheb(pos, t) != 1:
+                # moved off the path by something other than these steps (live hunt-20261130-151317-af02 16:50:16:
+                # the user steering Logan in the client)
+                log(f"step-in: at {tuple(pos[:2])}, off the path (next {tuple(t[:2])}); stopping")
+                return False
             d = nav.direction(tuple(pos[:2]), tuple(t[:2]))
             mv.pace(True, st)
             out = mv.step(d, True, st)
