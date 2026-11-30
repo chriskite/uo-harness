@@ -1223,6 +1223,10 @@ async def main(staff=False, fight=None, crawl=False, recall=False, pause=False):
         srcs = {e.get("src") for e in log if e.get("dir") == "c2s"}
         c2s = world.c2s
         if recall:
+            import known_pks
+            pks = known_pks.load(store)
+            check("'Bastet is attacking you!': Bastet a known PK from now on (the runner's pk mark in the store)",
+                  "bastet" in pks and pks["bastet"].get("source") == "runner", str(pks))
             check_recall(world, text, runner.returncode, rows, js, evs)
             return
         if pause:

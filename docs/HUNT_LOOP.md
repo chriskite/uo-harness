@@ -365,6 +365,12 @@ tome "New Player Locations", 0x57C3DEB6; its default rune is Cambria, by the ban
   read, every human pause (every 0.2 s and at its end, as loop_lumber's `pause`) and every wait
   for a server answer (`wait_for`) checks, so the recall goes out at once (`PlayerThreat`). A
   drag (lift → drop) is never interrupted.
+  **Known PKs** (since 2026-11-30, user: "have runner mark players attacking us as known PKs", after TAZZY and Tazo
+  Corleone went for Logan on Tidal Tomb level 2): every player named in "<name> is attacking you!" is marked in the
+  store (`known_pks.mark`, source runner; "known PK from now on: <name> (attacked us)"), his serial when in view or
+  last seen. The hunt runs from a known PK as from a red, whatever his notoriety but an ally's green (`hostile_player`:
+  the leave on sight in recall mode, the flight's hostile spots), in this run and every later one; the lumber runner
+  reads the same list (`ctl pk`). A line starting lowercase ("a shade wolf …") or naming a monster in view is none.
 - **Refused recall** (`--recall-spot X Y`, default the arrival): Outlands dungeons allow
   Recall/Gate only within 8 tiles of a golden gate (docs/research/TRAVEL_DEATH.md). When the
   recall home fails where we stand (escape's new `restricted`: RunUO's 501802 "Thy spell doth not

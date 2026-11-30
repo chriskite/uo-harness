@@ -127,6 +127,7 @@ Run:  python harness/loop_hunt.py [--kills 5] [--enter] [--fight-spot X Y | --cr
       python harness/loop_hunt.py --enter-recall BOOK --enter-rune NAME --leave-recall BOOK --bank-gold 1
       python harness/loop_hunt.py --pets --leave-recall BOOK --crawl      # standing in the hunting area
 """
+from dataclasses import replace
 import argparse
 import contextlib
 import math
@@ -158,6 +159,7 @@ import pathfind  # noqa: E402
 import healer  # noqa: E402
 import moongate  # noqa: E402
 import oxygen  # noqa: E402
+import known_pks  # noqa: E402
 import threats  # noqa: E402
 import soul_jar  # noqa: E402
 import stationary  # noqa: E402
@@ -467,6 +469,11 @@ def key_of(serial: int) -> str:
     return f"0x{serial:08X}"
 
 
+def hostile_player(t) -> bool:
+    """A player the hunt runs from: a red, or a known PK (known_pks) whatever his notoriety but an ally's."""
+    return t.player and (t.kind == "red" or (t.reason or "").startswith("known PK"))
+
+
 def weight_max(me: dict):
     """The world model's self `stats.weight_max` (the 0x11 status), None until it came. Not a top-level key: the loot
     guards read `me["weight_max"]` until 2026-10-28 and never fired (Logan looted to 462/450 on a leave, stuck)."""
@@ -525,6 +532,7 @@ class HuntLoop:
         self._looking = False                    # in look(): a pause inside the threat checks sleeps plainly
         self._looked_t = -1e9
         self.attack_scan = 0                     # "... is attacking you!" scan cursor into link.events
+        self.pk_scan = 0                         # the same lines' cursor for the known-PK marks (mark_attackers)
         self.pk_left_t = None                    # monotonic time of the last leave from a hostile player
         self.out_steps = 0                       # route steps from the fight spot back to the spot (per visit)
         self.leave_gates = [tuple(g) for g in args.leave_gate or []]   # --leave-gate's moongates (repeatable)
@@ -535,7 +543,9 @@ class HuntLoop:
         if self.spell is None:
             raise Abort(f"unknown spell {args.spell!r}")
         self.words = args.target_name.lower().split()
-        self.watch = threats.Watch(threats.Params(flee_on_attack=False))
+        # players who attacked us before are hostile on sight, whatever their notoriety (known_pks, user 2026-11-30)
+        self.watch = threats.Watch(threats.Params(flee_on_attack=False,
+                                                  known_pks=known_pks.keys(known_pks.load(memory))))
         self.ev_upto = 0             # kill/death scan cursor into link.events
         self.essence = None          # the last home Arcane Essence reading {have, kills (totals' then)}: check_aspect
         self.essence_drop = [0, 0]   # essence spent and kills between consecutive home readings, pooled (essence_rate)
@@ -759,14 +769,14 @@ class HuntLoop:
         # one first seen unlabeled waits the label grace (threats.Params.label_grace_s, Watch's "awaiting label"):
         # live 20261015_210709 21:28:21 a tormented soul (human body, notoriety 3) came into view 12 tiles off
         # before its name, was taken for a grey player and the run left; its name came the same second
-        pk = [t for t in a.threats if t.player and t.kind == "red" and 0 <= t.distance <= self.watch.params.player_strike_range
+        pk = [t for t in a.threats if hostile_player(t) and 0 <= t.distance <= self.watch.params.player_strike_range
               and "awaiting label" not in (t.reason or "")]
         if pk:
             t = pk[0]
             return f"hostile player {t.name or hex(t.serial)} ({t.kind}) at {t.distance} tiles"
         if self.args.leave_recall is None:
             return None
-        reds = sorted((t for t in a.threats if t.player and t.kind == "red" and t.distance >= 0),
+        reds = sorted((t for t in a.threats if hostile_player(t) and t.distance >= 0),
                       key=lambda t: t.distance)
         if reds:
             t = reds[0]
@@ -2477,7 +2487,7 @@ class HuntLoop:
         a = self.watch.update(st, recall_s=0.0, margin_s=0.0)
         players = [t for t in a.threats if t.player]
         names = {(t.name or "").lower() for t in players}
-        red_near = any(t.kind == "red" and 0 <= t.distance <= self.watch.params.player_strike_range for t in players)
+        red_near = any(hostile_player(t) and 0 <= t.distance <= self.watch.params.player_strike_range for t in players)
         for text in self.lines_over_us(st, ROPE_CALM_S):
             if text.endswith(ATTACKED_BY) and (text[: -len(ATTACKED_BY)].lower() in names
                                                or not text[0].islower()):   # a player, seen or not ("a shade wolf" isn't)
@@ -2509,21 +2519,52 @@ class HuntLoop:
         return {s: xy for s, (xy, _, _) in self.hostile_seen.items()}
 
     def note_hostiles(self, st, a):
-        """hostile_seen: where the red players in view stand now, and players in view named in '<name> is attacking
-        you!' within RED_RECENT_S. On every hostile-player check (player_threat), not only on the flight: live
-        2026-10-21 17:37:09.9 the red I Make Bodies came into view 18 tiles off, the leave fired, he stepped out of
-        view at 17:37:10.9 before the flight's first look, and the flight ran up the gate's way into him."""
+        """hostile_seen: where the red players (and known PKs) in view stand now, and players in view named in
+        '<name> is attacking you!' within RED_RECENT_S. On every hostile-player check (player_threat), not only on the
+        flight: live 2026-10-21 17:37:09.9 the red I Make Bodies came into view 18 tiles off, the leave fired, he
+        stepped out of view at 17:37:10.9 before the flight's first look, and the flight ran up the gate's way into
+        him. Every player named in such a line is a known PK from now on (mark_attackers)."""
+        self.mark_attackers(a)
         players = [t for t in a.threats if t.player and t.distance >= 0]
         if not players:
             return
         named = {t[: -len(ATTACKED_BY)].lower() for t in self.lines_over_us(st, RED_RECENT_S) if t.endswith(ATTACKED_BY)} \
-            if any(t.kind != "red" for t in players) else set()
+            if any(not hostile_player(t) for t in players) else set()
         mobs, now = st["world"]["mobiles"], time.monotonic()
         for t in players:
-            if t.kind == "red" or (t.name or "").lower() in named:
+            if hostile_player(t) or (t.name or "").lower() in named:
                 m = mobs.get(f"0x{t.serial:08X}") or {}
                 if m.get("x") is not None:
                     self.hostile_seen[t.serial] = ((m["x"], m["y"]), now, t.name or f"0x{t.serial:X}")
+
+    def mark_attackers(self, a):
+        """A player named in '<name> is attacking you!' is a known PK from now on (known_pks; user 2026-11-30, after
+        TAZZY and Tazo Corleone went for Logan on Tidal Tomb level 2): hostile on sight in this run and every later one,
+        the lumber runner's flee list too. A monster's line ("a shade wolf is attacking you!") starts lowercase; a name
+        a monster in view bears is skipped too. The serial when he's in view, else the last seen with that name
+        (hostile_seen)."""
+        ev, names = self.link.events, []
+        for e in ev[self.pk_scan:]:
+            text = e.get("text") or ""
+            if e.get("ev") == "speech_heard" and text.endswith(ATTACKED_BY) and not text[0].islower():
+                names.append(text[: -len(ATTACKED_BY)])
+        self.pk_scan = len(ev)
+        have = self.watch.params.known_pks
+        for name in dict.fromkeys(names):
+            key = threats.pk_key(name)
+            if not key or any(not t.player and threats.pk_key(t.name) == key for t in a.threats):
+                continue
+            serial = next((t.serial for t in a.threats if t.player and threats.pk_key(t.name) == key), None)
+            if serial is None:
+                serial = next((s for s, (_, _, n) in self.hostile_seen.items() if threats.pk_key(n) == key), None)
+            if key in have and (serial is None or serial in have):
+                continue
+            have = have | {key} | ({serial} if serial is not None else set())
+            self.watch.params = replace(self.watch.params, known_pks=have)
+            log(f"known PK from now on: {name} (attacked us)")
+            st = self.link.last or {}
+            where = self._where(st) if st.get("movement") else {}
+            known_pks.mark(self.memory, name, serial, f"attacked us (hunt, visit {self.visit_n})", "runner", **where)
 
     def hostile_zones(self, spots: dict):
         """The Mover's danger zones (keys 'red:<serial>', RED_ZONE_R) round `spots`: a flight's routes bend round
