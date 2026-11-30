@@ -4395,6 +4395,9 @@ we have 'heat of battle' from attacking a player, so we would need to fight to t
 - *Rejected*: dispelling (no Magery on Logan); the user's own up-the-stairs-and-back juke (he called it too complex);
   walking out by the dungeon entrance to wait out the heat of battle (also called complex; the flight's kiting covers
   the 30 s); sending the pets at once on any hostile player (the lock would hold an open gate shut).
+- *Decided* (user 2026-11-30, on the replay's 4 of 24 runs with a pet left behind at the gate): "Leaving pets behind
+  when escaping a PK is totally fine if Logan gets out." The gate isn't held for a pet still fighting; the stablemaster
+  brings a live one back ("Retrieve Lost Followers").
 
 ## Risks
 

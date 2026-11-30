@@ -10893,9 +10893,11 @@ the scan was a throwaway script over `replay.timed_packets`):
   telekinesis to you.", a Greater Explosion potion stuck at 57.21, count 4..1, -24 at 16:50:02.20), Vas Ort Flam
   (57.86, 16:50:05.23), Corp Por (00.25, 08.33, 10.92). He kept 3-8 tiles from Logan and at 16:50:04-05 walked west
   along y 2057 to (6942, 2057), between Logan and the field.
-- **The field:** five energy field items, graphic 0x3956, at (6932, 2056-2060), sent 16:49:59.15, **no spell words
-  seen for it** and TAZZY 23 tiles east of it (beyond a spell's 12), so who laid it is unknown [INFERENCE: a second
-  player out of view, or an item]. The same five serials stayed: dropped from the client model when Logan stood 19+
+- **The field:** five energy field items, graphic 0x3956, at (6932, 2056-2060), sent 16:49:59.15, no spell words
+  seen for it and TAZZY 23 tiles east of it then. **TAZZY cast it** (the user, 2026-11-30: "He was acting suspicious,
+  he went past us to cast it off screen and came back. I figured he was just a thief but turns out he's a PK"): laid
+  off screen beforehand across the way out, so its words never reached us. A PK's field may be in place before his
+  attack line. The same five serials stayed: dropped from the client model when Logan stood 19+
   tiles off (16:50:11.95, as it prunes past 18), sent again at 16:50:15.36 and pruned one by one as he went north (the
   server's own 0x1D only for 0x67ECEC37 at 16:50:16.559). So it stood **17.4 s+**, not re-cast; its life is unknown
   [INFERENCE: RunUO's Energy Field (15 + Magery.Fixed / 5) / 7 s, ~30 s at GM]. The escape at 16:50:11 planned both

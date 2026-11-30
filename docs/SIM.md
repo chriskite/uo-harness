@@ -3038,8 +3038,9 @@ took over (docs/NOTES.md "Tidal Tomb level 2: TAZZY's field across the way out";
   him in 23 of 24 (his potion and heals included) and the walk out waits the 30 s of heat of battle away from him;
   monsters do more of the damage (the shooters on us while the pets are off on him). Holding the pets back unless the
   field outlasts the lock (the strict variant: an energy field never does) is the old flight: 12 dead. Stood 1+ s in
-  his sight: 65.4 s over the 24 before, 109.7 after (longer alive; the 'All Kill' aim stands ~1 s). Open: a pet left
-  behind at the gate in 4 runs (a guard's fight at the heat of battle's end).
+  his sight: 65.4 s over the 24 before, 109.7 after (longer alive; the 'All Kill' aim stands ~1 s). A pet left behind
+  at the gate in 4 runs (a guard's fight at the heat of battle's end): accepted (user 2026-11-30: "Leaving pets behind
+  when escaping a PK is totally fine if Logan gets out"; docs/PLAN.md).
 - **Level 2 batch** (`run.py --scenario tidal_tomb --level 2 --runs 8 --compare --reds 1.2`, this simulator): before
   1 death (seed 7), banked 116.0k an hour, kills 158.4; after 0 deaths, 124.9k, 157.5. No regression.
 - **Test:** `test_tidal_blocked_flight` (seeds 1-3: no 'All Kill' and 2 of 3 dead before).
