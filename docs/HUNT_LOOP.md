@@ -1579,10 +1579,11 @@ moongate, and never near a red one).
     until it's over; a pet more than 8 tiles off or out of view, a wait for it (once it doesn't come in 25 s the walk
     goes on and waits beside the gate); an idle melee monster by the way ahead, the pets first (below).
   - **Several gates: `--leave-gate X Y` repeated** (since 2026-10-31; user: "the runner leaves by the yellow gate near
-    the entrance, but if its time to leave it could leave by the easiest gate to get to"). One given is as before. All
-    on one level with `--gate-dest` on each menu; the crawl refuses gates on and off its floor ("crawl: the leave gates
-    [...] are on this floor and [...] not: give --leave-gate moongates of one level"); a level up, `--leave-via` holds
-    for them all. The leave takes the easiest from where Logan stands (`HuntLoop.pick_gate`, `gate_ways`): in a red's
+    the entrance, but if its time to leave it could leave by the easiest gate to get to"). One given is as before. Each
+    with `--gate-dest` on its menu, on one level, or (with `--leave-via`, since 2026-12-05) on the hunt level and the
+    one the teleporters lead to (below, "Down as well as up"); without `--leave-via` the crawl refuses gates on and off
+    its floor ("crawl: the leave gates [...] are on this floor and [...] not: give --leave-gate moongates of one level,
+    or --leave-via for the others"). The leave takes the easiest from where Logan stands (`HuntLoop.pick_gate`, `gate_ways`): in a red's
     flight first one whose way passes none of them (`passes_hostile`), then one not only through a spell field, then
     the least cost, the route steps plus the walk's danger (`way_danger`: what the Mover's soft zones add to its tiles,
     `Mover.danger_cost`, the planner's own weights; 20 steps, `GATE_AWAKE_COST`, for each awake monster and 10,
@@ -1645,6 +1646,22 @@ moongate, and never near a red one).
     for being healed: before that, the simulator's hurt leaves healed on level 2 and hunted there for the rest of the
     run. Level 3: `--enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929 --leave-gate 6897 1992
     --leave-via 7161 2221 --gate-dest Totem`.
+    **Down as well as up, and gates on both levels** (since 2026-12-05). Maus 2 has its own crimson gate in its west
+    complex, (5371, 748) (the user took it live 2026-10-28), 241-281 route steps from the east room; from there
+    (5522, 637) down to Maus 3 is 21-58 and Maus 3's crimson gate (5203, 703) 37 more. So Maus 2 gives both: `--enter-via
+    5554 700 --enter-via 5507 701 --enter-via 5507 696 --leave-gate 5371 748 --leave-gate 5203 703 --leave-via 5522
+    637`. `gate_ways` prices a gate with no route from here through the `--leave-via` teleporter still ahead
+    (`teleporter_route`): the route to that tile plus the steps on the gate's level from the teleporter's known arrival
+    (`off_level_steps`, the map from the store's arrival tile; Maus 3's gate: 37 from (5199, 737)), the walk's danger
+    and the reds' checks on the leg on this level only; `via` holds the teleporter's index. `leave_up` with several
+    gates takes `pick_gate`'s choice: on this level it is the leave's gate ("to the moongate at (5371, 748): the
+    easiest of 2 (143 steps; (5203, 703) 210)"), on the other it goes through ("to the moongate at 5203,703: on another
+    level, the easiest of 2 (95 steps; (5371, 748) 303); through the teleporters from 5522,637") and the leave picks
+    again there. The escape says "escape: the leave gate is on another level, the easiest of 2 (…): …". The crawl's
+    route steps out (the leave margin, the walks' move budget) count to the nearest way out: a gate on its floor, or a
+    `--leave-via` tile on it plus the steps beyond ("crawl: the way out is the moongates at (5371, 748), (5203, 703)
+    ((5203, 703) off this floor: steps to the --leave-via teleporter at (5522, 637), +38 beyond)"); before, with the
+    gate off the floor, they counted to the arrival (test_sim `test_maus2_steps_out`, `test_go_home_maus2`).
   - **A leg fought through: `--fight-via X Y`** (repeat; each one also an `--enter-via`; since 2026-10-26, user: "in
     TT we'll always have to fight in 2 in order to get to 3"). The walk-in leg to that teleporter is fought, not
     walked (`HuntLoop.walk_in_fought`): the pets on 'All Guard Me' and each round the tick's fighting
@@ -2297,10 +2314,15 @@ The way out by level (the planner never routes over a teleporter, so each level 
   reach, the easiest of 3 (…)"): the leave by the crimson gate as on time up (`leave_by_gate` planned: the pets on "All
   Follow Me" waited for, attackers fought; a red's flight if one is in view), to `--gate-dest`, the recall home from
   there.
-- **Middle level** (Maus 2: no route to a gold moongate, none to the leave gate): the `--enter-via` teleporters still
-  ahead, the nearest by route first, at flight pace (`walk_in_rush`), then the leave gate as above.
-- **Hunt level below the gate's** (Tidal Tomb's level 3: no route to the leave gate, one onto a `--leave-via`
-  teleporter): the leave by the gate, up through them first (`leave_up`).
+- **Middle level** (Maus 2 under Maus 3's command: no route to a gold moongate, none to the leave gate): the
+  `--enter-via` teleporters still ahead, the nearest by route first, at flight pace (`walk_in_rush`), then the leave
+  gate as above.
+- **Hunt level off the gate's** (Tidal Tomb's level 3, the gate a level up: no route to the leave gate, one onto a
+  `--leave-via` teleporter): the leave by the gate, through them first (`leave_up`; "escape: the leave gate is on
+  another level: …"). Gates on both levels (Maus 2's command): the easiest of them all, `pick_gate` pricing the other
+  level's by its teleporter leg ("escape: the leave gate is on another level, the easiest of 2 (95 steps; (5371, 748)
+  303): …"). test_sim `test_go_home_maus2`: from the east room by (5522, 637) and Maus 3's gate, from the west complex
+  by its own (143 steps against 210), home with both pets each time.
 - A recall allowed where he stands (a try before got him out): the recall.
 - **A side room off a level** (no route to any gold moongate, `--leave-gate`, `--leave-via` or `--enter-via` tile, but
   one through a known teleporter: Maus 3's mini-boss room): through it first (`out_of_room`, "escape: no route from

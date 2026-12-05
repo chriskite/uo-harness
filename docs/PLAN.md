@@ -3077,7 +3077,7 @@ instructions like 'only level 1'."
 - **A level is the runner's arguments, not a new flag.** The crawl already keeps to the floor it reached (teleporters
   are walls), so a level is where `--enter-rune`/`--enter-via` leave Logan and which gate `--leave-gate`/`--leave-via`
   name. Maus 1: no `--enter-via`, the gold gate beside the arrival (simulator 2026-10-27: 3 of 3 home, no death; its
-  menu's Totem row [INFERENCE]). Maus 2 has no way out of its own, so it is refused until the runner gets one.
+  menu's Totem row [INFERENCE]). Maus 2 had no way out of its own and was refused until 2026-12-05 ("Maus 2 runnable").
 - **Tidal Tomb's level 3 needs the user's go** after the skill states the evidence (never live by the runner,
   simulator deaths 5 of 24), rather than being refused: the user plays it by hand and asks. Level 2 needed one too
   until the user dropped it (2026-10-29: "the runner actually has done it live before"); it runs on the word "level 2".
@@ -4398,6 +4398,26 @@ we have 'heat of battle' from attacking a player, so we would need to fight to t
 - *Decided* (user 2026-11-30, on the replay's 4 of 24 runs with a pet left behind at the gate): "Leaving pets behind
   when escaping a PK is totally fine if Logan gets out." The gate isn't held for a pet still fighting; the stablemaster
   brings a live one back ("Retrieve Lost Followers").
+
+## Maus 2 runnable: the whole floor, the easier of two gates on two levels (user 2026-12-05)
+
+User: "Let's do what's needed to make the runner able to do level 2", then, shown the floor (the east room the walk in
+crosses and a big unknown west complex): "Just hunt the whole floor and use that data to improve the runner and
+simulator. I think there are crimson gates in the west part" (docs/NOTES.md "Maus 2 as a hunt level").
+- *Decided*: the crawl hunts all of Maus 2's floor (no `--crawl-avoid` box), as on every level.
+- *Decided*: out by the easier of Maus 2's own crimson gate (5371, 748) and Maus 3's (5203, 703) on down through
+  (5522, 637). The captures showed the west gate: the user had walked Logan through it on 2026-10-28. `--leave-gate`
+  may now name gates on the hunt level and on the level `--leave-via` leads to. `gate_ways` prices the other level's
+  by the teleporter leg plus the map's steps from its arrival, and `leave_up` goes through only when that one is
+  easier. Simulator: with either gate alone the hour banks 3-6 % less (within 48 runs' noise). With Maus 3's alone the walk out of the west
+  is 360 steps (two runs stopped at the teleporter without the pets). With the west gate alone the east room's leaves
+  are 240-280 steps.
+- *Rejected*: Maus 3's gate alone (the first build that day: the only way out known then, the escape's way). The east
+  room alone (`--crawl-avoid` the west): the user asked for the whole floor, and the west is where the simulator's
+  kills come from once it has spawns.
+- *Open*: a teleporter back up to Maus 1 (the user: "you can also go back over the teleporter from level 1"). Its tile
+  isn't known; the runner learns one by stepping onto it. The west complex's spawns rest on one 3.5-minute walk until
+  the first live runs.
 
 ## Risks
 

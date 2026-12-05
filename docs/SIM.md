@@ -5175,3 +5175,53 @@ rise by 0.8, but 2.7 fewer trophies a run more than cancel that. Most of the run
 passing up 6-pointers leaves trophy slots empty. The default stands. As in the 2026-11-22 batches, the override
 applies only while the plan can still fill every free slot (`hunting_grounds.status`); after that, any buck at or
 above the plan's own minimum counts.
+
+## Maus 2 (2026-12-05)
+
+User 2026-12-05: "Let's do what's needed to make the runner able to do level 2", then "Just hunt the whole floor and
+use that data to improve the runner and simulator". The facts are in docs/NOTES.md "Maus 2 as a hunt level"; the
+runner's leave in docs/HUNT_LOOP.md "Down as well as up, and gates on both levels".
+
+- **The level** (`runner.levels` "2", `run.py --level 2`): in by the first three teleporters, the hunt from (5507, 693);
+  `area` the whole floor, x 5320-5550, y 550-770; out by the easier of Maus 2's own crimson gate (5371, 748) and Maus
+  3's (5203, 703) on down through (5522, 637). Level "1" too (Maus 1: the arrival, its gold gate), which the
+  2026-10-27 runs had set by hand.
+- **The east room's spawns**, from 42 captures (5.8 h on Maus 2, 267 passes of the walk in): per type the most first
+  seen in one pass (calamity 6, abomination 4, insane reanimator, devourer beetle, reanimator zealot and eldritch
+  experiment 2 each: all of them up, before other players thin them [INFERENCE]), each at the densest cluster of its
+  type's idle first sightings more than 8 tiles from the ones before. 18 spawns replace the 7 single first sightings of
+  2026-10-13. One spawn per 8-tile cluster of all 1,461 sightings (the Ossuary's rule) would give 44, against about 6
+  monsters first seen in a pass on average: monsters wander, and 5.8 h of passes add up every tile they stood on.
+- **The west complex's spawns**: every first sighting of the user's one walk through it (3.5 min, 2026-10-28), one spawn
+  each, as the Mausoleum's first spawns were made: 20, eight of them types new to the scenario. Their wiki stats were
+  added to `mausoleum_kb.json` (`kb_scan.py --location "The Mausoleum"`, bodies from the capture). Most of the level's
+  simulated kills come from here, so the numbers below rest on 3.5 minutes of looking: the first live runs are the
+  calibration.
+- **Gates**: Maus 2's crimson gate (its menu as Maus 3's) and its death gate (the ghost's, [INFERENCE]) are in
+  `gates` and `death_gates`.
+
+**Batches**: 48 runs each, seed 1, 8 careers, 30 game minutes from home, `--team phoenix_incubus --others --eerie
+--prior` the live store, `-- --vet-range 5 --crawl-learn-s 180`. The first two rows ran before the west complex had
+spawns; the one-gate rows had the level's `leave_gates` cut to that gate (and no `leave_via` for the west one).
+
+| Maus 2 | kills / h | banked / game h | runs with a death | with a pet death | with a pet left behind | damage on Logan / h | the leave's walk (median steps, s) |
+|---|---|---|---|---|---|---|---|
+| no west spawns, Maus 3's gate only | 16.0 | 13,829 | 0 | 0 | 3 | 39 | 443, 136 |
+| no west spawns, the east room only (`--crawl-avoid 5300 550 5474 770`) | 105.1 | 84,994 | 1 | 0 | 8 | 331 | 105, 58 |
+| Maus 3's gate only | 92.4 | 59,738 | 0 | 0 | 5 | 297 | 362, 136 |
+| its own west gate only | 91.2 | 58,563 | 0 | 0 | 0 | 201 | 91, 46 |
+| **both gates, the easier (the command)** | 92.9 | 61,945 | 0 | 0 | 1 | 242 | 89, 42 |
+
+- With both gates, 54 of the batch's 66 leaves took Maus 2's own gate, from the west complex (e.g. "the easiest of 2
+  (39 steps; (5203, 703) 333)"), and 12 went down from the east room ("88 steps +20 danger; (5371, 748) 293"). With
+  Maus 3's gate only, two runs ended at (5522, 637), 360 steps from the west complex: "the pets aren't within 3 tiles of
+  us after 20 s; not going on without them".
+- With the west empty the crawl left the east room within a minute or two of "no target", for the awake calamities'
+  reach ("keeping out of the reach of the awake calamity", 291 times in 48 runs). It spent the run in empty zones.
+- The east room alone's one death was at (5506, 664): a calamity's crossfire with 4 attackers, the place of the live
+  death of 2026-11-05.
+- **Maus 3 with the new Maus 2 spawns** (its walk in crosses the east room; the default level, the same batch
+  arguments): edb7425 against the change, kills an hour 126.6 -> 129.6, banked 137,183 -> 135,561, runs with a death
+  3 -> 3, with a pet death 3 -> 2, aborted 5 -> 7 (the deaths, and the return rule's loot-home leave ending the run
+  1 -> 4).
+- Maus 2 banks about half Maus 3's hour in the simulator: the west's types are worth 337-842 gold each on the wiki.

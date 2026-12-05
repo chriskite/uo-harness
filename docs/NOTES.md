@@ -10953,6 +10953,58 @@ After the 15:28:02 death above, replayed through `WorldRuntime`:
   with the tome at 38 ("Kal Ort Por", "You generate mana for your spell.", home 17:19:24).
 - The runner does this itself now (docs/HUNT_LOOP.md "After a death: the ghost home"), to Totem's healer Jacinda.
 
+## Maus 2 as a hunt level: its floor, its monsters, its way out (2026-12-05)
+
+User 2026-12-05: "Let's do what's needed to make the runner able to do level 2", then "Just hunt the whole floor and use
+that data to improve the runner and simulator. I think there are crimson gates in the west part, and you can also go
+back over the teleporter from level 1."
+- **The floor on the map** (crawl.floor_from_map from the arrival (5507, 693, -5), the known teleporters walls): 8,759
+  tiles, x 5327-5534, y 557-763. The east room the Maus 3 walk in crosses (x 5475-5535, y 628-695) and the strip south
+  of it to (5547, 696) are one part. A corridor west at y ~657 from x ~5475 leads to a big west complex (x 5327-5475,
+  rooms down to y 763 and a chain back east along y ~740). That chain is the map's 468-step way round between the hops
+  (5507, 701) and (5507, 696). Only 30 % of the floor lies within 12 tiles of a tile Logan ever stood on.
+- **Monsters, from the captures** (a throwaway scan of the 42 captures 2026-10-15..12-04 in which Logan stood on Maus 2,
+  x 5460-5550, y 600-760: 5.8 h, 267 passes split at 120 s gaps). The first sightings of the six types, all and idle:
+
+  | type | first sightings | idle | most in one pass | mean a pass |
+  |---|---|---|---|---|
+  | calamity | 509 | 451 | 6 | 1.91 |
+  | abomination | 443 | 398 | 4 | 1.66 |
+  | insane reanimator | 274 | 250 | 2 | 1.03 |
+  | devourer beetle | 187 | 170 | 2 | 0.70 |
+  | reanimator zealot | 105 | 103 | 2 | 0.39 |
+  | eldritch experiment | 101 | 99 | 2 | 0.38 |
+
+  Also seen: 14 imps, 4 carrion beetles (by (5492-5498, 713-722)), a chaos agent. Every first sighting of these lies
+  within x 5480-5534, y 630-723. Sightings at (5521-5522, 636-637) at z -18/-23 came up Maus 3's stairs and are left
+  out. The insane reanimators keep to ledges (z 30 at (5506, 659); 5 at (5502, 658)).
+- **The west complex has its own crimson gate, and the user has walked it.** A scan of every capture since 2026-10-12
+  for moongate items (0x0F6C) in view on x 5300-5560, y 540-780 found two. Item 0x4010C74E, hue 2820 (crimson), stands
+  at (5371, 748), z 15 (Logan stood at z -10 beside it). Capture 20261028_165135: 17:39:41 the tome to "Maus Near 2",
+  the walk in by (5554, 700) and (5507, 701), north up the east room, west along the corridor at y 657 (17:41:08-14),
+  down to z -30 at (5426, 660), the north rooms (5347-5365, 613-643), south by x 5351 to (5352, 706), east and south
+  to (5386, 750, -15). At 17:44:35 he stepped onto the gate. "Moongate Destinations" listed the same nine rows as Maus
+  3's gate, Totem among them; button 2 "Travel to Destination" put him at (3839, 2901, -19) by Totem; the tome home at
+  17:44:42. Item 0x40001CD3, hue 2825, stood at (5504, 666, -3) in the east room, seen in one capture only
+  (20261105_084113), from (5518, 649): the tile Logan died on at 23:37:32 ("Dead on Maus 2's walk in"), and in no
+  living pass. So it is Maus 2's death gate, seen only by the dead (hue 2825, as Tidal Tomb's 0x40049EB9, 2026-11-29)
+  [INFERENCE: from where and when it showed]; the ghost run's `ghost_gate_way` takes such a gate in view.
+- **What the user's walk met in the west** (the scan's 211 s on x 5320-5476, all idle at first sight but the
+  corpsebride). At the corridor's foot (5421-5425, 656-659): a reanimated mage, a reanimator, a reanimated warrior. In
+  the north rooms: a reanimated knight, a reanimated soldier, a reanimator rector, a shade wolf, a corpsebride, an
+  elder vampire. In the south hall (5371-5387, 701-704): three reanimated warriors and a reanimator. By the gate
+  (5371-5391, 731-746): two shamblers, a reanimator and three hunchbacks. Plus a reanimated hunter at (5336, 702). Eight
+  of these types were new to the simulator; the wiki's Creatures List has them at "The Mausoleum" (sim/kb_scan.py
+  --location "The Mausoleum").
+- **No teleporter back up to Maus 1 is known.** The store's six Maus rows are the four teleporters of the walk in and
+  Maus 3's stairs up, (5199, 736) -> (5522, 636), and back. The user's lead, "you can also go back over the teleporter
+  from level 1", is open: its tile on Maus 2 by the arrival (5547, 696) isn't known, and the runner learns a teleporter
+  only by stepping onto it ("teleported: stepping onto ..."). Ways out now: the west gate, or on down through (5522,
+  637) to Maus 3's crimson gate (5203, 703), whichever is easier from where Logan stands (docs/HUNT_LOOP.md "The gate a
+  level up", docs/OVERSEER.md §5).
+- The user's note on the floor render: it looked rotated 90° counter-clockwise. The render was x to the right and y
+  down; the client shows the map turned 45° (isometric).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

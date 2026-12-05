@@ -568,6 +568,7 @@ class HuntLoop:
         self.leave_gates = [tuple(g) for g in args.leave_gate or []]   # --leave-gate's moongates (repeatable)
         self.leave_gate = self.leave_gates[0] if self.leave_gates else None   # the one the leave walks to (pick_gate)
         self.gate_no_dest = set()                # leave gates whose menu had no --gate-dest row: the next one instead
+        self.off_steps = {}                      # gate -> route steps on its level from the --leave-via arrival
         self.leave_at = args.leave_at            # --leave-at plus the route margin (leave_margin)
         self.spell = combat.spell_id(args.spell)
         if self.spell is None:
@@ -3060,9 +3061,13 @@ class HuntLoop:
         given: {gate, path (None: no route), near (the tile beside it the walk goes to; None standing on it), steps,
         danger (way_danger, in steps), cost (steps + danger), field (a route only through a spell field), passes (a
         hostile player of `spots` it passes and can cut it off at, passes_hostile, else None), exposed (its steps from
-        the first any of them can cut off, exposed: 0 when none can)}."""
+        the first any of them can cut off, exposed: 0 when none can), via}. A gate on another level (no route from here)
+        with --leave-via and this leave still on the hunt level: its way runs onto the --leave-via teleporter still
+        ahead (teleporter_route): `path` to that tile, `via` its index, `near` None, its steps plus the gate level's
+        (off_level_steps); the danger, passes and exposed of the leg on this level only (Maus 2: its own crimson gate
+        in the west complex, or on down through (5522, 637) to Maus 3's)."""
         here = tuple(self.pos(st)[:2])
-        view, out = None, []
+        view, out, via = None, [], None
         for g in self.leave_gates:
             if g in skip or g in self.gate_no_dest:
                 continue
@@ -3070,18 +3075,43 @@ class HuntLoop:
             field = not path
             if field:
                 path, _ = self.mover.plan(st, nav.within(g, 0), mobiles=False, through_fields=True)
+            k, off = None, 0
+            if not path and self.args.leave_via and not self.left_level:
+                if via is None:
+                    via = self.teleporter_route(st, [tuple(t) for t in self.args.leave_via]) or False
+                if via:
+                    (k, path), field, off = via, False, self.off_level_steps(st, g) or 0
             if not path:
                 out.append({"gate": g, "path": None})
                 continue
             if view is None:
                 view = self.team.view(st) if self.team is not None else aggro.View(self, st)
             danger = self.way_danger(path, view)
-            way = path[:-1] if len(path) >= 2 else path     # to beside it: the step onto it takes us through
-            out.append({"gate": g, "path": path, "near": tuple(path[-2]) if len(path) >= 2 else None,
-                        "steps": len(path) - 1, "danger": danger, "cost": len(path) - 1 + danger, "field": field,
+            way = path[:-1] if len(path) >= 2 and k is None else path   # to beside it: the step onto it takes us through
+            steps = len(path) - 1 + off
+            out.append({"gate": g, "path": path, "near": tuple(path[-2]) if len(path) >= 2 and k is None else None,
+                        "steps": steps, "danger": danger, "cost": steps + danger, "field": field,
                         "passes": self.passes_hostile(way, spots, here) if spots else None,
-                        "exposed": self.exposed(way, spots) if spots else 0})
+                        "exposed": self.exposed(way, spots) if spots else 0, "via": k})
         return out
+
+    def off_level_steps(self, st, gate) -> int | None:
+        """Route steps by the map on the gate's level from the last --leave-via teleporter's known arrival (the store's
+        teleporters) to `gate`, once per gate (Maus 3's crimson gate from the stairs' foot (5199, 737): 37). None: no
+        arrival known, no map or no route."""
+        if gate in self.off_steps:
+            return self.off_steps[gate]
+        n = None
+        facet = st["world"]["self"].get("map")
+        tiles = [tuple(t) for t in self.args.leave_via or []]
+        dest = self.memory.teleporters(facet).get(tiles[-1][:2]) if tiles else None
+        walk = self.mover.walk_map(st) if dest is not None and None not in dest[1:4] else None
+        if walk is not None:
+            path = pathfind.plan(walk, dest[1:4], nav.within(gate, 0),
+                                 occupied=self.mover.teleporter_walls(facet) - {tuple(gate)})
+            n = len(path) - 1 if path else None
+        self.off_steps[gate] = n
+        return n
 
     def way_danger(self, path, view) -> float:
         """The walk's danger on the route `path` in steps (gate_ways): what the Mover's soft zones add to its tiles
@@ -3191,7 +3221,7 @@ class HuntLoop:
         self.left_level = False
         if self.args.leave_via:
             try:
-                self.leave_up(severity)
+                picked = self.leave_up(severity) or picked
             except Abort as e:
                 self.left_level = False
                 return {"ok": False, "from": list(self.pos(self.link.state())[:2]), "error": str(e),
@@ -3466,26 +3496,42 @@ class HuntLoop:
             self.leave_short_air = why
         return why
 
-    def leave_up(self, severity: str):
-        """--leave-via: the leave gate a level or more above the hunt's (Tidal Tomb's level 3, its crimson gate on level
-        2; user 2026-10-25: "We can leave lvl 3 by going back to the crimson gate on lvl 2, as I did"; live 11:35:19
-        Logan stepped S onto (7161, 2221) and walked to the gate at (6897, 1992)). While the walk rules reach no route
-        to the gate from here (the planner never routes over a teleporter), onto the --leave-via teleporter still ahead
-        that they reach first (escape_teleporter), and the rest in order: planned, as the walk in goes (walk_in_legs:
-        the pets on 'All Follow Me', a fight or a lagging pet stops it); a hurt leave or a hostile player, at flight
-        pace (walk_in_rush). Abort when neither the gate nor a --leave-via teleporter is in reach. Several --leave-gate
-        (one level, crawl.setup): any of them in reach is the gate's level."""
+    def leave_up(self, severity: str) -> bool:
+        """--leave-via: the leave gate on another level than the hunt's, above it (Tidal Tomb's level 3, its crimson gate
+        on level 2; user 2026-10-25: "We can leave lvl 3 by going back to the crimson gate on lvl 2, as I did"; live
+        11:35:19 Logan stepped S onto (7161, 2221) and walked to the gate at (6897, 1992)) or below it (Maus 2: on down
+        through (5522, 637) to Maus 3's crimson gate). While the walk rules reach no route to the gate from here (the
+        planner never routes over a teleporter), onto the --leave-via teleporter still ahead that they reach first
+        (escape_teleporter), and the rest in order: planned, as the walk in goes (walk_in_legs: the pets on 'All Follow
+        Me', a fight or a lagging pet stops it); a hurt leave or a hostile player, at flight pace (walk_in_rush). Abort
+        when neither the gate nor a --leave-via teleporter is in reach. Several --leave-gate, on this level and the
+        other (since 2026-12-05: Maus 2's own crimson gate in its west complex and Maus 3's below): the easiest of them
+        all (pick_gate; gate_ways prices one on the other level by its teleporter leg and the steps beyond); on this
+        level, it is the leave's gate -> True (picked; none walked); on the other, through the teleporters, and the
+        leave picks again there. -> False when it didn't pick."""
         gates = [g for g in self.leave_gates if g not in self.gate_no_dest] or [self.leave_gate]
         what = f"the moongate at {gates[0][0]},{gates[0][1]}" if len(gates) == 1 else \
             f"the moongates at {', '.join(f'{g[0]},{g[1]}' for g in gates)}"
         st = self.link.state()
-        if any(self.mover.plan(st, nav.within(g, 0), mobiles=False)[0] for g in gates):
-            return
         tiles = [tuple(t) for t in self.args.leave_via]
-        k = self.escape_teleporter(st, tiles)
-        if k is None:
-            raise Abort(f"to {what}: no route to it nor onto a --leave-via teleporter from {tuple(self.pos(st)[:2])}")
-        log(f"to {what}: a level up, through the teleporters from {tiles[k][0]},{tiles[k][1]}")
+        if len(gates) > 1:
+            w, pick = self.pick_gate(st, self.hostile_spots(st) if severity == "urgent" else None)
+            if w is None:
+                raise Abort(f"to {what}: {pick} from {tuple(self.pos(st)[:2])}, nor onto a --leave-via teleporter")
+            self.leave_gate = w["gate"]
+            if w["via"] is None:
+                log(f"to the moongate at {self.leave_gate}: {pick}")
+                return True
+            k, what = w["via"], f"the moongate at {w['gate'][0]},{w['gate'][1]}"
+            log(f"to {what}: on another level, {pick}; through the teleporters from {tiles[k][0]},{tiles[k][1]}")
+        else:
+            if any(self.mover.plan(st, nav.within(g, 0), mobiles=False)[0] for g in gates):
+                return False
+            k = self.escape_teleporter(st, tiles)
+            if k is None:
+                raise Abort(f"to {what}: no route to it nor onto a --leave-via teleporter from "
+                            f"{tuple(self.pos(st)[:2])}")
+            log(f"to {what}: on another level, through the teleporters from {tiles[k][0]},{tiles[k][1]}")
         if severity in PLANNED:
             self.walk_in_legs(tiles[k:], kind="leave")
         else:
@@ -3495,6 +3541,7 @@ class HuntLoop:
         st = self.link.state()
         if not any(self.mover.plan(st, nav.within(g, 0), mobiles=False)[0] for g in gates):
             raise Abort(f"to {what}: no route to it from {tuple(self.pos(st)[:2])} after the --leave-via teleporters")
+        return False
 
     def flee_out(self, gate, near, through, choose=None, gates=()):
         """The flight from hostile players to beside the leave gate (`near`; leave_by_gate, severity urgent): their
@@ -4449,21 +4496,28 @@ class HuntLoop:
                 way = f"the gold moongate at {g[0][0]},{g[0][1]}"
                 log(f"escape: {way} is within {GOLD_GATE_STEPS} steps: there, and the recall home")
                 return way, self.escape_by_gold_gate(g[0], g[1])
+            up = [tuple(t) for t in self.args.leave_via or []]
             if gate is not None and len(self.leave_gates) > 1:
                 w, pick = self.pick_gate(st, self.hostile_spots(st))     # the easiest of them in reach
                 if w is not None:
                     self.leave_gate = gate = w["gate"]
-                    way = f"the leave gate at {gate[0]},{gate[1]}"
-                    log(f"escape: {way} is in reach, {pick}: through it to {self.args.gate_dest}, and the recall home")
+                    if w["via"] is None:
+                        way = f"the leave gate at {gate[0]},{gate[1]}"
+                        log(f"escape: {way} is in reach, {pick}: through it to {self.args.gate_dest}, and the recall "
+                            f"home")
+                    else:
+                        k = w["via"]
+                        way = (f"the --leave-via teleporters from {up[k][0]},{up[k][1]} and the leave gate at "
+                               f"{gate[0]},{gate[1]}")
+                        log(f"escape: the leave gate is on another level, {pick}: {way}, and the recall home")
                     return way, self.escape_by_leave_gate(picked=True)
             elif gate is not None and self.mover.plan(st, nav.within(gate, 0), mobiles=False)[0]:
                 way = f"the leave gate at {gate[0]},{gate[1]}"
                 log(f"escape: {way} is in reach: through it to {self.args.gate_dest}, and the recall home")
                 return way, self.escape_by_leave_gate()
-            up = [tuple(t) for t in self.args.leave_via or []]
             if gate is not None and (k := self.escape_teleporter(st, up)) is not None:
                 way = f"the --leave-via teleporters from {up[k][0]},{up[k][1]} and the leave gate at {gate[0]},{gate[1]}"
-                log(f"escape: the leave gate is a level up: {way}, and the recall home")
+                log(f"escape: the leave gate is on another level: {way}, and the recall home")
                 return way, self.escape_by_leave_gate()          # leave_by_gate's leave_up takes the teleporters
             tiles = [tuple(t) for t in self.args.enter_via or []]
             k = self.escape_teleporter(st, tiles)
@@ -4498,12 +4552,17 @@ class HuntLoop:
         """The index of the --enter-via teleporter still ahead (walk_in_through: past the ones whose known arrival we
         stand at) that the walk rules reach by the shortest route from here, else None. From (5507, 691) on Maus 2 the
         simulator routes 57 steps to 5522,637 and 417 round to 5507,701 (whose teleporters lead back to here)."""
+        best = self.teleporter_route(st, tiles)
+        return None if best is None else best[0]
+
+    def teleporter_route(self, st, tiles):
+        """escape_teleporter's choice with its route: (index, path to that tile), else None."""
         best = None
         for k in range(self.walk_in_through(tiles, 0), len(tiles)):
             path, _ = self.mover.plan(st, nav.within(tiles[k][:2], 0), mobiles=False)
-            if path and (best is None or len(path) < best[1]):
-                best = (k, len(path))
-        return None if best is None else best[0]
+            if path and (best is None or len(path) < len(best[1])):
+                best = (k, path)
+        return best
 
     def escape_by_gold_gate(self, gate, near) -> dict:
         """The escape from the first level: "All Follow Me", the walk-in leave's flight to beside the gold moongate
@@ -6341,14 +6400,17 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--leave-gate", type=int, nargs=2, action="append", default=None, metavar=("X", "Y"),
                     help="leave by this moongate on the hunting level (dungeons allow no recall except near a "
                          "gold gate, never near a red one: user 2026-10-13), to --gate-dest, then --leave-recall "
-                         "home from there; on a level above the hunt's, reached by --leave-via. Repeat for several "
-                         "on one level, each with --gate-dest on its menu: the leave takes the easiest from where we "
-                         "stand (the fewest route steps, the walk's danger added; a red's flight, one whose way "
-                         "passes none)")
+                         "home from there; on another level, reached by --leave-via. Repeat for several, each with "
+                         "--gate-dest on its menu: the leave takes the easiest from where we stand (the fewest route "
+                         "steps, the walk's danger added; a red's flight, one whose way passes none); with "
+                         "--leave-via they may be on the hunting level and the one it leads to (Maus 2: 5371 748 "
+                         "and 5203 703 on Maus 3), the other level's priced by the teleporter leg and the steps "
+                         "beyond")
     ap.add_argument("--leave-via", type=int, nargs=2, action="append", default=None, metavar=("X", "Y"),
-                    help="the teleporters (in order, repeat) from the hunting level up to --leave-gate's level, "
-                         "stepped onto before the walk to the gate when the gate isn't reachable from where we "
-                         "stand (Tidal Tomb's level 3: 7161 2221, its crimson gate 6897 1992 on level 2)")
+                    help="the teleporters (in order, repeat) from the hunting level to --leave-gate's level, up or "
+                         "down, stepped onto before the walk to the gate when the gate isn't reachable from where we "
+                         "stand (Tidal Tomb's level 3: 7161 2221, its crimson gate 6897 1992 on level 2; Maus 2: "
+                         "5522 637, down to Maus 3's crimson gate 5203 703)")
     ap.add_argument("--gate-dest", default=None, metavar="NAME",
                     help="--leave-gate's destination on its 'Moongate Destinations' menu (e.g. Totem)")
     ap.add_argument("--bank-gold", type=int, default=0, metavar="N",

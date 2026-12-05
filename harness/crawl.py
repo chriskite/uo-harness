@@ -537,21 +537,33 @@ class Crawl:
             log(f"crawl: looping the floor, every zone open: {len(self.order)} waypoints, from "
                 f"{self.wps[self.order[0]]}")
         gates = [tuple(g) for g in self.a.leave_gate or []]
-        outs = [t for t in (self.floor.nearest(g) for g in gates) if t is not None]
-        if outs and len(outs) < len(gates):
-            on = [g for g in gates if self.floor.nearest(g) is not None]
-            raise ValueError(f"the leave gates {on} are on this floor and {[g for g in gates if g not in on]} not: "
-                             f"give --leave-gate moongates of one level")
+        on = [g for g in gates if self.floor.nearest(g) is not None]
+        off = [g for g in gates if g not in on]
+        if on and off and not self.a.leave_via:
+            raise ValueError(f"the leave gates {on} are on this floor and {off} not: give --leave-gate moongates of one "
+                             f"level, or --leave-via for the others")
         self.dist_out = self.floor.dist_exit
-        if outs:
+        ups, beyond = [], 0
+        if off:            # a gate a level off: its way starts on a --leave-via tile and goes on beyond it
+            ups = [(v, t) for v in (tuple(v[:2]) for v in self.a.leave_via or [])
+                   if (t := self.floor.nearest(v)) is not None]
+            steps = getattr(self.h, "off_level_steps", None)
+            if steps is not None and ups:
+                beyond = min((n for g in off if (n := steps(st, g)) is not None), default=0)
+        starts = [(self.floor.nearest(g), 0) for g in on] + [(t, beyond) for _, t in ups]
+        if starts:
             self.dist_out = {}
-            for out in outs:                          # several: the route steps to the nearest
+            for out, extra in starts:                 # several: the route steps to the nearest
                 for t, n in self.floor.bfs(out).items():
-                    if n < self.dist_out.get(t, n + 1):
-                        self.dist_out[t] = n
+                    if n + extra < self.dist_out.get(t, n + extra + 1):
+                        self.dist_out[t] = n + extra
         if gates:
+            where = f"{', '.join(str(g) for g in off)} off this floor" if on else "off this floor"
+            how = (f"steps to the --leave-via teleporter{'s' if len(ups) > 1 else ''} at "
+                   f"{', '.join(str(v) for v, _ in ups)}" + (f", +{beyond} beyond" if beyond else "")) if ups \
+                else "steps to the exit"
             log(f"crawl: the way out is the moongate{'s' if len(gates) > 1 else ''} at "
-                f"{', '.join(str(g) for g in gates)}" + ("" if outs else " (off this floor: steps to the exit)"))
+                f"{', '.join(str(g) for g in gates)}" + (f" ({where}: {how})" if off else ""))
         self.recent_kills(st)
         self.update_zones()
 

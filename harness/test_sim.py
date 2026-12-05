@@ -5246,6 +5246,54 @@ def test_go_home_tidal_level3():
           str([(p.name, p.pos) for p in w.pets()]))
 
 
+MAUS2_WEST = (5360, 640, -10)   # Maus 2's west complex: 143 route steps from its crimson gate (5371, 748), 168 from (5522, 637)
+
+
+def test_maus2_steps_out():
+    print("== Maus 2 (--level 2: its own crimson gate in the west complex, Maus 3's on down through (5522, 637)): the "
+          "crawl's steps out count to the nearer, the teleporter's with the steps beyond it on Maus 3 ==")
+    import crawl
+    from sim.scenario import select_level
+    sc = load()
+    select_level(sc, "2")
+    sc["spawns"] = []
+    sc["player"]["start"] = [5507, 693, -5]
+    w = World(sc, seed=1)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    try:
+        for tp in sc["teleporters"]:                 # the store knows them, as the live one does from the walks in
+            store.teleporter_record(0, tp["from"][0], tp["from"][1], 0, *tp["to"])
+        loop.mover._teleporters.clear()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            c.setup(loop.state())
+        by_tele, at_arrival, west = (c.route_steps(t) for t in ((5521, 638), (5507, 692), MAUS2_WEST))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    # before: ValueError "the leave gates [(5371, 748)] are on this floor and [(5203, 703)] not"; with Maus 3's gate
+    # alone, steps to the arrival (5507, 693): 58 beside the teleporter, 1 at the arrival
+    check("beside (5522, 637) 1 + 37 on Maus 3, the arrival 57 + 37, the west complex 143 to its own gate",
+          30 <= by_tele <= 45 and 85 <= at_arrival <= 105 and 130 <= west <= 160,
+          f"{by_tele}, {at_arrival}, {west}: " + " | ".join(ln for ln in out.getvalue().splitlines() if "way out" in ln))
+
+
+def test_go_home_maus2():
+    print("== --go-home with Maus 2's command: the easier gate, Maus 3's from the east room (on down through "
+          "(5522, 637)), its own from the west complex; home with both pets ==")
+    for where, start, way in (("the east room", MAUS2_STUCK, "the --leave-via teleporters from 5522,637 and the leave "
+                                                              "gate at 5203,703"),
+                              ("the west complex", MAUS2_WEST, "the leave gate at 5371,748")):
+        code, out, w, js, evs = main_in_sim(start, ["--go-home"], level="2")
+        got = evs[-1]["data"]["way"] if evs else None
+        check(f"from {where} {start[:2]}: home, exit 0, by {way}", code == 0 and not w.player.ghost
+              and sim_cheb(w.player.pos, SIM_HOME) <= 5 and got == way,
+              f"exit {code} at {w.player.pos} way {got}: "
+              + " | ".join(ln for ln in out.splitlines() if "go-home" in ln or "escape" in ln or "ABORTED" in ln)[-500:])
+        check("...both pets came home with him", all(sim_cheb(p.pos, w.player.pos) <= 3 for p in w.pets()),
+              str([(p.name, p.pos) for p in w.pets()]))
+
+
 TT2_DEATH = (6855, 1992, -56)   # Tidal Tomb level 2: 15 route steps from the death gate (live Logan died 15 tiles from
 TT2_DEATH_GATE = (6863, 1982)   # it, 2026-11-29), 49 from the nearest crimson gate (6897, 1992)
 TOTEM_HEALER = (3862, 2883)     # Jacinda the healer (the scenario's `healers`)
@@ -10351,6 +10399,7 @@ def main():
               test_wait_pets_attacked, test_tele_dash, test_tele_dash_blocked, test_tele_occupied,
               test_walk_in_red_first_level,
               test_walk_in_red_second_level, test_escape_after_walk_in_error, test_go_home, test_go_home_tidal_level3,
+              test_maus2_steps_out, test_go_home_maus2,
               test_tidal_gate_no_dest, test_ghost_sim_tidal, test_ghost_home_tidal,
               test_no_escape_on_death_or_stop, test_soul_jar, test_soul_jar_guards, test_soul_jar_defer,
               test_transfixed_walk, test_walk_failed_carries_on, test_career_junctures, test_armor,

@@ -708,8 +708,20 @@ Paste this (or point the session at this section) to start an overseer.
 >      the arrival (5626, 688), Totem [INFERENCE: that gate's menu was never opened live; Tidal Tomb's golden gates list
 >      Totem], the tome home. Never run live yet. Simulator 2026-10-27, 3 runs of 30 min: "crawl: dungeon level 1
 >      floor: 4623 tiles", "crawl: the way out is the moongate at (5626, 689)", no death, ~20k gp each, home by the gate.
->    - **Maus 2**: no command. It has no gate and no known teleporter back up, so a hunt there has no way out but on
->      through Maus 3; the runner can't leave one. Tell the parent: runner work first.
+>    - **Maus 2** (since 2026-12-05; never run live by the runner): `--enter-rune "Maus Near 2" --enter-via 5554 700
+>      --enter-via 5507 701 --enter-via 5507 696 --leave-gate 5371 748 --leave-gate 5203 703 --leave-via 5522 637`. In:
+>      the first three teleporters of the Maus 3 walk, the hunt from (5507, 693). The crawl's floor is all of Maus 2 (user
+>      2026-12-05: "hunt the whole floor and use that data"): the east room the walk in crosses (calamities,
+>      abominations, insane reanimators, devourer beetles, zealots, eldritch experiments) and the west complex down the
+>      corridor at y 657 (reanimated humanoids, a rector, shamblers, hunchbacks: seen once, on the user's walk
+>      2026-10-28). Out by the easier of two crimson gates (docs/HUNT_LOOP.md "Down as well as up, and gates on both
+>      levels"): Maus 2's own in the west complex, (5371, 748) ("to the moongate at (5371, 748): the easiest of 2 (39
+>      steps; (5203, 703) 333)"), or on down through (5522, 637) to Maus 3's (5203, 703) ("to the moongate at 5203,703:
+>      on another level, the easiest of 2 (88 steps …); through the teleporters from 5522,637"), then Totem, the tome
+>      home. Either is normal. Simulator (docs/SIM.md "Maus 2", 48 runs): no death, 93 kills and ~62k gp banked a game
+>      hour (Maus 3: ~130 and ~136k), one run with a pet left behind. After each run tell the parent the task log's
+>      "teleported: stepping onto (x, y) put us at …" lines on Maus 2 (a teleporter back up to Maus 1 isn't known yet)
+>      and how much of the run he spent west of x 5475.
 >    - **Maus 3**: the step 3 command (the default).
 >    - **Tidal Tomb level 1**: `--enter-rune "Tidal Tomb Inside" --leave-gate 6652 2095 --leave-gate 6642 2062
 >      --leave-gate 6685 2064`, the command above (the default for Tidal Tomb): out by the easiest of its three golden
@@ -817,7 +829,8 @@ Paste this (or point the session at this section) to start an overseer.
 >    The level's command replaces the step 3 command everywhere this shift: every run, a restart with Logan already
 >    inside on that level, and the go-home run (step 7: the level's command plus `--go-home`). "Only level N" means
 >    every run of the shift is on that level. Logan inside on another level (`status.pos` against the levels' boxes:
->    Maus 1 x 5551-5660, Maus 2 x 5490-5550, Maus 3 x 5150-5300, all y 600-760, and Maus 3's mini-boss room x 5232-5255,
+>    Maus 1 x 5551-5660, Maus 3 x 5150-5300, both y 600-760, Maus 2 x 5320-5550, y 550-770 (its west complex
+>    included), and Maus 3's mini-boss room x 5232-5255,
 >    y 549-599; Tidal Tomb level 1 x 6608-6738,
 >    level 2 x 6817-6967, level 3 x 7049-7255, y 1908-2221; the Ossuary's level 1 x 5785-5935, y 1270-1381, level 2
 >    x 5581-5689, y 1225-1363, level 3 x 5527-5739, y 945-1156, level 4 x 4825-5000, y 1744-2073; Cavernam's level 1
