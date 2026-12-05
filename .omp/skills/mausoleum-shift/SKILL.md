@@ -26,7 +26,7 @@ re-dispatch, until the user changes them. None: the §5 command verbatim (Maus 3
    | The user says | Level | State |
    |---|---|---|
    | level 1, first level, Maus 1 | Maus 1 | Runnable, never run live. Simulator 3 of 3 runs home with no death. The gold gate's Totem row is [INFERENCE]: tell the user it is the runner's first live run there, then dispatch; watch the first leave. |
-   | level 2, Maus 2 | Maus 2 | Runnable since 2026-12-05, never run live by the runner. The whole floor, east room and west complex; out by the easier of its own crimson gate (5371, 748) and Maus 3's on down through (5522, 637). Simulator 48 runs: no death, ~62k gp a game hour (Maus 3 ~136k). The west complex's monsters come from one 3.5-min walk: tell the user it is the runner's first live run there, then dispatch; watch the first leave of each kind. |
+   | level 2, Maus 2 | Maus 2 | Runnable since 2026-12-05; two live runs that day, one dead to five reds in the west corridor. The whole floor, out by the easier of its own crimson gate (5371, 748) and Maus 3's on down through (5522, 637). "West complex" (the user's word): the same plus `--crawl-avoid 5476 600 5550 730` (§5's Maus 2 entry; live 4 visits, ~121 kills, no death; simulator ~73k gp a game hour against Maus 3's ~136k). |
    | level 3, Maus 3, nothing | Maus 3 | The §5 command. |
    | Maus 4 | none | Not in the runner (no route or gate known). Tell the user. |
 

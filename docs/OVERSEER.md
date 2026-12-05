@@ -708,7 +708,7 @@ Paste this (or point the session at this section) to start an overseer.
 >      the arrival (5626, 688), Totem [INFERENCE: that gate's menu was never opened live; Tidal Tomb's golden gates list
 >      Totem], the tome home. Never run live yet. Simulator 2026-10-27, 3 runs of 30 min: "crawl: dungeon level 1
 >      floor: 4623 tiles", "crawl: the way out is the moongate at (5626, 689)", no death, ~20k gp each, home by the gate.
->    - **Maus 2** (since 2026-12-05; never run live by the runner): `--enter-rune "Maus Near 2" --enter-via 5554 700
+>    - **Maus 2** (since 2026-12-05; live 2026-12-05, two runs): `--enter-rune "Maus Near 2" --enter-via 5554 700
 >      --enter-via 5507 701 --enter-via 5507 696 --leave-gate 5371 748 --leave-gate 5203 703 --leave-via 5522 637`. In:
 >      the first three teleporters of the Maus 3 walk, the hunt from (5507, 693). The crawl's floor is all of Maus 2 (user
 >      2026-12-05: "hunt the whole floor and use that data"): the east room the walk in crosses (calamities,
@@ -722,6 +722,12 @@ Paste this (or point the session at this section) to start an overseer.
 >      hour (Maus 3: ~130 and ~136k), one run with a pet left behind. After each run tell the parent the task log's
 >      "teleported: stepping onto (x, y) put us at …" lines on Maus 2 (a teleporter back up to Maus 1 isn't known yet)
 >      and how much of the run he spent west of x 5475.
+>      **Runs to the west complex** (the user's word, 2026-12-05: "runs to the west complex"): the same plus
+>      `--crawl-avoid 5476 600 5550 730`, which keeps the crawl out of the east room (the walk in still crosses it) so
+>      every leave takes the west gate. Live hunt-20261205-163346-de01: 4 visits, ~121 kills, ~66k gp seen, no death.
+>      Simulator (docs/SIM.md "Maus 2: the west complex from the runner's live run"): ~124 kills and ~73k gp banked a
+>      game hour. The first live run on the whole floor died to five reds in the corridor at y 657 (docs/NOTES.md "Maus
+>      2 as a hunt level").
 >    - **Maus 3**: the step 3 command (the default).
 >    - **Tidal Tomb level 1**: `--enter-rune "Tidal Tomb Inside" --leave-gate 6652 2095 --leave-gate 6642 2062
 >      --leave-gate 6685 2064`, the command above (the default for Tidal Tomb): out by the easiest of its three golden

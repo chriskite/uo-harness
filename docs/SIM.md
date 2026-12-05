@@ -5225,3 +5225,40 @@ spawns; the one-gate rows had the level's `leave_gates` cut to that gate (and no
   3 -> 3, with a pet death 3 -> 2, aborted 5 -> 7 (the deaths, and the return rule's loot-home leave ending the run
   1 -> 4).
 - Maus 2 banks about half Maus 3's hour in the simulator: the west's types are worth 337-842 gold each on the wiki.
+
+### Maus 2: the west complex from the runner's live run (2026-12-05 evening)
+
+User, after the shift: "That's enough level 2 runs, still need to use the new data to improve simulator?" The runner's
+west-complex run (hunt-20261205-163346-de01, `--crawl-avoid 5476 600 5550 730`, capture 20261204_220934) spent 0.95 h
+on Maus 2 from 16:34 to 17:33. Logan came within 12 tiles of every tile of the west floor. The team was an eldritch
+drake and TopsBluebie; the simulator has neither, so the batch below runs AlaFlambe and Bussin (`--team
+phoenix_incubus`).
+- **Spawns**: the 20 one-walk spawns became 43, by the Ossuary's rule over that run's and the 2026-10-28 walk's idle
+  first sightings west of x 5476: each more than 8 tiles from every spawn of its type, the earliest kept.
+- **Types**: seven more went into `mausoleum_kb.json`, from the wiki with bodies from the capture: the reanimated
+  archer, gladiator, healer and pirate, the flesh hound, the imp and the carrion beetle.
+- **Against live**: 48 runs, the shift's command with the `--crawl-avoid` box. The other arguments are as the batches
+  above.
+
+| per hour on the level | live (0.95 h) | simulated (24.7 h) |
+|---|---|---|
+| kills | 127 | 124 |
+| monsters met, all types | 190 | 166 |
+| hunchbacks | 22.1 | 15.6 |
+| shamblers | 21.1 | 28.9 |
+| reanimators | 16.9 | 21.0 |
+| reanimated warriors | 15.8 | 11.1 |
+| reanimator rectors | 14.8 | 8.1 |
+| reanimated archers | 11.6 | 8.3 |
+| reanimated gladiators | 10.5 | 5.7 |
+| reanimated knights | 9.5 | 5.7 |
+| calamities | 8.4 | 8.2 |
+
+- The common types come within 0.5-1.4x of live. Those seen 1-4 times live are off by up to 4x either way (the imp
+  2.0x, the carrion beetle 4.4x, the corpsebride 0.3x); one hour holds too few of them to fit. Not tuned further.
+- The batch: no death, 72,946 gp banked a game hour, the leave's walk 109 steps (65 s) median, 2 runs with a pet left
+  behind. Live that run: no death; 3 of 4 west-gate leaves went through. The fourth refused the click from a floor
+  below and was fixed (docs/HUNT_LOOP.md "Beside it a floor below").
+- **Open**: the live team's species (an eldritch drake, TopsBluebie), and Maus 2's reds. Live, five reds killed Logan
+  in the corridor at y 657 on the first run (docs/NOTES.md "Maus 2 as a hunt level"); the simulator's red rates are
+  Maus 3's.
