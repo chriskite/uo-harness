@@ -45,6 +45,15 @@ def gate_at(st: dict, tile) -> int | None:
     return None
 
 
+def gate_z(st: dict, tile) -> int | None:
+    """The height of the moongate item on `tile` in the world model, else None."""
+    for it in (st["world"].get("items") or {}).values():
+        if it.get("graphic") in GATE_GRAPHICS and (it.get("x"), it.get("y")) == tuple(tile[:2]) \
+                and not it.get("container"):
+            return it.get("z")
+    return None
+
+
 class GateError(Exception):
     pass
 

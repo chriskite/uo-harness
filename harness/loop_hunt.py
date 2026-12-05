@@ -219,6 +219,10 @@ LOST_ALIVE_S = 30.0           # an engaged target that left the view alive (0x1D
 GATE_POTION_WAIT_S = 1.5      # hurt beside the leave gate: a heal potion due this soon is drunk before the click
 GATE_CLICK_TRIES = 3          # the gate's double-click again after 500119 (an item use just before it)...
 GATE_CLICK_WAIT_S = 0.6       # ...as read this long after each (the refusal came 0.07 s after the click live)
+# the gate's double-click answered "That is too far away." from beside it a floor below (live 2026-12-05 17:33:00,
+# Maus 2's west gate: its item at z 15, Logan at (5372, 748, -15) after a walk along the lower hall; the menu came from
+# (5372, 749, 15) on every other leave): up beside it within this height of its item, then the click again
+GATE_USE_DZ = 10
 DRINK_TRIES = 2               # a heal potion's double-click again after 500119 (live 2026-10-29 12:36:47.56: 0.26 s after the
 #                              vet supplies' click, refused; counted as drunk, no potion again at 56-23 hits, dead at 55.1)
 GATE_THROUGH_R = 30          # a jump from beside the leave gate to this far from it: through the gate (live 20261017 16:38:56)
@@ -3382,6 +3386,7 @@ class HuntLoop:
                 serial = moongate.gate_at(st, gate)
                 if serial is not None and cheb(self.pos(st), gate) <= 1:
                     self.human.wait("gate_macro")         # the user's gate macro, planned leave or not
+                    up = False
                     for _ in range(GATE_CLICK_TRIES):
                         # an item use just before (the guards' vet supplies on the run, a potion) makes the server
                         # answer 500119 "You must wait to perform another action." and send no menu: again once it's
@@ -3391,6 +3396,18 @@ class HuntLoop:
                         self.link.act(actions.dclick(serial))
                         self.wait_for(lambda s: any(e.get("ev") in ("gump_open", "cliloc")
                                                     for e in self.link.events[mark:]), GATE_CLICK_WAIT_S)
+                        st = self.link.state()
+                        if not up and any(e.get("ev") == "cliloc" and e.get("cliloc") in tamer.NO_LOS_CLILOCS
+                                          for e in self.link.events[mark:]) \
+                                and (gz := moongate.gate_z(st, gate)) is not None:
+                            # beside it on another floor (GATE_USE_DZ): up beside it at its height, then again
+                            up = True
+                            log(f"the moongate: too far from {tuple(self.pos(st)[:3])}, its item at z {gz}; "
+                                f"up beside it")
+                            self.mover.walk_to(lambda: gate, 1, "beside the moongate", gate=gate, urgent=fast,
+                                               z_ok=lambda z: abs(z - gz) <= GATE_USE_DZ,
+                                               max_moves=max(250, 3 * self.out_steps))
+                            continue
                         if not any(e.get("ev") == "cliloc" and e.get("cliloc") == tamer.CLILOC_ACTION_WAIT
                                    for e in self.link.events[mark:]):
                             break

@@ -159,7 +159,7 @@
                     {"name": "Totem", "at": [3859, 2890, 0]}, {"name": "Corpse Creek"}]
   },
   {
-   "name": "crimson moongate", "serial": 1074841422, "at": [5371, 748, -10], "hue": 2820,
+   "name": "crimson moongate", "serial": 1074841422, "at": [5371, 748, 15], "hue": 2820,
    "destinations": [{"name": "Anchor's Rest"}, {"name": "Andaria"}, {"name": "Cambria"}, {"name": "Horseshoe Bay"},
                     {"name": "Outpost"}, {"name": "Prevalia"}, {"name": "Terran"},
                     {"name": "Totem", "at": [3859, 2890, 0]}, {"name": "Corpse Creek"}]

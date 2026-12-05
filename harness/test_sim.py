@@ -5294,6 +5294,22 @@ def test_go_home_maus2():
               str([(p.name, p.pos) for p in w.pets()]))
 
 
+def test_maus2_gate_from_below():
+    print("== Maus 2's west gate from the lower hall: 'That is too far away.' beside it a floor below, up beside it at "
+          "its height, the menu, home ==")
+    # live 2026-12-05 17:32:59-17:33:03 (hunt-20261205-163346-de01): the walk along y 746 at z -15 ended at
+    # (5372, 748, -15), the double-click on the gate (its item at z 15) got 500446, "no 'Moongate Destinations' menu",
+    # the run failed there; the escape went up the ramp to (5372, 749, 15) and through
+    # from where that walk ended (before: the same refusal on all three escape tries, ABORTED)
+    code, out, w, js, evs = main_in_sim((5372, 748, -15), ["--go-home"], level="2")
+    got = evs[-1]["data"]["way"] if evs else None
+    check("home, exit 0, by the leave gate at 5371,748 on the first way, up beside it after the refusal",
+          code == 0 and not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5
+          and got == "the leave gate at 5371,748" and len(evs[-1]["data"]["ways"]) == 1 and "up beside it" in out,
+          f"exit {code} at {w.player.pos} way {got} ways {evs[-1]['data']['ways'] if evs else None}: "
+          + " | ".join(ln for ln in out.splitlines() if "moongate" in ln or "escape" in ln or "ABORTED" in ln)[-600:])
+
+
 TT2_DEATH = (6855, 1992, -56)   # Tidal Tomb level 2: 15 route steps from the death gate (live Logan died 15 tiles from
 TT2_DEATH_GATE = (6863, 1982)   # it, 2026-11-29), 49 from the nearest crimson gate (6897, 1992)
 TOTEM_HEALER = (3862, 2883)     # Jacinda the healer (the scenario's `healers`)
@@ -10399,7 +10415,7 @@ def main():
               test_wait_pets_attacked, test_tele_dash, test_tele_dash_blocked, test_tele_occupied,
               test_walk_in_red_first_level,
               test_walk_in_red_second_level, test_escape_after_walk_in_error, test_go_home, test_go_home_tidal_level3,
-              test_maus2_steps_out, test_go_home_maus2,
+              test_maus2_steps_out, test_go_home_maus2, test_maus2_gate_from_below,
               test_tidal_gate_no_dest, test_ghost_sim_tidal, test_ghost_home_tidal,
               test_no_escape_on_death_or_stop, test_soul_jar, test_soul_jar_guards, test_soul_jar_defer,
               test_transfixed_walk, test_walk_failed_carries_on, test_career_junctures, test_armor,

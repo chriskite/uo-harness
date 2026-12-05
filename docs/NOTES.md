@@ -11032,6 +11032,16 @@ back over the teleporter from level 1."
     earth elemental. The corridor is a 60-tile tube with no side way. The ghost took the death gate (5504, 666) to
     Totem at 16:02:26, which confirms the death gate above. No runner change: the flight began at first sight and ran
     away from them.
+- **The west gate from a floor below** (hunt-20261205-163346-de01, the west-complex shift: `--crawl-avoid 5476 600 5550
+  730`). The first three west leaves went well (16:52, 17:08, 17:16), each through from (5372, 749, 15). The fourth, at
+  17:32:59, came along the lower hall at y 746, z -15, and ended at (5372, 748, -15). That tile has two heights, -15 and
+  15. The gate stands on its dais at z 15. The double-click (C2S 0x06 0x4010C74E, 17:33:00.22) got 0xC1 cliloc 500446,
+  "That is too far away.", and no menu, so the run failed at 17:33:03. Its escape planned from there to the tile beside
+  the gate: up the ramp (5386, 747, -13) -> (5384, 749, -3) -> (5380, 749, 15), 31 steps to (5372, 749), and through.
+  Fixed: a refused click walks up beside the gate at its height and clicks again (docs/HUNT_LOOP.md "Beside it a floor
+  below"). The simulator refuses a click from more than 20 above or below the gate's item [INFERENCE: the allowed
+  height; live dz 30 refused, 0 worked]. The user's 2026-10-28 walk opened the menu by stepping onto the gate from
+  z -10 [the capture's sampled heights].
 
 ## Network observations
 

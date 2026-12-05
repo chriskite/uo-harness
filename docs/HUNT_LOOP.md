@@ -1552,7 +1552,13 @@ moongate, and never near a red one).
     gate (user 2026-10-17, after a time-up walk out on "All Guard Me" left the pets fighting behind: "all follow me to
     run out, not all guard"), and says it again beside the gate. **A planned leave** (time up, `--kills`, the return
     rule) **fights its way to the gate** (below). Then it double-clicks the gate from that tile, as Logan did (the step
-    onto it only when the gate item isn't in view), and picks the destination by its label.
+    onto it only when the gate item isn't in view), and picks the destination by its label. **Beside it a floor below**
+    (since 2026-12-05): the click answered "That is too far away." (500446) or "Target cannot be seen." walks up beside
+    the gate, within `GATE_USE_DZ` 10 of its item's height (`moongate.gate_z`), and clicks again: "the moongate: too far
+    from (5372, 748, -15), its item at z 15; up beside it". Live 2026-12-05 17:32:59 (hunt-20261205-163346-de01) a walk
+    along Maus 2's lower hall ended at (5372, 748, -15), beside the west gate on its dais at z 15 (the tile has both
+    heights); the click got 500446 and the run failed (test_sim `test_maus2_gate_from_below`; before: three escape tries
+    the same, ABORTED).
   - **A planned leave fights its way to the gate** (since 2026-11-03; user, after the Maus 3 death that night: "If
     we're not fleeing a red it sure seems like we should just fight as normal to the gate. We die so often when the
     runner 'walks out'."; docs/NOTES.md "Ensnared on the walk out": the plain walk took Logan ahead of the pets to 4

@@ -138,6 +138,7 @@ STAM_REGEN_S = 2.04
 PATROL_TAKE_R = 3         # pets on "All Patrol" attack a monster this close to the spot on arrival (live demo 2026-10-18)
 CORPSE_DECAY_S = 420.0    # [INFERENCE] RunUO monster corpses ~7 min
 ACTION_DELAY_S = 0.5      # item uses this close together: cliloc 500119 (RunUO ActionDelay) [INFERENCE]
+GATE_USE_DZ = 20         # a moongate's double-click from more than this far above or below its item: 500446 (live dz 30)
 RECALL_S = 1.9            # power words -> arrival (live 1.95-2.09 s, escape.RECALL_CAST_S)
 PENALTY_STILL_S = 300.0   # Stationary Penalty after this without a step (live, stationary.py)
 PENALTY_STEPS = 5
@@ -3830,8 +3831,10 @@ class World:
         if kind == "gate" and s in self.death_gates and not pl.ghost:
             return                                # a death gate: the living don't have it (never sent to them)
         if kind == "gate":
-            # live 20:58:44 (20261013_204518): double-clicked from a tile away, the menu at once
-            if cheb((it["x"], it["y"]), pl.pos) > 1:
+            # live 20:58:44 (20261013_204518): double-clicked from a tile away, the menu at once; from a floor below it,
+            # "That is too far away." (live 2026-12-05 17:33:00: Maus 2's west gate at z 15, Logan at z -15; the menu
+            # at z 15) [INFERENCE: the height allowed, GATE_USE_DZ]
+            if cheb((it["x"], it["y"]), pl.pos) > 1 or abs(pl.z - it["z"]) > GATE_USE_DZ:
                 self.send(P.cliloc(500446))
                 return
             if self.t - self.last_use_t < ACTION_DELAY_S:
