@@ -11004,6 +11004,34 @@ back over the teleporter from level 1."
   level up", docs/OVERSEER.md §5).
 - The user's note on the floor render: it looked rotated 90° counter-clockwise. The render was x to the right and y
   down; the client shows the map turned 45° (isometric).
+- **The first live run** (hunt-20261205-151557-c72a, from 15:15; Logan with an eldritch drake and TopsBluebie). The
+  first leave, 15:25:35: "the easiest of 2 (70 steps; (5371, 748) 312)", down through (5522, 637) at 15:25:43. Logan
+  fought through to Maus 3's gate (6 kills), reached Totem at 15:27:55 and was home at 15:27:58. Three leaves, all
+  down, by 15:53, and he stayed east of x 5475 except around (5459, 657) at ~15:49.
+  - **The arrival tile is a teleporter.** 15:54:50 a reposition stepped onto (5507, 693) and landed at (5507, 696):
+    "teleported: stepping onto (5507, 693) put us at (5507, 696, -5); remembered". The toward-a-target walk went back
+    out through (5507, 696) in a second. The store has the row now, and `teleporters.json` seeds it. Known as a
+    teleporter, it broke the escape from the east room under Maus 3's command. `out_of_room` planned to all its goals
+    at once (nav.any_of), and Mover.plan keeps teleporter tiles as walls for such a goal, so every --enter-via goal
+    counted as unreachable. It then took the "side room" door (5507, 693) into the pocket at (5507, 696). Every later
+    try ended "no way out from (5507, 696)" (test_sim `test_go_home` "from Maus 2", with the row in the scenario).
+    Fixed: each goal is planned to alone.
+  - **A back-off loop at the arrival**, twice (15:28:41-15:29:00, 15:54:10-44): an idle calamity at about
+    (5502, 680), 11-14 tiles north beyond the door at (5507, 690), would see Logan before the pets on every way out of
+    the pocket. Each round went "patrol to …: stopped (a calamity would see us)", then "back to (5508, 693) out of its
+    sight", then the next waypoint, about every 2 s. 'All Patrol' at it was refused ("cannot be seen", 15:54:06)
+    [INFERENCE: the door shut between]. Both loops ended when it woke onto the pets; no damage. The back-off's own
+    limit (tamer BACK_OFF_HOLD_S, 120 s on the hunt level, then on past it) bounds it. Not changed.
+  - **Dead to five reds in the west corridor, 16:02:19 at (5486, 656, -10)** (juncture 3845, cause pk). Logan hunted
+    west along the corridor at y 657 toward a reanimator at (5425, 657), at 47-49 hits since 15:59-16:01. At 16:02:02 he
+    saw "red player Clifford Hitman in view at 17 tiles". The leave picked the way down: "the easiest of 2 (126 steps
+    +20 danger past them cut off 80 before it; (5371, 748) 221 +60 danger cut off 163 before it)". He fled east (87
+    steps to (5522, 637)), drank a heal potion (47 -> 76), and lost about 1 s to a shove denied at (5467, 658)
+    (stamina 23/25). At 16:02:17 the potion was still on cooldown at 31 hits; he was dead at 16:02:19. In view then:
+    murderers Baltic Playboy, Owain the Broken, Clifford Hitman, DeliriouslyEval, HawkerDaemon and a murderer-flagged
+    earth elemental. The corridor is a 60-tile tube with no side way. The ghost took the death gate (5504, 666) to
+    Totem at 16:02:26, which confirms the death gate above. No runner change: the flight began at first sight and ran
+    away from them.
 
 ## Network observations
 

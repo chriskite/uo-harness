@@ -1130,6 +1130,7 @@
   {"from": [5554, 700], "to": [5547, 696, 10]},
   {"from": [5507, 701], "to": [5507, 698, -5]},
   {"from": [5507, 696], "to": [5507, 693, -5]},
+  {"from": [5507, 693], "to": [5507, 696, -5], "note": "Maus 2's arrival tile is itself the way back: live 2026-12-05 15:54:50 (hunt-20261205-151557-c72a) a reposition stepped onto (5507, 693) and landed at (5507, 696); the arrival by (5507, 696) doesn't fire it"},
   {"from": [5199, 738], "to": [5522, 638, -23]},
   {"from": [5200, 738], "to": [5522, 638, -23]},
   {"from": [5200, 736], "to": [5522, 636, -23]},

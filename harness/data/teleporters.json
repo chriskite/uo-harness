@@ -11,6 +11,8 @@
      "note": "Maus 3 up-stairs, N of the arrival: a reposition off (5199, 737) stepped onto it (live 20261017 14:27:23)"},
     {"facet": 0, "from": [5522, 637], "to": [0, 5199, 737, 17],
      "note": "Mausoleum level 2 down-stairs to Maus 3: steps S from (5522, 636) and N from (5522, 638) onto it put Logan at (5199, 737, 17) (20261015_115604 12:35:41.6, 12:35:42.6)"},
+    {"facet": 0, "from": [5507, 693], "to": [0, 5507, 696, -5],
+     "note": "Maus 2's arrival tile, the way back over the hop (5507, 696) -> (5507, 693): a reposition's step onto it put Logan at (5507, 696) (live 2026-12-05 15:54:50, hunt-20261205-151557-c72a); the teleport onto it doesn't fire it"},
     {"facet": 0, "from": [5254, 736], "to": [0, 5697, 713, 0],
      "note": "Maus 3 -> Maus 4: a step E from (5253, 736) (20261014_210020 21:09:31.5) [INFERENCE: the tile E of the deny]"},
     {"facet": 0, "from": [5242, 612], "to": [0, 5242, 587, 0],

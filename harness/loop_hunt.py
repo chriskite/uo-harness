@@ -4540,11 +4540,14 @@ class HuntLoop:
         the escape's choice of way and its walks start where their routes run (escape_once; leave_by_one_gate takes the
         same step when its own plan to the gate finds no route). Live
         2026-11-04 21:36:27-49 (hunt-20261104-213625-eb1f): the --go-home run in that room at (5242, 587), no route to
-        the leave gate; the custodian killed him there. True when it took us through."""
+        the leave gate; the custodian killed him there. True when it took us through. Each goal is planned to alone: a
+        goal that is a teleporter (an --enter-via or --leave-via tile) is a wall to an any_of plan (Mover.plan), so a
+        plan to all of them at once found no route from Maus 2's east room once its arrival tile (5507, 693) was known
+        as a teleporter (live 2026-12-05 15:54:50), and the escape stepped onto it into the pocket at (5507, 696)."""
         st = self.link.state()
-        goal = nav.any_of([(tuple(g[:2]), 0) for g in goals])
-        if not goal.goals or self.mover.plan(st, goal, mobiles=False)[0] is not None \
-                or (way := self.mover.teleporter_way(st, goal)) is None:
+        tiles = list(dict.fromkeys(tuple(g[:2]) for g in goals))
+        if not tiles or any(self.mover.plan(st, nav.within(t, 0), mobiles=False)[0] is not None for t in tiles) \
+                or (way := self.mover.teleporter_way(st, nav.any_of([(t, 0) for t in tiles]))) is None:
             return False
         return self.mover.through_teleporter(way, label, urgent)
 
