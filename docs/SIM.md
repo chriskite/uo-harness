@@ -4324,6 +4324,15 @@ the battleborne 40, the runesmith 40, the ankheg 34 (9 before), the fungaloid 23
   ours) in 1.55 h. The sim's others killed 838 an hour unseen. Those deaths reach us from an unknown range, so the two
   aren't comparable [INFERENCE].
 
+### Mount Petram: a red ahead on the walk out (2026-12-05)
+
+Live 23:51:42 (docs/NOTES.md "Mount Petram: dead to four reds on the walk out"): a planned leave's fought leg walked 8
+steps toward reds in view. The scenario's reds don't come on level 3 by themselves, so `test_sim.py
+test_leave_fought_red_ahead` places one (the Mausoleum's mage kit) on the live way out. It shows the leave rule at 1-11
+tiles before `leave_fought` read it every step, and at first sight (17) after, seeds 1-8. With that change, level 3
+(`--runs 32 --team phoenix_incubus --prior <main store> --compare`, no reds) gave 0 deaths and 112.5k gp a game hour
+(107k on 2026-11-27), 113.5 kills an hour, and 321 damage on Logan an hour against the live 1,043.
+
 ## Player armor (2026-10-24)
 
 User 2026-10-24: the simulator ignores Logan's armor; his suit changed between captures and the aspect tier changes its

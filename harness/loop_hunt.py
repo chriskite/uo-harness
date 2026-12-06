@@ -3477,8 +3477,15 @@ class HuntLoop:
                 out["dash"] = True
                 return f"attacked {d} tiles from it; through it now"
             return None
-        self.walk_in_fought("to the moongate", near, kind="leave", bail=bail,
-                            walk_stop=lambda s: "through the gate" if through(s) else None,
+        def step_stop(s):
+            # every step, not only between legs: live 2026-12-05 23:51:42 (hunt-20261205-233808-7375, Petram 3) four reds
+            # came into view 16 tiles ahead, mounted; the 55-step leg went 8 more steps toward them and the rule fired only
+            # when Maleficcarum's attack stopped it at 1 tile, dead 6 s later
+            if through(s):
+                return "through the gate"
+            reason = self.leave_reason(s)
+            return f"a leave rule ({reason[0]})" if reason is not None and reason[1] not in PLANNED else None
+        self.walk_in_fought("to the moongate", near, kind="leave", bail=bail, walk_stop=step_stop,
                             follow_wait=lambda s: not out["dash"] and self.leave_reason(s) is None)
         if out["to"] is None:
             return severity, out["dash"]

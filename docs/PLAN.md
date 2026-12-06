@@ -4435,6 +4435,16 @@ refused at 24/25 stamina. The 210-step replan ran Logan back through three awake
   out every refusal up to `MOBILE_WAIT_S` (90 s: standing in spells, as on 2026-10-15). A shove without full stamina
   (the server refuses it).
 
+## A planned leave's fought leg reads the leave rules every step (live 2026-12-05 23:51:42)
+
+On Petram level 3, four mounted reds came into view 16 tiles ahead on a planned leave's 55-step fought leg. The leg went
+8 steps on toward them, and the leave rule fired at 1 tile; Logan died 6 s later (docs/NOTES.md "Mount Petram: dead to
+four reds on the walk out").
+- *Decided*: `leave_fought`'s walk stop reads `leave_reason` on every step (non-planned reasons), as the hunt's own
+  threat check (`look`) does on every state read outside a leave.
+- *Rejected*: turning `look` on during leaves: it raises `PlayerThreat` out of the leave's own walk, which already has
+  its flight (`flee_out`).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

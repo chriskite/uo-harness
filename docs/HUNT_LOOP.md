@@ -1581,7 +1581,11 @@ moongate, and never near a red one).
     - **a leave rule that isn't a planned one fires** (a hostile player, our hits below --leave-at with no heal coming,
       a pet dead, gone or too hurt; `leave_reason`): "a leave rule fired (…)", then "the rest of the way as a flight"
       (`flee_out`) or "as that leave" (the walk with no stops, called off once healed), as the hunt would leave; no wait
-      for the pets at the leg's end;
+      for the pets at the leg's end. **Read on every step of the leg** (since 2026-12-05), not only between legs: live
+      23:51:42 on Petram level 3 four mounted reds came into view 16 tiles ahead on a 55-step leg, the leg walked 8 more
+      steps toward them and the rule fired at 1 tile when Maleficcarum's attack stopped it, dead 6 s later (docs/NOTES.md
+      "Mount Petram: dead to four reds on the walk out"; test_sim `test_leave_fought_red_ahead`: the rule at 1-11 tiles
+      -> at first sight, 17);
     - **attacked or hit within `GATE_DASH_R` 8 of the gate** (`GATE_DASH_HIT_S` 2 s): "attacked N tiles from it;
       through it now" (live 2026-10-17 19:04; user: "We were at the gate and Logan just stood there dying instead of
       going through"): no wait for the pets, onto the gate at its macro's pace;

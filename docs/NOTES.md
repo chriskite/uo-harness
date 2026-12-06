@@ -11129,6 +11129,32 @@ The shift (SeerLoganWolf4, level 2, pets an eldritch drake 0x000DDED9 and TopsBl
   (`--team phoenix_incubus`, the main store) gave 0 deaths and 94.7k gp a game hour (SIM.md "The Ossuary": 0 of 56
   and 103k before).
 
+## Mount Petram: dead to four reds on the walk out (live 2026-12-05 23:51:51, hunt-20261205-233808-7375)
+
+The shift (SeerLoganWolf4, level 3, pets AlaFlambe and Bussin, runner as of 13a6d70) started at 23:38. Visit 1 ran 16
+kills and 20.9k gp. The run stopped at a death, with 67,607 gp carried (gold 26,777, items 40,830) left on the corpse.
+Capture session_20261204_220934, replayed through `WorldRuntime` at 0.25 s.
+
+- **The leave:** at 23:51:10 "LEAVING by the moongate: taking the loot home: 67607 gp carried … >= V* 32196" (planned),
+  "to the moongate: fought through". The fought leg killed a deathstalk on the way and looted it, then "to the moongate:
+  route 55 steps from (5736, 2911)" west toward the crimson gate (5690, 2885).
+- **The reds:** Pacificador came into view at 16 tiles at (5717, 2907), then Maleficcarum at 16, both notoriety 6,
+  mounted (16 -> 1 tile in 2 s). TeSento aVara (notoriety 4) followed 1 s later, and PeopleKnow (6) 2 s after that,
+  all along y 2906 from the west, on the way to the gate.
+- **The leg walked on:** 8 more steps west, (5732, 2907) -> (5724, 2906), toward them. The first leave line is "to the
+  moongate: a leave rule fired (hostile player Maleficcarum (red) at 1 tiles); stopping short", when his attack stopped
+  the walk ("under attack", `fought_stop`). `leave_fought`'s `bail` (the leave rules) was read only between the fought
+  leave's walk legs, never on a step; `look()` is off while leaving (`fleeing`).
+- **The death:** a rope east to (5733, 2915), "landed". 99 -> 73 -> 39, then a heal potion to 60, then dead at (5739,
+  2917, -15) 6 s after the rule. The ghost went out by a death gate 5 steps off at (5734, 2920) (seen only by the dead)
+  to Totem, then home; the pets came home at 100%.
+- **Fix (`HuntLoop.leave_fought`):** the leg's walk stop now reads the leave rules on every step: "to the moongate: a
+  leave rule (…)" ends the walk, and the round's `bail` then logs "a leave rule fired (…); stopping short" as before.
+  `test_sim.py test_leave_fought_red_ahead` puts a red (the simulator's mage kit) on the live way, out of view west,
+  walking east. In seeds 1-8 the rule fired at 1-11 tiles before the fix (6, 3, 4, 6, 1, 11, 10, 4) and at first
+  sight, 17 tiles, after it. Logan got through the gate in all 8 either way: one simulated red is not four
+  [INFERENCE: whether 2 s more warning saves him from four mounted reds on the gate's side is untested].
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

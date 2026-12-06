@@ -7016,6 +7016,44 @@ def test_leave_fought_shadowguard():
                                                                                 f"fails {fails}")
 
 
+def test_leave_fought_red_ahead():
+    print("== Petram level 3 (live 2026-12-05 23:51:42): a red comes into view ahead on a planned leave's fought leg: the "
+          "flight from his first sight, not 8 steps on toward him, seeds 1-3 ==")
+    # live (hunt-20261205-233808-7375; docs/NOTES.md "Mount Petram: dead to four reds on the walk out"): "to the moongate:
+    # route 55 steps from (5736, 2911)" west to the gate (5690, 2885); Maleficcarum and Pacificador, mounted reds, in view
+    # 16 tiles west at (5715-5717, 2906); the leg went on 8 steps west, "a leave rule fired (hostile player Maleficcarum
+    # (red) at 1 tiles)", dead 6 s later. The rule was read only between the fought leave's legs
+    from agent_link import Abort
+    from sim import pets
+    rows = []
+    for seed in range(1, 9):
+        sc = load("petram")
+        pets.select(sc, "phoenix_incubus")
+        sc["spawns"] = []
+        sc["reds"] = {**(load().get("reds") or {}), "enabled": False}       # the Mausoleum's kits; no arrivals
+        sc["player"]["start"] = [5736, 2911, -15]
+        w = World(sc, seed=seed)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5737, 2911), (5736, 2912)))
+        w.add_red(5698, 2906, name="Maleficcarum", route=[(x, 2906, 0.25) for x in range(5699, 5716)])
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                try:
+                    loop.fleeing = True                  # as leave() does: the threat checks off (look), the leave's own
+                    res = loop.leave_by_gate("return")
+                except Abort as e:
+                    res = {"ok": False, "error": str(e)}
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        fired = [ln for ln in buf.getvalue().splitlines() if "to the moongate: a leave rule" in ln]
+        m = re.search(r"at (\d+) tiles", fired[0]) if fired else None
+        rows.append((seed, int(m.group(1)) if m else None, bool(res.get("ok")) and w.player.alive and not w.player.ghost))
+    check("the fought leg stops on the red's first sight (12+ tiles off), not when he is near (before: 1-11 tiles in "
+          "seeds 1-8, 1 live)", all(d is not None and d >= 12 for _, d, _ in rows),
+          f"(seed, tiles at the rule, through alive) {rows}")
+
+
 def test_leave_short_of_air():
     print("== Tidal Tomb level 2 (live 2026-11-10 10:44:06-10:49:48): a planned leave 650 s under water, 62 steps from the "
           "crimson gate past a combustive zoa, a drowned mariner and a giant pincer crab: the fought leg ends at once, "
@@ -10427,7 +10465,8 @@ def main():
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_leave_coming, test_tidal_pinch,
-              test_tidal_leave_crab, test_tidal_leave_pocket, test_leave_fought_shadowguard, test_leave_short_of_air,
+              test_tidal_leave_crab, test_tidal_leave_pocket, test_leave_fought_shadowguard, test_leave_fought_red_ahead,
+              test_leave_short_of_air,
               test_tidal_voidfin_dive,
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
