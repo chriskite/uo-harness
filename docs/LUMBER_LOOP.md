@@ -2007,6 +2007,9 @@ skipped for 20 min, so a trip may end with fewer logs; the loop still completes.
   - A shove the server denies makes that tile a wall for `SHOVE_RETRY_S` (15 s). It is not
     learned as a wall, and the log records the stamina at the moment of the denial.
   - A route cut only by such tiles is waited out, for up to `MOBILE_WAIT_S` (90 s).
+  - A refused step or a denied shove whose way round is more than 2x + 10 steps longer than the way through is
+    waited out first, for up to `DETOUR_WAIT_S` (10 s), and then the walk goes round (since 2026-12-05; docs/PLAN.md "A
+    short way cut by a mobile").
   - A route cut by walls still reports `no route`.
   - Tests: `harness/test_mover.py` covers shoving through, going around, a denied shove followed
     by a wait, a denied shove where the NPC never moves, and a walled-off goal.

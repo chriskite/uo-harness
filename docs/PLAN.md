@@ -4419,6 +4419,19 @@ simulator. I think there are crimson gates in the west part" (docs/NOTES.md "Mau
   isn't known; the runner learns one by stepping onto it. The west complex's spawns rest on one 3.5-minute walk until
   the first live runs.
 
+## A short way cut by a mobile: wait for it before a long detour (live 2026-12-05 22:44:34)
+
+An Ossuary level 2 red flight was 11 steps from the gate when a mummy stepped onto the one-tile way and the step was
+refused at 24/25 stamina. The 210-step replan ran Logan back through three awake lich magi, and he died 30 s later
+(docs/NOTES.md "The Ossuary: dead on a 210-step detour 11 steps from the gate").
+- *Decided*: when the route after a refused step or a denied shove is longer than 2x the way through it plus 10 steps,
+  the Mover waits up to 10 s in all for that way to clear, then takes the detour. It retries the way once the tile is
+  free or stamina is full (a stamina potion when short). Walks that must not stand still (`mobile_wait=0`, a fight's
+  step away) skip the wait.
+- *Rejected*: keeping refused steps as walls for `DENY_RETRY_S` and taking any route round them (the death). Waiting
+  out every refusal up to `MOBILE_WAIT_S` (90 s: standing in spells, as on 2026-10-15). A shove without full stamina
+  (the server refuses it).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

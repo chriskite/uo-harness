@@ -11079,6 +11079,39 @@ corpse at (5228, 655, 17). Capture session_20261204_220934 (0x0B damage, 0xAE/0x
   Fewer deaths for about the same net gold, within the noise of 98 runs. The simulator's team is its default
   (GraveRobber and AlaFlambe), not the shift's.
 
+## The Ossuary: dead on a 210-step detour 11 steps from the gate (live 2026-12-05 22:45:04, hunt-20261205-203625-63ab)
+
+The shift (SeerLoganWolf4, level 2, pets an eldritch drake 0x000DDED9 and TopsBluebie 0x00216795, runner as of
+5962a0f): from 20:36, visits 1-4 clean (one leave for a red at 21:15, recall clean), visit 5 died with 20 kills and
+13,294 gp carried. Capture session_20261204_220934, replayed through `WorldRuntime` to 22:44:26-22:45:00.
+
+- **The leave:** 22:43:12 "LEAVING by the moongate: hostile player 0x50108b (red) at 12 tiles" from (5649, 1343), 100/100.
+  The crimson gate (5672, 1277) was 112 steps away, "past them at once" (dead end). Ten rope legs and potions with the vet
+  supplies kept him at 52-100 past the awake lich magi (5648, 1330), (5663, 1323) and (5667, 1314) and a rag witch. He was at
+  (5675, 1287) at 22:44:34 with 89 hits, 11 steps from the gate, and no red in view.
+- **The refusal:** C2S 0x02 west (seq 0x0F) answered by 0x21 at 22:44:34.67. A mummy 0x002EE276, at (5672, 1289) in the
+  22:44:33 state, stood on (5674, 1287) at 22:44:36. Logan's stamina was 24/25 (a shove needs full). The world model did
+  not have the mummy on the tile when the step went, so the Mover denied the edge for `DENY_RETRY_S` (30 s): "move 6 from
+  (5675, 1287) blocked (6 total); replanning", "route 210 steps". Mummies (0x002EE261) and a skeletal knight were around
+  the way to the gate as well.
+- **The detour:** it ran back south along the way he came, roping to (5679, 1282), (5674, 1291) and (5663, 1305),
+  into the lich magi: 84 at (5666, 1295) 22:44:50, 42 at (5660, 1319) 22:45:00, "heal potion refused: 1 s to wait
+  (34/100 hits)", dead 22:45:04 at (5660, 1320, -20). Both pets lived, and the ghost went out by the same gate to
+  Totem and then home. The robe, tunic, boots, lantern and trousers stayed on the corpse.
+- **Both causes had passed 5 s later:** at 22:44:40 the mummy stood at (5678, 1284), off the way, and stamina was
+  25/25.
+- **Fix (`agent_link.Mover`, `DETOUR_WAIT_*`):** suppose a refused step on a map-walkable tile, or a denied shove, leaves
+  a route longer than 2x the way through it plus 10 steps. The walk then waits on that way for up to 10 s in all (a
+  flight polls every 0.25 s, and the guard's heals go on). It tries the way again 2 s after the refusal once the tile
+  shows no mobile or stamina is full (or a stamina potion is drunk), and only then takes the detour. It logs "a
+  210-step detour from (x, y) round a mobile on the 11-step way; waiting up to 10 s for the way to clear", then "trying
+  the way through (x, y) again (no mobile on it now | stamina full)". `test_mover.py test_detour_wait`: both the
+  live shapes (a refusal the world model missed, and a shove short of stamina) failed before the fix (75 steps round
+  a ring) and pass after it (through, under 20); a mobile that never moves still gets the detour after 10 s.
+  The Ossuary scenario has no reds, so the simulator can't replay the flight. Level 2's 16 plain runs after the fix
+  (`--team phoenix_incubus`, the main store) gave 0 deaths and 94.7k gp a game hour (SIM.md "The Ossuary": 0 of 56
+  and 103k before).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

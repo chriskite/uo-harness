@@ -512,6 +512,59 @@ def test_shove_denied():
           msg == "arrived" and link.denies == [(3, 0)] and tuple(link.here) == (6, 0), f"{msg} {link.denies}")
 
 
+# A one-tile way (5, 0) to the goal (10, 0), 10 steps, and a 70-step loop round it by y 30.
+RING = ({(x, 0) for x in range(0, 11)} | {(0, y) for y in range(0, 31)} | {(10, y) for y in range(0, 31)}
+        | {(x, 30) for x in range(0, 11)})
+
+
+def test_detour_wait():
+    print("== a mobile cuts a short way and leaves only a long detour: wait for it, then the short way ==")
+    # live 2026-12-05 22:44:34 (hunt-20261205-203625-63ab, Ossuary level 2, a flight from a red): a mummy stepped into
+    # the way 11 steps from the leave gate, the step was refused at 24/25 stamina, the 210-step replan ran Logan back
+    # through three awake lich magi, dead 30 s later; 5 s after the refusal the mummy was off and stamina full
+
+    class Late(FakeLink):              # refuses the pass until 3 s after the first refusal (a mobile the world model missed)
+        def send(self, pkt):
+            out = super().send(pkt)
+            if self.denies and getattr(self, "since", None) is None:
+                self.since = time.monotonic()
+            return out
+
+        def state(self):
+            if getattr(self, "since", None) is not None and time.monotonic() - self.since > 3.0:
+                self.walls.clear()
+            return super().state()
+    link = Late((0, 0), facing=2, walls=[(5, 0)])
+    mv = map_mover(link, RING)
+    try:
+        mv.walk_to(lambda: (10, 0), 0, "flee", urgent=True)
+        msg = "arrived"
+    except Abort as e:
+        msg = str(e)
+    check("a step refused on the one-tile way (the map has it walkable): waited, then on through it, not the 70-step "
+          "loop", msg == "arrived" and tuple(link.here) == (10, 0) and mv.steps < 20 and link.denies[0] == (5, 0),
+          f"{msg} steps {mv.steps} denies {link.denies}")
+
+    class Rested(FakeLink):            # short of stamina to shove until 4 s in (it comes back as you stand)
+        def state(self):
+            if not self.can_shove and time.monotonic() - self.t0 > 4.0:
+                self.can_shove = True
+            return super().state()
+    link = Rested((0, 0), facing=2, mobiles=[(5, 0, 10 ** 9)], can_shove=False)
+    link.t0 = time.monotonic()
+    mv = map_mover(link, RING)
+    msg = walk_msg(mv, (10, 0))
+    check("a shove denied short of stamina on the one-tile way: waited for full stamina, then shoved through",
+          msg == "arrived" and link.shoved == [(5, 0)] and mv.steps < 20, f"{msg} steps {mv.steps} {link.shoved}")
+
+    link = FakeLink((0, 0), facing=2, mobiles=[(5, 0, 10 ** 9)], can_shove=False)
+    mv = map_mover(link, RING)
+    msg = walk_msg(mv, (10, 0))
+    check("the mobile never moves and stamina never comes: the detour after DETOUR_WAIT_S",
+          msg == "arrived" and tuple(link.here) == (10, 0) and not link.shoved and mv.steps >= 70,
+          f"{msg} steps {mv.steps}")
+
+
 class LayeredWalk:
     """Stand-in for pathfind.Walk with heights: `levels` {(x, y): {z, ...}};
     a step reaches a level on the next tile within 13 z (stairs), like the client."""
@@ -1051,6 +1104,7 @@ def main():
     test_danger_rims()
     test_danger_search_room()
     test_danger_sticky()
+    test_detour_wait()
     test_shove_denied()
     test_height_goal()
     test_not_above()

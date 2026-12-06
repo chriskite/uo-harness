@@ -75,6 +75,18 @@ MOBILE_WAIT_S = 90.0
 # A step the server refused where the map has it walkable (a mobile we didn't see in time: live 2026-10-17 11:12:45 a
 # player, King Vitaman, showed on the tile 0.4 s after the refusal) blocks that move only for DENY_RETRY_S, and is tried again at once when nothing else gets through.
 DENY_RETRY_S = 30.0
+# A route that a refused step or a denied shove (a mobile in the way) made far longer than the way through it
+# (more than DETOUR_WAIT_X times it plus DETOUR_WAIT_SLACK steps) is not taken at once: the walk waits up to
+# DETOUR_WAIT_S in all for the way to clear, trying it again (DETOUR_RETRY_S after its refusal) once the tile shows no
+# mobile or stamina is full for a shove. Live 2026-12-05 22:44:34 (hunt-20261205-203625-63ab, Ossuary level 2's
+# flight from a red): a mummy stepped into the way 11 steps from the leave gate, Logan's step was refused at 24/25
+# stamina, the 210-step replan ran him back through three awake lich magi, dead 30 s later; the mummy had moved
+# off and his stamina was full 5 s after the refusal.
+DETOUR_WAIT_X = 2.0
+DETOUR_WAIT_SLACK = 10
+DETOUR_WAIT_S = 10.0
+DETOUR_RETRY_S = 2.0
+DETOUR_POLL_S = 0.25
 # Danger zones (Mover.danger, set by guards: creatures we must not walk past): entering a
 # tile inside one costs DANGER_COST_X normal steps, so routes bend around monster groups
 # when a way around exists (live 2026-10-03: a straight map route through a harpy nest).
@@ -1233,7 +1245,8 @@ class Mover:
             self._mems[facet] = m
         return m
 
-    def plan(self, st, goal, mobiles: bool = True, max_steps: int | None = None, through_fields: bool = False):
+    def plan(self, st, goal, mobiles: bool = True, max_steps: int | None = None, through_fields: bool = False,
+             refused: bool = True):
         """(path of (x, y) tiles including the start, walk or None). Also points
         self.mem at the current facet's walk memory. Mobiles' tiles cost
         MOBILE_COST_X (shove through them if going around is longer); tiles
@@ -1244,7 +1257,8 @@ class Mover:
         none). A long map search runs the guard every pathfind.TICK_EVERY expansions, so a
         threat raises out of it instead of waiting for the search to end. Spell fields
         (fields) and doors that refused us (walled) are walls; `through_fields`: as if the
-        fields weren't there (would a dispel open the way?)."""
+        fields weren't there (would a dispel open the way?). `refused=False`: as if the steps the
+        server refused on walkable tiles (denied_t) hadn't been (the way past a mobile that stopped us)."""
         pos = st["movement"]["pos"]
         cur = (pos[0], pos[1])
         occ = self.occupied(st) - {cur}
@@ -1274,9 +1288,10 @@ class Mover:
                 self.denied.discard(edge)
                 del self.denied_t[edge]
             start = (pos[0], pos[1], pos[2])
+            moves = self.denied if refused else self.denied - self.denied_t.keys()
             expand = DANGER_MAX_EXPAND if self.danger or self.danger_tiles or self.avoid else pathfind.MAX_EXPAND
             path = pathfind.plan(walk, start, goal,
-                                 blocked_moves=self.denied, occupied=hard, cost_scale=cost, max_steps=max_steps,
+                                 blocked_moves=moves, occupied=hard, cost_scale=cost, max_steps=max_steps,
                                  tick=lambda: self.guard(self.link.state()), max_expand=expand,
                                  turn_cost=TURN_COST, facing=facing, fall_cost=FALL_COST,
                                  one_way=one_way, aim=goal_tile)
@@ -1386,6 +1401,7 @@ class Mover:
         dispelled = set()            # field serials a dispel was tried on in this walk (_clear_fields)
         # run: the client's Always Run is on, so a player never walks a route (except a stealth walk: walk_to's run)
         mobile_wait_until = None
+        detour_since = None          # monotonic time this walk began waiting on a way a mobile cut (DETOUR_WAIT_S)
         visits = collections.Counter()   # tile -> times this walk stepped onto it (WALK_REVISITS)
         took = set()                 # teleporters this walk took (or tried) for want of a route (teleporter_way)
         while True:
@@ -1436,6 +1452,24 @@ class Mover:
                 else:
                     self.human.wait("between")
                 continue
+            if walk is not None and mobile_wait > 0 and (self.denied_t or any(
+                    time.monotonic() - t < SHOVE_RETRY_S for t in self.shove_denied.values())) \
+                    and (detour_since is None or time.monotonic() - detour_since < DETOUR_WAIT_S) \
+                    and self.blocked_count - start_blocked < self.max_blocked // 2:
+                short = self.plan(st, goal, mobiles=False, max_steps=max_route, refused=False)[0]
+                if short is not None and len(path) - 1 > DETOUR_WAIT_X * (len(short) - 1) + DETOUR_WAIT_SLACK:
+                    now = time.monotonic()
+                    if detour_since is None:
+                        detour_since = now
+                        log(f"{label}: a {len(path) - 1}-step detour from {cur} round a mobile on the "
+                            f"{len(short) - 1}-step way; waiting up to {DETOUR_WAIT_S:.0f} s for the way to clear")
+                    if self._retry_refused(st, now, label) or self._refreshed(label):
+                        continue
+                    if urgent:
+                        time.sleep(DETOUR_POLL_S)    # a poll interval, not a player's pause
+                    else:
+                        self.human.wait("between")
+                    continue
             mobile_wait_until = None
             self.route = [tuple(t[:2]) for t in path]
             if max_route is not None and walk is not None and len(path) - 1 > max_route:
@@ -1655,3 +1689,26 @@ class Mover:
         log(f"{label}: drank for stamina to shove ({stam}/{top} -> "
             f"{self.link.state()['world']['self'].get('stam')})")
         return True
+
+    def _retry_refused(self, st, now: float, label: str) -> bool:
+        """Waiting on a way a mobile cut (DETOUR_WAIT_S): forget the denied shoves once stamina is full
+        again (the server's shove rule), and the steps refused on walkable tiles DETOUR_RETRY_S ago whose
+        tile now shows no mobile or can be shoved. True when something is to be tried again (replan)."""
+        me = st["world"]["self"]
+        stam, top = me.get("stam"), me.get("stam_max")
+        full = stam is not None and bool(top) and stam >= top
+        occ = self.occupied(st)
+        tried = []
+        if full and self.shove_denied:
+            tried += sorted(self.shove_denied)
+            self.shove_denied.clear()
+        for edge, t in list(self.denied_t.items()):
+            tile = nav.step(edge[:2], edge[2])
+            if now - t >= DETOUR_RETRY_S and (full or tile not in occ):
+                self.denied.discard(edge)
+                del self.denied_t[edge]
+                tried.append(tile)
+        if tried:
+            log(f"{label}: trying the way through {', '.join(map(str, tried))} again "
+                f"({'stamina full' if full else 'no mobile on it now'})")
+        return bool(tried)
