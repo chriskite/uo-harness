@@ -4424,10 +4424,13 @@ simulator. I think there are crimson gates in the west part" (docs/NOTES.md "Mau
 An Ossuary level 2 red flight was 11 steps from the gate when a mummy stepped onto the one-tile way and the step was
 refused at 24/25 stamina. The 210-step replan ran Logan back through three awake lich magi, and he died 30 s later
 (docs/NOTES.md "The Ossuary: dead on a 210-step detour 11 steps from the gate").
-- *Decided*: when the route after a refused step or a denied shove is longer than 2x the way through it plus 10 steps,
-  the Mover drinks for stamina at once when short of it and tries the short way again (the shove), user: "It should
-  have just drunk to make the shortest path walkable". Otherwise it waits up to 10 s in all for that way to clear,
-  then takes the detour. Walks that must not stand still (`mobile_wait=0`, a fight's step away) skip all this.
+- *Decided* (user: "he should just drink to make the short route walkable, not only in the case that the other way is
+  much longer"): a step the server refuses below full stamina on a walkable tile is a refused shove. The Mover drinks
+  for stamina at once and plans again with the step allowed, so it shoves through on the short way; only a way round
+  at most 3 steps longer wins (`MOBILE_COST_X`).
+- *Decided*: when the route after a refused step or a denied shove (no potion to drink) is longer than 2x the way
+  through it plus 10 steps, the Mover waits up to 10 s in all for that way to clear, then takes the detour. Walks
+  that must not stand still (`mobile_wait=0`, a fight's step away) skip the wait.
 - *Rejected*: keeping refused steps as walls for `DENY_RETRY_S` and taking any route round them (the death). Waiting
   out every refusal up to `MOBILE_WAIT_S` (90 s: standing in spells, as on 2026-10-15). A shove without full stamina
   (the server refuses it).

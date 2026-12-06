@@ -1656,16 +1656,24 @@ class Mover:
                         f"replanning")
                     self._refreshed(label)
                 elif not walled:
-                    if walk is not None:
+                    me = st["world"]["self"]
+                    short = me.get("stam") is not None and bool(me.get("stam_max")) and me["stam"] < me["stam_max"]
+                    if short and self._refreshed(label):
+                        # refused short of stamina on a walkable tile: a mobile the world model didn't show yet, a
+                        # shove the server refused; full now, the same step again (user 2026-12-05: "he should just
+                        # drink to make the short route walkable", live 22:44:34 a mummy on the way to the gate)
+                        log(f"{label}: move {d} from {cur} refused at stamina {me['stam']}/{me['stam_max']} "
+                            f"({self.blocked_count} total); trying it again")
+                    elif walk is not None:
                         edge = (cur[0], cur[1], d)               # z-aware plans; don't pollute 2D memory
                         self.denied.add(edge)
                         self.denied_t[edge] = time.monotonic()   # the map has it walkable: a mobile, likely (DENY_RETRY_S)
-                        me = st["world"]["self"]
-                        if me.get("stam") is not None and me.get("stam_max") and me["stam"] < me["stam_max"]:
-                            self.denied_short.add(edge)          # a mobile's, a shove refused: full stamina passes
+                        if short:
+                            self.denied_short.add(edge)          # no potion: full stamina passes (_retry_refused)
+                        log(f"{label}: move {d} from {cur} blocked ({self.blocked_count} total); replanning")
                     else:
                         self.mem.add_blocked(cur, d)
-                    log(f"{label}: move {d} from {cur} blocked ({self.blocked_count} total); replanning")
+                        log(f"{label}: move {d} from {cur} blocked ({self.blocked_count} total); replanning")
                 if self.blocked_count - start_blocked > self.max_blocked:
                     raise WalkFailed(f"{label}: too many blocked moves ({self.blocked_count - start_blocked} in this "
                                      "walk)")

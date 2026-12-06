@@ -1182,9 +1182,11 @@ takes a stamina point; live 23:20:59 the cover chose (5511, 652), the tile a Dis
 was refused (Entangle, then the shove at 24/25) and Logan stood 6 s at (5512, 652) in the insane reanimator's shot, 47
 -> 8 (docs/NOTES.md "A cover onto an abomination"; test_sim `test_cover_not_onto_monster`, `sim/fight2321.py`).
 **A short way a mobile cuts** (since 2026-12-05, `agent_link.DETOUR_WAIT_*`, every Mover walk, a flight's included):
-when a refused step or a denied shove leaves only a route longer than 2x the way through plus 10 steps, the walk drinks
-for stamina at once when short of it (the shove through) and tries the short way again, else waits up to 10 s for the
-way to clear, before it takes the detour: "a 210-step detour from (x, y) round a mobile on the 11-step
+a step refused below full stamina on a walkable tile (a shove into a mobile the world model may not show yet) gets a
+stamina potion at once and the short way again (a way round wins only when at most 3 steps longer): "move 6 from (x, y) refused at stamina
+24/25 (N total); trying it again". With no potion, a refused step or denied shove that leaves only a route longer than
+2x the way through plus 10 steps waits up to 10 s for the way to clear before it takes the detour: "a 210-step
+detour from (x, y) round a mobile on the 11-step
 way; waiting up to 10 s for the way to clear". Live 22:44:34, a mummy on the one-tile way 11 steps from Ossuary level
 2's gate sent the red flight 210 steps back through lich magi, and Logan died (docs/NOTES.md "The Ossuary: dead on a
 210-step detour 11 steps from the gate").

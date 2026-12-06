@@ -593,6 +593,18 @@ def test_detour_wait():
           and took is not None and took < agent_link.DETOUR_RETRY_S, f"{msg} drank {drank} shoved {link.shoved} "
           f"steps {mv.steps} took {took}")
 
+    # the same with a way round only 4 steps longer (down and back by (2..4, 3), far below the detour wait's 2x + 10):
+    # still the potion and the shove, not the way round (user: "he should just drink to make the short route walkable,
+    # not only in the case that the other way is much longer")
+    link = Unseen((0, 0), facing=2, mobiles=[(3, 0, 10 ** 9)], can_shove=False)
+    link.deny_t = link.shove_t = None
+    mv, drank = map_mover(link, HALLWAY | {(2, 1), (2, 2), (3, 3), (4, 2), (4, 1)}), []
+    mv.refresh = refresh
+    msg = walk_msg(mv, (6, 0))
+    check("a way round a few steps longer: a step refused short of stamina still drinks and shoves through",
+          msg == "arrived" and drank == [(2, 0)] and link.shoved == [(3, 0)] and tuple(link.here) == (6, 0),
+          f"{msg} drank {drank} shoved {link.shoved} at {link.here}")
+
     link = FakeLink((0, 0), facing=2, mobiles=[(5, 0, 10 ** 9)], can_shove=False)
     mv = map_mover(link, RING)
     msg = walk_msg(mv, (10, 0))
