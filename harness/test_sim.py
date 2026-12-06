@@ -2290,11 +2290,12 @@ def test_levels():
           "scenario's, level 4 none (not level 3's)",
           trips["2"] == 6151.0 and trips["3"] == load("ossuary")["trip"]["hunt_s"] and trips["4"] is None, str(trips))
     try:
-        select_level(load("mausoleum"), "2")
+        select_level(load("mausoleum"), "9")
         refused = None
     except ValueError as e:
         refused = str(e)
-    check("a level the scenario hasn't is refused, naming the ones it has", refused is not None and "3" in refused,
+    check("a level the scenario hasn't (the Mausoleum's 9) is refused, naming the ones it has (1, 2, 3)",
+          refused is not None and all(n in refused for n in ("1", "2", "3")),
           str(refused))
 
 
