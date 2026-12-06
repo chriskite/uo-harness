@@ -11099,18 +11099,24 @@ The shift (SeerLoganWolf4, level 2, pets an eldritch drake 0x000DDED9 and TopsBl
   (34/100 hits)", dead 22:45:04 at (5660, 1320, -20). Both pets lived, and the ghost went out by the same gate to
   Totem and then home. The robe, tunic, boots, lantern and trousers stayed on the corpse.
 - **Both causes had passed 5 s later:** at 22:44:40 the mummy stood at (5678, 1284), off the way, and stamina was
-  25/25.
+  25/25. He had 5 refresh potions in the pack, and none was drunk in the flight. The runner's "drank for stamina to
+  shove" (3 times earlier this run, each at 24/25) came only on a refusal into a tile the world model showed occupied,
+  or on no route at all; this refusal looked like a blocked step, and a 210-step route existed.
 - **Fix (`agent_link.Mover`, `DETOUR_WAIT_*`):** suppose a refused step on a map-walkable tile, or a denied shove, leaves
-  a route longer than 2x the way through it plus 10 steps. The walk then waits on that way for up to 10 s in all (a
-  flight polls every 0.25 s, and the guard's heals go on). It tries the way again 2 s after the refusal once the tile
-  shows no mobile or stamina is full (or a stamina potion is drunk), and only then takes the detour. It logs "a
-  210-step detour from (x, y) round a mobile on the 11-step way; waiting up to 10 s for the way to clear", then "trying
-  the way through (x, y) again (no mobile on it now | stamina full)". `test_mover.py test_detour_wait`: both the
-  live shapes (a refusal the world model missed, and a shove short of stamina) failed before the fix (75 steps round
-  a ring) and pass after it (through, under 20); a mobile that never moves still gets the detour after 10 s.
-  The Ossuary scenario has no reds, so the simulator can't replay the flight. Level 2's 16 plain runs after the fix
-  (`--team phoenix_incubus`, the main store) gave 0 deaths and 94.7k gp a game hour (SIM.md "The Ossuary": 0 of 56
-  and 103k before).
+  a route longer than 2x the way through it plus 10 steps. Short of stamina, the walk **drinks for stamina at once and
+  tries the short way again** (user: "It should have just drunk to make the shortest path walkable"). Otherwise it
+  waits on that way for up to 10 s in all (a flight polls every 0.25 s, and the guard's heals go on). It tries the way
+  again once stamina is full when the step was refused short of it, or 2 s after a refusal at full stamina once the
+  tile shows no mobile. Only then does it take the detour. A step refused at full stamina isn't retried at once: a
+  blocker the world model never shows would use up the walk's blocked moves. Log lines: "a 210-step detour from (x, y)
+  round a mobile on the 11-step way; waiting up to 10 s for the way to clear", "drank for stamina to shove (24/25 ->
+  25)", "trying the way through (x, y) again (stamina full | no mobile on it now)". `test_mover.py test_detour_wait`:
+  the live shape (a refusal short of stamina into a mobile the world model missed, with a potion) drinks at once and
+  shoves through within 2 s of the refusal (the first fix: 2.0 s, the retry wait). A refusal the world model missed at full
+  stamina and a shove short of stamina with no potion failed before the fix (75 steps round a ring) and pass after it
+  (through, under 20). A mobile that never moves still gets the detour after 10 s. The Ossuary scenario has no reds, so
+  the simulator can't replay the flight. Level 2's 16 plain runs after the first fix (`--team phoenix_incubus`, the
+  main store) gave 0 deaths and 94.7k gp a game hour (SIM.md "The Ossuary": 0 of 56 and 103k before).
 
 ## Network observations
 

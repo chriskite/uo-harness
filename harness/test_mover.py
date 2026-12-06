@@ -523,7 +523,7 @@ def test_detour_wait():
     # the way 11 steps from the leave gate, the step was refused at 24/25 stamina, the 210-step replan ran Logan back
     # through three awake lich magi, dead 30 s later; 5 s after the refusal the mummy was off and stamina full
 
-    class Late(FakeLink):              # refuses the pass until 3 s after the first refusal (a mobile the world model missed)
+    class Late(FakeLink):              # refuses the pass till 3 s after the first refusal (a mobile the model missed)
         def send(self, pkt):
             out = super().send(pkt)
             if self.denies and getattr(self, "since", None) is None:
@@ -556,6 +556,42 @@ def test_detour_wait():
     msg = walk_msg(mv, (10, 0))
     check("a shove denied short of stamina on the one-tile way: waited for full stamina, then shoved through",
           msg == "arrived" and link.shoved == [(5, 0)] and mv.steps < 20, f"{msg} steps {mv.steps} {link.shoved}")
+
+    class Unseen(FakeLink):            # the mobile shows only after the refusal (the live mummy), stamina short
+        def send(self, pkt):
+            before = len(self.shoved), len(self.denies)
+            out = super().send(pkt)
+            if len(self.denies) > before[1] and self.deny_t is None:
+                self.deny_t = time.monotonic()
+            if len(self.shoved) > before[0]:
+                self.shove_t = time.monotonic()
+            return out
+
+        def state(self):
+            st = super().state()
+            if self.deny_t is None:
+                st["world"]["mobiles"].clear()
+            return st
+    link = Unseen((0, 0), facing=2, mobiles=[(5, 0, 10 ** 9)], can_shove=False)
+    link.deny_t = link.shove_t = None
+    mv, drank = map_mover(link, RING), []
+
+    def refresh():
+        drank.append(tuple(link.here))
+        link.can_shove = True
+        return True
+    mv.refresh = refresh
+    try:
+        mv.walk_to(lambda: (10, 0), 0, "flee", urgent=True)
+        msg = "arrived"
+    except Abort as e:
+        msg = str(e)
+    took = None if link.shove_t is None or link.deny_t is None else link.shove_t - link.deny_t
+    check("the live shape: a step refused short of stamina into a mobile the world model missed: a stamina potion at "
+          "once, then shoved through on the short way (user: 'It should have just drunk to make the shortest path "
+          "walkable')", msg == "arrived" and drank == [(4, 0)] and link.shoved == [(5, 0)] and mv.steps < 20
+          and took is not None and took < agent_link.DETOUR_RETRY_S, f"{msg} drank {drank} shoved {link.shoved} "
+          f"steps {mv.steps} took {took}")
 
     link = FakeLink((0, 0), facing=2, mobiles=[(5, 0, 10 ** 9)], can_shove=False)
     mv = map_mover(link, RING)

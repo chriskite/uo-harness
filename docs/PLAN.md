@@ -4425,9 +4425,9 @@ An Ossuary level 2 red flight was 11 steps from the gate when a mummy stepped on
 refused at 24/25 stamina. The 210-step replan ran Logan back through three awake lich magi, and he died 30 s later
 (docs/NOTES.md "The Ossuary: dead on a 210-step detour 11 steps from the gate").
 - *Decided*: when the route after a refused step or a denied shove is longer than 2x the way through it plus 10 steps,
-  the Mover waits up to 10 s in all for that way to clear, then takes the detour. It retries the way once the tile is
-  free or stamina is full (a stamina potion when short). Walks that must not stand still (`mobile_wait=0`, a fight's
-  step away) skip the wait.
+  the Mover drinks for stamina at once when short of it and tries the short way again (the shove), user: "It should
+  have just drunk to make the shortest path walkable". Otherwise it waits up to 10 s in all for that way to clear,
+  then takes the detour. Walks that must not stand still (`mobile_wait=0`, a fight's step away) skip all this.
 - *Rejected*: keeping refused steps as walls for `DENY_RETRY_S` and taking any route round them (the death). Waiting
   out every refusal up to `MOBILE_WAIT_S` (90 s: standing in spells, as on 2026-10-15). A shove without full stamina
   (the server refuses it).

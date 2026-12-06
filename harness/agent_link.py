@@ -76,12 +76,13 @@ MOBILE_WAIT_S = 90.0
 # player, King Vitaman, showed on the tile 0.4 s after the refusal) blocks that move only for DENY_RETRY_S, and is tried again at once when nothing else gets through.
 DENY_RETRY_S = 30.0
 # A route that a refused step or a denied shove (a mobile in the way) made far longer than the way through it
-# (more than DETOUR_WAIT_X times it plus DETOUR_WAIT_SLACK steps) is not taken at once: the walk waits up to
-# DETOUR_WAIT_S in all for the way to clear, trying it again (DETOUR_RETRY_S after its refusal) once the tile shows no
-# mobile or stamina is full for a shove. Live 2026-12-05 22:44:34 (hunt-20261205-203625-63ab, Ossuary level 2's
+# (more than DETOUR_WAIT_X times it plus DETOUR_WAIT_SLACK steps) is not taken at once. Short of stamina, a stamina
+# potion (the host's refresh) makes the shove possible and the way is tried again at once; otherwise the walk waits up
+# to DETOUR_WAIT_S in all, trying the way again once stamina is full or (DETOUR_RETRY_S after its refusal) the tile
+# shows no mobile. Live 2026-12-05 22:44:34 (hunt-20261205-203625-63ab, Ossuary level 2's
 # flight from a red): a mummy stepped into the way 11 steps from the leave gate, Logan's step was refused at 24/25
 # stamina, the 210-step replan ran him back through three awake lich magi, dead 30 s later; the mummy had moved
-# off and his stamina was full 5 s after the refusal.
+# off and his stamina was full 5 s after the refusal, and 5 Total Refreshes were in his pack.
 DETOUR_WAIT_X = 2.0
 DETOUR_WAIT_SLACK = 10
 DETOUR_WAIT_S = 10.0
@@ -652,6 +653,7 @@ class Mover:
         self.walkers = pathfind.Walkers(no_sinks=True)   # never a drop into a pit with no way out (pathfind.SINK_TILES)
         self.denied = set()          # (x, y, d) server denies seen this session (map planner)
         self.denied_t = {}           # the ones of them on map-walkable steps -> monotonic time (expire: DENY_RETRY_S)
+        self.denied_short = set()    # the ones of denied_t refused short of stamina (a shove: _retry_refused)
         self.shove_denied = {}       # (x, y) -> monotonic time a shove into it was denied
         self.refresh = None          # host's stamina potion: () -> True when it drank (walk_to, a denied shove)
         self.unload = None           # host's (state) -> True when it shed weight so we can move (walk_to, overweight)
@@ -1463,7 +1465,9 @@ class Mover:
                         detour_since = now
                         log(f"{label}: a {len(path) - 1}-step detour from {cur} round a mobile on the "
                             f"{len(short) - 1}-step way; waiting up to {DETOUR_WAIT_S:.0f} s for the way to clear")
-                    if self._retry_refused(st, now, label) or self._refreshed(label):
+                    # short of stamina: a stamina potion first, so the shove through makes the short way (user
+                    # 2026-12-05: "It should have just drunk to make the shortest path walkable")
+                    if self._refreshed(label) or self._retry_refused(st, now, label):
                         continue
                     if urgent:
                         time.sleep(DETOUR_POLL_S)    # a poll interval, not a player's pause
@@ -1656,6 +1660,9 @@ class Mover:
                         edge = (cur[0], cur[1], d)               # z-aware plans; don't pollute 2D memory
                         self.denied.add(edge)
                         self.denied_t[edge] = time.monotonic()   # the map has it walkable: a mobile, likely (DENY_RETRY_S)
+                        me = st["world"]["self"]
+                        if me.get("stam") is not None and me.get("stam_max") and me["stam"] < me["stam_max"]:
+                            self.denied_short.add(edge)          # a mobile's, a shove refused: full stamina passes
                     else:
                         self.mem.add_blocked(cur, d)
                     log(f"{label}: move {d} from {cur} blocked ({self.blocked_count} total); replanning")
@@ -1691,9 +1698,11 @@ class Mover:
         return True
 
     def _retry_refused(self, st, now: float, label: str) -> bool:
-        """Waiting on a way a mobile cut (DETOUR_WAIT_S): forget the denied shoves once stamina is full
-        again (the server's shove rule), and the steps refused on walkable tiles DETOUR_RETRY_S ago whose
-        tile now shows no mobile or can be shoved. True when something is to be tried again (replan)."""
+        """Waiting on a way a mobile cut (DETOUR_WAIT_S): with full stamina (the server's shove rule) forget
+        the denied shoves and the steps refused short of stamina at once; the other steps refused on
+        walkable tiles DETOUR_RETRY_S ago once their tile shows no mobile or stamina is full (a step refused
+        at full stamina is no shove we can win: tried again at once, a blocker the world model never shows
+        would use up the walk's blocked moves). True when something is to be tried again (replan)."""
         me = st["world"]["self"]
         stam, top = me.get("stam"), me.get("stam_max")
         full = stam is not None and bool(top) and stam >= top
@@ -1704,10 +1713,11 @@ class Mover:
             self.shove_denied.clear()
         for edge, t in list(self.denied_t.items()):
             tile = nav.step(edge[:2], edge[2])
-            if now - t >= DETOUR_RETRY_S and (full or tile not in occ):
+            if (full and edge in self.denied_short) or (now - t >= DETOUR_RETRY_S and (full or tile not in occ)):
                 self.denied.discard(edge)
                 del self.denied_t[edge]
                 tried.append(tile)
+        self.denied_short &= self.denied_t.keys()
         if tried:
             log(f"{label}: trying the way through {', '.join(map(str, tried))} again "
                 f"({'stamina full' if full else 'no mobile on it now'})")
