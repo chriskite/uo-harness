@@ -11043,6 +11043,35 @@ back over the teleporter from level 1."
   height; live dz 30 refused, 0 worked]. The user's 2026-10-28 walk opened the menu by stepping onto the gate from
   z -10 [the capture's sampled heights].
 
+## Maus 3: dead to three reds at the east wing's mouth (live 2026-12-05 19:46:48, hunt-20261205-175428-f265)
+
+The shift (SeerLoganWolf3, pets an eldritch drake 0x000DDED9 and TopsBluebie 0x00216795, runner as of ac41dbd):
+visits 1-5 150 kills and 132,122 gp banked, plus a redline bottle (399,999 gp by the user's price) in visit 3 that
+sent the loot home early. Visit 6 died with 27 kills and 32,983 gp carried. The command-aspect armor stayed on the
+corpse at (5228, 655, 17). Capture session_20261204_220934 (0x0B damage, 0xAE/0x1C speech decoded from the raw rows).
+
+- **The same red twice.** IEatCookies made visit 2's leave at 18:13:08 from (5249, 669), "red player IEatCookies in view
+  at 18 tiles" (clean, then the runner's 10-minute wait at home). At 19:46:34.83 he came into view again at (5231, 654),
+  the east wing's mouth, with K'vrx and Pirok. Logan was at (5245, 672) with both pets.
+- **The leave:** "to the moongate: the way passes IEatCookies at (5231, 654) (18 tiles off) and every way from here
+  does (a dead end): past them at once, round them as far as the way allows" (81 steps), the dead-end rule of
+  2026-10-22 (docs/PLAN.md "A red in a dead end: past them at once"). He walked north toward them, (5245, 672) ->
+  (5231, 655), replanning every step as the danger moved.
+- **On Logan, 100 -> 0 in 8.6 s:** "K'vrx is attacking you!" 19:46:39.17, then -6 39.67, "Pirok is attacking you!"
+  41.12, -1, -2. IEatCookies' overhead count 5..1 (38.34-42.46) ended in "An explosion…" (43.39): -33 43.66 and -33
+  44.22. A heal potion +24 (44.35) and the vet supplies +20 (45.30) came in between. K'vrx's Ort Por Ylem (Telekinesis,
+  41.62) left a Greater Explosion potion stuck on him (overhead 4..1, 44.14-47.17). Then -15, -4, -26 and -27 to the
+  death at 48.28. Pirok cast In Por Ylem, Vas Ort Flam, Corp Por and Por Ort Grav throughout. 13.5 s from first sight
+  to death. The ghost took the moongate (5203, 703), was resurrected at Totem and recalled home with both pets.
+- **No runner change.** Maus 3's red leaves since 2026-10-15 (`job_events` leave rows with a player in `why`, a death
+  within the minute counted with them): 11 started east of x 5236 (the east wing, its mouth and the north-east hall) and
+  6 of those ended in a death (10-17 12:06, 10-21 10:35, 10-21 17:37, 10-22 20:01, 10-30 23:43 and this one). Of the 11
+  that started west of it, 2 did (the 2026-11-05 11:56 death has no leave row). Both of the wing's flight rules have
+  died there: "away from them first" (10-22 20:01) and "past them at once" (this one). The simulator's
+  keep-out-of-the-wing A/B (docs/SIM.md "First strategy A/B", `--crawl-avoid 5224 655 5247 737`) moved the deaths
+  elsewhere: 0.65 -> 0.67 an hour, banked 84.3k -> 80.6k an hour. The death fits the "red nearer the gate" pattern
+  the return rule prices (12 fatal of 25 encounters on the level after this one).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
