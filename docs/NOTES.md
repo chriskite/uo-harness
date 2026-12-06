@@ -11071,6 +11071,13 @@ corpse at (5228, 655, 17). Capture session_20261204_220934 (0x0B damage, 0xAE/0x
   keep-out-of-the-wing A/B (docs/SIM.md "First strategy A/B", `--crawl-avoid 5224 655 5247 737`) moved the deaths
   elsewhere: 0.65 -> 0.67 an hour, banked 84.3k -> 80.6k an hour. The death fits the "red nearer the gate" pattern
   the return rule prices (12 fatal of 25 encounters on the level after this one).
+- **The A/B again, everything east of x 5236** (runner 2ea88d7, `run.py --runs 98 --jobs 14 --careers 14 --seed 17
+  --reds --others --eerie --prior <the main store> --json -- --vet-range 5 --crawl-learn-s 180`, against the same plus
+  `--crawl-avoid 5236 610 5290 742`): time in the scenario's `east_wing` place 27 % -> 13 %; 42.6 / 45.6 game hours;
+  banked 114.3k -> 107.6k an hour; deaths 0.38 -> 0.24 an hour (runs with a death 16 -> 11 of 98; those with a red's
+  damage in their last 15 s 8 -> 7); net of the 21-minute downtime per death 101.0k -> 99.3k; kills 112.9 -> 112.7 an hour.
+  Fewer deaths for about the same net gold, within the noise of 98 runs. The simulator's team is its default
+  (GraveRobber and AlaFlambe), not the shift's.
 
 ## Network observations
 
