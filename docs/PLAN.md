@@ -4445,6 +4445,18 @@ four reds on the walk out").
 - *Rejected*: turning `look` on during leaves: it raises `PlayerThreat` out of the leave's own walk, which already has
   its flight (`flee_out`).
 
+## A stop on the walk in turns back to a gold moongate (live 2026-12-06 19:47:55)
+
+On Tidal Tomb level 2's shift, the Seer's `ctl stop --after-trip` for a 19:57 break came on level 1's fought walk to
+the teleporter down. The walk never read it; the run took it only at level 2's arrival (19:51:48) and wound down from
+there, home at 19:55:43 (docs/NOTES.md "Tidal Tomb level 2: a stop on the walk in taken only on level 2").
+- *Decided* (user: "Fix it"): the walk in reads the run's end (`finished`, `timed_out`) at each leg's start and every
+  step. With a gold moongate within `GOLD_GATE_STEPS` (the first level's, where a recall is allowed), back to it fought
+  through, the recall home, and the run ends there. Past the first level: on through, the wind-down on the hunt level.
+- *Rejected*: adding level 1's golden gates to level 2's `--leave-gate` list: every ordinary leave would weigh them
+  too, and could walk back up to level 1. Comparing the way back with the way on: the way back is the ground the
+  walk just cleared, and the way on adds the hunt level's whole leave.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

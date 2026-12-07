@@ -1556,6 +1556,17 @@ moongate, and never near a red one).
       at flight pace, then the leave gate". The rest of the teleporters go at flight pace with no stop for
       attackers and no wait for the pets. On Maus 3 the visit's first act is the red's leave by the crimson gate
       ("LEAVING by the moongate: <why>, on the walk in").
+  - **The run's end asked for on the way** (`ctl stop --after-trip`, `--timeout`; since 2026-12-06): the walk in reads
+    it at each leg's start and every step (`walk_in_over`). Live 2026-12-06 19:47:55 (hunt-20261206-165604-605f) the
+    stop came on Tidal Tomb level 1's fought leg, which never read it, and was taken only at level 2's arrival at
+    19:51:48, with the whole wind-down still to come and a break due at 19:57.
+    - **A gold moongate within `GOLD_GATE_STEPS`** (the first level's): back to it, fought through as a walk in's leg
+      (pets on guard, what's in reach killed), then the recall home, a `leave` job event (`walk_in: true`), the
+      drop-off, and the run ends at home with exit 0: "walk in: gold moongates from (x, y): …", "LEAVING the walk in by
+      the gold moongate at (x, y): done", "the run is over (--kills / --timeout): not resting or going back in".
+    - **None** (past the first teleporter): "walk in: done; no gold moongate within 120 steps: on through the
+      teleporters, the wind-down on the hunt level", as before.
+    test_sim `test_walk_in_stop_turns_back`.
 - **Out:** `--leave-gate X Y --gate-dest NAME` (`moongate.py`; repeat `--leave-gate` for several: the easiest, below).
   - A leave that isn't a planned one (a hurt leave, a pet's, a hostile player's) says "All Follow Me" and walks to the
     gate (user 2026-10-17, after a time-up walk out on "All Guard Me" left the pets fighting behind: "all follow me to

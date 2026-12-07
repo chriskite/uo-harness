@@ -10923,6 +10923,19 @@ the scan was a throwaway script over `replay.timed_packets`):
 - The runner's answer: docs/HUNT_LOOP.md "Blocked" (the pets on him while blocked, the heat of battle waited out away
   from him before the gate); the replay `sim/fight1649.py` (docs/SIM.md "Tidal Tomb: TAZZY's field").
 
+## Tidal Tomb level 2: a stop on the walk in taken only on level 2 (live 2026-12-06 19:47-19:55, hunt-20261206-165604-605f)
+
+- 19:47:55 the run recalled back in after visit 9. The Seer's `ctl stop --after-trip` for the 19:57 break came while
+  Logan was on level 1's fought leg to the teleporter (6718, 1984). That leg (`walk_in_fought`) and the walk in never
+  called `finished()`. The run logged "stop requested: winding down" only at 19:51:48, after the teleporter down to
+  level 2. It then wound down from level 2's arrival and was home at 19:55:43, two minutes before the break.
+- The rest of that shift (three runs, 715 kills, ~660k gp, no death) and its other stops were normal.
+- Fix (docs/HUNT_LOOP.md "In and out of a dungeon", the walk in's "The run's end asked for on the way"; PLAN "A stop on
+  the walk in turns back to a gold moongate"): with level 1's gold moongates in reach, back to one and recall home.
+  test_sim `test_walk_in_stop_turns_back` (Tidal Tomb level 2 from home, the stop 30 tiles into level 1): before, on
+  through to level 2 with the stop never read on level 1. After: "LEAVING the walk in by the gold moongate at (6642,
+  2062): done", home with both pets, exit 0.
+
 ## The ghost and the healer's two offers (the user's ghost walk, 2026-11-29 15:28-17:19, capture 20261129_120128)
 
 After the 15:28:02 death above, replayed through `WorldRuntime`:

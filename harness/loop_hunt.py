@@ -471,12 +471,21 @@ class PlayerThreat(Exception):
 
 
 class WalkInFled(Exception):
-    """A hostile player on the walk in sent us home by a gold moongate's recall (walk_in_leave); enter_by_recall
-    goes back in once ready_to_go_back allows."""
+    """A hostile player (walk_in_leave) or the run's end (walk_in_end) on the walk in sent us home by a gold moongate's
+    recall; enter_by_recall goes back in once ready_to_go_back allows (never after the run's end)."""
 
     def __init__(self, why: str):
         super().__init__(why)
         self.why = why
+
+
+class WalkInOver(Exception):
+    """The run's end asked for on the walk in with a gold moongate in reach (walk_in_over): `way` is gold_gate_way's;
+    walk_in turns back to it (walk_in_end)."""
+
+    def __init__(self, why: str, way):
+        super().__init__(why)
+        self.why, self.way = why, way
 
 
 class TeleporterOccupied(Abort):
@@ -540,6 +549,7 @@ class HuntLoop:
         self.ahead = None                        # idle_ahead's find for lead_pets
         self.lead_label = "the walk"             # the planned walk idle_ahead looks along (its log's words)
         self.walking_in = False                  # on the walk in (walk_in): the hostile-player checks are on (look)
+        self.walk_in_over_seen = False           # walk_in_over looked for a gold moongate on this walk in's end
         self.left_level = False                  # this leave went up through --leave-via teleporters (leave_up)
         self.walk_in_red = None                  # why a hostile player on the walk in sent us on to the leave gate
         self.escaping = False                    # the escape home after an error or --go-home: no overall timeout
@@ -4234,15 +4244,59 @@ class HuntLoop:
         in view). The guard comes on the fight level (landed, then care).
         --songs: a song due before each leg (live 20261013_204518: all three went up on the first level
         and on the way in).
-        A hostile player on the way (look, as on the hunt level: player_threat) ends the walk: walk_in_threat."""
-        self.walking_in, self.walk_in_i = True, 0
+        A hostile player on the way (look, as on the hunt level: player_threat) ends the walk: walk_in_threat.
+        The run's end asked for on the way (`ctl stop --after-trip`, --timeout) with a gold moongate in reach: back to it
+        and home (walk_in_over, walk_in_end)."""
+        self.walking_in, self.walk_in_i, self.walk_in_over_seen = True, 0, False
         try:
-            self.walk_in_legs(tiles)
+            try:
+                self.walk_in_legs(tiles)
+            except WalkInOver as e:
+                self.walk_in_end(e.why, *e.way[:2])
         except PlayerThreat as e:
             self.walking_in = False
             self.walk_in_threat(e.why, tiles)
         finally:
             self.walking_in = False
+
+    def walk_in_over(self, st) -> None:
+        """On the walk in, the run's end asked for (finished: `ctl stop --after-trip`; --timeout): WalkInOver with the
+        way to the gold moongate gold_gate_way finds within GOLD_GATE_STEPS (the first level's), looked for once a walk
+        in; none (past the first teleporter) or no --leave-recall: on through, the wind-down on the hunt level. A
+        stop/bail for the walk in's legs (never stops them otherwise). Live 2026-12-06 19:47:55-19:51:48
+        (hunt-20261206-165604-605f, Tidal Tomb level 2, a break due at 19:57): the stop came on level 1's fought leg,
+        which never read it, and was taken only on level 2."""
+        if not self.walking_in or self.walk_in_over_seen or self.args.leave_recall is None \
+                or not (self.finished() or self.timed_out()):
+            return None
+        self.walk_in_over_seen = True
+        why = "done" if self.finished() else "time is up"
+        if (way := self.gold_gate_way(st)) is None:
+            log(f"walk in: {why}; no gold moongate within {GOLD_GATE_STEPS} steps: on through the teleporters, the "
+                f"wind-down on the hunt level")
+            return None
+        raise WalkInOver(why, way)
+
+    def walk_in_end(self, why, gate, near):
+        """WalkInOver: back to beside the gold moongate `gate` (`near`) fought through as a walk in's leg
+        (walk_in_fought: the pets on guard, what's in reach killed, a hostile player still PlayerThreat), the recall home
+        from there (escape.recall_forbidden allows it only beside a gold gate), the `leave` event, the drop-off
+        (home_landed); then WalkInFled, after which ready_to_go_back ends the run at home. A recall that doesn't land
+        stops the run."""
+        st = self.link.state()
+        log(f"LEAVING the walk in by the gold moongate at {gate}: {why}")
+        self.doing("leave", f"Back to the gold moongate at {gate[0]},{gate[1]}: {why}", gate)
+        data = {"why": why, "visit": self.visit_n, "kills": self.totals["kills"], "walk_in": True,
+                "gold_gate": list(gate)}
+        self.walk_in_fought(f"to the gold moongate at {gate[0]},{gate[1]}", near, kind="leave")
+        res = self.recall(self.args.leave_recall, None, True, "home")
+        data["recall"] = {k: res.get(k) for k in ("ok", "method", "from", "to", "elapsed_s", "attempts", "failure")}
+        self.memory.job_event("hunt", "leave", data, **self._where(st))
+        self.count("leaves")
+        if not res["ok"]:
+            raise Abort(f"recall home from the gold moongate failed ({res['failure']}) after: {why}")
+        self.home_landed(res)
+        raise WalkInFled(why)
 
     def walk_in_threat(self, why, tiles):
         """A hostile player on the walk in (user 2026-10-22, after Botan's kill on the second level, 18:53:48): a gold
@@ -4939,6 +4993,8 @@ class HuntLoop:
             tile = tiles[i]
             label = f"to the teleporter at {tile[0]},{tile[1]}"
             self.doing(kind, f"Walking to the teleporter at {tile[0]},{tile[1]}", tile)
+            if kind == "enter":
+                self.walk_in_over(self.link.state())
             if self.team is not None and kind == "enter":
                 self.team.song(self.state())
             try:
@@ -4952,7 +5008,7 @@ class HuntLoop:
                 dash = False
                 self.led, self.lead_label = {}, label
                 if kind == "enter" and tuple(tile[:2]) in {tuple(t) for t in self.args.fight_via or []}:
-                    self.walk_in_fought(label, near)
+                    self.walk_in_fought(label, near, bail=self.walk_in_over, walk_stop=self.walk_in_over)
                 while why := self.mover.walk_to(lambda: near, 0, label, stop=self.walk_in_stop):
                     if why == "under attack":
                         st = self.link.state()
@@ -5030,7 +5086,8 @@ class HuntLoop:
     def walk_in_stop(self, st) -> str | None:
         """walk_in's stop: something attacking us or our hits falling (a calamity casts from 13 tiles,
         beyond CASTER_REACH: simulator seeds 15 and 16 died to one walking on), else a lagging pet, else an idle melee
-        monster by the way ahead with us in front (idle_ahead)."""
+        monster by the way ahead with us in front (idle_ahead). The run's end asked for: walk_in_over."""
+        self.walk_in_over(st)
         if self.team is not None and (self.walk_hurt(st) or self.attackers(st)):
             return "under attack"
         return self.pets_lagging(st) or (self.idle_ahead(st) if LEAD_IN else None)

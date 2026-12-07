@@ -5230,6 +5230,45 @@ def test_go_home():
               f"kills {w.metrics.get('kills')} junctures {len(js)}")
 
 
+def test_walk_in_stop_turns_back():
+    print("== `ctl stop --after-trip` on Tidal Tomb level 2's walk in across level 1: back to a gold moongate, home, "
+          "done ==")
+    # live 2026-12-06 19:47:55-19:51:48 (hunt-20261206-165604-605f, a break due at 19:57): the stop came on level 1's
+    # fought leg to (6718, 1984), which never read it; it was taken only on level 2, the wind-down from its arrival
+    import loop_hunt
+    import task_wrap
+    worlds, asked = [], []
+
+    def requested(mem, task_id):
+        if not asked and worlds:
+            p = worlds[0].player.pos
+            if 6600 <= p[0] <= 6740 and sim_cheb(p, TIDAL_L1) >= 30:      # well into level 1's walk
+                asked.append(tuple(p[:2]))
+        return bool(asked)
+    # UO_TASK_ID turns on finished()'s read; watch_stop's thread would sleep on the simulator's clock from a second thread
+    saved = task_wrap.finish_requested, loop_hunt.watch_stop, os.environ.get("UO_TASK_ID")
+    task_wrap.finish_requested, loop_hunt.watch_stop = requested, lambda db: None
+    os.environ["UO_TASK_ID"] = "hunt-test-walk-in-stop"
+    try:
+        code, out, w, js, evs = main_in_sim((*SIM_HOME, 0), scenario="tidal_tomb", level="2", setup=worlds.append,
+                                            job="leave")
+    finally:
+        task_wrap.finish_requested, loop_hunt.watch_stop = saved[:2]
+        if saved[2] is None:
+            os.environ.pop("UO_TASK_ID", None)
+        else:
+            os.environ["UO_TASK_ID"] = saved[2]
+    check("asked on level 1's walk: back by a gold moongate, home, exit 0, never on level 2",
+          code == 0 and bool(asked) and not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5
+          and "LEAVING the walk in by the gold moongate" in out and "put us at (6943, 2004" not in out
+          and any(e["data"].get("walk_in") for e in evs),
+          f"exit {code} asked at {asked} now {w.player.pos} | "
+          + " | ".join(ln for ln in out.splitlines() if "LEAVING" in ln or "teleport" in ln or "walk in" in ln
+                       or "ABORTED" in ln or "over" in ln)[-700:])
+    check("...both pets came home with him", all(sim_cheb(p.pos, w.player.pos) <= 3 for p in w.pets()),
+          str([(p.name, p.pos) for p in w.pets()]))
+
+
 def test_go_home_tidal_level3():
     print("== --go-home from Tidal Tomb's level 3: up the arrival strip (--leave-via), the crimson gate on level 2, "
           "home ==")
@@ -10453,7 +10492,8 @@ def main():
               test_rest_hurt_pet, test_after_trip_stop_at_home_waits, test_walk_in, test_walk_in_fetch_pet,
               test_wait_pets_attacked, test_tele_dash, test_tele_dash_blocked, test_tele_occupied,
               test_walk_in_red_first_level,
-              test_walk_in_red_second_level, test_escape_after_walk_in_error, test_go_home, test_go_home_tidal_level3,
+              test_walk_in_red_second_level, test_walk_in_stop_turns_back, test_escape_after_walk_in_error, test_go_home,
+              test_go_home_tidal_level3,
               test_maus2_steps_out, test_go_home_maus2, test_maus2_gate_from_below,
               test_tidal_gate_no_dest, test_ghost_sim_tidal, test_ghost_home_tidal,
               test_no_escape_on_death_or_stop, test_soul_jar, test_soul_jar_guards, test_soul_jar_defer,
