@@ -4457,6 +4457,15 @@ there, home at 19:55:43 (docs/NOTES.md "Tidal Tomb level 2: a stop on the walk i
   too, and could walk back up to level 1. Comparing the way back with the way on: the way back is the ground the
   walk just cleared, and the way on adds the hunt level's whole leave.
 
+## The gate's click waits for the gate's own answer (live 2026-12-07 22:32:16)
+
+On Tidal Tomb level 2 a red leave's gate click came 0.42 s after a heal potion and got 500119; the server's 'Oxygen'
+gump, sent every 6 s under water, ended the click's wait first, so there was no second click and the run aborted beside
+the gate (docs/NOTES.md "Tidal Tomb level 2: the Oxygen gump read as the gate's answer").
+- *Decided*: the wait ends only on the gate's destinations menu or a refusal cliloc (`moongate.answered`).
+- *Rejected*: ignoring the Oxygen gump by its id alone: any other gump the server pushes (a buff, a quest) would do the
+  same.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

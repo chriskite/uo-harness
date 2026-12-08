@@ -3404,8 +3404,7 @@ class HuntLoop:
                         # Logan dying)
                         mark = len(self.link.events)
                         self.link.act(actions.dclick(serial))
-                        self.wait_for(lambda s: any(e.get("ev") in ("gump_open", "cliloc")
-                                                    for e in self.link.events[mark:]), GATE_CLICK_WAIT_S)
+                        self.wait_for(lambda s: moongate.answered(self.link, mark), GATE_CLICK_WAIT_S)
                         st = self.link.state()
                         if not up and any(e.get("ev") == "cliloc" and e.get("cliloc") in tamer.NO_LOS_CLILOCS
                                           for e in self.link.events[mark:]) \

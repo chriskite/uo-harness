@@ -34,6 +34,8 @@ JUMP_TILES = 10
 SELECTED_ART = 9724                  # a radio button's normal art when selected (live, both captures)
 GATE_GRAPHICS = (0x0F6C, 0x0DDA)     # moongate art (the Mausoleum's red and gold gates: 0x0F6C)
 HOB_CLILOC = 1005564                 # "Wouldst thou flee during the heat of battle??" (escape.py's; RunUO Moongate)
+GATE_REFUSALS = (500119, 500446, 500237, HOB_CLILOC)   # "You must wait...", "That is too far away.", "Target cannot
+#                                                         be seen.", heat of battle: a double-click on the gate refused
 
 
 def gate_at(st: dict, tile) -> int | None:
@@ -96,6 +98,14 @@ def _press(link, human, g: dict, button: int, urgent: bool = False):
 def _refused(link, since: int) -> bool:
     """The gate's heat-of-battle refusal since event `since`."""
     return any(e.get("ev") == "cliloc" and e.get("cliloc") == HOB_CLILOC for e in link.events[since:])
+
+
+def answered(link, since: int) -> bool:
+    """The gate's answer to a double-click since event `since`: its destinations menu or a refusal (GATE_REFUSALS). Not
+    any gump: under water the server sends its 'Oxygen' gump every 6 s (live 2026-12-07 22:32:15.95, 0.03 s before the
+    gate's click and read after it, taken for the answer; the gate's 500119 came at 16.04, unread, no second click)."""
+    return any(e.get("ev") == "gump_open" and serial_of(e.get("gump_id") or 0) == DESTINATIONS_GUMP
+               or e.get("ev") == "cliloc" and e.get("cliloc") in GATE_REFUSALS for e in link.events[since:])
 
 
 def travel(link, human, dest: str, since: int = 0, log=print, urgent: bool = False) -> dict:

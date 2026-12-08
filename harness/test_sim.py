@@ -5598,6 +5598,55 @@ def test_tidal_gate_no_dest():
           and sim_cheb(w.player.pos, (6652, 2095)) > 100, f"{res} at {w.player.pos}")
 
 
+def test_tidal_gate_oxygen_gump():
+    print("== beside a Tidal Tomb gate, the Oxygen gump just before the gate's 500119: clicked again, through ==")
+    # live 2026-12-07 22:32:15.56 (hunt-20261207-203111-7d4e, level 2): the heal potion; 15.95 the server's Oxygen gump
+    # (every 6 s under water); 15.98 the gate's double-click, 16.04 "You must wait to perform another action.". The
+    # click's wait took the Oxygen gump for the gate's answer, no second click: "recall home failed (moongate: no
+    # 'Moongate Destinations' menu at (6896, 1993))", the run aborted (its escape took the gate 1 s later)
+    from agent_link import Abort
+    sc = load("tidal_tomb")
+    sc["spawns"] = []
+    start = (6684, 2064, -18)
+    sc["player"]["start"] = list(start)
+    w = World(sc, seed=1)
+    for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
+        w._teleport(p, (start[0] + d[0], start[1] + d[1], start[2]))
+    loop, clock, store, patched = red_loop(w)
+    real, tick, late = w._dclick, clock.on_advance, []
+
+    def dclick(s):
+        it = w.items.get(s)
+        if it and it.get("kind") == "gate" and not late:
+            w.last_use_t = w.t                                       # the potion just before
+            w.oxygen_gump_due = None
+            w._oxygen_gump(w.sc["oxygen"])                           # the Oxygen gump now...
+            late.append((w.t + 0.2, s))     # ...the gate's answer after the next read (live 0.06 s, a read between)
+            return
+        real(s)
+
+    def advance(now):
+        tick(now)
+        if late and late[0] is not None and now >= late[0][0]:
+            s, late[0] = late[0][1], None
+            real(s)
+    w._dclick, clock.on_advance = dclick, advance
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            try:
+                res = loop.leave_by_gate("info")
+            except Abort as e:
+                res = {"ok": False, "error": str(e)}
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("the gate's 500119 read, clicked again, through to Totem (before: 'no Moongate Destinations menu')",
+          late and res.get("ok") and "'You must wait to perform another action.'; clicking it again" in out.getvalue()
+          and sim_cheb(w.player.pos, (6685, 2064)) > 100,
+          f"{res} at {w.player.pos}: " + " | ".join(ln for ln in out.getvalue().splitlines() if "moongate" in ln)[-400:])
+
+
 def test_no_escape_on_death_or_stop():
     print("== no escape after a death or a `ctl stop`: the run ends where it stands ==")
     from agent_link import WalkFailed
@@ -10495,7 +10544,7 @@ def main():
               test_walk_in_red_second_level, test_walk_in_stop_turns_back, test_escape_after_walk_in_error, test_go_home,
               test_go_home_tidal_level3,
               test_maus2_steps_out, test_go_home_maus2, test_maus2_gate_from_below,
-              test_tidal_gate_no_dest, test_ghost_sim_tidal, test_ghost_home_tidal,
+              test_tidal_gate_no_dest, test_tidal_gate_oxygen_gump, test_ghost_sim_tidal, test_ghost_home_tidal,
               test_no_escape_on_death_or_stop, test_soul_jar, test_soul_jar_guards, test_soul_jar_defer,
               test_transfixed_walk, test_walk_failed_carries_on, test_career_junctures, test_armor,
               test_tamer_scan_rows, test_pet_aggro_setting, test_party_validation, test_pet_builds, test_anchors_pinned,

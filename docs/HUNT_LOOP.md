@@ -1767,7 +1767,10 @@ moongate, and never near a red one).
     (humanize `gate_macro`, ~0.15 s; every leave but the planned end) (user 2026-10-15: "We do need to greatly
     speedup our activation of the red moongate though. My macro gets me out basically instantly"; live
     20261015_210709 21:57:21-25.4 the flight from Back Problems took 4.2 s from the gate's tile to Totem, while
-    he hit Logan; in the simulator now 0.7 s).
+    he hit Logan; in the simulator now 0.7 s). The click's answer is the gate's own (`moongate.answered`, since
+    2026-12-07): its destinations menu, or a refusal (500119 "You must wait to perform another action.", the click
+    again 0.6 s later, `GATE_CLICK_TRIES` 3; "That is too far away."; heat of battle). Any other gump is not it: under
+    water the server's 'Oxygen' gump comes every 6 s (live 22:32:15.95, read as the answer, the 500119 after it unread).
   - **Never toward them** (`flee_out`, since 2026-10-21; live 10:35:13 Logan died roping and walking up the
     corridor two reds came down, NOTES "Dead leaving from two reds on Maus 3"). The hostile players (`hostile_spots`:
     reds in view, players in view named in "… is attacking you!", each kept where last seen for 20 s out of view)

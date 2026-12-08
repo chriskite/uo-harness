@@ -11168,6 +11168,27 @@ Capture session_20261204_220934, replayed through `WorldRuntime` at 0.25 s.
   sight, 17 tiles, after it. Logan got through the gate in all 8 either way: one simulated red is not four
   [INFERENCE: whether 2 s more warning saves him from four mounted reds on the gate's side is untested].
 
+## Tidal Tomb level 2: the Oxygen gump read as the gate's answer (live 2026-12-07 22:32:06-19, hunt-20261207-203111-7d4e)
+
+The shift's first run (SeerLoganWolf7, level 2, pets Bussin and AlaFlambe, runner as of dacf1a6): 6 visits, 224 kills,
+~200k gp banked, no death. It ended exit 1 on its sixth leave. Capture session_20261207_202315.
+
+- **The leave:** 22:32:06 "LEAVING by the moongate: red player o u n in view at 17 tiles", the easiest of 2 (6897, 1992)
+  at 37 steps; two ropes, the second "rope to (6896, 1993) … landed" one tile from the gate at 22:32:14, 79/100.
+- **The click (decoded from the capture):** 15.56 the heal potion's double-click (79 -> 100); 15.94-15.95 the server's
+  'Oxygen' gump 0xEC5F6354 (closed and re-sent, as every 6 s under water); 15.98 the gate's double-click
+  (0x4003D7B9); 16.04 cliloc 500119 "You must wait to perform another action." (0.42 s after the potion) and no menu.
+- **Why no second click:** the gate's click wait ended on any `gump_open` or cliloc since the click; the Oxygen gump's
+  event reached the runner after the click's mark [INFERENCE: from the order of the reads; the proxy had it 0.03 s
+  before the click] and ended the wait before 500119 came. Not 500119, so no retry: `moongate.travel` waited its 3 s,
+  22:32:19 "recall home failed (moongate: no 'Moongate Destinations' menu at (6896, 1993))". The escape took the gate
+  1 s later (Totem, home 22:32:25), Logan and the pets home at 100/100.
+- **Fix:** `moongate.answered`, the click's wait: the destinations menu or a refusal cliloc (`GATE_REFUSALS`: 500119,
+  500446, 500237, heat of battle), nothing else. `test_sim.py test_tidal_gate_oxygen_gump` (the Oxygen gump at the
+  click, the gate's 500119 0.2 s later): before, "no 'Moongate Destinations' menu at (6684, 2064)"; after, "clicking it
+  again", through to Totem. Level 2 simulator after the fix, 4 runs: 0 deaths, 132.9k gp banked a game hour (133k in
+  dacf1a6's 4 runs before it).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
