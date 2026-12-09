@@ -2965,6 +2965,34 @@ under water"). Runner only.
   leaves come nearer the deprivation than these runs'.
 - **Test:** `test_leave_short_of_air`.
 
+### Tidal Tomb: home for air with the pack nearly full (2026-12-08)
+
+Live 23:14:33 the level 2 run fought 127 s to the stairs for air with the pack 32 s from full (docs/NOTES.md "Tidal
+Tomb level 2: an oxygen leg with the pack nearly full"; the rule in docs/HUNT_LOOP.md "Oxygen", "Home for air instead of
+a leg"). Until then the simulator had **no pack weight**, so its visits ran to V\* while live ones end at ~31-37k gold on
+weight.
+
+- **Pack weight** (`sim.world.PACK_WEIGHT`, off by default): `--set "sim.world.PACK_WEIGHT=(100,450)"` sends a 0x11
+  status (`packets.status`, type 5) at login, after each gold loot and at the landing home: 100 stones plus 0.01 a coin
+  carried since the last landing home, of 450. Its visits leave on "no room for gold" at ~23-34k gold, like live.
+- **Batches** (level 2, `--runs 48 --minutes 60 --seed 17 --others --prior` the main store; before = 6337959 with the
+  same simulator, from a worktree):
+
+  | | runs with a death | banked an hour | kills an hour | legs | leg seconds | home for air | deprivation (all) | Logan's damage an hour |
+  |---|---|---|---|---|---|---|---|---|
+  | pack weight, before | 1 | 121.2k | 168 | 163 | 24,377 | 0 | 19,465 | 360 |
+  | pack weight, after | 2 | 125.2k | 174 | 94 | 15,612 | 95 | 19,453 | 373 |
+  | no pack weight, before | 1 | 155.8k | 144 | 241 | 41,623 | 0 | 17,848 | 513 |
+  | no pack weight, after | 3 | 154.7k | 147 | 211 | 41,692 | 21 | 29,711 | 569 |
+
+  No death in the after batches came on a leave for air: all five were in fights or legs at (6922-6929, 2043-2058),
+  razorfins and astral zoas. The deprivation is set by a few long legs in each batch (legs over 600 s: 4, 2, 1, 3; one
+  fought for 1200 s and given up), not by the leaves for air.
+- **The gate in the air** (the first after batch without it): a leave for air from 538 s under water with the gate 88
+  steps off was deprived on the way; deprivation without pack weight 17,848 -> 46,675. Since then the leave goes only
+  when the easiest gate's route at `OXY_STEP_S` a step ends `LEAVE_OXY_MARGIN_S` before the deprivation, else the leg.
+- **Test:** `test_oxygen_return` (the live layout at 31.6k gold: the leave; 8k gold: the leg; 640 s under water: the leg).
+
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 
 Live 22:33:39 Logan died on level 2 fleeing two reds; most of the 338 damage was level 2's monsters, 13 s of it on a

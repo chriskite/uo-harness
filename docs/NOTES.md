@@ -11208,6 +11208,26 @@ no death. Ended by the Seer's `ctl stop --after-trip` at 18:55:40.
   0 deaths, 135.5 kills and 140.4k gp banked a game hour, at most 143 of the loadout's 200 used, so the rule never
   fired with a full pack.
 
+## Tidal Tomb level 2: an oxygen leg with the pack nearly full (live 2026-12-08 23:14-23:17, hunt-20261208-222850-7335)
+
+SeerLoganWolf's level 2 run (pets Bussin and AlaFlambe, runner as of 6337959). The user: "Is it possible the runner
+should have been taking the moongate home due to having so much gold and loot, but instead has been fighting its way
+back to the stairs to level 1 to get more oxygen?" Yes:
+
+- **Visits end on weight, not V\*.** Visits 1 and 2 left on "no room for gold" at 431/450 and 433/450 (22:43:17,
+  22:58:22) with 30.2k and 34.2k gold; V\* was ~76k. Gold weighs ~0.01 stone a coin, so on level 2 the pack fills at
+  ~31-37k gold, every visit.
+- **Visit 3's leg:** 23:14:33 "oxygen: to the teleporter up at 6943,2004: 306 s under water; 120 route steps" from
+  (6906, 2019), 31.6k gold looted that visit. 23:16:40 "refilled after 127 s". 23:17:12 "weight 435/450: no room for
+  gold coin (~12 stones)", "LEAVING by the moongate at (6913, 2071): ... (31 steps ...)". The fought leg bought 32 s of
+  hunting; the gate was 31 steps from where it started.
+- **Cause:** `oxygen_due` never looked at the leave rules' horizon, and the simulator had no pack weight (no 0x11
+  status), so its visits ran to V\* and never showed a leave this near a leg.
+- **Fix:** `HuntLoop.oxygen_return` (docs/HUNT_LOOP.md "Oxygen", "Home for air instead of a leg"): the trip home
+  instead of a leg when the visit's own leave is nearer than the leg is worth. Simulator pack weight
+  `sim.world.PACK_WEIGHT` (base 100, max 450: its visits leave at ~33k gold as live). Numbers in docs/SIM.md "Tidal
+  Tomb: home for air with the pack nearly full". Test: test_sim `test_oxygen_return`.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

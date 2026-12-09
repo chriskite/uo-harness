@@ -61,6 +61,14 @@ def mana(serial, cur, top):
 def stam(serial, cur, top):
     return b"\xa3" + u32(serial) + u16(top) + u16(cur)
 
+def status(serial, name, hits, hits_max, stam, stam_max, mana, mana_max, gold, weight, weight_max, strength=100):
+    """0x11 CharacterStatus, type 5 without the tithing (the 87-byte form, world/parsers._p_character_status): the
+    pack's weight and its limit. Str 100 keeps healing's strength potion (Str below 100) out of it as without one."""
+    body = (u32(serial) + name.encode().ljust(30, b"\x00")[:30] + u16(hits) + u16(hits_max) + b"\x00\x05\x00"
+            + u16(strength) + u16(100) + u16(25) + u16(stam) + u16(stam_max) + u16(mana) + u16(mana_max)
+            + u32(gold) + u16(0) + u16(weight) + u16(weight_max) + b"\x00" + u16(225) + b"\x00\x05" + u16(0) * 7)
+    return var(0x11, body)
+
 def poisoned(serial, level=0):
     """0x17 health-bar status, type 1 (poison), `level` 0 = not poisoned (live 2026-10-26 22:31:09 / 22:31:49 on
     Logan: `17000c00104a6000010001 03`, then `... 00` with the cure)."""

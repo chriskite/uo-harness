@@ -404,6 +404,8 @@ OXY_PLAN_S = 15.0             # the refills' routes are planned again this often
 OXY_RETRY_S = 120.0           # a leg that failed (walk_in_fought's Abort) is tried again after this long
 OXY_DRY_S = 2.0               # on dry ground after the hop up: this long, then back down (live 8 s up and down)
 OXY_DOLPHIN_WAIT_S = 12.0     # by a dolphin: its refill line within this (every ~5.25 s), else one step closer, then give up
+OXY_LEG_STEP_S = 2.2          # a leg's pace for its cost in oxygen_return, a prior worth OXY_LEG_PRIOR_STEPS route steps
+OXY_LEG_PRIOR_STEPS = 100     # (simulator 2026-10-28: median 2.2 s a step) before this run's own refilled legs
 GOLD_GATE_STEPS = 120        # --enter-via: a hostile player on the walk in: flee to a gold moongate this many route steps
 #                               off at most and recall home (walk_in_threat; user 2026-10-22 after Botan's kill: "Flee to a
 #                               gold gate, recall home"); none that near (past the first teleporter: gold gates are on a
@@ -568,6 +570,8 @@ class HuntLoop:
         self.oxy_plan_t = -1e9
         self.oxy_retry_t = -1e9                  # no refill leg before this (a failed one)
         self.oxy_why = None                      # why the last refill leg stopped short (oxygen_bail)
+        self.oxy_pace = [0.0, 0]                 # this run's refilled legs: seconds, route steps (oxygen_return's cost)
+        self.oxy_gate_plan = (-1e9, None)        # oxygen_return: when the easiest gate's route was planned, its steps
         self.leave_air_plan = (-1e9, None)       # leave_air: when the gate's route was last planned, and its steps
         self.leave_short_air = None              # why this leave's fought leg ended for the air: no looting on the way
         self.escape_tried = False                # escape_home ran: an error after it ends the run where it stands
@@ -635,6 +639,7 @@ class HuntLoop:
         self.prices = memory.prices()   # loot:<name> rows: the carried value (hunt_return)
         self.return_model = None        # hunt_return.model for this visit (start_visit)
         self.return_floor = 0           # gp carried when the visit started (what a drop-off didn't take: return_reason)
+        self.visit_t0, self.visit_w0 = None, 0  # the visit's start (monotonic) and our weight then (oxygen_return)
         self.in_t = None                # monotonic start of the recall in (enter_by_recall): the next visit's in_s
         self.low_posted = False
         self.potions = healing.PotionClock()
@@ -5729,6 +5734,60 @@ class HuntLoop:
             return None
         return s
 
+    def oxygen_return(self, st):
+        """(why, "return") instead of the oxygen leg due now (oxygen_due) when the visit's own leave is near: the trip
+        home refills the air too (user 2026-12-08: "should have been taking the moongate home due to having so much
+        gold and loot, but instead has been fighting its way back to the stairs"; live hunt-20261208-222850-7335 fought
+        127 s to the stairs at 31.6k gold and left on a full pack 32 s after the refill). The visit's leave is
+        `left` minutes off: the pack full at the visit's own rate in stones a minute (wmax - LOOT_WEIGHT_MARGIN), or V*
+        at r gold a minute, the sooner. A leg of L minutes (its route steps at this run's pace of refilled legs, a prior
+        of OXY_LEG_STEP_S) costs L; going home now instead costs the trip T sooner, on `added` gp rather than
+        added + r x left: per minute banked the leave wins when left < L x added / (r x T). Between fights only (the
+        tick's return_reason place), and only when the easiest gate's route (pick_gate) at a fought leg's pace, OXY_STEP_S
+        a step, ends LEAVE_OXY_MARGIN_S before the deprivation as leave_air asks (simulator without pack weight 2026-12-08:
+        a leave from 538 s under water 88 steps off was deprived on the way); else the leg. None without --leave-recall,
+        the return rule, or a carried value."""
+        if self.args.leave_recall is None or self.args.return_at == "off" or self.visit_t0 is None:
+            return None
+        site = self.oxygen_due(st)
+        m = self.return_model or {}
+        r, trip = m.get("r"), m.get("trip_min")
+        if site is None or not r or not trip:
+            return None
+        added = hunt_return.carried(st, self.prices)["total"] - self.return_floor
+        if added <= 0:
+            return None
+        me = st["world"]["self"]
+        wmax, w = weight_max(me), me.get("weight") or 0
+        mins = (time.monotonic() - self.visit_t0) / 60.0
+        target = m.get("v_star") if self.args.return_at == "auto" else int(self.args.return_at)
+        lefts = []
+        if target:
+            lefts.append((max(0.0, target - added) / r, f"V* {target}" if self.args.return_at == "auto"
+                          else f"--return-at {target}"))
+        if wmax and mins >= 1.0 and w > self.visit_w0:
+            room = max(0, wmax - LOOT_WEIGHT_MARGIN - w)
+            lefts.append((room / ((w - self.visit_w0) / mins), f"the pack full: {w}/{wmax} stones"))
+        if not lefts:
+            return None
+        left, what = min(lefts)
+        pace = (self.oxy_pace[0] + OXY_LEG_STEP_S * OXY_LEG_PRIOR_STEPS) / (self.oxy_pace[1] + OXY_LEG_PRIOR_STEPS)
+        leg = site["steps"] * pace / 60.0
+        worth = leg * added / (r * trip)
+        if left >= worth:
+            return None
+        now = time.monotonic()
+        el = self.oxy.elapsed(now) or 0.0
+        if now - self.oxy_gate_plan[0] >= OXY_PLAN_S:
+            way, _ = self.pick_gate(st)
+            self.oxy_gate_plan = (now, len(way["path"]) - 1 if way else None)
+        gsteps = self.oxy_gate_plan[1]
+        if gsteps is None or el + gsteps * OXY_STEP_S > self.oxy.limit_s - LEAVE_OXY_MARGIN_S:
+            return None      # the gate farther than the air lasts at a fought pace (leave_air's margin): the leg
+        return (f"taking the loot home for air: {el:.0f} s under water, the refill {site['steps']} steps off (~{leg:.1f} "
+                f"min), the gate {gsteps}; the visit's leave ~{left:.1f} min off ({what}), under the {worth:.1f} min the "
+                f"leg is worth with {added} gp carried", "return")
+
     def oxygen_bail(self, st) -> str | None:
         """oxygen_leg's reason to stop short (kept in oxy_why): a leave rule, the hunt's failed walks, the run's end (the
         tick takes it)."""
@@ -5770,6 +5829,9 @@ class HuntLoop:
         finally:
             if outcome != "refilled":
                 self.oxy_retry_t = time.monotonic() + OXY_RETRY_S
+            elif site["steps"] > 0:
+                self.oxy_pace[0] += time.monotonic() - t0
+                self.oxy_pace[1] += site["steps"]
             self.oxy_plan_t = -1e9
             if self.team is not None:
                 self.team.guard_needed = True
@@ -5992,6 +6054,7 @@ class HuntLoop:
             self.visit["in_s"] = round(time.monotonic() - self.in_t, 1)
             self.in_t = None
         if self.args.leave_recall is not None and self.args.return_at != "off":
+            self.visit_t0, self.visit_w0 = time.monotonic(), st["world"]["self"].get("weight") or 0
             self.return_floor = hunt_return.carried(st, self.prices)["total"]
             since = hunt_return.LIVE_SINCE
             self.return_model = m = hunt_return.model(
@@ -6228,7 +6291,7 @@ class HuntLoop:
         if reason is None and winding and ((not attackers and not self.corpses) or self.timed_out(60.0)):
             reason = ("done" if self.finished() else "time is up", "info")
         if reason is None and not winding and not attackers and self.engaged is None and not self.corpses:
-            reason = self.return_reason(st)
+            reason = self.return_reason(st) or self.oxygen_return(st)
         if reason is None and self.gather is not None and not self.pets_apart(st) and not self.pets_busy(st):
             self.gather = None                  # together again with no leave due: a later leave starts its own
         if reason is not None and (how := self.gather_pets(st, reason)) is not None:

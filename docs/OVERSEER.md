@@ -758,7 +758,9 @@ Paste this (or point the session at this section) to start an overseer.
 >    6884,1929"; a few seconds on level 1, or up to ~30 s by level 3's arrival: not Logan on another level). A refill
 >    farther than a leg walks in time still gets one from 300 s under. A leave under water short of air ends its fought walk
 >    (since 2026-11-10): "to the moongate: short of oxygen (N s under water, M steps to go); stopping short", then the
->    plain walk out, no corpse looted: expected. Deprivation lines ("You suffer minor oxygen deprivation.") with the run
+>    plain walk out, no corpse looted: expected. A planned leave instead of a leg (since 2026-12-08: the pack or V\* near,
+>    the trip home refills the air) is expected too: "LEAVING by the moongate at (x, y): taking the loot home for air:
+>    ...". Deprivation lines ("You suffer minor oxygen deprivation.") with the run
 >    still fighting or looting away from the gate are an issue for the parent. In the simulator runs with a death were 4
 >    of 24 (level 2) and 5 of 24 (level 3) against Maus 3's 4 of 96 (docs/SIM.md "Level 2's bedrocks"). Start a level 3
 >    run only when the parent passes the user's go for it; level 2 needs none.

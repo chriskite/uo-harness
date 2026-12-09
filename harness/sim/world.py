@@ -79,6 +79,10 @@ COMMAND_R = 14            # a pet takes a spoken command this far from us [INFER
 #                           25 captures to 2026-10-24: from 11-13 tiles 9 of 15 were beside us 3 s later, from 15-17 none
 #                           of 7 (live 18:26:51-18:27:28 GraveRobber at 17 fought on through three while AlaFlambe at 6
 #                           came); tamer.COMMAND_R]
+PACK_WEIGHT = None        # (base, max) stones: the pack weighs base + 0.01 a gold coin carried since the last landing
+#                           home (docs/NOTES.md "gold ~0.01 stone a coin"), sent in a 0x11 status; None: no weight (the
+#                           runner's weight rules off). --set sim.world.PACK_WEIGHT=(100,450): Logan's Tidal Tomb level 2
+#                           visits left on a full pack at 30-37k gold (live 2026-12-08, docs/SIM.md "Tidal Tomb")
 TICK_S = 0.1              # world step
 _NUMBER = re.compile(r"^[+-]\d+$")  # an overhead damage/heal number: the trace has it as hurt/heal, not as a `say`
 THINK_S = 0.5             # a monster/pet re-decides its target this often (RunUO AI ~0.5-1 s) [INFERENCE]
@@ -934,11 +938,20 @@ class World:
                 out.append(P.contained(s, it["graphic"], it["amount"], it["container"]))
         out += [P.name(pl.serial, pl.name),          # live the 0x11 status names us; the runner reads world.self.name
                 P.hits(pl.serial, int(pl.hits), int(pl.hits_max)), P.mana(pl.serial, pl.mana, pl.mana_max),
-                P.stam(pl.serial, pl.stam, pl.stam_max)]
+                P.stam(pl.serial, pl.stam, pl.stam_max)] + self._status()
         self.out += out
         self.last_step_t = self.t
         self._view()
         return []
+
+    def _status(self) -> list[bytes]:
+        """The 0x11 status with the pack's weight (PACK_WEIGHT), else none."""
+        if PACK_WEIGHT is None:
+            return []
+        pl, (base, top) = self.player, PACK_WEIGHT
+        w = base + (self.metrics["gold_looted"] - self.metrics["gold_banked"]) // 100
+        return [P.status(pl.serial, pl.name, int(pl.hits), int(pl.hits_max), pl.stam, pl.stam_max, pl.mana,
+                         pl.mana_max, self.items[self.gold_pile]["amount"], w, top)]
 
     # ------------------------------------------------------------ helpers
     def send(self, *pkts):
@@ -4118,7 +4131,7 @@ class World:
             self.metrics["gold_looted"] += it["amount"]
             del self.items[s]
             self.send(P.delete(s), P.contained(self.gold_pile, combat.GOLD_GRAPHIC,
-                                               self.items[self.gold_pile]["amount"], self.backpack))
+                                               self.items[self.gold_pile]["amount"], self.backpack), *self._status())
         else:
             it["container"] = self.backpack
             self.send(P.delete(s), P.contained(s, it["graphic"], it["amount"], self.backpack))
@@ -4296,6 +4309,7 @@ class World:
             # home: what we carried is banked (live the drop-off takes it; run.py adds --no-drop-off, the simulator
             # has no house), so a later death loses only what came after (docs/SIM.md "Red players": Gold banked)
             self.metrics["gold_banked"] = self.metrics["gold_looted"]
+            self.send(*self._status())
 
     # moongates: the "Moongate Destinations" menu (docs/NOTES.md "Moongate gumps"; live 21:31:00)
     def _gate_layout(self, gate, picked=None):

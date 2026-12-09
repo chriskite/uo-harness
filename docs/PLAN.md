@@ -4475,6 +4475,17 @@ hunted on with the pets unhealed (docs/NOTES.md "Tidal Tomb level 2: hunting on 
 - *Rejected*: a lower `--pet-heal-at` to stretch them. Topping up at 90-95 % in a fight is the design (one channel
   heals every pet in reach) and wasn't the cause; an empty shelf was.
 
+## Home for air instead of an oxygen leg with the pack nearly full (live 2026-12-08 23:14:33)
+
+On Tidal Tomb level 2 the run fought 127 s to the stairs for air with the pack 32 s from full, then left by the gate
+31 steps from where the leg began (docs/NOTES.md "Tidal Tomb level 2: an oxygen leg with the pack nearly full").
+- *Decided*: with a leg due, leave by the gate when the visit's own leave (pack full at its own rate, or V\*) is nearer
+  than the leg is worth: left < L x added / (r x T), from the return rule's own r and T (per minute banked, the trip
+  sooner against the leg's minutes). The trip home refills the air.
+- *Rejected*: a fixed gold or weight line for skipping the leg (it ignores the leg's length and the trip's); comparing
+  only the gate's and the refill's distances (a far gate still wins when the pack is nearly full, a near one loses
+  early in a visit).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

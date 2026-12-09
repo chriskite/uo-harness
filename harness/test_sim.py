@@ -9341,6 +9341,48 @@ def test_oxygen_far():
           f"site {far and (far['tile'], far['steps'])}")
 
 
+def test_oxygen_return():
+    print("== oxygen on level 2 with the pack nearly full (live 2026-12-08 23:14:33, hunt-20261208-222850-7335: the leg "
+          "to the stairs at 31.6k gold, 127 s fought, then the leave on a full pack 32 s after the refill; user: 'should "
+          "have been taking the moongate home'): the leg due, the leave instead; early in the visit, the leg ==")
+    import loop_hunt
+    from sim import world as simworld
+
+    def decide(gold, minutes, under_s=330.0):
+        w = tidal_world((6906, 2019), z=-90)
+        w.under_s = under_s                 # live 306 s with the leg 120 steps off; here ~101, due from ~309 s
+        w.items[w.gold_pile]["amount"] = w.metrics["gold_looted"] = gold
+        saved, simworld.PACK_WEIGHT = simworld.PACK_WEIGHT, (100, 450)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop, link, clock, store, patched = _oxygen_loop(w)
+                try:
+                    clock.sleep(7.0)
+                    st = loop.state()
+                    # the visit's start as start_visit leaves it: the live model (2020 gold/min, a 3.7 min trip)
+                    loop.return_model = {"r": 2020.0, "trip_min": 3.7, "v_star": 76140}
+                    loop.return_floor, loop.visit_w0 = 0, 100
+                    loop.leave_gates = [(6913, 2071), (6897, 1992)]     # level 2's crimson gates (the live command)
+                    loop.visit_t0 = loop_hunt.time.monotonic() - minutes * 60.0    # the simulated clock
+                    return loop.oxygen_due(st), loop.oxygen_return(st), st["world"]["self"].get("weight")
+                finally:
+                    store.close()
+                    simclock.uninstall(patched)
+        finally:
+            simworld.PACK_WEIGHT = saved
+
+    due, why, wt = decide(31643, 16.0)
+    check("31.6k gold 16 min in, 416/450 stones: the leg is due and the leave goes instead ('taking the loot home for "
+          "air ... the pack full')", due is not None and why is not None and why[1] == "return"
+          and "for air" in why[0] and "the pack full" in why[0], f"weight {wt} due {due and due['steps']} why {why}")
+    due, why, wt = decide(8000, 4.0)
+    check("8k gold 4 min in, 180/450 stones: the leg (no leave: the pack full ~13 min off)",
+          due is not None and why is None, f"weight {wt} due {due and due['steps']} why {why}")
+    due, why, wt = decide(31643, 16.0, under_s=640.0)
+    check("31.6k gold at 640 s under water: the leg, not the leave (the gate's walk would end past the air's margin)",
+          due is not None and why is None, f"weight {wt} due {due and due['steps']} why {why}")
+
+
 def test_oxygen_leg_past_shooter():
     print("== oxygen on level 2, the live 18:13 layout: the stairs' leg from where Logan backed off, an idle soulcatcher "
           "on its route, 'All Patrol' at a floor over the land refused: three back-offs, then on past it with the pets "
@@ -10626,7 +10668,8 @@ def main():
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
               test_consort_lurk, test_approach_short_of_consort, test_consort_spot_open_after_death,
-              test_walk_in_fought, test_oxygen_hop, test_oxygen_stairs, test_oxygen_far, test_oxygen_leg_past_shooter,
+              test_walk_in_fought, test_oxygen_hop, test_oxygen_stairs, test_oxygen_far, test_oxygen_return,
+              test_oxygen_leg_past_shooter,
               test_shot_wait_nook, test_loot_held_left, test_back_off_hold_nook,
               test_step_in,
               test_step_in_fallback, test_front_gate_crab, test_duck, test_oxygen_dolphin,
