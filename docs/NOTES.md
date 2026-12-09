@@ -11233,6 +11233,25 @@ back to the stairs to level 1 to get more oxygen?" Yes:
   legs went at 1.3 (median 1.25), which makes that leg worth 4.7 min: the leg. Fix: the pace from the store
   (`oxy_leg_pace`, at each visit's start).
 
+## Tidal Tomb level 2: dead to SoulHak 24 min after he first attacked (live 2026-12-09 01:11-01:35, hunt-20261209-004729-c82a)
+
+SeerLoganWolf's run on 40073a3 (pets Bussin and AlaFlambe). Death juncture 3897 (cause pk), ghost home 3900: out by the
+crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (Bussin 97, AlaFlambe 32).
+
+- **First contact, 01:11:19:** "LEAVING by the moongate: red player SoulHak in view at 18 tiles"; 01:11:23 "known PK
+  from now on: SoulHak (attacked us)"; the rope landed, out by (6913, 2071) at 01:11:27, home. 01:11:34 "a hostile
+  player at the hunt: waiting 596 s more before going back" (`--pk-wait` 600). Back in at 01:21:42.
+- **Second contact, 01:35:30** at (6861, 1979), the pets 7 tiles back fighting a toxic zoa: "LEAVING by the moongate:
+  red player SoulHak in view at 17 tiles", "(6897, 1992): the easiest of 2 (36 steps past them cut off 27 before it;
+  (6913, 2071) 111 ...)". The way round him was a 110-step route west; the rope had no jump (cliloc 500237, then "no
+  target cursor"). Capture session_20261208_222053: 01:35:32 SoulHak "Vas Ort Flam" and "SoulHak is attacking you",
+  a Greater Explosion potion's countdown 5..1; 01:35:33 -24, a heal potion to 100; 01:35:36 "Kal Vas Flam", 01:35:37
+  -38, 01:35:39 -31, 01:35:40 -32: dead at (6842, 1983), 20 steps walked in 10 s. "Lady Concier" (blue, "Mythical
+  Boss Slayer") came into view at 01:35:40, 14 tiles off [INFERENCE: a bystander; nothing from her in the capture].
+- **Open (the user's call):** the run went back to the same level 10 min after a player attacked us there, and he was
+  still hunting it. Options: end the run at home after a player attacks (not just a sighting), a longer wait after
+  an attack than after a sighting, or another level/dungeon for the rest of the shift.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
