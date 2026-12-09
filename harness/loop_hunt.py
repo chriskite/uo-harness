@@ -404,8 +404,8 @@ OXY_PLAN_S = 15.0             # the refills' routes are planned again this often
 OXY_RETRY_S = 120.0           # a leg that failed (walk_in_fought's Abort) is tried again after this long
 OXY_DRY_S = 2.0               # on dry ground after the hop up: this long, then back down (live 8 s up and down)
 OXY_DOLPHIN_WAIT_S = 12.0     # by a dolphin: its refill line within this (every ~5.25 s), else one step closer, then give up
-OXY_LEG_STEP_S = 2.2          # a leg's pace for its cost in oxygen_return, a prior worth OXY_LEG_PRIOR_STEPS route steps
-OXY_LEG_PRIOR_STEPS = 100     # (simulator 2026-10-28: median 2.2 s a step) before this run's own refilled legs
+OXY_LEG_STEP_S = 2.2          # a leg's pace for its cost in oxygen_return: the store's refilled legs (live 2026-12-08:
+OXY_LEG_PRIOR_STEPS = 100     # 233, 1.3 s a step) with this prior worth this many route steps (simulator median 2.2)
 GOLD_GATE_STEPS = 120        # --enter-via: a hostile player on the walk in: flee to a gold moongate this many route steps
 #                               off at most and recall home (walk_in_threat; user 2026-10-22 after Botan's kill: "Flee to a
 #                               gold gate, recall home"); none that near (past the first teleporter: gold gates are on a
@@ -570,7 +570,7 @@ class HuntLoop:
         self.oxy_plan_t = -1e9
         self.oxy_retry_t = -1e9                  # no refill leg before this (a failed one)
         self.oxy_why = None                      # why the last refill leg stopped short (oxygen_bail)
-        self.oxy_pace = [0.0, 0]                 # this run's refilled legs: seconds, route steps (oxygen_return's cost)
+        self.oxy_leg_pace = OXY_LEG_STEP_S       # s a route step of a refilled leg (start_visit, from the store)
         self.oxy_gate_plan = (-1e9, None)        # oxygen_return: when the easiest gate's route was planned, its steps
         self.leave_air_plan = (-1e9, None)       # leave_air: when the gate's route was last planned, and its steps
         self.leave_short_air = None              # why this leave's fought leg ended for the air: no looting on the way
@@ -5740,8 +5740,8 @@ class HuntLoop:
         gold and loot, but instead has been fighting its way back to the stairs"; live hunt-20261208-222850-7335 fought
         127 s to the stairs at 31.6k gold and left on a full pack 32 s after the refill). The visit's leave is
         `left` minutes off: the pack full at the visit's own rate in stones a minute (wmax - LOOT_WEIGHT_MARGIN), or V*
-        at r gold a minute, the sooner. A leg of L minutes (its route steps at this run's pace of refilled legs, a prior
-        of OXY_LEG_STEP_S) costs L; going home now instead costs the trip T sooner, on `added` gp rather than
+        at r gold a minute, the sooner. A leg of L minutes (its route steps at the store's pace of refilled legs, a prior
+        of OXY_LEG_STEP_S: oxy_leg_pace) costs L; going home now instead costs the trip T sooner, on `added` gp rather than
         added + r x left: per minute banked the leave wins when left < L x added / (r x T). Between fights only (the
         tick's return_reason place), and only when the easiest gate's route (pick_gate) at a fought leg's pace, OXY_STEP_S
         a step, ends LEAVE_OXY_MARGIN_S before the deprivation as leave_air asks (simulator without pack weight 2026-12-08:
@@ -5771,7 +5771,7 @@ class HuntLoop:
         if not lefts:
             return None
         left, what = min(lefts)
-        pace = (self.oxy_pace[0] + OXY_LEG_STEP_S * OXY_LEG_PRIOR_STEPS) / (self.oxy_pace[1] + OXY_LEG_PRIOR_STEPS)
+        pace = self.oxy_leg_pace
         leg = site["steps"] * pace / 60.0
         worth = leg * added / (r * trip)
         if left >= worth:
@@ -5829,9 +5829,6 @@ class HuntLoop:
         finally:
             if outcome != "refilled":
                 self.oxy_retry_t = time.monotonic() + OXY_RETRY_S
-            elif site["steps"] > 0:
-                self.oxy_pace[0] += time.monotonic() - t0
-                self.oxy_pace[1] += site["steps"]
             self.oxy_plan_t = -1e9
             if self.team is not None:
                 self.team.guard_needed = True
@@ -6057,9 +6054,16 @@ class HuntLoop:
             self.visit_t0, self.visit_w0 = time.monotonic(), st["world"]["self"].get("weight") or 0
             self.return_floor = hunt_return.carried(st, self.prices)["total"]
             since = hunt_return.LIVE_SINCE
-            self.return_model = m = hunt_return.model(
-                self.memory.episodes("hunt", since=since), self.memory.job_events("hunt", since, char_serial=self.me(st)),
-                self.spot, st["world"]["self"].get("map"))
+            evs = self.memory.job_events("hunt", since, char_serial=self.me(st))
+            self.return_model = m = hunt_return.model(self.memory.episodes("hunt", since=since), evs, self.spot,
+                                                      st["world"]["self"].get("map"))
+            if self.oxy is not None:
+                # live hunt-20261208-235747-b362 00:06:35: at the simulator's 2.2 s a step a 102-step leg was "~3.7 min"
+                # and the visit left at 16k gold; the store's 233 live legs went at 1.3
+                legs = [e["data"] for e in evs if e["kind"] == "oxygen" and e["data"].get("outcome") == "refilled"
+                        and e["data"].get("steps")]
+                self.oxy_leg_pace = (sum(d["s"] for d in legs) + OXY_LEG_STEP_S * OXY_LEG_PRIOR_STEPS) \
+                    / (sum(d["steps"] for d in legs) + OXY_LEG_PRIOR_STEPS)
             log(f"return threshold: home once this visit adds {m['v_star']} gp (V* = r sqrt(2T/h): {m['r']:.0f} gold/min; "
                 f"a death every {1 / m['h']:.0f} min here: {m['encounters']} player encounter(s), {m['pk_deaths']} fatal, "
                 f"{m['deaths'] - m['pk_deaths']} monster death(s) in {m['minutes']:.0f} min; trip {m['trip_min']:.1f} min: "

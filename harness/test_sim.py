@@ -9363,6 +9363,7 @@ def test_oxygen_return():
                     loop.return_model = {"r": 2020.0, "trip_min": 3.7, "v_star": 76140}
                     loop.return_floor, loop.visit_w0 = 0, 100
                     loop.leave_gates = [(6913, 2071), (6897, 1992)]     # level 2's crimson gates (the live command)
+                    loop.oxy_leg_pace = 1.3                              # the store's live legs (start_visit)
                     loop.visit_t0 = loop_hunt.time.monotonic() - minutes * 60.0    # the simulated clock
                     return loop.oxygen_due(st), loop.oxygen_return(st), st["world"]["self"].get("weight")
                 finally:

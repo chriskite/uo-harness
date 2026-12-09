@@ -11227,6 +11227,11 @@ back to the stairs to level 1 to get more oxygen?" Yes:
   instead of a leg when the visit's own leave is nearer than the leg is worth. Simulator pack weight
   `sim.world.PACK_WEIGHT` (base 100, max 450: its visits leave at ~33k gold as live). Numbers in docs/SIM.md "Tidal
   Tomb: home for air with the pack nearly full". Test: test_sim `test_oxygen_return`.
+- **First live leave for air, too early** (hunt-20261208-235747-b362 00:06:35): "the refill 102 steps off (~3.7 min),
+  the gate 12; the visit's leave ~7.2 min off (the pack full: 242/450 stones), under the 7.9 min the leg is worth with
+  15994 gp"; the visit banked 13k. The leg was priced at the simulator's 2.2 s a step; the store's 233 live refilled
+  legs went at 1.3 (median 1.25), which makes that leg worth 4.7 min: the leg. Fix: the pace from the store
+  (`oxy_leg_pace`, at each visit's start).
 
 ## Network observations
 

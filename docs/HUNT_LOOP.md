@@ -2060,15 +2060,16 @@ to" (docs/PLAN.md "Oxygen"). Off with `--no-oxygen`.
   (`oxygen_due`), between fights, the run leaves by its gate when the visit's own leave is nearer than the leg is
   worth; the trip home refills the air too. The visit's leave is `left` minutes off: the pack full at the visit's
   own rate in stones a minute (`wmax - LOOT_WEIGHT_MARGIN`; the weight at the visit's start, `visit_w0`), or V* at
-  `r` gold a minute, the sooner. The leg costs L minutes (its route steps at this run's pace of refilled legs, a prior
-  of `OXY_LEG_STEP_S` 2.2 s a step worth `OXY_LEG_PRIOR_STEPS` 100); leaving now costs the trip T sooner, on `added` gp
-  instead of added + r x left. Per minute banked the leave wins when left < L x added / (r x T). The leave is planned
-  (`return`) and the run goes back in: "LEAVING by the moongate at (x, y): taking the loot home for air: N s under
-  water, the refill M steps off (~L min); the visit's leave ~left min off (the pack full: w/max stones), under the X
-  min the leg is worth with G gp carried". Live 2026-12-08 23:14:33 (hunt-20261208-222850-7335) the leg to the stairs
-  at 31.6k gold fought for 127 s and the pack-full leave came 32 s after the refill (docs/NOTES.md "Tidal Tomb level
-  2: an oxygen leg with the pack nearly full"). Simulator: docs/SIM.md "Tidal Tomb: home for air with the pack nearly
-  full".
+  `r` gold a minute, the sooner. The leg costs L minutes (its route steps at `oxy_leg_pace`: the store's refilled
+  legs' seconds over their route steps, read at each visit's start, with a prior of `OXY_LEG_STEP_S` 2.2 s a step
+  worth `OXY_LEG_PRIOR_STEPS` 100; live 233 legs went at 1.3 by 2026-12-08); leaving now costs the trip T sooner, on
+  `added` gp instead of added + r x left. Per minute banked the leave wins when left < L x added / (r x T). The leave
+  is planned (`return`) and the run goes back in: "LEAVING by the moongate at (x, y): taking the loot home for air: N s
+  under water, the refill M steps off (~L min), the gate G; the visit's leave ~left min off (the pack full: w/max
+  stones), under the X min the leg is worth with G gp carried". Live 2026-12-08 23:14:33 (hunt-20261208-222850-7335)
+  the leg to the stairs at 31.6k gold fought for 127 s and the pack-full leave came 32 s after the refill
+  (docs/NOTES.md "Tidal Tomb level 2: an oxygen leg with the pack nearly full"). Simulator: docs/SIM.md "Tidal Tomb:
+  home for air with the pack nearly full".
 - **Not covered:** the fought walk in across level 2 to level 3 (11-20 game minutes in the simulator) has no refill
   leg of its own; it ends 11 tiles from the arrival's dolphin, which refills on the first leg there.
 - **Simulator** (docs/SIM.md "Oxygen: the refill legs"; 48 runs a side, one tree): level 3, Logan's deprivation

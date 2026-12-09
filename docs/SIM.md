@@ -2982,6 +2982,7 @@ weight.
   |---|---|---|---|---|---|---|---|---|
   | pack weight, before | 1 | 121.2k | 168 | 163 | 24,377 | 0 | 19,465 | 360 |
   | pack weight, after | 2 | 125.2k | 174 | 94 | 15,612 | 95 | 19,453 | 373 |
+  | pack weight, after, the store's leg pace | 0 | 125.8k | 174 | 100 | 16,882 | 92 | 29,347 | 384 |
   | no pack weight, before | 1 | 155.8k | 144 | 241 | 41,623 | 0 | 17,848 | 513 |
   | no pack weight, after | 3 | 154.7k | 147 | 211 | 41,692 | 21 | 29,711 | 569 |
 
@@ -2991,6 +2992,12 @@ weight.
 - **The gate in the air** (the first after batch without it): a leave for air from 538 s under water with the gate 88
   steps off was deprived on the way; deprivation without pack weight 17,848 -> 46,675. Since then the leave goes only
   when the easiest gate's route at `OXY_STEP_S` a step ends `LEAVE_OXY_MARGIN_S` before the deprivation, else the leg.
+- **The leg's pace** (live hunt-20261208-235747-b362 00:06:35, the rule's first live leave: "the refill 102 steps off
+  (~3.7 min) ... the visit's leave ~7.2 min off ... under the 7.9 min the leg is worth with 15994 gp", the visit home with
+  13k): the simulator's 2.2 s a step priced the leg at nearly twice the live legs' 1.3 (233 in the store), so it left
+  early. Since then the pace is the store's (`oxy_leg_pace`); at 1.3 that leg was worth 4.7 min, under the 7.2 left:
+  the leg. The simulator's career stores start with the live legs (`--prior`), then add their own (~1.5 s a step in
+  the batch above).
 - **Test:** `test_oxygen_return` (the live layout at 31.6k gold: the leave; 8k gold: the leg; 640 s under water: the leg).
 
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
