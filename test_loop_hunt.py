@@ -2113,8 +2113,10 @@ def elsewhere_run():
         link = TamerLink()
         link.phase = "after"                                # no scripted fight of its own
         # live 2026-10-19 10:10:57-10:11:28: the guarding pets stay in war mode between fights, 7 tiles from a
-        # tormented soul on Lord Phaze; read as "the pets are on it", no 'All Kill', and 15 s waiting for it twice
+        # tormented soul on Lord Phaze; read as "the pets are on it", no 'All Kill', and 15 s waiting for it twice.
+        # Vet supplies in the pack: with none the runner leaves (HuntLoop.vet_leave), no fight
         link.feed(login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
+                  contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
                   mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2, flags=pets_war), name_pkt(GRAVEBUG, "GraveRobber"),
                   mobile20(PHOENIX, SPOT[0], SPOT[1] + 1, 832, noto=2, flags=pets_war), name_pkt(PHOENIX, "AlaFlambe"),
                   mobile20(W4, SPOT[0] + 5, SPOT[1], SHADE_WOLF, flags=0x40 if busy else 0), name_pkt(W4, "a shade wolf"),

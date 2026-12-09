@@ -2489,6 +2489,61 @@ def test_essence_sim():
           f"{err} {w.essence} {lines[-4:]}")
 
 
+def test_vet_supplies():
+    print("== vet supplies: no trip in under 15 kills' worth, the leave under 5 kills' worth ==")
+    # live hunt-20261208-175504-fd50 (Tidal Tomb 2): 140, 100, 49, 14 at the recalls in (147 uses over 130 kills), the
+    # house shelf out of them; it went in at 14 and hunted on with none left
+    import loop_hunt
+    out = {}
+    for have, kills, used in ((14, 0, 0), (40, 0, 0), (14, 130, 147), (20, 130, 147)):
+        w = world_with([], seed=7)
+        vet = next(s for s, it in w.items.items() if it.get("kind") == "vet")
+        w._consume(vet, w.items[vet]["amount"] - have)
+        loop, clock, store, patched = hurt_loop(w, 100)
+        loop.totals["kills"], loop.totals["vet"] = kills, used
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.5)
+                try:
+                    loop.check_vet()
+                    refused = None
+                except loop_hunt.Abort as e:
+                    refused = str(e)
+                low = [j for j in store.con.execute("SELECT kind, data FROM junctures").fetchall()
+                       if j[0] == "low_supplies" and "veterinary supplies" in (j[1] or "")]
+                out[(have, kills)] = (refused, len(low))
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+    check("home at 1.5 a kill until measured: 14 refused (one low_supplies), 40 goes in; at the run's 147/130: 14 "
+          "refused (under 17), 20 goes in",
+          out[(14, 0)][0] == "vet supplies 14, under the 22 a trip needs (15 kills x 1.50): not going in"
+          and out[(14, 0)][1] == 1 and out[(40, 0)] == (None, 0)
+          and out[(14, 130)][0] is not None and "under the 17" in out[(14, 130)][0] and out[(20, 130)] == (None, 0),
+          str(out))
+
+    w = world_with([], seed=7)
+    vet = next(s for s, it in w.items.items() if it.get("kind") == "vet")
+    w._consume(vet, w.items[vet]["amount"] - 8)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            clock.advance(0.5)
+            at8 = loop.leave_reason(loop.state())
+            w._consume(vet, 1)
+            clock.advance(0.5)
+            at7 = loop.leave_reason(loop.state())
+            loop.leave_reason(loop.state())
+            low = [j for j in store.con.execute("SELECT kind, data FROM junctures").fetchall()
+                   if j[0] == "low_supplies" and "veterinary supplies" in (j[1] or "")]
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("8 in the pack (5 kills' worth: 7.5): no leave; 7: the leave, planned, one juncture a visit",
+          at8 is None and at7 is not None and at7[1] == "return" and "vet supplies 7 left" in at7[0] and len(low) == 1,
+          f"{at8} {at7} {len(low)}")
+
+
 def test_heal_in_place():
     print("== --heal-in-place: a pet below --pet-leave-at is no leave while vet supplies last ==")
     import tempfile
@@ -10524,7 +10579,7 @@ def main():
               test_purger_back_off, test_purger_no_ping_pong, test_caster_room_pets_first, test_patrol_pull, test_patrol_after_back_off,
               test_patrol_after_pass_over, test_vet_channel_not_ours,
               test_restart_inside, test_walk_in_through_neighbour,
-              test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim,
+              test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,

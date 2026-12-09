@@ -648,6 +648,11 @@ Paste this (or point the session at this section) to start an overseer.
 >    the loot when the projection falls under 5 kills' worth or the server says the aspect reverted ("LEAVING by the
 >    moongate: Arcane Essence about 20 left (100 at home - 5.0 x 16 kills), under 5 kills' worth (25)", the same
 >    juncture). Either way: tell the user the essence is low (it's theirs to add) and start nothing until they answer.
+>    **The vet supplies**: since 2026-12-08 the runner counts them before each recall in and won't go with under 15
+>    kills' worth at the run's rate ("vet supplies 14, under the 22 a trip needs (15 kills x 1.50): not going in", a
+>    `low_supplies` juncture with item `veterinary supplies`), and inside it leaves with the loot under 5 kills' worth
+>    ("vet supplies 7 left, under 5 kills' worth …"). Either: the shelf's Resupply is short of them (that day "No
+>    resupply: Veterinary Supplies"); tell the user (restocking is theirs) and start nothing until they answer.
 >    **The repair bench**: since 2026-10-27 the runner double-clicks the house's repair bench (0x5B3BF0CF, by the
 >    landing) before each recall in: the armor and the instruments' uses repaired ("repair bench: Repaired N
 >    items."). Out of charges it won't go ("the repair bench is out of charges …: not going in", a `low_supplies`

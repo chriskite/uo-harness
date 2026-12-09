@@ -11189,6 +11189,25 @@ The shift's first run (SeerLoganWolf7, level 2, pets Bussin and AlaFlambe, runne
   again", through to Totem. Level 2 simulator after the fix, 4 runs: 0 deaths, 132.9k gp banked a game hour (133k in
   dacf1a6's 4 runs before it).
 
+## Tidal Tomb level 2: hunting on with no vet supplies (live 2026-12-08 17:55-18:56, hunt-20261208-175504-fd50)
+
+SeerLoganWolf8's first level 2 run (pets Bussin and AlaFlambe, runner as of e09a2f9): 4 visits, 130 kills, ~129k gp,
+no death. Ended by the Seer's `ctl stop --after-trip` at 18:55:40.
+
+- **The supplies:** 140, 100, 49, 14 at the four recalls in (the first use after each). 147 uses over 130 kills (1.13 a
+  kill); most at a pet 87-94 % (`--pet-heal-at` 0.95 in a fight, by design: the channel heals every pet in reach). The
+  drop-offs' Resupply answered "No resupply: Veterinary Supplies" (the shelf empty), so visit 4 went in with 14.
+  18:54:55 "vet supplies (1 left)", then `tamer.Team.vet`'s "No veterinary supplies left" juncture; the run hunted on
+  (it only posted). Back home Bussin was at 71 and AlaFlambe at 38.
+- **Other runs** (vet uses / kills, 2026-12-05..08): Tidal Tomb 2 409/224, 329/199, 297/241, 447/361; Maus 3 49/40;
+  Maus 2 west 71/114; Ossuary 148/240; Petram 59/42, 24/24. So 0.6-1.8 a kill.
+- **Fix:** `HuntLoop.check_vet` (no recall in under 15 kills' worth) and `vet_leave` (a planned leave under 5),
+  docs/HUNT_LOOP.md "Vet supplies for a trip". test_sim `test_vet_supplies`; test_loop_hunt's `elsewhere_run` now
+  carries supplies (with none the runner leaves before its fight). Simulator, Tidal Tomb 2, 8 runs of 60 min, `--others`,
+  before (the rule off: `--set loop_hunt.VET_LEAVE_KILLS=0 --set loop_hunt.VET_MIN_KILLS=0`) and after: identical,
+  0 deaths, 135.5 kills and 140.4k gp banked a game hour, at most 143 of the loadout's 200 used, so the rule never
+  fired with a full pack.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

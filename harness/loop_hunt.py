@@ -180,6 +180,13 @@ PLANNED = ("info", "return")   # leaves with no threat behind them: the planned 
 ESSENCE_PER_KILL = 5.0        # the rate until the run has measured its own from two home readings (essence_rate)
 ESSENCE_LEAVE_KILLS = 5       # leave the dungeon below this many kills' worth (the walk out is fought and burns some)
 ESSENCE_MIN_KILLS = 10        # no trip in with less than this many kills' worth on top of the leave margin
+# Veterinary supplies (--pets): the pets' only heal, counted in the pack. Live hunt-20261208-175504-fd50 (Tidal Tomb 2) went
+# 140, 100, 49, 14 at its four recalls in (147 uses over 130 kills, the Mausoleum's shelf out of them) and hunted on
+# with none left at 18:55; Logan's runs since 2026-12-05 used 0.6-1.8 a kill.
+VET_PER_KILL = 1.5            # the rate until the run has VET_RATE_KILLS kills of its own (vet_rate)
+VET_RATE_KILLS = 20
+VET_LEAVE_KILLS = 5           # leave the dungeon below this many kills' worth (the walk out is fought and uses some)
+VET_MIN_KILLS = 10            # no trip in with less than this many kills' worth on top of the leave margin
 FINISH_CHECK_S = 2.0          # how often the run looks for a `ctl stop --after-trip` request (a meta read)
 STOP_POLL_S = 0.5             # how often watch_stop looks for a `ctl stop` (its own store connection)
 ROPE_COOLDOWN_S = 5.3         # knowledge #13325: 5 s from the use (unless PvP flagged), a margin
@@ -596,6 +603,7 @@ class HuntLoop:
         self.essence_drop = [0, 0]   # essence spent and kills between consecutive home readings, pooled (essence_rate)
         self.essence_reverted = False   # the server's revert line heard since that reading (aspects.REVERT_TEXT)
         self.essence_posted = False  # this visit's arcane-essence low_supplies juncture is posted
+        self.vet_posted = False      # this visit's veterinary-supplies low_supplies juncture is posted
         self.dead = set()            # serials the server reported dead (0xFF sub 0xDEAD)
         self.corpse_of = {}          # dead mobile serial -> its corpse serial (0xDEAD)
         self.lost_alive = {}         # serial -> (last-seen mob dict, monotonic time): engaged, then gone alive (0x1D)
@@ -2142,8 +2150,8 @@ class HuntLoop:
     # ------------------------------------------------------------ leaving / entering
     def leave_reason(self, st):
         """(why, severity) when the rules say leave now, else None: the survival rules (survival_reason), then the
-        Arcane Essence running out (essence_leave: planned, the loot taken home)."""
-        return self.survival_reason(st) or self.essence_leave()
+        Arcane Essence or the vet supplies running out (essence_leave, vet_leave: planned, the loot taken home)."""
+        return self.survival_reason(st) or self.essence_leave() or self.vet_leave(st)
 
     def survival_reason(self, st):
         """A hostile player
@@ -2212,6 +2220,35 @@ class HuntLoop:
             self.memory.juncture("hunt", "low_supplies", f"Leaving the hunt: {why}", "attention",
                                  {"item": "arcane essence", "have": have, "projected": round(proj, 1),
                                   "rate": round(rate, 2), "kills": kills, "reverted": self.essence_reverted})
+            log(f"low supplies: {why}")
+        return why, "return"
+
+    def vet_count(self, st) -> int:
+        """Veterinary supplies in the pack, every stack at any bag depth."""
+        return sum(it.get("amount") or 1
+                   for _, it in healing.in_pack(st["world"], self.me(st), tamer.VET_SUPPLIES_GRAPHIC))
+
+    def vet_rate(self) -> float:
+        """Vet supplies used a kill: the run's own (every use, the rests' included) from VET_RATE_KILLS kills on, else
+        VET_PER_KILL."""
+        k = self.totals["kills"]
+        return self.totals.get("vet", 0) / k if k >= VET_RATE_KILLS else VET_PER_KILL
+
+    def vet_leave(self, st):
+        """--pets: (why, "return") when the vet supplies in the pack are under VET_LEAVE_KILLS kills' worth at vet_rate;
+        one low_supplies juncture (item `veterinary supplies`) a visit. Live hunt-20261208-175504-fd50 hunted Tidal
+        Tomb 2 on with none left (18:55:00, "No veterinary supplies left")."""
+        if self.team is None:
+            return None
+        have, rate = self.vet_count(st), self.vet_rate()
+        floor = VET_LEAVE_KILLS * rate
+        if have >= floor:
+            return None
+        why = f"vet supplies {have} left, under {VET_LEAVE_KILLS} kills' worth ({floor:.0f} at {rate:.2f} a kill)"
+        if not self.vet_posted:
+            self.vet_posted = True
+            self.memory.juncture("hunt", "low_supplies", f"Leaving the hunt: {why}", "attention",
+                                 {"item": "veterinary supplies", "have": have, "rate": round(rate, 2)})
             log(f"low supplies: {why}")
         return why, "return"
 
@@ -4086,6 +4123,7 @@ class HuntLoop:
         self.repair_gear()
         self.check_aspect()
         self.check_instrument()
+        self.check_vet()
         self.check_charges()
         if self.team is not None:
             self.team.follow()
@@ -4123,6 +4161,24 @@ class HuntLoop:
                              {"item": "instrument"})
         raise Abort("no instrument in the pack: not going in (the bard skills and songs need one; "
                     "--no-discord --no-peace --no-provoke --no-songs to go without)")
+
+    def check_vet(self):
+        """--pets: no recall in under VET_MIN_KILLS + VET_LEAVE_KILLS kills' worth of vet supplies at vet_rate (a
+        low_supplies juncture, item `veterinary supplies`; the run ends at home). Live hunt-20261208-175504-fd50 went
+        in at 18:47:52 with 14 (the drop-off's Resupply: the shelf had none) and ran out 7 minutes later."""
+        if self.team is None:
+            return
+        have, rate = self.vet_count(self.state()), self.vet_rate()
+        trip = VET_MIN_KILLS + VET_LEAVE_KILLS
+        need = trip * rate
+        log(f"vet supplies: {have} (a trip needs {need:.0f}: {trip} kills x {rate:.2f})")
+        if have >= need:
+            return
+        why = f"vet supplies {have}, under the {need:.0f} a trip needs ({trip} kills x {rate:.2f})"
+        self.memory.juncture("hunt", "low_supplies", f"{why}: not going in", "attention",
+                             {"item": "veterinary supplies", "have": have, "need": round(need, 1),
+                              "rate": round(rate, 2)})
+        raise Abort(f"{why}: not going in")
 
     def check_aspect(self):
         """--armor-aspect: no recall in without the armor aspect on (user 2026-10-25: "make the runner check aspect
@@ -5917,6 +5973,7 @@ class HuntLoop:
         self.count("visits")
         self.low_posted = False
         self.essence_posted = False
+        self.vet_posted = False
         self.gather = None
         self.no_reagents.clear()
         self.attack_scan = len(self.link.events)     # "... is attacking you!" from before this visit is old news

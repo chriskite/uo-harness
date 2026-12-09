@@ -4466,6 +4466,15 @@ the gate (docs/NOTES.md "Tidal Tomb level 2: the Oxygen gump read as the gate's 
 - *Rejected*: ignoring the Oxygen gump by its id alone: any other gump the server pushes (a buff, a quest) would do the
   same.
 
+## No trip in short of vet supplies, and a leave before they run out (live 2026-12-08 18:47-18:55)
+
+On Tidal Tomb level 2 the shelf had no vet supplies to resupply, the run went in with 14, ran out 7 minutes later and
+hunted on with the pets unhealed (docs/NOTES.md "Tidal Tomb level 2: hunting on with no vet supplies").
+- *Decided*: the Arcane Essence rule's shape for the vet supplies, counted in the pack (no projection needed): no
+  recall in under 15 kills' worth at the run's own rate (1.5 a kill until 20 kills), a planned leave under 5.
+- *Rejected*: a lower `--pet-heal-at` to stretch them. Topping up at 90-95 % in a fight is the design (one channel
+  heals every pet in reach) and wasn't the cause; an empty shelf was.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

@@ -343,6 +343,16 @@ tome "New Player Locations", 0x57C3DEB6; its default rune is Cambria, by the ban
   `arcane essence`: have, projected, rate, kills, reverted). The next home check then refuses. The simulator models
   the drain when a scenario's `player.essence` is `{charges, per_kill}` (the revert line at 0; test_sim
   `test_essence_sim`).
+  **Vet supplies for a trip** (`--pets`, since 2026-12-08, after hunt-20261208-175504-fd50 went into Tidal Tomb 2 with
+  14 and hunted on with none): counted in the pack (`vet_count`, every stack); the run's rate is its own uses over its
+  kills from `VET_RATE_KILLS` 20 kills on, the rests' uses included (`vet_rate`), `VET_PER_KILL` 1.5 until then (live
+  0.6-1.8 a kill, 2026-12-05..08). At home (`check_vet`, after the instrument check) it refuses under (`VET_MIN_KILLS`
+  10 + `VET_LEAVE_KILLS` 5) kills' worth: "vet supplies 14, under the 22 a trip needs (15 kills x 1.50): not going in",
+  a `low_supplies` juncture with item `veterinary supplies` (have, need, rate); else "vet supplies: N (a trip needs
+  M: 15 kills x R)". In the dungeon (`vet_leave`, after `essence_leave` in `leave_reason`, severity `return`) under
+  `VET_LEAVE_KILLS` kills' worth it leaves with the loot: "LEAVING by the moongate: vet supplies 7 left, under 5
+  kills' worth (8 at 1.50 a kill)", one `low_supplies` juncture a visit. The next home check then refuses unless the
+  drop-off's Resupply refilled them. test_sim `test_vet_supplies`.
   **The repair bench** (`--repair`, on by default since 2026-10-27; `HuntLoop.repair_gear`, user: "double click the
   repair bench before each trip into a dungeon to repair our equipment (instrument and armor)"): first of the checks
   before each recall in, at home with a homes.json `repair_bench` (Logan Wolf's 0x5B3BF0CF, 1 tile off the landing;
