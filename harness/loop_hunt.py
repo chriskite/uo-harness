@@ -4036,6 +4036,7 @@ class HuntLoop:
             f"{s['name'].split(' [')[0]}: {' / '.join(s['lines']) or '-'}" for s in out["steps"]) + ")"
             + (f"; into the chest: {', '.join(f'{c['amount']} {c['name']}' for c in out['chest'])}"
                if out["chest"] else ""))
+        self.totals["banked"] += max(0, before["gold"] - after["gold"])   # into the deposit safe (jobs.banked_gold)
         self.memory.job_event("hunt", "dropoff", {"ok": out["ok"], "error": out.get("error"), "carried": before,
                                                   "left": after, "chest": out["chest"],
                                                   "elapsed_s": round(time.monotonic() - t0, 1)},
