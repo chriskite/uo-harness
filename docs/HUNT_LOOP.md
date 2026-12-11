@@ -986,6 +986,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      teleporter dash (a simulator arm that gathered for our own hits too had 6 of 24 deaths within 3 min of such a
      gather at 5-10 hits; docs/SIM.md "Tidal Tomb: the leave without the pets"). test_sim
      `test_leave_pet_out_of_view`.
+   - **Not into the pets' fight, and not past our own hits** (since 2026-12-11; live 00:28:43 Logan died on the
+     stop's walk from his stand-off to Bussin on a combustive zoa; docs/NOTES.md "Tidal Tomb level 2: dead on the
+     stop's walk back to the pets"). The pets apart all in view and one fighting (`pets_busy`): no walk back. The leave
+     is held from where he stands with the care only ("time is up: Bussin is fighting, Bussin at 12; waiting out of
+     their fight, then back to them"), then the walk once the fight ends, all within `GATHER_S`. The walk back stopped
+     by its own stop (`gather_stop`: a hostile player, a monster on us, our hits under `--heal-at`): that tick runs the
+     whole `combat_step` (heal, fight) with the leave held, instead of ending the tick on the stopped walk. test_sim
+     `test_leave_pets_fight_in_view`, `test_leave_pet_hurt_held`.
    - **The walk back to the pets has a route bound** (`Team.rejoin`, since 2026-10-31): a route longer than twice
      the distance + `REJOIN_DETOUR_STEPS` 10 isn't walked; "Bussin: no walk round to it; 'All Follow Me' instead"
      (they come to us; `rejoin_why` tells `gather_pets`). test_sim `test_rejoin_detour`.

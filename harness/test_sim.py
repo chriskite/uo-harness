@@ -2245,6 +2245,78 @@ def test_leave_pet_out_of_view():
           f"{[ln for ln in out.splitlines() if 'pets' in ln or 'LEAVING' in ln][:6]}")
 
 
+def test_leave_pet_hurt_held():
+    print("== a planned leave's walk back to a pet stopped by our own hits: the tick heals first, then walks; no "
+          "'back to' ticks without a heal ==")
+    # live 2026-12-11 00:28:55-58 (hunt-20261210-223923-2dbf, Tidal Tomb level 2): the stop's walk back to Bussin, Logan at
+    # 21-57 hits, "back to Bussin at (6916, 2026) (12 tiles)" 20 times in 3 s, the walk stopped at once (gather_stop:
+    # hurt) and the tick ended on it, no heal, no fight; dead. Before: 500 such ticks here, no heal, the clock stood still
+    import loop_hunt
+    from agent_link import Abort
+    w = world_with([], seed=7, start=(5207, 726))
+    loop, clock, store, patched = hurt_loop(w, 40)
+    far = w.pets()[1]
+    buf, hits = io.StringIO(), []
+    try:
+        with contextlib.redirect_stdout(buf):
+            w._teleport(far, (5261, 652, 0))
+            w._moved(far)
+            far.spec = {**far.spec, "step_s": 1e9}
+            clock.advance(1.0)
+            loop.team.seen_at[far.serial] = (5261, 652)      # last seen alive there
+            loop.args.timeout, loop.t0 = 60, loop_hunt.time.monotonic() - 61     # time is up: a planned leave
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 20 and w.player.alive and len(hits) < 200:
+                try:
+                    if loop.tick():
+                        break
+                except Abort:
+                    break
+                hits.append(w.player.hits)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    out = buf.getvalue()
+    backs = sum("back to AlaFlambe" in ln for ln in out.splitlines())
+    check("healed above --heal-at within 20 s, at most 5 'back to AlaFlambe' lines (before: 500 ticks at 40-45 hits)",
+          max(hits, default=0) >= 80 and backs <= 5 and "heal potion" in out,
+          f"hits {hits[:2]}..{hits[-2:]} over {len(hits)} ticks, {backs} 'back to' lines")
+
+
+def test_leave_pets_fight_in_view():
+    print("== a planned leave with the pets 12 off in view, fighting a combustive zoa: wait out of their fight, no walk "
+          "back into its scorch's reach ==")
+    # live 2026-12-11 00:28:43-58 (hunt-20261210-223923-2dbf, Tidal Tomb level 2): the stop's "done: Bussin at 12; back to
+    # the pets before leaving" walked Logan from his stand-off to 4 off Bussin on a combustive zoa, its scorch, a frenzyfin,
+    # dead. Before: here the walk to 4 off the pets and the stand-off back out
+    import loop_hunt
+    from agent_link import Abort, cheb
+    pets_at = (6887, 2068)                                  # 2 from the zoa: fighting it (PET_BUSY_R)
+    w, z, rolled, (loop, clock, store, patched) = _zoa_case((6899, 2066), loop_hits=100, extra=("--no-peace",))
+    for p in w.pets():
+        w._place(p, (pets_at[0], pets_at[1], ZOA_L2[2]), d=0)
+        w._warm(p, True)
+    buf, near = io.StringIO(), 99
+    try:
+        with contextlib.redirect_stdout(buf):
+            loop.args.timeout, loop.t0 = 60, loop_hunt.time.monotonic() - 61     # time is up: a planned leave
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 40 and w.player.alive:
+                try:
+                    if loop.tick():
+                        break
+                except Abort:
+                    break
+                near = min(near, cheb(w.player.pos, pets_at))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    out = buf.getvalue()
+    check("'waiting out of their fight', never nearer the pets than 8, no scorch on Logan (before: walked to 4 off)",
+          "waiting out of their fight" in out and near >= 8 and not any(v is w.player for _, v, _ in rolled),
+          f"nearest {near} {[ln for ln in out.splitlines() if 'back to' in ln or 'waiting out' in ln][:3]}")
+
+
 
 def test_levels():
     print("== run.py --level: each scenario's levels arrive where their last teleporter lands; a level's ways in and out "
@@ -10607,7 +10679,8 @@ def main():
               test_standoff, test_fire, test_pet_res, test_unfollow_after_res, test_retreat_sight, test_spacing, test_no_spacing_after_fight,
               test_vet_tile_off_tank, test_calm_heal,
               test_stairs, test_boss_room_door, test_out_of_boss_room, test_backspawn,
-              test_area_first, test_leave_called_off, test_leave_from_far, test_leave_pet_out_of_view, test_gate_dash,
+              test_area_first, test_leave_called_off, test_leave_from_far, test_leave_pet_out_of_view, test_leave_pet_hurt_held,
+              test_leave_pets_fight_in_view, test_gate_dash,
               test_gate_after_vet, test_gate_one_follow,
               test_bard_sight, test_bard_peek, test_bard_peek_corner, test_bard_kill_tile_spot, test_bard_skip_logged,
               test_bard_other_on_pets, test_bard_provoke, test_rope_sight, test_red_flight,

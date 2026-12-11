@@ -5281,10 +5281,17 @@ class HuntLoop:
     def gather_pets(self, st, reason) -> str | None:
         """Before a leave that isn't to survive (gathers): a live pet apart (pets_apart) -> back toward it (Team.rejoin,
         route-bounded; "walked"); back with them and a pet fighting (pets_busy) -> "fight": the tick holds the leave with
-        the care only (care_step: vet supplies, heal, stand-off), no target taken up, no patrol. Pets near from the start
-        (no gather begun): the leave as before. Up to GATHER_S from the first such leave (at time up, not past --timeout +
-        60 s). Out of time, no way back to the pet within the bound (Team.rejoin_why) or nowhere to look for it: the leave
-        goes without it, logged
+        the care only (care_step: vet supplies, heal, stand-off), no target taken up, no patrol. The pets apart all in view
+        and fighting -> "fight" too, from where we stand: the walk back would go into their fight, which the fight's own
+        rules kept us out of (the stand-off from an area hit on its target, 12 off). Live 2026-12-11 00:28:43
+        (hunt-20261210-223923-2dbf, Tidal Tomb level 2): the stop's "done: Bussin at 12; back to the pets before leaving"
+        walked Logan from his stand-off to 4 off Bussin on a combustive zoa; its scorch, then a frenzyfin, dead in 15 s.
+        The walk back's own stop (gather_stop: a hostile player, a monster on us, hurt) -> "held": the tick's whole fight
+        and care this time, the leave held; before, the stopped walk counted as "walked" and the tick ended there, so 3 s
+        of "back to Bussin" ticks at 21-57 hits went by with no heal and no fight (the same run, 00:28:55-58).
+        Pets near from the start (no gather begun): the leave as before. Up to GATHER_S from the first such leave (at time
+        up, not past --timeout + 60 s). Out of time, no way back to the pet within the bound (Team.rejoin_why) or nowhere
+        to look for it: the leave goes without it, logged
         ("leaving without the pets (Bussin out of view): ...") with a `pet_left_behind` juncture (attention); None: leave
         now. Live 2026-10-31 19:14:58 (hunt-20261031-184304-5745): the V* leave walked off 31 tiles from the pets fighting
         out of view, "the pets aren't within 3 tiles after 20 s; going on"; they died there, then Logan (docs/NOTES.md
@@ -5310,6 +5317,15 @@ class HuntLoop:
         elif (self.finished() or self.timed_out()) and self.timed_out(60.0):
             cause = "a minute past the run's time"
         if cause is None and not apart:
+            return "fight"
+        if cause is None and (stop := self.gather_stop(st)):
+            self.doing("hold", f"Back for the pets before leaving: {stop} first")
+            return "held"
+        if cause is None and (busy := self.pets_busy(st)) \
+                and not ({s for s, _ in apart} - {p["serial"] for p in self.team.pets(st)}):
+            if not g.get("waited"):
+                g["waited"] = True
+                log(f"{why}: {busy}, {', '.join(t for _, t in apart)}; waiting out of their fight, then back to them")
             return "fight"
         if cause is None:
             self.doing("leave", "Going back for the pets before leaving")
@@ -6300,7 +6316,10 @@ class HuntLoop:
         if reason is None and self.gather is not None and not self.pets_apart(st) and not self.pets_busy(st):
             self.gather = None                  # together again with no leave due: a later leave starts its own
         if reason is not None and (how := self.gather_pets(st, reason)) is not None:
-            if how == "fight" and not self.care_step(st):
+            if how == "held":                   # the walk back stopped for a monster on us or our hits: those first
+                if not self.combat_step(st, attackers, True):
+                    time.sleep(POLL_S)
+            elif how == "fight" and not self.care_step(st):
                 self.doing("hold", "Waiting for the pets' fight to end before leaving")
                 time.sleep(POLL_S)
             return False

@@ -11252,6 +11252,31 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   still hunting it. Options: end the run at home after a player attacks (not just a sighting), a longer wait after
   an attack than after a sighting, or another level/dungeon for the rest of the shift.
 
+## Tidal Tomb level 2: dead on the stop's walk back to the pets (live 2026-12-11 00:28:43-58, hunt-20261210-223923-2dbf)
+
+- **What happened:** visit 6 of a clean run (5 visits, ~33k gp each). The gate's break was due, so the Seer sent `stop
+  --after-trip` at ~00:28:30. Logan stood 12 off the pets, kept out by the stand-off from a combustive zoa on them
+  ("area hit on its target: ... keeping 4+ off the pets within 12 of it"; "crawl: not patrolling yet: Bussin is
+  fighting"). 00:28:43 "stop requested: winding down" -> "done: Bussin at 12; back to the pets before leaving" -> "back
+  to Bussin at (6916, 2026) (12 tiles)", walked to (6912, 2023), 4 off Bussin. 00:28:49 "stand-off: no clear tile out
+  of the idle monsters' eyes", 00:28:50 "scorch wind-up on (6916, 2026)", 00:28:51 "back to AlaFlambe ... 29 steps",
+  00:28:52 "heal potion: 57 -> 74", 00:28:55 "area peace (a frenzyfin on us at 32/100 hits): none pacified", then 20
+  "back to Bussin at (6916, 2026) (12 tiles)" lines in 3 s with nothing between them but one vet supplies at 21/100.
+  Dead 00:28:58 at (6904, 2015). Ghost run home fine; the supply bag (with the hurdy gurdy and the crook) stayed on the
+  corpse.
+- **Cause 1, the walk into the fight:** `gather_pets` sent Logan back to any pet beyond 8 tiles, even one in view
+  that was fighting, where the fight's own rules had just kept him out.
+- **Cause 2, ticks with no heal and no fight:** `Team.rejoin`'s walk stops at once for `gather_stop` (hurt, under
+  attack), but rejoin still returned True, so `gather_pets` said "walked" and the tick ended before `combat_step`. In
+  the simulator, 500 ticks at 40-45 hits with no heal and the clock standing still (test_sim
+  `test_leave_pet_hurt_held`, before).
+- **Fix:** a pet apart that is in view and fighting: "<why>: Bussin is fighting, Bussin at 12; waiting out of their
+  fight, then back to them", and the leave is held with the care only, as for pets beside us (`care_step`). The walk
+  back's own stop: the tick's whole fight and care first ("held"), then the walk. docs/HUNT_LOOP.md "Pets" 6.
+  test_sim `test_leave_pets_fight_in_view` (before: walked to 4 off) and `test_leave_pet_hurt_held`. The level 2
+  batch (24 runs, seeds 1-24) never takes this path, before or after (0 "back to the pets before leaving"): the same
+  kills and gold both ways, no measure of the fix there.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
