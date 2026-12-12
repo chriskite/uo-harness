@@ -5765,11 +5765,13 @@ class HuntLoop:
         (the run's overall timeout guard doesn't count a fought leg's time: fought_end, fought_s). `kind`: the viz
         intent's (else "enter" or "leave" by the label); `bail(st)`: a reason to stop short (False back), checked each
         round. True when there. A shy monster backed off from tamer.BACK_OFF_REPEAT times in the leg with no kill between
-        gets the pass by it (Team.pass_by), else is gone on past, the pets on guard (Team.back_off: the leg must arrive).
+        gets the pass by it (Team.pass_by), else is gone on past, the pets on guard (Team.back_off: the leg must arrive);
+        an awake one covered from tamer.COVER_LEG_REPEAT times is gone on past the same way (Team.cover_leg_over).
         At the end 'All Follow Me', waiting for the pets when `follow_wait(st)` (default: no leave rule fires)."""
         log(f"{label}: fought through")
         if self.team is not None:
             self.team.leg, self.team.backed, self.team.faced, self.team.passing = label, {}, {}, None
+            self.team.covered = {}
             self.team.guard_t = -1e9
             self.team.guard()
         end = self.fought_end = time.monotonic() + WALK_FOUGHT_S
@@ -5809,6 +5811,7 @@ class HuntLoop:
             self.disengage("ended")
             if self.team is not None:
                 self.team.leg, self.team.backed, self.team.faced, self.team.passing = None, {}, {}, None
+                self.team.covered = {}
                 # no wait for the pets when a leave rule fires (a bail for it: its own 'All Follow Me' and pace)
                 st = self.link.state()
                 self.team.follow(wait=follow_wait(st) if follow_wait is not None else self.leave_reason(st) is None)

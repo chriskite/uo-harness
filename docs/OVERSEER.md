@@ -765,7 +765,10 @@ Paste this (or point the session at this section) to start an overseer.
 >    6884,1929"; a few seconds on level 1, or up to ~30 s by level 3's arrival: not Logan on another level). A refill
 >    farther than a leg walks in time still gets one from 300 s under. A leave under water short of air ends its fought walk
 >    (since 2026-11-10): "to the moongate: short of oxygen (N s under water, M steps to go); stopping short", then the
->    plain walk out, no corpse looted: expected. A planned leave instead of a leg (since 2026-12-08; since 2026-12-12
+>    plain walk out, no corpse looted: expected. "oxygen: to ...: out of the awake soulcatcher's shot 3 times with no
+>    kill; going on past it with the pets on guard" (since 2026-12-12) is expected too: before it the leg's stop and the
+>    cover took turns (more than ~3 rounds of "holding here: an awake ..." and "cover: ..." in a leg is an issue). A
+>    planned leave instead of a leg (since 2026-12-08; since 2026-12-12
 >    only when the pack would be full or V\* reached before the leg ends) is expected too: "LEAVING by the moongate at
 >    (x, y): taking the loot home for air: ... before the leg would end; ...". Such a leave with the visit's leave more
 >    than ~3 min off is an issue for the parent. Deprivation lines ("You suffer minor oxygen deprivation.") with the run

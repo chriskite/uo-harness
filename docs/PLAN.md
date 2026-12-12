@@ -4329,6 +4329,18 @@ level 2", then "It's much more about it being a waste of time, lowering our gold
   (user 2026-10-17); 10 s keeps the first step back behind the pets. Cutting `crawl.SHOT_WAIT_S` (60 s) too: 439 live
   shot waits came to 39 min, 5 of them reached 60 s; little to gain for walking through an awake shooter's shot.
 
+## A fought leg goes on past an awake shooter after 3 covers (live 2026-12-12 15:06:58)
+
+On Tidal Tomb level 2 the oxygen leg's walk stopped in an awake soulcatcher's shot and the cover walked back out, 12
+times in 56 s at 470+ s under water (docs/NOTES.md "Tidal Tomb level 2: an oxygen leg's stop and the cover took turns
+by an awake soulcatcher").
+- *Decided*: in a fought leg (the leg must arrive) the back-off's rule for an idle shy monster now also covers an awake
+  one: 3 covers from it with no kill between (`tamer.COVER_LEG_REPEAT`), then on past it with the pets on guard. On the
+  hunt level the crawl already goes on past after `crawl.SHOT_WAIT_S`.
+- *Rejected*: letting the cover pick a tile on the leg's route (it had none out of the shot within the pets' reach that
+  way); dropping the walk's stop for awake shooters in legs (the first steps out of a fresh shot are worth it, as the
+  first back-offs are).
+
 ## Mount Petram in the simulator; a petram-shift skill (user 2026-11-26)
 
 User: "build the Mount Petram dungeon into the simulator and create an omp skill for running it". There were no

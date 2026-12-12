@@ -3035,6 +3035,29 @@ groupers); the gold runs take the gate home instead of most legs. Kills an hour 
 kills on the walk in) while XP rises (the kills are level 2's). With the gate home for air the deaths are back at 3 but
 the XP falls below the gold runs', which bank gold too.
 
+### Tidal Tomb: the oxygen leg's cover shuttle (2026-12-12)
+
+Live 15:06:58-15:07:54 (docs/NOTES.md "Tidal Tomb level 2: an oxygen leg's stop and the cover took turns by an awake
+soulcatcher") the leg's stop in an awake soulcatcher's shot and the cover out of it took turns 12 times. The leg's own
+replay didn't loop: the simulator's pets trail Logan, so a few steps north the cover's tile was beyond their reach and
+the cover stayed ("no tile out of its shot within 4 of the pets"). Live the pets stood south fighting. test_sim
+`test_cover_leg_shuttle` holds them there ("stay"), the soulcatcher held on the stairs, passed over, on Logan: before,
+a stop and a cover each of 6 rounds; now 3, then "going on past it", neither again; outside a leg 6 of 6 as before.
+
+Level 2 XP farming, `--runs 48 --minutes 120 --seed 17 --others --fresh --prior` the main store `--set
+"sim.world.PACK_WEIGHT=(100,450)" --set "sim.world.RESUPPLY={'vet':400,'heal_potion':90}" -- --xp-farm`; before is
+`--set tamer.COVER_LEG_REPEAT=1000000`. The rule fired in 12 of 48 runs:
+
+| | runs with a death | runs with a pet death | kills an hour | damage on Logan an hour | runs deprived | covers (all runs) |
+|---|---|---|---|---|---|---|
+| before | 6 | 2 | 137.7 | 600 | 25 | 1260 |
+| after | 6 | 2 | 138.0 | 621 | 27 | 747 |
+
+The same six seeds died in both. Seed 22 ended early before ("left the hunt (hits 11/100 below 50%); not going back
+in: AlaFlambe is not with us") and ran its two hours after. Without `--fresh` (memory carried run to run)
+3 -> 7 runs with a death, none of the four new ones in a run where the rule fired: the first change of a career moves
+every run after it.
+
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 
 Live 22:33:39 Logan died on level 2 fleeing two reds; most of the 338 damage was level 2's monsters, 13 s of it on a

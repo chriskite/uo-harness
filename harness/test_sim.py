@@ -9570,6 +9570,61 @@ def test_oxygen_leg_past_shooter():
           f"| " + " | ".join(buf.getvalue().splitlines()[-6:])[-600:])
 
 
+COVERED_L2 = (6950, 2038)     # live 2026-12-12 15:07:44 (hunt-20261212-145744-25cc): Logan's cover tile from the awake...
+COVERED_SOUL = (6943, 2024, -110)  # ...soulcatcher 0x00031135 on the stairs, on the oxygen leg's route to (6943, 2004)...
+COVERED_IN = (6947, 2035)     # ...and the tile in its shot the walk stopped on before the cover's walk back
+
+
+def test_cover_leg_shuttle():
+    print("== a fought leg (the oxygen leg to level 2's stairs up, live 15:06:58-15:07:54): the walk's stop in an awake "
+          "soulcatcher's shot and the cover out of it took turns, 12 rounds in 56 s; now COVER_LEG_REPEAT covers, then on "
+          "past it with the pets on guard; outside a leg the cover every round as before ==")
+    import copy
+    from sim import world as simworld
+    lost = simworld.LOST_S
+    simworld.LOST_S = 1e9
+    rounds = {}
+    try:
+        for leg in ("oxygen: to the teleporter up at 6943,2004", None):
+            w = tidal_world(COVERED_L2, [{"key": "soulcatcher", "at": list(COVERED_SOUL)}], z=-126,
+                            team="phoenix_incubus")
+            sc = next(o for o in w.mobs.values() if o.key == "soulcatcher")
+            sc.spec = copy.deepcopy(sc.spec)
+            sc.spec.setdefault("specials", []).append({"kind": "hold"})     # it shoots from the stairs, as live
+            # the pets held south of it (live by their fight with a grouper and a crab), Logan its target, passed over
+            # (live "passing over a soulcatcher 0x00031135: an ancient mummy has it at 65%, its loot is theirs")
+            loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6950, 2039), (6951, 2038)))
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as buf:
+                    for p in w.pets():
+                        p.mode = "stay"
+                    sc.target, sc.seen_target_t = w.player.serial, w.t
+                    w._warm(sc, True)
+                    loop.skip[sc.serial] = clock.monotonic() + 1e9
+                    team = loop.team
+                    team.leg = leg
+                    seen = []
+                    for _ in range(6):
+                        team.pull_check(loop.state())                    # out of its shot: the stop's memory clear
+                        w._teleport(w.player, (*COVERED_IN, -126))
+                        clock.advance(tamer.COVER_S + 0.1)
+                        why = team.pull_check(loop.state())
+                        covered = team.cover(loop.state())
+                        seen.append((bool(why and "awake soulcatcher" in why), covered))
+                        w.player.hits = w.player.hits_max
+            finally:
+                store.close()
+                simclock.uninstall(patched)
+            rounds[leg is not None] = (seen, buf.getvalue().count("going on past it with the pets on guard"))
+    finally:
+        simworld.LOST_S = lost
+    n = tamer.COVER_LEG_REPEAT
+    check("in the leg: stopped and covered COVER_LEG_REPEAT times, then 'going on past it' once and neither again; "
+          "outside a leg: stopped and covered every round (before: the leg too)",
+          rounds[True] == ([(True, True)] * n + [(True, False)] + [(False, False)] * (5 - n), 1)
+          and rounds[False] == ([(True, True)] * 6, 0), str(rounds))
+
+
 NOOK_L2 = (6942, 2007)        # live 2026-11-22 20:11:23 (hunt-20261122-190724-5bf4): Logan in level 2's arrival nook...
 NOOK_SOUL = (6944, 2022, -110)  # ...the soulcatcher 0x0023AA24 on the stairs south of it, awake from 20:07:41, 14 off
 
@@ -10775,7 +10830,7 @@ def main():
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
               test_consort_lurk, test_approach_short_of_consort, test_consort_spot_open_after_death,
               test_walk_in_fought, test_oxygen_hop, test_oxygen_stairs, test_oxygen_far, test_oxygen_return,
-              test_oxygen_leg_past_shooter,
+              test_oxygen_leg_past_shooter, test_cover_leg_shuttle,
               test_shot_wait_nook, test_loot_held_left, test_back_off_hold_nook,
               test_step_in,
               test_step_in_fallback, test_front_gate_crab, test_duck, test_oxygen_dolphin,

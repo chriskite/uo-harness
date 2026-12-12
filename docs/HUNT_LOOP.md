@@ -1160,6 +1160,12 @@ on past it with the pets on guard" (live 2026-11-25 00:07-00:17 an idle soulcatc
 arrival nook held the crawl 10 min, ~490 back-offs; 2026-12-11 23:42:39-23:43:30 the same stairs, another player's
 party fighting by the arrival, 20 back-offs; test_sim `test_back_off_hold_nook`; docs/SIM.md "Tidal Tomb: the nook's
 idle soulcatcher"). The user cut it to 10 s for the time it wasted (docs/PLAN.md "The back-off hold cut to 10 s").
+An **awake** shooter in such a leg: the walk stops on a step into its shot ("holding here: an awake soulcatcher would
+see us") and the cover walks back out of it; after 3 covers from it (`tamer.COVER_LEG_REPEAT`) with no kill between,
+on past it with the pets on guard ("oxygen: to the teleporter up at 6943,2004: out of the awake soulcatcher's shot 3
+times with no kill; going on past it with the pets on guard"; `Team.cover_leg_over`, `faced`). Live 2026-12-12
+15:06:58-15:07:54 the two took turns 12 times in 56 s at 470+ s under water (docs/NOTES.md "Tidal Tomb level 2: an
+oxygen leg's stop and the cover took turns by an awake soulcatcher").
 Simulator
 (docs/SIM.md "The shy monsters' wake, and the step-in"; three 144-run blocks of level 2): a mariner's or
 soulcatcher's wake on Logan within 2.5 tiles 152 -> 118, damage on Logan -3 %, his deprivation -10 %, pet deaths 796

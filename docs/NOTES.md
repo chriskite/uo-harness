@@ -11276,6 +11276,26 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   astral zoa's shot (it counts the shooter but still picks it), and cover then leaves it; the two rules undo each other
   the way the back-off and the oxygen leg did on 2026-10-29. Neither checks the other's tile before stepping.
 
+## Tidal Tomb level 2: an oxygen leg's stop and the cover took turns by an awake soulcatcher (live 2026-12-12 15:06:58-15:07:54, hunt-20261212-145744-25cc)
+
+- **What:** XP-farm run, the oxygen leg to the stairs up (6943, 2004) begun at 15:06:41 from 101 steps. An awake
+  soulcatcher 0x00031135 on the stairs at (6943, 2024), another player's (an ancient mummy and a skeletal fiend had it
+  and the grouper and crab beside it: "passing over ... its loot is theirs"), the pets held south of it by their own
+  fight. Every round the leg's walk north stopped on its second or third step in the soulcatcher's shot ("holding here:
+  an awake soulcatcher would see us", from (6948, 2037), (6947, 2036), (6946, 2035)) and the cover walked back to
+  (6949, 2038)/(6950, 2038) ("cover: the soulcatcher shoots us here; to (6950, 2038), 3 steps, out of its shot"),
+  which the pets' reach (`COVER_NEAR_PETS`) kept offering: 12 rounds in 56 s, at 470+ s under water. It broke when a
+  reposition took Logan west to (6941, 2031); refilled 15:08:14, no damage. The same shape as the back-off loop of
+  2026-10-29 ("Tidal Tomb: the oxygen leg's back-off loop"), for an awake shooter instead of an idle one.
+- **Fix:** in a fought leg the cover counts its walks out of each shooter's shot; after `tamer.COVER_LEG_REPEAT` (3)
+  with no kill between, on past it with the pets on guard (`Team.cover_leg_over`, `faced`: the cover and the walk's stop
+  leave it out until a kill or the leg's end): "oxygen: to the teleporter up at 6943,2004: out of the awake
+  soulcatcher's shot 3 times with no kill; going on past it with the pets on guard". test_sim `test_cover_leg_shuttle`;
+  docs/SIM.md "Tidal Tomb: the oxygen leg's cover shuttle".
+- **Not this:** 15:47:33-47 the same run stepped (6847, 2014) <-> (6847, 2015) by an astral zoa three times: the bard's
+  step into sight for a song, then the reposition out of its cast reach; each step cast a song (Discordance failed,
+  Discordance, Peacemaking). The bard peek as designed.
+
 ## Tidal Tomb level 2: home for air with half a pack (live 2026-12-11/12, four runs)
 
 - **What:** in hunt-20261211-172120-2758, -192141-811a, -214414-7f44 and hunt-20261212-000652-0bc1, 15 of 21

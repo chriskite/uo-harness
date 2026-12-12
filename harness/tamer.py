@@ -486,6 +486,11 @@ BACK_OFF_REPEAT = 3           # ...and in a fought leg (HuntLoop.walk_in_fought:
 #                              with no kill between, the pass by it (Team.pass_by), else on past it, the pets on guard
 #                              (live 2026-10-29 18:13:23-18:14:28, hunt-20261029-180419-d505: the oxygen leg's route into
 #                              a soulcatcher's sight, back off, the route, ... 18 times, its 'All Patrol' refused)
+COVER_LEG_REPEAT = 3          # ...and in a fought leg, covers from an awake one's shot this many times with no kill between,
+#                              then on past it, the pets on guard (faced; cover and pull_check skip it): live 2026-12-12
+#                              15:06:58-15:07:54 (hunt-20261212-145744-25cc) the oxygen leg's walk to the stairs up stopped
+#                              in an awake soulcatcher's shot ("holding here: an awake soulcatcher would see us"), the
+#                              cover stepped back out of it, the walk in again: 12 rounds in 56 s at 470+ s under water
 BACK_OFF_HOLD_S = 10.0        # ...and on the hunt level, backing off from one for this long with no kill between: on past it
 #                              the same way (live 2026-11-24 23:26-23:28 and 2026-11-25 00:07-00:21, hunt-20261124-230250-198d:
 #                              an idle soulcatcher on the stairs south of level 2's arrival nook saw its only way out
@@ -937,8 +942,10 @@ class Team:
         self.leg = None                   # a fought leg's label while one runs (HuntLoop.walk_in_fought), else None
         self.backed = {}                  # serial -> (back_offs from it with no kill between, the run's kills then, the
                                           # first of them, the last: back_off's hunt-level BACK_OFF_HOLD_S)
-        self.faced = {}                   # serial -> the run's kills when the leg went on past it (back_off; shy_first
-                                          # skips it until the next kill or the leg's end)
+        self.faced = {}                   # serial -> the run's kills when the leg went on past it (back_off, cover;
+                                          # shy_first, cover and pull_check skip it until the next kill or the leg's end)
+        self.covered = {}                 # serial -> (covers from its shot in the fought leg with no kill between, the
+                                          # run's kills then): cover's COVER_LEG_REPEAT
         self.waited = {}                  # serial -> the run's kills when the crawl gave up waiting out its shot
                                           # (crawl.Crawl.shot_wait_over): shy_threats leaves it out until the next kill
                                           # or until it is on us or a pet
@@ -1852,7 +1859,8 @@ class Team:
         if now - self.cover_t < COVER_S:
             return False
         v = self.view(st)
-        shy = self.shy_threats(st, v)
+        kills = self.kills()
+        shy = [m for m in self.shy_threats(st, v) if self.faced.get(m["serial"]) != kills]
         if v.walk is None or not shy or not self.shot_at(v, shy, v.pos):
             return False
         self.cover_t = now
@@ -1896,6 +1904,8 @@ class Team:
                     f"by them")
             return False
         self.cover_stayed = None
+        if self.leg is not None and self.cover_leg_over(v, shy, kills):
+            return False
         label = "cover"
         h.doing("reposition", f"Out of the {kinds}'s shot to {best[0]},{best[1]}", best[:2])
         self.count("covers")
@@ -1996,6 +2006,25 @@ class Team:
             self._view = aggro.View(self.h, st)
         return self._view
 
+    def cover_leg_over(self, v, shy: list, kills: int) -> bool:
+        """In a fought leg (it must arrive): count a cover from each of `shy` shooting us here; once every one of them
+        has had COVER_LEG_REPEAT with no kill between, on past them with the pets on guard (faced: cover and pull_check
+        leave them out until the next kill or the leg's end), else the walk's stop in their shot and the cover out of it
+        take turns. True when faced."""
+        here = [m for m in shy if v.sees(m, v.pos, CASTER_R if m["caster"] else RANGED_R)]
+        for m in here:
+            n, k = self.covered.get(m["serial"], (0, kills))
+            self.covered[m["serial"]] = ((n if k == kills else 0) + 1, kills)
+        if not here or any(self.covered[m["serial"]][0] <= COVER_LEG_REPEAT for m in here):
+            return False
+        for m in here:
+            self.faced[m["serial"]] = kills
+        self.count("faced")
+        kinds = ", ".join(sorted({m["kind"] for m in here}))
+        log(f"{self.leg}: out of the awake {kinds}'s shot {COVER_LEG_REPEAT} times with no kill; going on past it with "
+            f"the pets on guard")
+        return True
+
     def pull_check(self, st) -> str | None:
         """Why an advance (a patrol walk, an approach) should stop here: aggro.View.overpull, a --never-aggro
         monster or an idle corpse purger or blightmare (aggro.shy) that would see us before a pet (back_off steps out),
@@ -2012,7 +2041,9 @@ class Team:
         shy = self.shy_first(v, v.pos)
         if not why and shy:
             why = f"a {shy[0]['kind']} would see us"
-        awake = [m for m in self.shy_threats(st, v) if self.shot_at(v, [m], v.pos)]
+        kills = self.kills()
+        awake = [m for m in self.shy_threats(st, v) if self.shot_at(v, [m], v.pos)
+                 and self.faced.get(m["serial"]) != kills]
         if not why and awake:
             why = f"an awake {awake[0]['kind']} would see us"
         w = sum(m["weight"] for m in v.wakes(v.pos))
