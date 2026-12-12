@@ -9611,7 +9611,7 @@ def test_back_off_hold_nook():
             c.setup(loop.state())
             c.unlocked = 99
             agent_link.Mover.walk_to = planned
-            end = clock.monotonic() + 180.0         # BACK_OFF_HOLD_S (120) and a minute for the fight
+            end = clock.monotonic() + tamer.BACK_OFF_HOLD_S + 60.0     # the hold and a minute for the fight
             while clock.monotonic() < end and sc.alive:
                 loop.tick()
     finally:

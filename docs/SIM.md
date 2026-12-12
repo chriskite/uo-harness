@@ -3250,6 +3250,20 @@ Live 00:07-00:17 an idle soulcatcher on the stairs south of level 2's arrival no
   | same | **on** | 1 | 0 | 163,902 | 154.1 |
 
   The cap changes nothing measurable: in the batches no hold reaches 120 s (the Mausoleum's runs are identical).
+- **The cap cut to 10 s** (2026-12-12, user: the wait wasted time; docs/PLAN.md "The back-off hold cut to 10 s").
+  `test_back_off_hold_nook` at caps 120 / 30 / 10 / 0 s, seeds 1-8 (the test's world, `seed=`): the soulcatcher dead,
+  Logan at 100 throughout, pets 87-100 %, the fight over 135-141 / 42-49 / 27-35 / 12-22 s from the start. Runs,
+  seeds 49-144 (`--set tamer.BACK_OFF_HOLD_S=10` against 120):
+
+  | batch | hold cap | runs with a death | banked / h (net) | kills / h |
+  |---|---|---|---|---|
+  | Mausoleum, `--runs 96 --seed 49` | 120 | 13 | 135,445 | 148.8 |
+  | same | **10** | 12 | 139,011 | 150.0 |
+  | Tidal Tomb level 2, `--level 2 --runs 96 --seed 49` | 120 | 1 | 146,363 | 155.9 |
+  | same | **10** | 1 | 144,078 | 155.0 |
+
+  Noise both ways: the simulator's monsters seldom hold the patrol 10 s. Live they did, 110 min of 57.5 h.
+
 
 ### The ghost run home (2026-11-29)
 

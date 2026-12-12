@@ -486,10 +486,14 @@ BACK_OFF_REPEAT = 3           # ...and in a fought leg (HuntLoop.walk_in_fought:
 #                              with no kill between, the pass by it (Team.pass_by), else on past it, the pets on guard
 #                              (live 2026-10-29 18:13:23-18:14:28, hunt-20261029-180419-d505: the oxygen leg's route into
 #                              a soulcatcher's sight, back off, the route, ... 18 times, its 'All Patrol' refused)
-BACK_OFF_HOLD_S = 120.0       # ...and on the hunt level, backing off from one for this long with no kill between: on past it
+BACK_OFF_HOLD_S = 10.0        # ...and on the hunt level, backing off from one for this long with no kill between: on past it
 #                              the same way (live 2026-11-24 23:26-23:28 and 2026-11-25 00:07-00:21, hunt-20261124-230250-198d:
 #                              an idle soulcatcher on the stairs south of level 2's arrival nook saw its only way out
-#                              before the pets; ~490 back-offs in 9+ min, no spot for 'All Patrol', no step-back tile)
+#                              before the pets; ~490 back-offs in 9+ min, no spot for 'All Patrol', no step-back tile).
+#                              120 s until 2026-12-12 (user: "much more about it being a waste of time, lowering our gold per
+#                              hour"): 47 live Tidal Tomb runs spent 110 min of 57.5 h in back-offs past their first 10 s;
+#                              the nook test the same at 10 s (the soulcatcher dead, Logan untouched), 96-run batches even
+#                              (docs/PLAN.md "The back-off hold cut to 10 s")
 # The step-in (user 2026-10-29: "'All Guard', walk up, then walk away from the mob slightly so the pets end up between
 # Logan and the mob. Mobs take something like 1 or 2 seconds from seeing us to aggroing on whatever is closer to them,
 # Logan or the pets"; measured the same day, docs/NOTES.md "Shooters' and casters' first target": the war flag 1.6-3.2

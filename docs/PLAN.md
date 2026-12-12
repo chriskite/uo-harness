@@ -4289,6 +4289,22 @@ An idle soulcatcher on the stairs south of level 2's arrival nook held the crawl
 - *Rejected*: the fought legs' count rule (`BACK_OFF_REPEAT`, 3 back-offs) on the hunt level: more deaths in
   2026-10-29's batches. Leaving the visit after the hold: a whole re-entry, and the walk out passes the same stairs.
 
+## The back-off hold cut to 10 s (user 2026-12-12)
+
+Live 2026-12-11 23:41:36-23:43:30 (hunt-20261211-232949-e0dd) Logan stood about 2 min at level 2's arrival: 60 s out of
+an awake drowned mariner's shot, then 20 back-offs from the idle soulcatcher on the stairs while Father Four-Eyes'
+wyrm and drake fought there ('All Patrol' refused: "something is fighting"). User: "Logan is stuck on the stairs at
+level 2", then "It's much more about it being a waste of time, lowering our gold per hour, than whether the wait is safe."
+
+- *Decided*: `tamer.BACK_OFF_HOLD_S` 120 -> 10 s. Live, 47 Tidal Tomb runs (57.5 h, since 2026-11-20) spent 148 min in
+  back-off episodes, 110 min of it past their first 10 s (3.2 % of the run time). The nook test at caps 120 / 30 / 10 / 0
+  s, seeds 1-8: the soulcatcher dead, Logan untouched, pets 87-100 % each time, done at 135-141 / 42-49 / 27-35 / 12-22
+  s. 96-run batches (seeds 49-144) at 120 / 10: Maus 3 13 / 12 runs with a death, 135,445 / 139,011 banked/h; Tidal Tomb
+  level 2 1 / 1, 146,363 / 144,078: noise, the simulator seldom holds that long.
+- *Rejected*: 0 s (no back-off at all on the hunt level): the back-off was the fix for the Mausoleum's purger diseases
+  (user 2026-10-17); 10 s keeps the first step back behind the pets. Cutting `crawl.SHOT_WAIT_S` (60 s) too: 439 live
+  shot waits came to 39 min, 5 of them reached 60 s; little to gain for walking through an awake shooter's shot.
+
 ## Mount Petram in the simulator; a petram-shift skill (user 2026-11-26)
 
 User: "build the Mount Petram dungeon into the simulator and create an omp skill for running it". There were no
