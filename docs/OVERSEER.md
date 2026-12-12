@@ -753,7 +753,8 @@ Paste this (or point the session at this section) to start an overseer.
 >    **XP farming by the user's word** (since 2026-12-12; docs/HUNT_LOOP.md "XP farming"): the level's command plus
 >    `--xp-farm`. No gold is looted (the user's choice: the XP comes from the kill); the visits end only on a full pack
 >    of items, low supplies ("low supplies: vet supplies …" / "heal potions N left, under M") or a leave rule, so expect
->    visits of an hour or more and drop-offs with "0 gp carried". Before each recall in the runner tops up from the
+>    visits of an hour or more and drop-offs with "gold 0": "drop-off: N gp carried (gold 0, items N) -> 0 (…)", N the
+>    priced items' value (live 2026-12-12: 56,280 after a 72-minute visit). Before each recall in the runner tops up from the
 >    shelf: "top-up: vet supplies 140 -> 400 (…)" and "top-up: heal potions 45 -> 90 (…)". A top-up line with an error
 >    (the shelf short, its gump silent, the weight) is for the parent the first time; the run goes on with what it has.
 >    The gate's breaks are still yours (`ctl stop --after-trip`, as in gold shifts).

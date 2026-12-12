@@ -4078,7 +4078,10 @@ class HuntLoop:
                                   **self._where(self.state()))
             raise Abort(f"drop-off failed at home with {before['total']} gp carried: {e}") from e
         after = hunt_return.carried(self.state(), self.prices)
-        log(f"drop-off: {before['total']} gp carried -> {after['total']} (" + "; ".join(
+        # gold and the items' priced value apart: an XP-farm visit carries no gold, only items (live 2026-12-12 16:10:00
+        # "56280 gp carried" read as gold by the Seer)
+        log(f"drop-off: {before['total']} gp carried (gold {before['gold']}, items {before['items_gp']}) -> "
+            f"{after['total']} (" + "; ".join(
             f"{s['name'].split(' [')[0]}: {' / '.join(s['lines']) or '-'}" for s in out["steps"]) + ")"
             + (f"; into the chest: {', '.join(f'{c['amount']} {c['name']}' for c in out['chest'])}"
                if out["chest"] else ""))
