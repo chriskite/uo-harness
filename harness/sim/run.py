@@ -236,7 +236,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "wall_s": round(wall, 2), "speed_x": round(clock.elapsed / wall, 1) if wall else None,
             "kills": m["kills"], "kills_unbarded": m.get("kills_unbarded", 0), "kills_by": m["kills_by"],
             "bard_lat": m.get("bard_lat", []),
-            "gold_looted": m["gold_looted"],
+            "gold_looted": m["gold_looted"], "xp": m.get("xp", 0),
             # banked: what reached home (World._land); lost: what a death left on the corpse
             "gold_banked": m["gold_banked"], "gold_lost": m["gold_looted"] - m["gold_banked"] if m["deaths"] else 0,
             "hunt_s": round(m["hunt_s"], 1), "place_s": {k: round(v, 1) for k, v in m.get("place_s", {}).items()},

@@ -2158,6 +2158,89 @@ def test_shelf_flow():
         shelf._tile_name = tile_name
 
 
+class RetrieveIO(ShelfIO):
+    """shelf.retrieve's IO: the live shelf gump (its stock page 1 holds 0x0F0C greater heal at row 330, 170 of them),
+    the page arrow (3) turns to the next page (the same rows, 'k/6'), a row opens a live-style "Retrieve Items" and its
+    Retrieve (2) puts the asked amount of potions into the pack, then the shelf again."""
+
+    POTS = "0x6064D7E0"
+    RETRIEVE = ("{ text 58 99 2599 3 18 0 1 0 0 0 }{ textentrylimited 147 100 78 20 2655 1 4 5 2 2 }"
+                "{ textentrylimited 147 130 78 20 2655 9 5 5 2 2 }{ checkbox 20 20 210 211 1 7 }"
+                "{ button 158 134 247 248 1 0 2 }")
+
+    def __init__(self):
+        super().__init__()
+        self.page, self.asked = 1, None
+        self.state["world"]["items"][self.POTS] = {"container": f"0x{self.PACK:08X}", "graphic": 0x0F0C, "amount": 45}
+
+    def gump(self, serial: int) -> dict:
+        g = super().gump(serial)
+        lines = list(g["lines"])
+        lines[4] = f"{self.page}/6"
+        return {**g, "lines": lines}
+
+    def send(self, pkt: bytes):
+        self.sent.append(pkt)
+        if pkt == actions.dclick(self.OPEN):
+            self.pending.append(self.gump(0x601))
+        elif pkt[0] == 0xB1:
+            gid, button = int.from_bytes(pkt[7:11], "big"), int.from_bytes(pkt[11:15], "big")
+            if gid == shelf.SHELF_GUMP_ID and button == shelf.PAGE_BUTTON:
+                self.page += 1
+                self.pending.append(self.gump(0x603))
+            elif gid == shelf.SHELF_GUMP_ID and button == 330:
+                self.pending.append({"ev": "gump_open", "serial": "0x00000604", "gump_id": f"0x{shelf.RETRIEVE_GUMP_ID:08X}",
+                                     "layout": self.RETRIEVE,
+                                     "lines": ["Retrieve Items", "Available", "170", "Retrieve", "", "x"]})
+            elif gid == shelf.RETRIEVE_GUMP_ID and button == 2:
+                self.asked = pkt
+                n = int(next(v for eid, v in _entries(pkt) if eid == 1))
+                self.state["world"]["items"][self.POTS]["amount"] += n
+                self.pending.append(self.gump(0x605))
+
+
+def _entries(pkt: bytes) -> list:
+    """The text entries [(id, text)] of a 0xB1 reply."""
+    i = 15
+    nsw = int.from_bytes(pkt[i:i + 4], "big")
+    i += 4 + 4 * nsw
+    n = int.from_bytes(pkt[i:i + 4], "big")
+    i += 4
+    out = []
+    for _ in range(n):
+        eid, ln = int.from_bytes(pkt[i:i + 2], "big"), int.from_bytes(pkt[i + 2:i + 4], "big")
+        out.append((eid, pkt[i + 4:i + 4 + 2 * ln].decode("utf-16-be")))
+        i += 4 + 2 * ln
+    return out
+
+
+def test_shelf_retrieve():
+    print("== shelf.retrieve: an amount beyond the loadout out of the live Storage Shelf (fake io) ==")
+    human = humanize.Human("off", seed=1)
+    rows = {r["graphic"]: r for r in shelf.stock_rows(_shelf_gumps()["dtf"])}
+    check("the live gump's stock rows: 0x0F0C greater heal at 330 (each with its stock count), 0x6496 vet supplies at "
+          "236; the page 1/6",
+          rows[0x0F0C]["button"] == 330 and rows[0x6496]["button"] == 236 and rows[0x0F0C]["stock"] is not None
+          and shelf.stock_page(_shelf_gumps()["dtf"]) == (1, 6), str({g: r for g, r in rows.items()
+                                                                      if g in (0x0F0C, 0x6496)}))
+    io = RetrieveIO()
+    out = shelf.retrieve(io, human, RetrieveIO.OPEN, 0x0F0C, 45, timeout=0.3)
+    check("45 heal potions: the shelf opened, row 330 pressed, 'Retrieve Items' answered with 45 in entry 1 (Retrieve "
+          "2, every entry and the checked switch as the client sends), the shelf closed (0); 45 came in",
+          out["ok"] and out["got"] == 45 and out["available"] == 170 and out["asked"] == 45
+          and io.asked == actions.gump_reply(0x604, shelf.RETRIEVE_GUMP_ID, 2, RetrieveIO.RETRIEVE,
+                                             ["Retrieve Items", "Available", "170", "Retrieve", "", "x"], {1: "45"})
+          and io.replies()[:1] == [(0x601, 330)] and io.replies()[-1] == (0x605, 0), str(out)[:300])
+    io = RetrieveIO()
+    out = shelf.retrieve(io, human, RetrieveIO.OPEN, 0x0F0C, 500, timeout=0.3)
+    check("500 asked, 170 available: 170 retrieved", out["asked"] == 170 and out["got"] == 170, str(out)[:200])
+    io = RetrieveIO()
+    out = shelf.retrieve(io, human, RetrieveIO.OPEN, 0x1234, 10, timeout=0.3)
+    check("an item on no page: the five page turns (1/6 .. 6/6), then 'isn't stocked', the shelf closed, nothing taken",
+          not out["ok"] and "isn't stocked" in out["error"] and io.page == 6
+          and [b for _, b in io.replies()].count(shelf.PAGE_BUTTON) == 5 and io.replies()[-1][1] == 0, str(out))
+
+
 def spawn_unreachable_status():
     """test_status's last check, `status` against a closed state port, as the real CLI started
     first: Windows refuses a connection to a closed local port only after its SYN retries
@@ -2276,6 +2359,7 @@ def main():
     with fast_clock((room, shelf, humanize)):     # their fake IO answers synchronously, like FakeProxy
         test_room_flow()
         test_shelf_flow()
+        test_shelf_retrieve()
     reset_events(proxy)
     test_convert(proxy)
     reset_events(proxy)

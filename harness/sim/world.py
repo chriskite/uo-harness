@@ -83,6 +83,9 @@ PACK_WEIGHT = None        # (base, max) stones: the pack weighs base + 0.01 a go
 #                           home (docs/NOTES.md "gold ~0.01 stone a coin"), sent in a 0x11 status; None: no weight (the
 #                           runner's weight rules off). --set sim.world.PACK_WEIGHT=(100,450): Logan's Tidal Tomb level 2
 #                           visits left on a full pack at 30-37k gold (live 2026-12-08, docs/SIM.md "Tidal Tomb")
+RESUPPLY = None           # {loadout kind: amount}: at each landing home the pack's stacks of those kinds are set to the
+#                           amount (live the drop-off's shelf Resupply, and XP farming's top-up: loop_hunt --carry-vet /
+#                           --carry-heal); None: never refilled. --set "sim.world.RESUPPLY={'vet':400,'heal_potion':90}"
 TICK_S = 0.1              # world step
 _NUMBER = re.compile(r"^[+-]\d+$")  # an overhead damage/heal number: the trace has it as hurt/heal, not as a `say`
 THINK_S = 0.5             # a monster/pet re-decides its target this often (RunUO AI ~0.5-1 s) [INFERENCE]
@@ -529,6 +532,8 @@ class World:
         for it in lo["items"]:
             self.items[it["serial"]] = {"graphic": it["graphic"], "amount": it.get("amount", 1),
                                         "container": it.get("container", self.backpack), "kind": it.get("kind")}
+        self.supply = {it["kind"]: (it["serial"], it["graphic"], it.get("container", self.backpack))
+                       for it in lo["items"] if it.get("kind")}       # RESUPPLY's stacks
         if self.eerie_on and self.sc["eerie"].get("jars"):
             self.items[self._item_serial()] = {"graphic": soul_jar.EMPTY_JAR_GRAPHIC, "amount": self.sc["eerie"]["jars"],
                                                "container": self.backpack, "kind": "soul_jar"}
@@ -1321,6 +1326,9 @@ class World:
         if gold:
             g = self._item_serial()
             self.items[g] = {"graphic": combat.GOLD_GRAPHIC, "amount": gold, "container": corpse, "kind": "gold"}
+        if not others and not ally:
+            # mastery-chain XP: the creature's gold value x our damage share (docs/NOTES.md "Experience"), looted or not
+            self.metrics["xp"] = self.metrics.get("xp", 0) + round(gold * ours / max(1, sum(m.damage_by.values())))
         if m.serial in self.viewing:
             self.send(P.display_death(m.serial, corpse), P.delete(m.serial))
         self.viewing.discard(m.serial)
@@ -4309,6 +4317,12 @@ class World:
             # home: what we carried is banked (live the drop-off takes it; run.py adds --no-drop-off, the simulator
             # has no house), so a later death loses only what came after (docs/SIM.md "Red players": Gold banked)
             self.metrics["gold_banked"] = self.metrics["gold_looted"]
+            for kind, n in (RESUPPLY or {}).items():
+                if kind in self.supply:
+                    s, graphic, c = self.supply[kind]
+                    self.items[s] = {**self.items.get(s, {}), "graphic": graphic, "amount": n, "container": c,
+                                     "kind": kind}
+                    self.send(P.contained(s, graphic, n, c))
             self.send(*self._status())
 
     # moongates: the "Moongate Destinations" menu (docs/NOTES.md "Moongate gumps"; live 21:31:00)

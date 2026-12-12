@@ -147,6 +147,7 @@ import aspects  # noqa: E402
 import combat  # noqa: E402
 import crawl  # noqa: E402
 import dropoff  # noqa: E402
+import shelf  # noqa: E402
 import repair  # noqa: E402
 import home as home_mod  # noqa: E402
 import hunt_return  # noqa: E402
@@ -187,6 +188,16 @@ VET_PER_KILL = 1.5            # the rate until the run has VET_RATE_KILLS kills 
 VET_RATE_KILLS = 20
 VET_LEAVE_KILLS = 5           # leave the dungeon below this many kills' worth (the walk out is fought and uses some)
 VET_MIN_KILLS = 10            # no trip in with less than this many kills' worth on top of the leave margin
+POTION_PER_KILL = 0.2         # heal potions drunk a kill until the run has VET_RATE_KILLS kills (live 2026-12-11: 36 in 241)
+POTION_FLOOR = 8              # leave the dungeon under this many heal potions, or under VET_LEAVE_KILLS kills' worth
+# XP farming (--xp-farm, user 2026-12-12): no gold looted, home only for a full pack, supplies or a leave rule. The shelf's
+# loadout (~45 heal potions, ~140 vet supplies) lasts ~110 kills, ~40 min on Tidal Tomb 2; the user: "withdraw more vet
+# supplies and GHeal potions than the usual loadout". These are what the pack is topped up to after the drop-off
+# (--carry-vet / --carry-heal), [INFERENCE] about 2 h at the live rates (1.0-1.5 vet and ~0.15 potions a kill, ~165 kills/h).
+XP_CARRY_VET = 400
+XP_CARRY_HEAL = 90
+CARRY_PROBE = 10              # a top-up's first take: its weight a unit, before the rest is sized to the pack's room
+CARRY_ROOM = 150              # stones the top-up leaves free under the limit for the loot (an XP visit's items)
 FINISH_CHECK_S = 2.0          # how often the run looks for a `ctl stop --after-trip` request (a meta read)
 STOP_POLL_S = 0.5             # how often watch_stop looks for a `ctl stop` (its own store connection)
 ROPE_COOLDOWN_S = 5.3         # knowledge #13325: 5 s from the use (unless PvP flagged), a margin
@@ -612,6 +623,7 @@ class HuntLoop:
         self.corpse_of = {}          # dead mobile serial -> its corpse serial (0xDEAD)
         self.lost_alive = {}         # serial -> (last-seen mob dict, monotonic time): engaged, then gone alive (0x1D)
         self.overweight = False      # the last loot stopped at the weight limit: no more looting until it drops
+        self.potion_posted = False   # this visit's heal-potion low_supplies juncture is posted
         self.gold_no_room = None     # our weight when a gold pile had no room in the pack: full for the loot (return_reason)
         self.loot_keep = tuple(w.lower() for w in (args.loot_keep or ()))
         self.corpses = []            # [{mob, name, x, y, t}] kills to loot
@@ -1903,6 +1915,9 @@ class HuntLoop:
         self.count("xp", xp)
         taken, rejects = [], 0
         items = combat.loot_order(inside)
+        if self.args.xp_farm:
+            # the XP is the kill's, looted or not; the pack's room goes to the items (user 2026-12-12)
+            items = [(k, it) for k, it in items if it.get("graphic") != combat.GOLD_GRAPHIC]
         if not self.args.loot_all:
             skipped = [combat.item_name(it) for _, it in items if not combat.worth_looting(it, self.loot_keep)]
             items = [(k, it) for k, it in items if combat.worth_looting(it, self.loot_keep)]
@@ -2156,7 +2171,7 @@ class HuntLoop:
     def leave_reason(self, st):
         """(why, severity) when the rules say leave now, else None: the survival rules (survival_reason), then the
         Arcane Essence or the vet supplies running out (essence_leave, vet_leave: planned, the loot taken home)."""
-        return self.survival_reason(st) or self.essence_leave() or self.vet_leave(st)
+        return self.survival_reason(st) or self.essence_leave() or self.vet_leave(st) or self.potion_leave(st)
 
     def survival_reason(self, st):
         """A hostile player
@@ -2254,6 +2269,37 @@ class HuntLoop:
             self.vet_posted = True
             self.memory.juncture("hunt", "low_supplies", f"Leaving the hunt: {why}", "attention",
                                  {"item": "veterinary supplies", "have": have, "rate": round(rate, 2)})
+            log(f"low supplies: {why}")
+        return why, "return"
+
+    def potion_count(self, st) -> int:
+        """Heal potions (healing.HEAL_POTION_GRAPHIC) in the pack, every stack at any bag depth."""
+        return sum(it.get("amount") or 1
+                   for _, it in healing.in_pack(st["world"], self.me(st), healing.HEAL_POTION_GRAPHIC))
+
+    def potion_rate(self) -> float:
+        """Heal potions drunk a kill: the run's own from VET_RATE_KILLS kills on, else POTION_PER_KILL. The tally's
+        `potions` counts Total Refresh drinks too: the rate errs high, the leave early."""
+        k = self.totals["kills"]
+        return self.totals.get("potions", 0) / k if k >= VET_RATE_KILLS else POTION_PER_KILL
+
+    def potion_floor(self) -> float:
+        return max(POTION_FLOOR, VET_LEAVE_KILLS * self.potion_rate())
+
+    def potion_leave(self, st):
+        """(why, "return") when the heal potions in the pack are under potion_floor; one low_supplies juncture (item
+        `heal potions`) a visit. XP farming's long visits run them down (user 2026-12-12: "of course it needs to go home
+        to resupply once it runs low")."""
+        if not self.args.carry_heal:
+            return None           # only with a top-up (XP farming): the loadout's 45 outlast a gold visit
+        have, floor = self.potion_count(st), self.potion_floor()
+        if have >= floor:
+            return None
+        why = f"heal potions {have} left, under {floor:.0f}"
+        if not self.potion_posted:
+            self.potion_posted = True
+            self.memory.juncture("hunt", "low_supplies", f"Leaving the hunt: {why}", "attention",
+                                 {"item": "heal potions", "have": have, "rate": round(self.potion_rate(), 3)})
             log(f"low supplies: {why}")
         return why, "return"
 
@@ -4091,6 +4137,10 @@ class HuntLoop:
             return None
         me = st["world"]["self"]
         wmax, w = weight_max(me), me.get("weight") or 0
+        if self.args.xp_farm:     # no gold: a full pack only
+            if wmax and w >= wmax - LOOT_WEIGHT_MARGIN:
+                return f"taking the loot home: the pack is full ({w}/{wmax} stones)", "return"
+            return None
         if self.gold_no_room is not None and w < self.gold_no_room:
             self.gold_no_room = None      # lighter since (the drop-off)
         if wmax and w >= wmax - LOOT_WEIGHT_MARGIN:
@@ -4127,9 +4177,11 @@ class HuntLoop:
         The first arrival is the hunt: --spot, --fight-spot and --recall-spot default to it."""
         book, rune = self.args.enter_recall, self.args.enter_rune
         self.repair_gear()
+        self.top_up()
         self.check_aspect()
         self.check_instrument()
         self.check_vet()
+        self.check_potions()
         self.check_charges()
         if self.team is not None:
             self.team.follow()
@@ -4185,6 +4237,76 @@ class HuntLoop:
                              {"item": "veterinary supplies", "have": have, "need": round(need, 1),
                               "rate": round(rate, 2)})
         raise Abort(f"{why}: not going in")
+
+    def check_potions(self):
+        """No recall in under potion_floor + VET_MIN_KILLS kills' worth of heal potions (a low_supplies juncture, item
+        `heal potions`; the run ends at home). Only with --carry-heal, as potion_leave."""
+        if not self.args.carry_heal:
+            return
+        have, rate = self.potion_count(self.state()), self.potion_rate()
+        need = self.potion_floor() + VET_MIN_KILLS * rate
+        if have >= need:
+            return
+        why = f"heal potions {have}, under the {need:.0f} a trip needs"
+        self.memory.juncture("hunt", "low_supplies", f"{why}: not going in", "attention",
+                             {"item": "heal potions", "have": have, "need": round(need, 1)})
+        raise Abort(f"{why}: not going in")
+
+    def top_up(self):
+        """--carry-vet / --carry-heal (XP farming's defaults XP_CARRY_VET, XP_CARRY_HEAL), at home before each recall
+        in: take what the pack lacks of each out of the house's storage shelf (shelf.retrieve, beyond the loadout the
+        drop-off's Resupply gave), CARRY_PROBE first to learn its weight a unit, then the rest as far as the pack keeps
+        CARRY_ROOM stones free. Away from home, no homes.json shelf, or the shelf short or silent: a log line and a
+        `topup` job event, and the trip goes with what it has (the supply leaves send it home sooner)."""
+        want = [(n, g, name) for n, g, name in ((self.args.carry_vet, tamer.VET_SUPPLIES_GRAPHIC, "vet supplies"),
+                                                (self.args.carry_heal, healing.HEAL_POTION_GRAPHIC, "heal potions"))
+                if n]
+        if not want:
+            return
+        st = self.state()
+        home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
+        facet = (st["world"].get("self") or {}).get("map")
+        if not home or not home_mod.at_home(self.pos(st), facet, home):
+            return
+        shelf_serial = next((int(s["serial"], 16) for s in (home.get("dropoff") or {}).get("steps") or []
+                             if "storage shelf" in (s.get("name") or "")), None)
+        if shelf_serial is None:
+            log("top-up: no storage shelf in homes.json's drop-off; going with what the pack holds")
+            return
+        io = escape_mod.LinkIO(self.link)
+        for target, graphic, name in want:
+            st = self.state()
+            have = self.pack_amount(st, graphic)
+            if have >= target:
+                continue
+            self.doing("store", f"Taking {name} from the shelf ({have} of {target})")
+            w0 = st["world"]["self"].get("weight")
+            took, err = 0, None
+            try:
+                res = shelf.retrieve(io, self.human, shelf_serial, graphic, min(CARRY_PROBE, target - have))
+                took, err = res["got"], res.get("error")
+                st = self.state()
+                w1, wmax = st["world"]["self"].get("weight"), weight_max(st["world"]["self"])
+                rest = target - have - took
+                if took and rest > 0 and err is None and w0 is not None and w1 is not None and wmax:
+                    unit = max(w1 - w0, 0) / took
+                    room = wmax - CARRY_ROOM - w1
+                    n = rest if unit <= 0 else min(rest, int(room / unit))
+                    if n > 0:
+                        res = shelf.retrieve(io, self.human, shelf_serial, graphic, n)
+                        took += res["got"]
+                        err = res.get("error")
+                    elif room <= 0:
+                        err = f"the pack at {w1}/{wmax} stones keeps {CARRY_ROOM} free for the loot"
+            except shelf.ShelfError as e:
+                err = str(e)
+            st = self.state()
+            now = self.pack_amount(st, graphic)
+            log(f"top-up: {name} {have} -> {now} (target {target}; {took} from the shelf 0x{shelf_serial:08X}; "
+                f"weight {st['world']['self'].get('weight')}/{weight_max(st['world']['self'])})"
+                + (f": {err}" if err else ""))
+            self.memory.job_event("hunt", "topup", {"item": name, "have": have, "now": now, "target": target,
+                                                    "took": took, "error": err}, **self._where(st))
 
     def check_aspect(self):
         """--armor-aspect: no recall in without the armor aspect on (user 2026-10-25: "make the runner check aspect
@@ -5767,8 +5889,9 @@ class HuntLoop:
         a step, ends LEAVE_OXY_MARGIN_S before the deprivation as leave_air asks (simulator without pack weight 2026-12-08:
         a leave from 538 s under water 88 steps off was deprived on the way); else the leg. None without --leave-recall,
         the return rule, or a carried value."""
-        if self.args.leave_recall is None or self.args.return_at == "off" or self.visit_t0 is None:
-            return None
+        if self.args.leave_recall is None or self.args.return_at == "off" or self.visit_t0 is None \
+                or self.args.xp_farm:
+            return None           # XP farming: the leg (the gate home for air instead lost XP: docs/SIM.md "XP farming")
         site = self.oxygen_due(st)
         m = self.return_model or {}
         r = m.get("r")
@@ -6051,6 +6174,7 @@ class HuntLoop:
         self.low_posted = False
         self.essence_posted = False
         self.vet_posted = False
+        self.potion_posted = False
         self.gather = None
         self.no_reagents.clear()
         self.attack_scan = len(self.link.events)     # "... is attacking you!" from before this visit is old news
@@ -6086,7 +6210,9 @@ class HuntLoop:
                 f"a death every {1 / m['h']:.0f} min here: {m['encounters']} player encounter(s), {m['pk_deaths']} fatal, "
                 f"{m['deaths'] - m['pk_deaths']} monster death(s) in {m['minutes']:.0f} min; trip {m['trip_min']:.1f} min: "
                 f"out {m['trip']['out']:.1f}, drop-off {m['trip']['dropoff']:.1f}, in {m['trip']['in']:.1f})"
-                if self.args.return_at == "auto" else f"return threshold: home once this visit adds {self.args.return_at} gp")
+                if self.args.return_at == "auto" and not self.args.xp_farm else
+                "XP farming: no gold looted; home for a full pack, low supplies or a leave rule"
+                if self.args.xp_farm else f"return threshold: home once this visit adds {self.args.return_at} gp")
 
     def end_visit(self, why):
         if self.visit is None:
@@ -6543,10 +6669,15 @@ STYLE_DEFAULTS = {
 
 
 def style_defaults(args):
-    """Fill the style-dependent arguments left unset (None) with STYLE_DEFAULTS."""
+    """Fill the style-dependent arguments left unset (None) with STYLE_DEFAULTS; --xp-farm's supply top-up."""
     for k, v in STYLE_DEFAULTS["pets" if getattr(args, "pets", False) else "mage"].items():
         if getattr(args, k, None) is None:
             setattr(args, k, v)
+    if getattr(args, "xp_farm", False):
+        if getattr(args, "carry_vet", None) is None and getattr(args, "pets", False):
+            args.carry_vet = XP_CARRY_VET
+        if getattr(args, "carry_heal", None) is None:
+            args.carry_heal = XP_CARRY_HEAL
 
 
 
@@ -6646,6 +6777,15 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--return-at", default="auto", metavar="auto|off|GOLD",
                     help="recall mode: take the loot home once the carried value (gold + loot:<name> prices) reaches "
                          "V* = r sqrt(2T/h) (auto; hunt_return), a fixed gold value, or never (off); a full pack always")
+    ap.add_argument("--xp-farm", action="store_true",
+                    help="XP farming (user 2026-12-12): no gold looted (the kill's XP comes either way), only items; "
+                         "home for a full pack, low supplies (vet supplies, heal potions, essence) or a leave rule, "
+                         "never for gold or air; the pack topped up from the house shelf (--carry-vet, --carry-heal)")
+    ap.add_argument("--carry-vet", type=int, default=None, metavar="N",
+                    help="at home before each recall in, top the vet supplies up to N from the house's storage shelf "
+                         f"beyond the loadout (--xp-farm: {XP_CARRY_VET})")
+    ap.add_argument("--carry-heal", type=int, default=None, metavar="N",
+                    help=f"... and the heal potions to N (--xp-farm: {XP_CARRY_HEAL})")
     ap.add_argument("--drop-off", action=argparse.BooleanOptionalAction, default=True,
                     help="home after a recall: walk to the house's landing tile and run its drop-off (homes.json "
                          "dropoff), then back in from there")

@@ -22,6 +22,7 @@ import actions
 import escape
 from agent_link import cheb
 from room import labelled_button
+from uo import gumps
 
 SHELF_GUMP_ID = 0xC0B1026D            # "Storage Shelf" (live 2026-10-04; Razor scripts wait for 3232825965)
 # Buttons that change the shelf or the loadout [INFERENCE from their labels and the wiki; never
@@ -38,6 +39,11 @@ MISSING = re.compile(r"^No resupply: (.+)$")   # one per loadout item the shelf 
 NONE_AVAILABLE = "Unable to resupply: no items available."   # nothing it could give (live, both shelves)
 EVENT_WAIT_S = 4.0
 SETTLE_S = 0.6                        # after the shelf's answer: late item packets and messages
+RETRIEVE_GUMP_ID = 0xBEC6217A         # "Retrieve Items": amount entry 1, "Retrieve" button 2 (live 20260930_123206)
+RETRIEVE_BUTTON = 2
+RETRIEVE_ENTRY = 1
+PAGE_BUTTON = 3                       # the stock pane's page arrow ("Page 1/6"; docs/NOTES.md "Storage shelves")
+PAGE_TEXT = re.compile(r"^(\d+)/(\d+)$")
 
 
 class ShelfError(Exception):
@@ -204,6 +210,101 @@ def resupply(io, human, shelf: int | None = None, *, walk=None, timeout: float =
                 "heard": flow.heard, **extra,
                 **({} if again is not None else {"error": f"no answer from the shelf within {timeout:g} s"})}
     raise ShelfError(f"every storage shelf in view is secured against this character: {secure}")
+
+
+def stock_rows(g: dict) -> list[dict]:
+    """The stock pane's item rows of shelf gump `g`: [{button, graphic, hue, stock}]. Each row is a tilepic (or
+    tilepichue), its button (130-139, 230-239, 330-339: the three columns) and the stock count as the next text
+    (fixture harness/testdata/shelf_gumps.json 'dtf': 0x0F0C greater heal at 330, 0x6496 vet supplies at 236)."""
+    lines = list(g.get("lines") or [])
+    rows, pic, row = [], None, None
+    for cmd, rest in gumps._ENTRY.findall(g.get("layout") or ""):
+        cmd, n = cmd.lower(), gumps._ints(rest)
+        if cmd in ("tilepic", "tilepichue") and len(n) >= 3:
+            pic = (n[2], n[3] if cmd == "tilepichue" and len(n) >= 4 else 0)
+        elif cmd == "button" and len(n) >= 7 and n[4] == 1 and n[6] >= 100 and 30 <= n[6] % 100 <= 39:
+            row = {"button": n[6], "graphic": pic[0] if pic else None, "hue": pic[1] if pic else None, "stock": None}
+            rows.append(row)
+            pic = None
+        elif cmd == "text" and len(n) >= 4 and row is not None and row["stock"] is None:
+            t = lines[n[3]].strip() if 0 <= n[3] < len(lines) else ""
+            row["stock"] = int(t) if t.isdigit() else None
+            row = None
+    return rows
+
+
+def stock_page(g: dict) -> tuple[int, int] | None:
+    """(page, pages) of the stock pane: the 'k/N' text on the page arrow's row (PAGE_BUTTON)."""
+    for b in gumps.controls(g.get("layout") or "", g.get("lines") or [])["buttons"]:
+        if b["id"] == PAGE_BUTTON:
+            for t in b.get("near") or []:
+                if (m := PAGE_TEXT.match(t["text"])):
+                    return int(m.group(1)), int(m.group(2))
+    return None
+
+
+def is_retrieve_gump(e: dict) -> bool:
+    return e.get("ev") == "gump_open" and e.get("gump_id") is not None and _serial(e["gump_id"]) == RETRIEVE_GUMP_ID
+
+
+def retrieve(io, human, shelf: int, graphic: int, amount: int, *, hue: int | None = None,
+             timeout: float = EVENT_WAIT_S) -> dict:
+    """Take `amount` of `graphic` (and `hue`, when given) out of the shelf's stock, beyond the loadout: double-click the
+    shelf (in reach: the caller's walk), page the stock pane (PAGE_BUTTON) to the item's row, press it ("Retrieve
+    Items" opens with the stock available), answer it with the amount (at most what's available), and read what came
+    into the pack. Returns {ok, got, available, asked, lines, heard}; `error` when the item isn't stocked or a gump
+    didn't come. The shelf's gump is closed (0) at the end. Never presses Restock, Clear or Edit Loadout."""
+    flow = _Flow(io, human)
+    human.wait("use")
+    got = flow.send_wait(actions.dclick(shelf), is_shelf_gump, f"double-clicking the shelf 0x{shelf:08X}", timeout)
+    g = next((e for e in reversed(got) if is_shelf_gump(e)), None)
+    if g is None:
+        raise ShelfError(f"the shelf 0x{shelf:08X} didn't open within {timeout:g} s")
+    seen = set()
+    while True:
+        row = next((r for r in stock_rows(g) if r["graphic"] == graphic and (hue is None or r["hue"] == hue)), None)
+        page = stock_page(g)
+        if row is not None or page is None or page[0] >= page[1] or page in seen:
+            break
+        seen.add(page)
+        human.wait("menu")
+        got = flow.send_wait(flow.reply(g, PAGE_BUTTON), is_shelf_gump, "turning the stock page", timeout)
+        g = next((e for e in reversed(got) if is_shelf_gump(e)), None)
+        if g is None:
+            raise ShelfError(f"the shelf didn't show its next stock page within {timeout:g} s")
+    if row is None:
+        io.send(flow.reply(g, 0))
+        return {"ok": False, "got": 0, "available": 0, "asked": 0, "lines": [], "heard": flow.heard,
+                "error": f"0x{graphic:04X} isn't stocked on the shelf"}
+    human.wait("menu")
+    got = flow.send_wait(flow.reply(g, row["button"]), is_retrieve_gump, "opening the item's row", timeout)
+    r = next((e for e in reversed(got) if is_retrieve_gump(e)), None)
+    if r is None:
+        raise ShelfError(f"no 'Retrieve Items' after the row 0x{graphic:04X} within {timeout:g} s")
+    rl = [t.strip() for t in r.get("lines") or []]
+    avail = next((int(rl[i + 1]) for i, t in enumerate(rl[:-1]) if t == "Available" and rl[i + 1].isdigit()),
+                 row["stock"] or 0)
+    n = min(amount, avail)
+    if n <= 0:
+        io.send(flow.reply(r, 0))
+        return {"ok": False, "got": 0, "available": avail, "asked": 0, "lines": [], "heard": flow.heard,
+                "error": f"none of 0x{graphic:04X} available"}
+    st, _ = io.poll()
+    before = sum(it["amount"] for it in carried(st).values() if it["graphic"] == graphic and not it["worn"])
+    human.wait("read")
+    button = labelled_button(r, "Retrieve") or RETRIEVE_BUTTON
+    got = flow.send_wait(actions.gump_reply(_serial(r["serial"]), _serial(r["gump_id"]), button,
+                                            r.get("layout") or "", r.get("lines") or [], {RETRIEVE_ENTRY: str(n)}),
+                         lambda e: is_shelf_gump(e) or e.get("ev") == "speech_heard", "retrieving", timeout)
+    got += flow.wait(lambda e: False, SETTLE_S)
+    for e in got:
+        if is_shelf_gump(e) or is_retrieve_gump(e):
+            io.send(flow.reply(e, 0))
+    st, _ = io.poll()
+    after = sum(it["amount"] for it in carried(st).values() if it["graphic"] == graphic and not it["worn"])
+    said = [(e.get("text") or "").strip() for e in got if e.get("ev") == "speech_heard"]
+    return {"ok": after > before, "got": after - before, "available": avail, "asked": n, "lines": said,
+            "heard": flow.heard}
 
 
 def _restock(flow: _Flow, io, human, g: dict, timeout: float) -> tuple[dict, dict]:

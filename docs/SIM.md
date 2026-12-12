@@ -3015,6 +3015,26 @@ weight.
   a razorfin, astral zoas; none on a leg or a leave. Seeds 70, 84 and 90 run alone: after, one death each; before, none.
   The user kept the change.
 
+### XP farming on Tidal Tomb level 2 (2026-12-12)
+
+`--xp-farm` (docs/HUNT_LOOP.md "XP farming"): no gold looted, home only for a full pack, supplies or a leave rule; the
+refill legs for air. New: `sim.world.RESUPPLY` (the pack's vet and heal potion stacks set at each landing home: the
+shelf's Resupply and the top-up) and the summaries' `xp` (each kill of ours: its gold times our damage share). Level
+2, `--runs 48 --minutes 120 --seed 17 --others --prior` the main store `--set "sim.world.PACK_WEIGHT=(100,450)"`; the gold
+runs with `RESUPPLY={'vet':140,'heal_potion':45}` (the live loadout), the XP runs with `{'vet':400,'heal_potion':90}`:
+
+| mode | XP an hour | gold banked an hour | kills an hour | refill legs | runs with a death |
+|---|---|---|---|---|---|
+| gold (95001b1's rules) | 140,966 | 123,030 | 169.6 | 249 | 3 |
+| **XP farming** | 155,811 | 0 | 130.0 | 495 | 9 |
+| XP farming, the gate home for air instead of every leg (an arm, not kept) | 135,070 | 0 | 174.7 | 23 | 3 |
+
+XP farming gets +10 % XP an hour for all of the gold, and three times the runs with a death: six of its nine deaths
+were in the north between (6849, 1981) and (6896, 1998), where the legs to the north strip and the stairs go (bedrocks,
+groupers); the gold runs take the gate home instead of most legs. Kills an hour fall (fewer trips, so fewer of level 1's
+kills on the walk in) while XP rises (the kills are level 2's). With the gate home for air the deaths are back at 3 but
+the XP falls below the gold runs', which bank gold too.
+
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 
 Live 22:33:39 Logan died on level 2 fleeing two reds; most of the 338 damage was level 2's monsters, 13 s of it on a

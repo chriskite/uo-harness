@@ -750,6 +750,13 @@ Paste this (or point the session at this section) to start an overseer.
 >      --fight-via 6884 1929 --leave-gate 6897 1992 --leave-via 7161 2221`. Across level 1 to its west strip, level 2
 >      fought through to its north strip, the crawl on level 3; out up the arrival strip (7161, 2221) and across level 2,
 >      fought, to the crimson gate 0x4003D7B9 at (6897, 1992).
+>    **XP farming by the user's word** (since 2026-12-12; docs/HUNT_LOOP.md "XP farming"): the level's command plus
+>    `--xp-farm`. No gold is looted (the user's choice: the XP comes from the kill); the visits end only on a full pack
+>    of items, low supplies ("low supplies: vet supplies …" / "heal potions N left, under M") or a leave rule, so expect
+>    visits of an hour or more and drop-offs with "0 gp carried". Before each recall in the runner tops up from the
+>    shelf: "top-up: vet supplies 140 -> 400 (…)" and "top-up: heal potions 45 -> 90 (…)". A top-up line with an error
+>    (the shelf short, its gump silent, the weight) is for the parent the first time; the run goes on with what it has.
+>    The gate's breaks are still yours (`ctl stop --after-trip`, as in gold shifts).
 >    Tidal Tomb's level 3 has never been run live by the runner; level 2 has (user 2026-10-29). Its oxygen rule
 >    (docs/HUNT_LOOP.md "Oxygen") fights to a refill before 732 s under water: on level 3 the nearest Recovery Dolphin,
 >    on level 2 the easier of the arrival stairs, a step up to level 1 at (6717-6719, 1984) and straight back down,

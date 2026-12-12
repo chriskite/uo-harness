@@ -479,6 +479,34 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   defaults); it counts what we carried at each landing home as banked (docs/SIM.md "Red players", "Gold banked").
 - `--return-at auto` (default) | `off` | `GOLD` (a fixed value).
 
+### XP farming (`--xp-farm`; user request 2026-12-12)
+
+User: "a new 'XP Farming' mode to the hunt runner where it doesn't loot gold, only items until it is getting close to
+full weight", gold "skipped entirely so we can gather more valuable loot", and "withdraw more vet supplies and GHeal
+potions than the usual loadout, and of course it needs to go home to resupply once it runs low". A kill's mastery-chain
+XP is the creature's gold value times our damage share, looted or not (docs/NOTES.md "Experience"), so the gold costs
+no XP; at ~0.01 stone a coin it was what filled the pack (~38k gold a Tidal Tomb 2 visit).
+- **Loot:** corpses are opened and their items taken as before (`worth_looting`); gold piles are left. The XP tally
+  still reads the corpse's gold.
+- **Home:** only for a full pack (`the pack is full (w/max stones)`), low supplies or a leave rule. No V\*, no "no room
+  for gold", no home for air (`oxygen_return` off: the refill legs instead). Breaks stay the Seer's `ctl stop
+  --after-trip` (user: no runner-timed break).
+- **Supplies:** before each recall in at home (`top_up`), the vet supplies are topped up to `--carry-vet` (default
+  `XP_CARRY_VET` 400) and the heal potions to `--carry-heal` (`XP_CARRY_HEAL` 90) from the house's storage shelf, beyond
+  the loadout the drop-off's Resupply gave (`shelf.retrieve`: the shelf's stock pane paged to the item's row, "Retrieve
+  Items" 0xBEC6217A answered with the amount). It takes `CARRY_PROBE` 10 first to learn the weight a unit, then the rest
+  as far as the pack keeps `CARRY_ROOM` 150 stones free for the loot. "top-up: vet supplies 140 -> 400 (target 400; 260
+  from the shelf 0x6CEB65CD; weight w/450)" and a `topup` job event; a shelf that is short or silent only logs it, and
+  the trip goes with what it has.
+- **Running low:** the vet supplies' leave as always (`vet_leave`, under 5 kills' worth); with `--carry-heal` also the
+  heal potions': "low supplies: heal potions N left, under M" (`potion_leave`: under `POTION_FLOOR` 8 or 5 kills'
+  worth at the run's rate, potions drunk a kill, a prior of `POTION_PER_KILL` 0.2; Total Refresh counts as drunk too,
+  the safe side), and no trip in under that plus 10 kills' worth (`check_potions`), a `low_supplies` juncture (item
+  `heal potions`) either way. Gold runs without `--carry-heal` keep neither rule (the loadout's 45 outlast a visit).
+- **Simulator:** `--set "sim.world.RESUPPLY={'vet':400,'heal_potion':90}"` refills those stacks at each landing home (the
+  simulator has no shelf); its summaries count `xp` (the kills' gold value times our share). docs/SIM.md "XP farming".
+  test_sim `test_xp_farm`, test_ctl `test_shelf_retrieve`.
+
 ### After a death: the ghost home (user request 2026-11-29; `HuntLoop.ghost_home`, `harness/healer.py`)
 
 The user, after Logan's death on Tidal Tomb level 2 (docs/NOTES.md "Tidal Tomb level 2: dead to a red mage on the

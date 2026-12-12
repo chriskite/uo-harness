@@ -4611,6 +4611,32 @@ def test_gold_banked():
 
 
 
+def test_xp_farm():
+    print("== --xp-farm: kills and corpses looted for items, no gold lifted; the heal potions' leave only with a top-up ==")
+    from sim import run as simrun
+    with contextlib.redirect_stdout(io.StringIO()):
+        r = simrun.run_once(1, ["--xp-farm"], minutes=8)
+    check("XP farming: killed and looted corpses, no gold taken (user 2026-12-12: 'skipped entirely')",
+          r["outcome"] in ("done", "aborted") and r["kills"] >= 1 and r["gold_looted"] == 0,
+          f"{r['outcome']} {r['error']} kills {r['kills']} gold {r['gold_looted']}")
+    out = {}
+    for extra in (("--xp-farm",), ()):
+        w = world_with([], seed=3)
+        loop, clock, store, patched = hurt_loop(w, 100, extra)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                pots = next(s for s, it in w.items.items() if it.get("kind") == "heal_potion")
+                w._consume(pots, w.items[pots]["amount"] - 5)
+                clock.advance(0.5)
+                out[extra] = loop.leave_reason(loop.state())
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+    check("5 heal potions left: XP farming leaves ('heal potions 5 left, under 8'), the gold run doesn't (no top-up)",
+          out[("--xp-farm",)] is not None and "heal potions 5 left" in out[("--xp-farm",)][0]
+          and out[("--xp-farm",)][1] == "return" and out[()] is None, str(out))
+
+
 def test_rest_hurt_pet():
     print("== out of vet supplies, the rest waits for a hurt pet instead of going back in ==")
     import tempfile
@@ -10701,6 +10727,7 @@ def main():
               test_patrol_after_pass_over, test_vet_channel_not_ours,
               test_restart_inside, test_walk_in_through_neighbour,
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
+              test_xp_farm,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,

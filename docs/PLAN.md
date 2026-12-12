@@ -4289,6 +4289,19 @@ An idle soulcatcher on the stairs south of level 2's arrival nook held the crawl
 - *Rejected*: the fought legs' count rule (`BACK_OFF_REPEAT`, 3 back-offs) on the hunt level: more deaths in
   2026-10-29's batches. Leaving the visit after the hold: a whole re-entry, and the walk out passes the same stairs.
 
+## XP farming mode (user 2026-12-12)
+
+User: an "XP Farming" mode that "doesn't loot gold, only items until it is getting close to full weight, and only goes
+home for the scheduled breaks"; then: gold "skipped entirely so we can gather more valuable loot", "withdraw more vet
+supplies and GHeal potions than the usual loadout, and of course it needs to go home to resupply once it runs low", no
+runner-timed breaks.
+- *Decided*: `--xp-farm` (docs/HUNT_LOOP.md "XP farming"): gold left on the corpse, home for a full pack, low supplies
+  or a leave rule; the supplies topped up from the house shelf before each recall in (`shelf.retrieve`, never run
+  live before); a heal-potion leave and door check with the top-up. Breaks stay the Seer's.
+- *Simulator* (docs/SIM.md "XP farming on Tidal Tomb level 2"): +10 % XP an hour against the gold runs, no gold, runs
+  with a death 3 -> 9 of 48 (the refill legs). Told to the user before the first live run.
+- *Rejected*: the gate home for air in XP farming (an arm): deaths back to 3, XP under the gold runs'.
+
 ## Home for air only when the leg would be wasted (user 2026-12-12)
 
 The "home for air" leave (2026-12-08) sent 18 level 2 visits home in four live runs at 255-421 stones (docs/NOTES.md

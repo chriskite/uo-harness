@@ -679,6 +679,11 @@ Wiki: [Storage Shelf](https://wiki.uooutlands.com/Storage_Shelf). Fixtures:
   studded pieces ×1, a bag ×1, heal/cure/refresh potions ×5, trapped pouches ×3, hatchets ×4. The
   older #54 button map (Test Shard, 2026-09-30: "3 = Restock, 7 = Edit Loadout") doesn't match
   this layout. `ctl act gump` refuses 1000 and 16 here; `act resupply` presses only 7 and 0.
+- **Retrieve beyond the loadout** (`shelf.retrieve`, since 2026-12-12 for XP farming's top-up; not run live yet): a
+  stock-pane row (its tilepic's graphic: 0x0F0C greater heal, 0x6496 vet supplies; the pane paged with button 3, "k/N"
+  beside it) opens "Retrieve Items" 0xBEC6217A ("Available" and the count, amount entry 1, Retrieve 2). Unknown until
+  the first live top-up: what the shelf sends after Retrieve, and the vet supplies' weight a unit (tiledata says 255,
+  unset); the top-up takes 10 first and sizes the rest by the weight they added.
 - **Live resupply:** with 2 trapped pouches against the loadout's 3, Resupply at the DTF shelf
   added one (hue 38) into the bag already holding the others, with "No resupply: Hatchet". After a
   pouch went into the room chest: the room shelf said "Unable to resupply: no items available.",
