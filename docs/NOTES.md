@@ -611,6 +611,11 @@ Wolf's house"; data: `harness/data/homes.json`, `harness/home.py`.
   opened for us first. Live ~22:00: all 8 steps answered, the aspect tome took 1 item ("1 aspect items
   added to tome."), the stockpile 1; Logan's loadout at the house shelf: "No resupply:" Wizard's
   Satchel, Potion Satchel and the five platemail pieces.
+- **Two more shelf tomes (user, 2026-12-11):** "a rare cloth tome" 0x672B4633 (graphic 0x11214) and "a lumber
+  map tome" 0x672BAA2B (0x111FF) in the same wooden shelf; homes.json `dropoff` steps 5-6, Add All In Backpack
+  (1095566) after the aspect tome. Live 2026-12-11: "24 rare cloth added to tome." (every 0x175D stack, incl.
+  "rare cloth : 8") and "11 maps added to tome." (avarwood, rosewood, goldenwood, bronzewood, valewood lumber
+  maps, graphic 0x11207), so `to_chest` took nothing; it still covers cloth and resource maps these tomes refuse.
 - **Runes:** Outland Dan's runebook 0x49865F8F (9 charges): Prev Bank, Cambria MG, Terran MG,
   Cambria Bank, Anchor's Rest, Ossuary, Anchor's Rest MG, SSC, Shelter Stairs, **"DTF Loot Chest"
   (4134,1429) = the default**, **"Logan's House" (3575,3251)**; Khal Draco was removed. So Dan's

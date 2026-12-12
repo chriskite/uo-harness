@@ -41,8 +41,8 @@ class Room:
         items = {f"0x{PACK:08X}": {"graphic": 0x0E75, "layer": 0x15, "container": f"0x{ME:08X}"},
                  f"0x{BAG:08X}": {"graphic": 0x0E76, "container": f"0x{PACK:08X}", "name": "bag"},
                  f"0x{CHEST:08X}": {"graphic": 0x0E40, "x": 404, "y": 922, "z": 2}}
-        for s, (x, y) in zip(self.menus, [(404, 923), (403, 924), (404, 924), (404, 925), (403, 921),
-                                         (401, 922), (401, 924), (402, 921)]):
+        for s, (x, y) in zip(self.menus, [(404, 923), (403, 924), (404, 924), (404, 925), (405, 923), (405, 924),
+                                         (403, 921), (401, 922), (401, 924), (402, 921)], strict=True):
             items[f"0x{s:08X}"] = {"graphic": 0x1234, "x": x, "y": y, "z": 2}
         items.update(extra_items)
         self.state = {"world": {"items": items, "containers": [], "self": {"map": 3}},
@@ -154,7 +154,8 @@ def test_dropoff():
           out["ok"] and picks == want, f"{out.get('error')} {picks}")
     check("each step keeps its own line, heard before the next step's menu (no wait for it in between)",
           [len(s["lines"]) for s in out["steps"]] == [1] * len(plan["steps"])
-          and out["steps"][4]["lines"] == ["You add 3 items to the Resource Stockpile."],
+          and next(s for s in out["steps"] if int(s["serial"], 16) == room.target_step)["lines"]
+          == ["You add 3 items to the Resource Stockpile."],
           str([s["lines"] for s in out["steps"]]))
     tgt = next((p for p in room.sent if p[0] == 0x6C), None)
     check("the stockpile's Restock cursor answered with the backpack, as the script's `target 0x445E9F92`",
@@ -200,7 +201,10 @@ def test_dropoff():
           not any(p[0] == 0xFF and int.from_bytes(p[3:7], "big") == 9 for p in bare.sent))
 
     print("== the tomes in a wooden shelf by the landing (the user's house, 2026-10-21) ==")
-    shelf_serial, tomes = 0x5656B661, [int(s["serial"], 16) for s in plan["steps"][:4]]
+    shelf_serial = 0x5656B661
+    tomes = [int(s["serial"], 16) for s in plan["steps"] if s.get("in") == "0x5656B661"]
+    check("the shelf holds the six tomes (rare cloth and lumber map tomes added 2026-12-11)", len(tomes) == 6,
+          str([hex(t) for t in tomes]))
     inside = {f"0x{shelf_serial:08X}": {"graphic": 0x0A9D, "x": 401, "y": 923, "z": 1, "name": "wooden shelf"},
               **{f"0x{t:08X}": {"graphic": 0x1234, "x": 60, "y": 80, "container": f"0x{shelf_serial:08X}"}
                  for t in tomes}}       # container-local x/y: nowhere near the landing as tiles
