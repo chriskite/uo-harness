@@ -9451,6 +9451,11 @@ def test_oxygen_return():
     due, why, wt = decide(8000, 4.0)
     check("8k gold 4 min in, 180/450 stones: the leg (no leave: the pack full ~13 min off)",
           due is not None and why is None, f"weight {wt} due {due and due['steps']} why {why}")
+    # live 2026-12-11/12, 18 leaves for air at 255-421 stones, 0.7-8.9 min before the pack was full; user: "There's no
+    # reason to go all the way home for air in Tidal Tomb". Before: the leave (left 4.0 < the 7.7 min the leg was worth)
+    due, why, wt = decide(26000, 13.0)
+    check("26k gold 13 min in, 360/450 stones: the pack full ~4 min off, after the ~2 min leg ends: the leg (before: "
+          "home for air)", due is not None and why is None, f"weight {wt} due {due and due['steps']} why {why}")
     due, why, wt = decide(31643, 16.0, under_s=640.0)
     check("31.6k gold at 640 s under water: the leg, not the leave (the gate's walk would end past the air's margin)",
           due is not None and why is None, f"weight {wt} due {due and due['steps']} why {why}")

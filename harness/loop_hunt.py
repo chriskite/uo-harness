@@ -5757,9 +5757,12 @@ class HuntLoop:
         gold and loot, but instead has been fighting its way back to the stairs"; live hunt-20261208-222850-7335 fought
         127 s to the stairs at 31.6k gold and left on a full pack 32 s after the refill). The visit's leave is
         `left` minutes off: the pack full at the visit's own rate in stones a minute (wmax - LOOT_WEIGHT_MARGIN), or V*
-        at r gold a minute, the sooner. A leg of L minutes (its route steps at the store's pace of refilled legs, a prior
-        of OXY_LEG_STEP_S: oxy_leg_pace) costs L; going home now instead costs the trip T sooner, on `added` gp rather than
-        added + r x left: per minute banked the leave wins when left < L x added / (r x T). Between fights only (the
+        at r gold a minute, the sooner. The leave goes only when that comes before the leg of L minutes would end (its
+        route steps at the store's pace of refilled legs, a prior of OXY_LEG_STEP_S: oxy_leg_pace): the leg would be
+        walked for nothing. User 2026-12-12: "There's no reason to go all the way home for air in Tidal Tomb"; until then
+        the rule left when left < L x added / (r x T), per minute banked, a near tie that took 18 leaves in four runs at
+        255-421 stones, 0.7-8.9 min before the pack was full (docs/NOTES.md "Tidal Tomb level 2: home for air with half a
+        pack"). Between fights only (the
         tick's return_reason place), and only when the easiest gate's route (pick_gate) at a fought leg's pace, OXY_STEP_S
         a step, ends LEAVE_OXY_MARGIN_S before the deprivation as leave_air asks (simulator without pack weight 2026-12-08:
         a leave from 538 s under water 88 steps off was deprived on the way); else the leg. None without --leave-recall,
@@ -5768,8 +5771,8 @@ class HuntLoop:
             return None
         site = self.oxygen_due(st)
         m = self.return_model or {}
-        r, trip = m.get("r"), m.get("trip_min")
-        if site is None or not r or not trip:
+        r = m.get("r")
+        if site is None or not r:
             return None
         added = hunt_return.carried(st, self.prices)["total"] - self.return_floor
         if added <= 0:
@@ -5788,11 +5791,9 @@ class HuntLoop:
         if not lefts:
             return None
         left, what = min(lefts)
-        pace = self.oxy_leg_pace
-        leg = site["steps"] * pace / 60.0
-        worth = leg * added / (r * trip)
-        if left >= worth:
-            return None
+        leg = site["steps"] * self.oxy_leg_pace / 60.0
+        if left >= leg:
+            return None      # the leg ends before the visit's own leave: the leg
         now = time.monotonic()
         el = self.oxy.elapsed(now) or 0.0
         if now - self.oxy_gate_plan[0] >= OXY_PLAN_S:
@@ -5802,8 +5803,8 @@ class HuntLoop:
         if gsteps is None or el + gsteps * OXY_STEP_S > self.oxy.limit_s - LEAVE_OXY_MARGIN_S:
             return None      # the gate farther than the air lasts at a fought pace (leave_air's margin): the leg
         return (f"taking the loot home for air: {el:.0f} s under water, the refill {site['steps']} steps off (~{leg:.1f} "
-                f"min), the gate {gsteps}; the visit's leave ~{left:.1f} min off ({what}), under the {worth:.1f} min the "
-                f"leg is worth with {added} gp carried", "return")
+                f"min), the gate {gsteps}; the visit's leave ~{left:.1f} min off ({what}), before the leg would end; "
+                f"{added} gp carried", "return")
 
     def oxygen_bail(self, st) -> str | None:
         """oxygen_leg's reason to stop short (kept in oxy_why): a leave rule, the hunt's failed walks, the run's end (the

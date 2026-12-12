@@ -4289,6 +4289,17 @@ An idle soulcatcher on the stairs south of level 2's arrival nook held the crawl
 - *Rejected*: the fought legs' count rule (`BACK_OFF_REPEAT`, 3 back-offs) on the hunt level: more deaths in
   2026-10-29's batches. Leaving the visit after the hold: a whole re-entry, and the walk out passes the same stairs.
 
+## Home for air only when the leg would be wasted (user 2026-12-12)
+
+The "home for air" leave (2026-12-08) sent 18 level 2 visits home in four live runs at 255-421 stones (docs/NOTES.md
+"Tidal Tomb level 2: home for air with half a pack"). User: "There's no reason to go all the way home for air in Tidal
+Tomb".
+- *Decided*: the leave for air only when the visit's own leave (pack full, V\*) would come before the leg ends; the
+  12-08 case (32 s from full) still leaves. The simulator didn't back it (banked an hour -1 % and -5 %, runs with a
+  death 0 -> 0 and 0 -> 5 across two 48-run blocks; docs/SIM.md); the user kept it after seeing the numbers.
+- *Rejected*: removing the leave for air altogether (the 12-08 leg walked 127 s for nothing); the per-minute-banked
+  comparison (a near tie in the model, many early visits live).
+
 ## The back-off hold cut to 10 s (user 2026-12-12)
 
 Live 2026-12-11 23:41:36-23:43:30 (hunt-20261211-232949-e0dd) Logan stood about 2 min at level 2's arrival: 60 s out of

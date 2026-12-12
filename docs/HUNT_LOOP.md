@@ -2068,16 +2068,19 @@ to" (docs/PLAN.md "Oxygen"). Off with `--no-oxygen`.
   (docs/NOTES.md "Tidal Tomb level 2: deprived on the leave").
 - **Home for air instead of a leg** (`oxygen_return`, user 2026-12-08: "should have been taking the moongate home due
   to having so much gold and loot, but instead has been fighting its way back to the stairs"): with a leg due
-  (`oxygen_due`), between fights, the run leaves by its gate when the visit's own leave is nearer than the leg is
-  worth; the trip home refills the air too. The visit's leave is `left` minutes off: the pack full at the visit's
-  own rate in stones a minute (`wmax - LOOT_WEIGHT_MARGIN`; the weight at the visit's start, `visit_w0`), or V* at
-  `r` gold a minute, the sooner. The leg costs L minutes (its route steps at `oxy_leg_pace`: the store's refilled
-  legs' seconds over their route steps, read at each visit's start, with a prior of `OXY_LEG_STEP_S` 2.2 s a step
-  worth `OXY_LEG_PRIOR_STEPS` 100; live 233 legs went at 1.3 by 2026-12-08); leaving now costs the trip T sooner, on
-  `added` gp instead of added + r x left. Per minute banked the leave wins when left < L x added / (r x T). The leave
-  is planned (`return`) and the run goes back in: "LEAVING by the moongate at (x, y): taking the loot home for air: N s
-  under water, the refill M steps off (~L min), the gate G; the visit's leave ~left min off (the pack full: w/max
-  stones), under the X min the leg is worth with G gp carried". Live 2026-12-08 23:14:33 (hunt-20261208-222850-7335)
+  (`oxygen_due`), between fights, the run leaves by its gate when the visit's own leave would come before the leg
+  ends, so the leg would be walked for nothing; the trip home refills the air too. The visit's leave is `left`
+  minutes off: the pack full at the visit's own rate in stones a minute (`wmax - LOOT_WEIGHT_MARGIN`; the weight at
+  the visit's start, `visit_w0`), or V* at `r` gold a minute, the sooner. The leg takes L minutes (its route steps at
+  `oxy_leg_pace`: the store's refilled legs' seconds over their route steps, read at each visit's start, with a prior
+  of `OXY_LEG_STEP_S` 2.2 s a step worth `OXY_LEG_PRIOR_STEPS` 100; live 233 legs went at 1.3 by 2026-12-08). The
+  leave goes when left < L. From 2026-12-08 to 12-12 it went when left < L x added / (r x T) (per minute banked, the
+  trip T sooner), a near tie that sent 18 visits home in four live runs at 255-421 stones, 0.7-8.9 min before the pack
+  was full; user 2026-12-12: "There's no reason to go all the way home for air in Tidal Tomb" (docs/NOTES.md "Tidal
+  Tomb level 2: home for air with half a pack"). The leave is planned (`return`) and the run goes back in: "LEAVING by
+  the moongate at (x, y): taking the loot home for air: N s under water, the refill M steps off (~L min), the gate G;
+  the visit's leave ~left min off (the pack full: w/max stones), before the leg would end; G gp carried". Live
+  2026-12-08 23:14:33 (hunt-20261208-222850-7335)
   the leg to the stairs at 31.6k gold fought for 127 s and the pack-full leave came 32 s after the refill
   (docs/NOTES.md "Tidal Tomb level 2: an oxygen leg with the pack nearly full"). Simulator: docs/SIM.md "Tidal Tomb:
   home for air with the pack nearly full".

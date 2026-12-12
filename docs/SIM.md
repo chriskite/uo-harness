@@ -2998,7 +2998,22 @@ weight.
   early. Since then the pace is the store's (`oxy_leg_pace`); at 1.3 that leg was worth 4.7 min, under the 7.2 left:
   the leg. The simulator's career stores start with the live legs (`--prior`), then add their own (~1.5 s a step in
   the batch above).
-- **Test:** `test_oxygen_return` (the live layout at 31.6k gold: the leave; 8k gold: the leg; 640 s under water: the leg).
+- **Test:** `test_oxygen_return` (the live layout at 31.6k gold: the leave; 8k gold: the leg; 640 s under water: the leg;
+  since 2026-12-12 26k gold at 360/450 stones, the pack ~4 min from full: the leg).
+- **Only when the leg would be wasted** (2026-12-12; docs/PLAN.md "Home for air only when the leg would be wasted"):
+  the leave for air goes only when the visit's leave comes before the leg ends. Level 2, `--runs 48 --minutes 60 --others
+  --prior` the main store `--set "sim.world.PACK_WEIGHT=(100,450)"`, before = 4ee3d09 from a worktree:
+
+  | seeds | rule | banked a run (60 min) | kills | home for air | legs | runs with a death |
+  |---|---|---|---|---|---|---|
+  | 17-64 | before | 129,888 | 179.4 | 85 | 105 | 0 |
+  | 17-64 | **after** | 128,382 | 175.1 | 44 | 133 | 0 |
+  | 65-112 | before | 127,379 | 175.6 | 83 | 106 | 0 |
+  | 65-112 | **after** | 121,522 | 171.6 | 42 | 131 | 5 |
+
+  The five deaths were fights in the southern rooms (6913-6932, 2039-2063): a biolumen shellpod, a giant pincer crab and
+  a razorfin, astral zoas; none on a leg or a leave. Seeds 70, 84 and 90 run alone: after, one death each; before, none.
+  The user kept the change.
 
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 

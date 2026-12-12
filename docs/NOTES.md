@@ -11257,6 +11257,22 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   still hunting it. Options: end the run at home after a player attacks (not just a sighting), a longer wait after
   an attack than after a sighting, or another level/dungeon for the rest of the shift.
 
+## Tidal Tomb level 2: home for air with half a pack (live 2026-12-11/12, four runs)
+
+- **What:** in hunt-20261211-172120-2758, -192141-811a, -214414-7f44 and hunt-20261212-000652-0bc1, 15 of 21
+  planned leaves were "taking the loot home for air" (`oxygen_return`), at 255-421 stones, 0.7-8.9 min before the pack
+  was full (18 such lines). The refill legs they replaced were 1.7-2.5 min. The visits carried 25-29k gold where
+  a full pack holds ~38k. User 2026-12-12: "There's no reason to go all the way home for air in Tidal Tomb".
+- **Round trip, live** (the same four runs): out (the walk to the gate, Totem, the recall home) median 65 s, home (the
+  drop-off and checks to the recall in) 22 s, the walk across level 1 to level 2's arrival 159 s; 24-29 % of each
+  run's wall clock off level 2. Every leave was the pack's weight (gold ~0.01 stone a coin), never V\* (~79k).
+- **Change:** the leave for air goes only when the visit's own leave comes before the leg would end (docs/HUNT_LOOP.md
+  "Home for air instead of a leg"). Simulator (docs/SIM.md "Tidal Tomb: home for air with the pack nearly full"):
+  banked an hour -1 % and -5 % in two 48-run blocks, runs with a death 0 -> 0 and 0 -> 5 (all five in fights in the
+  southern rooms; seeds 70, 84, 90 alone die after and live before). Kept on the user's word (docs/PLAN.md).
+- **No level 2 rune:** Mark works only within ~8 tiles of a golden dungeon gate, on level 1; red gates don't
+  (knowledge #1236, #13694). The walk across level 1 stays in every trip.
+
 ## Tidal Tomb level 2: dead on the stop's walk back to the pets (live 2026-12-11 00:28:43-58, hunt-20261210-223923-2dbf)
 
 - **What happened:** visit 6 of a clean run (5 visits, ~33k gp each). The gate's break was due, so the Seer sent `stop
