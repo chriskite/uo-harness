@@ -11262,6 +11262,20 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   still hunting it. Options: end the run at home after a player attacks (not just a sighting), a longer wait after
   an attack than after a sighting, or another level/dungeon for the rest of the shift.
 
+## Tidal Tomb level 2: dead in a cover/stand-off shuttle by an astral zoa (live 2026-12-12 13:42:24, hunt-20261212-124900-4632)
+
+- **What:** run 3, visit 3, at (6846-6851, 2004-2015). LayMore poisoned at 53-59 %, a toxic zoa shooting the pets, an
+  awake astral zoa 0x0002B308 at (6840, 2006) ("area hit on its target ... hits each of us within 6 of the pet it
+  targets"). 13:42:09-17 the stand-off went to (6848, 2011) ("seen by 0 idle before a pet and 1 shooter(s) in war
+  mode"), cover answered "the astral zoa shoots us here; to (6849, 2014)", the stand-off back again: four round trips
+  of 3 steps in 8 s. Potions 66 -> 100 at :05, 41 -> 91 at :16; LayMore died at :16; 13:42:20 "stand-off: no clear tile
+  out of the idle monsters' eyes; to (6851, 2004), 2 into an area hit's reach (here 6)"; 'All Kill' at the zoa :22 ("no
+  target cursor"); dead at :24, 91 hits in ~8 s. Ghost run home fine (Totem, LayMore resurrected, home 13:42:51); the
+  corpse kept the harp 0x663E21DF, the kit and ~12k gp.
+- **Open (not fixed; the user ended the shift to play by hand):** the stand-off's tile choice allows a tile in the
+  astral zoa's shot (it counts the shooter but still picks it), and cover then leaves it; the two rules undo each other
+  the way the back-off and the oxygen leg did on 2026-10-29. Neither checks the other's tile before stepping.
+
 ## Tidal Tomb level 2: home for air with half a pack (live 2026-12-11/12, four runs)
 
 - **What:** in hunt-20261211-172120-2758, -192141-811a, -214414-7f44 and hunt-20261212-000652-0bc1, 15 of 21
