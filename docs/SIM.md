@@ -3058,6 +3058,29 @@ in: AlaFlambe is not with us") and ran its two hours after. Without `--fresh` (m
 3 -> 7 runs with a death, none of the four new ones in a run where the rule fired: the first change of a career moves
 every run after it.
 
+### Tidal Tomb level 3 on the runner of 2026-12-12
+
+User: "I'd like to see if the runner can handle TT3. How does it do in the simulator?" From home, the level 3 command of
+"Running" (`--area 7047 1906 7257 2223 -- --enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929 --leave-gate
+6897 1992 --leave-via 7161 2221`), `--runs 48 --minutes 120 --seed 17 --others --fresh --prior` the main store `--set
+"sim.world.PACK_WEIGHT=(100,450)"`, RESUPPLY as in "XP farming on Tidal Tomb level 2" (gold 140/45, XP 400/90), the
+default team. Where each death's run log last placed Logan (x under 6800 level 1, under 7047 level 2):
+
+| mode | runs with a death | deaths an hour | kills an hour | banked an hour | reached level 3 | dead on L1 / L2 / L3 |
+|---|---|---|---|---|---|---|
+| gold | 28 of 48 | 0.46 | 179 | 94,476 | 41 | 7 / 21 / 0 |
+| `--xp-farm` | 36 of 48 | 0.71 | 109 | 0 | 40 | 4 / 4 / 28 |
+
+Level 2 XP farming on the same footing: 6 of 48 ("Tidal Tomb: the oxygen leg's cover shuttle"). Gold mode dies on the
+trips: level 1's west strip (6628-6646, 2026-2036; mermadons, smallshells, bottomfeeders, pincer crabs) on the way in,
+and level 2 on the way out, 10 at its south side where level 3's arrival strip comes up (6837-6852, 2081-2093; astral
+zoas, razorfins, frenzyfins, soulcatchers) and 8 by the crimson gate (6882-6897, 1986-2000; ocean bedrocks, ironscale
+groupers, voidfins). XP farming makes few trips and dies on level 3: 12 by the arrival strip (7155-7198, 2176-2207;
+giant astral zoas, colossal pincer crabs, greater razorfins, tidal sea serpents), 10 in the south-west room (7066-7093,
+2100-2128; giant toxic zoas, greater voidfins and frenzyfins, colossal pincer crabs), 6 in the north (7079-7121,
+2043-2069; drowned buccaneers and swashbucklers, giant combustive zoas). Level 3's model rests on 14 live minutes
+("Tidal Tomb level 3" in "The team's build"): a comparison between modes and levels, not a fit to live.
+
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 
 Live 22:33:39 Logan died on level 2 fleeing two reds; most of the 338 damage was level 2's monsters, 13 s of it on a

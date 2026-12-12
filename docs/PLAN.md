@@ -4341,6 +4341,14 @@ by an awake soulcatcher").
   way); dropping the walk's stop for awake shooters in legs (the first steps out of a fresh shot are worth it, as the
   first back-offs are).
 
+## Tidal Tomb level 3 not ready (simulator 2026-12-12)
+
+The user asked whether the runner can handle TT3. In the simulator on the current code (docs/SIM.md "Tidal Tomb level 3
+on the runner of 2026-12-12"), 28 of 48 runs had a death in gold mode and 36 of 48 with `--xp-farm`, against 6 of 48
+on level 2. Gold mode dies on the trips across levels 1 and 2. XP farming dies on level 3 itself.
+- *Recommended to the user*: no live level 3 runs on this evidence. The level stays "never run live" in the skill's
+  table, and the user decides.
+
 ## Mount Petram in the simulator; a petram-shift skill (user 2026-11-26)
 
 User: "build the Mount Petram dungeon into the simulator and create an omp skill for running it". There were no
