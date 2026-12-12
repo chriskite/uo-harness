@@ -4349,6 +4349,18 @@ on level 2. Gold mode dies on the trips across levels 1 and 2. XP farming dies o
 - *Recommended to the user*: no live level 3 runs on this evidence. The level stays "never run live" in the skill's
   table, and the user decides.
 
+## The greater frenzyfin swings from 2 every 1.7 s in the simulator (live Tidal Tomb level 3, 2026-12-12 16:25:16)
+
+The runner's first live level 3 run died to a greater frenzyfin that had woken on AlaFlambe and taken both pets from 2
+tiles (docs/NOTES.md "Tidal Tomb level 3: first live run, ..."). The simulator had it at reach 1 and the default 3.0 s
+swing: calibrate's period (1.3 s) holds its frenzy rounds and spins and fell under `MIN_SWING_S`.
+- *Decided*: a `melee_observed` entry, reach 2 and swing 1.7 s, from its swing animations in two captures (18 of 35
+  numbers at 2; median 1.71 s, n=56); its damage stays calibrate's. The capture also calibrates, adds 7 spawns in level
+  3's middle (none there before) and level 3's live row (docs/SIM.md "Tidal Tomb level 3: the first live run").
+- *Rejected*: lowering `MIN_SWING_S` for every type (other types' sub-1.5 s periods are bleeds and poison ticks); a
+  second spin number on Logan (one spin seen on him with two numbers against one a pet in 15).
+- *Not changed (runner, open)*: the 'All Patrol' spot's check and an awake monster on a pet as a danger (NOTES).
+
 ## Mount Petram in the simulator; a petram-shift skill (user 2026-11-26)
 
 User: "build the Mount Petram dungeon into the simulator and create an omp skill for running it". There were no

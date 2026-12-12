@@ -100,6 +100,7 @@ python harness/sim/fight2136.py 1-24 [--live-box] [--log] [--harness DIR]   # Ma
 python harness/sim/fight2337.py 1-96 [--late] [--alt nocover|potion] [--no-save] [--log] [--harness DIR] [--set tamer.COVER_NEAR_PETS=False]   # Maus 2's walk in 2026-11-05 23:37: a cover walk stalled by a world save (SaveLink: the server frozen 4.24 s, the proxy's 3 s rejection), then covers 20 off the pets (docs/NOTES.md "Dead on Maus 2's walk in (2026-11-05 23:37)")
 python harness/sim/fight2301.py 1-24 [--no-refresh] [--no-hit-stam] [--log] [--harness DIR]   # Tidal Tomb level 1 2026-11-10 23:01: a bottomfeeder on the teleporter down refuses the step, the escape tries it again gripped (docs/NOTES.md "Tidal Tomb: dead at the teleporter down, gripped")
 python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam] [--log] [--harness DIR] [-- runner args]   # Tidal Tomb level 1 2026-11-13 16:19: the walk to the teleporter down through seven idle monsters by it, the dash into the bottomfeeder's grip (docs/NOTES.md "Tidal Tomb: dead at the teleporter down among its crowd")
+python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
 python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-23 23:30 blightmare death, the pets off guard
@@ -3080,6 +3081,107 @@ giant astral zoas, colossal pincer crabs, greater razorfins, tidal sea serpents)
 2100-2128; giant toxic zoas, greater voidfins and frenzyfins, colossal pincer crabs), 6 in the north (7079-7121,
 2043-2069; drowned buccaneers and swashbucklers, giant combustive zoas). Level 3's model rests on 14 live minutes
 ("Tidal Tomb level 3" in "The team's build"): a comparison between modes and levels, not a fit to live.
+
+### Tidal Tomb level 3: the first live run (2026-12-12 16:15-16:25)
+
+User: "Start a TT level 3 XP farm run ... Hopefully you can use the live data to improve the simulator." The runner's
+first level 3 run (hunt-20261212-161224-46a8, `--xp-farm`, AlaFlambe and LayMore, a lemura) hunted 616.6 s there and
+died to a greater frenzyfin after it and a giant combustive zoa had killed both pets (docs/NOTES.md "Tidal Tomb level 3:
+first live run, ...").
+
+**Calibration:** capture 20261212_135714 joins `calibration.tags` (the level 2 XP-farm run 14:57-16:10, this run, the
+user's hand play 16:27-16:38). 59 -> 65 creature types; the new six are other players' pets and summons of the day (a
+bloodworm, a thorn ironbound, a transfixed copy of a giant black widow, three unnamed bodies). Level 3 types, before ->
+after (serials seen, deaths seen, `damage_to_pets` n and median, `damage_ranged_sole` n and median):
+
+| type | serials | deaths | to pets | ranged sole |
+|---|---|---|---|---|
+| giant combustive zoa | 4 -> 8 | 1 -> 4 | 18 / 49.5 -> 38 / 46.5 | 39 / 71 -> 42 / 72.5 |
+| greater frenzyfin | 2 -> 4 | 2 -> 3 | 47 / 45 (same) | 14 / 67.5 -> 15 / 67 |
+| giant astral zoa | 6 -> 9 | 4 -> 7 | 75 / 47 (same) | 111 / 45 (same) |
+| greater razorfin | 5 -> 7 | 3 -> 5 | 89 -> 114 / 18 | 3 / 60 (same) |
+| colossal pincer crab | 3 -> 8 | 2 -> 7 | 6 / 47 -> 24 / 36 | 6 / 60.5 -> 11 / 60 |
+| colossal scourgeon | 3 -> 4 | 3 -> 4 | 24 / 50 -> 30 / 46 | 9 / 68 -> 11 / 67 |
+| tidal sea serpent | 7 -> 11 | 7 -> 10 | 64 / 53.5 -> 68 / 53 | 49 / 106 -> 55 / 70 |
+| giant kelpdweller | 4 | 2 -> 3 | 4 / 67 (same) | 2 / 79 -> 3 / 82 |
+| tidal krait | 2 -> 3 | 2 -> 3 | 0 | 0 |
+
+Not met, unchanged: giant toxic zoa, greater voidfin, drowned buccaneer and swashbuckler. Every level 1-2 type moved
+too (the 72-minute level 2 run: kelpdweller 5 -> 33 serials, toxic zoa 8 -> 28, nest crab 65 -> 131, ...). The built
+specs that changed: melee or swing of the aquamarine smallshell, biolumen and lighthouse shellpods, drowned mariner,
+dungeon-nest crab (median 12.5 -> 17), flying manta (swing 3.36 -> 2.67 s), frenzyfin, ironscale grouper (2.78 ->
+3.28 s), kelpdweller (now measured), mermadon, razorfin, ruby smallshell (3.0 -> 1.82 s), scourgeon, singing
+noughtilus, the combustive and giant combustive zoas' swing (unused: AI mage) and the greater frenzyfin (below).
+
+**The scenario:**
+
+- **The greater frenzyfin** (`melee_observed`): reach 2 and a swing every 1.7 s (reach 1 and the default 3.0 s before):
+  live 10 of 10 of its swings here landed 2 tiles off, 8 of 25 on 2026-10-27; its swing animations 1.67-2.85 s apart
+  (median 1.71, n=56). Its spin on Logan once (-33, -32 at 2): damage_player was [INFERENCE] and holds; its frenzy
+  rounds as modelled.
+- **The giant combustive zoa:** 7 scorches, each on the pet 1 from the wound-up tile 3.10-3.53 s later (85-104),
+  Logan spared at 4-6 and once at 3; the first 11.9 s after its war flag once, so `first_s` 0.8-6.6 -> 0.8-11.9 (n=9).
+  Its volley once on Logan (11 off, -33, the pets 1 and 3 from him -27, -46): noted, the model's target stays a pet.
+- **Spawns:** 27 first sightings of level 3 types in 16 clusters; 8 lay more than 18 tiles from every level 3 tile the
+  spawn captures stood on, all in level 3's middle (x 7125-7206, y 2112-2145), which had no spawn: 7 added by the idle
+  rule (a tidal sea serpent, a colossal pincer crab, a colossal scourgeon, a greater frenzyfin, a giant combustive zoa,
+  a giant kelpdweller, a tidal krait), a pincer crab seen only in war mode left out; 215 spawns.
+- **Level 3's `trip`** (`runner.levels` "3", run.py `--level 3 --compare`): the live row below.
+
+**The replay** `sim/fight1625.py` (16:24:34: Logan at (7164, 2146), the pets beside him, the idle zoa 11 off, the idle
+frenzyfin 17 off; phoenix_incubus for AlaFlambe and LayMore; 90 s), seeds 1-24:
+
+| case | runs Logan died | runs both pets died | pet deaths | damage on Logan (frenzyfin) | zoa killed |
+|---|---|---|---|---|---|
+| as placed | 0 | 0 | 0 | 1,248 (67) | 23 |
+| `--wake 6.8` (on AlaFlambe as live) | 1 | 12 | 41 | 2,394 (323) | 18 |
+| `--wake 6.8`, HEAD's scenario (reach 1, 3.0 s) | 2 | 8 | 29 | 2,549 (237) | 14 |
+| `--no-frenzyfin` | 0 | 0 | 0 | 1,186 (0) | 23 |
+
+The simulated runner does what the live one did up to the fight (back behind the pets, 'All Patrol' to (7156, 2144),
+the dips), but its pets fight the zoa from beside it, 12-13 off the frenzyfin (`--team phoenix_gravebug`, AlaFlambe
+ranged: the same), and it never wakes on them: no death. Live AlaFlambe fought from 5 off the zoa, 9 off the frenzyfin.
+Woken on her as live, both pets die in half the seeds and Logan in 1 of 24: the simulated runner doesn't stand 3 off it
+as the live one did when LayMore died (docs/NOTES.md's Open 2).
+
+**Batches**, the level 3 command of "Tidal Tomb level 3 on the runner of 2026-12-12" (`--runs 48 --minutes 120 --seed
+17 --others --fresh --prior` the main store, `--jobs 14`, PACK_WEIGHT (100, 450), RESUPPLY 400/90 for XP, 140/45 for
+gold), before = this scenario and observations at HEAD (20b5ec3) from a worktree; per hour on level 3 (World's on-level
+counters, a scratch wrapper; deaths by the level of each run's death):
+
+| per hour on level 3 | hours there | runs with a death (on L1 / L2 / L3) | deaths | pet deaths | kills | damage on Logan | potions | vet |
+|---|---|---|---|---|---|---|---|---|
+| XP before | 31.6 | 36 (4 / 4 / 28) | 0.89 | 0.06 | 64.0 | 1,064 | 17.2 | 162 |
+| **XP after** | 29.7 | 34 (9 / 6 / 19) | 0.64 | 0.30 | 63.1 | 1,120 | 18.2 | 174 |
+| live (616.6 s) | 0.17 | 1 of 1 (0 / 0 / 1) | 5.8 | 11.7 | 52.5 | 952 | 11.7 | 175 |
+
+Gold mode spends 0.05 h on level 3 in 48 runs either way (its deaths come on the trips): before 28 runs with a death
+(7 / 21 / 0), 94,476 banked an hour; after 26 (9 / 17 / 0), 97,051. XP an hour, XP mode: 181,239 -> 179,370.
+
+After, level 3 deaths fall 28 -> 19 runs and pet deaths rise 3 -> 9 (8 runs): Logan's damage on level 3 by source
+shifts from the giant toxic zoa (10,088 -> 3,813) to the giant astral zoa (5,465 -> 9,955) and the giant combustive
+zoa (4,932 -> 7,413); one death in the new middle. Live, 10 minutes cost one death and two pet deaths; the simulator's
+pets die about 40 times less often an hour there (0.30 against 11.7), its Logan 9 times (0.64 against 5.8): one live
+visit, but the gap is the pets' (they hold beside the monster; live a ranged phoenix stands off and wakes its
+neighbours).
+
+**Level 2 check** (`--level 2 -- --xp-farm`, the command of "Tidal Tomb: the oxygen leg's cover shuttle"): 3 of 48 runs
+with a death (6 before), a pet death in 1 (2), kills 140.3 an hour over the runs (138.0), damage on Logan 589 an hour
+on the level (621).
+
+**Tests:** two level 2 tests moved with the new observations, both passing at HEAD: `test_tidal_bedrock_spray`'s
+provoke check (a random Barding Break landed at ~28 s of its 40; the test now has no break) and `test_tidal_red_unseen`
+(seed 2 dead to the level's monsters on the flight; `fight2233.py 1-24`: 0 of 24 dead before, 1 of 24 after, damage on
+Logan 1,055 against 1,019, no stand in either; one death of 3 allowed when no stand and no red damage).
+
+**Still differs from live:**
+
+- The pets' place in a fight: live AlaFlambe fought 4-5 off her target, the simulator's pets beside it, so a monster
+  9-13 off the fight wakes live and not in the simulator.
+- Numbers on a pet beside a giant combustive zoa with no effect from it (LayMore 30-69, 336 in 30 s): the simulator's
+  zoa has no melee (wiki AI mage).
+- The greater frenzyfin's spin gave Logan two numbers; the model one.
+- The live team (LayMore, a lemura) isn't a simulator pet; the batches run the default team.
 
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 

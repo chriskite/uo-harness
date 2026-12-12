@@ -11337,6 +11337,68 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   batch (24 runs, seeds 1-24) never takes this path, before or after (0 "back to the pets before leaving"): the same
   kills and gold both ways, no measure of the fix there.
 
+## Tidal Tomb level 3: first live run, dead to a greater frenzyfin after a giant combustive zoa took both pets (live 2026-12-12 16:25:16, hunt-20261212-161224-46a8)
+
+- **The run:** the level 3 command of docs/OVERSEER.md §5 with `--xp-farm`, AlaFlambe and LayMore (a lemura), AR 133,
+  400 vet supplies and 90 potions. Recall in 16:13:02, level 2 16:13:36 (2 kills), level 3 16:15:00 at (7162, 2221, -50).
+  616.6 s there (capture 20261212_135714): 9 kills (a giant combustive zoa, three tidal sea serpents, a colossal
+  scourgeon, a giant kelpdweller, two colossal pincer crabs, a greater razorfin; 26,069 xp), one oxygen leg to the
+  dolphin (16:21:31-16:23:38, "refilled after 127 s"), Discordance 10 of 11, Peacemaking 8 of 12, 30 vet supplies, 2
+  potions, 163 damage on Logan, all of it in the last 14 s. Other players hunted level 3's middle (four "passing over
+  ...: an ancient mummy / a zombie / a giant scorpion has it ..., its loot is theirs"); Lord Raveneye walked by at
+  16:25:12, none within 13 tiles before.
+- **The layout at 16:24:33:** Logan at (7164, 2146), the pets beside him; an idle giant combustive zoa 0x00052955 at
+  (7153, 2144), 11 off; an idle greater frenzyfin 0x000520B4 at (7147, 2131), 17 off; nothing else in view. "giant
+  combustive zoa 0x00052955 would see us before the pets at 11 tiles (ranged: its first sight takes us); back to (7167,
+  2146) out of its sight", then 16:24:36 "'All Patrol' to (7156, 2144), 3 from the giant combustive zoa 0x00052955 at 14
+  tiles: the pets wake it, not us" (the spot "clear of other monsters and their sight of the fight"), 13 off the
+  frenzyfin.
+- **The frenzyfin woke on AlaFlambe:** LayMore went beside the zoa at (7152, 2144); AlaFlambe stopped at (7156, 2140),
+  5 off the zoa and 9 off the frenzyfin. The zoa's war flag 16:24:39.50; the frenzyfin's 16:24:40.80 (notoriety 3 -> 4),
+  it walked to (7154, 2138) and from 16:24:43.42 swung at AlaFlambe from 2 tiles (its 0x6E action 5 and the number in
+  the same packet burst), 1.67-2.73 s apart (median 1.72). It never took a number from us; the runner never named it
+  until 16:25:13.
+- **Damage on the pets 16:24:39-16:25:17** (the numbers, by the animation or effect at their instant):
+
+  | | AlaFlambe | LayMore |
+  |---|---|---|
+  | the frenzyfin's swings from 2 | 422 (74, 62, 68, 72, 70, 76) | 171 (43, 45, 40, 43; from 16:25:03) |
+  | its '*frenzies*' rounds (16:24:43.42: +0.58/+0.85/+1.11 s) | 167 (57, 57, 53) | - |
+  | triples/quads of the same shape, no emote heard | 167 (58, 52, 57; 16:24:51.80-52.30) | 188 (39, 73, 43, 33; 16:25:07.24-07.77) |
+  | the zoa's scorch (wind-up 0x7B7F, 3.10-3.47 s) | 101 (90; 11, its last) | 85 |
+  | the zoa's volley on Logan (16:25:02.99) | 27 | 46 |
+  | unattributed | 103 (43, 60) | 336 (68, 69, 47, 30, 1, 49, 53, 19), all beside the zoa |
+  | **total** | **987** | **826** |
+
+  The frenzyfin did ~1,115 of the 1,813: AlaFlambe dead 16:25:00.86 (vet-resurrected 16:25:02.22, "AlaFlambe is alive
+  again (32%)"), LayMore dead 16:25:13.15 2 off it and beside the zoa. LayMore's unattributed numbers came with no
+  effect from the zoa (its 0x6E action 4 every 1.5-1.9 s); the simulator's giant combustive zoa has no melee (wiki AI
+  mage).
+- **Logan:** 16:25:02.99 the zoa's volley at him, 11 off (0xC0 0x36D4 hue 1590 from it to him, sound 0x160): -33
+  (potion 67 -> 100 at :03.82). At LayMore's death the frenzyfin's war flag dropped for 0.62 s (16:25:13.146-13.768);
+  in it "duck: the idle greater frenzyfin 0x000520B4 at (7154, 2144) has us in its range and sight, 3 off, no pet
+  nearer; no tile behind the pets within 4 steps". 16:25:13.86 its swing from 2 (it at (7155, 2143), Logan at (7157,
+  2142), sound 0xB19): -29; potion 71 -> 100 at :14.76; its spin (sound 0x090A at :14.93 and :15.12 on its tile): -33 at
+  :15.12 and -32 at :15.40; "stand-off to (7151, 2136): 6 step(s)", then "shallower in an area hit's reach: route 4 steps
+  from (7157, 2142)", arrived (7157, 2138); it followed to (7157, 2140) and swung from 2: -36 at 16:25:16.59, 35 -> dead.
+  130 in 2.73 s from one monster.
+- **Ghost home fine:** up the arrival strip (16:25:39), the crimson gate (6897, 1992) 16:25:54, Totem, the healer
+  (LayMore resurrected there), home 16:26:13. The user took Logan back in by hand 16:27:33-16:38:56 (the capture's end).
+- **The simulator** (docs/SIM.md "Tidal Tomb level 3: the first live run"): the capture calibrated; the greater
+  frenzyfin swings from 2 every 1.7 s (it had reach 1 and the default 3.0 s); 7 spawns in level 3's middle, which had
+  none (this frenzyfin's and this zoa's among them); the giant combustive zoa's first scorch up to 11.9 s after its war
+  flag; level 3's live row. sim/fight1625.py replays 16:24:34.
+- **Open (runner, not fixed):**
+  1. **'All Patrol' beside an idle shooter's neighbour:** the spot's check (3 from the zoa, clear of other monsters'
+     sight of the fight) took the spot only; AlaFlambe fights from range, and stood 4 off the spot, 9 off the idle
+     frenzyfin, inside its 10. It woke on her 4.4 s after the patrol.
+  2. **An awake frenzyfin on a pet is no danger to the runner:** from 16:24:43 to 16:25:13 it fought the pets 2 off
+     them and was never weighed. The vet walks and dips stood Logan 7, 5, 5 and finally 3 off it ("to a hurt pet:
+     (7157, 2142), 5 from LayMore ..., 0 into an area hit's reach" 16:25:12, with LayMore 2 off it): a monster that
+     swings from 2 and spins on all within 2 kills the nearest when its pet dies. The duck then read its 0.62 s war-flag
+     gap as idle, and the stand-off/shallower walks led it 4 tiles with Logan at 100 -> 0 in 2.7 s: no leave rule could
+     act.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
