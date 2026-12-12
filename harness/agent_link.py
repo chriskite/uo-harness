@@ -35,6 +35,7 @@ from uo.gumps import parse_layout
 HOST = "127.0.0.1"
 GATE_WAIT = ("ERR agent paused", "ERR scheduled break")  # reopen on their own
 GATE_POLL_S = 5.0
+INTENT_TEXT_MAX = 200   # the proxy's limit on an intent's text (proxy.INTENT_TEXT_MAX); longer is refused, not shown
 # Movement gates that clear on their own within seconds (pacing, a client resync's reply,
 # an expired walk's grace period, the stock 5-unconfirmed-steps limit); a stall does not.
 MOVE_GATE = "ERR walk gated:"
@@ -566,6 +567,8 @@ class Link:
         as target_serial), this reconnects and retries without the extras."""
         body = None
         if text is not None:
+            if len(text) > INTENT_TEXT_MAX:   # a long leave reason: shown clipped, not dropped
+                text = text[:INTENT_TEXT_MAX - 1] + "…"
             body = {"text": text, **{k: v for k, v in extra.items() if v is not None}}
             if kind is not None:
                 body["kind"] = kind
