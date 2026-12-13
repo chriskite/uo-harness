@@ -4640,6 +4640,29 @@ the Tidal Tomb amulet; the store's `events` hold it, the capture only 64 bytes o
 - *Rejected*: watching the pack for a new amulet item: the line comes first and names the event; an item check would
   need the item's names per dungeon, unknown before each drops.
 
+## Patrol at a purger's neighbours; the pets' ranged fights are fights (live 2026-12-13 00:03-00:09, Maus 3)
+
+The crawl walked away from two corpse purgers and four bound souls after every way in was refused, and called the
+pets off a master reanimator they were casting at (docs/NOTES.md "Maus 3: the patrol walked away from two corpse
+purgers and their bound souls", "Maus 3: the pets called off a master reanimator they fought"). User: "It's fine for our
+pets to fight 2 purgers and a bound soul, they can handle it."
+- *Decided*: 'All Patrol' at a purger whose neighbours are purgers or bound souls: `Team.fight_eye` no longer bars an
+  eye whose area hit reaches 3 or less round it or a shy shooter that casts no spells, each worth up to 2.0
+  (`PATROL_EYE_W`), and the eyes together up to 9.0 (`PATROL_EYES_W`, set by the simulator: the live cluster's eyes
+  count 8.4; 9 and no limit gave the same batch); those eyes are no bar to the spot either. Maus 3, 2 x 98 runs: kills/h
+  126.0 -> 136.5, banked/h 128.5k -> 135.2k, runs with a death 28 -> 22, damage on Logan 1,118 -> 939 an hour.
+- *Decided*: a monster in war mode the pets are on (hurt within 10 s, a pet in war mode within 12 on its floor) is a
+  fight for `pets_busy` (the patrol waits, the stuck pet isn't called off) and ends its pass-over (ours to fight, the bard
+  skills from cover).
+- *Decided*: count and log every patrol leg that leaves monsters we passed over within 15 (`walk_aways`), the measure
+  of this complaint for later shifts and batches.
+- *Rejected*: a waypoint by the passed-over monsters instead of the far one (`crawl.LEFT_STAY`, built, off): walk-aways
+  20.5 -> 10.7 an hour but kills 136.5 -> 134.6, banked 135.2k -> 133.1k, damage on Logan 939 -> 1,008; most of those
+  left are souls "it can't see us" behind walls, as the 2026-10-25 'All Patrol' at any passed-over kind found.
+  `PATROL_EYES_W` at 3.5 (the user's words read literally: a purger and a soul beside a purger): the live cluster still
+  refused (8.4), kills/h 131.3 against 136.6. Dropping the bar for every area hitter or shooter: the daemon (area 6),
+  the Tidal Tomb fins (2.3-3.0) and the shy casters keep it, the Tidal Tomb level 3 death's reason.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

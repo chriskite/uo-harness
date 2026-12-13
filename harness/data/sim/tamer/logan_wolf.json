@@ -10,12 +10,13 @@
     "note": "skills: docs/NOTES.md (Taming, Lore, Veterinary and Herding 120; Peacemaking, Discordance and Provocation 80: `barding`); the searing imp's Guide Details page reads '+22.9 % Damage, +11.4 % Wrestling, +11.4 % Damage Resistance' = 0.4 / 0.2 x (120 - 80) / 70 (the underdog bonus over its min taming); max_slots: the five control slots every live team filled"
   },
   "chain": {
-    "limit": 13,
+    "limit": 18,
     "links": {
-      "follower_damage": {"n": 7, "total": 0.185},
-      "effective_barding": {"n": 6, "total": 18.0}
+      "follower_damage": {"n": 10, "total": 0.275},
+      "effective_barding": {"n": 6, "total": 19.5},
+      "follower_attack_speed": {"n": 2, "total": 0.0275}
     },
-    "note": "Logan's Mastery Chain (sim/chain.py; run.py --links 'current, ...' starts from it). The chain gump in the memory store (gump id 2785326818; tamer data, not runtime memory): 2026-10-13 17:49 '8 Links Installed, 12 Link Limit, 6 Follower Damage (+16.00%), 2 Effective Barding Skill (+6.00)', 17:50 '12 Links Installed, Effective Barding Skill (+18.00)' (six bronze: 3.00 each), unchanged through 2026-10-25 11:19; 11:37 '13 Link Limit'; 11:38 '13 Links Installed, 7 Follower Damage (+18.50%)' (a silver, 2.50), the same through 21:33. The materials of the six 16 % links are not on the gump (bronze 2 / silver 2.5 / gold 3 / corrupted 3.25 each): only the totals are"
+    "note": "Logan's Mastery Chain (sim/chain.py; run.py --links 'current, ...' starts from it). The chain gump in the memory store (gump id 2785326818; tamer data, not runtime memory): 2026-10-13 17:49 '8 Links Installed, 12 Link Limit, 6 Follower Damage (+16.00%), 2 Effective Barding Skill (+6.00)', 17:50 '12 Links Installed, Effective Barding Skill (+18.00)' (six bronze: 3.00 each), unchanged through 2026-10-25 11:19; 11:37 '13 Link Limit'; 11:38 '13 Links Installed, 7 Follower Damage (+18.50%)' (a silver, 2.50), the same through 21:33. The materials of the six 16 % links are not on the gump (bronze 2 / silver 2.5 / gold 3 / corrupted 3.25 each): only the totals are. Later readings: 2026-10-31 21:27 Follower Damage 8 (+21.50 %), Effective Barding 5 (+15.00); 2026-11-04 21:49 Follower Damage 9 (+24.50 %), 14 links; 2026-11-11 21:07 Follower Damage 10 (+27.50 %), Effective Barding 5, 15 links; 2026-11-22 22:46 Effective Barding 6 (+18.00), 16; 2026-11-30 21:27 Effective Barding 7 (+21.00), 17; 2026-12-11 22:50 the 18th link, Follower Attack Speed (+1.50 %); 2026-12-11 23:23:28 (read again through 2026-12-12 23:28:03) '18 Links Installed, 18 Link Limit, 10 Follower Damage (+27.50%), 6 Effective Barding Skill (+19.50), 2 Follower Attack Speed (+2.75%)': this block since 2026-12-13."
   },
   "species": {
     "gravebug": {

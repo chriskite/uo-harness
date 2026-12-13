@@ -98,6 +98,12 @@ SEEK_KILL_S = 20.0      # ...scored by its gold per kill over the time the kill 
 SEEK_STEP_S = 0.3       # ...and the walk there by route (live patrols ~0.28 s a step with the pets)
 SEEK_EVERY_S = 1.0      # the patrol's look for one (interrupt) at most this often
 SEEN_R = 7              # a waypoint in our line of sight this near counts as looked at (Crawl.glimpse, interrupt)
+LEFT_R = 15             # a patrol leg to a waypoint LEFT_FAR+ from every monster we passed over or keep off within
+LEFT_FAR = 20           # this many tiles leaves them (left_behind: logged and counted `walk_aways`; live 2026-12-13
+#                         00:04:16, Maus 3, 119 steps from a corpse purger and three bound souls never fought)
+LEFT_STAY = False       # ...instead a waypoint within LEFT_FAR of them, once a monster per RESPAWN_S (stayed). Off: Maus 3,
+#                         2 x 98 runs, walk-aways 20.5 -> 10.7 an hour but kills 136.5 -> 134.6, banked 135.2k -> 133.1k,
+#                         damage on Logan 939 -> 1,008 an hour (docs/SIM.md "Maus 3: the patrol at a purger's neighbours")
 ARTICLE = re.compile(r"^(a|an|the)\s+", re.I)
 
 
@@ -492,6 +498,7 @@ class Crawl:
         self.tick_t = None
         self.visit_zones = collections.defaultdict(lambda: {"s": 0.0, "hits": 0, "gold": 0, "kills": 0, "leaves": 0})
         self.counts = collections.Counter()
+        self.stayed = {}            # serial -> monotonic of the last patrol kept by it after its pass-over (LEFT_STAY)
         self.order, self.tour_at = [], -1    # --crawl-loop: the tour (waypoint indices), our place in it
 
     # ---- setup
@@ -904,10 +911,11 @@ class Crawl:
         return live is not None and any(k in aggro.STEALTH_CLOSED and cheb(w, s) <= aggro.STEALTH_CLOSED_R + 1
                                         and live(s) for s, k in getattr(team, "backspawn", {}).items())
 
-    def choose(self, pos, blocked=frozenset()):
+    def choose(self, pos, blocked=frozenset(), near=()):
         """The next waypoint index (or None): open zones, not depleted, not near an
         avoided creature, reachable (without stepping on a `blocked` tile: shot_tiles); staleness x value x crowd x
-        zone / distance. --crawl-loop: the next waypoint of the tour after the last one set out for."""
+        zone / distance; with `near` (tiles), only one within LEFT_FAR of one of them. --crawl-loop: the next waypoint of
+        the tour after the last one set out for."""
         if self.a.crawl_loop:
             return self.next_in_tour(pos, blocked)
         now = time.monotonic()
@@ -920,7 +928,8 @@ class Crawl:
         for i, w in enumerate(self.wps):
             if self.zone[i] > self.unlocked or i == here or w not in dist:
                 continue
-            if self.depleted.get(i, 0) > now or self.dangerous(i):
+            if self.depleted.get(i, 0) > now or self.dangerous(i) or (near and all(cheb(w, t) >= LEFT_FAR
+                                                                                  for t in near)):
                 continue
             stale = min(now - self.visited[i], STALE_CAP_S) if i in self.visited else STALE_CAP_S
             score = (max(stale, 1.0) * (1.0 + 0.5 * min(3, self.kills_at[i]))
@@ -967,6 +976,33 @@ class Crawl:
             out.update(t for t in ((x, y) for x in range(cx - r, cx + r + 1) for y in range(cy - r, cy + r + 1))
                        if t in self.floor.adj and team.shot_at(v, [m], t))
         return frozenset(out), sorted({m["kind"] for m in shy}), [m["serial"] for m in shy]
+
+    def passed_near(self, st, pos, now: float) -> list:
+        """[(serial, (x, y), kind)]: the monsters we'd fight within LEFT_R of us passed over (HuntLoop.skip) or kept out
+        of sight of (Team.kept_off)."""
+        world = st["world"]
+        skip = getattr(self.h, "skip", {})
+        kept = getattr(getattr(self.h, "team", None), "kept_off", None) or {}
+        out = []
+        for key, mob in world["mobiles"].items():
+            s = int(key, 16) if isinstance(key, str) else key
+            if mob.get("x") is None or s in self.h.dead or (skip.get(s, 0) <= now and kept.get(s, 0) <= now) \
+                    or cheb(pos, (mob["x"], mob["y"])) > LEFT_R:
+                continue
+            if threats.identify(mob, (world.get("labels") or {}).get(key))[0] == "monster" \
+                    and self.h.wanted(world, key, mob):
+                out.append((s, (mob["x"], mob["y"]), type_key(mob.get("name")) or "monster"))
+        return out
+
+    def left_behind(self, pos, w, near: list):
+        """A patrol leg to waypoint `w` LEFT_FAR+ from every monster of `near` (passed_near): logged and counted
+        (`walk_aways`), the measure of the patrol walking away from monsters it knows (docs/NOTES.md "Maus 3: the patrol
+        walked away from two corpse purgers and their bound souls")."""
+        if not near or any(cheb(w, at) < LEFT_FAR for _, at, _ in near):
+            return
+        self.h.count("walk_aways")
+        log(f"crawl: the patrol to {w} leaves {len(near)} monster(s) we passed over within {LEFT_R}: "
+            + ", ".join(f"{k} 0x{s:08X} {cheb(pos, at)} off" for s, at, k in near[:4]))
 
     def shot_wait_over(self, st, serials: list, now: float) -> list:
         """The shooters (of `serials`, those whose shot covers every way on now) we have waited out of for SHOT_WAIT_S
@@ -1041,7 +1077,21 @@ class Crawl:
                     f"({self.wps[found[0]]})")
             else:
                 self.seek_for = None
-                self.wp = self.choose(pos, shot)
+                near = self.passed_near(st, pos, now)
+                stay = [(s, at, k) for s, at, k in near if self.stayed.get(s, -1e9) + RESPAWN_S <= now] \
+                    if LEFT_STAY else []
+                self.wp = self.choose(pos, shot, near=[at for _, at, _ in stay]) if stay else None
+                if self.wp is not None:
+                    for s, _, _ in stay:
+                        self.stayed[s] = now
+                    self.h.count("stays_near")
+                    log(f"crawl: staying by the {len(stay)} monster(s) we passed over within {LEFT_R} "
+                        f"({', '.join(f'{k} 0x{s:08X}' for s, _, k in stay[:3])}): patrolling to {self.wps[self.wp]}, "
+                        f"within {LEFT_FAR} of them")
+                else:
+                    self.wp = self.choose(pos, shot)
+                    if self.wp is not None:
+                        self.left_behind(pos, self.wps[self.wp], near)
             if self.wp is None and shot and self.choose(pos) is not None:
                 # every way on runs through an awake purger's or blightmare's shot: out of it until it ends, at most
                 # SHOT_WAIT_S (one 14 off out of its sight stays awake: live 2026-11-22, 9 min); then on past it

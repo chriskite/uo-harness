@@ -654,6 +654,18 @@ PATROL_CLEAR_R = 4            # ...with no other monster this close to it
 # (action 4, n=3130) came within 5 of the nearest awake monster 53 % (2 or more off it 92 %), LayMore's swings within 2
 # of it 92 % (n=1172)
 PATROL_FIGHT_R = 5
+# ...but those the pets take on with it (fight_eye): an area hitter whose hit reaches no farther round it than this
+# (AREA_R: the corpse purger 3, the bound soul 2) and a shy shooter that casts no spells (the purger), each worth up to
+# PATROL_EYE_W (aggro.weight: the purger 1.28, the bound soul 1.79; the Tidal Tomb fins 2.3-3 stay out), together up to
+# PATROL_EYES_W (--pull-budget's 3.0 until 2026-12-13). User 2026-12-13 (Maus 3, the patrol walked away from two purgers
+# and four bound souls): "It's fine for our pets to fight 2 purgers and a bound soul, they can handle it". The live
+# cluster's near purger had the other purger and four souls in its fight's sight (8.4: fight_eyes counts every tile
+# within PATROL_FIGHT_R; the pets woke one or two at a time in sim/fight0337.py, 143 of 144 killed in 24 seeds, no
+# death). Simulator, Maus 3, 98 runs (docs/SIM.md "Maus 3: the patrol at a purger's neighbours"): 3.5 kills/h 131.3,
+# 9 and no limit alike 136.6 (before 126.1), deaths 14 -> 13, damage on Logan 1,120 -> 928 an hour
+PATROL_EYE_AREA_R = 3
+PATROL_EYE_W = 2.0
+PATROL_EYES_W = 9.0
 # ...and at a monster whose hit lands round its target (TARGET_AREA_FAR's keep, the zoas' volley: 7), not while we
 # stand within keep + PATROL_FIGHT_R of it (the reach its hit would have round a pet fighting it from any tile within
 # PATROL_FIGHT_R): first back to a tile that far off it within PATROL_BACK_STEPS, out of every idle monster's first
@@ -3111,12 +3123,17 @@ class Team:
         PATROL_SPOT_R of it, no other monster within PATROL_CLEAR_R (the pets take on what they find there) or
         seeing where we'll stand to vet them (sees_fight), and no --never-aggro one seeing it. None at all when an idle
         monster but `m` has a tile within PATROL_FIGHT_R of `m` in its range and sight (fight_eyes: a pet fights from
-        range, from any side): that monster in patrol_eyes[m's serial] (patrol_pull's log). [(x, y, z)]."""
+        range, from any side): that monster in patrol_eyes[m's serial] (patrol_pull's log). The eyes fight_eye lets
+        the pets take on with it (woken: the pets' fight wakes them, they take a pet first) are no bar to a spot by them
+        or seeing where we'll stand: before, the second purger 7 off and a bound soul 2 off kept every spot off a purger
+        (live 2026-12-13 00:03:41, Maus 3). [(x, y, z)]."""
         mx, my, mz = m["pos"]
-        if (eye := self.fight_eye(v, m)) is not None:
+        eyes = self.fight_eyes(v, m)
+        if (eye := self.fight_eye(v, m, eyes)) is not None:
             self.patrol_eyes[m["serial"]] = eye
             return []
         self.patrol_eyes.pop(m["serial"], None)
+        woken = {o["serial"] for o in eyes}
         out = []
         for dx in range(-PATROL_SPOT_R, PATROL_SPOT_R + 1):
             for dy in range(-PATROL_SPOT_R, PATROL_SPOT_R + 1):
@@ -3124,8 +3141,8 @@ class Team:
                 if t == (mx, my) or (tz := v.walk.new_z(t[0], t[1], mz, 0)) is None:
                     continue
                 spot = (t[0], t[1], tz)
-                if any(o["serial"] != m["serial"] and (cheb(o["pos"], t) <= PATROL_CLEAR_R
-                                                       or self.sees_fight(v, o, spot)) for o in v.mobs) \
+                if any(o["serial"] != m["serial"] and o["serial"] not in woken
+                       and (cheb(o["pos"], t) <= PATROL_CLEAR_R or self.sees_fight(v, o, spot)) for o in v.mobs) \
                         or v.never_near(spot):
                     continue
                 out.append(spot)
@@ -3152,24 +3169,31 @@ class Team:
                     others.remove(o)
         return out
 
-    def fight_eye(self, v, m) -> tuple | None:
-        """(monster, why) that keeps 'All Patrol' off idle monster `m` (patrol_spots), else None: of fight_eyes, one
-        dangerous by itself (an area hitter: AREA_R, a charger, TARGET_AREA; a shy shooter or caster; a melee monster
-        swinging from 2+, the greater frenzyfin's class), else, when together they are worth more than --pull-budget
-        (aggro.weight, the advance's budget), the heaviest. A lone weak monster the fight would wake too is no reason:
-        simulator, test_blightmare_first_sight seed 7, an idle tormented soul (1.8) kept the patrol off a blightmare, and
-        the front at the soul walked Logan into the blightmare's first sight."""
-        eyes = self.fight_eyes(v, m)
+    def fight_eye(self, v, m, eyes=None) -> tuple | None:
+        """(monster, why) that keeps 'All Patrol' off idle monster `m` (patrol_spots), else None: of fight_eyes
+        (`eyes`, else computed), one dangerous by itself (an area hitter, AREA_R, whose hit reaches past
+        PATROL_EYE_AREA_R round it or that weighs more than PATROL_EYE_W; a charger, TARGET_AREA; a shy caster, a shy
+        shooter over PATROL_EYE_W; a melee monster swinging from 2+, the greater frenzyfin's class), else, when
+        together they are worth more than PATROL_EYES_W (aggro.weight; 0 with --pull-budget 0), the
+        heaviest. A lone weak monster the fight would wake too is no reason: simulator, test_blightmare_first_sight
+        seed 7, an idle tormented soul (1.8) kept the patrol off a blightmare, and the front at the soul walked Logan
+        into the blightmare's first sight. Nor a corpse purger or a bound soul (user 2026-12-13: "It's fine for our pets
+        to fight 2 purgers and a bound soul, they can handle it"): until then every area hitter and shy shooter was, and
+        on Maus 3 a purger's neighbours kept every patrol off it (live 00:03:41 and 00:04:09; sim/fight0337.py)."""
+        eyes = self.fight_eyes(v, m) if eyes is None else eyes
         for o in eyes:
             k = o["kind"]
-            why = ("an area hitter" if k in AREA_R or k in self.chargers or k in TARGET_AREA
-                   else "a shooter" if o["shy"]
+            heavy = o["weight"] > PATROL_EYE_W
+            why = ("an area hitter" if k in AREA_R and (AREA_R[k] > PATROL_EYE_AREA_R or heavy)
+                   or k in self.chargers or k in TARGET_AREA
+                   else "a caster" if o["shy"] and aggro.caster(k)
+                   else "a shooter" if o["shy"] and heavy
                    else f"it swings from {aggro.melee_reach(k)}" if aggro.melee_reach(k) >= 2 else None)
             if why is not None:
                 return o, why
-        budget = getattr(self.a, "pull_budget", 0.0) or 0.0
+        budget = PATROL_EYES_W if getattr(self.a, "pull_budget", 0.0) else 0.0
         if eyes and budget and (w := sum(o["weight"] for o in eyes)) > budget:
-            return max(eyes, key=lambda o: o["weight"]), f"{len(eyes)} worth {w:.1f}, over --pull-budget {budget:g}"
+            return max(eyes, key=lambda o: o["weight"]), f"{len(eyes)} worth {w:.1f}, over {budget:g} for the pets"
         return None
 
     def patrol_spot(self, v, m, origin=None, spots=None, reach=None) -> tuple | None:

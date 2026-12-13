@@ -898,7 +898,12 @@ class HuntLoop:
         live 2026-10-19 19:34-19:35 an insane reanimator at z 30 hit GraveRobber at z 5 below it. A pet a floor above
         or below the monster isn't fighting it (pets_locked): live 2026-11-15 14:19:29-14:26 (hunt-20261115-131045-6072,
         Ossuary level 2) the three pets stood on a wall top at (5627, 1284, 0), 1 tile and 20 z off a black cat at
-        (5627, 1283, -20), war mode on, no hit either way; "SlipAndSlide is fighting" held the patrol 6.5 min."""
+        (5627, 1283, -20), war mode on, no hit either way; "SlipAndSlide is fighting" held the patrol 6.5 min.
+        Or a monster in war mode the pets are on (Team.engaged: hurt within ENGAGED_S, a live pet within PET_REACH) with a
+        pet in war mode on its floor: the casters fight from where they stand, up to 12 off. Live 2026-12-13 00:08:48-54
+        (hunt-20261212-235847-e6e2, Maus 3) Bussin and AlaFlambe cast at a master reanimator from 4 off (its hits 100 ->
+        73), none of this held, and the stuck pet's 'All Follow Me' (Team.rejoin) called them off it for a 73-step
+        patrol."""
         if self.team is None:
             return None
 
@@ -910,19 +915,33 @@ class HuntLoop:
         foes = self.war_foes(st)
         for p in self.team.pets(st):
             if not p["dead"] and p["war"] and any(cheb((p["x"], p["y"]), (m["x"], m["y"])) <= PET_BUSY_R
-                                                  and self.pet_reaches(st, p, m) for m in foes):
+                                                  and self.pet_reaches(st, p, m) for _, m in foes):
                 return f"{p['name']} is fighting"
+        for s, m in foes:
+            if (p := self.pet_on(st, s, m)) is not None:
+                return f"{p['name']} is fighting the {aggro.type_key(m.get('name')) or 'monster'} " \
+                       f"{cheb((p['x'], p['y']), (m['x'], m['y']))} off"
         return None
 
-    def war_foes(self, st) -> list[dict]:
-        """The monsters in war mode in reach of us (on_our_floor) that may be fighting our pets: not one on another
-        player or his pets (Team.elsewhere) that no pet of ours swings at (pets_busy)."""
+    def pet_on(self, st, serial: int, mob: dict) -> dict | None:
+        """The live pet in war mode on `mob`'s floor within PET_REACH of it while the pets are on it (Team.engaged: hurt
+        within ENGAGED_S, a pet within PET_REACH), else None; `mob` in war mode (war_foes). A ranged fight
+        Team.pet_attackers (a monster beside a hurt pet) misses: the casting pets stand up to 12 off (pets_busy)."""
+        if not self.team.engaged(st, serial):
+            return None
+        return next((p for p in self.team.pets(st) if not p["dead"] and p["war"]
+                     and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= tamer.PET_REACH
+                     and self.pet_reaches(st, p, mob)), None)
+
+    def war_foes(self, st) -> list[tuple[int, dict]]:
+        """[(serial, mobile)]: the monsters in war mode in reach of us (on_our_floor) that may be fighting our pets: not
+        one on another player or his pets (Team.elsewhere) that no pet of ours swings at (pets_busy)."""
         world = st["world"]
         now = time.time()
         ours = {serial_of(sw["defender"]) for a, sw in (world.get("swings") or {}).items()
                 if serial_of(a) in self.team.roster and sw.get("defender") is not None
                 and now - (sw.get("t") or 0) <= SWING_RECENT_S}
-        return [m for k, m in world["mobiles"].items()
+        return [(serial_of(k), m) for k, m in world["mobiles"].items()
                 if m.get("x") is not None and not m.get("pet") and serial_of(k) not in self.team.roster
                 and serial_of(k) not in self.dead and (m.get("flags") or 0) & threats.FLAG_WARMODE
                 and m.get("notoriety") in combat.ATTACKABLE_NOTORIETY and self.on_our_floor(st, serial_of(k), m)
@@ -945,7 +964,7 @@ class HuntLoop:
         foes = self.war_foes(st)
         out = []
         for p in self.team.pets(st):
-            near = [m for m in foes if cheb((p["x"], p["y"]), (m["x"], m["y"])) <= PET_BUSY_R]
+            near = [m for _, m in foes if cheb((p["x"], p["y"]), (m["x"], m["y"])) <= PET_BUSY_R]
             if not p["dead"] and p["war"] and near and not any(self.pet_reaches(st, p, m) for m in near):
                 out.append((p, near[0]))
         return out
@@ -1156,12 +1175,19 @@ class HuntLoop:
             if s not in attacking and self.team is not None and self.team.flee_near(st, mob):
                 continue                        # its fight would bring the pets into a pontiff's sight (it woke so)
             if self.skip.get(s, 0) > mono:
-                if s not in attacking:
+                if s not in attacking and not (self.team is not None and (mob.get("flags") or 0) & threats.FLAG_WARMODE
+                                               and self.team.elsewhere(st, mob) is None
+                                               and self.pet_on(st, s, mob) is not None):
                     continue
                 # on us or the pets now: the pass-over is void. Kept, Team.kill_order_over read every 'All Kill' at it
                 # as dropped a second later and sent 'All Guard Me' (simulator, Ossuary level 3, seed 13: a jackal
-                # spirit passed over "it can't see us", on Logan 6 s later, the pets called off it for 60 s, dead)
+                # spirit passed over "it can't see us", on Logan 6 s later, the pets called off it for 60 s, dead).
+                # The pets on it from range count (pet_on): live 2026-12-13 00:08:48-54 a master reanimator passed over
+                # at 00:08:42 woke on them and they cast at it from 4 off, never our target, and the crawl called them
+                # off it (sim/fight0337.py 0848)
                 del self.skip[s]
+                if s not in attacking:
+                    log(f"the pets are on the passed-over {kind or 'monster'} 0x{s:08X}: its pass-over ends; ours to fight")
             # only what we could attack: our own pets, players and allies' pets aren't targets anyway (live 2026-11-11
             # 10:57:55 "leaving Clicquot 0x000DF914 to a decaying dragon (an ally is fighting it)": a guildmate's
             # dragon fighting beside our pets)

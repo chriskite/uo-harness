@@ -1289,6 +1289,16 @@ mode beside it counts only when no other player or pet of theirs is at it (`Team
 at it; live "GraveRobber is fighting" stopped every patrol within 2 of Gix's fight. test_sim
 `test_walk_past_purger_on_another`.
 
+**The pets fighting from range are fighting** (`HuntLoop.pets_busy`, `pet_on`, since 2026-12-13): a monster in war mode
+the pets are on (`Team.engaged`: hurt within 10 s, a live pet within 12) with a pet in war mode on its floor within 12
+holds the patrol ("crawl: not patrolling yet: Bussin is fighting the master reanimator 6 off") and is a fight of ours
+to the stuck pet's 'All Follow Me' (`Team.rejoin`); before only war mode within 2 or a monster beside a hurt pet
+counted, and the casting pets stand 4-12 off. Such a monster we had passed over (`HuntLoop.skip`) is ours again: "the
+pets are on the passed-over master reanimator 0x...: its pass-over ends; ours to fight" (the pass-over ended only for
+one on us or beside a hurt pet). Live 2026-12-13 00:08:48-54 (Maus 3) the pets cast at a passed-over master reanimator
+from 4 off, 'All Follow Me' called them off it and the crawl patrolled 73 steps away (docs/NOTES.md "Maus 3: the pets
+called off a master reanimator they fought"); test_sim `test_pets_fight_from_range`.
+
 **Out of a shy monster's shot first** (`Team.cover`, since 2026-10-22; user 2026-10-21: "All you really have to do for
 disease casters like corpse purgers and blightmares is stay out of their aggro range and patrol the pets into them. If
 the pets are busy fighting something else just stay out of their aggro range or keep the pets between us and the
@@ -1409,15 +1419,25 @@ on Mount Petram level 3 the spot by a witch harpy was in sight across a creek, 5
 tiles and the patrol timed out; test_sim `test_petram_patrol_creek`), with no other monster within 4 of it nor seeing
 where we'd stand to vet the pets there, and (`PATROL_FIGHT_R`, since 2026-12-12) no idle monster but the target with a
 tile within 5 of the target in its aggro range and sight that is dangerous by itself (an area hitter, a shy shooter or
-caster, a melee monster swinging from 2+; `Team.fight_eye`), nor such monsters together worth more than
-`--pull-budget` (`aggro.weight`): a pet fights from range, from any side (live 16:24:36 on
+caster, a melee monster swinging from 2+; `Team.fight_eye`; below), nor such monsters together worth more than
+`PATROL_EYES_W` (`aggro.weight`): a pet fights from range, from any side (live 16:24:36 on
 Tidal Tomb level 3 AlaFlambe fought a giant combustive zoa from 4 off it and the spot, 9 off an idle greater frenzyfin,
 which woke on her and killed both pets and Logan; capture 20261212_135714: her casts came within 5 of the nearest
 awake monster 53 %). Such a monster: no patrol at that target, "no 'All Patrol' at the ... N tiles off: the pets would
-fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area hitter | a shooter | it swings
-from R | N worth W, over --pull-budget B)" (`patrol_note`: once a reason, again after 30 s; test_sim
+fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area hitter | a caster | a shooter
+| it swings from R | N worth W, over 9 for the pets)" (`patrol_note`: once a reason, again after 30 s; test_sim
 `test_patrol_spot_ranged_pet`). A lone weak monster the fight would wake too is no bar (simulator: one tormented soul kept
-the patrol off a blightmare, test_sim `test_blightmare_first_sight`). At a monster whose hit lands round its target (the
+the patrol off a blightmare, test_sim `test_blightmare_first_sight`). **Nor the corpse purgers and bound souls round
+it** (since 2026-12-13; user: "It's fine for our pets to fight 2 purgers and a bound soul, they can handle it"): an
+eye whose area hit reaches no farther than 3 round it (`tamer.PATROL_EYE_AREA_R`: the purger 3, the bound soul 2) or a
+shy shooter that casts no spells, each worth up to `PATROL_EYE_W` 2.0, is no bar; the eyes together up to
+`PATROL_EYES_W` 9.0 (was `--pull-budget`'s 3.0): "... (N worth W, over 9 for the pets)". The eyes the pets take on are
+no bar to a spot by them (`PATROL_CLEAR_R`) or seeing where we'd vet (`sees_fight`): their fight wakes them anyway.
+Still a bar: an area hitter reaching past 3 or worth over 2.0 (the reanimated daemon, the Tidal Tomb fins), chargers,
+the hits round a target, shy casters (the shadowguard, the blightmare), a shy shooter over 2.0, a melee monster swinging
+from 2+. Live 2026-12-13 00:03:41 and 00:04:09 on Maus 3 the second purger and four bound souls kept every patrol off
+each purger and the crawl walked 119 steps away (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers
+and their bound souls"); test_sim `test_patrol_purger_cluster`. At a monster whose hit lands round its target (the
 zoas: `TARGET_AREA_FAR`'s keep 7) with us nearer it than keep + `PATROL_FIGHT_R` (12) and out of its wake range and
 sight (`tamer.PATROL_FAR_BACK`, built 2026-12-12, **off**: no gain in the simulator, 5 walks back in 16 level 2 runs,
 419 -> 437 on Logan an hour; test_sim `test_patrol_far_back` turns it on): first back to a tile 12+ off it within 8 steps
@@ -1471,7 +1491,8 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
 - **No patrol without the pets** (user 2026-10-17, after Logan set out on a 101-step patrol at 17:11:55 while the
   pets fought a tormented soul: "he should check that his pets are not currently fighting something before
   starting a patrol, and check during a patrol that his pets are still near him"). `HuntLoop.patrol_hold`: a pet
-  fighting (a monster on a pet, or a pet in war mode within 2 of a monster in war mode) or a pet more than 8 tiles
+  fighting (a monster on a pet, a pet in war mode within 2 of a monster in war mode, or since 2026-12-13 a monster in war
+  mode the pets are on from up to 12: "The pets fighting from range are fighting") or a pet more than 8 tiles
   off or out of view. Before a patrol leg the crawl waits while they fight, or walks back to a pet left behind
   (`Team.rejoin`). During a leg the walk stops on either. Simulator, 48 seeds: deaths 32 to 29, pet deaths 35 to
   30, damage on Logan 40957 to 35624. Holds: 31 for a pet fighting, 18 for a pet 9-12 tiles off.
@@ -2386,6 +2407,12 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     before: 68 of 159 patrol starts walked away from every such monster in view. Not one the fight passed over
     (`HuntLoop.skip`: out of our sight, pinned, another player's): until 2026-10-24 such a one was sought too, and the
     patrol went back to the souls in their cells over and over.
+  - **Legs away from what we passed over** (`Crawl.left_behind`, since 2026-12-13): a leg to a waypoint 20+
+    (`LEFT_FAR`) from every monster we'd fight within 15 (`LEFT_R`) that the fight passed over or keeps out of sight of
+    is logged and counted (`walk_aways` in the visit row): "crawl: the patrol to (x, y) leaves N monster(s) we passed over
+    within 15: bound soul 0x... 6 off, ...". A waypoint within 20 of them instead (`crawl.LEFT_STAY`, once a monster per
+    10 min: "crawl: staying by the N monster(s) we passed over ...") ships **off**: in the simulator it halved these legs
+    and cost kills and damage on Logan (docs/SIM.md "Maus 3: the patrol at a purger's neighbours").
 - **The efficiency model** (`crawl.Model`). Per creature type: its fights (time to kill, hits lost,
   gold per kill, outcome); estimates are shrunk toward the pool of all fights with 2 pseudo-fights.
   A type is **avoided** when its estimated hits lost per fight exceed `--crawl-max-hits` × our max

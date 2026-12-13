@@ -11553,6 +11553,80 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   capture's `hex` holds only 64 bytes. The hunt runner's `--until-amulet` ends a run on it (docs/HUNT_LOOP.md "The
   winter amulet").
 
+## Maus 3: the patrol walked away from two corpse purgers and their bound souls (live 2026-12-13 00:03:21-00:04:33, hunt-20261212-235847-e6e2)
+
+User: "The runner is doing that thing again where it leaves an area with perfectly good mobs to kill to 'patrol' off
+across the dungeon ... leaving the bound souls near the corpse purger just now to go to the northwest part of the floor."
+Then (user): "It's fine for our pets to fight 2 purgers and a bound soul, they can handle it."
+
+- **The layout** (capture 20261212_135714, 0x77/0x20 positions): at 00:03:37 Logan at (5257, 653), Bussin and AlaFlambe
+  at (5255, 653); corpse purgers idle at (5266, 650) (0x000D4B7B) and (5273, 655) (0x000CFE2F), bound souls idle at
+  (5265, 661) (0x000D0238), (5265, 648) (0x000D0284), (5273, 657) (0x000D00AA) and (5274, 646) (0x000D07FD).
+- **Every way in refused, each by another rule**: the soul at (5265, 661) passed over ("a corpse purger would see us on
+  the way to it", `Team.approach`); the near purger: no step-in (its area hit, 3, past `STEP_IN_AREA_MAX`), backed off
+  from ("would see us before the pets", `back_off`, kept off 60 s), and no 'All Patrol': "the pets would fight it within
+  5 of it in the range and sight of the idle corpse purger 0x000CFE2F (an area hitter)" (`Team.fight_eye`, added
+  2026-12-12 for Tidal Tomb level 3's greater frenzyfin: every area hitter and shy shooter in sight of a tile within 5
+  of the target was a bar); passed over "it can't see us"; the crawl dropped the waypoint by the avoided purger. The
+  near purger woke on a patrol step at 00:03:48 and died at 00:04:04 (cover, Discordance). At 00:04:09 the same for the
+  other purger (its neighbour soul 0x000D00AA "an area hitter") and soul 0x000D07FD, and at 00:04:16 "patrol to (5258,
+  628): route 119 steps". The other purger and three souls were never fought.
+- **Also the spots**: with fight_eye off, `patrol_spots` still had none: every tile within 3 of the near purger had the
+  soul at (5265, 648) within 4 (`PATROL_CLEAR_R`) or the other purger seeing where Logan would stand to vet
+  (`sees_fight`), though the pets' fight there wakes both anyway.
+- **The simulator** (`sim/fight0337.py`, case 0337 the 00:03:37 layout, 0409 the layout after the first kill; the live
+  team and command): before, 0 of 144 (0337) and 0 of 120 (0409) killed in 24 seeds each, the crawl gone within 3 s
+  every seed. With no limit on the eyes, 143 of 144 and 120 of 120, no death, 39-52 damage on Logan a seed: the pets
+  woke the cluster one or two at a time.
+- **Fixed** (`tamer.Team.fight_eye`, `patrol_spots`): an eye whose hit reaches no farther than 3 round it
+  (`PATROL_EYE_AREA_R`: the purger 3, the bound soul 2) and a shy shooter that casts no spells, each worth up to
+  `PATROL_EYE_W` 2.0 (the purger 1.28, the soul 1.79), is no bar by itself; the eyes together up to `PATROL_EYES_W` 9.0
+  (the cluster's 8.4; before `--pull-budget`'s 3.0). The eyes the pets take on are no bar to a spot by them or seeing
+  where we vet. Still bars: an area hitter past 3 or 2.0 (the reanimated daemon, the Tidal Tomb fins), chargers,
+  `TARGET_AREA` hitters, shy casters, a shy shooter over 2.0, a melee monster swinging from 2+ (`test_patrol_spot_ranged_pet`
+  passes). The runner now: "corpse purger 0x... would see us before the pets at 7 tiles ...; back to (5256, 654) out of
+  its sight, in reach to send the pets at it", "'All Patrol' to (5265, 651), 1 from the corpse purger 0x... at 10 tiles:
+  the pets wake it, not us", "patrol at the corpse purger 0x...: the pets are on it; 'All Guard Me'", then the cover and
+  the bard skills from out of its shot. test_sim `test_patrol_purger_cluster` (fails before).
+- **Measured, not changed**: `crawl.Crawl.left_behind` logs and counts (`walk_aways`) a patrol leg to a waypoint 20+
+  from every monster we passed over or keep off within 15: "crawl: the patrol to (x, y) leaves N monster(s) we passed
+  over within 15: bound soul 0x... 6 off, ...". The rest are mostly souls passed over for "it can't see us"; a waypoint
+  by them instead (`crawl.LEFT_STAY`) halved them in the simulator and cost kills and damage, so it ships off (docs/PLAN.md
+  "Patrol at a purger's neighbours").
+- **Simulator, Maus 3** (2 x 98 runs, seeds 17 and 1001, careers 14, `--others --eerie --prior` a copy of the main store,
+  `--team phoenix_incubus`, Logan's chain of 2026-12-12): kills/h 126.0 -> 136.5, banked/h 128.5k -> 135.2k, runs with a
+  death 28 -> 22, damage on Logan/h 1,118 -> 939, walk-aways/h 31.4 -> 20.5 (docs/SIM.md "Maus 3: the patrol at a purger's
+  neighbours"). Of those deaths 23 -> 20 were on Maus 2's walk in (x 5492-5520, nearly all a calamity's spells), 5 -> 2
+  on Maus 3: the Maus 2 walk-in deaths are a separate open matter in the simulator.
+
+## Maus 3: the pets called off a master reanimator they fought (live 2026-12-13 00:08:42-00:09:10, hunt-20261212-235847-e6e2)
+
+User: "the runner also left a master reanimator mid-fight just now to go patrol elsewhere, which is not right".
+
+- **Log**: 00:08:42 "target a master reanimator 0x000D99A1 at 8 tiles", no step-in, no 'All Patrol' (an idle shadowguard
+  at (5227, 720) in its fight's sight: a shy caster), "passing over ...: it can't see us from 8 tiles; skipping it for
+  60 s"; 00:08:44 backed off from it (kept off 60 s); 00:08:48 "keeping out of the reach of the awake master
+  reanimator"; 00:08:50-54 "not patrolling yet: Bussin at 9", "back to Bussin", then "Bussin at (5243, 720) (9 tiles)
+  stands where it stood at our walk back 3 s ago, no fight of ours there: 'All Follow Me'"; 00:08:59 "patrol to (5258,
+  661): route 73 steps".
+- **Capture 20261212_135714**: the reanimator at (5239, 724) war mode 00:08:47.97 (0x20 flags 0x40), Bussin and
+  AlaFlambe at (5243, 720), 4 off it, war mode from 00:08:47.97/48.23, casting (0x6E action 4) every 1.5 s; Bussin's
+  spell effects (0xC0, graphic 14052) onto it at 00:08:50.11 and 54.60; "-222", "-241", ... over it from 00:08:49.10 (its
+  hit bar 100 -> 73 % by 00:08:55); its spells on both pets at 00:08:54.12 (-20, -18). 'All Follow Me' 00:08:54.50; the
+  pets walked north, it followed to (5241, 720); AlaFlambe went on casting from (5241, 708) and it died about 00:09:09
+  (the xp lines), with Logan already walking away.
+- **Cause**: two rules read a ranged fight as none. `HuntLoop.pets_busy` counted a pet in war mode within 2
+  (`PET_BUSY_R`) of a monster in war mode, or one beside a hurt pet (`Team.pet_attackers`, 1); the casters fought from
+  4. So `Team.rejoin`'s stuck-pet rule saw "no fight of ours" and called them off. And the pass-over (`HuntLoop.skip`)
+  ends only for a monster on us or in `pet_attackers`, so the reanimator was never our target, no bard skill at it.
+- **Fixed**: `pets_busy` also counts a monster in war mode the pets are on (`Team.engaged`: hurt within 10 s, a live pet
+  within 12) with a pet in war mode on its floor within 12 (`HuntLoop.pet_on`): "crawl: not patrolling yet: Bussin is
+  fighting the master reanimator 6 off"; and such a monster's pass-over ends: "the pets are on the passed-over master
+  reanimator 0x...: its pass-over ends; ours to fight", then the cover and the bard skills. Simulator (`sim/fight0337.py
+  0848`, the 00:08:48 layout with the live pass-over and keep-off, 24 seeds): before 'All Follow Me' and a patrol leg
+  away in 24 of 24 (the pets still killed it in 23), after none, 24 of 24 killed, 4 on Logan a seed. test_sim
+  `test_pets_fight_from_range` (fails before with the live log line).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

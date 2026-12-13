@@ -6896,8 +6896,8 @@ def test_chain_links():
           and "unknown link type" in got["bogus=1"] and "doesn't fight" in got["damage dealt by player=1"]
           and "material" in got["follower_damage=1:platinum"] and "TYPE=N" in got["follower_damage"], str(got))
     sc = load()
-    check("Logan's effective barding: 80 skill + supremely melodious 25 + his six links' 18", bard_eff(sc) == 123,
-          str(bard_eff(sc)))
+    check("Logan's effective barding: 80 skill + supremely melodious 25 + his six links' 19.5 (the gump 2026-12-12)",
+          bard_eff(sc) == 124.5, str(bard_eff(sc)))
     # the live answers (bard_observed durations): discord 71 s at E 118, 86 s on a provoked one; peace 43 s on a
     # discorded one, 36 s on another; at E 123 discord 74 s, peace on a discorded one 45 s
     want = {("discord", 118): 71, ("discord", 143): 86, ("peace", 143): 43, ("peace", 118): 36, ("provoke", 118): 36,
@@ -6910,12 +6910,14 @@ def test_chain_links():
           str(bard_secs(long, "discord", 123)))
     more = copy.deepcopy(sc)
     chain.apply(more, "current, effective_barding=10")
-    gain = bard_chance(more, "discord", "shade wolf", bard_eff(more)) - bard_chance(sc, "discord", "shade wolf", 123)
-    check("4 more Effective Barding links (+12): +12 points of chance at a shade wolf", abs(gain - 0.12) < 1e-9
-          and bard_eff(more) == 135, f"{gain:.4f} at E {bard_eff(more)}")
+    gain = bard_chance(more, "discord", "shade wolf", bard_eff(more)) - bard_chance(sc, "discord", "shade wolf",
+                                                                                   bard_eff(sc))
+    check("10 bronze Effective Barding links (+30) for his six (+19.5): +10.5 points of chance at a shade wolf",
+          abs(gain - 0.105) < 1e-9 and bard_eff(more) == 135, f"{gain:.4f} at E {bard_eff(more)}")
     texts = []
     for quality, shown in (("eminently melodious", "16.9%"), ("supremely melodious", "18.4%")):
         s2 = copy.deepcopy(sc)
+        chain.apply(s2, "effective_barding=6")       # the six bronze (+18) of the live prints (2026-10-15..26)
         play(s2, quality)
         w = World(s2, seed=1)
         w._sys = texts.append
@@ -8678,6 +8680,101 @@ def test_patrol_spot_ranged_pet():
     spot0, _, sent0, _ = run(0)
     check("...with PATROL_FIGHT_R 0 (before) a spot beside the zoa and 'All Patrol'", spot0 is not None and sent0,
           f"spot {spot0} sent {sent0}")
+
+
+MAUS_CLUSTER = [("corpse purger", (5266, 650)), ("corpse purger", (5273, 655)), ("bound soul", (5265, 661)),
+                ("bound soul", (5265, 648)), ("bound soul", (5273, 657)), ("bound soul", (5274, 646))]
+
+
+def test_patrol_purger_cluster():
+    print("== Maus 3, the live 00:03:37 layout: two idle corpse purgers and four idle bound souls 8-17 off; 'All Patrol' "
+          "at the near purger with the other purger and the souls in its fight's sight (the user: the pets can take two "
+          "purgers and a bound soul), the cluster fought, no patrol leg away from it ==")
+    # live 2026-12-13 00:03:37-00:04:16 (hunt-20261212-235847-e6e2): every way in refused (back off; "no 'All Patrol' ...
+    # in the range and sight of the idle corpse purger / bound soul ... (an area hitter)"; the souls passed over for a
+    # purger seeing the way), then "patrol to (5258, 628): route 119 steps". sim/fight0337.py; before the fix 0 of 6 killed
+    # in 24 seeds and the crawl gone within 3 s
+    import crawl
+    from agent_link import Abort
+    middle = (5269, 653)
+    out = []
+    for seed in (1, 2):
+        w = world_with([{"key": k, "at": [x, y, 0]} for k, (x, y) in MAUS_CLUSTER], seed=seed, start=(5257, 653),
+                       team="phoenix_incubus")
+        cluster = [m for m in w.mobs.values() if m.kind == "monster"]
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5255, 653), (5255, 653)))
+        far = [0]
+        world_tick = clock.on_advance
+
+        def watch(now):
+            world_tick(now)
+            if any(m.alive for m in cluster):
+                far[0] = max(far[0], sim_cheb(w.player.pos, middle))
+        clock.on_advance = watch
+        log = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(log):
+                loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+                loop.crawl.setup(loop.state())
+                t0 = crawl.time.monotonic()
+                while crawl.time.monotonic() - t0 < 90 and w.player.alive and not w.player.ghost:
+                    loop.tick()
+        except Abort:
+            pass
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        out.append((seed, sum(1 for m in cluster if not m.alive), far[0], w.metrics["deaths"],
+                    "'All Patrol' to (" in log.getvalue()))
+    check("2 seeds: 'All Patrol' at a purger, 2+ of the cluster killed in 90 s, Logan never 16+ off its middle while "
+          "one lives, no death", all(sent and k >= 2 and f < 16 and not d for _, k, f, d, sent in out),
+          f"(seed, killed of 6, farthest off the middle, deaths, patrol sent) {out}")
+
+
+def test_pets_fight_from_range():
+    print("== Maus 3, the live 00:08:48 layout: a master reanimator passed over 6 s before wakes on the pets, which cast "
+          "at it from 4 off: they are fighting (no 'All Follow Me' off it, no patrol), the pass-over ends and it is "
+          "fought ==")
+    # live 2026-12-13 00:08:42-00:08:59 (hunt-20261212-235847-e6e2, capture 20261212_135714): "passing over a master
+    # reanimator ...: it can't see us from 8 tiles"; its war flag 00:08:47.97, the pets' casts at it from (5243, 720), its
+    # hits 100 -> 73; "Bussin at (5243, 720) (9 tiles) stands where it stood at our walk back 3 s ago, no fight of ours
+    # there: 'All Follow Me'", then "patrol to (5258, 661): route 73 steps". sim/fight0337.py 0848
+    import crawl
+    from agent_link import Abort
+    w = world_with([{"key": "master reanimator", "at": [5239, 724, 0]}, {"key": "shadowguard", "at": [5227, 720, 0]}],
+                   seed=1, start=(5244, 717), team="phoenix_incubus")
+    rean = next(m for m in w.mobs.values() if m.key == "master reanimator")
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5243, 720), (5243, 720)))
+    bussin = next(p for p in w.pets() if p.name == "Bussin")
+    rean.target, rean.threat = bussin.serial, {bussin.serial: 50}
+    w._warm(rean, True)
+    loop.skip[rean.serial] = crawl.time.monotonic() + 54.0
+    loop.team.kept_off[rean.serial] = crawl.time.monotonic() + 56.0
+    far = [0]
+    world_tick = clock.on_advance
+
+    def watch(now):
+        world_tick(now)
+        if rean.alive:
+            far[0] = max(far[0], sim_cheb(w.player.pos, rean.pos))
+    clock.on_advance = watch
+    log = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(log):
+            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl.setup(loop.state())
+            t0 = crawl.time.monotonic()
+            while crawl.time.monotonic() - t0 < 30 and w.player.alive and not w.player.ghost and rean.alive:
+                loop.tick()
+    except Abort:
+        pass
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    text = log.getvalue()
+    check("no 'All Follow Me', it dead within 30 s, Logan never 12+ off it while it lived, 'its pass-over ends' logged",
+          "all follow me" not in text.lower() and not rean.alive and far[0] < 12 and "its pass-over ends" in text,
+          f"alive {rean.alive} farthest {far[0]} | {[ln for ln in text.splitlines() if 'Follow' in ln or 'pass-over' in ln][:3]}")
 
 
 def test_patrol_far_back():
@@ -11493,7 +11590,8 @@ def main():
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
               test_loot_tile_zoa_per_tile, test_to_pet_detour, test_rejoin_detour, test_shooter_hits,
               test_shooter_stand_off, test_loose_on_us, test_frenzyfin_reach, test_frenzyfin_on_pet,
-              test_patrol_spot_ranged_pet, test_patrol_far_back, test_vet_walk_off_melee, test_war_flicker_awake, test_loot_off_melee, test_pets_fighting_hold,
+              test_patrol_spot_ranged_pet, test_patrol_purger_cluster, test_pets_fight_from_range,
+              test_patrol_far_back, test_vet_walk_off_melee, test_war_flicker_awake, test_loot_off_melee, test_pets_fighting_hold,
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,

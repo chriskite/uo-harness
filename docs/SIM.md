@@ -101,6 +101,7 @@ python harness/sim/fight2337.py 1-96 [--late] [--alt nocover|potion] [--no-save]
 python harness/sim/fight2301.py 1-24 [--no-refresh] [--no-hit-stam] [--log] [--harness DIR]   # Tidal Tomb level 1 2026-11-10 23:01: a bottomfeeder on the teleporter down refuses the step, the escape tries it again gripped (docs/NOTES.md "Tidal Tomb: dead at the teleporter down, gripped")
 python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam] [--log] [--harness DIR] [-- runner args]   # Tidal Tomb level 1 2026-11-13 16:19: the walk to the teleporter down through seven idle monsters by it, the dash into the bottomfeeder's grip (docs/NOTES.md "Tidal Tomb: dead at the teleporter down among its crowd")
 python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
+python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set M.N=V] [--harness DIR]   # Maus 3 2026-12-13 00:03-00:09: two purgers and four bound souls walked away from, a passed-over master reanimator the pets fought (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers ...")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
 python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-23 23:30 blightmare death, the pets off guard
@@ -5169,6 +5170,18 @@ python harness/sim/run.py --runs 98 --links none                                
 - **The values** per link are the wiki's (bronze, silver x 1.25, gold x 1.5, corrupted x 1.625). Logan's chain is the
   gump's totals (`tamer/logan_wolf.json` `chain`): Follower Damage 7 links +18.5 %, Effective Barding 6 bronze +18.
   The gump doesn't show which of the first six Follower Damage links are which material.
+- **Updated 2026-12-13** (the user: "I've gotten more mastery chain links"): the store's newest chain gump (2026-12-11
+  23:23:28, read again through 2026-12-12 23:28:03, gump id 2785326818): "18 Links Installed, 18 Link Limit", Follower
+  Damage 10 (+27.50 %), Effective Barding Skill 6 (+19.50), Follower Attack Speed 2 (+2.75 %). The file now holds those
+  totals and the limit 18 (the readings between, 13 -> 18 links since 2026-10-31, in its `note`). E is 124.5 (was 123:
+  80 + supremely melodious 25 + 19.5), the pets +27.5 % damage and +2.75 % attack speed. Maus 3 (98 runs, seed 17,
+  careers 14, `--others --eerie --prior` the main store's copy, `--team phoenix_incubus`, bc3bbdf; the old chain as
+  `--links "follower_damage=2+4:gold+1:silver, effective_barding=6"`): kills/h 123.5 -> 126.1, banked/h 123,801 ->
+  128,312, runs with a death 15 -> 14, damage on Logan 1,026 -> 1,120 an hour. test_chain_links follows the new chain
+  (the song prints at the live E 123 now take the chain spec `effective_barding=6`). `sim/fight1649.py` (TAZZY's field,
+  2026-11-30) now replays with that day's chain (`LIVE_CHAIN`: Follower Damage 10 +27.5 %, Effective Barding 6 +18): on
+  the new chain its seed 2 died (TAZZY 98, the mariner and the soulcatcher 54), on the old one it lived at 8 hits; the
+  same runner either way (test_sim `test_tidal_blocked_flight`).
 - **Summaries** carry `chain` (each type's total), `chain_links` and `bard_eff`. `all:` carries the batch's chains,
   E values and the bard skills' counts (`bard`: ok and fail per skill).
 
@@ -5697,3 +5710,44 @@ phoenix_incubus`).
 - **Open**: the live team's species (an eldritch drake, TopsBluebie), and Maus 2's reds. Live, five reds killed Logan
   in the corridor at y 657 on the first run (docs/NOTES.md "Maus 2 as a hunt level"); the simulator's red rates are
   Maus 3's.
+
+## Maus 3: the patrol at a purger's neighbours (2026-12-13)
+
+Live 2026-12-13 00:03-00:09 on Maus 3 the crawl walked away from two corpse purgers and four bound souls, and called
+the pets off a master reanimator they were casting at (docs/NOTES.md "Maus 3: the patrol walked away from two corpse
+purgers and their bound souls", "Maus 3: the pets called off a master reanimator they fought"; the rules in
+docs/HUNT_LOOP.md "Pets"; the decision in docs/PLAN.md "Patrol at a purger's neighbours").
+
+```
+python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set MODULE.NAME=VALUE] [--harness DIR]
+```
+
+- **The replays** (`sim/fight0337.py`, the live team and command, each monster where the capture had it, no respawns;
+  24 seeds, 4 game minutes; "away": a patrol leg to a waypoint 20+ off the cluster's middle before it is cleared):
+
+  | case | runner | cluster killed | seeds with a leg away | deaths | damage on Logan a seed |
+  |---|---|---|---|---|---|
+  | 0337: 2 purgers, 4 souls | bc3bbdf | 0 / 144 | 24 | 0 | 0 |
+  | 0337 | the change | 143 / 144 | 3 | 0 | 39 |
+  | 0409: 1 purger, 4 souls | bc3bbdf | 0 / 120 | 24 | 0 | 0 |
+  | 0409 | the change | 120 / 120 | 9 | 0 | 52 |
+  | 0848: the awake reanimator, passed over | bc3bbdf | 23 / 24 | 24 ('All Follow Me' in each) | 0 | 0 |
+  | 0848 | the change | 24 / 24 | 0 | 0 | 4 |
+
+  The 0409 legs away left a bound soul passed over for "it can't see us" behind a wall; the patrol came back to it.
+- **Batches** (`--runs 98 --careers 14 --seed 17|1001 --others --eerie --prior` a copy of the main store `--team
+  phoenix_incubus --json -- --vet-range 5 --crawl-learn-s 180`, Logan's chain of 2026-12-12 on both sides; bc3bbdf with
+  the `walk_aways` count added against the change; two blocks per row, "seed 17 / seed 1001"):
+
+  | runner | kills / h | banked / h | runs with a death (Maus 2 walk in + Maus 3) | damage on Logan / h | walk-aways / h | 'All Patrol' / h |
+  |---|---|---|---|---|---|---|
+  | bc3bbdf | 126.1 / 125.9 | 128,312 / 128,588 | 14 / 14 (23 + 5) | 1,120 / 1,115 | 31.8 / 31.0 | 20.6 / 19.8 |
+  | `PATROL_EYES_W` 3.5 (seed 17 only) | 131.3 | 130,800 | 14 | 1,039 | 22.3 | 26.3 |
+  | **the change** (`PATROL_EYES_W` 9; 99 gave the same seed 17 batch) | 136.6 / 136.4 | 135,132 / 135,355 | 13 / 9 (20 + 2) | 928 / 949 | 20.8 / 20.2 | 29.2 / 28.4 |
+  | ... with `crawl.LEFT_STAY` (off) | 135.0 / 134.2 | 134,311 / 131,940 | 11 / 10 | 1,032 / 984 | 9.9 / 11.5 | 28.9 / 27.8 |
+
+  No pet death in either Maus 3 arm (1 run before in seed 1001). Tidal Tomb level 2 (`--scenario tidal_tomb --level 2
+  --runs 96 --seed 1 --team phoenix_incubus`), bc3bbdf against the change: kills/h 164.3 -> 165.1, banked/h 140,217 ->
+  145,975, runs with a death 7 -> 4, runs with a pet death 5 -> 2, damage on Logan 650 -> 516 an hour.
+- **Open**: most of the Maus 3 batch's deaths are on Maus 2's walk in (x 5492-5520), nearly all a calamity's spells
+  (11-12 of 14 a block before, 9-11 after): not this change, not looked into.
