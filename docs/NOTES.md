@@ -11588,9 +11588,9 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   user's hand hunts count). Guild Favors, Fortune Aspect and Group Scalar don't count; party XP sharing does. Regions
   with the runner's: Cavernam, Mausoleum, Mount Petram, Ossuary, Shadowspire Cathedral, Tidal Tomb (the others: Aegis
   Keep, Darkmire Temple, Inferno, Kraul Hive, Netherzone, Nusero, Ocean, Pulma, Time, Wilderness). So the fastest
-  amulet is the most raw creature gold an hour, not the most kills. Maus 3's dropped during `--xp-farm` (no gold
-  looted), so the bar may count a kill's gold unlooted [INFERENCE: one early drop proves nothing about the bar]; gold
-  mode covers both readings. Whether the pets' damage counts as Logan's "personal damage" is unknown.
+  amulet is the most raw creature gold an hour, not the most kills. The bar fills without looting (user 2026-12-13);
+  Maus 3's dropped during `--xp-farm`. Whether the pets' damage counts as Logan's "personal damage" is unknown. The
+  user's pick for the next (2026-12-13): SSC 1 in gold mode, its recall landing inside making the trips home cheap.
 
 ## Maus 3: the patrol walked away from two corpse purgers and their bound souls (live 2026-12-13 00:03:21-00:04:33, hunt-20261212-235847-e6e2)
 
