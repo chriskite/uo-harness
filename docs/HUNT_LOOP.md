@@ -536,7 +536,10 @@ it), and so are the monsters' danger zones on the routes. Its log lines start "g
    (`ghost_gate_way`) among the moongates in view (a ghost is also sent the **death gates**, wiki Moongates:
    "Monochrome. Seen only by dead players, scattered throughout dungeons much more than Dungeon Gates"; live 0x40049EB9,
    hue 2825, at (6863, 1982, -88) on Tidal Tomb level 2), the dungeon's gold gates (escape.py) and the `--leave-gate`
-   ones. None in reach: the `--leave-via` teleporters up first. Beside it the pets again, then the step onto it (a
+   ones. None in reach with spell fields in view (a red's Wall of Stone: live 2026-12-13 02:19:42 the ghost gave up 2 s
+   after the death, "no moongate in reach of (5216, 669)"): "ghost: no moongate in reach with N spell field(s) in view
+   (a Wall of Stone): waiting up to S s for them to fall" (their `FIELD_LIFE_S` left + 2 s, `GHOST_FIELD_WAIT_S` 20 at
+   most), then the way again. None in reach: the `--leave-via` teleporters up first. Beside it the pets again, then the step onto it (a
    ghost's step opens the menu: NOTES "Corpse run"; no menu: a double-click), `moongate.travel` to `--gate-dest`. No
    menu or no `--gate-dest` on it: the next nearest, 4 gates at most. "ghost: to the moongate at (x, y): N steps, the
    nearest of M". [INFERENCE: a death gate's menu is the gold gates' one with Totem; never opened.] A Report Murder
@@ -549,7 +552,11 @@ it), and so are the monsters' danger zones on the routes. Its log lines start "g
    "ghost: resurrected at (x, y, z): hits 100/100, mana 10".
 3. **The pets** (`ghost_pets`): dead pets in view get the healer's "Resurrect Followers" gump 0x4C1DAFEB, which comes
    as we (alive, dead pets with us) move into his range, not while we stand there (live 17:19:02: the user walked 9
-   tiles off and back). Off 8 tiles, back, every pet's toggle (button 10, 11, …) pressed, Accept (2): "ghost: the healer
+   tiles off and back). The walk off (`ghost_away`) goes `GHOST_AWAY` out on the gate landing's side (the way in, where
+   the resurrection's offer came), east only without a route there: the offer needs his sight on the step into his
+   range, and from the east at Totem it had none (simulator 2026-12-13). A run started as a ghost (the go-home run
+   after a death) claims the roster before its first guarded read, so its dead pets are known (live 2026-12-13 02:21:22
+   "ghost: no dead pet with us" with both pets dead beside him). Off 8 tiles, back, every pet's toggle (button 10, 11, …) pressed, Accept (2): "ghost: the healer
    resurrected NightmareB, a volt wisp". Still dead after 3 walks: on home, named in the result.
 4. **Home** (`ghost_recall`): mana 10 after the resurrection; the wait for `escape.RECALL_MANA` (11: a tome charge
    costs it too; ~3 s at the live 0.4 a second), "All Follow Me", the recall home, `home_landed` (the drop-off).

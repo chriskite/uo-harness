@@ -176,6 +176,10 @@
                                    {"name": "Horseshoe Bay"}, {"name": "Outpost"}, {"name": "Prevalia"}, {"name": "Terran"},
                                    {"name": "Totem", "at": [3859, 2890, 0]}, {"name": "Corpse Creek"}]}],
  "death_gates_note": "moongates the server sends only while we are a ghost (tidal_tomb.json's note): Maus 2's 0x40001CD3, graphic 0x0F6C, hue 2825, at (5504, 666, -3), seen only in capture 20261105_084113, from (5518, 649) where Logan died at 23:37:32 (docs/NOTES.md 'Maus 2 as a hunt level') [INFERENCE: a death gate by where and when it showed]; its menu never opened live [INFERENCE: the crimson gates' rows]",
+ "healers": [
+  {"name": "Jacinda", "title": "the healer", "at": [3862, 2883, -35], "body": 400, "noto": 7, "range": 4, "pet_range": 12}
+ ],
+ "healers_note": "Totem's healer as in tidal_tomb.json (its healers_note): the ghost run home's resurrection (docs/SIM.md 'The ghost run home'); added 2026-12-13 for test_sim test_ghost_walled (live 02:19:42, dead on Maus 3 to SoulHak).",
  "gates_note": "the crimson moongate 0x4010E11F on the fight level, the only red gate there (user): its 'Moongate Destinations' rows as live 21:31:00 (Totem = button 17; arrival (3859, 2890) 21:31:04). Maus 2's crimson moongate 0x4010C74E in its west complex: the user walked Logan there and through it live 2026-10-28 17:44:35 (capture 20261028_165135; the item at z 15, Logan at z -10 beside it), the same nine rows, arrival (3839, 2901, -19) by Totem. The gold gates' menus weren't opened live: one Totem row [INFERENCE]",
  "runner": {
   "enter_via": [[5554, 700], [5507, 701], [5507, 696], [5522, 637]],

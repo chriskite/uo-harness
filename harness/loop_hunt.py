@@ -444,6 +444,9 @@ ESCAPE_RETRY_S = 5.0
 # from the dungeon (either via ghost gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has enough mana
 # it should recall home ... resurrect the pets at Totem too if they're dead"). healer.py has the healer's two gumps.
 GHOST_GATE_TRIES = 4          # moongates tried (no menu, none with --gate-dest) before the ghost run gives up
+GHOST_FIELD_WAIT_S = 20.0     # no moongate in reach with spell fields in view: the most the ghost waits for them to fall
+#                               (live 2026-12-13 02:19:42: SoulHak's Wall of Stone 2 s after the death, "no moongate in
+#                               reach of (5216, 669)", the ghost left there; FIELD_LIFE_S 10 s)
 GHOST_HEALER_R = 1            # the walk to the healer's spot ends this close (the offer comes on the way, ~4 off)
 GHOST_RES_TRIES = 3           # walks into the healer's range for an offer (each after a walk away: ghost_away)
 GHOST_AWAY = 8                # ...that far from the healer first (live 17:19:00-02: 9 tiles off and back brought the pets')
@@ -5042,6 +5045,14 @@ class HuntLoop:
         for _ in range(GHOST_GATE_TRIES):
             st = self.link.state()
             way = self.ghost_gate_way(st, tried)
+            if way is None and (fields := self.mover.fields(st)):
+                left = max(self.field_left(it) for it in fields.values())
+                wait_s = min(max(left, 0.0) + 2.0, GHOST_FIELD_WAIT_S)
+                log(f"ghost: no moongate in reach with {len(fields)} spell field(s) in view (a Wall of Stone): "
+                    f"waiting up to {wait_s:.0f} s for them to fall")
+                self.link.wait(lambda s: not self.mover.fields(s), wait_s)
+                st = self.link.state()
+                way = self.ghost_gate_way(st, tried)
             if way is None and self.args.leave_via and not self.left_level:
                 tiles = [tuple(t) for t in self.args.leave_via]
                 if (k := self.escape_teleporter(st, tiles)) is not None:
@@ -5222,12 +5233,22 @@ class HuntLoop:
         return healer.opened_since(self.link, gump_id, mark)
 
     def ghost_away(self, spot, out: dict, label: str):
-        """GHOST_AWAY or more from the healer's `spot` (his offers come as we move into his range, not while we stand in
-        it): the gate's landing when it is that far, else as far east of him."""
-        if cheb(tuple(self.pos(self.link.state())[:2]), spot) >= GHOST_AWAY:
+        """GHOST_AWAY or more from the healer's `spot` (his offers come as we move into his range, in his sight, not while
+        we stand in it): on the gate landing's side, the way we came in (the resurrection's offer came on it), the landing
+        itself when it is that far; else (no landing, or no route there) as far east of him. The simulator 2026-12-13:
+        Totem's Maus landing (3859, 2890) is 7 off Jacinda, and the walk back from the east entered her range out of her
+        sight: no pets' offer in 3 walks."""
+        st = self.link.state()
+        if cheb(tuple(self.pos(st)[:2]), spot) >= GHOST_AWAY:
             return
         land = tuple(out["to"][:2]) if out.get("to") else None
-        away = land if land is not None and cheb(land, spot) >= GHOST_AWAY else (spot[0] + GHOST_AWAY, spot[1])
+        ways = []
+        if land is not None and land != spot:
+            dx, dy = land[0] - spot[0], land[1] - spot[1]
+            k = max(GHOST_AWAY / max(abs(dx), abs(dy)), 1.0)
+            ways.append((spot[0] + round(dx * k), spot[1] + round(dy * k)))
+        ways.append((spot[0] + GHOST_AWAY, spot[1]))
+        away = next((w for w in ways if self.mover.plan(st, nav.within(w, 1), mobiles=False)[0]), ways[-1])
         self.mover.walk_to(lambda: away, 1, label, max_moves=GHOST_TOWN_MOVES)
 
     def press(self, g: dict, button: int):
@@ -6692,7 +6713,12 @@ class HuntLoop:
         if st is None:
             raise Abort("proxy has no player position yet (log in first)")
         self.memory.char_serial = int(st["movement"]["self_serial"])   # tags our rows; scopes our reads
-        st = self.state()
+        # a run started as a ghost (the go-home run after a death) dies at the first guarded read (check_guards: died,
+        # then on_error's ghost run), and the ghost run's pet resurrection needs the roster: unguarded until it is in
+        # (live 2026-12-13 02:21:22 "ghost: no dead pet with us" with both pets dead beside him)
+        ghost_start = self.is_dead(st)
+        if not ghost_start:
+            st = self.state()
         self.weapon = self.worn_weapon(st)
         if self.weapon is not None:
             w = st["world"]["items"].get(key_of(self.weapon)) or {}
@@ -6713,7 +6739,7 @@ class HuntLoop:
             self.args.never_aggro = never + tuple(k for k in aggro.BACKLASH_TYPES if k not in never)
             log(f"every attack pet casts: never pulling {', '.join(aggro.BACKLASH_TYPES)} (its Backlash fizzles their "
                 f"spells; --no-avoid-backlash to fight it)")
-        return st
+        return self.state() if ghost_start else st
 
     def run(self):
         st = self.setup()

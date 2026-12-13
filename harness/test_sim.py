@@ -5759,6 +5759,59 @@ def test_ghost_home_tidal():
           f"{end}: {tail}")
 
 
+def test_ghost_walled():
+    print("== Maus 3, dead inside a red's Wall of Stone (live 2026-12-13 02:19:42, SoulHak): the ghost waits for it to "
+          "fall, then out by the crimson gate to Totem and home ==")
+    # live: "ghost: stopped at the gate: no moongate in reach of (5216, 669)", 2 s after the death, the wall across the
+    # way to (5203, 703) still standing; the ghost was left there
+    start = (5216, 669)
+
+    def setup(w):
+        z = w.stand_z(*start, w.player.z)
+        w._teleport(w.player, (start[0], start[1], z))
+        for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
+            w._teleport(p, (start[0] + d[0], start[1] + d[1], z))
+        w.add_wall([(start[0] + dx, start[1] + dy) for dx in range(-2, 3) for dy in range(-2, 3)
+                    if max(abs(dx), abs(dy)) == 2], life_s=8.0)
+        w.doom(t=1.0)
+
+    code, out, w, js, evs = main_in_sim((5199, 737, 0), at_hunt=True, job="ghost_home", setup=setup)
+    ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+    tail = " | ".join(ghost)[-900:] or "\n".join(out.splitlines()[-15:])
+    deaths = w.metrics.get("death_causes") or []
+    check("dead inside the ring of wall", w.metrics["deaths"] == 1 and bool(deaths)
+          and sim_cheb(deaths[0]["at"], start) <= 1, f"{[d['at'] for d in deaths]}: {tail}")
+    check("...the ghost waited for the wall ('spell field(s) in view'), then out by a moongate to Totem, resurrected, "
+          "home", any("spell field(s) in view" in ln for ln in ghost) and not w.player.ghost
+          and sim_cheb(w.player.pos, SIM_HOME) <= 5 and bool(w.metrics.get("resurrections")),
+          f"exit {code} at {w.player.pos} ghost {w.player.ghost}: {tail}")
+
+
+def test_ghost_start_pets():
+    print("== the go-home run started as a ghost, both pets dead beside him (live 2026-12-13 02:21): the roster claimed "
+          "before the death is seen, so Jacinda resurrects the pets too ==")
+    # live: "ghost: no dead pet with us" at Totem (setup's first guarded read died before Team.setup), both pets home
+    # dead with him. Here they die at the run's first tick, at the live death tile; the walk back to Jacinda for their
+    # offer from the landing's side (ghost_away: from the east it entered her range out of her sight)
+    start = (5216, 669)
+
+    def setup(w):
+        z = w.stand_z(*start, w.player.z)
+        w._teleport(w.player, (start[0], start[1], z))
+        for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
+            w._teleport(p, (start[0] + d[0], start[1] + d[1], z))
+        w.doom(t=0.0, pets=True)
+
+    code, out, w, js, evs = main_in_sim((5199, 737, 0), extra=("--go-home",), job="ghost_home", setup=setup)
+    ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+    tail = " | ".join(ghost)[-900:] or "\n".join(out.splitlines()[-15:])
+    check("started dead: out, resurrected, both pets resurrected by the healer, all home alive",
+          not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5 and "no dead pet with us" not in out
+          and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
+          and all(not p.ghost for p in w.pets()),
+          f"exit {code} at {w.player.pos} pets {[(p.name, p.ghost) for p in w.pets()]}: {tail}")
+
+
 def test_tidal_gate_no_dest():
     print("== Tidal Tomb level 1, three --leave-gate: the easiest one's menu without Totem -> the next easiest, through "
           "it ==")
@@ -11547,6 +11600,7 @@ def main():
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
               test_until_amulet,
+              test_ghost_walled, test_ghost_start_pets,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,

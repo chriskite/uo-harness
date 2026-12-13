@@ -11545,6 +11545,30 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   549 / 394 an hour (`PETS_BUSY_HOLD` alone 419, `REJOIN_CLEAR` alone 572: the walk back's tile costs there);
   Ossuary (`--minutes 10`) seeds 1-16 4 / 1 runs with a death, seeds 17-32 2 / 2.
 
+## Maus 3: dead to SoulHak, the ghost walled in (live 2026-12-13 02:19:40, hunt-20261213-010924-c3c0)
+
+- **The run** (c26e349, `--xp-farm`, Bussin and AlaFlambe): reds ended three visits in an hour (RatPhace 01:17, SoulHak
+  01:47 and 02:02, both on the known-PK list by the runner). 02:19:30 "LEAVING by the moongate: hostile player SoulHak
+  (red) at 10 tiles"; "rope: no landing in reach in sight"; 02:19:32 "to the moongate: step 4 from (5207, 673) now
+  blocked (an object arrived after the plan)" (his Wall of Stone at (5207, 674)); 02:19:33 no route to (5203, 703), "the
+  pets on SoulHak"; 02:19:35 the rope to (5216, 669), 9 -> 6 tiles from him; heat of battle (no moongate for 30 s);
+  02:19:38 heal potion 70 -> 58; dead by 02:19:40.
+- **The ghost** 02:19:42: "ghost: stopped at the gate: no moongate in reach of (5216, 669)" [INFERENCE: the wall still
+  stood, 10 s after the cast; status at 02:25 showed none]. The ghost run never waited for a field to fall. **Now** it
+  waits for the fields in view (docs/HUNT_LOOP.md "After a death"); test_sim `test_ghost_walled` (a ring of wall round
+  the death tile: before "no moongate in reach", after out by the crimson gate, Jacinda, home). The Mausoleum scenario
+  had no healer: Totem's Jacinda added (`mausoleum.json` `healers`).
+- **The go-home run as a ghost** (hunt-20261213-022102-4431, 02:21:04-44): out by (5203, 703), resurrected at Totem,
+  home; but "ghost: no dead pet with us" with both pets dead (they came home as ghosts on his tile, hits 0). `setup`'s
+  first guarded read died before `Team.setup`, so the roster was empty. Vet supplies at home resurrected both (one
+  double-click, no target cursor). **Now** the roster comes first; and the walk off the healer for the pets' offer goes
+  to the landing's side (from the east, out of Jacinda's sight, the simulator's Maus landing gave no offer in 3 walks).
+  test_sim `test_ghost_start_pets` (fails before).
+- **Lost to the corpse at (5216, 669, 25)**, no corpse run: the instruments (bamboo flute, drums), the exceptional
+  avarwood shepherd's crook, the agapite command-aspect gloves, helm and gorget, ~86 Greater Heal, ~25 Greater Cure,
+  366 vet supplies, rope. Kept: both winter amulets, the rune tome, the runebook, the codexes. No instrument: the runner
+  won't go in until the user adds one.
+
 ## The winter amulet's line (live 2026-12-12 17:54:29, Tidal Tomb)
 
 - Over Logan's own head (`speech_heard`, serial 0x00104A60 ours, type 0, hue 946): "You have received a winter amulet! It has

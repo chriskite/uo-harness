@@ -4663,6 +4663,17 @@ pets to fight 2 purgers and a bound soul, they can handle it."
   refused (8.4), kills/h 131.3 against 136.6. Dropping the bar for every area hitter or shooter: the daemon (area 6),
   the Tidal Tomb fins (2.3-3.0) and the shy casters keep it, the Tidal Tomb level 3 death's reason.
 
+## The ghost waits out a Wall of Stone (2026-12-13 02:19)
+
+- *Decided*: the ghost run (`ghost_out`) waits up to `GHOST_FIELD_WAIT_S` 20 s for spell fields in view when no moongate
+  has a route, then plans again. A red's wall lives ~10 s; a ghost can't be hurt, so waiting costs nothing.
+- *Rejected*: planning through the fields for a ghost: a ghost can't pass a Wall of Stone either [INFERENCE: RunUO's
+  wall blocks every mobile].
+- *Decided*: `setup` claims the pet roster before the first guarded read (a ghost start's pets known to `ghost_pets`);
+  `ghost_away` walks off on the landing's side, the side the resurrection's offer already came from.
+- *Decided* (the parent, the user away): no corpse run after the 02:19 death (SoulHak at the corpse, the pets dead);
+  the shift ended without an instrument.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.
