@@ -11581,6 +11581,16 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   "winter amulet"); the clicked name carries the dungeon. The parent then resumed `--xp-farm` on Maus 3 without the
   flag: wrong by the user's word (one amulet per dungeon, the shift moves on; docs/PLAN.md "Farming until the winter
   amulet").
+- How it drops (the event post, https://forums.uooutlands.com/index.php?threads/winter-holiday-dungeon-drop-winter-amulet.6405/,
+  read 2026-12-13): 2026-12-12 11:00 EST to 2027-01-03 11:00 EST. Each region has a progress bar filled by raw gold
+  earned from creatures, scaled by personal damage, up to 1,000,000; the amulet may drop at any point on the way and
+  is certain at the end; one per region per OutlandsID, progress shared across all the account's characters (the
+  user's hand hunts count). Guild Favors, Fortune Aspect and Group Scalar don't count; party XP sharing does. Regions
+  with the runner's: Cavernam, Mausoleum, Mount Petram, Ossuary, Shadowspire Cathedral, Tidal Tomb (the others: Aegis
+  Keep, Darkmire Temple, Inferno, Kraul Hive, Netherzone, Nusero, Ocean, Pulma, Time, Wilderness). So the fastest
+  amulet is the most raw creature gold an hour, not the most kills. Maus 3's dropped during `--xp-farm` (no gold
+  looted), so the bar may count a kill's gold unlooted [INFERENCE: one early drop proves nothing about the bar]; gold
+  mode covers both readings. Whether the pets' damage counts as Logan's "personal damage" is unknown.
 
 ## Maus 3: the patrol walked away from two corpse purgers and their bound souls (live 2026-12-13 00:03:21-00:04:33, hunt-20261212-235847-e6e2)
 
