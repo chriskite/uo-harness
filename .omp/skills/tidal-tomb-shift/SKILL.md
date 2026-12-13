@@ -37,8 +37,9 @@ before dispatch:
    `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
    `--never-aggro "giant astral zoa"`, `--avoid-backlash`, `--xp-farm` for "XP farm"/"XP farming": no gold, home only
    for a full pack or supplies; docs/HUNT_LOOP.md "XP farming"; `--until-amulet` for "until the (winter) amulet drops":
-   the run ends at home on it and the shift with it; docs/OVERSEER.md §5). The flags the level's command already has
-   stay.
+   the run ends at home on it and the shift with it, and Tidal Tomb is done for the event: no further Tidal Tomb shift,
+   not even XP farming, without the user's new word (one amulet per dungeon; docs/OVERSEER.md §5). The runner refuses
+   the flag with "tidal tomb winter amulet" already held). The flags the level's command already has stay.
 3. **A shift rule** ("three runs", "stop at 23:00", "home by midnight"): Seer procedure, written into the dispatch
    (no new run after the Nth; `ctl stop --after-trip` at the time). Pets are the user's to bring: the runner claims
    the tamed pets beside Logan at the start.

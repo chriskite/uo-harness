@@ -11576,6 +11576,11 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   0x41E5CFE7, worn on the neck since. Found in the store's `events` (`ev = 'speech_heard'`, `data LIKE '%mulet%'`); the
   capture's `hex` holds only 64 bytes. The hunt runner's `--until-amulet` ends a run on it (docs/HUNT_LOOP.md "The
   winter amulet").
+- Maus 3's, live 2026-12-13 00:24:56 (hunt with `--until-amulet`): the item "mausoleum winter amulet", serial
+  0x43EE3ABC. `ctl status` shows both amulets' graphic as 0x11891 (the world model's item id; the tiledata name
+  "winter amulet"); the clicked name carries the dungeon. The parent then resumed `--xp-farm` on Maus 3 without the
+  flag: wrong by the user's word (one amulet per dungeon, the shift moves on; docs/PLAN.md "Farming until the winter
+  amulet").
 
 ## Maus 3: the patrol walked away from two corpse purgers and their bound souls (live 2026-12-13 00:03:21-00:04:33, hunt-20261212-235847-e6e2)
 

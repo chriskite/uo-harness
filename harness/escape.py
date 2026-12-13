@@ -139,7 +139,8 @@ def in_boxes(pos, boxes) -> bool:
     return any(x0 <= pos[0] <= x1 and y0 <= pos[1] <= y1 for x0, y0, x1, y1 in boxes)
 
 
-def _dungeon_at(pos, facet) -> dict | None:
+def dungeon_at(pos, facet) -> dict | None:
+    """The known dungeon (a scenario's `dungeon`: name, boxes, gold gates) whose boxes hold `pos` on `facet`, or None."""
     for d in _dungeons():
         if d.get("facet", 0) == (facet or 0) and in_boxes(pos, d["boxes"]):
             return d
@@ -150,7 +151,7 @@ def recall_forbidden(pos, facet) -> str | None:
     """Why a recall from `pos` on `facet` breaks the dungeon rule (inside a known dungeon box, farther than
     its recall_r from every gold moongate), or None. The user 2026-10-17: "The runner is also trying to recall
     out of the dungeon for some reason, which is not allowed" (live 18:28:29-45, four tries at (5261, 652))."""
-    if pos is None or (d := _dungeon_at(pos, facet)) is None:
+    if pos is None or (d := dungeon_at(pos, facet)) is None:
         return None
     r = d.get("recall_r", 2)
     if not any(cheb(pos[:2], g) <= r for g in d.get("gold_gates", [])):
@@ -162,7 +163,7 @@ def recall_forbidden(pos, facet) -> str | None:
 def gold_gates(pos, facet) -> tuple[list[tuple[int, int]], int]:
     """The gold moongates of the known dungeon `pos` stands in and the radius a recall is allowed within of one
     (recall_forbidden's rule); ([], 0) outside every known dungeon."""
-    if pos is None or (d := _dungeon_at(pos, facet)) is None:
+    if pos is None or (d := dungeon_at(pos, facet)) is None:
         return [], 0
     return [tuple(g) for g in d.get("gold_gates", [])], d.get("recall_r", 2)
 

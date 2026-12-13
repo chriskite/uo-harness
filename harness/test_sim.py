@@ -4682,6 +4682,50 @@ def test_until_amulet():
           str(out))
 
 
+def test_until_amulet_held():
+    print("== --until-amulet with the dungeon's amulet held (one per dungeon, user 2026-12-13): not in from home, out "
+          "and home from inside; another dungeon's amulet or an unclicked one doesn't count ==")
+    import loop_hunt
+    from sim import packets as P
+    bag, amulet = 0x40ABCDE0, 0x40ABCDEF
+
+    def holding(name, in_bag=False):
+        """setup(world): an amulet named `name` in the pack (in a bag in it with `in_bag`); None: unclicked."""
+        def setup(w):
+            if in_bag:
+                w.send(P.contained(bag, 0x0E76, 1, w.backpack))
+            w.send(P.contained(amulet, 0x1891, 1, bag if in_bag else w.backpack))
+            if name is not None:
+                w.send(P.name(amulet, name))
+        return setup
+
+    found = {}
+    for name, in_bag in (("mausoleum winter amulet", True), ("tidal tomb winter amulet", False), (None, False)):
+        w = world_with([], seed=7)
+        loop, clock, store, patched = hurt_loop(w, 100, ("--until-amulet",))
+        try:
+            holding(name, in_bag)(w)
+            clock.advance(0.5)
+            found[name] = loop.held_amulet(loop.state())
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+    check("on Maus 3: the mausoleum's in a bag is held; Tidal Tomb's and an unclicked one aren't",
+          found == {"mausoleum winter amulet": "mausoleum winter amulet", "tidal tomb winter amulet": None, None: None},
+          str(found))
+    code, out, w, js, evs = main_in_sim((*SIM_HOME, 0), extra=("--until-amulet",),
+                                        setup=holding("mausoleum winter amulet"))
+    check("from home with the mausoleum's: refused, not recalled in",
+          code != 0 and "ABORTED: --until-amulet: the mausoleum winter amulet is ours already" in out
+          and sim_cheb(w.player.pos, SIM_HOME) <= 5, f"exit {code} at {w.player.pos}: {out[-300:]}")
+    code, out, w, js, evs = main_in_sim((5216, 669, 25), extra=("--until-amulet",),
+                                        setup=holding("mausoleum winter amulet"))
+    check("inside Maus 3 with it: out with the pets and home, exit 0",
+          code in (0, None) and "--until-amulet: the mausoleum winter amulet is ours already: out with the pets" in out
+          and "LEAVING by the moongate: done" in out and sim_cheb(w.player.pos, SIM_HOME) <= 5
+          and all(not p.ghost for p in w.pets()), f"exit {code} at {w.player.pos}: {out[-400:]}")
+
+
 def test_rest_hurt_pet():
     print("== out of vet supplies, the rest waits for a hurt pet instead of going back in ==")
     import tempfile
@@ -11599,7 +11643,7 @@ def main():
               test_restart_inside, test_walk_in_through_neighbour,
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
-              test_until_amulet,
+              test_until_amulet, test_until_amulet_held,
               test_ghost_walled, test_ghost_start_pets,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,

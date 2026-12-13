@@ -42,7 +42,9 @@ re-dispatch, until the user changes them. None: level 2. Map each one before dis
    then dispatch with it. Their go stands for the shift.
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull the silicites"): the flag from
    `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
-   `--never-aggro silicite`). The flags the level's command already has stay.
+   `--never-aggro silicite`, `--until-amulet` for "until the (winter) amulet drops": the run ends at home on it, the
+   shift with it, and Cavernam is done for the event without the user's new word; docs/OVERSEER.md §5). The flags the
+   level's command already has stay.
 3. **A shift rule** ("three runs", "stop at 23:00", "home by midnight"): Seer procedure, written into the dispatch
    (no new run after the Nth; `ctl stop --after-trip` at the time). Pets are the user's to bring: the runner claims
    the tamed pets beside Logan at the start (lately AlaFlambe and Bussin).

@@ -519,6 +519,15 @@ received a winter amulet! It has been placed in your backpack." (the item "tidal
   kills looted, out with the pets, home, the drop-off, exit 0): "LEAVING by the moongate: done: a winter amulet
   dropped", the intent "Finished: …, a winter amulet". On the walk in, the way back by the first level's gold gate.
   test_sim `test_until_amulet`.
+- One per dungeon (user 2026-12-13: "once we have an amulet for a dungeon another will not drop"): the drop's clicked
+  name is "<dungeon> winter amulet" ("mausoleum winter amulet", "tidal tomb winter amulet"; the tiledata's "winter
+  amulet" alone). `held_amulet`: the run's dungeon (`escape.dungeon_at` of where we stand, else of the first
+  `--leave-gate` / `--enter-via`) and an item in the pack at any bag depth or worn whose name less " winter amulet" is
+  in the dungeon's name less "the" or around it [INFERENCE for the four dungeons with none seen yet: Ossuary,
+  Cavernam, Mount Petram, Shadowspire]. With `--until-amulet` and it held, `run` refuses at home ("ABORTED:
+  --until-amulet: the … winter amulet is ours already and the dungeon drops no other: not going in …") and from
+  inside winds down as after a drop ("--until-amulet: the … is ours already: out with the pets, home, then done").
+  test_sim `test_until_amulet_held`.
 
 ### After a death: the ghost home (user request 2026-11-29; `HuntLoop.ghost_home`, `harness/healer.py`)
 

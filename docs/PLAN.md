@@ -4639,6 +4639,13 @@ the Tidal Tomb amulet; the store's `events` hold it, the capture only 64 bytes o
   wind-down, home, done. The line is logged and posted (an `amulet` juncture) with or without the flag.
 - *Rejected*: watching the pack for a new amulet item: the line comes first and names the event; an item check would
   need the item's names per dungeon, unknown before each drops.
+- *Decided* (user 2026-12-13, after the parent resumed XP farming on Maus 3 once its amulet had dropped): the amulet
+  ends the dungeon for the event, not only the run: "once we have an amulet for a dungeon another will not drop, so we
+  will move on to another dungeon we haven't gotten the amulet for yet". The Seer ends the shift on it and only the
+  user picks the next dungeon (docs/OVERSEER.md §5). The runner backs it: `--until-amulet` with the dungeon's amulet
+  held refuses at home and comes out from inside (`held_amulet`, by the item's clicked name "<dungeon> winter amulet",
+  now that two are known). A held amulet doesn't stop runs without the flag: gold and XP shifts there stay the user's
+  call.
 
 ## Patrol at a purger's neighbours; the pets' ranged fights are fights (live 2026-12-13 00:03-00:09, Maus 3)
 

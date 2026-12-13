@@ -762,7 +762,13 @@ Paste this (or point the session at this section) to start an overseer.
 >    level's command plus `--until-amulet`. On "You have received a winter amulet! …" the run logs "the server: '…';
 >    --until-amulet: winding down …", posts an `amulet` juncture (info), leaves ("LEAVING by the moongate: done: a winter
 >    amulet dropped") and ends at home. Then: tell the user (`ctl say "@user …"`), leave the amulet in the pack (it is
->    the user's, not loot for the chest), and start no new run: the shift's goal is met unless the user says otherwise.
+>    the user's, not loot for the chest), and end the shift: no new run in that dungeon, with or without the flag, not
+>    `--xp-farm` either (user 2026-12-13: "once we have an amulet for a dungeon another will not drop, so we will move
+>    on to another dungeon we haven't gotten the amulet for yet"). Only the user's new word starts the next shift,
+>    in a dungeon without its amulet; the parent doesn't decide it in the user's place. A `--until-amulet` run for a
+>    dungeon whose amulet is held (the pack or the neck: "<dungeon> winter amulet") ends "ABORTED: --until-amulet:
+>    the … winter amulet is ours already …" at home without going in (report it, start nothing), or from inside
+>    logs "--until-amulet: the … is ours already: out with the pets, home, then done" and comes home.
 >    Tidal Tomb's level 3 has never been run live by the runner; level 2 has (user 2026-10-29). Its oxygen rule
 >    (docs/HUNT_LOOP.md "Oxygen") fights to a refill before 732 s under water: on level 3 the nearest Recovery Dolphin,
 >    on level 2 the easier of the arrival stairs, a step up to level 1 at (6717-6719, 1984) and straight back down,

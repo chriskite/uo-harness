@@ -202,6 +202,10 @@ CARRY_ROOM = 150              # stones the top-up leaves free under the limit fo
 # own head, live 2026-12-12 17:54:29 on Tidal Tomb (serial ours, type 0, hue 946): "You have received a winter amulet! It
 # has been placed in your backpack." (its item "tidal tomb winter amulet", graphic 6289). --until-amulet ends the run on it.
 AMULET_TEXT = "You have received a winter amulet"
+# The drop's clicked name is "<dungeon> winter amulet" ("tidal tomb winter amulet", "mausoleum winter amulet": status
+# 2026-12-13); the tiledata's is "winter amulet". One per dungeon (user 2026-12-13: "once we have an amulet for a dungeon
+# another will not drop"): --until-amulet with the run's dungeon's already ours goes nowhere (held_amulet).
+AMULET_NAME = "winter amulet"
 FINISH_CHECK_S = 2.0          # how often the run looks for a `ctl stop --after-trip` request (a meta read)
 STOP_POLL_S = 0.5             # how often watch_stop looks for a `ctl stop` (its own store connection)
 ROPE_COOLDOWN_S = 5.3         # knowledge #13325: 5 s from the use (unless PvP flagged), a margin
@@ -1442,6 +1446,32 @@ class HuntLoop:
         data = {"text": text, "visit": self.visit_n, "kills": self.totals["kills"]}
         self.memory.job_event("hunt", "amulet", data, **self._where(st))
         self.memory.juncture("hunt", "amulet", f"A winter amulet dropped: {text}", "info", data)
+
+    def held_amulet(self, st) -> str | None:
+        """The name of this run's dungeon's winter amulet when we hold it (in the pack at any bag depth, or worn), else
+        None. The dungeon: the one (escape.dungeon_at) we stand in, else the first --leave-gate / --enter-via lies in;
+        the amulet's: its clicked name less AMULET_NAME within the dungeon's name less "the" or around it (an amulet
+        not yet clicked, tiledata "winter amulet" alone, is no one's)."""
+        facet = st["world"]["self"].get("map")
+        dungeon = None
+        for p in [self.pos(st), *(self.args.leave_gate or []), *(self.args.enter_via or [])]:
+            if p is not None and (dungeon := escape_mod.dungeon_at(p, facet)) is not None:
+                break
+        if dungeon is None:
+            return None
+        where = dungeon.get("name", "").lower().removeprefix("the ")
+        items, me, pack = st["world"]["items"], self.me(st), self.backpack(st)
+        for it in items.values():
+            name = (it.get("name") or "").lower()
+            core = name.removesuffix(AMULET_NAME).strip()
+            if not name.endswith(AMULET_NAME) or not core or (core not in where and where not in core):
+                continue
+            c, depth = it.get("container"), 0
+            while c is not None and serial_of(c) not in (pack, me) and depth < 8:
+                c, depth = (items.get(key_of(serial_of(c))) or {}).get("container"), depth + 1
+            if c is not None:
+                return it.get("name")
+        return None
 
     def on_kill(self, st, serial, mob=None):
         """A kill of ours: the engaged target, or (--pets) another mob the pets were fighting (`mob`:
@@ -6743,6 +6773,13 @@ class HuntLoop:
 
     def run(self):
         st = self.setup()
+        if self.args.until_amulet and (held := self.held_amulet(st)) is not None:
+            # one per dungeon (AMULET_NAME): at home not in; inside, the wind-down of a drop (finished) out and home
+            if escape_mod.dungeon_at(self.pos(st), st["world"]["self"].get("map")) is None:
+                raise Abort(f"--until-amulet: the {held} is ours already and the dungeon drops no other: "
+                            f"not going in (a dungeon without its amulet, or no --until-amulet)")
+            self.amulet = held
+            log(f"--until-amulet: the {held} is ours already: out with the pets, home, then done")
         entered = True                          # False: a hostile player on the walk in sent us home, the run is over
         if self.args.enter_recall is not None and not self.at_hunt(st) \
                 and escape_mod.recall_forbidden(self.pos(st), st["world"]["self"].get("map")):
@@ -6927,7 +6964,8 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--until-amulet", action="store_true",
                     help="the winter amulet event (user 2026-12-12): end the run once the server says 'You have "
                          "received a winter amulet!' (the drop is in the pack): the wind-down of --kills, out with "
-                         "the pets, home, then done")
+                         "the pets, home, then done. The dungeon's amulet held already (one per dungeon): refused at "
+                         "home, out and home from inside")
     ap.add_argument("--carry-vet", type=int, default=None, metavar="N",
                     help="at home before each recall in, top the vet supplies up to N from the house's storage shelf "
                          f"beyond the loadout (--xp-farm: {XP_CARRY_VET})")
