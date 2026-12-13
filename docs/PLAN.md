@@ -4622,6 +4622,15 @@ live run").
   so it ships off (`PATROL_FAR_BACK = False`). Likewise `REJOIN_CLEAR` (the walk back to the pets out of their area
   hits) ships off: 419 -> 572 on Logan an hour; `PETS_BUSY_HOLD` (no approach while the pets fight) stays on.
 
+## The afternoon's fixes stay live; judged on more hours (user 2026-12-12 20:50)
+
+Heal potions drunk below 60 hits per hour in the day's TT2 XP runs (small samples): 87e30ac (morning code) 2.5 and 4.3
+(1.2 h and 1.85 h), 88f6167 15 (0.4 h), ca0eda4 7 (0.28 h). The fixes each target a live failure and pass their tests;
+the simulator showed no change either way (docs/SIM.md "Tidal Tomb: the 2026-12-12 fixes together").
+- *Decided* (user): keep ca0eda4 live. The Seer stops a run only for a drop under 40 hits or a death, so the hours
+  accumulate to judge it. The shifts ended for the day.
+- *Rejected*: putting the runner back to 20b5ec3 for live play with the new rules behind switches.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.
