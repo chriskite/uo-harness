@@ -198,6 +198,10 @@ XP_CARRY_VET = 400
 XP_CARRY_HEAL = 90
 CARRY_PROBE = 10              # a top-up's first take: its weight a unit, before the rest is sized to the pack's room
 CARRY_ROOM = 150              # stones the top-up leaves free under the limit for the loot (an XP visit's items)
+# The winter amulet event (user 2026-12-12: "farm a dungeon until it gets an amulet drop"): the server tells us over our
+# own head, live 2026-12-12 17:54:29 on Tidal Tomb (serial ours, type 0, hue 946): "You have received a winter amulet! It
+# has been placed in your backpack." (its item "tidal tomb winter amulet", graphic 6289). --until-amulet ends the run on it.
+AMULET_TEXT = "You have received a winter amulet"
 FINISH_CHECK_S = 2.0          # how often the run looks for a `ctl stop --after-trip` request (a meta read)
 STOP_POLL_S = 0.5             # how often watch_stop looks for a `ctl stop` (its own store connection)
 ROPE_COOLDOWN_S = 5.3         # knowledge #13325: 5 s from the use (unless PvP flagged), a margin
@@ -681,6 +685,7 @@ class HuntLoop:
         self.cast_disarms = False    # a cast of ours put the weapon in the pack (seen this run)
         self.potion_wait_logged = False
         self.finish_requested = False  # ctl stop --after-trip asked this run to end at home (finished)
+        self.amulet = None           # the server's winter-amulet line, once heard (on_amulet; --until-amulet: finished)
         self._finish_checked = 0.0     # monotonic: the last look at that request
         self.rearm_failed = None     # why the last re-equip couldn't be planned (logged once)
         self.fight_rec = None        # the engagement in progress: a `fight` job event when it ends
@@ -1388,11 +1393,26 @@ class HuntLoop:
             elif kind == "speech_heard" and (ev.get("text") or "").startswith(aspects.REVERT_TEXT):
                 self.essence_reverted = True
                 log(f"the server: {ev.get('text')!r}")
+            elif kind == "speech_heard" and (ev.get("text") or "").startswith(AMULET_TEXT) \
+                    and serial_of(ev.get("serial") or 0) in (self.me(st), 0xFFFFFFFF):
+                self.on_amulet(st, ev["text"])   # over our head or the system's; a player saying it is not ours
             elif kind == "damage" or (kind == "speech_heard" and DAMAGE_TEXT.match(ev.get("text") or "")):
                 self.hurt_t[serial_of(ev["serial"])] = time.monotonic()
         if self.oxy is not None and (pos := self.pos(st)) is not None:
             self.oxy.update(tuple(pos[:2]), new, time.monotonic(), st["world"]["self"].get("map") or 0)
         self.ev_upto = len(self.link.events)
+
+    def on_amulet(self, st, text):
+        """The server's winter-amulet line (AMULET_TEXT): logged, a job event and an info juncture (the Seer tells the
+        user); --until-amulet: finished from now on, the run winds down and ends at home."""
+        if self.amulet is not None:
+            return
+        self.amulet = text
+        log(f"the server: {text!r}" + ("; --until-amulet: winding down, out with the pets, home, then done"
+                                       if self.args.until_amulet else ""))
+        data = {"text": text, "visit": self.visit_n, "kills": self.totals["kills"]}
+        self.memory.job_event("hunt", "amulet", data, **self._where(st))
+        self.memory.juncture("hunt", "amulet", f"A winter amulet dropped: {text}", "info", data)
 
     def on_kill(self, st, serial, mob=None):
         """A kill of ours: the engaged target, or (--pets) another mob the pets were fighting (`mob`:
@@ -4514,7 +4534,7 @@ class HuntLoop:
                 or not (self.finished() or self.timed_out()):
             return None
         self.walk_in_over_seen = True
-        why = "done" if self.finished() else "time is up"
+        why = self.finish_why() if self.finished() else "time is up"
         if (way := self.gold_gate_way(st)) is None:
             log(f"walk in: {why}; no gold moongate within {GOLD_GATE_STEPS} steps: on through the teleporters, the "
                 f"wind-down on the hunt level")
@@ -6298,6 +6318,8 @@ class HuntLoop:
         going back in) and exits 0 at home."""
         if self.args.kills and self.totals["kills"] >= self.args.kills:
             return True
+        if self.args.until_amulet and self.amulet is not None:
+            return True
         if self.finish_requested:
             return True
         task_id = os.environ.get("UO_TASK_ID")
@@ -6307,6 +6329,10 @@ class HuntLoop:
                 self.finish_requested = True
                 log("stop requested: winding down, out with the pets, home, then done")
         return self.finish_requested
+
+    def finish_why(self) -> str:
+        """The leave's reason when finished(): "done", or why it is (the amulet)."""
+        return "done: a winter amulet dropped" if self.args.until_amulet and self.amulet is not None else "done"
 
     def timed_out(self, extra: float = 0.0) -> bool:
         """Past --timeout (the whole run's, from its start, every visit together); never without one."""
@@ -6501,7 +6527,7 @@ class HuntLoop:
         if reason is None and self.walk_trouble is not None:
             reason = (self.walk_trouble, "info")
         if reason is None and winding and ((not attackers and not self.corpses) or self.timed_out(60.0)):
-            reason = ("done" if self.finished() else "time is up", "info")
+            reason = (self.finish_why() if self.finished() else "time is up", "info")
         if reason is None and not winding and not attackers and self.engaged is None and not self.corpses:
             reason = self.return_reason(st) or self.oxygen_return(st)
         if reason is None and self.gather is not None and not self.pets_apart(st) and not self.pets_busy(st):
@@ -6699,7 +6725,8 @@ class HuntLoop:
             f"{t['gold']} gold, ~{t['xp']} xp, {t['hits_lost']} hits lost, "
             f"{t['leaves']} leave(s), {t['banked']} gold banked; "
             + ("home" if self.args.leave_recall is not None else "outside"))
-        self.doing("done", f"Finished: {t['kills']} kill(s), {t['gold']} gold, ~{t['xp']} xp")
+        self.doing("done", f"Finished: {t['kills']} kill(s), {t['gold']} gold, ~{t['xp']} xp"
+                           + (", a winter amulet" if self.amulet is not None else ""))
 
 
 def stop_intent(loop, text):
@@ -6845,6 +6872,10 @@ def arg_parser() -> argparse.ArgumentParser:
                     help="XP farming (user 2026-12-12): no gold looted (the kill's XP comes either way), only items; "
                          "home for a full pack, low supplies (vet supplies, heal potions, essence) or a leave rule, "
                          "never for gold or air; the pack topped up from the house shelf (--carry-vet, --carry-heal)")
+    ap.add_argument("--until-amulet", action="store_true",
+                    help="the winter amulet event (user 2026-12-12): end the run once the server says 'You have "
+                         "received a winter amulet!' (the drop is in the pack): the wind-down of --kills, out with "
+                         "the pets, home, then done")
     ap.add_argument("--carry-vet", type=int, default=None, metavar="N",
                     help="at home before each recall in, top the vet supplies up to N from the house's storage shelf "
                          f"beyond the loadout (--xp-farm: {XP_CARRY_VET})")

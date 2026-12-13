@@ -11545,6 +11545,14 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   549 / 394 an hour (`PETS_BUSY_HOLD` alone 419, `REJOIN_CLEAR` alone 572: the walk back's tile costs there);
   Ossuary (`--minutes 10`) seeds 1-16 4 / 1 runs with a death, seeds 17-32 2 / 2.
 
+## The winter amulet's line (live 2026-12-12 17:54:29, Tidal Tomb)
+
+- Over Logan's own head (`speech_heard`, serial 0x00104A60 ours, type 0, hue 946): "You have received a winter amulet! It has
+  been placed in your backpack." The item: "tidal tomb winter amulet" (its click label), graphic 6289, serial
+  0x41E5CFE7, worn on the neck since. Found in the store's `events` (`ev = 'speech_heard'`, `data LIKE '%mulet%'`); the
+  capture's `hex` holds only 64 bytes. The hunt runner's `--until-amulet` ends a run on it (docs/HUNT_LOOP.md "The
+  winter amulet").
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

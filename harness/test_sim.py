@@ -4642,6 +4642,46 @@ def test_xp_farm():
           and out[("--xp-farm",)][1] == "return" and out[()] is None, str(out))
 
 
+def test_until_amulet():
+    print("== --until-amulet: the server's winter-amulet line over our head ends the run at home; a player's doesn't ==")
+    import loop_hunt
+    from sim import packets as P
+    line = loop_hunt.AMULET_TEXT + "! It has been placed in your backpack."     # live 2026-12-12 17:54:29
+    out = {}
+    for extra, who in ((("--until-amulet",), "player"), (("--until-amulet",), "us"), ((), "us")):
+        w = world_with([], seed=7)
+        loop, clock, store, patched = hurt_loop(w, 100, extra)
+        done, buf = None, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                if who == "us":
+                    w.send(P.says(w.player.serial, "Logan Wolf", line))
+                else:
+                    w.send(P.says(0x00012345, "Some Player", line))
+                clock.advance(0.5)
+                loop.scan_events(loop.state())
+                start = clock.monotonic()
+                while clock.monotonic() - start < 600:
+                    clock.advance(0.5)
+                    if loop.tick():
+                        done = True
+                        break
+                    if not loop.finished() and clock.monotonic() - start > 5:
+                        done = False
+                        break
+                kinds = [r[0] for r in store.con.execute("SELECT kind FROM junctures").fetchall()]
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        out[(extra, who)] = (done, "LEAVING by the moongate: done: a winter amulet dropped" in buf.getvalue(),
+                             "amulet" in kinds)
+    check("ours with the flag: out by the moongate ('done: a winter amulet dropped'), the run over, an amulet juncture",
+          out[(("--until-amulet",), "us")] == (True, True, True), str(out))
+    check("a player saying it: no wind-down; ours without the flag: the juncture, the hunt goes on",
+          out[(("--until-amulet",), "player")] == (False, False, False) and out[((), "us")] == (False, False, True),
+          str(out))
+
+
 def test_rest_hurt_pet():
     print("== out of vet supplies, the rest waits for a hurt pet instead of going back in ==")
     import tempfile
@@ -11409,6 +11449,7 @@ def main():
               test_restart_inside, test_walk_in_through_neighbour,
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
+              test_until_amulet,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,

@@ -4631,6 +4631,15 @@ the simulator showed no change either way (docs/SIM.md "Tidal Tomb: the 2026-12-
   accumulate to judge it. The shifts ended for the day.
 - *Rejected*: putting the runner back to 20b5ec3 for live play with the new rules behind switches.
 
+## Farming until the winter amulet (user 2026-12-12 23:50)
+
+User: "farm a dungeon until it gets an amulet drop". The server's own line over our head is the signal (live 17:54:29,
+the Tidal Tomb amulet; the store's `events` hold it, the capture only 64 bytes of it).
+- *Decided*: `--until-amulet` (docs/HUNT_LOOP.md "The winter amulet") ends the run the way `--kills` does: the
+  wind-down, home, done. The line is logged and posted (an `amulet` juncture) with or without the flag.
+- *Rejected*: watching the pack for a new amulet item: the line comes first and names the event; an item check would
+  need the item's names per dungeon, unknown before each drops.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

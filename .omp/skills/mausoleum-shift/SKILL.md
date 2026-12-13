@@ -32,7 +32,8 @@ re-dispatch, until the user changes them. None: the §5 command verbatim (Maus 3
 
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull X"): the flag from `python
    harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
-   `--never-aggro "<type>"`). The flags the §5 command already has stay.
+   `--never-aggro "<type>"`, `--xp-farm` for "XP farm mode", `--until-amulet` for "until the (winter) amulet drops":
+   the run ends at home on it and the shift with it; docs/OVERSEER.md §5). The flags the §5 command already has stay.
 3. **A shift rule** ("three runs", "stop at 23:00", "home by midnight"): Seer procedure, written into the dispatch
    (no new run after the Nth; `ctl stop --after-trip` at the time). Pets are the user's to bring: the runner claims
    the tamed pets beside Logan at the start.

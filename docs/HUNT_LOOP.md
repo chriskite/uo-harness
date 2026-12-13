@@ -507,6 +507,19 @@ no XP; at ~0.01 stone a coin it was what filled the pack (~38k gold a Tidal Tomb
   simulator has no shelf); its summaries count `xp` (the kills' gold value times our share). docs/SIM.md "XP farming".
   test_sim `test_xp_farm`, test_ctl `test_shelf_retrieve`.
 
+### The winter amulet (`--until-amulet`; user request 2026-12-12)
+
+User, during the winter amulet event: "I'd like the runner to be able to farm a dungeon until it gets an amulet drop."
+The server says it over our head (serial ours, type 0, hue 946), live 2026-12-12 17:54:29 on Tidal Tomb: "You have
+received a winter amulet! It has been placed in your backpack." (the item "tidal tomb winter amulet", graphic 6289).
+- `scan_events` takes a `speech_heard` starting `AMULET_TEXT` ("You have received a winter amulet") from our serial or
+  the system's (a player saying it doesn't count): "the server: '…'", a job event and an `amulet` juncture (info),
+  with or without the flag.
+- `--until-amulet`: from then `finished()`, the wind-down of `--kills` / `ctl stop --after-trip` (the fights on us, our
+  kills looted, out with the pets, home, the drop-off, exit 0): "LEAVING by the moongate: done: a winter amulet
+  dropped", the intent "Finished: …, a winter amulet". On the walk in, the way back by the first level's gold gate.
+  test_sim `test_until_amulet`.
+
 ### After a death: the ghost home (user request 2026-11-29; `HuntLoop.ghost_home`, `harness/healer.py`)
 
 The user, after Logan's death on Tidal Tomb level 2 (docs/NOTES.md "Tidal Tomb level 2: dead to a red mage on the

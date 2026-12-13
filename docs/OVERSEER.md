@@ -758,6 +758,11 @@ Paste this (or point the session at this section) to start an overseer.
 >    shelf: "top-up: vet supplies 140 -> 400 (…)" and "top-up: heal potions 45 -> 90 (…)". A top-up line with an error
 >    (the shelf short, its gump silent, the weight) is for the parent the first time; the run goes on with what it has.
 >    The gate's breaks are still yours (`ctl stop --after-trip`, as in gold shifts).
+>    **Until the winter amulet by the user's word** (since 2026-12-12; docs/HUNT_LOOP.md "The winter amulet"): the
+>    level's command plus `--until-amulet`. On "You have received a winter amulet! …" the run logs "the server: '…';
+>    --until-amulet: winding down …", posts an `amulet` juncture (info), leaves ("LEAVING by the moongate: done: a winter
+>    amulet dropped") and ends at home. Then: tell the user (`ctl say "@user …"`), leave the amulet in the pack (it is
+>    the user's, not loot for the chest), and start no new run: the shift's goal is met unless the user says otherwise.
 >    Tidal Tomb's level 3 has never been run live by the runner; level 2 has (user 2026-10-29). Its oxygen rule
 >    (docs/HUNT_LOOP.md "Oxygen") fights to a refill before 732 s under water: on level 3 the nearest Recovery Dolphin,
 >    on level 2 the easier of the arrival stairs, a step up to level 1 at (6717-6719, 1984) and straight back down,
