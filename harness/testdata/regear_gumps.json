@@ -1,0 +1,196 @@
+{
+ "_doc": "The re-gear's gumps and menus as the server sent them (docs/NOTES.md \"The re-gear at home\"): aspect: Logan Wolf's Aspect Mastery gump 0x907FC735 at 12:56:16.4 in capture logs/session_20261213_125400 (spellbook Madness hue 1060, Activate 13; armor Command hue 1782, Activate 17); stable_menu: the stablemaster PizzaParty 0x009F5828's context menu (0xBF 0x14) at 22:19:10.1 in capture logs/session_20261014_221341; stable_list, stable_options, stable_retrieved: the Stablemaster gump 0x52497509 after 'Access Stables' (22:19:16.4), after 'More Options' (22:19:17.8, button 5) and after 'Retrieve Lost Followers' (22:19:19.1, button 10: 'You retrieve 2 of your followers.').",
+ "aspect": {
+  "t": "12:56:16.4",
+  "serial": "0x00573F93",
+  "layout": "{ resizepic 24 16 11571 665 574 }{ button 19 16 2094 2095 1 0 1 }{ text 15 2 149 0 18 0 1 0 0 0 }{ gumppic 271 9 2446 }{ text 312 11 2655 1 18 0 1 0 0 0 }{ text 45 39 2606 2 18 0 1 0 0 0 }{ tilepic 89 38 3901 }{ text 118 39 2655 3 18 0 1 0 0 0 }{ text 203 39 2606 4 18 0 1 0 0 0 }{ button 181 42 2118 2117 1 0 100 }{ text 302 39 149 5 18 0 1 0 0 0 }{ button 277 42 2118 2117 1 0 104 }{ text 422 39 2606 6 18 0 1 0 0 0 }{ tilepic 529 38 3901 }{ text 560 39 2655 7 18 0 1 0 0 0 }{ text 643 39 2606 8 18 0 1 0 0 0 }{ button 621 42 2118 2117 1 0 101 }{ gumppic 34 67 96 hue=2428 }{ gumppic 192 67 96 hue=2428 }{ gumppic 348 67 96 hue=2428 }{ gumppic 419 67 96 hue=2428 }{ gumppic 497 67 96 hue=2428 }{ button 40 94 9909 9909 1 0 4 }{ tilepichue 56 88 3936 1060 }{ button 118 94 9903 9903 1 0 5 }{ text 190 80 1060 9 18 0 1 0 0 0 }{ gumppic 156 102 2056 hue=1059 }{ gumppictiled 156 104 106 7 2488 }{ text 193 116 1060 10 18 0 1 0 0 0 }{ text 310 88 2036 11 18 0 1 0 0 0 }{ tilepichue 265 114 3985 1060 }{ text 292 113 63 12 18 0 1 0 0 0 }{ text 320 113 149 13 18 0 1 0 0 0 }{ tilepichue 318 109 17686 1060 }{ text 348 113 63 14 18 0 1 0 0 0 }{ text 457 84 2765 15 18 0 1 0 0 0 }{ button 460 107 9909 9909 1 0 20 }{ text 488 107 2655 10 18 0 1 0 0 0 }{ text 617 80 63 16 18 0 1 0 0 0 }{ button 580 92 2151 2154 1 0 8 }{ tilepic 620 104 3901 }{ text 650 105 2655 17 18 0 1 0 0 0 }{ text 48 141 1060 18 18 0 1 0 0 0 }{ text 47 159 1060 19 18 0 1 0 0 0 }{ text 48 177 1060 20 18 0 1 0 0 0 }{ text 48 195 1060 21 18 0 1 0 0 0 }{ text 223 195 2655 22 18 0 1 0 0 0 }{ button 200 198 2118 2117 1 0 6 }{ tooltip 0 23 }{ text 390 141 2655 24 18 0 1 0 0 0 }{ text 390 159 2655 25 18 0 1 0 0 0 }{ text 390 177 2655 26 18 0 1 0 0 0 }{ text 590 141 2655 27 18 0 1 0 0 0 }{ text 590 159 2655 28 18 0 1 0 0 0 }{ text 590 177 2655 29 18 0 1 0 0 0 }{ gumppic 34 217 96 hue=2428 }{ gumppic 192 217 96 hue=2428 }{ gumppic 348 217 96 hue=2428 }{ gumppic 419 217 96 hue=2428 }{ gumppic 497 217 96 hue=2428 }{ button 40 244 9909 9909 1 0 9 }{ tilepichue 67 243 3643 1060 }{ button 118 244 9903 9903 1 0 10 }{ text 190 230 1060 9 18 0 1 0 0 0 }{ gumppic 156 252 2056 hue=1059 }{ gumppictiled 156 254 106 7 2488 }{ text 193 266 1060 10 18 0 1 0 0 0 }{ text 310 238 2036 11 18 0 1 0 0 0 }{ tilepichue 265 264 3985 1060 }{ text 292 263 63 12 18 0 1 0 0 0 }{ text 320 263 149 13 18 0 1 0 0 0 }{ tilepichue 318 259 17686 1060 }{ text 348 263 63 14 18 0 1 0 0 0 }{ text 457 234 2765 15 18 0 1 0 0 0 }{ button 460 257 9909 9909 1 0 22 }{ text 488 257 2655 10 18 0 1 0 0 0 }{ text 617 230 63 16 18 0 1 0 0 0 }{ button 580 242 2151 2154 1 0 13 }{ tilepic 620 254 3901 }{ text 650 255 2655 17 18 0 1 0 0 0 }{ text 48 291 1060 30 18 0 1 0 0 0 }{ text 47 309 1060 31 18 0 1 0 0 0 }{ text 48 327 1060 32 18 0 1 0 0 0 }{ text 48 345 1060 21 18 0 1 0 0 0 }{ text 223 345 2655 22 18 0 1 0 0 0 }{ button 200 348 2118 2117 1 0 11 }{ tooltip 0 23 }{ text 390 291 2655 24 18 0 1 0 0 0 }{ text 390 309 2655 24 18 0 1 0 0 0 }{ text 390 327 2655 33 18 0 1 0 0 0 }{ text 590 291 2655 27 18 0 1 0 0 0 }{ text 590 309 2655 27 18 0 1 0 0 0 }{ text 590 327 2655 34 18 0 1 0 0 0 }{ gumppic 34 372 96 hue=2428 }{ gumppic 192 372 96 hue=2428 }{ gumppic 348 372 96 hue=2428 }{ gumppic 419 372 96 hue=2428 }{ gumppic 497 372 96 hue=2428 }{ button 40 399 9909 9909 1 0 14 }{ tilepichue 70 397 5143 1782 }{ button 118 399 9903 9903 1 0 15 }{ text 190 385 1427 35 18 0 1 0 0 0 }{ gumppic 156 407 2056 hue=1428 }{ gumppictiled 262 409 0 7 2488 }{ text 190 421 1427 36 18 0 1 0 0 0 }{ text 314 385 63 37 18 0 1 0 0 0 }{ button 280 381 2151 2154 1 0 16 }{ tilepichue 265 419 3985 1428 }{ text 292 418 63 38 18 0 1 0 0 0 }{ text 320 418 149 13 18 0 1 0 0 0 }{ tilepichue 318 414 17686 1782 }{ text 348 418 63 39 18 0 1 0 0 0 }{ text 376 418 149 13 18 0 1 0 0 0 }{ tilepic 388 414 36752 }{ text 457 389 2765 15 18 0 1 0 0 0 }{ button 460 412 9909 9909 1 0 24 }{ text 488 412 2655 36 18 0 1 0 0 0 }{ text 617 385 63 16 18 0 1 0 0 0 }{ button 580 397 2151 2154 1 0 17 }{ tilepic 620 409 3901 }{ text 650 410 2655 17 18 0 1 0 0 0 }{ text 50 446 1427 40 18 0 1 0 0 0 }{ text 390 446 2655 41 18 0 1 0 0 0 }{ text 590 446 2655 42 18 0 1 0 0 0 }{ text 50 464 1427 43 18 0 1 0 0 0 }{ text 390 464 2655 44 18 0 1 0 0 0 }{ text 590 464 2655 45 18 0 1 0 0 0 }{ text 50 482 1427 46 18 0 1 0 0 0 }{ text 390 482 2655 47 18 0 1 0 0 0 }{ text 590 482 2655 48 18 0 1 0 0 0 }{ text 50 500 1427 49 18 0 1 0 0 0 }{ text 390 500 2655 44 18 0 1 0 0 0 }{ text 590 500 2655 45 18 0 1 0 0 0 }{ text 50 518 1427 50 18 0 1 0 0 0 }{ button 145 521 2118 2117 1 0 18 }{ gumppic 32 542 96 hue=2428 }{ gumppic 192 542 96 hue=2428 }{ gumppic 348 542 96 hue=2428 }{ gumppic 419 542 96 hue=2428 }{ gumppic 498 542 96 hue=2428 }{ button 44 556 2223 2223 1 0 102 }{ text 88 552 149 51 18 0 1 0 0 0 }{ button 195 556 2224 2224 1 0 103 }{ text 571 552 2550 52 18 0 1 0 0 0 }{ button 549 555 2118 2117 1 0 106 }{ gumppic 618 549 2137 }{ button 654 554 2093 2093 1 0 105 }\u0000",
+  "lines": [
+   "Guide",
+   "Aspect Mastery",
+   "Charges",
+   "2,387",
+   "Add",
+   "Manage Hues",
+   "Warn When Below",
+   "500",
+   "Set",
+   "Madness",
+   "Tier 9",
+   "0/5000xp",
+   "10",
+   "+",
+   "4",
+   "Active Tier Level",
+   "Activate",
+   "5",
+   "Melee Accuracy Bonus",
+   "Tactics Bonus",
+   "Aspect Special Chance (scales with wpn speed)",
+   "Aspect Special Effect",
+   "Mania",
+   "Lose (5 + (1 * Tier Level)) health and inflict (2000 + (200 * Tier Level)) damage divided among creatures within a 4 tile radius.",
+   "10.0% + 2.0% per Tier",
+   "10 + 2 per Tier",
+   "0.5% + 0.05% per Tier",
+   "28.0%",
+   "28",
+   "0.95%",
+   "Mana Refund Chance",
+   "Damage Bonus",
+   "Aspect Special Chance (scales with spell circle)",
+   "4.0% + 0.40% per Tier",
+   "7.6%",
+   "Command",
+   "Tier 14",
+   "Upgrade Tier",
+   "50",
+   "16",
+   "Armor Rating Bonus",
+   "20% + 5% per Tier",
+   "90.0%",
+   "Follower Damage Bonus",
+   "5.0% + 1.5% per Tier",
+   "26.0%",
+   "Follower Attack Speed Bonus",
+   "2.50% + 0.75% per Tier",
+   "13.00%",
+   "Follower Damage Resistance",
+   "PvP Mechanics",
+   "Aspect Details",
+   "[Redline"
+  ]
+ },
+ "stable_menu": {
+  "t": "22:19:10.1",
+  "serial": "0x009F5828",
+  "entries": [
+   {
+    "cliloc": 3006123,
+    "index": 0,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006103,
+    "index": 1,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006104,
+    "index": 2,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006330,
+    "index": 3,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006313,
+    "index": 4,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006002,
+    "index": 5,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006020,
+    "index": 6,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006035,
+    "index": 7,
+    "flags": 0
+   },
+   {
+    "cliloc": 3006039,
+    "index": 8,
+    "flags": 0
+   }
+  ]
+ },
+ "stable_list": {
+  "t": "22:19:16.4",
+  "serial": "0x01638B0F",
+  "layout": "{ resizepic 25 26 11571 878 624 }{ gumppic 377 18 2446 }{ text 432 20 2655 0 18 0 1 0 0 0 }{ text 46 47 2550 1 18 0 1 0 0 0 }{ button 148 48 210 211 1 0 10 }{ resizepic 175 47 3000 225 22 }{ textentrylimited 183 48 213 20 2655 11 2 40 0 -1 }{ button 403 51 2118 2117 1 0 12 }{ text 46 76 2550 3 18 0 1 0 0 0 }{ button 148 77 210 211 1 0 13 }{ resizepic 175 76 3000 225 22 }{ textentrylimited 183 77 213 20 2655 14 2 40 0 -1 }{ button 403 80 2118 2117 1 0 15 }{ text 46 106 2550 4 18 0 1 0 0 0 }{ button 228 106 210 211 1 0 16 }{ button 265 109 2223 2223 1 0 17 }{ text 296 106 2655 5 18 0 1 0 0 0 }{ button 315 109 2224 2224 1 0 18 }{ text 344 106 149 6 18 0 1 0 0 0 }{ button 369 109 2223 2223 1 0 19 }{ text 393 106 2655 7 18 0 1 0 0 0 }{ button 419 109 2224 2224 1 0 20 }{ text 46 135 2550 8 18 0 1 0 0 0 }{ button 228 135 210 211 1 0 21 }{ button 265 138 2223 2223 1 0 22 }{ text 296 135 2655 5 18 0 1 0 0 0 }{ button 315 138 2224 2224 1 0 23 }{ text 344 135 149 6 18 0 1 0 0 0 }{ button 369 138 2223 2223 1 0 24 }{ text 397 135 2655 9 18 0 1 0 0 0 }{ button 419 138 2224 2224 1 0 25 }{ text 478 60 149 10 18 0 1 0 0 0 }{ button 456 62 2118 2117 1 0 1000 }{ text 618 47 2550 11 18 0 1 0 0 0 }{ button 711 48 210 211 1 0 26 }{ resizepic 738 47 3000 53 22 }{ textentrylimited 746 49 38 20 2655 27 5 4 0 -1 }{ button 796 50 2118 2117 1 0 28 }{ text 618 76 2550 12 18 0 1 0 0 0 }{ button 723 76 210 211 1 0 29 }{ button 758 79 2223 2223 1 0 30 }{ text 799 75 2655 13 18 0 1 0 0 0 }{ button 855 79 2224 2224 1 0 31 }{ text 618 106 2550 14 18 0 1 0 0 0 }{ button 773 106 210 211 1 0 32 }{ button 805 110 2223 2223 1 0 33 }{ text 836 106 2655 15 18 0 1 0 0 0 }{ button 855 110 2224 2224 1 0 34 }{ text 618 135 2550 16 18 0 1 0 0 0 }{ button 751 135 210 211 1 0 35 }{ gumppic 37 176 96 hue=2428 }{ gumppic 213 176 96 hue=2428 }{ gumppic 362 176 96 hue=2428 }{ gumppic 501 176 96 hue=2428 }{ gumppic 630 176 96 hue=2428 }{ gumppic 713 176 96 hue=2428 }{ text 46 167 63 17 18 0 1 0 0 0 }{ text 93 167 149 18 18 0 1 0 0 0 }{ text 267 167 149 19 18 0 1 0 0 0 }{ text 440 167 149 20 18 0 1 0 0 0 }{ text 555 167 2117 21 18 0 1 0 0 0 }{ text 608 167 149 22 18 0 1 0 0 0 }{ text 642 167 149 23 18 0 1 0 0 0 }{ text 702 167 149 24 18 0 1 0 0 0 }{ text 811 167 149 25 18 0 1 0 0 0 }{ button 50 205 2151 2154 1 0 100 }{ button 100 212 2118 2117 1 0 200 }{ tilepichue 136 193 8484 1109 }{ text 252 209 2655 26 18 0 1 0 0 0 }{ text 428 209 2655 27 18 0 1 0 0 0 }{ button 568 212 2118 2117 1 0 300 }{ text 610 209 2655 28 18 0 1 0 0 0 }{ text 651 209 2655 29 18 0 1 0 0 0 }{ text 713 199 2655 30 18 0 1 0 0 0 }{ gumppic 678 223 2056 }{ gumppictiled 677 225 106 7 2488 }{ text 837 209 2655 31 18 0 1 0 0 0 }{ button 815 212 2118 2117 1 0 400 }{ button 50 262 2151 2154 1 0 101 }{ button 100 269 2118 2117 1 0 201 }{ tilepichue 136 250 8484 1109 }{ text 252 266 2655 32 18 0 1 0 0 0 }{ text 428 266 2655 27 18 0 1 0 0 0 }{ button 568 269 2118 2117 1 0 301 }{ text 610 266 2655 28 18 0 1 0 0 0 }{ text 651 266 2655 29 18 0 1 0 0 0 }{ text 713 256 2655 30 18 0 1 0 0 0 }{ gumppic 678 280 2056 }{ gumppictiled 677 282 106 7 2488 }{ text 837 266 2655 31 18 0 1 0 0 0 }{ button 815 269 2118 2117 1 0 401 }{ button 50 319 2151 2154 1 0 102 }{ button 100 326 2118 2117 1 0 202 }{ tilepichue 139 302 38854 2810 }{ text 252 323 2655 33 18 0 1 0 0 0 }{ text 420 323 2655 34 18 0 1 0 0 0 }{ button 568 326 2118 2117 1 0 302 }{ text 610 323 2655 35 18 0 1 0 0 0 }{ text 651 323 2655 15 18 0 1 0 0 0 }{ text 713 313 2655 30 18 0 1 0 0 0 }{ gumppic 678 337 2056 }{ gumppictiled 677 339 106 7 2488 }{ text 837 323 2655 31 18 0 1 0 0 0 }{ button 815 326 2118 2117 1 0 402 }{ button 50 376 2151 2154 1 0 103 }{ button 100 383 2118 2117 1 0 203 }{ tilepichue 136 364 8484 1109 }{ text 270 380 2655 36 18 0 1 0 0 0 }{ text 424 380 2655 37 18 0 1 0 0 0 }{ button 568 383 2118 2117 1 0 303 }{ text 610 380 2655 7 18 0 1 0 0 0 }{ text 651 380 2655 29 18 0 1 0 0 0 }{ text 713 370 2655 30 18 0 1 0 0 0 }{ gumppic 678 394 2056 }{ gumppictiled 677 396 106 7 2488 }{ text 837 380 2655 31 18 0 1 0 0 0 }{ button 815 383 2118 2117 1 0 403 }{ button 50 433 2151 2154 1 0 104 }{ button 100 440 2118 2117 1 0 204 }{ tilepichue 130 417 38486 2810 }{ text 241 437 2655 38 18 0 1 0 0 0 }{ text 420 437 2655 39 18 0 1 0 0 0 }{ button 568 440 2118 2117 1 0 304 }{ text 610 437 2655 40 18 0 1 0 0 0 }{ text 651 437 2655 15 18 0 1 0 0 0 }{ text 713 427 2655 30 18 0 1 0 0 0 }{ gumppic 678 451 2056 }{ gumppictiled 677 453 106 7 2488 }{ text 837 437 2655 31 18 0 1 0 0 0 }{ button 815 440 2118 2117 1 0 404 }{ button 50 490 2151 2154 1 0 105 }{ button 100 497 2118 2117 1 0 205 }{ tilepichue 140 470 38757 2365 }{ text 241 494 2655 41 18 0 1 0 0 0 }{ text 420 494 2655 42 18 0 1 0 0 0 }{ button 568 497 2118 2117 1 0 305 }{ text 610 494 2655 43 18 0 1 0 0 0 }{ text 651 494 2655 15 18 0 1 0 0 0 }{ text 713 484 2655 30 18 0 1 0 0 0 }{ gumppic 678 508 2056 }{ gumppictiled 677 510 106 7 2488 }{ text 837 494 2655 31 18 0 1 0 0 0 }{ button 815 497 2118 2117 1 0 405 }{ button 50 547 2151 2154 1 0 106 }{ button 100 554 2118 2117 1 0 206 }{ tilepichue 127 526 38473 2591 }{ text 245 551 2655 44 18 0 1 0 0 0 }{ text 420 551 2655 45 18 0 1 0 0 0 }{ button 568 554 2118 2117 1 0 306 }{ text 610 551 2655 28 18 0 1 0 0 0 }{ text 651 551 2655 29 18 0 1 0 0 0 }{ text 713 541 2655 30 18 0 1 0 0 0 }{ gumppic 678 565 2056 }{ gumppictiled 677 567 106 7 2488 }{ text 837 551 2655 31 18 0 1 0 0 0 }{ button 815 554 2118 2117 1 0 406 }{ gumppic 36 605 96 hue=2428 }{ gumppic 213 605 96 hue=2428 }{ gumppic 362 605 96 hue=2428 }{ gumppic 501 605 96 hue=2428 }{ gumppic 672 605 96 hue=2428 }{ gumppic 712 605 96 hue=2428 }{ text 82 613 149 46 18 0 1 0 0 0 }{ text 112 613 2655 47 18 0 1 0 0 0 }{ button 169 612 4005 4007 1 0 3 }{ text 269 613 63 48 18 0 1 0 0 0 }{ button 235 613 4002 4004 1 0 4 }{ text 392 613 149 49 18 0 1 0 0 0 }{ text 480 613 2655 50 18 0 1 0 0 0 }{ text 601 613 2606 51 18 0 1 0 0 0 }{ button 564 613 4029 4031 1 0 5 }{ button 711 616 2223 2223 1 0 6 }{ text 753 612 2655 52 18 0 1 0 0 0 }{ button 865 616 2224 2224 1 0 7 }\u0000",
+  "lines": [
+   "Stablemaster",
+   "Filter By Name",
+   "",
+   "Filter By Type",
+   "Filter By Taming Skill Range",
+   "0",
+   "to",
+   "120",
+   "Filter By Experience Level",
+   "15",
+   "Reset Filters",
+   "Filter By Hue",
+   "Filter By Class",
+   "Attack",
+   "Filter By Control Slots",
+   "1",
+   "Filter Only For Sale",
+   "Claim",
+   "View",
+   "Name",
+   "Type",
+   "Dismiss",
+   "Skill",
+   "Slots",
+   "Experience",
+   "Sale Price",
+   "NightmareA",
+   "Nightmare",
+   "100",
+   "2",
+   "Level 10",
+   "Set",
+   "NightmareB",
+   "fireminion",
+   "Fire Minion",
+   "90",
+   "Sicky",
+   "Blightmare",
+   "a searing imp",
+   "Searing Imp",
+   "80",
+   "a fire mephit",
+   "Fire Mephit",
+   "115",
+   "SlipAndSlide",
+   "Water Drake",
+   "Page",
+   "1/8",
+   "Stable Follower",
+   "Stable Slots",
+   "102/154",
+   "More Options",
+   "Sort By Recent"
+  ]
+ },
+ "stable_options": {
+  "t": "22:19:17.8",
+  "serial": "0x01638BA6",
+  "layout": "{ resizepic 25 26 11571 878 624 }{ gumppic 377 18 2446 }{ text 432 20 2655 0 18 0 1 0 0 0 }{ text 84 56 2655 1 18 0 1 0 0 0 }{ button 49 56 4008 4010 1 0 10 }{ text 84 89 2655 2 18 0 1 0 0 0 }{ button 49 89 4020 4022 1 0 11 }{ gumppic 36 605 96 hue=2428 }{ gumppic 213 605 96 hue=2428 }{ gumppic 362 605 96 hue=2428 }{ gumppic 501 605 96 hue=2428 }{ gumppic 672 605 96 hue=2428 }{ gumppic 712 605 96 hue=2428 }{ text 433 612 2655 3 18 0 1 0 0 0 }{ button 398 612 4014 4016 1 0 2 }\u0000",
+  "lines": [
+   "Stablemaster",
+   "Retrieve Lost Followers",
+   "Reset Follower Name",
+   "Return"
+  ]
+ },
+ "stable_retrieved": {
+  "t": "22:19:19.1",
+  "serial": "0x01638C1E",
+  "layout": "{ resizepic 25 26 11571 878 624 }{ gumppic 377 18 2446 }{ text 432 20 2655 0 18 0 1 0 0 0 }{ text 84 56 2655 1 18 0 1 0 0 0 }{ button 49 56 4008 4010 1 0 10 }{ text 84 89 2655 2 18 0 1 0 0 0 }{ button 49 89 4020 4022 1 0 11 }{ gumppic 36 605 96 hue=2428 }{ gumppic 213 605 96 hue=2428 }{ gumppic 362 605 96 hue=2428 }{ gumppic 501 605 96 hue=2428 }{ gumppic 672 605 96 hue=2428 }{ gumppic 712 605 96 hue=2428 }{ text 433 612 2655 3 18 0 1 0 0 0 }{ button 398 612 4014 4016 1 0 2 }\u0000",
+  "lines": [
+   "Stablemaster",
+   "Retrieve Lost Followers",
+   "Reset Follower Name",
+   "Return"
+  ]
+ }
+}

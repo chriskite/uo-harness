@@ -157,6 +157,7 @@ import localmap  # noqa: E402
 import los  # noqa: E402
 import nav  # noqa: E402
 import pathfind  # noqa: E402
+import regear as regear_mod  # noqa: E402
 import healer  # noqa: E402
 import moongate  # noqa: E402
 import oxygen  # noqa: E402
@@ -698,6 +699,7 @@ class HuntLoop:
         self.fight_rec = None        # the engagement in progress: a `fight` job event when it ends
         self.patrolling = False      # a crawl patrol walk is under way (check_guards may stop it)
         self.crawl = None
+        self.aspect_menu = None      # check_aspect's last Aspect Mastery menu (save_outfit: the aspects' hues)
         self.team = tamer.Team(self) if args.pets else None   # --pets: the pet team fights (tamer.py)
 
     # ------------------------------------------------------------ reporting
@@ -4316,6 +4318,7 @@ class HuntLoop:
         """Recall to --enter-recall's rune --enter-rune (its default without one), then the walk in (--enter-via).
         The first arrival is the hunt: --spot, --fight-spot and --recall-spot default to it."""
         book, rune = self.args.enter_recall, self.args.enter_rune
+        self.regear()
         self.repair_gear()
         self.top_up()
         self.check_aspect()
@@ -4323,6 +4326,7 @@ class HuntLoop:
         self.check_vet()
         self.check_potions()
         self.check_charges()
+        self.save_outfit()
         if self.team is not None:
             self.team.follow()
         self.doing("enter", f"Recalling to {rune or 'the default rune'}")
@@ -4347,6 +4351,132 @@ class HuntLoop:
         self.rearm(self.state())            # the recall knocked an arcane staff into the pack: before any attack
         if self.team is not None:
             self.team.landed(self.state(), "in")
+
+    def regear_home(self, st) -> dict | None:
+        """The character's home when --regear (--pets) runs there and we stand in it (by `st`, the state given), else
+        None. The callers ask it of the last read first (Link.last): away from home no state is read for the re-gear
+        (a read is a step of the simulator's clock: its runs must not change)."""
+        if not self.args.regear or self.team is None or st is None:
+            return None
+        home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
+        if not home or not home_mod.at_home(self.pos(st), (st["world"].get("self") or {}).get("map"), home):
+            return None
+        return home
+
+    def regear_recall(self, rune: str | None) -> dict:
+        """The re-gear's stable trip: out with --enter-recall's book to `rune`, home (None) by --leave-recall's
+        default rune."""
+        if rune is None:
+            return self.recall(self.args.leave_recall, None, False, "home")
+        return self.recall(self.args.enter_recall, rune, False, "stable")
+
+    def regear_walk(self, tile, within: int):
+        self.mover.walk_to(lambda: tuple(tile), within, "to the stablemaster")
+
+    def regear(self):
+        """--regear (default on with --pets; user 2026-12-13: "a shift effectively ends when Logan dies"), at home before
+        each recall in, ahead of the repair bench and the kit checks so they then pass: when regear.needs finds
+        something missing (the saved outfit's items in the pack, an empty armor layer, a crook in hand, no spellbook in
+        hand, an aspect's hue off, no instrument, a crook in the backpack root, pets not here or dead), regear.regear
+        puts it right (docs/HUNT_LOOP.md "The re-gear at home"); nothing missing: nothing opened or sent. A step that
+        leaves the kit short ends the run at home: a low_supplies juncture naming the item (pets: pet_left_behind) and
+        Abort. The weapon kept in hand (rearm) becomes what the hands hold afterwards (the spellbook, not the crook)."""
+        if self.regear_home(getattr(self.link, "last", None)) is None:
+            return
+        st = self.state()
+        home = self.regear_home(st)
+        if home is None:
+            return
+        plan = regear_mod.plan_for(st, self.memory, home, bards=self.team.bards(), pets=self.team.roster or None)
+        need = regear_mod.needs(st, plan)
+        if not need:
+            return
+        log(f"re-gear at home: {'; '.join(need)}")
+        self.doing("equip", "Re-gearing at home")
+        t0 = time.monotonic()
+        landing = tuple(home["landing"][:2])
+        if tuple(self.pos(st)[:2]) != landing:     # the vault and the shelf are within reach of the landing tile
+            self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
+        try:
+            out = regear_mod.regear(escape_mod.LinkIO(self.link), self.human, plan, log=log,
+                                    recall=self.regear_recall, walk=self.regear_walk)
+        except regear_mod.RegearError as e:
+            self.regear_failed(e, need, t0, "not going in")
+        st = self.state()
+        self.weapon = self.worn_weapon(st)
+        self.memory.job_event("hunt", "regear", {"ok": True, "needs": need, "done": out["done"],
+                                                 "elapsed_s": round(time.monotonic() - t0, 1)}, **self._where(st))
+        log(f"re-gear done ({time.monotonic() - t0:.0f} s): {len(out['done'])} step(s)")
+
+    def regear_failed(self, e, need: list, t0: float, then: str):
+        """A re-gear step left the kit short: its job event, the juncture (pets: pet_left_behind, else low_supplies
+        naming the item) and Abort."""
+        st = self.state()
+        self.memory.job_event("hunt", "regear", {"ok": False, "needs": need, "done": e.done, "error": str(e),
+                                                 "item": e.item, "elapsed_s": round(time.monotonic() - t0, 1)},
+                              **self._where(st))
+        if e.pets:
+            self.memory.juncture("hunt", "pet_left_behind", f"Re-gear: {e}; {then}", "urgent",
+                                 {"why": str(e), "leg": "regear"})
+        else:
+            self.memory.juncture("hunt", "low_supplies", f"Re-gear: {e}; {then}", "attention",
+                                 {"item": e.item or "kit", "why": str(e)})
+        raise Abort(f"re-gear: {e}; {then} (--no-regear to go without)") from e
+
+    def stable_first(self, st) -> bool:
+        """--regear at a run's start at home (setup, before the roster is claimed): the saved roster's pets not in
+        view are retrieved from the stablemaster first (regear.fetch_pets), so the team claims them. A failure is
+        logged (a pet_left_behind juncture) and the run goes on with the pets in view (the roster may be another
+        one now). True when the trip was tried (the caller reads the state again)."""
+        if self.args.go_home or self.args.enter_recall is None or self.is_dead(st):
+            return False
+        home = self.regear_home(st)
+        if home is None:
+            return False
+        plan = regear_mod.plan_for(st, self.memory, home, bards=False)
+        gone = regear_mod.missing_pets(st, plan["pets"]) if regear_mod.backpack(st) is not None else []
+        if not gone:
+            return False
+        need = ["pets not here: " + ", ".join(p.get("name") or p["serial"] for p in gone)]
+        log(f"re-gear at the start: {need[0]}")
+        self.doing("equip", "Fetching the pets from the stablemaster")
+        t0 = time.monotonic()
+        try:
+            out = regear_mod.fetch_pets(escape_mod.LinkIO(self.link), self.human, plan, log=log,
+                                        recall=self.regear_recall, walk=self.regear_walk)
+        except regear_mod.RegearError as e:
+            self.memory.job_event("hunt", "regear", {"ok": False, "needs": need, "done": e.done, "error": str(e),
+                                                     "elapsed_s": round(time.monotonic() - t0, 1)},
+                                  **self._where(self.state()))
+            self.memory.juncture("hunt", "pet_left_behind", f"Re-gear at the start: {e}", "attention",
+                                 {"why": str(e), "leg": "start"})
+            log(f"re-gear at the start: {e}; going on with the pets in view")
+            return True
+        self.memory.job_event("hunt", "regear", {"ok": True, "needs": need, "done": out["done"],
+                                                 "elapsed_s": round(time.monotonic() - t0, 1)},
+                              **self._where(self.state()))
+        return True
+
+    def save_outfit(self):
+        """--regear, at home with the kit whole after the checks (the armor aspect on: check_aspect passed; an
+        instrument when the bard skills are on; the spellbook in hand): the outfit for the re-gear (regear.outfit_of:
+        worn layers, armor, the aspects' hues from check_aspect's menu, the spellbook, the bag, the run's pets) into
+        the store's meta, logged when it changed."""
+        if self.regear_home(getattr(self.link, "last", None)) is None \
+                or (self.args.armor_aspect and self.aspect_menu is None):
+            return
+        st = self.state()
+        if self.regear_home(st) is None:
+            return
+        on, items = regear_mod.worn(st), st["world"]["items"]
+        held = items.get(key_of(on[combat.LAYER_ONE_HANDED])) or {} if combat.LAYER_ONE_HANDED in on else {}
+        if not regear_mod.is_spellbook(held) or (self.team.bards() and self.team.instrument(st) is None):
+            return
+        secs = (self.aspect_menu or {}).get("sections") or {}
+        outfit = regear_mod.outfit_of(st, armor_hue=(secs.get("armor") or {}).get("hue"),
+                                      book_hue=(secs.get("spellbook") or {}).get("hue"), pets=self.team.roster)
+        if regear_mod.save_outfit(self.memory, self.me(st), outfit):
+            log(f"re-gear: the outfit saved: {regear_mod.summary(outfit)}")
 
     def check_instrument(self):
         """--pets with a bard skill or song on: no recall in without an instrument in the pack (a low_supplies
@@ -4465,6 +4595,7 @@ class HuntLoop:
             menu = aspects.read(escape_mod.LinkIO(self.link), self.human)
         except aspects.AspectError as e:
             raise Abort(f"the Aspect Mastery menu can't be read: {e}; not going in (--no-armor-aspect to go without)")
+        self.aspect_menu = menu
         st = self.state()
         res = aspects.armor_check(menu, st["world"], self.me(st))
         if res["charges"] is not None:
@@ -6756,6 +6887,8 @@ class HuntLoop:
             log(f"weapon: {w.get('name') or 'graphic ' + str(w.get('graphic'))} 0x{self.weapon:08X}"
                 + (f"; {d}: no attack spell, potions before heal spells inside" if d else ""))
         if self.team is not None:
+            if pets_required and self.stable_first(st):
+                st = self.state()
             try:
                 self.team.setup(st)
             except Abort as e:
@@ -7085,6 +7218,13 @@ def arg_parser() -> argparse.ArgumentParser:
                     help="before each recall in from home: double-click the house's repair bench (homes.json "
                          "repair_bench; HuntLoop.repair_gear): worn gear and the pack's instruments repaired; an empty "
                          "bench ends the run at home (user 2026-10-27)")
+    ap.add_argument("--regear", action=argparse.BooleanOptionalAction, default=True,
+                    help="--pets, at home before each recall in: put back what is missing (harness/regear.py; user "
+                         "2026-12-13): the saved outfit and armor on, the crook into the bag and the spellbook in "
+                         "hand, the armor and spellbook aspects, an instrument from the magic item vault, a new "
+                         "crook activated, pets left behind fetched from the stablemaster (also at the run's start), "
+                         "dead pets resurrected and healed to full; nothing missing, nothing done. A step that leaves "
+                         "the kit short ends the run at home (a low_supplies juncture)")
     ap.add_argument("--soul-jars", action=argparse.BooleanOptionalAction, default=True,
                     help="Field of Souls: with an empty soul jar in the pack, walk to an eerie corpse in view and "
                          "fill the jar there (soul_jar.py; user 2026-10-17)")

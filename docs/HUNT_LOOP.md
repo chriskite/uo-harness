@@ -42,6 +42,7 @@ python harness/loop_hunt.py --enter-recall 0x57C3DEB6 --enter-rune "Urukton Bluf
 | `--return-at` | `auto` | Recall mode: take the loot home once this visit's carried value reaches V\* = r·sqrt(2T/h) (`auto`), a fixed gold value, or never (`off`); a full pack always ("Taking the loot home"). |
 | `--drop-off` / `--no-drop-off` | on | Home after a recall (Logan's default rune is the house): the walk to the landing tile and the drop-off (homes.json `dropoff`), then back in from there; a drop-off that can't run (not at home, an item out of reach) ends the run at home. |
 | `--repair` / `--no-repair` | on | Before each recall in from home: double-click the house's repair bench (homes.json `repair_bench`): worn armor and the pack's instruments repaired; an empty bench (or no answer) ends the run at home ("Recall in, recall out"). |
+| `--regear` / `--no-regear` | on (`--pets`) | At home before each recall in, and for the pets at the run's start: put back what is missing of the kit (the saved outfit and armor, the spellbook in hand, the aspects, an instrument from the magic item vault, a new crook activated, pets fetched from the stablemaster, dead pets resurrected and healed to full); nothing missing, nothing sent ("The re-gear at home"). |
 | `--go-home` | off | No hunting: from wherever the character stands, home, then the drop-off; exit 0 at home. Inside a dungeon that allows no recall, the escape's way out ("Guards": an error inside escapes home); elsewhere the recall with `--leave-recall`; at home already, the drop-off only. Give it the hunt's own arguments (the Seer: docs/OVERSEER.md §5's command plus `--go-home`). No pet in view: it goes without them. |
 | `--no-ghost-home` | off | After a death the run ends where the ghost stands. Default since 2026-11-29: the ghost run home ("After a death: the ghost home"), with `--gate-dest` and `--leave-recall`. |
 | `--no-oxygen` | off | No oxygen rule under water (Tidal Tomb's levels 2+; "Oxygen" below): no refill legs to the dolphins, `--heal-at` as given while deprived. |
@@ -574,7 +575,80 @@ The run then ends as a death does (exit 1, task_failed) with the outcome on its 
 (the ghost out by the moongate at (x, y), resurrected at Totem; pets resurrected: …; home)", or "ghost home failed
 at the <stage>: …". A `ghost_home` job event and juncture (attention home, urgent when it stopped; docs/OVERSEER.md).
 A live pet left in the dungeon shows in neither `pets_dead` nor `pets_resurrected`, and home's landing check posts its
-`pet_left_behind`. Simulator: docs/SIM.md "The ghost run home".
+`pet_left_behind`. Simulator: docs/SIM.md "The ghost run home". The next run re-gears at home and fetches the pets
+("The re-gear at home").
+
+### The re-gear at home (user 2026-12-13; `--regear`, `harness/regear.py`, `harness/vault.py`)
+
+The user: "Right now a shift effectively ends when Logan dies, because I have to manually regear him with an
+instrument, and manually re-aspect his armor. I'd like the runner to be able to pull a new supremely melodious
+instrument from the magic item vault at home, put it and the crook in the bag within the backpack, activate the crook
+and play the instrument so it is set as our default, aspect his armor with Command, put the spellbook in his hand and
+re-aspect it to the last aspect it used, put his blessed clothes and amulet back on, retrieve the pets if they were left
+behind and then heal them to full, then resume the appropriate dungeon crawl." The steps follow the user's own re-gear
+(capture 20261213_125400, docs/NOTES.md "The re-gear at home").
+
+**When** (`HuntLoop.regear`, with `--pets`, `--regear` on by default): at home (homes.json, `home.at_home`) first thing in
+`recall_in`, ahead of the repair bench and the kit checks (`check_aspect`, `check_instrument`, `check_vet`), which then
+pass. `regear.needs` reads the state for what is missing; nothing missing: nothing is opened or sent, the run is as
+before. Its reasons are logged in one line: "re-gear at home: mausoleum winter amulet not worn; no armor on the gloves;
+no spellbook in hand; the armor aspect off (no piece in hue 1782); no instrument in the pack; a crook in the backpack;
+pets not here: Bussin; dead pets: AlaFlambe". Then a walk to the landing tile (the vault and the shelf are within 2 of
+it) and the steps, each only when its part is missing, each logged "re-gear: …":
+1. **The outfit**: the saved outfit's worn items (clothes, the winter amulet on 0x3A, every worn layer but the hands,
+   the armor, hair, beard, backpack, mount and bank) found in the pack go on by double-click ("re-gear: wearing
+   mausoleum winter amulet 0x43EE3ABC (layer 0x3A)"); a death robe on the layer is taken off first; another item there
+   stays ("not wearing …: layer 0x3A holds …"). Then every empty layer of the saved outfit's armor: the saved piece, else a pack item whose
+   tiledata layer is that layer (the shelf's replacement); none in the pack: one storage shelf Resupply first ("re-gear:
+   the storage shelf's Resupply: …"). A layer still empty: the run ends (below). Each double-click waits for the
+   `2E`; cliloc 500119 "You must wait to perform another action." clicks the same item again (3 tries).
+2. **The hands**: a crook held goes into the bag ("re-gear: the crook out of the hand 0x… into 0x445BD9FB"); the saved
+   spellbook (else a spellbook in the pack) is lifted and equipped on layer 0x01 ("re-gear: the spellbook 0x42235568
+   in hand (layer 0x01)"). The weapon the runner keeps in hand (`rearm`) becomes the book.
+3. **The aspects**: read when a worn hue says one is off against the saved outfit's (no armor piece in the armor
+   aspect's hue; the book in hand not in the spellbook aspect's hue), or when step 1 or 2 put armor or the book on and
+   no outfit is saved: the menu ("[aspect") and `aspects.armor_check`; armor off: Activate twice ("re-gear: the armor
+   aspect Command: Command aspect armor activated. (2387 -> 2382 essence)"); the book in hand not in the menu's
+   spellbook hue: the spellbook section's Activate (the aspect it shows, the last one used: "Madness aspect
+   activated."). No Arcane Essence: the run ends (item `arcane essence`).
+4. **The instrument** (the bard skills or songs on): none in the pack (`tamer.pack_instrument`): the magic item vault
+   (`vault.withdraw_instrument`: its category pages to the instruments, the Artistry filter "Supremely" unless selected,
+   the first row whose graphic is an instrument; "re-gear: vault: withdrawing graphic 0x0E9C (row 301, 1 in the
+   vault)"), into the bag, double-clicked once ("re-gear: played the instrument 0x… once: the default"). The vault out
+   of them: the run ends (item `instrument`).
+5. **The crook**: one in the backpack root (the shelf's replacement) goes into the bag, then a single click, its
+   context menu and "Activate this item" (cliloc 1011034; "re-gear: the crook 0x…: Activate this item: <the server's
+   line>"). A crook in the bag already is left alone (the user's field deaths kept it there, never re-activated).
+6. **The pets**: the run's roster (at a run's start the saved outfit's) not in view: the stable trip ("re-gear: pets
+   not here (Bussin): to the stablemaster by 'DTF Loot Chest'"): `--enter-recall`'s book to homes.json `stable.rune`,
+   the stablemaster in view (`stable.serial`, else a click label with "stablemaster") within 6 tiles (else a walk), his
+   menu's "Access Stables", the Stablemaster gump's "More Options" and "Retrieve Lost Followers" ("re-gear: the
+   stablemaster: You retrieve 2 of your followers."), "All Follow Me", `--leave-recall`'s default rune home ("re-gear:
+   home with Bussin, AlaFlambe"). Retrieved or dead pets: the vet supplies (no target) until every pet is alive at full
+   hits ("re-gear: vet supplies x3: Bussin 100/100, AlaFlambe 100/100").
+
+"re-gear done (N s): M step(s)" and a `regear` job event (needs, done) close it. **A step that leaves the kit short**
+ends the run at home: "ABORTED: re-gear: …; not going in (--no-regear to go without)", a `regear` job event with the
+error, and a `low_supplies` juncture naming the item (`instrument`, `armor gloves`, `arcane essence`, `veterinary
+supplies`, `spellbook`) or, for the pets, `pet_left_behind` (urgent). The crook's activation failing (no such menu entry)
+is only logged.
+
+**At the run's start** (`setup`, before the team claims its pets): the saved outfit's pets not in view are fetched first
+(`regear.fetch_pets`, the same step 6; "re-gear at the start: pets not here: …"); a failure there is a
+`pet_left_behind` juncture (attention) and the run goes on with the pets in view.
+
+**The outfit** (`HuntLoop.save_outfit`, `regear.outfit_of`): saved per character in the store's meta
+(`regear_outfit:0x<serial>`) after the checks pass at home with the kit whole (the armor aspect on, an instrument when
+the bard skills are on, the spellbook in hand): the worn layers' serials and names, the armor and the armor aspect's
+hue from the menu, the spellbook and the spellbook aspect's hue, the bag, the pet roster. Logged when it changed:
+"re-gear: the outfit saved: 5 worn (…), 6 armor pieces (aspect hue 1782), spellbook 0x42235568 (hue 1060), bag
+0x445BD9FB, pets Bussin 0x000EA04F, AlaFlambe 0x0026EF56". Without one (before the first whole start) the re-gear only
+does what needs no memory (the crooks, the instrument, the run's or the remembered pets). Nothing at all while the
+world model doesn't know the backpack yet (the login burst not seen: everything would look missing).
+
+`ctl act regear` runs the same steps for the Seer or the user at home with no run going (docs/OVERSEER.md §2).
+Tests: `harness/test_vault.py` (the vault's captured gumps), `harness/test_regear.py` (each step's decision and order,
+the crook's menu pick, the outfit's memory, the pets' trip and vet).
 
 ## Soul jars (`--soul-jars`; `harness/soul_jar.py`; user request 2026-10-17)
 

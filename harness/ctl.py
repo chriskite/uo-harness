@@ -28,7 +28,8 @@ Usage: ./ctl.cmd [--db P] [--state-port N] [--control-port N] <cmd> ...
                               dclick <serial>, single_click <serial>, open_door,
                               target_cancel, goto <x> <y> | goto <mobile serial>
                               [--range R], menu <serial>, menu_pick <serial> <index>,
-                              gump <serial> <button>, track <mode> | track off
+                              gump <serial> <button>, track <mode> | track off,
+                              regear (the re-gear at home, harness/regear.py)
   journal [--n N]             recent server messages, gumps, menus, vendor lists
 Every call prints exactly one JSON object on stdout; exit 0 iff "ok" is true.
 Global options go before the command.
@@ -132,7 +133,7 @@ LAYER_NAMES = {1: "one_handed", 2: "two_handed", 3: "shoes", 4: "pants", 5: "shi
 ACTS = ("walk", "say", "dclick", "single_click", "open_door", "target_cancel",
         "goto", "menu", "menu_pick", "gump", "unequip", "equip", "warmode", "attack", "loot",
         "target", "cast", "heal", "buy", "use", "drop", "track", "recall", "read_tomes", "room", "aspect",
-        "resupply", "mount", "stockpile", "convert", "dropoff")
+        "resupply", "mount", "stockpile", "convert", "dropoff", "regear")
 # meta key: epoch seconds of ctl's last heal-potion drink (healing.PotionClock across ctl calls)
 HEAL_POTION_KEY = "heal_potion_t"
 PACK_ITEMS_MAX = 60                  # status.backpack.items
@@ -1153,6 +1154,8 @@ def _act(a, mem) -> dict:
         return _act_convert(a, mem)
     if a.name == "dropoff":
         return _act_dropoff(a, mem)
+    if a.name == "regear":
+        return _act_regear(a, mem)
     if a.name == "mount":
         return _act_mount(a, mem)
     pkt = None
@@ -2237,6 +2240,60 @@ def _act_dropoff(a, mem) -> dict:
                 "reply": (f"{lines}; into the chest: {chest}" if out["ok"] else out["error"])}
     except dropoff_mod.DropoffError as e:
         raise CtlError(str(e))
+    finally:
+        io.ctl.close()
+        stc.close()
+
+
+def _act_regear(a, mem) -> dict:
+    """regear: the re-gear at home as one act (harness/regear.py; the hunt runner does the same before each recall
+    in, user 2026-12-13): only what is missing, each step logged on stderr: the saved outfit back on (clothes,
+    amulet, armor; an empty armor layer from the pack, one shelf Resupply first when none is there), the crook out of
+    the hand into the bag and the spellbook in hand, the armor and spellbook aspects when off, an instrument from the
+    magic item vault when the pack has none (into the bag, played once: the default), a crook in the backpack root into
+    the bag and its 'Activate this item', pets not in view from the stablemaster (by the backpack tome's 'DTF Loot
+    Chest' rune and home by its default rune), dead pets resurrected and every pet healed to full. At home only.
+    Returns `needs` (what was missing), `done` (the steps' lines), and on a step that left the kit short `error` and
+    `item` (the low_supplies item it names)."""
+    import escape
+    import home as home_mod
+    import regear as regear_mod
+    if a.args:
+        raise CtlError("regear takes no arguments")
+    human = Human(a.human, seed=a.seed)
+    ctl, stc = _connect(a)
+    io = _CtlIO(ctl, stc, regear_mod.RegearError)
+    try:
+        st = stc.state()
+        me = st["movement"].get("self_serial")
+        home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
+        if not home:
+            raise CtlError("no home for this character (harness/data/homes.json)")
+        pos = st["movement"].get("pos") or [None, None]
+        if not home_mod.at_home(pos, (st["world"].get("self") or {}).get("map"), home):
+            raise CtlError(f"not at home (the house by {tuple(home['landing'][:2])}): recall home first")
+        plan = regear_mod.plan_for(st, mem, home)
+        need = regear_mod.needs(st, plan)
+        books = escape.find_books(st["world"], me)
+
+        def say(m):
+            print(m, file=sys.stderr)
+
+        def recall(rune):
+            try:
+                return escape.escape(io, books[0][0], rune=rune, log=say, attempts=3)
+            except escape.RecallError as e:
+                return {"ok": False, "failure": "unusable", "error": str(e)}
+        stc.intent("Re-gearing at home", "equip")
+        try:
+            out = regear_mod.regear(io, human, plan, log=say, recall=recall if books else None)
+        except regear_mod.RegearError as e:
+            return {"ok": False, "needs": need, "done": e.done, "error": str(e), "item": e.item, "pets": e.pets,
+                    "reply": str(e)}
+        finally:
+            stc.intent(None)
+        return {"ok": True, "needs": need, "done": out["done"],
+                "reply": "; ".join(out["done"]) or "nothing missing"}
     finally:
         io.ctl.close()
         stc.close()

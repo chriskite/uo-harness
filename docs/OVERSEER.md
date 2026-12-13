@@ -132,6 +132,7 @@ Whitelist, built with the existing `harness/actions.py` builders and framed exac
 | `resupply --restock` | `[shelf serial]` | **The user's shelf routine** (since 2026-10-05): the shelf's **Restock** answered with your backpack (the shelf takes everything in the pack it may hold: spent pouches, reagents, potions, trapped pouches; "N items were added."), then Resupply as above, so you keep exactly the loadout. Extra fields: `restocked` (the shelf's line), `gone` (what left the pack). The runner does it at the house shelf after storing the boards. Resupply may also say "Partial resupply: <item>" (`partial`: some given, short of the loadout amount) |
 | `stockpile` | `[stack serial …]` | **Add board stacks to your home's Resource Stockpile** (since 2026-10-05, user: all boards go there now; `harness/stockpile.py`, the runner's flow; docs/NOTES.md "Resource Stockpile and GM coloured hatchets"). Stand within 2 tiles of it (at the house landing tile it is). Default: every board stack in your pack at any depth; stacks in the open house chest can be given by serial too. Opens its menu, per stack **Add Items** (button 2) and a target on the stack ("You add 1 item(s) to the Resource Stockpile."), then closes the menu. Returns `added` [{serial, amount}], `boards`, `left`, `error`. Never targets you (that would add reagents and tools too). Since 2026-10-08 the boards that left the pack are booked as a lumber `store` job event (`{boards, woods, via: "ctl", ok}`): the Jobs page's "boards stored" counts them, so the boards of a trip that ended with its logs still in the pack (no hatchet, a lost connection, a failed recall) count once you put them away. After converting by hand (`act convert`): this, then `resupply --restock` at the room shelf (spent pouches go into the shelf); `act convert --store` does all three. |
 | `dropoff` | (none) | **The home drop-off in one act** (since 2026-10-15, user; `harness/dropoff.py`, the steps in `harness/data/homes.json` `dropoff`; Logan Wolf has one). The user's Razor script "New Drop Off" (F5) step for step: each house item's context menu entry, picked by its cliloc: undecoded treasure maps, mastery chain links, skill scrolls and aspect items into their tomes ("Add All In Backpack"), gems, bottles and the like into the resource stockpile ("Restock", the cursor answered with the backpack), gold into the bank deposit safe, unidentified items into the recycler, then **Resupply** at the storage shelf. Then research materials (graphic `0x5F72`) and resource maps (by name) from the pack's top level into the house chest (user: "chest for now, we'll buy tomes later"); the user's own bags are never touched. At home only (Logan Wolf's house since 2026-10-21; the rental room before); it walks to the landing tile first. Returns `steps` [{serial, name, lines: the server's answers}], `chest` [{serial, name, amount}], `left`, `reply` (one line per step). With nothing to drop every step still answers ("No undecoded treasure maps found in backpack.", …, "0 recyclable items found and added."); the shelf's "Unable to resupply: no items available." also came with the loadout already in the pack (live 2026-10-16), so check the counts in `status`, not that line. |
+| `regear` | (none) | **The re-gear at home in one act** (since 2026-12-13, user; `harness/regear.py`, `harness/vault.py`; docs/HUNT_LOOP.md "The re-gear at home"): the same steps the hunt runner takes before each recall in, each only when its part is missing: the saved outfit (clothes, the winter amulet, armor; an empty armor layer from the pack, one shelf Resupply first when none is there) back on, the crook out of the hand into the bag and the spellbook in hand, the armor and spellbook aspects when off, a supremely melodious instrument from the magic item vault when the pack has none (into the bag, played once), a crook in the backpack root into the bag and its "Activate this item", pets not in view fetched from the stablemaster (the backpack tome's "DTF Loot Chest", home by its default rune), dead pets resurrected and every pet healed to full. At home only (it doesn't walk: run `act dropoff` first, which ends on the landing tile). Returns `needs` (what was missing), `done` (one line per step), and when a step left the kit short `ok: false`, `error`, `item` (the low_supplies item: `instrument`, `armor <layer>`, `arcane essence`, `veterinary supplies`, `spellbook`) or `pets: true`. Its step lines go to stderr. |
 | `convert` | `[--store]` | **Logs into boards by hand** (since 2026-10-06; `harness/convert.py`, the lumber runner's own convert: one implementation). Every log stack in your pack at any bag depth: each live trapped pouch holding logs is set off first by your own double-click (1 hit, no alarm, nothing to ack) and opened like a bag, then per stack the hatchet's double-click (worn first, else the best in the pack) and a target on the stack ("You shape the logs into boards."; the boards land where the logs were). A use that brings no cursor is tried again (one try per stack plus 3). A captcha stops it (answer it in the client, then convert again). Returns `converted` [{serial, graphic, hue, logs, boards}], `boards` (added), `logs_left`, `pouches` (set off), `tries`, `no_cursor`, `hatchet`, `error`. Refused without logs or a hatchet. Do it at home in the house, like the runner. **`--store`**: once every log is converted, the runner's store too: `stockpile` (every board stack, as the act) and, when that worked, `resupply --restock` at the shelf in view; their results are in `stockpile` / `restock`, and `ok` needs both |
 | `mount` | (none) | **Ride our pet** (since 2026-10-05, user; `harness/mount.py`; docs/NOTES.md "Our mount"). Already riding: nothing sent (`already`). Else our pet within 3 tiles (the one remembered for this character, else the nearby pet whose context menu offers **Release**: ours, then remembered) gets the stock double-click; `ok` once the mount layer shows. **A ghost pet** (it died with you: `status` mobiles show `dead`) can't be ridden: `dead: true`. It is not revived by the healer who raised you (live: no gump for it); a healer or stable master revives it (the lumber runner posts an attention `low_supplies` juncture, item `mount`, and goes on foot). Until 2026-10-21 going into the rental room through the steward revived it (live 2026-10-05). The house rests a ridden mount on the recall in and gives it back on the recall out, like the guild house (user 2026-10-21). The lumber runner mounts itself before each trip (`--mount on`) |
 | `target` | `self` or `<serial>` | Answers the target cursor that's up (after a spell, a bandage or an item use) with `0x6C` on an entity. Allowed: yourself, a hostile monster (the `attack` rule), or an item in your backpack (container-local x/y). Refuses players, their pets and NPCs, and refuses when no cursor is up |
@@ -320,7 +321,8 @@ its trip. Other `info` rows are history (`ctl junctures`, or `wait --include-inf
 | `low_supplies` | attention | runner | Tools, reagents or gold below the trip's needs. `{item, have, need}`. The hunt runner posts `{item: "heal", have: {mana, potions}, need: {mana, reagents}, hits, why}` once per visit when it must heal and can neither drink a heal potion nor cast Heal or Greater Heal (mana, reagents; healing.py). `need.reagents` lists Heal's missing reagents. |
 | `low_supplies` (hunt `--pets`, `item: "veterinary supplies"`) | attention | runner (hunt) | Since 2026-10-12: a pet (or we, with no heal potion ready) needed the vet supplies and none are in the pack. Once per run; the fight goes on, the pets leave at `--pet-leave-at`. `{item, why}`. Next: tell the user; restock before the next run. |
 | `low_supplies` (hunt, `item: "repair bench charges"`) | attention | runner (hunt) | Since 2026-10-27 (`--repair`): at home before a recall in, the house's repair bench answered "That repair bench is out of charges …"; the run ended at home unrepaired. `{item, bench}`. Next: tell the user (a repair kit on the bench adds its uses) and start nothing until they answer; `--no-repair` only if they say so. |
-| `pet_left_behind` | urgent | runner (hunt `--pets`) | Since 2026-10-12: after a recall (`leg` in/home/out) one of our pets isn't in view. `{leg, missing: [names], pets}`. Next: tell the user at once; the pet may be fighting alone where we left. Don't recall back in without it. |
+| `pet_left_behind` | urgent | runner (hunt `--pets`) | Since 2026-10-12: after a recall (`leg` in/home/out) one of our pets isn't in view. `{leg, missing: [names], pets}`. Next: tell the user at once; the pet may be fighting alone where we left. Don't recall back in without it. Since 2026-12-13 the runner's re-gear fetches pets left behind from the stablemaster at home before the next recall in (and at a run's start); its own `pet_left_behind` (`leg: "regear"`, urgent: the run ended at home; `leg: "start"`, attention: the run went on with the pets in view) carries `{why}`: the stable trip failed. Next: tell the user. |
+| `low_supplies` (hunt, re-gear: `item: "instrument"`, `"armor <layer>"`, `"arcane essence"`, `"veterinary supplies"`, `"spellbook"`, `"armor aspect"`) | attention | runner (hunt `--regear`) | Since 2026-12-13: at home before a recall in, a re-gear step couldn't put the kit back ("Re-gear: no instrument: no supremely melodious instrument left in the vault …; not going in", an armor layer neither the pack nor the shelf filled, no Arcane Essence for the aspects); the run ended at home. `{item, why}`. Next: tell the user (the vault's instruments, the shelf's loadout and the essence are theirs) and start nothing until they answer; `--no-regear` only if they say so. |
 | `pet_down` | attention | runner (hunt `--pets`) | Since 2026-10-12: the run left the hunt and won't go back in because a pet is dead (a bonded ghost) or not with us. `{why, left, pets}`. Next: the pet needs a resurrection (a healer or stable master; mount.py notes) before another run; tell the user. |
 | `low_supplies` (lumber, `item: "trapped pouch"`) | attention | runner (lumber) | Since 2026-10-04 (docs/PLAN.md "Keep thieves off the logs"): no live trapped pouch (hue 38) in the pack, so the run stopped before the trip (each trip carries its logs in one and uses it up at home, where the spent pouch goes into the chest). Since 2026-10-05 the runner resupplies from the storage shelves at home before every trip (LUMBER_LOOP §13 "Trip" 1a), so this means **the shelves had none**: the house shelf, and the guild shelf when a library trip passed through the guild house (the trip row's `resupply`, `where` home/guild, and the log say what each gave); the run ended at home. `{item, have: 0, need: 1, carry: 3, spent_in_pack, graphic, hue, how}`. Next: tell the user the shelves are out of trapped pouches; meanwhile a provisioner (Errol sells "Trapped Pouch", 25 gp), `act buy <serial> trapped pouch --amount 3` (bank gold is fine), then rerun. `lumber plan` shows `pouches.buy`. |
 | `low_supplies` (lumber, `item: "harvest aspect armor"` / `"arcane essence"`) | attention | runner (lumber) | Since 2026-10-04 (LUMBER_LOOP §13 "Harvest aspect armor"): before heading out the runner found an armor layer not worn (`why: missing`), couldn't activate Harvest on the armor (`why: failed`), or the Arcane Essence charges fell below the menu's warning level (`why: essence`, `have`, `need`). Once per run each; **the trip goes on** without the bonus. `{item, have, need, why, trip, missing, plain, pieces, how}`. Next: put the missing piece on (it must come from the backpack, or it's plain until activated again), `ctl act aspect activate armor harvest`, or tell the user the essence is low (the `[aspect` menu's "Add" button, not tried by the harness yet). |
@@ -614,7 +616,8 @@ Paste this (or point the session at this section) to start an overseer.
 >    store (docs/NOTES.md "The fourth live run"). Task logs are in `<main checkout>/logs/tasks/<task_id>.log`.
 > 1. **Start at home in Logan Wolf's house** (facet 0, the "Logan's House" landing (3575, 3251), his tome's
 >    default rune; the inn room until 2026-10-21), **with all his pets beside thee** (`status.mobiles`,
->    within 3 tiles). Not inside the Mausoleum: a recall works there only beside a gold moongate. **After a
+>    within 3 tiles; since 2026-12-13 pets of the saved roster not in view are fetched from the stablemaster by the run
+>    itself: "re-gear at the start: pets not here: …"). Not inside the Mausoleum: a recall works there only beside a gold moongate. **After a
 >    proxy restart** `status.mobiles` is empty, so the pets look gone: wait until they show again, or ask the
 >    user (they may need fetching).
 > 2. **At home before every run: `act dropoff`** (the user's drop-off: gold into the bank deposit safe,
@@ -633,7 +636,9 @@ Paste this (or point the session at this section) to start an overseer.
 >    refilling it: tell the user), and **an instrument to play** (a lute, harp, psaltery, flute, drum or tambourine
 >    in the pack; since 2026-10-25 the runner won't recall in without one: "no instrument in the pack: not going in",
 >    a `low_supplies` juncture with item `instrument`; that day his durable psaltery wore out mid-run and the user
->    put in a bamboo flute). None: tell the user. The shelf's "Unable to resupply: no items available." also comes with
+>    put in a bamboo flute). None: since 2026-12-13 the runner's re-gear takes one from the house's magic item vault
+>    itself (below); tell the user only on its `low_supplies` (item `instrument`: the vault is out of supremely
+>    melodious ones). The shelf's "Unable to resupply: no items available." also comes with
 >    a full loadout. Full is what the shelf's loadout gives, and the user sets it: since 2026-10-22 fewer vet supplies,
 >    bandages and potions, the new normal (about 30 heal potions, 70 vet supplies, 5 Total Refresh and 15 rope; user:
 >    "I reduced our load out from the shelf so we aren't wasting so many resources when we keep dying to reds";
@@ -641,8 +646,10 @@ Paste this (or point the session at this section) to start an overseer.
 >    **The armor aspect**: since 2026-10-25 the runner reads the Aspect Mastery menu at home before each recall in and
 >    won't go without the armor aspect on or with no Arcane Essence ("armor aspect off: …; not going in", a
 >    `low_supplies` juncture with item `armor aspect`; on: "armor aspect: Command on …; N Arcane Essence"). That day the
->    essence ran out mid-run at 21:16 and the aspect reverted unnoticed for two hours. Off: tell the user (activating it
->    and the essence are theirs) and start nothing until they answer. Since 2026-11-05 it also wants 15 kills' worth
+>    essence ran out mid-run at 21:16 and the aspect reverted unnoticed for two hours. Off with essence left: since
+>    2026-12-13 the runner's re-gear activates it (and the spellbook's) itself before the check (below). Off with no
+>    essence, or the re-gear's `low_supplies` (item `arcane essence`): tell the user (the essence is theirs) and start
+>    nothing until they answer. Since 2026-11-05 it also wants 15 kills' worth
 >    (about 5 a kill, the run's own rate once measured): "Arcane Essence 20, under the 75 a trip needs (15 kills x 5.0):
 >    not going in (--no-armor-aspect to go without)" (`low_supplies`, item `arcane essence`), and inside it leaves with
 >    the loot when the projection falls under 5 kills' worth or the server says the aspect reverted ("LEAVING by the
@@ -658,6 +665,20 @@ Paste this (or point the session at this section) to start an overseer.
 >    items."). Out of charges it won't go ("the repair bench is out of charges …: not going in", a `low_supplies`
 >    juncture with item `repair bench charges`): tell the user (repair kits on the bench are theirs) and start
 >    nothing until they answer.
+>    **The re-gear** (since 2026-12-13, user: "As long as I have enough supplies in the shelf and instruments in the
+>    vault, this will let the seer/runner run the full PvM loop without my intervention"; docs/HUNT_LOOP.md "The re-gear
+>    at home"): before each recall in from home, ahead of the checks above, the runner puts back what is missing: the
+>    blessed clothes and the winter amulet, the armor (an empty layer from the pack, the shelf's Resupply first when
+>    none is there), the crook into the bag and the spellbook in hand, the armor and spellbook aspects, an instrument
+>    from the vault (played once: the default), a new crook from the shelf activated, pets left behind fetched from the
+>    stablemaster PizzaParty and every pet resurrected and healed to full. Its log: "re-gear at home: <what was
+>    missing>", "re-gear: …" per step, "re-gear done". So the Seer no longer checks the instrument, the aspects or the
+>    worn kit by hand; still: `act dropoff` (the shelf's Resupply is the crook's and the armor's source), the vet
+>    supplies and potions counts, the recall charges, the loot left in the pack. The re-gear failing ends the run at
+>    home: "ABORTED: re-gear: …; not going in (--no-regear to go without)" with a `low_supplies` juncture naming the
+>    item (instrument: the vault's are out; armor <layer>: the shelf had no piece; arcane essence) or a
+>    `pet_left_behind` (the stable trip failed): tell the user and start nothing until they answer. `act regear`
+>    runs the same at home with no run going (after `act dropoff`).
 >    **Then the loot the drop-off left in the pack goes into the chest** (user 2026-10-20: "see if any loot
 >    that isn't auto-dropped off is in the pack and move it to the chest"; that day a mastery chain dye stayed in
 >    the pack). The drop-off only takes what its tomes, the deposit safe, the stockpile, the recycler and the
@@ -968,9 +989,9 @@ Paste this (or point the session at this section) to start an overseer.
 >      `ctl say "@user …"` urgently with his position: walking him out by hand is then the user's.
 >
 >    **`death`** (the runner's, or `ctl wait`'s own when no task runs: `data.no_task`), **`pet_left_behind`**
->    or **`pet_down`**: `ctl say "@user …"` at once with the position and the log line, and start nothing
->    until the user answers. After a death, decline every Report Murder gump (button 3; the ghost run declines it
->    itself). **Since 2026-11-29 the
+>    or **`pet_down`**: `ctl say "@user …"` at once with the position and the log line. Start nothing until the user
+>    answers, except after a death whose ghost run came home (below). After a death, decline every Report Murder gump
+>    (button 3; the ghost run declines it itself). **Since 2026-11-29 the
 >    runner brings the ghost home by itself** (user: "when we die on a run, the runner should extract our ghost from
 >    the dungeon ... and resurrect at Totem"): "ghost: dead at …", the nearest moongate (a death gate only a ghost
 >    sees, a gold gate, a leave gate) to Totem, the healer Jacinda's resurrection, hers for the dead pets, the wait for
@@ -978,9 +999,18 @@ Paste this (or point the session at this section) to start an overseer.
 >    the moongate at (x, y), resurrected at Totem; pets resurrected: …; home)". Wait for its `task_failed` before
 >    anything else and pass the user that line too; don't act for Logan while it runs. "ghost home failed at the
 >    <stage>: …" (an urgent `ghost_home`): tell the user where he stands; a ghost still in the dungeon is theirs to
->    walk. Pets left in the dungeon alive are fine (user): the stablemaster PizzaParty in the DTF guild hall
->    (4134, 1435) brings them back with "Retrieve Lost Followers". That isn't automated yet, so ask the user; never go
->    back in without every pet the run started with.
+>    walk. **The ghost run home** (its last line ends "…; home)", Logan alive in the house): since 2026-12-13 (user:
+>    after a death, once the ghost run is home and re-geared, the Seer starts the next run of the same shift without
+>    asking; resume: auto) report the death to the user (`ctl say "@user …"`: where, to what, the ghost run's line) and
+>    at once do step 2 (`act dropoff`: the shelf's Resupply brings the replacement crook and armor) and start the next
+>    run of the shift with the shift's command (step 3; the level the shift is on). The runner re-gears at home before
+>    its recall in ("re-gear at home: …": the outfit, armor, spellbook, aspects, an instrument from the vault, the new
+>    crook) and fetches the pets: pets left in the dungeon alive (fine, user) or not with him come back from the
+>    stablemaster PizzaParty in the DTF guild hall (4134, 1435) by "Retrieve Lost Followers" ("re-gear at the start:
+>    pets not here: …", "re-gear: the stablemaster: You retrieve 2 of your followers."), dead ones by the vet supplies,
+>    healed to full. Its `low_supplies` or `pet_left_behind` then (the vault out of instruments, the shelf out of a
+>    piece, the stable trip failed): tell the user and start nothing more until they answer; never go back in by hand
+>    without every pet the run started with.
 > 8. **Ending the shift or stopping a run** (the user says so, a server patch coming): **`ctl stop
 >    --after-trip`**: the run finishes the fight on Logan and its loot, goes out by the crimson gate to
 >    Totem and the tome home with the pets, drops off and exits 0 at home. Wait for its `task_done`

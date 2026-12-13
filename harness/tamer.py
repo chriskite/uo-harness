@@ -774,6 +774,21 @@ SONG_SPOT_R = 3               # song_spot: a floor tile this far off at most (th
 SONG_SPOT_DZ = 10             # ...its surface within this of our z
 
 
+def pack_instrument(world: dict, me: int):
+    """(serial, item) of an instrument in the pack at any bag depth: by graphic (INSTRUMENT_GRAPHICS), else by
+    name (INSTRUMENT_NAME; live 2026-10-25 17:28 the bamboo flute 0x2805 the user put in, unknown by graphic,
+    kept the run from recalling in). None when there is none."""
+    found = next((kv for g in INSTRUMENT_GRAPHICS for kv in healing.in_pack(world, me, g)), None)
+    if found is not None:
+        return found
+    items = world.get("items") or {}
+    pack = combat.backpack(items, me)
+    if pack is None:
+        return None
+    return next(((combat._serial(k), it) for k, it in combat.pack_items(items, pack)
+                 if INSTRUMENT_NAME.search(it.get("name") or "")), None)
+
+
 def irreversible(text: str) -> str | None:
     """Why `text` (speech, a context menu entry) could give a pet away, else None."""
     m = IRREVERSIBLE.search(text or "")
@@ -5608,19 +5623,8 @@ class Team:
         return self._cursor(mark2)
 
     def instrument(self, st):
-        """(serial, item) of an instrument in the pack at any bag depth: by graphic (INSTRUMENT_GRAPHICS), else by
-        name (INSTRUMENT_NAME; live 2026-10-25 17:28 the bamboo flute 0x2805 the user put in, unknown by graphic,
-        kept the run from recalling in). None when there is none."""
-        world, me = st["world"], self.h.me(st)
-        found = next((kv for g in INSTRUMENT_GRAPHICS for kv in healing.in_pack(world, me, g)), None)
-        if found is not None:
-            return found
-        items = world.get("items") or {}
-        pack = combat.backpack(items, me)
-        if pack is None:
-            return None
-        return next(((combat._serial(k), it) for k, it in combat.pack_items(items, pack)
-                     if INSTRUMENT_NAME.search(it.get("name") or "")), None)
+        """(serial, item) of an instrument in the pack (pack_instrument), None when there is none."""
+        return pack_instrument(st["world"], self.h.me(st))
 
     def bards(self) -> bool:
         """A bard skill or song is on (--discord, --peace, --provoke, --songs): they need an instrument."""

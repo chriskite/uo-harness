@@ -11666,6 +11666,66 @@ User: "the runner also left a master reanimator mid-fight just now to go patrol 
   away in 24 of 24 (the pets still killed it in 23), after none, 24 of 24 killed, 4 on Logan a seed. test_sim
   `test_pets_fight_from_range` (fails before with the live log line).
 
+## The re-gear at home: the magic item vault, the stablemaster, the crook (captures 20261213_125400, 20261014_221341)
+
+The user's hand re-gear after the 02:19 death (capture logs/session_20261213_125400, 12:55:57-12:56:44, decoded with
+replay.timed_packets and world/parsers.parse_packet), and the stablemaster's retrieval (capture
+logs/session_20261014_221341, 22:19:10-19). Built on: harness/vault.py, harness/regear.py (docs/HUNT_LOOP.md "The
+re-gear at home"); the packets are fixtures in harness/testdata/vault_gumps.json and regear_gumps.json.
+
+- **The magic item vault 0x6264CB96** (graphic 0xE0AF, "a magic item vault", (3576, 3249, 6), 2 tiles from the home
+  landing): a double-click (12:56:22.7) opens gump **0x37F0A42A** (878 x 624), never a container. Every press answers
+  with a fresh gump (new serial). Bottom row: category buttons 100-109, each with its icon (tilepic or gumppic) 26-38 px
+  left of it, the previous-page arrow 3 (art 9909) and next-page arrow 4 (9903), "Add Items" 2. Page 1 is the weapons
+  (100 drawn selected, gumppic 2146); page 2 (after 4, 12:56:24.4) has **100 = the lute 0x0EB3 = instruments**, then
+  shield, leather, studded, bone, ringmail, chain, plate. Left: filter columns, a header button (art 2118) with its
+  title and option buttons (art 9721) each with its text; **a selected option is drawn 2154 and its text hue 63**
+  (2655 otherwise). The Slayer Group column's options run on under the other columns (1408-1424 at x 222-556): an
+  option belongs to the lowest header above it at or left of its x. Instruments (after 100, 12:56:25.1): 200
+  "Artistry" 1000-1005 Regular, Melodious, Surpassingly, Eminently, Exceedingly, **Supremely**; Durability 1100-1105;
+  Slayer Level 1200-1203; Slayer Group 1300-1324. Right: the stock matching the category and filters, one row per item
+  kind: tilepic (graphic, hue for tilepichue) left of button 300+row (art 2151) and a count text right of it; a
+  down-arrow 6 (art 9906) when more rows follow (never pressed). The whole instrument stock (12:56:25.1): bamboo flute
+  0x2805 x3, drum 0x0E9C x6, lap harp 0x0EB2 x1, lute 0x0EB3 x3, tambourine 0x0E9E x1, gemshorn 0x4E26 x6, hurdy gurdy
+  0x4E28 x6, psaltery 0x4E2A x4, more. After 1005 (12:56:26.4): flute, drum, vielle 0x4E30 x1 each. **A row press
+  (12:56:27.2, 301) moves one item of that kind into the backpack root** (`25` 0x4329999C 'supremely melodious drums'
+  at 88,74) with a new gump listing what is left; no text line. Row ids are positional: pick by graphic. Close: 0
+  (12:56:27.7). **The vault remembers the category and filter**: reopened at 13:43:36.1 on instruments with Supremely
+  selected. Whether pressing a selected option clears it is unknown: the re-gear never presses a selected one.
+- **The default instrument**: one double-click (12:56:29.9, in the bag) answers only a sound (`54`, 0x0039); every bard
+  skill after it went straight to its target, before and after the field deaths (the drum never clicked again).
+- **The bag** 0x445BD9FB (0x0E76, "bag") in the backpack holds the kit (vet supplies, potions, rope, the crook, the
+  drums). The crook came out of the hands by lift + drop into it (12:56:12.0-12.7; `3A` Tactics 19.0 -> 0: a bonus
+  while wielded). The drums: lift + drop into it (12:56:28.6-29.4).
+- **The crook's activation**: not in this capture (the crook is only lifted and dropped). The user (2026-12-13): a single
+  click on it, then the context menu's **"Activate this item"** (cliloc 1011034 in Cliloc.enu; [INFERENCE] the
+  entry's number and the server's answer were never captured: the re-gear picks the entry by its rendered text or that
+  number and logs whatever the server says).
+- **The spellbook in hand**: lift + `13` equip on layer **0x01** (12:56:14.9-15.4); a double-click opens the book
+  (13:03:34.9). Aspected, it shows the spellbook aspect's hue (`2E` hue 0x424 = 1060, Madness) = the Aspect Mastery
+  menu's spellbook icon hue (12:56:16.4: weapon Madness 1060 Activate 8, spellbook Madness 1060 Activate 13, armor Command
+  1782 Activate 17). So "the book in hand in the menu's spellbook hue" tells the aspect on; the armor the same way
+  (aspects.armor_check; the helm keeps 0x979 with it on).
+- **Clothes, amulet and armor**: double-click each from the pack (`1D` + `2E`), 0.6-1 s apart; at 0.5 s cliloc 500119
+  "You must wait to perform another action." (13:03:38.7) and the user clicked that item again. Worn after a re-gear
+  (12:56:44.7 `78`): armor x6, tunic 0x11, vest 0x16, trousers 0x18, boots 0x03, the dungeon's winter amulet 0x3A,
+  spellbook 0x01. After a field death the death shroud is deleted at the rez (13:03:26.1) and every blessed item lies in
+  the backpack root.
+- **The pets at home**: the vet supplies' double-click with no target heals and resurrects bonded pets near ("You are
+  able to resurrect your follower.", "You fail to resurrect one or more of your followers." then again; "You or your
+  nearby followers do not require healing." when done).
+- **The stablemaster** PizzaParty 0x009F5828 ("PizzaParty the stablemaster", (4134, 1435, 6), in the DTF guild house;
+  the tome's "DTF Loot Chest" lands 4 tiles off): click + context menu (22:19:10.0) offers 0 Open Paperdoll (3006123),
+  1 Buy, 2 Sell, **3 Access Stables (3006330)**, 4 Stable All Followers, 5-8 the Train entries. "Access Stables"
+  (22:19:16.4, from 6 tiles) opens the **Stablemaster gump 0x52497509** (the stabled list, "Stable Slots 102/154");
+  its **"More Options"** (button 5, 22:19:17.8; the reply carries the list's text entries) shows "Retrieve Lost
+  Followers" (10), "Reset Follower Name" (11), "Return" (2); **10** (22:19:19.1) answers "You retrieve 2 of your
+  followers." with the gump again (closed with 0) and the pets beside him (AlaFlambe's `BF 0x19` dead then alive).
+  "Retrieve Lost Followers" is not a context menu entry, and not in Cliloc.enu.
+- **The 02:19 death's losses** ("Maus 3: dead to SoulHak" above): the instruments, the crook, three armor pieces;
+  the shelf's Resupply replaces the crook and the armor (both in the loadout: "No resupply: Shepherds Crook" when the
+  shelf had none, 20261014_221341 22:18:52.5), the vault the instrument.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

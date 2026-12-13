@@ -4681,6 +4681,40 @@ pets to fight 2 purgers and a bound soul, they can handle it."
 - *Decided* (the parent, the user away): no corpse run after the 02:19 death (SoulHak at the corpse, the pets dead);
   the shift ended without an instrument.
 
+## The re-gear at home: a death no longer ends the shift (user 2026-12-13)
+
+User: "Right now a shift effectively ends when Logan dies, because I have to manually regear him with an instrument, and
+manually re-aspect his armor. … As long as I have enough supplies in the shelf and instruments in the vault, this will
+let the seer/runner run the full PvM loop without my intervention." Answers the same day: the crook is activated by a
+single click and its context menu's "Activate this item"; the replacement crook and armor come from the storage
+shelf's Resupply (the loadout, already part of every drop-off); after a death with the ghost run home and re-geared the
+Seer starts the next run of the same shift without asking (it still tells the user); any supremely melodious instrument
+kind is fine.
+- *Decided*: the re-gear lives in the hunt runner (`--regear`, on with `--pets`; `harness/regear.py`, the vault in
+  `harness/vault.py`), first thing at home before each recall in, so the existing kit checks (aspect, instrument, vet,
+  charges) stay the gate and pass after it; `ctl act regear` runs the same steps for the Seer and the user. Each step
+  runs only when the state says its part is missing (`regear.needs`); nothing missing sends nothing, so every run
+  without a death is unchanged (the simulator's home isn't the house: the hook never fires there).
+- *Decided*: the outfit is remembered, not guessed: saved per character in the store's meta at a whole-kit trip start
+  (worn layers, armor and the menu's aspect hues, the spellbook, the bag, the pets). Which amulet or clothes are worn
+  changes with the dungeon and the user's choice; the last whole start is the truth. Without a saved outfit only
+  what needs no memory is done.
+- *Decided*: aspects judged by hue against the saved outfit's (the armor aspect's on a worn piece, the spellbook's on the
+  book in hand: both equal the menu's section icon hue live), so the menu opens only when one is off; the spellbook
+  section's shown aspect is "the last it used".
+- *Decided*: the vault's rows picked by their tilepic graphic, never a row id (positional); a selected filter option is
+  never pressed again (whether a second press clears it was never seen).
+- *Decided*: pets missing at home go to the stablemaster (the user's "Access Stables" -> "More Options" -> "Retrieve
+  Lost Followers", capture 20261014_221341) by the tome's "DTF Loot Chest" rune and home by its default rune; at a run's
+  start before the team claims its roster (a failure there goes on with the pets in view: the roster may have
+  changed), between visits as a kit step (a failure ends the run at home). Dead or retrieved pets: the vet supplies to
+  full, not to `--pet-heal-at`.
+- *Decided*: a step that leaves the kit short ends the run at home with a `low_supplies` juncture naming the item (or
+  `pet_left_behind`): the vault's instruments, the shelf's loadout and the essence are the user's.
+- *Rejected*: the Seer re-gearing by hand with single acts: many acts per death, each a chance to misjudge the kit, and
+  the runner already holds every flow involved (aspects, shelf, recall, vet). *Rejected*: re-activating a crook already
+  in the bag: the user's field deaths kept it there without one.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.
