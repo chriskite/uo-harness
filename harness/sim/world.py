@@ -3195,10 +3195,16 @@ class World:
         if m.mode == "follow":
             m.target = None                      # following: it comes along, whatever hits it [INFERENCE]
             return
-        if m.mode == "patrol" and m.patrol is not None and m.target is None and cheb(m.pos, m.patrol) <= 1:
-            # live demo 2026-10-18: on arrival they attacked an idle monster 1-3 tiles from the spot (5 of 5)
+        if m.mode == "patrol" and m.patrol is not None and m.target is None:
+            # live demo 2026-10-18: on arrival they attacked an idle monster 1-3 tiles from the spot (5 of 5); a caster
+            # with a `patrol_take` takes it on the way once that close to it: live AlaFlambe's first cast after the
+            # runner's 'All Patrol' came 6 from the monster (median, n=80), 4 from the spot (docs/SIM.md "Pets: where
+            # they fight from")
+            take = (m.spec.get("ranged") or {}).get("patrol_take")
+            arrived = cheb(m.pos, m.patrol) <= 1
             near = [o for o in self.mobs.values() if o.kind == "monster" and o.alive and not o.hidden_until
-                    and cheb(o.pos, m.patrol) <= PATROL_TAKE_R and self.can_see(m, o)]
+                    and cheb(o.pos, m.patrol) <= PATROL_TAKE_R and (arrived or take and cheb(o.pos, m.pos) <= take)
+                    and self.can_see(m, o)] if arrived or take else []
             if near:
                 m.target = min(near, key=lambda o: cheb(o.pos, m.pos)).serial
                 return

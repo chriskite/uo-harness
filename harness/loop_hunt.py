@@ -295,6 +295,13 @@ FLEE_FAR_R = 22               # a flee tile this far from every hostile player i
 FLEE_SEARCH_R = 24            # flee tiles: those the walk rules reach within this square (localmap.steps)...
 FLEE_DETOUR = 2               # ...in at most this many times their distance in steps (not round a wall to another room)
 FLEE_GAIN = 2                 # a flee leg only toward a tile at least this much farther from the nearest hostile player
+# A blocked flight (flee_out: no route to the gate, cover_tile has nothing better) standing in an area hit's reach
+# (tamer.Team.area_zone: an awake shooter's hit on the pet it targets and everyone beside it) steps out of it to a tile
+# within this many steps (flight_area_step), and cover_tile ranks the tiles by that depth after the hostile players'
+# sight. Simulator 2026-12-12, test_tidal_blocked_flight seed 2 (sim/fight1649.py): from 20.2 s Logan stood "nowhere
+# better in reach" at (6947, 2061), 1 off both pets on a drowned mariner and a soulcatcher, -36, -32, -29, dead at 25.7 s
+FLIGHT_AREA = True
+FLIGHT_AREA_STEPS = 4
 FLEE_LEG_STEPS = 6            # steps of a flight's leg before the way to the gate is looked at again
 FLEE_MAX_S = 60.0             # flee legs this long at most; then to the gate past them, round them as the zones allow
 FLEE_HOLD_S = 0.5             # far enough and the way still passes them: a look again after this
@@ -1871,7 +1878,8 @@ class HuntLoop:
                 return (self.team.spray_stop(s) or self.team.front_stop(s)) if self.team is not None else None
             try:
                 try:
-                    with self.team.around_areas(st) if self.team is not None else contextlib.nullcontext() as round_:
+                    with self.team.around_areas(st, melee=True) if self.team is not None \
+                            else contextlib.nullcontext() as round_:
                         why = self.mover.walk_to(lambda: goal, r, "to the corpse", max_route=bound, stop=stop)
                 except WalkFailed as e:
                     if not round_ or not str(e).startswith("to the corpse: no route within"):
@@ -2845,6 +2853,10 @@ class HuntLoop:
         here = (x, y, los.surface_z(walk, x, y, z))
         ranged = self.ranged_fight(st)
         seen = self.sight_count(st, spots, sight, here[2]) if ranged else (lambda t: 0)
+        zone = self.team.area_zone(st) if self.team is not None and FLIGHT_AREA else {}
+
+        def depth(t) -> int:
+            return tamer.Team.zone_depth(zone, t) if zone else 0
         v = self.team.view(st) if self.team is not None else aggro.View(self, st)
         idle = [m for m in v.mobs if not m["war"] and not m["never"]]
         foe = min(spots.values(), key=lambda p: cheb(p, here))
@@ -2866,16 +2878,60 @@ class HuntLoop:
             if budget > 0 and w > budget:
                 continue
             lure = self.lure_weight(v, idle, here, t3, foe)[0] if idle else 0.0
-            key = (seen(t3), w, -lure, n, -far(t)) if ranged else (0, w, -lure, -far(t), n)
+            key = (seen(t3), depth(t3), w, -lure, n, -far(t)) if ranged else (0, depth(t3), w, -lure, -far(t), n)
             if best is None or key < best[0]:
                 best = (key, t3)
         if best is None:
             return None
-        n0, w0, l0 = seen(here), wake(here), self.lure_weight(v, idle, here, here, foe)[0] if idle else 0.0
-        n1, w1, l1 = best[0][0], best[0][1], -best[0][2]
-        if n1 < n0 or (n1 == n0 and (w1 < w0 or (w1 == w0 and (l1 > l0 or far(best[1]) >= far(here) + FLEE_GAIN)))):
+        n0, d0, w0 = seen(here), depth(here), wake(here)
+        l0 = self.lure_weight(v, idle, here, here, foe)[0] if idle else 0.0
+        n1, d1, w1, l1 = best[0][0], best[0][1], best[0][2], -best[0][3]
+        if n1 < n0 or (n1 == n0 and (d1 < d0 or (d1 == d0 and (w1 < w0 or (w1 == w0 and (
+                l1 > l0 or far(best[1]) >= far(here) + FLEE_GAIN)))))):
             return best[1][:2], n0, n1, self.lure_weight(v, idle, here, best[1], foe)[1]
         return None
+
+    def flight_area_step(self, st, spots: dict, failed: set) -> bool:
+        """A blocked flight's stand (flee_out, cover_tile none better) in an area hit's reach (tamer.Team.area_zone):
+        to the tile within FLIGHT_AREA_STEPS steps the least deep in it, then the fewest hostile players see
+        (sight_count, from ranged ones), the fewest steps; none less deep: False. True when we walked."""
+        if self.team is None or not FLIGHT_AREA:
+            return False
+        zone = self.team.area_zone(st)
+        walk = self.mover.walk_map(st) if zone else None
+        if walk is None:
+            return False
+        x, y, z = self.pos(st)[:3]
+        here = (x, y, los.surface_z(walk, x, y, z))
+        d0 = tamer.Team.zone_depth(zone, here)
+        if not d0:
+            return False
+        sight = los.sight_for(self.mover.walkers, st["world"]["self"].get("map")) if spots else None
+        seen = self.sight_count(st, spots, sight, here[2]) if sight is not None and self.ranged_fight(st) \
+            else (lambda t: 0)
+        skip = self.mover.occupied(st) | self.mover.teleporter_tiles(st["world"]["self"].get("map")) \
+            | {tuple(t[:2]) for t in failed}
+        best = None
+        for t, n in localmap.steps(walk, here, radius=FLIGHT_AREA_STEPS).items():
+            if n == 0 or n > FLIGHT_AREA_STEPS or t in skip:
+                continue
+            t3 = (t[0], t[1], los.surface_z(walk, t[0], t[1], here[2]))
+            key = (tamer.Team.zone_depth(zone, t3), seen(t3), n)
+            if best is None or key < best[0]:
+                best = (key, t3)
+        if best is None or best[0][0] >= d0:
+            return False
+        (d1, _, n), to = best
+        log(f"to the moongate: blocked, {d0} into an area hit's reach here; to {to[:2]}, {n} step(s), "
+            + (f"{d1} into it" if d1 else "out of it"))
+        try:
+            self.mover.walk_to(lambda: to[:2], 0, "out of the area hits", urgent=True,
+                               max_moves=2 * FLIGHT_AREA_STEPS, max_route=2 * FLIGHT_AREA_STEPS)
+        except WalkFailed as e:
+            log(f"out of the area hits: {e}")
+            failed.add(to[:2])
+            return False
+        return True
 
     @staticmethod
     def lure_weight(v, idle: list, here, tile, foe) -> tuple[float, list]:
@@ -3920,6 +3976,8 @@ class HuntLoop:
                             cover = (tile, what)
                             log(f"{why}; {what} meanwhile, toward {tile} (seen by {n0} -> {n1}"
                                 + (f"; {', '.join(lured)} on his way after us" if lured else "") + ")")
+                            continue
+                        if self.flight_area_step(st, self.hostile_spots(st), failed):
                             continue
                         if field is None:
                             log(f"{why}; nowhere better in reach")

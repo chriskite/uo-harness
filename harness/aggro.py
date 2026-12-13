@@ -34,6 +34,7 @@ import glob
 import json
 import os
 import re
+import time
 
 import combat
 import los
@@ -117,6 +118,14 @@ WAKE_MARGIN = 2               # the next steps, and the pets a tile or two behin
 FIRST_GAP = None
 NEVER_MARGIN = 3
 WAR = 0x40
+# A monster seen in war mode within WAR_HOLD_S counts as awake (View `war`): its flag drops for a moment on a pet's
+# death or a target switch. Live 2026-12-12 16:25:13.146-13.768 (hunt-20261212-161224-46a8, Tidal Tomb level 3) a greater
+# frenzyfin's dropped for 0.62 s when LayMore died; the duck read it as idle ("the idle greater frenzyfin ... 3 off")
+# and it killed Logan 3 s later (docs/NOTES.md "Tidal Tomb level 3: first live run"). Capture 20261212_135714, the
+# monsters' off -> on gaps within 20 s with a pet within 3 at the drop (989): median 0.47 s, 75 % within 1.31 s, 201
+# over 2 s, 161 over 3 s (the long tail: woken again, not a flicker). 2.0 s is Tidal Tomb's shortest wake (wake_floor
+# 1.9 s): a monster idle no longer than that can't have taken a new first target by the wake rule anyway
+WAR_HOLD_S = 2.0
 # user 2026-10-15 after the eleventh live run (the elder vampire countess froze both pets and killed Logan): "I
 # suppose the runner can avoid the elder vampires for now". The consort, avoided from 2026-10-13, no longer
 # ("we don't need to avoid any mob specifically", 2026-10-15)
@@ -282,6 +291,8 @@ class View:
             self.attacking |= h.team.pet_attackers(st)
         self.mobs = []
         self.pets = [(p["x"], p["y"]) for p in h.team.pets(st) if not p["dead"]] if h.team is not None else []
+        seen = getattr(h.team, "war_seen", None) if h.team is not None else None    # serial -> last seen in war mode
+        now = time.monotonic()
         self.spawns = list(getattr(h.team, "backspawn", {}).items()) if h.team is not None else []
         live = getattr(h.team, "spot_live", None) if h.team is not None else None
         self.closed = [(tuple(spot[:2]), kind) for spot, kind in self.spawns
@@ -296,7 +307,13 @@ class View:
             kind = type_key(name)
             x, y = mob["x"], mob["y"]
             z = los.surface_z(self.walk, x, y, mob.get("z") or 0) if self.walk is not None else (mob.get("z") or 0)
-            self.mobs.append({"serial": s, "kind": kind, "pos": (x, y, z), "war": bool((mob.get("flags") or 0) & WAR),
+            war = bool((mob.get("flags") or 0) & WAR)
+            if seen is not None:
+                if war:
+                    seen[s] = now
+                else:
+                    war = now - seen.get(s, -1e9) < WAR_HOLD_S
+            self.mobs.append({"serial": s, "kind": kind, "pos": (x, y, z), "war": war,
                               "weight": weight(kind), "caster": caster(kind), "never": kind in never,
                               "ranged": ranged(kind), "shy": shy(kind), "r": aggro_range(kind)})
 

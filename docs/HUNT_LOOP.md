@@ -616,7 +616,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
 | `--pet-heal-at` | `0.95` | Veterinary supplies when a pet within `--vet-range` is below this share of hits (or poisoned), in a fight (`aggro.View.engaged`). With no fight on only below `tamer.CALM_HEAL_AT` 0.80, and only that (or a ghost, or us below `--heal-at`) holds the crawl's patrol, a channel included (`Team.busy_healing`; since 2026-10-24, user: "waiting to heal before moving on when a pet is just missing a few HP"; the next fight's vets top it up; test_sim `test_calm_heal`). Resting outside still waits for this share. |
 | `--pet-leave-at` | `0.20` | Leave when a pet is below this. |
 | `--vet-range` | `2` | Tiles the supplies reach. The Healer's Codex perk "Without Borders" adds 1/2/3 tiles (knowledge #11343); the user is levelling it (2026-10-12), so raise this with its tier. |
-| `--retreat-at` | `0.55` | Below this share of hits with a mob next to us: run 7 tiles from every attacker and let the pets hold it; the tile the fewest idle monsters see, then within `--vet-range` - 1 of a pet (since 2026-10-31), then the nearest. |
+| `--retreat-at` | `0.55` | Below this share of hits with a mob on us within its melee reach (beside us until 2026-12-12; a frenzyfin's 2): run 7 tiles from every attacker and let the pets hold it; the tile the fewest idle monsters see, then within `--vet-range` - 1 of a pet (since 2026-10-31), then the nearest. |
 | `--discord` / `--peace` / `--provoke` | on | Each bard skill (`--no-…` turns one off). |
 | `--songs` | on | Keep the three barding songs up (`--no-songs` turns them off). |
 | `--heal-at`, `--leave-at`, `--leave-multi-at`, `--pull-range`, `--target-name`, `--crawl-dwell`, `--crawl-depleted-s`, `--crawl-max-dmg` | `0.80`, `0.50`, `0.55`, `8`, any monster, `1.5`, `5`, `20` | The pets style's own defaults (STYLE_DEFAULTS; the mage defaults are unchanged). The leave at 50 % and zones only below 20 hits lost a minute came with moving on at once from a cleared area (docs/SIM.md "Faster from one fight to the next"). |
@@ -833,7 +833,18 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    (--vet-range 5), D into an area hit's reach" (user 2026-10-21: "we seem to go stand directly on our tank which
    is getting us wallopped by the demon's AOE, but our Without Borders healing codex perk lets us heal from 5
    tiles away"; live 09:53:52-56 the walk went to 1 of the gravebug, beside the reanimated daemon, and its bone
-   burst hit Logan -41; test_sim `test_vet_tile_off_tank`). No such tile: within `--vet-range` - 1 of it. No
+   burst hit Logan -41; test_sim `test_vet_tile_off_tank`). No such tile: within `--vet-range` - 1 of it. The vet
+   tile, the dip's tile, the duck, the reposition and the step off the tank also keep out of every awake melee
+   monster's keep (`Team.melee_zone`, `MELEE_KEEP`, since 2026-12-12): a monster in war mode (its flag's drops held,
+   `aggro.WAR_HOLD_S`) that is no caster or ranged monster and not on us, at its melee reach (`aggro.melee_reach`) +
+   `MELEE_MARGIN` (2): 4 off a greater frenzyfin (reach 2), 3 off one that swings from 1; the walks to the pets and the
+   dip's walk route round it (`around_melee`). Log "awake melee monster: the ... swings from R; keeping K+ off it ...",
+   once a monster, and "to a hurt pet: (x, y), ..., N off the awake ...". No tile in the supplies' reach of the pet out
+   of it: no walk ("to a hurt pet: <pet> (P%): no tile in the vet supplies' reach of it K+ off the awake ...; staying out
+   of it"; the dip: "dip: no tile ... out of the awake ...'s keep (K+ off it); the channel finishes without it"). Live
+   2026-12-12 16:24:43-16:25:16 the vet walks and dips stood Logan 7, 5, 5 and 3 off a greater frenzyfin on the pets;
+   LayMore died and it killed him from 3 in 2.7 s (docs/NOTES.md "Tidal Tomb level 3: first live run"; test_sim
+   `test_vet_walk_off_melee`). No
    supplies: a `low_supplies`
    juncture (item `veterinary supplies`). Resting outside waits for every pet to reach
    `--pet-heal-at`, by the supplies or, with none, by natural regeneration; past `--rest-timeout`
@@ -959,7 +970,30 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    reach (since 2026-11-01: live 16:54:52 every clear tile was in the combustive zoa's sight, ours not behind an
    Invisible Wall 2 from it, and Logan stayed 1 from the pets it scorched, 100 -> 21 in 8 s; docs/NOTES.md "Tidal Tomb
    level 2: standing in the combustive zoa's scorch"). The log: "stand-off to (x, y): N step(s), seen by X idle before
-   a pet[ and K shooter(s) in war mode]". When the tank in the zone needs the
+   a pet[ and K shooter(s) in war mode]". **The cover's shot** (since 2026-12-12, `tamer.STANDOFF_UNSHOT`,
+   `Team.cover_shot`): no tile the cover would walk us back out of (an awake shy monster's shot, judged as the cover
+   would standing there) while a clear one out of it is in reach; none, and here out of it: "stand-off: every clear
+   tile is in the awake <kind>'s shot, here out of it; staying" (the shallower tile out of it too). A cover walk off
+   the stand-off's last tile within 10 s, no kill between, is a round; after 3 (`tamer.STANDOFF_COVER_REPEAT`) the
+   stand-off holds until a kill or those shooters are gone: "stand-off: the cover took us back out of the awake
+   <kind>'s shot 3 times with no kill; holding here out of it" (live 2026-12-12 13:42:03-17 four round trips in 8 s
+   between (6848, 2011) in an astral zoa's shot and the cover's (6849, 2014), dead; docs/NOTES.md "Tidal Tomb level 2:
+   dead in a cover/stand-off shuttle by an astral zoa"). **A melee monster** (`tamer.STANDOFF_AWAY`,
+   `Team.standoff_keep`): the tiles keep out of an awake one's keep (`melee_zone`, its reach + 2); one on us within its
+   reach (`HuntLoop.attackers`): only a tile farther from it than here, one with a live pet between first ("..., N off
+   the monster on us, a pet between"), the route never nearer it than its reach + 1 or than here, the dip's shallower
+   tile in it passed over for the stand-off's own; none: "stand-off: every clear tile within 6 steps is in an awake
+   melee monster's reach, toward or past it; staying" (a wave or scorch due on us still steps off, those tiles last).
+   Live 2026-12-12 16:25:15 the stand-off walked 2 off a greater frenzyfin on Logan and on toward a zoa; it followed,
+   dead in 2.7 s (docs/NOTES.md "Tidal Tomb level 3: first live run"). Its routes don't pass beside an area hitter
+   (`Team.hitter_tiles`) unless they start there. **The pets on 'All Follow Me'** (`tamer.STANDOFF_FOLLOW_GUARD`): one
+   beside us in the zone and 'All Guard Me' due, the stand-off says it first ("stand-off: the pets on 'All Follow Me'
+   bring the area hit's reach round them along; 'All Guard Me' first"): on follow they come along and so does the zone
+   round them. Still on follow (closing up, a pontiff's flight): after `tamer.STANDOFF_HOPS` (4) such walks in a row,
+   each within 10 s, no kill, "stand-off: 4 walks in a row and the area hit's reach round the pets beside us still on
+   us; holding here" until they are off us, a kill or 10 s (live 2026-12-12 18:34:51-18:35:17 14 hops in 26 s round
+   an astral zoa, 1 off it twice, 100 -> 12; docs/NOTES.md "Tidal Tomb level 2: stand-off hops with the pets on
+   follow"). When the tank in the zone needs the
    vet and the zone reaches farther than `--vet-range` (the daemon's 6 against 5), the stand-off steps in to the
    same vet tile ("to heal the tank: (x, y), N from <pet> ..."), never mid-channel; before, it stayed wherever it
    stood (beside the tank too). Healthy again, the tank's stand-off goes out of the zone (beyond the vet's reach
@@ -1340,7 +1374,17 @@ not seeing us before the pets: the runner says "All Patrol" (his Razor macro's b
 check), which a walk from us reaches within 6 steps of its distance (`PATROL_DETOUR`, since 2026-11-26: live 23:04:21
 on Mount Petram level 3 the spot by a witch harpy was in sight across a creek, 57 steps round; AlaFlambe stuck at 9
 tiles and the patrol timed out; test_sim `test_petram_patrol_creek`), with no other monster within 4 of it nor seeing
-where we'd stand to vet the pets there. The click names the
+where we'd stand to vet the pets there, and (`PATROL_FIGHT_R`, since 2026-12-12) no idle monster but the target with a
+tile within 5 of the target in its aggro range and sight that is dangerous by itself (an area hitter, a shy shooter or
+caster, a melee monster swinging from 2+; `Team.fight_eye`), nor such monsters together worth more than
+`--pull-budget` (`aggro.weight`): a pet fights from range, from any side (live 16:24:36 on
+Tidal Tomb level 3 AlaFlambe fought a giant combustive zoa from 4 off it and the spot, 9 off an idle greater frenzyfin,
+which woke on her and killed both pets and Logan; capture 20261212_135714: her casts came within 5 of the nearest
+awake monster 53 %). Such a monster: no patrol at that target, "no 'All Patrol' at the ... N tiles off: the pets would
+fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area hitter | a shooter | it swings
+from R | N worth W, over --pull-budget B)" (`patrol_note`: once a reason, again after 30 s; test_sim
+`test_patrol_spot_ranged_pet`). A lone weak monster the fight would wake too is no bar (simulator: one tormented soul kept
+the patrol off a blightmare, test_sim `test_blightmare_first_sight`). The click names the
 tile as the client names a click on it (`tamer.ground_target`, the songs' rule): the land (graphic 0) where the land is
 the floor, else the flat floor static on top (its graphic and z); a tile with neither is no spot (Shadowspire's
 corridor block 0x65BE, whose top is the floor, isn't named: in the simulator naming it cost gold and a death). Until
@@ -1915,7 +1959,14 @@ moongate, and never near a red one).
     - **Kiting and healing go on**: cover_tile's legs, its tiles now also kept out of idle monsters' wake (the least
       weight waking to us, none past `--pull-budget`) and preferring those that put idle monsters on his straight way
       after us, out of ours ("him first in its eyes", `lure_weight`: "…(seen by 1 -> 0; a soulcatcher on his way after
-      us)"); every hold reads the state (`flee_hold`), so the potion and vet guards run in it.
+      us)"); every hold reads the state (`flee_hold`), so the potion and vet guards run in it (the potion first, then
+      the vet supplies: `drink_on_the_run`). Since 2026-12-12 (`FLIGHT_AREA`) the area hits too: cover_tile ranks its
+      tiles by their depth in an area hit's reach (`Team.area_zone`: an awake shooter's hit on the pet it targets and
+      those beside it) right after his sight, and with no cover tile better a stand in such a reach steps to the least
+      deep tile within `FLIGHT_AREA_STEPS` (4) ("to the moongate: blocked, D into an area hit's reach here; to (x, y), K
+      step(s), out of it"; `flight_area_step`). In the simulator (sim/fight1649.py seed 2, the pets casting from their
+      reach) Logan stood 5 s "nowhere better in reach" 1 off both pets on a drowned mariner and a soulcatcher, -36, -32,
+      -29, dead; over 24 seeds deaths 2 -> 1 (seeds 2 and 17 -> 17), lowest hits median 44 -> 52.
     - **Open again** (a route with the field's tile in view; out of view the client has no field, so a plan from there
       proves nothing): "to the moongate: the way from (x, y) is open again; 'All Follow Me', on to the gate". Then no
       more aggression: our Heat of Battle (30 s after the last act, patch 2020-09-28: a hostile act on a red, gray or
@@ -1998,11 +2049,23 @@ moongate, and never near a red one).
     out of its sight, <pet> in it". No such walk ("no front at ..."): the others of a pack may see it too inside
     `--pull-budget`, each with a pet as near at its end (`FRONT_PACK`); else 'All Patrol' at it, out of its eyes first
     when its clock is on him (`FRONT_PATROL`); after `FRONT_TRIES` (2) at one monster with no kill, the hold as before.
+    Since 2026-12-12 the walk's tiles stay out of every other idle shy monster's range and sight, even one that sees us
+    already with a pet nearer (the pets go to the front's monster and leave us its nearest: simulator, test_sim
+    `test_blightmare_first_sight` seed 7, a blightmare woke on Logan at the front's end tile), and a walk isn't stopped
+    for a front while a pet is beyond `--vet-range` (front can't walk then; the stop came back on every retry of the walk
+    out, ~4,000 times in test_sim `test_ossuary_hunt` seed 1, and the leave timed out).
   - **Out of its eyes** (`Team.duck`; `DUCK`). With a fight on, something on us, or the pets sent off or apart, an
     idle monster that has Logan in its range and sight with no pet nearer gets a step (up to 4, at most once a
     second, mid-channel too) to the nearest tile no idle monster would take him on, in `--vet-range` of the pets where
     one is. Its clock stops, and it is still idle for the next fight's front. Log: "duck: the idle ... has us in its
     range and sight, N off, no pet nearer; to (x, y), K step(s)". 'All Patrol' is not sent while one has him so.
+    Idle here, and in every wake and sight rule (`aggro.View`), is out of war mode for `aggro.WAR_HOLD_S` (2.0 s, since
+    2026-12-12): a monster's war flag drops for a moment when the pet it fights dies or it switches targets (live
+    16:25:13 a greater frenzyfin's for 0.62 s at LayMore's death; the duck called it "the idle greater frenzyfin" 3 off
+    and it killed Logan 3 s later; capture 20261212_135714: 75 % of such drops by a pet within 1.31 s; test_sim
+    `test_war_flicker_awake`). At most `DUCK_REPEAT` (3) ducks from one monster with no kill between, then on past it
+    ("duck: out of the idle ...'s eyes 3 times with no kill; going on past it"; since 2026-12-12: with a pet stuck 9 off
+    the walk out and the duck took turns 44 times, simulator test_sim `test_ossuary_hunt`).
   - **Apart in the hold** (`Team.apart`; `APART`). Holding for a monster whose hit lands on everyone beside its target
     (`TARGET_AREA`: the drowned mariner, the soulcatcher): 'All Stay' once the pets have closed up, a tile 2+ from
     them out of its sight within 3 steps, 'All Guard Me' the moment it is in war mode or the hold ends.
@@ -2531,6 +2594,14 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   ocean bedrock and was at 13 seven seconds later. Here clear and within reach: looted from here. User 2026-10-21; live
   hunt-20261021-091743-38b6 09:54:10 "to the corpse" walked to (5242, 676), a tile from the reanimated daemon
   fighting the pets, 8 s before its death. `ctl act loot` doesn't walk. test_sim `test_loot_off_area_hitter`.
+  **Nor into an awake melee monster's keep** (since 2026-12-12, `MELEE_KEEP`, the vet walk's rule): the loot tile is
+  `Team.melee_zone`'s reach + 2 off every awake monster that is no caster or ranged monster and not on us (4 off a giant
+  pincer crab), and the loot walk routes round it (`around_areas(melee=True)`). Every tile within 2 of the corpse in
+  it, or the corpse there with no tile found: the loot waits ("… lies beside the awake …" within 2, else "… lies within
+  K of the awake <kind>, every tile within 2 of it we reach too"). In the simulator (test_sim `test_tidal_leave_crab`
+  seed 8, the pets casting from their measured reach) "to the corpse: looting from (6906, 2051)" walked by a giant
+  pincer crab fighting the pets: "stopped (hit on the way, 100 -> 65 hits)" and a pinch 6 s later; test_sim
+  `test_loot_off_melee`.
   **Nor into an idle shy monster's first sight** (since 2026-10-26): when the loot tile (or the corpse) lies where an idle
   shy monster would see Logan before a pet (`Team.shy_first`), the loot waits ("not looting X yet: the corpse at (x, y)
   lies in an idle master reanimator's sight before the pets'"); the patrol pull or the fight wakes it on the pets first.

@@ -3177,11 +3177,199 @@ Logan 1,055 against 1,019, no stand in either; one death of 3 allowed when no st
 **Still differs from live:**
 
 - The pets' place in a fight: live AlaFlambe fought 4-5 off her target, the simulator's pets beside it, so a monster
-  9-13 off the fight wakes live and not in the simulator.
+  9-13 off the fight wakes live and not in the simulator. Measured and modelled in "Pets: where they fight from"; the
+  replay's frenzyfin still doesn't wake.
 - Numbers on a pet beside a giant combustive zoa with no effect from it (LayMore 30-69, 336 in 30 s): the simulator's
   zoa has no melee (wiki AI mage).
 - The greater frenzyfin's spin gave Logan two numbers; the model one.
 - The live team (LayMore, a lemura) isn't a simulator pet; the batches run the default team.
+
+### Pets: where they fight from (2026-12-12)
+
+The gap above: the simulator's AlaFlambe on Combat Distance "melee" cast from 1 (pets.build_pet: range 1, an
+[INFERENCE] of 2026-10-28), every other caster from wherever it stood within 10 [INFERENCE]. Measured from the five
+Tidal Tomb calibration captures and 20261212_124143 (scratch replays through world.runtime, as calibrate.py): each of
+our pets' 0x6E attack animations with a number on a monster at war within 1.6 s after (distance to that monster),
+0xC0 effects from the pet to a monster, and the first attack after each of the runner's 'All Kill' / 'All Patrol' and
+its target:
+
+| pet | attacks: Chebyshev distance to the monster hit | within a tile | after 'All Kill' | after 'All Patrol': first attack from the monster |
+|---|---|---|---|---|
+| AlaFlambe (phoenix, caster) | median 5-6 per capture (n=716-6,046; 14,682 in all), 1-12 | 5-17 % | from where she stood: within a tile of her distance at the command in 282 of 289 (12 or less; "melee" 115 of 116, "ranged" 167 of 173); from 13-17 off 11-12 off in 21 of 25 | 6 (median, n=80; n=35 on "melee" 12-12), 4 from the spot |
+| Bussin (incubus, caster) | median 5 (n=1,463); its 0xC0 to its target 2 in Tidal Tomb (n=494), 8 outside (n=317), up to 12 (81) | 9 % | from where it stood in 104 of 106; from 13-17 off 12 off in 22 of 22 | 5.5 (n=14) |
+| GraveRobber (gravebug, melee) | median 1 (n=9,771) | 95-98 % | closes in (1, n=166) | 1 (n=45) |
+| LayMore (lemura, melee; no simulator pet) | median 1 (n=2,076) | 79 % | closes in | 2 (n=21) |
+
+A caster doesn't step off a monster beside it: of AlaFlambe's 2,080 attacks with one within a tile, she was on the
+same tile 3 s later in 2,010. Live 16:24:35-39 she went from 9 off the zoa to (7156, 2140), 5 off it and 4 north of the
+clicked spot, and cast from there; the other patrols agree (6 off, 4 from the spot), the turn north is that one's.
+
+**Model** (data/sim/tamer/logan_wolf.json, each number with its n): `spell_range` 10 -> 12, for every caster whatever
+its Combat Distance (`build_pet` no longer reads the setting); the phoenix's and the incubus' `patrol_take` 6: on 'All
+Patrol' such a pet takes a monster within PATROL_TAKE_R of the spot once 6 off it, on its way (`World._pet_think`;
+before only on arrival within 1 of the spot), then casts from there as from anywhere within its range. Melee pets as
+before. The nightmare, searing imp and fire minion have no `patrol_take` (their patrols weren't measured).
+
+**sim/fight1625.py, seeds 1-24** (before = this change reverted in a copy of the same checkout, run side by side):
+
+| case | deaths | runs both pets dead | pet deaths | damage on Logan (frenzyfin) | frenzyfin awake | nearest live pet to it (min / median) |
+|---|---|---|---|---|---|---|
+| as placed, before | 0 | 0 | 1 | 1,312 (0) | 0 | 7 / 13 |
+| as placed, after | 0 | 0 | 3 | 1,464 (0) | 0 | 9 / 13 |
+| `--wake 6.8`, before | 2 | 16 | 52 | 2,453 (807) | 24 | - |
+| `--wake 6.8`, after | 2 | 23 | 88 | 3,738 (576) | 24 | - |
+| `--team phoenix_gravebug`, before / after | 0 / 0 | 0 / 0 | 1 / 0 | 624 / 846 | 0 / 0 | 12 / 13, 9 / 13 |
+
+As placed the frenzyfin still never wakes: both pets now cast at the zoa from (7159, 2144), 6 east of it on their way
+to the spot (1,510 of the replay's casts at it), 13 off the frenzyfin; live AlaFlambe's (7156, 2140) was 9 off. Woken
+on her as live, both pets now die in 23 of 24 seeds (live: both died).
+
+**Batches** (`--runs 16 --jobs 8 --minutes 120 --others --fresh --prior` the main store, PACK_WEIGHT (100, 450),
+RESUPPLY 400/90, `--xp-farm`, the default team phoenix_gravebug; before and after from copies of one checkout taken
+together, run side by side; for direction only):
+
+| | runs with a death | pet deaths | kills an hour | damage on Logan an hour | pet damage taken an hour |
+|---|---|---|---|---|---|
+| level 2 (`--level 2`, seeds 17-48), before | 9 of 32 | 4 | 136.4 | 637 | 15,500 |
+| level 2, after | 5 of 32 | 2 | 138.6 | 667 | 15,945 |
+| level 3 (the level 3 command of "Tidal Tomb level 3 on the runner of 2026-12-12", seeds 17-32), before | 10 of 16 | 7 | 105.7 | 702 | 23,019 |
+| level 3, after | 8 of 16 | 0 | 107.8 | 778 | 20,853 |
+
+The level 2 batch at `spell_range` 10 with `patrol_take` (seeds 17-32): 4 of 16 runs with a death (before 5, after 1).
+Copies taken minutes apart differed by 2 -> 7 deaths in the same 16 seeds from the runner's own changes that
+afternoon, so only side-by-side copies are compared. Pet deaths fall, not rise: a phoenix casting from 12 out-ranges
+the zoas it fought from 1. The simulator's casters still stand 1-2 off their target in the hunt's fights (level 2,
+2 seeds x 30 min, every pet cast or swing: AlaFlambe median 2, 26 % within a tile, phoenix_incubus 1 and 54 %, Bussin 2
+and 49 %; live 5-6 and 5-17 %): on guard they follow Logan at 1 and the monsters come to him.
+
+**Tests:** `test_pet_cast_reach` (new: 'All Kill' 12 off casts from where she stands; 'All Patrol' takes the zoa 6 off
+short of the spot; both failed before), `test_pet_aggro_setting` (the range 12 on either setting, was 1 / 10),
+`test_zoa_on_pets_vet` and `test_to_pet_detour` (AlaFlambe's 50 % set before the runner's first view: it had relied on
+the zoa's first shot landing within 2.5 s, later now in the changed draws), `test_oxygen_leg_past_shooter` (the
+step-in's hold may end on its 10 s wait when the soulcatcher's first shot is lost to a Dreamlull hinder; it still
+checks one step-in and the soulcatcher never on Logan), `test_step_in` (the same: the pets cast at the soulcatcher from
+11-12, Bussin's hinder stopped its first cast at 5.7 s and the second landed at 12.4 s, past the wait; its first
+target a pet and Logan untouched still checked), `test_shooter_hits` (it counted every `_cast` in the world: AlaFlambe,
+on the shooter's target list, now casts back from 9 off, 77 of the 98 counted; the soulcatcher's own 21 casts, 18
+landing, are within the test's 75-100 %).
+
+**Still differs:** the casters' place in the hunt's fights above (1-2 off against live 5-6); AlaFlambe's 16:24 turn
+north; the setting's other effects (none measured).
+
+### Tidal Tomb level 3: the frenzyfin fixes (2026-12-12)
+
+The runner's three fixes for the 16:25 death (docs/NOTES.md "Tidal Tomb level 3: first live run", **Fixed**):
+`tamer.PATROL_FIGHT_R` (no 'All Patrol' at a target while an idle monster sees a tile within 5 of it),
+`tamer.MELEE_KEEP` (the walks to the pets, the dip, the duck, the reposition and the step off the tank keep an awake
+melee monster's reach + 2 off it) and `aggro.WAR_HOLD_S` (2.0 s: a war flag's drop isn't idle). Each has a "before"
+switch: `--set tamer.PATROL_FIGHT_R=0 --set tamer.MELEE_KEEP=False --set aggro.WAR_HOLD_S=0.0`.
+
+**sim/fight1625.py, seeds 1-24** (now also printing Logan's nearest to the awake frenzyfin), before = the three
+switched off in the same checkout, run side by side (on the simulator with the same day's change to its pets' place in
+a fight):
+
+| | deaths | runs with both pets dead | pet deaths | lowest hits (median) | frenzyfin's damage on Logan | zoa killed | Logan's nearest to the awake frenzyfin (median / min / runs within 3) |
+|---|---|---|---|---|---|---|---|
+| `--wake 6.8`, before | 3 | 23 | 104 | 44 | 893 | 8 | 1 / 0 / 22 |
+| `--wake 6.8`, after | 2 | 23 | 87 | 46 | 594 | 9 | 2 / 1 / 24 |
+| no wake, before | 0 | 0 | 3 | 73 | 0 | 24 | never awake |
+| no wake, after | 0 | 0 | 3 | 73 | 0 | 24 | never awake |
+
+The frenzyfin still comes within 3 of Logan in nearly every seed: it follows the pets it fights back to him (and the
+stand-off's walks: docs/NOTES.md's remaining **Open** item), so the keep shows in the damage and pet deaths, not in
+that distance. With nothing woken by hand the runs are the same before and after: the replay's back-off to (7167,
+2146) puts the frenzyfin 20 off, beyond the simulator's view (18), so the patrol rule never sees it; live it stayed in
+the client's world (no 0x1D from the server, capture 20261212_135714) and the runner had it in view.
+`test_patrol_spot_ranged_pet` checks the rule from 17 off, where both see it. Run to run on one checkout the 24
+seeds vary by a death or two (the earlier copies of these runs: before 1 death, after 2-4), so read the table as no
+worse, with less of the frenzyfin's damage.
+
+**Level 3 batch** (`run.py --scenario tidal_tomb --level 3 --at-hunt --runs 16 --jobs 8 --minutes 30 --seed 17
+--compare -- --xp-farm`, before with the three `--set`s): runs with a death 3 / 3 of 16, left by recall 4 / 3, pet
+deaths 4 / 0, damage on Logan 1,227 / 1,127 an hour on the level, kills 69.0 / 69.2 an hour.
+
+### Tidal Tomb: the stand-off and the cover agree, and the stand-off from a monster on us (2026-12-12)
+
+The runner's fixes for the 13:42 shuttle (docs/NOTES.md "Tidal Tomb level 2: dead in a cover/stand-off shuttle by an
+astral zoa") and the 16:25 stand-off past the frenzyfin (docs/NOTES.md "Tidal Tomb level 3: first live run"):
+`tamer.STANDOFF_UNSHOT` (no stand-off tile the cover would leave; `STANDOFF_COVER_REPEAT` 3 rounds, then the hold) and
+`tamer.STANDOFF_AWAY` (a monster on us: tiles farther from it, a pet between first, the route never past it); before is
+`--set tamer.STANDOFF_UNSHOT=False --set tamer.STANDOFF_AWAY=False` (the hold and `melee_zone`'s keep stay on, and the
+retreat's reach is not switched).
+
+**The 13:42 layout** (test_sim `test_standoff_cover_shuttle`; capture 20261212_124143 replayed to 13:42:04 for the
+tiles): Logan on the cover's (6849, 2014), AlaFlambe (6852, 2019), LayMore (6845, 2018), the awake astral zoa at (6840,
+2006) and toxic zoa at (6843, 2021), both on LayMore. The astral zoa alone gives no shuttle: the stand-off takes (6852,
+2017), out of its shot. With the toxic zoa its volley's 7 round AlaFlambe too, and the simulator repeats live exactly:
+"stand-off to (6848, 2011): 3 step(s), seen by 0 idle before a pet and 1 shooter(s) in war mode", "cover: the astral zoa
+shoots us here; to (6849, 2014), 3 steps", 8 rounds of 8. Now: "every clear tile is in the awake ...'s shot, here out of
+it; staying", no walk; `STANDOFF_UNSHOT` off: 3 rounds, then "holding here out of it", no walk.
+
+**The 16:25:15 layout** (test_sim `test_standoff_melee_on_us`; capture 20261212_135714 at 16:25:15): the greater
+frenzyfin on Logan from (7155, 2143), the giant combustive zoa at (7151, 2144) on AlaFlambe beside him. Before, the live
+walk to (7151, 2136), its first step (7156, 2141) 2 off the frenzyfin; now the same tile by (7158, 2141), 3 off, never
+within 2 ("7 off the monster on us, no pet between": no tile with a pet between is clear of the zoa's reach within 6
+steps). At 35 % the retreat goes 7 off by Bussin; before it never came (the frenzyfin's 2 > 1).
+
+**sim/fight1625.py, seeds 1-24**, on the same day's simulator and `MELEE_KEEP` (whose own table is above): HEAD before
+both (66a7707), the two switched off, on:
+
+| | deaths | runs with both pets dead | pet deaths | lowest hits (median) | frenzyfin's damage on Logan | zoa killed |
+|---|---|---|---|---|---|---|
+| `--wake 6.8`, HEAD | 1 | 12 | 41 | 53 | 323 | 18 |
+| `--wake 6.8`, off | 1 | 23 | 92 | 47 | 542 | 11 |
+| `--wake 6.8`, on | 1 | 23 | 87 | 46 | 594 | 9 |
+| no wake, off | 0 | 0 | 3 | 73 | 0 | 24 |
+| no wake, on | 0 | 0 | 3 | 73 | 0 | 24 |
+
+HEAD is a different simulator (the pets' place in a fight changed since), so only off/on compare: the same death
+(seed 17), per seed both ways (seed 3: 176 of the frenzyfin's off, 18 on; seeds 15, 18, 22 the other way, each a run
+whose path parted early), so no measure of the rule here: in the replay the frenzyfin turns on Logan only after a pet
+dies and he is beside it, where it follows any walk.
+
+**Batches** (16 runs each, off / on): level 2 (`--level 2 --at-hunt --runs 16 --jobs 8 --minutes 30 --seed 1`) no
+deaths either way, kills 110.7 / 113.0 an hour, damage on Logan 418 / 420 an hour; neither shot rule fired (0 "here out
+of it; staying", 0 holds), "off the monster on us" 8 times. Level 3 (`--level 3 --at-hunt --runs 16 --jobs 8 --minutes
+30 --seed 17 --compare -- --xp-farm`): runs with a death 6 / 2, runs with a pet death 2 / 0, kills 66.9 / 69.1 an hour,
+damage on Logan 1,011 / 1,043 an hour; "off the monster on us" 22, "here out of it; staying" 1, no hold.
+
+**The pets on follow** (docs/NOTES.md "Tidal Tomb level 2: stand-off hops with the pets on follow";
+`tamer.STANDOFF_FOLLOW_GUARD`, `STANDOFF_HOPS`, the routes off an area hitter's neighbours; before is `--set
+tamer.STANDOFF_FOLLOW_GUARD=False --set tamer.STANDOFF_HOPS=1000000`, the routes' rule not switched). The 18:34:51
+layout (test_sim `test_standoff_follow_hops`,
+capture 20261212_135714): Logan at (6845, 1996), the pets beside him on 'All Follow Me', the astral zoa held at (6841,
+2000) on AlaFlambe, the stand-off every tick (live its walks outlasted its repeat gap, so care never came): before 5
+walks in 26 s, 1 off the zoa, the first tiles live's; now 'All Guard Me' first and one walk, 4 off it. Kept on follow
+(closing up) with the hold at 2: 2 walks, then the hold (before 5 in 10 s). sim/fight1625.py seeds 1-24, the rules on /
+off: the same runs both modes (`--wake 6.8`: deaths 2 / 2, damage on Logan 3,754 / 3,754; the routes' rule alone
+3,754 against 3,738 without it, no wake 1,439 against 1,464). Tried first: the hold counting every walk still in the
+zone fired in most seeds, deaths 2 -> 4, damage on Logan +510; counting any pet beside us in the zone, 3 holds, +252
+(seed 4: held by the scorch with the pets just resurrected beside him); so it counts the pets on follow only. Batches
+(16 runs, on / off): level 2 the same runs (kills 111.4, damage 454 an hour, no deaths), no rule fired; level 3
+(`--xp-farm`) 'All Guard Me' first
+once, runs with a death 2 / 2, kills 72.2 / 72.1, damage 814 / 814 an hour.
+
+### Tidal Tomb: the 2026-12-12 fixes together (the join)
+
+The frenzyfin fixes, the stand-off fixes (including the pets on follow), the loot walk's melee keep, the blocked
+flight's area step, `DUCK_REPEAT`, the front's keep from an idle shy monster's sight and the weighted patrol rule A,
+with the pets' cast reach above. Full `test_sim.py` and `test_loop_hunt.py` pass. 48 runs each, XP farm, `--seed 17
+--others --fresh --prior` the main store, `PACK_WEIGHT=(100,450)`, RESUPPLY vet 400 / heal 90; level 3 with the
+command of "Tidal Tomb level 3 on the runner of 2026-12-12". "Old runner" is HEAD 829ad9c's runner on the new pet
+model, so its row against "after" is the runner's change alone:
+
+| | runs with a death | runs with a pet death | kills an hour | damage on Logan an hour | runs deprived |
+|---|---|---|---|---|---|
+| level 2, HEAD (old runner, old pets) | 3 | 1 | 140.3 | 537 | 20 |
+| level 2, old runner, new pets | 6 | 0 | 139.9 | 592 | 26 |
+| level 2, after | 5 | 3 | 137.5 | 569 | 23 |
+| level 3, HEAD | 34 | 8 | 110.3 | 670 | 37 |
+| level 3, old runner, new pets | 34 | 9 | 114.9 | 618 | 35 |
+| level 3, after | 34 | 8 | 109.7 | 695 | 40 |
+
+The batches don't move: the live failures each fix targets (fight1625, the 13:42 and 18:34 repros, fight1649) are
+rare in two-hour runs, and level 3 still kills 34 of 48 runs elsewhere. Level 3's damage on Logan rose 12 % with the
+new runner on the new pets (618 -> 695), untraced. Level 3 is still not ready.
 
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 

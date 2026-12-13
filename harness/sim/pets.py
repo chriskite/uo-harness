@@ -381,10 +381,13 @@ def build_pet(name: str, t: dict, loadout: dict, aspect, tier, team: list, k: fl
         spec.update(melee={"lo": lo, "hi": hi}, swing_s=period, hit_chance=t["hit_chance"] + lk["follower_accuracy_defense"])
     else:
         sa = t["anchors"]["speed"].get(name) or {}
-        # a caster set to melee Combat Distance closes in to cast [INFERENCE: the setting's name; never measured live]
-        spec["ranged"] = {"range": 1 if g.get("combat_distance") == "melee" else t["spell_range"], "every_s": period,
-                          "cast_s": [0, 0, 0], "flight_s": [0, 0, 0],
+        # Combat Distance doesn't bring a caster in: on 'All Kill' AlaFlambe cast from where she stood on "melee"
+        # (2026-12-12) as on "ranged" (2026-10-24..27) (docs/SIM.md "Pets: where they fight from"); `patrol_take`: the
+        # species' measured distance at which it takes a monster by the 'All Patrol' spot on its way (World._pet_think)
+        spec["ranged"] = {"range": t["spell_range"], "every_s": period, "cast_s": [0, 0, 0], "flight_s": [0, 0, 0],
                           "cast_action": sa["action"] if sa.get("action") is not None else 4, "effect": None}
+        if "patrol_take" in sp:
+            spec["ranged"]["patrol_take"] = sp["patrol_take"]
     return spec
 
 

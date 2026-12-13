@@ -6244,14 +6244,16 @@ def test_pet_aggro_setting():
                         settings={"aggro": True, "combat_distance": "melee"})
     off = pets.build_pet("AlaFlambe", t, none, "command", 14, ["AlaFlambe"],
                          settings={"aggro": False, "combat_distance": "ranged"})
-    check("the phoenix with aggro on draws as the gravebug (4.0) and casts from beside its target; off 0.1 from 10",
-          (on["threat_x"], on["ranged"]["range"], off["threat_x"], off["ranged"]["range"]) == (4.0, 1, 0.1, 10),
+    # Combat Distance moves no cast: live she cast from where she stood on 'All Kill' on either (docs/SIM.md "Pets:
+    # where they fight from")
+    check("the phoenix with aggro on draws as the gravebug (4.0), off 0.1; on melee or ranged she casts from 12",
+          (on["threat_x"], on["ranged"]["range"], off["threat_x"], off["ranged"]["range"]) == (4.0, 12, 0.1, 12),
           str((on["threat_x"], on["ranged"]["range"], off["threat_x"], off["ranged"]["range"])))
     sc = load()
     pets.select(sc, "phoenix_gravebug")
     check("phoenix_gravebug plays AlaFlambe as it was 10-12..10-25 (aggro off, ranged) whatever its Guide says now",
-          [(p["name"], p["threat_x"]) for p in sc["pets"]] == [("GraveRobber", 4.0), ("AlaFlambe", 0.1)]
-          and sc["pets"][1]["ranged"]["range"] == 10, str([(p["name"], p["threat_x"]) for p in sc["pets"]]))
+          [(p["name"], p["threat_x"]) for p in sc["pets"]] == [("GraveRobber", 4.0), ("AlaFlambe", 0.1)],
+          str([(p["name"], p["threat_x"]) for p in sc["pets"]]))
 
 
 def test_party_validation():
@@ -6408,6 +6410,43 @@ def test_pet_mitigation():
     r = cast({"armor": 0, "magic_resist": 100}) / cast({"armor": 0, "magic_resist": 200})
     check("a plain cast: magic resist 100 against 200 (Breaker's 10 off) keeps 0.775 / 0.525 of it",
           abs(r - 0.775 / 0.525) < 0.03, f"{r:.3f}")
+
+
+def test_pet_cast_reach():
+    print("== a caster on 'All Kill' casts from where it stands within 12 whatever its Combat Distance; on 'All Patrol' "
+          "it takes the monster by the spot 6 off on its way ==")
+    # live (docs/SIM.md "Pets: where they fight from"): on 'All Kill' AlaFlambe on Combat Distance "melee" cast from
+    # where she stood (115 of 116 within 12), from 13-17 off once 11-12 off (19 of 22); after the runner's 'All Patrol'
+    # her first cast came 6 from the monster (median, n=80), 4 from the spot: 16:24:35-39 to (7156, 2144) by the giant
+    # combustive zoa, from (7156, 2140), 5 off it. Before, the simulator's AlaFlambe on "melee" cast from beside it.
+    def first_cast(w, af, zoa, secs=12.0):
+        link, clock = link_for(w)
+        for _ in range(int(secs / 0.2)):
+            if af.cast is not None or af.serial in zoa.damage_by:
+                return sim_cheb(af.pos, zoa.pos), af.pos[:2]
+            clock.advance(0.2)
+        return None, af.pos[:2]
+    zoa_at = [7153, 2144, -50]
+    w = tidal_world((7164, 2146), [{"key": "giant combustive zoa", "at": zoa_at}], z=-50, team="phoenix_incubus")
+    zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+    zoa.hits = zoa.hits_max = 10 ** 6
+    af = next(p for p in w.pets() if p.name == "AlaFlambe")
+    for p in w.pets():
+        p.x, p.y, p.mode = 7165, 2146, "stay"
+    af.mode, af.kill = "kill", zoa.serial
+    d_kill, at_kill = first_cast(w, af, zoa)
+    check("'All Kill' at the zoa 12 off: the phoenix (Combat Distance melee) casts from where she stands",
+          d_kill == 12 and at_kill == (7165, 2146), f"first cast {d_kill} off from {at_kill}")
+    w = tidal_world((7164, 2146), [{"key": "giant combustive zoa", "at": zoa_at}], z=-50, team="phoenix_incubus")
+    zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+    zoa.hits = zoa.hits_max = 10 ** 6
+    af = next(p for p in w.pets() if p.name == "AlaFlambe")
+    for p in w.pets():
+        p.x, p.y, p.mode = 7165, 2146, "stay"
+    af.mode, af.patrol = "patrol", (7156, 2144)
+    d_pat, at_pat = first_cast(w, af, zoa)
+    check("'All Patrol' to 3 off the idle zoa: she takes it 6 off on her way and casts from there, short of the spot",
+          d_pat == 6 and sim_cheb(at_pat, (7156, 2144)) > 1, f"first cast {d_pat} off from {at_pat}")
 
 
 def test_kdmg_barding():
@@ -7617,6 +7656,206 @@ def test_standoff_war_sight():
           f"walked {walked} at {w.player.pos} {[ln for ln in out.getvalue().splitlines() if 'stand-off' in ln]}")
 
 
+SHUTTLE_L2 = (6849, 2014)     # live 2026-12-12 13:42:04 (hunt-20261212-124900-4632, capture 20261212_124143): Logan's cover
+#                               tile out of the astral zoa's shot, 4 off LayMore (6845, 2018), 5 off AlaFlambe (6852, 2019)
+SHUTTLE_SHOT = (6848, 2011)   # ...and the stand-off's tile in it, 7+ off both (out of the zoas' volley reach round them)
+
+
+def _shuttle_1342(rounds: int, unshot: bool = True):
+    """The live 13:42 layout: an awake astral zoa at (6840, 2006) and a toxic zoa at (6843, 2021) on LayMore, both held
+    and tough, the pets held at their tiles, Logan at SHUTTLE_L2. `rounds` times: past both repeat gaps, the stand-off,
+    then the cover, Logan's hits refilled. -> ([(stand-off walked, cover walked, where the stand-off took him)], log)."""
+    import copy
+    from sim import world as simworld
+    lost, saved = simworld.LOST_S, getattr(tamer, "STANDOFF_UNSHOT", None)
+    simworld.LOST_S = 1e9
+    z = -56
+    w = tidal_world(SHUTTLE_L2, [{"key": "astral zoa", "at": [6840, 2006, z]}, {"key": "toxic zoa", "at": [6843, 2021, z]}],
+                    z=z, team="phoenix_incubus")
+    for o in w.mobs.values():
+        if o.kind == "monster":
+            o.spec = copy.deepcopy(o.spec)
+            o.spec.setdefault("specials", []).append({"kind": "hold"})
+            o.hits = o.hits_max = 10 ** 6
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",))
+    for p, xy in zip(w.pets(), ((6852, 2019), (6845, 2018))):
+        w._place(p, (*xy, z), d=0)
+        p.mode, p.hits, p.hits_max, p.next_step = "stay", 10 ** 6, 10 ** 6, 1e9
+    lay = w.pets()[1]
+    for o in w.mobs.values():
+        if o.kind == "monster":
+            o.target, o.threat = lay.serial, {lay.serial: 1e9}
+            w._warm(o, True)
+    seen = []
+    tamer.STANDOFF_UNSHOT = unshot
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            for _ in range(rounds):
+                clock.advance(max(tamer.STANDOFF_REPEAT_S, tamer.COVER_S) + 0.1)
+                s = loop.team.stand_off(loop.state())
+                at = w.player.pos[:2]
+                c = loop.team.cover(loop.state())
+                seen.append((s, c, at))
+                w.player.hits = w.player.hits_max
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+        simworld.LOST_S = lost
+        tamer.STANDOFF_UNSHOT = saved
+    return seen, buf.getvalue()
+
+
+def test_standoff_cover_shuttle():
+    print("== the live 13:42 layout (Tidal Tomb level 2): the stand-off out of the zoas' volley reach to a tile in the awake "
+          "astral zoa's shot, the cover back out of it, four round trips in 8 s; now the stand-off takes no tile the cover "
+          "leaves (none out of it: it stays), and with that rule off the rounds stop at STANDOFF_COVER_REPEAT ==")
+    seen, log = _shuttle_1342(6)
+    check("6 rounds: no stand-off walk and no cover walk; 'every clear tile is in the awake ...'s shot, here out of it; "
+          "staying' (before: (6848, 2011) and back every round)",
+          not any(s or c for s, c, _ in seen) and "here out of it; staying" in log, f"{seen} {log[-600:]}")
+    seen, log = _shuttle_1342(6, unshot=False)
+    n = tamer.STANDOFF_COVER_REPEAT
+    check("the tile rule off: (6848, 2011) and the cover back STANDOFF_COVER_REPEAT times, then 'holding here' once and "
+          "no walk (before: every round)",
+          seen == [(True, True, SHUTTLE_SHOT)] * n + [(False, False, SHUTTLE_L2)] * (6 - n)
+          and log.count("holding here out of it") == 1, f"{seen} {log[-600:]}")
+
+
+def _hops_1834(secs: float, follow_called: bool, hops: int | None = None):
+    """The live 18:34:51 layout (Tidal Tomb level 2, capture 20261212_135714): Logan at (6845, 1996), both pets beside him
+    on 'All Follow Me', an awake astral zoa at (6841, 2000) on AlaFlambe, held and tough. `follow_called`: the runner
+    still waits for them to close up (no 'All Guard Me' due); `hops`: STANDOFF_HOPS for the run. The stand-off every
+    tick for `secs` (live it took every tick: its walks outlasted its repeat gap). -> (walks, Logan's nearest to the
+    zoa, log)."""
+    import copy
+    from sim import world as simworld
+    lost, saved = simworld.LOST_S, getattr(tamer, "STANDOFF_HOPS", None)
+    simworld.LOST_S = 1e9
+    z = -56
+    w = tidal_world((6845, 1996), [{"key": "astral zoa", "at": [6841, 2000, z]}], z=z, team="phoenix_incubus")
+    az = next(o for o in w.mobs.values() if o.kind == "monster")
+    az.spec = copy.deepcopy(az.spec)
+    az.spec.setdefault("specials", []).append({"kind": "hold"})
+    az.hits = az.hits_max = 10 ** 6
+    w.player.hits_max = 60000
+    loop, clock, store, patched = hurt_loop(w, 60000, ("--no-peace",))
+    for p in w.pets():
+        w._place(p, (6846, 1996, z), d=0)
+        p.hits = p.hits_max = 10 ** 6
+    path, tick = [], clock.on_advance
+
+    def watch(now):
+        tick(now)
+        path.append(w.player.pos[:2])
+    clock.on_advance = watch
+    if hops is not None:
+        tamer.STANDOFF_HOPS = hops
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            loop.team.say("all follow me")
+            if follow_called:
+                loop.team.follow_called, loop.team.follow_until = True, 1e12
+            clock.advance(1.0)
+            ala = w.pets()[0]
+            az.target, az.threat = ala.serial, {ala.serial: 1e9}
+            w._warm(az, True)
+            end = clock.monotonic() + secs
+            while clock.monotonic() < end:
+                if not loop.team.stand_off(loop.state()):
+                    clock.advance(0.2)
+    finally:
+        clock.on_advance = tick
+        store.close()
+        simclock.uninstall(patched)
+        simworld.LOST_S = lost
+        tamer.STANDOFF_HOPS = saved
+    log = buf.getvalue()
+    return log.count("out of charge reach: route") + log.count("shallower in an area hit's reach: route"), \
+        min(sim_cheb(t, az.pos) for t in path), log
+
+
+def test_standoff_follow_hops():
+    print("== the live 18:34:51 layout (Tidal Tomb level 2): the pets on 'All Follow Me' beside Logan, an awake astral zoa "
+          "keeping 7+ off them; their zone came along with every stand-off walk, 14 hops in 26 s round the zoa, 1 off it "
+          "twice, 100 -> 12. Now 'All Guard Me' first, and a run of STANDOFF_HOPS walks still in the zone holds ==")
+    walks, near, log = _hops_1834(26.0, False)
+    check("'All Guard Me' due: \"'All Guard Me' first\", one walk, Logan never beside the zoa (before: 5 walks, 1 off it)",
+          "'All Guard Me' first" in log and walks <= 1 and near >= 2, f"walks {walks} nearest {near}")
+    walks, near, log = _hops_1834(tamer.STANDOFF_HOP_S, True, hops=2)
+    check("still on follow (closing up), STANDOFF_HOPS 2: two walks, then 'holding here' through STANDOFF_HOP_S "
+          "(before: 5 walks)",
+          walks == 2 and "walks in a row and the area hit's reach round the pets beside us still on us" in log,
+          f"walks {walks} nearest {near} {[ln for ln in log.splitlines() if 'stand-off' in ln]}")
+
+
+def _fin_1625(frac: float, retreat: bool = False):
+    """The live 16:25:15 layout (Tidal Tomb level 3): a greater frenzyfin awake on Logan from (7155, 2143), 2 off him at
+    (7157, 2142), the giant combustive zoa at (7151, 2144) awake on AlaFlambe beside him at (7158, 2143), Bussin at (7162,
+    2147) (live LayMore's ghost); the monsters held, everyone tough, Logan at `frac` of his hits. 2.5 s of its swings,
+    then the stand-off (`retreat`: the retreat instead). -> (walked, Logan's tiles, its tile, log)."""
+    import copy
+    from sim import world as simworld
+    lost = simworld.LOST_S
+    simworld.LOST_S = 1e9
+    z = -50
+    w = tidal_world((7157, 2142), [{"key": "greater frenzyfin", "at": [7155, 2143, z]},
+                                   {"key": "giant combustive zoa", "at": [7151, 2144, z]}], z=z, team="phoenix_incubus")
+    for o in w.mobs.values():
+        if o.kind == "monster":
+            o.spec = copy.deepcopy(o.spec)
+            o.spec.setdefault("specials", []).append({"kind": "hold"})
+            o.hits = o.hits_max = 10 ** 6
+    fin = next(o for o in w.mobs.values() if o.key == "greater frenzyfin")
+    zoa = next(o for o in w.mobs.values() if o.key == "giant combustive zoa")
+    w.player.hits_max = 60000                 # the status packet's 16 bits
+    loop, clock, store, patched = hurt_loop(w, int(60000 * frac), ("--no-peace",))
+    ala, bus = w.pets()
+    w._place(ala, (7158, 2143, z), d=0)
+    w._place(bus, (7162, 2147, z), d=0)
+    for p in w.pets():
+        p.mode, p.hits, p.hits_max, p.next_step = "stay", 10 ** 6, 10 ** 6, 1e9
+    zoa.target, zoa.threat = ala.serial, {ala.serial: 1e9}
+    w._warm(zoa, True)
+    fin.target, fin.threat = w.player.serial, {w.player.serial: 1e9}
+    w._warm(fin, True)
+    path, tick = [], clock.on_advance
+
+    def watch(now):
+        tick(now)
+        if not path or path[-1] != w.player.pos[:2]:
+            path.append(w.player.pos[:2])
+    clock.on_advance = watch
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            clock.advance(2.5)
+            path.clear()
+            path.append(w.player.pos[:2])
+            walked = (loop.team.retreat if retreat else loop.team.stand_off)(loop.state())
+    finally:
+        clock.on_advance = tick
+        store.close()
+        simclock.uninstall(patched)
+        simworld.LOST_S = lost
+    return walked, path, fin.pos[:2], buf.getvalue()
+
+
+def test_standoff_melee_on_us():
+    print("== the live 16:25:15 layout (Tidal Tomb level 3): a greater frenzyfin on Logan from 2, the zoa's reach round "
+          "AlaFlambe beside him; the stand-off went 6 steps past it ('stand-off to (7151, 2136)'), it followed, dead; now "
+          "the walk keeps out of its reach after the first step and ends farther from it, and below --retreat-at the "
+          "retreat backs off from it (its reach 2, not only beside us) ==")
+    walked, path, fin, log = _fin_1625(1.0)
+    check("at full hits: a stand-off walk, every tile after the start out of its reach (2), the last farther than the start "
+          "(before: (7156, 2141) 2 off it on the way)",
+          walked and len(path) > 1 and all(sim_cheb(t, fin) > 2 for t in path[1:])
+          and sim_cheb(path[-1], fin) > sim_cheb(path[0], fin),
+          f"{path} {[ln for ln in log.splitlines() if 'stand-off' in ln]}")
+    walked, path, fin, log = _fin_1625(0.35, retreat=True)
+    check(f"at 35 %: 'retreating 7 tiles from a greater frenzyfin', {tamer.RETREAT_R}+ off it (before: no retreat, it "
+          f"swings from 2)", walked and "retreating" in log and sim_cheb(path[-1], fin) >= tamer.RETREAT_R,
+          f"{walked} {path} {[ln for ln in log.splitlines() if 'retreat' in ln]}")
+
+
 def test_scorch_windup_step():
     print("== a scorch's wind-up onto the pets' tile 2 from Logan, no other zone: the stand-off steps him 4+ off it at "
           "once (inside its repeat gap), its tile out of the routes; it lands on the pets only ==")
@@ -7865,13 +8104,13 @@ def test_zoa_on_pets_vet():
     z = next(m for m in w.mobs.values() if m.kind == "monster")
     z.hits = z.hits_max = 10 ** 6
     z.spec = {**z.spec, "step_s": 999.0}
-    loop, clock, store, patched = hurt_loop(w, 100)
     ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    ala.hits = int(ala.hits_max * 0.5)          # in the runner's first view (not left to the zoa's first shot landing)
+    loop, clock, store, patched = hurt_loop(w, 100)
     for p in w.pets():
         p.x, p.y = 6910, 2022
         p.mode, p.kill, p.target, p.next_step = "kill", z.serial, z.serial, 1e9
         w._warm(p, True)
-    ala.hits = int(ala.hits_max * 0.5)
     z.target, z.threat = ala.serial, {ala.serial: 1e9}
     w._warm(z, True)
     out = io.StringIO()
@@ -7967,13 +8206,13 @@ def test_to_pet_detour():
     z = next(m for m in w.mobs.values() if m.kind == "monster")
     z.hits = z.hits_max = 10 ** 6
     z.spec = {**z.spec, "step_s": 999.0}
-    loop, clock, store, patched = hurt_loop(w, 100)
     ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    ala.hits = int(ala.hits_max * 0.5)          # in the runner's first view (not left to the zoa's first shot landing)
+    loop, clock, store, patched = hurt_loop(w, 100)
     for p in w.pets():
         p.x, p.y = 6910, 2022
         p.mode, p.kill, p.target, p.next_step = "kill", z.serial, z.serial, 1e9
         w._warm(p, True)
-    ala.hits = int(ala.hits_max * 0.5)
     z.target, z.threat = ala.serial, {ala.serial: 1e9}
     w._warm(z, True)
     orig = agent_link.Mover.plan
@@ -8082,7 +8321,10 @@ def test_shooter_hits():
                 o.hits = o.hits_max = 10 ** 6
             casts = []
             orig_cast = w._cast
-            w._cast = lambda mob, tgt, ranged: (casts.append(round(w.t, 2)), orig_cast(mob, tgt, ranged))
+            # the shooter's own: since 2026-12-12 AlaFlambe on its target casts back from where she stands, 9 off
+            # (live: from where she stood within 12 on 'All Kill', docs/SIM.md "Pets: where they fight from")
+            w._cast = lambda mob, tgt, ranged, m=m: (casts.append(round(w.t, 2)) if mob is m else None,
+                                                    orig_cast(mob, tgt, ranged))
             w.run_until(w.t + 120.0)
             out[d] = (casts, hits)
         casts, hits = out[1]
@@ -8293,6 +8535,196 @@ def test_frenzyfin_on_pet():
           sent is not None and sent <= tamer.KILL_AFTER_S + 2.0 and "dropping a frenzyfin" not in out
           and "hits a pet the pets leave alone" in out,
           f"sent after {sent} s | {out.splitlines()[-3:]}")
+
+
+FIN_L3, ZOA_L3 = (7147, 2131, -50), (7153, 2144, -50)    # level 3's live 16:24:33 frenzyfin and combustive zoa
+
+
+def test_patrol_spot_ranged_pet():
+    print("== level 3, the live 16:24:35 layout: an idle giant combustive zoa 14 off, an idle greater frenzyfin 13 off "
+          "the zoa: no 'All Patrol' at the zoa while a tile within PATROL_FIGHT_R of it is in the frenzyfin's range and "
+          "sight (a pet fights from range, from any side), the reason logged; with PATROL_FIGHT_R 0 the spot as live ==")
+    # docs/NOTES.md "Tidal Tomb level 3: first live run": 'All Patrol' to (7156, 2144), 3 from the zoa; AlaFlambe fought
+    # it from (7156, 2140), 9 off the frenzyfin (range 10), which woke on her and killed both pets, then Logan
+    import aggro
+
+    def run(r):
+        was, tamer.PATROL_FIGHT_R = tamer.PATROL_FIGHT_R, r
+        w = tidal_world((7164, 2146), [{"key": "giant combustive zoa", "at": list(ZOA_L3)},
+                                       {"key": "greater frenzyfin", "at": list(FIN_L3)}], z=-50, team="phoenix_incubus")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--patrol-pull",))
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                st = loop.state()
+                v = aggro.View(loop, st)
+                zoa = next(m for m in v.mobs if m["kind"] == "giant combustive zoa")
+                fin = next(m for m in v.mobs if m["kind"] == "greater frenzyfin")
+                spot = loop.team.patrol_spot(v, zoa)
+                sent = loop.team.patrol_pull(st, zoa["serial"], any_kind=True)
+                # live AlaFlambe's tile, 4 off the zoa: in the frenzyfin's range (10) and sight
+                seen = v.sees(fin, (7156, 2140, -50), fin["r"])
+        finally:
+            tamer.PATROL_FIGHT_R = was
+            store.close()
+            simclock.uninstall(patched)
+        return spot and spot[:2], seen, sent, out.getvalue()
+    spot, seen, sent, out = run(tamer.PATROL_FIGHT_R)
+    check("live AlaFlambe's tile (7156, 2140) in the frenzyfin's range and sight; no spot, no 'All Patrol', 'the pets "
+          "would fight it within 5 of it in the range and sight of the idle greater frenzyfin' logged",
+          seen and spot is None and not sent and "in the range and sight of the idle greater frenzyfin" in out,
+          f"seen {seen} spot {spot} sent {sent} | {out.splitlines()[-2:]}")
+    spot0, _, sent0, _ = run(0)
+    check("...with PATROL_FIGHT_R 0 (before) a spot beside the zoa and 'All Patrol'", spot0 is not None and sent0,
+          f"spot {spot0} sent {sent0}")
+
+
+def test_vet_walk_off_melee():
+    print("== level 3, the live 16:25:12 layout: an awake greater frenzyfin (reach 2) on AlaFlambe from 2, her at 40 %, "
+          "Logan 7 off her: the walk to vet her stops 4+ off the frenzyfin (MELEE_KEEP), 3 with it off ==")
+    # docs/NOTES.md "Tidal Tomb level 3: first live run": "to a hurt pet: (7157, 2142), 5 from LayMore ..., 0 into an
+    # area hit's reach", 3 off the frenzyfin fighting her from 2; she died and it killed Logan from there in 2.7 s
+    def run(keep):
+        was, tamer.MELEE_KEEP = tamer.MELEE_KEEP, keep
+        w = tidal_world((7159, 2140), [{"key": "greater frenzyfin", "at": [7154, 2144, -50]}], z=-50,
+                        team="phoenix_incubus")
+        fin = next(m for m in w.mobs.values() if m.kind == "monster")
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                w._place(ala, (7152, 2144, -50), d=0)    # rostered beside Logan (team.setup), then on the frenzyfin
+                for o in (fin, *w.pets()):
+                    o.hits = o.hits_max = 10 ** 6
+                w.hurt(ala, ala.hits_max * 0.6, fin, "melee")
+                fin.target, fin.threat, fin.spec = ala.serial, {ala.serial: 1e6}, {**fin.spec, "step_s": 999.0,
+                                                                                     "melee": None, "specials": []}
+                w._warm(fin, True)
+                for p in w.pets():
+                    p.mode, p.next_step = "stay", 1e9
+                clock.advance(0.5)
+                walked = loop.team.to_pet(loop.state())
+        finally:
+            tamer.MELEE_KEEP = was
+            store.close()
+            simclock.uninstall(patched)
+        return walked, sim_cheb(w.player.pos, fin.pos), sim_cheb(w.player.pos, ala.pos), out.getvalue()
+    walked, d_fin, d_ala, out = run(True)
+    check("walked into the vet supplies' reach of her, 4+ off the frenzyfin ('4+ off it' logged)",
+          walked and d_fin >= 4 and d_ala <= 5 and "keeping 4+ off it" in out,
+          f"walked {walked} off the frenzyfin {d_fin} off her {d_ala} | {out.splitlines()[-3:]}")
+    walked0, d_fin0, d_ala0, _ = run(False)
+    check("...with MELEE_KEEP off (before) 3 off it", walked0 and d_fin0 <= 3 and d_ala0 <= 5,
+          f"walked {walked0} off the frenzyfin {d_fin0} off her {d_ala0}")
+
+
+def test_war_flicker_awake():
+    print("== level 3, the live 16:25:13 instant: the greater frenzyfin's war flag drops 0.6 s as the pet it fought dies, "
+          "Logan 3 off: still awake (aggro.WAR_HOLD_S), no 'duck: the idle greater frenzyfin'; idle once the hold is "
+          "over; with WAR_HOLD_S 0 the live duck ==")
+    # docs/NOTES.md "Tidal Tomb level 3: first live run": its flag off 16:25:13.146-13.768 at LayMore's death, "duck: the
+    # idle greater frenzyfin 0x000520B4 at (7154, 2144) has us in its range and sight, 3 off, no pet nearer"
+    import aggro
+
+    def run(hold):
+        was, aggro.WAR_HOLD_S = aggro.WAR_HOLD_S, hold
+        w = tidal_world((7157, 2142), [{"key": "greater frenzyfin", "at": [7154, 2144, -50]}], z=-50,
+                        team="phoenix_incubus")
+        fin = next(m for m in w.mobs.values() if m.kind == "monster")
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=[(7156, 2142) if p is ala else (7160, 2140)
+                                                                for p in w.pets()])
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                w._place(ala, (7152, 2144, -50), d=0)    # rostered beside Logan (team.setup), then on the frenzyfin
+                fin.hits = fin.hits_max = 10 ** 6
+                fin.spec = {**fin.spec, "step_s": 999.0, "melee": None, "specials": []}
+                fin.target, fin.threat = ala.serial, {ala.serial: 1e6}
+                w._warm(fin, True)
+                clock.advance(0.2)
+                aggro.View(loop, loop.state())          # seen in war mode
+                w.die(ala, fin)
+                fin.target, fin.threat = None, {}
+                w._warm(fin, False)                     # the flag's drop
+                clock.advance(0.6)
+                st = loop.state()
+                war = next(m["war"] for m in aggro.View(loop, st).mobs if m["serial"] == fin.serial)
+                loop.team.duck_t = -1e9
+                loop.team.duck(st)
+                loop.team.war_seen[fin.serial] = tamer.time.monotonic() - aggro.WAR_HOLD_S - 0.1
+                later = next(m["war"] for m in aggro.View(loop, loop.state()).mobs if m["serial"] == fin.serial)
+        finally:
+            aggro.WAR_HOLD_S = was
+            store.close()
+            simclock.uninstall(patched)
+        return war, later, "the idle greater frenzyfin" in out.getvalue(), out.getvalue()
+    war, later, idle, out = run(aggro.WAR_HOLD_S)
+    check("0.6 s into the drop it counts as awake, no duck from 'the idle greater frenzyfin'; idle after the hold",
+          war and not idle and not later, f"awake {war} idle duck {idle} after the hold awake {later} | "
+                                          f"{out.splitlines()[-2:]}")
+    war0, _, idle0, _ = run(0.0)
+    check("...with WAR_HOLD_S 0 (before) idle, and the duck from it", not war0 and idle0, f"awake {war0} duck {idle0}")
+
+
+def test_loot_off_melee():
+    print("== level 2: a voidfin's corpse by an awake giant pincer crab (reach 2) fighting AlaFlambe: no loot tile within "
+          "its keep (MELEE_KEEP, 4); a wait while every tile in reach is in it; with it off, looted from 3 off it ==")
+    # simulator 2026-12-12, test_tidal_leave_crab seed 8 (pet casts at their measured reach): "to the corpse: looting from
+    # (6906, 2051)" walked beside the crab fighting the pets, "stopped (hit on the way, 100 -> 65 hits)", pinched again
+    # 6 s later
+    import combat
+
+    def run(keep, corpse_at):
+        was, tamer.MELEE_KEEP = tamer.MELEE_KEEP, keep
+        w = tidal_world((6913, 2055), [{"key": "giant pincer crab", "at": [6906, 2049, -100]},
+                                       {"key": "voidfin", "at": [*corpse_at, -100]}], z=-100, team="phoenix_incubus")
+        crab = next(m for m in w.mobs.values() if m.key == "giant pincer crab")
+        fin = next(m for m in w.mobs.values() if m.key == "voidfin")
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        world_tick, near = clock.on_advance, [99]
+
+        def watch(now):
+            world_tick(now)
+            near[0] = min(near[0], sim_cheb(w.player.pos, crab.pos))
+        clock.on_advance = watch
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                w._place(ala, (6905, 2048, -100), d=0)
+                for o in (crab, *w.pets()):
+                    o.hits = o.hits_max = 10 ** 6
+                crab.spec = {**crab.spec, "melee": None, "specials": [], "step_s": 999.0}
+                crab.target, crab.threat = ala.serial, {ala.serial: 1e9}
+                w._warm(crab, True)
+                for p in w.pets():
+                    p.mode, p.target, p.next_step = "stay", None, 1e9
+                w.die(fin, None)
+                corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == fin.serial)
+                w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 500, "container": corpse,
+                                             "kind": "gold"}
+                clock.advance(1.0)
+                c = {"mob": fin.serial, "name": "a voidfin", "x": corpse_at[0], "y": corpse_at[1],
+                     "t": tamer.time.monotonic(), "corpse": corpse}
+                loop.corpses.append(c)
+                loop.loot(c)
+        finally:
+            tamer.MELEE_KEEP = was
+            store.close()
+            simclock.uninstall(patched)
+        left = sum(1 for it in w.items.values() if it.get("container") == corpse)
+        return near[0], left, c in loop.corpses, out.getvalue()
+    d, left, queued, out = run(True, (6907, 2050))
+    check("a corpse 1 off the crab, every tile in reach within 3 of it: not looted yet, kept queued ('not looting a "
+          "voidfin yet'), never within 3", d >= 4 and queued and left > 0 and "not looting a voidfin yet" in out,
+          f"nearest {d} left {left} queued {queued} | {out.splitlines()[-2:]}")
+    d0, left0, _, _ = run(False, (6907, 2050))
+    check("...with MELEE_KEEP off (before) looted from 3 off it", d0 <= 3 and left0 == 0, f"nearest {d0} left {left0}")
+    d, left, queued, out = run(True, (6906, 2051))
+    check("a corpse 2 off it with a tile in reach 4+ off: looted from there, never within 3",
+          d >= 4 and left == 0 and not queued, f"nearest {d} left {left} queued {queued} | {out.splitlines()[-2:]}")
 
 
 BEDROCK = (6886, 1957, -126)    # Tidal Tomb level 2's north strip, a live bedrock spawn (20261024_102346 20:53:13)
@@ -9564,13 +9996,16 @@ def test_oxygen_leg_past_shooter():
         simclock.uninstall(patched)
     outcome = json.loads(ev[-1][0])["outcome"] if ev else None
     counts = loop.team.counts
+    # the step-in's hold ends on the soulcatcher's first hit on a pet or, its first shot lost (a Dreamlull hinder), on
+    # STEP_IN_WAIT_S: since 2026-12-12 the pets cast from where they stand (docs/SIM.md "Pets: where they fight from")
     check("the leg: no patrol click refused (since 2026-11-09 the stairs' stone 0x71F names no flat floor, so no spot; "
-          "before, graphic 0 refused), then (since 2026-10-29) a step-in that puts the soulcatcher on a pet, or "
+          "before, graphic 0 refused), then (since 2026-10-29) one step-in that never puts the soulcatcher on Logan, or "
           "BACK_OFF_REPEAT back-offs and on past it (tamer.STEP_IN False); up the stairs before the deprivation, "
           "refilled, no oxygen damage, Logan alive",
           err is None and site is not None and site["tile"] == (6943, 2004) and not counts.get("patrol_refused")
           and counts.get("back_offs", 0) <= tamer.BACK_OFF_REPEAT
-          and (counts.get("step_in_pet", 0) == 1 if tamer.STEP_IN else counts.get("faced", 0) == 1)
+          and (counts.get("step_ins", 0) == 1 and not counts.get("step_in_logan") if tamer.STEP_IN
+               else counts.get("faced", 0) == 1)
           and outcome == "refilled" and seen["up"] is not None and seen["up"] < loop.oxy.limit_s
           and not any(k == "oxygen" for _, _, k, _ in hurts) and pl.alive and not pl.ghost,
           f"err {err!r} site {site and site['tile']} outcome {outcome} back-offs {counts.get('back_offs')} faced "
@@ -9794,9 +10229,13 @@ def test_step_in():
           "Logan steps into an idle soulcatcher's sight and back, it takes a pet ==")
     w, who, counts, out = _step_in_layout((6945, 2035), reactive=False)
     pets = {p.serial: p.name for p in w.pets()}
+    # the hold ends on its first hit on a pet, or on STEP_IN_WAIT_S when that first shot is lost: since 2026-12-12 the
+    # pets cast at it from where they stand, 11-12 off (live: within 12, docs/SIM.md "Pets: where they fight from"),
+    # and Bussin's Dreamlull hinder can stop its first cast; its target is still a pet and Logan untouched
     check("12 tiles off, out of reach of 'All Patrol' (refused, live 18:13:25): up into its sight and back behind the "
           "pets; its first target a pet, Logan untouched (before, tamer.STEP_IN False: it stays idle)",
-          who in pets and counts.get("step_ins") == 1 and counts.get("step_in_pet") == 1 and w.player.hits == 100
+          who in pets and counts.get("step_ins") == 1 and not counts.get("step_in_logan")
+          and counts.get("step_in_pet", 0) + counts.get("step_in_timeouts", 0) == 1 and w.player.hits == 100
           and "step-in on the soulcatcher" in out,
           f"first target {pets.get(who, who)} counts {dict((k, v) for k, v in counts.items() if 'step' in k or 'back' in k)}"
           f" Logan {w.player.hits} at {w.player.pos} | "
@@ -10816,6 +11255,7 @@ def main():
               test_transfixed_walk, test_walk_failed_carries_on, test_career_junctures, test_armor,
               test_tamer_scan_rows, test_pet_aggro_setting, test_party_validation, test_pet_builds, test_anchors_pinned,
               test_pet_mitigation,
+              test_pet_cast_reach,
               test_kdmg_barding, test_parity_team, test_perk_conditions, test_dreamlull, test_opportunity_punishment,
               test_vet_codex,
               test_team_run,
@@ -10827,11 +11267,13 @@ def main():
               test_tidal_voidfin_dive,
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
+              test_standoff_cover_shuttle, test_standoff_melee_on_us, test_standoff_follow_hops,
               test_scorch_windup_step,
               test_potion_after_vet, test_patrol_refused_hold,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
               test_loot_tile_zoa_per_tile, test_to_pet_detour, test_rejoin_detour, test_shooter_hits,
               test_shooter_stand_off, test_loose_on_us, test_frenzyfin_reach, test_frenzyfin_on_pet,
+              test_patrol_spot_ranged_pet, test_vet_walk_off_melee, test_war_flicker_awake, test_loot_off_melee,
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,

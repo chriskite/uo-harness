@@ -35,6 +35,8 @@
         {"name": "Spellsurge", "type": "passive", "chance": 0.15, "bonus": 1.25, "window_s": 10},
         {"name": "Epic Barrage", "type": "cooldown", "cooldown_s": 15, "range": 12, "hits": 3, "mult": 0.6, "damage": "physical", "half_armor": true}
       ],
+      "patrol_take": 6,
+      "patrol_take_note": "on 'All Patrol' it takes a monster by the spot once this close to it, on its way (World._pet_think; docs/SIM.md 'Pets: where they fight from'): live AlaFlambe's first attack animation after the runner's 'All Patrol' came 6 tiles from the nearest monster at war (median, n=80, 0-12, 2026-10-24..12-12; n=35, median 6, on Combat Distance 'melee' 2026-12-12), 4 from the clicked spot. On 'All Kill' she cast from where she stood (within a tile of her distance at the command in 282 of 289 within 12)",
       "note": "Guide (AlaFlambe) Abilities page and wiki #4255/#4258/#4259/#4271; Spellburn 'an additional (DamageMax * 1.0) damage that ignores half of target's armor' (#4271: physical, knowledge #2794), Epic Barrage '3 hits that each inflict (DamageMax * 0.6) damage that ignores half of target's armor' (#4259), Spellsurge 'increase Damage of the next spellcast within 10 seconds by 125%' (#14482); Epic Barrage reaches 12 tiles (patch 2022-03-16); its cooldown [INFERENCE: Devour's measured 15 s]"
     },
     "nightmare": {
@@ -85,6 +87,8 @@
       "abilities": [
         {"name": "Dreamlull", "type": "passive", "chance": 0.15, "hex_per_slot": 25, "seconds": 15, "hinder_per_slot_s": 1}
       ],
+      "patrol_take": 6,
+      "patrol_take_note": "as the phoenix's (docs/SIM.md 'Pets: where they fight from'): live Bussin's first attack after 'All Patrol' 5.5 from the nearest monster at war (median, n=14, 1-11, 2026-12-12); on 'All Kill' it cast from where it stood (104 of 106 within 12)",
       "note": "the user 2026-10-28: Bussin is an incubus (body 141 live, beside Logan with AlaFlambe from the Phoenix/Incubus loadout of 18:25). Wiki 'Incubus' (oldid 26700): utility class, 1 slot, min taming 115, tamed 175 hits, spell 12-15, armor 25, MR 100, wrestling 70, underdog scalar 1.028; Dreamlull 'a 15% chance on spellcast to apply a hex effect of (Control Slots * 25) for 15 seconds. Will also hinder creatures for (Control Slots * 1) seconds'. Modelled (pets.spell_numbers, World._pet_effects): on a landed cast, its chance x Primal's (1 + passive); the hex lowers the target's magic resist by 25 a slot x (1 + Scour's amount) for every caster's spells (wiki StatusEffects 'Hex: Reduces Magic Resist on the target', oldid 30885; Arcane Staff 'a Hex effect reducing the creature's Magic Resist by 50'; Buff Bar #13536 'Stackable: No': a new one replaces it, the larger kept [INFERENCE]), the hinder (StatusEffects 'Roots the target in place and stuns them') stops its steps, swings and casts for 1 s a slot, both x pets.debuff_scale (#5947). Live 2026-10-28 (docs/NOTES.md 'Dreamlull live'): no packet marks a proc"
     }
   },
@@ -128,8 +132,8 @@
   "follow": 1,
   "leash": 14,
   "move_note": "every pet's one-tile moves out of war mode 0.209-0.214 s apart live (tidal_tomb_observed pets.*.step_interval_s_not_fighting); follow 1 and leash 14 as the gravebug and phoenix always had",
-  "spell_range": 10,
-  "spell_range_note": "the phoenix's range 10 [INFERENCE], for every caster",
+  "spell_range": 12,
+  "spell_range_note": "a caster's reach (World._pet_attack), whatever its Combat Distance: on 'All Kill' at a monster 13-17 tiles off, live Bussin first cast 12 off in 22 of 22, AlaFlambe 11-12 off in 21 of 25; from 12 or less where they stood (2026-10-24..12-12, docs/SIM.md 'Pets: where they fight from'); for every caster (10 [INFERENCE] before)",
   "anchors": {
     "chain": {"follower_damage": 0.16, "effective_barding": 18.0},
     "chain_note": "the chain's totals while every anchor and reference pet was measured (2026-10-13 17:50 .. 2026-10-25 11:38: the gump in `chain.note`): k_dmg builds its anchor pet and ref_values its reference pets with these, so the factors fitted then stay fixed whatever chain a run plays",

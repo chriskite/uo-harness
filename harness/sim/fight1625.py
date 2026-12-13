@@ -114,7 +114,7 @@ def one(seed):
         return r
     w.hurt = hurt
     t0 = w.t
-    low, wake, dead_t, fin_pet = [pl.hits], [None], [None], [99]
+    low, wake, dead_t, fin_pet, fin_logan = [pl.hits], [None], [None], [99], [99]
     fin = mobs.get(FIN)
     world_tick = clock.on_advance
     ala = next((p for p in w.pets() if p.name == "AlaFlambe"), None)
@@ -133,6 +133,8 @@ def one(seed):
         if wake[0] is None and fin.target is not None:
             on = w.mobs.get(fin.target)
             wake[0] = (round(w.t - t0, 1), names.get(fin.target, "?"), cheb(fin.pos, on.pos) if on else None)
+        if fin.alive and fin.target is not None and pl.alive and not pl.ghost:
+            fin_logan[0] = min(fin_logan[0], cheb(fin.pos, pl.pos))
         if dead_t[0] is None and (not pl.alive or pl.ghost):
             dead_t[0] = round(w.t - t0, 1)
     clock.on_advance = watch
@@ -163,7 +165,8 @@ def one(seed):
     zoa = mobs.get(ZOA)
     return {"seed": seed, "dead": w.metrics["deaths"], "dead_at": dead_t[0], "low": round(low[0]),
             "taken": sum(h[3] for h in hits), "by": by, "pet_deaths": len(w.metrics["pet_deaths"]),
-            "fin_wake": wake[0], "fin_pet_min": fin_pet[0], "zoa_killed": zoa is not None and not zoa.alive,
+            "fin_wake": wake[0], "fin_pet_min": fin_pet[0], "fin_logan_min": fin_logan[0],
+            "zoa_killed": zoa is not None and not zoa.alive,
             "fin_on_logan_d": sorted(h[4] for h in hits if h[1] == FIN and h[2] == "melee"),
             "patrols": sum("said \"All Patrol\"" in ln for ln in logl),
             "dips": sum(" dip: " in ln for ln in logl), "ducks": sum(" duck: " in ln for ln in logl),
@@ -191,4 +194,6 @@ if __name__ == "__main__":
               f"{sum(v for r in rows for k, v in r['by'].items() if k.startswith(FIN))}, the zoa "
               f"{sum(v for r in rows for k, v in r['by'].items() if k.startswith(ZOA))}), the frenzyfin awake in "
               f"{len(woke)} (on a pet {sum(wk[1] != 'Logan' for wk in woke)}), the zoa killed "
-              f"{sum(r['zoa_killed'] for r in rows)}, 'All Patrol' in {sum(r['patrols'] > 0 for r in rows)}")
+              f"{sum(r['zoa_killed'] for r in rows)}, 'All Patrol' in {sum(r['patrols'] > 0 for r in rows)}, Logan's "
+              f"nearest to the awake frenzyfin median {sorted(r['fin_logan_min'] for r in rows)[n // 2]}, min "
+              f"{min(r['fin_logan_min'] for r in rows)}, runs within 3 {sum(r['fin_logan_min'] <= 3 for r in rows)}")

@@ -10932,6 +10932,13 @@ the scan was a throwaway script over `replay.timed_packets`):
   3 s to one player, ranged and spells at most 7 a slot over 3 s and only within 8 tiles.
 - The runner's answer: docs/HUNT_LOOP.md "Blocked" (the pets on him while blocked, the heat of battle waited out away
   from him before the gate); the replay `sim/fight1649.py` (docs/SIM.md "Tidal Tomb: TAZZY's field").
+- **Fixed (2026-12-12): the blocked flight stood in the shooters' area hits** (`loop_hunt.FLIGHT_AREA`): with the pets
+  casting from their reach, the simulator's seed 2 had Logan "nowhere better in reach" 1 off both pets on the awake
+  drowned mariner and soulcatcher from 20.2 s, -36, -32, -29, dead at 25.7 s. cover_tile now ranks by the area hits'
+  depth after his sight, and a stand in their reach steps out within 4 (`flight_area_step`). No potion came between
+  20.4 and 25.7 s because the last one was at 16 s (`healing.POTION_COOLDOWN_S` 10 s); the guard drinks before it vets
+  (`drink_on_the_run`), and the 21 s channel ("AlaFlambe at 93%") heals Logan too, so no rule change there.
+  sim/fight1649.py 1-24: deaths 2 -> 1 (seed 2 lives, seed 17 as before).
 
 ## Tidal Tomb level 2: a stop on the walk in taken only on level 2 (live 2026-12-06 19:47-19:55, hunt-20261206-165604-605f)
 
@@ -11272,9 +11279,47 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   out of the idle monsters' eyes; to (6851, 2004), 2 into an area hit's reach (here 6)"; 'All Kill' at the zoa :22 ("no
   target cursor"); dead at :24, 91 hits in ~8 s. Ghost run home fine (Totem, LayMore resurrected, home 13:42:51); the
   corpse kept the harp 0x663E21DF, the kit and ~12k gp.
-- **Open (not fixed; the user ended the shift to play by hand):** the stand-off's tile choice allows a tile in the
-  astral zoa's shot (it counts the shooter but still picks it), and cover then leaves it; the two rules undo each other
-  the way the back-off and the oxygen leg did on 2026-10-29. Neither checks the other's tile before stepping.
+- **Cause:** the stand-off keeps out of the zoas' volley reach round the pets (`area_zone(far=True)`, 7), the cover only
+  out of the hits' own reach (`area_zone()`): the cover's tile (6849, 2014) was 4 off LayMore, in the stand-off's zone,
+  and the stand-off's tile (6848, 2011), 7+ off both pets, in the astral zoa's shot. It counted the shooter
+  (`stand_score`) but still picked it; neither checked the other's tile before stepping. The capture (20261212_124143):
+  -34 at 13:42:05 and -34 at 13:42:12, both on (6848, 2011).
+- **Fixed** (`tamer.STANDOFF_UNSHOT`, `Team.cover_shot`, `STANDOFF_COVER_REPEAT` 3, `shuttle_note`/`shuttle_hold`): the
+  stand-off's tiles (`standoff_tile`, `shallow_tile`) leave out every tile the cover would walk us back out of (an awake
+  shy monster the cover goes by shoots there, its pets-side exemption judged from that tile) while a clear tile out of
+  it is in reach; none, here out of it: "stand-off: every clear tile is in the awake astral zoa's shot, here out of it;
+  staying". And a cover walk off the stand-off's last tile, within 10 s of it with no kill between, is a round; after 3
+  the stand-off holds until a kill or those shooters are gone: "stand-off: the cover took us back out of the awake
+  astral zoa's shot 3 times with no kill; holding here out of it". The 13:42 layout in the simulator (both zoas held
+  awake on LayMore, the pets held): before, (6848, 2011) and back 6 rounds of 6 as live; now no walk; with the tile
+  rule switched off, 3 rounds then the hold. test_sim `test_standoff_cover_shuttle`. Live again 17:15:03-13
+  (hunt-20261212-164558-d271, inside an oxygen leg: `COVER_LEG_REPEAT` ended it there).
+
+## Tidal Tomb level 2: stand-off hops with the pets on follow (live 2026-12-12 18:34:51-18:35:17, hunt-20261212-164558-d271)
+
+- **What:** the crawl on level 2, not a leg, the runner from before the stand-off fixes above. 18:34:42 "Bussin ...
+  stands where it stood at our walk back 4 s ago ...: 'All Follow Me' instead of another walk back"; 18:34:46 "after
+  'All Follow Me': the pets with us; 'All Guard Me' due", never said until 18:35:21. An awake astral zoa 0x0007EC5D at
+  (6839-6841, 1997-2005) keeping 7+ off the pets. From 18:34:51 14 stand-off walks in 26 s ((6845, 1996) -> (6839,
+  1995) -> (6841, 2001) -> (6839, 2007) -> (6841, 2012) -> (6841, 2006) -> (6839, 2000) -> (6840, 1994) -> (6842, 1989)
+  -> (6840, 1984) -> (6846, 1978)), most "seen by 0 idle before a pet and 1 shooter(s) in war mode". 100 -> 67 at :54,
+  -21 at :02, -34 at :08 at (6839, 2000), 2 off the zoa, -23 at :11, -13 at :16; the leave at 12 (18:35:17), a potion
+  to 62, called off at 93.
+- **Cause** (capture 20261212_135714 replayed 18:34:46-18:35:19): both pets 1 tile behind Logan the whole time, out of
+  war mode: on follow they came along with every walk, and the zone round them with them. Each walk outlasted the
+  stand-off's 2 s repeat gap, so the stand-off took every tick and care's 'All Guard Me' never came. The routes passed
+  1 off the zoa (18:34:57-58, Logan's own swing at it).
+- **Fixed** (`tamer.STANDOFF_FOLLOW_GUARD`, `STANDOFF_HOPS` 4, `STANDOFF_HOP_S` 10 s, `Team.hop_hold`,
+  `hitter_tiles`): with the pets on 'All Follow Me', one beside us in the zone and 'All Guard Me' due, the stand-off
+  says it first ("stand-off: the pets on 'All Follow Me' bring the area hit's reach round them along; 'All Guard Me'
+  first"); still on follow (closing up), 4 such walks in a row hold the stand-off ("... walks in a row and the area
+  hit's reach round the pets beside us still on us; holding here") until they are off us, a kill or 10 s; the
+  stand-off's routes don't pass beside an area hitter. The layout in the simulator (test_sim
+  `test_standoff_follow_hops`, the zoa held on AlaFlambe, the stand-off every tick for 26 s): before 5 walks, 1 off the
+  zoa, the first three tiles live's ((6839, 1995), (6839, 2007), (6841, 2013)); now 'All Guard Me', one walk, 4 off
+  it; kept on follow with the hold at 2, 2 walks then the hold (before 5 in 10 s). Counted for any pet beside us, not
+  only on follow, the hold fired in most sim/fight1625.py seeds and cost +250 damage on Logan (seed 4: held by the
+  scorch with the pets just resurrected beside him).
 
 ## Tidal Tomb level 2: an oxygen leg's stop and the cover took turns by an awake soulcatcher (live 2026-12-12 15:06:58-15:07:54, hunt-20261212-145744-25cc)
 
@@ -11388,16 +11433,52 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   frenzyfin swings from 2 every 1.7 s (it had reach 1 and the default 3.0 s); 7 spawns in level 3's middle, which had
   none (this frenzyfin's and this zoa's among them); the giant combustive zoa's first scorch up to 11.9 s after its war
   flag; level 3's live row. sim/fight1625.py replays 16:24:34.
-- **Open (runner, not fixed):**
-  1. **'All Patrol' beside an idle shooter's neighbour:** the spot's check (3 from the zoa, clear of other monsters'
-     sight of the fight) took the spot only; AlaFlambe fights from range, and stood 4 off the spot, 9 off the idle
-     frenzyfin, inside its 10. It woke on her 4.4 s after the patrol.
-  2. **An awake frenzyfin on a pet is no danger to the runner:** from 16:24:43 to 16:25:13 it fought the pets 2 off
-     them and was never weighed. The vet walks and dips stood Logan 7, 5, 5 and finally 3 off it ("to a hurt pet:
-     (7157, 2142), 5 from LayMore ..., 0 into an area hit's reach" 16:25:12, with LayMore 2 off it): a monster that
-     swings from 2 and spins on all within 2 kills the nearest when its pet dies. The duck then read its 0.62 s war-flag
-     gap as idle, and the stand-off/shallower walks led it 4 tiles with Logan at 100 -> 0 in 2.7 s: no leave rule could
-     act.
+- **Fixed (simulator): where the pets cast from** (`spell_range` 12, the phoenix's and incubus' `patrol_take` 6 in
+  data/sim/tamer/logan_wolf.json; `World._pet_think`): the simulator's AlaFlambe on Combat Distance "melee" cast from
+  beside her target (range 1, an inference). The captures say a caster casts from where it stands within 12 on 'All
+  Kill' (AlaFlambe 282 of 289, Bussin 104 of 106; from farther it closes to 11-12) on either setting, takes a monster
+  by the 'All Patrol' spot 6 off it on the way (AlaFlambe's median, n=80) and doesn't step off a monster beside it
+  (still on her tile 3 s later in 2,010 of 2,080). The replay's AlaFlambe now casts from 6 east of the zoa, 13 off the
+  frenzyfin, and still doesn't wake it: live she stopped north of the zoa, 9 off it, for no reason the captures show
+  (docs/SIM.md "Pets: where they fight from").
+- **Fixed: 'All Patrol' beside an idle monster's neighbour** (`tamer.PATROL_FIGHT_R`, `Team.fight_eyes`): a pet fights
+  its target from range and from any side, so no patrol goes out at a target while an idle monster but it has a tile
+  within 5 of the target in its aggro range and sight and is dangerous by itself (an area hitter, a shy shooter, a melee
+  monster swinging from 2+), or such monsters together are worth more than `--pull-budget`; "no 'All Patrol' at the ...
+  N tiles off: the pets would fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area
+  hitter)". Capture 20261212_135714: AlaFlambe's casts
+  (0x6E action 4, 3,130) came within 5 of the nearest awake monster 53 % of the time, 2 or more off it 92 %; LayMore's
+  swings within 2 of it 92 % (1,172). Live (7156, 2140), her tile, is in the frenzyfin's range and sight in the
+  simulator's map too (test_sim `test_patrol_spot_ranged_pet`).
+- **Fixed: an awake melee monster is a zone for Logan's walks** (`tamer.MELEE_KEEP`, `MELEE_MARGIN` 2,
+  `Team.melee_zone`): the vet tile, the dip's tile, the duck, the reposition and the step off the tank keep its melee
+  reach + 2 off every awake monster that is no caster or ranged monster and not on us (4 off a greater frenzyfin), and
+  the walks to the pets route round it; no tile in the supplies' reach of the pet out of it: no walk ("... staying out of
+  it"). The 16:25:12 layout's walk now ends 4 off it, 3 before (test_sim `test_vet_walk_off_melee`). The loot tile and
+  the loot walk's route keep it too, else the loot waits ("not looting X yet: the corpse at (x, y) lies ... the awake
+  ..."): in the simulator `test_tidal_leave_crab` seed 8 had walked to a corpse by a giant pincer crab fighting the
+  pets, hit on the way (-35) and pinched again 6 s later (test_sim `test_loot_off_melee`).
+- **Fixed: the war flag's drop read as idle** (`aggro.WAR_HOLD_S` 2.0 s, `aggro.View`): a monster seen in war mode in
+  the last 2 s counts as awake for the duck, every wake and sight rule and the melee keep. Capture 20261212_135714, the
+  monsters' war flag off -> on within 20 s with a pet within 3 at the drop (989): median 0.47 s, 75 % within 1.31 s,
+  201 over 2 s (test_sim `test_war_flicker_awake`). The replays and batches: docs/SIM.md "Tidal Tomb level 3: the
+  frenzyfin fixes".
+- **Fixed: the stand-off from a melee monster on us** (`tamer.STANDOFF_AWAY`, `Team.standoff_keep`, `melee_on_us`,
+  `around_fights`): once the frenzyfin turned on Logan (16:25:13.86) "stand-off to (7151, 2136): 6 step(s)" walked 2 off
+  it and on toward the zoa, then "shallower in an area hit's reach" to (7157, 2138); it followed, 100 -> 0 in 2.7 s.
+  Now the stand-off's tiles (`standoff_tile`, `shallow_tile`) keep out of `melee_zone`, and with a monster on us within
+  its reach take only a tile farther from it than here, one with a live pet between it and the tile first ("..., 7 off
+  the monster on us, a pet between" / "no pet between"); the route never comes nearer it than its reach + 1 or than
+  here (`tiles_within` `through`, the Mover's danger zones); the dip's shallower tile (`vet_tile`) inside that is passed
+  over for the stand-off's own; none: "stand-off: every clear tile within 6 steps is in an awake melee monster's reach,
+  toward or past it; staying" (a wave or scorch due on us still steps off, those tiles last). The retreat below
+  `--retreat-at` now backs off from an attacker within its reach, not only beside us (`Team.retreat_from`; live the
+  frenzyfin's 2 kept it out). The 16:25:15 layout: the walk's first step 3 off it, none within 2 after, 7 off at the
+  end (before 2 off on its first step); at 35 % the retreat goes 7 off (before: none). test_sim
+  `test_standoff_melee_on_us`; docs/SIM.md "Tidal Tomb: the stand-off and the cover agree, and the stand-off from a
+  monster on us". Tried and dropped: the stand-off giving the tick to the retreat below `--retreat-at` (the heal and the
+  area peace took the ticks and nothing walked, test_sim `test_tidal_leave_coming`). Still: a frenzyfin follows at its
+  own pace, so a walk away gains a swing or two at most; the pets back on it are what ends it.
 
 ## Network observations
 

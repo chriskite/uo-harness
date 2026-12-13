@@ -3027,7 +3027,7 @@ Taming Bestiary loadout in `run.py` and on the viz Sim page; the Healer's Codex 
   `class_threat_x` is gone. A team preset pins a setting it played with (`teams.*.settings`: phoenix_gravebug's
   AlaFlambe off and ranged, as 10-12 to 10-25), so the calibration batches keep their team. The Nightmares had aggro
   on in every view, so the nightmare presets now draw as tanks where they drew 0.1. A caster on melee Combat Distance
-  casts from range 1 [INFERENCE]. Rejected: an `aggro` flag hand-written per pet (the store has every toggle).
+  casts from range 1 [INFERENCE] (gone 2026-12-12: "Where the simulator's pets cast from"). Rejected: an `aggro` flag hand-written per pet (the store has every toggle).
 - **Recalibration is against live play, per team** (docs/SIM.md "Recalibrating"), done 2026-10-25 evening:
   - `k_dmg` keeps the gravebug's live median as its anchor but takes the barding out of it: all 198 hits were under the
     Song of Provocation, 91 on a discorded target, and the World applies both again (1.559 -> 1.2425).
@@ -4557,6 +4557,60 @@ On Tidal Tomb level 2 the run fought 127 s to the stairs for air with the pack 3
 - *Rejected*: a fixed gold or weight line for skipping the leg (it ignores the leg's length and the trip's); comparing
   only the gate's and the refill's distances (a far gate still wins when the pack is nearly full, a near one loses
   early in a visit).
+
+## Ranged pets, awake melee monsters and the war flag's drops (live 2026-12-12 16:25:16)
+
+On Tidal Tomb level 3 'All Patrol' at a giant combustive zoa woke a greater frenzyfin 9 off AlaFlambe's tile, the vet
+walks stood Logan 3-7 off it while it fought the pets, and its 0.62 s war-flag drop at LayMore's death read as idle
+(docs/NOTES.md "Tidal Tomb level 3: first live run").
+- *Decided*: no patrol at a target while an idle monster but it sees a tile within 5 of it (`tamer.PATROL_FIGHT_R`, any
+  side: AlaFlambe ended up north of the zoa though sent east of it) and is dangerous by itself (an area hitter, a shy
+  shooter, a melee monster swinging from 2+) or those together pass `--pull-budget`; the vet tile, the dip, the duck, the reposition and
+  the step off the tank keep an awake melee monster not on us at its reach + 2 (`tamer.MELEE_KEEP`), no walk when no
+  tile in the supplies' reach is out of it; a monster seen in war mode in the last 2 s is awake in `aggro.View`
+  (`aggro.WAR_HOLD_S`: three quarters of the captured drops by a pet end within 1.31 s, and Tidal Tomb's shortest wake is
+  1.9 s). Simulator: docs/SIM.md "Tidal Tomb level 3: the frenzyfin fixes".
+- *Rejected*: any idle monster the pets' fight would wake as a bar to the patrol (one tormented soul kept it off a
+  blightmare, and the front at the soul then walked Logan into the blightmare's sight: test_sim
+  `test_blightmare_first_sight`); pet tiles only within 5 of both the target and the spot (the simulator chose a spot
+  south of the zoa and missed live AlaFlambe's north tile); only the monsters on a pet in the melee keep (the frenzyfin is most dangerous the
+  moment its pet dies, when it is on nobody); a hold of 3 s or more (the drop tail past 2 s is monsters woken again,
+  and a longer hold keeps a really idle one out of the duck).
+
+## Where the simulator's pets cast from (2026-12-12)
+
+The simulator's pets died about 40 times less often an hour on Tidal Tomb level 3 than live (docs/SIM.md "Tidal Tomb
+level 3: the first live run"), and its AlaFlambe cast from beside her target where live she stood off.
+- *Decided*: from the captures (docs/SIM.md "Pets: where they fight from"): a caster casts from where it stands within
+  12 whatever its Combat Distance (`spell_range` 12; the "melee casts from 1" inference of 2026-10-28 is gone), a
+  phoenix or incubus on 'All Patrol' takes the monster by the spot once 6 off it (`patrol_take`), melee pets as before.
+- *Rejected*: a hold distance a caster closes to before every first cast (on 'All Kill' it cast from where it stood,
+  even 9-12 off); a back-off from a monster beside it (none live); modelling AlaFlambe's 16:24:37 turn north of the
+  zoa (one case, no cause in the capture).
+
+## The stand-off agrees with the cover and walks away from a monster on us (live 2026-12-12 13:42:24 and 16:25:16)
+
+On Tidal Tomb level 2 the stand-off picked a tile in an awake astral zoa's shot and the cover walked back out of it,
+four round trips in 8 s, dead (docs/NOTES.md "Tidal Tomb level 2: dead in a cover/stand-off shuttle by an astral zoa");
+on level 3 it walked past a greater frenzyfin on Logan toward a zoa, dead (docs/NOTES.md "Tidal Tomb level 3: first
+live run").
+- *Decided*: the stand-off's tiles leave out those the cover would leave (the cover's own shooters and their pets-side
+  exemption judged per tile, `Team.cover_shot`) while one out of the shot is in reach, else it stays where it is out of
+  it; a count of cover walks off the stand-off's tile (3 within 10 s each, no kill) holds the stand-off until a kill
+  or the shooters are gone, as `COVER_LEG_REPEAT` does the leg. With a melee monster on us: only tiles farther from
+  it, a pet between first, the route never nearer it than its reach + 1, the dip's shallower tile in its reach passed
+  over; the retreat counts an attacker within its melee reach, not only beside us.
+- *Rejected*: the cover keeping out of the stand-off's wider zone instead (the volley's 7 round each pet: in the 13:42
+  layout no tile within 6 steps is out of both, so it would trade the shuttle for the shot); the stand-off giving the
+  tick to the retreat below `--retreat-at` (the heal and the area peace took the ticks and nothing walked, test_sim
+  `test_tidal_leave_coming`); no stand-off walk at all with a monster on us (it stays in the area hit's reach as well
+  as the monster's; [INFERENCE] the walk away costs no more swings, the monster following either way).
+- *Decided* (live 18:34:51-18:35:17, docs/NOTES.md "Tidal Tomb level 2: stand-off hops with the pets on follow"): with
+  the pets on 'All Follow Me' beside us in the zone, 'All Guard Me' first when it is due; still on follow, 4 such walks
+  in a row hold the stand-off; its routes don't pass beside an area hitter. *Rejected*: the hop count for any pet
+  beside us in the zone (it held Logan by a scorch with the pets just resurrected beside him: +250 damage in
+  sim/fight1625.py); never a tile nearer the area hitter than here (the zone there is round the pets, not the hitter,
+  and with them on guard the walks end out of it).
 
 ## Risks
 
