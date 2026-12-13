@@ -993,7 +993,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    each within 10 s, no kill, "stand-off: 4 walks in a row and the area hit's reach round the pets beside us still on
    us; holding here" until they are off us, a kill or 10 s (live 2026-12-12 18:34:51-18:35:17 14 hops in 26 s round
    an astral zoa, 1 off it twice, 100 -> 12; docs/NOTES.md "Tidal Tomb level 2: stand-off hops with the pets on
-   follow"). When the tank in the zone needs the
+   follow"). **The shallower tile** (no clear tile in reach, `Team.shallow_tile`): at most 2 steps for each tile of
+   depth gained (`tamer.STANDOFF_SHALLOW_STEPS`), by a route never deeper in the zone than here nor nearer an area
+   hitter than here (the walk's Mover routes round both); none: we stay. "stand-off: no clear tile within 6 steps; to
+   (x, y), D into an area hit's reach (here H)" (live 2026-12-12 19:46:06 6 steps for 1, by tiles beside the astral
+   zoa's target and 2 off the zoa, -42). When the tank in the zone needs the
    vet and the zone reaches farther than `--vet-range` (the daemon's 6 against 5), the stand-off steps in to the
    same vet tile ("to heal the tank: (x, y), N from <pet> ..."), never mid-channel; before, it stayed wherever it
    stood (beside the tank too). Healthy again, the tank's stand-off goes out of the zone (beyond the vet's reach
@@ -1059,6 +1063,22 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    - **The walk back to the pets has a route bound** (`Team.rejoin`, since 2026-10-31): a route longer than twice
      the distance + `REJOIN_DETOUR_STEPS` 10 isn't walked; "Bussin: no walk round to it; 'All Follow Me' instead"
      (they come to us; `rejoin_why` tells `gather_pets`). test_sim `test_rejoin_detour`.
+   - **Back to the pets out of the area hits** (`REJOIN_CLEAR`, built 2026-12-12, **off**: in the simulator it raised the
+     damage on Logan, level 2 XP 16 runs 419 -> 572 an hour; test_sim `test_pets_fighting_hold` turns it on to keep it
+     checked): with an area hit's reach round the
+     pets (`area_zone`: an awake zoa's round the pet it targets) or an awake melee monster's keep, the walk back goes to
+     the vet tile (`vet_tile`: within `--vet-range`, out of them, the least deep in the volley's far reach) by a route
+     round them: "back to Bussin at (x, y) (12 tiles); to (x, y), out of the area hits' reach". Live 2026-12-12
+     19:48:30-34 (hunt-20261212-192913-259c) the walk ended at (6850, 2029) with Bussin coming to 1 off it, in the astral
+     zoa's reach round him, 87 -> 27 (test_sim `test_pets_fighting_hold`; the end tile is still fixed at the walk's start,
+     a pet walking onto us after it isn't followed).
+   - **No approach while the pets fight** (`Team.fight`, `HuntLoop.pets_busy`, `PETS_BUSY_HOLD`, since 2026-12-12): a
+     target they haven't engaged isn't walked to ("toward a target"), nor passed over, while they fight another; we hold
+     with them (a skill at what they fight meanwhile). Live 2026-12-12 19:48:16 (hunt-20261212-192913-259c) after 'All
+     Patrol' at an astral zoa the pets fought a biolumen shellpod 5 off it; the zoa, unhurt, wasn't `engaged`, and
+     "toward a target: route 57 steps" took Logan 12 off them past an idle lighthouse shellpod and combustive zoa (test_sim
+     `test_pets_fighting_hold`). HEAD 829ad9c walked too (8 approaches, each stopped within 2 steps by `front_stop`);
+     since 88f6167 `front_stop` needs the pets within `--vet-range`, so the walk went 15 off.
 7. **Leaving for the pets**: a pet below `--pet-leave-at`, or out of view for 30 s, or dead (a bonded
    ghost) for `RES_TRY_S` (30 s) with vet supplies in the pack (at once without). With a pet dead or
    gone the run never goes back in (`pet_down` juncture).
@@ -1384,7 +1404,16 @@ awake monster 53 %). Such a monster: no patrol at that target, "no 'All Patrol' 
 fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area hitter | a shooter | it swings
 from R | N worth W, over --pull-budget B)" (`patrol_note`: once a reason, again after 30 s; test_sim
 `test_patrol_spot_ranged_pet`). A lone weak monster the fight would wake too is no bar (simulator: one tormented soul kept
-the patrol off a blightmare, test_sim `test_blightmare_first_sight`). The click names the
+the patrol off a blightmare, test_sim `test_blightmare_first_sight`). At a monster whose hit lands round its target (the
+zoas: `TARGET_AREA_FAR`'s keep 7) with us nearer it than keep + `PATROL_FIGHT_R` (12) and out of its wake range and
+sight (`tamer.PATROL_FAR_BACK`, built 2026-12-12, **off**: no gain in the simulator, 5 walks back in 16 level 2 runs,
+419 -> 437 on Logan an hour; test_sim `test_patrol_far_back` turns it on): first back to a tile 12+ off it within 8 steps
+(`PATROL_BACK_STEPS`), out of fire, area hits and every idle monster's first sight, a spot in reach from it, by a route
+never nearer it: "'All Patrol' at the <kind> 0x... N tiles off: its hit round the pets it fights would reach us within
+12 of it; first back to (x, y), K step(s), D off it", then the patrol from there; no such tile: "...; sending them from
+here" (once a monster) and the patrol as before. Inside its wake range and sight the patrol goes at once as before
+(`PATROL_BACK_IN_RANGE` off: the walk back from 4 off doubled the damage on Logan in the simulator). test_sim
+`test_patrol_far_back`. The click names the
 tile as the client names a click on it (`tamer.ground_target`, the songs' rule): the land (graphic 0) where the land is
 the floor, else the flat floor static on top (its graphic and z); a tile with neither is no spot (Shadowspire's
 corridor block 0x65BE, whose top is the floor, isn't named: in the simulator naming it cost gold and a death). Until

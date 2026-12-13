@@ -4611,6 +4611,16 @@ live run").
   beside us in the zone (it held Logan by a scorch with the pets just resurrected beside him: +250 damage in
   sim/fight1625.py); never a tile nearer the area hitter than here (the zone there is round the pets, not the hitter,
   and with them on guard the walks end out of it).
+- *Decided* (live 19:46:06): the stand-off's shallower tile gains a tile of depth for every 2 steps at most, by a route
+  never deeper nor nearer an area hitter than here, else we stay (`tamer.STANDOFF_SHALLOW_STEPS`; level 2 XP, 16 runs:
+  596 -> 394 on Logan an hour).
+- *Decided* (live 19:46:00, Main's request): before 'All Patrol' at a zoa with us within its keep + `PATROL_FIGHT_R`,
+  out of its wake range and sight, first back to 12+ off it (`tamer.PATROL_FAR_BACK`). *Rejected*, by the simulator:
+  no patrol when no such tile exists (the 19:46 layout: 180 -> 1,347 on Logan in 12 seeds, the zoa woke by itself 4
+  off him), and the walk back from inside its wake range (`PATROL_BACK_IN_RANGE`: 119 -> 256, the zoa alive 1 -> 4 of
+  12). As built it rarely acts (5 walks back in a 16-run level 2 XP batch, 419 -> 437 on Logan an hour: no gain seen),
+  so it ships off (`PATROL_FAR_BACK = False`). Likewise `REJOIN_CLEAR` (the walk back to the pets out of their area
+  hits) ships off: 419 -> 572 on Logan an hour; `PETS_BUSY_HOLD` (no approach while the pets fight) stays on.
 
 ## Risks
 

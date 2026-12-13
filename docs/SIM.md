@@ -3371,6 +3371,12 @@ The batches don't move: the live failures each fix targets (fight1625, the 13:42
 rare in two-hour runs, and level 3 still kills 34 of 48 runs elsewhere. Level 3's damage on Logan rose 12 % with the
 new runner on the new pets (618 -> 695), untraced. Level 3 is still not ready.
 
+After the live 19:46 and 19:48 episodes on 88f6167: `PETS_BUSY_HOLD` (no approach while the pets fight), the shallow
+tile's gain rule (`STANDOFF_SHALLOW_STEPS`), `REJOIN_CLEAR` and `PATROL_FAR_BACK` built and switched off. Level 2, the
+same 48-run footing, 88f6167 / after: runs with a death 5 / 6, with a pet death 3 / 1, kills 137.5 / 138.9 an hour,
+damage on Logan 569 / 599 an hour, runs deprived 23 / 27. The 16-run, 30-minute batches' third less damage from the
+gain rule doesn't show over two hours.
+
 ### Tidal Tomb: dead fleeing reds (2026-11-10)
 
 Live 22:33:39 Logan died on level 2 fleeing two reds; most of the 338 damage was level 2's monsters, 13 s of it on a

@@ -7781,11 +7781,72 @@ def test_standoff_follow_hops():
     walks, near, log = _hops_1834(26.0, False)
     check("'All Guard Me' due: \"'All Guard Me' first\", one walk, Logan never beside the zoa (before: 5 walks, 1 off it)",
           "'All Guard Me' first" in log and walks <= 1 and near >= 2, f"walks {walks} nearest {near}")
-    walks, near, log = _hops_1834(tamer.STANDOFF_HOP_S, True, hops=2)
-    check("still on follow (closing up), STANDOFF_HOPS 2: two walks, then 'holding here' through STANDOFF_HOP_S "
+    # the shallower walks' own rule (STANDOFF_SHALLOW_STEPS) ends the run after the first walk here: the hold at 1
+    walks, near, log = _hops_1834(tamer.STANDOFF_HOP_S, True, hops=1)
+    check("still on follow (closing up), STANDOFF_HOPS 1: one walk, then 'holding here' through STANDOFF_HOP_S "
           "(before: 5 walks)",
-          walks == 2 and "walks in a row and the area hit's reach round the pets beside us still on us" in log,
+          walks == 1 and "walks in a row and the area hit's reach round the pets beside us still on us" in log,
           f"walks {walks} nearest {near} {[ln for ln in log.splitlines() if 'stand-off' in ln]}")
+
+
+def _shallow_1946(start):
+    """The live 19:46:06 layout (Tidal Tomb level 2, hunt-20261212-192913-259c, capture 20261212_135714): an awake astral
+    zoa at (6841, 2006) on Bussin at (6840, 2006), AlaFlambe at (6840, 2011), all held and tough; Logan at `start`. One
+    stand-off. -> (walked, Logan's tiles, the zone's depth at each, the zoa's tile, log)."""
+    import copy
+    from sim import world as simworld
+    lost = simworld.LOST_S
+    simworld.LOST_S = 1e9
+    z = -56
+    w = tidal_world(start, [{"key": "astral zoa", "at": [6841, 2006, z]}], z=z, team="phoenix_incubus")
+    az = next(o for o in w.mobs.values() if o.kind == "monster")
+    az.spec = copy.deepcopy(az.spec)
+    az.spec.setdefault("specials", []).append({"kind": "hold"})
+    az.hits = az.hits_max = 10 ** 6
+    w.player.hits_max = 60000
+    loop, clock, store, patched = hurt_loop(w, 60000, ("--no-peace",))
+    bus = next(p for p in w.pets() if p.name == "Bussin")
+    w._place(bus, (6840, 2006, z), d=0)
+    w._place(next(p for p in w.pets() if p.name == "AlaFlambe"), (6840, 2011, z), d=0)
+    for p in w.pets():
+        p.mode, p.hits, p.hits_max, p.next_step = "stay", 10 ** 6, 10 ** 6, 1e9
+    az.target, az.threat = bus.serial, {bus.serial: 1e9}
+    w._warm(az, True)
+    path, tick = [], clock.on_advance
+
+    def watch(now):
+        tick(now)
+        if path[-1] != w.player.pos[:2]:
+            path.append(w.player.pos[:2])
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            clock.advance(0.5)
+            zone = loop.team.area_zone(loop.state(), far=tamer.DIP)
+            path.append(w.player.pos[:2])
+            clock.on_advance = watch
+            walked = loop.team.stand_off(loop.state())
+    finally:
+        clock.on_advance = tick
+        store.close()
+        simclock.uninstall(patched)
+        simworld.LOST_S = lost
+    return walked, path, [loop.team.zone_depth(zone, t) for t in path], az.pos[:2], buf.getvalue()
+
+
+def test_standoff_shallow_gain():
+    print("== the live 19:46:06 layout (Tidal Tomb level 2): Logan 5 deep in the volley's reach round Bussin, the astral "
+          "zoa's target, no clear tile in reach; the shallower walk went 6 steps for 1 by tiles beside Bussin, 2 off the zoa "
+          "(-42). Now at most STANDOFF_SHALLOW_STEPS steps a tile gained, never deeper or nearer the zoa on the way ==")
+    walked, path, depth, zoa, log = _shallow_1946((6840, 2009))
+    check("5 deep at (6840, 2009): no walk (before: 6 steps to (6842, 2015), 5 -> 3, by (6841, 2011) beside AlaFlambe)",
+          not walked and len(path) == 1, f"{walked} {path} {depth}")
+    walked, path, depth, zoa, log = _shallow_1946((6840, 2010))
+    k = len(path) - 1
+    check("6 deep at (6840, 2010): a walk gaining a tile for every STANDOFF_SHALLOW_STEPS steps, never deeper than 6 nor "
+          "nearer the zoa than 4 on the way",
+          walked and k >= 1 and k <= tamer.STANDOFF_SHALLOW_STEPS * (depth[0] - depth[-1])
+          and max(depth) <= depth[0] and min(sim_cheb(t, zoa) for t in path) >= sim_cheb(path[0], zoa),
+          f"{walked} {path} {depth}")
 
 
 def _fin_1625(frac: float, retreat: bool = False):
@@ -8579,6 +8640,54 @@ def test_patrol_spot_ranged_pet():
           f"spot {spot0} sent {sent0}")
 
 
+def test_patrol_far_back():
+    print("== level 2, the live 19:46:00 layout: an idle astral zoa 4 off, the pets beside Logan; 'All Patrol' went out "
+          "from there (its volley's 7 round the pets reached him wherever they fought). With PATROL_BACK_IN_RANGE: first "
+          "back to 12+ off it (keep 7 + PATROL_FIGHT_R) by a route never nearer it, then the patrol; with the idle "
+          "voidfin and toxic zoa south of him (live) no such tile: 'sending them from here' and the patrol as before ==")
+    # docs/NOTES.md "Tidal Tomb level 2: stand-off hops with the pets on follow" (19:46): 'All Patrol' to (6840, 2006), 1
+    # from the zoa, Logan 4 off; AlaFlambe fought from 2 behind him and no tile in 6 steps was clear of the volley's reach
+    def run(south):
+        z = -56
+        spawns = [{"key": "astral zoa", "at": [6841, 2006, z]}] + ([{"key": "voidfin", "at": [6850, 2022, z]},
+                                                                     {"key": "toxic zoa", "at": [6841, 2023, z]}]
+                                                                    if south else [])
+        w = tidal_world((6839, 2010), spawns, z=z, team="phoenix_incubus")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--patrol-pull",), pets_at=((6839, 2009), (6839, 2009)))
+        az = next(o for o in w.mobs.values() if o.key == "astral zoa")
+        was = (tamer.PATROL_FAR_BACK, tamer.PATROL_BACK_IN_RANGE)
+        tamer.PATROL_FAR_BACK = tamer.PATROL_BACK_IN_RANGE = True    # both off by default (no gain in the batches)
+        path, tick, sent_from = [w.player.pos[:2]], clock.on_advance, None
+
+        def watch(now):
+            tick(now)
+            if path[-1] != w.player.pos[:2]:
+                path.append(w.player.pos[:2])
+        clock.on_advance = watch
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                clock.advance(0.3)
+                for _ in range(3):
+                    loop.team.patrol_pull(loop.state(), az.serial, any_kind=True)
+                    if loop.team.patrol is not None:
+                        sent_from = w.player.pos[:2]
+                        break
+                    clock.advance(0.5)
+        finally:
+            tamer.PATROL_FAR_BACK, tamer.PATROL_BACK_IN_RANGE = was
+            clock.on_advance = tick
+            store.close()
+            simclock.uninstall(patched)
+        return sent_from, path, az.pos[:2], buf.getvalue()
+    sent_from, path, zoa, log = run(False)
+    check("open south: 'first back to', the walk never nearer the zoa, 'All Patrol' from 12+ off it (before: from 4 off)",
+          "first back to" in log and sent_from is not None and sim_cheb(sent_from, zoa) >= 12
+          and all(sim_cheb(t, zoa) >= sim_cheb(path[0], zoa) for t in path), f"from {sent_from} {path}")
+    sent_from, path, zoa, log = run(True)
+    check("the voidfin and toxic zoa south (live): 'no tile that far off ...; sending them from here' and 'All Patrol' "
+          "from 4 off as before", "sending them from here" in log and sent_from == (6839, 2010), f"from {sent_from}")
+
+
 def test_vet_walk_off_melee():
     print("== level 3, the live 16:25:12 layout: an awake greater frenzyfin (reach 2) on AlaFlambe from 2, her at 40 %, "
           "Logan 7 off her: the walk to vet her stops 4+ off the frenzyfin (MELEE_KEEP), 3 with it off ==")
@@ -8725,6 +8834,75 @@ def test_loot_off_melee():
     d, left, queued, out = run(True, (6906, 2051))
     check("a corpse 2 off it with a tile in reach 4+ off: looted from there, never within 3",
           d >= 4 and left == 0 and not queued, f"nearest {d} left {left} queued {queued} | {out.splitlines()[-2:]}")
+
+
+L1948_PETS = (6848, 2033, -69)  # level 2, live 2026-12-12 19:48:13-34 (capture 20261212_135714): both pets' tile
+L1948_SPAWNS = [{"key": "astral zoa", "at": [6850, 2038, -71]}, {"key": "biolumen shellpod", "at": [6848, 2035, -70]},
+                {"key": "lighthouse shellpod", "at": [6867, 2024, -70]},
+                {"key": "combustive zoa", "at": [6866, 2018, -70]}]
+
+
+def test_pets_fighting_hold():
+    print("== level 2, the live 19:48:15 layout: the pets on a biolumen shellpod 5 off the awake astral zoa we target, "
+          "Logan 7 off them: no 'toward a target' walk away from them while they fight; the walk back to them from 12 "
+          "off ends out of the zoa's reach round them and the least deep in its volley's ==")
+    # live 2026-12-12 19:48:16-34 (hunt-20261212-192913-259c): "toward a target: route 57 steps" took Logan 12 off the
+    # pets past an idle lighthouse shellpod and combustive zoa; "back to Bussin at (6848, 2033) (12 tiles)" ended at
+    # (6850, 2029), Bussin coming to 1 off it; 87 -> 27. On 88f6167 this layout walks 15 off them in 4 s (HEAD 829ad9c: 8
+    # approach walks, 9 off) and the walk back ends at the live (6850, 2029), 3 into the volley's reach
+    def setup(start):
+        w = tidal_world(start, L1948_SPAWNS, z=-70, team="phoenix_incubus")
+        mobs = {m.key: m for m in w.mobs.values() if m.kind == "monster"}
+        loop, clock, store, patched = hurt_loop(w, 100)
+        zoa, bio = mobs["astral zoa"], mobs["biolumen shellpod"]
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        with contextlib.redirect_stdout(io.StringIO()):
+            for p in w.pets():
+                w._place(p, L1948_PETS, d=0)
+                p.hits = p.hits_max = 10 ** 6
+                p.mode, p.target, p.next_step = "stay", bio.serial, 1e9
+            for m in (zoa, bio):
+                m.hits = m.hits_max = 10 ** 6
+                m.spec = {**m.spec, "melee": None, "ranged": None, "specials": [], "step_s": 999.0}
+                m.target, m.threat = ala.serial, {ala.serial: 1e9}
+                w._warm(m, True)
+            clock.advance(0.5)
+        return w, loop, clock, store, patched, zoa
+    w, loop, clock, store, patched, zoa = setup((6848, 2026))
+    out, far = io.StringIO(), 0
+    try:
+        with contextlib.redirect_stdout(out):
+            for _ in range(8):
+                loop.fight(zoa.serial)
+                clock.advance(0.5)
+                far = max(far, sim_cheb(w.player.pos, L1948_PETS))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    walks = sum("toward a target" in ln for ln in out.getvalue().splitlines())
+    check("no approach walk while the pets fight; never farther from them than the 7 we start at",
+          walks == 0 and far <= 7, f"walks {walks} farthest {far} | {out.getvalue().splitlines()[-2:]}")
+    # tamer.REJOIN_CLEAR is off by default (the 16-run level 2 batch: damage on Logan 419 -> 572 an hour with it); on here
+    # to keep the mechanism checked, as test_walk_in_fought does with tamer.PASS
+    w, loop, clock, store, patched, zoa = setup((6860, 2025))
+    out = io.StringIO()
+    rejoin_clear, tamer.REJOIN_CLEAR = tamer.REJOIN_CLEAR, True
+    try:
+        with contextlib.redirect_stdout(out):
+            loop.team.rejoin(loop.state())
+            st = loop.state()
+            pos = w.player.pos
+            near = tamer.Team.zone_depth(loop.team.area_zone(st), pos)
+            wide = tamer.Team.zone_depth(loop.team.area_zone(st, far=True), pos)
+    finally:
+        tamer.REJOIN_CLEAR = rejoin_clear
+        store.close()
+        simclock.uninstall(patched)
+    check("(tamer.REJOIN_CLEAR on) the walk back: within --vet-range of them, out of the zoa's reach round them, less "
+          "than the live tile's 3 into its volley's ('to (x, y), out of the area hits' reach')",
+          sim_cheb(pos, L1948_PETS) <= 5 and near == 0 and wide < 3 and "out of the area hits' reach" in out.getvalue(),
+          f"at {pos[:2]} off them {sim_cheb(pos, L1948_PETS)} depth {near} / far {wide} | "
+          f"{[ln for ln in out.getvalue().splitlines() if 'back to' in ln][:1]}")
 
 
 BEDROCK = (6886, 1957, -126)    # Tidal Tomb level 2's north strip, a live bedrock spawn (20261024_102346 20:53:13)
@@ -11268,12 +11446,13 @@ def main():
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_standoff_follow_hops,
+              test_standoff_shallow_gain,
               test_scorch_windup_step,
               test_potion_after_vet, test_patrol_refused_hold,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
               test_loot_tile_zoa_per_tile, test_to_pet_detour, test_rejoin_detour, test_shooter_hits,
               test_shooter_stand_off, test_loose_on_us, test_frenzyfin_reach, test_frenzyfin_on_pet,
-              test_patrol_spot_ranged_pet, test_vet_walk_off_melee, test_war_flicker_awake, test_loot_off_melee,
+              test_patrol_spot_ranged_pet, test_patrol_far_back, test_vet_walk_off_melee, test_war_flicker_awake, test_loot_off_melee, test_pets_fighting_hold,
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,

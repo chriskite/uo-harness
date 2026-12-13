@@ -11320,6 +11320,47 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   it; kept on follow with the hold at 2, 2 walks then the hold (before 5 in 10 s). Counted for any pet beside us, not
   only on follow, the hold fired in most sim/fight1625.py seeds and cost +250 damage on Logan (seed 4: held by the
   scorch with the pets just resurrected beside him).
+- **Again on 88f6167, the shallower walk** (live 2026-12-12 19:46:00-12, hunt-20261212-192913-259c, crawl on level 2):
+  the patrol toward a voidfin stopped at (6839, 2010) on "a target in reach", an idle astral zoa 0x000950A3 at (6841,
+  2006) that came into view 4 off at 19:46:01.5 (capture 20261212_135714); 'All Patrol' to (6840, 2006). Bussin went
+  onto it at (6840, 2006), AlaFlambe fought from (6840, 2011), 2 behind Logan, so the volley's 7 round both left no
+  clear tile in reach. 19:46:03 "no clear tile ...; to (6840, 2009), 5 into an area hit's reach (here 6)", 1 step;
+  19:46:06 "to (6839, 2003), 4 ... (here 5)": 6 steps for 1, by (6840, 2008), (6839, 2007), (6839, 2006), beside
+  Bussin (6 deep) and 2 off the zoa: 100 -> 58 at 19:46:08 on the way. `hitter_tiles` kept the route off the zoa's
+  neighbours only (the astral zoa is an area hitter, `TARGET_AREA`; 2 off was allowed) and nothing kept it from going
+  deeper. **Fixed** (`tamer.STANDOFF_SHALLOW_STEPS` 2): the shallower tile takes at most 2 steps a tile of depth
+  gained, by a route never deeper than here nor nearer an area hitter than here (the Mover's danger zones too); none:
+  stay. "stand-off: no clear tile within 6 steps; to (x, y), D into an area hit's reach (here H)" now logs the second
+  such walk too. The layout in the simulator (test_sim `test_standoff_shallow_gain`): from (6840, 2009) before 6 steps
+  to (6842, 2015), 5 -> 3, by (6841, 2011) beside AlaFlambe (6 deep); now no walk; from (6840, 2010), 6 deep, the walk
+  to (6843, 2016) (6 -> 2 in 6) stands. In `test_standoff_follow_hops` the rule now ends the hops after one walk.
+  Simulator, the gain rule on / off (`--set tamer.STANDOFF_SHALLOW_STEPS=1000`; the route rules on in both):
+  sim/fight1625.py seeds 1-24 `--wake 6.8` deaths 1 / 1, damage on Logan 4,287 / 4,297, no wake the same runs; level 2
+  XP batch (`--level 2 --at-hunt --runs 16 --jobs 8 --minutes 30 --seed 17 -- --xp-farm`) no deaths either way, damage
+  on Logan 394 / 596 an hour, kills 120.8 / 122.4 an hour, shallower walks 6 / 14.
+- **The patrol at a zoa 4 off:** the zoa came into view 4 off (not seen before 19:46:01.5) and was taken as "a target
+  in reach"; 'All Patrol' went out with Logan already inside the reach its volley would have round the pets (7), and
+  AlaFlambe, who fights from range, stayed 2 off him, so no tile in 6 steps was clear of it. **Built, then switched off**
+  (`PATROL_FAR_BACK = False`: no gain in the batch below; the parent's call 2026-12-12)
+  (`tamer.PATROL_FAR_BACK`, `PATROL_BACK_STEPS` 8, `PATROL_BACK_IN_RANGE` off, `Team.patrol_far`, `patrol_back`):
+  before 'All Patrol' at a monster whose hit lands round its target, with us nearer it than keep + `PATROL_FIGHT_R`
+  (7 + 5 = 12 for the astral zoa: a pet may fight it from any tile within 5), first back to a tile 12+ off it within 8
+  steps, out of fire, area hits and every idle monster's first sight, a spot in reach from it, by a route never nearer
+  it ("'All Patrol' at the astral zoa ... 4 tiles off: its hit round the pets it fights would reach us within 12 of
+  it; first back to (x, y), K step(s), D off it"); no such tile: "...; sending them from here" and the patrol as
+  before. What the simulator showed, and why it is not what was asked for:
+  - **19:46 itself can't be helped by it:** every tile 12+ off the zoa within 14 steps of (6839, 2010) is in the idle
+    voidfin's (6850, 2022) first sight (90 of 90), so there is no tile.
+  - **"No tile: no patrol from here" was worse:** in that layout, 12 seeds of 45 s of the full tick, Logan took 1,347
+    (the zoa woke by itself with him 4 off) against 180 with the patrol as before. So no tile sends them from here.
+  - **The walk back from inside its wake range was worse:** the same layout without the two monsters south, 12 seeds:
+    the walk back 8 steps in every seed, 119 -> 256 on Logan, the zoa alive at the end 1 -> 4. So inside its range and
+    sight (`aggro.View.wakes`, 12 for it) the patrol goes at once as before (`PATROL_BACK_IN_RANGE` False).
+  - With that, the rule acts only within 12 of it and out of its sight: level 2 XP batch (`--level 2 --at-hunt
+    --runs 16 --jobs 8 --minutes 30 --seed 17 -- --xp-farm`), off / on / with `PATROL_BACK_IN_RANGE`: walks back 0 / 5
+    / 6, damage on Logan 419 / 437 / 455 an hour, kills 121.7 / 120.9 / 121.6, no deaths: no gain seen.
+  test_sim `test_patrol_far_back` (with `PATROL_BACK_IN_RANGE`: the open layout backs to (6841, 2018), 12 off, then the
+  patrol; the live one "sending them from here").
 
 ## Tidal Tomb level 2: an oxygen leg's stop and the cover took turns by an awake soulcatcher (live 2026-12-12 15:06:58-15:07:54, hunt-20261212-145744-25cc)
 
@@ -11479,6 +11520,30 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   monster on us". Tried and dropped: the stand-off giving the tick to the retreat below `--retreat-at` (the heal and the
   area peace took the ticks and nothing walked, test_sim `test_tidal_leave_coming`). Still: a frenzyfin follows at its
   own pace, so a walk away gains a swing or two at most; the pets back on it are what ends it.
+
+## Tidal Tomb level 2: a walk away from the fighting pets (live 2026-12-12 19:48:12-41, hunt-20261212-192913-259c)
+
+- **The run** (88f6167, `--xp-farm`, Bussin and AlaFlambe): 19:48:13 'All Patrol' at an astral zoa 0x00095D54 at (6850,
+  2038), 6 off; the pets stayed at (6848, 2033) (capture 20261212_135714) fighting a biolumen shellpod 0x0009581C that
+  had come on at (6848, 2035); the zoa's war flag 19:48:15. "patrol at the astral zoa: the pets are on it; 'All Guard
+  Me'", then 19:48:16 "toward a target: route 57 steps from (6848, 2026)": the zoa, unhurt, wasn't `engaged`, so the
+  fight walked to it the long way round, 12 off the pets, by an idle lighthouse shellpod (two ducks) and an idle
+  combustive zoa (7 off). 57 hits at 19:48:28; the lighthouse shellpod came on; "back to Bussin at (6848, 2033) (12
+  tiles)" ended at (6850, 2029) with Bussin coming to (6851, 2030), 1 off, in the astral zoa's reach round him; the
+  stand-off's shallower walk; 27 hits at 19:48:39. The user stopped the shift.
+- **HEAD 829ad9c did it too** in the replayed layout (test_sim `test_pets_fighting_hold` on a worktree): 8 approach
+  walks, each stopped within 2 steps by `front_stop` ("lighthouse shellpod ahead at 10 tiles: the pets first"), 9 off
+  the pets; 88f6167's `front_stop` needs every pet within `--vet-range` (the Ossuary leave's stall fix), so the stop
+  no longer came and the walk went 15 off.
+- **Fixed:** no approach while the pets fight (`tamer.PETS_BUSY_HOLD`: `HuntLoop.pets_busy`, the hold with them, not a
+  pass-over); the walk back to the pets to the vet tile out of the area hits and melee keeps round them
+  (`tamer.REJOIN_CLEAR`): (6853, 2028), 5 off them, 2 into the volley's reach against the live tile's 3. The end tile
+  is fixed at the walk's start; a pet that walks onto us after it (Bussin's 1 off) isn't followed. **`REJOIN_CLEAR`
+  switched off** (the parent's call 2026-12-12) on the batch below; `PETS_BUSY_HOLD` stays on.
+- **Simulator, 16 runs each** (both on / both off, the rest of the checkout the same): Tidal Tomb level 2 XP (`--level 2
+  --at-hunt --minutes 30 --seed 17 -- --xp-farm`) no deaths either way, kills 120.1 / 120.8 an hour, damage on Logan
+  549 / 394 an hour (`PETS_BUSY_HOLD` alone 419, `REJOIN_CLEAR` alone 572: the walk back's tile costs there);
+  Ossuary (`--minutes 10`) seeds 1-16 4 / 1 runs with a death, seeds 17-32 2 / 2.
 
 ## Network observations
 
