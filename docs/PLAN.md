@@ -4678,6 +4678,13 @@ pets to fight 2 purgers and a bound soul, they can handle it."
   wall blocks every mobile].
 - *Decided*: `setup` claims the pet roster before the first guarded read (a ghost start's pets known to `ghost_pets`);
   `ghost_away` walks off on the landing's side, the side the resurrection's offer already came from.
+- *Decided* (user 2026-12-13, replacing the 2026-09-30 "no corpse runs" for monster deaths): **a corpse run after a
+  death to monsters**, none after one with a red attacking or in view. Order: the ghost run home, the full re-gear
+  (aspects too), then the next run fights its way to the corpse (the crawl, not a bare walk), loots as much as fits
+  under the weight limit, the weapon and the crook first, then hunts on. Given up when the corpse is gone from its
+  tile on arrival or 15 min have passed since the death (a player corpse lasts ~15 min: docs/research/TRAVEL_DEATH.md
+  §3.3). Our own corpse is the one exception to the loot guards' "no human corpses" (ANTICHEAT.md rule 17: that rule
+  keeps us off other players' corpses; ours is no criminal act). Building after the executioner fix.
 - *Decided* (the parent, the user away): no corpse run after the 02:19 death (SoulHak at the corpse, the pets dead);
   the shift ended without an instrument.
 
