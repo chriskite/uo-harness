@@ -123,10 +123,13 @@ class WorldRuntime:
         The latest notoriety is kept on the corpse item (`notoriety`; 1 = blue:
         someone else's kill, opening it is refused; 3 = grey: ours to loot,
         captures 20261003_*). The owner is dead either way; one `mobile_death`
-        per corpse, with the notoriety it first came with."""
+        per corpse, with the notoriety it first came with. The owner's serial is kept on the corpse item
+        (`owner`): our own corpse comes with one naming us, "the remains of Logan Wolf" (live
+        20261014_221341 22:17:57.76 and each time it came back into view), and no `mobile_death`."""
         it = self.state.items.get(corpse)
         if it is not None:   # 0xDEAD came after the corpse item in all 1435 of 20261003_*
             it.notoriety = notoriety
+            it.owner = serial
         if serial == self.state.self.serial:
             return
         m = self.state.mobiles.get(serial)

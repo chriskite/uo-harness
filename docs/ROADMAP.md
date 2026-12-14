@@ -8,8 +8,8 @@ Recorded in `harness/data/policy.json`:
   is likely useful later.
 - **Home town:** Horseshoe Bay.
 - **Runebook:** the user supplies it.
-- **Death:** the agent may resurrect itself. No `[TestRes`. No corpse runs: a PK took the loot,
-  and a mob is probably still at the corpse.
+- **Death:** the agent may resurrect itself. No `[TestRes`. Corpse runs only after a death to monsters (user
+  2026-12-13, docs/HUNT_LOOP.md "The corpse run"); none after a red: a PK took the loot.
 - **Gold:** may spend, with a configurable daily cap starting at 50 000 gp.
 - **Young demos:** the overseer runs them itself (docs/missions/YOUNG_DEMOS.md), so the user can
   see it work. Then the user takes TestWorth off Shelter and sets up the runebook and shelf, and

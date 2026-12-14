@@ -1630,6 +1630,52 @@ def weight_guard():
           f"lifts {len(lifts)} opened {[hex(o) for o in opened]} gold {loop.totals['gold']}")
 
 
+def own_corpse():
+    print("\n== the corpse run's corpse: ours by the server's 0xDEAD naming us (or our name on the death tile), never "
+          "another player's; the crook first, the hair left ==")
+    # live 20261014_221341 22:17:57.76: Logan's corpse 0x4804F666 (0x2006, amount 0x190) and 0xFF sub 0xDEAD naming
+    # his serial, "the remains of Logan Wolf"; its 0x3C held his hair 0x2044 and beard 0x204B
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(RightsLink, name, getattr(Link, name))
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    link = RightsLink()
+    tile = (SPOT[0], SPOT[1] - 1)
+    OURS, THEIRS, NAMED, LOOKALIKE = 0x4804F666, 0x4804F777, 0x4804F888, 0x4804F999
+    link.feed(login_pkt(), name_pkt(SELF, "Logan Wolf"), equip(BACKPACK, 0x0E75, 0x15),
+              ground_item(THEIRS, combat.CORPSE_GRAPHIC, BODY, *tile),
+              corpse_flags(THEIRS, 0x00012345, "the remains of Lord Phaze", noto=1),
+              ground_item(LOOKALIKE, combat.CORPSE_GRAPHIC, BODY, *tile),
+              name_pkt(LOOKALIKE, "the remains of Logan Wolfe"))
+    args = loop_hunt.arg_parser().parse_args(["--human", "off", "--no-map", "--memory", db])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    none = loop.own_corpse(link.state(), tile, THEIRS)
+    link.feed(ground_item(NAMED, combat.CORPSE_GRAPHIC, BODY, *tile), name_pkt(NAMED, "the remains of Logan Wolf"))
+    named = loop.own_corpse(link.state(), tile)
+    far = loop.own_corpse(link.state(), (tile[0] + 5, tile[1]))
+    link.feed(ground_item(OURS, combat.CORPSE_GRAPHIC, BODY, tile[0] + 3, tile[1]),
+              corpse_flags(OURS, SELF, "the remains of Logan Wolf", noto=2))
+    st = link.state()
+    ours = loop.own_corpse(st, tile)
+    check("another player's corpse (0xDEAD names him) is never ours, even as the recorded serial; a lookalike name "
+          "neither", none is None, str(none))
+    check("...a human corpse named for us on the death tile is (no 0xDEAD seen), not one 5 tiles off",
+          named is not None and named[0] == NAMED and far is None, f"{named and hex(named[0])} {far}")
+    check("...the one whose 0xDEAD names us is, wherever it lies", ours is not None and ours[0] == OURS
+          and st["world"]["items"][f"0x{OURS:08X}"].get("owner") == SELF, f"{ours and hex(ours[0])}")
+    kit = [(0x40000001, 0x2044), (0x40000002, 0x0EED), (0x40000003, 0x1415), (0x40000004, 0x0EB2),
+           (0x40000005, 0x0EFA), (0x40000006, 0x0E81), (0x40000007, 0x204B)]
+    link.feed(*(contained(s, g, 300 if g == combat.GOLD_GRAPHIC else 1, OURS) for s, g in kit))
+    st = link.state()
+    order = [it["graphic"] for _, it in loop_hunt.corpse_run_order(combat.corpse_contents(st["world"], OURS),
+                                                                   st["world"]["items"])]
+    store.close()
+    check("...its order: the crook, the spellbook, the harp, the platemail, the gold; hair and beard never lifted",
+          order == [0x0E81, 0x0EFA, 0x0EB2, 0x1415, 0x0EED], str([hex(g) for g in order]))
+
+
 def gold_no_room():
     print("\n== a gold pile with no room in the pack short of LOOT_WEIGHT_MARGIN: left, no more corpses, the leave fires ==")
     # live 2026-11-12 11:10-11:12 (hunt-20261112-102724-f592): 435/450, "no room for gold coin (~14 stones); leaving
@@ -2275,6 +2321,7 @@ if __name__ == "__main__":
         if not only or "rights" in only:
             rights()
             soul_corpse()
+            own_corpse()
             weight_guard()
             gold_no_room()
             ally_courtesy()

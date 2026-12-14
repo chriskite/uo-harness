@@ -3130,6 +3130,14 @@ three songs up the whole time (16.8 %).
   a robe, "Your mount returns.". Home by recall, then the stablemaster's "Retrieve Lost Followers": "You
   retrieve 2 of your followers." (the pets had stayed in the Maus, alive, at 4 % and 10 %); vet; back in
   and his own corpse looted (0x24 open, 0x07/0x08 drags; 4,360 gold) 22:20:38-22:20:48.
+- **Our own corpse, as the server names it** (read 2026-12-13 for the runner's corpse run, docs/HUNT_LOOP.md "The
+  corpse run"): 0x4804F666, 0xF3 graphic 0x2006, amount 0x190 (Logan's body), at (5216, 663, 26) 22:17:57.76; its
+  0x89 and 0x3C held his hair 0x2044 (layer 0x0B) and beard 0x204B (0x10), hue 2167. **An 0xFF sub 0xDEAD came for it
+  too**: owner 0x00104A60 (Logan), notoriety 2, "the remains of Logan Wolf", and again each time it came back into view
+  (22:20:32, 22:21:58, 22:27:40, 22:29:37, 22:36:03, 22:36:42); no 0xAF for our own death. The client's single click
+  got cliloc 1046414 (args "Logan Wo"). **Bones on the same serial**: at 22:29:37 (11.7 min) still 0x2006, at 22:36:03
+  (18.1 min) graphic 0x0ECD with the same serial and 0xDEAD. The world model now keeps a 0xDEAD's owner on the corpse
+  item (`owner`); for our own it sends no `mobile_death`.
 - **The elder vampire countess copies both pets** ("*transfixed*", hostile notoriety-3 copies named as
   the pets).
 - **A reanimated daemon** (body 0x9, #15334: 16,000 hits, MeleeMage, magic resist 200; two seen at (5239-

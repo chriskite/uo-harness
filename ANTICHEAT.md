@@ -247,6 +247,15 @@ Working rules, each tied to a detection surface above:
       - `attack` and `target` accept only mobiles `threats.identify` calls monsters, with
         notoriety 3–6. Blue/green are players' pets, and attacking them is a criminal act.
       - `loot` refuses human corpses.
+      - **One exception (user 2026-12-13): our own corpse**, on the hunt runner's corpse run after a death to
+        monsters (docs/HUNT_LOOP.md "The corpse run"). The guard is there to keep us off other players' corpses:
+        looting one is a criminal act. Looting your own corpse is no criminal act and is what every player does after
+        a death (the user looted Logan's by hand 2026-10-14 22:20:38-48: 0x24 open, 0x07/0x08 drags, the same stock
+        packets). It is identified strictly (`HuntLoop.own_corpse`): the serial recorded at the death, the corpse
+        whose 0xFF sub 0xDEAD names our serial its owner (live 20261014_221341: "the remains of Logan Wolf", sent each
+        time it came into view), or, with no 0xDEAD seen, a human-bodied corpse on the death tile named for us. A
+        corpse whose 0xDEAD names anyone else is never opened, whatever its name or tile; the kills' loot and
+        `ctl act loot` still refuse every human corpse.
       - `buy` is capped by `policy.json`.
     - Every action uses the stock client's packet sequence (war mode then attack; context menu
       Buy then 0x3B; cast 0xFF sub 4 then 0x6C), so the server sees what a player's client sends.

@@ -5362,13 +5362,14 @@ SIM_HOME = (4134, 1429)         # the scenario tome's first row, the default run
 
 
 def main_in_sim(start, extra=(), walk_to=None, seed=7, scenario="mausoleum", level=None, at_hunt=False, setup=None,
-                job="escape"):
+                job="escape", db=None, epoch=1_800_000_000.0):
     """loop_hunt.main() as `ctl run hunt` starts it, with the scenario's arguments (run.runner_args: --pets --crawl
     --leave-recall --leave-gate --gate-dest --enter-recall --enter-rune --enter-via, as docs/OVERSEER.md §5's) and
     `extra`, on the simulator: Logan at `start` (x, y, z), both pets beside him, the store knowing the scenario's
     teleporters (as the live one does from the walks in). `walk_to(orig, mover, *a, **k)` stands in for
     Mover.walk_to (a failure injected). `level`: the scenario's level (scenario.select_level: its ways in and out),
-    `at_hunt`: run.py's --at-hunt arguments (no way in), `setup(world)`: before the run (World.doom). -> (exit code,
+    `at_hunt`: run.py's --at-hunt arguments (no way in), `setup(world)`: before the run (World.doom); `db`: the store
+    to use (an earlier run's: its meta), else a new one; `epoch`: the clock's time() at the start. -> (exit code,
     the runner's log, world, the store's `job` junctures, its `job` job events)."""
     import tempfile
     import agent_link
@@ -5385,8 +5386,8 @@ def main_in_sim(start, extra=(), walk_to=None, seed=7, scenario="mausoleum", lev
         w._teleport(p, (start[0] + d[0], start[1] + d[1], start[2]))
     if setup is not None:
         setup(w)
-    link, clock = link_for(w)
-    db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+    link, clock = link_for(w, epoch)
+    db = db or os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
     store = memory.Memory(db)
     for tp in sc["teleporters"]:
         store.teleporter_record(0, tp["from"][0], tp["from"][1], 0, *tp["to"])
@@ -5854,6 +5855,200 @@ def test_ghost_start_pets():
           and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
           and all(not p.ghost for p in w.pets()),
           f"exit {code} at {w.player.pos} pets {[(p.name, p.ghost) for p in w.pets()]}: {tail}")
+
+
+MAUS3_CORPSE = (5216, 669)        # Maus 3: the live death tile of 2026-12-13 02:19 (test_ghost_walled), 70 tiles from
+#                                   the level's arrival (5199, 737)
+CROOK, SPELLBOOK, LAP_HARP, PLATEMAIL = 0x0E81, 0x0EFA, 0x0EB2, 0x1415   # tiledata 4, 3, 10 and 10 stones
+CORPSE_KIT = [{"graphic": 0x0F0E, "amount": 3}, {"graphic": PLATEMAIL}, {"graphic": 0x0EED, "amount": 300},
+              {"graphic": LAP_HARP}, {"graphic": SPELLBOOK}, {"graphic": CROOK}]   # put in in the wrong order
+
+
+def corpse_meta(db, rec=None):
+    """The store's corpse-run record (loop_hunt.CORPSE_RUN_KEY, the scenario player's): `rec` written (a dict), else
+    read (None when there is none)."""
+    import charsel
+    import json
+    import loop_hunt
+    import memory
+    import task_wrap
+    store = memory.Memory(db)
+    key = charsel.meta_key(loop_hunt.CORPSE_RUN_KEY, load()["player"]["serial"])
+    try:
+        if rec is not None:
+            task_wrap.meta_set(store, key, json.dumps(rec))
+            return rec
+        raw = task_wrap.meta_get(store, key)
+        return json.loads(raw) if raw else None
+    finally:
+        store.close()
+
+
+def corpse_run_sim(age_s, kit=CORPSE_KIT, setup=None, extra=(), tile=MAUS3_CORPSE, corpse_age_s=None):
+    """The run after a death to monsters on Maus 3 at `tile`, `age_s` ago: a store holding its record, Logan started
+    at the level's arrival with the pets, our corpse there holding `kit` (`corpse_age_s` old, else `age_s`; None kit:
+    no corpse), `setup(world)` after. -> (exit code, log, world, the `corpse_run` job events, the record after)."""
+    import escape
+    import tempfile
+    db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+    epoch = 1_800_000_000.0
+    corpse_meta(db, {"x": tile[0], "y": tile[1], "z": 0, "facet": 0, "t": epoch - age_s, "corpse": None,
+                     "dungeon": escape.dungeon_at(tile, 0)["name"], "spot": [5199, 737], "cause": "mob"})
+
+    def put(w):
+        if kit is not None:
+            w.player_corpse(tile, kit, age_s=age_s if corpse_age_s is None else corpse_age_s, z=0)
+        if setup is not None:
+            setup(w)
+    code, out, w, _, evs = main_in_sim((5199, 737, 17), extra=("--timeout", "150", *extra), at_hunt=True,
+                                       job="corpse_run", setup=put, db=db, epoch=epoch)
+    return code, out, w, evs, corpse_meta(db)
+
+
+def test_corpse_run_record():
+    print("== a death to monsters on Maus 3 leaves the corpse run's record (the tile, the time, our corpse, the "
+          "dungeon) and our corpse with the kit but the tome; one with a red in view leaves none ==")
+    import escape
+    import tempfile
+    for case in ("monster", "red"):
+        db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+        if case == "red":
+            corpse_meta(db, {"x": 1, "y": 1, "t": 0, "cause": "mob"})     # an older death's: the new one clears it
+
+        def setup(w):
+            z = w.stand_z(*MAUS3_CORPSE, w.player.z)
+            w._teleport(w.player, (*MAUS3_CORPSE, z))
+            for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
+                w._teleport(p, (MAUS3_CORPSE[0] + d[0], MAUS3_CORPSE[1] + d[1], z))
+            for g in (CROOK, SPELLBOOK):
+                w.items[w._item_serial()] = {"graphic": g, "amount": 1, "container": w.backpack}
+            w.spawns.append({"key": "corpse eater", "at": [MAUS3_CORPSE[0] + 1, MAUS3_CORPSE[1] - 1, z], "spread": 0,
+                             "respawn_s": [9999, 9999], "mob": None})
+            w._spawn(len(w.spawns) - 1)
+            m = w.mobs[w.spawns[-1]["mob"]]
+            m.target, m.threat = w.player.serial, {w.player.serial: 1e9}
+            w._warm(m, True)
+            if case == "red":
+                w.add_red(MAUS3_CORPSE[0] + 6, MAUS3_CORPSE[1], z)
+            w.doom(t=4.0)
+
+        code, out, w, js, _ = main_in_sim((5199, 737, 0), extra=("--no-ghost-home",), at_hunt=True, job="death",
+                                          setup=setup, db=db)
+        rec = corpse_meta(db)
+        lines = [ln for ln in out.splitlines() if "corpse run: " in ln]
+        corpse = next((s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == w.player.serial),
+                      None)
+        inside = {it["graphic"] for it in w.items.values() if it.get("container") == corpse}
+        tome = next(s for s, it in w.items.items() if it.get("kind") == "tome")
+        if case == "monster":
+            check("the death to the corpse eater: cause 'mob', a record of the tile, the time, our corpse, Maus 3",
+                  bool(js) and js[0]["data"]["cause"] == "mob" and rec is not None and rec["cause"] == "mob"
+                  and sim_cheb((rec["x"], rec["y"]), MAUS3_CORPSE) <= 1 and 1_800_000_000 < rec["t"] < 1_800_000_030
+                  and rec["corpse"] == f"0x{corpse:08X}"
+                  and rec["dungeon"] == escape.dungeon_at(MAUS3_CORPSE, 0)["name"]
+                  and any("corpse run: recorded the death" in ln for ln in lines),
+                  f"juncture {js and js[0]['data']['cause']} record {rec} corpse {corpse and hex(corpse)}: {lines}")
+            check("...our corpse ('the remains of Logan Wolf') holds the crook, the spellbook, the gold; the tome "
+                  "stays in the pack", corpse is not None and w.items[corpse]["name"] == "the remains of Logan Wolf"
+                  and {CROOK, SPELLBOOK, 0x0EED} <= inside and w.items[tome]["container"] == w.backpack,
+                  f"inside {sorted(hex(g) for g in inside)}")
+        else:
+            check("with a red in view: cause 'pk', the record cleared, 'corpse run: none (a red at the death)'",
+                  bool(js) and js[0]["data"]["cause"] == "pk" and rec is None
+                  and any("corpse run: none (a red at the death)" in ln for ln in lines),
+                  f"juncture {js and js[0]['data']['cause']} record {rec}: {lines}")
+
+
+def test_corpse_run():
+    print("== the next run on Maus 3, 5 min after the death: fights to our corpse first, takes the crook and the "
+          "spellbook first, everything, then hunts on; the record cleared ==")
+    mid = {}
+
+    def setup(w):
+        route, t = _route(w, MAUS3_CORPSE, 1), w.player.pos
+        for d in route[: len(route) // 2]:
+            t = w.walk.can_walk(t[0], t[1], t[2], d)
+        mid["at"] = t
+        w.spawns.append({"key": "corpse eater", "at": list(t), "spread": 0, "respawn_s": [9999, 9999], "mob": None})
+        w._spawn(len(w.spawns) - 1)
+        mid["mob"] = w.spawns[-1]["mob"]
+    code, out, w, evs, rec = corpse_run_sim(300.0, setup=setup)
+    lines = [ln for ln in out.splitlines() if "corpse run: " in ln or "to our corpse" in ln]
+    tail = " | ".join(lines)[-1200:]
+    took = next((ln for ln in lines if "corpse run: took " in ln), "")
+    check("'corpse run: to our corpse at (5216, 669) first, 5.0 min since the death'",
+          any("corpse run: to our corpse at (5216, 669) first, 5.0 min" in ln for ln in lines), tail)
+    check("...the corpse eater on the way killed before the corpse", mid["mob"] not in w.mobs
+          or not w.mobs[mid["mob"]].alive, f"at {mid['at']}")
+    check("...all six items taken, the crook and the spellbook first, the harp, the platemail, then the rest",
+          w.metrics.get("own_corpse_items") == 6 and "shepherd's crook, spellbook, lap harp, platemail" in took,
+          took or tail)
+    pile = w.items[w.gold_pile]["amount"] - load()["loadout"]["gold"] - w.metrics["gold_looted"]
+    check("...a `corpse_run` job event 'looted', the record cleared; our 300 gold in the pack, not counted as loot",
+          [e["data"]["outcome"] for e in evs] == ["looted"] and rec is None and pile == 300,
+          f"{[e['data'] for e in evs]} record {rec} gold {pile}")
+    after = out.split(took, 1)[1] if took else ""
+    check("...then the hunt goes on (the crawl's patrol)", "patrol to" in after or "Patrolling" in after
+          or "crawl: " in after, after[:300])
+
+
+def test_corpse_run_expired():
+    print("== a record over 15 min old: no corpse leg, cleared; one at 14.9 min: given up on the way ==")
+    code, out, w, evs, rec = corpse_run_sim(16 * 60.0, corpse_age_s=0.0)
+    lines = [ln for ln in out.splitlines() if "corpse run: " in ln]
+    check("16 min: 'corpse run: given up: 16 min since the death', no walk to it, nothing taken, cleared",
+          any("corpse run: given up: 16 min since the death" in ln for ln in lines)
+          and "to our corpse" not in out and not w.metrics.get("own_corpse_items") and rec is None
+          and [e["data"]["outcome"] for e in evs] == ["expired"], " | ".join(lines))
+    code, out, w, evs, rec = corpse_run_sim(895.0)
+    lines = [ln for ln in out.splitlines() if "corpse run: " in ln]
+    check("14.9 min: on the way, then 'given up: 15 min since the death' short of it, nothing taken, cleared",
+          any("corpse run: to our corpse" in ln for ln in lines)
+          and any("corpse run: given up: 15 min since the death" in ln for ln in lines)
+          and not w.metrics.get("own_corpse_items") and rec is None, " | ".join(lines))
+
+
+def test_corpse_run_weight():
+    print("== the corpse run at the weight limit: the crook and the spellbook first, the harp and the platemail left "
+          "for the weight, never over the limit less LOOT_WEIGHT_MARGIN ==")
+    import loop_hunt
+    from sim import world as sw
+    keep = sw.PACK_WEIGHT
+    sw.PACK_WEIGHT = (427, 450)               # room for 13 stones under 440: the crook, the book, the gold, the bottles
+    try:
+        code, out, w, evs, rec = corpse_run_sim(120.0)
+    finally:
+        sw.PACK_WEIGHT = keep
+    lines = [ln for ln in out.splitlines() if "corpse run: " in ln]
+    took = next((ln for ln in lines if "corpse run: took " in ln), "")
+    left = next((ln for ln in lines if "corpse run: left " in ln), "")
+    weight = 427 + int(w.pack_stones)
+    check("the crook and the spellbook taken first; the harp and the platemail left for the weight; the gold and "
+          "the bottles after", "shepherd's crook, spellbook" in took and "lap harp (weight" in left
+          and "platemail (weight" in left and w.metrics.get("own_corpse_items") == 4, f"{took} | {left}")
+    check("...the pack never past 450 - LOOT_WEIGHT_MARGIN", weight <= 450 - loop_hunt.LOOT_WEIGHT_MARGIN,
+          f"weight {weight}")
+
+
+def test_corpse_run_not_theirs():
+    print("== another player's corpse on our corpse's tile is never opened: ours gone -> 'the corpse is gone'; ours "
+          "beside it -> ours looted only ==")
+    for case in ("gone", "both"):
+        def setup(w):
+            w.player_corpse(MAUS3_CORPSE, [{"graphic": CROOK}], z=0, owner=0x00377777, name="Lord Phaze")
+        code, out, w, evs, rec = corpse_run_sim(200.0, kit=None if case == "gone" else CORPSE_KIT[-2:],
+                                                setup=setup,
+                                                tile=MAUS3_CORPSE if case == "gone" else (MAUS3_CORPSE[0] + 1,
+                                                                                          MAUS3_CORPSE[1]))
+        lines = [ln for ln in out.splitlines() if "corpse run: " in ln]
+        opens = w.metrics.get("human_corpse_opens", 0)
+        if case == "gone":
+            check("ours gone: 'corpse run: the corpse is gone', Lord Phaze's never opened, cleared",
+                  any("corpse run: the corpse is gone" in ln for ln in lines) and opens == 0 and rec is None
+                  and not w.metrics.get("own_corpse_items"), f"opens {opens}: {' | '.join(lines)}")
+        else:
+            check("both there: ours looted (2 items), Lord Phaze's never opened",
+                  w.metrics.get("own_corpse_items") == 2 and opens == 0, f"opens {opens}: {' | '.join(lines)}")
 
 
 def test_tidal_gate_no_dest():
@@ -11691,6 +11886,8 @@ def main():
               test_go_home_tidal_level3,
               test_maus2_steps_out, test_go_home_maus2, test_maus2_gate_from_below,
               test_tidal_gate_no_dest, test_tidal_gate_oxygen_gump, test_ghost_sim_tidal, test_ghost_home_tidal,
+              test_corpse_run_record, test_corpse_run, test_corpse_run_expired, test_corpse_run_weight,
+              test_corpse_run_not_theirs,
               test_no_escape_on_death_or_stop, test_soul_jar, test_soul_jar_guards, test_soul_jar_defer,
               test_transfixed_walk, test_walk_failed_carries_on, test_career_junctures, test_armor,
               test_tamer_scan_rows, test_pet_aggro_setting, test_party_validation, test_pet_builds, test_anchors_pinned,

@@ -5,8 +5,8 @@
   "death": {
     "self_resurrect": true,
     "use_testres": false,
-    "corpse_runs": false,
-    "why_no_corpse_runs": "a PK took the loot; a mob is probably still at the corpse"
+    "corpse_runs": "after a death to monsters only (user 2026-12-13): the next run fights to our corpse, loots it within the weight limit, the weapon and crook first; given up when gone or 15 min after the death",
+    "why_no_corpse_runs_after_a_red": "a PK took the loot (user 2026-12-13: 'they'll probably have already taken our good stuff')"
   },
   "gold": {
     "may_spend": true,
@@ -22,7 +22,7 @@
     "loot_monster_corpses": true,
     "attack_players": false,
     "why": "user 2026-09-30: fight hostile mobs (e.g. mongbats) for gold; PvP gives Heat of Battle (no recall, no inn room) and draws staff attention",
-    "enforced_by": "ctl act attack/loot guards (monster kind + notoriety 3-6, no human corpses, hits >= 30% to start)"
+    "enforced_by": "ctl act attack/loot guards (monster kind + notoriety 3-6, no human corpses, hits >= 30% to start); the hunt runner's corpse run opens our own corpse only (ANTICHEAT.md rule 17)"
   },
   "test_shard_resources": {
     "use_freely": true,

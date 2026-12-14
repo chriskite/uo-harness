@@ -144,6 +144,13 @@ STEP_STAM_EVERY = 15
 STAM_REGEN_S = 2.04
 PATROL_TAKE_R = 3         # pets on "All Patrol" attack a monster this close to the spot on arrival (live demo 2026-10-18)
 CORPSE_DECAY_S = 420.0    # [INFERENCE] RunUO monster corpses ~7 min
+PLAYER_CORPSE_DECAY_S = 900.0   # [INFERENCE] a player's corpse ~15 min (docs/research/TRAVEL_DEATH.md §3.3); live
+#                                 our corpse's serial was a corpse 11.7 min after the death, bones by 18 (capture
+#                                 20261014_221341)
+PLAYER_CORPSE_NAME = "the remains of {}"   # live 0xFF sub 0xDEAD of Logan's corpse (20261014_221341 22:17:57.76)
+PLAYER_CORPSE_NOTO = 2                     # ...its notoriety there
+BLESSED_KINDS = frozenset({"tome"})        # kit kinds kept in the pack at a death [INFERENCE: blessed; live 2026-10-14
+#                                            the recall home after the resurrection, NOTES "Logan Wolf's death ..."]
 ACTION_DELAY_S = 0.5      # item uses this close together: cliloc 500119 (RunUO ActionDelay) [INFERENCE]
 GATE_USE_DZ = 20         # a moongate's double-click from more than this far above or below its item: 500446 (live dz 30)
 RECALL_S = 1.9            # power words -> arrival (live 1.95-2.09 s, escape.RECALL_CAST_S)
@@ -404,6 +411,7 @@ class World:
         self.cid = 0x00400000
         self.pending = None                   # the target cursor up: {"kind", "cid", ...}
         self.lift_ok_t = -1e9                 # the last lift taken (LIFT_GAP_S)
+        self.pack_stones = 0.0                # stones in the pack from corpses beyond the gold model (_drop, _status)
         self.metrics = {"kills": 0, "kills_by": {}, "player_damage_taken": 0.0, "pet_damage_taken": {},
                         "team_damage": 0.0, "vet_uses": 0, "potions": 0, "bard": {}, "steps": 0, "denied_steps": 0,
                         "recalls": 0, "deaths": 0, "pet_deaths": [], "gold_looted": 0, "gold_banked": 0, "violations": [],
@@ -954,7 +962,7 @@ class World:
         if PACK_WEIGHT is None:
             return []
         pl, (base, top) = self.player, PACK_WEIGHT
-        w = base + (self.metrics["gold_looted"] - self.metrics["gold_banked"]) // 100
+        w = base + (self.metrics["gold_looted"] - self.metrics["gold_banked"]) // 100 + int(self.pack_stones)
         return [P.status(pl.serial, pl.name, int(pl.hits), int(pl.hits_max), pl.stam, pl.stam_max, pl.mana,
                          pl.mana_max, self.items[self.gold_pile]["amount"], w, top)]
 
@@ -1271,6 +1279,7 @@ class World:
                  "intents": [[round(t - self.t, 1), kind, text] for t, kind, text in list(self.intent_log)[-12:]]})
             # live (capture 20261129_120128): the ghost's body, hits 0, mana 0; the death gates in view come with it
             m.mana, self.res_offer, self.pet_res_offer = 0, None, None
+            self._player_corpse()
             self.send(P.hits(m.serial, 0, int(m.hits_max)), P.mana(m.serial, 0, m.mana_max),
                       P.mobile(m.serial, GHOST_BODY, m.x, m.y, m.z, noto=1, d=m.d))
             self._view()
@@ -1480,7 +1489,7 @@ class World:
             self.spawn_due.remove((due, i))
             self._spawn(i, respawn=True)
         for s, it in list(self.items.items()):
-            if it.get("kind") == "corpse" and t - it["t"] > CORPSE_DECAY_S:
+            if it.get("kind") == "corpse" and t - it["t"] > it.get("decay_s", CORPSE_DECAY_S):
                 self._remove_corpse(s)
             elif it.get("kind") in ("fire", "bubble", "wall", "mud") and t >= it["until"]:
                 del self.items[s]
@@ -3850,6 +3859,8 @@ class World:
                 return
             if it.get("ally"):
                 self.count("ally_corpse_opens")      # an ally's kill: the server lets us, the user doesn't
+            if it.get("human") and it["owner"] != pl.serial:
+                self.count("human_corpse_opens")     # another player's: the server lets us (a criminal act), never ours
             self._open(s, CORPSE_GUMP)
             return
         if kind == "bag":
@@ -4143,15 +4154,72 @@ class World:
             return
         self.lifted = None
         it = self.items[s]
+        own = (self.items.get(it.get("container")) or {}).get("owner") == self.player.serial
+        if own:
+            # out of our own corpse (the corpse run): ours again, not loot (gold_looted); its stones count (_status)
+            self.metrics["own_corpse_items"] = self.metrics.get("own_corpse_items", 0) + 1
+            self.pack_stones += self._stones(s)
         if it.get("kind") == "gold":
             self.items[self.gold_pile]["amount"] += it["amount"]
-            self.metrics["gold_looted"] += it["amount"]
+            if not own:
+                self.metrics["gold_looted"] += it["amount"]
             del self.items[s]
             self.send(P.delete(s), P.contained(self.gold_pile, combat.GOLD_GRAPHIC,
                                                self.items[self.gold_pile]["amount"], self.backpack), *self._status())
         else:
             it["container"] = self.backpack
-            self.send(P.delete(s), P.contained(s, it["graphic"], it["amount"], self.backpack))
+            self.send(P.delete(s), P.contained(s, it["graphic"], it["amount"], self.backpack), *self._status())
+
+    def _stones(self, s) -> float:
+        """Stones of item `s` and what it holds (combat.item_weight each)."""
+        it = self.items[s]
+        return combat.item_weight(it) + sum(self._stones(c) for c, x in list(self.items.items())
+                                            if x.get("container") == s)
+
+    def _player_corpse(self) -> int:
+        """Our death: our corpse on the death tile (0xF3 graphic 0x2006, amount our body, and the 0xDEAD naming us its
+        owner, "the remains of <name>": live 20261014_221341 22:17:57.76) holding the pack's kit but the blessed kinds
+        (BLESSED_KINDS), bags with what they hold; it decays after PLAYER_CORPSE_DECAY_S. The gold pile goes with it and
+        an empty one stands for the pack's. -> its serial."""
+        pl = self.player
+        corpse = self.player_corpse((pl.x, pl.y), [], z=pl.z)
+        moved = [s for s, it in self.items.items() if it.get("container") == self.backpack
+                 and it.get("kind") not in BLESSED_KINDS]
+        for s in moved:
+            it = self.items[s]
+            it["container"] = corpse
+            self.send(P.contained(s, it["graphic"], it["amount"], corpse))
+        if self.gold_pile in moved:
+            self.gold_pile = self._item_serial()
+            self.items[self.gold_pile] = {"graphic": combat.GOLD_GRAPHIC, "amount": 0, "container": self.backpack,
+                                          "kind": "gold"}
+        return corpse
+
+    def player_corpse(self, tile, kit, age_s: float = 0.0, z=None, owner=None, name=None) -> int:
+        """A player's corpse on `tile` (on the surface nearest `z`, else ours), `age_s` old: ours by default ("the
+        remains of <our name>", the corpse run's), else `owner`'s named "the remains of `name`" (another player's:
+        never ours to loot, ANTICHEAT.md rule 17). `kit`: [{graphic, amount}] put in it. It decays after
+        PLAYER_CORPSE_DECAY_S. -> its serial."""
+        pl = self.player
+        x, y = tile[:2]
+        z = self.stand_z(x, y, pl.z if z is None else z)
+        owner = pl.serial if owner is None else owner
+        corpse = self._item_serial()
+        self.items[corpse] = {"kind": "corpse", "x": x, "y": y, "z": z, "owner": owner, "human": True,
+                              "body": pl.body if owner == pl.serial else 0x190,
+                              "name": PLAYER_CORPSE_NAME.format(pl.name if owner == pl.serial else name),
+                              "noto": PLAYER_CORPSE_NOTO, "t": self.t - age_s, "others": False, "ally": False,
+                              "decay_s": PLAYER_CORPSE_DECAY_S}
+        for it in kit:
+            self.items[self._item_serial()] = {
+                "graphic": it["graphic"], "amount": it.get("amount", 1), "container": corpse,
+                "kind": it.get("kind") or ("gold" if it["graphic"] == combat.GOLD_GRAPHIC else None)}
+        if cheb((x, y), pl.pos) <= VIEW:
+            self.viewing_items.add(corpse)
+            it = self.items[corpse]
+            self.send(P.ground_item(corpse, combat.CORPSE_GRAPHIC, it["body"], x, y, z),
+                      P.corpse_flags(corpse, owner, it["name"], it["noto"]))
+        return corpse
 
     def _remove_corpse(self, s):
         for c in [c for c, it in self.items.items() if it.get("container") == s]:

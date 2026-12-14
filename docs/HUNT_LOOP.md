@@ -125,7 +125,7 @@ Each tick re-reads the proxy state and decides, in this order:
    and an eerie corpse in view: walk within 2 tiles of it and double-click the jar. Mid-fight only one that
    needs no step.
 6. **Loot** our kills' corpses when nothing is attacking us, like `ctl act loot`: human corpses
-   refused, except the one Outlands' 0xDEAD names as our kill's (a forgotten or tormented soul, a reanimated
+   refused (our own is the corpse run's, "The corpse run" below), except the one Outlands' 0xDEAD names as our kill's (a forgotten or tormented soul, a reanimated
    knight: human bodies; 59 such corpses were left on 2026-10-17 before this), walk within 2 tiles, open the backpack (stock dclick) and the corpse, then lift + drop
    each item into the backpack, gold first, up to the weight limit. See "Loot rights" below:
    blue corpses are skipped, a refused open stops at once, only items that reach the pack count.
@@ -576,7 +576,7 @@ The run then ends as a death does (exit 1, task_failed) with the outcome on its 
 at the <stage>: …". A `ghost_home` job event and juncture (attention home, urgent when it stopped; docs/OVERSEER.md).
 A live pet left in the dungeon shows in neither `pets_dead` nor `pets_resurrected`, and home's landing check posts its
 `pet_left_behind`. Simulator: docs/SIM.md "The ghost run home". The next run re-gears at home and fetches the pets
-("The re-gear at home").
+("The re-gear at home"), then goes to the corpse first after a death to monsters ("The corpse run").
 
 ### The re-gear at home (user 2026-12-13; `--regear`, `harness/regear.py`, `harness/vault.py`)
 
@@ -654,6 +654,56 @@ world model doesn't know the backpack yet (the login burst not seen: everything 
 `ctl act regear` runs the same steps for the Seer or the user at home with no run going (docs/OVERSEER.md §2).
 Tests: `harness/test_vault.py` (the vault's captured gumps), `harness/test_regear.py` (each step's decision and order,
 the crook's menu pick, the outfit's memory, the pets' trip and vet).
+
+### The corpse run (user 2026-12-13; `HuntLoop.corpse_record`, `corpse_start`, `corpse_step`, `loot_own`)
+
+The user: "Home, re-gear (vault instrument, shelf armor, pets healed), then the next run walks to the corpse first,
+loots it and hunts on … The run fights to the corpse, not just walks to it. Then it loots as much as it can from the
+corpse, prioritizing the weapon and crook. It should not loot itself over the weight limit." Given up "if it's gone or
+its more than 15 mins since death"; "not worth doing if we die to a red; they'll probably have already taken our good
+stuff". docs/PLAN.md has the decision.
+
+1. **The record** (`died` → `corpse_record`, once a run): a death of cause "mob" (attackers, no hostile player in view
+   or seen within `RED_RECENT_S`, no "… is attacking you!") writes the store meta `corpse_run:0x<our serial>`
+   (`CORPSE_RUN_KEY`, `charsel.meta_key`) as JSON `{x, y, z, facet, t (epoch s), corpse ("0x…" or null), dungeon
+   (escape.dungeon_at's name), spot (the run's), cause}`: "corpse run: recorded the death at (5216, 669) in the
+   Mausoleum, our corpse 0x60000006". Our corpse is the 0x2006 the server sent on our tile with an 0xFF sub 0xDEAD
+   naming us its owner (live 20261014_221341 22:17:57.76: 0x4804F666, amount 0x190, "the remains of Logan Wolf"; the
+   world model keeps the owner on the item, `owner`); not seen yet: null, found on arrival. Cause "pk" or "unknown":
+   the record cleared, "corpse run: none (a red at the death)" / "(the cause of the death unknown)". One record: the
+   latest death's.
+2. **The next run** (a new `ctl run hunt` after the ghost run home; its re-gear at home first, as always): its first
+   tick inside (`corpse_start`) takes the record up when the death was in this dungeon (`dungeon` and `facet`) and its
+   tile lies on this crawl's floor (this level), younger than `CORPSE_RUN_S` 900 s: "corpse run: to our corpse at
+   (5216, 669) first, 5.0 min since the death (0x…), fighting on the way". Another dungeon or level: "… isn't on this
+   level; not now", the record kept for its own run. Without `--crawl`: none.
+3. **The way** (`corpse_step`, the tick's step before the crawl's patrol): the tick fights, heals, loots and cares for
+   the pets first as always; with nothing of that to do, the crawl walks a patrol leg to the corpse (`Crawl.to_goal`:
+   no step while the pets fight or lag, a sprayer's wave due; `patrol_stop`'s stops: under attack, a leave rule, a
+   target in reach, a pull budget; no seeking a monster in view meanwhile): "to our corpse at 5216,669: stopped (corpse
+   eater ahead at 10 tiles: the pets first)". The age is checked every tick: past 15 min, "corpse run: given up: 15 min
+   since the death", and the crawl goes on. No route to it: "corpse run: given up: <the walk's error>".
+4. **There** (within `LOOT_RANGE` 2 of its tile): our corpse is the recorded serial, else the one whose 0xDEAD names us
+   (the nearest the tile), else a human-bodied 0x2006 on the tile or beside it named "the remains of <our name>" or
+   "<our name>" with no 0xDEAD seen (`own_corpse`; a bones graphic 0x0ECD on the same serial counts: live the corpse's
+   serial came back as bones 11.7-18 min after the death). **Never one whose 0xDEAD names another player**, whatever
+   its name or tile (ANTICHEAT.md rule 17). None within `CORPSE_WAIT_S`: "corpse run: the corpse is gone".
+5. **The loot** (`loot_own`): open it (a refusal or no answer: "corpse run: opening … refused (…); leaving it"), then
+   in `corpse_run_order`: the crook, the other hand items (tiledata or worn layer 0x01/0x02: the weapon, the
+   spellbook), instruments, armor (aspects.ARMOR_LAYERS), the rest (gold too); within each the lightest for its value
+   (gold its coins, `loot:<name>` prices) first, the unpriced after, lightest first. Hair and beard (regear.SKIP_LAYERS)
+   are never lifted. Each item into the backpack (`grab`, the kills' loot's lift rules) when our weight plus its stones
+   (a bag with what it holds) stays within the limit less `LOOT_WEIGHT_MARGIN`; one too heavy is left and the next
+   tried. A leave rule stops it. "corpse run: took 4 item(s) from our corpse: shepherd's crook,
+   spellbook, gold coin x300, empty bottle x3", "corpse run: left 2: lap harp (weight 434/450, ~10 stones), platemail
+   (…)", "corpse run: looted (4 taken, 2 left); hunting on". The drop-off and the next re-gear sort the pack.
+6. **Single use**: taken, given up or gone, the record is cleared and a `corpse_run` job event written (`outcome`
+   looted / expired / gone / refused / no_route, the record, `taken`, `left`). The hunt goes on.
+
+[INFERENCE, not seen live yet]: whether the server's 0xDEAD comes for our corpse each time it comes into view on a
+corpse run (it did for the user's hand run 2026-10-14: at 22:20:32 as he came back); the name fallback covers it.
+Simulator: docs/SIM.md "The corpse run". Tests: test_sim `test_corpse_run_record`, `test_corpse_run`,
+`test_corpse_run_expired`, `test_corpse_run_weight`, `test_corpse_run_not_theirs`; test_loop_hunt `own_corpse`.
 
 ## Soul jars (`--soul-jars`; `harness/soul_jar.py`; user request 2026-10-17)
 
@@ -2273,7 +2323,7 @@ moongate, and never near a red one).
     get it off him as he runs), 'All Kill' at a monster that woke on him before its first swing, standing behind the
     pets from every monster in war mode.
 
-**Not built**: claiming or stabling the pets, a corpse run of our own, and Herding (Logan double-clicked
+**Not built**: claiming or stabling the pets and Herding (Logan double-clicked
 his shepherd's crook once). Never run live yet; run in the Mausoleum simulator (docs/SIM.md) since
 2026-10-13.
 
@@ -2582,8 +2632,8 @@ area hunted so far) and opens zone 2 only when the numbers allow it; watch the l
 
 ## Guards
 
-Overall timeout, movement stall, the agent gate, death (`death` juncture with the attackers and threats, stop: no
-corpse runs). (A server-restriction text guard stopped runs until 2026-11-26; removed, ANTICHEAT.md §8 rule 4.) **A paused gate ends
+Overall timeout, movement stall, the agent gate, death (`death` juncture with the attackers and threats, stop; a death
+to monsters is recorded for the next run's corpse run, "The corpse run"). (A server-restriction text guard stopped runs until 2026-11-26; removed, ANTICHEAT.md §8 rule 4.) **A paused gate ends
 the run** (since 2026-10-18; user: "have the run end once I pause the agent gate", after a run walked on out
 of the Mausoleum while he played Logan): the first state read or refused action that shows it raises
 `agent_link.GatePaused` (`Link.end_on_pause`, set in `main`), the visit row is written, "stopped: the agent

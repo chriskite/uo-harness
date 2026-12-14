@@ -8,7 +8,7 @@ Kinds (what the entry is for):
               opens within 2 tiles; if closed, it's re-offered when you come back
               within 4"
   episode     something that happened: "10:18 died to a mob crowd in the NPD"
-  preference  a standing user directive: "no corpse runs"
+  preference  a standing user directive: "no corpse run after a death to a red"
   insight     a lesson generalised from episodes: "standing still in the NPD,
               weak mobs die to auto-retaliation, a crowd kills"
 

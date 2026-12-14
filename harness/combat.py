@@ -284,8 +284,9 @@ def target_self(cursor: dict, self_serial: int, pos, body) -> bytes:
 
 
 def human_corpse(corpse: dict) -> bool:
-    """A player's or human NPC's corpse (a player, our own, a townsman): never looted
-    (criminal, and policy: no corpse runs). A corpse's amount is the body it was.
+    """A player's or human NPC's corpse (a player, our own, a townsman): never looted here
+    (criminal; our own only by the hunt runner's corpse run, loop_hunt.HuntLoop.own_corpse's strict match,
+    ANTICHEAT.md rule 17). A corpse's amount is the body it was.
     Players' corpses are named "the remains of <name>"; monster corpses "<a|an> <creature>
     corpse" (store, 1,700+ names). A human-bodied monster ("an orc hunter corpse", Urukton
     Bluffs 2026-10-03) is a monster corpse; any other human-bodied corpse counts as human."""

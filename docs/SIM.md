@@ -3689,6 +3689,33 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
 - Only Tidal Tomb's scenario has `death_gates` and `healers`. In the other scenarios a ghost leaves by their gold or
   crimson gates, and no healer waits at Totem.
 
+### The corpse run (2026-12-13)
+
+User 2026-12-13: after a death to monsters the next run fights to the corpse, loots it (the weapon and the crook
+first, within the weight limit) and hunts on (docs/HUNT_LOOP.md "The corpse run"). The simulator's side:
+
+- **Our corpse** (`World._player_corpse`, at every death of ours): on the death tile, 0xF3 graphic 0x2006 with our body
+  as its amount and an 0xFF sub 0xDEAD naming our serial its owner, notoriety 2, "the remains of Logan Wolf", as live
+  (capture 20261014_221341 22:17:57.76, the user's hand corpse run that day). The pack's kit goes into it (0x25 into
+  the corpse; bags keep what they hold), but the kinds in `BLESSED_KINDS` (the tome: live the recall home after the
+  resurrection [INFERENCE: blessed]); the gold pile with it, an empty one standing for the pack's. It decays after
+  `PLAYER_CORPSE_DECAY_S` 900 s (each corpse's own `decay_s`; monsters' stay `CORPSE_DECAY_S`). [INFERENCE: ~15 min,
+  docs/research/TRAVEL_DEATH.md §3.3; live its serial was still a corpse 11.7 min after the death and bones by 18; the
+  simulator has no bones stage.] No worn items: the sim's kit is all in the pack.
+- **`World.player_corpse(tile, kit, age_s, z, owner, name)`**: a test's corpse, ours by default, else another
+  player's ("the remains of <name>", its 0xDEAD naming him). Opening another player's human corpse is allowed, as live
+  (a criminal act), and counted (`human_corpse_opens`): the runner must never.
+- **Looting our own** answers as a monster's corpse does (within 2 tiles, `LIFT_GAP_S`), but our own gold isn't loot
+  (`gold_looted` unchanged) and every item counts in `own_corpse_items`. With `PACK_WEIGHT` the 0x11 weight adds the
+  stones landed from our corpse (`pack_stones`: tiledata weight, gold 0.01 a coin, a bag with what it holds), sent
+  after each drop.
+- **Tests** (Maus 3; the record in the store, the next run started at the level's arrival with `--at-hunt`, our corpse
+  at the live death tile (5216, 669) 70 tiles off): `test_corpse_run_record` (a death to a corpse eater: the record
+  and our corpse with the kit but the tome; a red in view: none, an older record cleared), `test_corpse_run` (a corpse
+  eater on the way fought first, the crook first, all six items, then the patrol), `test_corpse_run_expired` (16 min:
+  no leg; 14.9 min: given up on the way), `test_corpse_run_weight` (`PACK_WEIGHT` (427, 450): the harp and the
+  platemail left, the pack at 440), `test_corpse_run_not_theirs` (Lord Phaze's corpse on the tile never opened).
+
 ## The Ossuary (2026-10-28)
 
 User 2026-10-28: "I've done a couple of runs of the Ossuary dungeon today, add it to the combat simulator". The third

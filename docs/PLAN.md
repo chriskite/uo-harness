@@ -4685,6 +4685,16 @@ pets to fight 2 purgers and a bound soul, they can handle it."
   tile on arrival or 15 min have passed since the death (a player corpse lasts ~15 min: docs/research/TRAVEL_DEATH.md
   §3.3). Our own corpse is the one exception to the loot guards' "no human corpses" (ANTICHEAT.md rule 17: that rule
   keeps us off other players' corpses; ours is no criminal act). Building after the executioner fix.
+- *Decided* (built 2026-12-13, docs/HUNT_LOOP.md "The corpse run"): the death's record lives in the store's meta per
+  character (`corpse_run:0x<serial>`, epoch time so the next process can age it), single use; the next run takes it up
+  on its first tick inside when the tile is on its crawl floor and the dungeon matches. The way there is the crawl's own
+  patrol leg (`Crawl.to_goal`, the tick's fights and holds before it), not `walk_in_fought`: that one is built for
+  teleporter legs (its own time limit and `team.leg` state) and a plain walk with stops is what the patrol already is.
+  Our corpse is known by the 0xDEAD the server sends naming our serial its owner (live 20261014_221341, each time it
+  came into view), the recorded serial first, a name match on the death tile only with no 0xDEAD seen. Its items go in
+  by class (the crook, the hand items, instruments, armor, the rest), an item too heavy skipped for the next one that
+  fits. *Rejected*: the kills' loot path with a human-corpse exemption (one strict path for our own corpse keeps the
+  guard whole for everything else).
 - *Decided* (the parent, the user away): no corpse run after the 02:19 death (SoulHak at the corpse, the pets dead);
   the shift ended without an instrument.
 

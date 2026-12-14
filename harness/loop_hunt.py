@@ -75,7 +75,8 @@ before it comes it repositions 2-4 steps out and back (--reposition-s). Leaving 
 survive comes first. Episode rows count `stationary_clears` and `repositions`.
 
 Guards: overall timeout, movement stall, the agent gate (a pause ends the run: GatePaused; a break is waited out),
-death (`death` juncture, stop; no corpse runs). No speech
+death (`death` juncture, stop; a death to monsters only is recorded for the next run's corpse run, docs/HUNT_LOOP.md
+"The corpse run"). No speech
 hold (user 2026-10-15: "GMs don't check attendance for dungeon crawling and stopping
 because a player speaks will definitely get us killed"). Junctures: `threat` when leaving,
 `low_supplies` when neither a potion nor a castable heal spell (mana, reagents) is
@@ -130,6 +131,7 @@ Run:  python harness/loop_hunt.py [--kills 5] [--enter] [--fight-spot X Y | --cr
 from dataclasses import replace
 import argparse
 import contextlib
+import json
 import math
 import os
 import re
@@ -144,6 +146,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import actions  # noqa: E402
 import aggro  # noqa: E402
 import aspects  # noqa: E402
+import charsel  # noqa: E402
 import combat  # noqa: E402
 import crawl  # noqa: E402
 import dropoff  # noqa: E402
@@ -338,6 +341,10 @@ FIELD_LIFE_S = {0x4D1B: 10.0}  # a field's life by its art [INFERENCE: RunUO's W
 FIELD_LIFE_DEFAULT_S = 30.0   # ... its Energy Field (15 + Magery.Fixed / 5) / 7 s at GM; live 2026-11-30 17.4 s+ in view]
 NO_LOS_CLILOCS = (500446, 500237)   # "That is too far away." / "Target cannot be seen."
 CORPSE_WAIT_S = 4.0           # a dead mob's corpse item shows up within this
+CORPSE_RUN_KEY = "corpse_run"  # store meta, per character (charsel.meta_key): the death a corpse run goes back to
+CORPSE_RUN_S = 900.0          # ...given up this long after the death (user 2026-12-13: "more than 15 mins since
+#                               death"; a player corpse lasts ~15 min, docs/research/TRAVEL_DEATH.md §3.3)
+BONES_GRAPHIC = 0x0ECD        # our corpse's serial came back as bones 11.7-18 min after the death (20261014_221341)
 LOOT_DEFER_S = 1.0            # a corpse in an area hitter's reach (tamer.Team.loot_tile): looked at again this soon
 LOOT_HELD_MAX_S = 120.0       # ...and left after this long held so: the leave rules and a wind-down wait for the queue to
 #                               empty (tick), so a corpse in the shot of a shooter that stays awake held the run there
@@ -559,6 +566,50 @@ def weight_max(me: dict):
     return (me.get("stats") or {}).get("weight_max")
 
 
+def held_weight(items: dict, key: str, it: dict, depth: int = 0) -> float:
+    """Stones `it` adds to the pack with what it holds as the world model knows it (a bag of ours: the vet supplies,
+    the potions; combat.item_weight each)."""
+    inner = sum(held_weight(items, k, x, depth + 1) for k, x in items.items()
+                if depth < 8 and x.get("container") is not None and serial_of(x["container"]) == serial_of(key))
+    return combat.item_weight(it) + inner
+
+
+def corpse_run_order(inside: dict, items: dict, value=None) -> list:
+    """(key, item) pairs of our own corpse (combat.corpse_contents) in the order the corpse run takes them (user
+    2026-12-13: "loots as much as it can from the corpse, prioritizing the weapon and crook"): the crook, then what the
+    hands hold (tiledata or worn layer 0x01/0x02: the weapon, the spellbook), instruments (tamer.INSTRUMENT_GRAPHICS),
+    armor (aspects.ARMOR_LAYERS), then the rest, gold included. Within each, the lightest for its value first
+    (`value(item)` -> gp or None, gold its coins; held_weight per gp), unpriced ones after, lightest first. Hair, beard
+    and the like (regear.SKIP_LAYERS) are never lifted."""
+    import uomap
+    td = uomap.tiledata()
+
+    def layer(it):
+        t = td.item(it.get("graphic") or 0)
+        return (t.layer if t is not None else 0) or it.get("layer") or 0
+
+    def rank(it):
+        lay = layer(it)
+        if regear_mod.is_crook(it):
+            return 0
+        if lay in regear_mod.HAND_LAYERS:
+            return 1
+        if it.get("graphic") in tamer.INSTRUMENT_GRAPHICS:
+            return 2
+        return 3 if lay in aspects.ARMOR_LAYERS else 4
+
+    def key(kv):
+        k, it = kv
+        w, n = held_weight(items, k, it), it.get("amount") or 1
+        if it.get("graphic") == combat.GOLD_GRAPHIC:
+            gp = n
+        else:
+            each = value(it) if value is not None else None
+            gp = each * n if each else None
+        return rank(it), not gp, w / gp if gp else w, serial_of(k)
+    return sorted(((k, it) for k, it in inside.items() if layer(it) not in regear_mod.SKIP_LAYERS), key=key)
+
+
 class HuntLoop:
     def __init__(self, link: Link, memory: Memory, args):
         style_defaults(args)
@@ -692,6 +743,8 @@ class HuntLoop:
         self.weapon = None           # the item on layer 1/2 at the start: kept in hand (rearm)
         self.cast_disarms = False    # a cast of ours put the weapon in the pack (seen this run)
         self.potion_wait_logged = False
+        self.corpse_run = None       # the death record (CORPSE_RUN_KEY) this run walks back to (corpse_start)
+        self.corpse_checked = False  # corpse_start looked at the store's record this run
         self.finish_requested = False  # ctl stop --after-trip asked this run to end at home (finished)
         self.amulet = None           # the server's winter-amulet line, once heard (on_amulet; --until-amulet: finished)
         self._finish_checked = 0.0     # monotonic: the last look at that request
@@ -1004,10 +1057,192 @@ class HuntLoop:
         cause = "pk" if players or recent else ("mob" if self.attackers(st) or a.under_attack else "unknown")
         data = {"reason": reason, "cause": cause, "attackers": self.attackers(st), "threats": a.to_dict(),
                 "players_recent": sorted(set(recent))}
+        if self.halt != "dead":             # once: a read after the Abort sees the ghost again (on_error's)
+            self.corpse_record(st, cause)
         self.halt = "dead"
         self.memory.juncture("hunt", "death", f"Died ({cause}): {reason}", "urgent", data)
         self.memory.job_event("hunt", "death", data, **self._where(st))
         raise Abort(f"died ({cause}): {reason}")
+
+    # ------------------------------------------------------------ the corpse run (docs/HUNT_LOOP.md "The corpse run")
+    def corpse_key(self) -> str:
+        return charsel.meta_key(CORPSE_RUN_KEY, self.memory.char_serial)
+
+    def corpse_record(self, st, cause):
+        """At a death: a death to monsters (cause "mob") leaves the record the next run's corpse run goes back to
+        (CORPSE_RUN_KEY: the tile, facet, epoch time, our corpse's serial when the server has sent it, the dungeon and
+        the run's spot); any other death clears it (user 2026-12-13: "not worth doing if we die to a red; they'll
+        probably have already taken our good stuff"). One record: a new death replaces the old."""
+        if cause != "mob":
+            task_wrap.meta_set(self.memory, self.corpse_key(), None)
+            log(f"corpse run: none ({'a red at the death' if cause == 'pk' else 'the cause of the death unknown'})")
+            return
+        pos, facet = self.pos(st), st["world"]["self"].get("map")
+        corpse = self.own_corpse(st, (pos[0], pos[1]))
+        d = escape_mod.dungeon_at(pos, facet)
+        rec = {"x": pos[0], "y": pos[1], "z": pos[2] if len(pos) > 2 else None, "facet": facet,
+               "t": round(time.time(), 1), "corpse": key_of(corpse[0]) if corpse else None,
+               "dungeon": d.get("name") if d else None, "spot": list(self.spot) if self.spot else None, "cause": cause}
+        task_wrap.meta_set(self.memory, self.corpse_key(), json.dumps(rec))
+        log(f"corpse run: recorded the death at ({rec['x']}, {rec['y']}) in {rec['dungeon'] or 'an unknown place'}"
+            + (f", our corpse {rec['corpse']}" if rec["corpse"] else ", our corpse not seen yet"))
+
+    def own_corpse(self, st, tile, serial=None) -> tuple[int, dict] | None:
+        """(serial, item) of our own corpse on the ground (a corpse or its bones), strictly, the first of: the recorded
+        `serial`; one the server's 0xDEAD names us the owner of (`owner`; live it comes each time the corpse comes into
+        view), the nearest `tile`; a human-bodied one on `tile` or beside it named for us ("the remains of Logan Wolf",
+        live) with no 0xDEAD seen. Never one whose 0xDEAD names someone else (ANTICHEAT.md rule 17)."""
+        me, name = self.me(st), (st["world"]["self"].get("name") or "").strip().lower()
+        best = None                          # ((rank, tiles from `tile`), serial, item)
+        for k, it in st["world"]["items"].items():
+            if it.get("container") is not None or it.get("graphic") not in (combat.CORPSE_GRAPHIC, BONES_GRAPHIC):
+                continue
+            s, owner, rank = serial_of(k), it.get("owner"), None
+            if owner is not None and serial_of(owner) != me:
+                continue                     # 0xDEAD names someone else: never
+            d = cheb((it["x"], it["y"]), tile) if tile is not None and it.get("x") is not None else 1 << 16
+            if s == serial:
+                rank = 0                     # the recorded one (an earlier death's corpse may lie about too)
+            elif owner is not None:
+                rank = 1
+            elif d <= 1 and it.get("amount") in threats.HUMAN_BODIES and name \
+                    and re.fullmatch(rf"(the remains of )?{re.escape(name)}", (it.get("name") or "").strip().lower()):
+                rank = 2
+            if rank is not None and (best is None or (rank, d) < best[0]):
+                best = ((rank, d), s, it)
+        return best[1:] if best is not None else None
+
+    def corpse_age(self) -> float:
+        return time.time() - self.corpse_run["t"]
+
+    def corpse_clear(self, line: str, outcome: str, st=None, **data):
+        """The record used up (single use): taken, given up or gone. A `corpse_run` job event."""
+        rec, self.corpse_run = self.corpse_run, None
+        if self.crawl is not None:
+            self.crawl.goal = None
+        task_wrap.meta_set(self.memory, self.corpse_key(), None)
+        log(f"corpse run: {line}")
+        st = st or self.state()
+        self.memory.job_event("hunt", "corpse_run", {"outcome": outcome, "record": rec, **data}, **self._where(st))
+
+    def corpse_start(self, st):
+        """The run's first tick inside: the store's record taken up when it is of this level (the dungeon, and the death
+        tile on this crawl's floor) and younger than CORPSE_RUN_S; one older is given up and cleared; one of another
+        place is left for its own run."""
+        self.corpse_checked = True
+        raw = task_wrap.meta_get(self.memory, self.corpse_key())
+        if not raw:
+            return
+        rec = json.loads(raw)
+        self.corpse_run = rec
+        mins = self.corpse_age() / 60
+        if self.corpse_age() >= CORPSE_RUN_S:
+            self.corpse_clear(f"given up: {mins:.0f} min since the death", "expired", st)
+            return
+        pos, facet = self.pos(st), st["world"]["self"].get("map")
+        d = escape_mod.dungeon_at(pos, facet)
+        tile = (rec["x"], rec["y"])
+        here = d.get("name") if d else None
+        if self.crawl is None or (rec.get("facet") or 0) != (facet or 0) or rec.get("dungeon") != here \
+                or self.crawl.floor.nearest(tile) is None:
+            self.corpse_run = None
+            log(f"corpse run: the death at {tile} ({rec.get('dungeon') or 'unknown place'}) isn't on this "
+                + ("level" if self.crawl is not None else "run (no crawl)") + "; not now")
+            return
+        log(f"corpse run: to our corpse at {tile} first, {mins:.1f} min since the death"
+            + (f" ({rec['corpse']})" if rec.get("corpse") else "") + ", fighting on the way")
+
+    def corpse_step(self, st) -> bool:
+        """The tick's corpse run, ahead of the crawl's patrol (the tick gives it up past CORPSE_RUN_S): the patrol walk
+        to our corpse's tile (Crawl.to_goal: the patrol's stops and holds; the tick's fights, heals and loot come
+        first); within LOOT_RANGE of it, our corpse looted (loot_own), or "the corpse is gone" when it isn't there. True
+        when it did something."""
+        rec = self.corpse_run
+        tile = (rec["x"], rec["y"])
+        found = self.own_corpse(st, tile, serial_of(rec["corpse"]) if rec.get("corpse") else None)
+        if found is not None and found[1].get("x") is not None:
+            tile = (found[1]["x"], found[1]["y"])
+        if cheb(self.pos(st), tile) > combat.LOOT_RANGE:
+            self.crawl.goal = tile
+            label = f"to our corpse at {tile[0]},{tile[1]}"
+            try:
+                self.crawl.to_goal(st, 1, label)
+            except Abort as e:
+                if "no route" not in str(e):
+                    raise
+                self.corpse_clear(f"given up: {e}", "no_route")
+            return True
+        if found is None:
+            st = self.wait_for(lambda s: self.own_corpse(s, tile, serial_of(rec["corpse"]) if rec.get("corpse")
+                                                         else None) is not None, CORPSE_WAIT_S) or self.state()
+            found = self.own_corpse(st, tile, serial_of(rec["corpse"]) if rec.get("corpse") else None)
+        if found is None:
+            self.corpse_clear("the corpse is gone", "gone", st)
+            return True
+        self.loot_own(*found)
+        return True
+
+    def loot_own(self, corpse: int, it: dict):
+        """Our own corpse (own_corpse's strict match), opened and looted into the backpack: everything that fits under
+        the weight limit less LOOT_WEIGHT_MARGIN, in corpse_run_order (the crook, the other hand items: the weapon, the
+        spellbook; then instruments, armor, the rest), an item too heavy left for the next one that fits (user
+        2026-12-13: "It should not loot itself over the weight limit"). Then the record is cleared and the hunt goes
+        on."""
+        st = self.state()
+        name = it.get("name") or "our corpse"
+        self.doing("loot", f"Looting our corpse ({self.corpse_age() / 60:.0f} min since the death)",
+                   (it["x"], it["y"]), corpse)
+        pack = self.backpack(st)
+        self.open_for((pack, True))
+        self.human.wait("use")
+        mark = len(self.link.events)
+        self.link.act(actions.dclick(corpse))
+
+        def answered(s):
+            a = self.open_answer(mark, corpse)
+            return a is not None and (a != "open" or bool(combat.corpse_contents(s["world"], corpse)))
+        st = self.wait_for(answered, CONTAINER_WAIT_S) or self.state()
+        answer = self.open_answer(mark, corpse)
+        if answer != "open":
+            self.corpse_clear(f"opening {name} {'got no answer' if answer is None else f'refused ({answer!r})'}; "
+                              f"leaving it", "refused", st)
+            return
+        world = st["world"]
+        items = corpse_run_order(combat.corpse_contents(world, corpse), world["items"],
+                                 lambda x: hunt_return.price(x, self.prices))
+        taken, left, rejects, stop = [], [], 0, False
+        for n, (k, x) in enumerate(items):
+            what = combat.item_name(x) or f"0x{x.get('graphic') or 0:04X}"
+            if stop:
+                left += [(combat.item_name(y) or "item", "a leave rule") for _, y in items[n:]]
+                break
+            st = self.state()
+            me = st["world"]["self"]
+            if self.leave_reason(st):
+                stop = True
+                left.append((what, "a leave rule"))
+                continue
+            if me.get("hits") is not None and self.frac(me) < self.heal_at_now() and self.heal(st):
+                me = self.state()["world"]["self"]
+            wmax, stones = weight_max(me), held_weight(world["items"], k, x)
+            if me.get("weight") is not None and wmax and me["weight"] + stones > wmax - LOOT_WEIGHT_MARGIN:
+                left.append((what, f"weight {me['weight']}/{wmax}, ~{stones:.0f} stones"))
+                continue
+            got = self.grab(k, x, pack)
+            if got == "taken":
+                taken.append(what + (f" x{x['amount']}" if (x.get("amount") or 1) > 1 else ""))
+            elif got == "rejected":
+                rejects += 1
+                left.append((what, "lift rejected"))
+            elif got == "stop":
+                stop = True
+                left.append((what, "a leave rule"))
+        st = self.state()
+        log(f"corpse run: took {len(taken)} item(s) from {name}: {', '.join(taken) or 'nothing'}")
+        if left:
+            log(f"corpse run: left {len(left)}: " + ", ".join(f"{w} ({why})" for w, why in left))
+        self.corpse_clear(f"looted ({len(taken)} taken, {len(left)} left); hunting on", "looted", st,
+                          corpse=key_of(corpse), taken=taken, left=[list(x) for x in left], lift_rejects=rejects)
 
     def state(self):
         st = self.link.state()
@@ -2036,45 +2271,13 @@ class HuntLoop:
                         self.gold_no_room = me["weight"]
                     break
                 continue
-            s, graphic = serial_of(k), it.get("graphic")
-            for attempt in range(1, combat.LIFT_TRIES + 1):
-                self.human.wait("drag")
-                if (gap := self.lift_ok_t + combat.LIFT_GAP_S - time.monotonic()) > 0:
-                    time.sleep(gap)                  # the server's gap between lifts (combat.LIFT_GAP_S)
-                st = self.state()
-                before, lift_mark = self.pack_amount(st, graphic), len(self.link.events)
-
-                def landed(st2):
-                    now = st2["world"]["items"].get(k)
-                    if now is not None:
-                        return now.get("container") is not None and serial_of(now["container"]) == pack
-                    return self.pack_amount(st2, graphic) > before    # merged into a pile in the pack
-
-                def rejected():
-                    return any(e.get("ev") == "lift_reject" for e in self.link.events[lift_mark:])
-                sent = time.monotonic()
-                for pkt in combat.grab_packets(s, it.get("amount") or 1, pack):
-                    self.link.act(pkt)
-                st2 = self.wait_for(lambda st2: rejected() or landed(st2), CONTAINER_WAIT_S)
-                if not rejected():
-                    self.lift_ok_t = sent
-                    if st2 is not None:
-                        taken.append({"serial": k, "graphic": f"0x{graphic or 0:04X}", "amount": it.get("amount")})
-                    break
-                if not combat.lift_wait_refused(self.link.events[lift_mark:]) or attempt == combat.LIFT_TRIES:
-                    rejects += 1
-                    log(f"lift of 0x{s:08X} rejected: not taken")
-                    break
-                log(f"lift of 0x{s:08X}: 'You must wait another moment'; trying again in "
-                    f"{max(0.0, self.lift_ok_t + combat.LIFT_GAP_S - time.monotonic()):.1f} s")
-                st = self.state()
-                if self.leave_reason(st):
-                    log("a leave rule fired while looting: leaving the rest")
-                    stop = True
-                    break
-                me = st["world"]["self"]
-                if me.get("hits") is not None and self.frac(me) < self.args.heal_at:
-                    self.heal(st)
+            got = self.grab(k, it, pack)
+            if got == "taken":
+                taken.append({"serial": k, "graphic": f"0x{it.get('graphic') or 0:04X}", "amount": it.get("amount")})
+            elif got == "rejected":
+                rejects += 1
+            elif got == "stop":
+                stop = True
         st = self.state()
         gained = max(self.pack_gold(st) - gold0,
                      (st["world"]["self"].get("gold") or 0) - (sgold0 or 0) if sgold0 is not None else 0)
@@ -2085,6 +2288,49 @@ class HuntLoop:
         self.memory.job_event("hunt", "loot", {"corpse": key_of(c["corpse"]), "mob": key_of(c["mob"]),
                                                "name": c["name"], "gold": gained, "xp": xp, "items": taken,
                                                "lift_rejects": rejects, "visit": self.visit_n}, **self._where(st))
+
+    def grab(self, k, it, pack) -> str:
+        """One item lifted out of an open corpse and dropped into the backpack (loot, loot_own): "taken" once it lies in
+        the pack (or merged into a pile there), never on a lift reject; "unseen" when neither came within
+        CONTAINER_WAIT_S; "rejected"; "stop" when a leave rule fired between tries. Lifts go combat.LIFT_GAP_S apart at
+        least (after the human drag pause); one the server refuses with "You must wait another moment ..." is tried
+        again once the gap is over (combat.LIFT_TRIES in all), a heal below --heal-at before each retry."""
+        s, graphic = serial_of(k), it.get("graphic")
+        for attempt in range(1, combat.LIFT_TRIES + 1):
+            self.human.wait("drag")
+            if (gap := self.lift_ok_t + combat.LIFT_GAP_S - time.monotonic()) > 0:
+                time.sleep(gap)                  # the server's gap between lifts (combat.LIFT_GAP_S)
+            st = self.state()
+            before, lift_mark = self.pack_amount(st, graphic), len(self.link.events)
+
+            def landed(st2):
+                now = st2["world"]["items"].get(k)
+                if now is not None:
+                    return now.get("container") is not None and serial_of(now["container"]) == pack
+                return self.pack_amount(st2, graphic) > before    # merged into a pile in the pack
+
+            def rejected():
+                return any(e.get("ev") == "lift_reject" for e in self.link.events[lift_mark:])
+            sent = time.monotonic()
+            for pkt in combat.grab_packets(s, it.get("amount") or 1, pack):
+                self.link.act(pkt)
+            st2 = self.wait_for(lambda st2: rejected() or landed(st2), CONTAINER_WAIT_S)
+            if not rejected():
+                self.lift_ok_t = sent
+                return "taken" if st2 is not None else "unseen"
+            if not combat.lift_wait_refused(self.link.events[lift_mark:]) or attempt == combat.LIFT_TRIES:
+                log(f"lift of 0x{s:08X} rejected: not taken")
+                return "rejected"
+            log(f"lift of 0x{s:08X}: 'You must wait another moment'; trying again in "
+                f"{max(0.0, self.lift_ok_t + combat.LIFT_GAP_S - time.monotonic()):.1f} s")
+            st = self.state()
+            if self.leave_reason(st):
+                log("a leave rule fired while looting: leaving the rest")
+                return "stop"
+            me = st["world"]["self"]
+            if me.get("hits") is not None and self.frac(me) < self.args.heal_at:
+                self.heal(st)
+        return "rejected"
 
     def open_answer(self, mark, corpse):
         """The server's answer to our corpse double-click, from the events after `mark`:
@@ -6729,6 +6975,10 @@ class HuntLoop:
             return not self.go_back(self.left_why)
         if self.crawl is not None:
             self.leave_margin(st)
+            if not self.corpse_checked:
+                self.corpse_start(st)                   # the first tick inside: a death record to go back to
+            elif self.corpse_run is not None and self.corpse_age() >= CORPSE_RUN_S:
+                self.corpse_clear(f"given up: {self.corpse_age() / 60:.0f} min since the death", "expired", st)
         attackers = self.attackers(st)
         winding = self.finished() or self.timed_out()
         reason = self.leave_reason(st)
@@ -6773,6 +7023,8 @@ class HuntLoop:
             return False
         if (site := self.oxygen_due(st)) is not None:
             self.oxygen_leg(st, site)
+            return False
+        if self.corpse_run is not None and self.crawl is not None and self.corpse_step(st):
             return False
         if self.crawl is not None:
             self.crawl.idle(st)

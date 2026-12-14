@@ -500,6 +500,7 @@ class Crawl:
         self.counts = collections.Counter()
         self.stayed = {}            # serial -> monotonic of the last patrol kept by it after its pass-over (LEFT_STAY)
         self.order, self.tour_at = [], -1    # --crawl-loop: the tour (waypoint indices), our place in it
+        self.goal = None            # (x, y) walked to ahead of the waypoints (to_goal: the hunt's corpse run)
 
     # ---- setup
     def setup(self, st):
@@ -829,6 +830,8 @@ class Crawl:
         if h.pick_target(st) is not None:
             return "a target in reach"
         now = time.monotonic()
+        if self.goal is not None:
+            return None                  # on the way to the goal (to_goal): no seeking, no waypoint looked at
         if self.seek_for is None and now - self.seek_t >= SEEK_EVERY_S:
             self.seek_t = now
             if (found := self.seek(st, h.pos(st))) is not None and found[0] != self.wp:
@@ -1187,6 +1190,47 @@ class Crawl:
         if hold:
             h.doing("hold", f"Holding: {why}", start)
             time.sleep(0.4)
+
+    def to_goal(self, st, r: int, label: str) -> str | None:
+        """A patrol walk to `self.goal` (within `r`) ahead of the waypoints, as idle walks to one: no walk while the
+        pets fight or lag (HuntLoop.patrol_hold: back to them, else wait) or a sprayer's wave is due beside us; the walk
+        stops on the patrol's rules (HuntLoop.patrol_stop: under attack, a leave rule, a target in reach, an advance
+        that pulls too much, the pets) and the hunt's tick takes over; refused again before a step for the same reason,
+        a hold. -> why it stopped or held, None on arrival. A walk with no route raises (Mover's Abort)."""
+        h, w = self.h, self.goal
+        pos = h.pos(st)
+        if (why := h.patrol_hold(st)) is not None:
+            if why != self.pets_held:
+                log(f"{label}: not yet: {why}")
+            self.pets_held = why
+            if h.pets_busy(st) is None and h.team.rejoin(st):
+                return why
+            h.doing("wait", f"Waiting for the pets ({why})", tuple(pos[:2]))
+            time.sleep(0.4)
+            return why
+        self.pets_held = None
+        team = getattr(h, "team", None)
+        if team is not None and (why := team.spray_wait(st)):
+            h.doing("wait", why, tuple(pos[:2]))
+            time.sleep(0.4)
+            return why
+        h.doing("patrol", label[:1].upper() + label[1:], w)
+        h.patrolling = True
+        start = tuple(pos[:2])
+        try:
+            why = h.mover.walk_to(lambda: w, r, label, stop=h.patrol_stop,
+                                  max_moves=max(250, 2 * max(self.floor.dist_exit.values())))
+        finally:
+            h.patrolling = False
+        last = h.link.last
+        again = bool(why) and self.stop_last == (w, why) and last is not None and tuple(h.pos(last)[:2]) == start
+        self.stop_last = (w, why) if why else None
+        if why and not again:
+            log(f"{label}: stopped ({why})")
+        if again:
+            h.doing("hold", f"Holding: {why}", start)
+            time.sleep(0.4)
+        return why
 
     def summary(self) -> dict:
         """The episode row's `crawl` block: the dungeon level (`floor`), this visit's zone
