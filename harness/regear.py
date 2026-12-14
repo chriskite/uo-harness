@@ -51,6 +51,9 @@ CROOK_GRAPHICS = (0x0E81, 0x0E82)       # the shepherd's crook (live 0x0E81 'exc
 BAG_GRAPHIC = 0x0E76                    # Logan's bag 0x445BD9FB in the backpack (live)
 DEATH_ROBES = (0x1F03, 0x204E)          # a death robe on the robe layer blocks the vest (ctl.DEATH_ROBES)
 ACTIVATE_TEXT, ACTIVATE_CLILOC = "Activate this item", 1011034
+DEACTIVATE_TEXT, DEACTIVATE_CLILOC = "Deactivate this item", 1011035   # an active crook's menu (user 2026-12-13)
+CROOK_KEY = "regear_crook"              # store meta, per character: the crook known active (its menu showed
+#                                         Deactivate, or we activated it)
 STABLE_ENTRY_TEXT, STABLE_ENTRY_CLILOC = "Access Stables", 3006330   # the stablemaster's menu, index 3 live
 STABLE_GUMP = 0x52497509                # "Stablemaster" (live 20261014_221341 22:19:16.4)
 MORE_OPTIONS = "More Options"           # its button 5 live
@@ -140,6 +143,21 @@ def has_crook(st) -> bool:
         return True
     pack = backpack(st)
     return pack is not None and any(is_crook(it) for _, it in combat.pack_items(items, pack))
+
+
+def crooks(st) -> list[int]:
+    """The crooks in hand or anywhere in the backpack, those in a bag first."""
+    items, on, pack = _items(st), worn(st), backpack(st)
+    held = [on[layer] for layer in HAND_LAYERS if layer in on and is_crook(items.get(_key(on[layer])) or {})]
+    found = [(0 if _id(it["container"]) != pack else 1, _id(k)) for k, it in combat.pack_items(items, pack)
+             if is_crook(it)] if pack is not None else []
+    return held + [s for _, s in sorted(found)]
+
+
+def crook_known(st, plan: dict) -> bool:
+    """The crook known active (plan `crook`, CROOK_KEY) is in hand or in the pack."""
+    saved = plan.get("crook")
+    return saved is not None and _id(saved) in crooks(st)
 
 
 def is_spellbook(it: dict) -> bool:
@@ -276,6 +294,8 @@ def needs(st, plan: dict) -> list[str]:
         out.append("a crook in the backpack")
     elif plan.get("pets") and not has_crook(st):
         out.append("no crook")
+    elif plan.get("pets") and not crook_known(st, plan):
+        out.append("no crook known active")
     pets = plan.get("pets") or []
     gone = missing_pets(st, pets)
     if gone:
@@ -291,6 +311,7 @@ class _Flow:
     def __init__(self, io, human, log):
         self.io, self.human, self.log = io, human, log
         self.done = []
+        self.crook = None                # the crook known active after step_crook
 
     def did(self, line: str):
         self.done.append(line)
@@ -375,10 +396,9 @@ class _Flow:
             self.log(f"re-gear: {what} 0x{serial:08X} didn't go in hand")
         return ok
 
-    def menu_pick(self, serial: int, label: str, cliloc: int, what: str) -> list | None:
-        """A right-click as the stock client sends it (0x09 then 0xBF 0x13, ctl.context_menu_packets), the entry whose
-        text is `label` (its cliloc rendered; else the number `cliloc`), then the events until a line or a gump
-        (LINE_WAIT_S). None: no such entry."""
+    def menu(self, serial: int) -> list:
+        """A right-click as the stock client sends it (0x09 then 0xBF 0x13, ctl.context_menu_packets) -> its entries
+        ([] when no menu came)."""
         def popped(st, evs):
             return any(e.get("ev") == "popup" and _id(e.get("serial") or 0) == serial for e in evs)
         self.human.wait("use")
@@ -386,9 +406,15 @@ class _Flow:
         self.io.send(actions.single_click(serial))
         _, evs = self.send_until(actions.request_popup(serial), popped, REPLY_WAIT_S * 2)
         menu = next((e for e in reversed(evs) if e.get("ev") == "popup" and _id(e.get("serial") or 0) == serial), None)
-        entries = (menu or {}).get("entries") or []
-        entry = next((x for x in entries if not (x.get("flags") or 0) & 0x01
-                      and (x.get("cliloc") == cliloc or entry_text(x).lower() == label.lower())), None)
+        return (menu or {}).get("entries") or []
+
+    def menu_pick(self, serial: int, label: str, cliloc: int, what: str, entries: list | None = None) -> list | None:
+        """The entry whose text is `label` (its cliloc rendered; else the number `cliloc`) of `serial`'s menu (`entries`
+        already read, else a right-click, menu), then the events until a line or a gump (LINE_WAIT_S). None: no such
+        entry."""
+        if entries is None:
+            entries = self.menu(serial)
+        entry = _entry(entries, label, cliloc)
         if entry is None:
             self.log(f"re-gear: {what}: no {label!r} in its menu: {[entry_text(x) for x in entries] or 'no menu'}")
             return None
@@ -398,6 +424,11 @@ class _Flow:
         _, evs = self.send_until(actions.popup_selection(serial, entry["index"]),
                                  lambda s, e: bool(_lines(e)) or any(map(_is_stable, e)), LINE_WAIT_S)
         return evs
+
+
+def _entry(entries: list, label: str, cliloc: int) -> dict | None:
+    return next((x for x in entries if not (x.get("flags") or 0) & 0x01
+                 and (x.get("cliloc") == cliloc or entry_text(x).lower() == label.lower())), None)
 
 
 def entry_text(e: dict) -> str:
@@ -616,9 +647,13 @@ def step_instrument(f: _Flow, plan: dict, bag: int | None):
 
 
 def step_crook(f: _Flow, plan: dict, bag: int | None):
-    """(e) A crook in the backpack root (the shelf's replacement): into the bag, then its menu's 'Activate this
-    item'. A crook in the bag already is left alone. With pets and no crook anywhere: one shelf Resupply, then
-    RegearError (item "crook") when it brought none."""
+    """(e) A crook in the backpack root (the shelf's replacement) goes into the bag. With pets and no crook anywhere:
+    one shelf Resupply, then RegearError (item "crook") when it brought none. With pets and the crook known active
+    (plan `crook`) not in hand or pack: each crook's menu read, bag first; the one showing "Deactivate this item" is
+    the active one (the looted one is kept: user 2026-12-13); none: "Activate this item" on the first (in the bag).
+    The active one -> f.crook (saved by the caller, CROOK_KEY); every other crook is a spare, logged and left. Live
+    2026-12-13 20:20: the drop-off's Resupply put the new crook straight into the new bag, never activated, while the
+    re-gear activated only a crook loose in the root."""
     st = f.state()
     if plan.get("pets") and not has_crook(st):
         if plan.get("shelf"):
@@ -634,13 +669,31 @@ def step_crook(f: _Flow, plan: dict, bag: int | None):
             raise RegearError("no crook (none in hand or pack; the shelf's Resupply brought none: the shelf's "
                               "loadout is the user's)", item="crook")
     for s, it in pack_root(st):
-        if not is_crook(it):
-            continue
-        if bag is not None:
+        if is_crook(it) and bag is not None:
             f.move(s, bag, "the crook")
-        evs = f.menu_pick(s, ACTIVATE_TEXT, ACTIVATE_CLILOC, f"the crook 0x{s:08X}")
+    if not plan.get("pets"):
+        return
+    st = f.state()
+    if crook_known(st, plan):
+        f.crook = _id(plan["crook"])
+        return
+    have = crooks(st)
+    menus = {}
+    for s in have:
+        menus[s] = f.menu(s)
+        if _entry(menus[s], DEACTIVATE_TEXT, DEACTIVATE_CLILOC) is not None:
+            f.crook = s
+            f.did(f"the crook 0x{s:08X} is active (its menu: {DEACTIVATE_TEXT})")
+            break
+    else:
+        s = have[0]
+        evs = f.menu_pick(s, ACTIVATE_TEXT, ACTIVATE_CLILOC, f"the crook 0x{s:08X}", entries=menus[s])
         if evs is not None:
+            f.crook = s
             f.did(f"the crook 0x{s:08X}: {ACTIVATE_TEXT}: " + (" / ".join(_lines(evs)) or "no line"))
+    for s in have:
+        if s != f.crook:
+            f.log(f"re-gear: a spare crook 0x{s:08X} (not the active one): left in the pack")
 
 
 def step_pets(f: _Flow, plan: dict, recall=None, walk=None):
@@ -836,7 +889,21 @@ def regear(io, human, plan: dict, *, log=print, recall=None, walk=None) -> dict:
     except RegearError as e:
         e.done = f.done
         raise
-    return {"ok": True, "done": f.done}
+    return {"ok": True, "done": f.done, "crook": _key(f.crook) if f.crook is not None else None}
+
+
+def load_crook(mem, char_serial: int | None) -> str | None:
+    import charsel
+    import task_wrap
+    return task_wrap.meta_get(mem, charsel.meta_key(CROOK_KEY, char_serial)) or None
+
+
+def save_crook(mem, char_serial: int | None, crook: str | None):
+    """The crook known active (regear's `crook`), when it changed."""
+    import charsel
+    import task_wrap
+    if crook and load_crook(mem, char_serial) != crook:
+        task_wrap.meta_set(mem, charsel.meta_key(CROOK_KEY, char_serial), crook)
 
 
 def fetch_pets(io, human, plan: dict, *, log=print, recall=None, walk=None) -> dict:
@@ -867,6 +934,6 @@ def plan_for(state, mem, home: dict | None, *, bards: bool = True, pets: dict | 
     home = home or {}
     shelf = next((_id(s["serial"]) for s in (home.get("dropoff") or {}).get("steps") or []
                   if "storage shelf" in (s.get("name") or "")), None)
-    return {"outfit": outfit, "bards": bards, "pets": roster,
+    return {"outfit": outfit, "bards": bards, "pets": roster, "crook": load_crook(mem, me),
             "vault": _id(home["vault"]["serial"]) if home.get("vault") else None, "shelf": shelf,
             "stable": home.get("stable")}

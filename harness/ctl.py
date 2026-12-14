@@ -2292,7 +2292,8 @@ def _act_regear(a, mem) -> dict:
                     "reply": str(e)}
         finally:
             stc.intent(None)
-        return {"ok": True, "needs": need, "done": out["done"],
+        regear_mod.save_crook(mem, me, out.get("crook"))
+        return {"ok": True, "needs": need, "done": out["done"], "crook": out.get("crook"),
                 "reply": "; ".join(out["done"]) or "nothing missing"}
     finally:
         io.ctl.close()

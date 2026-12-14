@@ -4649,6 +4649,7 @@ class HuntLoop:
         except regear_mod.RegearError as e:
             self.regear_failed(e, need, t0, "not going in")
         st = self.state()
+        regear_mod.save_crook(self.memory, self.me(st), out.get("crook"))
         self.weapon = self.worn_weapon(st)
         self.memory.job_event("hunt", "regear", {"ok": True, "needs": need, "done": out["done"],
                                                  "elapsed_s": round(time.monotonic() - t0, 1)}, **self._where(st))

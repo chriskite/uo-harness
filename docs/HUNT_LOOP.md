@@ -625,6 +625,14 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
    With pets and no crook anywhere (hand, bag, pack): one storage shelf Resupply ("re-gear: no crook in hand or pack:
    the storage shelf's Resupply"); still none: the run ends (item `crook`). Live 2026-12-13 18:03 the crook went
    with the 18:00 corpse, the shelf was out of them, and the re-gear went in without one (the user stopped the run).
+   **The active crook** is remembered per character (store meta `regear_crook:0x<serial>`). When it isn't in hand or
+   pack ("no crook known active": after a death, or never seen), each crook's menu is read, those in a bag first: the
+   one showing "Deactivate this item" (cliloc 1011035; the user: an active crook's menu says so) is the active one
+   and is kept ("re-gear: the crook 0x… is active (its menu: Deactivate this item)"); none: "Activate this item" on
+   the first. Every other crook is a spare ("re-gear: a spare crook 0x… (not the active one): left in the pack"; the
+   user wants spares on the shelf: the shelf's Restock aimed at one item was never tried). Live 2026-12-13 20:20 the
+   drop-off's Resupply put the new crook straight into the new bag and the re-gear, which activated only a crook loose
+   in the root, never activated it.
 6. **The pets**: the run's roster (at a run's start the saved outfit's) not in view: the stable trip ("re-gear: pets
    not here (Bussin): to the stablemaster by 'DTF Loot Chest'"): `--enter-recall`'s book to homes.json `stable.rune`,
    the stablemaster in view (`stable.serial`, else a click label with "stablemaster") within 6 tiles (else a walk), his
