@@ -202,6 +202,32 @@ Facts learned during the 2026-09-27 research session that don't belong in the re
   notoriety, hue:u16, flags, x:u32, y:u32, 2 bytes, dir, z:i32` (28 B). `0x77` is only `serial,
   x:u32, y:u32, z:i32, dir` (18 B), no body/flags/notoriety. Test fakes must use these (a
   ClassicUO-shaped 17-byte `0x77` fails to parse).
+- **What staff look like to the client (first live sighting 2026-12-13, session_20261213_201000,
+  20:26:18–20:29:27, Logan Wolf at the Snowbrawl arena):** Owyn (serial `0x00002881`), the staff
+  member hosting Snowbrawl, at (7006, 48). Compared against every other mobile in the same capture
+  (973k rows):
+
+  | Field | Owyn | Everyone else that session |
+  |---|---|---|
+  | `0x20` notoriety | **3** (grey) | players 1–6; NPCs/vendors 7 |
+  | `0x20` flags | **`0x38`**: `0x20` player + `0x10` + `0x08` | `0x10` on no other mobile; `0x08` only on "a cambrian footman" (notoriety 1, flags `0x08`) |
+  | `0x17` health bar | type 2 (yellow) on | the footman only |
+  | `0x1C` label (type 6) hue | **`0x000B`** (ServUO's staff name hue) | `0x3B2`, `0x59`, `0x3F`, `0x35`, `0x22` |
+  | `0x88` paperdoll title | **"Owyn, Administrator"** (access level as title) | "The Glorious Lord Logan Wolf, Legendary Veterinarian" |
+  | `0x11` hits | **50000/50000** | ≤ 120 |
+  | `0x78` equipment | backpack + **robe `0x204F`** hue `0x0808`; no hair, nothing else | `0x204F` on nobody else |
+  | body / skin | `0x190`, `0x83EA` | ordinary human |
+  | `0xFF` sub `0x16` | guild tag "WYN", guild title "Guildmaster", no overhead title | same layout |
+
+  - Context menu: Open Paperdoll (3006123) and 3006309, the same as any player's.
+  - Speech: ordinary unicode speech (`0xAE` type 0, hue `0x5B`). His broadcasts come as System,
+    hue `0x0845`: "Staff message from Owyn:", then the message line.
+  - He left view by a bare `0x1D` while standing in the arena, with no death. That fits going
+    hidden [INFERENCE].
+  - `0x10` is ClassicUO `EntityFlags.IgnoreMobiles` (he walks through mobiles) and `0x08` is the
+    yellow bar (blessed). [INFERENCE: names from ClassicUO, not decompiled for Outlands.]
+  - None of the on-sight staff hints catch him (docs/PLAN.md "Staff alarm on an invulnerable
+    player in view"). The overseer knowledge entry #17194 has the same facts.
 - Frontend toolchain: **Bun 1.4.2** installed 2026-09-29 (user-level, `irm bun.sh/install.ps1 | iex`) at `~\.bun\bin\bun.exe`, added to the user PATH (new terminals only; in the agent's git-bash shell call it via PowerShell or the full path). There is no Node/npm on this machine. The visualizer frontend (docs/VISUALIZER.md) uses Bun for install/bundle/test: React + TSX.
 
 ## CAPTCHA facts (wiki)

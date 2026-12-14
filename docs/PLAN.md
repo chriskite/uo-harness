@@ -1221,6 +1221,11 @@ as a test over the committed captures). THREATS.md §1 and OVERSEER.md describe 
   notoriety-7 and 263 player-flagged mobiles, zero hints.
 - Open: a GM shown blue/grey or hidden still gets past the sight rule (the speech hold and the
   other hints cover them). The first live `staff_sighting` will show whether the rule holds.
+- **First staff seen live (2026-12-13): the rule misses him.** Owyn, the Snowbrawl host, came to
+  notoriety **3** (grey), not 7, with flags `0x38`, label hue `0x0B`, the `0x204F` robe and paperdoll
+  "Owyn, Administrator" (docs/NOTES.md "What staff look like to the client"). The notoriety-7 rule,
+  `STAFF_BODIES` and the staff-name regex all miss that. No harvest job was running, so nothing fired.
+  Not changed yet: replacing the rule with flag `0x10`, label hue `0x0B` or the robe is the user's call.
 - **Wait for the user's ack at home, not in the field (user 2026-11-19).** The "no resume while
   `gm_suspected` is open" rule left Dan standing at the tree after the Seer had answered the speaker and judged
   him a player (live: OreGoblin's "are u in a guild?", Laya 0.99, ~4 min idle at witcher_279 until the user's
