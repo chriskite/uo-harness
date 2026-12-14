@@ -102,6 +102,7 @@ python harness/sim/fight2301.py 1-24 [--no-refresh] [--no-hit-stam] [--log] [--h
 python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam] [--log] [--harness DIR] [-- runner args]   # Tidal Tomb level 1 2026-11-13 16:19: the walk to the teleporter down through seven idle monsters by it, the dash into the bottomfeeder's grip (docs/NOTES.md "Tidal Tomb: dead at the teleporter down among its crowd")
 python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
 python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set M.N=V] [--harness DIR]   # Maus 3 2026-12-13 00:03-00:09: two purgers and four bound souls walked away from, a passed-over master reanimator the pets fought (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers ...")
+python harness/sim/fight1800.py 1-24 [--log] [--harness DIR]   # Ossuary level 2 2026-12-13 18:00: beside an executioner through two executions, dead (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
 python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-23 23:30 blightmare death, the pets off guard
@@ -5751,3 +5752,45 @@ python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--s
   145,975, runs with a death 7 -> 4, runs with a pet death 5 -> 2, damage on Logan 650 -> 516 an hour.
 - **Open**: most of the Maus 3 batch's deaths are on Maus 2's walk in (x 5492-5520), nearly all a calamity's spells
   (11-12 of 14 a block before, 9-11 after): not this change, not looked into.
+
+## The Ossuary: the executioner's execution on Logan (2026-12-13)
+
+Live 2026-12-13 17:59:49-18:00:05 on the Ossuary's level 2 an ossuarian executioner stood beside Logan through a vet
+channel, a potion and a Provocation's cursor; two executions (-46, -50) and their bleeds killed him (docs/NOTES.md "The
+Ossuary: dead to an executioner's executions, level 2"; the rules in docs/HUNT_LOOP.md "Pets": "A telegraphed melee
+special", "Off the tank").
+
+- **The scenario** (`ossuary.json`, the executioner's `execution` burst): `damage_player` 36-50 (median 42; live 36,
+  38, 46, 50), the bleed's `tick_player` 10-13; `still`: the executioner holds its tile through the 2.01 s wind-up
+  (`World` roots it till the hit; none of 67 live wind-ups moved), so a step 2 off it before the hit is missed, as live
+  twice; `count` "execution": run.py's summary has its hits and damage on us and on the pets.
+- **The replay** (`sim/fight1800.py`: the live team and command, each of ours and theirs on its capture tile at
+  17:59:49.34, the first wind-up 0.86 s in as live, the executioner held on Logan as live, the step off the tank just
+  made; 24 seeds, 25 s). Before: the runner at 091fe46 with this simulator (`--harness` a snapshot):
+
+  | runner | deaths | lowest hits (median, min) | damage on Logan | executions on Logan | wind-ups with him within 1 | s within 1 of it (mean) | steps out |
+  |---|---|---|---|---|---|---|---|
+  | 091fe46 | 0 | 51, 6 | 3,237 | 29 (790 hits, bleeds 1,247) | 40 of 53 | 10.2 | 0 |
+  | the change | 0 | 75, 52 | 1,496 | 0 | 57 of 67 | 11.5 | 60 |
+
+  Not reproduced: the death. The replay's executions land 24-33 on him (the Song of Discordance and the Codex's
+  patient resistance on the scenario's 36-50), live 46 and 50. The executioner follows him after each step (it is on
+  him) and swings on (its melee 829 -> 1,284): `Team.spacing` mid-channel finds no tile here, every one within 4 of the
+  pets is in the awake slinger's shot (the cover's rule), so the seconds beside it don't drop.
+- **Batches** (16 runs each; before: 091fe46 with this simulator; per hour on the level; Ossuary level 2: `--scenario
+  ossuary --runs 16 --team phoenix_incubus --prior` the main store `--area 5581 1225 5689 1363 -- --vet-range 5
+  --crawl-learn-s 180 --enter-via 1205 2816 --enter-via 5786 1327 --leave-gate 5672 1277`, two blocks, seed 1 / 101):
+
+  | batch | runner | runs with a death | deaths / h | executions on Logan / h | damage on Logan / h | gold looted / h | kills / h | wind-up steps |
+  |---|---|---|---|---|---|---|---|---|
+  | Ossuary 2, seed 1 | 091fe46 | 0 | 0 | 0 | 311 | 86,804 | 192.9 | 0 |
+  | Ossuary 2, seed 1 | the change | 0 | 0 | 0 | 349 | 86,282 | 195.4 | 2 |
+  | Ossuary 2, seed 101 | 091fe46 | 1 | 0.12 | 0 | 397 | 84,445 | 184.7 | 0 |
+  | Ossuary 2, seed 101 | the change | 0 | 0 | 0 | 347 | 80,441 | 180.5 | 1 |
+  | Maus 3 (`--runs 16`) | 091fe46 | 1 | 0.15 | 0 | 1,648 | 165,221 | 171.3 | 0 |
+  | Maus 3 | the change | 1 | 0.14 | 0 | 1,593 | 169,022 | 174.7 | 0 |
+  | Tidal Tomb 1 (`--scenario tidal_tomb --runs 16`) | 091fe46 | 0 | 0 | 0 | 408 | 99,844 | 274.7 | 0 |
+  | Tidal Tomb 1 | the change | 0 | 0 | 0 | 412 | 99,217 | 273.0 | 0 |
+
+  The level 2 batches put no execution on Logan either way (their executioners fight the pets: 39-69 on the pets a
+  block), so they show only that the change costs nothing; the steps off the tank were 1,321 and 1,333 a block (seed 1).

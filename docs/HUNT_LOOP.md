@@ -1043,7 +1043,17 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    fights (its latest swing's defender, else the nearest pet within 2 of it) is where it lands 1.1-1.6 s
    later with the hit, so that pet's tile is in the zone for 2 s (`Team.blink_tiles`) and the stand-off goes at
    once, past its 2 s repeat gap and the tank's heal; one blinking onto Logan follows him, so nothing to step
-   from. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
+   from. **A telegraphed melee special** (since 2026-12-13, `tamer.TELEGRAPHED`, emote -> reach and delay; only the
+   ossuarian executioner's `*prepares execution*`, reach 1, 2.01 s: docs/NOTES.md "The Ossuary: dead to an
+   executioner's executions, level 2"): the monster stands on its tile through the wind-up and the hit lands on the one
+   of us within its reach. With Logan within it, `Team.windup_step` steps at once (the first thing in
+   `HuntLoop.combat_step` and `care_step`: ahead of the weapon, the potion, the stand-off, the vet supplies and the bard
+   skills, mid-channel too) to a tile within 3 steps out of its reach, out of fire and the area hits, every pet within
+   `--vet-range` - 1 first, out of a shooter's shot on us where one is, the fewest steps: "the ossuarian executioner
+   0x… winds up its execution (2.0 s to the hit) with us within 1: out of its execution's reach to (x, y), 1 step(s)".
+   Again each tick while it is due; a bard skill's cursor that comes up meanwhile is cancelled (`Team._aim`); its tile
+   is in the area zone (reach + 1) till the hit, so no other walk steps back in. test_sim `test_ossuary_execution_step`
+   (sim/fight1800.py). **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
    step off the tile"; docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"): its 0x7B7F hue 1590 effect from (zoa
    +1, +1) to (tile +1, +1) names the tile it lands on 3.0-4.0 s later, on each of us within 3. The world model passes it
    when it ends within 5 of us (`world/runtime.py` `WINDUP_R`); `Team.spray_watch` keeps the tile 4.3 s
@@ -1115,7 +1125,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    monster in war mode on us or the pets, or within 8), a pet that stood next to a monster in war mode within the
    last 8 s (`FIGHT_LINGER_S`), or the monster, within 2 of us sends us up to 4 steps to a tile 3 from both
    and within `--vet-range` - 1 of every pet, the one the fewest idle monsters see (`Team.spacing`,
-   before the vet supplies, never mid-channel). Not once the fight is over: until 2026-10-24 it went on for
+   before the vet supplies). Mid-channel only with a monster in war mode within its melee reach of us (since
+   2026-12-13, `SPACING_ON_US`; a step keeps the channel and its reach, and every pet stays within `--vet-range` - 1):
+   live 2026-12-13 17:59:49-18:00:05 an executioner stood beside Logan through two vet channels and he never stepped off
+   it (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2"). Not once the fight is over: until 2026-10-24 it went on for
    `FIGHT_LINGER_S` after the last monster, so after every kill Logan stepped off the guarding pets as they came back
    to him, every 1.5 s, before looting (user: "stepping off the tank repeatedly when there are no monsters around";
    simulator 170 such steps a game hour, now 92, all in fights; test_sim `test_no_spacing_after_fight`). The crawl

@@ -11726,6 +11726,41 @@ re-gear at home"); the packets are fixtures in harness/testdata/vault_gumps.json
   the shelf's Resupply replaces the crook and the armor (both in the loadout: "No resupply: Shepherds Crook" when the
   shelf had none, 20261014_221341 22:18:52.5), the vault the instrument.
 
+## The Ossuary: dead to an executioner's executions, level 2 (live 2026-12-13 18:00:05, hunt-20261213-174912-d3df)
+
+Logan Wolf 0x00104A60 with Bussin 0x000EA04F and AlaFlambe 0x0026EF56 (phoenix_incubus), the level 2 command. From the
+task log (17:59:00-18:00:08) and the capture logs/session_20261213_125400 (s2c t 1797206380-1797206406; decoded with
+replay.timed_packets and world.runtime, scratch passes, not in the repo):
+
+- **The layout:** an ossuarian executioner 0x0010CE6C and huntress 0x0010CE40 came into view at 17:59:45.29 at (5622,
+  1338) and (5629, 1344), an ossuarian slinger 0x0010CB29 in war mode at (5618, 1355) from 17:59:47.39. The pets stood
+  at (5627, 1346) from 17:59:45 to the death. 17:59:47 "cover" from the slinger to (5624, 1342); 17:59:48 "keeping off
+  the tank: (5623, 1343)", there at 17:59:49.03. The executioner walked in: (5623, 1339) 47.98 (4 off), (5624, 1340)
+  48.44, (5624, 1341) 48.89, (5623, 1342) 49.34, beside him, and stood there to his death. Its swings were on him
+  (-9 at 17:59:53.89, -15 at 57.31; the -13s at 55.41 and 58.35 fit the first bleed's 3-s ticks [INFERENCE]); the pets
+  were 4 off it, their numbers on it 98 -> 3 % by 17:59:57.57. The
+  huntress came to 1 off him at 49.34 and went back beside the pets (3 off) by 50.61.
+- **Two executions:** `*prepares execution*` at 17:59:50.20, 17:59:52.23 "They strike a potentially fatal blow!" and
+  -46 on Logan (100 -> 54); again at 17:59:58.04 -> 18:00:00.05, -50 (72 -> 22). Bleed ticks -13 and -10 at
+  18:00:05.29 (two bleeds side by side): 0, dead.
+- **What the runner did meanwhile** (none of it a step): a vet channel (Bussin 89 %) 17:59:49.65-54.88, another from
+  55.46; "target" the huntress 17:59:50; a heal potion 54 -> 92 at 17:59:52; "All Kill" at the huntress 17:59:56.40
+  (it took the pets off the executioner at 3 %: no number on it after 17:59:57.57); a Provocation, its cursor "What do
+  you wish to incite?" at 18:00:00.03 (the second execution 0.02 s later), "Whom do you wish them to attack?" 18:00:05.01,
+  logged "Provocation on an ossuarian huntress onto 0x0010CE6C: no second target"; 18:00:05 "heal potion refused: 3 s
+  to wait (22/100 hits)". No "keeping off the tank" after 17:59:48: `Team.spacing` held while a vet channel ran, the
+  retreat waits for --retreat-at, and nothing read the executioner's emote.
+- **It stands still through its wind-up** (the scratch pass over every `*prepares execution*`, its tile at the emote and
+  0.5, 1.0, 1.5 and 2.0 s after): none of 61 wind-ups in capture 20261106_221216 moved, nor the 6 of 17:59:18-58 here.
+  Stepping off works: 2026-11-06 23:38:00.22 and 00:11:58.60 Logan was beside one at the emote and 2+ off it at +2.0 s,
+  no hit and no "potentially fatal blow"; both of the 2026-11-06 hits on him (00:10:58.97, 00:11:08.11) and both
+  today's came with him still beside it.
+- **The hit on Logan:** 36 and 38 (2026-11-06), 46 and 50 today: the scenario's `damage_player` is 36-50 now.
+- **Changed** (docs/HUNT_LOOP.md "Pets": "A telegraphed melee special", "Off the tank"): `Team.windup_step` steps out
+  of an executioner's reach at once on its emote with Logan within it, ahead of everything, mid-channel too, and
+  cancels a bard cursor meanwhile; `Team.spacing` steps off a monster on us mid-channel. Replayed in
+  `sim/fight1800.py` (docs/SIM.md "The Ossuary: the executioner's execution on Logan").
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

@@ -6790,11 +6790,14 @@ class HuntLoop:
         return False
 
     def care_step(self, st) -> bool:
-        """combat_step's care part only, for a leave held while the pets fight (gather_pets "fight"): out of an area hit,
+        """combat_step's care part only, for a leave held while the pets fight (gather_pets "fight"): out of a wound-up
+        execution's reach (Team.windup_step), out of an area hit,
         a cure, a heal, the pets' care (vet supplies, spacing); no target taken up. Simulator 2026-10-31 (Mausoleum, 0.2
         min, test_sim `test_armor`'s run): with the whole combat_step a held time-up leave took up the apparition the
         crawl had passed over, and Logan died in 6 s; the leave as before walked out alive."""
         me = st["world"]["self"]
+        if self.team.windup_step(st):
+            return True
         if self.team.unfollow(st):
             return True
         if not self.team.potion_first(st) and self.team.stand_off(st):
@@ -6807,13 +6810,16 @@ class HuntLoop:
         return self.team.care(st)
 
     def combat_step(self, st, attackers, winding: bool) -> bool:
-        """The tick's fighting, in its order: the weapon back in hand, the pets off a ghost's 'All Follow Me' (unfollow),
+        """The tick's fighting, in its order: out of a wound-up execution's reach (Team.windup_step), the weapon back in
+        hand, the pets off a ghost's 'All Follow Me' (unfollow),
         out of an area hit, a cure, a heal, the pets' care,
         unstuck, an eerie corpse, the loot, the pets on 'All Patrol', the step-in's hold, a target and its fight, then
         (nothing to fight) the step-in or back-off from a shy monster's first sight, 'All Patrol' at one, the hold for one
         that sees us. True when it did something (one decision). Shared by the tick and a fought leg of the walk in
         (walk_in_fought)."""
         me = st["world"]["self"]
+        if self.team is not None and self.team.windup_step(st):
+            return True                   # out of a wound-up execution's reach before anything else: ~2 s to its hit
         if self.rearm(st):
             return True
         if self.team is not None and self.team.unfollow(st):
