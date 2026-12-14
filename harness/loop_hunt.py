@@ -4650,18 +4650,19 @@ class HuntLoop:
         each trip into a dungeon to repair our equipment (instrument and armor)"). Away from home: no bench, a log
         line. An empty bench: a low_supplies juncture (item `repair bench charges`) and the run ends at home, like
         the other pre-trip checks (an instrument at 0 uses is lost: live 2026-10-25 17:24:23 the only one broke on
-        Maus 3). A bench that doesn't answer ends the run there too. A `repair` job event either way."""
+        Maus 3). A bench that doesn't answer ends the run there too. A `repair` job event either way. True when the
+        bench answered (everything worn and in the pack at full: shelve_spares may go on)."""
         if not self.args.repair:
-            return
+            return False
         st = self.state()
         home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
         if not home or not home.get("repair_bench"):
-            return
+            return False
         bench = home["repair_bench"]
         pos, facet = self.pos(st), (st["world"].get("self") or {}).get("map")
         if not home_mod.at_home(pos, facet, home):
             log(f"repair: not at home ({tuple(pos[:2])} facet {facet}): going in without the house's repair bench")
-            return
+            return False
         self.doing("equip", "Repairing the gear at the repair bench")
         t0 = time.monotonic()
         try:
@@ -4683,6 +4684,43 @@ class HuntLoop:
                                  "attention", {"item": "repair bench charges", "bench": bench["serial"]})
             raise Abort("the repair bench is out of charges (a repair kit on it adds uses): not going in "
                         "(--no-repair to go without)")
+        return True
+
+    def shelve_spares(self):
+        """After the repair bench repaired everything (repair_gear True): each crook other than the one known active
+        (regear.CROOK_KEY) onto the home's storage shelf by its Restock aimed at the crook itself (shelf.restock_item;
+        user 2026-12-13: "You can just restock that single item as long as it is fully repaired. You'll have to use
+        the repair bench first"). Nothing when no crook is known active (which one is spare is unknown then). A
+        refusal is logged and the crook stays in the pack; the run goes on."""
+        if self.team is None:
+            return
+        st = self.state()
+        active = regear_mod.load_crook(self.memory, self.me(st))
+        have = regear_mod.crooks(st)
+        if active is None or regear_mod._id(active) not in have:
+            return
+        spares = [s for s in have if s != regear_mod._id(active)]
+        if not spares:
+            return
+        home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
+        serial = regear_mod.plan_for(st, self.memory, home)["shelf"] if home else None
+        if serial is None:
+            log("spare crooks: no storage shelf at home (homes.json dropoff); left in the pack")
+            return
+        landing = tuple(home["landing"][:2])
+        if tuple(self.pos(st)[:2]) != landing:
+            self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
+        for s in spares:
+            self.doing("store", f"The spare crook 0x{s:08X} onto the shelf")
+            try:
+                out = shelf.restock_item(escape_mod.LinkIO(self.link), self.human, serial, s)
+            except shelf.ShelfError as e:
+                log(f"spare crook 0x{s:08X}: the shelf: {e}; left in the pack")
+                continue
+            log(f"spare crook 0x{s:08X} onto the storage shelf: " + ("; ".join(out["restocked"]) or "no line")
+                + ("" if out["ok"] else "; still in the pack"))
+            self.memory.job_event("hunt", "shelve", {"item": f"0x{s:08X}", "ok": out["ok"],
+                                                     "lines": out["restocked"]}, **self._where(self.state()))
 
     def return_reason(self, st):
         """(why, "return") when the carried value reaches V* (hunt_return: r, h and the trip from this place's visits,
@@ -4732,7 +4770,9 @@ class HuntLoop:
         The first arrival is the hunt: --spot, --fight-spot and --recall-spot default to it."""
         book, rune = self.args.enter_recall, self.args.enter_rune
         self.regear()
-        self.repair_gear()
+        repaired = self.repair_gear()
+        if repaired:
+            self.shelve_spares()
         self.top_up()
         self.check_aspect()
         self.check_instrument()
@@ -4816,6 +4856,7 @@ class HuntLoop:
         except regear_mod.RegearError as e:
             self.regear_failed(e, need, t0, "not going in")
         st = self.state()
+        regear_mod.save_crook(self.memory, self.me(st), out.get("crook"))
         self.weapon = self.worn_weapon(st)
         self.memory.job_event("hunt", "regear", {"ok": True, "needs": need, "done": out["done"],
                                                  "elapsed_s": round(time.monotonic() - t0, 1)}, **self._where(st))

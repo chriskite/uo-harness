@@ -4685,6 +4685,9 @@ pets to fight 2 purgers and a bound soul, they can handle it."
   tile on arrival or 15 min have passed since the death (a player corpse lasts ~15 min: docs/research/TRAVEL_DEATH.md
   §3.3). Our own corpse is the one exception to the loot guards' "no human corpses" (ANTICHEAT.md rule 17: that rule
   keeps us off other players' corpses; ours is no criminal act). Building after the executioner fix.
+  - *Decided* (user 2026-12-13 20:2x, after the Petram level 1 death on a level 3 run): "It should do a corpse run no
+    matter what floor the corpse is on": a floor on the way in, the hunted floor, or one deeper or off the route,
+    within the same dungeon; then back to the run's floor.
 - *Decided* (built 2026-12-13, docs/HUNT_LOOP.md "The corpse run"): the death's record lives in the store's meta per
   character (`corpse_run:0x<serial>`, epoch time so the next process can age it), single use; the next run takes it up
   on its first tick inside when the tile is on its crawl floor and the dungeon matches. The way there is the crawl's own

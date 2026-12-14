@@ -307,9 +307,31 @@ def retrieve(io, human, shelf: int, graphic: int, amount: int, *, hue: int | Non
             "heard": flow.heard}
 
 
-def _restock(flow: _Flow, io, human, g: dict, timeout: float) -> tuple[dict, dict]:
-    """Restock with our backpack (the user's routine, 2026-10-05): the button, its cursor
-    answered with the backpack, the shelf's answer read. Returns (the shelf's gump again,
+def restock_item(io, human, shelf: int, item: int, *, timeout: float = EVENT_WAIT_S) -> dict:
+    """One item onto `shelf` (within SHELF_RANGE): the shelf opened, "Restock", its cursor answered with `item`
+    itself (user 2026-12-13: "You can just restock that single item as long as it is fully repaired"; the caller
+    repairs it first), the shelf's answer read and the shelf closed. Returns {ok (the item left the pack), restocked
+    [the shelf's lines], heard}. ShelfError when the shelf doesn't open, is secure or never answers."""
+    flow = _Flow(io, human)
+    human.wait("use")
+    got = flow.send_wait(actions.dclick(shelf),
+                         lambda e: is_shelf_gump(e) or e.get("ev") == "cliloc" and e.get("cliloc") == SECURE_CLILOC,
+                         f"double-clicking the shelf 0x{shelf:08X}", timeout)
+    g = next((e for e in reversed(got) if is_shelf_gump(e)), None)
+    if g is None:
+        if any(e.get("ev") == "cliloc" and e.get("cliloc") == SECURE_CLILOC for e in got):
+            raise ShelfError(f"the shelf 0x{shelf:08X} is secured against this character")
+        raise ShelfError(f"the shelf 0x{shelf:08X} didn't open within {timeout:g} s")
+    again, extra = _restock(flow, io, human, g, timeout, target=item)
+    human.wait("read")
+    io.send(flow.reply(again, 0))
+    return {"ok": any(x["serial"] == f"0x{item:08X}" for x in extra["gone"]), "restocked": extra["restocked"],
+            "heard": flow.heard}
+
+
+def _restock(flow: _Flow, io, human, g: dict, timeout: float, target: int | None = None) -> tuple[dict, dict]:
+    """Restock with our backpack (the user's routine, 2026-10-05), or with one item in it (`target`, restock_item): the
+    button, its cursor answered with it, the shelf's answer read. Returns (the shelf's gump again,
     {restocked: its lines, gone: [{serial, graphic, hue, amount}] that left the pack})."""
     button = labelled_button(g, "Restock")
     if button is None:
@@ -330,12 +352,14 @@ def _restock(flow: _Flow, io, human, g: dict, timeout: float) -> tuple[dict, dic
         if again is not None:
             io.send(flow.reply(again, 0))
         raise ShelfError(f"no target cursor after Restock: {[e.get('text') for e in got if e.get('ev') == 'speech_heard']}")
-    it = world["items"].get(f"0x{pack:08X}") or {}
+    aim = pack if target is None else target
+    it = world["items"].get(f"0x{aim:08X}") or {}
     human.wait("aim")
-    got = flow.send_wait(actions.target_object(cur["cursor_id"], pack, it.get("x") or 0, it.get("y") or 0,
+    got = flow.send_wait(actions.target_object(cur["cursor_id"], aim, it.get("x") or 0, it.get("y") or 0,
                                                it.get("z") or 0, it.get("graphic") or 0x0E75,
                                                cur.get("cursor_type") or 0),
-                         is_shelf_gump, "targeting the backpack", timeout)
+                         is_shelf_gump, "targeting the backpack" if target is None else f"targeting 0x{aim:08X}",
+                         timeout)
     got += flow.wait(lambda e: False, SETTLE_S)
     again = next((e for e in reversed(got) if is_shelf_gump(e)), None)
     said = [(e.get("text") or "").strip() for e in got if e.get("ev") == "speech_heard"]

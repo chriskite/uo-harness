@@ -111,8 +111,9 @@ class Server:
     the vet supplies (a channel: ghosts rise, hits +60) and play instruments; lift/drop/equip move items; the crook's
     and the stablemaster's context menus and the Stablemaster gump as captured."""
 
-    def __init__(self, items, mobiles, waits=(), retrieve=2):
+    def __init__(self, items, mobiles, waits=(), retrieve=2, active=(CROOK,)):
         self.items, self.mobiles, self.pos = items, mobiles, list(HOME)
+        self.active = set(active)        # crooks whose menu shows "Deactivate this item"
         self.labels = {}
         self.queue, self.sent = [], []
         self.waits, self.retrieve, self.away = set(waits), retrieve, {}
@@ -165,16 +166,22 @@ class Server:
             if sub == 0x13:
                 self.sent.append(("menu", s))
                 entries = G["stable_menu"]["entries"] if s == PIZZA else [
-                    {"cliloc": 3006123, "index": 0, "flags": 0}, {"cliloc": regear.ACTIVATE_CLILOC, "index": 1,
-                                                                 "flags": 0}]
+                    {"cliloc": 3006123, "index": 0, "flags": 0},
+                    {"cliloc": regear.DEACTIVATE_CLILOC if s in self.active else regear.ACTIVATE_CLILOC, "index": 1,
+                     "flags": 0}]
                 self.queue.append({"ev": "popup", "serial": s, "entries": entries})
             elif sub == 0x15:
                 index = int.from_bytes(pkt[9:11], "big")
                 self.sent.append(("pick", s, index))
                 if s == PIZZA and index == 3:
                     self.gump("stable_list")
-                elif s != PIZZA:
-                    self.say("This item has been activated.")
+                elif s != PIZZA and index == 1:
+                    if s in self.active:
+                        self.active.discard(s)
+                        self.say("This item has been deactivated.")
+                    else:
+                        self.active.add(s)
+                        self.say("This item has been activated.")
         elif op == 0xB1:
             button = int.from_bytes(pkt[11:15], "big")
             self.sent.append(("gump", button))
@@ -265,8 +272,8 @@ class Patches:
          regear.LINE_WAIT_S, regear.FOLLOW_WAIT_S) = self.saved
 
 
-def plan(outfit=None, pets=True, bards=True):
-    return {"outfit": outfit, "bards": bards, "vault": None, "shelf": None,
+def plan(outfit=None, pets=True, bards=True, crook=k(CROOK)):
+    return {"outfit": outfit, "bards": bards, "vault": None, "shelf": None, "crook": crook,
             "stable": {"rune": "DTF Loot Chest", "serial": k(PIZZA), "pos": [4134, 1435, 6]},
             "pets": [{"serial": k(BUSSIN), "name": "Bussin"}, {"serial": k(ALA), "name": "AlaFlambe"}] if pets else []}
 
@@ -400,6 +407,31 @@ def test_no_crook():
         shelf.resupply = saved
 
 
+def test_crook_activation():
+    print("== the crook known active: read from its menu (Deactivate), activated only when it offers Activate ==")
+    # live 2026-12-13 20:20: the Resupply's new crook straight into the new bag; the looted (active) one back later
+    items, mobiles = kit()
+    new_bag, new = 0x45A4575F, 0x45A45771
+    items[k(new_bag)] = {"graphic": 0x0E76, "name": "bag", "container": k(PACK)}
+    items[k(new)] = {"name": "shepherd's crook", "graphic": 0x0E81, "container": k(new_bag)}
+    s = Server(items, mobiles)
+    p = plan(full_outfit(), crook=None)
+    check("needs: no crook known active", "no crook known active" in regear.needs(s.poll()[0], p),
+          regear.needs(s.poll()[0], p))
+    out, lines = run(s, p)
+    check("both: the looted one's menu shows Deactivate: it is kept, nothing picked, the new one a spare",
+          out["crook"] == k(CROOK) and "pick" not in kinds(s.sent) and CROOK in s.active and new not in s.active
+          and any(f"a spare crook 0x{new:08X}" in ln for ln in lines), (out["crook"], s.sent, lines))
+    s = Server(*kit(), active=())
+    out, lines = run(s, plan(full_outfit(), crook=None))
+    check("only an inactive one in the bag (the Resupply's): 'Activate this item' on it, then known active",
+          out["crook"] == k(CROOK) and ("pick", CROOK, 1) in s.sent and CROOK in s.active, s.sent)
+    s = Server(*kit())
+    out, _ = run(s, plan(full_outfit()))
+    check("the saved active crook in the pack: no menu at all", "menu" not in kinds(s.sent)
+          and out["crook"] == k(CROOK), s.sent)
+
+
 def test_death_robe_deleted():
     print("== the death robe the server deletes once it comes off (live 2026-12-13 18:03:44) ==")
     items, mobiles = kit(dead=True)
@@ -521,6 +553,7 @@ if __name__ == "__main__":
     test_armor_short()
     test_no_crook()
     test_death_robe_deleted()
+    test_crook_activation()
     test_wait_retry()
     test_outfit_memory()
     test_pets()

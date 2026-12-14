@@ -2158,6 +2158,41 @@ def test_shelf_flow():
         shelf._tile_name = tile_name
 
 
+class RestockIO(ShelfIO):
+    """shelf.restock_item's IO: the live shelf gump; Restock (1000) brings a target cursor; the cursor answered with one
+    pack item takes it ("1 items were added.") and shows the shelf again."""
+    CROOK = 0x45A45771
+
+    def __init__(self):
+        super().__init__()
+        self.state["world"]["items"][f"0x{self.CROOK:08X}"] = {"container": f"0x{self.PACK:08X}", "graphic": 0x0E81,
+                                                               "amount": 1}
+
+    def send(self, pkt: bytes):
+        self.sent.append(pkt)
+        if pkt == actions.dclick(self.OPEN):
+            self.pending.append(self.gump(0x601))
+        elif pkt[0] == 0xB1 and int.from_bytes(pkt[11:15], "big") == 1000:
+            self.pending.append({"ev": "target", "cursor_id": 0x77, "cursor_type": 0})
+        elif pkt[0] == 0x6C:
+            aimed = int.from_bytes(pkt[7:11], "big")
+            self.aimed = aimed
+            self.state["world"]["items"].pop(f"0x{aimed:08X}", None)
+            self.pending += [{"ev": "speech_heard", "serial": 0xFFFFFFFF, "text": "1 items were added."},
+                             self.gump(0x602)]
+
+
+def test_shelf_restock_item():
+    print("== shelf.restock_item: one repaired spare crook onto the shelf by Restock's cursor (fake io) ==")
+    human = humanize.Human("off", seed=1)
+    io = RestockIO()
+    out = shelf.restock_item(io, human, RestockIO.OPEN, RestockIO.CROOK, timeout=0.3)
+    check("Restock (1000), its cursor on the crook itself (not the backpack), the item gone, the shelf closed (0)",
+          out["ok"] and io.aimed == RestockIO.CROOK and out["restocked"] == ["1 items were added."]
+          and io.replies() == [(0x601, 1000), (0x602, 0)]
+          and f"0x{RestockIO.CROOK:08X}" not in io.state["world"]["items"], str(out))
+
+
 class RetrieveIO(ShelfIO):
     """shelf.retrieve's IO: the live shelf gump (its stock page 1 holds 0x0F0C greater heal at row 330, 170 of them),
     the page arrow (3) turns to the next page (the same rows, 'k/6'), a row opens a live-style "Retrieve Items" and its
@@ -2359,6 +2394,7 @@ def main():
     with fast_clock((room, shelf, humanize)):     # their fake IO answers synchronously, like FakeProxy
         test_room_flow()
         test_shelf_flow()
+        test_shelf_restock_item()
         test_shelf_retrieve()
     reset_events(proxy)
     test_convert(proxy)
