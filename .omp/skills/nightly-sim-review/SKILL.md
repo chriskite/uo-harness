@@ -1,0 +1,173 @@
+---
+name: nightly-sim-review
+description: Nightly review of the day's dungeon time (the user's manual play and the hunt runner): refresh the monster data the runner and the simulator share, close the simulator's largest gaps against live, fix runner bugs the day showed, commit each change with its test, write the report for the Seer chat. Run headless by harness/nightly_review.py at 04:00 in a fresh worktree; use when asked for the nightly sim review or to redo one by hand.
+---
+
+# Nightly sim review
+
+You run headless, alone, in a fresh git worktree on branch `nightly/<day>` that harness/nightly_review.py made from
+`main`. Nobody answers questions: decide by the rules below, and when the evidence is too thin, leave the item under
+"Open" in the report. When you finish, the orchestrator runs the whole test suite on your branch, posts your report in
+the Seer chat (a `system` row; Telegram gets it silently) and merges your commits into `main` and pushes them if the
+suite passes. The monster data you change (`harness/data/sim/*.json`) is read by the live hunt runner too
+(harness/aggro.py, tamer.py, escape.py): a wrong value there changes Logan Wolf's next run.
+
+## Inputs
+
+Environment variables:
+- `UO_MAIN`: the main checkout (the live code; never edit it).
+- `UO_MAIN_DB`: its memory store, `harness/data/harness.db`.
+- `UO_NIGHTLY_DIGEST`: the day's digest JSON (harness/dungeon_day.py): `window`, `captures`, `stretches` (character,
+  tag, scenario, dungeon, source `manual` / `runner` / `task:<name>`, task_ids, local start and end, minutes, seconds
+  per level, bbox, deaths, damage taken, `week`, monsters met by type, `unknown_types` missing from the scenario's kb,
+  `unspawned_types` missing from its spawns), `tasks` (the hunt tasks with their full `args`), `visits` (the runner's
+  visits with kills, gold, hits lost and pet names), `totals`, `weeks` (per dungeon, the weekly status seen and when).
+- `UO_NIGHTLY_REPORT`: the report file you write.
+- `UO_NIGHTLY_DAY`: YYYYMMDD of the window's end; `UO_NIGHTLY_SINCE_DAY`: YYYYMMDD of its start.
+- `UO_NIGHTLY_SINCE` / `UO_NIGHTLY_UNTIL`: the window, local ISO times.
+- `UO_NIGHTLY_DEADLINE`: local ISO time; the orchestrator kills you after it.
+
+`./logs` in the worktree is a junction to the main checkout's live `logs/` (the captures, task logs, simulator
+outputs). Read first: AGENTS.md (in context), docs/SIM.md "Running", "Pieces", "Calibration", "Parity with the live
+runs", and the section of each dungeon the digest names.
+
+## Hard rules
+
+- The memory store is read-only. Every tool that takes `--db` or `--prior` gets `"$UO_MAIN_DB"`.
+- Read-only `ctl` queries only (`./ctl.cmd --db "$UO_MAIN_DB" runes near X Y` and the like). Never `ctl run`, `act`,
+  `say`, `ack`, `stop`, the proxy, the game, or anything in-game.
+- Never `git clean`, never delete or move anything under `logs/` (it is the live captures), never push, never switch
+  branch.
+- Do not edit `harness/nightly_review.py`, `harness/dungeon_day.py`, `register_nightly_task.ps1` or this skill.
+- Commit each finished change on the current branch with the subject `nightly YYYY-MM-DD: <what>` (YYYY-MM-DD of
+  `UO_NIGHTLY_DAY`). Uncommitted work is discarded at the end.
+- Stop starting new work 30 minutes before `UO_NIGHTLY_DEADLINE`.
+- Batch outputs go under `logs/nightly/$UO_NIGHTLY_DAY/` (make the directory).
+- Never name people other than the user's characters, in the report, commits or docs.
+
+## 1. Report skeleton first
+
+Read the digest and write `$UO_NIGHTLY_REPORT` at once with the "Dungeon time" section (section 5's format), the
+other sections empty. Rewrite the file after every commit, so a timeout still leaves a report.
+
+Work on the stretches with source `runner` or `manual` only; `task:*` stretches appear in the totals only. Take the
+dungeons in order of live minutes, most first. A stretch with scenario null (dungeon "unmodeled") is a dungeon the
+simulator doesn't have: list it under "Open" with its bbox and tag, nothing more.
+
+## The week's Challenger and Sanctuary dungeons
+
+Each Friday night reset one core dungeon becomes the week's **Challenger** dungeon (creatures upscaled like a
+Paragon: about 1.5 x hits, 1.6 x gold, harder hits) and one the **Sanctuary** dungeon (about 0.65 x gold, no criminal
+actions, so no reds). The server says so over the player on every entry ("You are entering a challenger dungeon." /
+"You are entering a sanctuary dungeon."); the digest reads those lines: each stretch's `week` is `challenger`,
+`sanctuary`, `normal` (an entry without the line), `unknown` (the capture began inside) or `mixed` (across a reset),
+and `weeks` sums them per dungeon. sim/scenario.py `WEEKS` holds the factors; `run.py --week W` simulates week W.
+
+A scenario's monster data is one kind of week: its **calibration week** is `challenger` if `S.json` has an `upscale`
+block (Cavernam's calibration was its Challenger week), else `normal`. Evidence of another week never changes it:
+- only stretches whose `week` is S's calibration week feed section 2 (calibration tags, kb rows, spawns, override
+  values); a capture tag goes into `calibration.tags` only if every one of its stretches in S has that week;
+- a `challenger` stretch in a normal-week scenario is evidence for the factors in `WEEKS["challenger"]` only (2h);
+  a `sanctuary` one for `WEEKS["sanctuary"]` gold only; `unknown` and `mixed` ones feed nothing (list them under
+  "Open" when they are 5 minutes or more);
+- every batch of section 3 runs with `--week <the stretches' week>` (none for `unknown` / `mixed`: skip those).
+
+Name each dungeon's week in the report's "Dungeon time" lines.
+
+## 2. Monster data
+
+Per modeled scenario S with runner or manual stretches of Logan Wolf of 5 minutes or more in S's calibration week
+(above):
+
+a. Append those stretches' capture tags to `calibration.tags` in `harness/data/sim/S.json` (no duplicates, order
+   kept), then run `python harness/sim/calibrate.py --scenario S` (it rewrites `S_observed.json`).
+b. If the digest's `unknown_types` for S is non-empty: rerun `harness/sim/kb_scan.py` with the invocation recorded in
+   `S_kb.json` `source`, plus `--observed harness/data/sim/S_observed.json --db "$UO_MAIN_DB"`, keeping every
+   `--mechanic` the scenario's docs/SIM.md section lists. A type still missing from the wiki: add a kb row by hand in
+   the format of the "by hand" rows the scenario's SIM.md section describes, citing the tag. Then add `spawns` entries
+   for the `unspawned_types` from `S_observed.json` `creatures.<type>.first_seen.positions`, each with a `note` citing
+   its tags.
+c. The override blocks in `S.json` (`melee_observed`, `ranged_observed`, `aggro_observed`, `gold_observed`,
+   `specials`): change a value only where the new evidence has n >= 10 and lies outside the current value's range.
+   Sources:
+   - `S_observed.json`;
+   - `python harness/sim/cast_scan.py --scenario S --since $UO_NIGHTLY_SINCE_DAY --out logs/nightly/$UO_NIGHTLY_DAY/cast`,
+     then the same with `--summary`;
+   - `python harness/sim/dmg_scan.py --scenario S --window <start_local>/<end_local>`, one `--window` per stretch in S's
+     calibration week (dmg_scan takes the flag repeatedly).
+
+   Each changed value gets a `note`: "(nightly YYYY-MM-DD: n=..., tags ...)".
+d. If the day had runner stretches: `python harness/sim/bard_scan.py --db "$UO_MAIN_DB"` (refreshes
+   `bard_observed.json`).
+e. The type lists in `harness/aggro.py` (`NEVER_AGGRO`, `FLEE`, `SHY_EXTRA`, `SHOOTERS`, ...): change one only with
+   capture evidence of that behaviour, cited in a comment.
+f. Drift check: run the level batch (section 3's command) on the data before your change (run it before committing;
+   `git stash` is not allowed) and after it, same seeds. If kills, damage on Logan or deaths an hour move away from
+   live by more than live's 95 % interval and you can't explain why, revert that scenario's data change and list it
+   under "Open".
+g. `python harness/run_tests.py sim aggro threats crawl` until green, then commit.
+h. The week factors, from S's `challenger` (or `sanctuary`) stretches of 5 minutes or more when S's calibration week
+   is normal: `python harness/sim/calibrate.py --scenario S --out logs/nightly/$UO_NIGHTLY_DAY/S_challenger_observed.json
+   <those tags>` (the tags given replace `calibration.tags`; S.json is not touched), then per type killed in view
+   `creatures.<type>.damage_taken_total_killed.median` over the kb's `hits`, and the corpse gold over the kb's
+   `gold_value`, as calibrate's notes and docs/NOTES.md "Upscaled creatures" measure them. Report the median ratios
+   and their type counts. Change `WEEKS` in harness/sim/scenario.py only with 10 types or more and a median outside
+   +-10 % of the current factor, with the comment citing the dungeon, tags and n, and update `test_week_status` in
+   harness/test_sim.py to match.
+
+## 3. Simulator against live
+
+Per (S, level, week) with runner stretches (the level: the stretch's `levels` key with the most seconds; "other" is
+no level, skip it; the week: the stretches' `week`, see "The week's Challenger and Sanctuary dungeons"):
+
+- Team: the visits' pet names, as `--team "Name1, Name2"`.
+- Runner args: the hunt task's `args` from the digest's `tasks`, without `--pets --crawl --leave-recall
+  --enter-recall --enter-rune --enter-via --fight-via --leave-gate --leave-via --gate-dest --timeout --char` and their
+  values (run.py sets them from the scenario); keep the rest.
+- The batch:
+  `python harness/sim/run.py --scenario S --level L --week W --runs 96 --seed 17 --prior "$UO_MAIN_DB" --team "<team>" --json -- <kept args> > logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl`
+- Then:
+  `python harness/sim/parity.py logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl --scenario S --level L --db "$UO_MAIN_DB" --since $UO_NIGHTLY_SINCE --until $UO_NIGHTLY_UNTIL --team "<team>"`
+- And:
+  `python harness/sim/dmg_scan.py --scenario S --window <start_local>/<end_local> --sim logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl`,
+  one `--window` per stretch of that level and week.
+
+parity.py takes every live visit in S's boxes and the window, of any week: when the day had S in two weeks, narrow
+`--since` / `--until` to the stretches of the batch's week.
+
+A gap is a rate parity marks `<<` or `>>`, or an attacker in live damage the simulator lacks. For manual stretches,
+dmg_scan's live side against a batch on that level is the comparison.
+
+For every live death in the digest: its cause from dmg_scan over the 15 s before it, and for runner stretches from
+the task log (`logs/tasks/<task_id>.log`). Is the mechanic in the simulator?
+
+## 4. Fixes
+
+Order the gaps: deaths first, then damage on Logan, then kills and gold. Fix at most 3 a night, each with:
+- the change (`harness/sim/*.py`, scenario data, or runner code);
+- a test in the matching `harness/test_*.py` (`test_sim.py` for the simulator; `test_loop_hunt.py`, `test_crawl.py`,
+  ... for the runner) that fails before the fix and passes after;
+- a rerun of the batch showing the effect;
+- a docs/SIM.md section `### <Dungeon>: <title> (nightly YYYY-MM-DD)` with live and simulated numbers, or a
+  docs/NOTES.md entry for a runner finding.
+
+Runner code: only for a bug a log or capture line of the day shows (cite it), and never loosen a risk threshold
+(`--crawl-max-*`, `--max-*`, hits floors) without parity evidence.
+
+`python harness/run_tests.py <the touched test files' names>` must be green before each commit.
+
+## 5. Report
+
+Plain text, at most 3,500 characters, no Markdown tables, these sections in this order:
+
+```
+Nightly sim review YYYY-MM-DD (window <since> to <until>)
+Dungeon time: one line per character/dungeon/level: minutes, manual/runner, week, deaths
+Monster data: per scenario, what changed, old -> new, n
+Simulator: each fix, one line, with its batch effect
+Runner: each fix, or bugs seen and left
+Parity: the key rates live (interval) against sim
+Open: gaps not fixed, captures wanted
+```
+
+The orchestrator appends the test, branch and transcript lines; don't write them.

@@ -4779,6 +4779,22 @@ kind is fine.
   the runner already holds every flow involved (aspects, shelf, recall, vet). *Rejected*: re-activating a crook already
   in the bag: the user's field deaths kept it there without one.
 
+## Nightly sim review (user 2026-12-14)
+
+- **A headless omp agent at 04:00** reviews the day's dungeon time (the user's hand play and the runner's), refreshes
+  the monster data the runner and the simulator share, closes the simulator's gaps against live and may fix runner
+  bugs the day's logs show (user's choice). Its commits land on `main` and are pushed automatically once the test gate
+  passes and no task runs; otherwise the branch stays. The report is a `system` chat row (silent on Telegram).
+- **The week is read from the game, not asked** (user 2026-12-14: the review must know the week's Sanctuary and
+  Challenger dungeons): the server's entry lines are in every capture, so each stretch knows its week without the
+  user or the Seer saying it. A scenario's data stays one kind of week; the other weeks are a batch option
+  (`run.py --week`, the factors measured at Cavernam and the Ossuary). *Rejected*: a meta setting the user updates each
+  Friday (forgotten weeks would poison the data silently); folding a Challenger week's numbers into a normal-week
+  scenario (every later normal week would compare against them).
+- **Safety over completeness:** the agent's memory-store access is read-only, it never touches the game or ctl's
+  acting commands, and the worktree's captures are a junction guarded at teardown. *Rejected*: copying `logs/` into the
+  worktree (15 GB on 2026-12-14) and running the agent in the main checkout (a live run loads runner code from it).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

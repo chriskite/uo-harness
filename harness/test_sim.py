@@ -11200,6 +11200,39 @@ def test_cavernam_upscale():
     check("the Ossuary's anubite keeps the wiki's hits", oss["hits"] == okb["hits"], f"{oss['hits']} vs {okb['hits']}")
 
 
+def test_week_status():
+    print("== load(week=): the week's Challenger dungeon upscales a normal week's scenario, a normal week takes "
+          "Cavernam's Challenger upscale off (its capture melee rescaled), a Sanctuary week cuts the gold ==")
+    import json
+    from sim.scenario import DATA as SIM_DATA, WEEKS
+    kb = json.load(open(os.path.join(SIM_DATA, "ossuary_kb.json"), encoding="utf-8"))["creatures"]["anubite"]
+    ch = load("ossuary", week="challenger")["creatures"]["anubite"]
+    check("an Ossuary anubite in a Challenger week: 1.5 x its wiki hits, 1.6 x its gold",
+          ch["hits"] == round(kb["hits"] * 1.5)
+          and ch["gold"] == [round(kb["gold_value"] * 1.6 * 0.9), round(kb["gold_value"] * 1.6 * 1.15)],
+          f"hits {ch['hits']} gold {ch['gold']}")
+    sa = load("ossuary", week="sanctuary")["creatures"]["anubite"]
+    check("...in a Sanctuary week: its wiki hits, 0.65 x its gold",
+          sa["hits"] == kb["hits"] and sa["gold"] == [round(kb["gold_value"] * 0.65 * 0.9),
+                                                      round(kb["gold_value"] * 0.65 * 1.15)],
+          f"hits {sa['hits']} gold {sa['gold']}")
+    own, normal = load("cavernam"), load("cavernam", week="normal")
+    ckb = json.load(open(os.path.join(SIM_DATA, "cavernam_kb.json"), encoding="utf-8"))["creatures"]
+    lem0, lem1 = own["creatures"]["lemura"], normal["creatures"]["lemura"]
+    check("Cavernam in a normal week: the wiki's hits, its captured (Challenger) melee over 1.7",
+          normal["creatures"]["icy dracolisk"]["hits"] == ckb["icy dracolisk"]["hits"]
+          and abs(lem1["melee"][2] - lem0["melee"][2] / own["upscale"]["melee_x"]) < 1e-9,
+          f"{normal['creatures']['icy dracolisk']['hits']} {lem0['melee']} -> {lem1['melee']}")
+    check("Cavernam in a Challenger week is its own scenario",
+          load("cavernam", week="challenger")["creatures"]["lemura"]["melee"] == lem0["melee"]
+          and load("cavernam", week="challenger")["creatures"]["icy dracolisk"]["hits"] == 12000)
+    try:
+        load("ossuary", week="paragon")
+        check("an unknown week is refused", False)
+    except ValueError as e:
+        check("an unknown week is refused", "paragon" in str(e) and all(w in str(e) for w in WEEKS), str(e))
+
+
 def test_cavernam_silica_shards():
     print("== a silicite's Silica Shards: its cast (action 12), then 3 crashes 1.0 s apart from 1.52 s, each on whoever "
           "stands within 2 of its target, a 5-tick bleed stack on each victim per crash; one 3 off spared ==")
@@ -12019,7 +12052,8 @@ def main():
               test_ossuary_recall_rule,
               test_ossuary_delayed_bursts, test_ossuary_execution_step,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
-              test_cavernam_upscale, test_cavernam_silica_shards, test_cavernam_recall_rule, test_cavernam_hunt,
+              test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_recall_rule,
+              test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
               test_ssc_stoneshaper, test_ssc_pontiff_volley, test_ssc_others,
               test_ssc_patrol_named, test_ssc_bard_beyond_range, test_ssc_pontiff_flee, test_ssc_rope, test_ssc_red_race,

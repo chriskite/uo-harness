@@ -111,7 +111,8 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
              eerie: bool = False, epoch: float = EPOCH, prior: str | None = None, reds: bool = False,
              trace: str | None = None, area: tuple | None = None, armor: dict | None = None,
              instrument: str | None = None, team: str | None = None, bestiary: str | None = None,
-             levels: tuple = (), links: str | None = None, dungeon_level: str | None = None) -> dict:
+             levels: tuple = (), links: str | None = None, dungeon_level: str | None = None,
+             week: str | None = None) -> dict:
     """One simulated hunt; the summary dict. The runner starts at home and recalls in, or (at_hunt)
     on the hunting level. `sets`: "module.NAME=value" overrides of runner constants for this run
     (experiments, e.g. "tamer.FALLBACK_S=0"; the value is a Python literal). `db`: the runner's
@@ -131,7 +132,8 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
     scenario's (--team / --bestiary, sim/pets.select); `levels`: "NAME=LEVEL" for pets at another level than their
     Guide's (--pet-level: a past window's). `links`: a Mastery Chain spec instead of Logan's chain (--links,
     sim/chain.py). `dungeon_level`: hunt this level of the dungeon (--level, scenario.select_level) instead of the
-    scenario's; `area` still overrides its box."""
+    scenario's; `area` still overrides its box. `week`: the dungeon's weekly status (--week: normal, challenger,
+    sanctuary; scenario.WEEKS) instead of the scenario's own."""
     import ast
     import importlib
     import loop_hunt
@@ -153,7 +155,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
         if not hasattr(m, attr):
             raise ValueError(f"--set {s}: {mod} has no {attr}")
         setattr(m, attr, ast.literal_eval(value))
-    sc = load(scenario)
+    sc = load(scenario, week=week)
     select_level(sc, dungeon_level)
     if not at_hunt:
         sc["player"]["start"] = sc["recall"]["rows"][0]["at"]
@@ -323,7 +325,7 @@ def _pool_run(job):
     out_all = []
     epoch = EPOCH
     for k, (seed, extra, scenario, minutes, log, at_hunt, sets, others, eerie, prior, reds, trace, area,
-            armor, instrument, team, bestiary, levels, links, dungeon_level) in enumerate(runs):
+            armor, instrument, team, bestiary, levels, links, dungeon_level, week) in enumerate(runs):
         if career is not None and k == 0 and prior:
             from sim.scenario import load
             seed_prior(db, prior, load(scenario)["player"]["serial"])
@@ -335,7 +337,7 @@ def _pool_run(job):
                          others=others, eerie=eerie, epoch=epoch if career is not None else EPOCH,
                          prior=prior if career is None else None, reds=reds, trace=trace, area=area, armor=armor,
                          instrument=instrument, team=team, bestiary=bestiary, levels=levels, links=links,
-                         dungeon_level=dungeon_level)
+                         dungeon_level=dungeon_level, week=week)
         finally:
             sys.stdout = old
             out.close()
@@ -351,6 +353,10 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--level", default=None, metavar="NAME",
                     help="hunt this level of the dungeon instead of the scenario's (the runner block's `levels`: its "
                          "area, arrival and ways in and out; e.g. Tidal Tomb's 2)")
+    from sim.scenario import WEEKS
+    ap.add_argument("--week", default=None, choices=sorted(WEEKS),
+                    help="the dungeon's weekly status instead of the scenario's own: the week's challenger dungeon "
+                         "(creatures upscaled), its sanctuary dungeon (0.65 x gold) or a normal week (scenario.WEEKS)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=max(1, cpu_budget.workers() - 1),
@@ -466,7 +472,7 @@ def main(argv=None):
              tuple(a.set), a.others, a.eerie, a.prior, a.reds,
              simtrace.path_for(a.trace, st, a.scenario, s) if a.trace else None, tuple(a.area) if a.area else None,
              {"ar": a.armor, "aspect_tier": a.aspect_tier}, a.instrument, a.team, a.bestiary, tuple(a.pet_level),
-             a.links, a.level)
+             a.links, a.level, a.week)
             for s in seeds]
     n = len(jobs) if a.fresh else max(1, min(a.careers or DEFAULT_CAREERS, len(jobs)))
     careers = [(None if a.fresh else c, jobs[c::n]) for c in range(n)]

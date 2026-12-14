@@ -1,0 +1,167 @@
+"""The nightly sim review's pure parts: dungeon_day's classification, stretches, places and weekly status;
+nightly_review's window, gate and worktree teardown guard (docs/NOTES.md "Nightly sim review").
+
+Run: python harness/test_nightly.py"""
+import datetime
+import os
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import dungeon_day as dd  # noqa: E402
+import nightly_review as nr  # noqa: E402
+
+FAILURES = []
+ME, OTHER = 0x104A60, 0x2222
+T0 = 1_800_000_000.0
+PETRAM_1 = ("petram", "Mount Petram", "1")
+
+
+def check(name, cond, extra=""):
+    print(f"  [{'OK' if cond else 'FAIL'}] {name} {extra}")
+    if not cond:
+        FAILURES.append(name)
+
+
+def win(task, start, end, char=ME, task_id=None):
+    return {"task_id": task_id or f"{task}-x", "task": task, "args": [], "char_serial": char, "start": start,
+            "end": end, "exit_code": 0}
+
+
+def test_classify():
+    print("== who played: a task of this character, else a fresh untracked agent intent, else the user ==")
+    t = T0 + 500
+    check("another character's hunt window doesn't cover", dd.classify(t, ME, [win("hunt", T0, T0 + 1000, OTHER)], [])
+          == "manual")
+    check("a running task (no end) covers", dd.classify(t, ME, [win("hunt", T0, None)], []) == "runner")
+    check("a mining window: task:mining", dd.classify(t, ME, [win("mining", T0, T0 + 1000)], []) == "task:mining")
+    ws = [win("hunt", T0, T0 + 100)]
+    check("an untracked hunt intent after the last window: runner",
+          dd.classify(t, ME, ws, [(T0 + 400, "hunt", T0 + 390)]) == "runner")
+    check("the last intent of a run a window tracks, after the window ended: manual (live 2026-12-13 20:20-20:45)",
+          dd.classify(t, ME, ws, [(T0 + 90, "hunt", T0 + 2)]) == "manual")
+    check("an untracked hunt intent older than INTENT_STALE_S: manual",
+          dd.classify(t, ME, ws, [(t - dd.INTENT_STALE_S - 1, "hunt", None)]) == "manual")
+    check("a null intent: manual", dd.classify(t, ME, ws, [(T0 + 400, None, None)]) == "manual")
+    check("another loop's fresh intent: task:<loop>", dd.classify(t, ME, [], [(T0 + 400, "lumber", None)])
+          == "task:lumber")
+
+
+def cap(times, place=PETRAM_1, deaths=(), presences=None):
+    return {"tag": "20261213_201000", "character": "Logan Wolf", "serial": ME,
+            "samples": [(t, place, 5600, 2764) for t in times], "monsters": [], "deaths": list(deaths), "damage": [],
+            "presences": presences or []}
+
+
+def test_stretches():
+    print("== stretches: one dungeon and source, gaps up to MERGE_GAP_S, at least MIN_STRETCH_S unless a death ==")
+    a = [T0 + i for i in range(0, 200)]
+    split = dd.stretches(cap(a + [a[-1] + 150 + i for i in range(150)]), [], [])
+    merged = dd.stretches(cap(a + [a[-1] + 100 + i for i in range(150)]), [], [])
+    check("a 150 s gap splits", len(split) == 2, str([s["minutes"] for s in split]))
+    check("a 100 s gap merges", len(merged) == 1 and merged[0]["levels"] == {"1": 448}, str(merged and merged[0]["levels"]))
+    check("a 50 s stretch is dropped", dd.stretches(cap([T0 + i for i in range(51)]), [], []) == [])
+    kept = dd.stretches(cap([T0 + i for i in range(51)], deaths=[(T0 + 30, 5518, 2782)]), [], [])
+    check("...kept with a death in it", len(kept) == 1 and kept[0]["deaths"][0]["x"] == 5518)
+    st = dd.stretches(cap([T0 + i for i in range(300)], deaths=[(T0 + 250, 1, 2)]),
+                      [], [win("hunt", T0, T0 + 100.5, task_id="hunt-20261213-201609-79f4")])
+    check("a source change splits: runner then manual", [s["source"] for s in st] == ["runner", "manual"]
+          and st[0]["task_ids"] == ["hunt-20261213-201609-79f4"] and st[1]["task_ids"] == [], str(st and st[0]["task_ids"]))
+    check("deaths attach by time", [len(s["deaths"]) for s in st] == [0, 1])
+    unmodeled = dd.stretches(cap([T0 + i for i in range(100)], place=(None, "unmodeled", None)), [], [])
+    check("an unmodeled dungeon has no type lists", unmodeled[0]["scenario"] is None
+          and unmodeled[0]["unknown_types"] == [] == unmodeled[0]["unspawned_types"])
+
+
+def test_place_of():
+    print("== places: the scenarios' dungeon boxes and level areas; the dungeon side of map 0 otherwise ==")
+    check("(5600, 2764) Petram level 1", dd.place_of(5600, 2764, 0) == ("petram", "Mount Petram", "1"),
+          str(dd.place_of(5600, 2764, 0)))
+    check("(5700, 2800) Petram's default level 3", dd.place_of(5700, 2800, 0) == ("petram", "Mount Petram", "3"),
+          str(dd.place_of(5700, 2800, 0)))
+    check("(5000, 100) an unmodeled dungeon", dd.place_of(5000, 100, 0) == (None, "unmodeled", None))
+    check("(1400, 1600) the overworld", dd.place_of(1400, 1600, 0) is None)
+    check("(5600, 2764) on another facet: no dungeon", dd.place_of(5600, 2764, 1) is None)
+
+
+def test_week():
+    print("== the week: the server's line on entry, a normal week without it, unknown when the capture began inside ==")
+    def pres(dungeon, t_in, t_out, entered):
+        return {"dungeon": dungeon, "t_in": t_in, "t_out": t_out, "entered": entered}
+    ps = dd.week_status([pres("Mount Petram", T0 + 2, T0 + 100, True), pres("the Ossuary", T0 + 200, T0 + 300, True),
+                         pres("Mount Petram", T0 + 400, T0 + 450, False), pres("Cavernam", T0 + 500, T0 + 550, False),
+                         pres("the Ossuary", T0 + 600, None, True)],
+                        [(T0, "challenger"), (T0 + 650, "sanctuary")])
+    check("an entry with 'You are entering a challenger dungeon.' 2 s before: challenger", ps[0]["week"] == "challenger")
+    check("an entry with no line: normal", ps[1]["week"] == "normal")
+    check("a walk back in from an unmodeled stretch: the dungeon's last week", ps[2]["week"] == "challenger")
+    check("the capture began inside: unknown", ps[3]["week"] == "unknown")
+    check("a Sanctuary refusal during the stay: sanctuary", ps[4]["week"] == "sanctuary")
+    check("a stretch's week over its stays", dd.week_of(ps, "Mount Petram", T0, T0 + 500) == "challenger")
+    check("across two weeks: mixed", dd.week_of(ps, "the Ossuary", T0, T0 + 700) == "mixed")
+    check("no stay: unknown", dd.week_of(ps, "Tidal Tomb", T0, T0 + 700) == "unknown")
+
+
+def test_task_id():
+    print("== task ids: their start in local time ==")
+    want = datetime.datetime(2026, 12, 14, 0, 31, 32).timestamp()
+    check("hunt-20261214-003132-87b9", dd.task_start("hunt-20261214-003132-87b9") == want)
+    check("not a task id", dd.task_start("manual") is None)
+
+
+def test_window():
+    print("== the window: since the last review, at most 7 days back ==")
+    now = datetime.datetime(2026, 12, 14, 4, 0).timestamp()
+    check("no last review: a day", nr.window(None, None, None, now) == (now - 86400, now))
+    check("the last review's end", nr.window(str(now - 3600), None, None, now) == (now - 3600, now))
+    check("older than 7 days: clamped", nr.window(str(now - 30 * 86400), None, None, now)
+          == (now - nr.MAX_WINDOW_S, now))
+    since, until = nr.window(str(now - 3600), "2026-12-13T04:00", "2026-12-14T04:00", now + 999)
+    check("--since / --until win", (since, until) == (now - 86400, now), f"{since} {until}")
+
+
+def test_gate():
+    print("== the gate: a file failing on the base too doesn't block; one passing its rerun is flaky ==")
+    g = nr.gate_result(["harness/test_a.py", "harness/test_b.py", "test_c.py"],
+                       ["harness/test_a.py", "test_c.py"], ["test_c.py"])
+    check("test_a new, test_c pre-existing, test_b flaky",
+          g == {"passed": False, "new_failures": ["harness/test_a.py"], "preexisting": ["test_c.py"],
+                "flaky": ["harness/test_b.py"]}, str(g))
+    check("only pre-existing failures pass", nr.gate_result(["x.py"], ["x.py"], ["x.py"])["passed"])
+    out = ("3 test files, 3 at a time\nok      1.0s  harness/test_a.py\n\n2/3 files passed in 9.0s\n"
+           "FAILED harness/test_b.py (rc 1): logs/tests/test_b.py.txt\n")
+    check("run_tests.py's output parsed", nr.parse_tests(out) == (3, ["harness/test_b.py"]), str(nr.parse_tests(out)))
+    check("durations", [nr.parse_duration(s) for s in ("3h", "90m", "600")] == [10800, 5400, 600])
+
+
+def test_teardown_guard():
+    print("== teardown refuses a worktree whose logs is a plain directory (never the captures) ==")
+    d = tempfile.mkdtemp(prefix="nightly_wt_")
+    os.makedirs(os.path.join(d, "logs"))
+    open(os.path.join(d, "logs", "session_x.jsonl"), "w").close()
+    try:
+        nr.teardown(d)
+        check("raises", False)
+    except RuntimeError as e:
+        check("raises", "not a junction" in str(e), str(e))
+    check("the directory and its file stay", os.path.exists(os.path.join(d, "logs", "session_x.jsonl")))
+    shutil.rmtree(d)
+
+
+def main():
+    test_classify()
+    test_stretches()
+    test_place_of()
+    test_week()
+    test_task_id()
+    test_window()
+    test_gate()
+    test_teardown_guard()
+    print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

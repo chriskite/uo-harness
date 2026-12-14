@@ -4,11 +4,14 @@ the hunting level, with the live 95 % interval (docs/SIM.md "Parity with the liv
     python harness/sim/run.py --runs 144 --seed 17 --others --eerie --prior <main checkout>/harness/data/harness.db \
         --json -- --vet-range 5 --crawl-learn-s 180 > sim.jsonl
     python harness/sim/parity.py sim.jsonl [--db harness/data/harness.db] [--logs logs] [--since 2026-10-17T23:08]
-        [--until 2026-10-24T19:00] [--team phoenix_gravebug]
+        [--until 2026-10-24T19:00] [--team phoenix_gravebug] [--scenario petram] [--level 1]
 
 `--team` keeps the live visits whose pets are exactly that team's (and the capture scan counts the damage on them);
 `--until` ends the window; both together compare one team's time with a batch of it as it was then (docs/SIM.md
-"Recalibrating"). The last line, the kill-time ratio, sums up the team's damage against live.
+"Recalibrating"). The last line, the kill-time ratio, sums up the team's damage against live. `--scenario petram
+--level 1` compares that scenario's level (default the Mausoleum's default level): with `--level` the live visits are
+those whose spot lies in that level's area, without it those in the scenario's dungeon boxes; a scenario without an
+eerie block counts no eerie corpses.
 
 Both sides are the runner's own records: the visits (`episodes`, loop hunt, style pets), its `fight`, `death` and
 `leave` job events. Live they come from the memory store (the main checkout's), simulated from run.py's `--json`
@@ -438,7 +441,7 @@ def kill_ratio(kl: dict, ks: dict, rng: random.Random, min_n: int = 5, boot_n: i
 def main(argv=None) -> int:
     import memory
     from sim import pets as pet_rules
-    from sim.scenario import load
+    from sim.scenario import load, select_level
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("sim", help="run.py --json output (one summary a line)")
     ap.add_argument("--db", default=memory.DEFAULT_DB, help="the live memory store (the main checkout's)")
@@ -452,18 +455,25 @@ def main(argv=None) -> int:
                          "--team; default the scenario's team); the capture scan counts the damage on these pets")
     ap.add_argument("--no-scan", action="store_true",
                     help="skip the capture scan (damage on the pets and on us by source, monsters met)")
+    ap.add_argument("--scenario", default="mausoleum", help="the simulator scenario compared (harness/data/sim)")
+    ap.add_argument("--level", default=None, metavar="NAME", help="the scenario's level compared (default its own)")
     a = ap.parse_args(argv)
-    sc = load()
+    sc = load(a.scenario)
+    select_level(sc, a.level)
     if a.team:
         pet_rules.select(sc, a.team)
     me = sc["player"]["serial"]
     pets = {p["serial"]: p["name"] for p in sc["pets"]}
     since = datetime.datetime.fromisoformat(a.since).timestamp()
     until = datetime.datetime.fromisoformat(a.until).timestamp() if a.until else None
-    spots = sc["eerie"]["spots"]
-    box = [min(s[0] for s in spots) - VIEW, min(s[1] for s in spots) - VIEW,
-           max(s[0] for s in spots) + VIEW, max(s[1] for s in spots) + VIEW]
-    live, live_fights = live_visits(a.db, since, me, box, until, set(pets), sc["dungeon"]["boxes"])
+    spots = (sc.get("eerie") or {}).get("spots")
+    if spots:
+        box = [min(s[0] for s in spots) - VIEW, min(s[1] for s in spots) - VIEW,
+               max(s[0] for s in spots) + VIEW, max(s[1] for s in spots) + VIEW]
+    else:
+        box = [0, 0, -1, -1]     # no eerie block: a box nothing lies in, so the eerie count stays 0
+    live, live_fights = live_visits(a.db, since, me, box, until, set(pets),
+                                    [sc["area"]] if a.level else sc["dungeon"]["boxes"])
     scan = [] if a.no_scan else live_scan(a.logs, live, me, pets, sc["area"], set(sc["creatures"]))
     with open(a.sim, encoding="utf-8") as f:
         results = [json.loads(line) for line in f if line.strip().startswith("{")]

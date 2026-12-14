@@ -29,7 +29,8 @@ Per creature type, in this order of evidence:
 Chain in (sim/chain.apply) and builds Logan's pets last (sim/pets.select: the scenario's `tamer` block). The barding
 numbers come from the effective barding skill (`bard_eff`: skill + instrument quality + the chain's Effective Barding;
 docs/SIM.md "Barding from the effective skill"): `bard_chance`, `bard_secs`, `song_share`. `select_level` hunts another of the
-dungeon's levels (the runner block's `levels`, run.py --level).
+dungeon's levels (the runner block's `levels`, run.py --level). `load(name, week=...)` sets the dungeon's weekly
+status (WEEKS: the week's Challenger or Sanctuary dungeon, or a normal week) over the scenario's own `upscale`.
 """
 from __future__ import annotations
 
@@ -43,6 +44,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.path.dirname(HERE), "data", "sim")
 MIN_N = 3
 MIN_SWING_S = 1.5
+# The dungeon's weekly status (run.py --week; docs/NOTES.md "Nightly sim review"): each Friday night reset one core
+# dungeon becomes the Challenger dungeon (knowledge #12657, #16459: creatures upscaled like a Paragon, gold
+# recalculated) and one the Sanctuary dungeon; entering either prints "You are entering a challenger dungeon." /
+# "You are entering a sanctuary dungeon." over the player. The factors are the measured ones: Cavernam's Challenger week
+# (its `upscale` block, docs/NOTES.md "Upscaled creatures") and the Ossuary's Sanctuary week (0.65 x the wiki gold,
+# docs/NOTES.md "The Ossuary was the week's Sanctuary dungeon") [INFERENCE: the same in every dungeon]. "normal": no
+# upscale, even where the scenario's calibration week was a Challenger one.
+WEEKS = {"normal": {}, "challenger": {"hits_x": 1.5, "gold_x": 1.6, "melee_x": 1.7}, "sanctuary": {"gold_x": 0.65}}
 
 
 def _stat(d: dict | None):
@@ -56,6 +65,7 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
     obs = obs or {}
     sw = obs.get("swing") or {}
     up = sc.get("upscale") or {}                 # a dungeon's creatures upscaled (Cavernam: the week's Challenger Dungeon)
+    wk = sc.get("week_k") or {}                  # load(week=): another week's over the calibration week's, on measures
     melee = _stat(sw.get("damage_per_swing")) or _stat(obs.get("damage_to_pets"))
     src = {"melee": "capture" if melee else "wiki x kb_melee_to_pet"}
     if melee is None and kb.get("melee_damage"):
@@ -70,6 +80,8 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
         melee, swing = mo.get("melee", melee), mo.get("swing_s", swing)
         if "melee" in mo:
             src["melee"] = "melee_observed"
+    if melee is not None and src["melee"] != "wiki x kb_melee_to_pet" and wk.get("melee_x", 1.0) != 1.0:
+        melee = [v * wk["melee_x"] for v in melee]
     ai = kb.get("ai") or "melee"
     ranged = None
     if ai in ("mage", "meleemage") and kb.get("spell_damage"):
@@ -88,6 +100,9 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
         ranged.setdefault("effect", df["ranged_effect"])
     gold = (kb.get("gold_value") or 0) * up.get("gold_x", 1.0)
     gold_seen = (sc.get("gold_observed", {}).get(key) or {}).get("gold")   # measured live over the kb's (wiki's) value
+    if gold_seen is not None and wk.get("gold_x", 1.0) != 1.0:
+        gold_seen = [round(v * wk["gold_x"]) for v in gold_seen] if isinstance(gold_seen, list) \
+            else round(gold_seen * wk["gold_x"])
     noto = 3
     graphics = (obs.get("graphics") or [kb.get("graphic")])
     return {"key": key, "name": kb.get("name") or f"a {key}", "body": graphics[0] if graphics and graphics[0] else 400,
@@ -124,8 +139,22 @@ def _read(name: str, data_dir: str) -> dict:
     return sc
 
 
-def load(name: str = "mausoleum", data_dir: str = DATA) -> dict:
+def load(name: str = "mausoleum", data_dir: str = DATA, week: str | None = None) -> dict:
+    """Scenario `name` with its creature specs, Logan's chain and pets. `week`: the dungeon's weekly status (a key of
+    WEEKS) instead of the scenario's own (its `upscale` block, else a normal week); a Challenger week keeps the
+    scenario's own upscale where it has one (measured there). ValueError for another week."""
     sc = _read(name, data_dir)
+    if week is not None:
+        if week not in WEEKS:
+            raise ValueError(f"no week {week!r} (one of: {', '.join(WEEKS)})")
+        own = sc.get("upscale") or {}
+        up = own if week == "challenger" and own else WEEKS[week]
+        sc.pop("upscale", None)
+        if up:
+            sc["upscale"] = dict(up)
+        sc["week"] = week
+        # the captures' own measures (melee, gold) were taken in the calibration week: rescaled to this one
+        sc["week_k"] = {k: up.get(k, 1.0) / own.get(k, 1.0) for k in ("melee_x", "gold_x")}
     with open(os.path.join(data_dir, sc["evidence"]["kb"]), encoding="utf-8") as f:
         kb = json.load(f)
     obs_path = os.path.join(data_dir, sc["evidence"]["observed"])
@@ -133,10 +162,7 @@ def load(name: str = "mausoleum", data_dir: str = DATA) -> dict:
     if os.path.exists(obs_path):
         with open(obs_path, encoding="utf-8") as f:
             obs = json.load(f)
-    # the spawns' types and the ones a special brings in (a nest crab's broodling, a boss's waves)
-    sps = [sp for sps in (sc.get("specials") or {}).values() if isinstance(sps, list) for sp in sps]
-    keys = sorted({s["key"] for s in sc["spawns"]} | {sp["key"] for sp in sps if sp.get("key")}
-                  | {k for sp in sps for mv in sp.get("moves", []) for k in (mv.get("summon") or {}).get("pool", {})})
+    keys = spawn_types(sc)
     missing = [k for k in keys if k not in kb["creatures"]]
     if missing:
         raise ValueError(f"scenario {name}: no wiki stats for {missing}")
@@ -149,6 +175,14 @@ def load(name: str = "mausoleum", data_dir: str = DATA) -> dict:
         chain.apply(sc)                  # the character's own chain; run.py re-applies for --links
         pets.select(sc)                  # Logan's pets (sim/pets.py); run.py re-selects for --team / --bestiary
     return sc
+
+
+def spawn_types(sc: dict) -> list[str]:
+    """The creature types scenario `sc` (raw or loaded) puts in its world: the spawns' and the ones a special brings in
+    (a nest crab's broodling, a boss's waves), sorted."""
+    sps = [sp for sps in (sc.get("specials") or {}).values() if isinstance(sps, list) for sp in sps]
+    return sorted({s["key"] for s in sc.get("spawns") or []} | {sp["key"] for sp in sps if sp.get("key")}
+                  | {k for sp in sps for mv in sp.get("moves", []) for k in (mv.get("summon") or {}).get("pool", {})})
 
 
 def play(sc: dict, name: str) -> None:

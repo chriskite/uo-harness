@@ -2200,6 +2200,41 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
 - **A read-only Discord copy on another computer (the desktop, 2026-10-08):** restore `discord/<latest>.db.gz` → `harness/data/discord.db` and `discord_kb/<latest>.db.gz` → `harness/data/discord_kb.db`, then `python harness/discord_search.py index` builds `discord_vec.db` (the main Python has fastembed; 19,457 chunks of 97,724 messages took 8.9 s on the GPU). The `sha256` in `latest.json` is of the uncompressed DB, not the `.gz`. git-bash here has no `gunzip`; use Python's `gzip`. The copy is frozen at its snapshot (2026-10-04 16:00 for the first restore): repeat the restore to refresh it, and never run `discord_capture.py`/`discord_kb.py` on that computer.
 - **`models/` (since 2026-10-04):** the fine-tuned checkpoints (`models/laya-triage`, the deployed Laya triage model) are copied to `models/` on the share with robocopy `/E /XO`: additive, and never an older file over a newer one, so a computer that hasn't pulled the newest checkpoint can't regress the backup. Skipped while `models/` doesn't exist.
 
+## Nightly sim review (since 2026-12-14)
+
+- **What:** `harness/nightly_review.py`, run daily at 04:00 by the Task Scheduler task `uo-harness nightly review`
+  (`register_nightly_task.ps1`; pythonw, the logged-on user, no `-StartWhenAvailable` so a missed night never starts
+  during play). It digests the window's dungeon time (`harness/dungeon_day.py`), runs `omp -p` with the skill
+  `nightly-sim-review` (.omp/skills/nightly-sim-review/SKILL.md) in a fresh worktree `../uo-harness-nightly` on branch
+  `nightly/YYYYMMDD`, gates the branch on `run_tests.py -j 8`, posts the agent's report as a `system` chat row (viz
+  Seer chat; Telegram silently) and merges into `main` and pushes once no task runs (up to 4 h).
+- **Window:** from meta `nightly_review_until` (set only when the agent exited 0 and wrote its report) to now, at most
+  7 days back. `--since/--until` override; `--dry-run` prints the digest's totals (written to
+  `logs/nightly/dry-run-digest.json`) and posts nothing; `--no-merge` leaves the branch.
+- **Outputs:** `logs/nightly/<day>/` (`digest.json`, `omp.log`, `report.txt`, `tests.log`, the agent's batches),
+  `logs/nightly/nightly.log`, the omp sessions in `logs/nightly/sessions` (`omp --session-dir ... --resume <id>`; the
+  report's last line).
+- **The captures are never at risk:** the worktree's `logs` is a junction (`mklink /J`) to the main checkout's
+  `logs/`. The 30 tracked fixture files under `logs/` are marked `skip-worktree` in the worktree first, so nothing
+  there records them deleted; teardown removes the junction with `os.rmdir` (the link only) and refuses to remove a
+  worktree whose `logs` isn't a junction; a branch that deletes anything under `logs/` is never merged.
+- **Gate:** a test file failing on the branch is rerun once, then run on the branch's base in a second detached
+  worktree; failing there too is "pre-existing" and doesn't block.
+- **The digest:** captures replayed through WorldRuntime, one position sample a second while in a scenario's dungeon
+  boxes (or on map 0 east of x 4600: "unmodeled"), classified by the store's task windows (task_done / task_failed
+  junctures, meta `tasks`) and the proxy's `agent_intent` rows. A run's last intent stays logged after it ends (live
+  2026-12-13: the hunt intent of 20:20:00 stood until 20:45, the task ended 20:21:31), so an intent counts only for a
+  run no task window tracks, and for 5 minutes. Players (human bodies) and pets are left out of the monsters met; the
+  damage on Logan is the overhead "-N" (Outlands sends no 0x0B damage packet: 0 in two captures). A stretch shorter
+  than 60 s is kept when Logan died in it (the 20:17:08 Petram death lasted 54 s in the dungeon).
+- **The week's Challenger and Sanctuary dungeons:** the server prints "You are entering a challenger dungeon." /
+  "You are entering a sanctuary dungeon." over the player on every entry (live: every Mount Petram entry 2026-12-13/14,
+  every Ossuary entry 2026-11-06; no line at the Ossuary, Shadowspire or Cavernam on 2026-12-13), and "Criminal actions
+  are not permitted in the Sanctuary Dungeon." inside. Each stretch carries its `week`; a scenario's data takes only
+  its calibration week's stretches, the rest are simulated with `run.py --week` (docs/SIM.md "Weekly status"). **Mount
+  Petram is the Challenger dungeon for the week from Friday 2026-12-11** (the 2026-12-13 20:17 and 2026-12-14 runs).
+- Tests: `python harness/test_nightly.py`.
+
 ## Two computers (memory store handoff, since 2026-10-04)
 
 - **What:** `harness/dbhandoff.py status|push|pull` moves `harness/data/harness.db` between computers through `\\STARGAZER\files\uo-harness\handoff\`. Setup of a second computer: `SETUP.md`. Decision: docs/PLAN.md "Two computers: hand the memory store off".

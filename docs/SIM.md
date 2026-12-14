@@ -43,6 +43,7 @@ python harness/sim/run.py --runs 24 --armor 86                          # Logan 
 python harness/sim/run.py --runs 24 --aspect-tier 10                    # ... or his Command tier: its AR and the pets' damage, speed, resistance
 python harness/sim/run.py --runs 24 --aspect-tier off --armor 80        # ... or no aspect active (after a death, out of arcane essence)
 python harness/sim/run.py --runs 24 --team nightmare_fire                 # another of Logan's teams ("Pets, teams and perks")
+python harness/sim/run.py --scenario petram --week challenger            # the week's Challenger dungeon ("Weekly status")
 python harness/sim/run.py --runs 24 --team "GirthyEarthy, a tidal mantis" --bestiary none   # pets by name, no bestiary perks
 python harness/sim/tamer_scan.py                                         # his codex, bestiary loadouts and pets' Guide values
 # or from the viz: Sim page, `run…` (run.py or a fight script with its options; docs/VISUALIZER.md §2.20)
@@ -82,6 +83,10 @@ python harness/sim/run.py --runs 144 --seed 17 --others --eerie --prior <store> 
     --pet-level NightmareA=14 --pet-level NightmareB=14 --pet-level "a searing imp=14" --json -- --vet-range 5 \
     --crawl-learn-s 180 > nf.jsonl
 python harness/sim/parity.py nf.jsonl --team nightmare_fire --since 2026-10-25T12:00 --until 2026-10-25T18:00
+# ... another scenario's level: the live visits whose spot lies in that level's area ("Weekly status" below for --week)
+python harness/sim/run.py --scenario petram --level 3 --week challenger --runs 96 --seed 17 --prior <store> \
+    --team "AlaFlambe, Bussin" --json -- --vet-range 5 --crawl-learn-s 180 > p3.jsonl
+python harness/sim/parity.py p3.jsonl --scenario petram --level 3 --team "AlaFlambe, Bussin" --since 2026-12-14T00:30
 python harness/sim/fight1822.py 1,2,...,24 [--log] [--trace DIR] [--harness DIR]   # the 18:22 live death replayed
 python harness/sim/fight1820.py 1,2,...,48 [--awake] [--log] [--trace DIR] [--harness DIR]   # the 2026-10-21 18:21 blightmare death
 python harness/sim/fight2227.py 1,2,...,12 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-21 22:27 ping-pong at a ledge
@@ -5841,6 +5846,26 @@ python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--s
   145,975, runs with a death 7 -> 4, runs with a pet death 5 -> 2, damage on Logan 650 -> 516 an hour.
 - **Open**: most of the Maus 3 batch's deaths are on Maus 2's walk in (x 5492-5520), nearly all a calamity's spells
   (11-12 of 14 a block before, 9-11 after): not this change, not looked into.
+
+## Weekly status: the Challenger and Sanctuary dungeons (2026-12-14)
+
+Each Friday night reset one core dungeon becomes the week's Challenger dungeon and one its Sanctuary dungeon
+(knowledge #12657, #16459). The server says so over the player on every entry: "You are entering a challenger
+dungeon." on all six Mount Petram entries of 2026-12-13/14 (capture 20261213_201000), "You are entering a sanctuary
+dungeon." on all five Ossuary entries of 2026-11-06 (20261106_221216); no line on the same days' Ossuary, Shadowspire
+and Cavernam entries. A scenario's numbers are one week's: Cavernam's calibration was its Challenger week (`upscale`),
+every other scenario's normal weeks.
+
+- **`load(name, week=...)` / `run.py --week normal|challenger|sanctuary`** (`scenario.WEEKS`): a Challenger week
+  upscales a normal week's scenario by the factors measured at Cavernam (hits x 1.5, gold x 1.6, the wiki melee x 1.7);
+  Cavernam keeps its own. A Sanctuary week: gold x 0.65 (the Ossuary's 2026-11-06 corpses). A normal week takes
+  Cavernam's upscale off. The captures' own melee (`damage_per_swing`, `melee_observed`) and `gold_observed` were taken
+  in the calibration week and are rescaled by the new week's factor over it (Cavernam's lemura 41.5 -> 24.4 a swing in
+  a normal week). Spell damage isn't scaled (never measured in a Challenger week). Test: `test_sim.test_week_status`.
+- **Not known:** whether a Challenger week scales every dungeon by Cavernam's factors [INFERENCE: "similar to a Lesser
+  Paragon" everywhere], and the reset's hour.
+- **The nightly review** (docs/NOTES.md "Nightly sim review") reads each stretch's week from these lines and feeds a
+  scenario's data only from its calibration week; the other weeks' stretches go to batches run with `--week`.
 
 ## The Ossuary: the executioner's execution on Logan (2026-12-13)
 
