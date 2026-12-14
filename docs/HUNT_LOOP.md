@@ -600,7 +600,8 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
    the armor, hair, beard, backpack, mount and bank) found in the pack go on by double-click ("re-gear: wearing
    mausoleum winter amulet 0x43EE3ABC (layer 0x3A)"); a death robe on the layer is taken off first (the server deletes
    it as it comes off: "re-gear: the death robe off 0x…: the server deleted it", live 2026-12-13 18:03:44); another item there
-   stays ("not wearing …: layer 0x3A holds …"). Then every empty layer of the saved outfit's armor: the saved piece, else a pack item whose
+   stays ("not wearing …: layer 0x3A holds …"), the user's swap, and is no need either (live 2026-12-13 20:10:53 the
+   Mausoleum amulet worn for the saved Shadowspire one ran an empty re-gear). Then every empty layer of the saved outfit's armor: the saved piece, else a pack item whose
    tiledata layer is that layer (the shelf's replacement); none in the pack: one storage shelf Resupply first ("re-gear:
    the storage shelf's Resupply: …"). A layer still empty: the run ends (below). Each double-click waits for the
    `2E`; cliloc 500119 "You must wait to perform another action." clicks the same item again (3 tries).

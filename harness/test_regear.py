@@ -461,6 +461,12 @@ def test_outfit_memory():
         check("no essence: RegearError naming arcane essence, nothing activated",
               e.item == "arcane essence" and ("aspect", "armor") not in s.sent, f"{e} {e.item}")
     s = Server(*kit())
+    s.items[k(0x43EE3ABC)].update(container=k(SATCHEL), layer=None)
+    s.items[k(0x41E5CFE7)].update(container=k(ME), layer=0x3A)
+    need = regear.needs(s.poll()[0], plan(outfit))
+    check("the user's swap (another amulet on 0x3A, the saved one in the satchel): no need (live 20:10:53)",
+          need == [], need)
+    s = Server(*kit())
     need = regear.needs(s.poll()[0], plan(None))
     check("no outfit saved: the whole kit needs nothing (no guess at clothes or hues)", need == [], need)
     del s.items[k(0x445BDA0A)]

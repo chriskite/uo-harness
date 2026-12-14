@@ -252,7 +252,10 @@ def needs(st, plan: dict) -> list[str]:
     if backpack(st) is None:
         return out
     for layer, w in (outfit.get("worn") or {}).items():
-        if on.get(int(layer, 16)) != _id(w["serial"]) and in_pack(st, _id(w["serial"])):
+        held = on.get(int(layer, 16))
+        # another item worn there is the user's swap (live 2026-12-13 20:10:53: the Mausoleum amulet on 0x3A for the
+        # saved Shadowspire one), left as step_outfit leaves it: no need, no empty re-gear
+        if held != _id(w["serial"]) and (held is None or _robe(st, held)) and in_pack(st, _id(w["serial"])):
             out.append(f"{w['name'] or w['serial']} not worn")
     suit = armor_layers(outfit)
     out += [f"no armor on the {aspects.ARMOR_LAYERS[layer]}" for layer in suit if layer not in on]
