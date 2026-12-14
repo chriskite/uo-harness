@@ -1234,6 +1234,29 @@ as a test over the committed captures). THREATS.md §1 and OVERSEER.md describe 
   `staff_sighting` and `gm_suspected` follow as before. Tests: `test_speech_guard.py test_staff_marks`
   (Owyn as sent, each mark alone, a yellow-bar guard and a robe in a pack are no mark);
   `test_staff_sighting_replay.py` now checks every mark after each mobile `0x20`, `0x1C` label and `0x78`.
+- **No speech check on harvest jobs; the staff alarm alone (user decision 2026-12-14).** The user: "we should
+  now only rely on this improved staff alarm". Asked whether speech that already looks like staff (a speaker not on
+  screen, a staff-like name, a Laya attendance check) should still raise the alarm, the user chose to drop all
+  speech: a hidden GM talking to us goes unnoticed by the runner (risk named and accepted). Built
+  (`LumberLoop.check_staff`, shared by the mining runner):
+  - Ordinary speech holds nothing; Laya no longer judges lines for the runner (`--triage-url` removed; the laya
+    service and `triage.py` stay for evaluation).
+  - A staff mark in view: `gm_suspected` and the staff alarm on sight, and in work mode the `speech_nearby` hold
+    (`staff_hold`), as before.
+  - **Every line a staff member sighted this run says** is an urgent `staff_speech` juncture (`staff_said`, any
+    mode, held or not; an all-clear never silences him), so the Seer wakes and does its best to comply
+    (docs/OVERSEER.md).
+  - **Silent for `STAFF_SILENT_S` (15 s) since the hold began:** the runner acks its own hold
+    (`speech_clear` `staff_silent`), the trip ends at home with the boards stored and the run with it
+    (`staff_wait`, exit 0). Once he has spoken the hold waits for the Seer's all-clear as before.
+  - **Staff is never a threat** (found building this: the `staff_speaks` sim's Owyn-shaped grey made the lumber
+    runner run 18 tiles and recall away 3 s after sight, before any hold). `threats.identify` now calls a mobile
+    with a staff mark kind `staff`, not a player: `assess` ignores it (no flee, no thief keep-away, no known-PK
+    flight, no faction or precast rule), for every runner that uses `threats`. `threats.staff_marked` / `robed`
+    hold the marks; `speech_guard.staff_marks` names them. Test: `test_threats.py test_staff`.
+  - Tests: `test_loop_lumber.py` `staff_in_view` (silent: hold ends itself 15 s in, nothing sent, home),
+    `staff_speaks` (Owyn-shaped grey staff with flag `0x10` speaks: one `staff_speech`, the hold lasts to the
+    all-clear at 20 s, home), `main` (a passer-by and a hidden speaker hold nothing).
 - **Wait for the user's ack at home, not in the field (user 2026-11-19).** The "no resume while
   `gm_suspected` is open" rule left Dan standing at the tree after the Seer had answered the speaker and judged
   him a player (live: OreGoblin's "are u in a guild?", Laya 0.99, ~4 min idle at witcher_279 until the user's

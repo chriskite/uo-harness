@@ -77,8 +77,11 @@ More runs on the same simulator (LUMBER_LOOP.md §13), each with its own proxy:
 - work_spell (§13 "Self care"): no potions, poisoned at 50 hits, Magery and reagents: Cure, Greater Heal, Heal
   between chops (none below 15 missing), each cursor answered with ourselves; reagents read as spent
 - staff_in_view (docs/PLAN.md "Staff alarm on an invulnerable player in view"): a vendor (notoriety 7, no
-  player flag) next to us mid-harvest raises nothing; an invulnerable player (notoriety 7 + 0x20) coming into
-  view raises one gm_suspected + staff alarm, a staff_sighting with its gear, and holds the job until acked
+  player flag) next to us mid-harvest raises nothing; an invulnerable player (notoriety 7 + 0x20, robed) coming
+  into view raises one gm_suspected + staff alarm, a staff_sighting with its gear, and holds the job; he says
+  nothing for 15 s: the runner ends the hold itself, home, boards stored, the run ends
+- staff_speaks: a grey staff member like Owyn (notoriety 3, flags 0x38: the 0x10 mark) comes into view and speaks:
+  a staff_speech juncture with his line, the hold lasts past 15 s until the overseer's all-clear, then home
 Plus unit checks of hatchet() (worn, else the shallowest in the pack's bags) and hit_verdict(), and
 unit_capture_*: the runner's threat and trip-row pieces on packets captured live in session
 20261003_213125 (the witcher_280 gazer larva, juncture 222, trip 1's hatchet, buffs and the named players),
@@ -175,11 +178,11 @@ STOLEN = 2                                               # a pickpocket's take, 
 POUCHES = (0x44ADD001, 0x44ADD002, 0x44ADD003)
 LOG_G, BOARD_G, POUCH_G = 0x1BDD, 0x1BD7, 0x0E79
 THIEF, THIEF_NAME = 0x0073C056, "Caputo Wood"            # a blue who walks up to steal (live 2026-10-03)
-PASSERBY = 0x0000ABCD                                    # a player who walks up and says hello mid-harvest
+PASSERBY = 0x0000ABCD                                    # a player who walks up and says hello mid-harvest: no hold
 GREETING = "hail! good trees here?"
-HOLD_S = 3.0                                             # the test overseer's first ack comes this long after the hold
-HIDDEN = 0x0000BEEF                                      # speaks during the hold, never on screen (hidden GM?)
-GM_EXTRA_S = 2.0                                         # main: the speech all-clear comes this long after the staff ack
+STAFF_ACK_S = 20.0                                       # staff_speaks: the overseer's all-clear (past STAFF_SILENT_S)
+STAFF_LINE = "hello there, how is the chopping going?"   # staff_speaks: what the staff member says
+HIDDEN = 0x0000BEEF                                      # main: speaks, never on screen: no staff mark, no hold
 GM_SEEN, VENDOR_NEAR = 0x0000D00D, 0x00000B8E             # staff_in_view: notoriety 7 with / without the player flag
 GM_ROBE = 0x40000D01                                     # staff_in_view: what the invulnerable player wears
 GOOD_VISIT = 6                                           # attempts before the good tree runs dry
@@ -431,10 +434,10 @@ def sys_text(text):
                + b"System".ljust(30, b"\x00") + text.encode() + b"\x00")
 
 
-def player_update(serial, x, y, noto=1):
+def player_update(serial, x, y, noto=1, flags=0x20):
     """0x20 MobileUpdate (Outlands layout, as captured in 123206): a human with the player
-    flag 0x20, notoriety 1 (a blue player; 6: a red)."""
-    return (b"\x20" + u32(serial) + u32(0x190) + bytes([noto]) + u16(0x83EA) + b"\x20" + u32(x) + u32(y)
+    flag 0x20, notoriety 1 (a blue player; 6: a red); Owyn, staff: notoriety 3, flags 0x38."""
+    return (b"\x20" + u32(serial) + u32(0x190) + bytes([noto]) + u16(0x83EA) + bytes([flags]) + u32(x) + u32(y)
             + b"\x00\x00\x02" + u32(0))
 
 
@@ -667,6 +670,7 @@ class World:
         self.book_dists = []              # ... our distance to him at each runebook double-click
         self.vendor_t = None              # staff: when the vendor's 0x20 went out
         self.gm_t = None                  # staff: when the invulnerable player's 0x20 went out
+        self.gm_says = False              # staff: a grey staff member (flag 0x10) who speaks, instead
         # flee_aid: our potions (serial -> [graphic, amount]), the red's hit, and what the runner used
         self.potions = ({s: [g, 5] for s, g in POTIONS.items()} if scenario in ("flee_aid", "work_heal")
                         else {0x44ADE002: [HEAL_G, 5]} if scenario == "escape_heal" else {})
@@ -1060,6 +1064,11 @@ class World:
         self.nothing_near_at.append(tuple(self.pos))
         if self.good_left == 0:                          # out of wood; regrown for the next visit
             self.good_left = GOOD_VISIT
+            if self.scripted and not self.stolen:
+                # main: a pickpocket lifts part of the logs out of the trapped pouch, unannounced, once no chop
+                # is in flight (a grab landing with a chop's logs would hide in its count; until 2026-12-14 the
+                # speech hold kept the runner idle around it)
+                asyncio.get_running_loop().call_later(1.0, self.steal)
         self.later(0.3, [sys_text(NOTHING_NEAR[0]), player_says(SELF, "Hackworth", NOTHING_NEAR[1])])
 
     def result(self):
@@ -1100,20 +1109,21 @@ class World:
             elif self.scenario == "staff" and self.good_n == 2:     # a vendor steps next to us: nothing
                 self.vendor_t = time.time() + 0.3
                 self.later(0.3, [mobile_pkt(VENDOR_NEAR, self.pos[0] + 1, self.pos[1])])
+            elif self.scenario == "staff" and self.good_n == 4 and self.gm_says:   # grey staff like Owyn, who speaks
+                self.gm_t = time.time() + 0.5
+                self.later(0.5, [player_update(GM_SEEN, self.pos[0] + 5, self.pos[1], noto=3, flags=0x38)])
+                self.later(2.5, [player_says(GM_SEEN, "Owyn", STAFF_LINE, hue=0x5B)])
             elif self.scenario == "staff" and self.good_n == 4:     # an invulnerable player comes into view
                 self.gm_t = time.time() + 0.5                      # (its robe first: worn when it shows)
                 self.later(0.5, [equip(GM_ROBE, 0x204F, 0x16, GM_SEEN, 0x0481),
                                  player_update(GM_SEEN, self.pos[0] + 5, self.pos[1], noto=7)])
             return
         if self.good_n == 2:                 # a player walks up (3 tiles: outside the steal guard) and speaks:
-            self.spoke_at = time.time() + 1.0                     # the job must hold for the overseer
+            self.spoke_at = time.time() + 1.0                     # nothing holds (no speech check since 2026-12-14)
             self.later(0.5, [player_update(PASSERBY, self.pos[0] + 3, self.pos[1])])
             self.later(1.0, [player_says(PASSERBY, "Vorn", GREETING)])
-            # during the hold, someone the client can't see speaks: a possible hidden GM
+            # someone the client can't see speaks: no staff mark in view, so nothing either
             self.later(2.0, [player_says(HIDDEN, "Ann", "what are you up to?")])
-            # ... and a pickpocket lifts part of the logs out of the trapped pouch, unannounced (the runner
-            # sends nothing while held: no chop or stash runs into the grab)
-            asyncio.get_running_loop().call_later(2.5, self.steal)
             self.later(12.0, [delete(PASSERBY)])                    # he walks on
 
     def thief_appears(self):
@@ -1993,32 +2003,6 @@ async def main():
 
         drainer = asyncio.create_task(drain_client())
         solver = asyncio.create_task(human())
-        held = {}
-
-        async def overseer():
-            """The user stands the staff alarm down (acks gm_suspected, once the hidden speaker raised it) HOLD_S
-            after the hold appears, and the overseer gives the all-clear (acks the speech juncture) GM_EXTRA_S
-            after that. (The all-clear first, with the alarm still open, ends the trip at home: staff_in_view.)"""
-            store = memory.Memory(paths["db"])
-            while True:
-                await asyncio.sleep(0.2)
-                row = store.con.execute("SELECT id, t FROM junctures WHERE kind='speech_nearby' "
-                                        "AND acked_t IS NULL").fetchone()
-                if row:
-                    held["t"] = row[1]
-                    await asyncio.sleep(HOLD_S)
-                    gm = None
-                    while gm is None:                 # the hidden speaker speaks ~1 s into the hold
-                        gm = store.con.execute("SELECT id FROM junctures WHERE kind='gm_suspected' "
-                                               "AND acked_t IS NULL").fetchone()
-                        if gm is None:
-                            await asyncio.sleep(0.2)
-                    held["gm_ack"] = time.time()
-                    store.juncture_ack(gm[0])
-                    await asyncio.sleep(GM_EXTRA_S)
-                    held["ack"] = time.time()
-                    store.juncture_ack(row[0])
-        clearer = asyncio.create_task(overseer())
         await asyncio.sleep(0.5)
         runner = await asyncio.create_subprocess_exec(
             PY, f"{ROOT}/harness/loop_lumber.py", "--trips", "2", "--logs-per-trip", "100",
@@ -2029,7 +2013,6 @@ async def main():
             # --no-map: walk memory only, and the town wall (21 tiles) is unknown; per-plan route
             # noise can send the agent along it, learning one denied edge per try (up to 3 a tile)
             "--no-map", "--max-blocked", "80",
-            "--triage-url", "",               # no Laya: verdicts would depend on a running laya-serve
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         out, _ = await asyncio.wait_for(runner.communicate(), timeout=360)
         text = out.decode(errors="replace")
@@ -2038,7 +2021,6 @@ async def main():
                        for b in ({"text": ""}, {"text": 5}, ["not", "a", "dict"], {"text": "x" * 201})]
         live_hist = state_req(state_port, {"op": "state", "since": 0, "snapshot": False}).get("intents") or []
         solver.cancel()
-        clearer.cancel()
         writer.close()
         drainer.cancel()
 
@@ -2081,27 +2063,11 @@ async def main():
               len(thefts) == 1 and len(tev) == 1 and tev[0]["data"]["amount"] == STOLEN,
               f"{len(thefts)} junctures, {[e['data'].get('amount') for e in tev]}")
         check("the loop carried on after the theft (both trips complete)", "loop complete: 2 trip(s)" in text)
-        holds = [j for j in store.junctures() if j["kind"] == "speech_nearby"]
-        sp = (holds[0]["data"].get("speakers") or [{}])[0] if holds else {}
-        check("a player speaking mid-harvest: one urgent speech_nearby juncture holding the job, with who and what",
-              len(holds) == 1 and holds[0]["severity"] == "urgent" and holds[0]["data"].get("hold") is True
-              and sp.get("serial") == f"0x{PASSERBY:08X}" and sp.get("text") == GREETING
-              and "player flag 0x20" in sp.get("evidence", []), str(holds))
-        quiet = [p.hex() for p, t in zip(world.c2s, world.c2s_t)
-                 if held.get("t") is not None and held["t"] + 0.3 < t < held.get("ack", 0)]
-        check(f"nothing sent while held, even after the staff alarm was acked ({HOLD_S:.0f} s) while the speech "
-              f"hold stayed open ({GM_EXTRA_S:.0f} s more)",
-              "ack" in held and world.spoke_at is not None and held["t"] - world.spoke_at < 3.0 and quiet == [],
-              f"held {held} spoke {world.spoke_at} sent {quiet[:5]}")
-        gms = [j for j in store.junctures() if j["kind"] == "gm_suspected"]
-        check("the hidden speaker raised one urgent gm_suspected juncture from the runner (not on screen)",
-              len(gms) == 1 and gms[0]["source"] == "lumber" and gms[0]["severity"] == "urgent"
-              and gms[0]["data"]["speakers"][0]["serial"] == f"0x{HIDDEN:08X}"
-              and "not on screen" in gms[0]["summary"], str(gms))
-        check("resumed after both all-clears and counted the pause",
-              "all-clear after" in text and sum(r.get("speech_holds", 0) for r in rows) == 1
-              and sum(r.get("speech_wait_s", 0) for r in rows) >= HOLD_S + GM_EXTRA_S,
-              str([r.get("speech_wait_s") for r in rows]))
+        staffish = [j for j in store.junctures() if j["kind"] in ("speech_nearby", "gm_suspected", "staff_speech")]
+        check("a player speaking mid-harvest and a hidden speaker hold nothing and raise no staff alarm (no speech "
+              "check since 2026-12-14: only a staff mark in view does)",
+              world.spoke_at is not None and not staffish and sum(r.get("speech_holds", 0) for r in rows) == 0,
+              str(staffish))
         check("trip rows carry logs by wood type; the pack's logs at conversion (after the theft)",
               all("ordinary" in (r.get("woods") or {}) for r in rows)
               and sum(sum(r["woods"].values()) for r in rows) == sum(r["logs"] for r in rows) - STOLEN,
@@ -2308,7 +2274,7 @@ async def run_scenario(world, tag, trees, runner_args, budget=None, spot_extra=N
             PY, f"{ROOT}/{script}", "--control-port", str(control), "--state-port", str(state),
             *runner_files(paths), "--timeout", "300",
             "--quiet", "--no-map", "--max-blocked", "80",
-            "--triage-url", "", *runner_args,
+            *runner_args,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         side = asyncio.create_task(during(db)) if during is not None else None
         out, _ = await asyncio.wait_for(runner.communicate(), timeout=360)
@@ -3329,20 +3295,6 @@ async def faction():
     store.close()
 
 
-async def ack_speech_holds(db):
-    """A test overseer for the faction scenarios: the title lines read as speech here (no client clicks the player on
-    sight; live the client does), so ack each speech hold at once, as the overseer would for an innocent line."""
-    store = memory.Memory(db)
-    try:
-        while True:
-            await asyncio.sleep(0.3)
-            for (jid,) in store.con.execute("SELECT id FROM junctures WHERE kind='speech_nearby' "
-                                            "AND acked_t IS NULL").fetchall():
-                store.juncture_ack(jid)
-    finally:
-        store.close()
-
-
 async def faction_lone():
     """User 2026-10-09 ("we're recalling away from blues too much"): a lone faction-tagged blue 16 tiles off, no
     waypost, no group, isn't fled from: watched, the trip chops on and stores. The same blue coming 3 tiles nearer
@@ -3353,8 +3305,7 @@ async def faction_lone():
         world.lone = mode
         text, code, store, _ = await run_scenario(world, f"faction_lone_{mode}", [LIB_TREE],
                                                   ["--trips", "1", "--logs-per-trip", "100", "--human", "normal",
-                                                   "--seed", "5", "--regrow-min", "0.05"], spot_extra=LIB_SPOT,
-                                                  during=ack_speech_holds)
+                                                   "--seed", "5", "--regrow-min", "0.05"], spot_extra=LIB_SPOT)
         rec = [e["data"] for e in store.job_events("lumber") if e["kind"] == "recall" and e["data"].get("threat")]
         if mode == "stay":
             check("a lone tagged blue at 16 tiles: watched (logged once), no recall from him, the trip stored (exit 0)",
@@ -3384,7 +3335,7 @@ async def known_pk():
     text, code, store, _ = await run_scenario(world, "known_pk", [LIB_TREE],
                                               ["--trips", "1", "--logs-per-trip", "100", "--human", "normal",
                                                "--seed", "5", "--regrow-min", "0.05"], spot_extra=LIB_SPOT,
-                                              during=ack_speech_holds, prepare=marked)
+                                              prepare=marked)
     rec = [e["data"] for e in store.job_events("lumber") if e["kind"] == "recall" and e["data"].get("threat")]
     check("recalled from Bee Loga at 16 tiles as a known PK",
           rec and rec[-1]["ok"] and rec[-1]["threat"]["serial"] == FOE and "known PK" in rec[-1]["threat"]["reason"]
@@ -3889,39 +3840,25 @@ async def resupply_book():
     store.close()
 
 
+def staff_quiet(world, hold) -> list[str]:
+    """What the runner sent from 0.3 s into the staff hold until it was acked (by the overseer or itself)."""
+    return [p.hex() for p, t in zip(world.c2s, world.c2s_t) if hold["t"] + 0.3 < t < hold["acked_t"]]
+
+
 async def staff_in_view():
     """docs/PLAN.md "Staff alarm on an invulnerable player in view": mid-harvest a vendor (notoriety 7, no
     player flag) steps next to us: nothing. Then an invulnerable player (notoriety 7 + player flag 0x20,
     wearing a robe) comes into view 5 tiles off and stays: one urgent gm_suspected (staff alarm) and one
-    speech_nearby hold for it, a staff_sighting job event with what it looks like, nothing sent until the
-    test overseer gives the all-clear. The alarm stays open for the user (user 2026-11-19: once the overseer
-    has answered, wait at home, not in the field): the trip ends at home with its boards stored and the run with
-    it; no trip 2."""
-    print("\n== staff in view: a vendor next to us is nothing; an invulnerable player holds the job ==")
+    speech_nearby hold for it, a staff_sighting job event with what it looks like. He says nothing and nobody
+    answers the hold: after STAFF_SILENT_S (15 s, user 2026-12-14) the runner ends the hold itself, nothing sent
+    until then; the trip ends at home with its boards stored and the run with it; no trip 2. gm_suspected stays
+    open for the user."""
+    import loop_lumber
+    print("\n== staff in view: a vendor next to us is nothing; a silent invulnerable player: home after 15 s ==")
     world = World("staff")
-    held = {}
-
-    async def overseer(db):
-        """Acks the hold HOLD_S after it appears; leaves gm_suspected open (the user's)."""
-        await asyncio.sleep(1.0)
-        store = memory.Memory(db)
-        try:
-            while "ack" not in held:
-                await asyncio.sleep(0.2)
-                row = store.con.execute("SELECT id, t FROM junctures WHERE kind='speech_nearby' "
-                                        "AND acked_t IS NULL").fetchone()
-                if row:
-                    held["t"] = row[1]
-                    await asyncio.sleep(HOLD_S)
-                    held["ack"] = time.time()
-                    store.juncture_ack(row[0])
-        finally:
-            store.close()
-
     # one tree, as before (the walk home from GOOD_TREE crosses the door)
     text, code, store, _ = await run_scenario(world, "staff_in_view", [GOOD_TREE],
-                                              ["--trips", "2", "--logs-per-trip", "100", "--human", "off"],
-                                              during=overseer)
+                                              ["--trips", "2", "--logs-per-trip", "100", "--human", "off"])
     gm_key, vendor_key = f"0x{GM_SEEN:08X}", f"0x{VENDOR_NEAR:08X}"
     js = store.junctures()
     gms = [j for j in js if j["kind"] == "gm_suspected"]
@@ -3944,10 +3881,12 @@ async def staff_in_view():
           len(holds) == 1 and h["severity"] == "urgent" and h["data"].get("hold") is True
           and sp[0].get("serial") == gm_key and sp[0].get("type") == "sighting" and sp[0].get("text") is None
           and "is in view (invulnerable player" in h["summary"] and h["t"] - world.gm_t < 3.0, str(holds))
-    quiet = [p.hex() for p, t in zip(world.c2s, world.c2s_t)
-             if held.get("t") is not None and held["t"] + 0.3 < t < held.get("ack", 0)]
-    check(f"nothing sent while held, until the hold's all-clear ({HOLD_S:.0f} s)",
-          "ack" in held and quiet == [], f"held {held} sent {quiet[:5]}")
+    silent_s = loop_lumber.STAFF_SILENT_S
+    held_s = (h["acked_t"] - h["t"]) if h.get("acked_t") else None
+    check(f"he said nothing: the runner acked its own hold {silent_s:.0f} s in (no overseer), nothing sent until then",
+          held_s is not None and silent_s <= held_s < silent_s + 3.0 and staff_quiet(world, h) == []
+          and not [j for j in js if j["kind"] == "staff_speech"],
+          f"held {held_s} sent {staff_quiet(world, h)[:5] if held_s else None}")
     sights = [e for e in store.job_events("lumber") if e["kind"] == "staff_sighting"]
     s = sights[0]["data"] if sights else {}
     check("one staff_sighting job event (the vendor none): serial, body, hue, notoriety, flags, position, "
@@ -3958,15 +3897,79 @@ async def staff_in_view():
           == [(f"0x{GM_ROBE:08X}", 0x16, 0x204F, 0x0481)] and s["trip"] == 1, str(sights))
     eps = store.episodes("lumber")
     clears = [e["data"] for e in store.job_events("lumber") if e["kind"] == "speech_clear"]
-    check("it stayed in view and raised nothing more; the all-clear with the alarm open ended the trip at home with "
-          "the boards stored, the run with it (no trip 2), exit 0",
+    check("it stayed in view and raised nothing more; the silence ended the trip at home with the boards stored, "
+          "the run with it (no trip 2), exit 0",
           code == 0 and [e.get("outcome") for e in eps] == ["stored"] and eps[0].get("staff_wait") is True
-          and "still open: ending the trip at home" in text and "possible staff open: stopping the harvest" in text
+          and "said nothing for 15 s: ending the trip at home" in text
+          and "possible staff open: stopping the harvest" in text
           and "possible staff open: boards stored after trip 1; the run ends here" in text and world.at_home_landing
-          and [c.get("staff_wait") for c in clears] == [True]
+          and [(c.get("staff_wait"), c.get("staff_silent"), c.get("staff_spoke")) for c in clears]
+          == [(True, True, False)]
           and sum(r.get("speech_holds", 0) for r in eps) == 1 and text.count("STAFF IN VIEW") == 1,
           f"exit {code} {[(e.get('outcome'), e.get('speech_holds'), e.get('staff_wait')) for e in eps]}"
           f"\n{text[-600:]}")
+    store.close()
+
+
+async def staff_speaks():
+    """User 2026-12-14: a grey staff member like Owyn (notoriety 3, flags 0x38: the 0x10 mark, no robe) comes into
+    view mid-harvest and speaks 2 s later: gm_suspected and the hold on sight, one urgent staff_speech juncture with
+    his line for the overseer (who answers and complies), and the hold lasts past STAFF_SILENT_S until the test
+    overseer's all-clear at STAFF_ACK_S, nothing sent until then. gm_suspected still open: the trip ends at home,
+    boards stored, the run with it."""
+    import loop_lumber
+    print("\n== staff speaks: a grey staff member's line wakes the overseer; the hold waits for its all-clear ==")
+    world = World("staff")
+    world.gm_says = True
+
+    async def overseer(db):
+        """Acks the hold STAFF_ACK_S after it appears; leaves gm_suspected open (the user's)."""
+        store = memory.Memory(db)
+        try:
+            while True:
+                await asyncio.sleep(0.2)
+                row = store.con.execute("SELECT id, t FROM junctures WHERE kind='speech_nearby' "
+                                        "AND acked_t IS NULL").fetchone()
+                if row:
+                    await asyncio.sleep(max(0.0, row[1] + STAFF_ACK_S - time.time()))
+                    store.juncture_ack(row[0])
+                    return
+        finally:
+            store.close()
+
+    text, code, store, _ = await run_scenario(world, "staff_speaks", [GOOD_TREE],
+                                              ["--trips", "2", "--logs-per-trip", "100", "--human", "off"],
+                                              during=overseer)
+    gm_key = f"0x{GM_SEEN:08X}"
+    js = store.junctures()
+    gms = [j for j in js if j["kind"] == "gm_suspected"]
+    holds = [j for j in js if j["kind"] == "speech_nearby"]
+    said = [j for j in js if j["kind"] == "staff_speech"]
+    check("grey with flag 0x10 (notoriety 3): one urgent gm_suspected and one hold on sight (< 3 s)",
+          len(gms) == 1 and len(holds) == 1 and "ignore-mobiles flag 0x10" in gms[0]["summary"]
+          and gms[0]["acked_t"] is None and holds[0]["t"] - world.gm_t < 3.0
+          and (holds[0]["data"]["speakers"][0]["serial"], holds[0]["data"]["speakers"][0]["notoriety"])
+          == (gm_key, 3), str([(j["kind"], j["summary"]) for j in js]))
+    s = said[0] if said else {}
+    check("his line: one urgent staff_speech juncture for the overseer, the text and speaker, while holding",
+          len(said) == 1 and s["severity"] == "urgent" and STAFF_LINE in s["summary"]
+          and s["data"]["speaker"]["serial"] == gm_key and s["data"]["speaker"]["text"] == STAFF_LINE
+          and s["data"]["holding"] is True and holds[0]["t"] <= s["t"], str(said))
+    h = holds[0] if holds else {}
+    held_s = (h["acked_t"] - h["t"]) if h.get("acked_t") else None
+    check(f"he spoke: the hold lasted past {loop_lumber.STAFF_SILENT_S:.0f} s until the overseer's all-clear "
+          f"({STAFF_ACK_S:.0f} s), nothing sent until then",
+          held_s is not None and held_s >= STAFF_ACK_S - 0.5 and staff_quiet(world, h) == [],
+          f"held {held_s} sent {staff_quiet(world, h)[:5] if held_s else None}")
+    eps = store.episodes("lumber")
+    clears = [e["data"] for e in store.job_events("lumber") if e["kind"] == "speech_clear"]
+    check("the all-clear with the alarm open ended the trip at home with the boards stored, the run with it, exit 0",
+          code == 0 and [e.get("outcome") for e in eps] == ["stored"] and eps[0].get("staff_wait") is True
+          and "still open: ending the trip at home" in text and world.at_home_landing
+          and [(c.get("staff_wait"), c.get("staff_silent"), c.get("staff_spoke")) for c in clears]
+          == [(True, False, True)]
+          and [e["kind"] for e in store.job_events("lumber") if e["kind"] == "staff_speech"] == ["staff_speech"],
+          f"exit {code} {[(e.get('outcome'), e.get('staff_wait')) for e in eps]}\n{text[-600:]}")
     store.close()
 
 
@@ -5585,7 +5588,7 @@ if __name__ == "__main__":
             landing_escape, stockpile_store,
             ghost_horse, horse_follows, landing_rests_mount, hatchet_swap, hatchet_back, hatchet_chest, hatchet_none,
             hatchet_breaks,
-            staff_in_view,
+            staff_in_view, staff_speaks,
             hop,
             unit_hatchet, unit_hit_verdict, unit_recall_reagents, unit_tree_rethink, unit_smart_range,
             unit_run_and_recall, unit_escape_heal, unit_dispel_field, unit_guard_route, unit_escape_direction,

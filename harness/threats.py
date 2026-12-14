@@ -240,6 +240,13 @@ HUMAN_BODIES = frozenset([*range(0x190, 0x194), *range(0xB7, 0xBB),
 LAYER_MOUNT = 0x19               # ClassicUO Game/Data/Layers.cs:32
 FLAG_PLAYER_HINT = 0x20          # EntityFlags.Movable; players only in captures
 FLAG_WARMODE = 0x40              # EntityFlags.WarMode (EntityFlags.cs:18)
+# Staff marks (docs/NOTES.md "What staff look like to the client"; seen on Owyn 2026-12-13, on no other mobile in
+# any capture). A staff member is never a threat, a thief or a player to leave from (identify's kind "staff"):
+# the staff alarm handles him (speech_guard.staff_marks; user 2026-12-14). Owyn came grey (notoriety 3), which
+# before this sent the lumber runner running and recalling away from him.
+FLAG_IGNORE_MOBILES = 0x10       # ClassicUO EntityFlags.IgnoreMobiles (walks through mobiles)
+STAFF_LABEL_HUE = 0x0B           # the click label's (0x1C type 6) hue: ServUO's name hue for staff
+GM_ROBE = 0x204F                 # the staff robe's graphic, worn
 
 ALLY_NOTORIETY = 2               # green: our guild or alliance (friendly; never a thief, never fled from)
 # "Len the banker", "Riane the battle trainer"; never an article-led label ("a cultist of the enchantress", live
@@ -500,9 +507,25 @@ def _mounted_serials(world):
     return out
 
 
-def identify(mob: dict, label: str | None, monster_before: bool = False) -> tuple[str, bool | None, list]:
+def robed(world: dict) -> set[str]:
+    """Keys of the mobiles wearing a GM robe (an item of graphic GM_ROBE with a layer, parented to the mobile)."""
+    return {f"0x{_serial(it['container']):08X}" for it in (world.get("items") or {}).values()
+            if it.get("graphic") == GM_ROBE and it.get("layer") is not None and it.get("container") is not None}
+
+
+def staff_marked(mob: dict, robe: bool = False) -> bool:
+    """Any staff mark on `mob` (`robe`: it wears a GM robe, robed): notoriety 7 with the player flag, flag 0x10,
+    the label hue 0x0B, the robe (speech_guard.staff_marks names them)."""
+    flags = mob.get("flags") or 0
+    return bool(robe or flags & FLAG_IGNORE_MOBILES or mob.get("label_hue") == STAFF_LABEL_HUE
+                or (mob.get("notoriety") == 7 and flags & FLAG_PLAYER_HINT))
+
+
+def identify(mob: dict, label: str | None, monster_before: bool = False,
+             robe: bool = False) -> tuple[str, bool | None, list]:
     """(kind, player?, evidence) for one mobile dict from world.mobiles. `monster_before`: this
-    serial was identified as a monster earlier (Watch.monsters)."""
+    serial was identified as a monster earlier (Watch.monsters); `robe`: it wears a GM robe (robed).
+    A mobile with a staff mark is kind "staff", not a player: never fled from or kept away from."""
     body = mob.get("graphic")
     noto = mob.get("notoriety")
     flags = mob.get("flags") or 0
@@ -510,6 +533,8 @@ def identify(mob: dict, label: str | None, monster_before: bool = False) -> tupl
     ev = []
     if body in GHOST_BODIES:
         return "ghost", None, ["ghost body"]
+    if staff_marked(mob, robe):
+        return "staff", False, ["staff marks (the staff alarm's, never a threat)"]
     if noto == 7:
         return "npc", False, ["notoriety 7 (invulnerable)"]
     player_flag = bool(flags & FLAG_PLAYER_HINT)
@@ -676,6 +701,7 @@ def assess(state: dict, *, recall_s: float, margin_s: float, now: float | None =
     me = self_serial(state)
     pos = self_pos(state)
     mounted = _mounted_serials(world)
+    robes = robed(world)
     budget = recall_s + margin_s
     swings = world.get("swings") or {}       # absent in captures from before world.swings
     threats = []
@@ -684,7 +710,7 @@ def assess(state: dict, *, recall_s: float, margin_s: float, now: float | None =
         if serial == me or serial in params.own_pets or mob.get("x") is None or mob.get("y") is None:
             continue
         label = labels.get(key) or labels.get(f"0x{serial:08X}")
-        kind, player, evidence = identify(mob, label, serial in monsters)
+        kind, player, evidence = identify(mob, label, serial in monsters, key in robes)
         th = Threat(serial=serial, name=label or mob.get("name"), body=mob.get("graphic"),
                     notoriety=mob.get("notoriety"), kind=kind, player=player,
                     evidence=evidence, mounted=serial in mounted,
@@ -720,7 +746,7 @@ def assess(state: dict, *, recall_s: float, margin_s: float, now: float | None =
         th.eta_s = round(max(0, th.distance - th.strike_range) * th.s_per_tile, 3)
         if th.distance > params.max_range:
             th.action, th.reason = "ignore", f"beyond max_range {params.max_range} (stale?)"
-        elif kind in ("npc", "ghost"):
+        elif kind in ("npc", "ghost", "staff"):
             th.action, th.reason = "ignore", kind
         elif player and th.notoriety != ALLY_NOTORIETY and (
                 serial in params.known_pks or pk_key(th.name) in params.known_pks):

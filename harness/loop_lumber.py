@@ -67,12 +67,14 @@ Guards: jittered pacing, overall timeout, HP loss, movement stall, the agent
 gate (pause/break wait, kill/budget abort), bounded retries everywhere.
 
 Staff (speech_guard.py; docs/PLAN.md "Staff alarm on an invulnerable player in
-view"): a character speaking near us while we harvest holds the job for the
-overseer (`speech_nearby`); one with staff hints also raises `gm_suspected` and the
-repeating staff alarm. A mobile with a staff mark (speech_guard.staff_marks: an
-invulnerable player, flag 0x10, label hue 0x0B or a GM robe; each alone)
-coming into view is a staff hint without a word: the alarm at once, a
-`staff_sighting` job event on its first sighting this run, and the same hold.
+view"): ordinary speech near us holds nothing (user decision 2026-12-14). A
+mobile with a staff mark (speech_guard.staff_marks: an invulnerable player, flag
+0x10, label hue 0x0B or a GM robe; each alone) coming into view raises
+`gm_suspected` and the repeating staff alarm at once, a `staff_sighting` job
+event on its first sighting this run, and holds the job for the overseer
+(`speech_nearby`); every line that staff member says is an urgent
+`staff_speech` juncture. Silent for STAFF_SILENT_S (15 s): home, store, end
+the run.
 When the overseer gives the all-clear (acks `speech_nearby`) while `gm_suspected`
 stays open for the user, the trip ends at home (boards stored) and the run with it
 (staff_wait): Dan waits for the user's ack in the house, not standing in the field
@@ -126,7 +128,6 @@ from memory import DEFAULT_DB, Memory  # noqa: E402
 import ledger as ledger_mod  # noqa: E402
 import threats  # noqa: E402
 from speech_guard import SpeechGuard, staff_hints, what  # noqa: E402
-import triage  # noqa: E402
 import alerts  # noqa: E402
 import lumber_opt  # noqa: E402
 import travel_guard  # noqa: E402
@@ -224,7 +225,8 @@ GATE_OUT_DEST = "Cambria"
 # Coloured-wood success, e.g. "You chop some dullwood logs and put them in your backpack."
 # (live 2026-10-02, Terran; unmatched it counted as an unknown outcome and aborted the trip)
 COLORED_CHOP = re.compile(r"You chop some [a-z]+ logs and put them in your backpack\.$")
-SPEECH_POLL_S = 1.0           # while paused for speech: state reads + all-clear checks
+SPEECH_POLL_S = 1.0           # while held for staff: state reads + all-clear checks
+STAFF_SILENT_S = 15.0         # a staff hold with no word from him this long: home, end the run (user 2026-12-14)
 THREAT_MARGIN_S = 1.0         # reaction + packet latency on top of the cast
 # Self care casts (care_cast): the spell's target cursor (Greater Heal's cast delay ~1.5 s [INFERENCE: RunUO
 # circle 4 casting delay]), then the heal or cure taking effect after our target answer
@@ -567,9 +569,8 @@ class LumberLoop:
         self.seen_hostiles = set()
         self.ledger = ledger_mod.Ledger()
         self._intent = None          # last reported (kind, text, target), restored after a captcha
-        self.speech = SpeechGuard()  # a character speaking near us hands control to the overseer
-        self.pending_staff = []      # mobiles with staff marks come into view, held for at the next speech check
-        self.triage = triage.Triage(args.triage_url, log=log)  # Laya verdict per line (shadow + escalate)
+        self.speech = SpeechGuard()  # staff marks in view and what staff say (check_staff)
+        self.pending_staff = []      # mobiles with staff marks come into view, held for at the next work-mode check
         self.mode = "work"           # "work" | "escape" (walking away) | "salvage" (converting before a stop)
         #                              | "gap" (running from a threat before a recall, or to the guards)
         self.holding = False         # in a speech hold: the overseer has control
@@ -718,8 +719,7 @@ class LumberLoop:
         self.check_pouches(st)       # before the threat check: our own pouch's hit is no attack
         self.check_threats(st)
         self.pending_staff += self.staff_in_view(st)
-        if self.mode == "work":
-            self.check_speech(st)
+        self.check_staff(st)
         hits = st["world"]["self"].get("hits")
         if hits is not None:
             if self.start_hits is None:
@@ -2810,30 +2810,34 @@ class LumberLoop:
                                                           f"followed to {back[0].distance} tiles")
         log(f"stepped away to {tuple(self.link.pos(st)[:2])}; carrying on")
 
-    def check_speech(self, st):
-        """speech_guard.py: a character speaking near us hands control to the
-        overseer (user request 2026-10-01, harvest jobs only)."""
-        who = self.new_speakers(st)
-        if who:
-            self.speech_hold(who, st)
+    def check_staff(self, st):
+        """The staff alarm is the only thing that hands control to the overseer (user decision 2026-12-14: no
+        speech check; ordinary speech near us holds nothing). A line from a staff member sighted this run wakes
+        the overseer in any mode (staff_said); in work mode the mobiles with staff marks come into view hold the
+        job (staff_hold)."""
+        self.staff_said(st)
+        if self.mode == "work" and self.pending_staff:
+            who, self.pending_staff = self.pending_staff, []
+            self.staff_hold(who, st)
 
-    def new_speakers(self, st):
-        """New speakers, each with its Laya verdict (triage.py) when the service is on,
-        then the mobiles with staff marks come into view (staff_in_view)."""
-        who = self.speech.scan(st["world"], self.link.events, self.link.event_t)
-        for w in who:
-            v = self.triage.judge(w, st["world"], names=self.speech.names)
-            if v and "error" not in v:
-                log(f"laya: {w['label'] or w['name'] or w['serial']}: {w['text']!r} "
-                    f"check {v['check']:.2f} direct {v['direct']:.2f} ({v['ms']} ms)")
-        staff, self.pending_staff = self.pending_staff + self.staff_in_view(st), []
-        return who + staff
+    def staff_said(self, st) -> list[dict]:
+        """Lines said by a staff member sighted this run (SpeechGuard.sighted), each an urgent `staff_speech`
+        juncture for the overseer, who answers and does what he asks (docs/OVERSEER.md), and a job event."""
+        said = [w for w in self.speech.scan(st["world"], self.link.events, self.link.event_t)
+                if w["serial"] in self.speech.sighted]
+        for w in said:
+            name = w["label"] or w["name"] or w["serial"]
+            log(f"STAFF SAID: {name}: {w['text']!r}")
+            data = {"task": self.JOB, "trip": self.trip_n, "holding": self.holding, "speaker": w, **self._where(st)}
+            self.memory.juncture(self.JOB, "staff_speech", f"{name} said {w['text']!r}"[:300], "urgent", data)
+            self.memory.job_event(self.JOB, "staff_speech", data, **self._where(st))
+        return said
 
     def staff_in_view(self, st):
         """Mobiles with staff marks come into view (SpeechGuard.sightings): a `staff_sighting`
         job event on each one's first sighting this run, and gm_suspected with the staff
         alarm at once (suspect_staff: one per open alarm) whatever the mode. They are
-        held for like speakers (new_speakers -> speech_hold)."""
+        held for in work mode (check_staff -> staff_hold)."""
         seen = self.speech.sightings(st["world"])
         for w in seen:
             log(f"STAFF IN VIEW: {w['label'] or w['name'] or w['serial']} (body {w['body']}, hue {w['hue']}, "
@@ -2845,32 +2849,30 @@ class LumberLoop:
             self.suspect_staff(seen, st)
         return seen
 
-    def speech_hold(self, who, st):
-        """Send nothing until the overseer gives the all-clear (acks the
-        `speech_nearby` juncture) and no `gm_suspected` juncture is open.
-        Threats and death still end the job. The overseer may talk to the
-        speaker meanwhile (ctl allows `act say` and `single_click` while a task
-        holds) or stop the job. A speaker with staff hints (speech_guard.
-        staff_hints, including Laya's attendance check) raises `gm_suspected`
-        and the staff alarm, which repeats (alerts.STAFF_REPEAT_S) until that
-        juncture is acked. A mobile with staff marks come into view (staff_in_view,
-        type "sighting", no text) is held for the same way. At the all-clear, a
-        `speech_clear` job event keeps every line heard with its verdict and how
-        the hold ended (the labeled data for fine-tuning Laya)."""
+    def staff_hold(self, who, st):
+        """Send nothing while staff may be watching (user decision 2026-12-14). `who` are the sightings
+        (staff_in_view: gm_suspected and the staff alarm are already up). The overseer gets an urgent
+        `speech_nearby` hold, and a `staff_speech` juncture for every line a staff member says (staff_said): it
+        answers and does what he asks (ctl allows `act say` and `single_click` while a task holds; it stops the
+        task when complying takes more). Silent for STAFF_SILENT_S since the hold began: the hold ends by itself
+        (`staff_silent`) and the trip ends at home with the boards stored, the run with it (staff_wait). Once he
+        has spoken the hold lasts until the overseer's all-clear (acks `speech_nearby`): with gm_suspected still
+        open the trip ends at home the same way; after the user's ack it resumes in place. Threats and death still
+        end the job. At the end a `speech_clear` job event keeps the lines and how the hold ended."""
         first = who[0]
         name = first["label"] or first["name"] or first["serial"]
-        log(f"SPEECH: {name} {what(first)}; pausing for the overseer")
+        log(f"STAFF HOLD: {name} {what(first)}; pausing for the overseer")
         resume = self._intent
-        self.doing("speech", f"Paused: {name} " + ("in view" if first["text"] is None else "spoke nearby")
-                   + "; waiting for the overseer")
+        self.doing("speech", f"Paused: {name} in view (possible staff); waiting for the overseer")
         data = {"hold": True, "task": self.JOB, "trip": self.trip_n, "speakers": who, **self._where(st)}
         jid = self.memory.juncture(self.JOB, "speech_nearby",
-                                   f"{name} {what(first)} nearby; harvesting paused until the "
-                                   f"all-clear (ack)"[:300], "urgent", data)
+                                   f"{name} {what(first)} nearby; harvesting paused until the all-clear (ack), "
+                                   f"home if silent {STAFF_SILENT_S:.0f} s"[:300], "urgent", data)
         self.memory.job_event(self.JOB, "speech_hold", data, **self._where(st))
         if not self.suspect_staff(who, st):
             alert(not self.args.quiet)
         t0, heard, lines = time.monotonic(), {w["serial"] for w in who}, list(who)
+        spoke = silent = False
         gms = set()                                  # gm_suspected juncture ids seen open during the hold
         self.holding = True
         try:
@@ -2878,12 +2880,11 @@ class LumberLoop:
                 gms.update(alerts.open_gm(self.memory))
                 self.pause(SPEECH_POLL_S, "speech_hold")   # threats + ledger (look, escape=False) meanwhile
                 st = self.link.last                         # the pause's last read
-                new = self.new_speakers(st)
-                for w in new:
-                    log(f"SPEECH (paused): {w['label'] or w['name'] or w['serial']} {what(w)}")
-                    heard.add(w["serial"])
-                lines += new
-                self.suspect_staff(new, st)
+                seen = self.staff_in_view(st)
+                said = self.staff_said(st)
+                heard.update(w["serial"] for w in seen)
+                lines += seen + said
+                spoke = spoke or bool(said)
                 alerts.staff_alarm_due(self.memory, not self.args.quiet)
                 j = self.memory.junctures(after_id=jid - 1, limit=1)
                 if j and j[0]["acked_t"] is not None:
@@ -2891,6 +2892,11 @@ class LumberLoop:
                         break
                     # the overseer has dealt with the speaker; the staff alarm waits for the user: wait at home
                     self.staff_wait = True
+                    break
+                if not spoke and time.monotonic() - t0 >= STAFF_SILENT_S:
+                    # nobody to answer: don't stand in front of a GM; home, store, end the run
+                    silent = self.staff_wait = True
+                    self.memory.juncture_ack(jid)
                     break
         finally:
             self.holding = False
@@ -2901,12 +2907,14 @@ class LumberLoop:
               if g["id"] in gms] if gms else []
         self.memory.job_event(self.JOB, "speech_clear",
                               {"juncture": jid, "waited_s": round(waited, 1), "gm_suspected": gm, "lines": lines,
-                               "staff_wait": self.staff_wait},
+                               "staff_spoke": spoke, "staff_silent": silent, "staff_wait": self.staff_wait},
                               **self._where(st))
         self.speech.clear(heard)
         self.stats["speech_holds"] = self.stats.get("speech_holds", 0) + 1
         self.stats["speech_wait_s"] = self.stats.get("speech_wait_s", 0.0) + waited
-        if self.staff_wait:
+        if silent:
+            log(f"{name} said nothing for {STAFF_SILENT_S:.0f} s: ending the trip at home and the run with it")
+        elif self.staff_wait:
             log(f"all-clear after {waited:.0f} s with gm_suspected {alerts.open_gm(self.memory)} still open: "
                 f"ending the trip at home to wait for the user's ack")
         else:
@@ -5540,8 +5548,6 @@ def common_args(ap):
                     help="wrong auto-solve answers tolerated before the pause + beep fallback")
     ap.add_argument("--captcha-beep-s", type=float, default=30.0)
     ap.add_argument("--quiet", action="store_true", help="no handoff sound (tests)")
-    ap.add_argument("--triage-url", default=triage.DEFAULT_URL,
-                    help="laya-serve for speech triage (triage.py); empty = off")
     ap.add_argument("--harvest-aspect", choices=("ensure", "off"), default="ensure",
                     help="before heading out each trip, make sure the six worn armor pieces carry the Harvest "
                          "aspect (its hue); activate it through the [aspect menu when one doesn't (5 Arcane "

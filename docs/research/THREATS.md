@@ -438,6 +438,8 @@ tune. All decisions post junctures through `Memory.juncture(source="threat", …
     Since 2026-12-14 flag `0x10`, click label hue `0x0B` and a worn GM robe `0x204F` are staff marks
     too, each alone, at any notoriety (Owyn, the first staff seen, was notoriety 3; docs/NOTES.md
     "What staff look like to the client").
+  - `staff` (since 2026-12-14): any staff mark (`threats.staff_marked`). Not a player, never hostile:
+    `assess` ignores it whatever its notoriety, so a grey GM is never fled from or kept away from.
 - `STEALTH_SPAWN_NAMES`: the §5.1 list. If the job log shows one near a spot, rank that spot lower.
 
 **T2: flee radius per class** (§3.2 formula, parameters in one table)

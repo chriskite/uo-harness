@@ -1167,10 +1167,12 @@ def _act(a, mem) -> dict:
             pkt = actions.say_unicode(raw.lower())
         elif " ".join(raw.split()).lower() in tamer.COMMANDS:
             pkt = tamer.command(raw)      # a pet command, as the user's Razor hotkeys send it (tamer.py)
-        elif hold is None:
+        elif hold is None and (alive or not alerts.open_gm(mem)):
+            # free text answers staff: in a harvest job's hold, or with no task running while gm_suspected is open
+            # (the Seer stopped the run to do what a staff member asks; user 2026-12-14)
             raise CtlError(f"speech not allowlisted: {raw!r}; allowed: {list(SPEECH_ALLOWLIST)} and the pet "
-                           f"commands {sorted(tamer.COMMANDS.values())} (free text only "
-                           f"to answer someone while a harvest job holds for speech)")
+                           f"commands {sorted(tamer.COMMANDS.values())} (free text only to answer staff: while "
+                           f"a harvest job holds, or with no task running while gm_suspected is open)")
         else:
             pkt = actions.say_unicode(conversation_text(raw))
     elif a.name in ("dclick", "single_click", "menu"):

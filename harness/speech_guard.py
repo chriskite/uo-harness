@@ -75,10 +75,6 @@ _NUMBER = re.compile(r"^\s*[-+]?\d+\s*$")
 # names staff are often given on UO shards [INFERENCE: Owyn, the one Outlands staff member seen, had a plain name]
 _STAFF_NAME = re.compile(r"\b(gm|game ?master|seer|counselor|admin|staff|developer|dev)\b", re.I)
 STAFF_BODIES = (0x3DB, 0x3DF)    # ClassicUO Mobile.IsHuman includes the GM body 0x3DB [INFERENCE: use]
-# Staff marks seen on Owyn (live 2026-12-13) and on no other mobile in any capture (module docstring)
-FLAG_IGNORE_MOBILES = 0x10       # ClassicUO EntityFlags.IgnoreMobiles (walks through mobiles)
-STAFF_LABEL_HUE = 0x0B           # the click label's (0x1C type 6) hue: ServUO's name hue for staff
-GM_ROBE = 0x204F                 # the staff robe's graphic, worn
 # a server-spawned mobile's name: a lowercase article ("an andarian captain"; threats._CREATURE ignores case)
 _SPAWN_NAME = re.compile(r"^(a|an) ")
 
@@ -138,13 +134,14 @@ def _serial(v) -> int:
     return int(v, 16) if isinstance(v, str) else int(v)
 
 
-def is_character(mob: dict, label: str | None) -> bool:
-    """A player character, not an NPC or a creature: the player flag 0x20, or a
+def is_character(mob: dict, label: str | None, robe: bool = False) -> bool:
+    """A player character, not an NPC or a creature: the player flag 0x20, a staff
+    mark (threats.staff_marked; `robe`: it wears a GM robe), or a
     human body with no NPC evidence: not notoriety 7, and not what
     threats.identify calls an NPC or a monster (a "Name the <title>" label, or a
     creature-style name, "an andarian footman", at notoriety 1-3: spawned
     soldiers whose battle barks held a lumber job five times, live 2026-10-06)."""
-    if (mob.get("flags") or 0) & threats.FLAG_PLAYER_HINT:
+    if (mob.get("flags") or 0) & threats.FLAG_PLAYER_HINT or threats.staff_marked(mob, robe):
         return True
     if mob.get("notoriety") == 7 or mob.get("graphic") not in threats.HUMAN_BODIES:
         return False
@@ -180,6 +177,7 @@ def speaker(world: dict, ev: dict, t: float | None = None) -> dict | None:
         # one deleted before its line (a GM gone hidden) still counts as not on screen
         mob = gone
     label = (world.get("labels") or {}).get(key)
+    robe = mob is not None and key in threats.robed(world)
     info = {"serial": key, "name": ev.get("name") or None, "label": label, "text": text,
             "type": SPEECH_TYPES[ev["type"]], "hue": ev.get("hue"), "on_screen": mob is not None}
     if mob is None:
@@ -198,14 +196,14 @@ def speaker(world: dict, ev: dict, t: float | None = None) -> dict | None:
     else:
         body, noto, flags = mob.get("graphic"), mob.get("notoriety"), mob.get("flags") or 0
         player = bool(flags & threats.FLAG_PLAYER_HINT)
-        if not is_character(mob, label):
+        if not is_character(mob, label, robe):
             return None
         info.update(body=None if body is None else f"0x{body:04X}", notoriety=noto,
                     flags=f"0x{flags:02X}", x=mob.get("x"), y=mob.get("y"),
                     evidence=["player flag 0x20"] if player else ["human body, no npc evidence"])
         if body in STAFF_BODIES:
             info["evidence"].append(f"GM body 0x{body:04X}")
-    info["evidence"] += staff_marks(mob or {}, key in robed(world))
+    info["evidence"] += staff_marks(mob or {}, robe)
     if _STAFF_NAME.search(f"{info['name'] or ''} {label or ''}"):
         info["evidence"].append("staff-like name")
     return info
@@ -226,21 +224,14 @@ def invulnerable_player(mob: dict) -> bool:
     return mob.get("notoriety") == 7 and bool((mob.get("flags") or 0) & threats.FLAG_PLAYER_HINT)
 
 
-def robed(world: dict) -> set[str]:
-    """Keys of the mobiles wearing a GM robe (an item of graphic GM_ROBE with a
-    layer, parented to the mobile)."""
-    return {f"0x{_serial(it['container']):08X}" for it in (world.get("items") or {}).values()
-            if it.get("graphic") == GM_ROBE and it.get("layer") is not None and it.get("container") is not None}
-
-
 def staff_marks(mob: dict, robe: bool) -> list[str]:
-    """The staff marks on `mob` (`robe`: it wears a GM robe, `robed`), each a
+    """The staff marks on `mob` (`robe`: it wears a GM robe, threats.robed), each a
     reason for the staff alarm on its own: the invulnerable player, flag 0x10,
-    the staff label hue 0x0B, the GM robe."""
+    the staff label hue 0x0B, the GM robe (threats.staff_marked: any of them)."""
     out = [INVULNERABLE_EVIDENCE] if invulnerable_player(mob) else []
-    if (mob.get("flags") or 0) & FLAG_IGNORE_MOBILES:
+    if (mob.get("flags") or 0) & threats.FLAG_IGNORE_MOBILES:
         out.append(IGNORE_MOBILES_EVIDENCE)
-    if mob.get("label_hue") == STAFF_LABEL_HUE:
+    if mob.get("label_hue") == threats.STAFF_LABEL_HUE:
         out.append(STAFF_HUE_EVIDENCE)
     if robe:
         out.append(GM_ROBE_EVIDENCE)
@@ -270,7 +261,7 @@ def sighting(world: dict, key: str) -> dict:
             "flags": f"0x{flags:02X}", "x": mob.get("x"), "y": mob.get("y"), "z": mob.get("z"),
             "worn": worn(world, key),
             "evidence": (["player flag 0x20"] if flags & threats.FLAG_PLAYER_HINT else [])
-            + staff_marks(mob, key in robed(world))}
+            + staff_marks(mob, key in threats.robed(world))}
     if body in STAFF_BODIES:
         info["evidence"].append(f"GM body 0x{body:04X}")
     if _STAFF_NAME.search(f"{info['name'] or ''} {label or ''}"):
@@ -333,8 +324,8 @@ class SpeechGuard:
             self.recent.append({"t": t, "name": who["label"] or who["name"] or who["serial"], "text": who["text"]})
             if who["name"]:
                 self.names[who["serial"]] = who["name"]
-            if self.cleared.get(who["serial"], 0) > self.now():
-                continue
+            if self.cleared.get(who["serial"], 0) > self.now() and who["serial"] not in self.sighted:
+                continue                 # an all-clear never silences staff sighted this session
             if (pet_command(who["text"], world) or shard_line(who["text"], who["hue"])) and not staff_hints(who):
                 continue
             who["t"] = t
@@ -355,7 +346,7 @@ class SpeechGuard:
         Each carries `first`: True on its first sighting this session."""
         me = world["self"].get("serial")
         me = None if me is None else _serial(me)
-        robes = robed(world)
+        robes = threats.robed(world)
         now_in = {k for k, m in (world.get("mobiles") or {}).items()
                   if _serial(k) != me and staff_marks(m, k in robes)}
         out = []

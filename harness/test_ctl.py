@@ -46,6 +46,7 @@ INSTALL_TILEDATA = "C:/Program Files (x86)/Ultima Online Outlands/artdata.uoo"  
 
 import actions  # noqa: E402
 import agent_link  # noqa: E402
+import alerts  # noqa: E402
 import convert  # noqa: E402
 import ctl  # noqa: E402
 import healing  # noqa: E402
@@ -1006,6 +1007,17 @@ def test_run_act(proxy):
     rows = m.chat(role="overseer")
     check("refused acts still leave an action row", len(rows) == n_chat + 2
           and all(r["kind"] == "action" and "refused" in r["text"] for r in rows[-2:]), str(rows[-2:]))
+    gm = alerts.post_gm(m, "lumber", "Owyn: ignore-mobiles flag 0x10", {}, False)
+    code, out = c("act", "say", "yeah im here, what do you need", "--human", "off")
+    fr = [p for _, p in proxy.take()]
+    check("no task, gm_suspected open (the Seer stopped the run to comply with staff): free text sent",
+          code == 0 and fr == [actions.say_unicode("yeah im here, what do you need")], f"{out} {fr}")
+    code, out = c("act", "say", "just a bot", "--human", "off")
+    check("... still through the no-reveal filter", code == 1 and proxy.take() == [], str(out))
+    m.juncture_ack(gm)
+    code, out = c("act", "say", "hello", "there")
+    check("... and refused again once the alarm is acked", code == 1 and "not allowlisted" in out.get("error", "")
+          and proxy.take() == [], str(out))
     if os.path.exists("C:/Program Files (x86)/Ultima Online Outlands/speech.mul"):
         code, out = c("act", "say", "Bank")
         fr = proxy.take()

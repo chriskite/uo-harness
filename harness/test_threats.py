@@ -575,9 +575,28 @@ def test_known_pks():
        ["saisho hakai", "x", "bob", ""])
 
 
+def test_staff():
+    print("== staff (a staff mark) is never a threat, a thief or a known PK (Owyn: grey, flags 0x38) ==")
+    owyn = mob(0x2881, 2, 0, noto=3, flags=0x38)                       # as sent live 2026-12-13
+    hued = mob(0x2882, 1, 0, noto=4)                                    # a grey with the staff label hue only
+    hued[1]["label_hue"] = 0x0B
+    robed = mob(0x2883, 0, 1, noto=6)                                   # a red wearing the GM robe only
+    items = {"0x660F998C": {"graphic": 0x204F, "layer": 0x05, "container": "0x00002883"}}
+    plain = mob(0x2884, -2, 0, noto=3)                                  # an ordinary grey player: flee
+    a = assess(state([owyn, hued, robed, plain], items=items), recall_s=2.0, margin_s=1.0, now=NOW,
+               params=Params(steal_guard=2, known_pks=frozenset({0x2881})))
+    eq("flag 0x10, label hue 0x0B, the robe: kind staff, not a player, ignored; the plain grey still flees",
+       [(t.serial, t.kind, t.player, t.action) for t in sorted(a.threats, key=lambda t: t.serial)],
+       [(0x2881, "staff", False, "ignore"), (0x2882, "staff", False, "ignore"), (0x2883, "staff", False, "ignore"),
+        (0x2884, "grey", True, "flee")])
+    calm = assess(state([owyn, hued, robed], items=items), recall_s=2.0, margin_s=1.0, now=NOW,
+                  params=Params(steal_guard=2, known_pks=frozenset({0x2881})))
+    eq("staff alone: nothing to do (no flee, no thief, no watch)", (calm.action, calm.thieves), ("ignore", []))
+
+
 TESTS = [test_reds, test_npcs_and_players, test_monsters, test_pets, test_damage, test_label_grace,
          test_fighting_others, test_acknowledge, test_steal_guard, test_hit_attackers, test_spells,
-         test_own_pets, test_unseen_attackers, test_known_pks]
+         test_own_pets, test_unseen_attackers, test_known_pks, test_staff]
 
 
 def main():

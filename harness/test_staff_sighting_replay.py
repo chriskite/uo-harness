@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 import replay  # noqa: E402
 import threats  # noqa: E402
-from speech_guard import GM_ROBE, SpeechGuard, staff_marks  # noqa: E402
+from speech_guard import SpeechGuard, staff_marks  # noqa: E402
 from world import parsers  # noqa: E402
 
 SNAPSHOT_EVERY = 500
@@ -61,7 +61,7 @@ def scan(s2c_path):
             serial = int.from_bytes(pkt[3:7], "big")
         elif pkt[0] == 0x78:
             serial = int.from_bytes(pkt[3:7], "big")
-            robe = any(e["graphic"] == GM_ROBE for e in parsers.parse_packet("s2c", pkt)["equipment"])
+            robe = any(e["graphic"] == threats.GM_ROBE for e in parsers.parse_packet("s2c", pkt)["equipment"])
         m = None if serial is None or serial == rt.state.self.serial else rt.state.mobiles.get(serial)
         if m is not None:
             n["checks"] += 1
