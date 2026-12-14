@@ -9,8 +9,8 @@
  "calibration": {
   "facet": 0,
   "boxes": [[5092, 2457, 5200, 2665], [5236, 2411, 5364, 2649]],
-  "tags": ["20261024_102346", "20261024_225113", "20261031_132152", "20261103_101743", "20261115_171431"],
-  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5); the east wing (x 5415-5530) and the grounds outside lie outside both. Captures: the user's seven visits (description); 20261115_171431 (2026-11-15: the runner's level 1 runs 19:39-21:57, the user's level 2 visit 20:37:49-20:50:24, the runner's level 2 run to Logan's death 21:58:41-22:05:40 and the user's 63 s back down after it; docs/NOTES.md \"Shadowspire Cathedral: level 2 live, the user's visit and the runner's death\")"
+  "tags": ["20261024_102346", "20261024_225113", "20261031_132152", "20261103_101743", "20261115_171431", "20261213_125400"],
+  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5); the east wing (x 5415-5530) and the grounds outside lie outside both. Captures: the user's seven visits (description); 20261115_171431 (2026-11-15: the runner's level 1 runs 19:39-21:57, the user's level 2 visit 20:37:49-20:50:24, the runner's level 2 run to Logan's death 21:58:41-22:05:40 and the user's 63 s back down after it; docs/NOTES.md \"Shadowspire Cathedral: level 2 live, the user's visit and the runner's death\"); nightly 2026-12-14: 20261213_125400, the runner's 119 min on level 1 on 2026-12-13 13:52-16:01 (normal week, AlaFlambe + Bussin)"
  },
  "inherit": {
   "from": "mausoleum",
