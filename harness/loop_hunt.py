@@ -5157,7 +5157,7 @@ class HuntLoop:
         and home (walk_in_over, walk_in_end)."""
         self.walking_in, self.walk_in_i, self.walk_in_over_seen = True, 0, False
         if not self.corpse_checked:
-            self.corpse_start(self.link.state())       # our corpse on a floor of the way in: taken on it (corpse_on_way)
+            self.corpse_start(self.link.last or self.link.state())   # our corpse on a floor of the way in (corpse_on_way)
         try:
             try:
                 self.walk_in_legs(tiles)
@@ -6470,6 +6470,12 @@ class HuntLoop:
         self.team.guard_t = -1e9
         self.team.guard()
         end = time.monotonic() + WALK_IN_FIGHT_S
+        # the way out's stand ends WALK_IN_CALM_S after the last monster coming too, not the moment one stops closing in:
+        # sim 2026-12-13 (test_tidal_leave_crab seed 20) a duck off a soulcatcher put a giant pincer crab 4 off one tile
+        # farther, `coming` went None and the stand ended with 'All Follow Me' 0.6 s after its 'All Guard Me'; the pets
+        # left the crab, which came on and pinched Logan 4 times. Until the commands were spaced (tamer.SAY_GAP_S) the
+        # server's speech throttle had dropped that follow
+        coming_t = time.monotonic() if coming else -1e9
         while time.monotonic() < end:
             st = self.state()
             on_it = self.on_tile(st, clear) if clear is not None else None
@@ -6493,8 +6499,10 @@ class HuntLoop:
             if target is not None:
                 self.fight(target)
                 continue
+            if way == "out" and self.coming(st):
+                coming_t = time.monotonic()
             if clear is None and not attackers and time.monotonic() - self.walk_hurt_t > WALK_IN_CALM_S \
-                    and not (way == "out" and self.coming(st)):
+                    and time.monotonic() - coming_t > WALK_IN_CALM_S:
                 # short of oxygen on the way out: the corpses stay (user 2026-11-10: "needs to leave")
                 if not (way == "out" and self.leave_short_air) and (c := self.loot_next()) is not None:
                     self.loot(c)

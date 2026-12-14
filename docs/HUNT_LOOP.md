@@ -1866,7 +1866,11 @@ moongate, and never near a red one).
   - **Pet commands are spaced** (`tamer.SAY_GAP_S` 0.6 s after the last one said, since 2026-12-13): the server drops a
     speech within ~0.5 s of the last one it took ("Ignoring speech request (speech throttle)."; 98 commands lost so in
     22 captures). Live 20:16:53 the walk in's "All Follow Me" 0.27 s after an "All Guard Me" was dropped, the pets stayed
-    guarding into the idols by the strip.
+    guarding into the idols by the strip. With the commands delivered, the walk out's stand for a monster coming
+    (`walk_in_fight`, way "out") now ends `WALK_IN_CALM_S` after the last tick one was coming, not the moment one stops
+    closing in: in the simulator a duck put a giant pincer crab one tile farther, the stand ended with "All Follow Me"
+    0.6 s after its "All Guard Me", the pets left the crab and it pinched Logan (test_sim `test_tidal_leave_crab` seed
+    20); the throttle had dropped that follow before.
   - **An idle melee monster by the way ahead** with Logan in front: the same trap as the walk out's (below), but the
     pets-first rule is off here (`LEAD_IN` False): the walk in has no stop for a monster coming in war mode, so after
     the wake it walks on with the pets on follow and the monster on them. On Tidal Tomb 95 % of the leads were the walk

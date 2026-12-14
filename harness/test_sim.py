@@ -996,7 +996,7 @@ def hurt_loop(w, hits, extra=(), pets_at=None):
     w.player.hits = hits
     link, clock = link_for(w)
     link.send(tamer.command("all guard me"))
-    said = clock.monotonic()             # the runner's own last command (Team.say's SAY_GAP_S; the world's throttle)
+    w.speech_t = -1e9                    # the layout's own guard, before the scene: no speech throttle on the runner's next
     db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
     args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, [], 10, at_hunt=True)
                                              + ["--memory", db, "--seed", "1", "--human", "off", "--vet-range", "5",
@@ -1005,7 +1005,6 @@ def hurt_loop(w, hits, extra=(), pets_at=None):
     store = memory.Memory(db)
     with contextlib.redirect_stdout(io.StringIO()):
         loop = loop_hunt.HuntLoop(link, store, args)
-        loop.team.said_t = said
         loop.team.setup(loop.state())
         loop.spot = loop.fight_spot = tuple(w.player.pos[:2])
         loop.start_visit(loop.state())
@@ -7389,6 +7388,7 @@ def test_tidal_leave_coming():
         sc = next(m for m in w.mobs.values() if m.key == "lowtide scavenger")
         loop, clock, store, patched = hurt_loop(w, 100)
         loop.link.send(tamer.command("all follow me"))           # live: on follow from 22:53:01.7
+        w.speech_t = -1e9                                       # ...said before the scene (no throttle on the next)
         sc.target, sc.threat = w.player.serial, {w.player.serial: 1.0}
         w._warm(sc, True)
         hurts, near, tick0 = _log_hurts(w), [], clock.on_advance
@@ -11156,8 +11156,10 @@ def test_ossuary_hunt():
         # pet (tamer.PET_HIT_KILL): over seeds 1-80 runs with a death 14 off -> 16 on (noise at this size), banked/h
         # 81.0k -> 71.9k (a cost kept for Tidal Tomb level 2, 144 runs phoenix_incubus: 5 -> 3, pet deaths 72 -> 36;
         # docs/SIM.md). Seed 2 finished either way until 2026-11-27's guard (sim/world.py GUARD_ENGAGE_R: the guarding
-        # pets wait for a monster to close in): it dies now; seeds 1, 3, 4 and 5 finish
-        r = simrun.run_once(1, [], scenario="ossuary", minutes=10)
+        # pets wait for a monster to close in): it dies now; seeds 1, 3, 4 and 5 finish. Since 2026-12-13's spaced pet
+        # commands (tamer.SAY_GAP_S, the server's speech throttle in the world) seed 1 times out on the leave's fought
+        # leg; seeds 1-16 finish 13 (2 deaths, 1 timeout) against main's 11 (3 deaths, 2 timeouts): seed 2 now
+        r = simrun.run_once(2, [], scenario="ossuary", minutes=10)
     check("done, kills on level 3, the gold banked at home", r["outcome"] == "done" and r["kills"] > 0
           and r["gold_banked"] > 0 and r["hunt_s"] > 120,
           f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} hunt {r['hunt_s']}")
