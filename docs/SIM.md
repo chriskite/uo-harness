@@ -5956,8 +5956,9 @@ every other scenario's normal weeks.
   Cavernam's upscale off. The captures' own melee (`damage_per_swing`, `melee_observed`) and `gold_observed` were taken
   in the calibration week and are rescaled by the new week's factor over it (Cavernam's lemura 41.5 -> 24.4 a swing in
   a normal week). Spell damage isn't scaled (never measured in a Challenger week). Test: `test_sim.test_week_status`.
-- **Not known:** whether a Challenger week scales every dungeon by Cavernam's factors [INFERENCE: "similar to a Lesser
-  Paragon" everywhere], and the reset's hour.
+- **Mount Petram's Challenger week agrees** (the first nightly review, 2026-12-14, capture 20261213_201000 calibrated
+  alone): hits taken to kill over the wiki's, median 1.50 over 32 types; corpse gold over the wiki's, median 1.66 over
+  29 types. **Not known:** the reset's hour, and the factors on spell damage.
 - **The nightly review** (docs/NOTES.md "Nightly sim review") reads each stretch's week from these lines and feeds a
   scenario's data only from its calibration week; the other weeks' stretches go to batches run with `--week`.
 

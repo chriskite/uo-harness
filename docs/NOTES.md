@@ -2234,6 +2234,13 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   its calibration week's stretches, the rest are simulated with `run.py --week` (docs/SIM.md "Weekly status"). **Mount
   Petram is the Challenger dungeon for the week from Friday 2026-12-11** (the 2026-12-13 20:17 and 2026-12-14 runs).
 - Tests: `python harness/test_nightly.py`.
+- **First run (by hand, 2026-12-14 11:53-12:50, window 12-13 04:00 to 12-14 04:00):** the agent finished in 35 min,
+  committed the SSC calibration of 20261213_125400 and a bard_observed refresh, reverted its Ossuary recalibration on
+  the drift check, measured Petram's Challenger factors (docs/SIM.md "Weekly status") and noted that
+  `ossuary.json` `calibration.tags` holds the Sanctuary-week capture 20261106_221216. Gate 67/71: test_uomap,
+  test_pathfind, test_world_replay and test_viz fail on main too (the client's art data grew to 75,854 records against
+  the tests' 71,292; [INFERENCE] the walked-tile and replay failures follow from the same client update), so they
+  don't block. Merged and pushed as 46f65a0.
 
 ## Two computers (memory store handoff, since 2026-10-04)
 

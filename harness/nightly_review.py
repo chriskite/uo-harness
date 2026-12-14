@@ -417,7 +417,8 @@ def review(a) -> int:
     if result is None:
         tests = "Tests: not run (no commits)"
     else:
-        tests = f"Tests: {result['files'] - len(result['new_failures'])}/{result['files']} files passed"
+        failing = len(result["new_failures"]) + len(result["preexisting"])
+        tests = f"Tests: {result['files'] - failing}/{result['files']} files passed"
         if result["preexisting"]:
             tests += f"; failing on main too: {', '.join(result['preexisting'])}"
         if result["new_failures"]:
