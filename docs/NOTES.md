@@ -11725,6 +11725,15 @@ re-gear at home"); the packets are fixtures in harness/testdata/vault_gumps.json
 - **The 02:19 death's losses** ("Maus 3: dead to SoulHak" above): the instruments, the crook, three armor pieces;
   the shelf's Resupply replaces the crook and the armor (both in the loadout: "No resupply: Shepherds Crook" when the
   shelf had none, 20261014_221341 22:18:52.5), the vault the instrument.
+- **The first live re-gear (2026-12-13 18:03:35-18:04:13, hunt-20261213-180143-9c7e, after the 18:00 death in the
+  Ossuary):** 38 s, 11 steps: the six worn items back on, Command (8245 -> 8240 essence) and Madness (-> 8235), a
+  bamboo flute 0x44FB654F out of the vault (row 300, the last one of its graphic) into the new bag 0x44F82064 and
+  played once. The drop-off's Resupply had already put on the replacement plate armor; the bag changed serial (the old
+  one went with the corpse). Two gaps, fixed after: **the death robe is deleted by the server as it comes off** (logged
+  "didn't go into 0x445E9F92", the backpack; harmless), and **no crook**: the old one (0x445BDA0C, in the bag at
+  12:56:12) went with the corpse, the shelf was out of crooks, and the re-gear knew no rule for a crook missing
+  altogether, so the run went in without one. The user stopped it ("we don't have a crook. The shelf must have run
+  out"). Now a crook missing with pets is a need: one Resupply, then the run ends with `low_supplies` `crook`.
 
 ## Network observations
 

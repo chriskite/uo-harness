@@ -592,12 +592,14 @@ behind and then heal them to full, then resume the appropriate dungeon crawl." T
 `recall_in`, ahead of the repair bench and the kit checks (`check_aspect`, `check_instrument`, `check_vet`), which then
 pass. `regear.needs` reads the state for what is missing; nothing missing: nothing is opened or sent, the run is as
 before. Its reasons are logged in one line: "re-gear at home: mausoleum winter amulet not worn; no armor on the gloves;
-no spellbook in hand; the armor aspect off (no piece in hue 1782); no instrument in the pack; a crook in the backpack;
-pets not here: Bussin; dead pets: AlaFlambe". Then a walk to the landing tile (the vault and the shelf are within 2 of
+no spellbook in hand; the armor aspect off (no piece in hue 1782); no instrument in the pack; a crook in the backpack
+(or, with pets, "no crook": none in hand, bag or pack); pets not here: Bussin; dead pets: AlaFlambe". Then a walk to
+the landing tile (the vault and the shelf are within 2 of
 it) and the steps, each only when its part is missing, each logged "re-gear: …":
 1. **The outfit**: the saved outfit's worn items (clothes, the winter amulet on 0x3A, every worn layer but the hands,
    the armor, hair, beard, backpack, mount and bank) found in the pack go on by double-click ("re-gear: wearing
-   mausoleum winter amulet 0x43EE3ABC (layer 0x3A)"); a death robe on the layer is taken off first; another item there
+   mausoleum winter amulet 0x43EE3ABC (layer 0x3A)"); a death robe on the layer is taken off first (the server deletes
+   it as it comes off: "re-gear: the death robe off 0x…: the server deleted it", live 2026-12-13 18:03:44); another item there
    stays ("not wearing …: layer 0x3A holds …"). Then every empty layer of the saved outfit's armor: the saved piece, else a pack item whose
    tiledata layer is that layer (the shelf's replacement); none in the pack: one storage shelf Resupply first ("re-gear:
    the storage shelf's Resupply: …"). A layer still empty: the run ends (below). Each double-click waits for the
@@ -619,6 +621,9 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
 5. **The crook**: one in the backpack root (the shelf's replacement) goes into the bag, then a single click, its
    context menu and "Activate this item" (cliloc 1011034; "re-gear: the crook 0x…: Activate this item: <the server's
    line>"). A crook in the bag already is left alone (the user's field deaths kept it there, never re-activated).
+   With pets and no crook anywhere (hand, bag, pack): one storage shelf Resupply ("re-gear: no crook in hand or pack:
+   the storage shelf's Resupply"); still none: the run ends (item `crook`). Live 2026-12-13 18:03 the crook went
+   with the 18:00 corpse, the shelf was out of them, and the re-gear went in without one (the user stopped the run).
 6. **The pets**: the run's roster (at a run's start the saved outfit's) not in view: the stable trip ("re-gear: pets
    not here (Bussin): to the stablemaster by 'DTF Loot Chest'"): `--enter-recall`'s book to homes.json `stable.rune`,
    the stablemaster in view (`stable.serial`, else a click label with "stablemaster") within 6 tiles (else a walk), his
@@ -630,7 +635,7 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
 "re-gear done (N s): M step(s)" and a `regear` job event (needs, done) close it. **A step that leaves the kit short**
 ends the run at home: "ABORTED: re-gear: …; not going in (--no-regear to go without)", a `regear` job event with the
 error, and a `low_supplies` juncture naming the item (`instrument`, `armor gloves`, `arcane essence`, `veterinary
-supplies`, `spellbook`) or, for the pets, `pet_left_behind` (urgent). The crook's activation failing (no such menu entry)
+supplies`, `spellbook`, `crook`) or, for the pets, `pet_left_behind` (urgent). The crook's activation failing (no such menu entry)
 is only logged.
 
 **At the run's start** (`setup`, before the team claims its pets): the saved outfit's pets not in view are fetched first

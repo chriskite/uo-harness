@@ -12,7 +12,10 @@ re-gear at home"), each step only when something is missing:
 (d) the instrument: none in the pack -> one supremely melodious instrument out of the magic item vault (vault.py),
     into the bag and double-clicked once (the default instrument: live, a sound and no text);
 (e) the crook: one in the backpack root (the shelf's replacement) goes into the bag and gets its context menu's
-    "Activate this item" (user 2026-12-13); a crook already in the bag is left alone;
+    "Activate this item" (user 2026-12-13); a crook already in the bag is left alone. With pets and no crook anywhere
+    (hand, bag, pack): one storage shelf Resupply, then a RegearError (low_supplies "crook"): live 2026-12-13 18:03 the
+    crook went with the 18:00 corpse, the shelf had none, and the re-gear went in without one (user: "Stop the current
+    run and send Logan home, we don't have a crook");
 (f) pets: the saved roster's pets not in view -> the stablemaster (our book's 'DTF Loot Chest' rune; his context
     menu "Access Stables", "More Options", "Retrieve Lost Followers"; live 20261014_221341 22:19:10-19), then home;
     dead or retrieved pets -> the vet supplies until every pet is alive and at full hits.
@@ -128,6 +131,15 @@ def _name(it: dict) -> str:
 
 def is_crook(it: dict) -> bool:
     return it.get("graphic") in CROOK_GRAPHICS or "crook" in _name(it)
+
+
+def has_crook(st) -> bool:
+    """A crook in hand or anywhere in the backpack (any bag depth)."""
+    items, on = _items(st), worn(st)
+    if any(is_crook(items.get(_key(on[layer])) or {}) for layer in HAND_LAYERS if layer in on):
+        return True
+    pack = backpack(st)
+    return pack is not None and any(is_crook(it) for _, it in combat.pack_items(items, pack))
 
 
 def is_spellbook(it: dict) -> bool:
@@ -259,6 +271,8 @@ def needs(st, plan: dict) -> list[str]:
         out.append("no instrument in the pack")
     if any(is_crook(it) for _, it in pack_root(st)):
         out.append("a crook in the backpack")
+    elif plan.get("pets") and not has_crook(st):
+        out.append("no crook")
     pets = plan.get("pets") or []
     gone = missing_pets(st, pets)
     if gone:
@@ -323,8 +337,9 @@ class _Flow:
         self.log(f"re-gear: {what} 0x{serial:08X} didn't go on")
         return False
 
-    def move(self, serial: int, into: int, what: str) -> bool:
-        """The stock drag: lift, a drag pause, drop into `into`; True once the item sits there."""
+    def move(self, serial: int, into: int, what: str, gone_ok: bool = False) -> bool:
+        """The stock drag: lift, a drag pause, drop into `into`; True once the item sits there, or (`gone_ok`) once
+        the server deleted it (a death robe taken off: live 2026-12-13 18:03:44)."""
         st = self.state()
         it = _items(st).get(_key(serial)) or {}
         self.human.wait("use")
@@ -336,6 +351,9 @@ class _Flow:
         ok = _id((_items(st).get(_key(serial)) or {}).get("container") or 0) == into
         if ok:
             self.did(f"{what} 0x{serial:08X} into 0x{into:08X}")
+        elif gone_ok and _key(serial) not in _items(st):
+            self.did(f"{what} 0x{serial:08X}: the server deleted it")
+            return True
         else:
             self.log(f"re-gear: {what} 0x{serial:08X} didn't go into 0x{into:08X}")
         return ok
@@ -443,7 +461,7 @@ def step_outfit(f: _Flow, plan: dict):
             if not _robe(st, on[layer]):
                 f.log(f"re-gear: not wearing {w['name']} {w['serial']}: layer 0x{layer:02X} holds 0x{on[layer]:08X}")
                 continue
-            f.move(on[layer], backpack(st), "the death robe off")
+            f.move(on[layer], backpack(st), "the death robe off", gone_ok=True)
         f.wear(s, w["name"] or "the outfit's item")
     suit = armor_layers(outfit)
     st = f.state()
@@ -594,10 +612,24 @@ def step_instrument(f: _Flow, plan: dict, bag: int | None):
     f.did(f"played the instrument 0x{serial:08X} once: the default")
 
 
-def step_crook(f: _Flow, bag: int | None):
+def step_crook(f: _Flow, plan: dict, bag: int | None):
     """(e) A crook in the backpack root (the shelf's replacement): into the bag, then its menu's 'Activate this
-    item'. A crook in the bag already is left alone."""
+    item'. A crook in the bag already is left alone. With pets and no crook anywhere: one shelf Resupply, then
+    RegearError (item "crook") when it brought none."""
     st = f.state()
+    if plan.get("pets") and not has_crook(st):
+        if plan.get("shelf"):
+            import shelf
+            f.log("re-gear: no crook in hand or pack: the storage shelf's Resupply")
+            try:
+                res = shelf.resupply(f.io, f.human, plan["shelf"])
+                f.did("the storage shelf's Resupply: " + ("; ".join(res["lines"]) or "no line"))
+            except shelf.ShelfError as e:
+                f.log(f"re-gear: the storage shelf's Resupply: {e}")
+            st = f.state()
+        if not has_crook(st):
+            raise RegearError("no crook (none in hand or pack; the shelf's Resupply brought none: the shelf's "
+                              "loadout is the user's)", item="crook")
     for s, it in pack_root(st):
         if not is_crook(it):
             continue
@@ -796,7 +828,7 @@ def regear(io, human, plan: dict, *, log=print, recall=None, walk=None) -> dict:
         regeared = any(before.get(x) != after.get(x) for x in (*aspects.ARMOR_LAYERS, LAYER_ONE_HANDED))
         step_aspects(f, plan, regeared)
         step_instrument(f, plan, bag)
-        step_crook(f, bag)
+        step_crook(f, plan, bag)
         step_pets(f, plan, recall, walk)
     except RegearError as e:
         e.done = f.done

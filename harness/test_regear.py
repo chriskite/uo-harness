@@ -368,6 +368,58 @@ def test_armor_short():
               e.item == "armor gloves" and "gloves" in str(e) and any("wearing" in d for d in e.done), f"{e} {e.item}")
 
 
+def test_no_crook():
+    print("== the crook on the corpse and none on the shelf (live 2026-12-13 18:03: the re-gear went in without one) ==")
+    import shelf
+    s = Server(*kit(dead=True, crook=None))
+    need = regear.needs(s.poll()[0], plan(full_outfit()))
+    check("needs: no crook", "no crook" in need, need)
+    check("no pets in the plan: no crook need", "no crook" not in regear.needs(s.poll()[0], plan(full_outfit(), pets=False)))
+    saved = shelf.resupply
+    try:
+        shelf.resupply = lambda io, human, serial: (s.sent.append(("resupply",)), {"lines": ["Resupplied."]})[1]
+        p = {**plan(full_outfit()), "shelf": 0x6CEB65CD}
+        try:
+            run(s, p)
+            check("the shelf brought none: RegearError", False)
+        except regear.RegearError as e:
+            check("the shelf brought none: one Resupply, then RegearError naming the crook (low_supplies), "
+                  "before the pets", e.item == "crook" and kinds(s.sent).count("resupply") == 1
+                  and "recall" not in kinds(s.sent), f"{e} {e.item} {kinds(s.sent)}")
+
+        def stocked(io, human, serial):
+            s.sent.append(("resupply",))
+            s.items[k(CROOK + 0x2000)] = {"name": "shepherd's crook", "graphic": 0x0E81, "container": k(PACK)}
+            return {"lines": ["Resupplied."]}
+        shelf.resupply = stocked
+        s = Server(*kit(dead=True, crook=None))
+        out, lines = run(s, {**plan(full_outfit()), "shelf": 0x6CEB65CD})
+        check("the shelf brought one: into the bag and activated",
+              s.items[k(CROOK + 0x2000)]["container"] == k(BAG) and ("pick", CROOK + 0x2000, 1) in s.sent, s.sent)
+    finally:
+        shelf.resupply = saved
+
+
+def test_death_robe_deleted():
+    print("== the death robe the server deletes once it comes off (live 2026-12-13 18:03:44) ==")
+    items, mobiles = kit(dead=True)
+    robe = 0x44F7AA3C
+    items[k(robe)] = {"name": "death robe", "graphic": 0x1F03, "container": k(ME), "layer": 0x16}
+    s = Server(items, mobiles)
+    send = s.send
+
+    def deleting(pkt):
+        send(pkt)
+        if pkt[0] == 0x08 and int.from_bytes(pkt[1:5], "big") == robe:
+            del s.items[k(robe)]
+    s.send = deleting
+    out, lines = run(s, plan(full_outfit()))
+    check("logged as deleted, not as a failed move; the vest worn after it",
+          any("the death robe off 0x44F7AA3C: the server deleted it" in ln for ln in lines)
+          and not any("didn't go into" in ln for ln in lines)
+          and any(it.get("layer") == 0x16 and it.get("container") == k(ME) for it in s.items.values()), lines)
+
+
 def test_wait_retry():
     print("== 'You must wait to perform another action.' (cliloc 500119, live 13:03:38.7): the same item again ==")
     s = Server(*kit(dead=True), waits={0x4045B6D2})
@@ -461,6 +513,8 @@ if __name__ == "__main__":
     test_dungeon_death()
     test_crook_in_hand()
     test_armor_short()
+    test_no_crook()
+    test_death_robe_deleted()
     test_wait_retry()
     test_outfit_memory()
     test_pets()
