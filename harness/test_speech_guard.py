@@ -2,8 +2,9 @@
 us during a harvest job. Cases are shapes seen in the captures (2026-10-01
 survey): player speech ("bank" from Kanbalt), Outlands' click echoes (title and
 guild tag 0.04-0.06 s after a 0x09), vendor lines, pets' "(bonded)", damage
-numbers, item messages. Also the invulnerable-player staff hint on sight
-(notoriety 7 + player flag 0x20; SpeechGuard.sightings).
+numbers, item messages. Also the staff marks on sight (SpeechGuard.sightings):
+the invulnerable player (notoriety 7 + player flag 0x20), flag 0x10, click
+label hue 0x0B and a worn GM robe 0x204F, each alone (Owyn, live 2026-12-13).
 
 Run: python harness/test_speech_guard.py   (pure, < 1 s)
 """
@@ -15,8 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import alerts  # noqa: E402
 from memory import Memory  # noqa: E402
-from speech_guard import (CLEAR_S, INVULNERABLE_EVIDENCE, SpeechGuard, pet_command, shard_line, speaker,  # noqa: E402
-                          staff_hints, what)
+from speech_guard import (CLEAR_S, GM_ROBE_EVIDENCE, IGNORE_MOBILES_EVIDENCE, INVULNERABLE_EVIDENCE,  # noqa: E402
+                          STAFF_HUE_EVIDENCE, SpeechGuard, pet_command, shard_line, speaker, staff_hints, what)
 
 FAILURES = []
 ME, PLAYER, VENDOR, PET, MOB, STAFF = 0x00094375, 0x0000ABCD, 0x00000B8D, 0x0000C001, 0x0000C002, 0x0000D00D
@@ -302,8 +303,8 @@ def test_sightings():
           and (s["x"], s["y"], s["z"], s["name"]) == (9, 5, 0, "Kemp")
           and [(e["serial"], e["layer"], e["graphic"]) for e in s["worn"]]
           == [("0x40000A02", 0x05, 0x1F03), ("0x40000A01", 0x16, 0x204F)], str(got))
-    check("its staff hints lead with the invulnerable player, then the GM body",
-          staff_hints(s) == [INVULNERABLE_EVIDENCE, "GM body 0x03DB"], str(staff_hints(s)))
+    check("its staff hints: the invulnerable player, the GM robe, then the GM body",
+          staff_hints(s) == [INVULNERABLE_EVIDENCE, GM_ROBE_EVIDENCE, "GM body 0x03DB"], str(staff_hints(s)))
     check("the hold summary says it is in view", what(s).startswith("is in view (invulnerable player"), what(s))
     check("staying in view: reported once", g.sightings(w) == [])
     del w["mobiles"][skey]
@@ -326,6 +327,42 @@ def test_sightings():
     check("one already in view when the job starts counts", [x["serial"] for x in g2.sightings(w)] == [skey])
 
 
+def test_staff_marks():
+    print("== staff marks on sight, each alone: flag 0x10, label hue 0x0B, GM robe (Owyn, live 2026-12-13) ==")
+    okey, pkey = "0x00002881", f"0x{PLAYER:08X}"
+    robe = {"0x660F998C": {"graphic": 0x204F, "layer": 0x05, "hue": 0x0808, "container": okey}}
+
+    def seen(mob, items=None, label_of_player=None):
+        w = world()
+        del w["mobiles"][f"0x{STAFF:08X}"]
+        w["mobiles"][f"0x{VENDOR:08X}"]["flags"] = 0x08               # yellow-bar NPC guard: invulnerable, no mark
+        if label_of_player is not None:
+            w["mobiles"][pkey]["label_hue"] = label_of_player
+        w["mobiles"][okey] = {"graphic": 0x190, "hue": 0x83EA, "notoriety": 3, "x": 7, "y": 5, "name": "Owyn", **mob}
+        w["items"] = items or {}
+        w["labels"][okey] = "Owyn"
+        return w, SpeechGuard().sightings(w)
+
+    w, got = seen({"flags": 0x38, "label_hue": 0x0B}, robe)
+    check("Owyn as sent (notoriety 3, flags 0x38, label hue 0x0B, robe 0x204F): one sighting with all three marks",
+          [x["serial"] for x in got] == [okey] and staff_hints(got[0])
+          == [IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE], str(got))
+    check("... and his speech carries them too",
+          staff_hints(speaker(w, said(0x2881, "GOOD LUCK EVERYONE!", name="Owyn")))
+          == [IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE])
+    for mob, items, hint, why in (({"flags": 0x30}, None, IGNORE_MOBILES_EVIDENCE, "flag 0x10"),
+                                  ({"flags": 0x20, "label_hue": 0x0B}, None, STAFF_HUE_EVIDENCE, "label hue 0x0B"),
+                                  ({"flags": 0x20}, robe, GM_ROBE_EVIDENCE, "the GM robe worn")):
+        w, got = seen(mob, items)
+        check(f"{why} alone: a sighting with that one hint, and the hold summary names it",
+              [staff_hints(x) for x in got] == [[hint]] and what(got[0]) == f"is in view ({hint})", str(got))
+    _, got = seen({"flags": 0x28, "label_hue": 0x59}, label_of_player=0x59)
+    check("no mark: a blessed player (0x08) in the innocent hue, a yellow-bar guard, a blue player: nothing",
+          got == [], str(got))
+    _, got = seen({"flags": 0x20}, {"0x660F998C": {"graphic": 0x204F, "hue": 0x0808, "container": okey}})
+    check("a GM robe in the pack (no layer) is no mark", got == [], str(got))
+
+
 if __name__ == "__main__":
     test_speaker()
     test_scan()
@@ -334,5 +371,6 @@ if __name__ == "__main__":
     test_pet_commands()
     test_shard_lines()
     test_sightings()
+    test_staff_marks()
     print("ALL PASS" if not FAILURES else f"FAILED: {len(FAILURES)}: {FAILURES}")
     sys.exit(1 if FAILURES else 0)

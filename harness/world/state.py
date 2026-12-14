@@ -135,6 +135,9 @@ class Mobile:
     # title lines under its click label (runtime.title_tags), sent each time the client asks on sight
     faction: str | None = None
     guild: str | None = None
+    # the hue of its latest click label (S2C 0x1C type 6): the notoriety colour, 0x0B for staff
+    # (speech_guard.STAFF_LABEL_HUE)
+    label_hue: int | None = None
 
     def to_dict(self):
         return {k: v for k, v in self.__dict__.items() if v is not None

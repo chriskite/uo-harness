@@ -226,8 +226,10 @@ Facts learned during the 2026-09-27 research session that don't belong in the re
     hidden [INFERENCE].
   - `0x10` is ClassicUO `EntityFlags.IgnoreMobiles` (he walks through mobiles) and `0x08` is the
     yellow bar (blessed). [INFERENCE: names from ClassicUO, not decompiled for Outlands.]
-  - None of the on-sight staff hints catch him (docs/PLAN.md "Staff alarm on an invulnerable
-    player in view"). The overseer knowledge entry #17194 has the same facts.
+  - None of the on-sight staff hints of the time caught him. Since 2026-12-14 flag `0x10`, label hue
+    `0x0B` and the worn robe `0x204F` are staff marks, each alone (docs/PLAN.md "Staff alarm on an
+    invulnerable player in view"); over all 345 readable local captures each was on Owyn only. The overseer
+    knowledge entry #17194 has the same facts.
 - Frontend toolchain: **Bun 1.4.2** installed 2026-09-29 (user-level, `irm bun.sh/install.ps1 | iex`) at `~\.bun\bin\bun.exe`, added to the user PATH (new terminals only; in the agent's git-bash shell call it via PowerShell or the full path). There is no Node/npm on this machine. The visualizer frontend (docs/VISUALIZER.md) uses Bun for install/bundle/test: React + TSX.
 
 ## CAPTCHA facts (wiki)

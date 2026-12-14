@@ -41,14 +41,21 @@ Every line is also judged by Laya (triage.py) from the recent speech around
 it (`context`); a likely attendance check is a staff hint.
 
 Staff on sight (docs/PLAN.md "Staff alarm on an invulnerable player in view"):
-an "invulnerable player", notoriety 7 with the player flag 0x20, is a staff
-hint without a word said. Across every capture to 2026-10-04 notoriety 7
-never carried 0x20 (2,607 sightings: NPCs, vendors, player vendors, criers)
-and the flag was on every player (docs/research/THREATS.md §1.1); that staff
-show this way is [INFERENCE]. `SpeechGuard.sightings` reports each one coming
-into view, shaped like a speaker (type "sighting", no text), so the runners
-hold and alarm through the speech-hold path. Notoriety 7 without the flag
-(vendors, NPCs) stays ignored.
+each of these staff marks (`staff_marks`) is a staff hint without a word said,
+and each one alone raises the alarm:
+- an "invulnerable player", notoriety 7 with the player flag 0x20. Across
+  every capture to 2026-10-04 notoriety 7 never carried 0x20 (2,607 sightings:
+  NPCs, vendors, player vendors, criers) and the flag was on every player
+  (docs/research/THREATS.md §1.1). Notoriety 7 without the flag (vendors,
+  NPCs) stays ignored.
+- flag 0x10 (ClassicUO IgnoreMobiles), a click label in hue 0x0B (ServUO's
+  staff name hue), a worn GM robe (graphic 0x204F). All three were on Owyn,
+  the first staff member seen live (2026-12-13, notoriety 3, not 7), and on no
+  other mobile in 345 captures (83.8M S2C packets) to 2026-12-14 (docs/NOTES.md
+  "What staff look like to the client"; user decision 2026-12-14).
+`SpeechGuard.sightings` reports each marked mobile coming into view, shaped
+like a speaker (type "sighting", no text), so the runners hold and alarm
+through the speech-hold path.
 """
 from __future__ import annotations
 
@@ -65,9 +72,13 @@ RECENT_N = 6                 # lines of context kept for a speaker's line (triag
 RECENT_S = 120.0
 ITEM_SERIAL_MIN = 0x40000000
 _NUMBER = re.compile(r"^\s*[-+]?\d+\s*$")
-# names staff are often given on UO shards [INFERENCE: no Outlands staff seen yet]
+# names staff are often given on UO shards [INFERENCE: Owyn, the one Outlands staff member seen, had a plain name]
 _STAFF_NAME = re.compile(r"\b(gm|game ?master|seer|counselor|admin|staff|developer|dev)\b", re.I)
 STAFF_BODIES = (0x3DB, 0x3DF)    # ClassicUO Mobile.IsHuman includes the GM body 0x3DB [INFERENCE: use]
+# Staff marks seen on Owyn (live 2026-12-13) and on no other mobile in any capture (module docstring)
+FLAG_IGNORE_MOBILES = 0x10       # ClassicUO EntityFlags.IgnoreMobiles (walks through mobiles)
+STAFF_LABEL_HUE = 0x0B           # the click label's (0x1C type 6) hue: ServUO's name hue for staff
+GM_ROBE = 0x204F                 # the staff robe's graphic, worn
 # a server-spawned mobile's name: a lowercase article ("an andarian captain"; threats._CREATURE ignores case)
 _SPAWN_NAME = re.compile(r"^(a|an) ")
 
@@ -194,8 +205,7 @@ def speaker(world: dict, ev: dict, t: float | None = None) -> dict | None:
                     evidence=["player flag 0x20"] if player else ["human body, no npc evidence"])
         if body in STAFF_BODIES:
             info["evidence"].append(f"GM body 0x{body:04X}")
-    if invulnerable_player(mob or {}):
-        info["evidence"].append(INVULNERABLE_EVIDENCE)
+    info["evidence"] += staff_marks(mob or {}, key in robed(world))
     if _STAFF_NAME.search(f"{info['name'] or ''} {label or ''}"):
         info["evidence"].append("staff-like name")
     return info
@@ -203,13 +213,38 @@ def speaker(world: dict, ev: dict, t: float | None = None) -> dict | None:
 
 INVULNERABLE_HINT = "invulnerable player"
 INVULNERABLE_EVIDENCE = f"{INVULNERABLE_HINT} (notoriety 7 + player flag 0x20)"
-STAFF_HINTS = ("GM body", "staff-like name", "not on screen", "attendance check", INVULNERABLE_HINT)
+IGNORE_MOBILES_EVIDENCE = "ignore-mobiles flag 0x10"
+STAFF_HUE_EVIDENCE = "staff name hue 0x0B"
+GM_ROBE_EVIDENCE = "GM robe 0x204F"
+STAFF_HINTS = ("GM body", "staff-like name", "not on screen", "attendance check", INVULNERABLE_HINT,
+               IGNORE_MOBILES_EVIDENCE, STAFF_HUE_EVIDENCE, GM_ROBE_EVIDENCE)
 
 
 def invulnerable_player(mob: dict) -> bool:
     """Notoriety 7 with the player flag 0x20: never an NPC, vendor or player
     vendor in our captures; a GM [INFERENCE] (module docstring)."""
     return mob.get("notoriety") == 7 and bool((mob.get("flags") or 0) & threats.FLAG_PLAYER_HINT)
+
+
+def robed(world: dict) -> set[str]:
+    """Keys of the mobiles wearing a GM robe (an item of graphic GM_ROBE with a
+    layer, parented to the mobile)."""
+    return {f"0x{_serial(it['container']):08X}" for it in (world.get("items") or {}).values()
+            if it.get("graphic") == GM_ROBE and it.get("layer") is not None and it.get("container") is not None}
+
+
+def staff_marks(mob: dict, robe: bool) -> list[str]:
+    """The staff marks on `mob` (`robe`: it wears a GM robe, `robed`), each a
+    reason for the staff alarm on its own: the invulnerable player, flag 0x10,
+    the staff label hue 0x0B, the GM robe."""
+    out = [INVULNERABLE_EVIDENCE] if invulnerable_player(mob) else []
+    if (mob.get("flags") or 0) & FLAG_IGNORE_MOBILES:
+        out.append(IGNORE_MOBILES_EVIDENCE)
+    if mob.get("label_hue") == STAFF_LABEL_HUE:
+        out.append(STAFF_HUE_EVIDENCE)
+    if robe:
+        out.append(GM_ROBE_EVIDENCE)
+    return out
 
 
 def worn(world: dict, key: str) -> list[dict]:
@@ -224,7 +259,7 @@ def worn(world: dict, key: str) -> list[dict]:
 
 
 def sighting(world: dict, key: str) -> dict:
-    """An invulnerable player in view as a speaker-shaped entry (type
+    """A mobile in view with staff marks as a speaker-shaped entry (type
     "sighting", text None): what it looks like, for the staff_sighting record."""
     mob = world["mobiles"][key]
     label = (world.get("labels") or {}).get(key)
@@ -233,7 +268,9 @@ def sighting(world: dict, key: str) -> dict:
             "text": None, "type": "sighting", "hue": mob.get("hue"), "on_screen": True,
             "body": None if body is None else f"0x{body:04X}", "notoriety": mob.get("notoriety"),
             "flags": f"0x{flags:02X}", "x": mob.get("x"), "y": mob.get("y"), "z": mob.get("z"),
-            "worn": worn(world, key), "evidence": ["player flag 0x20", INVULNERABLE_EVIDENCE]}
+            "worn": worn(world, key),
+            "evidence": (["player flag 0x20"] if flags & threats.FLAG_PLAYER_HINT else [])
+            + staff_marks(mob, key in robed(world))}
     if body in STAFF_BODIES:
         info["evidence"].append(f"GM body 0x{body:04X}")
     if _STAFF_NAME.search(f"{info['name'] or ''} {label or ''}"):
@@ -244,21 +281,20 @@ def sighting(world: dict, key: str) -> dict:
 def what(who: dict) -> str:
     """What a held-for entry did: said its line, or came into view."""
     if who.get("type") == "sighting":
-        return f"is in view ({INVULNERABLE_EVIDENCE})"
+        return f"is in view ({', '.join(staff_hints(who))})"
     return f"said {who['text']!r}"
 
 
 def staff_hints(who: dict) -> list[str]:
     """The evidence entries that suggest staff (a GM body, a staff-like name, a
     speaker not on screen: hidden staff speak without a body; a line Laya
-    scores as an attendance check, triage.py; an invulnerable player, notoriety
-    7 + player flag 0x20) [INFERENCE: no Outlands staff seen yet]."""
+    scores as an attendance check, triage.py; the staff marks, staff_marks)."""
     return [e for e in who.get("evidence") or [] if e.startswith(STAFF_HINTS)]
 
 
 class SpeechGuard:
     """Scans a runner's world events (agent_link.Link.events / .event_t) for
-    characters speaking near us, and its world for invulnerable players in view."""
+    characters speaking near us, and its world for mobiles with staff marks in view."""
 
     def __init__(self, now=time.time):
         self.upto = None             # first scan: what was said before the job started is history
@@ -266,7 +302,7 @@ class SpeechGuard:
         self.cleared = {}            # serial key -> wall time until which it's all-clear
         self.recent = deque(maxlen=RECENT_N)  # {t, name, text}: character lines and ours, cleared or not
         self.names = {}              # serial key -> the name a character spoke under (triage.nearby)
-        self.in_view = set()         # serial keys of the invulnerable players in view at the last sightings()
+        self.in_view = set()         # serial keys of the mobiles with staff marks in view at the last sightings()
         self.sighted = set()         # ... seen at all this session (each logged once: staff_sighting)
         self.now = now
 
@@ -313,14 +349,15 @@ class SpeechGuard:
             self.cleared[s] = until
 
     def sightings(self, world: dict) -> list[dict]:
-        """Invulnerable players that came into view since the last call (one
+        """Mobiles with staff marks that came into view since the last call (one
         already in view when the job starts counts), as `sighting` entries; one
         that stays in view is reported once, one cleared (clear()) is left out.
         Each carries `first`: True on its first sighting this session."""
         me = world["self"].get("serial")
         me = None if me is None else _serial(me)
+        robes = robed(world)
         now_in = {k for k, m in (world.get("mobiles") or {}).items()
-                  if invulnerable_player(m) and _serial(k) != me}
+                  if _serial(k) != me and staff_marks(m, k in robes)}
         out = []
         for k in sorted(now_in - self.in_view):
             first = k not in self.sighted

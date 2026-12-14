@@ -435,6 +435,9 @@ tune. All decisions post junctures through `Memory.juncture(source="threat", …
   - `animal`: `PASSIVE_BODIES`, initially {0xCF sheep, 0xEA great hart, 0xED hind, birds 5/6}.
   - `npc`: notoriety 7 or a known NPC. Notoriety 7 **with** the player flag `0x20` is no NPC but the
     "invulnerable player" staff hint (§1.1; `speech_guard.py`, the speech-hold path, not threats.py).
+    Since 2026-12-14 flag `0x10`, click label hue `0x0B` and a worn GM robe `0x204F` are staff marks
+    too, each alone, at any notoriety (Owyn, the first staff seen, was notoriety 3; docs/NOTES.md
+    "What staff look like to the client").
 - `STEALTH_SPAWN_NAMES`: the §5.1 list. If the job log shows one near a spot, rank that spot lower.
 
 **T2: flee radius per class** (§3.2 formula, parameters in one table)
@@ -464,7 +467,7 @@ tune. All decisions post junctures through `Memory.juncture(source="threat", …
 | Aggressive monster within its learned aggro radius (default 12) and closing | Walk away perpendicular to its approach. If `D < R_flee(monster)` or HP < `HP_RECALL = 60 %` → recall | info / attention |
 | Paralysis (no confirms for walk requests, or a paralyze message) | Wait; post juncture; no inputs spam | urgent |
 | Death (0x2C / ghost body) | Stop; hand to the death flow in TRAVEL_DEATH.md §5 | urgent |
-| Invulnerable player in view: notoriety 7 + player flag `0x20` (§1.1; **built 2026-10-04**, `speech_guard.SpeechGuard.sightings`, lumber and hunt runners) | Staff alarm at once (`gm_suspected`, one per open alarm), a `staff_sighting` job event on its first sighting per run (serial, name, body, hue, position, flags, worn layers), and the harvest job holds like for speech until the overseer acks. Vendors and NPCs (notoriety 7 without the flag) are ignored | urgent (`gm_suspected` + `speech_nearby`) |
+| A staff mark in view (`speech_guard.staff_marks`, each alone): invulnerable player, notoriety 7 + player flag `0x20` (§1.1; **built 2026-10-04**); flag `0x10`, click label hue `0x0B`, worn GM robe `0x204F` (**2026-12-14**, from Owyn) (`speech_guard.SpeechGuard.sightings`, lumber runner) | Staff alarm at once (`gm_suspected`, one per open alarm), a `staff_sighting` job event on its first sighting per run (serial, name, body, hue, position, flags, worn layers), and the harvest job holds like for speech until the overseer acks. Vendors and NPCs (notoriety 7 without the flag) are ignored | urgent (`gm_suspected` + `speech_nearby`) |
 
 **T4: exposure limits**
 

@@ -320,6 +320,7 @@ def _h_talk(rt, f):
     tag line (title_tags) sets its `faction` / `guild` (ours on state.self)."""
     if f["type"] == 6 and f["serial"] not in (0, 0xFFFFFFFF):
         rt.state.labels[f["serial"]] = f["text"]
+        rt.state.update_mobile(f["serial"], label_hue=f["hue"])
     elif f["text"] in PET_TAGS:
         rt.state.update_mobile(f["serial"], pet=PET_TAGS[f["text"]])
     elif f["type"] == 0 and 0 < f["serial"] <= MOBILE_SERIAL_MAX and (tags := title_tags(f["text"], f["hue"])):

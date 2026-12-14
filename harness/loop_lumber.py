@@ -69,7 +69,8 @@ gate (pause/break wait, kill/budget abort), bounded retries everywhere.
 Staff (speech_guard.py; docs/PLAN.md "Staff alarm on an invulnerable player in
 view"): a character speaking near us while we harvest holds the job for the
 overseer (`speech_nearby`); one with staff hints also raises `gm_suspected` and the
-repeating staff alarm. An invulnerable player (notoriety 7 + player flag 0x20)
+repeating staff alarm. A mobile with a staff mark (speech_guard.staff_marks: an
+invulnerable player, flag 0x10, label hue 0x0B or a GM robe; each alone)
 coming into view is a staff hint without a word: the alarm at once, a
 `staff_sighting` job event on its first sighting this run, and the same hold.
 When the overseer gives the all-clear (acks `speech_nearby`) while `gm_suspected`
@@ -567,7 +568,7 @@ class LumberLoop:
         self.ledger = ledger_mod.Ledger()
         self._intent = None          # last reported (kind, text, target), restored after a captcha
         self.speech = SpeechGuard()  # a character speaking near us hands control to the overseer
-        self.pending_staff = []      # invulnerable players come into view, held for at the next speech check
+        self.pending_staff = []      # mobiles with staff marks come into view, held for at the next speech check
         self.triage = triage.Triage(args.triage_url, log=log)  # Laya verdict per line (shadow + escalate)
         self.mode = "work"           # "work" | "escape" (walking away) | "salvage" (converting before a stop)
         #                              | "gap" (running from a threat before a recall, or to the guards)
@@ -2818,7 +2819,7 @@ class LumberLoop:
 
     def new_speakers(self, st):
         """New speakers, each with its Laya verdict (triage.py) when the service is on,
-        then the invulnerable players come into view (staff_in_view)."""
+        then the mobiles with staff marks come into view (staff_in_view)."""
         who = self.speech.scan(st["world"], self.link.events, self.link.event_t)
         for w in who:
             v = self.triage.judge(w, st["world"], names=self.speech.names)
@@ -2829,7 +2830,7 @@ class LumberLoop:
         return who + staff
 
     def staff_in_view(self, st):
-        """Invulnerable players come into view (SpeechGuard.sightings): a `staff_sighting`
+        """Mobiles with staff marks come into view (SpeechGuard.sightings): a `staff_sighting`
         job event on each one's first sighting this run, and gm_suspected with the staff
         alarm at once (suspect_staff: one per open alarm) whatever the mode. They are
         held for like speakers (new_speakers -> speech_hold)."""
@@ -2852,7 +2853,7 @@ class LumberLoop:
         holds) or stop the job. A speaker with staff hints (speech_guard.
         staff_hints, including Laya's attendance check) raises `gm_suspected`
         and the staff alarm, which repeats (alerts.STAFF_REPEAT_S) until that
-        juncture is acked. An invulnerable player come into view (staff_in_view,
+        juncture is acked. A mobile with staff marks come into view (staff_in_view,
         type "sighting", no text) is held for the same way. At the all-clear, a
         `speech_clear` job event keeps every line heard with its verdict and how
         the hold ended (the labeled data for fine-tuning Laya)."""

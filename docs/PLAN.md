@@ -1225,7 +1225,15 @@ as a test over the committed captures). THREATS.md §1 and OVERSEER.md describe 
   notoriety **3** (grey), not 7, with flags `0x38`, label hue `0x0B`, the `0x204F` robe and paperdoll
   "Owyn, Administrator" (docs/NOTES.md "What staff look like to the client"). The notoriety-7 rule,
   `STAFF_BODIES` and the staff-name regex all miss that. No harvest job was running, so nothing fired.
-  Not changed yet: replacing the rule with flag `0x10`, label hue `0x0B` or the robe is the user's call.
+- **Three more staff marks, each alone (user decision 2026-12-14):** flag `0x10`, click label hue
+  `0x0B` and a worn GM robe `0x204F` (`speech_guard.staff_marks`; the notoriety-7 rule stays, per the
+  2026-11-21 decision on Bers). Measured first over every local capture (345 of the 348 decrypt; 83.8M
+  S2C packets, to 2026-12-14): each of the three was on Owyn and on no other mobile, our own excluded.
+  The world model keeps the label hue as `Mobile.label_hue` (S2C `0x1C` type 6). `SpeechGuard.sightings`,
+  `speaker` evidence, `staff_hints` and the hold summary (`what`: "… is in view (<marks>)") carry them;
+  `staff_sighting` and `gm_suspected` follow as before. Tests: `test_speech_guard.py test_staff_marks`
+  (Owyn as sent, each mark alone, a yellow-bar guard and a robe in a pack are no mark);
+  `test_staff_sighting_replay.py` now checks every mark after each mobile `0x20`, `0x1C` label and `0x78`.
 - **Wait for the user's ack at home, not in the field (user 2026-11-19).** The "no resume while
   `gm_suspected` is open" rule left Dan standing at the tree after the Seer had answered the speaker and judged
   him a player (live: OreGoblin's "are u in a guild?", Laya 0.99, ~4 min idle at witcher_279 until the user's
