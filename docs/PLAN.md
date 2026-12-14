@@ -4697,6 +4697,14 @@ pets to fight 2 purgers and a bound soul, they can handle it."
   guard whole for everything else).
 - *Decided* (the parent, the user away): no corpse run after the 02:19 death (SoulHak at the corpse, the pets dead);
   the shift ended without an instrument.
+- *Decided* (user 2026-12-13, after Logan's death on Mount Petram level 1 on a level 3 run's walk in: "It should do a
+  corpse run no matter what floor the corpse is on"; docs/HUNT_LOOP.md "The corpse run"): the record is taken up at the
+  walk in's start for any floor of the same dungeon and facet. A floor the walk in passes: fetched on it before its
+  teleporter. The crawl's floor: the patrol leg as before. Any other floor: the dungeon's known teleporters to it
+  (breadth first, at most 4), then back the same way; no way back known: out by the nearest moongate and home (the run
+  ends). The off-floor legs are `walk_in_fought` legs: no crawl floor graph exists there, and a fought leg is what the
+  walk in already uses across a floor that isn't hunted. *Rejected*: leaving a deeper floor's corpse for a run of that
+  level (the corpse lasts 15 min; the next run of that level may not come in time).
 
 ## The re-gear at home: a death no longer ends the shift (user 2026-12-13)
 

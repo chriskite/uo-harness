@@ -996,6 +996,7 @@ def hurt_loop(w, hits, extra=(), pets_at=None):
     w.player.hits = hits
     link, clock = link_for(w)
     link.send(tamer.command("all guard me"))
+    said = clock.monotonic()             # the runner's own last command (Team.say's SAY_GAP_S; the world's throttle)
     db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
     args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, [], 10, at_hunt=True)
                                              + ["--memory", db, "--seed", "1", "--human", "off", "--vet-range", "5",
@@ -1004,6 +1005,7 @@ def hurt_loop(w, hits, extra=(), pets_at=None):
     store = memory.Memory(db)
     with contextlib.redirect_stdout(io.StringIO()):
         loop = loop_hunt.HuntLoop(link, store, args)
+        loop.team.said_t = said
         loop.team.setup(loop.state())
         loop.spot = loop.fight_spot = tuple(w.player.pos[:2])
         loop.start_visit(loop.state())
@@ -5884,24 +5886,26 @@ def corpse_meta(db, rec=None):
         store.close()
 
 
-def corpse_run_sim(age_s, kit=CORPSE_KIT, setup=None, extra=(), tile=MAUS3_CORPSE, corpse_age_s=None):
-    """The run after a death to monsters on Maus 3 at `tile`, `age_s` ago: a store holding its record, Logan started
-    at the level's arrival with the pets, our corpse there holding `kit` (`corpse_age_s` old, else `age_s`; None kit:
-    no corpse), `setup(world)` after. -> (exit code, log, world, the `corpse_run` job events, the record after)."""
+def corpse_run_sim(age_s, kit=CORPSE_KIT, setup=None, extra=(), tile=MAUS3_CORPSE, corpse_age_s=None,
+                   scenario="mausoleum", level=None, start=(5199, 737, 17), at_hunt=True, timeout=150, z=0):
+    """The run after a death to monsters at `tile` (`z`; Maus 3 by default), `age_s` ago: a store holding its record,
+    Logan started at `start` (the level's arrival; `at_hunt` False: the walk in from there, scenario.select_level's
+    `level`) with the pets, our corpse there holding `kit` (`corpse_age_s` old, else `age_s`; None kit: no corpse),
+    `setup(world)` after. -> (exit code, log, world, the `corpse_run` job events, the record after)."""
     import escape
     import tempfile
     db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
     epoch = 1_800_000_000.0
-    corpse_meta(db, {"x": tile[0], "y": tile[1], "z": 0, "facet": 0, "t": epoch - age_s, "corpse": None,
-                     "dungeon": escape.dungeon_at(tile, 0)["name"], "spot": [5199, 737], "cause": "mob"})
+    corpse_meta(db, {"x": tile[0], "y": tile[1], "z": z, "facet": 0, "t": epoch - age_s, "corpse": None,
+                     "dungeon": escape.dungeon_at(tile, 0)["name"], "spot": list(start[:2]), "cause": "mob"})
 
     def put(w):
         if kit is not None:
-            w.player_corpse(tile, kit, age_s=age_s if corpse_age_s is None else corpse_age_s, z=0)
+            w.player_corpse(tile, kit, age_s=age_s if corpse_age_s is None else corpse_age_s, z=z)
         if setup is not None:
             setup(w)
-    code, out, w, _, evs = main_in_sim((5199, 737, 17), extra=("--timeout", "150", *extra), at_hunt=True,
-                                       job="corpse_run", setup=put, db=db, epoch=epoch)
+    code, out, w, _, evs = main_in_sim(start, extra=("--timeout", str(timeout), *extra), at_hunt=at_hunt,
+                                       job="corpse_run", setup=put, db=db, epoch=epoch, scenario=scenario, level=level)
     return code, out, w, evs, corpse_meta(db)
 
 
@@ -11820,6 +11824,91 @@ def test_petram_patrol_creek():
           str(out["near"]))
 
 
+def test_petram_idols_strip():
+    print("== the 20:17 death on Mount Petram level 1 (sim/fight2017.py): the walk in's commands past the speech "
+          "throttle, the pets with us through the strip; a wait there for lagging pets in the idols' shots steps out "
+          "of them; seeds 1-3 ==")
+    # live 2026-12-13 20:16:53-20:17:08 (hunt-20261213-201609-79f4): "All Follow Me" 0.27 s after "All Guard Me",
+    # ignored; the pets fought the idols, "waiting for the pets (Bussin at 9)" at (5518, 2782) 5-11 tiles from four
+    # awake idols, 100 -> 0 in 8 s (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip")
+    import aggro
+    from sim import fight2017
+
+    def run(lost, shy=True, gap=None):
+        was, keep = aggro.SHY_EXTRA, tamer.SAY_GAP_S
+        if not shy:
+            aggro.SHY_EXTRA = frozenset(was - {"watcher idol", "broken idol"})
+        if gap is not None:
+            tamer.SAY_GAP_S = gap
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                return [fight2017.one(seed, lost_follow=lost) for seed in (1, 2, 3)]
+        finally:
+            aggro.SHY_EXTRA, tamer.SAY_GAP_S = was, keep
+    rows = run(False)
+    check("the 'All Follow Me' taken (none throttled), no wait for the pets, through the strip alive in each seed",
+          all(r["throttled"] == 0 and r["through"] and not r["dead"]
+              and not any("waiting for the pets" in ln for ln in r["log"]) for r in rows),
+          " | ".join(f"seed {r['seed']}: throttled {r['throttled']} through {r['through']} {r['s']} s" for r in rows))
+    before = run(False, gap=0.0)
+    check("...with tamer.SAY_GAP_S 0 the follow is throttled as live, and the walk waits for the pets",
+          all(r["throttled"] and any("waiting for the pets" in ln for ln in r["log"]) for r in before),
+          " | ".join(f"seed {r['seed']}: throttled {r['throttled']}" for r in before))
+    rows = run(True)
+    check("the follow lost (as live): the wait at the strip ends on the idols' shot, a cover walk out of it, no death, "
+          "under 6.5 s in an idol's shot each seed",
+          all(any("awake and shooting at us here" in ln for ln in r["log"]) and r["covers"] and not r["dead"]
+              and r["shot_s"] < 6.5 for r in rows),
+          " | ".join(f"seed {r['seed']}: covers {r['covers']} shot {r['shot_s']} s low {r['low']}" for r in rows))
+    before = run(True, shy=False)
+    check("...the idols not shy (the runner before): no cover, Logan longer in their shot",
+          not any(r["covers"] for r in before)
+          and sum(r["shot_s"] for r in before) > sum(r["shot_s"] for r in rows) + 3,
+          " | ".join(f"seed {r['seed']}: covers {r['covers']} shot {r['shot_s']} s low {r['low']}" for r in before))
+
+
+def test_corpse_run_floors():
+    print("== the corpse run on any floor of the dungeon (Mount Petram): a level 3 run takes a level 1 corpse on its walk "
+          "in, before the strip; a level 1 run fetches a level 2 corpse through the strip and comes back; a level 2 run "
+          "fetches a level 3 corpse and, no way back up, leaves by level 3's moongate ==")
+    # live 2026-12-13 20:17:08: "corpse run: recorded the death at (5518, 2782) in Mount Petram", a level 3 run's walk in
+    # on level 1; the next run walked past it (the record read only on the crawl's floor) (user: "It should do a corpse
+    # run no matter what floor the corpse is on")
+    cases = {"l1 on the way": dict(tile=(5555, 2776), start=(*PETRAM_L1, 0), at_hunt=False, level=None, z=0),
+             "l2 from l1": dict(tile=(5573, 2880), start=(*PETRAM_L1, 0), at_hunt=True, level="1", z=-20),
+             "l3 from l2": dict(tile=(5705, 2808), start=(5570, 2866, 50), at_hunt=True, level="2", z=35)}
+    out = {}
+    for name, c in cases.items():
+        code, log, w, evs, rec = corpse_run_sim(300.0, scenario="petram", timeout=240, **c)
+        out[name] = (code, [ln for ln in log.splitlines()], w, evs, rec)
+    code, lines, w, evs, rec = out["l1 on the way"]
+    looted = next((i for i, ln in enumerate(lines) if "corpse run: looted (6 taken" in ln), None)
+    tele = next((i for i, ln in enumerate(lines) if "teleported to [5570, 2866" in ln or "teleported to [5569, 2866"
+                 in ln or "teleported to [5571, 2866" in ln), None)
+    check("level 1's corpse on a level 3 run: 'lies on this floor, before the teleporter at 5517,2780: to it first', "
+          "looted (6 items) before the strip, then on to level 3; the record cleared",
+          any("lies on this floor, before the teleporter at 5517,2780" in ln for ln in lines) and looted is not None
+          and tele is not None and looted < tele and any("teleported to [5699, 2801" in ln for ln in lines)
+          and [e["data"]["outcome"] for e in evs] == ["looted"] and rec is None,
+          " | ".join(ln for ln in lines if "corpse run" in ln or "teleported to" in ln)[-900:])
+    code, lines, w, evs, rec = out["l2 from l1"]
+    back = next((i for i, ln in enumerate(lines) if "corpse run: back on the hunt's floor" in ln), None)
+    check("level 2's corpse on a level 1 run: through the strip to it, looted, back up level 2's strip onto level 1, "
+          "hunting on", any("lies on another floor: through the teleporter(s) at 551" in ln for ln in lines)
+          and w.metrics.get("own_corpse_items") == 6 and back is not None and rec is None
+          and not any("no way back" in ln for ln in lines),
+          " | ".join(ln for ln in lines if "corpse run" in ln)[-900:])
+    code, lines, w, evs, rec = out["l3 from l2"]
+    check("level 3's corpse on a level 2 run: through (5571, 2879), looted, no way back: out by level 3's moongate "
+          "(5690, 2885) to Totem and home",
+          any("lies on another floor: through the teleporter(s) at 5571,2879" in ln for ln in lines)
+          and w.metrics.get("own_corpse_items") == 6
+          and any("no way back to the hunt's floor" in ln and "(5690, 2885)" in ln for ln in lines)
+          and any("LEAVING by the moongate at (5690, 2885)" in ln for ln in lines)
+          and sim_cheb(w.player.pos, SIM_HOME) <= 5 and code == 0,
+          f"exit {code} at {w.player.pos}: " + " | ".join(ln for ln in lines if "corpse run" in ln or "LEAVING" in ln)[-900:])
+
+
 def test_petram_hunt():
     print("== Mount Petram hunts from home: level 3 (the default) through level 1's strip and level 2's teleporter, out by "
           "its crimson moongate; level 1 out by a golden one; both to Totem and home ==")
@@ -11934,7 +12023,7 @@ def main():
               test_ssc_patrol_named, test_ssc_bard_beyond_range, test_ssc_pontiff_flee, test_ssc_rope, test_ssc_red_race,
               test_ssc_hunt,
               test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
-              test_petram_patrol_creek, test_petram_hunt):
+              test_petram_patrol_creek, test_petram_idols_strip, test_corpse_run_floors, test_petram_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

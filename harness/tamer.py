@@ -753,6 +753,13 @@ def casters_only(character: str | None, roster) -> bool:
 COMMANDS = {c.lower(): c for c in ("All Guard Me", "All Follow Me", "All Kill", "All Stop", "All Stay", "All Come",
                                    "All Patrol")}
 COMMAND_HUES = {"All Patrol": 0x0239}
+# The server ignores a speech within ~0.5 s of the last one it took: "Ignoring speech request (speech throttle)." (22
+# captures 2026-12-04 to 12-13: 98 pet commands lost so, every one within 0.50 s of the one before; sim
+# World.SPEECH_THROTTLE_S). Live 2026-12-13 20:16:53.33-.60 (hunt-20261213-201609-79f4) "All Guard Me" then the walk in's
+# "All Follow Me" 0.27 s later: ignored, the pets stayed guarding, fought the idols by Mount Petram level 1's strip and
+# lagged; Logan waited for them in the idols' shots, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's
+# strip"). A command waits till this long after the last one said
+SAY_GAP_S = 0.6
 # Anything that gives a pet away: "<name> release", "all release", the context menu's Release/Transfer
 IRREVERSIBLE = re.compile(r"\b(release|transfer)\b", re.I)
 ANSWER_OK = re.compile(r"^You play successfully, (disrupting|pacifying|provoking)")
@@ -1118,6 +1125,7 @@ class Team:
         self.ghosts = set()              # pet serials seen dead (update: the "All Follow Me" once per death)
         self.on_follow = False           # our last pet command was "All Follow Me" (say)
         self.follow_said_t = -1e9        # when that "All Follow Me" was said (follow: no repeat while fresh)
+        self.said_t = -1e9               # when the last command was said (say: SAY_GAP_S)
         self.ghost_followed = False      # ...said for a ghost (ghost_follow): unfollow once none is left
         self.backspawn = {}              # (x, y) -> stealther type: its spawn spot (seed_backspawn, sightings)
         self.backspawn_pending = []      # [(spot, kind, facet)] collected, not yet within BACKSPAWN_SEED_R
@@ -1553,7 +1561,10 @@ class Team:
             # denied, items and skills refused), so the command waits the hold out
             mv.wait_held(f'saying "{COMMANDS[text.lower()]}"')
         self.h.human.wait("hotkey")       # a Razor "Say" hotkey (humanize SCRIPT_MEDIAN)
+        if (gap := self.said_t + SAY_GAP_S - time.monotonic()) > 0:
+            time.sleep(gap)               # the server's speech throttle would drop it
         self.h.link.act(command(text))
+        self.said_t = time.monotonic()
         self.count("commands")
         self.on_follow = text.lower() == "all follow me"
         if self.on_follow:
@@ -4677,6 +4688,12 @@ class Team:
         return [m for m in shy if m["serial"] in ours
                 or (self.waited.get(m["serial"]) != kills
                     and self.elsewhere(st, mobiles.get(f"0x{m['serial']:08X}") or {}) is None)]
+
+    def shot_here(self, st) -> list[dict]:
+        """The awake shy monsters ours to keep out of (shy_threats) whose shot reaches us where we stand (CASTER_R,
+        RANGED_R, in their sight): what the walk in's wait for the pets doesn't stand in (HuntLoop._wait_together)."""
+        v = self.view(st)
+        return [m for m in self.shy_threats(st, v) if self.shot_at(v, [m], v.pos)]
 
     @staticmethod
     def shot_at(v, shy: list, tile) -> int:

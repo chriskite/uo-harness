@@ -132,6 +132,12 @@ REGEN_S = 4.0             # hits regenerate 1 per this out of combat (player and
 # tiles. Before, a guarding pet ran at a monster the moment it picked one of us, up to 14 off: the simulator met them
 # 7 from Logan.
 GUARD_ENGAGE_R = 2
+# The server ignores a speech within this of the last one it took, "Ignoring speech request (speech throttle)." (22
+# captures 2026-12-04 to 12-13: 98 of 98 within 0.50 s of the last taken one ignored, every one 0.51 s or more taken but
+# one at 0.36; live 2026-12-13 20:16:53.60 an "All Follow Me" 0.27 s after "All Guard Me" ignored, the pets left
+# guarding into the idols on Mount Petram level 1: docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip")
+SPEECH_THROTTLE_S = 0.5
+SPEECH_THROTTLE_TEXT = "Ignoring speech request (speech throttle)."
 # Stamina (live, Logan's 25 on Maus 3, sim/shove_scan.py over the captures 2026-10-13..21, docs/SIM.md "Shoving and
 # stamina"): a step into any live mobile's tile goes through at full stamina only, with "You shove something out of the
 # way." and SHOVE_STAM less (83 of 83 shoves into monsters with that cliloc: 25 -> 15); below full it is refused (monsters
@@ -411,12 +417,14 @@ class World:
         self.cid = 0x00400000
         self.pending = None                   # the target cursor up: {"kind", "cid", ...}
         self.lift_ok_t = -1e9                 # the last lift taken (LIFT_GAP_S)
+        self.speech_t = -1e9                  # the last speech the server took (SPEECH_THROTTLE_S)
         self.pack_stones = 0.0                # stones in the pack from corpses beyond the gold model (_drop, _status)
         self.metrics = {"kills": 0, "kills_by": {}, "player_damage_taken": 0.0, "pet_damage_taken": {},
                         "team_damage": 0.0, "vet_uses": 0, "potions": 0, "bard": {}, "steps": 0, "denied_steps": 0,
                         "recalls": 0, "deaths": 0, "pet_deaths": [], "gold_looted": 0, "gold_banked": 0, "violations": [],
                         "aggressive_acts": 0, "kill_commands": 0, "guard_commands": 0, "follow_commands": 0,
-                        "patrol_commands": 0, "silenced": 0, "lift_waits": 0, "shoves": 0, "refresh_potions": 0,
+                        "patrol_commands": 0, "silenced": 0, "speech_throttled": 0, "lift_waits": 0, "shoves": 0,
+                        "refresh_potions": 0,
                         "stam_below_s": 0.0, "fights": [], "hunt_s": 0.0, "pets_left": []}
         # the Arcane Essence (scenario player.essence {charges, per_kill}; none: not modelled): each of our kills spends
         # per_kill (the drain follows the damage dealt, pets' included: live 4.5-5.3 a kill), the server's revert line at 0
@@ -3540,6 +3548,11 @@ class World:
             self.metrics["violations"].append({"t": round(self.t, 1), "what": "release/transfer speech",
                                                "text": text})
             return
+        if self.t - self.speech_t < SPEECH_THROTTLE_S:
+            self.metrics["speech_throttled"] += 1
+            self._sys(SPEECH_THROTTLE_TEXT)
+            return
+        self.speech_t = self.t
         if self.player.held_until > self.t:
             # transfixed: live 2026-10-17 15:27:06.20 and 2026-10-21 09:49:20.89, 0.04-0.05 s after a pet command,
             # and the pets didn't take it (09:49:20 "All Follow Me": they fought on at the countess on "All Kill")

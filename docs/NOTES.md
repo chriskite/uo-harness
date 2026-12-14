@@ -11778,6 +11778,70 @@ replay.timed_packets and world.runtime, scratch passes, not in the repo):
   cancels a bard cursor meanwhile; `Team.spacing` steps off a monster on us mid-channel. Replayed in
   `sim/fight1800.py` (docs/SIM.md "The Ossuary: the executioner's execution on Logan").
 
+## Mount Petram: dead to the idols at level 1's strip (live 2026-12-13 20:17:08, hunt-20261213-201609-79f4)
+
+Logan Wolf 0x00104A60 with Bussin 0x000EA04F and AlaFlambe 0x0026EF56 (phoenix_incubus), a level 3 run (`--enter-via
+5517 2780 --enter-via 5571 2879 --fight-via 5571 2879`), dead on its walk in on level 1 at (5518, 2782, 2), two tiles
+from the north strip. From the task log (20:16:20-20:17:32) and the captures (decoded with replay.timed_packets and
+world.runtime, scratch passes, not in the repo): today's logs/session_20261213_201000, and, by the idols' bodies
+(0x16 and 0x30A with their names), 20261103_101743, 20261113_151733, 20261125_150950, 20261127_111908,
+20261204_220934 and 20261206_112437.
+
+- **The walk:** 20:16:53.33 "All Guard Me" after a loot, then the walk in's "All Follow Me" 0.27 s later: the server
+  answered "Ignoring speech request (speech throttle)." The pets stayed on guard. 20:16:57.06 the broken idol
+  0x0012C8E5 at (5526, 2795) went to war mode with Logan 7 off; the pets were on it at once (their action 4 at 57.12),
+  then on the watcher idol 0x0012AD1F (war 57.72, Logan 8 off). 20:16:58 "waiting for the pets (Bussin at 9)" with
+  Logan at (5518, 2782); the broken idol 0x0012B194 at (5513, 2783) and the watcher idol 0x0012B82C at (5511, 2792)
+  woke 59.85 and 00.47 (5 and 10 off). 20:17:00 "attacked on the way in; the pets guard"; then a target on the watcher
+  idol (cursor cancelled for the potion), a potion 53 -> 97, the vet supplies on himself at 77, Provocation of the
+  watcher idol onto the broken idol (success 20:17:07.58, '*looks furious*' on both).
+- **The damage, all from the idols, 100 -> 0 in 7.8 s with one potion (+44):** -17 (00.72), -15 -15 (01.17, 01.21:
+  0x0012B194's volley from 5), -20 -17 (03.13, 03.44), -15 (05.81, a lightning effect on him 0.25 s before), -15 -15 -16
+  (08.25-08.55: 0x0012B82C's volley from 10). The pets stood 6-9 off him, 3-4 from the watcher idol they fought.
+- **A speech within ~0.5 s of the last one the server took is dropped** (22 captures 2026-12-04 to 12-13: 98 pet
+  commands throttled, every one 0.50 s or less after the last taken; taken from 0.51 s, one at 0.36). The runner said
+  commands back to back in several places. Now `tamer.SAY_GAP_S` (0.6 s) spaces them; the simulator drops them as the
+  server does (`World.SPEECH_THROTTLE_S`).
+- **What the idols are** (both: wiki AI mage, slayer Construct, speed VerySlow; watcher idol body 0x16, difficulty 45,
+  3,000 hits; broken idol body 0x30A, difficulty 37, 2,500 hits; petram_kb):
+  - **Where:** a ring round level 1's north strip, the same spots in every capture since 2026-11-03: watcher idols at
+    (5523-5527, 2777-2782, 0) and (5508-5515, 2789-2794, 2-10), broken idols at (5507-5515, 2781-2784, 2-10) and
+    (5522-5529, 2787-2796, 0-10); a watcher idol once at (5514, 2800). Every pass of the strip has them in view, 4-8
+    idol corpses about (other players farm them; two player corpses lay there today). New serials each visit: they
+    respawn. Watcher idols also stood at (5590-5609, 3012-3031) on 2026-11-03 21:02 among a group of players, outside
+    every known dungeon box [INFERENCE: another place].
+  - **A winter-event spawn? No** [INFERENCE from the dates]: they stood there 2026-11-03, before the winter event. The
+    nearby player's "[DOPE] what the. an actual good event prize" / "see you at snowbrawl" was chat about the event.
+  - **They stand:** idle or in war mode their tiles stay within 2 of one point (0x0012AD1F: (5524-5526, 2777-2781) over
+    4 min); no chase. Notoriety 3 or 4. War mode came with one of us 4-12 tiles off (median 7-8, 30 wakes), mostly
+    Logan the nearest.
+  - **Their attacks** (Logan's numbers with a 0xC0 on him; the idols the only hostiles in reach):
+    - action 4 (4 frames) every 1.4-1.9 s; about one in four is followed 0.2-0.5 s later by a number on one of us
+      (a fireball 0x36D4 from it, 2026-11-26 22:44:29.30 -> -11 0.48 s later; a lightning; a flame strike 0x3709 on the
+      victim): Logan 8-20 (median 16, n=9) from 5-11 tiles, AlaFlambe 7-14;
+    - a volley: action 11 (8 frames), 0.40 s later 3-5 bolts (0x36F4 hue 2815 from its tile, z +13..23) 0.12-0.2 s
+      apart, each landing 0.3-0.5 s later with 0x3779 hue 2815 on the victim and a number: Logan 7-16 (median 10.5,
+      n=20) from 4-10 tiles, the pets 7-14; every 15.1-16.1 s per idol (n=4). Today 0x0012B194's 3 bolts at Logan,
+      0x0012B82C's 5;
+    - action 11 (5 frames) at first sight.
+  - **Their hits:** from the pets' numbers against their health bars, a watcher idol 3,100-4,800 and a broken idol
+    2,250-4,100 (today's -435 took 0x0012AD1F 97 -> 88 %, -467 and -1,101 72 -> 38 %, -741 35 -> 19 %).
+  - **Who killed or removed them:** 2026-11-26 the pets killed four (22:23:08, 22:24:01, 22:44:43, 22:44:51) in 6-20 s
+    each; today none died (0x0012AD1F at 19 % at the death); their deletes at 20:17:08.55 were the death's view change.
+  - **Earlier passes:** every Petram level 3 run walked past them: 2026-11-26 to 12-06, 7-18 a number on Logan in 1-2
+    volleys, never more, the pets on follow and the strip taken at once.
+- **Why he died:** the follow lost to the throttle, the pets guarding into the idols; the wait for them on the strip's
+  tile row in all four's shots; the idols not shy to the runner (difficulty under `aggro.SHY_MIN_DIFFICULTY` 60), so no
+  cover or caster rule applied. **Changed:** `aggro.SHY_EXTRA` takes both idols (the cover, shy_on_us, the patrol's and
+  the pull's rules, `World._think`'s nearest-of-us pick); the walk in's wait for the pets ends on an awake shy one's shot
+  on us (`Team.shot_here`), its fight's care stepping out of it (docs/HUNT_LOOP.md "In and out of a dungeon", "The
+  corpse run"). The scenario has the four idols, their casts, volley and hold (docs/SIM.md "Mount Petram: the idols at
+  level 1's strip"); the replay is `sim/fight2017.py`.
+- **The corpse:** "corpse run: recorded the death at (5518, 2782) in Mount Petram, our corpse 0x45A3C8EF". The next
+  run (hunt-20261213-201801-b6a7) walked past it at 20:21:13-27, "attacked on the way in" by the idols again and through
+  the strip by the dash; the corpse run looked at a record only on the crawl's floor (level 3), and the user took over on
+  level 2 at 20:21:30. Now it takes one on any floor of the dungeon (docs/HUNT_LOOP.md "The corpse run").
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

@@ -220,7 +220,11 @@ def melee(kind: str) -> bool:
 # runs with a death 2 -> 0.
 SHY_AI = frozenset(("mage", "ranged"))
 SHY_MIN_DIFFICULTY = 60.0
-SHY_EXTRA = frozenset(("shadowguard", "mud gargoyle", "golden gargoyle", "iron gargoyle", "crimson gargoyle"))
+# Mount Petram's watcher and broken idols since 2026-12-13 (mages of difficulty 45 and 37 that stand on their spots round
+# level 1's north strip and cast and volley from 5-12 tiles; live 20:17:08 Logan waited 8 s for the pets 5-11 tiles
+# from all four, 100 -> 0: docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip").
+SHY_EXTRA = frozenset(("shadowguard", "mud gargoyle", "golden gargoyle", "iron gargoyle", "crimson gargoyle",
+                       "watcher idol", "broken idol"))
 
 
 def shy(kind: str) -> bool:

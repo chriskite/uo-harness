@@ -130,7 +130,9 @@ _DUNGEONS = None
 def _dungeons() -> list[dict]:
     global _DUNGEONS
     if _DUNGEONS is None:
-        _DUNGEONS = [sc["dungeon"] for sc in aggro.scenarios() if sc.get("dungeon")]
+        # each with its scenario's moongates of every hue (`gates`: gold, crimson; dungeon_gates)
+        _DUNGEONS = [{**sc["dungeon"], "moongates": [tuple(g["at"][:2]) for g in sc.get("gates") or []]}
+                     for sc in aggro.scenarios() if sc.get("dungeon")]
     return _DUNGEONS
 
 
@@ -158,6 +160,13 @@ def recall_forbidden(pos, facet) -> str | None:
         return (f"no recall from ({pos[0]}, {pos[1]}): inside {d.get('name', 'a dungeon')}, more than {r} tiles "
                 f"from a gold moongate")
     return None
+
+
+def dungeon_gates(pos, facet) -> list[tuple[int, int]]:
+    """Every moongate known in the dungeon `pos` stands in (its scenario's `gates`, any hue: the gold ones and each
+    level's crimson ones); [] outside every known dungeon."""
+    d = dungeon_at(pos, facet) if pos is not None else None
+    return list(d.get("moongates") or []) if d is not None else []
 
 
 def gold_gates(pos, facet) -> tuple[list[tuple[int, int]], int]:

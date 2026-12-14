@@ -933,6 +933,11 @@ class Mover:
             s = self._teleporters[facet] = set(to)
         return s
 
+    def landings(self, facet) -> dict:
+        """{(x, y): (to_facet, x, y, z)}: where each known teleporter on facet puts us (teleporter_tiles' sources)."""
+        self.teleporter_tiles(facet)
+        return self._tele_to[0 if facet is None else facet]
+
     def one_way(self, facet) -> dict:
         """The known one-way teleporter tiles on facet: {(x, y): (dirs, (z0, z1))} (pathfind.fires). A walk crosses
         one the way it doesn't fire; only a walk aimed at it steps onto it the way it fires."""

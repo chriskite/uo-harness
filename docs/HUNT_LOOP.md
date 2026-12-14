@@ -656,7 +656,7 @@ world model doesn't know the backpack yet (the login burst not seen: everything 
 Tests: `harness/test_vault.py` (the vault's captured gumps), `harness/test_regear.py` (each step's decision and order,
 the crook's menu pick, the outfit's memory, the pets' trip and vet).
 
-### The corpse run (user 2026-12-13; `HuntLoop.corpse_record`, `corpse_start`, `corpse_step`, `loot_own`)
+### The corpse run (user 2026-12-13; `HuntLoop.corpse_record`, `corpse_start`, `corpse_on_way`, `corpse_step`, `corpse_away`, `loot_own`)
 
 The user: "Home, re-gear (vault instrument, shelf armor, pets healed), then the next run walks to the corpse first,
 loots it and hunts on … The run fights to the corpse, not just walks to it. Then it loots as much as it can from the
@@ -673,11 +673,28 @@ stuff". docs/PLAN.md has the decision.
    world model keeps the owner on the item, `owner`); not seen yet: null, found on arrival. Cause "pk" or "unknown":
    the record cleared, "corpse run: none (a red at the death)" / "(the cause of the death unknown)". One record: the
    latest death's.
-2. **The next run** (a new `ctl run hunt` after the ghost run home; its re-gear at home first, as always): its first
-   tick inside (`corpse_start`) takes the record up when the death was in this dungeon (`dungeon` and `facet`) and its
-   tile lies on this crawl's floor (this level), younger than `CORPSE_RUN_S` 900 s: "corpse run: to our corpse at
-   (5216, 669) first, 5.0 min since the death (0x…), fighting on the way". Another dungeon or level: "… isn't on this
-   level; not now", the record kept for its own run. Without `--crawl`: none.
+2. **The next run** (a new `ctl run hunt` after the ghost run home; its re-gear at home first, as always): at the walk
+   in's start (`walk_in`), else its first tick inside (`corpse_start`), it takes the record up when the death was in
+   this dungeon (`dungeon` and `facet`), on whatever floor (user 2026-12-13: "It should do a corpse run no matter what
+   floor the corpse is on"), younger than `CORPSE_RUN_S` 900 s: "corpse run: to our corpse at (5216, 669) first, 5.0 min
+   since the death (0x…), fighting on the way". Another dungeon or facet: "… isn't in this dungeon; not now", the record
+   kept for a run there. Without `--crawl`: none. Its floor decides the way:
+   - **a floor the walk in passes** (`corpse_on_way`; a route to it from where a walk in's leg starts, the planner never
+     crossing a teleporter): before that leg's teleporter, "corpse run: our corpse at (5555, 2776) lies on this floor,
+     before the teleporter at 5517,2780: to it first", fought to as a `--fight-via` leg is (`walk_in_fought`: what's in
+     reach killed, the shy ones' rules, the pets with us; label "corpse run: to our corpse at x,y"), looted (4.-5.),
+     then the leg. Live 2026-12-13 20:17:08 Logan died on Mount Petram level 1 on a level 3 run's walk in;
+   - **the crawl's floor:** as below (3.);
+   - **any other floor** (one deeper than the crawl's, or off the run's way; `corpse_away`): the known teleporters of
+     the dungeon to it (`floor_route`: the seeds, the store's and this session's, breadth first, at most `CORPSE_HOPS`
+     4), each leg fought through to beside it, the pets with us (never through one without them), "corpse run: our
+     corpse at (5705, 2808) lies on another floor: through the teleporter(s) at 5571,2879"; the corpse fought to and
+     looted; then back to the crawl's floor the same way, "corpse run: back on the hunt's floor at (5516, 2779); hunting
+     on". No way back by the known teleporters (Mount Petram's level 3 has none up): "corpse run: no way back to the
+     hunt's floor from (5705, 2808) by the known teleporters; out by the nearest moongate, (5690, 2885) (85 steps)" (the
+     nearest by route of those in view, the dungeon's known ones (`escape.dungeon_gates`: its scenario's `gates`) and
+     `--leave-gate`), put first among the leave gates, and the run's planned leave (home, the run over). No way to its
+     floor: "corpse run: given up: no way from (x, y) to its floor by the known teleporters".
 3. **The way** (`corpse_step`, the tick's step before the crawl's patrol): the tick fights, heals, loots and cares for
    the pets first as always; with nothing of that to do, the crawl walks a patrol leg to the corpse (`Crawl.to_goal`:
    no step while the pets fight or lag, a sprayer's wave due; `patrol_stop`'s stops: under attack, a leave rule, a
@@ -704,7 +721,9 @@ stuff". docs/PLAN.md has the decision.
 [INFERENCE, not seen live yet]: whether the server's 0xDEAD comes for our corpse each time it comes into view on a
 corpse run (it did for the user's hand run 2026-10-14: at 22:20:32 as he came back); the name fallback covers it.
 Simulator: docs/SIM.md "The corpse run". Tests: test_sim `test_corpse_run_record`, `test_corpse_run`,
-`test_corpse_run_expired`, `test_corpse_run_weight`, `test_corpse_run_not_theirs`; test_loop_hunt `own_corpse`.
+`test_corpse_run_expired`, `test_corpse_run_weight`, `test_corpse_run_not_theirs`, `test_corpse_run_floors` (Mount
+Petram: level 1's corpse on a level 3 run's walk in; level 2's from a level 1 run and back; level 3's from a level 2
+run, out by level 3's moongate); test_loop_hunt `own_corpse`.
 
 ## Soul jars (`--soul-jars`; `harness/soul_jar.py`; user request 2026-10-17)
 
@@ -1322,7 +1341,10 @@ reanimators, the banshee, the shadow minion, the calamity, the fleshweaver and t
 Tomb the drowned mariner and buccaneer, the soulcatcher and every zoa (user: they are "conceptually similar to the
 ranger attackers and casters in Mausoleum 3"; docs/SIM.md "Level 2's shooters"); since 2026-11-09 Shadowspire's mud,
 golden, iron and crimson gargoyles, meleemages whose spray reaches 12 (user: "we keep taking the first shot to the face
-from crimson gargoyles, iron gargoyles"; docs/NOTES.md "Shadowspire Cathedral: the first live run"). User 2026-10-26: "I
+from crimson gargoyles, iron gargoyles"; docs/NOTES.md "Shadowspire Cathedral: the first live run"); since 2026-12-13
+Mount Petram's watcher and broken idols, mages of difficulty 45 and 37 that stand round level 1's north strip and cast
+and volley from 5-12 tiles (live 20:17:08 Logan waited for the pets in all four's shots, dead; docs/NOTES.md "Mount
+Petram: dead to the idols at level 1's strip"). User 2026-10-26: "I
 keep the pets
 between me and mobs so mobs
 aggro on the pets ... I avoid being sighted by hostiles"; his fight of the reanimator's room with "All Patrol" from out
@@ -1821,7 +1843,18 @@ moongate, and never near a red one).
     a planned leave since 2026-10-31, "Pets" 6, else on to the gate).
     Simulator 2026-10-26 (tidal_tomb seed 3, the leave at time up): "to the moongate: waiting for the pets" with
     both 9 tiles off, an oozing noughtilus took Logan from 100 to dead in 18 s with no potion. test_sim
-    `test_wait_pets_attacked`.
+    `test_wait_pets_attacked`. **An awake shy monster's shot on us ends the wait too** (since 2026-12-13,
+    `Team.shot_here`: one of `shy_threats` that sees us within `CASTER_R` / `RANGED_R`; once a wait): "<label>: the
+    watcher idol awake and shooting at us here on the way in; the pets guard, out of its shot", and the walk's fight,
+    whose care steps out of the shot (`Team.cover`, by the pets' vet reach; the pets-first rule for the teleporter itself
+    as before: no step through it without them). Live 2026-12-13 20:16:58-20:17:08 Logan waited for the pets beside
+    Mount Petram level 1's strip in four idols' shots until the first hit, then stood there 8 s, dead (docs/NOTES.md
+    "Mount Petram: dead to the idols at level 1's strip"). sim/fight2017.py replays it; test_sim
+    `test_petram_idols_strip`.
+  - **Pet commands are spaced** (`tamer.SAY_GAP_S` 0.6 s after the last one said, since 2026-12-13): the server drops a
+    speech within ~0.5 s of the last one it took ("Ignoring speech request (speech throttle)."; 98 commands lost so in
+    22 captures). Live 20:16:53 the walk in's "All Follow Me" 0.27 s after an "All Guard Me" was dropped, the pets stayed
+    guarding into the idols by the strip.
   - **An idle melee monster by the way ahead** with Logan in front: the same trap as the walk out's (below), but the
     pets-first rule is off here (`LEAD_IN` False): the walk in has no stop for a monster coming in war mode, so after
     the wake it walks on with the pets on follow and the monster on them. On Tidal Tomb 95 % of the leads were the walk

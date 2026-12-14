@@ -344,6 +344,7 @@ CORPSE_WAIT_S = 4.0           # a dead mob's corpse item shows up within this
 CORPSE_RUN_KEY = "corpse_run"  # store meta, per character (charsel.meta_key): the death a corpse run goes back to
 CORPSE_RUN_S = 900.0          # ...given up this long after the death (user 2026-12-13: "more than 15 mins since
 #                               death"; a player corpse lasts ~15 min, docs/research/TRAVEL_DEATH.md §3.3)
+CORPSE_HOPS = 4               # a corpse on another floor: at most this many known teleporters to it, or back (floor_route)
 BONES_GRAPHIC = 0x0ECD        # our corpse's serial came back as bones 11.7-18 min after the death (20261014_221341)
 LOOT_DEFER_S = 1.0            # a corpse in an area hitter's reach (tamer.Team.loot_tile): looked at again this soon
 LOOT_HELD_MAX_S = 120.0       # ...and left after this long held so: the leave rules and a wind-down wait for the queue to
@@ -745,6 +746,7 @@ class HuntLoop:
         self.potion_wait_logged = False
         self.corpse_run = None       # the death record (CORPSE_RUN_KEY) this run walks back to (corpse_start)
         self.corpse_checked = False  # corpse_start looked at the store's record this run
+        self.stranded = None         # corpse_return: no way back to the hunt's floor, the leave (tick) out by a moongate
         self.finish_requested = False  # ctl stop --after-trip asked this run to end at home (finished)
         self.amulet = None           # the server's winter-amulet line, once heard (on_amulet; --until-amulet: finished)
         self._finish_checked = 0.0     # monotonic: the last look at that request
@@ -1126,9 +1128,11 @@ class HuntLoop:
         self.memory.job_event("hunt", "corpse_run", {"outcome": outcome, "record": rec, **data}, **self._where(st))
 
     def corpse_start(self, st):
-        """The run's first tick inside: the store's record taken up when it is of this level (the dungeon, and the death
-        tile on this crawl's floor) and younger than CORPSE_RUN_S; one older is given up and cleared; one of another
-        place is left for its own run."""
+        """The store's record taken up once a run (the walk in's start, else the first tick inside) when the death was in
+        this dungeon (`dungeon` and `facet`), whatever its floor (user 2026-12-13: "It should do a corpse run no matter
+        what floor the corpse is on"), and younger than CORPSE_RUN_S: a floor the walk in passes is taken on the way
+        (corpse_on_way), the crawl's on the hunt (corpse_step), any other by the known teleporters (corpse_away). One
+        older is given up and cleared; one of another dungeon or facet is left for a run there."""
         self.corpse_checked = True
         raw = task_wrap.meta_get(self.memory, self.corpse_key())
         if not raw:
@@ -1143,22 +1147,177 @@ class HuntLoop:
         d = escape_mod.dungeon_at(pos, facet)
         tile = (rec["x"], rec["y"])
         here = d.get("name") if d else None
-        if self.crawl is None or (rec.get("facet") or 0) != (facet or 0) or rec.get("dungeon") != here \
-                or self.crawl.floor.nearest(tile) is None:
+        crawling = self.args.crawl or self.args.crawl_loop
+        if not crawling or (rec.get("facet") or 0) != (facet or 0) or rec.get("dungeon") != here:
             self.corpse_run = None
-            log(f"corpse run: the death at {tile} ({rec.get('dungeon') or 'unknown place'}) isn't on this "
-                + ("level" if self.crawl is not None else "run (no crawl)") + "; not now")
+            log(f"corpse run: the death at {tile} ({rec.get('dungeon') or 'unknown place'}) isn't in this "
+                + ("dungeon" if crawling else "run (no crawl)") + "; not now")
             return
         log(f"corpse run: to our corpse at {tile} first, {mins:.1f} min since the death"
             + (f" ({rec['corpse']})" if rec.get("corpse") else "") + ", fighting on the way")
 
+    def corpse_on_way(self, tele):
+        """The walk in's leg to the teleporter `tele` (walk_in_legs): our corpse on the floor we stand on (a route to
+        it from here; the planner never crosses a teleporter) is fought to and looted first (corpse_fetch), with the
+        age rule; then the leg. Live 2026-12-13 20:17:08 (hunt-20261213-201609-79f4, a Mount Petram level 3 run) Logan
+        died on level 1 beside its strip, on the walk in."""
+        st = self.state()
+        tile = (self.corpse_run["x"], self.corpse_run["y"])
+        if self.corpse_age() >= CORPSE_RUN_S:
+            self.corpse_clear(f"given up: {self.corpse_age() / 60:.0f} min since the death", "expired", st)
+            return
+        if self.mover.plan(st, nav.within(tile, 1), mobiles=False)[0] is None:
+            return
+        log(f"corpse run: our corpse at {tile} lies on this floor, before the teleporter at {tele[0]},{tele[1]}: "
+            f"to it first")
+        self.corpse_fetch()
+        if self.team is not None:
+            self.team.follow()
+
+    def corpse_fetch(self):
+        """Our corpse off the crawl's floor (corpse_on_way, corpse_away): fought to as a --fight-via leg is
+        (walk_in_fought: what's in reach killed, the shy ones' rules, the pets with us), given up past CORPSE_RUN_S on
+        the way or when the leg can't get there; at it, looted (corpse_there)."""
+        rec = self.corpse_run
+        tile = (rec["x"], rec["y"])
+        label = f"corpse run: to our corpse at {tile[0]},{tile[1]}"
+        self.walk_hits, self.walk_hurt_t = None, -1e9      # walk_hurt's, as walk_in_legs sets them
+
+        def late(_s):
+            return f"{self.corpse_age() / 60:.0f} min since the death" if self.corpse_age() >= CORPSE_RUN_S else None
+        try:
+            there = self.walk_in_fought(label, tile, kind="loot", bail=late)
+        except Abort as e:
+            if self.halt == "dead" or not str(e).startswith(label):
+                raise
+            self.corpse_clear(f"given up: {str(e)[len(label) + 2:]}", "no_route")
+            return
+        if not there:
+            self.corpse_clear(f"given up: {self.corpse_age() / 60:.0f} min since the death", "expired")
+            return
+        self.corpse_there(self.state(), tile)
+
+    def corpse_away(self, st) -> bool:
+        """Our corpse on a floor neither the walk in passed nor the crawl's (one deeper, or off the run's way): through
+        the known teleporters of this dungeon to its floor (floor_route; each leg fought through, corpse_hops), the
+        corpse fought to and looted (corpse_fetch), then back to the crawl's floor the same way and the hunt goes on;
+        no way back: out by the nearest moongate (corpse_return). True: it acted."""
+        tile = (self.corpse_run["x"], self.corpse_run["y"])
+        here = tuple(self.pos(st)[:2])
+        hops = self.floor_route(st, tile)
+        if not hops:
+            self.corpse_clear(f"given up: no way from {here} to its floor by the known teleporters", "no_route", st)
+            return True
+        log(f"corpse run: our corpse at {tile} lies on another floor: through the teleporter(s) at "
+            + ", ".join(f"{t[0]},{t[1]}" for t in hops))
+        try:
+            self.corpse_hops(hops)
+            self.corpse_fetch()
+        except Abort as e:
+            if self.halt == "dead" or not str(e).startswith("corpse run"):
+                raise
+            if self.corpse_run is not None:
+                self.corpse_clear(f"given up: {e}", "no_route")
+        self.corpse_return()
+        return True
+
+    def floor_route(self, st, goal, r: int = 1) -> list | None:
+        """The known teleporters of the dungeon we stand in (Mover.landings: the seeds, the store's, this session's)
+        to step through, in order, from here to a floor with a route to within `r` of `goal`: [] when ours has one,
+        None when none does within CORPSE_HOPS. Breadth first over the landings, each tried once."""
+        facet = st["world"]["self"].get("map")
+        here = tuple(self.pos(st)[:3])
+        d = escape_mod.dungeon_at(here, facet)
+        if d is None:
+            return [] if self.mover.plan(st, nav.within(goal, r), mobiles=False)[0] is not None else None
+        lands = {t: tuple(to[1:4]) for t, to in self.mover.landings(facet).items()
+                 if (to[0] or 0) == (facet or 0) and None not in to[1:4] and escape_mod.dungeon_at(t, facet) is d}
+
+        def at(p):
+            return {**st, "movement": {**st["movement"], "pos": list(p)}}
+        frontier, seen = [(here, [])], [here]
+        for _ in range(CORPSE_HOPS + 1):
+            nxt = []
+            for p, hops in frontier:
+                s = at(p)
+                if self.mover.plan(s, nav.within(goal, r), mobiles=False)[0] is not None:
+                    return hops
+                for t, land in lands.items():
+                    if t in hops or any(cheb(land, q) <= 2 for q in seen):
+                        continue
+                    if self.mover.plan(s, nav.within(t, 0), mobiles=False)[0] is None:
+                        continue
+                    seen.append(land)
+                    nxt.append((land, hops + [t]))
+            frontier = nxt
+        return None
+
+    def corpse_hops(self, hops, way: str = "to"):
+        """Through each known teleporter of `hops` (floor_route) in turn: to beside it fought through (walk_in_fought),
+        the pets with us (wait_pets: never through one without them), the step onto it (onto). Abort when a leg can't."""
+        self.walk_hits, self.walk_hurt_t = None, -1e9      # walk_hurt's, as walk_in_legs sets them
+        for tile in hops:
+            label = f"corpse run: {'back ' if way == 'back' else ''}to the teleporter at {tile[0]},{tile[1]}"
+            path, _ = self.mover.plan(self.link.state(), nav.within(tile, 0), mobiles=False)
+            if not path:
+                raise Abort(f"{label}: no route onto it")
+            if len(path) >= 2 and not self.walk_in_fought(label, tuple(path[-2]), kind="enter"):
+                raise Abort(f"{label}: stopped short")
+            if self.team is not None and not self.team.together(self.link.state(), at=tile[:2]):
+                self.wait_pets(label, tile[:2])
+            self.onto(tile, label)
+            if self.team is not None:
+                self.team.landed(self.state(), "in")
+
+    def corpse_return(self):
+        """After corpse_away: back on the crawl's floor (by the known teleporters, corpse_hops) and the hunt goes on; no
+        way back planned (or its legs failing): the run's leave (`stranded`, tick) by the nearest moongate known in the
+        dungeon or in view (put first among the leave gates)."""
+        st = self.state()
+        floor = self.crawl.floor if self.crawl is not None else None
+        on = lambda s: floor is None or floor.nearest(self.pos(s)) is not None    # noqa: E731
+        if on(st):
+            return
+        hops = self.floor_route(st, self.spot)
+        if hops:
+            log("corpse run: back to the hunt's floor through the teleporter(s) at "
+                + ", ".join(f"{t[0]},{t[1]}" for t in hops))
+            try:
+                self.corpse_hops(hops, "back")
+            except Abort as e:
+                if self.halt == "dead" or not str(e).startswith("corpse run"):
+                    raise
+                log(f"{e}")
+            st = self.state()
+            if on(st):
+                log(f"corpse run: back on the hunt's floor at {tuple(self.pos(st)[:2])}; hunting on")
+                return
+        here, facet = tuple(self.pos(st)[:2]), st["world"]["self"].get("map")
+        seen = [(it["x"], it["y"]) for it in (st["world"].get("items") or {}).values()
+                if it.get("graphic") in moongate.GATE_GRAPHICS and not it.get("container") and it.get("x") is not None]
+        best = None
+        for g in dict.fromkeys([*seen, *escape_mod.dungeon_gates(here, facet), *self.leave_gates]):
+            path, _ = self.mover.plan(st, nav.within(g, 0), mobiles=False)
+            if path and (best is None or len(path) < best[1]):
+                best = (g, len(path))
+        why = f"corpse run: no way back to the hunt's floor from {here} by the known teleporters"
+        if best is not None:
+            if best[0] in self.leave_gates:
+                self.leave_gates.remove(best[0])
+            self.leave_gates.insert(0, best[0])
+            why += f"; out by the nearest moongate, {best[0]} ({best[1] - 1} steps)"
+        log(why)
+        self.stranded = why
+
     def corpse_step(self, st) -> bool:
         """The tick's corpse run, ahead of the crawl's patrol (the tick gives it up past CORPSE_RUN_S): the patrol walk
         to our corpse's tile (Crawl.to_goal: the patrol's stops and holds; the tick's fights, heals and loot come
-        first); within LOOT_RANGE of it, our corpse looted (loot_own), or "the corpse is gone" when it isn't there. True
-        when it did something."""
+        first); within LOOT_RANGE of it, our corpse looted (corpse_there), or "the corpse is gone" when it isn't there.
+        Off the crawl's floor: corpse_away. True when it did something."""
         rec = self.corpse_run
         tile = (rec["x"], rec["y"])
+        if self.crawl.floor is None or self.crawl.floor.nearest(tile) is None:
+            return self.corpse_away(st)
         found = self.own_corpse(st, tile, serial_of(rec["corpse"]) if rec.get("corpse") else None)
         if found is not None and found[1].get("x") is not None:
             tile = (found[1]["x"], found[1]["y"])
@@ -1172,15 +1331,23 @@ class HuntLoop:
                     raise
                 self.corpse_clear(f"given up: {e}", "no_route")
             return True
+        self.corpse_there(st, tile, found)
+        return True
+
+    def corpse_there(self, st, tile, found=None):
+        """Within LOOT_RANGE of our corpse's tile: our corpse (own_corpse; CORPSE_WAIT_S for it to show) looted
+        (loot_own), else "the corpse is gone"."""
+        rec = self.corpse_run
+        if found is None:
+            found = self.own_corpse(st, tile, serial_of(rec["corpse"]) if rec.get("corpse") else None)
         if found is None:
             st = self.wait_for(lambda s: self.own_corpse(s, tile, serial_of(rec["corpse"]) if rec.get("corpse")
                                                          else None) is not None, CORPSE_WAIT_S) or self.state()
             found = self.own_corpse(st, tile, serial_of(rec["corpse"]) if rec.get("corpse") else None)
         if found is None:
             self.corpse_clear("the corpse is gone", "gone", st)
-            return True
+            return
         self.loot_own(*found)
-        return True
 
     def loot_own(self, corpse: int, it: dict):
         """Our own corpse (own_corpse's strict match), opened and looted into the backpack: everything that fits under
@@ -4948,6 +5115,8 @@ class HuntLoop:
         The run's end asked for on the way (`ctl stop --after-trip`, --timeout) with a gold moongate in reach: back to it
         and home (walk_in_over, walk_in_end)."""
         self.walking_in, self.walk_in_i, self.walk_in_over_seen = True, 0, False
+        if not self.corpse_checked:
+            self.corpse_start(self.link.state())       # our corpse on a floor of the way in: taken on it (corpse_on_way)
         try:
             try:
                 self.walk_in_legs(tiles)
@@ -5713,6 +5882,8 @@ class HuntLoop:
             self.doing(kind, f"Walking to the teleporter at {tile[0]},{tile[1]}", tile)
             if kind == "enter":
                 self.walk_in_over(self.link.state())
+                if self.corpse_run is not None:
+                    self.corpse_on_way(tile)
             if self.team is not None and kind == "enter":
                 self.team.song(self.state())
             try:
@@ -6170,16 +6341,27 @@ class HuntLoop:
         'All Follow Me'), then the wait starts over; still attacked after the fight (it ran out, WALK_IN_FIGHT_S): False
         now (the caller's own way on). Simulator 2026-10-26 (tidal_tomb seed 3, the leave at time up): 'waiting for
         the pets' with both 9 tiles off, an oozing noughtilus took Logan from 100 to dead in 18 s, no potion, before
-        'the pets aren't within 3 tiles after 20 s; going on'."""
+        'the pets aren't within 3 tiles after 20 s; going on'.
+        An awake shy monster's shot on us (Team.shot_here: a caster or shooter standing on its spot) ends it too, once a
+        wait: the walk's fight then, whose care steps out of the shot (Team.cover), not a stand beside the teleporter in
+        it till the first hit lands. Live 2026-12-13 20:16:58-20:17:08 (hunt-20261213-201609-79f4, Mount Petram level 1):
+        "waiting for the pets (Bussin at 9)" at (5518, 2782) with four idols awake 5-11 tiles off, the first hit 2 s on,
+        then 8 s in their casts and volleys, 100 -> 0 (docs/NOTES.md "Mount Petram: dead to the idols at level 1's
+        strip")."""
         self.walk_hits = None
+        shot_seen = False
         while True:
-            st = self.link.wait(lambda s: self.team.together(s, at=at) or self.walk_hurt(s) or bool(self.attackers(s)),
-                                seconds)
+            st = self.link.wait(lambda s: self.team.together(s, at=at) or self.walk_hurt(s) or bool(self.attackers(s))
+                                or (not shot_seen and bool(self.team.shot_here(s))), seconds)
             if st is None:
                 return False
             if self.team.together(st, at=at):
                 return True
-            self.walk_in_fight(label, way)
+            shot = None
+            if not shot_seen and not self.attackers(st) and (shy := self.team.shot_here(st)):
+                shot_seen = True
+                shot = "the " + ", ".join(sorted({m["kind"] for m in shy}))
+            self.walk_in_fight(label, way, shot=shot)
             st = self.state()
             if self.attackers(st):
                 return self.team.together(st, at=at)
@@ -6215,7 +6397,7 @@ class HuntLoop:
         except (WalkFailed, Abort) as e:
             log(f"{label}: to {p['name']}: {e}")
 
-    def walk_in_fight(self, label, way: str = "in", coming: str | None = None, clear=None):
+    def walk_in_fight(self, label, way: str = "in", coming: str | None = None, clear=None, shot: str | None = None):
         """Attacked on the way in (or out, `way`, a planned walk to the gate): 'All Guard Me' and the fight
         tick's order until nothing attacks us and no hit came for WALK_IN_CALM_S (up to WALK_IN_FIGHT_S): out
         of an area hit, a potion below --heal-at, the team's care (vet supplies, retreat, off the tank), the
@@ -6227,16 +6409,19 @@ class HuntLoop:
         follow behind Logan; dead 12.7 s later). drink_on_the_run stays out of it (walk_fighting): its potion and vet
         supplies came before this order's retreat (live 22:53:17.6-21.1). `clear` (onto: a teleporter's (x, y) whose
         step a monster on it refused): what stands on it is the target, and the fight ends once the tile is free,
-        whatever else is on us (the step through it leaves them behind)."""
+        whatever else is on us (the step through it leaves them behind). `shot` (_wait_together): no attack yet, those
+        awake shy monsters' shot reaching us where we wait."""
         self.walk_fighting = True
         try:
-            self._walk_in_fight(label, way, coming, clear)
+            self._walk_in_fight(label, way, coming, clear, shot)
         finally:
             self.walk_fighting = False
 
-    def _walk_in_fight(self, label, way: str, coming: str | None, clear=None):
+    def _walk_in_fight(self, label, way: str, coming: str | None, clear=None, shot: str | None = None):
         if clear is not None:
             log(f"{label}: something on the teleporter's tile {clear}; the pets guard and take it")
+        elif shot is not None:
+            log(f"{label}: {shot} awake and shooting at us here on the way {way}; the pets guard, out of its shot")
         else:
             log(f"{label}: {f'{coming} coming' if coming else 'attacked'} on the way {way}; the pets guard")
         self.doing("enter" if way == "in" else "leave", f"{'Something coming' if coming else 'Attacked'} on the way "
@@ -6984,6 +7169,8 @@ class HuntLoop:
         reason = self.leave_reason(st)
         if reason is None and self.walk_trouble is not None:
             reason = (self.walk_trouble, "info")
+        if reason is None and self.stranded is not None:
+            reason = (self.stranded, "info")
         if reason is None and winding and ((not attackers and not self.corpses) or self.timed_out(60.0)):
             reason = (self.finish_why() if self.finished() else "time is up", "info")
         if reason is None and not winding and not attackers and self.engaged is None and not self.corpses:

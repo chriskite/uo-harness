@@ -103,6 +103,7 @@ python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam
 python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
 python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set M.N=V] [--harness DIR]   # Maus 3 2026-12-13 00:03-00:09: two purgers and four bound souls walked away from, a passed-over master reanimator the pets fought (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers ...")
 python harness/sim/fight1800.py 1-24 [--log] [--harness DIR]   # Ossuary level 2 2026-12-13 18:00: beside an executioner through two executions, dead (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2")
+python harness/sim/fight2017.py 1-24 [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1 2026-12-13 20:17: the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
 python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-23 23:30 blightmare death, the pets off guard
@@ -3715,6 +3716,11 @@ first, within the weight limit) and hunts on (docs/HUNT_LOOP.md "The corpse run"
   eater on the way fought first, the crook first, all six items, then the patrol), `test_corpse_run_expired` (16 min:
   no leg; 14.9 min: given up on the way), `test_corpse_run_weight` (`PACK_WEIGHT` (427, 450): the harp and the
   platemail left, the pack at 440), `test_corpse_run_not_theirs` (Lord Phaze's corpse on the tile never opened).
+  Since 2026-12-13 the corpse on any floor of the dungeon (user: "It should do a corpse run no matter what floor the
+  corpse is on"), `test_corpse_run_floors` on Mount Petram: a level 3 run from level 1's landing takes a corpse at
+  (5555, 2776) on its walk in, before the strip; a level 1 run fetches one at (5573, 2880) on level 2 through the strip
+  and comes back up level 2's strip; a level 2 run fetches one at (5705, 2808) on level 3 through (5571, 2879) and,
+  with no way back up, leaves by level 3's crimson gate to Totem and home.
 
 ## The Ossuary (2026-10-28)
 
@@ -4787,6 +4793,62 @@ test_leave_fought_red_ahead` places one (the Mausoleum's mage kit) on the live w
 tiles before `leave_fought` read it every step, and at first sight (17) after, seeds 1-8. With that change, level 3
 (`--runs 32 --team phoenix_incubus --prior <main store> --compare`, no reds) gave 0 deaths and 112.5k gp a game hour
 (107k on 2026-11-27), 113.5 kills an hour, and 321 damage on Logan an hour against the live 1,043.
+
+### Mount Petram: the idols at level 1's strip (2026-12-13)
+
+Live 2026-12-13 20:17:08 (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"): a level 3 run's walk in,
+the pets left guarding by a dropped "All Follow Me", Logan waiting for them beside level 1's north strip in four idols'
+casts and volleys, 100 -> 0 in 8 s. The scenario had one watcher idol spawn and no attack of theirs beyond the wiki's.
+
+- **The idols** (`spawns`, `ranged_observed`, `specials`; every number from three captures): two watcher idols at
+  (5524, 2780, 0) and (5511, 2792, 10), two broken idols at (5513, 2783, 7) and (5526, 2794, 2), each `spread` 2.
+  Their cast: action 4, a cast every 4 s, range 12, 7-14 on a pet and 8-20 on Logan. Their volley (a `burst` with
+  `center` "target", `repeat` 4 bolts 0.15 s apart, 0.8 s after its action 11, every 16 s, reach 12): 7-15 on a pet,
+  7-16 on Logan. A `hold`: no chase. The runner takes them as shy (aggro.SHY_EXTRA), and so does `World._think`
+  (the nearest of us at the wake).
+- **The speech throttle** (`World.SPEECH_THROTTLE_S` 0.5): a speech within it of the last one taken is dropped with
+  "Ignoring speech request (speech throttle).", counted in `speech_throttled`; the runner spaces its commands
+  (`tamer.SAY_GAP_S`).
+- **The replay, `sim/fight2017.py`:** the live layout from 20:16:53.6 (Logan at (5543, 2788, 15), the pets on guard
+  beside him, a speech 0.27 s before), the idols where the capture had them, each woken (if the world hadn't) when its
+  war flag came live and onto whom it went for; the walk in's first leg to the strip. `--lost-follow` loses the walk's
+  first "All Follow Me" whatever its timing, as live. 24 seeds each, the runner of main 7fa0911 (with this simulator
+  copied in) against this one:
+
+| | deaths | through the strip | lowest hits: median / min | under 50 | damage on Logan | seconds in an idol's shot (mean) | cover walks | commands throttled |
+|---|---|---|---|---|---|---|---|---|
+| before | 3 | 20 | 48 / 0 | 14 | 4,102 | 21.0 | 0 | 26 |
+| after | 0 | 24 | 72 / 58 | 0 | 700 | 3.6 | 0 | 0 |
+| before, `--lost-follow` | 3 | 20 | 48 / 0 | 14 | 4,102 | 21.0 | 0 | 26 |
+| after, `--lost-follow` | 0 | 24 | 73 / 17 | 2 | 1,252 | 5.7 | 24 | 24 |
+
+  - After, the follow is taken and the pets come along: no wait, through in 7.9 s, 21-42 on Logan from the casts on
+    the way.
+  - With the follow lost as live: "waiting for the pets (Bussin at 9)", then "the watcher idol awake and shooting at
+    us here on the way in; the pets guard, out of its shot", a cover walk, the pets on the idols, and the dash through
+    the strip later (its volleys the two lows under 50).
+  - Before, the old runner's follow is throttled in every seed (the replay's world), so both rows are one.
+- **Mount Petram level 3, 32 runs** (`--team phoenix_incubus --prior <main store> --compare -- --vet-range 5
+  --crawl-learn-s 180`), per hour on level 3 (the walk in's damage isn't counted there):
+
+| | runs with a death | with a pet death | leaving a pet | kills | damage on Logan | potions | vet | banked gp a game hour |
+|---|---|---|---|---|---|---|---|---|
+| main 7fa0911 (one watcher idol, no throttle) | 1 | 0 | 0 | 117.6 | 480 | 12.8 | 125 | 109,556 |
+| before (the idols and the throttle, main's runner) | 0 | 0 | 0 | 118.7 | 382 | 10.6 | 124 | 111,607 |
+| after | 0 | 0 | 0 | 118.7 | 451 | 12.3 | 129 | 112,118 |
+
+  - Level 3's damage after against before: +34.5 a run (standard error 24.9, 22 of 32 seeds higher), within the
+    noise of one batch [INFERENCE]; main's 480 has its run with a death (1,503).
+- **Level 1, 32 runs** (`--level 1`, the same arguments; the idols on the hunted floor):
+
+| | runs with a death | leaving a pet | kills | damage on Logan | from the idols | potions | vet | banked gp a game hour |
+|---|---|---|---|---|---|---|---|---|
+| before | 0 | 1 | 143.7 | 107 | 58 | 1.3 | 30.6 | 28,364 |
+| after | 0 | 0 | 145.8 | 52 | 11 | 0.0 | 32.0 | 28,223 |
+
+- **Tests:** test_sim `test_petram_idols_strip` (the follow taken, no wait; `SAY_GAP_S` 0 throttles it as live; the
+  follow lost: the wait ends on the idols' shot, a cover walk, under 6.5 s in a shot; the idols not shy: no cover,
+  longer in their shot), `test_corpse_run_floors` (the corpse run by floor, "The corpse run" above).
 
 ## Player armor (2026-10-24)
 

@@ -1014,14 +1014,20 @@ Paste this (or point the session at this section) to start an overseer.
 >    **The corpse run** (since 2026-12-13, user: "the next run walks to the corpse first, loots it and hunts on";
 >    docs/HUNT_LOOP.md "The corpse run"): after a death to monsters the dying run logs "corpse run: recorded the death
 >    at (x, y) in <dungeon>, our corpse 0x…"; after one with a red, "corpse run: none (a red at the death)" and no corpse
->    run. The next run of the same level (the shift's command, nothing added) then logs "corpse run: to our corpse at
+>    run. The next run in the same dungeon (the shift's command, nothing added) then logs "corpse run: to our corpse at
 >    (x, y) first, N min since the death, fighting on the way", fights its way there with the pets, and ends it with one
 >    of: "corpse run: took N item(s) from our corpse: shepherd's crook, …" (and "corpse run: left M: <item> (weight
 >    …)") then "corpse run: looted (…); hunting on"; "corpse run: the corpse is gone"; "corpse run: given up: 15 min
 >    since the death". Each is the runner's own; pass the outcome to the user with the death report's follow-up, and
->    nothing to do: the drop-off and the next re-gear sort what came back. A run of another dungeon or level logs
->    "… isn't on this level; not now" and leaves the record for 15 min. Never loot a player corpse by hand (`act loot`
->    refuses human corpses, ours too).
+>    nothing to do: the drop-off and the next re-gear sort what came back. The corpse's floor (since 2026-12-13, user:
+>    "It should do a corpse run no matter what floor the corpse is on"): on a floor of the walk in, "corpse run: our
+>    corpse at (x, y) lies on this floor, before the teleporter at x,y: to it first" on the way in; on another floor,
+>    "corpse run: our corpse at (x, y) lies on another floor: through the teleporter(s) at …", then "corpse run: back on
+>    the hunt's floor at (x, y); hunting on", or, with no way back (Mount Petram's level 3), "corpse run: no way back to
+>    the hunt's floor from (x, y) by the known teleporters; out by the nearest moongate, (x, y) (N steps)" and the run's
+>    planned leave home (the run ends; start the next as usual). A run of another dungeon logs "… isn't in this
+>    dungeon; not now" and leaves the record for 15 min. Never loot a player corpse by hand (`act loot` refuses human
+>    corpses, ours too).
 > 8. **Ending the shift or stopping a run** (the user says so, a server patch coming): **`ctl stop
 >    --after-trip`**: the run finishes the fight on Logan and its loot, goes out by the crimson gate to
 >    Totem and the tome home with the pets, drops off and exits 0 at home. Wait for its `task_done`
