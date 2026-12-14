@@ -10844,6 +10844,32 @@ def test_ossuary_delayed_bursts():
           and all(abs(t - (cue + 1.0 + 0.5 * i)) < 0.06 for i, t in enumerate(ticks)), f"cue {cue} ticks {ticks}")
 
 
+def test_ossuary_execution_step():
+    print("== the 18:00 death on the Ossuary's level 2 (sim/fight1800.py): an executioner on Logan beside him winds up "
+          "'*prepares execution*'; he steps out of its reach before the hit, every time; seeds 1-3 ==")
+    # live 2026-12-13 17:59:50-18:00:05 he stood beside it through two executions (-46, -50) and died to their bleeds
+    # (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2"); the replay before: 29 executions on
+    # him in 24 seeds
+    from sim import fight1800
+
+    def run(step):
+        was, tamer.WINDUP_STEP = tamer.WINDUP_STEP, step
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                return [fight1800.one(seed) for seed in (1, 2, 3)]
+        finally:
+            tamer.WINDUP_STEP = was
+    rows = run(True)
+    check("a wind-up with Logan within 1 in each seed, a step out of its reach for each, no execution on him",
+          all(r["windups_beside"] and r["steps_out"] >= r["windups_beside"] and not r["executions"] for r in rows),
+          " | ".join(f"seed {r['seed']}: wind-ups beside {r['windups_beside']} steps out {r['steps_out']} "
+                     f"executions {r['executions']} low {r['low']}" for r in rows))
+    before = run(False)
+    check("...with tamer.WINDUP_STEP off he stands beside it and an execution lands on him in each seed",
+          all(r["executions"] for r in before),
+          " | ".join(f"seed {r['seed']}: executions {r['executions']} low {r['low']}" for r in before))
+
+
 def test_ossuary_death_brood():
     print("== an apophite spirit's death: 5 spirit asps beside it on its target, gone 5-10 s later; one kill, no asp's ==")
     x, y = OSS_L3
@@ -11703,7 +11729,7 @@ def main():
               test_step_in_fallback, test_front_gate_crab, test_duck, test_oxygen_dolphin,
               test_tidal_hunt,
               test_ossuary_recall_rule,
-              test_ossuary_delayed_bursts,
+              test_ossuary_delayed_bursts, test_ossuary_execution_step,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_cavernam_silica_shards, test_cavernam_recall_rule, test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,

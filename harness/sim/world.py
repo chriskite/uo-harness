@@ -2503,6 +2503,9 @@ class World:
                 m.cd[key] = t + sp["every_s"] * self.rng.uniform(0.9, 1.1)
                 if sp.get("text"):
                     self._overhead(m, sp["text"])        # the Ossuary's: its emote, the hit `delay_s` later
+                if sp.get("still"):
+                    # no step of its own until the hit (the executioner's wind-up: none of 67 moved live)
+                    m.rooted_until = max(m.rooted_until, t + sp.get("delay_s", 0.0))
                 if sp.get("action") is not None and m.serial in self.viewing:
                     # Cavernam's: no emote, only its cast animation (the silicite's action 12, the charoite's 11)
                     self.send(P.animation(m.serial, sp["action"], frames=sp.get("frames", 5)))

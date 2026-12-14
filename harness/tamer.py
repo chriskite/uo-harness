@@ -457,6 +457,17 @@ STANDOFF_AWAY = True
 TEXT_BLINK = "*phases*"
 BLINK_S = 2.0                 # the landing's tile stays a zone this long after the emote (lands 1.1-1.6 s later)
 BLINK_TARGET_R = 2            # its target when no swing names it: the nearest pet or us within this of it
+# Telegraphed melee specials: the emote over a monster -> (the special, its reach, seconds from the emote to the hit). The
+# hit lands on the one of us within its reach then; the monster stands on its tile through the wind-up. With us within
+# its reach: a step out of it at once (Team.windup_step), ahead of the potion, the bard skills (their cursor cancelled:
+# _aim) and the vet supplies, mid-channel too; its tile an area zone (area_zone) till the hit. The ossuarian
+# executioner's '*prepares execution*' (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2"):
+# 1.98-2.05 s later on the one beside it, Logan 36-50 and a bleed; none of 67 wind-ups moved; live 2026-12-13
+# 17:59:50-18:00:05 Logan stood beside it through two (-46, -50) and died to their bleeds; 2026-11-06 23:38:00 and
+# 00:11:58 he stepped 2 off during one and took nothing. Only types with that evidence here.
+TELEGRAPHED = {"*prepares execution*": ("execution", 1, 2.01)}
+WINDUP_STEP = True            # a switch for the simulator
+WINDUP_STEPS = 3              # the step out goes this far at most (it stands still: one step from beside it does)
 SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swings)
 # The ocean bedrock's spray (docs/NOTES.md "The ocean bedrock's spray"): animation action 18 on it, 0.69-0.76 s later a
 # wave down its 90-degree frontal cone (nav.in_cone) of SPRAY_R tiles along its facing, aimed at what it fights, 29-48
@@ -488,6 +499,8 @@ PROVOKE_FIRST = "pairs"       # bard(): provocation before the discord when two 
 SPACING_R = 3
 SPACING_STEPS = 4
 SPACING_REPEAT_S = 1.5
+SPACING_ON_US = True          # the step off the tank mid-channel too with a monster on us (Team.spacing); a switch for the
+#                               simulator
 # An awake monster that fights in melee (no caster, no ranged monster) and isn't on us (Team.melee_zone): the walks'
 # tiles (to_pet's vet tile, the dip, the duck, the reposition, the step off the tank) keep its melee reach
 # (aggro.melee_reach) + MELEE_MARGIN off it, 3 at least, as an area hit's reach is kept (ClearOf). Live 2026-12-12
@@ -1019,6 +1032,8 @@ class Team:
         self.attack_t = {}               # serial -> first seen attacking us (this engagement)
         self.pet_attack_t = {}           # serial -> first seen hitting a pet while not on us (this engagement)
         self.blinks = {}                 # apparition serial -> (monotonic time of its "*phases*", target serial)
+        self.windups = {}                # monster serial -> (monotonic time of its TELEGRAPHED emote, the emote)
+        self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
         self.spray_t = {}                # sprayer serial -> monotonic time of its action 18 (the spray's wind-up)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
         self.scorch_t = {}               # (x, y) a scorch's wind-up named -> monotonic time seen (spray_watch)
@@ -1244,6 +1259,8 @@ class Team:
                     if kind and kind not in self.chargers:
                         self.chargers.add(kind)
                         log(f"{kind} charges: standing {CHARGE_SAFE_R} tiles off it and the pet it fights")
+                elif text in TELEGRAPHED and s not in self.roster:
+                    self.windups[s] = (now, text)
                 elif text == TEXT_BLINK and s not in self.roster:
                     target = self.blink_target(st, s)
                     self.blinks[s] = (now, target)
@@ -1272,6 +1289,8 @@ class Team:
         self.free_pets(st, now)
         for s in [s for s, (t, _) in self.blinks.items() if now - t > BLINK_S]:
             del self.blinks[s]
+        for s in [s for s, (t, text) in self.windups.items() if now - t > TELEGRAPHED[text][2]]:
+            del self.windups[s]
         for p in self.pets(st):
             s = p["serial"]
             if p["dead"] and s not in self.ghosts:
@@ -2068,15 +2087,24 @@ class Team:
         """In a fight (aggro.View.engaged) with --vet-range SPACING_R + 1 or more: when a pet or a monster in war mode
         is within SPACING_R - 1 of us, step (up to SPACING_STEPS) to the tile the fewest idle monsters see that is
         SPACING_R from every pet and every monster in war mode and within --vet-range - 1 of every pet, out of area
-        hits and fire; never mid-channel. Not once the fight is over: until 2026-10-24 it went on for FIGHT_LINGER_S
-        after the last monster left, so after each kill Logan stepped off the idle pets every 1.5 s before looting
-        (user: "stepping off the tank repeatedly when there are no monsters around")."""
+        hits and fire. Mid-channel only with a monster in war mode within its melee reach of us (SPACING_ON_US; the
+        channel keeps its reach on a step and every pet stays within --vet-range - 1): live 2026-12-13 17:59:49-18:00:05
+        (Ossuary level 2) an executioner stood beside Logan through two vet channels and killed him, no step off it
+        after 17:59:48 (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2"). Not once the fight
+        is over: until 2026-10-24 it went on for FIGHT_LINGER_S after the last monster left, so after each kill Logan
+        stepped off the idle pets every 1.5 s before looting (user: "stepping off the tank repeatedly when there are no
+        monsters around")."""
         h, now = self.h, time.monotonic()
-        if self.a.vet_range < SPACING_R + 1 or now < self.vet_busy_until or now - self.spacing_t < SPACING_REPEAT_S:
+        if self.a.vet_range < SPACING_R + 1 or now - self.spacing_t < SPACING_REPEAT_S:
+            return False
+        if now < self.vet_busy_until and not SPACING_ON_US:
             return False
         v = self.view(st)
         if v.walk is None or not v.engaged():
             return False
+        if now < self.vet_busy_until and not any(m["war"] and cheb(m["pos"], v.pos) <= aggro.melee_reach(m["kind"])
+                                                 for m in v.mobs):
+            return False                  # mid-channel: only off a monster on us
         war = [m["pos"][:2] for m in v.mobs if m["war"]]
         pets = [p for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range + 2]
         for p in pets:                                  # a tank: next to a monster in war mode lately
@@ -3547,6 +3575,8 @@ class Team:
                 zone[c] = max(zone[c], AREA_FAR[kind])     # its far ring round itself (the wail's 4 tiles)
         for tile, r in self.blink_tiles(st).items():
             zone[tile] = max(zone.get(tile, 0), r)
+        for _s, tile, reach, _left, _text in self.windup_hits(st):
+            zone[tile] = max(zone.get(tile, 0), reach + 1)
         for tile in self.scorch_tiles():
             zone[tile] = max(zone.get(tile, 0), SCORCH_R + 1)
         return zone
@@ -3830,6 +3860,80 @@ class Team:
             if p is not None and now - t <= BLINK_S:
                 out[(p["x"], p["y"])] = AREA_R["apparition"]
         return out
+
+    def windup_hits(self, st) -> list:
+        """[(serial, its tile, reach, seconds to the hit, emote)] for each monster in view whose TELEGRAPHED special is
+        wound up and not landed yet (none with WINDUP_STEP off)."""
+        if not WINDUP_STEP or not self.windups:
+            return []
+        now, mobs, out = time.monotonic(), st["world"]["mobiles"], []
+        for s, (t, text) in self.windups.items():
+            m = mobs.get(f"0x{s:08X}")
+            _name, reach, delay = TELEGRAPHED[text]
+            if m is not None and m.get("x") is not None and s not in self.h.dead and now - t <= delay:
+                out.append((s, (m["x"], m["y"]), reach, delay - (now - t), text))
+        return out
+
+    def windup_on_us(self, st) -> list:
+        """windup_hits with us within its reach: its hit would land on us."""
+        pos = self.h.pos(st)
+        return [w for w in self.windup_hits(st) if cheb(pos, w[1]) <= w[2]]
+
+    def windup_step(self, st) -> bool:
+        """A TELEGRAPHED special wound up with us within its reach (the executioner's '*prepares execution*' beside us):
+        at once a step to a tile out of its reach (reach + 1 off it, and off every other one wound up), out of fire and
+        the area hits (area_zone), within WINDUP_STEPS steps: within --vet-range - 1 of every live pet near first (a step
+        keeps the vet channel going and its reach: docs/NOTES.md), out of an awake purger's or blightmare's or other
+        shooter's shot on us where one is (shy_on_us), the fewest steps, the fewest idle eyes. Ahead of the potion, the
+        stand-off, the vet supplies and the bard skills (HuntLoop.combat_step, care_step), mid-channel too; again each
+        tick while one is on us and its hit not landed. True when we walked. Live 2026-12-13 17:59:50-18:00:05
+        (hunt-20261213-174912-d3df, Ossuary level 2): Logan stood beside an executioner on him through a vet channel,
+        a potion and a Provocation's cursor, two executions -46 and -50 and their bleeds, dead (docs/NOTES.md "The
+        Ossuary: dead to an executioner's executions, level 2")."""
+        self.update(st)
+        hot = self.windup_on_us(st)
+        if not hot:
+            return False
+        h = self.h
+        v = self.view(st)
+        if v.walk is None:
+            return False
+        zone = self.area_zone(st)
+        fire, clear = self.fire_tiles(st), ClearOf(zone)
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range + 2]
+        shy = self.shy_on_us(st, v)
+        best, best_c = None, None
+        for t, k in self.tiles_within(v, WINDUP_STEPS).items():
+            if k == 0 or t[:2] in fire or not clear(t):
+                continue
+            c = (any(cheb(t, p) > self.a.vet_range - 1 for p in pets), bool(shy and self.shot_at(v, shy, t)), k,
+                 round(v.stand_score(t)))
+            if best_c is None or c < best_c:
+                best, best_c = t, c
+        s, tile, reach, left, text = min(hot, key=lambda w: w[3])
+        mob = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
+        kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or mob.get("name")) or f"0x{s:08X}"
+        name = TELEGRAPHED[text][0]
+        if best is None:
+            if self.windup_stuck != (s, text, self.windups[s][0]):
+                self.windup_stuck = (s, text, self.windups[s][0])
+                log(f"the {kind} 0x{s:08X} winds up its {name} with us within {reach}: no tile out of its reach "
+                    f"within {WINDUP_STEPS} steps")
+            return False
+        label = f"out of its {name}"
+        self.count("windup_steps")
+        h.doing("standoff", f"Stepping out of the {kind}'s {name} to {best[0]},{best[1]}", best[:2])
+        log(f"the {kind} 0x{s:08X} winds up its {name} ({left:.1f} s to the hit) with us within {reach}: {label}'s "
+            f"reach to {best[:2]}, {best_c[2]} step(s)" + (", beyond the vet supplies' reach of a pet" if best_c[0] else "")
+            + (", in a shooter's shot" if best_c[1] else ""))
+        try:
+            h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * WINDUP_STEPS,
+                            max_route=2 * WINDUP_STEPS, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
+        return True
 
     def charge_zone(self, st) -> set:
         """The tiles of area_zone: where an area hit lands; no tile to step to."""
@@ -5673,9 +5777,12 @@ class Team:
             mob, why = (foe[0][3], "") if foe else (None, "no longer one attacking us in view and sight")
         else:
             mob, why = h.live_target(st, serial, rng)
-        if mob is None or (not player and h.leave_reason(st)) or (bard and self.potion_first(st)):
-            log(f"not answering the cursor with 0x{serial:08X}: {why or 'a leave rule fired or a potion is due'}; "
-                f"cancelling")
+        if bard:
+            self.update(st)               # a wind-up heard while the cursor came up
+        if mob is None or (not player and h.leave_reason(st)) or (bard and self.potion_first(st)) \
+                or (bard and self.windup_on_us(st)):
+            log(f"not answering the cursor with 0x{serial:08X}: "
+                f"{why or 'a leave rule fired, a potion is due or a wind-up is on us'}; cancelling")
             h.cancel(cur)
             return False
         h.link.act(combat.target_mobile(cur, serial, mob))

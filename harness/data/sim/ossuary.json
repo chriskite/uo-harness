@@ -1887,16 +1887,18 @@
     "reach": 1,
     "radius": 0,
     "damage_pet": [26, 48, 31],
-    "damage_player": [36, 38, 37],
+    "damage_player": [36, 50, 42],
     "damage_type": "physical",
+    "still": true,
+    "count": "execution",
     "bleed": {
      "tick_pet": [8, 10, 8],
-     "tick_player": [11, 13, 12],
+     "tick_player": [10, 13, 12],
      "every_s": 3.0,
      "seconds": 15.0,
      "text": "They strike a potentially fatal blow!"
     },
-    "note": "level 2 (2026-11-06, the runner): '*prepares execution*' 61 times by 25 executioners, 7.52-9.87 s apart (median 8.04, n=36), the first 1.7-7.4 s after it turned to war (median 3.0); 1.98-2.05 s later (median 2.01) a hit on the one of us beside it, 41 of 61: the pets 26-41 (median 31, n=39; 29-48 in the 2026-10-28 visits, 5 of 8), Logan 38 and 36 (00:11:00.98, 00:11:10.12, AR 130) with 'They strike a potentially fatal blow!'; 20 put no number on us [INFERENCE: on a provoked monster or another player's pet]. Then a bleed on the victim: a tick 3.0, 6.0, 9.0, 12.0, 15.0 s after the hit (each mark 27-34 of 41, the next 3-s mark 4 of 41), pets 8 (121 of 139; 10 twelve times), Logan 11-13; his two ran side by side, 'You are no longer bleeding.' 15.05 s after the second hit (00:11:25.17), ticking on after it was pacified at 00:11:11"
+    "note": "damage_player: 36 and 38 (2026-11-06) and 46 and 50 (2026-12-13 17:59:52.23 and 18:00:00.05, capture 20261213_125400, Logan's death on level 2: docs/NOTES.md 'The Ossuary: dead to an executioner's executions, level 2'), median 42; bleed tick_player 10-13 (the -10 at 18:00:05.29). still: the executioner stands on its tile through the wind-up (none of the 61 wind-ups of 2026-11-06 nor the 6 of 2026-12-13 17:59:18-58 moved; a scratch pass over the two captures), so one of us who steps 2+ off it before the hit is missed (2026-11-06 23:38:00.22 and 00:11:58.60: Logan beside it at the emote, 2+ off at +2.0 s, no hit, no 'potentially fatal blow'). count: run.py's 'execution' totals. Level 2 (2026-11-06, the runner): '*prepares execution*' 61 times by 25 executioners, 7.52-9.87 s apart (median 8.04, n=36), the first 1.7-7.4 s after it turned to war (median 3.0); 1.98-2.05 s later (median 2.01) a hit on the one of us beside it, 41 of 61: the pets 26-41 (median 31, n=39; 29-48 in the 2026-10-28 visits, 5 of 8), Logan 38 and 36 (00:11:00.98, 00:11:10.12, AR 130) with 'They strike a potentially fatal blow!'; 20 put no number on us [INFERENCE: on a provoked monster or another player's pet]. Then a bleed on the victim: a tick 3.0, 6.0, 9.0, 12.0, 15.0 s after the hit (each mark 27-34 of 41, the next 3-s mark 4 of 41), pets 8 (121 of 139; 10 twelve times), Logan 11-13; his two ran side by side, 'You are no longer bleeding.' 15.05 s after the second hit (00:11:25.17), ticking on after it was pacified at 00:11:11"
    }
   ],
   "mummy": [
