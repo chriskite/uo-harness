@@ -629,8 +629,12 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
    pack ("no crook known active": after a death, or never seen), each crook's menu is read, those in a bag first: the
    one showing "Deactivate this item" (cliloc 1011035; the user: an active crook's menu says so) is the active one
    and is kept ("re-gear: the crook 0x… is active (its menu: Deactivate this item)"); none: "Activate this item" on
-   the first. Every other crook is a spare ("re-gear: a spare crook 0x… (not the active one): left in the pack"; the
-   user wants spares on the shelf: the shelf's Restock aimed at one item was never tried). Live 2026-12-13 20:20 the
+   the    first. Every other crook is a spare ("re-gear: a spare crook 0x… (not the active one): left in the pack"). After the
+   repair bench answered (`repair_gear`: everything worn and in the pack at full), `shelve_spares` puts each spare
+   onto the home's storage shelf: the shelf's Restock with its cursor aimed at the crook itself (`shelf.restock_item`;
+   user 2026-12-13: "You can just restock that single item as long as it is fully repaired. You'll have to use the
+   repair bench first"): "spare crook 0x… onto the storage shelf: 1 items were added." [INFERENCE: the line, as the
+   backpack Restock's]; a refusal is logged and the crook stays. Live 2026-12-13 20:20 the
    drop-off's Resupply put the new crook straight into the new bag and the re-gear, which activated only a crook loose
    in the root, never activated it.
 6. **The pets**: the run's roster (at a run's start the saved outfit's) not in view: the stable trip ("re-gear: pets
