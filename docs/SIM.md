@@ -108,7 +108,7 @@ python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam
 python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
 python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set M.N=V] [--harness DIR]   # Maus 3 2026-12-13 00:03-00:09: two purgers and four bound souls walked away from, a passed-over master reanimator the pets fought (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers ...")
 python harness/sim/fight1800.py 1-24 [--log] [--harness DIR]   # Ossuary level 2 2026-12-13 18:00: beside an executioner through two executions, dead (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2")
-python harness/sim/fight2017.py 1-24 [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1 2026-12-13 20:17: the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip")
+python harness/sim/fight2017.py 1-24 [--at 2017|0032] [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1, Challenger week: 2026-12-13 20:17 the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"); --at 0032 the 2026-12-14 00:32 pass on follow, 100 -> 30 (docs/NOTES.md "Mount Petram: the four live strip passes of 2026-12-14")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
 python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-23 23:30 blightmare death, the pets off guard
@@ -4853,7 +4853,101 @@ casts and volleys, 100 -> 0 in 8 s. The scenario had one watcher idol spawn and 
 
 - **Tests:** test_sim `test_petram_idols_strip` (the follow taken, no wait; `SAY_GAP_S` 0 throttles it as live; the
   follow lost: the wait ends on the idols' shot, a cover walk, under 6.5 s in a shot; the idols not shy: no cover,
-  longer in their shot), `test_corpse_run_floors` (the corpse run by floor, "The corpse run" above).
+  longer in their shot), `test_corpse_run_floors` (the corpse run by floor, "The corpse run" above). Since 2026-12-14
+  the strip test asserts the guarded walk below.
+
+### Mount Petram: the strip pass's parity (2026-12-14)
+
+Live 2026-12-14 00:32:25-37 (docs/NOTES.md "Mount Petram: the four live strip passes of 2026-12-14"): the walk to level
+1's strip on follow, three idols' volleys all on Logan, 97 from the idols, 100 -> 30 through. Every run here is the
+**Challenger week** (`scenario.load(week="challenger")`, `run.py --week challenger`: Mount Petram is this week's
+Challenger dungeon; monster hits x1.5, melee x1.7, gold x1.6, spells as they are).
+
+- **The replay, `sim/fight2017.py --at 0032`:** Logan at (5549, 2779, 15) on 100 hits, the pets beside him (the last
+  speech 6.4 s before), the four idols idle where the capture had them that pass, each woken by the world alone; the
+  walk in's first leg to the strip with main's runner (b69602c, the `--harness` snapshot), 24 seeds.
+- **Cause 1, the first volley** (72 idol war flags in 8 captures 2026-11-03 to 12-14): live it comes 0.52-0.73 s after
+  the war flag a third of the time (Kaplan-Meier 0.32 by 0.73 s), else 1.25-6.9 s (0.56 by 3.1 s, 0.89 by 6.9 s); the
+  scenario had `first_s` [1, 16] uniform, so no volley landed on Logan in 24 seeds. Now `first_s` [1.2, 7.0] with
+  `first_early` {p 0.32, s [0.52, 0.73]} (`World._abilities`, a burst's new `first_early`).
+- **Cause 2, the bolts' landing:** each bolt checked its reach (12) and the simulator's line of sight at its landing; in
+  60 seeds 29 of 35 bolts at Logan missed (21 beyond 12 as he walked on to the strip, 8 out of sight). Live 0x0015E1AD's
+  bolts from (5528, 2794, 0) hit him at (5521, 2785) and (5520, 2784, 10), tiles that line of sight doesn't reach. Now
+  the volley is `homing`: reach and sight checked when it goes off, every bolt lands on its target while that one is in
+  view (not through the teleporter) (`World._burst`).
+- Unchanged and checked: the wake (aggro range 10, the Mausoleum's wake delay; the sim's wakes came at 4-10 tiles off
+  Logan, live 4-13), whom they pick (the sim's 53 wakes: 26 Logan, 27 a pet; live first numbers within 3 s: Logan 20,
+  pets 18), the cast (a number 0.6 s after the war flag, every 4 s).
+
+| 00:32 pass, main's runner | idol damage on Logan to the step: mean / median / max | of it from volleys (all seeds) | lowest hits median / min | first idol number -> teleport (median) |
+|---|---|---|---|---|
+| live (one pass) | 97 | 97 (7 bolts) | 30 | 4.2 s |
+| simulator before (24 seeds) | 7 / 10 / 14 | 0 | 89 / 72 | 3.2 s |
+| simulator after (24 seeds) | 19 / 12 / 66 | 257 | 89 / 37 | 3.2 s |
+| simulator after (200 seeds) | 16.7 / 11 / 66 (p90 49; 50+ in 16) | | | |
+
+  The other three live passes took 0, 0 and 13 (mean of the four 27.5). The 20:17 layout (`--at 2017`, follow taken)
+  moved less: 29 / 28 / 42 before, 28 / 27 / 44 after: its idols are woken on schedule (WAKES) beside Logan. The 97 is
+  still past every simulated pass [INFERENCE: three early volleys, all on Logan, 0.32^3 for the timing alone; the
+  remaining gap may be the targets: all three went to Logan live, about half go to a pet in the simulator].
+
+### Mount Petram: the pets guard on the walk to the strip (2026-12-14)
+
+User 2026-12-14: when the idols start shooting on the walk to the strip, "All Guard Me" and walk on (no stand), the
+pets draw the idols, then "All Follow Me", through once the pets are within 3, waiting only a few seconds
+(`HuntLoop.walk_in_guarded`, docs/HUNT_LOOP.md "In and out of a dungeon"). Tuned and judged in `sim/fight2017.py`
+(the calibrated idols above), 24 seeds each, Challenger week.
+
+- **Tuning** (the follow trigger, K = `GUARD_FOLLOW_STEPS`, W = `GUARD_WAIT_S`; mean idol damage on Logan to the step
+  and the lowest hits of 24, for 00:32 / 20:17 / 20:17 `--lost-follow`):
+  - The follow on the pets' first hit on an idol (`Team.engaged`) came 0.6 s after the guard in every seed: the
+    phoenix and the incubus cast from where they stand (docs/SIM.md "Pets: where they fight from"), so the guard
+    doesn't bring them nearer the idols than Logan, and the idols keep shooting the nearest, him. Against K alone (the
+    grid before the calibration above) it was the same on the follow-taken passes and worse with the follow lost
+    (36.8 against 26.1-29.2). Dropped.
+  - Any wait beside the strip costs: W 1.5 and 3 s gave 10-30 more a pass and 1-2 deaths in 24 at K 2-12 (Logan on the
+    strip's row in the shots, ~2 s more with the step's firing move); W 0 left no pet behind either (on "All Follow Me"
+    a pet in view comes through). W 0.
+  - At W 0: K 4: 18.1 (36) / 24.5 (63) / 26.9 (55); **K 6: 15.2 (55) / 25.3 (61) / 26.9 (57)**; K 8: 15.0 (63) / 27.8
+    (45) / 28.9 (42); K 10: 19.1 (37) / 28.5 (56) / 27.5 (19). K 6.
+  - Only within `TELE_DASH_R` 15 route steps of the teleporter: with the stop at any distance, test_sim `test_hunt`'s
+    Mausoleum walk in (seed 1) guarded at a calamity 58 steps out, the phoenix stayed casting there out of a command's
+    reach and was left on Maus 2 (the run ended "AlaFlambe out of view for 30 s"). The strip passes all start within 15.
+  - A shot already within K steps of the strip: no guard, the dash. With the guard there too, its 'All Guard Me' and
+    'All Follow Me' 0.6 s apart (`SAY_GAP_S`) held Logan on the strip's row: in the first level 3 batch two volleys
+    and two casts took him 100 -> 0 on the strip (seed 10, "'All Follow Me' 2 steps from it").
+- **The strip replays** (main b69602c's runner in the `--harness` snapshot against this one, the same simulator):
+
+| replay | runner | deaths | through | lowest hits median / min | idol damage on Logan to the step: mean / max | seconds in an idol's shot (mean) | pets left on level 1 | seconds to the teleport (median) |
+|---|---|---|---|---|---|---|---|---|
+| 00:32 | before | 0 | 24 | 89 / 37 | 19 / 66 | 1.5 | 0 | 10.5 |
+| 00:32 | after | 0 | 24 | 88 / 55 | 15 / 50 | 1.6 | 0 | 10.5 |
+| 20:17 | before | 0 | 24 | 73 / 56 | 28 / 44 | 3.6 | 0 | 7.9 |
+| 20:17 | after | 0 | 24 | 75 / 61 | 25 / 35 | 3.6 | 0 | 7.9 |
+| 20:17 `--lost-follow` | before | 0 | 24 | 28 / 2 | 115 / 149 | 5.7 | 0 | 19.8 |
+| 20:17 `--lost-follow` | after | 0 | 24 | 71 / 57 | 27 / 43 | 3.6 | 0 | 7.9 |
+
+- **Level 3, 32 runs** (`--level 3 --week challenger --team "AlaFlambe, Bussin" --prior <main store> --compare -- --vet-range
+  5 --crawl-learn-s 180`; per game hour of the runs; the walk in's damage isn't in run.py's damage on Logan, so the idol
+  acts on Logan over every walk in are counted from the wake records):
+
+| | runs with a death | with a pet death | leaving a pet | kills | damage on Logan | idol acts on Logan (all walk ins) | banked gp a game hour |
+|---|---|---|---|---|---|---|---|
+| before (main's runner) | 1 | 0 | 0 | 84.2 | 378 | 39 | 142,896 |
+| after | 1 | 1 | 0 | 84.9 | 380 | 41 | 143,813 |
+
+  The death in both is seed 16's minotaur battleborne on level 3; the pet death (seed 25) a minotaur runesmith's on
+  level 3. A first after-batch with the guard also inside K steps had seed 10 dead on the strip (above).
+- **Level 1, 32 runs** (`--level 1`, the same arguments): before and after the same to the digit (0 deaths, 0 pet
+  deaths, 0 left, 130.5 kills, 121 damage on Logan of which 25.9 from the idols, 45,665 gp a game hour): a level 1 run
+  has no `--enter-via` leg, the idols there are the patrol's.
+- **So:** on the follow-taken passes the guarded walk is about even with main's dash (2-4 less idol damage a pass, a
+  higher floor: the lowest of 24 at 55 and 61 against 37 and 56), much better when the follow was lost (the old wait
+  for the pets in the shots); the batches can't tell them apart. The pets don't draw the idols: they cast from where
+  they stand. [INFERENCE: melee pets, which close in, would.]
+- **Tests:** test_sim `test_petram_idols_strip`: the 20:17 and 00:32 passes, seeds 1-3, the guard by the first idol
+  number on Logan, no stand or wait, "All Follow Me" before the step, no pet left; `SAY_GAP_S` 0 still throttled; the
+  follow lost: the guarded walk, under 6.5 s in a shot; the idols not shy: no guarded walk, longer in their shot.
 
 ## Player armor (2026-10-24)
 

@@ -11860,16 +11860,18 @@ def test_petram_patrol_creek():
 
 
 def test_petram_idols_strip():
-    print("== the 20:17 death on Mount Petram level 1 (sim/fight2017.py): the walk in's commands past the speech "
-          "throttle, the pets with us through the strip; a wait there for lagging pets in the idols' shots steps out "
-          "of them; seeds 1-3 ==")
+    print("== the walk in past Mount Petram level 1's idols (sim/fight2017.py, the 20:17 and 00:32 passes, Challenger "
+          "week): the commands past the speech throttle; at the idols' first shot 'All Guard Me' and on without a "
+          "stop, 'All Follow Me' before the step, no pet left on level 1; seeds 1-3 ==")
     # live 2026-12-13 20:16:53-20:17:08 (hunt-20261213-201609-79f4): "All Follow Me" 0.27 s after "All Guard Me",
     # ignored; the pets fought the idols, "waiting for the pets (Bussin at 9)" at (5518, 2782) 5-11 tiles from four
-    # awake idols, 100 -> 0 in 8 s (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip")
+    # awake idols, 100 -> 0 in 8 s (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"). Live
+    # 2026-12-14 00:32:25-37 (hunt-20261214-003132-87b9): on follow, three idols' volleys all on Logan, 100 -> 30
+    # through the strip; user 2026-12-14: the pets guard at the first shot, Logan walks on (loop_hunt.walk_in_guarded)
     import aggro
     from sim import fight2017
 
-    def run(lost, shy=True, gap=None):
+    def run(lost, shy=True, gap=None, at="2017"):
         was, keep = aggro.SHY_EXTRA, tamer.SAY_GAP_S
         if not shy:
             aggro.SHY_EXTRA = frozenset(was - {"watcher idol", "broken idol"})
@@ -11877,29 +11879,53 @@ def test_petram_idols_strip():
             tamer.SAY_GAP_S = gap
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                return [fight2017.one(seed, lost_follow=lost) for seed in (1, 2, 3)]
+                return [fight2017.one(seed, lost_follow=lost, at=at) for seed in (1, 2, 3)]
         finally:
             aggro.SHY_EXTRA, tamer.SAY_GAP_S = was, keep
+
+    def guarded(r) -> str | None:
+        """None when the pass went the guarded walk's way: an 'All Guard Me' by the idols' first number on Logan (none:
+        any), 'All Follow Me' after it and before the step through, no stand (walk_in_fight) or wait for the pets, no
+        pet left on level 1, through alive; else what broke."""
+        g = next((t for t, c in r["cmds"] if c == "G"), None)
+        f = next((t for t, c in r["cmds"] if c == "F" and g is not None and t > g), None)
+        if not r["through"] or r["dead"]:
+            return "not through alive"
+        if g is None or not any("shooting at us on the way in; the pets guard, walking on" in ln for ln in r["log"]):
+            return "no guard at the shot"
+        if r["first_idol_s"] is not None and g > r["first_idol_s"] + 1.0:
+            return f"the guard {g} s, the first idol number {r['first_idol_s']} s"
+        if f is None or f > r["s"]:
+            return "no follow before the step"
+        if any("on the way in; the pets guard" in ln and "walking on" not in ln or "waiting for the pets" in ln
+               for ln in r["log"]):
+            return "a stand or a wait"
+        return f"pets left {r['left']}" if r["left"] else None
     rows = run(False)
-    check("the 'All Follow Me' taken (none throttled), no wait for the pets, through the strip alive in each seed",
+    check("20:17, the 'All Follow Me' taken (none throttled), no wait for the pets, through the strip alive in each seed",
           all(r["throttled"] == 0 and r["through"] and not r["dead"]
               and not any("waiting for the pets" in ln for ln in r["log"]) for r in rows),
           " | ".join(f"seed {r['seed']}: throttled {r['throttled']} through {r['through']} {r['s']} s" for r in rows))
+    check("...the guarded walk: 'All Guard Me' at the idols' first shot, on without a stop, 'All Follow Me' before the "
+          "step, no pet left", all(guarded(r) is None for r in rows),
+          " | ".join(f"seed {r['seed']}: {guarded(r) or 'ok'} {r['said']}" for r in rows))
     before = run(False, gap=0.0)
-    check("...with tamer.SAY_GAP_S 0 the follow is throttled as live, and the walk waits for the pets",
-          all(r["throttled"] and any("waiting for the pets" in ln for ln in r["log"]) for r in before),
-          " | ".join(f"seed {r['seed']}: throttled {r['throttled']}" for r in before))
+    check("...with tamer.SAY_GAP_S 0 the walk's commands are throttled as live",
+          all(r["throttled"] for r in before), " | ".join(f"seed {r['seed']}: throttled {r['throttled']}" for r in before))
+    rows = run(False, at="0032")
+    check("00:32 on follow: the guarded walk in each seed (the guard at the first shot, no stop, the follow before the "
+          "step, no pet left)", all(guarded(r) is None for r in rows),
+          " | ".join(f"seed {r['seed']}: {guarded(r) or 'ok'} {r['said']} low {r['low']}" for r in rows))
     rows = run(True)
-    check("the follow lost (as live): the wait at the strip ends on the idols' shot, a cover walk out of it, no death, "
-          "under 6.5 s in an idol's shot each seed",
-          all(any("awake and shooting at us here" in ln for ln in r["log"]) and r["covers"] and not r["dead"]
-              and r["shot_s"] < 6.5 for r in rows),
-          " | ".join(f"seed {r['seed']}: covers {r['covers']} shot {r['shot_s']} s low {r['low']}" for r in rows))
+    check("20:17, the follow lost (as live): the guarded walk, no death, under 6.5 s in an idol's shot each seed",
+          all(any("the pets guard, walking on" in ln for ln in r["log"]) and not r["dead"] and r["shot_s"] < 6.5
+              for r in rows),
+          " | ".join(f"seed {r['seed']}: shot {r['shot_s']} s low {r['low']} {r['said']}" for r in rows))
     before = run(True, shy=False)
-    check("...the idols not shy (the runner before): no cover, Logan longer in their shot",
-          not any(r["covers"] for r in before)
+    check("...the idols not shy: no guarded walk, Logan longer in their shot",
+          not any("the pets guard, walking on" in ln for r in before for ln in r["log"])
           and sum(r["shot_s"] for r in before) > sum(r["shot_s"] for r in rows) + 3,
-          " | ".join(f"seed {r['seed']}: covers {r['covers']} shot {r['shot_s']} s low {r['low']}" for r in before))
+          " | ".join(f"seed {r['seed']}: shot {r['shot_s']} s low {r['low']}" for r in before))
 
 
 def test_corpse_run_floors():

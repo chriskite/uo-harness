@@ -11913,7 +11913,36 @@ world.runtime, scratch passes, not in the repo): today's logs/session_20261213_2
   on the last 3 tiles and the strip, 12-16 a bolt, 85 -> 73 and, after a potion, 100 -> 30 between 00:32:33.6 and
   00:32:36.4 (arrived on level 2 at 30/100); a later pass arrived at 71/100. So each visit's walk in pays a toll of
   about 30-70 hits there. Asked the user (00:40): the pets clear the idols first, accept the toll, or Petram only
-  between Ossuary runs [open]. The run: 4 visits, 76 kills, 125k gp banked, no death.
+  between Ossuary runs. The run: 4 visits, 76 kills, 125k gp banked, no death. The user's answer (2026-12-14): the
+  pets guard at the first shot while Logan walks on, then follow through (docs/HUNT_LOOP.md "In and out of a dungeon",
+  `walk_in_guarded`); measured below.
+
+## Mount Petram: the four live strip passes of 2026-12-14 (hunt-20261214-003132-87b9)
+
+The run's four walks to level 1's north strip (5517, 2780), Challenger week (Mount Petram is the week's Challenger
+dungeon), from its task log and capture session_20261213_201000 (decoded with replay.timed_packets and world.runtime,
+scratch passes, not in the repo: per 0.25 s the positions, war flags and hits of Logan, the pets and every idol; each
+'-N' over one of us with the 0xC0 effect or the attacker's animation before it). Every pass on "All Follow Me", the
+pets 1-3 tiles behind Logan; no idol number on a pet but one.
+
+| pass (task log) | idols awake: off Logan at the war flag (pets) | numbers on Logan from the idols | on the pets | Logan at the step | first idol shot -> teleport |
+|---|---|---|---|---|---|
+| 00:32:25-37 | broken 0x0015E1AD (5528, 2794) 4 (4, 4); watcher 0x0015E2B5 (5526, 2782) 6 (5, 4); broken 0x0015CA81 (5512, 2783) 5 (6, 6) | three volleys: E1AD's -15 -12 (32.91-33.12, from 8-9), E2B5's -16 -12 -16 (35.13-35.44, from 9), CA81's -12 -14 (36.28-36.41, from 5): 97 | 0 | 56 -> 30 (a potion 73 -> 100 at 33.56) | 4.9 s (action 11 at 32.15 -> 37.09) |
+| 00:45:14-35 | broken 0x0015FD1B (5527, 2793) 7 (7, 6); broken 0x0015FFEC (5510, 2785) 7 (8, 8) | 0 | Bussin -8 (a cast, 33.19) | 100 | 2.4 s |
+| 00:59:31-01:00:16 | broken 0x00162B46 (5527, 2793) 13 (12, 12), 1.1 s before the step | 0 | 0 | 99 | no shot |
+| 01:09:59-01:10:50 | broken 0x00162B46 (5525, 2794) 10 (9, 9); broken 0x00162EBA (5510, 2782) 7 (8, 8) | a fireball -13 (48.88, from 14) | 0 | 89 -> 76 | 1.9 s |
+
+- **The step through takes ~2 s on the strip:** "on it ..., no teleport on the step onto it; the move from it fires it"
+  in every pass (00:32:34.6 beside it, 36.0 on it, 37.09 through): the last volley landed there.
+- **The volley comes at the wake a third of the time** (72 idol war flags in 8 captures 2026-11-03 to 12-14, the same
+  scratch decode): the first action 11 (8 frames) 0.52-0.73 s after the war flag in 21, else 1.25-6.9 s (Kaplan-Meier:
+  0.32 by 0.73 s, 0.56 by 3.1 s, 0.89 by 6.9 s), not by distance (early 8 of 22 woken within 6 tiles, 9 of 23 at 7-9,
+  4 of 19 at 10+). In the 00:32 pass all three were early, all on Logan. The first number on one of us after a war flag
+  came 0.03-2.7 s later (38 within 3 s: on Logan 20, on a pet 18; with Logan the strictly nearest 11 to 8).
+- **The bolts home:** E1AD's from (5528, 2794, 0) landed on Logan at (5521, 2785) and (5520, 2784, 10), tiles the
+  simulator's line of sight from there doesn't reach (docs/SIM.md "Mount Petram: the strip pass's parity").
+- **The pets' place:** on follow they trail Logan by 1-3; phoenix and incubus cast from where they stand once on a
+  target (docs/SIM.md "Pets: where they fight from"), so 'All Guard Me' doesn't put them nearer the idols than Logan.
 
 ## Network observations
 

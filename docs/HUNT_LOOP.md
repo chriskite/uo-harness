@@ -1871,6 +1871,31 @@ moongate, and never near a red one).
     closing in: in the simulator a duck put a giant pincer crab one tile farther, the stand ended with "All Follow Me"
     0.6 s after its "All Guard Me", the pets left the crab and it pinched Logan (test_sim `test_tidal_leave_crab` seed
     20); the throttle had dropped that follow before.
+  - **Shot at on the walk to the teleporter: the pets guard, Logan walks on** (`walk_in_guarded`, since 2026-12-14;
+    user 2026-12-14; the walk in's legs to an `--enter-via` teleporter only, not the walk out nor a red flight). Live
+    2026-12-14 00:32:25-37 the walk to Mount Petram level 1's strip on "All Follow Me", the pets 1-2 tiles behind Logan:
+    three idols woke 4-6 tiles off him, their volleys all on him, 100 -> 30 through the strip (docs/NOTES.md "Mount
+    Petram: the four live strip passes of 2026-12-14"). Now, within `TELE_DASH_R` 15 route steps of the teleporter, the
+    walk stops (`walk_in_stop`'s `SHOT_AT`) once an awake shy shooter's shot reaches us (`Team.shot_here`) or a hit or an
+    attacker comes with nothing but such shooters on us (`guard_shooters`: every attacker `aggro.shy`, the idols by
+    `aggro.SHY_EXTRA`); a melee monster on us goes the dash's way below, and farther out all goes as before (the
+    simulator's Mausoleum walk in guarded at a calamity 58 steps out: the phoenix stayed casting there, out of a
+    command's reach, and was left on Maus 2). Within `GUARD_FOLLOW_STEPS` 6 route steps there is no guard: the dash
+    below ("<label>: the <kind> shooting at us N steps from it; through it now" for a shot without a hit; the guard's and the follow's
+    0.6 s apart held Logan on the strip's row in the simulator, dead on it once). Farther out: "<label>: the <kind>
+    shooting at us on the way in; the pets guard, walking on", "All Guard Me"
+    (`Team.say` spaces it, `tamer.SAY_GAP_S`), and on to the tile before the teleporter at flight pace with no stand (a
+    ready heal potion below `--heal-at` on the way; held on the way: "<label>: held on the way; the pets take what's on
+    us", the stand, then on); "All Follow Me" `GUARD_FOLLOW_STEPS` route steps from the teleporter ("<label>: the pets
+    guarded the way; 'All Follow Me' N steps from it"; no route count on the way: "... 'All Follow Me' beside it"); beside
+    it the step through once both live pets are within `tamer.FOLLOW_R` of it, else after at most `GUARD_WAIT_S` (0 s:
+    "<label>: the pets not all within 3 of it (Bussin at 9); through, they follow in view"; on "All Follow Me" a pet in
+    view comes through with us, one left behind is claimed later). Tuned in sim/fight2017.py (the 20:17 and 00:32
+    passes, Challenger week): a follow on the pets' first hit on an idol came 0.6 s after the guard (the casters hit
+    from where they stand: the guard doesn't make them the idols' nearest), any wait beside the strip cost Logan more
+    than it brought; against main's dash about even on the follow-taken passes (2-4 less idol damage a pass, a higher
+    floor), much better with the follow lost (docs/SIM.md "Mount Petram: the pets guard on the walk to the strip").
+    test_sim `test_petram_idols_strip`.
   - **An idle melee monster by the way ahead** with Logan in front: the same trap as the walk out's (below), but the
     pets-first rule is off here (`LEAD_IN` False): the walk in has no stop for a monster coming in war mode, so after
     the wake it walks on with the pets on follow and the monster on them. On Tidal Tomb 95 % of the leads were the walk

@@ -2515,8 +2515,14 @@ class World:
                     continue                             # the apparition's: only where its blink lands; the orb: on a hit
                 # reanimated daemon (20261014_221341): bones around it out to ~5 tiles, one hit on each of us
                 if key not in m.cd:
-                    m.cd[key] = t + self.rng.uniform(*sp["first_s"])
+                    # `first_early`: with its `p` the first one comes `s` after the war flag instead (the idols' volley:
+                    # a third at the wake, docs/SIM.md "Mount Petram: the strip pass's parity")
+                    early = sp.get("first_early")
+                    m.cd[key] = t + self.rng.uniform(*(early["s"] if early and self.rng.random() < early["p"]
+                                                       else sp["first_s"]))
                     continue
+                if sp.get("homing") and self._burst_target(m, sp, tgt) is None:
+                    continue                             # a homing one goes off once its target is in reach and sight
                 m.cd[key] = t + sp["every_s"] * self.rng.uniform(0.9, 1.1)
                 if sp.get("text"):
                     self._overhead(m, sp["text"])        # the Ossuary's: its emote, the hit `delay_s` later
@@ -2896,7 +2902,10 @@ class World:
         if at is not None:
             hit = [o for o in self.team() if cheb(o.pos, at) <= sp["radius"]]
         elif sp.get("center") == "target":
-            tgt = self._burst_target(m, sp, tgt)
+            # `homing` (the idols' volley): its bolts fly at the target it went off at (reach and sight checked then,
+            # _abilities) and land on it wherever it is, while it is still in view (not through a teleporter)
+            tgt = (tgt if tgt in self.team() and cheb(m.pos, tgt.pos) <= VIEW else None) if sp.get("homing") \
+                else self._burst_target(m, sp, tgt)
             if tgt is None:
                 return
             hit = [o for o in self.team() if cheb(o.pos, tgt.pos) <= sp["radius"]]

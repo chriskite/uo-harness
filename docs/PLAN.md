@@ -4795,6 +4795,29 @@ kind is fine.
   acting commands, and the worktree's captures are a junction guarded at teardown. *Rejected*: copying `logs/` into the
   worktree (15 GB on 2026-12-14) and running the agent in the main checkout (a live run loads runner code from it).
 
+## The pets guard on the walk to Mount Petram's strip (user 2026-12-14)
+
+User (the answer to the 00:40 question after the 00:32 pass, 100 -> 30 through level 1's strip on follow): when the
+idols start shooting on the walk to the strip, "All Guard Me" and keep walking, the pets draw the idols, then "All
+Follow Me" and through once they are within ~3, waiting only a few seconds (a pet left behind is cheaper than Logan
+dead). Built and judged in the simulator, Challenger week (docs/SIM.md "Mount Petram: the pets guard on the walk to the
+strip"; docs/HUNT_LOOP.md "In and out of a dungeon").
+- *Decided*: parity first. The replay of the 00:32 pass had the idols' damage on Logan at 7 a pass against live 97;
+  two causes fixed in the scenario with capture evidence: the first volley at the wake a third of the time
+  (`first_early`), and the volley's bolts landing on their target wherever it walks (`homing`). Now 17 a pass (200
+  seeds; p90 49; live passes 97, 0, 0, 13).
+- *Decided*: `walk_in_guarded` on the walk in's legs to an `--enter-via` teleporter, for awake shy shooters only (a
+  melee attacker on us keeps the dash): the guard at the first shot 7-15 route steps out (`TELE_DASH_R`: farther, the
+  guarding pets stay out of a command's reach; the simulator's Maus walk in left the phoenix on Maus 2 so), the follow 6
+  steps out (`GUARD_FOLLOW_STEPS`), no wait beside it (`GUARD_WAIT_S` 0), the dash's way within 6 steps.
+- *Rejected*: the follow on the pets' first hit on an idol (the casters hit from where they stand 0.6 s after the
+  guard: no draw; worse with the follow lost); any wait beside the strip (1.5-3 s: 10-30 more on Logan a pass, deaths in
+  1-2 of 24, no pet saved); the guard inside 6 steps (its two commands 0.6 s apart held Logan on the strip's row: a
+  level 3 batch death).
+- *Open*: the result is about even with main's dash on the follow-taken passes (2-4 less idol damage a pass, a higher
+  floor) and much better only when the follow is lost; the batches can't tell them apart. With phoenix and incubus the
+  guard doesn't make the pets the idols' nearest [INFERENCE: melee pets would]; the user to choose whether to keep it.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

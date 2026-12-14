@@ -416,6 +416,16 @@ TELE_DASH_R = 15             # --enter-via: attacked this many route steps or fe
 #                               route's 12 to the tile before it and the step on; the stand there was killing Logan until
 #                               the user walked him through. 13 plus a 2-step margin, ~3 s running against a stand of up
 #                               to WALK_IN_FIGHT_S; GATE_DASH_R's rule for the leave gate)
+SHOT_AT = "shot at"           # walk_in_stop's stop on the way in: an awake shy shooter's shot reaches us (Team.shot_here)
+GUARD_FOLLOW_STEPS = 6        # walk_in_guarded: 'All Follow Me' this many route steps from the teleporter; a shot nearer
+#                               goes the dash's way, no guard. Tuned in sim/fight2017.py over 2-12 and a follow on the
+#                               pets' first hit on a shooter (Team.engaged: 0.6 s after the guard, the casters hit from
+#                               where they stand), Challenger week (docs/SIM.md "Mount Petram: the pets guard on the walk
+#                               to the strip")
+GUARD_WAIT_S = 0.0            # walk_in_guarded: beside the teleporter, at most this long for both live pets within
+#                               tamer.FOLLOW_R of it, then through without the one still off (pet_left_behind's way).
+#                               1.5, 3 and 5 s each cost Logan 10-30 more hits a pass in the idols' shots (a death in 24
+#                               seeds of the 20:17 layout) and brought no pet through that 0 s left behind (0 of 24 each)
 DASH_CLEAR_R = 1              # ...unless a monster in war mode not beside us stands within this of the way still ahead:
 #                               then the fight there (dash_blocker; live 2026-11-02 16:28; the live layout's replay
 #                               sim/fight1627.py, the grip on: deaths 22 -> 5 of 24; "round" them found no way 23 of 24)
@@ -5939,7 +5949,25 @@ class HuntLoop:
                 self.led, self.lead_label = {}, label
                 if kind == "enter" and tuple(tile[:2]) in {tuple(t) for t in self.args.fight_via or []}:
                     self.walk_in_fought(label, near, bail=self.walk_in_over, walk_stop=self.walk_in_over)
-                while why := self.mover.walk_to(lambda: near, 0, label, stop=self.walk_in_stop):
+                stop = (lambda s: self.walk_in_stop(s, tile)) if kind == "enter" else self.walk_in_stop
+                while why := self.mover.walk_to(lambda: near, 0, label, stop=stop):
+                    st = self.link.state()
+                    if why in ("under attack", SHOT_AT) and kind == "enter" and (shy := self.guard_shooters(st)) \
+                            and (n := self.steps_to(st, tile)) is not None and n <= TELE_DASH_R:
+                        if n > GUARD_FOLLOW_STEPS:
+                            if self.walk_in_guarded(label, near, tile, shy):
+                                dash = True
+                                break
+                            continue         # held on the way: the pets fought it (walk_in_fight); walk on
+                        if why == SHOT_AT:   # a shot, no hit yet: the dash now (a hit or an attacker: the dash below)
+                            log(f"{label}: the {', '.join(sorted({m['kind'] for m in shy}))} shooting at us {n} steps "
+                                f"from it; through it now")
+                            if self.walk_in_dash(label, near):
+                                dash = True
+                                break
+                            continue
+                    if why == SHOT_AT:
+                        continue             # its shot no longer reaches us: walk on
                     if why == "under attack":
                         st = self.link.state()
                         path, _ = self.mover.plan(st, nav.within(tile, 0), mobiles=False)
@@ -6013,14 +6041,120 @@ class HuntLoop:
             out.append(((mob["x"], mob["y"]), aggro.type_key(labels.get(key) or mob.get("name"))))
         return out
 
-    def walk_in_stop(self, st) -> str | None:
+    def walk_in_stop(self, st, tile=None) -> str | None:
         """walk_in's stop: something attacking us or our hits falling (a calamity casts from 13 tiles,
-        beyond CASTER_REACH: simulator seeds 15 and 16 died to one walking on), else a lagging pet, else an idle melee
-        monster by the way ahead with us in front (idle_ahead). The run's end asked for: walk_in_over."""
+        beyond CASTER_REACH: simulator seeds 15 and 16 died to one walking on), else (the walk in's legs: the teleporter
+        `tile`) an awake shy shooter's shot reaching us (Team.shot_here) within TELE_DASH_R route steps of it (SHOT_AT),
+        else a lagging pet, else an idle melee monster by the way ahead with us in front (idle_ahead). The run's end
+        asked for: walk_in_over."""
         self.walk_in_over(st)
         if self.team is not None and (self.walk_hurt(st) or self.attackers(st)):
             return "under attack"
+        if tile is not None and self.team is not None and self.team.shot_here(st) \
+                and (n := self.steps_to(st, tile)) is not None and n <= TELE_DASH_R:
+            return SHOT_AT
         return self.pets_lagging(st) or (self.idle_ahead(st) if LEAD_IN else None)
+
+    def guard_shooters(self, st) -> list[dict]:
+        """walk_in_guarded's case: the awake shy shooters (aggro.shy: aggro.SHY_EXTRA, the ranged and caster shy kinds)
+        whose shot reaches us (Team.shot_here), with nothing but such shooters on us (attackers): a melee monster on us
+        goes today's way (the dash within TELE_DASH_R, else walk_in_fight). [] otherwise."""
+        if self.team is None:
+            return []
+        if any(not aggro.shy(aggro.type_key(a["name"])) for a in self.attackers(st)):
+            return []
+        return self.team.shot_here(st)
+
+    def steps_to(self, st, tile) -> int | None:
+        """Route steps from where we stand onto `tile`: the walk's planned route (Mover.route, ending beside it) when we
+        stand on it, else a plan; None with no route."""
+        route, here = getattr(self.mover, "route", None), tuple(self.pos(st)[:2])
+        if route and here in route and cheb(route[-1], tile) <= 1:
+            return len(route) - route.index(here) - (route[-1] == tuple(tile[:2]))
+        path, _ = self.mover.plan(st, nav.within(tile, 0), mobiles=False)
+        return len(path) - 1 if path else None
+
+    def walk_in_guarded(self, label, near, tile, shy) -> bool:
+        """On the walk in to an --enter-via teleporter, an awake shy shooter's shot reaching us (guard_shooters: the
+        idols round Mount Petram level 1's strip): 'All Guard Me' (Team.say spaces it past the speech throttle) and on
+        to `near`, the tile its step goes from, at flight pace (no stand: walk_in_fight's is what not to do here); a
+        ready heal potion below --heal-at on the way. The guarding pets go at the shooters, which then shoot the
+        nearest of us to them. 'All Follow Me' GUARD_FOLLOW_STEPS route steps from the teleporter (walk_in_legs takes a
+        shot nearer than that the dash's way, no guard). Beside it: through once both live pets are within
+        tamer.FOLLOW_R of it (Team.together),
+        else at most GUARD_WAIT_S for them, out of the shot when a tile is (Team.cover), then through anyway: on 'All
+        Follow Me' a pet in view comes through with us; one left behind is claimed later, Logan dead isn't.
+        User 2026-12-14; live 2026-12-14 00:32:25-37 (hunt-20261214-003132-87b9): the walk on follow with the pets
+        behind him, three idols' volleys all on Logan, 100 -> 30 through the strip (docs/NOTES.md "Mount Petram: the
+        four live strip passes of 2026-12-14"). Held on the way (Mover.held): walk_in_dash's way, walk_in_fight and
+        False. True when beside the teleporter, ready for the step."""
+        kinds = ", ".join(sorted({m["kind"] for m in shy}))
+        log(f"{label}: the {kinds} shooting at us on the way in; the pets guard, walking on")
+        self.doing("enter", "Shot at on the way in: the pets guard, walking on")
+        self.count("guard_walks")
+        self.team.guard_t = -1e9
+        self.team.guard()
+        follow = False
+
+        def stop(s):
+            nonlocal follow
+            if self.mover.held(s):
+                return "held"
+            me = s["world"]["self"]
+            if me.get("hits") is not None and self.frac(me) < self.args.heal_at \
+                    and self.potions.ready(time.monotonic()) and healing.heal_potions(s["world"], self.me(s)):
+                return "a heal potion"
+            if not follow and (n := self.steps_to(s, tile)) is not None and n <= GUARD_FOLLOW_STEPS:
+                follow = True
+                return "follow"
+            return None
+        while why := self.mover.walk_to(lambda: near, 0, label, urgent=True, stop=stop):
+            if why == "held":
+                log(f"{label}: held on the way; the pets take what's on us")
+                self.walk_in_fight(label)
+                self.team.follow(wait=False)
+                return False
+            if why == "follow":
+                n = self.steps_to(self.link.state(), tile)
+                log(f"{label}: the pets guarded the way; 'All Follow Me' {n} steps from it")
+                self.team.follow(wait=False)
+                continue
+            self.heal(self.link.state())
+        if not follow:
+            log(f"{label}: the pets guarded the way; 'All Follow Me' beside it")
+            self.team.follow(wait=False)
+        self.walk_in_gather(label, near, tile)
+        return True
+
+    def walk_in_gather(self, label, near, tile):
+        """walk_in_guarded's last wait beside the teleporter `tile`: up to GUARD_WAIT_S for both live pets within
+        tamer.FOLLOW_R of it (Team.together; a dead one goes through as a ghost or is claimed later), a heal potion
+        below --heal-at meanwhile, one walk out of the shot (Team.cover) when it reaches us here; then back to `near`."""
+        st = self.state()
+        if self.team.together(st, at=tile[:2]):
+            return
+        end, moved = time.monotonic() + GUARD_WAIT_S, False
+        if GUARD_WAIT_S > 0:
+            log(f"{label}: waiting up to {GUARD_WAIT_S:.1f} s for the pets "
+                f"({self.pets_lagging(st) or 'not all beside it'})")
+            self.doing("enter", "Waiting a moment for the pets")
+        while time.monotonic() < end:
+            st = self.state()
+            if self.team.together(st, at=tile[:2]):
+                break
+            me = st["world"]["self"]
+            if me.get("hits") is not None and self.frac(me) < self.args.heal_at and self.heal(st):
+                continue
+            if not moved and self.team.shot_here(st) and self.team.cover(st):
+                moved = True
+                continue
+            time.sleep(POLL_S)
+        else:
+            log(f"{label}: the pets not all within {tamer.FOLLOW_R} of it"
+                + (f" after {GUARD_WAIT_S:.1f} s" if GUARD_WAIT_S > 0 else "")
+                + f" ({self.pets_lagging(self.link.state()) or 'not all beside it'}); through, they follow in view")
+        if moved and tuple(self.pos(self.link.state())[:2]) != tuple(near):
+            self.mover.walk_to(lambda: near, 0, label, urgent=True)
 
     def walk_in_dash(self, label, near) -> bool:
         """Attacked within TELE_DASH_R route steps of the teleporter (walk_in): 'All Follow Me' without waiting for the
