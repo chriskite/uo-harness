@@ -11777,6 +11777,10 @@ replay.timed_packets and world.runtime, scratch passes, not in the repo):
   of an executioner's reach at once on its emote with Logan within it, ahead of everything, mid-channel too, and
   cancels a bard cursor meanwhile; `Team.spacing` steps off a monster on us mid-channel. Replayed in
   `sim/fight1800.py` (docs/SIM.md "The Ossuary: the executioner's execution on Logan").
+- **Live after the fix (hunt-20261213-231239-5e7f, 2026-12-13 23:20:30.65):** "the ossuarian executioner 0x0015461A
+  winds up its execution (2.0 s to the hit) with us within 1: out of its execution's reach to (5613, 1337), 2 step(s)";
+  the capture has no "They strike a potentially fatal blow!" and no number on Logan after it (83 -> 84). Ossuary 2
+  that evening: 21:25-00:31, 337 kills, 200k gp banked over two runs, no death.
 
 ## Mount Petram: dead to the idols at level 1's strip (live 2026-12-13 20:17:08, hunt-20261213-201609-79f4)
 
@@ -11841,6 +11845,12 @@ world.runtime, scratch passes, not in the repo): today's logs/session_20261213_2
   run (hunt-20261213-201801-b6a7) walked past it at 20:21:13-27, "attacked on the way in" by the idols again and through
   the strip by the dash; the corpse run looked at a record only on the crawl's floor (level 3), and the user took over on
   level 2 at 20:21:30. Now it takes one on any floor of the dungeon (docs/HUNT_LOOP.md "The corpse run").
+- **Live after the fix (hunt-20261214-003132-87b9, 2026-12-14 00:31-01:23):** no wait in the idols' shot, but the
+  strip lies inside their ring: four idols (0x0015E1AD, 0x0015E2B5, 0x0015CA81, 0x0015C687) volleyed in turn (action 11)
+  on the last 3 tiles and the strip, 12-16 a bolt, 85 -> 73 and, after a potion, 100 -> 30 between 00:32:33.6 and
+  00:32:36.4 (arrived on level 2 at 30/100); a later pass arrived at 71/100. So each visit's walk in pays a toll of
+  about 30-70 hits there. Asked the user (00:40): the pets clear the idols first, accept the toll, or Petram only
+  between Ossuary runs [open]. The run: 4 visits, 76 kills, 125k gp banked, no death.
 
 ## Network observations
 
