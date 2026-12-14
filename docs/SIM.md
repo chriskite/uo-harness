@@ -4949,6 +4949,66 @@ pets draw the idols, then "All Follow Me", through once the pets are within 3, w
   number on Logan, no stand or wait, "All Follow Me" before the step, no pet left; `SAY_GAP_S` 0 still throttled; the
   follow lost: the guarded walk, under 6.5 s in a shot; the idols not shy: no guarded walk, longer in their shot.
 
+### Mount Petram: alone with a broodguard (2026-12-14)
+
+Live 2026-12-14 13:18:20-31 on level 3 a broodguard woke on Logan 7 off while the pets fought a volt wisp, swung on him
+from 2 for 8 s with no 'All Kill' at it, 90 -> 12 (docs/NOTES.md "Mount Petram: alone with a broodguard"). Challenger
+week throughout.
+
+- **The scenario** (`petram.json`, from captures 20261125_150950, 20261127_111908 and 20261214_103906): the
+  broodguard's `melee_observed` reach 2 (33 of 33 swings with a number at 2; its melee and swing the kb's as before) and
+  its wave, a `spray` special (action 5, `telegraph_s` 0.76, `ring_s` 0.1, `radius` 11, the first 0.6-4.0 s after its
+  war flag, 15.2-17.7 s apart; Logan 36-51, the pets 50-72, the normal week's song-corrected; `damage_provoked` its pet
+  numbers x 7 [INFERENCE]). A special takes no week factor: in a Challenger batch the wave lands the normal week's
+  numbers (live this week about 1.5 x). `aggro.melee_reach` reads the same entry, so the runner knows the reach too.
+- **The replay, `sim/fight1318.py`:** the live layout at 13:18:11.2 (Logan at (5726, 2866) on 100; Bussin (5731, 2867)
+  and AlaFlambe (5736, 2869) on guard on the wisp at (5740, 2874), awake on AlaFlambe; 'All Guard Me' 0.05 s before),
+  the broodguard and the broodwitch spawned 5.7 s in at (5720, 2858) and (5718, 2852) idle, the live command's
+  arguments, 40 s. Logan's own swings as live (the server's; the simulator has none): a melee monster on him within 2
+  gets one every 2.45 s and 1-2 numbers of 56-137 on it (`--no-own-swings` without). Before = main d7ac76e's runner (a
+  `--harness` snapshot with this simulator and data copied in, `--set aggro._REACH=` main's reaches: the broodguard at
+  1); "reach" = the same runner with the scenario's reach 2; after = this branch. Per seed: death, lowest hits, damage
+  on Logan by source, the seconds a melee monster swung on him (its target him, within its reach) with no pet's target
+  it ("alone"), the first 'All Kill' after its war flag, the vet channels he began on himself with one swinging on him.
+
+| 24 seeds (1-24) | deaths | lowest hits median / min / under 30 | damage on Logan (mean) | broodguard melee / wave / wisp | alone s mean / max | 'All Kill' after its war flag (median s) | vet on himself beside it | retreats |
+|---|---|---|---|---|---|---|---|---|
+| before (main) | 2 | 26 / 0 / 15 | 3,849 (160) | 2,495 / 991 / 363 | 8.9 / 19.4 | 0 | 26 | 2 |
+| before, no own swings | 3 | 13 / 0 / 17 | 3,986 (166) | 2,444 / 1,059 / 483 | 8.4 / 17.1 | 1 (18.6) | 22 | 6 |
+| reach 2 only | 0 | 41 / 2 / 9 | 2,794 (116) | 1,443 / 1,027 / 324 | 4.6 / 13.8 | 1 (23.1) | 4 | 17 |
+| after | 0 | 52 / 2 / 8 | 2,400 (100) | 990 / 869 / 541 | 2.0 / 6.7 | 15 (4.0) | 1 | 8 |
+
+| 200 seeds | deaths | lowest hits median / under 30 | damage mean | alone s mean / max | 'All Kill' (median s) | vet on himself beside it |
+|---|---|---|---|---|---|---|
+| before (main) | 13 | 29 / 102 | 152 | 8.2 / 19.4 | 2 (19.2) | 208 |
+| reach 2 only | 0 | 40 / 59 | 118 | 4.4 / 18.4 | 3 (18.1) | 77 |
+| after | 0 | 48 / 43 | 102 | 2.0 / 9.9 | 140 (4.2) | 9 |
+| after, the rule at any hits (rejected) | 0 | 49 / 43 | 95 | 0.7 / 2.7 | 166 (3.6) | 21 |
+
+  With Logan's own swings, `Team.engaged` reads the broodguard as the pets' fight in the replay as live, and
+  `Team.fight`'s 'All Kill' rule went out in 2-3 of 200 seeds before and with the reach alone (67 of 200 without the
+  own swings). The wisp's shots on Logan (the simulator's `SHOT_AT_PLAYER_P` share of a shooter's shots at a pet; none
+  live in these seconds) are in every row. Not reproduced: the pass-over "it can't see us from 8 tiles" (the replay's
+  runner holds with the pets busy instead; docs/PLAN.md).
+- **Batches** (32 runs each, `--team "AlaFlambe, Bussin" --prior` the main store `-- --vet-range 5 --crawl-learn-s 180`;
+  before: the snapshot with main's reaches; per hour on the level as `--compare`; banked a game hour):
+
+| batch | runner | runs with a death | with a pet death | leaving a pet | kills / h | damage on Logan / h | banked gp / h | 'All Kill' alone |
+|---|---|---|---|---|---|---|---|---|
+| Petram 3 (`--level 3 --week challenger --compare`) | before | 2 | 1 | 0 | 101.9 | 779 | 143,676 | - |
+| Petram 3 | after | 1 | 1 | 0 | 103.3 | 698 | 147,992 | 0 |
+| Ossuary 2 (`--scenario ossuary --level 2`) | before | 1 | 0 | 13 | 183.6 | 330 | 75,202 | - |
+| Ossuary 2 | after | 0 | 0 | 15 | 183.6 | 349 | 75,357 | 2 |
+| Ossuary 2 | the rule at any hits (rejected) | 1 | 0 | 14 | 183.8 | 406 | 70,168 | 29 |
+
+  Petram's gain is the reach (the rule didn't fire there); its deaths are seed 12 (fungaloid and moss giant, before
+  only) and seed 30 (a moss giant beside him, both). Ossuary level 2 leaves a pet in 13-15 of 32 runs either way (the
+  runs' ends: an open question of its own). The ungated rule fired 29 times there and cost: its first version, with no
+  sight check, sent the pets at a nightmare beside Logan they couldn't see from 4 off, and the simulator's casters
+  stood on it without a shot for 3 minutes (`World._step_to_shot` found no tile) [INFERENCE: live pets would path].
+- **Test:** test_sim `test_petram_brood_alone` (seeds 1-3: alive, under 4 s alone each, no vet channel on himself
+  beside it, an 'All Kill' by the rule; main's runner 5.1, 12.5 and 8.0 s alone, the reach alone 0.9, 6.7 and 3.8 s).
+
 ## Player armor (2026-10-24)
 
 User 2026-10-24: the simulator ignores Logan's armor; his suit changed between captures and the aspect tier changes its

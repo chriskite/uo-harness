@@ -4818,6 +4818,31 @@ strip"; docs/HUNT_LOOP.md "In and out of a dungeon").
   floor) and much better only when the follow is lost; the batches can't tell them apart. With phoenix and incubus the
   guard doesn't make the pets the idols' nearest [INFERENCE: melee pets would]; the user to choose whether to keep it.
 
+## 'All Kill' at a monster swinging on Logan alone; the broodguard's reach and wave (live 2026-12-14 13:18)
+
+On Mount Petram level 3 a broodguard woke on Logan 7 off while the pets fought a volt wisp, swung on him from 2 for 8 s
+and took him 90 -> 12 with no 'All Kill' at it: the runner had its reach at 1, and Logan's own (the server's) swings'
+numbers on it made `Team.engaged` read it as the pets' fight; a Discordance and a vet channel on himself went instead
+(docs/NOTES.md "Mount Petram: alone with a broodguard").
+- *Decided*: the broodguard swings from 2 (`petram.json` `melee_observed`, 33 of 33 swings with a number at 2) and its
+  wave is the simulator's spray (`specials`); `Team.alone_kill` in the care order after the retreat: below --heal-at,
+  'All Kill' at a monster on us within its reach with no pet within `ALONE_R` 3 of it, not `engaged` unless our own
+  swing is at it, a pet in sight of it. Judged in `sim/fight1318.py` (the live layout, Logan's own swings as live) and
+  batches (docs/SIM.md "Mount Petram: alone with a broodguard").
+- *Rejected*: the rule before the retreat (its ~1 s for the command and cursor cost the walk out of the wave: 3 deaths
+  in 200 replays against 1, without Logan's own swings); a distance rule alone (the casters fight from 4-6: in the simulator's Ossuary level 2 it
+  sent 'All Kill' at a nightmare the pets had no sight of, which left them standing on it 3 minutes, damage on Logan
+  +38 % an hour); the rule at any hits (with the sight and `engaged` gates the Ossuary's level 2 still had 29 sends in
+  32 runs and damage on Logan 330 -> 406 an hour, banked 75,202 -> 70,168; below --heal-at 2 sends, 349, 75,357; the
+  replay 0.7 s alone mean against 2.0 gated, both deathless); no vet channel on ourselves with a melee monster on us
+  (once the pets are sent the channel is no longer the cause: 208 -> 9 such channels in 200 replays without a rule of
+  its own).
+- *Not changed*: the pass-over's "it can't see us from N tiles" (`Team.unseen` checks sight within `APPROACH_R` 6, not
+  the aggro range 10): wrong as a sight verdict, but here the hold kept Logan on the same tiles either way and the
+  replay never takes that branch; open.
+- *Open*: specials take no week factor in the simulator (the wave's Challenger numbers are 1.5 x the scenario's); the
+  simulator has no swings of Logan's own outside the replay.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

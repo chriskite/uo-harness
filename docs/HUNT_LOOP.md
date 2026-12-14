@@ -1588,6 +1588,23 @@ Logan, the pets at full hits 5-10 off on a zoa. Ablation with the target areas a
 fought a kelpdweller, with no "All Kill" at it (no rule sent one at a target on a pet that isn't on us), then
 "dropping a frenzyfin ...: neither fighting the pets nor us"; she died to it and a toxic zoa 10 s later, and Logan to
 it and the zoa 8 s after that. test_sim `test_frenzyfin_on_pet`.
+**Alone with a monster swinging on us: "All Kill" at once** (`Team.alone_kill`, in the care order after the retreat,
+before the cover, the duck and the vet supplies; since 2026-12-14): below `--heal-at`, a monster on us within its melee
+reach (`HuntLoop.attackers`, `aggro.melee_reach`) with no live pet within `ALONE_R` (3) of it, not `engaged` (hurt within
+10 s with a pet within 12) unless our own swing is at it (`own_swing_at`: the server's 0x2F with us the attacker
+within 10 s; then the numbers on it may be ours), a live pet within 12 of us in sight of it, no 'All Follow Me'
+running, 12 s between sends and the "cannot be seen" memory as for every 'All Kill': "alone with a terathan broodguard
+0x001D7D33: it swings on us from 2, the nearest pet 7 off it, the numbers on it ours (our own swings at it): 'All Kill'
+at it". Guarding, the pets stay on their own fight; `Team.fight`'s rule for a monster on us they leave alone needs it
+not `engaged` and a tick of the fight, and the self care (the potion, the cure, the vet supplies on us) comes first.
+Live 2026-12-14 13:18:20-31 (hunt-20261214-125733-04ed, Mount Petram level 3) a broodguard swung on Logan from 2 for
+8 s, the pets on a volt wisp 7 and 12 off it; Logan's own swings' numbers on it made it `engaged`, a Discordance and the
+vet supplies on himself at 29/100 went instead, 90 -> 12 (docs/NOTES.md "Mount Petram: alone with a broodguard").
+The broodguard swings from 2 (`petram.json` `melee_observed`, since 2026-12-14): the attackers, the retreat
+(`retreat_from`), the melee keep and the loose-target rule read it on us at 2. `sim/fight1318.py`; test_sim
+`test_petram_brood_alone`. Not above `--heal-at` (the vet supplies on us aren't due then, and the fight's rules have
+their tick): in the simulator's Ossuary level 2 (32 runs) the ungated rule sent 29 'All Kill's and damage on Logan went
+330 -> 406 an hour; gated, 2 and 349.
 **No walk to a hurt pet from out of an awake caster's sight into its reach** (`Team.to_pet`, since 2026-10-25): with
 an awake caster or ranged monster (not a corpse purger or blightmare: their shot rule above; the casters made shy on
 2026-10-26 keep this rule, test_sim `test_to_pet_not_into_caster_reach`) that doesn't see us here (`CASTER_R` 12,

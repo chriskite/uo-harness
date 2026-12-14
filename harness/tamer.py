@@ -12,8 +12,9 @@ turned war mode on or swung: the pets do the killing, he keeps them alive and ma
   a target the pets haven't engaged is only approached (to APPROACH_R) and waited for, and passed over
   when it can't see us there (`unseen`); the bard skills go only at a target the pets are already
   fighting (`engaged`), and "All Kill" only at a mob already attacking us that the pets leave alone for
-  KILL_AFTER_S (its aggro is on us anyway; a corpse purger or blightmare at once), one already fighting
-  someone else, or one fighting one pet alone while the other stands out of it (`lone_fight`).
+  KILL_AFTER_S (its aggro is on us anyway; a corpse purger or blightmare at once), one swinging on us with no pet
+  within ALONE_R of it at once (`alone_kill`), one already fighting someone else, or one fighting one pet alone while
+  the other stands out of it (`lone_fight`).
 - **"All Guard Me"** at every arrival (guarding stops at a recall or dungeon level transition:
   wiki Animal Taming, Pet Commands) and after every kill (26 times for 25 kills on the trip; pets
   told "All Kill" go back to the owner after the kill, knowledge #2073); at once (past GUARD_REPEAT_S)
@@ -143,6 +144,15 @@ IDLE_PET_S = 5.0              # a live pet out of war mode this long near a figh
 # at it (lone_fight; live 2026-11-01 11:53:33-11:55:32, hunt-20261101-114614-f76c: GraveRobber 2 min alone on a drowned
 # mariner up a slope 13 off, AlaFlambe on guard beside Logan, no 'All Kill': not our target, pick_target's floor rule)
 LONE_FIGHT_S = 3.0
+# Below --heal-at, a monster swinging on us (within its melee reach: aggro.melee_reach) with no live pet within this of
+# it, not hurt by the pets: 'All Kill' at it at once, after the retreat, before the cover, the duck and the vet supplies
+# on us
+# (alone_kill). Live 2026-12-14 13:18:24-31 (hunt-20261214-125733-04ed, Mount Petram level 3): a terathan broodguard
+# swung on Logan from 2 for 8 s, the pets on guard 7 and 12 off it on a volt wisp; Logan's own swings at it (the
+# server's) hurt it, Team.engaged read that as the pets' fight, no 'All Kill' went and a Discordance and a vet channel
+# on himself came instead, 90 -> 12 (docs/NOTES.md "Mount Petram: alone with a broodguard"). Guarding, the pets don't
+# turn from their fight to it. A melee pet on it stands within 1-2
+ALONE_R = 3
 PIN_S = 15.0                  # loop_hunt's rule: a target neither fighting the pets nor us this long is dropped...
 SKIP_S = 60.0                 # ...and passed over this long
 SEE_WALK_S = 10.0             # a monster on another player still unseen this soon after a walk to see it: passed over
@@ -1734,7 +1744,8 @@ class Team:
     # ------------------------------------------------------------ care: retreat, vet, guard
     def care(self, st) -> bool:
         """One care action, True when something was done: "All Follow Me" after
-        a pet's death (its ghost stays near for the vet supplies), step out of fire, retreat, out of an awake shy
+        a pet's death (its ghost stays near for the vet supplies), step out of fire, retreat, 'All Kill' at a monster
+        swinging on us with no pet near it (alone_kill), out of an awake shy
         monster's shot (cover) and of an idle monster's eyes (duck), vet supplies on us
         when we are below --heal-at, keep off the tank, vet supplies, guard (also once an 'All Kill' target is
         dropped: kill_order_over), "All Kill" at a monster one pet fights alone (lone_fight), walk to a hurt pet or a
@@ -1759,7 +1770,8 @@ class Team:
         # fight, no walk to a hurt pet in its sight) until none of us is in its sight
         calm_pets = not self.flee_seers(st)
         return (self.follow_needed and self.ghost_follow()) or self.out_of_fire(st) or self.flee(st) \
-            or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or self.cover(st) or self.duck(st) \
+            or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
+            or self.cover(st) or self.duck(st) \
             or (low and self.vet(st, calm=calm)) \
             or self.spacing(st) or self.vet(st, calm=calm) or (calm_pets and self.guard_needed and self.guard()) \
             or self.unlock(st) or (calm_pets and self.lone_fight(st)) or (calm_pets and self.to_pet(st, calm)) \
@@ -5092,6 +5104,66 @@ class Team:
                 f"off): 'All Kill' at it")
             self.all_kill(s)
             return True
+        return False
+
+    def alone_kill(self, st) -> bool:
+        """Below --heal-at, 'All Kill' at a monster swinging on us (HuntLoop.attackers within its melee reach) that the
+        pets aren't on, the nearest first: no live pet within ALONE_R of it, and not `engaged` (hurt lately, a pet
+        within PET_REACH) unless our own swing is at it (own_swing_at: then its numbers may be ours; live 2026-12-14
+        13:18:24-32 Logan's own swings' numbers on a broodguard made it `engaged` and kept fight's 'All Kill' off it); a
+        live pet within
+        COMMAND_R of us in sight of it (aggro.View.sees within PET_REACH: the casters cast from where they stand;
+        simulator, the Ossuary's level 2: 'All Kill' at a nightmare out of their sight 4 off left both on it, casting
+        at nothing, for 3 minutes). Not while the pets are called to us ('All Follow Me': a leave, a flight), nor at
+        one an 'All Kill' went at within KILL_REPEAT_S or that can't be seen (kill_unseen). Above --heal-at the vet
+        supplies on us aren't due and fight's rules have their tick (simulator, the Ossuary's level 2, 32 runs: ungated
+        it sent 29 and damage on Logan went 330 -> 406 an hour, gated 2 and 349). True when it went."""
+        import threats
+        h, now = self.h, time.monotonic()
+        pets = [p for p in self.pets(st) if not p["dead"]]
+        me = st["world"]["self"]
+        if self.follow_called or not any(p["dist"] <= COMMAND_R for p in pets) \
+                or me.get("hits") is None or h.frac(me) >= h.heal_at_now():
+            return False
+        world = st["world"]
+        labels = world.get("labels") or {}
+        v = None
+        for a in h.attackers(st):
+            m = world["mobiles"].get(a["serial"])
+            s = serial_of(a["serial"])
+            if a["dist"] > a["reach"] or m is None or m.get("x") is None \
+                    or threats.identify(m, labels.get(a["serial"]))[0] != "monster":
+                continue
+            near = min(cheb((p["x"], p["y"]), (m["x"], m["y"])) for p in pets)
+            ours = self.own_swing_at(st, s)
+            if near <= ALONE_R or (self.engaged(st, s) and not ours) \
+                    or now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S or self.kill_unseen(st, s, now) \
+                    or h.live_target(st, s)[0] is None:
+                continue
+            v = v or self.view(st)
+            at = {"pos": (m["x"], m["y"], m.get("z") or 0)}
+            if not any(p["dist"] <= COMMAND_R and v.sees(at, (p["x"], p["y"]) if p.get("z") is None
+                                                         else (p["x"], p["y"], p["z"]), PET_REACH) for p in pets):
+                continue
+            self.fought[s] = (m, now)
+            self.count("alone_kills")
+            log(f"alone with {a['name'] or 'a monster'} 0x{s:08X}: it swings on us from {a['dist']}, the nearest pet "
+                f"{near} off it" + (", the numbers on it ours (our own swings at it)" if ours else "")
+                + ": 'All Kill' at it")
+            self.all_kill(s)
+            return True
+        return False
+
+    def own_swing_at(self, st, serial: int) -> bool:
+        """Our latest swing (S2C 0x2F with us the attacker) is at `serial`, within loop_hunt.SWING_RECENT_S: the server's
+        own (the runner sends no attack with --pets; live 2026-12-14 13:18:23.90-31.26 at a broodguard 2 off, every
+        2.45 s), and the numbers on it since may be ours."""
+        from loop_hunt import SWING_RECENT_S
+        me = self.h.me(st)
+        for att, sw in (st["world"].get("swings") or {}).items():
+            if serial_of(att) == me:
+                return serial_of(sw.get("defender") or 0) == serial \
+                    and time.time() - (sw.get("t") or 0) <= SWING_RECENT_S
         return False
 
     def rejoin(self, st, only=None, stop=None) -> bool:

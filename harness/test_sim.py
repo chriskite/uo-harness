@@ -11928,6 +11928,26 @@ def test_petram_idols_strip():
           " | ".join(f"seed {r['seed']}: shot {r['shot_s']} s low {r['low']}" for r in before))
 
 
+def test_petram_brood_alone():
+    print("== Mount Petram level 3, a broodguard woken on Logan while the pets fight a volt wisp 5-10 off "
+          "(sim/fight1318.py, the 13:18 layout, Challenger week): 'All Kill' at it, not left alone under its swings "
+          "from 2, no vet channel on himself beside it; seeds 1-3 ==")
+    # live 2026-12-14 13:18:20-31 (hunt-20261214-125733-04ed): it swung on Logan from 2 for 8 s, the pets on guard on
+    # the wisp, no 'All Kill' (the runner's reach for it 1; Team.engaged took his own swings' numbers for the pets'), a
+    # Discordance and the vet supplies on himself at 29/100 instead; 90 -> 12 (docs/NOTES.md "Mount Petram: alone with a
+    # broodguard"). Main d7ac76e's runner here: seeds 1-3 alone 5.1, 12.5 and 8.0 s, no 'All Kill', a vet channel on
+    # himself beside it in each; with the broodguard's reach 2 but no alone_kill 0.9, 6.7 and 3.8 s
+    from sim import fight1318
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        rows = [fight1318.one(seed) for seed in (1, 2, 3)]
+    check("alive, under 4 s with a melee monster swinging on him and no pet on it, no vet channel on himself beside "
+          "it, each seed", all(not r["dead"] and r["alone_s"] < 4.0 and not r["vet_on_us"] for r in rows),
+          " | ".join(f"seed {r['seed']}: alone {r['alone_s']} s vet {r['vet_on_us']} low {r['low']} {r['said']}"
+                     for r in rows))
+    check("...'All Kill' at it as it swings on him alone (alone_kill) in a seed at least",
+          any(any(ln[9:].startswith("alone with a terathan broodguard") for ln in r["log"]) for r in rows))
+
+
 def test_corpse_run_floors():
     print("== the corpse run on any floor of the dungeon (Mount Petram): a level 3 run takes a level 1 corpse on its walk "
           "in, before the strip; a level 1 run fetches a level 2 corpse through the strip and comes back; a level 2 run "
@@ -12085,7 +12105,8 @@ def main():
               test_ssc_patrol_named, test_ssc_bard_beyond_range, test_ssc_pontiff_flee, test_ssc_rope, test_ssc_red_race,
               test_ssc_hunt,
               test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
-              test_petram_patrol_creek, test_petram_idols_strip, test_corpse_run_floors, test_petram_hunt):
+              test_petram_patrol_creek, test_petram_idols_strip, test_petram_brood_alone, test_corpse_run_floors,
+              test_petram_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

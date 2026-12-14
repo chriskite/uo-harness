@@ -11951,6 +11951,92 @@ pets 1-3 tiles behind Logan; no idol number on a pet but one.
 - **The pets' place:** on follow they trail Logan by 1-3; phoenix and incubus cast from where they stand once on a
   target (docs/SIM.md "Pets: where they fight from"), so 'All Guard Me' doesn't put them nearer the idols than Logan.
 
+## Mount Petram: alone with a broodguard (2026-12-14 13:18)
+
+Logan Wolf with Bussin (incubus, body 141) and AlaFlambe (phoenix, body 832), a level 3 run (hunt-20261214-125733-04ed:
+`--pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 ... --until-amulet`), Challenger week. From the task
+log (13:18:05-13:18:59) and the capture session_20261214_103906 (decoded with replay.timed_packets and world.runtime:
+each mobile's tile, war flag and hits, each '-N', the 0x2F swings, our C2S; scratch passes, not in the repo). Logan
+lived: 90 -> 12 in 8 s with a melee monster on him and no pet on it.
+
+- **Before it:** 13:18:05-06 the runner backed Logan to (5726, 2866) out of a volt wisp's (0x001D7BBA, (5740, 2874))
+  sight and sent the pets at it ('All Patrol' 13:18:06.54 at (5737, 2873)); they woke it 13:18:09.8 and fought it from
+  (5731, 2867) and (5736, 2869), 5 and 10 off Logan; 'All Guard Me' 13:18:11.15; a 1-step rejoin to (5727, 2865) at
+  13:18:13.
+- **The broodguard came 7 off:** 0x001D7D33 and a terathan broodwitch 0x001D7D1C came into view at 13:18:16.90 at
+  (5720, 2858) and (5718, 2852), 7 and 13 off Logan, idle, on ground he had faced for 10 s, the newest serials about
+  [INFERENCE: a respawn; both tiles are among the broodguards' first sightings in the November captures]. 13:18:17
+  "target a terathan broodguard ... at 7 tiles", "duck: the idle ... has us in its range and sight, 8 off, no pet
+  nearer; to (5727, 2864)"; 13:18:18 "passing over a terathan broodguard 0x001D7D33: it can't see us from 8 tiles;
+  skipping it for 60 s", "pull spot (5726, 2865)" (7 off it); 13:18:19 "duck: ... 7 off, no pet nearer; no tile behind
+  the pets within 4 steps". Its war flag at 13:18:20.32, Logan 7 off, Bussin 12, AlaFlambe 16: 3.4 s after it appeared.
+- **"It can't see us from 8 tiles" was wrong:** `Team.unseen` asks for its sight of us within `APPROACH_R` (6, an
+  [INFERENCE] aggro range of 2026-10), not within its aggro range (10, `aggro.aggro_range`, the duck's rule a second
+  earlier: in range and sight). Anything beyond 6 is "unseen" by it. [INFERENCE] it changed nothing here: the fight's
+  hold (pull_spot) kept Logan on the same tiles either way, and the pass-over ended once it was on him
+  (`HuntLoop.pick_target`). Not changed (docs/PLAN.md).
+- **The numbers on Logan, 13:18:20-40** (each '-N' over him, his hits from 0x11/0xA1; its distance from him):
+
+  | time | number | source | hits | off |
+  |---|---|---|---|---|
+  | 22.35 | -49 | the broodguard's wave: action 5 (8 frames) at 21.09, effects 0x6890-0x6895 from beside it out past him | 100 -> 51 | 6 |
+  | 23.00 | +39 | heal potion | 51 -> 90 | 5-3 |
+  | 24.20 | -32 | its swing (action 4) and Deadly Poison | 90 -> 58 | 2 |
+  | 24.56 / 26.40 | | cure potions: "still poisoned" (the free cure), then cured | 59 | 2 |
+  | 27.58 | -30 | its swing | 59 -> 29 | 2 |
+  | 28.39-33.49 | +38 | the vet supplies on himself (begun at 29/100) | 12 -> 50 | 2-3 |
+  | 30.95 | -18 | its swing and Deadly Poison (cured 32.09) | 30 -> 12 | 2 |
+  | 34.35 | +33 | heal potion | 50 -> 83 | 3 |
+
+  129 in all: the wave 49, three swings 80; no poison tick (each Deadly Poison cured within 1.1-2.2 s) and nothing from
+  the wisp (its numbers went on AlaFlambe: -25 -56 -39 -25 -28). The broodwitch stayed idle 12-13 off; a minotaur
+  battleborne 17-18 off fought another player's (Lykia's) spiders, never ours.
+- **Each second** (Logan; Bussin, AlaFlambe off him; the broodguard off him): 13:18:14-19 (5727, 2865) and (5726,
+  2865), the pets 4-5 and 9-10 off on the wisp, it idle 7-8 off; 20-23 Logan at (5726, 2865), it awake walking in 6 -> 3;
+  24-31 it at (5724, 2865), 2 off, swinging; the pets on (5731, 2867) and (5736, 2869), 5 and 10 off Logan, 7 and 12
+  off it, their actions at the wisp and its numbers on AlaFlambe; 32 Bussin on his way after 'All Follow Me'; 33-34
+  Logan to (5723, 2867) and (5722, 2867), Bussin beside him and 1-2 off it; 35-40 Logan at (5720, 2867) 5 off it,
+  Bussin on it from (5723, 2867), AlaFlambe 14 off on the wisp.
+- **It swings from 2:** it stood at (5724, 2865), 2 off Logan at (5726, 2865), and swung there 8 s; every action 4 of
+  a broodguard followed within 0.3 s by a number on one of us came from 2 tiles, 33 of 33 (captures 20261125_150950 16,
+  20261127_111908 6, today 11), never 1; Bussin was hit from 2 too after 13:18:35. The runner had it at reach 1
+  ("awake melee monster: ... swings from 1", 13:18:21; no `melee_observed` entry for `aggro.melee_reach`), so
+  `HuntLoop.attackers` read it on us only through Logan's own swing at it, `Team.retreat_from` never (within its reach
+  only), and the melee keep held 3 off it, not 4.
+- **Its wave:** action 5 (8 frames), then moving effects 0x6890-0x6895 from tiles beside it outwards along its target's
+  way, 11 tiles; one number on each of us it reaches, 0.76 + 0.1 x (distance - 1) s after the action (0.86 at 2 ... 1.77
+  at 11, 22 casts in the three captures): the ocean bedrock's spray cadence, the cone aimed at what it fights (5 casts
+  with one of us within 11 hit none). The first 0.64-16.6 s after its war flag (median 1.18; today 0.77), then 15.2-17.7
+  s apart. Normal week Logan 29-42 at 5-10, the pets 47-68; this Challenger week Logan 47, 49, 62 and the pets 92-97.
+- **Logan's own swings:** 0x2F with Logan the attacker, at it, 23.90, 26.34, 28.81, 31.26 (2.44-2.47 s apart), from 2
+  tiles as its own [INFERENCE: the server's auto-defence; the runner sends no attack with --pets]. The numbers on it
+  24.13 -61, 25.94 -56, 27.12 -62, 28.95 -129, 30.10 -136, 31.92 -137 were his [INFERENCE: 0.14-0.78 s after a swing,
+  twice 1.3-2.0 s after one; the pets' actions were at the wisp 9-14 off them, their first number on it after
+  13:18:34]. Such swings are rare: 11 in this session, 132 and 36 in the November Petram captures.
+- **Why no 'All Kill' and the pets didn't come:** on 'All Guard Me' they stayed on their fight with the wisp (their
+  combatant; they took the broodguard only once 'All Follow Me' 13:18:31.72 broke it off and 'All Guard Me' 34.84 came,
+  Bussin on it from (5723, 2867)). The runner's rule for a monster on us the pets leave alone (`Team.fight`, 'All Kill'
+  at once while they fight another, `KILL_AFTER_BUSY_S`) needs it not `engaged` (hurt within 10 s with a live pet within
+  12): Logan's own numbers on it from 24.13 with Bussin 7 off made it engaged, so the fight's tick (13:18:26 "target ...
+  at 2 tiles") went to the bard skills: Discordance success 27.80.
+- **Why the vet supplies on himself at 29/100 (13:18:28.35) with it swinging from 2:** the heal potion was 5.4 s from
+  ready (drunk 23.00; `healing.POTION_COOLDOWN_S` 10; the next 34.31), no Magery; in `Team.care`'s order (out of fire,
+  the flight, to the floor, the area peace, the retreat, the cover, the duck, the vet supplies when low ...) the area
+  peace waited out the skill timer (the Discordance 0.6 s before), the retreat (below `--retreat-at` 0.55 from 27.58)
+  took no attacker within its reach (2 > 1), cover and duck nothing; then "vet supplies (131 left): us at 29/100", a
+  5.1 s channel through its next swing (-18). A try at 26.72 had been refused ("You must wait to perform another
+  action.": the cure 0.36 s before).
+- **The leave:** 13:18:31 "LEAVING by the moongate: hits 12/100 below 50%", 'All Follow Me' (the pets off the wisp:
+  Bussin beside Logan by 33.41); 33.45 area peace "none pacified"; 34.31 potion 50 -> 83; "leave called off at (5722,
+  2867): healed to 84/100; back to the pets"; 'All Guard Me' 34.84. The pets killed it at 13:18:55 (+2,281 gold).
+- **Changed:** the broodguard's reach 2 (`petram.json` `melee_observed`: the runner's attackers, retreat, melee keep
+  and loose-target rule; the simulator's swings) and its wave in the simulator (`specials`, the spray); `Team.alone_kill`:
+  below --heal-at, 'All Kill' at a monster swinging on us that the pets aren't on (no live pet within 3 of it, not
+  `engaged` unless our own swing is at it, a pet in sight of it), in the care order after the retreat and before the vet
+  supplies
+  (docs/HUNT_LOOP.md "Pets"). The replay `sim/fight1318.py`, the batches: docs/SIM.md "Mount Petram: alone with a
+  broodguard".
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
