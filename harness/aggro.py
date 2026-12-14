@@ -51,6 +51,8 @@ AGGRO_MAX = 13                # --never-aggro sight is kept beyond this (the far
 SCENARIO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "sim")
 _RANGES = None
 _REACH = None
+_SHOT = None
+_BLIND = None
 _WAKE_FLOOR = None
 
 
@@ -85,6 +87,35 @@ def melee_reach(kind: str) -> int:
         _REACH = {k: int(v["reach"]) for sc in scenarios() for k, v in (sc.get("melee_observed") or {}).items()
                   if isinstance(v, dict) and v.get("reach")}
     return _REACH.get(kind, 1)
+
+
+def shot_reach(kind: str, default: int) -> int:
+    """Tiles from which a caster or ranged monster of `kind` lands its spells or shots: `default` (tamer.CASTER_R,
+    RANGED_R), or its measured `ranged_observed.<type>.range` where that is farther. Live 2026-12-14 14:55:29-43
+    (hunt-20261214-145316-4913) four cover walks "out of its shot" ended 13 off a witch harpy (CASTER_R 12), its spells
+    on Logan there 35, 33, 31; its bolts left for one of us 14 off 8 times (docs/NOTES.md "Mount Petram: the witch
+    harpy's burst (2026-12-14)"). Never nearer than `default`: a measured 10 or 11 (the corpse purger's, the drowned
+    mariner's) is what one capture saw, not a promise."""
+    global _SHOT
+    if _SHOT is None:
+        _SHOT = {}
+        for sc in scenarios():
+            for k, v in (sc.get("ranged_observed") or {}).items():
+                if isinstance(v, dict) and v.get("range"):
+                    _SHOT[k] = max(int(v["range"]), _SHOT.get(k, 0))
+    return max(default, _SHOT.get(kind, 0))
+
+
+def shot_sight(kind: str) -> bool:
+    """Whether our map's line of sight keeps a shot of `kind` off us: False for a type whose numbers landed where our
+    map has no sight of us from it (`ranged_observed.<type>.sight` false: the witch harpy, 13 of its 48 numbers on Logan
+    in four captures, five at (5712, 2808) on Mount Petram level 3, where the cover of 2026-12-14 13:58:47 took him "out
+    of its shot" and its bolt hit him 3 s later; docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)")."""
+    global _BLIND
+    if _BLIND is None:
+        _BLIND = {k for sc in scenarios() for k, v in (sc.get("ranged_observed") or {}).items()
+                  if isinstance(v, dict) and v.get("sight") is False}
+    return kind not in _BLIND
 
 
 def wake_floor(kind: str | None) -> float | None:

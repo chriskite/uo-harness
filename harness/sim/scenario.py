@@ -11,7 +11,7 @@ Per creature type, in this order of evidence:
 - swing period: the capture's median when n >= MIN_N and >= MIN_SWING_S (shorter periods there are
   poison/bleed ticks, the calibration notes), else `defaults.swing_s`;
 - chase step: the wiki speed category -> `defaults.speed_step_s`;
-- spells (AI mage/meleemage, or ranged): the wiki spell damage x `ranged_kb_factor` every
+- spells (AI mage/meleemage, or ranged): the wiki spell damage x `ranged_kb_factor` (x the week's `spell_x`) every
   `ranged_every_s` within `ranged_range` [INFERENCE: none attributable on the trip]; each cast stands
   `cast_s` (its 0x6E animation `cast_action` first), flies `flight_s` (the 0xC0 `effect`, or none) and is
   lost when the target is out of range or sight at its release: `ranged_observed.<type>` from
@@ -50,8 +50,12 @@ MIN_SWING_S = 1.5
 # "You are entering a sanctuary dungeon." over the player. The factors are the measured ones: Cavernam's Challenger week
 # (its `upscale` block, docs/NOTES.md "Upscaled creatures") and the Ossuary's Sanctuary week (0.65 x the wiki gold,
 # docs/NOTES.md "The Ossuary was the week's Sanctuary dungeon") [INFERENCE: the same in every dungeon]. "normal": no
-# upscale, even where the scenario's calibration week was a Challenger one.
-WEEKS = {"normal": {}, "challenger": {"hits_x": 1.5, "gold_x": 1.6, "melee_x": 1.7}, "sanctuary": {"gold_x": 0.65}}
+# upscale, even where the scenario's calibration week was a Challenger one. `spell_x`: the wiki's spell damage (a mage's
+# `ranged` from `spell_damage`; a scenario's own measured `ranged_observed` numbers stay as taken), from Mount Petram's
+# witch harpies 2026-12-14 (sim/harpy_scan.py: the pets' median 16 in a normal week, 21-24 in the Challenger one; Logan
+# 23-26 against 29.5-32; docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)") [INFERENCE: every caster's]
+WEEKS = {"normal": {}, "challenger": {"hits_x": 1.5, "gold_x": 1.6, "melee_x": 1.7, "spell_x": 1.3},
+         "sanctuary": {"gold_x": 0.65}}
 
 
 def _stat(d: dict | None):
@@ -86,7 +90,7 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
     ranged = None
     if ai in ("mage", "meleemage") and kb.get("spell_damage"):
         lo, hi = kb["spell_damage"]
-        f = df["ranged_kb_factor"]
+        f = df["ranged_kb_factor"] * up.get("spell_x", 1.0)
         ranged = {"range": df["ranged_range"], "damage": [lo * f, hi * f], "every_s": df["ranged_every_s"], "keep": 1}
     elif ai == "ranged" and melee:
         ranged = {"range": df["ranged_range"] - 2, "damage": melee[:2], "every_s": swing, "keep": 4}

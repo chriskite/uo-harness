@@ -11223,6 +11223,9 @@ def test_week_status():
           normal["creatures"]["icy dracolisk"]["hits"] == ckb["icy dracolisk"]["hits"]
           and abs(lem1["melee"][2] - lem0["melee"][2] / own["upscale"]["melee_x"]) < 1e-9,
           f"{normal['creatures']['icy dracolisk']['hits']} {lem0['melee']} -> {lem1['melee']}")
+    h0, h1 = (load("petram", week=wk)["creatures"]["witch harpy"]["ranged"]["damage"] for wk in ("normal", "challenger"))
+    check("a Mount Petram witch harpy's spell in a Challenger week: 1.3 x a normal week's (spell_x, its numbers "
+          "2026-12-14)", all(abs(b - a * 1.3) < 1e-9 for a, b in zip(h0, h1)), f"{h0} -> {h1}")
     check("Cavernam in a Challenger week is its own scenario",
           load("cavernam", week="challenger")["creatures"]["lemura"]["melee"] == lem0["melee"]
           and load("cavernam", week="challenger")["creatures"]["icy dracolisk"]["hits"] == 12000)
@@ -11948,6 +11951,30 @@ def test_petram_brood_alone():
           any(any(ln[9:].startswith("alone with a terathan broodguard") for ln in r["log"]) for r in rows))
 
 
+def test_petram_harpy_reach():
+    print("== Mount Petram level 3, awake witch harpies cast from 14 (sim/fight1455.py, Challenger week): no cover walk "
+          "'out of its shot' to a tile it reaches; at 13:58 out of both harpies' shot (not held by the pets), no vet "
+          "channel on himself in it; seeds 1-3 ==")
+    # live 2026-12-14 14:55:26-46 (hunt-20261214-145316-4913) four cover walks "out of its shot" ended 13 off a witch
+    # harpy (the runner's caster reach 12, its bolts landing from 14), two harpies 100 -> 4 in 2.75 s; 13:58:52-13:59:07
+    # (hunt-20261214-125733-04ed) the cover to 13 and 14 off two, two vet channels on himself there, 100 -> 4 (docs/NOTES.md
+    # "Mount Petram: the witch harpy's burst (2026-12-14)"). Main 1fe28fe's runner here: 14:55 a cover into its reach 2
+    # times in each seed, 226, 247 and 105 on Logan; 13:58 in a harpy's shot 39.7 s mean, 9 vet channels on himself in
+    # it. This branch: 85, 40, 45; 2.1 s each, none
+    from sim import fight1455
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        rows = [fight1455.one(seed, at="1455") for seed in (1, 2, 3)]
+        late = [fight1455.one(seed, at="1358") for seed in (1, 2, 3)]
+    check("14:55: alive, no cover walk to a tile in an awake harpy's reach and sight, under 300 on Logan in all",
+          all(not r["dead"] and not r["covers_in_reach"] for r in rows) and sum(r["taken"] for r in rows) < 300,
+          " | ".join(f"seed {r['seed']}: covers {r['covers']} in reach {r['covers_in_reach']} taken {r['taken']} "
+                     f"low {r['low']}" for r in rows))
+    check("13:58: alive, under 6 s in an awake harpy's reach and sight, no vet channel on himself in it, each seed",
+          all(not r["dead"] and r["shot_s"] < 6.0 and not r["vet_shot"] for r in late)
+          and any("burst from 2: not held by the pets" in ln for r in late for ln in r["log"]),
+          " | ".join(f"seed {r['seed']}: in its shot {r['shot_s']} s vet {r['vet_shot']} taken {r['taken']}" for r in late))
+
+
 def test_corpse_run_floors():
     print("== the corpse run on any floor of the dungeon (Mount Petram): a level 3 run takes a level 1 corpse on its walk "
           "in, before the strip; a level 1 run fetches a level 2 corpse through the strip and comes back; a level 2 run "
@@ -12105,7 +12132,8 @@ def main():
               test_ssc_patrol_named, test_ssc_bard_beyond_range, test_ssc_pontiff_flee, test_ssc_rope, test_ssc_red_race,
               test_ssc_hunt,
               test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
-              test_petram_patrol_creek, test_petram_idols_strip, test_petram_brood_alone, test_corpse_run_floors,
+              test_petram_patrol_creek, test_petram_idols_strip, test_petram_brood_alone, test_petram_harpy_reach,
+              test_corpse_run_floors,
               test_petram_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))

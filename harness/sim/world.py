@@ -2105,7 +2105,7 @@ class World:
             return
         ranged = spec.get("ranged")
         d = cheb(m.pos, tgt.pos)
-        if ranged and d <= ranged["range"] and self.can_see(m, tgt):
+        if ranged and d <= ranged["range"] and self._shot_sees(m, tgt, ranged):
             if t >= m.next_swing:
                 m.next_swing = self._due(m.next_swing, ranged["every_s"] * self.rng.uniform(0.85, 1.15))
                 self._cast(m, tgt, ranged)
@@ -2135,6 +2135,13 @@ class World:
             # live fights, docs/NOTES.md "Shadowspire Cathedral: level 2 live, ...")
             m.next_step = self._due(m.next_step, spec["step_s"])
             self._step_toward(m, tgt.pos, 1)
+
+    def _shot_sees(self, m: Mob, o: Mob, ranged: dict) -> bool:
+        """Whether monster `m`'s ranged attack reaches `o` by sight: our map's line of sight, or always for a type whose
+        numbers landed where our map has none of us (`ranged` `sight` false: the witch harpy's, 13 of its 48 numbers
+        on Logan in four captures, five at (5712, 2808) on Mount Petram level 3's slope; docs/NOTES.md "Mount Petram:
+        the witch harpy's burst (2026-12-14)")."""
+        return ranged.get("sight", True) is False or self.can_see(m, o)
 
     def _melee_on(self, tgt: Mob, spec: dict) -> float:
         """One monster melee hit on `tgt`. On the player: `melee_player` (the wiki melee x `player_melee_k`, uniform)
@@ -2174,7 +2181,7 @@ class World:
         victim = self.mobs.get(s)
         why = ("gone" if victim is None or not victim.alive or victim.ghost
                else "range" if cheb(m.pos, victim.pos) > ranged["range"]
-               else "sight" if not self.can_see(m, victim) else None)
+               else "sight" if not self._shot_sees(m, victim, ranged) else None)
         if why is not None:
             self._ev("cast_lost", by=m.serial, v=s, why=why)
             m.next_swing = t + ranged["every_s"] * self.rng.uniform(0.85, 1.15)
@@ -2185,7 +2192,7 @@ class World:
         pl = self.player
         p = ranged.get("at_player_p", SHOT_AT_PLAYER_P)   # a type's own measured share (the Tidal Tomb shooters')
         if m.kind == "monster" and p and victim.kind == "pet" and pl.alive and not pl.ghost \
-                and cheb(m.pos, pl.pos) <= ranged["range"] and self.can_see(m, pl) \
+                and cheb(m.pos, pl.pos) <= ranged["range"] and self._shot_sees(m, pl, ranged) \
                 and self.rng.random() < p:
             victim = pl
         fl = ranged.get("flight_s")
@@ -2239,7 +2246,7 @@ class World:
             # level 2 live, ..."); its on-hit specials (the orb) follow the victim's hit alone, as live one orb a volley
             for o in [self.player] + self.pets():
                 if o is victim or not o.alive or o.ghost or cheb(o.pos, victim.pos) > vo["radius"] \
-                        or cheb(o.pos, m.pos) > ranged["range"] or not self.can_see(m, o):
+                        or cheb(o.pos, m.pos) > ranged["range"] or not self._shot_sees(m, o, ranged):
                     continue
                 self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
 

@@ -12037,6 +12037,88 @@ lived: 90 -> 12 in 8 s with a melee monster on him and no pet on it.
   (docs/HUNT_LOOP.md "Pets"). The replay `sim/fight1318.py`, the batches: docs/SIM.md "Mount Petram: alone with a
   broodguard".
 
+## Mount Petram: the witch harpy's burst (2026-12-14)
+
+Two near-deaths on level 3 the same day, Challenger week, Logan Wolf with Bussin (incubus) and AlaFlambe (phoenix),
+`--pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 ...`: "LEAVING by the moongate: hits 4/100" at
+13:59:07 (hunt-20261214-125733-04ed, runner ee5341c) and 14:55:46 (hunt-20261214-145316-4913, runner 1fe28fe), each
+~4 s after he stood at 100. Capture session_20261214_103906, read with `harness/sim/burst_scan.py` (every number over
+Logan with the hostiles in view, their distance and line of sight to him by our map (los.Sight), the animations,
+0xC0 effects, sounds, speech, buffs and our own C2S before it) and `harness/sim/harpy_scan.py` (every witch harpy's casts
+and numbers in a capture).
+
+- **14:55, the numbers on Logan** (harpy 1 = 0x001EB201, awake from 14:55:25.38 at (5691, 2833), from 29.8 on (5691,
+  2831); harpy 2 = 0x001EB2A6, into view idle 14:55:38.01 at (5701, 2813), awake by 40.22; the pets on (5689, 2822)
+  throughout; hits from 0x11/0xA1):
+
+  | time | number | source (the act before it) | Logan at | off harpy 1 / 2 | hits |
+  |---|---|---|---|---|---|
+  | 29.80 | -35 | harpy 1: action 6 at 28.06, a fire column (0xC0 type 3, 0x3709, hue 2243) on him at 29.29 | (5690, 2819) | 13 / - | 100 -> 65 |
+  | 30.73 | +35 | heal potion | | | 65 -> 100 |
+  | 33.16 | -33 | harpy 1: action 6 at 31.44, a fire column on him at 32.64 | (5692, 2818) | 13 / - | 100 -> 67 |
+  | 39.24 | +32 | the vet supplies on himself (begun 33.98 at 67) | | | 68 -> 100 |
+  | 39.93 | -29 | harpy 1: action 6 at 38.22, its bolt (0x36D4, hue 2243) left for him at 39.40; Bussin -17, AlaFlambe -22 the same instant | (5690, 2821) | 10 / 11 | 100 -> 71 |
+  | 42.28 | +19 | heal potion (the vet channel begun 41.08 ticking +5) | | | 76 -> 100 |
+  | 43.29 | -31 | harpy 1: action 6 at 41.57, its bolt left for him at 42.76; Bussin -19, AlaFlambe -24 the same instant | (5692, 2818) | 13 / 9 | 100 -> 69 |
+  | 45.75 | -33 | harpy 2: action 6 at 44.52, a lightning (type 1) on him and "You have been struck with a malediction, reducing your weapon and spellcasting damage!"; AlaFlambe -36 | (5692, 2818) | 13 / 9 | 69 -> 36 |
+  | 46.04 | -32 | harpy 1: action 6 at 44.91; Bussin -16, AlaFlambe -13 the same instant | (5692, 2818) | 13 / 9 | 36 -> 4 |
+  | 49.18 / 49.67 | -26 / -31 | harpy 2's bolt from 14 (malediction), harpy 1's bolt (on the walk out past it, 6 off) | | | 59 -> 2 |
+
+  96 in 2.75 s (43.29-46.04): three ordinary spells, two harpies, ~32 each. No poison, no other monster or player
+  within 18 of him (a broodguard and two broodwitches died 25+ off at 14:55:51, not ours [INFERENCE: another
+  player's]); the malediction lowers his damage dealt, not taken. Both harpies saw him on every tile he stood on (our
+  map).
+- **What the runner did** (task log): 14:55:25 "crawl: keeping out of the reach of the awake witch harpy at (5691,
+  2833)"; four cover walks "cover: the witch harpy shoots us here; to (5690, 2820) | (5690, 2819) | (5692, 2818) |
+  (5692, 2818), N steps, out of its shot" (26, 29, 31, 39): each tile 13 off harpy 1, past the runner's caster reach
+  (`tamer.CASTER_R` 12), inside its 14; vet supplies on himself at 67 (34) and 76 (41) and potions at 65 and 76 there;
+  14:55:37-38 harpy 2 seen 9 off: "duck: the idle  0x001EB2A6 ... no tile behind the pets within 4 steps", "witch harpy
+  0x001EB2A6 would see us before the pets at 9 tiles (ranged: its first sight takes us); back to (5690, 2821)", and 1 s
+  later the cover from harpy 1 walked him back to (5692, 2818), 9 off harpy 2, which woke (the ping-pong between one's
+  reach and the other's sight); 14:55:42 "target a witch harpy 0x001EB2A6 at 9 tiles", 'All Kill' 43.13: the pets
+  left harpy 1 at 14 % (alive at 14 % to 14:55:53); 14:55:46 the leave.
+- **13:58-13:59** (harpy A 0x001DF07F at (5702, 2814), harpy B 0x001DFDF2 at (5701, 2814), both awake from 13:58:47
+  on the pets at (5711, 2807); a third, 0x001DEFD7 at (5716, 2820), fought the player Meumoune): 13:58:50.11 -32 (A's
+  bolt at 49.54; Logan at (5712, 2808), 11 off; potion 68 -> 100). 13:58:52 "cover: the witch harpy shoots us here; to
+  (5715, 2803), 6 steps, out of its shot" (from the third's shot): 13 off A, 14 off B; there 12 s with two vet channels
+  on himself (at 71 and 65) and a potion: 57.43 -29 (A: lightning; 100 -> 71), 13:59:03.73 -35 (B: action 6 at 02.34,
+  lightning 03.48; pets -28, -25; 100 -> 65), 06.84 -28 (B's bolt from 14 with the malediction; 65 -> 37), 07.33 -33 (A:
+  action 6 at 06.10; pets -24, -26; 37 -> 4). 96 in 3.6 s, two harpies at 13 and 14.
+- **The witch harpy in every capture since 11-25** (`harpy_scan.py`; Logan's numbers within 0.95-1.95 s of a harpy's
+  action 6 within 14, no melee hostile beside him nor another caster type's action then):
+
+  | capture | week | casts | cast gap (median) | Logan's numbers | the pets' | Logan with a pet at once | most on Logan in 4 s | bolts at us by distance |
+  |---|---|---|---|---|---|---|---|---|
+  | 20261125_150950 | normal | 24 | 1.60 s | 23, 26 | 7-25 (median 16, n=11) | 2 of 2 | 26 | 4, 13 |
+  | 20261127_111908 | normal | 65 | 1.57 s | none | 11-24 (16, n=15) | - | 0 | - |
+  | 20261206_112437 | normal | 16 | 1.68 s | none | 12-24 (15, n=7) | - | 0 | - |
+  | 20261213_201000 | Challenger | 127 | 1.56 s | 28-35 (median 32, n=12) | 12-76 (24, n=62) | 11 of 12 | 99 (01:16:32-36, two harpies) | 3, 11, 12, 14, 15 |
+  | 20261214_103906 | Challenger | 314 | 1.57 s | 22-35 (29.5, n=34) | 13-69 (21, n=167) | 26 of 34 | 122 (14:55:45.8-49.7) | 3-13 x11, 14 x7 |
+
+  One harpy's numbers on us come 3.0 s apart (median of 156 gaps under 10 s; a cast every 1.57 s, 0.22-0.41 of them
+  with a number on us). Of its landed casts with a pet nearer it than Logan, 25 of 124 (Challenger) hit Logan, 6 of
+  them him alone. One of us 1-4 off its victim took a number at the same instant about 0.45 of the time, 5+ off never:
+  an area. Its reach: bolts left for one of us 14 off 8 times, 15 once; 13:59:06.84 Logan stood still 14 off B.
+- **So:** not a special and no curse raising damage taken. Two harpies casting at Logan at once (each ~1.5 s, a
+  number on us about every 3 s each, an area round its victim) put three ~32s on him in under 4 s; that happens
+  whenever two have him in reach: 99 and 122 in the two Challenger captures, never more than 26 before. The per-number
+  size is the week's: Logan 23-26 in a normal week against 22-35 (median ~30), the pets' median 16 against 21-24
+  [INFERENCE: Challenger scaling of spells ~1.3; only two normal-week numbers on Logan]. The runner's part: its caster
+  reach (12) let four cover walks end 13 off, in the shot, and the vet channels on himself ran there; the cover's walk
+  back into harpy 2's sight woke it on him.
+- **Our sight doesn't keep it off:** 13 of the 48 harpy numbers on Logan in these captures landed where our map
+  (los.Sight at the surface z) has no sight of him from the harpy that cast; five at (5712, 2808) (2026-12-14 00:35:23,
+  00:35:33, 01:15:04, 13:30:03, 13:58:50), the tile the 13:58:47 cover took him to "out of its shot"; seven round (5692,
+  2820) from (5691-5694, 2830-2832), one 11-26 22:48 at (5695, 2835) [INFERENCE: our sight is wrong on these slopes
+  (Logan's tile z 20 against its 35 at (5712, 2808)), or its spells need none].
+- **Changed:** the shot rules read a type's measured reach where it is past 12/13 (`aggro.shot_reach` from a scenario's
+  `ranged_observed.range`; `tamer.shot_r`): the harpy's 14, the volt wisp's 15; the harpy's by distance alone
+  (`ranged_observed.sight` false, `aggro.shot_sight`, `tamer.shot_sees`); with two harpies shooting us the cover isn't
+  held by the pets (`tamer.COVER_UNHELD`, `COVER_UNHELD_N`; docs/HUNT_LOOP.md "Pets"). The simulator's harpy
+  (`petram.json`: range 14, sight false, every_s 3.0, at_player_p 0.08, volley 0.3 within 4) and the Challenger week's
+  `spell_x` 1.3 on the wiki's spell damage. Replay `sim/fight1455.py`, batches: docs/SIM.md "Mount Petram: the witch
+  harpy's burst"; decision docs/PLAN.md.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

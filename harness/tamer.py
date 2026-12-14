@@ -373,6 +373,19 @@ def _at_pets() -> frozenset:
 AT_PETS = _at_pets()
 
 
+def shot_r(m: dict) -> int:
+    """The reach of a caster's or ranged monster's shot (an aggro.View mob): CASTER_R or RANGED_R, farther for a type
+    measured farther (aggro.shot_reach)."""
+    return aggro.shot_reach(m["kind"], CASTER_R if m["caster"] else RANGED_R)
+
+
+def shot_sees(v, m: dict, tile) -> bool:
+    """Whether the shot of `m` (an aggro.View mob) reaches `tile`: within shot_r and in its sight, or within shot_r
+    alone for a type our map's sight doesn't keep off us (aggro.shot_sight: the witch harpy)."""
+    r = shot_r(m)
+    return v.sees(m, tile, r) if aggro.shot_sight(m["kind"]) else cheb(m["pos"], tile) <= r
+
+
 def trail(p, t, follow: int = 1) -> tuple:
     """Where a pet at `p` on guard or follow stops when we walk to `t`: it keeps within `follow` tiles of us (the
     simulator's pets, follow 1: their one-tile moves 0.21 s apart, ours 0.2 s), stepping straight at us. (x, y)."""
@@ -552,6 +565,8 @@ CASTER_R = 12                 # a caster in war mode this close in sight is cast
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
 CASTER_STEPS = 4              # ...and a reposition out of its sight goes this far
 RANGED_R = 13                 # a ranged monster in war mode this close in sight is shooting at us (the purger's barrage: 12)
+#                              Either one farther for a type whose shots were measured landing farther (shot_r,
+#                              aggro.shot_reach: the witch harpy's 14, the volt wisp's 15)
 TO_PET_CASTER_AT = 0.8        # to_pet: a pet at this share of hits or more isn't walked to nearer an awake caster or ranged
 #                              monster, within its reach (live 2026-10-25 00:38:30, the tank at 92 %); 0.5 until 2026-10-25
 #                              21:48:55-49:06 held GraveRobber at 56-64 % unvetted (user: "didn't use vet supplies on GR
@@ -562,6 +577,14 @@ COVER_NEAR_PETS = True        # ...and only to tiles within --vet-range - 1 of e
 #                               now from one already beyond); none out of the shot: staying by them; not from a corpse
 #                               purger's or blightmare's shot (aggro.SHOOTERS; user 2026-11-06: "Everything but
 #                               purger/blightmare")
+COVER_UNHELD = ("witch harpy",)   # ...nor from these, out of their shot however far from the pets (since 2026-12-14):
+#                               live 14:55:26-46 (hunt-20261214-145316-4913) four covers held by the pets ended 13 off a
+#                               witch harpy, in its reach (14), and two harpies took Logan 100 -> 4 in 2.75 s (31, 33,
+#                               32); 13:58:52-13:59:07 (hunt-20261214-125733-04ed) the same at 13 and 14 off two
+#                               (docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)"). sim/fight1455.py,
+#                               24 seeds, damage on Logan a replay: 13:58 (two harpies) 137 -> 0; any one harpy unheld
+#                               too: 14:55 71 -> 24 but Petram 3 batches kills -3 %, a pet death and a pet left more
+COVER_UNHELD_N = 2            # ...when this many of them shoot us here (one harpy: held by the pets as before)
 BACK_OFF_S = 2.0              # back_off at most this often
 KEEP_OFF_S = 60.0             # ...and the purger it backed off from isn't sought this long (loop_hunt.SKIP_S)
 BACK_OFF_REPEAT = 3           # ...and in a fought leg (HuntLoop.walk_in_fought: it must arrive) from one this many times
@@ -2038,7 +2061,9 @@ class Team:
         corpse purger or blightmare is among those shooting us here (aggro.SHOOTERS, the disease shooters the cover was
         built for; user 2026-11-06: "Everything but purger/blightmare"): any tile out of the shot, however far from the
         pets, "(a disease shooter: not held by the pets)". Held by the pets in their shot, Maus 3 batches lost 2 -> 12
-        runs with one of them in the last 15 s (docs/NOTES.md "The cover by the pets, tried for the whole hunt")."""
+        runs with one of them in the last 15 s (docs/NOTES.md "The cover by the pets, tried for the whole hunt"). Nor
+        from two or more witch harpies' (COVER_UNHELD, COVER_UNHELD_N; since 2026-12-14): "(a burst from 2: not held by
+        the pets)"."""
         h, now = self.h, time.monotonic()
         if now - self.cover_t < COVER_S:
             return False
@@ -2061,11 +2086,16 @@ class Team:
         held = {(m["x"], m["y"]) for key, m in st["world"]["mobiles"].items()
                 if m.get("x") is not None and not m.get("dead") and serial_of(key) not in self.roster
                 and serial_of(key) != me}
-        kinds = ", ".join(sorted({m["kind"] for m in shy if v.sees(m, v.pos, CASTER_R if m["caster"] else RANGED_R)}))
-        disease = COVER_NEAR_PETS and any(m["kind"] in aggro.SHOOTERS and v.sees(m, v.pos, CASTER_R if m["caster"]
-                                                                                  else RANGED_R) for m in shy)
+        # a type whose measured reach is past the rule's (shot_r) named with it: "the witch harpy (reach 14)"
+        kinds = ", ".join(sorted({m["kind"] + (f" (reach {shot_r(m)})" if shot_r(m) > (CASTER_R if m["caster"]
+                                                                                      else RANGED_R) else "")
+                                  for m in shy if shot_sees(v, m, v.pos)}))
+        here = [m["kind"] for m in shy if shot_sees(v, m, v.pos)]
+        free = [k for k in here if k in aggro.SHOOTERS] \
+            or ([k for k in here if k in COVER_UNHELD] if sum(k in COVER_UNHELD for k in here) >= COVER_UNHELD_N else [])
+        unheld = COVER_NEAR_PETS and bool(free)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None] \
-            if COVER_NEAR_PETS and not disease else []
+            if COVER_NEAR_PETS and not unheld else []
         reach = max(self.a.vet_range - 1, 1)
         bound = [(p, max(reach, cheb(v.pos, p))) for p in pets]
         best, best_c, beyond = None, None, False
@@ -2095,7 +2125,8 @@ class Team:
         h.doing("reposition", f"Out of the {kinds}'s shot to {best[0]},{best[1]}", best[:2])
         self.count("covers")
         log(f"cover: the {kinds} shoots us here; to {best[:2]}, {best_c[1]} steps, out of its shot"
-            + (" (a disease shooter: not held by the pets)" if disease else ""))
+            + ((" (a disease shooter: not held by the pets)" if any(k in aggro.SHOOTERS for k in free)
+                else f" (a burst from {len(free)}: not held by the pets)") if unheld else ""))
         try:
             with self.around_areas(st):
                 h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * COVER_STEPS,
@@ -2205,7 +2236,7 @@ class Team:
         has had COVER_LEG_REPEAT with no kill between, on past them with the pets on guard (faced: cover and pull_check
         leave them out until the next kill or the leg's end), else the walk's stop in their shot and the cover out of it
         take turns. True when faced."""
-        here = [m for m in shy if v.sees(m, v.pos, CASTER_R if m["caster"] else RANGED_R)]
+        here = [m for m in shy if shot_sees(v, m, v.pos)]
         for m in here:
             n, k = self.covered.get(m["serial"], (0, kills))
             self.covered[m["serial"]] = ((n if k == kills else 0) + 1, kills)
@@ -3542,9 +3573,8 @@ class Team:
 
     @staticmethod
     def casters_at(v, tile) -> list[dict]:
-        """Casters (within CASTER_R) and ranged monsters (RANGED_R) in war mode that see `tile`: what can hit us there."""
-        return [m for m in v.mobs if m["war"] and (m["caster"] and v.sees(m, tile, CASTER_R)
-                                                   or m["ranged"] and v.sees(m, tile, RANGED_R))]
+        """Casters and ranged monsters in war mode whose shot reaches `tile` (shot_sees): what can hit us there."""
+        return [m for m in v.mobs if m["war"] and (m["caster"] or m["ranged"]) and shot_sees(v, m, tile)]
 
     @staticmethod
     def casting_at(v, tile) -> int:
@@ -4709,8 +4739,8 @@ class Team:
 
     @staticmethod
     def shot_at(v, shy: list, tile) -> int:
-        """How many of the `shy` monsters see `tile` within their reach (CASTER_R, RANGED_R)."""
-        return sum(1 for m in shy if v.sees(m, tile, CASTER_R if m["caster"] else RANGED_R))
+        """How many of the `shy` monsters' shots reach `tile` (shot_sees)."""
+        return sum(1 for m in shy if shot_sees(v, m, tile))
 
     @contextlib.contextmanager
     def around_areas(self, st, melee: bool = False):
@@ -4985,8 +5015,8 @@ class Team:
             there = (to or (p["x"], p["y"]))[:2]
             near = sorted((cheb(m["pos"], there), cheb(m["pos"], v.pos), m["kind"]) for m in v.mobs
                           if m["war"] and (m["caster"] or m["ranged"]) and m["kind"] not in aggro.SHOOTERS
-                          and cheb(m["pos"], there) <= (r := CASTER_R if m["caster"] else RANGED_R)
-                          and cheb(m["pos"], there) < cheb(m["pos"], v.pos) and not v.sees(m, v.pos, r))
+                          and cheb(m["pos"], there) <= shot_r(m)
+                          and cheb(m["pos"], there) < cheb(m["pos"], v.pos) and not shot_sees(v, m, v.pos))
             if near and not p["dead"] and p["frac"] >= TO_PET_CASTER_AT:
                 # live 2026-10-25 00:38:27-45 (hunt-20261024-230728-d7cf): the reposition took Logan out of the sight of an
                 # awake master reanimator on the pets, 12 off; this walked him 11 steps to 4 of it (behind a wall by our

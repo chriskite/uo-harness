@@ -1524,8 +1524,26 @@ any tile out of the shot as before: "... out of its shot (a disease shooter: not
 23:37 three covers from calamities and an insane reanimator took Logan 20 off the pets, dead there (docs/NOTES.md "Dead
 on Maus 2's walk in (2026-11-05 23:37)"); held by the pets in a purger's shot too, Maus 3 batches lost 2 -> 12 runs with
 one in the last 15 s; with the exemption 2 -> 0, deaths 13 -> 11 of 392, Tidal Tomb level 2 13 -> 8 of 96 (docs/NOTES.md
-"The cover by the pets, tried for the whole hunt"). test_sim `test_cover_by_pets`, `test_cover_disease_not_held`. In
-care it comes right after
+"The cover by the pets, tried for the whole hunt"). test_sim `test_cover_by_pets`, `test_cover_disease_not_held`.
+**A shot's reach as measured, and sight where our map fails** (`aggro.shot_reach`, `aggro.shot_sight`,
+`tamer.shot_r`, `tamer.shot_sees`, since 2026-12-14): every shot rule (the cover, the cover's leg count, `shot_at` /
+`shot_here`, the stand-off's and vet tile's shot, `casters_at` for the reposition, `to_pet`'s caster rule, the crawl's
+danger zone round an awake shy monster and its shot tiles) takes a type's reach from a scenario's
+`ranged_observed.range` where that is past `CASTER_R` 12 / `RANGED_R` 13 (never nearer): the witch harpy 14, the volt
+wisp 15; and a type with `ranged_observed.sight` false (the witch harpy: 13 of its 48 numbers on Logan landed where our
+map has no sight of him from it) reaches by distance alone. The cover names such a reach: "cover: the witch harpy
+(reach 14) shoots us here; no tile out of its shot within 4 of the pets; staying by them". **Two harpies: not held by
+the pets** (`tamer.COVER_UNHELD`, `COVER_UNHELD_N` 2): with two or more witch harpies shooting us here the cover takes
+any tile out of their shot as for a disease shooter: "cover: the witch harpy (reach 14) shoots us here; to (5707,
+2798), 8 steps, out of its shot (a burst from 2: not held by the pets)"; one harpy keeps the pets' hold. Live
+2026-12-14 14:55:26-46 (hunt-20261214-145316-4913, Mount Petram level 3) four cover walks "out of its shot" ended 13 off
+a witch harpy (12 in the rule), two vet channels on himself and two potions there, the last walk back into a second
+harpy's sight 9 off; the two took him 100 -> 4 in 2.75 s (31, 33, 32); 13:58:47-13:59:07 a cover to (5712, 2808) "out
+of its shot" (out of sight by our map, hit 3 s later), then 13 and 14 off two harpies, 100 -> 4 (docs/NOTES.md
+"Mount Petram: the witch harpy's burst (2026-12-14)"). `sim/fight1455.py`, damage on Logan a replay (24 seeds): 14:55
+176 -> 71, 13:58 137 -> 0; test_sim `test_petram_harpy_reach`. One harpy unheld too (14:55 24) cost the Petram batches
+3 % kills and a pet death and a pet left more (a `to_pet` / cover shuttle beside a harpy the pets fight): not taken.
+In care it comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)
 found no tile at any of its tries in the purger room (simulator seed 1003: an awake purger 8 off took Logan 100 -> 13

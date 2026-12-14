@@ -4843,6 +4843,29 @@ numbers on it made `Team.engaged` read it as the pets' fight; a Discordance and 
 - *Open*: specials take no week factor in the simulator (the wave's Challenger numbers are 1.5 x the scenario's); the
   simulator has no swings of Logan's own outside the replay.
 
+## The witch harpy's reach, sight and burst (live 2026-12-14 13:59 and 14:55)
+
+On Mount Petram level 3 (Challenger week) two witch harpies took Logan 100 -> 4 in under 4 s twice: three ordinary
+spells of ~32 from two harpies, no special and no damage-taken curse; the runner's cover had walked him "out of its
+shot" to 13 off one (its reach 14, the rule's 12) and, at 13:58:47, to a tile out of its sight by our map where its
+bolt hit him 3 s later (docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)").
+- *Decided*: the shot rules take a type's measured reach past 12/13 (`aggro.shot_reach`: the harpy 14, the volt wisp
+  15) and, for a type whose numbers landed out of our map's sight (`ranged_observed.sight` false, the harpy), reach by
+  distance alone; with two or more harpies shooting us the cover isn't held by the pets (`tamer.COVER_UNHELD`,
+  `COVER_UNHELD_N` 2), widening the user's "Everything but purger/blightmare" (2026-11-06) by the harpies' burst. The
+  simulator's harpy measured (range 14, a damaging cast every 3.0 s, an area within 4, sight-free) and the Challenger
+  week's spell factor 1.3. Replay `sim/fight1455.py` 14:55 176 -> 71, 13:58 137 -> 0 on Logan (24 seeds); Petram 3
+  batches -2 % kills and banked, no death saved (docs/SIM.md "Mount Petram: the witch harpy's burst").
+- *Rejected*: the reach with our map's sight (13:58 184 against main's 137: the walk to the slope tile live hits
+  landed on); one harpy unheld (14:55 24, but batches kills -5 %, banked -3 %, a pet death and a pet left more: a
+  `to_pet` / cover shuttle beside the pets' harpy), with `to_pet` held off it too (-7 % kills).
+- *Not tried* [INFERENCE]: no vet channel on himself in its shot, a potion threshold (the channel holds him nowhere
+  the cover wouldn't; at 14:55 the potion at 76 put him at 100 just before the burst, and the next was 10 s off).
+- *Open*: the simulator's harpies do a third of the live harpies' damage on Logan an hour (148 against 447): the shy
+  retarget to a nearer pet [INFERENCE]; whether our line of sight is wrong on Petram's slopes for every monster, not
+  only the harpy (its 13 of 48); the 'All Kill' at the second harpy that took the pets off the first at 14 % (not
+  changed).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

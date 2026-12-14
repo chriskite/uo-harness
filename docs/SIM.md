@@ -5009,6 +5009,91 @@ week throughout.
 - **Test:** test_sim `test_petram_brood_alone` (seeds 1-3: alive, under 4 s alone each, no vet channel on himself
   beside it, an 'All Kill' by the rule; main's runner 5.1, 12.5 and 8.0 s alone, the reach alone 0.9, 6.7 and 3.8 s).
 
+### Mount Petram: the witch harpy's burst (2026-12-14)
+
+Live 2026-12-14 14:55:43-46 and 13:59:03-07 on level 3 two witch harpies took Logan 100 -> 4 in under 4 s each time
+(31, 33, 32; 35, 28, 33), after cover walks "out of its shot" to 13 off one and vet channels on himself there
+(docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)"). Challenger week throughout.
+
+- **The scenario** (`petram.json` `ranged_observed["witch harpy"]`, from `sim/harpy_scan.py` over captures
+  20261125_150950, 20261127_111908, 20261213_201000 and 20261214_103906): range 14 (13 before; its bolts left for one of
+  us 14 off 8 times), `every_s` 3.0 (the default 6.0 before: a cast every 1.57 s live, one harpy's numbers on us 3.0 s
+  apart, median of 156), `volley` 0.3 within 4 (a number on one of us 1-4 off its victim at the same instant ~0.45 of
+  the time live), `at_player_p` 0.08 (with the volley: 25 of 124 live landed casts with a pet nearer hit Logan). Its
+  damage stays the wiki's x `ranged_kb_factor` (the pets 12.5-17.5, Logan x 1.6: 20-28; live normal week 7-25 median
+  16 and 23, 26), x the new Challenger `spell_x` 1.3 ("Weekly status" below).
+  `sight` false: its spells land within range whatever our map's sight (`World._shot_sees`; 13 of its 48 live numbers on
+  Logan came where our map has no sight of him from it; `fight1455.py --sighted` for the other model).
+- **Parity, open:** live the harpies put 447 an hour on Logan on level 3 in the two Challenger captures (2.64 h,
+  `dmg_scan.scan` with RANGED_R 14: 29 % of all he took there); the batches below 148 (main's runner).
+  [INFERENCE] the simulator's shy monsters turn to a nearer pet (`_retarget_near`); the live 14:55 harpy kept its bolts
+  on Logan 13 off with the pets 9 off it for 14 s.
+- **The replay, `sim/fight1455.py`:** --at 1455 (default): 14:55:25.4, Logan at (5690, 2823) on 100, the pets on (5689,
+  2822) on guard on the first harpy, it awake on Logan from (5691, 2831) (where it cast from live; the simulator's
+  casters stand), the second spawned idle at (5701, 2813) 12.6 s in (into view live 14:55:38.0), the live command's
+  arguments, the crawl from level 3's arrival as live, 40 s. --at 1358: 13:58:55.8, Logan at (5715, 2803) just after
+  the cover walk there, two harpies awake on the pets at (5702, 2814) and (5701, 2814), the pets at (5711, 2807). Before
+  = main 1fe28fe's runner (a `--harness` snapshot with this simulator and data). Variants of this branch by `--set`:
+  "reach, by sight" = the measured reach with our map's sight (`aggro._BLIND=set()`), "held" = reach and sight-free
+  shot but held by the pets (`tamer.COVER_UNHELD=()`), "one harpy unheld" (`tamer.COVER_UNHELD_N=1`), "after" = two
+  harpies unheld (shipped). Per seed: death, lowest hits, damage on Logan, the most from the harpies in any 4 s, the
+  seconds in an awake harpy's reach (and sight, the model's), the vet channels he began on himself there, the cover
+  walks and those ending in an awake harpy's reach (as they began).
+
+| 24 seeds, model | runner | deaths | lowest hits median / min / under 30 | damage on Logan (mean) | most in 4 s median / max | s in a harpy's shot (mean) | vet on himself in it | covers (into its reach) |
+|---|---|---|---|---|---|---|---|---|
+| 14:55 | before (main) | 1 | 49 / 0 / 3 | 4,217 (176) | 64 / 97 | 38.4 | 69 | 48 (47) |
+| 14:55 | reach, by sight | 0 | 63 / 48 / 0 | 1,698 (71) | 43 / 52 | 23.9 | 18 | 0 (0) |
+| 14:55 | held | 0 | 63 / 48 / 0 | 1,698 (71) | 43 / 52 | 23.9 | 18 | 0 (0) |
+| 14:55 | one harpy unheld | 0 | 72 / 65 / 0 | 573 (24) | 28 / 35 | 10.2 | 0 | 98 (7) |
+| 14:55 | **after** | 0 | 63 / 48 / 0 | 1,698 (71) | 43 / 52 | 23.9 | 18 | 0 (0) |
+| 13:58 | before (main) | 0 | 53 / 16 / 4 | 3,299 (137) | 54 / 82 | 38.6 | 54 | 0 (0) |
+| 13:58 | reach, by sight | 1 | 39 / 0 / 5 | 4,420 (184) | 67 / 108 | 36.5 | 34 | 30 (28) |
+| 13:58 | held | 0 | 53 / 16 / 4 | 3,109 (130) | 54 / 82 | 32.0 | 53 | 10 (0) |
+| 13:58 | **after** (one unheld the same) | 0 | 100 / 100 / 0 | 0 (0) | 0 / 0 | 2.1 | 0 | 48 (23) |
+| 13:58, `--sighted` | before (main) | 0 | 53 / 16 / 4 | 3,299 (137) | 54 / 82 | 38.6 | 54 | 0 (0) |
+| 13:58, `--sighted` | reach, by sight | 0 | 69 / 35 / 0 | 670 (28) | 31 / 65 | 3.0 | 0 | 46 (0) |
+| 13:58, `--sighted` | after | 0 | 100 / 100 / 0 | 0 (0) | 0 / 0 | 2.0 | 0 | 48 (19) |
+
+  14:55 is the same under both models (every tile there in sight). At 14:55 main's runner walked to 13 off the first
+  harpy ("out of its shot") and back and channelled on himself there; with its reach 14 there is no such tile within 4
+  of the pets: "cover: the witch harpy (reach 14) shoots us here; no tile out of its shot within 4 of the pets; staying
+  by them", the bard skills land and the pets kill it (seed 3: Peacemaking 13 s in, dead at 20 s); the second harpy
+  comes after, so the two-harpy rule doesn't fire there. At 13:58 the reach by our sight walks him to (5712, 2808), out of
+  both harpies' sight by our map (all 46 walks under `--sighted`): live a harpy's bolt hit him there 3 s after the same walk, and with
+  the harpy needing no sight (the scenario) that rule is worse than main's (184 against 137). Held by the pets with the
+  sight-free reach there is no tile and he stays in both shots (130). With two harpies unheld the first cover takes him
+  8 steps to (5707, 2798), out of both, and nothing lands. "Covers into its reach" counts every awake harpy at the walk's
+  start, also the one the pets fight off his target: none of those 23 put a number on him.
+- **Batches** (32 runs each, `--scenario petram --level 3 --week challenger --team "AlaFlambe, Bussin" --prior` the main
+  store `-- --vet-range 5 --crawl-learn-s 180`, seeds 1 and 101 together, 64 runs; the scenario's sight-free harpy;
+  before: the snapshot; per hour on the level as `--compare`, banked a game hour):
+
+| batch | runner | runs with a death | with a pet death | leaving a pet | kills / h | damage on Logan / h | of it the harpies' / the volt wisps' | banked gp / h |
+|---|---|---|---|---|---|---|---|---|
+| Petram 3 | before (main) | 1 | 2 | 0 | 101.1 | 964 | 148 / 64 | 149,651 |
+| Petram 3 | held | 1 | 2 | 0 | 98.8 | 925 | 172 / 53 | 146,464 |
+| Petram 3 | one harpy unheld | 1 | 3 | 1 | 95.6 | 981 | 147 / 39 | 144,847 |
+| Petram 3 | one harpy unheld, `to_pet` held off it too | 1 | 3 | 1 | 94.0 | 953 | 136 / 66 | 141,926 |
+| Petram 3 | **after** (two harpies unheld) | 1 | 2 | 0 | 98.6 | 931 | 167 / 52 | 146,583 |
+| Ossuary 2 (`--scenario ossuary --level 2`) | before (main) | 0 | 0 | 15 | 183.6 | 349 | - | 75,357 |
+| Ossuary 2 | after | 0 | 0 | 15 | 183.6 | 349 | - | 75,357 |
+
+  Per block (seed 1 / 101) the after: kills 98.2 / 99.1, banked 147,115 / 146,064, before 100.5 / 101.7 and 148,130 /
+  151,177. The deaths: before seed 119 (a lichenid), after seed 31 (a living earth and a broodguard beside him; re-run
+  alone the same, no harpy or wisp in its last minute): none to a harpy. One harpy unheld fired its cover 161 times in
+  32 runs (5 a run); beside a harpy the pets fight it shuttles with `to_pet` ("to a hurt pet: AlaFlambe (72%) in reach
+  from the witch harpy's shot, not a disease shooter: going in", the cover out again 1 s later, AlaFlambe 72 -> 44 %
+  unvetted), and holding `to_pet` off the harpy too costs more. The rules fire only where a type's measured reach is
+  past 12/13 or its sight is off (the harpy and the volt wisp, Petram level 3 only): the Ossuary's level 2 is the same
+  to the digit, as any other scenario would be. **So:** the replays gain (14:55 176 -> 71, 13:58 137 -> 0, no death or
+  near-death left); the batches cost about 2 % (kills 101.1 -> 98.6, banked -2.0 %, damage on Logan -3.4 %) and save
+  no death there, the simulator's harpies doing a third of the live harpies' damage an hour (parity above).
+- **Test:** test_sim `test_petram_harpy_reach` (14:55 seeds 1-3: alive, no cover walk into an awake harpy's reach and
+  sight, under 300 on Logan together, main's runner 2 such walks in each and 578, this branch 170; 13:58 seeds 1-3: under
+  6 s in a harpy's shot each, no vet channel on himself in it, the two-harpy cover in a seed; main's 39.7 s mean and 9
+  channels, this branch 2.1 s and none); `test_week_status` the harpy's spell x 1.3 in a Challenger week.
+
 ## Player armor (2026-10-24)
 
 User 2026-10-24: the simulator ignores Logan's armor; his suit changed between captures and the aspect tier changes its
@@ -6015,10 +6100,13 @@ every other scenario's normal weeks.
   Cavernam keeps its own. A Sanctuary week: gold x 0.65 (the Ossuary's 2026-11-06 corpses). A normal week takes
   Cavernam's upscale off. The captures' own melee (`damage_per_swing`, `melee_observed`) and `gold_observed` were taken
   in the calibration week and are rescaled by the new week's factor over it (Cavernam's lemura 41.5 -> 24.4 a swing in
-  a normal week). Spell damage isn't scaled (never measured in a Challenger week). Test: `test_sim.test_week_status`.
+  a normal week). Since 2026-12-14 a Challenger week scales the wiki's spell damage x 1.3 (`spell_x`, measured on Mount
+  Petram's witch harpies: the pets' median 16 -> 21-24, Logan 23-26 -> 22-35 median ~30; "Mount Petram: the witch
+  harpy's burst" above); a scenario's own measured spell numbers (`ranged_observed` `damage`) and the specials stay as
+  taken. Test: `test_sim.test_week_status`.
 - **Mount Petram's Challenger week agrees** (the first nightly review, 2026-12-14, capture 20261213_201000 calibrated
   alone): hits taken to kill over the wiki's, median 1.50 over 32 types; corpse gold over the wiki's, median 1.66 over
-  29 types. **Not known:** the reset's hour, and the factors on spell damage.
+  29 types. **Not known:** the reset's hour; the spell factor beyond the harpy's (`spell_x` 1.3 is its).
 - **The nightly review** (docs/NOTES.md "Nightly sim review") reads each stretch's week from these lines and feeds a
   scenario's data only from its calibration week; the other weeks' stretches go to batches run with `--week`.
 
