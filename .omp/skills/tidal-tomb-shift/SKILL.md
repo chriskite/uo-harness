@@ -118,6 +118,11 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
   before 732 s under water: a "oxygen: to the dolphin/teleporter up/teleporter down to the dolphin ..." intent (the last: ~30 s on level 3 by its arrival, not Logan on another level) and an `oxygen` job event per leg are
   expected, not a new bug. Past 732 s anyway (a long fought leg, the walk across level 2 to level 3) Logan and the pets
   lose hits every 6 s down to 66 %, which no song or heal stops. A death there goes to the user like any other.
+- **The damage review, after every run** (docs/HUNT_LOOP.md "The damage review"): the Seer sends its table with each
+  finished run (§5 step 6), or run it yourself: `python harness/damage_review.py --task <task_id>` from the main
+  checkout. Every row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more is an issue to fix by
+  section 4, now, without a death and without the user pointing at it: Logan stood in something a player would have
+  left. The shift goes on while you fix it.
 - **Never** `ctl wait` for Logan: it advances the Seer's shared cursors (`overseer_juncture_cursor`,
   `overseer_chat_cursor`) and the Seer misses those events. Never `ctl act`, `ctl run` or `ctl stop` while the
   Seer runs: have the Seer do it. Never fight by hand.

@@ -171,6 +171,11 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
   docs/NIGHTLY_TODO.md "bonfire-wisp-sight"), so the cover from one goes out of its reach, not behind a wall. Logan
   within 7 of a bonfire wisp and losing hits there, on level 2 or on a level 3 shift's walk in, is an issue for the
   parent, with the log's lines.
+- **The damage review, after every run** (docs/HUNT_LOOP.md "The damage review"): the Seer sends its table with each
+  finished run (§5 step 6), or run it yourself: `python harness/damage_review.py --task <task_id>` from the main
+  checkout. Every row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more is an issue to fix by
+  section 4, now, without a death and without the user pointing at it: Logan stood in something a player would have
+  left. The shift goes on while you fix it.
 - **Never** `ctl wait` for Logan: it advances the Seer's shared cursors (`overseer_juncture_cursor`,
   `overseer_chat_cursor`) and the Seer misses those events. Never `ctl act`, `ctl run` or `ctl stop` while the
   Seer runs: have the Seer do it. Never fight by hand.

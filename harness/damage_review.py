@@ -1,0 +1,476 @@
+"""The damage review: every number on Logan in a dungeon, what was on screen before it, and whether he could have not
+been there (docs/HUNT_LOOP.md "The damage review"; user 2026-12-15: "The runner lets Logan stand in many AOE mechanics
+and take damage unnecessarily ... I need a repeatable automated strategy for the coding agents to find issues like a
+human would who's looking at the game").
+
+    python harness/damage_review.py --task hunt-20261215-113523-b1c8 [--logs LOGS] [--detail 5] [--json OUT]
+    python harness/damage_review.py --window 2026-12-15T11:35/2026-12-15T11:45 [--tag TAG ...]
+
+Each capture of the window is replayed through `WorldRuntime`. Every "-N" over Logan while he stands in a dungeon is
+one incident, with what a player watching would have seen in the seconds before: the emotes of the monsters round him,
+the art put down on the tiles by him, the effects on his tile, the server's line to him at that instant, the monsters
+swinging and shooting, and how long he had stood on the tile. `classify` gives each incident a signature:
+
+- **cue**: a monster's emote ("*begins rain of death*") the number follows: by the scenario's `specials` delay where it
+  knows the text, else the latest emote 0.3-6 s before;
+- **line**: the server's line to Logan at the number's instant ("An explosion knocks you off your feet!");
+- **ground**: tinted art put down on three or more tiles within 2 of his 0.5 s or more before, or an effect on his
+  tile at the instant;
+- **tick**: one of three or more numbers a steady period apart (a bleed, a blight); it takes the signature of the cue,
+  line or ground incident it follows;
+- **melee** / **shot**: a monster within 2 swinging, or one's bolt or spell at him, with none of the above;
+- **unknown**.
+
+`summarize` ranks the signatures by damage and flags what a fix starts from: `telegraphed` (the cue came 1 s or more
+before: time to step out), `stood` (he was on the tile from the cue to the landing), `new` (the scenario's `specials`
+have nothing with that text, or nothing for that monster), `beyond` (it hit him farther from the monster than the
+`radius` the scenario and the runner's area rule believe). The table is where to look; the dumps under it (`--detail`)
+are what to read: the timeline of the worst incident of each signature, with the runner's own log lines when `--task`
+names the run. Telegraphed damage is the avoidable kind: its sum an hour is the figure a fix must move.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import datetime
+import json
+import os
+import statistics
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+LOOK_S = 8.0            # what was on screen this long before a number
+CUE_S = 6.0             # an emote this long before may be the number's cue
+CUE_MIN_S = 0.3         # ...and not one nearer than this (the next cast's, with a tick)
+CUE_R = 14              # ...from a monster within this of Logan
+KNOWN_EARLY_S, KNOWN_LATE_S = 0.4, 0.5   # a known special's number: its delay_s - 0.4 .. + 0.5 after the emote
+GROUND_R = 2            # tinted art put down within this of his tile
+GROUND_MIN = 3          # ...on this many tiles
+GROUND_LEAD_S = 0.5     # ...this long before
+AT_ONCE_S = 0.12        # a line or an effect this close to the number is the number's
+MELEE_R, MELEE_S = 2, 1.0
+SHOT_S = 2.5            # a bolt or spell at him, or a monster's cast animation within CAST_R, this long before
+CAST_R = 12
+TELEGRAPH_S = 1.0       # a cue this long before the number left time to step out (a tile each 0.2 s at a run)
+TICK_GAP_S = (1.5, 10.0)
+TICK_TOL_S = 0.4
+TICK_MIN = 3
+HOSTILE = (3, 4, 5, 6)  # notorieties of what may hurt him
+SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
+WAR_FLAG = 0x40
+# the server's lines about what Logan himself did: never a mechanic's
+OWN_LINES = ("You drink", "You begin using", "You finish using", "You play", "What do you wish", "You decide against",
+             "You or your nearby", "You must wait", "You are no longer", "You have been healed", "Your ", "You feel",
+             "You put", "You cannot", "You can't", "You see", "Target", "That is too far", "You fail", "You estimate",
+             "You attempt", "You successfully", "[")
+# the server's emotes for a monster's state, not for something coming: never a cue
+STATE_EMOTES = ("*looks calmed*", "*looks furious*", "*potion stuck*", "*parries spell*", "*regens*", "*entangled*",
+                "*looks confused*", "*staggers*")
+
+
+def cheb(a, b):
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
+
+def key(name):
+    n = (name or "").lower()
+    for a in ("a ", "an ", "the "):
+        if n.startswith(a):
+            n = n[len(a):]
+    return n
+
+
+def creature(name) -> bool:
+    """A monster's name, not a player's: it begins with a lowercase article ("an ossuarian deathbringer")."""
+    return (name or "").startswith(("a ", "an ", "the "))
+
+
+def hms(t):
+    return datetime.datetime.fromtimestamp(t).strftime("%H:%M:%S.%f")[:-4]
+
+
+def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
+    """The incidents of one capture in [since, until) and the seconds Logan stood alive in each (scenario, level)."""
+    import dungeon_day
+    from replay import timed_packets
+    from world.parsers import parse_packet
+    from world.runtime import S2C, WorldRuntime
+    now = [0.0]
+    rt = WorldRuntime(clock=lambda: now[0])
+    st = rt.state
+    seen = collections.deque(maxlen=6000)       # (t, kind, text, pos, extra): what was on screen
+    trail = collections.deque(maxlen=400)       # (t, tile): where Logan stood
+    incidents, seconds = [], collections.Counter()
+    nxt = since
+
+    def hostile(m):
+        return m is not None and m.x is not None and not m.pet and m.notoriety in HOSTILE
+
+    for t, d, _src, p in timed_packets(base):
+        if t >= until:
+            break
+        now[0] = t
+        rt.feed_packet(d, p)
+        me = st.self
+        if t < since - LOOK_S or me.x is None:
+            rt.drain_events()
+            continue
+        at = (me.x, me.y)
+        if not trail or trail[-1][1] != at:
+            trail.append((t, at))
+        place = dungeon_day.place_of(me.x, me.y, me.map)
+        if t >= nxt:
+            nxt = t + 1.0
+            if place is not None and (me.hits or 0) > 0:
+                seconds[(place[0] or place[1], place[2] or "-")] += 1
+        if d == S2C and p and p[0] == 0xC0:
+            f = parse_packet(S2C, p)
+            src = st.mobiles.get(f["source"])
+            if f["type"] == 2:
+                seen.append((t, "fx", None, (f["x"], f["y"]), (f["graphic"], f["hue"])))
+            elif f["target"] == me.serial and hostile(src):
+                seen.append((t, "shot", key(src.name), (src.x, src.y), (f["graphic"], f["hue"])))
+            elif f["source"] == 0 and f["target"] == 0 and f["type"] == 0:
+                seen.append((t, "fx_to", None, (f["tx"], f["ty"]), (f["graphic"], f["hue"])))
+        for e in rt.drain_events():
+            ev = e["ev"]
+            if ev == "speech_heard":
+                text = e["text"] or ""
+                m = st.mobiles.get(e["serial"])
+                number = text.startswith("-") and text[1:].isdigit()
+                if e["serial"] == me.serial and number:
+                    if since <= t and place is not None:
+                        incidents.append(_incident(t, int(text[1:]), me, st, place, seen, trail, hostile))
+                elif number:
+                    pass
+                elif hostile(m) and creature(m.name) and text.startswith("*") and text.endswith("*") \
+                        and text not in STATE_EMOTES:
+                    seen.append((t, "emote", text, (m.x, m.y), (e["serial"], key(m.name))))
+                elif e["serial"] in SYSTEM and text and not text.startswith(OWN_LINES):
+                    seen.append((t, "line", text, None, None))
+                    for inc in incidents[-3:]:           # a line just after its number is that number's too
+                        if 0 <= t - inc["t"] <= AT_ONCE_S and text not in inc["lines"]:
+                            inc["lines"].append(text)
+            elif ev == "item_seen":
+                it = st.items.get(e.get("serial"))
+                if it is not None and getattr(it, "x", None) is not None and getattr(it, "container", None) in (None, 0) \
+                        and (getattr(it, "hue", 0) or 0) != 0:
+                    seen.append((t, "art", None, (it.x, it.y), (e.get("graphic") or 0, it.hue)))
+            elif ev == "animation" and e["serial"] != me.serial:
+                m = st.mobiles.get(e["serial"])
+                if hostile(m):
+                    seen.append((t, "anim", key(m.name), (m.x, m.y), e["action"]))
+    return incidents, dict(seconds)
+
+
+def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
+    at = (me.x, me.y)
+    still_s = t - trail[-1][0] if trail else 0.0
+    near = sorted((cheb((o.x, o.y), at), key(o.name), bool((o.flags or 0) & WAR_FLAG)) for o in st.mobiles.values()
+                  if hostile(o) and cheb((o.x, o.y), at) <= CUE_R)
+    cues, lines, art, fx, melee, shots, casts, timeline = [], [], [], [], [], [], [], []
+    flying = collections.defaultdict(list)      # (what, hue) -> [(lead, tiles off, graphic)]: many effects, one line
+    for a, kind, text, pos, extra in seen:
+        lead = t - a
+        if not 0 <= lead <= LOOK_S:
+            continue
+        dist = cheb(pos, at) if pos is not None and pos[0] is not None else None
+        if kind == "emote" and dist is not None and dist <= CUE_R:
+            m = st.mobiles.get(extra[0])
+            now_d = cheb((m.x, m.y), at) if m is not None and m.x is not None else dist
+            cues.append({"lead": round(lead, 2), "kind": extra[1], "text": text, "dist": now_d})
+            timeline.append((lead, f"{extra[1]} says {text} {now_d} tiles off"))
+        elif kind == "line":
+            if lead <= AT_ONCE_S:
+                lines.append(text)
+            timeline.append((lead, f"line: {text[:90]}"))
+        elif kind == "art" and dist is not None and dist <= GROUND_R:
+            art.append((round(lead, 2), extra, pos))
+        elif kind == "fx" and dist is not None and dist <= 1 and lead <= 0.3:
+            fx.append(extra)
+        elif kind == "fx" and dist is not None and dist <= GROUND_R + 2:
+            flying[("on", extra[1], round(lead))].append((lead, dist, extra[0]))
+        elif kind == "fx_to" and dist is not None and dist <= GROUND_R + 3:
+            flying[("flying to", extra[1], round(lead))].append((lead, dist, extra[0]))
+        elif kind == "shot" and lead <= SHOT_S:
+            shots.append({"lead": round(lead, 2), "kind": text})
+            timeline.append((lead, f"{text} sends 0x{extra[0]:04X} at Logan from {dist} tiles"))
+        elif kind == "anim" and dist is not None and dist <= MELEE_R and lead <= MELEE_S:
+            melee.append({"lead": round(lead, 2), "kind": text})
+            timeline.append((lead, f"{text} animates (action {extra}) {dist} off"))
+        elif kind == "anim" and dist is not None and MELEE_R < dist <= CAST_R and lead <= SHOT_S:
+            casts.append({"lead": round(lead, 2), "kind": text})
+            timeline.append((lead, f"{text} animates (action {extra}) {dist} off"))
+    for (what, hue, _), rows in flying.items():
+        gs = "/".join(f"0x{g:04X}" for g in sorted({g for _, _, g in rows})[:3])
+        ds = sorted(d for _, d, _ in rows)
+        timeline.append((max(r[0] for r in rows), f"{len(rows)} effect(s) {gs} hue {hue} {what} tiles "
+                                                  f"{ds[0]}-{ds[-1]} off him"))
+    arts = collections.Counter(a[1] for a in art)
+    if art:
+        top = arts.most_common(1)[0][0]
+        tiles = {a[2] for a in art if a[1] == top}
+        lead = max(a[0] for a in art if a[1] == top)
+        timeline.append((lead, f"art 0x{top[0]:04X} hue {top[1]} put down on {len(tiles)} tiles within {GROUND_R} of him "
+                               f"(on his own: {'yes' if at in tiles else 'no'})"))
+        ground = {"n": len(tiles), "lead": lead, "art": list(top), "own_tile": at in tiles}
+    else:
+        ground = None
+    if fx:
+        timeline.append((0.0, f"effect 0x{fx[0][0]:04X} hue {fx[0][1]} on his tile or beside it ({len(fx)} tiles)"))
+    return {"t": t, "n": n, "at": list(at), "hits": me.hits, "scenario": place[0] or place[1], "level": place[2] or "-",
+            "still_s": round(still_s, 2), "hostiles": [list(x) for x in near[:6]], "cues": cues, "lines": lines,
+            "ground": ground, "fx": [list(x) for x in fx[:1]], "melee": melee, "shots": shots, "casts": casts,
+            "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
+
+
+def specials_of(scenario: str | None) -> dict:
+    """The scenario's emote specials: text -> {owner, kind, delay_s, radius, center}; and its types with any special."""
+    path = os.path.join(HERE, "data", "sim", f"{scenario}.json")
+    if not scenario or not os.path.exists(path):
+        return {"texts": {}, "owners": set()}
+    with open(path, encoding="utf-8") as f:
+        sc = json.load(f)
+    texts, owners = {}, set()
+    for owner, sps in (sc.get("specials") or {}).items():
+        for sp in sps if isinstance(sps, list) else ():
+            if not isinstance(sp, dict):
+                continue
+            owners.add(owner)
+            if sp.get("text"):
+                texts[sp["text"]] = {"owner": owner, "kind": sp.get("kind"), "delay_s": sp.get("delay_s"),
+                                     "radius": sp.get("radius"), "center": sp.get("center")}
+    return {"texts": texts, "owners": owners}
+
+
+def classify(incidents: list[dict], known=specials_of) -> list[dict]:
+    """Each incident's signature (`sig`), class, lead, owner, the owner's distance, and the scenario special it
+    matches (`known`). The incidents in time order; returns them."""
+    cache = {}
+    for inc in incidents:
+        sp = cache.setdefault(inc["scenario"], known(inc["scenario"]))
+        war = next((h for h in inc["hostiles"] if h[2]), None) or (inc["hostiles"][0] if inc["hostiles"] else None)
+        inc.update(sig=None, cls="unknown", lead=0.0, owner=war[1] if war else None, dist=war[0] if war else None,
+                   known=None, firm=bool(inc["lines"]))     # firm: the server's own line names it, or a known delay
+        matched = None
+        for c in inc["cues"]:                           # the nearest in time first (seen is in time order)
+            k = sp["texts"].get(c["text"])
+            if k is not None and k.get("delay_s") is not None \
+                    and k["delay_s"] - KNOWN_EARLY_S <= c["lead"] <= k["delay_s"] + KNOWN_LATE_S:
+                matched = (c, k)
+        if matched is None:
+            fresh = [c for c in inc["cues"] if c["text"] not in sp["texts"] and CUE_MIN_S <= c["lead"] <= CUE_S]
+            if fresh:
+                matched = (min(fresh, key=lambda c: c["lead"]), None)
+        if matched is not None:
+            c, k = matched
+            inc.update(sig=f"{c['kind']}: {c['text']}", cls="cue", lead=c["lead"], owner=c["kind"], dist=c["dist"],
+                       known=k, firm=inc["firm"] or k is not None)
+        elif inc["lines"]:
+            inc.update(sig=f"line: {inc['lines'][0]}", cls="line")
+        elif inc["ground"] and inc["ground"]["n"] >= GROUND_MIN and inc["ground"]["lead"] >= GROUND_LEAD_S:
+            g = inc["ground"]
+            inc.update(sig=f"ground art 0x{g['art'][0]:04X} hue {g['art'][1]}", cls="ground", lead=g["lead"])
+        elif inc["fx"]:
+            inc.update(sig=f"effect 0x{inc['fx'][0][0]:04X} hue {inc['fx'][0][1]} on his tile", cls="ground")
+        elif inc["melee"]:
+            inc.update(sig=f"{inc['melee'][-1]['kind']}: melee", cls="melee", owner=inc["melee"][-1]["kind"])
+        elif inc["shots"]:
+            inc.update(sig=f"{inc['shots'][-1]['kind']}: shot", cls="shot", owner=inc["shots"][-1]["kind"])
+        elif inc.get("casts"):                           # no bolt at him: the monster that last animated in reach
+            inc.update(sig=f"{inc['casts'][-1]['kind']}: cast (by its animation)", cls="shot",
+                       owner=inc["casts"][-1]["kind"])
+        if inc["cls"] == "line" and inc["cues"]:        # the line's monster and lead: the latest emote before it
+            c = min(inc["cues"], key=lambda c: c["lead"])
+            inc.update(lead=c["lead"], owner=c["kind"], dist=c["dist"], sig=f"{c['kind']}: {c['text']}", cls="cue",
+                       known=sp["texts"].get(c["text"]))
+        if inc["cls"] in ("line", "ground") and inc["owner"] and inc["owner"] not in sp["owners"]:
+            inc["known"] = None
+        elif inc["cls"] in ("line", "ground"):
+            inc["known"] = {"owner": inc["owner"]} if inc["owner"] else None
+    _ticks(incidents)
+    return incidents
+
+
+def _ticks(incidents: list[dict]) -> None:
+    """Chains of TICK_MIN or more numbers a steady period apart, of like size, none firm (no line of its own, no known
+    delay met): ticks of the cue, line or ground incident just before the first (its signature), else of the
+    signature most of them have."""
+    loose = [i for i in incidents if not i["firm"]]
+    used = set()
+    for a in range(len(loose)):
+        if id(loose[a]) in used:
+            continue
+        chain, period = [loose[a]], None
+        for b in range(a + 1, len(loose)):
+            gap = loose[b]["t"] - chain[-1]["t"]
+            if gap > TICK_GAP_S[1] + TICK_TOL_S:
+                break
+            if id(loose[b]) in used or gap < TICK_GAP_S[0]:
+                continue
+            like = abs(loose[b]["n"] - chain[0]["n"]) <= max(3, 0.3 * chain[0]["n"])
+            if like and (period is None or abs(gap - period) <= TICK_TOL_S):
+                period = gap if period is None else period
+                chain.append(loose[b])
+        if len(chain) < TICK_MIN:
+            continue
+        first, ids = chain[0], {id(i) for i in chain}
+        owner = next((i for i in reversed(incidents) if i["t"] < first["t"] and first["t"] - i["t"] <= period + 0.6
+                      and id(i) not in ids and i["cls"] in ("cue", "line", "ground")), None)
+        sigs = collections.Counter(i["sig"] for i in chain if i["sig"])
+        own = sigs.most_common(1)[0][0] if sigs else f"a number every {period:.0f} s"
+        for n, i in enumerate(chain):
+            used.add(id(i))
+            if owner is not None:
+                i.update(sig=owner["sig"], cls="tick", lead=owner["lead"], owner=owner["owner"], known=owner["known"],
+                         tick_of=owner["t"])
+            else:                                        # the first is the hit the summary counts, the rest its ticks
+                i.update(sig=own, cls="ground" if n == 0 and i["cls"] == "ground" else "tick" if n else i["cls"],
+                         owner=first["owner"], known=first["known"], lead=first["lead"], tick_of=first["t"])
+            i["period"] = round(period, 1)
+
+
+def summarize(incidents: list[dict], seconds: dict) -> dict:
+    """The signatures ranked by damage, with the flags a fix starts from, and the review's totals."""
+    total_s = sum(seconds.values()) or 1
+    per_h = 3600.0 / total_s
+    groups = collections.defaultdict(list)
+    for i in incidents:
+        groups[i["sig"] or "unknown"].append(i)
+    rows = []
+    for sig, incs in groups.items():
+        direct = [i for i in incs if i["cls"] != "tick"] or incs
+        lead = statistics.median(i["lead"] for i in direct)
+        dists = [i["dist"] for i in direct if i["dist"] is not None]
+        known = next((i["known"] for i in incs if i["known"]), None)
+        cls = direct[0]["cls"]
+        flags = []
+        if lead >= TELEGRAPH_S and cls in ("cue", "line", "ground"):
+            flags.append("telegraphed")
+        stood = sum(1 for i in direct if i["lead"] > 0 and i["still_s"] >= i["lead"])
+        if stood:
+            flags.append(f"stood {stood}/{len(direct)}")
+        if cls in ("cue", "line", "ground") and not known:
+            flags.append("new")
+        r = (known or {}).get("radius")
+        if r is not None and (known or {}).get("center") != "target" and dists and max(dists) > r:
+            flags.append(f"beyond radius {r}")
+        dmg = sum(i["n"] for i in incs)
+        rows.append({"sig": sig, "cls": cls, "hits": len(direct), "ticks": sum(1 for i in incs if i["cls"] == "tick"
+                                                                                and i not in direct),
+                     "damage": dmg, "per_hour": round(dmg * per_h), "lead_s": round(lead, 2),
+                     "dist": [min(dists), max(dists)] if dists else None,
+                     "owners": sorted({i["owner"] for i in incs if i["owner"]}), "flags": flags,
+                     "levels": sorted({f"{i['scenario']} {i['level']}" for i in incs}),
+                     "worst_t": max(direct, key=lambda i: i["n"])["t"]})
+    rows.sort(key=lambda r: -r["damage"])
+    dmg = sum(i["n"] for i in incidents)
+    avoid = sum(r["damage"] for r in rows if "telegraphed" in r["flags"])
+    return {"seconds": total_s, "by_place": {f"{k[0]} {k[1]}": v for k, v in sorted(seconds.items())},
+            "numbers": len(incidents), "damage": dmg, "per_hour": round(dmg * per_h),
+            "telegraphed": avoid, "telegraphed_per_hour": round(avoid * per_h),
+            "unknown": sum(r["damage"] for r in rows if r["cls"] == "unknown"), "rows": rows}
+
+
+def task_log(logs: str, task_id: str, start: float) -> list[tuple[float, str]]:
+    """(epoch, line) of the run's log (logs/tasks/<id>.log, "HH:MM:SS text" lines), the day from the task's start."""
+    out, day, last = [], datetime.datetime.fromtimestamp(start).replace(hour=0, minute=0, second=0, microsecond=0), 0.0
+    try:
+        with open(os.path.join(logs, "tasks", task_id + ".log"), encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                try:
+                    h, m, s = int(ln[0:2]), int(ln[3:5]), int(ln[6:8])
+                except ValueError:
+                    continue
+                t = (day + datetime.timedelta(hours=h, minutes=m, seconds=s)).timestamp()
+                while t < last - 3600:                   # past midnight
+                    day += datetime.timedelta(days=1)
+                    t += 86400
+                last = t
+                out.append((t, ln[9:].rstrip()))
+    except OSError:
+        pass
+    return out
+
+
+def render(summary: dict, incidents: list[dict], detail: int, runner: list[tuple[float, str]]) -> str:
+    s = summary
+    out = [f"{s['seconds']} s alive in dungeons ({', '.join(f'{k}: {v} s' for k, v in s['by_place'].items())}); "
+           f"{s['damage']} on Logan in {s['numbers']} numbers, {s['per_hour']} an hour. Telegraphed (a cue "
+           f"{TELEGRAPH_S:g} s or more before, its ticks with it): {s['telegraphed']} "
+           f"({s['telegraphed_per_hour']} an hour); unknown: {s['unknown']}.", "",
+           "| signature | hits | ticks | damage | an hour | cue to number | monster's distance | flags | where |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    for r in s["rows"]:
+        dist = "-" if r["dist"] is None else str(r["dist"][0]) if r["dist"][0] == r["dist"][1] \
+            else f"{r['dist'][0]}-{r['dist'][1]}"
+        out.append(f"| {r['sig']} | {r['hits']} | {r['ticks']} | {r['damage']} | {r['per_hour']} | "
+                   f"{r['lead_s']:g} s | {dist} | {', '.join(r['flags']) or '-'} | {', '.join(r['levels'])} |")
+    by_t = {i["t"]: i for i in incidents}
+    for r in s["rows"][:detail]:
+        i = by_t[r["worst_t"]]
+        out += ["", f"### {r['sig']}: its worst, -{i['n']} at {hms(i['t'])} on {tuple(i['at'])}, hits {i['hits']} after; "
+                    f"on that tile for {i['still_s']:g} s",
+                f"monsters within {CUE_R}: " + (", ".join(f"{k} {d} off{'' if w else ' (idle)'}"
+                                                           for d, k, w in i["hostiles"]) or "none")]
+        out += [f"  -{a:5.2f} s  {text}" for a, text in i["timeline"]]
+        mine = [(t, ln) for t, ln in runner if i["t"] - LOOK_S - 1 <= t <= i["t"] + 1]
+        if mine:
+            out.append("  the runner's log then:")
+            out += [f"    {datetime.datetime.fromtimestamp(t).strftime('%H:%M:%S')} {ln[:200]}" for t, ln in mine[-12:]]
+    return "\n".join(out)
+
+
+def review(logs: str, since: float, until: float, tags: list[str] | None = None) -> tuple[dict, list[dict]]:
+    import dungeon_day
+    incidents, seconds = [], collections.Counter()
+    for tag in tags or dungeon_day.candidates(logs, since, until):
+        try:
+            got, secs = scan(os.path.join(logs, f"session_{tag}"), since, until)
+        except ValueError as e:              # a capture whose rows don't match its raw packets
+            print(f"{tag}: skipped ({e})", file=sys.stderr)
+            continue
+        incidents += [{"tag": tag, **i} for i in got]
+        seconds.update(secs)
+    incidents.sort(key=lambda i: i["t"])
+    classify(incidents)
+    return summarize(incidents, dict(seconds)), incidents
+
+
+def main(argv=None) -> int:
+    import dungeon_day
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--task", help="a hunt task id: its window (the id's start to its log's last line) and its log")
+    ap.add_argument("--window", help="local ISO start/end, e.g. 2026-12-15T11:35/2026-12-15T11:45")
+    ap.add_argument("--tag", action="append", help="capture tags (default every capture of the window)")
+    ap.add_argument("--logs", default=os.path.join(ROOT, "logs"))
+    ap.add_argument("--detail", type=int, default=5, help="the worst incident's timeline for this many signatures")
+    ap.add_argument("--json", help="write the summary and every incident here")
+    a = ap.parse_args(argv)
+    runner = []
+    if a.task:
+        since = dungeon_day.task_start(a.task)
+        if since is None:
+            ap.error(f"{a.task!r} is no task id")
+        runner = task_log(a.logs, a.task, since)
+        if not runner:
+            ap.error(f"no log for {a.task} under {os.path.join(a.logs, 'tasks')}")
+        until = runner[-1][0] + 2.0
+    elif a.window:
+        since, until = (dungeon_day.parse_local(x) for x in a.window.split("/"))
+    else:
+        ap.error("give --task or --window")
+    summary, incidents = review(a.logs, since, until, a.tag)
+    print(render(summary, incidents, a.detail, runner))
+    if a.json:
+        with open(a.json, "w", encoding="utf-8") as f:
+            json.dump({"since": since, "until": until, **summary, "incidents": incidents}, f, indent=1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

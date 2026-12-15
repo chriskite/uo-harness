@@ -3132,6 +3132,48 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   gold estimate doesn't learn 0 from another player's kill. The fight itself (time, hits lost) is
   still recorded: those costs were ours.
 
+## The damage review (`harness/damage_review.py`; user 2026-12-15)
+
+User, watching a live Ossuary run: "The runner lets Logan stand in many AOE mechanics and take damage unnecessarily
+... I need a repeatable automated strategy for the coding agents to find issues like a human would who's looking at
+the game, and fix them itself to make the runner play better."
+
+**Why nobody saw it.** Changes were judged by runs with a death in the simulator. The simulator holds only the
+mechanics someone measured, with the radii someone assumed, and the runner's rules read the same scenario file: a
+radius one tile short or a mechanic never written down costs nothing there. Live, damage that didn't kill was never
+looked at, and `sim/dmg_scan.py` names the attacker, not what Logan could have done about it.
+
+**What the review is.** `python harness/damage_review.py --task <task_id>` (or `--window START/END`): every "-N" over
+Logan in a dungeon is an incident with what a player watching would have seen in the 8 s before: monsters' emotes,
+tinted art put down by him, effects on and flying to the tiles round him, the server's line at that instant, who
+swung or shot, how long he had stood on the tile, and the runner's own log lines. Each gets a signature (a cue emote,
+a line, ground art, a tick of one of those, melee, a shot), the signatures are ranked by damage, and four flags say
+where a fix starts:
+
+- `telegraphed`: the cue came 1 s or more before the number (five tiles of running);
+- `stood N/M`: he was on that tile from the cue to the landing;
+- `new`: the scenario's `specials` have nothing with that emote, or nothing for that monster;
+- `beyond radius R`: it hit him farther from the monster than the radius the scenario and the area rule believe.
+
+The table's first line gives damage on Logan an hour and the telegraphed part of it: the figure a fix must move.
+`--detail N` prints the worst incident's timeline for the top N signatures; read it before deciding what a row is.
+
+**The loop.** After every run (the Seer by docs/OVERSEER.md §5 step 6, the shift skills' "Watch", the nightly
+review's section 3) a row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more is a bug, with no
+death and no user report needed:
+
+1. measure the mechanic over every capture that has it: the cue, the time to the number, who is hit by distance
+   (hits and misses, Logan and the pets), the ticks after it;
+2. put it into the scenario with those numbers (a new kind in `sim/world.py` where none fits), with its test;
+3. give the runner the rule a player follows: out of its radius before it lands, or off the marked tiles when the cue
+   shows and the time allows; with a test that fails before it;
+4. prove it on the same seeds: that mechanic's damage on Logan an hour before and after, the mechanic in the
+   simulator both times;
+5. the next live run's review shows the row gone or small. Still there: the rule or the measurement is wrong.
+
+**First run of it** (hunt-20261215-113523-b1c8, 417 s in the Ossuary, 446 on Logan, 3,850 an hour, 340 of it
+telegraphed): docs/NOTES.md "The damage review: its first run".
+
 ## Test
 
 Loot rights run (`python test_loop_hunt.py rights`, in process, ~1 s): `HuntLoop.loot` over a
