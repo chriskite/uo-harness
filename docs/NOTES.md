@@ -6714,8 +6714,8 @@ mechanics have only the decorative "Bouncing Air Bubble" loot) nor the wiki name
   20261026_213634 or 20261027_230843). Its hue 0x0B16 is on the phoenix's own 0x374A effects too. [INFERENCE] It is
   the phoenix's area attack, not a monster's.
 - **Built 2026-10-28:**
-  - Runner: a bubble's reach (`tamer.Team.bubble_tiles`) is fire for the bubble's life (`fire_tiles`). It is never
-    a tile to step to, loot from or heal from, and routes go round it. Standing in it, `Team.out_of_bubbles` steps out
+  - Runner: a bubble's reach (`tamer.Team.pop_tiles`) is fire for the bubble's life (`fire_tiles`). It is never
+    a tile to step to, loot from or heal from, and routes go round it. Standing in it, `Team.out_of_pops` steps out
     at once, from `stand_off` (mid-fight, mid-channel, before a potion) and between a loot's lifts.
   - Simulator: the grouper's `bubbles` special.
   - docs/HUNT_LOOP.md "Fire and bubbles on the ground"; docs/SIM.md "The clearwater grouper's bubbles" (the
@@ -7408,7 +7408,9 @@ runs above (Debuffy and LayMore, AR 130); scratch passes over `calibrate.Session
   no longer entangled." comes 5.08 s after (n 16); a second net restarts the hold.
 - **The embalmer's `*prepares mixture*`** (23, 15.0-15.9 s apart): its action 9 at +0.5 s, a thrown effect at +1.1 s,
   then 7-31 puddles (0x122A-0x122F, hue 0x971) within 4-5 tiles of a tile near the pets, deleted 180 s later. Nothing
-  happened to us: no number, no message, and Logan stood in it unharmed.
+  happened to us: no number, no message, and Logan stood in it unharmed. (Since 2026-12-15: a fifth of the mixtures
+  catch fire, and Logan on a burning puddle is hit every time: "The Ossuary: the embalmer's mixture catches fire
+  (2026-12-15)".)
 - **The lion warrior's `*parries spell*`** (26): 24 were followed 0.23-0.53 s later by 42-85 in our hue 89 on Debuffy,
   its own spell reflected.
 - **Damage on Logan by source** (735 in 62 numbers; per hour on level 2):
@@ -11926,6 +11928,99 @@ Maus 3"; the map facts are the client's map files, the monsters the scenario's r
   differ by about 4 runs with a death from chance alone: settle rules on one set of seed blocks and judge on another.
   A worker imports the harness at its first run, so an edit while a batch is starting lands in some of its runs.
   `--set` values go through the shell: a type name with a space needs quoting all the way.
+
+## The Ossuary: area hits on Logan in the 2026-12-15 level 3 run (hunt-20261215-113523-b1c8, capture 20261215_103515)
+
+The run went in at 11:35:23 (levels 1 and 2 on the way) and stopped at 11:43:29 when the user took over; the visit lost
+385 hits. The user: "Logan taking damage from many avoidable AOE mechanics". Every number over Logan
+(`python harness/sim/burst_scan.py --tag 20261215_103515 --window 2026-12-15T11:35:20/2026-12-15T11:43:30` and the new
+`python harness/sim/aoe_scan.py --tag 20261215_103515 --window ... --json OUT`, which also keeps every located effect,
+ground item and emote round him), with the pets AlaFlambe and Bussin:
+
+| time | source | what the client got | on Logan | Logan's tile, the pets' | the runner then |
+|---|---|---|---|---|---|
+| 11:36:21, 11:37:02 | skeletal archer, fire ant (level 1) | an arrow, a bite | 5, 6 | | single hits |
+| 11:38:38.43 | ossuarian embalmer's mixture (level 2) | '*prepares mixture*' 11:38:32.27 at (5650, 1341); 20 puddles hue 2417 from 34.24; a fire column 0x3709 on 13 puddle tiles at once | 33 | (5641, 1344) on a puddle; pets (5641, 1343) on one, untouched | no rule: fixed (below) |
+| 11:39:34.09-57.02 | blightwalker 0x002AE940 at (5636, 1076) | five pieces of gore (below), 'You have been blighted!' 11:39:36.93, ticks 41.96, 46.99, 51.98, 57.02 | 17, 20, 20, 20 | (5643, 1082) on a piece's tile; pets (5643, 1083) | held there by the pets: fixed (below) |
+| 11:40:11.50 | fiery leaper at (5637, 1106) | its action 6 at 10.41; 0xB221 hue 2838 from its tile to Logan's, 0xAC09 at (5639, 1102) | 18 | (5638, 1101), 5 off it; pets (5637, 1096) | a shot on him alone, no area |
+| 11:40:46.39 | ossuarian firebrand at (5625, 1095) | '*ignites*' 45.20; "An explosion knocks you off your feet!", 0xABF6 hue 2929 at (5619, 1101) | 28, 4 | (5617, 1100), 8 off it; pets (5618, 1100) 35+15, 28+17 | no rule: listed (below) |
+| 11:41:35.27-50.40 | ossuarian deathbringer at (5621, 1091) | '*begins rain of death*' 33.01; "A rain of deadly strikes hit you, causing you to bleed!" | 38, then 12 x5 | (5620, 1096), 5 off it; pets (5621, 1094) 39, 35 | its reach kept at 5 (radius 4): fixed (below) |
+| 11:41:51.30 | ossuarian sightless seer at (5610, 1088) | '*plumbs the darkness*' 50.28; 0xB224 hue 2929 items round us | 28 | (5620, 1095), 10 off; pets (5620, 1096) 35, 37 | known; reach 12, lands 1.0 s after on 1-2 (here 3) of us: no step gets out |
+| 11:42:06.97-22.03 | deathbringer at (5612, 1097) | '*begins rain of death*' 04.72 | 37, then 12 x5 | (5617, 1098), 5 off it; pets (5617, 1097) 35, 39 | as 11:41:35 |
+| 11:42:40.53 | firebrand at (5614, 1065) | '*ignites*' 39.27; the explosion, 0xABF6 at (5615, 1075) | 26 | (5613, 1073), 8 off; pets (5614, 1074) 34, 28 | as 11:40:46 |
+| 11:43:24.70 | sightless seer at (5610, 1056) | '*plumbs the darkness*' 23.66 | 28 | (5606, 1069), 13 off; pets (5605, 1069) 19+35, 23+34 | as 11:41:51 (13 off: one past the simulator's 12) |
+
+In the 6 s before the stop the runner looped on that seer: "no tile out of its shot within 4 of the pets; staying by
+them" and "every way on runs through the awake ossuarian sightless seer's shot; waiting out of it" (task log 11:42:56-
+11:43:26); its plumb reached him at 13.
+
+**Over the other Ossuary captures** (`aoe_scan.py --area 5540,980,5700,1370` on 20261028_165135, 20261028_182147,
+20261031_170158, 20261106_221216, 20261204_220934, 20261213_201000, 20261214_103906, 20261214_173716; 20261213_125400
+gave no rows):
+- **The deathbringer's rain of death** (23 rains): of ours 1-3 off it when it landed (2.23-2.28 s after the emote,
+  2.6 once) 11 of 12 hit, 5 off 4 of 6 (Logan both times today), 6+ off 0 of 45. Its radius is 5, not 4
+  (`ossuary.json` since 2026-12-15): the runner's area zone round it and the pet beside it is 6 (`tamer.AREA_R`).
+- **The firebrand's ignite**: every 14.9-16.6 s (median ~15.4); 0.59-1.37 s after '*ignites*' an explosion (0xABF6
+  hue 2929 put down at the instant, no warning before it) on a tile by one of us, 1-11 from the firebrand: of ours
+  within 1 of that tile then 16 of 17 hit, at 2 6 of 7, at 3+ 0 of 39; Logan 18-28, the pets 30-42; "An explosion
+  knocks you off your feet!" on Logan. Not fixed: its 1 s is too short to step out after the emote, so the runner would
+  have to keep 3 off the pets within its reach while one is awake (`tamer.TARGET_AREA`, the zoas' scorch rule), and
+  `TARGET_AREA` takes only hits that come every 15 s or less (`TARGET_AREA_EVERY_S`; at 16 it would also take the
+  huntresses' nets, the blightwalker, Cavernam's silicite and frigid archfiend and Petram's ankheg). It needs the ignite
+  in the simulator (a `burst` centred on its target, radius 2, `delay_s` 0.6-1.4) and a batch with and without the
+  firebrand in `TARGET_AREA` before that rule changes: docs/NIGHTLY_TODO.md `firebrand-ignite`.
+- **The sightless seer's plumb**: known (`ossuary.json`, reach 12, 1.01-1.05 s after the emote, the caster rule keeps
+  us out of its shot); nothing to step out of.
+
+## The Ossuary: the blightwalker's disease (2026-12-15)
+
+User 2026-12-15 11:39: "Logan just stood in the disease shot the blightwalker puts out and got diseased which is bad".
+No emote and no animation of its own. The capture (`aoe_scan.py`, 0xC0 read from the packets):
+
+    11:39:34.09 0xC0 type 0 src 0 dst 0 graphic 7392 hue 2910 (5636, 1076) -> (5644, 1082)
+    11:39:34.09 0xC0 type 0 src 0 dst 0 graphic 7406 hue 2910 (5636, 1076) -> (5644, 1084)
+    11:39:34.09 0xC0 type 0 src 0 dst 0 graphic 7405 hue 2910 (5636, 1076) -> (5643, 1082)
+    11:39:34.09 0xC0 type 0 src 0 dst 0 graphic 7407 hue 2910 (5636, 1076) -> (5643, 1082)
+    11:39:34.09 0xC0 type 0 src 0 dst 0 graphic 7398 hue 2910 (5636, 1076) -> (5642, 1084)
+    11:39:34.65-77 sound 901 on (5643, 1082), (5644, 1082), (5642, 1084), (5644, 1084): the pieces land
+    11:39:36.93 sound 1500 on (5643, 1082), 0xC0 type 2 graphic 14122 (0x372A) hue 2053 on Logan's tile and the
+                pets' (5643, 1083); "You have been blighted!"; '*looks violently ill*' over Logan, AlaFlambe, Bussin;
+                buff icon 22 on all three; bones 0x1AE0-0x1B1C hue 2909 thrown out of each piece's tile till 37.52
+    11:39:41.96, 46.99, 51.98, 57.02 0xC0 type 2 graphic 14186 hue 2051 and a number on each: Logan 17, 20, 20, 20,
+                the pets 16 each; 57.02 "You are no longer diseased."
+
+The blightwalker (from its own tile, 8 off) threw five pieces of gore (0x1CDD-0x1CF0 or 0x1D9F-0x1DB2, always hue 2910)
+onto tiles within 1 of the pets' tile; 2.84 s later each burst. 15 volleys of 6 blightwalkers in 5 captures
+(20261028_182147, 20261031_170158, 20261214_103906 and today's):
+- the pieces land within 1 of one of us (Logan or a pet), thrown from up to 9 tiles;
+- they burst 2.13-3.04 s after the throw (median 2.7); of ours within 1 of a piece then 17 of 17 were blighted, 2+
+  off 0 of 28 (the user's own play stepped out of it: 20:42:03 Logan 1 -> 3, AlaFlambe 1 -> 4);
+- no number of its own: a disease of 4 ticks 5.0 s apart, the pets 16 (18-19 at times), Logan 17-21, "You are no
+  longer diseased." 20.1 s after;
+- one blightwalker's volleys 15.3-16.0 s apart (n=3).
+
+Today the runner held Logan at (5643, 1082), "out of its sight, Bussin in it", beside the pets the whole time: nothing
+read the pieces. Since 2026-12-15 they are a ground mark (`tamer.GROUND_MARKS` "blight", beside the combustive zoas'
+scorch; docs/HUNT_LOOP.md): the runner steps 2+ off every piece before it bursts. In the simulator: `ossuary.json`
+`specials.blightwalker` (a telegraphed `burst` of 5 pieces, `scatter` 1, radius 1, the disease rider).
+
+## The Ossuary: the embalmer's mixture catches fire (2026-12-15)
+
+Until now "nothing happened to us" from the embalmer's '*prepares mixture*' (2026-11-06 above). Its puddles do burn:
+`aoe_scan.py` over 8 captures, 92 mixtures with puddles:
+- 6-31 puddles (median 19), graphics 0x122A-0x122F (the blood splatter's art; blood is hue 0) in hue 2417 (0x0971),
+  1.2-2.2 s after the emote, within 4 of a tile 0-2 from one of us; deleted 180 s later.
+- 22 of the 92 caught fire: a fire column 0x3709 hue 0 on every puddle tile of the mixture at once, 1.9-30 s after the
+  emote (18 of them within 6.7 s); 9 came 0.1-0.3 s after our phoenix's own fire item (14732 hue 2839) there.
+- Logan on a burning puddle: 8 of 8 hit (16, 26, 28, 31, 32, 33, 35, 26), 1+ off one 0 of 22. The pets on one: 2 of
+  27 (LayMore 13, 14 on 2026-11-06).
+- Today 11:38:38.43 (level 2, the walk in): Logan on (5641, 1344), one of 20 puddles laid round him and the pets at
+  11:38:34, -33.
+
+No warning comes before the fire, so the runner treats a puddle's tile as fire (`tamer.GROUND_POPS` "mixture", reach
+0, beside the clearwater grouper's bubbles): never a tile to stand on, and standing on one he steps off it. In the
+simulator: `ossuary.json` `specials."ossuarian embalmer"` (`kind` "mixture": the puddles, and a fire with chance 0.2
+1.9-6.7 s after the emote on each of us on one; the trigger not modelled).
 
 ## Mount Petram: dead to the idols at level 1's strip (live 2026-12-13 20:17:08, hunt-20261213-201609-79f4)
 

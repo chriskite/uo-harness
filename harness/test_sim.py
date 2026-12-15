@@ -8031,12 +8031,12 @@ def test_scorch_telegraph():
     sp = next(s for s in z.spec["specials"] if s.get("id") == "scorch")
     z.cd["scorch"], w.delayed, rolled[:] = 1e9, [], []
     on = w._burst_target(z, sp, w.player)
-    w.delayed.append((w.t + 3.5, z.serial, sp, (on.x, on.y)))
+    w.delayed.append((w.t + 3.5, z.serial, sp, ((on.x, on.y),)))
     for p in w.pets():
         w._place(p, (PETS_L2[0], PETS_L2[1] - 4, ZOA_L2[2]), d=0)     # 4 off the named tile
     w.run_until(w.t + 4.0)
     dodged = list(rolled)
-    w.delayed.append((w.t + 3.5, z.serial, sp, (on.x, on.y)))
+    w.delayed.append((w.t + 3.5, z.serial, sp, ((on.x, on.y),)))
     for p in w.pets():
         w._place(p, (PETS_L2[0], PETS_L2[1] - 3, ZOA_L2[2]), d=0)     # 3 off it
     w.run_until(w.t + 4.0)
@@ -8404,7 +8404,7 @@ def test_scorch_windup_step():
             clock.advance(0.2)
             st = loop.state()
             loop.team.spray_watch(st)
-            avoid = loop.mover.avoid.get("scorch") or set()
+            avoid = loop.mover.avoid.get("marks") or set()
             walked = loop.team.stand_off(st)
     finally:
         store.close()
@@ -10210,7 +10210,7 @@ def test_area_hitters():
     want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": 4, "drowned buccaneer": 2,
             "corpsebride": 3, "oozing noughtilus": 3, "reanimated daemon": 6, "giant astral zoa": None,
             "giant combustive zoa": None, "combustive zoa": None, "biolumen shellpod": None,
-            "ossuarian deathbringer": 5, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
+            "ossuarian deathbringer": 6, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
             "gargan stoneshaper": None, "gargan scorcher": None}
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
@@ -11288,6 +11288,107 @@ def test_target_tile():
           w.player.ghost and dc.get("bystander_15s", {}).get("hierarch", 0) == dc.get("last_15s", {}).get("hierarch", -1)
           and all(h[6] is False for h in dc.get("hits", []) if h[1] == "hierarch"), str({k: dc.get(k) for k in
                                                                                          ("last_15s", "bystander_15s")}))
+
+
+def test_blightwalker_blight_step():
+    print("== a blightwalker's gore thrown onto the pets on Logan's tile: he steps 2+ off every piece before it bursts "
+          "and is not blighted; the pets are ==")
+    # live 2026-12-15 11:39:34.09 (hunt-20261215-113523-b1c8, Ossuary level 3): five pieces onto (5642-5644, 1082-1084)
+    # with Logan held on (5643, 1082) beside the pets; 2.84 s later 'You have been blighted!' on him and both pets, 77 in
+    # 4 ticks (docs/NOTES.md "The Ossuary: the blightwalker's disease (2026-12-15)"). Before: nothing read the gore
+    from agent_link import cheb
+    x, y = OSS_L3
+    blind = {k: v for k, v in tamer.GROUND_MARKS.items() if k != "blight"}
+
+    def scene(marks):
+        w = ossuary_world(OSS_L3, [{"key": "blightwalker", "at": [x + 6, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x, y), (x, y)))
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        thrown = []
+        orig = w._burst
+
+        def burst(mob, sp, tgt=None, at=None):
+            if at is not None:
+                thrown.append((at, w.player.pos[:2]))
+            orig(mob, sp, tgt, at)
+        w._burst = burst
+        was, tamer.GROUND_MARKS = tamer.GROUND_MARKS, marks
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(50):                       # 10 s: its first volley 1-6 s in, the burst 2.1-3.0 s later
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.GROUND_MARKS = was
+            store.close()
+            simclock.uninstall(patched)
+        sick = [len(o.diseases) for o in (w.player, *w.pets())]
+        near = [min(cheb(me, t) for t in at) for at, me in thrown]
+        return moved, sick, near, out.getvalue()
+    moved, sick, near, said = scene(tamer.GROUND_MARKS)
+    check("a volley burst with Logan 2+ off every piece, a step off logged ('blight wind-up on', 'blight on ...: "
+          "stepping off it'), Logan not blighted, a pet blighted",
+          moved >= 1 and near and min(near) >= 2 and sick[0] == 0 and max(sick[1:]) >= 1
+          and "blight wind-up on (" in said and re.search(r"blight on \(\d+, \d+\): stepping off it", said),
+          f"moved {moved} diseases {sick} Logan from the pieces {near} "
+          f"{[ln for ln in said.splitlines() if 'blight' in ln][:4]}")
+    moved, sick, near, said = scene(blind)
+    check("...without the blight among tamer.GROUND_MARKS (before): he stays within 1 of a piece and is blighted",
+          near and min(near) <= 1 and sick[0] >= 1, f"moved {moved} diseases {sick} Logan from the pieces {near}")
+
+
+def test_embalmer_puddle_step():
+    print("== an embalmer's puddles under Logan and round him: he steps off them at once (out_of_pops), so their fire "
+          "doesn't reach him; standing on one it does ==")
+    # live 2026-12-15 11:38:32.27 '*prepares mixture*', 20 puddles round Logan and the pets from 11:38:34.24, the fire on
+    # every one at 11:38:38.43: Logan on (5641, 1344) -33 (docs/NOTES.md "The Ossuary: the embalmer's mixture catches
+    # fire (2026-12-15)"). Before: nothing read the puddles (the embalmer's mixture "nothing on us" since 2026-10-28)
+    from agent_link import cheb
+    x, y = OSS_L3
+    blind = {k: v for k, v in tamer.GROUND_POPS.items() if k != "mixture"}
+
+    def scene(pops):
+        w = ossuary_world(OSS_L3, [{"key": "ossuarian embalmer", "at": [x + 9, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        sp = next(s for s in w.sc["specials"]["ossuarian embalmer"] if s["kind"] == "mixture")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x, y), (x, y)))
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+        hurts = _log_hurts(w)
+        tiles = tuple((x + dx, y + dy, w.stand_z(x + dx, y + dy, 0)) for dx in range(-2, 3) for dy in range(-2, 3))
+        was, tamer.GROUND_POPS = tamer.GROUND_POPS, pops
+        out, moved = io.StringIO(), 0
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                w._mixture_land(m.serial, tiles, sp)
+                for _ in range(10):
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+                w._mixture_ignite(m.serial, tiles, sp)
+        finally:
+            tamer.GROUND_POPS = was
+            store.close()
+            simclock.uninstall(patched)
+        on = [h for h in hurts if h[1] is w.player and h[2] == "mixture"]
+        return moved, min(cheb(w.player.pos, t) for t in tiles), on, out.getvalue()
+    moved, d, on, said = scene(tamer.GROUND_POPS)
+    check("a step off the puddles ('the embalmer's mixture at (x, y): stepping to'), Logan on none when they catch fire, "
+          "no hit on him",
+          moved >= 1 and d >= 1 and not on and "the embalmer's mixture at (" in said,
+          f"moved {moved} off the puddles by {d} hits {on} {[ln for ln in said.splitlines() if 'mixture' in ln][:2]}")
+    moved, d, on, said = scene(blind)
+    check("...without the mixture among tamer.GROUND_POPS (before): he stays on a puddle and the fire hits him",
+          d == 0 and len(on) == 1, f"moved {moved} off the puddles by {d} hits {on}")
 
 
 def test_ossuary_execution_step():
@@ -12780,7 +12881,8 @@ def main():
               test_step_in_fallback, test_front_gate_crab, test_duck, test_oxygen_dolphin,
               test_tidal_hunt,
               test_ossuary_recall_rule,
-              test_ossuary_delayed_bursts, test_target_tile, test_ossuary_execution_step,
+              test_ossuary_delayed_bursts, test_target_tile, test_blightwalker_blight_step, test_embalmer_puddle_step,
+              test_ossuary_execution_step,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_recall_rule,
               test_cavernam_hunt,

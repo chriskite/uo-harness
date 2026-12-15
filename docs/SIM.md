@@ -3792,7 +3792,7 @@ flowchart LR
 - **Emote, then the hit `delay_s` later** (`burst` with `text` and `delay_s`; new: `World.delayed`): the phantasm's
   lament (out to 12, 1.5 s), the spectral terror's terror (11, 1.65 s), the sightless seer's plumb (12, at most 2 of us,
   1.03 s), the jackal spirit's ritual strike and the executioner's execution (on the one beside it, 0.75 s and 2.02 s),
-  the deathbringer's rain of death (4, 2.25 s, a stacked bleed).
+  the deathbringer's rain of death (4, 2.25 s, a stacked bleed; 5 since 2026-12-15).
 - **`repeat`:** the hierarch's channelled fire, 6 hits 0.5 s apart on its target from 1.0 s.
 - **`chance`** on a burst: each of us in reach hit with it (the lament's 0.72: 38 of 53 at 6-12 tiles).
 - **`death_brood`** (new): 5 spirit asps at an apophite spirit's death, gone 5-10 s later, no kill and no loot.
@@ -4005,7 +4005,8 @@ calibration, its teleporters kept.
     Logan, 8 on the pets, every 3 s for 15 s). Every 8.04 s.
   - **The nets** re-measured: the first throw comes 0.3-1.5 s into the fight, from up to 12 tiles (`reach` 12). That
     is how all 19 of Logan's live nets came. Every 15.3 s, holding 5.08 s.
-  - Not modelled: the embalmer's mixture (puddles, nothing on us), the lion warrior's spell parry (the pet's spell
+  - Not modelled: the embalmer's mixture (puddles, nothing on us; modelled since 2026-12-15: "The Ossuary: the
+    blightwalker's blight, the burning mixture and the rain's reach"), the lion warrior's spell parry (the pet's spell
     reflected, 42-85 on Debuffy).
 - **The runner keeps 2 off an awake mummy.** `tamer.AREA_R` reads every self-centred burst's radius, so the curse
   makes the mummy an area hitter (test_sim `test_area_hitters`).
@@ -6774,3 +6775,47 @@ a dungeon, 30 game minutes a run; the judged blocks 2001-2701, the trial blocks 
   pulled), `test_hunt_home` (the start beyond `HOME_R`, the bound under where we stood, the ends, the timed reach),
   `test_prior` (`hunted` read back per floor); test_sim `test_levels` (level 3's two boxes, none on levels 2 and 4);
   the root test_loop_hunt.py's crawl run (the deep room entered with no zone opened; the row's `hunted`).
+
+## The Ossuary: the blightwalker's blight, the burning mixture and the rain's reach (2026-12-15)
+
+The live level 3 run of 2026-12-15 (hunt-20261215-113523-b1c8; the user: "Logan just stood in the disease shot the
+blightwalker puts out and got diseased which is bad", then "Logan taking damage from many avoidable AOE mechanics"):
+every area hit on Logan is in docs/NOTES.md "The Ossuary: area hits on Logan in the 2026-12-15 level 3 run", measured
+over the Ossuary captures with the new `sim/aoe_scan.py`. The simulator now has three of them:
+
+- **The blightwalker's blight** (`specials.blightwalker`): a telegraphed `burst` centred on its target, reach 10,
+  `telegraph_s` 2.1-3.0, every 15.5 s. `telegraph_effect` gained `pieces` and `scatter` (five pieces of gore onto
+  tiles within 1 of the target, each sent as its own effect) and `offset` (0: the piece's own tile; the zoas' scorch
+  keeps 1). `World._burst`'s `at` is now a tuple of tiles: each of us within `radius` 1 of any is blighted (the
+  `disease` rider: 4 ticks 5 s apart, Logan 17-21, the pets 16-19), no number of its own.
+- **The embalmer's mixture** (`specials."ossuarian embalmer"`, new `kind` "mixture", `World._mixture_land`,
+  `_mixture_ignite`): every 15.0-15.9 s, 12-25 puddles (0x122A-0x122F hue 2417, 180 s) on standable tiles within 4 of
+  a tile by its target, 1.2-2.2 s after '*prepares mixture*'; with chance 0.2 they catch fire 1.9-6.7 s after the
+  emote, 16-35 on Logan if he stands on one, nothing on the pets. `run.py`'s `mixture` row: thrown, ignited, hits and
+  damage on us.
+- **The deathbringer's rain of death**: radius 4 -> 5 (live 6+ off 0 of 45 hit, 5 off 4 of 6). `tamer.AREA_R` reads it:
+  the runner's zone round an awake deathbringer is 6.
+
+The runner (docs/HUNT_LOOP.md): the gore is a ground mark (`tamer.GROUND_MARKS` "blight", the scorch's rule), the
+puddles a ground pop (`tamer.GROUND_POPS` "mixture", the bubbles' rule). Not modelled: the firebrand's ignite
+(docs/NIGHTLY_TODO.md `firebrand-ignite`).
+
+**Batches** (Ossuary level 3, `--team phoenix_incubus --prior harness/data/harness.db -- --vet-range 5`; "off" is
+`--set tamer.GROUND_MARKS={} --set tamer.GROUND_POPS={} --set tamer.AREA_R=<the deathbringer at 5>`):
+
+| batch | runs (not done) | with a death | pet deaths | on Logan an hour | disease | mixture fire on Logan | deathbringer + every bleed | banked an hour | kills an hour |
+|---|---|---|---|---|---|---|---|---|---|
+| blight only, before (16, seed 1; the blight in the sim, no mixture) | 16 | 1 | 6 | 1,353 | 142 | - | - | - | - |
+| blight only, after | 16 | 2 | 4 | 978 | 18 | - | - | - | - |
+| all off (48, seed 101) | 48 (4) | 3 | 7 | 1,639 | 233 | 7 hits, 150 | 434 | 179,824 | 275 |
+| blight and mixture on, rain zone 5 | 48 (5) | 4 | 11 | 1,367 | 38 | 0 | 352 | 183,072 | 276 |
+| all on (rain zone 6) | 48 (5) | 4 | 6 | 1,324 | 32 | 0 | 374 | 178,386 | 279 |
+
+- The blight step: 192-197 steps in 48 runs; the disease on Logan an hour 233 -> 32-38 (the rest the anubite's and
+  the mummy's). The puddle step: 43; no mixture fire on Logan (7 hits, 150, off).
+- The rain zone 6 against 5: the deathbringers and every bleed on Logan 352 -> 374 an hour, pet deaths 11 -> 6, kills an hour +1 %, the
+  total on Logan -3 %: within a 48-run batch's spread. Kept: it follows the measured radius.
+- The runs not done (4-5 a batch, each "to the teleporter at 5786,1327: the pets aren't within 3 tiles of us after 20
+  s") come on level 1's way in, in every arm.
+- Tests: test_sim `test_blightwalker_blight_step`, `test_embalmer_puddle_step`, `test_area_hitters` (the
+  deathbringer's 6), `test_scorch_windup_step` and `test_scorch_telegraph` (the tile tuples).

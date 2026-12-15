@@ -291,6 +291,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             # clearwater groupers' bubbles: thrown, and the hits and damage on us and on the pets; ocean bedrocks' spray
             # the same (sprays); lowtide scavengers' large swings and dungeon-nest crabs' digs the same (digs)
             "bubbles": m.get("bubbles", {}), "spray": m.get("spray", {}),
+            "mixture": m.get("mixture", {}),          # the Ossuary embalmers' mixtures: thrown, ignited, hits on us, pets
             "large_swing": m.get("large_swing", {}), "dig": m.get("dig", {}),
             "execution": m.get("execution", {}),      # the Ossuary executioners' executions: hits and damage on us, pets
             "pinches": m.get("pinches", {}),          # giant pincer crabs' pinches (World._pinch) by victim
@@ -585,7 +586,7 @@ def aggregate(results: list[dict], downtime_s: float = 0.0) -> dict:
             **({"others": others_summary(ok)} if any(r.get("others") for r in ok) else {}),
             **{key: {k: sum((r.get(key) or {}).get(k, 0) for r in ok)
                      for k in sorted({k for r in ok for k in (r.get(key) or {})})}
-               for key in ("bubbles", "spray", "large_swing", "dig", "boss_moves", "boss_summons", "barrels")
+               for key in ("bubbles", "spray", "mixture", "large_swing", "dig", "boss_moves", "boss_summons", "barrels")
                if any(r.get(key) for r in ok)},
             **({"oxygen": oxygen_summary(ok)} if any(r.get("oxygen") for r in ok) else {}),
             **({"pet_deaths": pet_death_summary(ok)} if any(r["pet_deaths"] for r in ok) else {}),

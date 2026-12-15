@@ -1193,15 +1193,24 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    step off the tile"; docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"): its 0x7B7F hue 1590 effect from (zoa
    +1, +1) to (tile +1, +1) names the tile it lands on 3.0-4.0 s later, on each of us within 3. The world model passes it
    when it ends within 5 of us (`world/runtime.py` `WINDUP_R`); `Team.spray_watch` keeps the tile 4.3 s
-   (`scorch_tiles`: "scorch wind-up on (x, y): it lands there in 3-4 s on each of us within 3"), in the zone at 4, its
-   reach among the Mover's `avoid` tiles; with us within 3 of it (`scorch_due`) the stand-off goes at once, past its
+   (`mark_tiles`: "scorch wind-up on (x, y): a scorch lands there in 3-4 s on each of us within 3"), in the zone at 4,
+   its reach among the Mover's `avoid` tiles; with us within 3 of it (`mark_due`) the stand-off goes at once, past its
    repeat gap and the tank's heal, by the fewest steps among tiles no worse for idle eyes: "scorch on (x, y): stepping
-   off it to (x, y), N step(s), D from it"; a walk under way stops (`spray_stop`), and none starts within 4 of the tile
-   till it has landed (`spray_wait`: "scorch on (x, y): no walk beside its reach till it has landed"; the stationary
-   hunt's walk back to its spot too). The pets, its target, take it. test_sim `test_scorch_windup_step`. **A
+   off it to (x, y), N step(s), D from it, a scorch landing in S s"; a walk under way stops (`spray_stop`), and none
+   starts within 4 of the tile till it has landed (`spray_wait`: "scorch on (x, y): no walk beside its reach till it
+   has landed"; the stationary hunt's walk back to its spot too). The pets, its target, take it. test_sim
+   `test_scorch_windup_step`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
+   (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
+   its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker
+   onto tiles within 1 of its target, each bursting 2.1-3.0 s later on each of us within 1 (a 4-tick disease, Logan
+   17-21 a tick); each tile is kept 3.4 s, in the zone at 2. The log: "blight wind-up on (x, y), (x, y), ...: the
+   blightwalker's blight, a disease lands there in 2.1-3.0 s on each of us within 1", then "blight on (x, y): stepping
+   off it to (x, y), N step(s), D from it, the blightwalker's blight, a disease landing in S s" and "blight on (x, y):
+   no walk beside its reach till it has landed". test_sim `test_blightwalker_blight_step`. **A
    clearwater grouper's bubble** within 1 of us (since 2026-10-28; "Fire and
    bubbles on the ground"
-   below): out of its reach before anything else in the stand-off, every tick (`Team.out_of_bubbles`). The stand-off
+   below): out of its reach before anything else in the stand-off, every tick (`Team.out_of_pops`). The stand-off
    comes first
    in each decision, mid-channel too, after only a heal potion that is ready (it goes at once) (live
    20261015_171928 18:57:09-19.5: an apparition came onto Logan's tile, -59; he stood there through the
@@ -2452,9 +2461,9 @@ moongate, and never near a red one).
     group's exploding bubbles is no good"; docs/NOTES.md "Tidal Tomb: the clearwater grouper's bubbles"):
     - A bubble is a ground item, graphic 0xDD8F-0xDDAE (`BUBBLE_GRAPHICS`) with hue 0x0B40 (`BUBBLE_HUE`). It pops
       1.88-2.04 s after it lands and hits each of us within 1 (`BUBBLE_R`): 31-45 on Logan.
-    - For that life, every tile within 1 of it (`Team.bubble_tiles`) counts as fire. It is never a tile to step to,
+    - For that life, every tile within 1 of it (`Team.pop_tiles`) counts as fire. It is never a tile to step to,
       stand off to, loot from (`loot_tile`) or heal from (`vet_tile`), and routes go round it.
-    - Standing in that reach, `Team.out_of_bubbles` takes a tile within 3 steps (`BUBBLE_STEPS`) out of every
+    - Standing in that reach, `Team.out_of_pops` takes a tile within 3 steps (`BUBBLE_STEPS`) out of every
       bubble's reach and fire, and off every area hit's centre tile. It ranks them by the depth in an area hit's reach
       (`area_zone`), then by keeping the pets within `--vet-range` (and when looting, the corpse within 2), then by the
       fewest steps.
@@ -2462,6 +2471,13 @@ moongate, and never near a red one).
       It also runs between a loot's lifts, and from `out_of_fire` in the care.
     - Log: "bubbles at (x, y): stepping to (x, y)", the bubble's tile and ours. With no such tile, once per bubble:
       "bubbles at (x, y): no tile out of their reach within 3 steps; staying".
+  - **An ossuarian embalmer's puddles** (the Ossuary, since 2026-12-15; docs/NOTES.md "The Ossuary: the embalmer's
+    mixture catches fire (2026-12-15)"): the same rule, a second row of `tamer.GROUND_POPS` (graphics, hue, reach, the
+    log's name). Its '*prepares mixture*' lays 6-31 puddles, 0x122A-0x122F in hue 0x0971 (`MIXTURE_HUE`; the same art
+    in hue 0 is blood), within 4 of a tile by one of us, for 180 s. A fifth of the mixtures catch fire all at once with
+    no warning, often just after the phoenix's own fire; Logan on a burning puddle was hit 8 of 8 times (16-35), 1+ off
+    0 of 22. So each puddle's own tile (reach 0) is fire for the runner, and standing on one he steps off it. Log: "the
+    embalmer's mixture at (x, y): stepping to (x, y)". test_sim `test_embalmer_puddle_step`.
 - **`--crawl-avoid X0 Y0 X1 Y1`** (repeat): no waypoint in the box, its tiles cost routes
   `DANGER_COST_X` (they keep out where they can; the route steps to the way out are counted round it), and
   a monster standing in it is never pulled or patrolled toward: it is fought only once it attacks

@@ -65,6 +65,29 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - 2026-12-15 (session, tags 20261214_103906, 20261214_162905, 20261214_215529): 19 casts; within 7 and in sight 50
     observations, 23 hit (Logan 5 of 12); out of sight 0; beyond 7 none of 7 hit.
 
+### firebrand-ignite: keep off the pets while an ossuarian firebrand is awake?
+
+- **Added**: 2026-12-15, the session on the user's "Logan taking damage from many avoidable AOE mechanics" (docs/NOTES.md
+  "The Ossuary: area hits on Logan in the 2026-12-15 level 3 run": two ignites on him in 8 minutes, 28 and 26).
+- **Where**: `ossuary`, levels 2-3; type `ossuarian firebrand`.
+- **Question**: its '*ignites*' explodes 0.59-1.37 s later on a tile by one of us (within 1: 16 of 17 hit, 2: 6 of 7,
+  3+: 0 of 39), with no warning a step can beat. Does keeping 3 off the pets within its reach while one is awake
+  (`tamer.TARGET_AREA`, the combustive zoas' scorch rule) cost the Ossuary less than the ignites do?
+- **Until then**: neither the simulator nor the runner knows the ignite (`harness/data/sim/ossuary.json` has no
+  `specials."ossuarian firebrand"`; `TARGET_AREA_EVERY_S` 15 keeps a 15.4 s hit out of `TARGET_AREA`).
+- **Look**: `python harness/sim/aoe_scan.py --tag <tag> --area 5540,980,5700,1370 --json OUT` on each Ossuary tag of
+  the night; per '*ignites*' emote the 0xABF6 hue 2929 `item` 0.5-1.5 s after it and the `num` rows on ours at its
+  instant, by Chebyshev distance from that item; the period between one firebrand's emotes.
+- **Decide**: report the new counts; with 40+ ignites in all (23 on 2026-12-15) model it: a `burst` `center`
+  "target", `radius` 2, `delay_s` 0.6-1.4, `every_s` the median, `damage_player` and `damage_pet` from the numbers.
+  Then two Ossuary level 3 batches (`--runs 96 --team phoenix_incubus --prior harness/data/harness.db -- --vet-range
+  5`), the firebrand in `TARGET_AREA` (a per-special `"keep": true` read by `tamer._target_area`) and not; keep it
+  only if damage on Logan an hour drops and runs with a death don't rise; write both into docs/SIM.md "The Ossuary".
+  This is a code change: one of the night's three.
+- **Evidence so far**:
+  - 2026-12-15 (session, 8 Ossuary tags 20261028_165135 .. 20261215_103515): 23 ignites with the explosion's item;
+    Logan 18-28, the pets 30-42; period 14.9-16.6 s.
+
 ## Done
 
 (none)

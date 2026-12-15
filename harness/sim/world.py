@@ -206,13 +206,13 @@ ROW_HUES = (63, 2655)     # the default row's text hue, other rows'
 ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensnare"}   # scenario specials rolled on a
 # monster's hit ("ensnare" on its spell's only)
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
-         "large_swing", "spray", "rope", "bubbles", "rotation"}   # ...used on a cooldown while it fights
+         "large_swing", "spray", "rope", "bubbles", "rotation", "mixture"}   # ...used on a cooldown while it fights
 # ("dematerialize" fires from `hurt`: a banshee hit with it ready)
 UNPREVENTABLE = {"oxygen"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen deprivation)
 # a monster's damage kind -> how a pet takes it (sim/pets.taken_factor): physical through its armor, spell through its
 # magic resist, true through neither (the area hits), tick (Tolerance, Immunize), none (oxygen)
 DTYPE = {"melee": "physical", "feed": "physical", "charge": "physical", "transfix": "physical", "spell": "spell",
-         "drain": "spell", "wail": "true", "ooze": "true", "burst": "true", "spray": "true", "bubble": "true",
+         "drain": "spell", "wail": "true", "ooze": "true", "burst": "true", "spray": "true", "bubble": "true", "mixture": "true",
          "pinch": "true", "poison": "tick", "bleed": "tick", "disease": "tick", "pressure": "none", "oxygen": "none",
          "other": "none"}
 PET_OFFSETS = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1))   # the pets' tiles beside the player at the start, in team order
@@ -490,6 +490,7 @@ class World:
         self.oxygen_gump_due = None           # scenario `oxygen.gump`: the next 'Oxygen' gump (under water only)
         self.oxygen_warned = set()            # ... stages whose `warn` line went out since the last refill
         self.bubble_throws = []               # clearwater groupers' bubbles in the air: (land time, grouper serial, tile, special)
+        self.mixture_due = []                 # embalmers' mixtures: (time, embalmer serial, tiles, special, "land" | "ignite")
         self.bubble_hit_t = {}                # serial -> time a bubble last hit it (one hit a volley)
         self.pool_tiles = {}                  # (x, y) -> a death_pool special's block: the lava pools' tiles now (_death_pool)
         self.pool_next = None                 # (time, damage key) of Logan's next tick while he stands in one (_pool_tick)
@@ -1051,14 +1052,14 @@ class World:
                     # to 19 tiles, 17:37:13.63 Botan); the client model would keep it at its last tile to 24
                     self.send(P.delete(s))
         for s, it in self.items.items():
-            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool"):
+            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture"):
                 near = cheb((it["x"], it["y"]), self.player.pos) <= VIEW and (self.player.ghost or s not in self.death_gates)
                 if near and s not in self.viewing_items:
                     self.viewing_items.add(s)
                     if it["kind"] == "eerie" and not it.get("seen"):
                         it["seen"] = True
                         self.count("eerie_seen")
-                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool"):
+                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture"):
                         self.send(P.ground_item(s, it["graphic"], 1, it["x"], it["y"], it["z"], hue=it.get("hue", 0)))
                     else:
                         self.send(P.ground_item(s, combat.CORPSE_GRAPHIC, it["body"], it["x"], it["y"], it["z"]),
@@ -1528,7 +1529,7 @@ class World:
         for s, it in list(self.items.items()):
             if it.get("kind") == "corpse" and t - it["t"] > it.get("decay_s", CORPSE_DECAY_S):
                 self._remove_corpse(s)
-            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool") and t >= it["until"]:
+            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool", "mixture") and t >= it["until"]:
                 del self.items[s]
                 if it["kind"] == "pool" and not any(o.get("kind") == "pool" and (o["x"], o["y"]) == (it["x"], it["y"])
                                                     for o in self.items.values()):
@@ -1546,6 +1547,10 @@ class World:
             for b in [b for b in self.bubble_throws if b[0] <= t]:
                 self.bubble_throws.remove(b)
                 self._bubble_land(*b[1:])
+        if self.mixture_due:
+            for b in [b for b in self.mixture_due if b[0] <= t]:
+                self.mixture_due.remove(b)
+                (self._mixture_land if b[4] == "land" else self._mixture_ignite)(*b[1:4])
         if not self.penalty and t - self.last_step_t >= PENALTY_STILL_S:
             self._apply_penalty()
         if self.player.held_until and t >= self.player.held_until:
@@ -1581,7 +1586,7 @@ class World:
                     m = self.mobs.get(ms)
                     if m is not None and m.alive and not m.hidden_until and m.calm_until <= t:
                         if isinstance(ts, tuple):
-                            self._burst(m, sp, at=ts)                     # a telegraphed one: on its named tile
+                            self._burst(m, sp, at=ts)                     # a telegraphed one: on its named tiles
                         else:
                             self._burst(m, sp, self.mobs.get(ts))
         if self.boss_due:
@@ -2496,6 +2501,35 @@ class World:
             self.send(P.ground_item(s, sp["graphic"], 1, x, y, z, hue=sp["hue"]))
         self.count("bubbles", "thrown")
 
+    def _mixture_land(self, ms: int, tiles: tuple, sp: dict):
+        """An embalmer's mixture lands: a puddle (`graphic` + 0-5, `hue`) on each of `tiles`, gone `lifetime_s` later;
+        with `ignite` `chance` it catches fire `after_s` after the emote (_mixture_ignite)."""
+        for x, y, z in tiles:
+            s = self._item_serial()
+            g = sp["graphic"] + self.rng.randrange(6)
+            self.items[s] = {"kind": "mixture", "graphic": g, "hue": sp["hue"], "x": x, "y": y, "z": z,
+                             "until": self.t + sp["lifetime_s"], "by": ms}
+            if cheb((x, y), self.player.pos) <= VIEW:
+                self.viewing_items.add(s)
+                self.send(P.ground_item(s, g, 1, x, y, z, hue=sp["hue"]))
+        self.count("mixture", "thrown")
+
+    def _mixture_ignite(self, ms: int, tiles: tuple, sp: dict):
+        """A mixture's puddles catch fire all at once (live, mostly just after the phoenix's fire there): each of us on
+        one of their tiles takes `damage_player` / `damage_pet` (null: none; live the pets on them 2 of 27)."""
+        on = {(x, y) for x, y, _z in tiles}
+        m = self.mobs.get(ms)
+        for o in self.team():
+            dmg = sp["ignite"].get("damage_player" if o.kind == "player" else "damage_pet")
+            if dmg is None or o.pos[:2] not in on:
+                continue
+            before = o.hits
+            self.hurt(o, self.roll(dmg), m if m is not None and m.alive else None, "mixture", ref=sp.get("ref"))
+            who = "us" if o.kind == "player" else "pets"
+            self.count("mixture", f"hits_{who}")
+            self.count("mixture", f"damage_{who}", round(before - max(o.hits, 0)))
+        self.count("mixture", "ignited")
+
     def _mud_drop(self, o: Mob, md: dict):
         """One puddle of a mud gargoyle's spray (Shadowspire Cathedral, docs/NOTES.md "Shadowspire Cathedral: seven visits
         by hand"): a ground item (`graphic`, `hue`) on a standable tile within `radius` of victim `o`, gone `lifetime_s`
@@ -2648,16 +2682,24 @@ class World:
                 if sp.get("telegraph_s"):
                     # the combustive zoas' scorch: its wind-up names its target's tile 3-4 s ahead, and it lands
                     # there on everyone of ours within its radius then (docs/NOTES.md "Tidal Tomb: the combustive
-                    # zoas' spells")
+                    # zoas' spells"); the blightwalker's blight: `pieces` of gore onto tiles within `scatter` of its
+                    # target's, bursting on each of us within its radius of any (docs/NOTES.md "The Ossuary: the
+                    # blightwalker's disease (2026-12-15)")
                     on = self._burst_target(m, sp, tgt)
                     if on is not None:
                         self._ev("ability", by=m.serial, kind="windup", v=on.serial)
-                        self.delayed.append((t + self.rng.uniform(*sp["telegraph_s"]), m.serial, sp, (on.x, on.y)))
-                        fx = sp.get("telegraph_effect")
+                        fx = sp.get("telegraph_effect") or {}
+                        sc = fx.get("scatter", 0)
+                        tiles = tuple((on.x + self.rng.randint(-sc, sc), on.y + self.rng.randint(-sc, sc))
+                                      for _ in range(fx.get("pieces", 1))) if sc else ((on.x, on.y),)
+                        self.delayed.append((t + self.rng.uniform(*sp["telegraph_s"]), m.serial, sp, tiles))
                         if fx and m.serial in self.viewing:
-                            # live: from (it +1, +1) to (the tile +1, +1), no source or target, 15 over its z
-                            self.send(P.effect(0, 0, 0, fx["graphic"], m.x + 1, m.y + 1, m.z + 15, on.x + 1, on.y + 1,
-                                               on.z + 15, speed=2, hue=fx["hue"]))
+                            # live: from (it + offset) to (the tile + offset) (the scorch's 1, the gore's 0), no
+                            # source or target, 15 over its z
+                            k = fx.get("offset", 1)
+                            for x, y in tiles:
+                                self.send(P.effect(0, 0, 0, fx["graphic"], m.x + k, m.y + k, m.z + 15, x + k, y + k,
+                                                   on.z + 15, speed=2, hue=fx["hue"]))
                 elif sp.get("delay_s") or sp.get("repeat"):
                     # `repeat` hits `repeat_s` apart (a hierarch's channelled fire): each one checks its reach then
                     for i in range(sp.get("repeat", 1)):
@@ -2793,6 +2835,28 @@ class World:
                     tile = self._bubble_tile(m, sp)
                     if tile is not None:
                         self.bubble_throws.append((t + i * sp["throw_s"] + sp.get("flight_s", 0.0), m.serial, tile, sp))
+            elif kind == "mixture":
+                # an ossuarian embalmer (Ossuary scenario note): its emote, then `count` puddles on standable tiles within
+                # `radius` of a tile within 1 of its target, `land_s` later; with `ignite` `chance` they catch fire
+                if kind not in m.cd:
+                    m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
+                    continue
+                m.cd[kind] = t + self.rng.uniform(*sp["every_s"])
+                self._ev("ability", by=m.serial, kind=kind, v=tgt.serial)
+                self._overhead(m, sp["text"])
+                cx, cy, r = tgt.x + self.rng.randint(-1, 1), tgt.y + self.rng.randint(-1, 1), sp["radius"]
+                spots = [(cx + dx, cy + dy) for dx in range(-r, r + 1) for dy in range(-r, r + 1)]
+                tiles, n = [], self.rng.randint(*sp["count"])
+                for x, y in self.rng.sample(spots, len(spots)):
+                    z = self.stand_z(x, y, tgt.z)
+                    if abs(z - tgt.z) <= 10 and any(self.walk.can_walk(x, y, z, k) for k in range(8)):
+                        tiles.append((x, y, z))
+                        if len(tiles) >= n:
+                            break
+                self.mixture_due.append((t + self.rng.uniform(*sp["land_s"]), m.serial, tuple(tiles), sp, "land"))
+                ig = sp.get("ignite")
+                if ig and self.rng.random() < ig["chance"]:
+                    self.mixture_due.append((t + self.rng.uniform(*ig["after_s"]), m.serial, tuple(tiles), sp, "ignite"))
             elif kind == "rotation":
                 # a boss's one timer (Marinerbane, Tidal Tomb scenario note): a move every `every_s` from `first_s` into
                 # its fight, drawn by weight `w` among the `moves` whose `after_s` (since its first) has come: its emote,
@@ -3004,8 +3068,8 @@ class World:
         """One area hit on each of us within `radius`, or on `targets` of us there picked at random (`song_pets`
         false: the pets' share isn't cut by the Song of Discordance, as the apparition's live). `center` "target": on
         its target (one of us within `reach`; `target` "pet": _burst_target) and each of us within `radius` of that one,
-        not round itself (the astral zoas' spell); `at` (x, y): on each of us within `radius` of that tile (a
-        telegraphed burst's named tile, `telegraph_s`). `damage_pet` / `damage_player` null: no number on a pet / on
+        not round itself (the astral zoas' spell); `at` ((x, y), ...): on each of us within `radius` of any of those
+        tiles (a telegraphed burst's named tiles, `telegraph_s`). `damage_pet` / `damage_player` null: no number on a pet / on
         Logan (a debuff or bleed only, or its numbers already in the type's swings: the biolumen shellpod's barrage on a
         pet beside it); `numbers` of them on each victim (the shellpod's barrage: two on Logan); `min_r`: none of us
         nearer its centre than that (the stoneshaper's far ticks, 3-11 tiles off it).
@@ -3016,7 +3080,7 @@ class World:
         (`heal`), "glowmark" extra threat drawn (`hurt`), "susceptible" more damage taken from the `from` types (`hurt`;
         each stack's time refreshed by the next, the combustive zoas' scorch)."""
         if at is not None:
-            hit = [o for o in self.team() if cheb(o.pos, at) <= sp["radius"]]
+            hit = [o for o in self.team() if any(cheb(o.pos, a) <= sp["radius"] for a in at)]
         elif sp.get("center") == "target":
             # `homing` (the idols' volley): its bolts fly at the target it went off at (reach and sight checked then,
             # _abilities) and land on it wherever it is, while it is still in view (not through a teleporter)
@@ -3028,8 +3092,8 @@ class World:
         else:
             hit = [o for o in self.team() if cheb(o.pos, m.pos) <= sp["radius"]]
         if sp.get("min_r"):
-            c = at if at is not None else tgt.pos if sp.get("center") == "target" else m.pos
-            hit = [o for o in hit if cheb(o.pos, c) >= sp["min_r"]]
+            cs = at if at is not None else [tgt.pos if sp.get("center") == "target" else m.pos]
+            hit = [o for o in hit if min(cheb(o.pos, c) for c in cs) >= sp["min_r"]]
         self._ev("ability", by=m.serial, kind="burst", v=None)
         if sp.get("targets") and len(hit) > sp["targets"]:
             hit = self.rng.sample(hit, sp["targets"])
