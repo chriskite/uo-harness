@@ -53,6 +53,7 @@ _RANGES = None
 _REACH = None
 _SHOT = None
 _BLIND = None
+_HOLDS = None
 _WAKE_FLOOR = None
 
 
@@ -95,15 +96,32 @@ def shot_reach(kind: str, default: int) -> int:
     (hunt-20261214-145316-4913) four cover walks "out of its shot" ended 13 off a witch harpy (CASTER_R 12), its spells
     on Logan there 35, 33, 31; its bolts left for one of us 14 off 8 times (docs/NOTES.md "Mount Petram: the witch
     harpy's burst (2026-12-14)"). Never nearer than `default`: a measured 10 or 11 (the corpse purger's, the drowned
-    mariner's) is what one capture saw, not a promise."""
+    mariner's) is what one capture saw, not a promise. Since the evening of 2026-12-14 also its `all_r` where that is
+    farther: the reach of a spell that goes at every one of us at once whoever it is cast at (Mount Petram's witch
+    harpies hit Logan 7 times at 15-16 tiles 18:43:57-18:44:45 with the runner 'keeping out of the reach' 14; the volt
+    wisp at 16-17 three times: docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
+    (2026-12-14)")."""
     global _SHOT
     if _SHOT is None:
         _SHOT = {}
         for sc in scenarios():
             for k, v in (sc.get("ranged_observed") or {}).items():
-                if isinstance(v, dict) and v.get("range"):
-                    _SHOT[k] = max(int(v["range"]), _SHOT.get(k, 0))
+                if isinstance(v, dict) and (r := max(v.get("range") or 0, v.get("all_r") or 0)):
+                    _SHOT[k] = max(int(r), _SHOT.get(k, 0))
     return max(default, _SHOT.get(kind, 0))
+
+
+def shot_holds(kind: str) -> bool:
+    """Whether a shot of `kind` holds us where we stand (`ranged_observed.<type>.shock.hold_s`: the volt wisp's shock,
+    "You have been shocked and cannot move!" for 3.1 s, then its next spell 3.4 s after the first; live 2026-12-14
+    18:48:00.97-05.0 it held Logan by the pets 11 off it through two shocks and two spells, 100 -> 2, the leave "held in
+    place": docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)"). A walk
+    into such a shot can't walk out of it again before the next."""
+    global _HOLDS
+    if _HOLDS is None:
+        _HOLDS = {k for sc in scenarios() for k, v in (sc.get("ranged_observed") or {}).items()
+                  if isinstance(v, dict) and ((v.get("shock") or {}).get("hold_s") or 0) > 0}
+    return kind in _HOLDS
 
 
 def shot_sight(kind: str) -> bool:

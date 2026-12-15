@@ -97,6 +97,12 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
     if (seen := sc.get("ranged_observed", {}).get(key)) is not None:
         ranged = {**(ranged or {"range": df["ranged_range"], "keep": 1}),
                   **{k: v for k, v in seen.items() if k not in ("note", "cast_note")}}
+    if ranged is not None and ranged.get("shock") and up.get("spell_x", 1.0) != 1.0:
+        # the volt wisp's shock (DamageMax x 1.0, knowledge #14486) follows the week's spell damage: its numbers are a
+        # normal week's, the Challenger week's measured over spell_x (docs/NOTES.md "Mount Petram: the volt wisp's
+        # burst and the day's shots on Logan (2026-12-14)")
+        ranged["shock"] = {**ranged["shock"], **{k: [v * up["spell_x"] for v in ranged["shock"][k]]
+                                                 for k in ("damage", "damage_player")}}
     if ranged is not None:
         ranged.setdefault("cast_s", df["ranged_cast_s"])
         ranged.setdefault("flight_s", df["ranged_flight_s"])

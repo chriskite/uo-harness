@@ -1549,6 +1549,19 @@ of its shot" (out of sight by our map, hit 3 s later), then 13 and 14 off two ha
 "Mount Petram: the witch harpy's burst (2026-12-14)"). `sim/fight1455.py`, damage on Logan a replay (24 seeds): 14:55
 176 -> 71, 13:58 137 -> 0; test_sim `test_petram_harpy_reach`. One harpy unheld too (14:55 24) cost the Petram batches
 3 % kills and a pet death and a pet left more (a `to_pet` / cover shuttle beside a harpy the pets fight): not taken.
+**A spell on all of us within its reach** (since the evening of 2026-12-14): the reach is also a scenario's
+`ranged_observed.all_r` where farther (Mount Petram's harpy and volt wisp 16: their spell goes at every one of us within
+it at once), and the volt wisp reaches by distance alone too (`sight` false). **A shot that holds us**
+(`aggro.shot_holds`: `ranged_observed.shock.hold_s`, the volt wisp's shock, 3.1 s): the cover from it isn't held by the
+pets while every pet is at `tamer.TO_PET_HOLD_AT` 70 % or more (`COVER_HOLDERS`): "cover: the volt wisp (reach 16)
+shoots us here; to (5734, 2849), 8 steps, out of its shot (its shot holds us: not held by the pets)"; and `to_pet`
+doesn't walk into its shot for a pet at 70 %+ (`TO_PET_HOLDERS`): "to a hurt pet: AlaFlambe (94%) is only in reach from
+the volt wisp's shot; staying out of it"; below that it goes in and the cover holds by the pets again. Live 2026-12-14
+18:47:57 (hunt-20261214-174001-302b) "to a hurt pet: AlaFlambe (78%) in reach from the volt wisp's shot, not a disease
+shooter: going in" from 14 off it to 11, "no tile out of its shot within 4 of the pets; staying by them", two shocks
+and two spells 100 -> 2 in 3.97 s (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
+(2026-12-14)"). `sim/fight1848.py` at the live cadence (24 seeds): deaths 3 -> 1, damage on Logan 164 -> 16 a seed;
+Petram 3 batches kills +1.5 %, damage on Logan -10 % (docs/SIM.md); test_sim `test_petram_wisp_shot`.
 In care it comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)

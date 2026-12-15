@@ -12130,6 +12130,76 @@ and numbers in a capture).
   `spell_x` 1.3 on the wiki's spell damage. Replay `sim/fight1455.py`, batches: docs/SIM.md "Mount Petram: the witch
   harpy's burst"; decision docs/PLAN.md.
 
+## Mount Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)
+
+Live 18:48:00.97-04.94 on level 3 (Challenger week, hunt-20261214-174001-302b, runner 1091e5e) a volt wisp alone took
+Logan 100 -> 2 in 3.97 s; "LEAVING by the moongate: hits 2/100" 18:48:05. Capture session_20261214_173716, read with
+`sim/burst_scan.py` and the new `sim/shot_scan.py` (every 0xC0 effect from the packets: the runtime keeps only those on
+Logan) and `sim/dmg_scan.py` (now with a shot rule and `--bursts`).
+
+- **18:47:40-18:48:20** (the wisp 0x00216B7E at (5739, 2870) throughout; its action 3 every 1.5-1.9 s from 18:47:47.39;
+  hits from 0x11/0xA1):
+
+  | time | Logan | number | source and the act before it | Logan at, off the wisp, our sight |
+  |---|---|---|---|---|
+  | 47:42-44 | 100 | - | "would see us before the pets at 11 tiles"; back to (5741, 2856), 'All Patrol' 44.9 to (5736, 2867) | 14, in sight |
+  | 47:47-57 | 100 | - | its first cast 47.39; cover to (5747, 2856) "out of its shot" (reach 15 by sight); its shot 50.16 at AlaFlambe and Bussin only (-58 shock, then -41, -34); two more numbers on AlaFlambe (-26 55.73, -40 57.39) | 14, out of sight |
+  | 47:57-48:00 | 100 | - | "to a hurt pet: AlaFlambe (78%) in reach from the volt wisp's shot, not a disease shooter: going in", 11 steps; arrived 18:48:00; "cover: ... no tile out of its shot within 4 of the pets; staying by them" | 11, in sight |
+  | 00.95 | 100 | - | our dclick: the vet supplies on AlaFlambe (78 %) | |
+  | 00.97 | 100 -> 64 | -36 | its shock: its action 3 at 59.77, a bolt (0x36D4, hue 2486) at each of us at once, "You have been shocked and cannot move!" (buff 19); AlaFlambe -55 | 11, in sight |
+  | 01.39-44 | | | our potion dclick: "You must wait to perform another action." (cliloc 500119, the vet dclick 0.44 s before) | |
+  | 01.49 | 64 -> 23 | -41 | its spell landing 0.52 s after the bolts; AlaFlambe -38, Bussin -30 the same instant | |
+  | 02.15 | 23 -> 76 | +53 | the potion, clicked again at 02.09 (the runner logged "64 -> 76" from a stale read) | |
+  | 04.10 | | | "You are no longer hindered." (3.13 s) | |
+  | 04.37 | 76 -> 43 | -33 | its shock again (action 3 at 03.13), bolts at Logan and AlaFlambe (-54) | |
+  | 04.94 | 43 -> 2 | -41 | its spell; AlaFlambe -38, Bussin -31 | |
+  | 05.43-07.48 | | | "All Follow Me", the leave "held in place" (the 04.37 shock, "no longer hindered" 07.48: 3.11 s; the runner "free after 1.8 s") | |
+  | 06.25 | 2 -> 35 | +32 | the vet channel begun 01.00 (Bussin +91, AlaFlambe +129), then +5 ticks | |
+  | 11.29 | 51 -> 5 | -46 | a lightning (0xC0 type 1) on Logan at (5737, 2844) 11.04, AlaFlambe -41, Bussin -30 the same instant: the wisp's pattern, 26 off its last tile (out of our view since 09.59) [INFERENCE: its, cast as he walked out] | 26 |
+  | 13.20-20 | 5 -> 100 | | the vet finish +26, a potion +31 at 14.00 ("1 s to wait" at 12.52), "leave called off ... healed to 100/100" | |
+
+  No other monster or player put a number on us: a runesmith and a battleborne 30 off on another player's black widow
+  (passed over 18:47:34), Templer and his widow and faerie wyrm 13-16 off (47:48-51), Zombie Ice and his incubus 15-17
+  off (48:10-14).
+- **Why the walk in:** `to_pet` held Logan off a hurt pet only for the disease shooters (the user's "Everything but
+  purger/blightmare", 2026-11-07); the caster rule (no walk nearer an awake caster from out of its sight within its
+  reach) only for a pet at 80 % or more (`TO_PET_CASTER_AT`): AlaFlambe was at 78 %. Logan was at 100, the potion ready
+  (the last 18:45:47): no hits or potion rule would have held him. His tile (5747, 2856), 14 off out of our map's sight,
+  had kept the wisp's two shots at the pets off him.
+- **Why the potion came late, and that it didn't matter:** the vet dclick 0.02 s before the shock took the item-use slot;
+  the potion went 0.7 s later, at 23 instead of 64. At 64 it would have healed 36 (to 100), and 41 + 33 + 41 after it
+  leave -15 [INFERENCE: the live numbers' arithmetic]; at 23 it used all 53. The walk did it: 151 in 3.97 s from one
+  wisp, two shocks holding him 3.1 s each so no walk out between.
+- **The class, every caster of level 3** (`shot_scan.py --type ...` over captures 20261125_150950, 20261127_111908,
+  20261213_201000, 20261214_103906, 20261214_173716): their spell goes at **every one of us within reach at once**, an
+  effect at each (86 of 106 shots at all three), not one victim and a volley within 4 (`harpy_scan.py` read the numbers
+  by its victim, seeing only the effects on Logan):
+
+  | type | shots at us (at all three) | Logan targeted, by distance | out of our sight | cast every | shots at us apart | Logan's numbers (Challenger) | within reach of an awake one: a shot on Logan every |
+  |---|---|---|---|---|---|---|---|
+  | witch harpy | 50 (45) | 3-14 39 of 41, 15 6 of 7, 16 1 of 1 | 13 | 1.56-1.6 s | 3.33-3.44 s | 22-35 | 19 s (45 in 849 s) |
+  | volt wisp | 21 (14) | 10-12 13 of 14, 14 0 of 1, 16-17 3 of 3, 18 0 of 1 | 4 | 1.56-1.78 s | 3.4 s | 37-47 + shock 31-41 | 21 s (12 in 252 s) |
+  | terathan broodwitch | 14 (11) | 2-9 13 of 14 | 3 | 1.56-1.63 s | 3.36 s | 20-41 | 44 s (8 in 356 s) |
+  | fen daemon | 13 (8) | 1-5 8 of 9, 6-13 0 of 4 | 1 | 1.54-1.57 s | 3.37 s | 32-47 | 43 s (7 in 298 s) |
+  | petram cultist (action 233) | 8 (8) | 5-13 8 of 8 | 2 | 1.52 s | 3.34 s | 33-41 | 49 s (8 in 389 s) |
+
+  The wisp's **shock** (knowledge #14486, DamageMax x 1.0, hinders): a number at the bolts' instant on 14 of 38 of us it
+  went at (Logan 5 of 12, 31-41, each "shocked" and held 3.1 s; the pets 54-58), its spell 0.5 s later. Within one fight
+  the shots on Logan come 3.4 s apart (harpy 11 gaps, 6.3-7.9 s 7, 10-17.6 s 8; wisp 3.3-3.4 s three times).
+- **The day's damage on Logan, level 3** (`dmg_scan.py --level 3 --bursts 10`, the three runs' windows, 2.61 h): 1,510
+  an hour; the harpies 470, the wisps 182, the broodwitches 170, the ankhegs 138, the broodguards 106, the cultists 101,
+  unknown 81, the fen daemons 74. 16 windows of 4 s with 60+ (6.1 an hour); the worst 10: 18:48:00 wisp 151, 14:55:45
+  harpy 122, 13:25:07 cultist 113, 17:59:25 wisp 108, 13:30:08 harpy 105, 18:44:28 harpy 99, 14:55:53 harpy 98,
+  13:59:03 harpy 96, 18:50:05 wisp 91, 13:59:26 harpy 83. 17:59:19 was the same as 18:48: 'All Patrol' 13 off a wisp,
+  "no tile out of its shot within 4 of the pets; staying by them", 108 in 4 s; 18:49:58-18:50:08 three wisp shots (46,
+  44, 47) on Logan at 11 off out of our map's sight ('off the tank' to (5742, 2878)); 18:43:57-18:44:45 seven harpy
+  numbers on him at 15-16 off ("keeping out of the reach", 14).
+- **Changed:** the simulator's five casters (`all_r`, `every_s` 3.4, `land_p`, the wisp's `shock`; docs/SIM.md "Mount
+  Petram: the volt wisp's burst and the day's shots on Logan"); the runner's reach from `all_r` (the harpy and the wisp
+  16), the wisp by distance alone (`sight` false), and a shooter whose shot holds us (`aggro.shot_holds`: the wisp)
+  neither walked into by `to_pet` nor covered from by the pets while every pet is at 70 %+ (docs/HUNT_LOOP.md "Pets";
+  decision docs/PLAN.md).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

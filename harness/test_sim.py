@@ -11939,7 +11939,10 @@ def test_petram_brood_alone():
     # the wisp, no 'All Kill' (the runner's reach for it 1; Team.engaged took his own swings' numbers for the pets'), a
     # Discordance and the vet supplies on himself at 29/100 instead; 90 -> 12 (docs/NOTES.md "Mount Petram: alone with a
     # broodguard"). Main d7ac76e's runner here: seeds 1-3 alone 5.1, 12.5 and 8.0 s, no 'All Kill', a vet channel on
-    # himself beside it in each; with the broodguard's reach 2 but no alone_kill 0.9, 6.7 and 3.8 s
+    # himself beside it in each; with the broodguard's reach 2 but no alone_kill 0.9, 6.7 and 3.8 s. Since the evening
+    # of 2026-12-14 the cover takes him out of the wisp's reach first (tamer.COVER_HOLDERS: its shot holds us), alone
+    # 0.0 s in each seed, and alone_kill is checked with that cover held by the pets as before
+    import tamer
     from sim import fight1318
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         rows = [fight1318.one(seed) for seed in (1, 2, 3)]
@@ -11947,8 +11950,16 @@ def test_petram_brood_alone():
           "it, each seed", all(not r["dead"] and r["alone_s"] < 4.0 and not r["vet_on_us"] for r in rows),
           " | ".join(f"seed {r['seed']}: alone {r['alone_s']} s vet {r['vet_on_us']} low {r['low']} {r['said']}"
                      for r in rows))
-    check("...'All Kill' at it as it swings on him alone (alone_kill) in a seed at least",
-          any(any(ln[9:].startswith("alone with a terathan broodguard") for ln in r["log"]) for r in rows))
+    held = (tamer.COVER_HOLDERS, tamer.TO_PET_HOLDERS)
+    tamer.COVER_HOLDERS = tamer.TO_PET_HOLDERS = False
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rows = [fight1318.one(seed) for seed in (1, 2, 3)]
+    finally:
+        tamer.COVER_HOLDERS, tamer.TO_PET_HOLDERS = held
+    check("...with the cover from the wisp held by the pets: 'All Kill' at it as it swings on him alone (alone_kill) in "
+          "a seed at least", any(any(ln[9:].startswith("alone with a terathan broodguard") for ln in r["log"])
+                                 for r in rows))
 
 
 def test_petram_harpy_reach():
@@ -11973,6 +11984,27 @@ def test_petram_harpy_reach():
           all(not r["dead"] and r["shot_s"] < 6.0 and not r["vet_shot"] for r in late)
           and any("burst from 2: not held by the pets" in ln for r in late for ln in r["log"]),
           " | ".join(f"seed {r['seed']}: in its shot {r['shot_s']} s vet {r['vet_shot']} taken {r['taken']}" for r in late))
+
+
+def test_petram_wisp_shot():
+    print("== Mount Petram level 3, an awake volt wisp on the pets after 'All Patrol' 14 off it (sim/fight1848.py, the "
+          "18:47:47 layout, Challenger week, its shot on every 3.4 s turn as live): no walk to a hurt pet into its "
+          "shot, the cover out of it not held by the pets; seeds 1-3 ==")
+    # live 2026-12-14 18:47:57-18:48:05 (hunt-20261214-174001-302b): "to a hurt pet: AlaFlambe (78%) in reach from the
+    # volt wisp's shot, not a disease shooter: going in" from 14 off it to 11, then "no tile out of its shot within 4 of
+    # the pets; staying by them"; its shock held him 3.1 s twice and its spell on all three of us, 100 -> 2 in 3.97 s
+    # (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)"). Main 1091e5e's
+    # runner here: a walk in in each seed, 222, 149 and 253 on Logan, lowest 33, 32, 25
+    from sim import fight1848
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        rows = [fight1848.one(seed, land_p=1.0) for seed in (1, 2, 3)]
+    check("alive, no 'going in' to a hurt pet in the wisp's shot, under 200 on Logan in all three",
+          all(not r["dead"] and not r["going_in"] for r in rows) and sum(r["taken"] for r in rows) < 200,
+          " | ".join(f"seed {r['seed']}: going in {r['going_in']} taken {r['taken']} low {r['low']} {r['said']}"
+                     for r in rows))
+    check("...the cover out of its shot not held by the pets ('its shot holds us') in every seed",
+          all(r["covers_unheld"] for r in rows), " | ".join(f"seed {r['seed']}: covers {r['covers']} unheld "
+                                                            f"{r['covers_unheld']}" for r in rows))
 
 
 def test_corpse_run_floors():
@@ -12133,7 +12165,7 @@ def main():
               test_ssc_hunt,
               test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
               test_petram_patrol_creek, test_petram_idols_strip, test_petram_brood_alone, test_petram_harpy_reach,
-              test_corpse_run_floors,
+              test_petram_wisp_shot, test_corpse_run_floors,
               test_petram_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))

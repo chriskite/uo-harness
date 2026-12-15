@@ -32,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import cpu_budget  # noqa: E402
+from sim import dmg_scan  # noqa: E402
 from sim import trace as simtrace  # noqa: E402
 
 # game time: after the live-server cut (hunt_return.LIVE_SINCE), so the return rule reads a career's own visits as it
@@ -252,6 +253,11 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "deaths": m["deaths"], "pet_deaths": m["pet_deaths"], "pets_left": m["pets_left"],
             "pets_end": {p.name: p.pct() for p in world.pets()},
             "pet_damage_taken": m["pet_damage_taken"], "player_damage_by": m.get("player_damage_by", {}),
+            # the worst 4 s windows on Logan on the level, none overlapping, of BURST_HIGH or more: [game s, total, by]
+            # (sim/dmg_scan.bursts, as the live scan counts them)
+            "bursts": [[round(t, 1), n, by] for t, n, by in dmg_scan.bursts(world.level_hits,
+                                                                            least=dmg_scan.BURST_HIGH)],
+            "most_4s": max((n for _t, n, _by in dmg_scan.bursts(world.level_hits)), default=0),
             "pet_damage_by": m.get("pet_damage_by", {}), "pet_damage_dealt": m.get("pet_damage_dealt", {}),
             "vet_uses": m["vet_uses"], "potions": m["potions"],
             "bard": m["bard"], "guard_commands": m["guard_commands"], "kill_commands": m["kill_commands"],
@@ -564,6 +570,9 @@ def aggregate(results: list[dict], downtime_s: float = 0.0) -> dict:
             "team": sorted({", ".join(r["team"]) for r in ok if r.get("team")}),
             "bestiary": sorted({r.get("bestiary") for r in ok if r.get("bestiary")}),
             "player_damage_per_h": round(sum(r["player_damage_taken"] for r in ok) / hours),
+            # 4 s windows with BURST_HIGH or more on Logan (sim/dmg_scan.bursts): their count, and per game hour
+            "bursts_60": sum(len(r.get("bursts") or ()) for r in ok),
+            "bursts_60_per_h": round(sum(len(r.get("bursts") or ()) for r in ok) / hours, 2),
             "runs_with_death": sum(1 for r in ok if r["deaths"]),
             "runs_with_pet_death": sum(1 for r in ok if r["pet_deaths"]),
             "runs_with_pet_left_behind": left,

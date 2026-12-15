@@ -585,6 +585,22 @@ COVER_UNHELD = ("witch harpy",)   # ...nor from these, out of their shot however
 #                               24 seeds, damage on Logan a replay: 13:58 (two harpies) 137 -> 0; any one harpy unheld
 #                               too: 14:55 71 -> 24 but Petram 3 batches kills -3 %, a pet death and a pet left more
 COVER_UNHELD_N = 2            # ...when this many of them shoot us here (one harpy: held by the pets as before)
+COVER_HOLDERS = True          # ...nor from one whose shot holds us (aggro.shot_holds: the volt wisp's shock), one is enough
+#                               (since 2026-12-14 evening): live 18:48:00 (hunt-20261214-174001-302b) "cover: the volt wisp
+#                               (reach 15) shoots us here; no tile out of its shot within 4 of the pets; staying by them",
+#                               then its shock held him there 3.1 s twice and 151 landed in 3.97 s, 100 -> 2; 17:59:19 the
+#                               same after 'All Patrol' 13 off one, 108 in 4 s (docs/NOTES.md "Mount Petram: the volt
+#                               wisp's burst and the day's shots on Logan (2026-12-14)")
+TO_PET_HOLDERS = True         # to_pet: no walk into the shot of one whose shot holds us, as into a disease shooter's (the
+#                               pet at --pet-leave-at or more): live 18:47:57 "to a hurt pet: AlaFlambe (78%) in reach from
+#                               the volt wisp's shot, not a disease shooter: going in" walked Logan at 100 from 14 off it
+#                               (out of its shot there 8 s) to 11 off, the shocks and spells above 1 s after he arrived
+TO_PET_HOLD_AT = 0.7          # ...while the pet is at this share or more, and the cover from it (COVER_HOLDERS) not held by
+#                               the pets only while every pet is: held to --pet-leave-at (0.2) the simulator lost AlaFlambe
+#                               unvetted 94 -> 21 % -> dead in 25 s under an ankheg and a spider beside a wisp's reach
+#                               (Petram 3, seed 31); released at 0.5 with the cover still unheld, the walk in and the cover
+#                               out took turns (seed 110) and two melee monsters took her 49 -> 0 % before a channel landed
+#                               (seed 128)
 BACK_OFF_S = 2.0              # back_off at most this often
 KEEP_OFF_S = 60.0             # ...and the purger it backed off from isn't sought this long (loop_hunt.SKIP_S)
 BACK_OFF_REPEAT = 3           # ...and in a fought leg (HuntLoop.walk_in_fought: it must arrive) from one this many times
@@ -2063,7 +2079,8 @@ class Team:
         pets, "(a disease shooter: not held by the pets)". Held by the pets in their shot, Maus 3 batches lost 2 -> 12
         runs with one of them in the last 15 s (docs/NOTES.md "The cover by the pets, tried for the whole hunt"). Nor
         from two or more witch harpies' (COVER_UNHELD, COVER_UNHELD_N; since 2026-12-14): "(a burst from 2: not held by
-        the pets)"."""
+        the pets)"; nor from one whose shot holds us (COVER_HOLDERS, aggro.shot_holds: the volt wisp's shock, since the
+        evening of 2026-12-14): "(its shot holds us: not held by the pets)"."""
         h, now = self.h, time.monotonic()
         if now - self.cover_t < COVER_S:
             return False
@@ -2092,7 +2109,9 @@ class Team:
                                   for m in shy if shot_sees(v, m, v.pos)}))
         here = [m["kind"] for m in shy if shot_sees(v, m, v.pos)]
         free = [k for k in here if k in aggro.SHOOTERS] \
-            or ([k for k in here if k in COVER_UNHELD] if sum(k in COVER_UNHELD for k in here) >= COVER_UNHELD_N else [])
+            or ([k for k in here if k in COVER_UNHELD] if sum(k in COVER_UNHELD for k in here) >= COVER_UNHELD_N else []) \
+            or ([k for k in here if aggro.shot_holds(k)]
+                if COVER_HOLDERS and all(p["dead"] or p["frac"] >= TO_PET_HOLD_AT for p in self.pets(st)) else [])
         unheld = COVER_NEAR_PETS and bool(free)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None] \
             if COVER_NEAR_PETS and not unheld else []
@@ -2126,7 +2145,8 @@ class Team:
         self.count("covers")
         log(f"cover: the {kinds} shoots us here; to {best[:2]}, {best_c[1]} steps, out of its shot"
             + ((" (a disease shooter: not held by the pets)" if any(k in aggro.SHOOTERS for k in free)
-                else f" (a burst from {len(free)}: not held by the pets)") if unheld else ""))
+                else f" (a burst from {len(free)}: not held by the pets)" if any(k in COVER_UNHELD for k in free)
+                else " (its shot holds us: not held by the pets)") if unheld else ""))
         try:
             with self.around_areas(st):
                 h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * COVER_STEPS,
@@ -4993,7 +5013,8 @@ class Team:
                 kinds = ", ".join(sorted({m["kind"] for m in pets_side}))
                 log(f"{label}: {p['name']} ({p['frac']:.0%}) in reach from the {kinds}'s shot, which goes at the pets "
                     f"(below {AT_US_MIN_P:.0%} of its shots at us live): going in")
-            held = [m for m in shy if m["kind"] in aggro.SHOOTERS]
+            held = [m for m in shy if m["kind"] in aggro.SHOOTERS or (TO_PET_HOLDERS and aggro.shot_holds(m["kind"])
+                                                                    and p["frac"] >= TO_PET_HOLD_AT)]
             if wb and held and not p["dead"] and p["frac"] >= self.a.pet_leave_at \
                     and (to is None or self.shot_at(v, held, to)):
                 # live 2026-10-22 19:39:36-53 (hunt-20261022-191304-536b): GraveRobber fought a patrolled corpse purger;
