@@ -12236,6 +12236,11 @@ Logan) and `sim/dmg_scan.py` (now with a shot rule and `--bursts`).
   Maus 2's crimson (5497, 744). Left out: 28 hue-0 moongates, players' Gate Travel (a new serial each, minutes long;
   SSC level 2 and others). A death gate keeps its serial across weeks (Maus 3's 0x40001CD6 in 22 captures,
   2026-10-14 .. 2026-12-13): they are fixed items, sent only to ghosts.
+- **The dungeon recall rule's gold gates** (`dungeon.gold_gates` in each scenario, read by `escape.recall_forbidden`,
+  the runner's gold-gate escape and the simulator's red spawns) lacked four golden moongates the scan saw alive:
+  Cavernam's (6090, 619) 0x400020E8, the Ossuary's (5926, 1351) 0x40001A03 and (5865, 1364) 0x40001A06, Tidal
+  Tomb's (6685, 2064) 0x4003D7B6. Added 2026-12-14 (each scenario's `gold_gates_note`); test_escape
+  `test_no_recall_in_dungeon` now checks every golden moongate the captures saw alive allows a recall beside it.
 - **Now** the ghost takes the nearest gate by route among all of them, plus the store's learned ones and `--leave-gate`
   (docs/HUNT_LOOP.md "After a death"; user decision docs/PLAN.md). test_sim `test_ghost_petram_pocket` (from (5570,
   2866): "ghost: to the moongate at (5639, 2888): 93 steps, the nearest of 10", out through the pocket's north strip,

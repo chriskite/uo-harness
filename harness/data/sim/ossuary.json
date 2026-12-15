@@ -81,7 +81,8 @@
   "name": "the Ossuary",
   "facet": 0,
   "boxes": [[5520, 945, 5940, 1385], [4820, 1740, 5005, 2078]],
-  "gold_gates": [[5926, 1326], [5870, 1310]],
+  "gold_gates": [[5926, 1326], [5870, 1310], [5926, 1351], [5865, 1364]],
+  "gold_gates_note": "(5926, 1351, 0) and (5865, 1364, 0): the golden moongates 0x40001A03 (captures 20261103_101743 to 20261115_125007) and 0x40001A06 (20261115_125007), seen alive (harness/data/moongates.json, sim/gate_scan.py 2026-12-14)",
   "recall_r": 2,
   "note": "the user's dungeon rule (2026-10-13): recall only near a gold moongate. Gold gates: the hue-2822 gates on level 1, 0x40001A02 (5926, 1326) beside the arrival and 0x40001A04 (5870, 1310) at the rune library's 'Ossuary' spot (5870, 1307-1308); levels 2 and 3 have only crimson ones (hue 2820). No recall was tried inside [INFERENCE: the rule holds here as at the Mausoleum]. Boxes: the calibration region"
  },
