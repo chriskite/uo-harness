@@ -473,10 +473,13 @@ GHOST_GATE_SEE_R = 12         # a known gate's tile this close with no moongate 
 GHOST_FIELD_WAIT_S = 20.0     # no moongate in reach with spell fields in view: the most the ghost waits for them to fall
 #                               (live 2026-12-13 02:19:42: SoulHak's Wall of Stone 2 s after the death, "no moongate in
 #                               reach of (5216, 669)", the ghost left there; FIELD_LIFE_S 10 s)
-GHOST_HEALER_R = 1            # the walk to the healer's spot ends this close (the offer comes on the way, ~4 off)
+GHOST_HEALER_R = 1            # the walk to the healer's spot ends this close (the offer comes on the way, 4 off)
 GHOST_RES_TRIES = 3           # walks into the healer's range for an offer (each after a walk away: ghost_away)
 GHOST_AWAY = 8                # ...that far from the healer first (live 17:19:00-02: 9 tiles off and back brought the pets')
-GHOST_TOWN_MOVES = 120        # a walk in the town (Totem's landing to Jacinda is ~27 steps)
+GHOST_OFFER_GAP_S = 2.0       # ...and back no sooner than this after the walk off began: a healer offers nobody within
+#                               2 s of his last offer (live Totem: 4 steps into Jacinda's range 0.16-1.26 s after one got
+#                               none; docs/NOTES.md "Jacinda's offer, measured")
+GHOST_TOWN_MOVES = 120        # a walk in the town (Totem's landings are 6-27 route steps from Jacinda)
 GHOST_GUMP_WAIT_S = 3.0       # an offer after the walk stopped; a toggle's gump sent again (live 0.05 s)
 GHOST_RES_WAIT_S = 8.0        # Accept -> the body a living one (live 0.04 s; ctl.RESURRECT_WAIT_S)
 GHOST_PET_RES_WAIT_S = 5.0    # the pets' Accept -> them alive (live 0.04 s)
@@ -5923,7 +5926,8 @@ class HuntLoop:
 
     def walk_for_offer(self, spot, gump_id: int, label: str) -> dict | None:
         """To within GHOST_HEALER_R of the healer's `spot`, stopped the moment gump `gump_id` opens (the healer's
-        offer as we come into his range; a step after it voids the resurrection) -> the open gump, else None."""
+        offer on our step into his range 4, from any side; steps after it can void the resurrection) -> the open gump,
+        else None."""
         mark = len(self.link.events)
         self.mover.walk_to(lambda: spot, GHOST_HEALER_R, label, max_moves=GHOST_TOWN_MOVES,
                            stop=lambda s: "offered" if healer.opened_since(self.link, gump_id, mark) else None)
@@ -5931,23 +5935,28 @@ class HuntLoop:
         return healer.opened_since(self.link, gump_id, mark)
 
     def ghost_away(self, spot, out: dict, label: str):
-        """GHOST_AWAY or more from the healer's `spot` (his offers come as we move into his range, in his sight, not while
-        we stand in it): on the gate landing's side, the way we came in (the resurrection's offer came on it), the landing
-        itself when it is that far; else (no landing, or no route there) as far east of him. The simulator 2026-12-13:
-        Totem's Maus landing (3859, 2890) is 7 off Jacinda, and the walk back from the east entered her range out of her
-        sight: no pets' offer in 3 walks."""
+        """GHOST_AWAY or more from the healer's `spot`, and GHOST_OFFER_GAP_S or more since this began: his offers come
+        only on a step into his range 4 from a tile out of it, from any side (his sight isn't needed), and not within 2 s
+        of his last one to anyone (docs/NOTES.md "Jacinda's offer, measured": 75 live steps into Jacinda's range at
+        Totem). The way off: on the gate landing's side, the way we came in (the resurrection's offer came on it), the
+        landing itself when it is that far; else (no landing, or no route there) as far east of him. Totem's nearest
+        landings (3857, 2878) and (3859, 2890) are 5 and 7 off Jacinda: off and back is 3 steps each way, and in the
+        simulator 2026-12-14 the pets' walk back came within 2 s of the resurrection's offer and got none."""
+        t0 = time.monotonic()
         st = self.link.state()
-        if cheb(tuple(self.pos(st)[:2]), spot) >= GHOST_AWAY:
-            return
-        land = tuple(out["to"][:2]) if out.get("to") else None
-        ways = []
-        if land is not None and land != spot:
-            dx, dy = land[0] - spot[0], land[1] - spot[1]
-            k = max(GHOST_AWAY / max(abs(dx), abs(dy)), 1.0)
-            ways.append((spot[0] + round(dx * k), spot[1] + round(dy * k)))
-        ways.append((spot[0] + GHOST_AWAY, spot[1]))
-        away = next((w for w in ways if self.mover.plan(st, nav.within(w, 1), mobiles=False)[0]), ways[-1])
-        self.mover.walk_to(lambda: away, 1, label, max_moves=GHOST_TOWN_MOVES)
+        if cheb(tuple(self.pos(st)[:2]), spot) < GHOST_AWAY:
+            land = tuple(out["to"][:2]) if out.get("to") else None
+            ways = []
+            if land is not None and land != spot:
+                dx, dy = land[0] - spot[0], land[1] - spot[1]
+                k = max(GHOST_AWAY / max(abs(dx), abs(dy)), 1.0)
+                ways.append((spot[0] + round(dx * k), spot[1] + round(dy * k)))
+            ways.append((spot[0] + GHOST_AWAY, spot[1]))
+            away = next((w for w in ways if self.mover.plan(st, nav.within(w, 1), mobiles=False)[0]), ways[-1])
+            self.mover.walk_to(lambda: away, 1, label, max_moves=GHOST_TOWN_MOVES)
+        left = GHOST_OFFER_GAP_S - (time.monotonic() - t0)
+        if left > 0:
+            time.sleep(left)
 
     def press(self, g: dict, button: int):
         """A reply to gump row `g` with `button`, after a reading pause."""

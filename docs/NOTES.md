@@ -1504,7 +1504,8 @@ t 1791153675; gump fixtures `harness/testdata/aspect_gumps.json`. Wiki: Aspect_M
     list there is Anchor's Rest 10 … Totem 17, Corpse Creek 18 (Travel 2); Totem lands ~27 steps
     from Jacinda the healer (3862,2883). The resurrection gump opens while the ghost walks up, and
     any step after it opens makes Accept fail ("You have moved too far from your original location
-    to be resurrected."): stop, then press Accept. Back at 94/94. First try (the overseer, staff
+    to be resurrected."; measured later: that walk had gone 5 tiles in, and Accept still takes from
+    3 tiles off, "Jacinda's offer, measured"): stop, then press Accept. Back at 94/94. First try (the overseer, staff
     and bag): 24 s walk in, 2 s per item, dead 8 s after reaching the corpse. Second try, scripted
     (one process, staff only): 35 s in, the staff in 1.8 s; then other players killed the orcs and
     everything else was taken. The first corpse had decayed to **bones (graphic 0x0ECD) that still
@@ -11640,7 +11641,8 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   home; but "ghost: no dead pet with us" with both pets dead (they came home as ghosts on his tile, hits 0). `setup`'s
   first guarded read died before `Team.setup`, so the roster was empty. Vet supplies at home resurrected both (one
   double-click, no target cursor). **Now** the roster comes first; and the walk off the healer for the pets' offer goes
-  to the landing's side (from the east, out of Jacinda's sight, the simulator's Maus landing gave no offer in 3 walks).
+  to the landing's side (from the east, out of Jacinda's sight, the simulator's Maus landing gave no offer in 3 walks;
+  that sight rule was the simulator's own and is gone: "Jacinda's offer, measured").
   test_sim `test_ghost_start_pets` (fails before).
 - **Lost to the corpse at (5216, 669, 25)**, no corpse run: the instruments (bamboo flute, drums), the exceptional
   avarwood shepherd's crook, the agapite command-aspect gloves, helm and gorget, ~86 Greater Heal, ~25 Greater Cure,
@@ -12246,6 +12248,68 @@ Logan) and `sim/dmg_scan.py` (now with a shot rule and `--bursts`).
   2866): "ghost: to the moongate at (5639, 2888): 93 steps, the nearest of 10", out through the pocket's north strip,
   which fires only on a step S, then through to Totem) and `test_ghost_data_gate` (Tidal Tomb level 2: the death gate
   (6859, 2062), 21 tiles off and out of view, beats the crimson gate 33 steps off).
+
+## Jacinda's offer, measured (every ghost at Totem in the captures, 2026-10-03 .. 2026-12-14)
+
+Since 6c356b5 a dead Logan can leave Mount Petram by its crimson gates, which land at Totem (3848, 2867), north-west of
+Jacinda's hut. The simulator then gave him no resurrection offer in 3 walks from there (docs/PLAN.md). So every capture
+with the resurrection gump 0xB04C9A31 (78) was replayed through `WorldRuntime` (`replay.timed_packets`; our tile per
+walk confirm, her offers' effects in view), keeping the ghost's steps inside x 3800-3930, y 2840-2940.
+- **70 ghosts at Totem**, the runner's and the user's: 69 by a moongate, one walked in from the north-east (11-02
+  21:02). Jacinda (serial 0x9BB) stood at (3862, 2883, -35) every time, on the plank floor of her hut. The hut's walls
+  (ruined walls, NoShoot, z -37..-17) run along x 3860 and 3864 and y 2878, and its door is on the south side (stairs
+  at (3862-3863, 2886)).
+- **The landings and where her offer came.** A gate's Totem row lands on any of 13 tiles. One gate gives several:
+  Tidal Tomb's crimson (6897, 1992) gave (3839, 2901), (3880, 2884), (3857, 2878) and (3847, 2891). In the table, *
+  marks a tile our `los.Sight` puts out of her sight (her eye at -21, the tile's surface + 14).
+
+  | landing | ghosts | the offers' tiles (all 4 off her) | steps into 4 of her with no offer |
+  |---|---|---|---|
+  | (3839, 2901, -19) | 7 | (3858, 2886)* x2, (3861, 2887)* x2, (3860, 2887)*, (3859, 2887)*, (3862, 2887) | 12-05 16:02:31 (3858, 2886)* |
+  | (3846, 2876) | 5 | (3858, 2886)* x2, (3858, 2887)*, (3863, 2887), (3864, 2887) | 10-31 21:41:43 (3858, 2887)* |
+  | (3847, 2891) | 2 | (3858, 2886)*, (3862, 2887) | |
+  | (3848, 2867, -19) | 4 | (3858, 2885)* x3, (3858, 2887)* | |
+  | (3855, 2901) | 5 | (3863, 2887) x3, (3862, 2887), (3859, 2887)* | |
+  | (3857, 2878) | 4 | (3858, 2879)* x2, (3858, 2886)* x2 | |
+  | (3859, 2890) | 7 | (3862, 2887) x5, (3863, 2887), (3861, 2887)* | |
+  | (3867, 2900) | 5 | (3864, 2887) x2, (3862, 2887) x2, (3863, 2887) | |
+  | (3870, 2891) | 5 | (3862, 2887) x2, (3863, 2887) x2, (3864, 2887) | |
+  | (3875, 2906) | 2 | (3861, 2887)*, (3864, 2887) | |
+  | (3880, 2884) | 9 | (3863, 2887) x3, (3864, 2887) x2, (3861, 2887)* x2, (3862, 2887), (3866, 2887)* | |
+  | (3882, 2893) | 10 | (3862, 2887) x5, (3864, 2887) x2, (3863, 2887), (3861, 2887)*, (3859, 2887)* | |
+  | (3884, 2901) | 4 | (3864, 2887) x2, (3862, 2887), (3860, 2887)*, (3859, 2887)* | 10-03 20:43:36 (3863, 2887); 10-28 17:26:34 (3861, 2887)* |
+
+  The ghost that walked in from the north-east got its offer at (3858, 2885)*. (3884, 2901) has a fifth offer: the
+  10-03 corpse run's Accept failed and the ghost walked out and back in.
+- **The rule, as measured:**
+  - **Range:** each of the 71 offers came on the step that took the ghost from 5 to 4 tiles of her (Chebyshev). The
+    server sent that step's confirm first, then the effect 0x376A on us, sound 0x1F2, the gump and her turn to face us
+    (a 0x77 with the new direction). No offer ever came on a later step inside her range.
+  - **Sight:** 29 of the 71 offers came on tiles our map puts out of her sight, behind the hut's walls. Most were west
+    or south-west of it: (3858, 2879), (3858, 2885-2887), (3859-3861, 2887). One was east, at (3866, 2887). Ghosts
+    from every side got the offer on their first step in (the gap below aside), including all 4 from Petram's
+    north-west landing (3848, 2867). [INFERENCE:
+    Outlands' healer skips the line-of-sight check, or its walls differ from the client's map. Either way, the sight we
+    compute isn't the rule.]
+  - **The gap:** 4 of the 75 steps into her range got no offer. Each came 0.16-1.26 s after her previous offer: at
+    10-03 20:43:36.56, ours 0.85 s before; at 10-28 17:26:34.27, another player's ghost 0x1236FB 0.51 s before; at 10-31
+    21:41:43.74, 0x3773C5 0.16 s before; at 12-05 16:02:31.09, 0xBBF5DF 1.26 s before. Her offer to another ghost shows
+    as the 0x376A effect on it on a tile 4 off her. Its resurrection effect follows 1.0-1.4 s later, nearer in. The
+    shortest gap that still got an offer was 2.39 s (the pets' offer after our resurrection's, 11-15 22:06). [INFERENCE:
+    RunUO BaseHealer.ResurrectDelay, 2 s, one timer per healer shared by everyone.] The runner's only "no resurrection
+    offer" at Totem was this kind: on 12-05 16:02 (hunt-20261205-151557-c72a) walk 1 stepped in 1.26 s after another
+    ghost's offer, and walk 2, on the same path, got it.
+  - **Accept after moving:** the resurrection took from 0 (24 times), 1 (37), 2 (7) and 3 (2) tiles off the offer's
+    tile. "You have moved too far from your original location to be resurrected." came once, from 5 tiles (10-03
+    20:43:00.99, Hackworth's corpse run in "Corpse run (20:40–20:50)" above).
+- **Now:** the simulator's healers offer on the step into range without checking sight, and not within
+  `HEALER_OFFER_GAP_S` (2 s) of their last offer (docs/SIM.md "The ghost run home"). `ghost_away` comes back no sooner
+  than `GHOST_OFFER_GAP_S` (2 s) after its walk off began (docs/HUNT_LOOP.md "After a death"). From Totem's two
+  nearest landings that walk is 3 steps each way, and the pets' walk back came within 2 s of the resurrection's offer.
+  Petram's scenario has Jacinda (`petram.json` `healers`). test_sim `test_ghost_petram_pocket` now runs through the
+  resurrection, at (3858, 2885) as live, and on home. `test_ghost_totem_landings` walks the ghost from each of the 13
+  landings: her offer on the first walk, the pets' on the first walk back, then home. With the old simulator 7 of the
+  13 failed.
 
 ## Network observations
 
