@@ -3665,8 +3665,10 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
   pets don't take a ghost's command (`world.LIVE_PETS_OBEY_GHOST`). Ghost pets within 3 come along through a gate or a
   recall, as live ones do.
 - **Healers** (scenario `healers`): Jacinda the healer at Totem (3862, 2883), body 0x190, notoriety 7, labelled "Jacinda
-  the healer". The sim's Totem landing is 17 steps from her. The move that brings us within 4 of her, in her sight,
-  from a tile outside that range:
+  the healer". Totem's 13 live landings are 6-27 route steps from her. The move that brings us within 4 of her from a
+  tile outside that range, from any side, `HEALER_OFFER_GAP_S` (2 s) or more after her last offer (docs/NOTES.md
+  "Jacinda's offer, measured": all 71 live offers came on that step; 29 of them on tiles our map puts out of her sight,
+  so her sight isn't asked; the 4 steps in without an offer came 0.16-1.26 s after her previous one):
   - as a ghost: the resurrection gump 0xB04C9A31 (Accept 1, Decline 2) with the effect 14186 on us. Accept on the tile
     it opened on brings us back alive at full hits and mana 10. From farther than `RES_MOVE_R` (0) we get "You have moved
     too far from your original location to be resurrected." and nothing else.
@@ -3681,6 +3683,9 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
   - `test_ghost_home_tidal`: the runner on level 2 (`--at-hunt`), dead 3 s in.
   - The ghost leaves by the death gate (the nearest, 15 steps; the crimson gate is 49). It is resurrected by Jacinda,
     then the pets. The recall home is cast at mana 12, and the run ends at home with both pets.
+  - `test_ghost_totem_landings`: the runner dead 3 steps from Maus 3's crimson gate, its Totem row set to each of the
+    13 live landings in turn. Each time Jacinda's offer comes on the first walk to her, on a tile 4 off her, and the
+    pets' on the first walk back. Before 2026-12-14 the sim asked her sight, and 7 of the 13 failed.
 
 **[INFERENCE]:**
 
@@ -3692,10 +3697,19 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
 - A ghost passing through mobiles (ServUO's `CanMoveOver`).
 - `RES_MOVE_R` 0 follows docs/NOTES.md 1468 ("any step after it opens makes Accept fail"). It is stricter than live:
   at 17:18:11.94 the gump opened with Logan at (1688, 1554), he ran 2 steps west (confirms 17:18:12.14 and .24), and
-  Accept from (1686, 1554) at 13.58 worked. The failure distance behind NOTES 1468 wasn't recorded. The strict rule proves
-  the runner stops on the gump.
-- Only Tidal Tomb's scenario has `death_gates` and `healers`. In the other scenarios a ghost leaves by their gold or
-  crimson gates, and no healer waits at Totem.
+  Accept from (1686, 1554) at 13.58 worked. At Totem, Accept worked from up to 3 tiles off the offer's tile, and the
+  one refusal came from 5 (NOTES "Jacinda's offer, measured"). The strict rule proves the runner stops on the gump.
+- `HEALER_OFFER_GAP_S` 2 s: RunUO's ResurrectDelay. Live, steps in 0.16-1.26 s after her previous offer got none,
+  and 2.39 s after got one. The sim applies it to the pets' offer too, which was never measured.
+- Since 2026-12-14 every death gate the captures saw in the scenario's dungeon (`harness/data/moongates.json`, seen
+  only as a ghost; `escape.captured_gates`) joins the world as one of its `death_gates`, with the menu of its first
+  death gate, else its first gate [INFERENCE: no death gate's menu was opened live]. `test_ghost_data_gate`: Tidal Tomb
+  level 2, dead 21 steps from (6859, 2062) out of view, through it rather than the crimson gate 33 steps off;
+  `test_ghost_petram_pocket`: Mount Petram level 2's arrival pocket, out by level 2's crimson gate (5639, 2888), 93
+  steps, to Totem's north-west landing (3848, 2867), resurrected at (3858, 2885) as the 4 live ghosts from that landing
+  were, then home.
+- Only Tidal Tomb's, the Mausoleum's and Mount Petram's scenarios have `healers`. In the other scenarios a ghost leaves
+  by their gold or crimson gates, and no healer waits at Totem.
 
 ### The corpse run (2026-12-13)
 

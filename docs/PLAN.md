@@ -4908,6 +4908,29 @@ amber elemental").
   to that turn; the live idols' first volleys all early (p 0.32 each in the model); specials still take no week
   factor (the replay scales the elemental's shards itself).
 
+## The ghost takes the nearest gate, death gates included (user 2026-12-14)
+
+Live 21:34:00 Logan's ghost lay in Mount Petram level 2's arrival pocket and the runner knew no gate it could reach
+(docs/NOTES.md "Mount Petram: the ghost on level 2 with no gate known"). The user: "The runner should just take the
+nearest gate out when dead, including ghost gates."
+- *Decided*: `ghost_gate_way` takes the nearest moongate by route among those in view, every moongate known in the
+  dungeon (any hue, any level: the scenarios', the captures' `harness/data/moongates.json` from
+  `harness/sim/gate_scan.py`, and the store's learned ones) and `--leave-gate`. The `--leave-via` teleporters up stay
+  the fallback when none has a route.
+- *Decided*: the runner learns a moongate it sees inside a dungeon that the data lacks (store meta
+  `moongates:<dungeon>`). The corpse run's way out uses the same set without the death gates, which the living can't
+  see.
+- *Decided*: a known gate that isn't there when its tile comes within 12 tiles is skipped and does not count among the
+  4 gates the ghost steps onto.
+- *Decided (simulator)*: the captures' death gates join each scenario's world.
+- *Decided (simulator, 2026-12-14)*: a healer offers on our step into 4 of him from any side, without checking his
+  sight, and not within 2 s of his last offer. All 69 live ghost arrivals at Totem got Jacinda's offer on such a step,
+  29 of the 71 offers on tiles our map puts out of her sight, including all 4 from Petram's landing (3848, 2867)
+  (docs/NOTES.md "Jacinda's offer, measured"). The sight rule had been taken from RunUO and was the trial's only cause.
+  Petram's scenario has Jacinda, and `test_sim` walks the ghost from every live Totem landing.
+- *Decided*: `ghost_away` comes back into the healer's range no sooner than 2 s after its walk off began. From Totem's
+  two nearest landings the walk is 3 steps each way, short enough to arrive inside the healer's 2 s.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

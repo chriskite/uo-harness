@@ -169,14 +169,20 @@ CORPSE_GUMP = 0x09
 TOME_ROW_BUTTON0 = 100    # the tome's rows: 100 + row index (test_loop_hunt's layout, escape parses it)
 GHOST_BODY = 0x192
 # The ghost run home (docs/SIM.md "The ghost run home"; capture 20261129_120128, the user's ghost walk to a healer at
-# Prevalia 17:17-17:19): the scenario's `death_gates` (sent only to a ghost) and `healers` (their two offers)
+# Prevalia 17:17-17:19): the scenario's `death_gates` (sent only to a ghost), the captures' death gates of its dungeon
+# (escape.captured_gates: seen only as a ghost) it doesn't list, and `healers` (their two offers)
 RES_GUMP, RES_ACCEPT = 0xB04C9A31, 1          # "Resurrection": Accept 1, Decline 2 (live 17:18:11.94)
 RES_LINES = ["Resurrection", "Do you wish to resurrect at this time?", "Accept", "Decline"]
 TEXT_RES_MOVED = "You have moved too far from your original location to be resurrected."   # docs/NOTES.md 1468
 # Accept from farther than this off the tile the gump opened on: TEXT_RES_MOVED and nothing else (docs/NOTES.md 1468: "any
-# step after it opens makes Accept fail"). But live 17:18:11.94-13.58 Logan ran 2 steps W after it opened (1688 -> 1686,
-# 1554) and Accept took: the server tolerates 2 at least [INFERENCE: 0 keeps the notes' rule; 2 the observed tolerance]
+# step after it opens makes Accept fail"). But live the server tolerates 3 at least: 70 resurrections by Jacinda at Totem
+# Accepted 0 (24), 1 (37), 2 (7) and 3 (2) tiles off the offer's tile, refused once from 5 (2026-10-03 20:43:00; docs/
+# NOTES.md "Jacinda's offer, measured") [INFERENCE: 0 keeps the notes' rule, so the runner must stop on the gump]
 RES_MOVE_R = 0
+# A healer's offer (either) no sooner than this after his last one to anyone (live Totem: the 4 steps into Jacinda's range
+# with no offer, of 75, came 0.16-1.26 s after her offer to another player's ghost, the 0x376A effect on it, or to ours;
+# docs/NOTES.md "Jacinda's offer, measured") [INFERENCE: 2 s, RunUO BaseHealer.ResurrectDelay; the pets' offer too]
+HEALER_OFFER_GAP_S = 2.0
 RES_MANA = 10             # our mana at the resurrection (live 17:18:13.62: body 0x190, hits 100/100, mana 10)
 HEALER_FX = 14186         # the healer's offer: this effect on us with each gump (live 0xC0 type 3, speed 10, duration 16)
 PET_RES_GUMP = 0x4C1DAFEB  # "Resurrect Followers": a toggle per dead pet from PET_RES_TOGGLE0, Guide 1, Accept 2, Decline 3
@@ -491,6 +497,7 @@ class World:
         self.healer_n = 0x7900                # the healers' gumps' serials
         self.res_offer = None                 # the resurrection gump up: (serial, the tile it opened on, healer serial)
         self.pet_res_offer = None             # the pets' one: {serial, healer, pets (serials, toggle order), selected}
+        self.healer_free = {}                 # healer serial -> the time his next offer may come (HEALER_OFFER_GAP_S)
         self.mana_next = None                 # when our mana regains its next point (MANA_REGEN_S), below max
         self.doomed = None                    # a test's death to come (doom): (time, tile, radius, the pets too)
         self.death_gates = set()              # serials of the moongates only a ghost sees (scenario `death_gates`)
@@ -560,8 +567,17 @@ class World:
         self.items[self.gold_pile] = {"graphic": combat.GOLD_GRAPHIC, "amount": lo.get("gold", 0),
                                       "container": self.backpack, "kind": "gold"}
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
-        # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect)
-        for g in sc.get("gates", []) + [{**g, "ghost_only": True} for g in sc.get("death_gates", [])]:
+        # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
+        # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
+        # [INFERENCE: no death gate's menu was opened live]
+        death = list(sc.get("death_gates", []))
+        listed = {tuple(g["at"][:2]) for g in sc.get("gates", []) + death}
+        rows = next((g["destinations"] for g in death + sc.get("gates", [])), None)
+        if sc.get("dungeon") and rows is not None:
+            death += [{"name": g["name"], "serial": int(g["serials"][0], 16), "at": g["at"], "graphic": g["graphic"],
+                       "hue": g["hue"], "destinations": rows} for g in escape.captured_gates(sc["dungeon"]["name"])
+                      if not g["seen_alive"] and tuple(g["at"][:2]) not in listed]
+        for g in sc.get("gates", []) + [{**g, "ghost_only": True} for g in death]:
             x, y = g["at"][:2]
             s = g.get("serial") or self._item_serial()
             self.items[s] = {"kind": "gate", "graphic": g.get("graphic", 0x0F6C), "x": x, "y": y,
@@ -4530,14 +4546,17 @@ class World:
                            fixed_dir=1))
 
     def _healer_offers(self, old):
-        """Our move from `old` into a healer's `range` (in its sight, from a tile out of it): a ghost gets the
-        resurrection gump; the living with a dead bonded pet within the healer's `pet_range` of us the pets' one."""
+        """Our move from `old` into a healer's `range` (Chebyshev, from a tile out of it), HEALER_OFFER_GAP_S or more
+        after his last offer: a ghost gets the resurrection gump; the living with a dead bonded pet within the healer's
+        `pet_range` of us the pets' one. His sight isn't asked: live at Totem 29 of Jacinda's 71 offers came on tiles our
+        map puts out of her sight, behind her hut's walls (docs/NOTES.md "Jacinda's offer, measured")."""
         pl = self.player
         for h in self.healers:
             r = h.spec.get("range", 4)
-            if cheb(pl.pos, h.pos) > r or cheb(old, h.pos) <= r or not self.can_see(h, pl):
+            if cheb(pl.pos, h.pos) > r or cheb(old, h.pos) <= r or self.t < self.healer_free.get(h.serial, 0.0):
                 continue
             if pl.ghost:
+                self.healer_free[h.serial] = self.t + HEALER_OFFER_GAP_S
                 self.healer_n += 1
                 self.res_offer = (self.healer_n, (pl.x, pl.y), h.serial)
                 layout = ("{ page 0 }{ resizepic 0 0 2600 400 300 }{ text 150 30 2655 0 18 0 1 0 0 0 }"
@@ -4550,6 +4569,7 @@ class World:
             else:
                 dead = [p for p in self.pets() if p.ghost and cheb(p.pos, pl.pos) <= h.spec.get("pet_range", 12)]
                 if dead:
+                    self.healer_free[h.serial] = self.t + HEALER_OFFER_GAP_S
                     self._fx(pl)
                     self._pet_res_gump(h.serial, [p.serial for p in dead], set())
                     self._ev("healer", offer="pets", healer=h.serial)

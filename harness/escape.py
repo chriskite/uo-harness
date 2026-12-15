@@ -37,7 +37,9 @@ poll). LinkIO wraps a runner's agent_link.Link; ctl has its own.
 
 from __future__ import annotations
 
+import json
 import math
+import os
 import re
 import time
 
@@ -127,12 +129,37 @@ FAIL_TEXTS = {
 _DUNGEONS = None
 
 
+# every moongate the live captures saw inside a known dungeon (harness/sim/gate_scan.py), by dungeon name
+MOONGATES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "moongates.json")
+_CAPTURED = None
+
+
+def captured_gates(dungeon: str) -> list[dict]:
+    """The moongates the live captures saw in `dungeon` (by name; MOONGATES_FILE's records: at, hue, name, graphic,
+    level, serials, seen_alive, ...)."""
+    global _CAPTURED
+    if _CAPTURED is None:
+        with open(MOONGATES_FILE, encoding="utf-8") as f:
+            _CAPTURED = json.load(f)["dungeons"]
+    return _CAPTURED.get(dungeon, [])
+
+
 def _dungeons() -> list[dict]:
     global _DUNGEONS
     if _DUNGEONS is None:
-        # each with its scenario's moongates of every hue (`gates`: gold, crimson; dungeon_gates)
-        _DUNGEONS = [{**sc["dungeon"], "moongates": [tuple(g["at"][:2]) for g in sc.get("gates") or []]}
-                     for sc in aggro.scenarios() if sc.get("dungeon")]
+        _DUNGEONS = []
+        for sc in aggro.scenarios():
+            if not sc.get("dungeon"):
+                continue
+            # each with every moongate known in it (dungeon_gates), (x, y) -> sent only to a ghost: its scenario's
+            # `gates` (gold, crimson) and `death_gates`, and the captures' (moongates.json; seen_alive false: a death
+            # gate); seen alive by any of them: not a ghost's only
+            gates = {}
+            for g in [*(sc.get("gates") or []), *({**g, "seen_alive": False} for g in sc.get("death_gates") or []),
+                      *captured_gates(sc["dungeon"]["name"])]:
+                t = tuple(g["at"][:2])
+                gates[t] = gates.get(t, True) and not g.get("seen_alive", True)
+            _DUNGEONS.append({**sc["dungeon"], "moongates": gates})
     return _DUNGEONS
 
 
@@ -162,11 +189,12 @@ def recall_forbidden(pos, facet) -> str | None:
     return None
 
 
-def dungeon_gates(pos, facet) -> list[tuple[int, int]]:
-    """Every moongate known in the dungeon `pos` stands in (its scenario's `gates`, any hue: the gold ones and each
-    level's crimson ones); [] outside every known dungeon."""
+def dungeon_gates(pos, facet, ghost: bool = False) -> list[tuple[int, int]]:
+    """Every moongate known in the dungeon `pos` stands in, any hue and level (its scenario's `gates` and the captures',
+    _dungeons): the gold ones, each level's crimson ones and, for a `ghost`, the death gates the server sends only to
+    the dead; [] outside every known dungeon."""
     d = dungeon_at(pos, facet) if pos is not None else None
-    return list(d.get("moongates") or []) if d is not None else []
+    return [t for t, only_ghost in d["moongates"].items() if ghost or not only_ghost] if d is not None else []
 
 
 def gold_gates(pos, facet) -> tuple[list[tuple[int, int]], int]:

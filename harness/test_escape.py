@@ -580,6 +580,14 @@ def test_no_recall_in_dungeon():
           and out["mini-boss room"][1] == [], out)
     check("...beside a gold gate and outside the dungeon: the recall goes",
           out["beside a gold gate"][0] == "ok" and out["Cambria"][0] == "ok", out)
+    # every golden moongate the captures saw alive (harness/data/moongates.json, sim/gate_scan.py) allows a recall
+    # beside it: 2026-12-14 the scan found Cavernam's (6090, 619), the Ossuary's (5926, 1351) and (5865, 1364) and Tidal
+    # Tomb's (6685, 2064) missing from the scenarios' gold_gates, so the runner refused a recall beside them
+    missing = [(d, g["at"][:2]) for d in ("Cavernam", "the Ossuary", "Tidal Tomb", "the Mausoleum", "Mount Petram",
+                                          "Shadowspire Cathedral")
+               for g in escape.captured_gates(d) if g.get("hue") == 2822 and g.get("seen_alive")
+               and escape.recall_forbidden(g["at"][:2], 0) is not None]
+    check("every golden moongate the captures saw allows a recall beside it", not missing, missing)
 
 
 def test_open_through_world_save():

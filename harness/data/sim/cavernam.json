@@ -62,7 +62,8 @@
   "name": "Cavernam",
   "facet": 0,
   "boxes": [[5890, 495, 6113, 680], [5881, 740, 6060, 842], [5910, 893, 6080, 1157]],
-  "gold_gates": [[6049, 598]],
+  "gold_gates": [[6049, 598], [6090, 619]],
+  "gold_gates_note": "(6090, 619, 20): the golden moongate 0x400020E8, seen alive in captures 20261030_175703 to 20261113_151733 (harness/data/moongates.json, sim/gate_scan.py 2026-12-14)",
   "recall_r": 2,
   "note": "the user's dungeon rule (2026-10-13): recall only near a gold moongate. Gold gate: the hue-2822 0x400020EC (6049, 598, 0) beside level 1's arrival; levels 2 and 3 have only crimson ones (hue 2820). No recall was tried inside [INFERENCE: the rule holds here as at the Mausoleum]. Boxes: the calibration region"
  },

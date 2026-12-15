@@ -66,6 +66,10 @@
     {"name": "crimson moongate", "serial": 1074046006, "at": [5690, 2885, 15], "hue": 2820, "destinations": [{"name": "Anchor's Rest"}, {"name": "Andaria"}, {"name": "Cambria"}, {"name": "Horseshoe Bay"}, {"name": "Outpost"}, {"name": "Prevalia"}, {"name": "Terran"}, {"name": "Totem", "at": [3848, 2867, -19]}, {"name": "Corpse Creek"}]}
   ],
   "gates_note": "the moongates seen (graphic 0xF6C): golden (hue 2822) 0x400016B9 (5602, 2768, 45), 0x400016BB (5610, 2800, 43), 0x400016BC (5635, 2819, 10) and 0x400016BA (5629, 2786, 40) on level 1 (the first and last on ledges over the cave floor, 131 and 52 steps from the arrival); crimson (hue 2820) 0x4004A43A (5639, 2888, -20) on level 2 and 0x4004A436 (5690, 2885, 15) on level 3. Logan left by 0x4004A436 (21:11:02 its menu 0xE0E675B8 listed the usual 'Moongate Destinations' rows, Totem among them; 21:11:06 Totem put him at (3848, 2867, -19)); the others' menus were never opened [INFERENCE: the same rows, as at every gate seen]",
+  "healers": [
+    {"name": "Jacinda", "title": "the healer", "at": [3862, 2883, -35], "body": 400, "noto": 7, "range": 4, "pet_range": 12}
+  ],
+  "healers_note": "Totem's healer as in tidal_tomb.json (its healers_note): the ghost run home's resurrection (docs/SIM.md 'The ghost run home'). Mount Petram's crimson gates land at Totem (3848, 2867), north-west of her hut: live four ghosts from that landing (2026-10-19 19:55:41, 10-28 22:54:12, 11-24 18:57:18, 11-26 21:11:11) got her offer on their first step into her range, at (3858, 2885) or (3858, 2887), tiles our map puts out of her sight (docs/NOTES.md 'Jacinda's offer, measured'). Added 2026-12-14 for test_sim test_ghost_petram_pocket.",
   "runner": {
     "enter_via": [[5517, 2780], [5571, 2879]],
     "fight_via": [[5571, 2879]],
