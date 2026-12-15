@@ -566,17 +566,23 @@ it), and so are the monsters' danger zones on the routes. Its log lines start "g
    menu or no `--gate-dest` on it: the next nearest, 4 gates stepped onto at most. "ghost: to the moongate at (x, y): N steps, the
    nearest of M". [INFERENCE: a death gate's menu is the gold gates' one with Totem; never opened.] A Report Murder
    gump up meanwhile: Decline (user 2026-10-10).
-2. **The healer** (`ghost_resurrect`): `healer.HEALERS[--gate-dest]` (Totem: Jacinda at (3862, 2883), ~27 steps from
-   the gate's landing). The walk stops the moment the "Resurrection" gump 0xB04C9A31 opens (it comes as the ghost
-   moves into the healer's range; moving off after it can void the Accept, "You have moved too far from your original
-   location to be resurrected.", though live 2026-11-29 two steps after it still worked), then Accept (button 1). No
-   offer or no resurrection: off 8 tiles and back, 3 walks.
-   "ghost: resurrected at (x, y, z): hits 100/100, mana 10".
+2. **The healer** (`ghost_resurrect`): `healer.HEALERS[--gate-dest]` (Totem: Jacinda at (3862, 2883); a gate's Totem
+   row lands on one of 13 tiles, 6-27 route steps from her). The walk stops the moment the "Resurrection" gump
+   0xB04C9A31 opens, then Accept (button 1). The gump comes on the ghost's step into 4 tiles of her, from any side, her
+   sight not needed, but never within 2 s of her last offer to anyone (docs/NOTES.md "Jacinda's offer, measured": 71
+   live offers, 29 of them behind her hut's walls by our map; the 4 steps in without one came 0.16-1.26 s after another
+   ghost's offer or ours). Moving off after it can void the Accept: "You have moved too far from your original location
+   to be resurrected." came live from 5 tiles off, while 3 still worked. No offer or no resurrection: off 8 tiles and
+   back, no sooner than `GHOST_OFFER_GAP_S` (2 s) after the walk off began, 3 walks (live 2026-12-05 16:02: walk 1
+   stepped in 1.26 s after another ghost's offer, and walk 2 got it). "ghost: resurrected at (x, y, z): hits 100/100,
+   mana 10".
 3. **The pets** (`ghost_pets`): dead pets in view get the healer's "Resurrect Followers" gump 0x4C1DAFEB, which comes
    as we (alive, dead pets with us) move into his range, not while we stand there (live 17:19:02: the user walked 9
    tiles off and back). The walk off (`ghost_away`) goes `GHOST_AWAY` out on the gate landing's side (the way in, where
-   the resurrection's offer came), east only without a route there: the offer needs his sight on the step into his
-   range, and from the east at Totem it had none (simulator 2026-12-13). A run started as a ghost (the go-home run
+   the resurrection's offer came), east only without a route there, and comes back no sooner than `GHOST_OFFER_GAP_S`
+   after it began: from Totem's nearest landings, (3857, 2878) and (3859, 2890), it is 3 steps each way, and the
+   healer's 2 s since the resurrection's offer would not have passed [INFERENCE: the gap holds for the pets' offer too;
+   live the shortest seen was 2.39 s]. A run started as a ghost (the go-home run
    after a death) claims the roster before its first guarded read, so its dead pets are known (live 2026-12-13 02:21:22
    "ghost: no dead pet with us" with both pets dead beside him). Off 8 tiles, back, every pet's toggle (button 10, 11, …) pressed, Accept (2): "ghost: the healer
    resurrected NightmareB, a volt wisp". Still dead after 3 walks: on home, named in the result.

@@ -5689,6 +5689,12 @@ def test_ghost_sim_tidal():
     at = w.player.pos
     check("the resurrection gump on the step into her range (4)", bool(offer) and sim_cheb(at, TOTEM_HEALER) == 4
           and offer[-1].get("lines") == sw.RES_LINES, f"at {at} gump {bool(offer)}")
+    n_offers = w.healer_n
+    walk((at[0], at[1] + 1))
+    walk(at[:2])
+    check("...a step out of her range and straight back in, within 2 s of her offer: none (live 2026-10-03 20:43:36, "
+          "0.85 s after ours)", sim_cheb((at[0], at[1] + 1), TOTEM_HEALER) == 5 and w.player.pos[:2] == at[:2]
+          and w.healer_n == n_offers, f"at {w.player.pos} offers {w.healer_n - n_offers}")
     walk(TOTEM_HEALER, 3)
     n = len(link.events)
     reply(offer[-1], healer.RESURRECT_ACCEPT)
@@ -5838,7 +5844,7 @@ def test_ghost_start_pets():
           "before the death is seen, so Jacinda resurrects the pets too ==")
     # live: "ghost: no dead pet with us" at Totem (setup's first guarded read died before Team.setup), both pets home
     # dead with him. Here they die at the run's first tick, at the live death tile; the walk back to Jacinda for their
-    # offer from the landing's side (ghost_away: from the east it entered her range out of her sight)
+    # offer from the landing's side (ghost_away)
     start = (5216, 669)
 
     def setup(w):
@@ -5866,7 +5872,7 @@ TT2_DATA_GATE = (6859, 2062)         # out of view), 33 from the crimson gate (6
 
 def test_ghost_petram_pocket():
     print("== Mount Petram level 2's arrival pocket, dead with the level 3 command (live 2026-12-14 21:34:00): the ghost "
-          "out by level 2's crimson gate, known only from the data, to Totem ==")
+          "out by level 2's crimson gate, known only from the data, to Totem's north-west landing, Jacinda, home ==")
     # live (hunt-20261214-212535-2d8f): "ghost: stopped at the gate: no moongate in reach of (5570, 2866)": the ghost
     # knew only the gates in view, level 1's gold ones and --leave-gate (5690, 2885) on level 3; the user rescued him.
     # User 2026-12-14: "The runner should just take the nearest gate out when dead, including ghost gates."
@@ -5880,9 +5886,58 @@ def test_ghost_petram_pocket():
           f"{[d['at'] for d in deaths]}: {tail}")
     gl = w.metrics.get("gate_log") or []
     check("...the ghost to the nearest moongate by route, level 2's crimson (5639, 2888) out of view, and through it to "
-          "Totem (the scenario has no healer: the run ends there)",
-          any(f"ghost: to the moongate at {PETRAM_L2_GATE}:" in ln for ln in ghost) and bool(gl)
+          "Totem", any(f"ghost: to the moongate at {PETRAM_L2_GATE}:" in ln for ln in ghost) and bool(gl)
           and gl[0]["gate"] == list(PETRAM_L2_GATE) and gl[0]["ghost"] and gl[0]["dest"] == "Totem", f"{gl}: {tail}")
+    # live: four ghosts from this landing (3848, 2867), north-west of Jacinda's hut, each got her offer on the first
+    # step into her range, at (3858, 2885) or (3858, 2887), out of her sight by our map (docs/NOTES.md "Jacinda's offer,
+    # measured"); the simulator's trial before held her sight and gave none in 3 walks
+    res = w.metrics.get("resurrections") or []
+    check("...landed at (3848, 2867), resurrected by Jacinda on the first walk to her, the pets too, home alive",
+          any("arrived at (3848, 2867" in ln for ln in out.splitlines()) and len(res) == 1
+          and res[0]["healer"] == "Jacinda" and sim_cheb(res[0]["at"], TOTEM_HEALER) == 4
+          and not any("no resurrection offer" in ln for ln in ghost)
+          and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
+          and not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5,
+          f"exit {code} res {res} pets {w.metrics.get('healer_pet_res')} at {w.player.pos} ghost {w.player.ghost}: "
+          f"{tail}")
+
+
+# Every tile a moongate's Totem row put a ghost on live: 69 arrivals in the captures 2026-10-03 .. 2026-12-14 (docs/
+# NOTES.md "Jacinda's offer, measured") through the dungeons' gates; one gate gives several of them (Tidal Tomb's crimson
+# (6897, 1992): (3839, 2901), (3880, 2884), (3857, 2878), (3847, 2891)) [INFERENCE: any gate any of them, at random]
+TOTEM_LANDINGS = ((3839, 2901, -19), (3846, 2876, -40), (3847, 2891, -40), (3848, 2867, -19), (3855, 2901, -40),
+                  (3857, 2878, -40), (3859, 2890, -40), (3867, 2900, -40), (3870, 2891, -40), (3875, 2906, -40),
+                  (3880, 2884, -40), (3882, 2893, -40), (3884, 2901, -40))
+MAUS3_GATE_NEAR = (5204, 706)     # Maus 3: 3 steps from its crimson gate (5203, 703)
+
+
+def test_ghost_totem_landings():
+    print("== every Totem landing a moongate gave live: the ghost gets Jacinda's offer on its first walk to her, the "
+          "pets theirs on the first walk back, home ==")
+    for landing in TOTEM_LANDINGS:
+        def setup(w, landing=landing):
+            for g in w.gates.values():
+                for row in g["destinations"]:
+                    if row["name"] == "Totem":
+                        row["at"] = list(landing)
+            z = w.stand_z(*MAUS3_GATE_NEAR, w.player.z)
+            w._teleport(w.player, (*MAUS3_GATE_NEAR, z))
+            for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
+                w._teleport(p, (MAUS3_GATE_NEAR[0] + d[0], MAUS3_GATE_NEAR[1] + d[1], z))
+            w.doom(t=0.0, pets=True)
+
+        code, out, w, js, evs = main_in_sim((5199, 737, 0), at_hunt=True, job="ghost_home", setup=setup)
+        ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+        tail = " | ".join(ghost)[-700:] or "\n".join(out.splitlines()[-15:])
+        res = w.metrics.get("resurrections") or []
+        check(f"landed at {landing[:2]}: resurrected by Jacinda on the step into her range on the first walk, both pets "
+              f"on the first walk back, home alive",
+              any(f"moongate to Totem: arrived at ({landing[0]}, {landing[1]}" in ln for ln in out.splitlines())
+              and len(res) == 1 and res[0]["healer"] == "Jacinda" and sim_cheb(res[0]["at"], TOTEM_HEALER) == 4
+              and not any("no resurrection offer" in ln or "no offer for the pets" in ln for ln in ghost)
+              and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
+              and not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5,
+              f"exit {code} res {res} pets {w.metrics.get('healer_pet_res')} at {w.player.pos}: {tail}")
 
 
 def test_ghost_data_gate():
@@ -12139,7 +12194,8 @@ def main():
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
               test_until_amulet, test_until_amulet_held,
-              test_ghost_walled, test_ghost_start_pets, test_ghost_petram_pocket, test_ghost_data_gate,
+              test_ghost_walled, test_ghost_start_pets, test_ghost_petram_pocket, test_ghost_totem_landings,
+              test_ghost_data_gate,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,

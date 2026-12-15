@@ -2,9 +2,11 @@
 user's ghost walk to Sergio at Prevalia 17:17-17:19):
 
 - **Resurrection** (gump 0xB04C9A31, lines "Resurrection", "Do you wish to resurrect at this time?", Accept 1,
-  Decline 2): sent when a ghost moves into the healer's range. Moving off after it can make Accept fail ("You have
-  moved too far from your original location to be resurrected.", NOTES 1468, distance unrecorded; live 2026-11-29 two
-  steps after it still worked), so the runner stops at it. Accept: alive at full hits, mana 10.
+  Decline 2): sent on a ghost's step into the healer's range 4 (Chebyshev) from a tile out of it, from any side, but
+  not within 2 s of his last offer to anyone (docs/NOTES.md "Jacinda's offer, measured": 71 live offers by Jacinda at
+  Totem, 29 on tiles our map puts out of her sight). Moving off after it can make Accept fail ("You have moved too far
+  from your original location to be resurrected."; live it still took from 3 tiles off the offer's tile, not from 5),
+  so the runner stops at it. Accept: alive at full hits, mana 10.
 - **Resurrect Followers** (gump 0x4C1DAFEB, lines "Resurrect Followers", "An offer has been made to", "resurrect these
   followers", "Guide", "Accept", "Decline"): sent when we, alive, with dead bonded pets, move into the healer's range
   (live: 9 tiles off and back; not while standing beside him after our own resurrection). One toggle button per dead
@@ -23,8 +25,8 @@ PET_RES_GUMP_ID, PET_RES_ACCEPT, PET_RES_TOGGLE_MIN = 0x4C1DAFEB, 2, 10
 # User 2026-10-10: always decline.
 REPORT_MURDER_GUMP_ID, REPORT_MURDER_DECLINE = 0x1F3940C6, 3
 TEXT_MOVED_TOO_FAR = "You have moved too far from your original location to be resurrected."
-# Jacinda the healer at Totem (docs/NOTES.md 1465-1469: Totem's gate lands ~27 steps from her; 2026-10-14 22:18 Logan's
-# own resurrection there 22.4 s after his death)
+# Jacinda the healer at Totem (docs/NOTES.md 1465-1469; 2026-10-14 22:18 Logan's own resurrection there 22.4 s after his
+# death): a moongate's Totem row lands 6-27 route steps from her, on one of 13 tiles (NOTES "Jacinda's offer, measured")
 HEALERS = {"Totem": ((3862, 2883),)}
 
 _BUTTON = re.compile(r"\{\s*button\s+-?\d+\s+-?\d+\s+\d+\s+\d+\s+1\s+0\s+(\d+)\s*\}")

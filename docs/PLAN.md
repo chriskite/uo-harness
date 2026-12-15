@@ -4905,9 +4905,13 @@ nearest gate out when dead, including ghost gates."
 - *Decided*: a known gate that isn't there when its tile comes within 12 tiles is skipped and does not count among the
   4 gates the ghost steps onto.
 - *Decided (simulator)*: the captures' death gates join each scenario's world.
-- *Open*: Mount Petram's crimson gate lands at Totem (3848, 2867). In the simulator, with Totem's healer added, the walk
-  from there to Jacinda entered her range out of her sight, and 3 walks brought no offer. This was not tested live
-  [INFERENCE: the Maus landing's east-side problem, from the north-west].
+- *Decided (simulator, 2026-12-14)*: a healer offers on our step into 4 of him from any side, without checking his
+  sight, and not within 2 s of his last offer. All 69 live ghost arrivals at Totem got Jacinda's offer on such a step,
+  29 of the 71 offers on tiles our map puts out of her sight, including all 4 from Petram's landing (3848, 2867)
+  (docs/NOTES.md "Jacinda's offer, measured"). The sight rule had been taken from RunUO and was the trial's only cause.
+  Petram's scenario has Jacinda, and `test_sim` walks the ghost from every live Totem landing.
+- *Decided*: `ghost_away` comes back into the healer's range no sooner than 2 s after its walk off began. From Totem's
+  two nearest landings the walk is 3 steps each way, short enough to arrive inside the healer's 2 s.
 
 ## Risks
 
