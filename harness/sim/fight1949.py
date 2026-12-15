@@ -38,7 +38,7 @@ TRACE = ARGS[ARGS.index("--trace") + 1] if "--trace" in ARGS else None   # recor
 STAMP = trace.stamp()
 
 SPAWNS = [("apparition", (5218, 722)), ("apparition", (5195, 724)), ("banshee", (5197, 706)), ("banshee", (5217, 704))]
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 
 
 def one(seed):

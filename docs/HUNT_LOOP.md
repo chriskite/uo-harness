@@ -24,12 +24,9 @@ python harness/loop_hunt.py --enter-recall 0x57C3DEB6 --enter-rune "Urukton Bluf
 | `--spot X Y` | `5535 529`; recall mode: the arrival | The exit spot (the NPD exit tile): leaving walks here, then takes the exit step. With `--enter-recall` the first arrival; with only `--leave-recall` where the run starts. |
 | `--fight-spot X Y` | `--spot` | The tile to fight on. Each visit walks there; the pull range, the corpse range and the idle return are measured from it. Candidates below ("Fight spots"). |
 | `--crawl` | off | Patrol the floor instead of one fight spot ("Crawl"); not with `--fight-spot`. The pull range, the corpse range and Stationary Penalty walks are measured from where we stand. |
-| `--crawl-band` / `--crawl-zones` | `40` / `0` | Route steps from the exit per zone (internal depth bands, numbered from 1; not dungeon levels); at most this many zones (0: all). |
+| `--crawl-avoid X0 Y0 X1 Y1` | none | A box (repeat) the crawl never patrols into; nothing standing in it is pulled; routes keep out where they can ("Crawl"). |
 | `--crawl-dwell` / `--crawl-depleted-s` | `6` / `90` (`--pets` 1.5 / 5) | A waypoint where nothing showed up is looked over for about this long (× 0.6–1.4); an area where targets came is left as depleted after this long without one. |
-| `--crawl-learn-s` | `600` | Seconds observed in a zone (store history included) before the next one may open. |
-| `--crawl-dry-s` | `0` (`--pets` 45) | No target in reach anywhere in the open zones for this long: the next zone may open before `--crawl-learn-s` (its predicted risk still has to pass `--crawl-max-dmg`). Live 20261015_172342 the first zone, cleared, was patrolled 75 times in 5 min (the user: "wandering aimlessly"). |
-| `--crawl-max-dmg` / `--crawl-depth-risk` | `30` (`--pets` 60) / `1.5` | The most hits lost per minute a zone may cost (estimated; for an unvisited zone: the zone before's × the risk factor). With `--heal-in-place` only for opening a zone: one closes on its survival leaves (`--crawl-max-leaves`), not on damage healed where we stand (live 20261015_181036: zone 2 closed at 40/min right after the countess room was cleared without a leave). Pets 60 since 2026-10-15 (the user: "go deeper"; it was 20, from the simulator before the heal-in-place and positioning work). |
-| `--crawl-max-leaves` | `2` | Survival leaves from a zone in one run that close it again. |
+| `--crawl-max-leaves` | `2` | Survival leaves from a zone in one run that close it until the run ends (never the arrival's). Every zone is open from the start: the flags that opened them one at a time (`--crawl-learn-s`, `--crawl-dry-s`, `--crawl-max-dmg`, `--crawl-depth-risk`, `--crawl-deep-x`, `--crawl-band`, `--crawl-zones`) are gone since 2026-12-14 ("Crawl": "Zones", "Reach and the way home"). |
 | `--crawl-max-hits` / `--crawl-max-fight-s` | `0.5` / `180` | Avoid a creature type costing more than this share of our max hits per fight, or taking longer than this per kill (estimated). |
 | `--exit-dir D` | `4` (south) | The step from the spot onto the exit teleporter. |
 | `--enter` | off | Start outside: walk to `--entry`, step `--entry-dir` to teleport in. |
@@ -809,7 +806,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
 | `--retreat-at` | `0.55` | Below this share of hits with a mob on us within its melee reach (beside us until 2026-12-12; a frenzyfin's 2): run 7 tiles from every attacker and let the pets hold it; the tile the fewest idle monsters see, then within `--vet-range` - 1 of a pet (since 2026-10-31), then the nearest. |
 | `--discord` / `--peace` / `--provoke` | on | Each bard skill (`--no-…` turns one off). |
 | `--songs` | on | Keep the three barding songs up (`--no-songs` turns them off). |
-| `--heal-at`, `--leave-at`, `--leave-multi-at`, `--pull-range`, `--target-name`, `--crawl-dwell`, `--crawl-depleted-s`, `--crawl-max-dmg` | `0.80`, `0.50`, `0.55`, `8`, any monster, `1.5`, `5`, `20` | The pets style's own defaults (STYLE_DEFAULTS; the mage defaults are unchanged). The leave at 50 % and zones only below 20 hits lost a minute came with moving on at once from a cleared area (docs/SIM.md "Faster from one fight to the next"). |
+| `--heal-at`, `--leave-at`, `--leave-multi-at`, `--pull-range`, `--target-name`, `--crawl-dwell`, `--crawl-depleted-s` | `0.80`, `0.50`, `0.55`, `8`, any monster, `1.5`, `5` | The pets style's own defaults (STYLE_DEFAULTS; the mage defaults are unchanged). The leave at 50 % came with moving on at once from a cleared area (docs/SIM.md "Faster from one fight to the next"). |
 
 **The rules** (each from the capture or a user statement):
 
@@ -2363,13 +2360,16 @@ moongate, and never near a red one).
       It also runs between a loot's lifts, and from `out_of_fire` in the care.
     - Log: "bubbles at (x, y): stepping to (x, y)", the bubble's tile and ours. With no such tile, once per bubble:
       "bubbles at (x, y): no tile out of their reach within 3 steps; staying".
-- **`--crawl-avoid X0 Y0 X1 Y1`** (repeat): no waypoint in the box, and its tiles cost routes
-  `DANGER_COST_X` (they keep out where they can). For the Mausoleum, `5170 690 5188 718` is the
+- **`--crawl-avoid X0 Y0 X1 Y1`** (repeat): no waypoint in the box, its tiles cost routes
+  `DANGER_COST_X` (they keep out where they can; the route steps to the way out are counted round it), and
+  a monster standing in it is never pulled or patrolled toward: it is fought only once it attacks
+  (`Crawl.avoid`; before 2026-12-14 a target in the box was still taken, and one pulled from the walkway took
+  the fight down into the Ossuary's two-layer room). For the Mausoleum, `5170 690 5188 718` is the
   nightstalker room Logan never went into (user 2026-10-13: stay out for now). For the Ossuary's level 3,
-  `5618 1114 5640 1142` is the two-layer room west of the arrival, with `--crawl-zones 3` (the hunt within 120 route
-  steps of the arrival: the level's one gate is 130 steps off, and a leave from its far rooms fought 10 minutes and
-  walked the rest) and `--fight-via 5683 1363` (level 2 fought through on the way in): simulator, runs with a death 54
-  -> 14 of 160 (docs/SIM.md "The Ossuary: level 3 against Maus 3").
+  `5618 1114 5640 1142` is the two-layer room west of the arrival and `5558 985 5605 1046` the big north-west
+  room with its two approaches (user 2026-12-14: "super dangerous to human players too"), with
+  `--fight-via 5683 1363` (level 2 fought through on the way in); the numbers are in docs/SIM.md "The Ossuary:
+  level 3 against Maus 3" and "The Ossuary: zones, reach and the way home".
 - **The pets first at every wake** (since 2026-11-12; user 2026-11-11: "position the pets between him and the mob so
   that when it aggros 2s after seeing us, it attacks the pets and not him"; evidence, numbers and what was tried and
   dropped: docs/NOTES.md "Tidal Tomb level 2: the pets first at every wake"). An idle monster wakes about 2 s after one
@@ -2607,7 +2607,7 @@ internal, not a game level.
   x 5595–5677, y 430–546; 2,601 at x 5380–5489, y 300–388): other dungeons, or NPD parts behind
   server teleporters nobody has stepped on [INFERENCE: which is unknown].
 - **So "deeper" on level 1 is farther from the one exit**: zone z = the tiles `40 (z − 1)` to
-  `40 z − 1` route steps out (`--crawl-band`). Every zone enters and leaves through the exit
+  `40 z − 1` route steps out (`crawl.ZONE_BAND`). Every zone enters and leaves through the exit
   spot; its route to the exit is its band.
 
 | Zone | Route steps to the exit | Tiles | Waypoints (radius 8) |
@@ -2657,10 +2657,15 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
 - **Patrol.** Nothing to fight or loot: walk to the next waypoint (Mover routes, human pacing:
   run, pauses, sidesteps). The walk stops as soon as there is something to do (`Mover.walk_to`
   `stop`): a target within `--pull-range` of us, an attacker, a leave rule, speech nearby. The
-  next waypoint maximises staleness (time since our last stay, capped at 10 min) × value (1 +
-  0.5 per kill there this run, up to 3) × crowd (0.3 when players or pets were seen there in the
-  last 5 min: they take the kills) × the zone's gold rate / (1 + route steps / 20), with ±15 %
-  noise: nearby stale areas first, a natural sweep that loops back.
+  next waypoint (`Crawl.choose`, since 2026-12-14) is the one **hunted longest ago, earlier runs'
+  visits included**: the visit rows keep when each waypoint was last hunted (`hunted`) and the
+  next run starts from them, so a run doesn't begin on the arrival's rooms as if nothing had been
+  hunted (before, staleness was this run's own and capped at 10 min). "Longest ago" is compared in
+  steps of 10 min (`STALE_STEP_S`, the area rest), one never hunted first; among equals staleness
+  / (1 + route steps / 20) with ±15 % noise, so nearby ones first; one where players or pets were
+  seen in the last 5 min (they take the kills) only when no other is left. Gone with the zone
+  rules: the value of kills there this run, the zone's gold rate and `--crawl-deep-x`. A waypoint
+  must be in reach of the way out ("Reach and the way home").
 - **At a waypoint.** Nothing showed up: a glance of about `--crawl-dwell` s, then on. Targets
   came (met on the way there or at it): stay while they keep coming; `--crawl-depleted-s` without
   one and the area is depleted, skipped for 10 min.
@@ -2671,7 +2676,8 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     arriving there. Before, only a waypoint stood on was visited, so a hallway walked past or looked down was walked
     to its end later.
   - **Monsters in view first** (`Crawl.seek`, user 2026-10-17): a monster we'd fight within 18 tiles beyond the
-    pull range sets the next waypoint (its area, open zones only, not near an avoided creature, the best by its
+    pull range sets the next waypoint (its area: not in a closed zone, in reach of the way out, not near an avoided
+    creature, and the monster not standing in a `--crawl-avoid` box; the best by its
     gold a kill over the time the kill costs: the fight, `SEEK_KILL_S` 20 s more, 0.3 s a route step; by gold a
     fighting minute over the route until 2026-10-25, when a tormented soul won over a reanimated daemon at the same
     range and the patrol walked away from the daemon), stops a patrol elsewhere and ends a waypoint's dwell. Live
@@ -2691,44 +2697,72 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
   fights (one flee from a type never killed is enough; 153 mongbat kills absorb a bad fight).
   Avoided means: never pulled (fought only when it attacks us), a Mover danger zone of 6 tiles
   around it (also where it was last seen, for 5 min), and its area is not patrolled to.
-- **Zones.** Per zone: minutes, hits lost, gold, kills, survival leaves. Zone 1's rates start
-  at the store's base, zone z's at zone z−1's estimate (hits × `--crawl-depth-risk`), both with
-  5 pseudo-minutes. The next zone opens only when the current one has `--crawl-learn-s` of
-  observation (earlier runs count) and the next one's predicted hits lost/min ≤ `--crawl-max-dmg`.
-  A zone is closed again for the run (come back out) when its own estimate exceeds that after
-  `--crawl-learn-s`, or after `--crawl-max-leaves` survival leaves from it. With the measured
-  base (23.4 × 1.5 = 35 > 30) zone 2 opens once zone 1 has proven cheaper than ~20 hits/min,
-  e.g. after 10 min at 15 hits/min.
+- **Zones** (user 2026-12-14). A zone is a band of 40 route steps from the arrival, and since
+  2026-12-14 only the visit rows' bookkeeping unit (minutes, hits lost, gold, kills, survival
+  leaves): **every zone is open from the start**. Before, a zone opened only once the one before
+  had `--crawl-learn-s` of time observed in it and its own predicted hits lost a minute (the one
+  before's × 1.5) were under `--crawl-max-dmg`: on the Ossuary's level 3 (11 zones) a career's
+  first run got to zone 3.3 on average and its fifth to 5.8, zone 6 opened in 45 of 156 runs and
+  zones 10-11 never. The damage rule stood in for the walk out when hurt (2026-10-13, before the
+  heal in place), and it shut everything behind a costly band in every direction while that band
+  stayed open: the Ossuary's north-west room, spread over zones 4-7, had 1.69 deaths an hour
+  against 0.17 on the rest of the level. What closes a zone now: `--crawl-max-leaves` survival
+  leaves from it in one run, for the rest of that run, and never the arrival's. A dangerous room
+  is a `--crawl-avoid` box.
+- **Reach and the way home** (user 2026-12-14). What limits how far in the crawl goes is the
+  way out: the route steps to it (`Crawl.dist_out`: to `--leave-gate`'s moongate, round the
+  `--crawl-avoid` boxes; the exit spot without a gate), not the steps from the arrival.
+  - **Hunting home** (`HuntLoop.hunt_home`). A planned end due (the loot to take home, `--kills`,
+    the amulet, a stop request, the Arcane Essence, vet supplies or heal potions running low) more
+    than `crawl.HOME_R` (120) route steps from the way out: the
+    hunt goes on, every rule of it in force, and the patrol goes only to waypoints nearer the way
+    out than Logan has stood since (each time the one within `HOME_STRIDE` 40 route steps that
+    brings him nearest it, cleared or not, else the nearest; a monster in view
+    is patrolled toward only when its area is nearer too). The leave starts inside 120 steps;
+    after `HOME_MAX_S` (20 min) or 20 s with nothing nearer to patrol to, from where he stands.
+    While it lasts `leave_reason` doesn't name the supplies (the walks, the loot and the bard
+    skills would break off on it).
+    Log: "hunting home: \<why\>; N route steps from the way out: the hunt goes on toward it, the
+    leave from within 120", then "hunting home: N route steps from the way out after N s; leaving
+    now"; the visit row counts `hunts_home`. Why: the leave's own fought leg ends after
+    `GATE_FOUGHT_S` (10 min) and walks the rest; of the Ossuary's time-up leaves from over 120
+    steps 9 of 15 died, from 61-120 10 of 206, from 60 or less none of 62. Survival leaves, the
+    leave for air and a leave by recall from where he stands are as before. `HOME_R` is 120 and
+    not 60 because of Maus 3 (docs/SIM.md "The Ossuary: zones, reach and the way home").
+  - **A run with `--timeout`** keeps within what the time left covers at
+    `crawl.HOME_S_PER_STEP` (4 s) a route step, never under 120 steps (`HuntLoop.out_bound`,
+    `Crawl.bound`): waypoints farther from the way out aren't chosen, and from beyond it the
+    patrol heads back as above, so its last minutes are hunted by the way out. Live runs have no
+    `--timeout`; the simulator's have.
 - **Safety.** The leave rules are unchanged and checked first every tick; the route margin
   follows us: `--leave-at` + `--leave-per-step` × the route steps from where we stand to the exit
   (capped at `--heal-at` − 0.05), so a survival leave from deep runs (Mover urgent) the shortest
   route back to the exit spot and takes the exit step; the Mover never steps on a known teleporter
   but the exit. The episode row's `route_steps`/`leave_at` are the ones at the leave.
-- **Persistence.** Every engagement (both modes) is a `fight` job event; zone openings and
-  closings are `crawl_zone` events; each visit row has a `crawl` block. The next run's model
-  starts from them (`crawl.load_prior`), so a creature fled from stays avoided and a known zone
-  doesn't have to be learnt again. Rows written before the rename (0-based `levels`) are read
-  as zones from 1.
+- **Persistence.** Every engagement (both modes) is a `fight` job event; a zone's closing is a
+  `crawl_zone` event; each visit row has a `crawl` block. The next run's model
+  starts from them (`crawl.load_prior`), so a creature fled from stays avoided and the waypoints
+  hunted lately aren't the first ones again. Rows written before the rename (0-based `levels`) are
+  read as zones from 1.
 - **`--crawl-loop`** (user 2026-10-13): fight the whole level the way a human does. A human clears
   a pack, moves straight on to the next and keeps going, roughly in a loop. Respawns run on a
   timer, so nothing comes back within seconds of a clear.
-  - Every zone is open from the start; there's no zone learning or closing.
   - The waypoints form one tour: from the one nearest the exit, always on to the nearest unvisited
     one by route (`crawl.tour`), and the last leads back to the first.
   - The runner walks the tour in order, past areas it cleared within 10 min and areas of avoided
     creatures.
   - There's no hold at a waypoint: a cleared area is marked depleted and the walk goes on at once.
-  - Built for the Mausoleum `--pets` hunt: the zone gating never got the crawl past x 5224, short
-    of the bound souls and corpse purgers Logan fought (docs/SIM.md).
+  - Built for the Mausoleum `--pets` hunt: the zone gating of then never got the crawl past x 5224,
+    short of the bound souls and corpse purgers Logan fought (docs/SIM.md).
 - **Moving keeps the Stationary Penalty away**: patrol walks are steps; the longest stay is a
   depleted-area hold (90 s), well under the 240 s reposition.
 
 ### Limits
 
-- Run live only in zone 1 so far [INFERENCE: everything beyond zone 1 is unmeasured; "deeper is
-  more dangerous" is the user's statement, built in as `--crawl-depth-risk`]. Zones are distance
-  bands on dungeon level 1, not floors; floor transitions through a teleporter (to dungeon level
-  2+) aren't implemented (the NPD has none known).
+- Zones are distance bands on dungeon level 1, not floors and not rooms: a room's own record
+  (deaths, survival leaves) closing it, as a `--crawl-avoid` box learnt from the store, isn't
+  built (docs/PLAN.md "Zones: open from the start; reach and the way home"). Floor transitions
+  through a teleporter (to dungeon level 2+) aren't implemented (the NPD has none known).
 - A survival leave is blamed on the target engaged at that moment, whatever else hit us.
 - The avoid radius (6 tiles) and the 10 min area rest are guesses [INFERENCE: aggro ranges and
   spawn timers unknown]; mobs that stay out of reach are still dropped by the pin rule (the
@@ -2739,9 +2773,9 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
 
 `run hunt --enter --crawl --pull-range 8 --mana-reserve 999 --target-name "" --gheal-min-missing 1 --timeout 3600`
 
-The live fight-spot arguments plus `--crawl` (no `--fight-spot`). It starts in zone 1 (the
-area hunted so far) and opens zone 2 only when the numbers allow it; watch the log for
-"crawl: going deeper to zone", "coming back out", "avoiding" and "depleted".
+The live fight-spot arguments plus `--crawl` (no `--fight-spot`). Every zone is open from the
+start; watch the log for "crawl: zone N closed for this run", "hunting home", "avoiding" and
+"depleted".
 
 ## Guards
 
@@ -2871,10 +2905,12 @@ dungeon escapes home", and `--go-home`),
 `death`, `speech_hold`, `speech_clear` (until 2026-10-15), and **`fight`** per engagement, both modes (`serial`, `name`,
 `body`, `fight_s` from the first attack, `hits_lost` meanwhile, `outcome` kill / fled / dropped /
 lost / switched / ended, `mode`, crawling also `zone`); `leave` has `route_steps`. Crawling:
-`crawl_zone` (a zone opened or closed, with `floor` and the rates) and the visit row's `crawl`
-block (`spot`, `floor` = the dungeon level, `band`, `unlocked` = the deepest open zone, `closed`,
+`crawl_zone` (a zone closed, with `floor` and why; rows from before 2026-12-14 also openings, with
+the rates) and the visit row's `crawl`
+block (`spot`, `floor` = the dungeon level, `band`, `closed`,
 `avoided` types with why, `waypoints` held, `depleted` areas, per-zone `s`, `hits`, `gold`,
-`kills`, `leaves`); crawl.load_prior reads them back. Gold
+`kills`, `leaves`, and `hunted`: {"x,y": the time each waypoint was hunted this visit}; rows from before
+2026-12-14 have `unlocked`, the deepest open zone then, and no `hunted`); crawl.load_prior reads them back. Gold
 looted is the backpack gold delta (or the status gold delta, whichever is larger; the loot act's
 own reply was unreliable live).
 
@@ -3015,9 +3051,9 @@ before the exit step, and the episode rows hold the fight spot, the route length
 `--leave-at` + 0.004 per step. The default run's rows hold `fight_spot` = `spot`, 0 steps,
 `--leave-at` as given.
 
-A fourth run crawls (`--crawl --crawl-band 22`, `--no-map`: the floor comes from the store's walk
+A fourth run crawls (`--crawl`, `--no-map`: the floor comes from the store's walk
 memory, seeded with the sim's rooms; steps into a wall are denied): a hall at the exit, a corridor
-north to room R1 (a mongbat), a corridor west to room R2 (22+ route steps out: zone 2) with a
+north to room R1 (a mongbat), a corridor west to room R2 (20+ route steps out) with a
 troll in its corner that hits 15 every 0.8 s next to it. The server sends mobiles as they come
 within 18 tiles. Checked: the runner patrols ≥ 4 waypoints through all five areas and fights in
 more than one; R2 is entered only after the `crawl_zone` event opening zone 2 (floor 1); the troll is

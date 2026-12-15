@@ -48,7 +48,7 @@ SPAWNS = [("shadowguard", (5192, 682, 25)), ("vampire countess", (5177, 682, 25)
           ("shade wolf", (5191, 664, 23))]
 START = (5210, 680, 25)
 EERIE = (5179, 680, 25)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 MINUTES = 4
 
 

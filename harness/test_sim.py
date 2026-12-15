@@ -1864,9 +1864,8 @@ def test_patrol_off_passed_over_area_hitter():
     inside = standoffs = 0
     try:
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
-            c.unlocked = 99
             c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5243, 698)))
             c.seek_for = m.serial
             loop.skip[m.serial] = time.monotonic() + 60
@@ -1904,9 +1903,8 @@ def test_walk_past_purger_on_another():
     south = []
     try:
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
-            c.unlocked = 99
             loop.skip[m.serial] = time.monotonic() + 1e6          # passed over, as live
             clock.advance(1.0)
             # guarding pets keep war mode on between fights live (f64 on GraveRobber all through 19:01:18-50); the
@@ -1961,9 +1959,8 @@ def test_pets_stuck_off_fight():
     rejoins = follows = 0
     try:
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
-            c.unlocked = 99
             c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5231, 722)))
             now = tamer.time.monotonic()                          # the simulator's clock
             loop.skip[m.serial] = now + 1e6                       # passed over, as live
@@ -2017,9 +2014,8 @@ def test_pets_locked_off_floor():
     w._pet = locked
     try:
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
-            c.unlocked = 99
             f0 = w.metrics["follow_commands"]
             for _ in range(120):                                  # 60 s
                 clock.advance(0.5)
@@ -2368,17 +2364,17 @@ def test_levels():
         select_level(sc, name)
         a = simrun.runner_args(sc, [], 30)
         crawl[name] = (pairs(a, "--fight-via"), [a[i + 1:i + 5] for i, v in enumerate(a) if v == "--crawl-avoid"],
-                       a[a.index("--crawl-zones") + 1] if "--crawl-zones" in a else None, pairs(a, "--leave-gate"))
-    l3 = ([["5683", "1363"]], [["5618", "1114", "5640", "1142"]], "3", [["5577", "1095"]])
-    check("the Ossuary's level 3 (the default, named or not): level 2 fought through, the two-layer room's box kept out "
-          "of, 3 zones, out by its crimson gate; levels 2 and 4 none of the three (a level's own crawl_avoid and "
-          "crawl_zones over the scenario's)",
-          crawl[None] == crawl["3"] == l3 and crawl["2"] == ([], [], None, [["5672", "1277"]])
-          and crawl["4"][:3] == ([], [], None), str(crawl))
-    given = simrun.runner_args(load("ossuary"), ["--crawl-zones", "5", "--no-crawl-avoid"], 30)
-    check("...and given after -- they win (--crawl-zones 5, --no-crawl-avoid)",
-          given.count("--crawl-zones") == 1 and given[given.index("--crawl-zones") + 1] == "5"
-          and "--crawl-avoid" not in given and "--no-crawl-avoid" not in given, str(given))
+                       pairs(a, "--leave-gate"))
+    l3 = ([["5683", "1363"]], [["5618", "1114", "5640", "1142"], ["5558", "985", "5605", "1046"]],
+          [["5577", "1095"]])
+    check("the Ossuary's level 3 (the default, named or not): level 2 fought through, the two-layer room's and the "
+          "north-west room's boxes kept out of, out by its crimson gate; levels 2 and 4 neither (a level's own "
+          "crawl_avoid over the scenario's)",
+          crawl[None] == crawl["3"] == l3 and crawl["2"] == ([], [], [["5672", "1277"]])
+          and crawl["4"][:2] == ([], []), str(crawl))
+    given = simrun.runner_args(load("ossuary"), ["--no-crawl-avoid"], 30)
+    check("...and --no-crawl-avoid after -- drops them",
+          "--crawl-avoid" not in given and "--no-crawl-avoid" not in given, str(given))
     try:
         select_level(load("mausoleum"), "9")
         refused = None
@@ -3133,7 +3129,7 @@ def test_purger_no_ping_pong():
     seen = ticks = 0
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             loop.crawl.setup(loop.state())
             t0 = crawl.time.monotonic()
             while crawl.time.monotonic() - t0 < 90 and m.hits > 0 and m.target is None:
@@ -3174,7 +3170,7 @@ def test_caster_room_pets_first():
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             import crawl
-            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             loop.crawl.setup(loop.state())
             t0 = tamer.time.monotonic()
             while tamer.time.monotonic() - t0 < 40 and len(first) < 2 and w.player.alive:
@@ -3228,7 +3224,7 @@ def test_patrol_after_back_off():
     targets = set()
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             loop.crawl.setup(loop.state())
             t0 = tamer.time.monotonic()
             while tamer.time.monotonic() - t0 < 120 and m.alive:
@@ -3448,7 +3444,7 @@ def test_crawl_seeks_in_view():
                 loop.team.setup(loop.state())
                 st = loop.state()
                 loop.spot = loop.fight_spot = tuple(loop.pos(st)[:2])
-                loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+                loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
                 loop.crawl.setup(loop.state())
                 c = loop.crawl
                 # its area patrolled a moment ago, as live: the waypoint score (staleness) sends the patrol elsewhere
@@ -4131,7 +4127,7 @@ def test_blightmare_first_sight():
         clock.on_advance = watch
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+                loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
                 loop.crawl.setup(loop.state())
                 t0 = crawl.time.monotonic()
                 while crawl.time.monotonic() - t0 < 60 and w.player.alive and not w.player.ghost:
@@ -4171,7 +4167,6 @@ def test_seek_by_kill_value():
                     model.add_gold(name, gold)
             c = loop.crawl = crawl.Crawl(loop, model)
             c.setup(loop.state())
-            c.unlocked = 99
             st = loop.state()
             found = c.seek(st, loop.pos(st))
     finally:
@@ -4205,7 +4200,7 @@ def test_blightmare_awake_patrol():
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
-            c = loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            c = loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
             c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5243, 682)))
             c.seek_for, c.leg_t = bm.serial, crawl.time.monotonic()
@@ -5578,7 +5573,7 @@ def test_maus2_steps_out():
             store.teleporter_record(0, tp["from"][0], tp["from"][1], 0, *tp["to"])
         loop.mover._teleporters.clear()
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
         by_tele, at_arrival, west = (c.route_steps(t) for t in ((5521, 638), (5507, 692), MAUS2_WEST))
     finally:
@@ -8375,7 +8370,7 @@ def test_patrol_refused_hold():
     buf = io.StringIO()
     try:
         with contextlib.redirect_stdout(buf):
-            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
             loop.patrol_stop = lambda st: "would wake 0.4 more onto 3.0 (budget 3)"
             start = tuple(w.player.pos[:2])
@@ -9039,7 +9034,7 @@ def test_patrol_purger_cluster():
         log = io.StringIO()
         try:
             with contextlib.redirect_stdout(log):
-                loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+                loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
                 loop.crawl.setup(loop.state())
                 t0 = crawl.time.monotonic()
                 while crawl.time.monotonic() - t0 < 90 and w.player.alive and not w.player.ghost:
@@ -9086,7 +9081,7 @@ def test_pets_fight_from_range():
     log = io.StringIO()
     try:
         with contextlib.redirect_stdout(log):
-            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             loop.crawl.setup(loop.state())
             t0 = crawl.time.monotonic()
             while crawl.time.monotonic() - t0 < 30 and w.player.alive and not w.player.ghost and rean.alive:
@@ -10608,7 +10603,7 @@ def test_oxygen_leg_past_shooter():
         return walk_to(self, *a, **k)
     try:
         with contextlib.redirect_stdout(io.StringIO()) as buf:
-            loop, link, clock, store, patched = _oxygen_loop(w, ("--vet-range", "5", "--crawl-learn-s", "180"))
+            loop, link, clock, store, patched = _oxygen_loop(w, ("--vet-range", "5"))
             agent_link.Mover.walk_to = planned
             run_until = clock.on_advance
 
@@ -10731,9 +10726,8 @@ def _nook_loop(spawns):
     sc.target, sc.seen_target_t = w.pets()[0].serial, w.t
     w._warm(sc, True)
     with contextlib.redirect_stdout(io.StringIO()):
-        loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+        loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
         c.setup(loop.state())
-        c.unlocked = 99
     return w, sc, loop, clock, store, patched, lost
 
 
@@ -10777,9 +10771,8 @@ def test_back_off_hold_nook():
         return walk_to(self, *a, **k)
     try:
         with contextlib.redirect_stdout(io.StringIO()) as buf:
-            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot, loop.args.crawl_depth_risk))
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             c.setup(loop.state())
-            c.unlocked = 99
             agent_link.Mover.walk_to = planned
             end = clock.monotonic() + tamer.BACK_OFF_HOLD_S + 60.0     # the hold and a minute for the fight
             while clock.monotonic() < end and sc.alive:

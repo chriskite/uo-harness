@@ -50,7 +50,7 @@ START, PETS = (5241, 692, 0), ((5241, 693), (5241, 693))
 DAEMON_HITS = 0.08            # its bar at 23:30:23 (8/100); killed 23:30:30 ("killed a reanimated daemon", kill 96)
 OTHERS = ((5241, 700), (5241, 701))                 # LiquidElsa, FireBug and the rest of that party on it
 OTHERS_DPS = 90.0             # the two together take its 1,280 hits in ~7 s, as live
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 MINUTES = 2
 COVER = re.compile(r"cover: the .* shoots us here; to \((\d+), (\d+)\)")
 

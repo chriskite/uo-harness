@@ -63,7 +63,7 @@ SPAWNS = [("shadowguard", (5244, 652, 0)), ("elder vampire countess", (5215, 639
 # tiles as it followed him west (5244 -> 5235); the lightning on Logan 3 tiles from its target Bussin (area_r); all four
 # on Logan, the pets' hits on it from 01.15 on (at_player_p: a spell at a pet goes to him in its reach and sight)
 CASTER = {"every_s": 3.7, "range": 13, "keep": 13, "area_r": 3, "at_player_p": 1.0}
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 WHY = "taking the loot home: 30806 gp carried (the 23:32:37 leave)"
 MINUTES = 10
 ENSNARED = "You have been ensnared and diseased!"

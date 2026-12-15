@@ -12,7 +12,7 @@ ends at the first leave). Defaults added to the runner's arguments unless given:
 --leave-recall <the scenario's tome> --enter-recall <it> --enter-rune <the hunting row> --crawl
 --timeout <minutes x 60> --no-drop-off`, and the scenario runner block's `--enter-via` teleporters (with its `--fight-via`
 ones) unless any is given (`--no-enter-via`: none, a hunt on the level the recall lands on), its `--leave-gate`s (with
-its `--leave-via`) unless any is given, its `--crawl-avoid` boxes (`--no-crawl-avoid`: none) and `--crawl-zones` unless
+its `--leave-via`) unless any is given, and its `--crawl-avoid` boxes (`--no-crawl-avoid`: none) unless
 given. `--level NAME`: another of the dungeon's levels (the runner block's `levels`,
 scenario.select_level): its area, arrival and ways in and out instead of the scenario's. Several runs (`--runs N`, seeds seed..seed+N-1) go to
 a pool of `--jobs` processes; the table (or `--json` lines) lists one summary per run. `--trace` records each run's
@@ -80,8 +80,6 @@ def runner_args(sc: dict, extra: list[str], minutes: float, at_hunt: bool = Fals
     if "--crawl-avoid" not in have and "--no-crawl-avoid" not in have:
         for box in rn.get("crawl_avoid") or []:
             out += ["--crawl-avoid", *map(str, box)]
-    if rn.get("crawl_zones") and "--crawl-zones" not in have:
-        out += ["--crawl-zones", str(rn["crawl_zones"])]
     out = [a for a in out if a not in ("--no-heal-in-place", "--no-crawl-avoid", "--no-enter-via")]
     if "--crawl" not in have and "--fight-spot" not in have and "--no-crawl" not in have:
         out.append("--crawl")

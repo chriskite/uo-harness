@@ -69,7 +69,7 @@ for s in SETS:
     setattr(m, attr, ast.literal_eval(value))
 
 AREA = [6608, 1908, 6738, 2221]               # level 1
-EXTRA = ["--vet-range", "5", "--crawl-learn-s", "180", "--human", "off"]
+EXTRA = ["--vet-range", "5", "--human", "off"]
 START = (6709, 1988, 14)
 TELEPORTER = (6718, 1984)
 STAM = 22                                     # live 22/25 at the deny (16:19:14)

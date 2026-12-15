@@ -45,7 +45,7 @@ STAMP = trace.stamp()
 # the capture's positions at 22:27:28 (0x20/0x77 of each serial; Logan's from the task log)
 SPAWNS = [("shade wolf", (5178, 691, -3)), ("shade wolf", (5178, 694, -5))]
 START = (5179, 683, 25)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 MINUTES = 2
 APPROACH = re.compile(r"toward a target: arrived at \((\d+), (\d+)\)")
 

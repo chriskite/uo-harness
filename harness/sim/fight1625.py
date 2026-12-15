@@ -65,7 +65,7 @@ from sim.link import SimLink  # noqa: E402
 from sim.scenario import load, select_level  # noqa: E402
 from sim.world import World, cheb  # noqa: E402
 
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--xp-farm", "--human", "off"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--xp-farm", "--human", "off"]
 START = (7164, 2146, -50)
 PETS_AT = (7165, 2146)
 ZOA, FIN = "giant combustive zoa", "greater frenzyfin"

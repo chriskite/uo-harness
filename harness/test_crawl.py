@@ -3,10 +3,12 @@
 Two rooms side by side, a one-tile wall between them with a door at its far end: waypoint
 coverage, areas and zones (depth bands, numbered from 1) must follow routes, never the straight
 line through the wall. The model must shrink a single bad fight of a well-known creature away but
-learn to avoid an unknown one we fled from; zones open only once known and predicted safe, and
-close after survival leaves; the store prior joins loot gold to fights, reads pre-rename rows
-(0-based `levels`) as zones from 1 and keeps other dungeons' zone stats out; the next waypoint
-skips closed zones, depleted and dangerous areas.
+learn to avoid an unknown one we fled from; every zone is open from the start and one closes after
+its survival leaves; the store prior joins loot gold to fights, reads pre-rename rows
+(0-based `levels`) as zones from 1, keeps other dungeons' zone stats out and remembers when each
+waypoint was last hunted; the next waypoint is the one hunted longest ago, skips closed zones,
+depleted and dangerous areas, keeps within reach of the way out and heads back toward it from
+beyond; the hunt loop's reach (--timeout) and its hunt home before a planned leave.
 
 Run: python harness/test_crawl.py   (no network, < 1 s)
 """
@@ -22,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import aggro  # noqa: E402
 import crawl  # noqa: E402
+import loop_hunt  # noqa: E402
 import nav  # noqa: E402
 from memory import Memory  # noqa: E402
 
@@ -120,10 +123,9 @@ class FakeHunt:
 
 
 def args(**kw):
-    a = dict(pull_range=4, crawl_band=10, crawl_zones=0, crawl_dwell=6.0, crawl_depleted_s=90.0,
-             crawl_learn_s=600.0, crawl_max_dmg=30.0, crawl_depth_risk=1.5, crawl_max_leaves=2,
+    a = dict(pull_range=4, crawl_dwell=6.0, crawl_depleted_s=90.0, crawl_max_leaves=2,
              crawl_max_hits=0.5, crawl_max_fight_s=180.0, target_name="", crawl_loop=False, leave_gate=None,
-             leave_via=None, crawl_avoid=None, crawl_dry_s=0.0)
+             leave_via=None, crawl_avoid=None)
     a.update(kw)
     return types.SimpleNamespace(**a)
 
@@ -134,49 +136,35 @@ def make_crawl(model, **kw):
     c.wps = crawl.waypoints(c.floor, 4, TELE)
     c.cell_of = crawl.cells(c.floor, c.wps)
     c.zone = [c.floor.dist_exit[w] // 10 + 1 for w in c.wps]
-    c.top = max(c.zone)
+    c.dist_out = dict(c.floor.dist_exit)
     return c
 
 
 def test_zones():
-    print("== zones ==")
-    c = make_crawl(crawl.Model())
-    c.update_zones()
-    check("no data: zone 1 only", c.unlocked == 1)
-    c.model.add_zone(1, s=700.0, hits=50)
-    c.update_zones()
-    check("zone 1 known (> learn_s) and safe: zone 2 opens", c.unlocked == 2, c.model.rates(2))
-    c = make_crawl(crawl.Model())
-    c.model.add_zone(1, s=700.0, hits=700)          # 60 hits/min observed
-    c.update_zones()
-    check("zone 1 known but costly: the predicted zone 2 risk keeps it closed", c.unlocked == 1,
-          c.model.rates(2))
-    c = make_crawl(crawl.Model(), crawl_learn_s=60.0)
-    c.model.add_zone(1, s=700.0, hits=50)
-    c.update_zones()
+    print("== zones: every one open, closed by its survival leaves ==")
+    c = make_crawl(crawl.Model(), crawl_max_hits=5.0)          # hits lost alone never make a type avoided here
+    c.model.add_zone(1, s=700.0, hits=7000)                    # 600 hits lost a minute by the arrival
+    here = c.wps[0]
+    now = time.monotonic()
+    for i, z in enumerate(c.zone):
+        if z == 1:
+            c.visited[i] = now
+    picks = {c.zone[c.choose(here)] for _ in range(20)}
+    check("no time in any zone and zone 1 costly: the waypoints of the deeper zones are chosen all the same",
+          picks and min(picks) >= 2, picks)
+    deep = max(c.zone)
     z2 = next(w for w, z in zip(c.wps, c.zone) if z == 2)
     c.on_leave(z2, True)
+    one = set(c.closed)
+    c.on_leave(z2, False)
     c.on_leave(z2, True)
-    c.update_zones()
-    check("two survival leaves from zone 2: back out to zone 1, and it stays closed", c.unlocked == 1
-          and 2 in c.closed, (c.unlocked, c.closed))
-    c.update_zones()
-    check("a closed zone isn't reopened this run", c.unlocked == 1)
-    c = make_crawl(crawl.Model(), crawl_dry_s=45.0)
-    c.model.add_zone(1, s=120.0, hits=10)           # 2 min observed: far from learn_s 600
-    z1 = next(i for i, z in enumerate(c.zone) if z == 1)
-    c.target_t[z1] = time.monotonic() - 10.0
-    c.update_zones()
-    shut = c.unlocked
-    c.target_t[z1] = c.dry_from = time.monotonic() - 50.0
-    c.update_zones()
-    check("--crawl-dry-s: a target 10 s ago keeps zone 2 shut; none for 50 s opens it before learn_s",
-          shut == 1 and c.unlocked == 2, (shut, c.unlocked))
-    c = make_crawl(crawl.Model(), crawl_dry_s=45.0)
-    c.model.add_zone(1, s=120.0, hits=120)          # 60 hits/min
-    c.target_t[z1] = c.dry_from = time.monotonic() - 50.0
-    c.update_zones()
-    check("dry but costly: the risk rule still keeps zone 2 shut", c.unlocked == 1, c.model.rates(2))
+    picks = {c.zone[i] for i in (c.choose(here) for _ in range(40)) if i is not None}
+    check("two survival leaves from zone 2 (a planned one between doesn't count): it is closed, the zones behind "
+          "it stay open",
+          not one and c.closed == {2} and 2 not in picks and (deep == 2 or deep in picks), (one, c.closed, picks))
+    c.on_leave(here, True)
+    c.on_leave(here, True)
+    check("the arrival's zone never closes", 1 not in c.closed, c.closed)
 
 
 def test_choose():
@@ -184,14 +172,10 @@ def test_choose():
     c = make_crawl(crawl.Model())
     a_side = [i for i, w in enumerate(c.wps) if w[0] < 10]
     here = c.wps[a_side[0]]
-    nxt = c.choose(here)
-    check("only open zones: the next waypoint is in zone 1", nxt is not None and c.zone[nxt] == 1,
-          (nxt, c.zone))
     now = time.monotonic()
     for i in a_side:
         if c.zone[i] == 1 and i != c.cell_of[here]:
             c.depleted[i] = now + 100
-    c.unlocked = c.top
     nxt = c.choose(here)
     check("depleted areas skipped", nxt is not None and c.depleted.get(nxt, 0) <= now, nxt)
     deep = [i for i in range(len(c.wps)) if c.zone[i] >= 2]
@@ -199,7 +183,6 @@ def test_choose():
     picks = {c.choose(here) for _ in range(20)}
     check("an avoided creature's area is skipped", deep[0] not in picks, picks)
     c2 = make_crawl(crawl.Model())
-    c2.unlocked = c2.top
     i0, i1 = [i for i in range(len(c2.wps)) if i != c2.cell_of[here]][:2]
     for i in range(len(c2.wps)):
         c2.visited[i] = now
@@ -212,12 +195,148 @@ def test_choose():
     check("players or pets seen there: a crowded area loses to a less stale empty one", i1 not in picks, picks)
 
 
+def test_hunted():
+    print("== hunted longest ago, earlier runs included ==")
+    wall = time.time()
+    probe = make_crawl(crawl.Model())
+    here = probe.wps[0]
+    others = [i for i in range(len(probe.wps)) if i != probe.cell_of[here]]
+    far = max(others, key=lambda i: probe.floor.bfs(here)[probe.wps[i]])        # the farthest by route
+    near = min(others, key=lambda i: probe.floor.bfs(here)[probe.wps[i]])
+    hunted = {w: wall - 1200.0 for w in probe.wps}                              # every one 20 min ago ...
+    hunted[probe.wps[far]] = wall - 3 * 3600.0                                  # ... the farthest three hours ago
+    c = make_crawl(crawl.Model(hunted=hunted))
+    c.seed_hunted()
+    picks = [c.choose(here) for _ in range(20)]
+    check("the store's visits count: the waypoint hunted three hours ago, the farthest of all, before every one "
+          "hunted 20 minutes ago (before: staleness capped at 10 min, so the nearest)", picks.count(far) == 20,
+          (far, picks))
+    del hunted[probe.wps[near]]
+    c = make_crawl(crawl.Model(hunted=hunted))
+    c.seed_hunted()
+    picks = [c.choose(here) for _ in range(20)]
+    check("one never hunted comes before it", picks.count(near) == 20, (near, picks))
+    c.visited[near] = time.monotonic()
+    c.seen.add(near)
+    row = c.summary()
+    key = f"{c.wps[near][0]},{c.wps[near][1]}"
+    check("the visit row's `hunted` holds the waypoints hunted this visit with their wall-clock times, once",
+          list(row["hunted"]) == [key] and abs(row["hunted"][key] - time.time()) < 5 and c.summary()["hunted"] == {},
+          row["hunted"])
+
+
+def test_reach():
+    print("== reach: within `bound` of the way out; from beyond it, back toward it ==")
+    c = make_crawl(crawl.Model())
+    here = c.wps[0]
+    out = [c.dist_out[w] for w in c.wps]
+    c.bound = sorted(out)[len(out) // 2]
+    picks = {c.choose(here) for _ in range(40)}
+    check("no waypoint farther from the way out than the bound is chosen, the stalest of all included",
+          picks and all(out[i] <= c.bound for i in picks), (c.bound, sorted(out[i] for i in picks)))
+    deep = max(range(len(c.wps)), key=lambda i: out[i])
+    start = c.wps[deep]
+    c.bound = out[deep] - 1
+    dist = c.floor.bfs(start)
+    nearer = [i for i in range(len(c.wps)) if out[i] < out[deep]]
+    now = time.monotonic()
+    for i in nearer:
+        c.depleted[i] = now + 100
+        c.visited[i] = now
+    stride = [i for i in nearer if dist[c.wps[i]] <= crawl.HOME_STRIDE]
+    best = min(out[i] for i in stride)
+    picks = [c.choose(start) for _ in range(20)]
+    check("standing beyond the bound: of the waypoints nearer the way out within HOME_STRIDE route steps the one "
+          "nearest it, depleted and just visited or not",
+          stride and all(i in stride and out[i] == best for i in picks), (best, [(i, out[i]) for i in picks]))
+    c.bound = None
+    old = crawl.HOME_STRIDE
+    crawl.HOME_STRIDE = 0
+    try:
+        c.bound = out[deep] - 1
+        hop = min(nearer, key=lambda i: dist[c.wps[i]])
+        picks = [c.choose(start) for _ in range(20)]
+    finally:
+        crawl.HOME_STRIDE = old
+    check("...none within the stride: the nearest by route of those nearer the way out (within the choice's noise)",
+          all(i in nearer and dist[c.wps[i]] <= dist[c.wps[hop]] * 1.36 for i in picks), (hop, picks))
+    c.bound = None
+    c.boxes = [(11, 0, 20, 9)]                       # room B
+    st = {"world": {"labels": {}, "self": {"hits_max": 100}}}
+    check("a monster standing in a --crawl-avoid box isn't pulled; one outside it is",
+          c.avoid(st, "0x1", {"x": 15, "y": 5, "name": "a mongbat"})
+          and not c.avoid(st, "0x2", {"x": 5, "y": 5, "name": "a mongbat"}))
+
+
+class FakeLoop:
+    """What HuntLoop.hunt_home and out_bound read."""
+    hunt_home = loop_hunt.HuntLoop.hunt_home
+    out_bound = loop_hunt.HuntLoop.out_bound
+    walks_out = loop_hunt.HuntLoop.walks_out
+
+    def __init__(self, steps, timeout=0.0, leave_recall=None, leave_gates=((1, 1),)):
+        self.steps = steps
+        self.crawl = types.SimpleNamespace(floor=object(), nothing_t=None, route_steps=lambda pos: self.steps)
+        self.args = types.SimpleNamespace(timeout=timeout, leave_recall=leave_recall)
+        self.leave_gates = list(leave_gates)
+        self.home_since, self.home_steps, self.home_over = None, None, False
+        self.t0 = time.monotonic()
+        self.counted = []
+
+    def pos(self, st):
+        return (0, 0, 0)
+
+    def count(self, key):
+        self.counted.append(key)
+
+
+def test_hunt_home():
+    print("== the hunt loop: hunting home before a planned leave; a timed run's reach ==")
+    lp = FakeLoop(steps=200)
+    far = lp.hunt_home(None, "taking the loot home")
+    lp.steps = 150
+    b1 = lp.out_bound(None)
+    lp.steps = 170                                   # a fight took us back a little
+    b2 = lp.out_bound(None)
+    check("a planned leave due 200 route steps from the way out: the hunt goes on, the patrol only to waypoints "
+          "nearer it than we have stood (bound 149, also once back at 170)",
+          far and lp.counted == ["hunts_home"] and (b1, b2) == (149, 149), (far, b1, b2))
+    lp.steps = crawl.HOME_R
+    done = lp.hunt_home(None, "taking the loot home")
+    lp.steps = 90
+    again = lp.hunt_home(None, "taking the loot home")
+    check("inside HOME_R the leave starts, and a fight that takes us out again doesn't start it over this visit",
+          not done and not again and lp.home_over and lp.out_bound(None) is None, (done, again))
+    near = FakeLoop(steps=crawl.HOME_R)
+    check("due inside HOME_R: the leave at once, as before", not near.hunt_home(None, "done")
+          and near.home_since is None and not near.counted)
+    lp = FakeLoop(steps=200)
+    lp.hunt_home(None, "done")
+    lp.crawl.nothing_t = time.monotonic() - loop_hunt.HOME_STALL_S - 1
+    stalled = lp.hunt_home(None, "done")
+    lp = FakeLoop(steps=200)
+    lp.hunt_home(None, "done")
+    lp.home_since -= loop_hunt.HOME_MAX_S + 1
+    check("nothing nearer the way out to patrol to for HOME_STALL_S, or HOME_MAX_S of it: the leave from here",
+          not stalled and not lp.hunt_home(None, "done"))
+    recall = FakeLoop(steps=200, leave_recall=0x4001, leave_gates=())
+    check("a leave by recall from where we stand walks nowhere: no hunting home, no bound",
+          not recall.hunt_home(None, "done") and recall.out_bound(None) is None)
+    timed = FakeLoop(steps=10, timeout=1800.0)
+    b0 = timed.out_bound(None)
+    timed.t0 -= 1200.0                               # 10 minutes left
+    b10 = timed.out_bound(None)
+    timed.t0 -= 590.0                                # 10 seconds left
+    check("--timeout 1800: the reach is what the time left covers at HOME_S_PER_STEP a step (450, then 150), never "
+          "under HOME_R", abs(b0 - 1800 / crawl.HOME_S_PER_STEP) <= 1 and abs(b10 - 600 / crawl.HOME_S_PER_STEP) <= 1
+          and timed.out_bound(None) == crawl.HOME_R, (b0, b10))
+
+
 def test_consort_spot():
     print("== a waypoint within aggro.STEALTH_CLOSED_R + 1 of a live vampiric consort's spawn spot isn't patrolled to ==")
     # user 2026-10-31 after the Maus 3 death at 11:57: "I'm not going to stand unguarded near where the vampiric consort
     # spawns"; the patrol stops a tile off its waypoint with the pets behind
     c = make_crawl(crawl.Model())
-    c.unlocked = c.top
     here = c.wps[0]
     spot = c.wps[-1]
     live = {spot: True}
@@ -238,7 +357,6 @@ def test_loop():
     print("== --crawl-loop: every zone, round the floor ==")
     c = make_crawl(crawl.Model(), crawl_loop=True)
     c.order = crawl.tour(c.floor, c.wps)
-    c.unlocked = c.top
     check("the tour holds every waypoint once, from the one nearest the exit",
           sorted(c.order) == list(range(len(c.wps)))
           and c.floor.dist_exit[c.wps[c.order[0]]] == min(c.floor.dist_exit[w] for w in c.wps), c.order)
@@ -248,7 +366,7 @@ def test_loop():
         seen.append(i)
         pos = c.wps[i]
     check("with no zone data at all, one round reaches every waypoint (the far room's zones too)",
-          sorted(seen) == list(range(len(c.wps))) and max(c.zone[i] for i in seen) == c.top, (seen, c.zone))
+          sorted(seen) == list(range(len(c.wps))) and max(c.zone[i] for i in seen) == max(c.zone), (seen, c.zone))
     now = time.monotonic()
     nxt = c.order[(c.order.index(seen[-1]) + 1) % len(c.order)]
     c.depleted[nxt] = now + 100
@@ -272,11 +390,14 @@ def test_prior():
     t = time.time() - 3600
     mem.episode("hunt", {"t_start": t, "t_end": t + 600, "gold": 100, "hits_lost": 200,
                          "crawl": {"spot": [9, 0], "levels": {"0": {"s": 600.0, "hits": 30, "gold": 50,
-                                                                     "kills": 2, "leaves": 0}}}})
+                                                                     "kills": 2, "leaves": 0}},
+                                   "hunted": {"3,4": t + 100, "15,5": t + 500}}})
     mem.episode("hunt", {"t_start": t + 700, "t_end": t + 1300, "gold": 0, "hits_lost": 0,
-                         "crawl": {"spot": [120, 1], "zones": {"1": {"s": 900.0, "hits": 900}}}})
+                         "crawl": {"spot": [120, 1], "zones": {"1": {"s": 900.0, "hits": 900}},
+                                   "hunted": {"3,4": t + 1000, "118,2": t + 1000}}})
     mem.episode("hunt", {"t_start": t + 1400, "t_end": t + 1400, "gold": 0, "hits_lost": 0,
-                         "crawl": {"spot": [9, 0], "floor": 1, "zones": {"2": {"s": 120.0, "hits": 6}}}})
+                         "crawl": {"spot": [9, 0], "floor": 1, "zones": {"2": {"s": 120.0, "hits": 6}},
+                                   "hunted": {"3,4": t + 1400}}})
     m = crawl.load_prior(mem.con, (9, 0))
     e = m.estimate("mongbat")
     check("gold joined by mob serial; kills without a loot count 0 gold: 20 a kill (shrunk toward the pool)",
@@ -289,8 +410,8 @@ def test_prior():
     check("a start 6 tiles off is the same floor (live: the Mausoleum arrival varies by a few tiles)",
           dict(near.zones[1]) == dict(m.zones[1]) and dict(near.zones[2]) == dict(m.zones[2]),
           {k: dict(v) for k, v in near.zones.items()})
-    check("zone 1's base: the hunt episodes' gold and hits lost per minute (20 min: 5 and 10)",
-          abs(m.base["gold_min"] - 5.0) < 1e-6 and abs(m.base["hits_min"] - 10.0) < 1e-6, m.base)
+    check("when each waypoint was last hunted: the latest of this floor's visits, another dungeon's left out",
+          m.hunted == {(3, 4): t + 1400, (15, 5): t + 500}, m.hunted)
     mem.close()
 
 
@@ -298,6 +419,9 @@ if __name__ == "__main__":
     test_geometry()
     test_model()
     test_zones()
+    test_hunted()
+    test_reach()
+    test_hunt_home()
     test_choose()
     test_consort_spot()
     test_loop()

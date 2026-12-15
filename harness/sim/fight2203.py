@@ -40,7 +40,7 @@ STAMP = trace.stamp()
 
 START = (5239, 654)
 PETS = ((5238, 652), (5240, 652))
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 # (x, y, seconds after the one before), from the capture, t 0 = 22:02:59.75 at (5222, 659)
 FLAT_LANDER = [(5222 + i, 659 - i, 0.2) for i in range(1, 9)] \
     + [(5229, 651, 0.3), (5228, 651, 0.2), (5227, 651, 0.4), (5226, 651, 0.25),

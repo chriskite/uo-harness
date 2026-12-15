@@ -29,7 +29,7 @@ re-dispatch, until the user changes them. None: level 1 (the user's pick, 2026-1
    user's word" ("Shadowspire Cathedral"); "only" means every run of the shift on it. Each run hunts one level: the
    crawl stays on the floor it reached, and its "zones" are depth bands of that floor, not levels.
 
-   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 --leave-recall
+   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --leave-recall
    0x444AB1F3 --enter-recall 0x444AB1F3 --gate-dest Totem --enter-rune "SSC Inside"` plus:
 
    | The user says | Level | Arguments | State (simulator 2026-11-08, AlaFlambe and Bussin, 30 min from home) |
@@ -172,8 +172,8 @@ User reports are ground truth; don't re-verify them in game.
    `python harness/sim/run.py --scenario ssc --runs 16 --team phoenix_incubus --prior <main checkout>/harness/data/harness.db`
    (other players are on by default since bc10e25, as live; `--no-others` for a batch comparable with ones before it)
    plus the level's:
-   - level 1, the scenario's default: `-- --vet-range 5 --crawl-learn-s 180`;
-   - level 2 `--level 2 -- --vet-range 5 --crawl-learn-s 180` (its level block gives the strips, the fought leg and
+   - level 1, the scenario's default: `-- --vet-range 5`;
+   - level 2 `--level 2 -- --vet-range 5` (its level block gives the strips, the fought leg and
      the crimson gate).
 
    `python harness/test_sim.py` has Shadowspire's tests (`test_ssc_*`). Before/after numbers from the simulator are

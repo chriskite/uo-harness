@@ -28,7 +28,7 @@ re-dispatch, until the user changes them. None: level 2. Map each one before dis
    by the user's word" ("Cavernam"); "only" means every run of the shift on it. Each run hunts one level: the crawl
    stays on the floor it reached, and its "zones" are depth bands of that floor, not levels.
 
-   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 --leave-recall
+   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --leave-recall
    0x444AB1F3 --enter-recall 0x444AB1F3 --gate-dest Totem --enter-rune Cavernam` plus:
 
    | The user says | Level | Arguments | State (simulator 2026-10-31, AlaFlambe and Bussin, 30 min from home) |
@@ -161,10 +161,10 @@ User reports are ground truth; don't re-verify them in game.
    behaviour the Cavernam simulator (docs/SIM.md "Running" and "Cavernam"), with the live team and store:
    `python harness/sim/run.py --scenario cavernam --runs 16 --team phoenix_incubus --prior <main checkout>/harness/data/harness.db`
    plus the level's `--area` and runner arguments:
-   - level 1 `--area 5895 498 6108 675 -- --vet-range 5 --crawl-learn-s 180 --no-enter-via --leave-gate 6049 598`;
-   - level 2 `--area 5886 743 6055 837 -- --vet-range 5 --crawl-learn-s 180 --enter-via 5895 605 --leave-gate 6011
+   - level 1 `--area 5895 498 6108 675 -- --vet-range 5 --no-enter-via --leave-gate 6049 598`;
+   - level 2 `--area 5886 743 6055 837 -- --vet-range 5 --enter-via 5895 605 --leave-gate 6011
      780 --leave-gate 6039 831`;
-   - level 3, the scenario's default: `-- --vet-range 5 --crawl-learn-s 180`.
+   - level 3, the scenario's default: `-- --vet-range 5`.
 
    `python harness/test_sim.py` has Cavernam's tests (`test_cavernam_*`). Before/after numbers from the simulator are
    the proof the user asks for before trying again in game. Keep a failing-before/passing-after test where it catches

@@ -58,7 +58,7 @@ SPAWNS = [("master reanimator", (5239, 721, 0)), ("shadowguard", (5231, 722, 0))
 START = (5245, 733, 0)
 REANIMATOR_HITS = 0.78
 GUARD_WAKES_S = 10.0          # live its first animation in war mode at 00:38:35.0, 10 s in, the pets 8-11 from it
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 MINUTES = 2
 # the casters as live at 00:38:20-45: the reanimator's ten spells on our side in 23.5 s; the shadowguard's fireballs
 # 6.7 s apart from 11-13 tiles, on Logan at 13; each on all of us in reach (area_r)

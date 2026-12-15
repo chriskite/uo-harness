@@ -4853,7 +4853,8 @@ Goal: "improve the hunt runner so it can crawl Ossuary level 3 with deaths at pa
   its own, not a corridor), `--crawl-avoid` the two-layer room (36 of 54 deaths; the pets under or over a monster is
   the simulator's reading of ServUO's ranges, so keeping out is right live too) and `--crawl-zones 3` (one gate 130
   steps from the arrival on a floor 401 steps deep: the hunt stays where a leave arrives). They live in
-  `ossuary.json`'s `runner` block (run.py's defaults), docs/OVERSEER.md §5 and the `ossuary-shift` skill.
+  `ossuary.json`'s `runner` block (run.py's defaults), docs/OVERSEER.md §5 and the `ossuary-shift` skill. The zone
+  cap was withdrawn the same day ("Zones: open from the start; reach and the way home" below).
 - *Decided*: **the cover leaves the pets' side while their shot is taking our hits** (`tamer.COVER_HURT_FREE`). The
   2026-11-06 bound ("held by the pets") stays for a shot that isn't hurting us; under fire below --heal-at the pets
   beside us need nothing and Logan dies in 5-7 s. The live death the bound came from replays better with it
@@ -4874,6 +4875,51 @@ Goal: "improve the hunt runner so it can crawl Ossuary level 3 with deaths at pa
   target is Logan), the leave's fought leg (42 of 179 still stop short at 600 s), a target inside a `--crawl-avoid` box
   is still approached (1 death in the room so), level 1's archers on the plain walk in. Level 3 has never been run
   live: the first live runs are the check of all of this.
+
+## Zones: open from the start; reach and the way home (user 2026-12-14)
+
+The user on the result above: "The goal is to crawl Oss 3 not just the first little area of Oss 3": the cap of 3
+zones hunted 26 % of the floor's tiles and 46 of its 137 spawn points. Asked how zones should work instead, with the
+rules that opened them set aside, and to leave the big north-west room boxed out ("super dangerous to human players
+too"), the proposal had five rules; the user's go was for rules 2, 4 and 5 with the north-west box. Numbers:
+docs/SIM.md "The Ossuary: zones, reach and the way home"; the runner's rules: docs/HUNT_LOOP.md "Crawl".
+- *Found*: the zone rules, not the cap, kept the crawl by the arrival. A zone opened only after 180 s observed in
+  the one before (earlier runs included) and with its predicted hits lost a minute (the one before's x 1.5) under 60:
+  without the cap a career's first run opened zone 3.3 on average, its fifth 5.8, and zones 10-11 never opened. The
+  damage rule dated from 2026-10-13 (before the heal in place) as a stand-in for the walk out when hurt.
+- *Found*: what predicts a death on level 3 is the room and the way out, and a distance band from the arrival is
+  neither: the north-west room 1.69 deaths an hour against 0.17 on the rest of the level, spread over four bands;
+  time-up leaves from 60 route steps of the gate or less 0 of 62 dead, from 61-120 10 of 206, from farther 9 of 15.
+- *Decided* (rule 2): **every zone is open from the start.** `--crawl-learn-s`, `--crawl-dry-s`, `--crawl-max-dmg`,
+  `--crawl-depth-risk`, `--crawl-deep-x`, `--crawl-band` and `--crawl-zones` are removed from the runner, every
+  command, replay and test; a zone (still a band of 40 steps from the arrival, the visit rows' unit) closes only on
+  `--crawl-max-leaves` survival leaves in a run. A cut, not a deprecation: a command that still carries one of the
+  flags is refused at once, which is better than a flag that silently does nothing.
+- *Decided* (rule 4): **depth is the way out.** Distance is counted to the leave gate, round the `--crawl-avoid`
+  boxes. A planned leave due more than 120 route steps from it (the loot, `--kills`, a stop request, low supplies)
+  hunts toward it first (`HuntLoop.hunt_home`), and a
+  run with `--timeout` keeps within what the time left covers at 4 s a step, never under 120 (`Crawl.bound`).
+  `HOME_R` is 120, not the 60 the leaves' table suggests: at 60 Maus 3, whose loot leaves start 61-110 steps from its
+  gate, hunted home 88 times in 160 runs and lost 6 % of its kills and 9 % of its banked gold for no fewer deaths; the
+  leave's own fought leg covers 61-120 steps inside its 10 minutes.
+- *Decided* (rule 5): **the next waypoint is the one hunted longest ago, earlier runs included** (the visit rows'
+  `hunted`, compared in steps of 10 min), replacing the score of kills there, the zone's gold rate and the depth
+  bonus.
+- *Decided*: **the north-west room is a `--crawl-avoid` box** on level 3 (`5558 985 5605 1046`: the room, the
+  corridor south of it to y 1046 and 14 tiles of the corridor east of its top, so no waypoint lies within a pull of
+  it), and **nothing standing in a box is pulled or patrolled toward** (`Crawl.avoid`), the leak that killed seed
+  2014 in the two-layer room.
+- *Not done* (rules 1 and 3 of the proposal): zones as rooms (the floor cut at its doorways) with their own record
+  closing them. The proposal's order was 2, 4 and 5 first with the room boxed by hand, then rooms; the first three
+  were what the user's go covered.
+- *Open*: in a 30-minute run the level's north (3,143 tiles more than 200 route steps from the gate: the north
+  halls, the east wing, the block behind the north-west room) is not reached; in 60-minute runs it is. Two things
+  hold the crawl south: the reach of a timed run, and `Crawl.seek`, which takes the patrol to every monster in view on
+  its way (user 2026-10-17), so the hunt stays where the monsters are. Live a visit ends on the loot (about 25.7k gp
+  a visit on this level), which bounds it the same way. Whether the crawl should pass monsters in view to reach
+  rooms hunted longer ago is the user's call: it would undo part of the 2026-10-17 rule.
+- *Open*: Maus 3 with the new choice kills 17-27 % more vampire countesses (her rooms come up in the rotation); runs
+  with a death 81 -> 86 of 480 over three seed sets, inside the spread.
 
 ## Risks
 

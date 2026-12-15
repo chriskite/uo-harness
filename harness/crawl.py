@@ -11,31 +11,38 @@ human pace, fighting what it meets within --pull-range of where it stands.
   spot come from one BFS (`dist_exit`). The crawl stays on the floor it entered
   (`FLOOR`): the NPD is dungeon level 1 only (no teleporter to another part; docs), and
   floor transitions through a teleporter aren't built.
-- **Zones** (internal depth bands, numbered from 1; not game levels): "deeper" on one
-  floor is route distance from the exit: zone z = the tiles `(z - 1) x band` to
-  `z x band - 1` steps out. A zone opens only once the one before is known (`learn_s`
-  observed there, store history included) and the next one's predicted hits lost per
-  minute (the zone before's x `depth_risk` until it has its own data) is at most
-  `max_dmg`; a zone that turns out worse, or forces `max_leaves` survival leaves in a
-  run, is closed again (come back out).
+- **Zones** (bands of ZONE_BAND route steps from the arrival, numbered from 1; not game
+  levels): the bookkeeping unit of the visit rows (minutes, hits lost, gold, kills,
+  survival leaves). Every zone is open from the start (user 2026-12-14: the opening rules,
+  time observed in the zone before and its predicted hits lost a minute, kept the crawl by
+  the arrival; docs/HUNT_LOOP.md "Crawl"); one that forces `max_leaves` survival leaves in
+  a run is closed for the rest of it.
+- **Reach** (`Crawl.bound`, set by the hunt loop): how far from the way out
+  (`dist_out`: route steps to --leave-gate's moongate, round the --crawl-avoid boxes) the
+  patrol may go. A run with --timeout: what the time left covers at HOME_S_PER_STEP a
+  step, never under HOME_R. A planned leave due from farther than HOME_R (the loot to take
+  home, --kills, a stop request): the hunt goes on toward the way out, waypoint by
+  waypoint, and the leave starts inside HOME_R (HuntLoop.hunt_home).
 - **Waypoints** (`waypoints`): greedy coverage, roomiest tile first (clearance from the
   walls), each covering the floor tiles within `radius` route steps (never through a
   wall), none next to a teleporter. Each floor tile belongs to its nearest waypoint by
   route (`cells`): the waypoint's area.
 - **The efficiency model** (`Model`): per creature type the fights (time, hits lost,
-  gold, outcome) and per zone the minutes, hits lost and gold, persisted as `fight` job
-  events and the episode rows' `crawl` block and loaded back from the store at the start
-  (`load_prior`; kills before `fight` events existed are rebuilt from the event log).
-  Estimates are shrunk toward the pool of all fights (`PRIOR_N` pseudo-fights) and toward
-  the zone before (`PRIOR_MIN` pseudo-minutes). A type is avoided when its estimated hits
+  gold, outcome), per zone the minutes, hits lost and gold, and per waypoint when it was
+  last hunted, persisted as `fight` job events and the episode rows' `crawl` block and
+  loaded back from the store at the start (`load_prior`; kills before `fight` events
+  existed are rebuilt from the event log). A type's estimates are shrunk toward the pool
+  of all fights (`PRIOR_N` pseudo-fights). A type is avoided when its estimated hits
   lost per fight exceed `max_hits` x our max hits, its fights take longer than
   `max_fight_s`, or it made us flee in more than MAX_FLEE of its fights.
 - **Avoided creatures** become Mover danger zones (AVOID_R, also from where they were last
   seen, for DANGER_S) and their areas are skipped; they are fought only when they attack.
-- **Choosing the next waypoint** (`Crawl.choose`): staleness (time since our last visit,
-  capped) x value (kills there this run) x crowd (players or pets seen there lately: they
-  steal kills) x zone preference (its gold rate) / (1 + route steps / D0), with a little
-  noise. Depleted areas (targets came, then none for `depleted_s`) rest for RESPAWN_S.
+- **Choosing the next waypoint** (`Crawl.choose`): the one hunted longest ago, earlier
+  runs' visits included (the store), compared in steps of STALE_STEP_S, one never hunted
+  first; among equals staleness / (1 + route steps / D0), with a little noise; one where
+  players or pets were seen lately (they steal kills) only when no other is left. Depleted
+  areas (targets came, then none for `depleted_s`) rest for RESPAWN_S. Out of reach (above):
+  the nearest waypoint nearer the way out.
 - **At a waypoint**: a glance of about `dwell` s when nothing showed up; while targets
   keep coming, stay until none for `depleted_s` (then the area is depleted).
 
@@ -63,18 +70,16 @@ import threats  # noqa: E402
 from agent_link import Abort, log  # noqa: E402
 
 # measured in the NPD (memory store 2026-10-03, docs/HUNT_LOOP.md "Crawl"): used when the
-# store has no fights / no hunt episodes at all
+# store has no fights at all
 DEFAULT_FIGHT = {"fight_s": 63.0, "hits": 34.6, "gold": 13.7}
-DEFAULT_ZONE = {"gold_min": 7.8, "hits_min": 24.5}
 FLOOR = 1               # the dungeon level crawled: the one entered (the NPD has only level 1)
+ZONE_BAND = 40          # route steps from the arrival per zone (the visit rows' bookkeeping unit)
 PRIOR_N = 2.0           # pseudo-fights: a type's estimate starts at the pool of all fights
-PRIOR_MIN = 5.0         # pseudo-minutes: a zone's rates start at the zone before's
 FLEE_PRIOR = 0.05       # the pool's share of fights we fled from
 MAX_FLEE = 0.3          # avoid a type we fled from in more than this share (estimate)
 AVOID_R = 6             # tiles: danger zone around an avoided creature [INFERENCE: aggro range]
 DANGER_S = 300.0        # an avoided creature's last sighting shapes routes this long
-CROWD_S = 300.0         # players / pets seen at a waypoint lower its score this long
-CROWD_FACTOR = 0.3
+CROWD_S = 300.0         # players / pets seen at a waypoint put it behind every other this long (choose)
 RESPAWN_S = 600.0       # a depleted area rests this long [INFERENCE: spawn timers unknown]
 CLOSED_WP = True        # no waypoint by a live vampiric consort's spawn spot (closed_wp; the batch's test variant: False)
 AWAKE_SHY_REST_S = 60.0  # a waypoint whose way runs into an awake purger's or blightmare's shot rests this long (one
@@ -87,8 +92,19 @@ SHOT_WAIT_S = 60.0      # the most the crawl waits out of an awake shooter's sho
 SHOT_WAIT_GAP_S = 60.0  # ...a shooter not holding us this long starts its count again
 SPOT_SAME_R = 80        # earlier crawl visits from a start this close count as the same floor (load_prior; live the
 #                         Mausoleum runs started 21, then 53 tiles from each other and twice began with no history)
-STALE_CAP_S = 600.0     # staleness beyond this counts the same
-D0 = 20.0               # route steps that halve a waypoint's score
+STALE_STEP_S = 600.0    # "hunted longest ago" in steps of this (choose): RESPAWN_S, an area older than it is full again
+STALE_MAX_S = 7 * 86400.0   # ...and beyond this, or never hunted, the same
+D0 = 20.0               # route steps that halve a waypoint's score among those equally stale
+HOME_R = 120            # route steps from the way out within which a planned leave starts its walk, and the reach a
+#                         timed run keeps to its end. Simulator 2026-12-14 (Ossuary level 3, 283 time-up leaves, docs/SIM.md
+#                         "The Ossuary: zones, reach and the way home"): from 0-60 steps 0 of 62 died (34-70 s to the gate),
+#                         from 61-120 10 of 206 (378 s, inside the leave's fought leg), from farther 9 of 15 (690-907 s,
+#                         past it). At 60 Maus 3, whose loot leaves start 61-110 steps off, hunted home 88 times in 160
+#                         runs for a median 198 s each: kills 161 -> 151 an hour, banked 147k -> 134k; at 120 none, 161
+HOME_S_PER_STEP = 4.0   # seconds a route step of the way out takes with its fights (the same leaves: 378 s from 61-120)
+HOME_STRIDE = 40        # heading back toward the way out, the patrol's legs go up to this many route steps (choose):
+#                         with the nearest waypoint nearer it each time, 4 of 19 hunts home from 180-338 steps were
+#                         still 249+ steps off after 20 min, 67 s a leg (simulator, 90-minute visits, 2026-12-14)
 TELEPORT_GAP = 2        # no waypoint within this many tiles of a teleporter
 MAX_ROUTE = 400         # floor BFS bound (route steps from the start)
 MAX_TILES = 60000
@@ -277,9 +293,10 @@ def tour(floor: Floor, wps: list) -> list:
 # --------------------------------------------------------------------------- the model
 class Model:
     """Per creature type: fights [(fight_s or None, hits lost, outcome)], gold per kill.
-    Per zone: seconds, hits lost, gold, kills, survival leaves (store + this run)."""
+    Per zone: seconds, hits lost, gold, kills, survival leaves (store + this run).
+    `hunted`: {waypoint tile: the time (time.time) we last hunted there} from earlier runs."""
 
-    def __init__(self, fights=(), zones=None, depth_risk: float = 1.5, base: dict | None = None):
+    def __init__(self, fights=(), zones=None, hunted: dict | None = None):
         self.fights = collections.defaultdict(list)     # type -> [(fight_s, hits, outcome)]
         self.gold = collections.defaultdict(list)       # type -> [gold per kill; 0: no corpse / taken]
         self._pool_cache = None                         # _pool() until the next fight or gold
@@ -292,8 +309,7 @@ class Model:
             row = self.zones[int(k)]
             for f in row:
                 row[f] += v.get(f) or 0
-        self.depth_risk = depth_risk
-        self.base = dict(base or DEFAULT_ZONE)
+        self.hunted = dict(hunted or {})
 
     # ---- creature types
     def add_fight(self, name, fight_s, hits, outcome):
@@ -351,20 +367,6 @@ class Model:
         row = self.zones[k]
         for f, v in inc.items():
             row[f] += v
-
-    def rates(self, z) -> dict:
-        """Shrunk gold and hits lost per minute in zone z: zone 1 toward `base` (the
-        store's hunt episodes), zone z toward zone z-1's estimate (hits x depth_risk)."""
-        if z <= 1:
-            prior = dict(self.base)
-        else:
-            up = self.rates(z - 1)
-            prior = {"gold_min": up["gold_min"], "hits_min": up["hits_min"] * self.depth_risk}
-        row = self.zones[z]
-        m = row["s"] / 60.0
-        return {"minutes": m,
-                "gold_min": (PRIOR_MIN * prior["gold_min"] + row["gold"]) / (PRIOR_MIN + m),
-                "hits_min": (PRIOR_MIN * prior["hits_min"] + row["hits"]) / (PRIOR_MIN + m)}
 
 
 # --------------------------------------------------------------------------- the store
@@ -424,12 +426,12 @@ def fights_from_events(con, windows, skip=frozenset()) -> list:
     return out
 
 
-def load_prior(con, spot=None, depth_risk: float = 1.5) -> Model:
+def load_prior(con, spot=None) -> Model:
     """The model the crawl starts from: every `fight` job event (gold joined from the
-    loot events by mob serial), the older kills rebuilt from the event log, the zone
-    stats of earlier crawl visits from `spot` (rows from before the rename keep them as
-    0-based `levels`: level k is zone k + 1), and the hunt episodes' gold and hits lost per
-    minute as zone 1's base. `con`: the store's sqlite connection."""
+    loot events by mob serial), the older kills rebuilt from the event log, and from the
+    earlier crawl visits from `spot` their zone stats (rows from before the rename keep them
+    as 0-based `levels`: level k is zone k + 1) and when each waypoint was last hunted
+    (`hunted`). `con`: the store's sqlite connection."""
     gold = {}
     for (d,) in con.execute("SELECT data FROM job_events WHERE job='hunt' AND kind='loot'"):
         e = json.loads(d)
@@ -444,11 +446,8 @@ def load_prior(con, spot=None, depth_risk: float = 1.5) -> Model:
                        "gold": gold.get(e.get("serial"), 0) if e.get("outcome") == "kill" else None})
     windows = _hunt_windows(con)
     fights += fights_from_events(con, windows, frozenset(seen))
-    zones, minutes, g, h = collections.defaultdict(dict), 0.0, 0, 0
-    for a, b, row in windows:
-        minutes += (b - a) / 60.0
-        g += row.get("gold") or 0
-        h += row.get("hits_lost") or 0
+    zones, hunted = collections.defaultdict(dict), {}
+    for _, _, row in windows:
         c = row.get("crawl") or {}
         # the same floor from a start within SPOT_SAME_R: live 20261015 the Mausoleum runs started at (5200, 737),
         # then (5207, 737), and the second crawl began from no zone history at all
@@ -459,8 +458,10 @@ def load_prior(con, spot=None, depth_risk: float = 1.5) -> Model:
         for z, v in bands:
             for f, x in v.items():
                 zones[z][f] = zones[z].get(f, 0) + x
-    base = {"gold_min": g / minutes, "hits_min": h / minutes} if minutes >= 1.0 else None
-    return Model(fights, zones, depth_risk, base)
+        for k, t in (c.get("hunted") or {}).items():
+            tile = tuple(int(v) for v in k.split(","))
+            hunted[tile] = max(t, hunted.get(tile, t))
+    return Model(fights, zones, hunted)
 
 
 # --------------------------------------------------------------------------- the crawl
@@ -474,8 +475,12 @@ class Crawl:
         self.model = model
         self.floor = None
         self.wps, self.cell_of, self.zone = [], {}, []    # waypoints, tile -> waypoint, waypoint -> zone
-        self.unlocked = 1            # the deepest zone open (zones count from 1)
-        self.closed = set()          # zones closed this run (came back out)
+        self.boxes = []              # --crawl-avoid: (x0, y0, x1, y1) never patrolled into, nothing in them pulled
+        self.closed = set()          # zones closed this run (--crawl-max-leaves survival leaves from them)
+        self.leaves = collections.Counter()   # zone -> survival leaves from it this run
+        self.bound = None            # reach: the most route steps from the way out a waypoint may be (None: any)
+        self.seen = set()            # waypoints hunted this visit (summary: the row's `hunted`)
+        self.nothing_t = None        # since when there has been nothing to patrol to (idle), else None
         self.wp = None               # the waypoint index we are heading to / holding at
         self.arrived_t = None        # when we got to it
         self.leg_t = 0.0             # when we set out for it (targets met on the way count for it)
@@ -490,7 +495,6 @@ class Crawl:
         self.visited = {}            # waypoint -> monotonic time of our last stay
         self.depleted = {}           # waypoint -> monotonic time it may be chosen again
         self.target_t = {}           # waypoint -> monotonic time a target was last in reach there
-        self.dry_from = time.monotonic()   # the open zones have had no target in reach since (update_zones)
         self.kills_at = collections.Counter()
         self.crowd_t = {}            # waypoint -> monotonic time a player or pet was seen there
         self.danger = {}             # serial -> (tile, monotonic time, type, radius) of avoided creatures
@@ -520,37 +524,27 @@ class Crawl:
             self.floor = floor_from_memory(m.mem_for(facet), self.h.spot, self.h.spot, tele)
         if self.h.spot not in self.floor.dist_exit or len(self.floor) < 2:
             raise ValueError(f"no floor around the exit spot {self.h.spot} ({len(self.floor)} tiles)")
-        boxes = [tuple(b) for b in (self.a.crawl_avoid or [])]
-
-        def boxed(t):
-            return any(b[0] <= t[0] <= b[2] and b[1] <= t[1] <= b[3] for b in boxes)
-        self.wps = [w for w in waypoints(self.floor, self.a.pull_range, tele) if not boxed(w)]
-        if boxes:
-            keep_out = {t for t in self.floor.adj if boxed(t)}
+        self.boxes = [tuple(b) for b in (self.a.crawl_avoid or [])]
+        self.wps = [w for w in waypoints(self.floor, self.a.pull_range, tele) if not self.boxed(w)]
+        keep_out = {t for t in self.floor.adj if self.boxed(t)}
+        if keep_out:
             m.danger_tiles |= keep_out                    # routes keep out where they can (Mover.danger_cost)
-            log(f"crawl: keeping out of {len(boxes)} box(es), {len(keep_out)} floor tiles")
+            log(f"crawl: keeping out of {len(self.boxes)} box(es), {len(keep_out)} floor tiles")
         self.cell_of = cells(self.floor, self.wps)
-        self.zone = [self.floor.dist_exit[w] // self.a.crawl_band + 1 for w in self.wps]
-        top = max(self.zone)
-        if self.a.crawl_zones:
-            top = min(top, self.a.crawl_zones)
-        self.top = top
+        self.zone = [self.floor.dist_exit[w] // ZONE_BAND + 1 for w in self.wps]
         log(f"crawl: dungeon level {FLOOR} floor: {len(self.floor)} tiles "
             f"({'map' if walk is not None else 'walk memory'}, {time.monotonic() - t0:.1f} s), "
-            f"{len(self.wps)} waypoints, zones 1-{top} ({self.a.crawl_band} route steps each; farthest "
-            f"{max(self.floor.dist_exit.values())} steps from the exit)")
+            f"{len(self.wps)} waypoints, zones 1-{max(self.zone)}, every one open ({ZONE_BAND} route steps each; "
+            f"farthest {max(self.floor.dist_exit.values())} steps from the exit)")
         if self.a.crawl_loop:
-            self.order = [i for i in tour(self.floor, self.wps) if self.zone[i] <= top]
-            self.unlocked = top
-            log(f"crawl: looping the floor, every zone open: {len(self.order)} waypoints, from "
-                f"{self.wps[self.order[0]]}")
+            self.order = tour(self.floor, self.wps)
+            log(f"crawl: looping the floor: {len(self.order)} waypoints, from {self.wps[self.order[0]]}")
         gates = [tuple(g) for g in self.a.leave_gate or []]
         on = [g for g in gates if self.floor.nearest(g) is not None]
         off = [g for g in gates if g not in on]
         if on and off and not self.a.leave_via:
             raise ValueError(f"the leave gates {on} are on this floor and {off} not: give --leave-gate moongates of one "
                              f"level, or --leave-via for the others")
-        self.dist_out = self.floor.dist_exit
         ups, beyond = [], 0
         if off:            # a gate a level off: its way starts on a --leave-via tile and goes on beyond it
             ups = [(v, t) for v in (tuple(v[:2]) for v in self.a.leave_via or [])
@@ -558,13 +552,15 @@ class Crawl:
             steps = getattr(self.h, "off_level_steps", None)
             if steps is not None and ups:
                 beyond = min((n for g in off if (n := steps(st, g)) is not None), default=0)
-        starts = [(self.floor.nearest(g), 0) for g in on] + [(t, beyond) for _, t in ups]
-        if starts:
-            self.dist_out = {}
-            for out, extra in starts:                 # several: the route steps to the nearest
-                for t, n in self.floor.bfs(out).items():
-                    if n + extra < self.dist_out.get(t, n + extra + 1):
-                        self.dist_out[t] = n + extra
+        starts = [(self.floor.nearest(g), 0) for g in on] + [(t, beyond) for _, t in ups] or [(self.floor.exit, 0)]
+        self.dist_out = {}
+        for out, extra in starts:                 # several: the route steps to the nearest
+            plain = self.floor.bfs(out)
+            free = self.floor.bfs(out, blocked=keep_out) if keep_out else plain    # round the boxes, as the routes go
+            for t, n in plain.items():
+                n = free.get(t, n) + extra        # a tile reached only through a box: its plain steps
+                if n < self.dist_out.get(t, n + 1):
+                    self.dist_out[t] = n
         if gates:
             where = f"{', '.join(str(g) for g in off)} off this floor" if on else "off this floor"
             how = (f"steps to the --leave-via teleporter{'s' if len(ups) > 1 else ''} at "
@@ -573,7 +569,20 @@ class Crawl:
             log(f"crawl: the way out is the moongate{'s' if len(gates) > 1 else ''} at "
                 f"{', '.join(str(g) for g in gates)}" + (f" ({where}: {how})" if off else ""))
         self.recent_kills(st)
-        self.update_zones()
+        self.seed_hunted()
+
+    def seed_hunted(self):
+        """The waypoints' last visits of earlier runs (the model's `hunted`, time.time) as ours (`visited`,
+        time.monotonic): choose's "hunted longest ago" begins where the last run left off."""
+        now_w, now_m = time.time(), time.monotonic()
+        at = {w: i for i, w in enumerate(self.wps)}
+        for tile, t in self.model.hunted.items():
+            if (i := at.get(tile)) is not None:
+                self.visited[i] = now_m - (now_w - t)
+
+    def boxed(self, t) -> bool:
+        """`t` (x, y) lies in a --crawl-avoid box."""
+        return any(b[0] <= t[0] <= b[2] and b[1] <= t[1] <= b[3] for b in self.boxes)
 
     def recent_kills(self, st):
         """Areas where the store has kills from the last RESPAWN_S rest the rest of it (the user 2026-10-15:
@@ -613,46 +622,20 @@ class Crawl:
         t = self.floor.nearest(pos)
         return self.dist_out.get(t) if t is not None else None
 
-    # ---- zones
-    def update_zones(self):
-        """Open the next zone when this one is known and the next one's predicted risk
-        is acceptable; close the deepest when it proved worse (come back out)."""
-        a, m = self.a, self.model
-        if a.crawl_loop:
-            return                       # every zone open from the start
-        k = self.unlocked
-        if k > 1:
-            r = m.rates(k)
-            leaves = self.counts[f"leaves{k}"]
-            # --heal-in-place: the damage taken is healed where we stand (live 20261015_181036 18:15:26: zone 2
-            # closed at 40 hits lost/min right after the countess room was cleared without a leave); a zone
-            # closes on its survival leaves
-            costly = not getattr(a, "heal_in_place", False) and r["minutes"] * 60 >= a.crawl_learn_s \
-                and r["hits_min"] > a.crawl_max_dmg
-            if costly or leaves >= a.crawl_max_leaves:
-                self.closed.add(k)
-                self.unlocked = k - 1
-                why = (f"{leaves} survival leave(s)" if leaves >= a.crawl_max_leaves
-                       else f"{r['hits_min']:.0f} hits lost/min > {a.crawl_max_dmg:g}")
-                log(f"crawl: coming back out to zone {k - 1}: zone {k} {why}")
-                self.h.memory.job_event("hunt", "crawl_zone", {"zone": k, "floor": FLOOR, "open": False,
-                                                               "why": why, "rates": r})
-                return
-        if k >= self.top or (k + 1) in self.closed:
-            return
-        here, nxt = m.rates(k), m.rates(k + 1)
-        now = time.monotonic()
-        last = max([t for i, t in self.target_t.items() if self.zone[i] <= k] + [self.dry_from])
-        dry = (getattr(a, "crawl_dry_s", 0) or 0) > 0 and now - last >= a.crawl_dry_s
-        if (here["minutes"] * 60 >= a.crawl_learn_s or dry) and nxt["hits_min"] <= a.crawl_max_dmg:
-            self.unlocked = k + 1
-            self.dry_from = now
-            known = f"no target for {now - last:.0f} s" if dry and here["minutes"] * 60 < a.crawl_learn_s else "known"
-            log(f"crawl: going deeper to zone {k + 1}: zone {k} {known} ({here['minutes']:.1f} min, "
-                f"{here['gold_min']:.1f} gold/min, {here['hits_min']:.1f} hits/min); zone {k + 1} "
-                f"predicted {nxt['hits_min']:.1f} hits/min <= {a.crawl_max_dmg:g}")
-            self.h.memory.job_event("hunt", "crawl_zone", {"zone": k + 1, "floor": FLOOR, "open": True,
-                                                           "rates": nxt, "before": here})
+    # ---- reach
+    def homeward(self, start) -> int | None:
+        """Our route steps to the way out from the floor tile `start` when they exceed `bound` (the hunt heads back
+        toward it: choose, seek), else None."""
+        n = self.dist_out.get(start) if self.bound is not None and start is not None else None
+        return n if n is not None and n > self.bound else None
+
+    def in_reach(self, i, home: int | None) -> bool:
+        """Waypoint `i` may be patrolled to: within `bound` of the way out; heading back (`home`: homeward's steps),
+        nearer the way out than we stand."""
+        n = self.dist_out.get(self.wps[i])
+        if home is not None:
+            return n is not None and n < home
+        return self.bound is None or n is None or n <= self.bound
 
     # ---- per state read
     def account(self, st, lost: int):
@@ -695,6 +678,7 @@ class Crawl:
         for i, w in enumerate(self.wps):
             if cheb(pos, w) <= SEEN_R and self.in_sight(st, i):
                 self.visited[i] = now
+                self.seen.add(i)
 
     def observe(self, st, pos, now):
         world = st["world"]
@@ -766,7 +750,7 @@ class Crawl:
                     self.avoided[type_key(name)] = why
                     log(f"crawl: avoiding {type_key(name)}: {why}")
                 self.danger[s] = (tile, now, type_key(name), AVOID_R)
-            elif i is not None and cheb(pos, tile) <= self.a.pull_range \
+            elif i is not None and cheb(pos, tile) <= self.a.pull_range and not self.boxed(tile) \
                     and getattr(self.h, "skip", {}).get(s, 0) <= now \
                     and (not hasattr(self.h, "on_our_floor") or self.h.on_our_floor(st, s, mob)):
                 # one the runner passed over (HuntLoop.skip: it can't see us, or pinned), or one on another floor
@@ -789,7 +773,11 @@ class Crawl:
             mv.replan_requested = True
 
     def avoid(self, st, key, mob) -> bool:
-        """Don't pull this one (its type is too strong or too slow for us)."""
+        """Don't pull this one: it stands in a --crawl-avoid box (fought only once it attacks: simulator 2026-12-14,
+        Ossuary level 3 seed 2014, a cryptwing pulled from the walkway took the fight down into the two-layer room
+        and Logan died there), or its type is too strong or too slow for us."""
+        if mob.get("x") is not None and self.boxed((mob["x"], mob["y"])):
+            return True
         name = (st["world"].get("labels") or {}).get(key) or mob.get("name")
         return self.model.avoid(name, st["world"]["self"].get("hits_max"),
                                 self.a.crawl_max_hits, self.a.crawl_max_fight_s) is not None
@@ -811,12 +799,17 @@ class Crawl:
             self.visit_zones[k]["gold"] += gold
 
     def on_leave(self, pos, survival: bool):
+        """A leave from `pos`. A survival leave counts for its zone: --crawl-max-leaves of them in a run close it
+        (not the arrival's) until the run ends."""
         k = self.zone_at(pos) if pos is not None else None
-        if k is None:
-            k = self.unlocked
-        if survival:
-            self.counts[f"leaves{k}"] += 1
+        if survival and k is not None:
+            self.leaves[k] += 1
             self.visit_zones[k]["leaves"] += 1
+            if k > 1 and k not in self.closed and self.leaves[k] >= self.a.crawl_max_leaves:
+                self.closed.add(k)
+                why = f"{self.leaves[k]} survival leave(s)"
+                log(f"crawl: zone {k} closed for this run: {why}")
+                self.h.memory.job_event("hunt", "crawl_zone", {"zone": k, "floor": FLOOR, "open": False, "why": why})
         self.wp, self.arrived_t = None, None
 
     # ---- patrol
@@ -850,9 +843,9 @@ class Crawl:
         live 22:08-22:40, 102 of 159 patrol starts had one within 18 tiles, 68 of them walked away from all):
         a monster we'd fight (wanted, attackable, not --never-aggro, not a type we avoid, on our floor) within
         SEEK_R, beyond --pull-range and not passed over (HuntLoop.skip; pick_target has the rest), whose area is in an
-        open zone, not near an avoided creature, and not where we stand. The best by its gold a kill (the store's
-        estimate) over the time it costs: the fight, SEEK_KILL_S, the walk by route. -> (waypoint index, kind, tiles,
-        serial) or None. The patrol to that
+        open zone, in reach of the way out (in_reach), not near an avoided creature, and not where we stand. The best
+        by its gold a kill (the store's estimate) over the time it costs: the fight, SEEK_KILL_S, the walk by route.
+        -> (waypoint index, kind, tiles, serial) or None. The patrol to that
         waypoint stops on the usual rules (a target in reach, the hold when it sees us, the pull budget)."""
         h, world = self.h, st["world"]
         labels = world.get("labels") or {}
@@ -865,6 +858,7 @@ class Crawl:
             return None
         dist = self.floor.bfs(start)
         here = self.cell_of.get(start)
+        home = self.homeward(start)
         best, best_s = None, 0.0
         for key, mob in world["mobiles"].items():
             s = int(key, 16) if isinstance(key, str) else key
@@ -886,7 +880,8 @@ class Crawl:
                 # 2 minutes of a seek toward one)
                 continue
             i = self.cell_of.get(self.floor.nearest(tile) or tile)
-            if i is None or i == here or self.zone[i] > self.unlocked or self.dangerous(i) or self.wps[i] not in dist:
+            if i is None or i == here or self.zone[i] in self.closed or not self.in_reach(i, home) \
+                    or self.dangerous(i) or self.wps[i] not in dist:
                 continue
             if hasattr(h, "on_our_floor") and not h.on_our_floor(st, s, mob):
                 continue
@@ -915,33 +910,39 @@ class Crawl:
                                         and live(s) for s, k in getattr(team, "backspawn", {}).items())
 
     def choose(self, pos, blocked=frozenset(), near=()):
-        """The next waypoint index (or None): open zones, not depleted, not near an
-        avoided creature, reachable (without stepping on a `blocked` tile: shot_tiles); staleness x value x crowd x
-        zone / distance; with `near` (tiles), only one within LEFT_FAR of one of them. --crawl-loop: the next waypoint of
-        the tour after the last one set out for."""
+        """The next waypoint index (or None): not in a closed zone, not near an avoided creature, reachable (without
+        stepping on a `blocked` tile: shot_tiles), in reach of the way out (in_reach), not depleted; with `near`
+        (tiles), only one within LEFT_FAR of one of them. Of those the one hunted longest ago, the store's visits of
+        earlier runs included (user 2026-12-14: each run began on the arrival's rooms again), in steps of STALE_STEP_S,
+        never hunted first; among equals staleness / (1 + route steps / D0), a little noise; one where players or
+        pets were seen within CROWD_S only when no other is left. Heading back (homeward: we stand beyond `bound`):
+        of those nearer the way out, depleted or not, the one within HOME_STRIDE route steps that brings us nearest
+        it, else the nearest by route. --crawl-loop: the next waypoint of the tour after the last one set out for."""
         if self.a.crawl_loop:
             return self.next_in_tour(pos, blocked)
         now = time.monotonic()
         start = self.floor.nearest(pos)
         dist = self.floor.bfs(start, blocked=blocked) if start is not None else {}
-        rates = {k: self.model.rates(k)["gold_min"] for k in range(1, self.unlocked + 1)}
-        best_rate = max(rates.values()) or 1.0
         here = self.cell_of.get(start)
-        best, best_score = None, 0.0
+        home = self.homeward(start)
+        best, best_key = None, None
         for i, w in enumerate(self.wps):
-            if self.zone[i] > self.unlocked or i == here or w not in dist:
+            if self.zone[i] in self.closed or i == here or w not in dist or not self.in_reach(i, home):
                 continue
-            if self.depleted.get(i, 0) > now or self.dangerous(i) or (near and all(cheb(w, t) >= LEFT_FAR
-                                                                                  for t in near)):
+            if self.dangerous(i) or (near and all(cheb(w, t) >= LEFT_FAR for t in near)):
                 continue
-            stale = min(now - self.visited[i], STALE_CAP_S) if i in self.visited else STALE_CAP_S
-            score = (max(stale, 1.0) * (1.0 + 0.5 * min(3, self.kills_at[i]))
-                     * (CROWD_FACTOR if now - self.crowd_t.get(i, -1e9) < CROWD_S else 1.0)
-                     * max(0.25, rates[self.zone[i]] / best_rate)
-                     * (getattr(self.a, "crawl_deep_x", 1.0) or 1.0) ** (self.zone[i] - 1)
-                     / (1.0 + dist[w] / D0) * self.h.human.rng.uniform(0.85, 1.15))
-            if score > best_score:
-                best, best_score = i, score
+            if home is None and self.depleted.get(i, 0) > now:
+                continue
+            noise = self.h.human.rng.uniform(0.85, 1.15)
+            if home is not None:
+                far = dist[w] > HOME_STRIDE
+                key = (far, 0 if far else self.dist_out[w], dist[w] * noise)
+            else:
+                stale = min(now - self.visited[i], STALE_MAX_S) if i in self.visited else STALE_MAX_S
+                key = (now - self.crowd_t.get(i, -1e9) < CROWD_S, -int(stale // STALE_STEP_S),
+                       -max(stale, 1.0) / (1.0 + dist[w] / D0) * noise)
+            if best_key is None or key < best_key:
+                best, best_key = i, key
         return best
 
     def next_in_tour(self, pos, blocked=frozenset()):
@@ -1042,6 +1043,7 @@ class Crawl:
             else:
                 until = (self.target_t[i] + self.a.crawl_depleted_s) if productive else self.arrived_t + self.glance_s
             self.visited[i] = now
+            self.seen.add(i)
             if now < until:
                 if not self.a.crawl_loop and now - self.seek_t >= SEEK_EVERY_S:
                     self.seek_t = now
@@ -1067,7 +1069,6 @@ class Crawl:
             log(f"crawl: {self.wps[self.wp]} is near a creature we avoid now; choosing another")
             self.wp, self.arrived_t = None, None
         if self.wp is None:
-            self.update_zones()
             shot, kinds, shooters = self.shot_tiles(st)
             found = None if self.a.crawl_loop else self.seek(st, pos)
             if found is not None and shot:
@@ -1117,10 +1118,11 @@ class Crawl:
                 self.depleted.clear()                    # nothing left: rest periods end early
                 self.wp = self.choose(pos, shot)
             if self.wp is None:
+                self.nothing_t = self.nothing_t or now
                 h.doing("wait", "Nothing to patrol to; waiting", tuple(pos[:2]))
                 time.sleep(0.4)
                 return
-            self.leg_t, self.looked = now, None
+            self.leg_t, self.looked, self.nothing_t = now, None, None
         w = self.wps[self.wp]
         if (why := h.patrol_hold(st)) is not None:
             # the pets fighting or left behind: no patrol (user 2026-10-17, Logan off on 101 steps at 17:11:55 while
@@ -1234,13 +1236,18 @@ class Crawl:
 
     def summary(self) -> dict:
         """The episode row's `crawl` block: the dungeon level (`floor`), this visit's zone
-        stats (load_prior sums them across runs), the deepest open zone, the types avoided,
-        waypoints held and depleted."""
-        out = {"spot": list(self.h.spot), "floor": FLOOR, "band": self.a.crawl_band, "unlocked": self.unlocked,
+        stats (load_prior sums them across runs), the zones closed, the types avoided,
+        waypoints held and depleted, and `hunted`: {"x,y": time.time} of the waypoints hunted this visit (load_prior:
+        the next runs' "hunted longest ago")."""
+        now_w, now_m = time.time(), time.monotonic()
+        out = {"spot": list(self.h.spot), "floor": FLOOR, "band": ZONE_BAND,
                "closed": sorted(self.closed), "avoided": dict(self.avoided),
                "waypoints": self.counts["waypoints"], "depleted": self.counts["depleted"],
                "zones": {str(k): {f: round(v, 1) if f == "s" else v for f, v in row.items()}
-                          for k, row in self.visit_zones.items()}}
+                          for k, row in self.visit_zones.items()},
+               "hunted": {f"{self.wps[i][0]},{self.wps[i][1]}": round(now_w - (now_m - self.visited[i]))
+                          for i in sorted(self.seen)}}
+        self.seen.clear()
         self.visit_zones.clear()
         self.counts["waypoints"] = self.counts["depleted"] = 0
         return out
@@ -1264,29 +1271,28 @@ def _cli_floor(args):
     start = (args.start[0], args.start[1], args.z)
     floor = floor_from_map(walk, start, tuple(args.spot), tele)
     wps = waypoints(floor, args.radius, tele)
-    zs = [floor.dist_exit[w] // args.band + 1 for w in wps]
+    zs = [floor.dist_exit[w] // ZONE_BAND + 1 for w in wps]
     print(f"dungeon level {FLOOR} floor from {start}: {len(floor)} tiles; farthest {max(floor.dist_exit.values())} "
           f"route steps from the exit spot {tuple(args.spot)}; teleporters avoided: {sorted(tele)}")
     xs = [t[0] for t in floor.adj]
     ys = [t[1] for t in floor.adj]
     print(f"bbox x {min(xs)}-{max(xs)}, y {min(ys)}-{max(ys)}; {len(wps)} waypoints (radius {args.radius})")
-    per = collections.Counter(floor.dist_exit[t] // args.band + 1 for t in floor.adj)
+    per = collections.Counter(floor.dist_exit[t] // ZONE_BAND + 1 for t in floor.adj)
     for z in sorted(per):
         ws = [w for w, wz in zip(wps, zs) if wz == z]
-        print(f"zone {z}: route steps {(z - 1) * args.band}-{z * args.band - 1}, {per[z]} tiles, "
+        print(f"zone {z}: route steps {(z - 1) * ZONE_BAND}-{z * ZONE_BAND - 1}, {per[z]} tiles, "
               f"{len(ws)} waypoints: {' '.join(f'{x},{y}' for x, y in ws)}")
 
 
 def _cli_priors(args):
     m = load_prior(_ro(args.memory), None)
-    print(f"zone 1 base: {m.base}")
     for name in sorted(m.fights, key=lambda n: -len(m.fights[n])):
         e = m.estimate(name)
         print(f"{name}: {e['n']} fights ({e['kills']} kills), {e['fight_s']:.0f} s/kill, {e['hits']:.1f} hits/fight, "
               f"{e['gold']:.1f} gold/kill, flee {e['flee']:.0%}; avoid at 94 hits: "
               f"{m.avoid(name, 94, 0.5, 180) or 'no'}")
     for k in sorted(m.zones):
-        print(f"zone {k}: {m.zones[k]} -> {m.rates(k)}")
+        print(f"zone {k}: {m.zones[k]}")
 
 
 def main(argv=None):
@@ -1298,9 +1304,8 @@ def main(argv=None):
     f.add_argument("--start", type=int, nargs=2, default=[5536, 528])
     f.add_argument("--z", type=int, default=0)
     f.add_argument("--radius", type=int, default=8)
-    f.add_argument("--band", type=int, default=40)
     f.add_argument("--memory", default=DEFAULT_DB, help="store for the teleporters (read-only; '' = none)")
-    p = sub.add_parser("priors", help="per-creature and per-zone priors from the store (read-only)")
+    p = sub.add_parser("priors", help="per-creature fights and per-zone stats from the store (read-only)")
     p.add_argument("--memory", default=DEFAULT_DB)
     args = ap.parse_args(argv)
     {"floor": _cli_floor, "priors": _cli_priors}[args.cmd](args)

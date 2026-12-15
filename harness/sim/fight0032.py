@@ -56,7 +56,7 @@ SPAWNS = [("reanimated daemon", (5241, 693, 0)), ("blightmare", (5242, 685, 0)),
 START = (5247, 687, 0)
 DAEMON_HITS = 0.86
 
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 MINUTES = 2
 
 

@@ -85,7 +85,7 @@ for s in SETS:
     setattr(m, attr, ast.literal_eval(value))
 
 STAMP = trace.stamp()
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off"]
 TELEPORTER, ARRIVAL = (5522, 637), (5199, 737)
 # where the idle monsters stood; the calamity 0x00154807 and the abomination 0x001548B2 where they stood when they woke
 # (24.48 and 28.41: they had walked there idle from (5510, 646) and (5513, 643), first seen at 20.24 and 22.75)

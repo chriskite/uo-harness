@@ -66,7 +66,7 @@ for s in SETS:
     m = sys.modules.get(mod) or __import__(mod)
     setattr(m, attr, ast.literal_eval(value))
 
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off"]
 START, HITS = (5513, 651, -10), 47
 PETS = {"Bussin": (5513, 651), "AlaFlambe": (5511, 653)}
 TELEPORTER, ARRIVAL = (5522, 637), (5199, 737)

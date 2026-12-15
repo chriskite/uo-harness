@@ -40,7 +40,7 @@ STAMP = trace.stamp()
 
 START = (5244, 685)
 PETS = ((5243, 689), (5246, 687))           # GraveRobber "at 4" when the leave fired; AlaFlambe near
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 # (x, y, seconds after the one before), from the capture: Druidx from (5243, 667) at 20:00:40.14 (t 0), a stand while
 # he cast at (5243, 678) (42.42 -> 44.88, out of view between 678 and 682), then on south
 DRUIDX = [(5243, y, 0.2) for y in range(668, 679)] + [(5243, y, 0.6) for y in range(679, 683)] \

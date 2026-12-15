@@ -63,7 +63,7 @@ from sim.scenario import load  # noqa: E402
 from sim.world import World, cheb  # noqa: E402
 
 TEAM = "phoenix_incubus"                     # live: Bussin (incubus) and AlaFlambe (phoenix)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off"]
 LAYOUT = {
     "1157": {"start": (5246, 637), "pets": ((5245, 638), (5245, 638)),
              "spawns": [("forgotten soul", (5245, 629)), ("shade wolf", (5242, 642)), ("vampiric consort", (5243, 633))],

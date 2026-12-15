@@ -40,7 +40,7 @@ step (--reposition-s 6). No attack goes out while it is on; the runner walks it 
 steps out and back) without stepping onto a teleporter, and repositions before it comes.
 
 Then a crawl (--crawl) through a multi-room NPD (CRAWL_FLOOR, walls deny steps; the store's walk
-memory knows the floor): patrol through the rooms, zone 2 opened before room R2 is entered, a
+memory knows the floor): patrol through the rooms, room R2 entered with no zone to open first, a
 troll there fled from (a survival leave from deep, back to the exit spot) and avoided afterwards,
 room R1 left as depleted after its mongbat, two mongbats killed and looted (docs/HUNT_LOOP.md).
 
@@ -125,7 +125,7 @@ DD = nav.DIR_DELTA
 FAILURES = []
 
 # The crawl run (--crawl): a multi-room NPD. The hall around the exit spot, a corridor north to
-# room R1, a corridor west to room R2 (deep: zone 2 with --crawl-band 22). Mongbat M1 in R1;
+# room R1, a corridor west to room R2 (deep: 20+ route steps from the exit). Mongbat M1 in R1;
 # a troll T in R2's corner that hits hard (too strong: the crawl flees, then avoids it); mongbat
 # M2 comes into the west corridor once we are back in and M1 is dead. Steps off the floor are
 # denied; the store's walk memory knows the floor (the runner plans with --no-map).
@@ -993,8 +993,8 @@ def seed_floor(store):
 
 
 def check_crawl(world, text, rc, rows, js, evs):
-    """The crawl run (World(crawl=True), --crawl): patrol through the rooms, zone 2 (R2)
-    only once opened, the troll fled from deep in R2 and avoided afterwards, an area left
+    """The crawl run (World(crawl=True), --crawl): patrol through the rooms, R2 with no zone
+    to open first, the troll fled from deep in R2 and avoided afterwards, an area left
     as depleted, the survival leave walked back to the exit spot."""
     print("== crawl ==")
     check("crawl run: exited 0 after 2 kills, outside", rc == 0 and "hunt complete: 2 kill(s)" in text
@@ -1005,11 +1005,11 @@ def check_crawl(world, text, rc, rows, js, evs):
           seen == set(AREAS) and len(wps) >= 4, f"areas {sorted(seen)} waypoints {sorted(wps)}")
     fought = {area_of(p) for p in world.attack_pos}
     check("fought where it met them (attacks in >= 2 areas), not on one spot", len(fought) >= 2, str(fought))
-    opened = [e for e in evs if e["kind"] == "crawl_zone" and e["data"].get("open") and e["data"]["zone"] == 2
-              and e["data"].get("floor") == 1]
+    opened = [e for e in evs if e["kind"] == "crawl_zone" and e["data"].get("open")]
     deep = [t for t, x, y in world.trace if (x, y) in R2]
-    check("room R2 (zone 2 of dungeon level 1) entered only after the crawl opened zone 2 (zone 1 known, risk ok)",
-          opened and deep and deep[0] > opened[0]["t"], f"opened {[e['t'] for e in opened]} first in R2 {deep[:1]}")
+    check("room R2 (deep) entered in the first visit, with no zone opened first: every zone is open from the start",
+          not opened and deep and world.exits and deep[0] < world.exits[0],
+          f"opened {[e['t'] for e in opened]} first in R2 {deep[:1]} exits {world.exits}")
     at_t = [t for p, t in zip(world.c2s, world.c2s_t) if refs(p) == T]
     check("the troll fought in the first visit only", at_t and world.exits and all(t < world.exits[0] for t in at_t),
           f"troll packets {at_t[:3]}.. exits {world.exits}")
@@ -1045,9 +1045,13 @@ def check_crawl(world, text, rc, rows, js, evs):
           and sorted(k["serial"] for k in kills) == [f"0x{M1:08X}", f"0x{M2:08X}"]
           and all(k["fight_s"] > 0 and k.get("zone") == 1 for k in kills), f"{world.looted} {kills}")
     c = [r.get("crawl") or {} for r in rows]
-    check("episode rows carry the crawl block: dungeon level 1, troll avoided, zone time and the survival leave in zone 2",
-          len(rows) == 2 and "troll" in c[0].get("avoided", {}) and c[0].get("floor") == 1 and c[0]["zones"].get("2", {}).get("leaves") == 1
-          and sum(v.get("s", 0) for r in c for v in r.get("zones", {}).values()) > 0, str(c)[:400])
+    check("episode rows carry the crawl block: dungeon level 1, troll avoided, zone time, the survival leave, and the "
+          "waypoints hunted with their times (the next run's 'hunted longest ago')",
+          len(rows) == 2 and "troll" in c[0].get("avoided", {}) and c[0].get("floor") == 1
+          and sum(v.get("leaves", 0) for v in c[0]["zones"].values()) == 1
+          and sum(v.get("s", 0) for r in c for v in r.get("zones", {}).values()) > 0
+          and len(c[0].get("hunted", {})) >= 3 and all(re.fullmatch(r"\d+,\d+", k) and v > 1.7e9
+                                                       for k, v in c[0]["hunted"].items()), str(c)[:500])
 
 
 PK_WAIT = 2.0             # the recall run's --pk-wait
@@ -1178,8 +1182,8 @@ async def main(staff=False, fight=None, crawl=False, recall=False, pause=False):
                 PY, f"{ROOT}/harness/loop_hunt.py", "--kills", "2", "--timeout", "240" if crawl or recall else "150",
                 *(["--leave-at", "0.4"] if staff else []),
                 *(["--fight-spot", str(fight[0]), str(fight[1]), "--reposition-s", "6"] if fight else []),
-                *(["--crawl", "--pull-range", "8", "--target-name", "", "--crawl-band", "22", "--crawl-learn-s", "8",
-                   "--crawl-max-dmg", "200", "--crawl-depleted-s", "4", "--crawl-dwell", "2"] if crawl else []),
+                *(["--crawl", "--pull-range", "8", "--target-name", "", "--crawl-depleted-s", "4", "--crawl-dwell", "2"]
+                  if crawl else []),
                 *(["--enter-recall", f"0x{UTOME:08X}", "--enter-rune", "Urukton Bluffs",
                    "--leave-recall", f"0x{UTOME:08X}", "--fight-spot", str(U_FIGHT[0]), str(U_FIGHT[1]),
                    "--bank-gold", "1", "--pk-wait", str(PK_WAIT),

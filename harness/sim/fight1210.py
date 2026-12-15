@@ -64,7 +64,7 @@ for s in SETS:
 
 TEAM = "phoenix_incubus"
 AREA = [6815, 1907, 6969, 2100]
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off",
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off",
          "--leave-gate", "6913", "2071", "--leave-gate", "6897", "1992"]
 START = (6875, 2023, -90)
 PETS = [(6870, 2018), (6869, 2017)]

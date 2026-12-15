@@ -73,7 +73,7 @@ for s in SETS:
     setattr(m, attr, ast.literal_eval(value))
 
 AREA = [6815, 1907, 6969, 2100]              # level 2 (the batch's --area)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off",
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off",
          "--leave-gate", "6913", "2071"]
 CROSS_S = 10.0
 # (type, (x, y, z), hits fraction or None, its target: a pet's name, "Logan", or None idle; calmed seconds)

@@ -56,7 +56,7 @@ for s in SETS:
     setattr(m, attr, ast.literal_eval(value))
 
 AREA = [6815, 1907, 6969, 2100]              # level 2 (the batch's --area)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off"]
 SECONDS = 40.0
 # start, Logan's hits, the pets: name -> ((x, y), hits fraction, mode); the zoa: (x, y, z), hits fraction, its target
 LAYOUT = {

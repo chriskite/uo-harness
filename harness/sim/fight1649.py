@@ -75,7 +75,7 @@ for s in SETS:
 
 START = (6953, 2049, -126)     # 16:49:55.58: 8 tiles from the rope's landing (6950, 2057), 2 from TAZZY at 57.8
 PETS = ((6949, 2039), (6954, 2049))           # the harvestman on the soulcatcher (55.55), the volt wisp (54.07)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 # Logan's Mastery Chain that day (the gump 2026-11-22 22:46 to 2026-11-30 21:27: Follower Damage 10 +27.50 %, Effective
 # Barding 6 +18.00; tamer/logan_wolf.json `chain.note`), not his chain now: with the 2026-12-12 chain (+19.5, Follower
 # Attack Speed +2.75 %) seed 2 dies to TAZZY and the mariner's and soulcatcher's hits (152 on him), where with this one it

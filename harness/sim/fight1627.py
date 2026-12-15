@@ -56,7 +56,7 @@ for s in SETS:
     setattr(m, attr, ast.literal_eval(value))
 
 AREA = [6608, 1908, 6738, 2221]               # level 1
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off"]
 START = (6705, 1995, 22)
 TELEPORTER = (6718, 1984)
 # where each stood live at 16:27:55-58 (capture 20261102_121104)

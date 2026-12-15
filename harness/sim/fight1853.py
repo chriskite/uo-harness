@@ -43,7 +43,7 @@ from sim.world import World, cheb  # noqa: E402
 TRACE = ARGS[ARGS.index("--trace") + 1] if "--trace" in ARGS else None   # record each run's trace (sim/trace.py) here
 STAMP = trace.stamp()
 
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 MINUTES = 6
 LEVEL1 = [(5609, y, 0.2) for y in range(678, 689)] + [(5608, 689, 0.3), (5607, 690, 0.2)] \
     + [(5606, y, 0.2) for y in range(691, 700)] + [(5606, 700, 2.7), (5606, 701, 0.2)] \

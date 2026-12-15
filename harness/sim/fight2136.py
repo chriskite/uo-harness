@@ -95,7 +95,7 @@ def one(seed):
             hits.append((round(w.t, 1), by.key if by is not None else kind, round(before - victim.hits)))
         return r
     w.hurt = hurt
-    argv = simrun.runner_args(sc, ["--no-songs", "--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180",
+    argv = simrun.runner_args(sc, ["--no-songs", "--heal-in-place", "--vet-range", "5",
                                    "--go-home"], 10) + ["--memory", db, "--seed", str(seed), "--human", "off"]
     saved = loop_hunt.Link, sys.argv, escape._DUNGEONS
     loop_hunt.Link = lambda *a, **k: link

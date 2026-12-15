@@ -2,7 +2,7 @@
 the hunting level, with the live 95 % interval (docs/SIM.md "Parity with the live runs").
 
     python harness/sim/run.py --runs 144 --seed 17 --others --eerie --prior <main checkout>/harness/data/harness.db \
-        --json -- --vet-range 5 --crawl-learn-s 180 > sim.jsonl
+        --json -- --vet-range 5 > sim.jsonl
     python harness/sim/parity.py sim.jsonl [--db harness/data/harness.db] [--logs logs] [--since 2026-10-17T23:08]
         [--until 2026-10-24T19:00] [--team phoenix_gravebug] [--scenario petram] [--level 1]
 

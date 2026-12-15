@@ -11858,9 +11858,25 @@ From the simulator batches for the goal "Ossuary level 3 at Maus 3's deaths" (do
 Maus 3"; the map facts are the client's map files, the monsters the scenario's reading of the four hand visits).
 
 - **The floor.** 10,829 walkable tiles from the arrival (5666-5668, 1123), 401 route steps deep, 11 crawl zones of 40
-  steps. Its one moongate, the crimson gate (5577, 1095), is about 130 route steps from the arrival: north through the
+  steps. Its one moongate, the crimson gate (5577, 1095), is 132 route steps from the arrival round the two boxes
+  below (113 through the two-layer room's north-east corner): north through the
   hall, west out of the pillared hall at (5637-5640, 1080-1084), through the central hall (x 5605-5632, y 1079-1101)
   and along the corridor at y 1090.
+- **By route steps to the gate** (round the boxes; `crawl.Crawl.dist_out`), outside the boxes 8,903 tiles and 93
+  spawn points: 0-60 steps 2,571 tiles and 27 spawn points (the gate corridor, the west wing's near end, the central
+  hall); 61-120 2,590 and 37 (the pillared hall, the rooms north of the central hall, the east room, the south-west
+  room); 121-200 599 and 6 (the arrival's corridor, the east end at x 5678-5713, y 1050-1086); over 200, to 424,
+  3,143 and 23: the north
+  halls (x 5645-5690, y 999-1042), reached from the room at (5634-5644, 1039-1059) by the corridor north at x
+  5642-5645, the three corridors west of them to the hall at (5607-5618, 1023-1042), the east wing and the strip to
+  level 4.
+- **The big north-west room** (x 5558-5591, y 985-1035; anubites, lion warriors, embalmers, fire priestesses,
+  deathbringers, a hierarch: 36 spawn points with its approaches). Its ways in: the corridor south at x 5574-5579
+  down to the corridor at y 1057-1059, and the corridor east from its top at y 987-990 to (5614-5617, 991-1022) and
+  the hall with the three corridors. The level's command boxes it out (`--crawl-avoid 5558 985 5605 1046`, user
+  2026-12-14: "super dangerous to human players too"): with it hunted, 1.69 deaths an hour there against 0.17 on the
+  rest of the level. Boxed, the north halls are 259-305 route steps from the gate instead of 200-252: the way round
+  is through the centre.
 - **Two ways on from the arrival**, both hard:
   - west along the walkway (y 1126-1128, z 20) into the **two-layer room** (x 5619-5638, y 1116-1141; docs "The
     Ossuary: level 3's two-layer room"): 36 of 54 simulated deaths before the room was closed to the crawl;
@@ -11875,7 +11891,13 @@ Maus 3"; the map facts are the client's map files, the monsters the scenario's r
   wakes, most of them near ties with a pet within a tile of his distance.
 - **The leave.** From the level's far rooms the fought leave doesn't arrive in `GATE_FOUGHT_S` 600 s: the
   north-west room (x 5560-5600, y 985-1040) lies on the way and respawns under it. 9 of 41 leaves that stopped short
-  there died on the plain walk after; none of 97 that arrived fought did.
+  there died on the plain walk after; none of 97 that arrived fought did. By where a time-up leave starts (283 of
+  them): 60 route steps from the gate or less 0 of 62 dead (34-70 s to the gate), 61-120 10 of 206 (378 s), farther 9
+  of 15 (690-907 s). A walk out takes about 3-4 s a route step with its fights. Since 2026-12-14 a planned leave from
+  over 120 steps hunts toward the gate first (docs/HUNT_LOOP.md "Reach and the way home").
+- **A 30-minute run** reaches level 3 a median 8.1 min in (levels 1 and 2 on the way, level 2 fought through), makes
+  about 70 kills on it and leaves 21-22 min later: about half of the 93 spawn points outside the boxes before any
+  respawn. It doesn't get to the rooms over 200 steps from the gate; a 60-minute run does.
 - **Batches.** `run.py` with the same seed, `--careers` and arguments repeats exactly (the same 20 rows twice; a rule
   switched off by `--set` gives the baseline's rows). A code change moves nearly every seed, so two batches of 160
   differ by about 4 runs with a death from chance alone: settle rules on one set of seed blocks and judge on another.

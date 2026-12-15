@@ -76,7 +76,7 @@ from sim.world import World, cheb  # noqa: E402
 TEAM = "phoenix_incubus"
 WEEK = "challenger"                          # Mount Petram is the week's Challenger dungeon (2026-12-14)
 AREA = [5502, 2750, 5643, 2830]              # level 1
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off"]
 STRIP = (5517, 2780)
 LAYOUTS = {
     # 20:16:53.6: the pets on guard beside him (the live "All Guard Me" taken), all idle (no war flag); each idol's war

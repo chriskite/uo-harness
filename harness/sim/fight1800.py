@@ -54,7 +54,7 @@ from sim.world import World, cheb  # noqa: E402
 TEAM = "phoenix_incubus"                     # live: Bussin (incubus) and AlaFlambe (phoenix)
 AREA = [5581, 1225, 5689, 1363]              # level 2 (the batch's --area)
 Z = -40
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off",
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off",
          "--leave-gate", "5672", "1277"]
 START = (5623, 1343)
 PETS = {"AlaFlambe": ((5627, 1346), 0.94), "Bussin": ((5627, 1346), 0.89)}

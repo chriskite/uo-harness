@@ -64,7 +64,7 @@ for s in SETS:
 
 TEAM = "phoenix_incubus"
 AREA = [6815, 1907, 6969, 2100]              # level 2 (the batch's --area)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off",
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off",
          "--leave-gate", "6913", "2071"]
 START = (6927, 2057, -100)
 PETS = {"Bussin": (6928, 2057), "AlaFlambe": (6928, 2056)}

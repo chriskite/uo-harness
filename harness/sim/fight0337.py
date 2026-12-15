@@ -64,7 +64,7 @@ for s in SETS:
         raise SystemExit(f"--set {s}: {mod} has no {attr}")
     setattr(m, attr, ast.literal_eval(value))
 TEAM = "phoenix_incubus"                     # live: Bussin (incubus) and AlaFlambe (phoenix)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--xp-farm"]
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--xp-farm"]
 # each case: Logan's and the pets' tiles, the monsters (type, tile), the cluster's middle, the types of the cluster
 LAYOUT = {
     "0337": {"start": (5257, 653), "pets": ((5255, 653), (5255, 653)), "centre": (5269, 653),

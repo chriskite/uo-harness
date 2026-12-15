@@ -709,7 +709,7 @@ Paste this (or point the session at this section) to start an overseer.
 >    Ask the user (`ctl say "@user …"`) before moving anything you aren't sure about, and keep the answer
 >    (`ctl know add …`).
 > 3. **Run it verbatim:**
->    `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 --leave-recall
+>    `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --leave-recall
 >    0x444AB1F3 --leave-gate 5203 703 --gate-dest Totem --enter-recall 0x444AB1F3 --enter-rune "Maus Near 2"
 >    --enter-via 5554 700 --enter-via 5507 701 --enter-via 5507 696 --enter-via 5522 637`.
 >    No `--timeout`: since 2026-10-17 a run has no time limit (user: the return rule takes the loot home).
@@ -721,7 +721,7 @@ Paste this (or point the session at this section) to start an overseer.
 >    recall from 48 tiles off.)
 >    **Tidal Tomb level 1 instead** (user 2026-10-26, when the user asks for it; the rest of this section holds): with
 >    the user's "Tidal Tomb Inside" rune in the tome 0x444AB1F3 (the library tome "Bad Places II" at the guild house
->    isn't one the runner can use), `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180
+>    isn't one the runner can use), `ctl run hunt --pets --crawl --heal-in-place --vet-range 5
 >    --leave-recall 0x444AB1F3 --leave-gate 6652 2095 --leave-gate 6642 2062 --leave-gate 6685 2064 --gate-dest Totem
 >    --enter-recall 0x444AB1F3 --enter-rune "Tidal Tomb Inside"`. In: the recall to the arrival (6653, 2097), no
 >    teleporters; the crawl's floor is level 1 (its teleporters down to level 2 at (6608-6610, 2060) and (6718, 1984),
@@ -737,7 +737,7 @@ Paste this (or point the session at this section) to start an overseer.
 >    the parent, unless the shift's level (below) is another.
 >    **Another hunt level by the user's word** (since 2026-10-27; the parent passes the user's instruction, e.g. "only
 >    level 1", with the level's command; the rest of this section holds). Each command is the common part `ctl run hunt
->    --pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 --leave-recall 0x444AB1F3 --enter-recall
+>    --pets --crawl --heal-in-place --vet-range 5 --leave-recall 0x444AB1F3 --enter-recall
 >    0x444AB1F3 --gate-dest Totem` plus the level's arguments:
 >    - **Maus 1** (the first level): `--enter-rune "Maus Near 2" --leave-gate 5626 689`, no `--enter-via`. The crawl's
 >      floor is the first level (its teleporter down at (5554, 700) a wall); out by the gold moongate 0x40001CCA beside
@@ -833,13 +833,15 @@ Paste this (or point the session at this section) to start an overseer.
 >        teleporter back up to level 1: the runner lands on it and walks off it. The patrol may cross the gate's tile:
 >        "closing gump 0xE0E675B8 from the moongate at (5672, 1277) (passing through)" is harmless.
 >      - **Ossuary level 3**: `--enter-rune Ossuary --enter-via 1205 2816 --enter-via 5786 1327 --enter-via 5683 1363
->        --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-zones 3 --leave-gate 5577 1095`. Out by the
->        crimson gate 0x493E7470 (5577, 1095) (Logan's way out 3 of 4 times). Since 2026-12-14 (docs/SIM.md "The
->        Ossuary: level 3 against Maus 3") level 2 is fought through on the way in ("to the teleporter at 5683,1363:
->        fought through"), the two-layer room west of the arrival is kept out of ("crawl: keeping out of 1 box(es), 421
->        floor tiles") and the hunt stays within 3 zones of the arrival (the hall north of it, the central hall, the
->        rooms east): all three are expected. The strips north to level 4 at (5588-5590, 985) and (5651-5654, 950) are
->        known walls to the walk rules.
+>        --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-avoid 5558 985 5605 1046 --leave-gate 5577
+>        1095`. Out by the crimson gate 0x493E7470 (5577, 1095) (Logan's way out 3 of 4 times). Since 2026-12-14
+>        (docs/SIM.md "The Ossuary: level 3 against Maus 3", "The Ossuary: zones, reach and the way home") level 2 is
+>        fought through on the way in ("to the teleporter at 5683,1363: fought through"), and the two-layer room west
+>        of the arrival and the big north-west room are kept out of ("crawl: keeping out of 2 box(es), 1926 floor
+>        tiles"; nothing standing in them is pulled). The rest of the floor is the crawl's: every zone is open from the
+>        start, and a planned leave due more than 120 route steps from the gate hunts its way toward it first
+>        ("hunting home: ..."; docs/HUNT_LOOP.md "Reach and the way home"). All of that is expected. The strips north
+>        to level 4 at (5588-5590, 985) and (5651-5654, 950) are known walls to the walk rules.
 >      - **Ossuary level 4**: no command. Every simulated run died. Tell the parent: runner work first.
 >    The runner's first live Ossuary run was level 2 on 2026-11-06 (docs/NOTES.md "The Ossuary: the runner's first
 >    live run, level 2"): 4 visits in 97 min, 69k gold banked, no death. Level 1's first live run was on 2026-11-15

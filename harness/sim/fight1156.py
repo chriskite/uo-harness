@@ -80,7 +80,7 @@ from sim.world import World, cheb  # noqa: E402
 TRACE = ARGS[ARGS.index("--trace") + 1] if "--trace" in ARGS else None   # record each run's trace (sim/trace.py) here
 STAMP = trace.stamp()
 
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 # t 0 = 11:56:12.17 (the leave rule's moment): Logan at (5229, 654), both pets on (5230, 654), MultiCast at (5214, 666)
 START, PETS = (5229, 654), ((5230, 654), (5230, 655))
 # (x, y, seconds after the one before), the capture's 0x77s up to each one's first stand to cast or shoot

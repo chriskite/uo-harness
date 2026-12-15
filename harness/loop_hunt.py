@@ -271,6 +271,13 @@ GATE_AWAKE_COST = 20         # ...an awake one this many (it comes on: the pets'
 # 30 route steps were fought (Tidal Tomb level 2's gate pocket, docs/NOTES.md "Tidal Tomb level 2: the gate pocket's
 # crossfire")
 GATE_FOUGHT_S = 600.0         # 0: no fought leg (the plain walk)
+# Crawling, a planned end due (the loot to take home, --kills, a stop request, supplies running low) more than
+# crawl.HOME_R route steps from the way out: the hunt goes on toward it and the leave starts inside HOME_R (hunt_home;
+# user 2026-12-14). The fought leg above ends after GATE_FOUGHT_S and walks the rest: simulator, Ossuary level 3, 9 of
+# 15 time-up leaves from over 120 steps died (crawl.HOME_R's note).
+HOME_MAX_S = 1200.0           # ...at most this long, then the leave from where we stand [INFERENCE: 300 steps at
+#                               crawl.HOME_S_PER_STEP]
+HOME_STALL_S = 20.0           # ...or once nothing nearer the way out has been there to patrol to for this long
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
@@ -656,6 +663,9 @@ class HuntLoop:
         self.escaping = False                    # the escape home after an error or --go-home: no overall timeout
         self.fought_end = None                   # in a --fight-via leg (walk_in_fought) until then: its own time limit
         self.fought_s = 0.0                      # time spent in fought legs: not counted by the overall timeout's guard
+        self.home_since = None                   # hunting home (hunt_home) since this monotonic time, else None
+        self.home_steps = None                   # ...the fewest route steps from the way out we have stood at in it
+        self.home_over = False                   # ...done this visit: the planned leave starts where we stand
         ox = None if args.no_oxygen else oxygen.load()
         self.oxy = oxygen.Clock(ox) if ox else None   # Tidal Tomb's oxygen clock (oxygen.py; --no-oxygen: none)
         self.oxy_site = None                     # the refill the last plan chose (oxygen_site), and when
@@ -2682,8 +2692,14 @@ class HuntLoop:
     # ------------------------------------------------------------ leaving / entering
     def leave_reason(self, st):
         """(why, severity) when the rules say leave now, else None: the survival rules (survival_reason), then the
-        Arcane Essence or the vet supplies running out (essence_leave, vet_leave: planned, the loot taken home)."""
-        return self.survival_reason(st) or self.essence_leave() or self.vet_leave(st) or self.potion_leave(st)
+        supplies running out (supplies_leave), not while the hunt goes home (hunt_home: every walk, loot and bard
+        skill asks here whether to break off, and the hunt home is a hunt; the tick asks supplies_leave itself)."""
+        return self.survival_reason(st) or (None if self.home_since is not None else self.supplies_leave(st))
+
+    def supplies_leave(self, st):
+        """(why, "return") when the Arcane Essence, the vet supplies or the heal potions run out (essence_leave,
+        vet_leave, potion_leave: planned, the loot taken home), else None."""
+        return self.essence_leave() or self.vet_leave(st) or self.potion_leave(st)
 
     def survival_reason(self, st):
         """A hostile player
@@ -5123,7 +5139,7 @@ class HuntLoop:
             self.spot, self.fight_spot = arrival, self.fight_spot or arrival
             self.recall_spot = self.recall_spot or arrival
         if self.spot is not None and (self.args.crawl or self.args.crawl_loop):
-            c = crawl.Crawl(self, crawl.load_prior(self.memory.con, self.spot, self.args.crawl_depth_risk))
+            c = crawl.Crawl(self, crawl.load_prior(self.memory.con, self.spot))
             try:
                 c.setup(st)
             except ValueError as e:
@@ -7089,6 +7105,7 @@ class HuntLoop:
             self.mover.teleporter_tiles(st["world"]["self"].get("map")).add(nav.step(self.spot, self.args.exit_dir))
         if self.team is None and (lack := combat.missing_reagents(st["world"], self.me(st), self.spell)):
             log(f"{combat.MAGERY_SPELLS[self.spell - 1]}: no {', '.join(lack)} and no spellstone: melee only")
+        self.home_since, self.home_steps, self.home_over = None, None, False
         self.visit = {"loop": "hunt", "visit": self.visit_n, "t_start": round(time.time(), 1),
                       "spot": list(self.spot), "fight_spot": list(self.fight_spot),
                       **({"style": "pets"} if self.team is not None else
@@ -7159,6 +7176,59 @@ class HuntLoop:
     def timed_out(self, extra: float = 0.0) -> bool:
         """Past --timeout (the whole run's, from its start, every visit together); never without one."""
         return self.args.timeout > 0 and time.monotonic() - self.t0 > self.args.timeout + extra
+
+    def walks_out(self) -> bool:
+        """A planned leave walks to a way out on the floor: a --leave-gate moongate, or without --leave-recall the exit
+        teleporter. A recall from where we stand doesn't."""
+        return bool(self.leave_gates) or self.args.leave_recall is None
+
+    def hunt_home(self, st, why: str) -> bool:
+        """A planned end is due (`why`: --kills, the amulet or a stop request; the loot to take home; the Arcane Essence,
+        the vet supplies or the heal potions running low). Crawling toward a
+        way out we walk to (walks_out), more than crawl.HOME_R route steps from it: True, and the hunt goes on toward
+        it (out_bound: the patrol only to waypoints nearer it than we have stood), every rule of the hunt in force,
+        where the leave's fought leg would walk the rest unfought after GATE_FOUGHT_S. False when the leave starts
+        now: inside HOME_R, after HOME_MAX_S, with nothing nearer the way out to patrol to for HOME_STALL_S, or once
+        this visit has hunted home already."""
+        c = self.crawl
+        if c is None or c.floor is None or self.home_over or not self.walks_out():
+            return False
+        steps = c.route_steps(self.pos(st))
+        if steps is None or (self.home_since is None and steps <= crawl.HOME_R):
+            return False
+        now = time.monotonic()
+        if self.home_since is None:
+            self.home_since, self.home_steps = now, steps
+            self.count("hunts_home")
+            log(f"hunting home: {why}; {steps} route steps from the way out: the hunt goes on toward it, the leave "
+                f"from within {crawl.HOME_R}")
+            return True
+        over = (f"{steps} route steps from the way out" if steps <= crawl.HOME_R else
+                f"{HOME_MAX_S:.0f} s of it, still {steps} steps off" if now - self.home_since > HOME_MAX_S else
+                f"nothing nearer it to patrol to, {steps} steps off"
+                if c.nothing_t is not None and now - c.nothing_t > HOME_STALL_S else None)
+        if over is None:
+            return True
+        log(f"hunting home: {over} after {now - self.home_since:.0f} s; leaving now")
+        self.home_since, self.home_over = None, True
+        return False
+
+    def out_bound(self, st) -> int | None:
+        """Crawl.bound for now: the most route steps from the way out a waypoint may be for the patrol to go there,
+        None for any (always, when the leave doesn't walk: walks_out). A run with --timeout: what the time left covers
+        at crawl.HOME_S_PER_STEP a step, never under crawl.HOME_R, so its last minutes are hunted by the way out.
+        Hunting home (hunt_home): under the fewest steps from it we have stood at since."""
+        if not self.walks_out():
+            return None
+        b = None
+        if self.args.timeout > 0:
+            b = max(crawl.HOME_R, int((self.t0 + self.args.timeout - time.monotonic()) / crawl.HOME_S_PER_STEP))
+        if self.home_since is not None:
+            steps = self.crawl.route_steps(self.pos(st))
+            if steps is not None:
+                self.home_steps = min(self.home_steps, steps)
+            b = self.home_steps - 1 if b is None else min(b, self.home_steps - 1)
+        return b
 
     def fight(self, serial):
         """One round against `serial`: attack it (once, and once more when it first
@@ -7349,7 +7419,14 @@ class HuntLoop:
                 self.corpse_clear(f"given up: {self.corpse_age() / 60:.0f} min since the death", "expired", st)
         attackers = self.attackers(st)
         winding = self.finished() or self.timed_out()
-        reason = self.leave_reason(st)
+        if self.home_since is not None and self.timed_out():
+            self.home_since, self.home_over = None, True    # --timeout is up meanwhile: its leave, from here
+        if winding and not self.timed_out() and self.hunt_home(st, self.finish_why()):
+            winding = False                                 # done, but far from the way out: the hunt goes on toward it
+        reason = self.survival_reason(st)
+        if reason is None and (low := self.supplies_leave(st)) is not None \
+                and (self.timed_out() or not self.hunt_home(st, low[0])):
+            reason = low                                    # low supplies: home now, unless far from the way out
         if reason is None and self.walk_trouble is not None:
             reason = (self.walk_trouble, "info")
         if reason is None and self.stranded is not None:
@@ -7357,7 +7434,12 @@ class HuntLoop:
         if reason is None and winding and ((not attackers and not self.corpses) or self.timed_out(60.0)):
             reason = (self.finish_why() if self.finished() else "time is up", "info")
         if reason is None and not winding and not attackers and self.engaged is None and not self.corpses:
-            reason = self.return_reason(st) or self.oxygen_return(st)
+            reason = self.return_reason(st)
+            if reason is not None and self.hunt_home(st, reason[0]):
+                reason = None                               # the loot goes home from nearer the way out
+            reason = reason or self.oxygen_return(st)
+        if self.crawl is not None:
+            self.crawl.bound = self.out_bound(st)
         if reason is None and self.gather is not None and not self.pets_apart(st) and not self.pets_busy(st):
             self.gather = None                  # together again with no leave due: a later leave starts its own
         if reason is not None and (how := self.gather_pets(st, reason)) is not None:
@@ -7568,7 +7650,7 @@ class HuntLoop:
                 raise Abort(f"not near the hunting spot {self.spot} (at {self.pos(st)[:2]}); use --enter"
                             + (" or --enter-recall" if self.args.leave_recall is not None else ""))
             if (self.args.crawl or self.args.crawl_loop) and self.crawl is None:
-                self.crawl = crawl.Crawl(self, crawl.load_prior(self.memory.con, self.spot, self.args.crawl_depth_risk))
+                self.crawl = crawl.Crawl(self, crawl.load_prior(self.memory.con, self.spot))
             self.hunt()
         t = self.totals
         log(f"hunt complete: {t['kills']} kill(s) ({t['lost_kills']} more lost to others' loot rights), "
@@ -7595,17 +7677,14 @@ def stop_intent(loop, text):
 # 20261013_204518 fought 595 of 764 s): the simulated zone crawl spent 30 % of its time on the
 # level waiting out --crawl-depleted-s 90 at cleared waypoints. Moving on at once took the crawl deeper and
 # into the countess rooms more often, and its deaths from 0.40 to 1.25 a game hour, 46 of 54 on the walk to
-# the gate after a leave at 35 %; leaving at 50 % and opening a zone only below 20 hits lost a minute
-# brought them to 0.54 with 89,000 gold a game hour against 77,000 before (docs/SIM.md, 98 x 60 min).
-# --crawl-dry-s (live 20261015_172342, the user: "wandering aimlessly instead of finding mobs"): the first
-# zone, cleared, was patrolled 75 times in 5 min while --crawl-learn-s 600 kept the next one shut.
+# the gate after a leave at 35 %; leaving at 50 % (and a zone opened only below 20 hits lost a minute, a rule
+# gone since 2026-12-14: crawl.py "Zones", "Reach") brought them to 0.54 with 89,000 gold a game hour against
+# 77,000 before (docs/SIM.md, 98 x 60 min).
 STYLE_DEFAULTS = {
     "mage": {"heal_at": 0.75, "leave_at": 0.60, "leave_multi_at": 0.80, "pull_range": 3, "target_name": "mongbat",
-             "crawl_dwell": 6.0, "crawl_depleted_s": 90.0, "crawl_max_dmg": 30.0, "crawl_dry_s": 0.0,
-             "crawl_avoid_types": True, "loot_all": True, "crawl_deep_x": 1.0},
+             "crawl_dwell": 6.0, "crawl_depleted_s": 90.0, "crawl_avoid_types": True, "loot_all": True},
     "pets": {"heal_at": 0.80, "leave_at": 0.50, "leave_multi_at": 0.55, "pull_range": 8, "target_name": "",
-             "crawl_dwell": 1.5, "crawl_depleted_s": 5.0, "crawl_max_dmg": 60.0, "crawl_dry_s": 45.0,
-             "crawl_avoid_types": False, "loot_all": False, "crawl_deep_x": 2.0},
+             "crawl_dwell": 1.5, "crawl_depleted_s": 5.0, "crawl_avoid_types": False, "loot_all": False},
 }
 
 
@@ -7633,37 +7712,20 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--crawl", action="store_true",
                     help="patrol the dungeon floor instead of one fight spot (crawl.py; docs/HUNT_LOOP.md 'Crawl')")
     ap.add_argument("--crawl-loop", action="store_true",
-                    help="crawl: every zone open; walk the floor's waypoints round in a loop (nearest next by "
-                         "route), on to the next once an area is cleared (implies --crawl)")
+                    help="crawl: walk the floor's waypoints round in a loop (nearest next by route), on to the next "
+                         "once an area is cleared (implies --crawl)")
     ap.add_argument("--crawl-avoid", type=int, nargs=4, action="append", default=None,
                     metavar=("X0", "Y0", "X1", "Y1"),
-                    help="crawl: never patrol into this box (repeat); routes keep out of it where they can "
-                         "(the Mausoleum's nightstalker room: 5170 690 5188 718, user 2026-10-13)")
-    ap.add_argument("--crawl-band", type=int, default=40,
-                    help="crawl: route steps from the exit per zone (zones: internal depth bands of the one "
-                         "dungeon level entered, numbered from 1)")
-    ap.add_argument("--crawl-zones", type=int, default=0,
-                    help="crawl: at most this many zones (0: all the floor has)")
+                    help="crawl: never patrol into this box (repeat), nor pull a monster standing in it; routes keep "
+                         "out of it where they can (the Mausoleum's nightstalker room: 5170 690 5188 718, user "
+                         "2026-10-13)")
     ap.add_argument("--crawl-dwell", type=float, default=None,
                     help="crawl: seconds a waypoint is looked over when nothing shows up (x 0.6-1.4; default 6, --pets 1.5)")
     ap.add_argument("--crawl-depleted-s", type=float, default=None,
                     help="crawl: an area where targets came is depleted after this long without one: move on "
                          "(default 90, --pets 5)")
-    ap.add_argument("--crawl-learn-s", type=float, default=600.0,
-                    help="crawl: seconds observed in a zone (store history included) before going deeper")
-    ap.add_argument("--crawl-deep-x", type=float, default=None,
-                    help="crawl: a waypoint's score x this per zone deeper than the first (default 1, --pets 2: "
-                         "the user 2026-10-15 'go deeper'; the crawl kept to the near rooms by the gate)")
-    ap.add_argument("--crawl-dry-s", type=float, default=None,
-                    help="crawl: no target in reach anywhere in the open zones for this long: go deeper without "
-                         "waiting out --crawl-learn-s (the risk rule still applies; 0 = off; default 0, --pets 45)")
-    ap.add_argument("--crawl-max-dmg", type=float, default=None,
-                    help="crawl: the most hits lost per minute a zone may cost (estimated, or predicted for "
-                         "the next zone; default 30, --pets 60: user 2026-10-15 'go deeper', healed in place)")
-    ap.add_argument("--crawl-depth-risk", type=float, default=1.5,
-                    help="crawl: a deeper zone's predicted hits lost per minute = the zone before's x this")
     ap.add_argument("--crawl-max-leaves", type=int, default=2,
-                    help="crawl: survival leaves from a zone in one run that close it (come back out)")
+                    help="crawl: survival leaves from a zone in one run that close it until the run ends")
     ap.add_argument("--crawl-max-hits", type=float, default=0.5,
                     help="crawl: avoid creature types costing more than this share of our max hits per fight")
     ap.add_argument("--crawl-max-fight-s", type=float, default=180.0,

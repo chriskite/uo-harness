@@ -57,7 +57,7 @@ from sim.world import World, cheb  # noqa: E402
 
 TEAM = "phoenix_incubus"                     # live: Bussin (incubus) and AlaFlambe (phoenix)
 AREA = [6815, 1907, 6969, 2100]              # level 2 (the batch's --area)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off",
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off",
          "--leave-gate", "6913", "2071"]
 # (type, (x, y), hits fraction or None, its target: a pet's name, "Logan", or None idle)
 LAYOUT = {

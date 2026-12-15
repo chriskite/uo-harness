@@ -69,7 +69,7 @@ for s in SETS:
 
 START = (6856, 1993, -56)
 PETS = ((6859, 1993), (6859, 1993))           # both on one tile 3 E of him at 22:32:57.65, guarding on the voidfin
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 SPELLBOOK = {"hands": [[0x0EFA, 1, 1]]}       # as the other replays' casters (Silent Assassin cast live)
 MATCH_R = 12                                  # a live monster replaces the nearest scenario spawn of its type this near
 SEEN_R = 15                                   # a scenario spawn this near the live track and not seen live: absent

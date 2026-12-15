@@ -123,7 +123,9 @@ no level, skip it; the week: the stretches' `week`, see "The week's Challenger a
 - Team: the visits' pet names, as `--team "Name1, Name2"`.
 - Runner args: the hunt task's `args` from the digest's `tasks`, without `--pets --crawl --leave-recall
   --enter-recall --enter-rune --enter-via --fight-via --leave-gate --leave-via --gate-dest --timeout --char` and their
-  values (run.py sets them from the scenario); keep the rest.
+  values (run.py sets them from the scenario), and without the zone flags the runner dropped on 2026-12-14
+  (`--crawl-learn-s --crawl-dry-s --crawl-max-dmg --crawl-depth-risk --crawl-band --crawl-deep-x --crawl-zones` and
+  their values: a task from before it still carries `--crawl-learn-s 180`); keep the rest.
 - The batch:
   `python harness/sim/run.py --scenario S --level L --week W --runs 96 --seed 17 --prior "$UO_MAIN_DB" --team "<team>" --json -- <kept args> > logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl`
 - Then:

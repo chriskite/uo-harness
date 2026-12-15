@@ -51,7 +51,7 @@ AWAKE_SPAWNS = [("blightmare", (5242, 685, 0)), ("tormented soul", (5245, 674, 0
                 ("tormented soul", (5239, 688, 0))]
 AWAKE_START, AWAKE_HITS, AWAKE_PETS = (5242, 673, 0), 87, ((5245, 675), (5245, 676))
 AWAKE = "--awake" in ARGS
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180"]
+EXTRA = ["--heal-in-place", "--vet-range", "5"]
 MINUTES = 3
 
 

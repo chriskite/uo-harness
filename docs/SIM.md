@@ -76,16 +76,16 @@ python harness/sim/run.py --runs 98 --links "current, effective_barding=10"   # 
 python harness/sim/bard_scan.py                                        # the live barding against the effective skill
 # live against simulated (docs below, "Parity with the live runs"): a batch as live plays, then the comparison
 python harness/sim/run.py --runs 144 --seed 17 --others --eerie --prior <main checkout>/harness/data/harness.db \
-    --json -- --vet-range 5 --crawl-learn-s 180 > sim.jsonl
+    --json -- --vet-range 5 > sim.jsonl
 python harness/sim/parity.py sim.jsonl --db <main checkout>/harness/data/harness.db --logs <main checkout>/logs
 # ... one team's live window against a batch of it as it was then ("Recalibrating"): the pinned loadout, the levels then
 python harness/sim/run.py --runs 144 --seed 17 --others --eerie --prior <store> --team nightmare_fire \
     --pet-level NightmareA=14 --pet-level NightmareB=14 --pet-level "a searing imp=14" --json -- --vet-range 5 \
-    --crawl-learn-s 180 > nf.jsonl
+    > nf.jsonl
 python harness/sim/parity.py nf.jsonl --team nightmare_fire --since 2026-10-25T12:00 --until 2026-10-25T18:00
 # ... another scenario's level: the live visits whose spot lies in that level's area ("Weekly status" below for --week)
 python harness/sim/run.py --scenario petram --level 3 --week challenger --runs 96 --seed 17 --prior <store> \
-    --team "AlaFlambe, Bussin" --json -- --vet-range 5 --crawl-learn-s 180 > p3.jsonl
+    --team "AlaFlambe, Bussin" --json -- --vet-range 5 > p3.jsonl
 python harness/sim/parity.py p3.jsonl --scenario petram --level 3 --team "AlaFlambe, Bussin" --since 2026-12-14T00:30
 python harness/sim/fight1822.py 1,2,...,24 [--log] [--trace DIR] [--harness DIR]   # the 18:22 live death replayed
 python harness/sim/fight1820.py 1,2,...,48 [--awake] [--log] [--trace DIR] [--harness DIR]   # the 2026-10-21 18:21 blightmare death
@@ -115,10 +115,10 @@ python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]
 python harness/sim/fight0038.py 1-200 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-25 00:38 death vetting a pet in two casters' reach
 # with red players (docs below, "Red players"): gold banked an hour with them, their numbers against the live ones
 python harness/sim/run.py --runs 98 --jobs 16 --careers 14 --seed 17 --reds --others --eerie --prior <main checkout>/harness/data/harness.db \
-    -- --vet-range 5 --crawl-learn-s 180
+    -- --vet-range 5
 python harness/sim/red_scan.py <capture tag> ...                       # the live reds' evidence from the captures
 python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 --others --prior <store> \
-    -- --vet-range 5 --crawl-learn-s 180                               # Tidal Tomb level 2 with reds, at Maus 3's arrival rate (a stress test; "Tidal Tomb: dead fleeing reds")
+    -- --vet-range 5                               # Tidal Tomb level 2 with reds, at Maus 3's arrival rate (a stress test; "Tidal Tomb: dead fleeing reds")
 ```
 
 - Defaults added to the runner's arguments: `--pets --leave-recall <tome> --enter-recall <tome>
@@ -6174,3 +6174,145 @@ Maus 3's deaths".
 - **Tests:** test_sim `test_target_tile` (the channel's ticks on Logan 10 -> 0; the readout's `bystander_15s`),
   `test_cover_by_pets` (unhurt: held by the pets; under fire: out past them), `test_levels` (level 3's three
   arguments, none on levels 2 and 4, given ones win).
+
+## The Ossuary: zones, reach and the way home (2026-12-14)
+
+The user on the result above: "The goal is to crawl Oss 3 not just the first little area of Oss 3"; the big north-west
+room may stay boxed out ("it is indeed super dangerous to human players too"); the zone rules were to be proposed anew
+("ignore the current 'how a zone opens' rules"), and the go was for three of the proposal's five rules. The runner's
+rules are in docs/HUNT_LOOP.md "Crawl" ("Zones", "Reach and the way home", "Patrol"), the decisions in docs/PLAN.md
+"Zones: open from the start; reach and the way home". The measurement is the section above's (8 seed blocks of 20 runs
+a dungeon, 30 game minutes a run; the judged blocks 2001-2701, the trial blocks 3001-3701, for Maus 3 a third set
+4001-4701) without `--crawl-learn-s 180`, a flag that no longer exists.
+
+- **What the cap of 3 zones hunted** (348584a, traces of the judged blocks): 2,790 of the floor's 10,829 tiles, 46 of
+  the 137 spawn points on it, 51 of its 188 waypoints; 97 % of Logan's time on the level and of his kills.
+- **Without the cap, the two-layer room still boxed** (348584a with `--crawl-zones 0`): 21 runs with a death of 160
+  on the judged blocks, a tie with Maus 3's 21; 22 on the trial blocks (caps of 5 and 7 zones: 22 and 22; 3: 11; Maus
+  3: 36). And still 78 % of the level time in zones 1-3, zones 9-11 never stood in.
+- **Why the floor wasn't crawled** (the 160 no-cap runs' log lines):
+  - a run began with zone 1 alone; zone k+1 opened once zone k had 180 s of time observed in it (the store's earlier
+    runs included; 45 s without a target in the open zones did too) and its predicted hits lost a minute (zone k's x
+    1.5) were under 60. A career's first run opened zone 3.3 on average, its fifth 5.8; the deepest zone opened in a
+    run: 3 in 17 runs, 4 in 55, 5 in 39, 6 in 33, 7-9 in 12 (of 156 that reached the level); 10 and 11 never. No zone
+    was closed again;
+  - the run: on level 3 a median 486 s in, its first leave a median 1,301 s later (120 of 152 "time is up", 32 the
+    loot), about 74 kills on the level against 129 spawn points outside the room;
+  - the patrol goes to a monster in view within 18 tiles before any waypoint (`Crawl.seek`), and a cleared area
+    counts again after 10 minutes.
+- **What predicts a death there**: the room and the way out, and a band of distance from the arrival is neither.
+
+  | (160 no-cap runs) | minutes there | deaths | deaths an hour there |
+  |---|---|---|---|
+  | the north-west room (x 5555-5615, y 970-1035) | 284 | 8 | 1.69 |
+  | the rest of level 3 | 3,814 | 11 | 0.17 |
+
+  The room's tiles lie in zones 4 (26), 5 (1,358), 6 (154) and 7 (145); the rest of zone 5 had 72 minutes and no
+  death. Hits lost a minute by zone: 15.6, 17.4, 24.2, 22.8, 60.8 (zone 5), 29.2, 12.6, 6.6: the damage rule shut the
+  zones behind the room's band, in every direction, and left the room open.
+
+  | time-up leaves by route steps to the gate at their start (283: both batches of the judged blocks) | leaves | died | median s to the gate |
+  |---|---|---|---|
+  | 0-60 | 62 | 0 | 34-70 |
+  | 61-120 | 206 | 10 | 378 |
+  | over 120 | 15 | 9 | 690-907 |
+
+  The leave fights its way for `GATE_FOUGHT_S` 600 s and walks the rest. The zones count from the arrival, 113 steps
+  from the gate (132 round the boxes).
+- **The rules now** (crawl.py, loop_hunt.py):
+  1. every zone is open from the start; `--crawl-learn-s`, `--crawl-dry-s`, `--crawl-max-dmg`, `--crawl-depth-risk`,
+     `--crawl-deep-x`, `--crawl-band` and `--crawl-zones` are gone; a zone closes on `--crawl-max-leaves` survival
+     leaves in a run;
+  2. the next waypoint is the one hunted longest ago, the store's earlier runs included (the visit rows' `hunted`);
+  3. reach: a run with `--timeout` keeps within the route steps to the gate that the time left covers at
+     `HOME_S_PER_STEP` 4 s, never under `HOME_R` 120; a planned leave due from over 120 steps (the loot, `--kills`,
+     a stop request, low supplies) hunts toward the gate first (`hunt_home`), in legs of up to `HOME_STRIDE` 40 steps;
+  4. level 3's command boxes the north-west room out too (`--crawl-avoid 5558 985 5605 1046`), and nothing standing
+     in a box is pulled or patrolled toward.
+- **Result** (runs with a death of 160):
+
+  | | Ossuary 3, judged | Ossuary 3, trial | Maus 3, judged | Maus 3, trial | Maus 3, third set |
+  |---|---|---|---|---|---|
+  | 348584a (3 zones, one box) | 14 | 11 | 21 | 36 | 24 |
+  | 348584a without the zone cap | 21 | 22 | | | |
+  | the rules, `HOME_R` 60 | | 11 | | 36 | |
+  | the rules, `HOME_R` 120, the nearest waypoint home | 12 | 6 | 25 | 42 | 19 |
+  | **the rules as kept** (`HOME_R` 120, `HOME_STRIDE` 40) | **14** | **8** | **25** | **42** | (19) |
+
+  Maus 3's rows are the same with either way home (none of its runs heads back from beyond the bound), so its third
+  set stands for the kept rules. The judged batch ran twice on the kept code, row for row the same.
+
+  | judged blocks | 348584a | the rules as kept |
+  |---|---|---|
+  | Ossuary 3: banked gp a game hour / kills an hour / damage on Logan an hour / runs with a pet death | 123,285 / 178 / 926 / 35 | 122,545 / 178 / 855 / 24 |
+  | Maus 3: the same | 147,942 / 162 / 1,117 / 5 | 147,857 / 162 / 1,185 / 5 |
+
+  13 of Ossuary 3's 14 deaths are in and around the pillared hall north of the arrival, 61-120 steps from the gate
+  (a hierarch the largest share of the last 15 s in 7, a jackal spirit in 6); one on level 1's walk in.
+- **Maus 3 isn't measurably worse**: runs with a death over the three seed sets 81 -> 86 of 480, on Maus 3 itself 9
+  -> 13 (the rest on the walk in through Maus 2), banked gold the same on two sets and 3 % lower on the trial one
+  (147,104 -> 142,183, with 93k more gold lost at its deaths). The rotation takes it to the vampire countess's rooms
+  more: her kills 383 / 345 / 365 -> 475 / 404 / 465, and 3 deaths to her on the trial blocks against none before.
+- **`HOME_R`**: at 60, as the leaves' table reads, Maus 3 hunted home 88 times in 160 runs, from 61-110 steps, a
+  median 198 s each: kills 161 -> 151 an hour, banked 147,104 -> 134,266, deaths 36 -> 36. At 120 it never does
+  (kills 161, banked 142,183); with the timed reach off too 144,560, with the old-like choice (`STALE_STEP_S` 1e12,
+  `STALE_MAX_S` 600) 143,990. The leave's fought leg covers 61-120 steps inside its 10 minutes.
+- **What is crawled now** (traces, judged blocks; "stood on" = by Logan in at least one of the 160 runs):
+
+  | route steps to the gate, round the boxes | floor tiles | spawn points | tiles stood on | in 10 % of the runs or more | share of the level time | kills |
+  |---|---|---|---|---|---|---|
+  | 0-60 (the gate's corridor, the west wing, the central hall) | 2,571 | 27 | 2,292 | 1,039 | 28.2 % | 3,064 |
+  | 61-120 (the pillared hall, the rooms north of the centre, the east room, the south-west room) | 2,590 | 37 | 2,252 | 1,104 | 69.0 % | 7,213 |
+  | 121-200 (the arrival's corridor, the east end) | 599 | 6 | 376 | 50 | 1.5 % | 62 |
+  | over 200 (the north halls, the east wing, the block behind the north-west room) | 3,143 | 23 | 5 | 0 | 0 | 0 |
+  | the two boxes | 1,926 | 44 | 176 | 58 | 1.4 % | 128 |
+
+  Outside the boxes 4,925 of 8,903 tiles (55 %); with the cap of 3 zones 3,685 of the 10,408 outside the one box
+  (35 %). The tiles stood on in the boxes are the corridor through the two-layer room's north-east corner, the short
+  way west from the arrival, and the fights that came out of it.
+- **The north needs a longer run.** In 30 minutes Logan is on the level from minute 8, 132 steps from the gate, and
+  the rooms over 200 steps from it are in a timed run's reach only until minute 16; he never gets there. 40 runs of
+  60 minutes (`--minutes 60`, blocks 3001 and 3101): 6,677 of the 8,903 tiles stood on (75 %), 2,076 of the far
+  3,143 (936 of them in 10 % of the runs or more), 9.5 % of the level time and 417 kills there; 7 runs with a death
+  (0.18 a game hour, against 0.16 on the judged blocks and 0.09 on the trial blocks at 30 minutes), 4 of them on a
+  time-up leave from 61-120 steps (4 of 25 such leaves; none of 9 from 60 or less).
+  The same 60 minutes without the timed reach (`--set crawl.HOME_S_PER_STEP=0.01`, the code before the stride): 15 of
+  40 with a death, 9 on time-up leaves, 7 of the 20 that started over 120 steps from the gate.
+- **Hunting home, tested where it happens** (40 runs of 90 minutes a variant, blocks 3001 and 3101, one visit each:
+  `--minutes 90 --set crawl.HOME_S_PER_STEP=0.01 -- --kills 150 --return-at off`, so a visit ends "done" or on its
+  vet supplies wherever Logan stands; the hunts home began a median 305-310 route steps from the gate):
+
+  | | runs with a death | dead on the "done" leave | dead on the supplies leave | banked gp a game hour |
+  |---|---|---|---|---|
+  | no hunting home (`--set loop_hunt.HOME_MAX_S=0`) | 17 | 6 (14 of its 23 "done" leaves began over 120 steps off) | 5 | 85,450 |
+  | home for the loot and "done", legs to the nearest waypoint | 18 | 3 | 10 | 76,130 |
+  | ... legs of up to 40 steps (`HOME_STRIDE`) | 14 | 2 | 8 | 96,442 |
+  | **... and for low supplies too (kept)** | **11** | **1** | **4** | **106,709** |
+
+  With the nearest waypoint each time 4 of 19 hunts home were still 249+ steps off after `HOME_MAX_S` 1200 s (67 s a
+  leg, each leg a fight in rooms never hunted); with the stride all 8 that weren't cut short were inside 120 steps in
+  65-298 s (0.5-1.5 s a step). Kept, the first block's 26 hunts home (19 for "done", 7 for the vet supplies): 21
+  inside 120 steps in 32-332 s, 5 cut short by a pet's hits leave, none run out. In a visit this long without a trip
+  home the vet supplies run out, a
+  regime no live run has (the loot takes Logan home first); it is the only one here that sends a planned leave
+  from the far rooms. On the judged and trial blocks a hunt home happened once in 320 runs.
+- **Open**:
+  - the level's north isn't hunted in a 30-minute run (above), and live a visit ends on the loot (V* about 25.7k gp a
+    visit here: 10-13 minutes on the level), which bounds it the same way. The patrol's choice heads for the rooms
+    hunted longest ago, but `Crawl.seek` takes it to every monster in view on its way first (user 2026-10-17), so the
+    hunt stays where the monsters are: mostly south;
+  - 13 of 14 deaths at the pillared hall, as before the zone work: a hierarch's or a jackal spirit's first target;
+  - zones as rooms with their own record closing them (the proposal's rules 1 and 3) aren't built: a dangerous room is
+    a `--crawl-avoid` box by the user's word;
+  - Maus 3's 17-27 % more countess kills; the timed reach's 4 s a step is the leave's pace on this level only;
+  - level 3 has never been run live.
+- **A trace's rename can fail**: one 20-run block of the hunting-home test ended with "PermissionError: [WinError]
+  The process cannot access the file because it is being used by another process: ... .trace.jsonl.gz.part" at a
+  run's end (`trace.Tracer.close`'s `os.replace`) and wrote no rows; rerun without `--trace` it finished. Cause not
+  traced [INFERENCE: another process had the `.part` open: a scanner or indexer].
+- **Tests:** test_crawl `test_zones` (deeper zones chosen with no time in any; a zone closed by its own survival
+  leaves, the arrival's never), `test_hunted` (the store's visits decide the choice; the row's `hunted`),
+  `test_reach` (the bound; from beyond it the waypoint nearest the way out within the stride; a monster in a box not
+  pulled), `test_hunt_home` (the start beyond `HOME_R`, the bound under where we stood, the ends, the timed reach),
+  `test_prior` (`hunted` read back per floor); test_sim `test_levels` (level 3's two boxes, none on levels 2 and 4);
+  the root test_loop_hunt.py's crawl run (the deep room entered with no zone opened; the row's `hunted`).

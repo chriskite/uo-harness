@@ -79,7 +79,7 @@ TEAM = "phoenix_incubus"                     # live: Bussin (incubus, body 141) 
 WEEK = "challenger"
 Z = 15
 # the live command's; --pet: the live roster (taken at the run's start beside him; here they stand 5 and 10 off)
-EXTRA = ["--heal-in-place", "--vet-range", "5", "--crawl-learn-s", "180", "--human", "off",
+EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off",
          "--leave-gate", "5690", "2885", "--pet", "Bussin", "--pet", "AlaFlambe"]
 START = (5726, 2866)
 PETS = {"Bussin": ((5731, 2867), 1.0), "AlaFlambe": ((5736, 2869), 0.99)}

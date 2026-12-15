@@ -33,7 +33,7 @@ the user changes them. None: level 2 (below). Map each one before dispatch:
    level by the user's word" ("Mount Petram"); "only" means every run of the shift on it. Each run hunts one level:
    the crawl stays on the floor it reached, and its "zones" are depth bands of that floor, not levels.
 
-   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 --leave-recall
+   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --leave-recall
    0x444AB1F3 --enter-recall 0x444AB1F3 --gate-dest Totem --enter-rune "Mount Petram Cave"` plus:
 
    | The user says | Level | Arguments | State (simulator 2026-11-27 with other players, AlaFlambe and Bussin, 32 runs of 30 min from home) |
@@ -181,8 +181,8 @@ User reports are ground truth; don't re-verify them in game.
    behaviour the Mount Petram simulator (docs/SIM.md "Running" and "Mount Petram"), with the live team and store:
    `python harness/sim/run.py --scenario petram --runs 32 --team phoenix_incubus --prior <main checkout>/harness/data/harness.db --compare`
    plus the level's:
-   - level 3, the scenario's default: `-- --vet-range 5 --crawl-learn-s 180`;
-   - level 2 `--level 2 -- --vet-range 5 --crawl-learn-s 180`; level 1 `--level 1 -- …` (each level's block gives its
+   - level 3, the scenario's default: `-- --vet-range 5`;
+   - level 2 `--level 2 -- --vet-range 5`; level 1 `--level 1 -- …` (each level's block gives its
      teleporters, the fought leg and its gates).
 
    `python harness/test_sim.py` has Petram's tests (`test_petram_*`). The scenario is one visit deep: each live run
