@@ -158,12 +158,22 @@ parity.py takes every live visit in S's boxes and the window, of any week: when 
 A gap is a rate parity marks `<<` or `>>`, or an attacker in live damage the simulator lacks. For manual stretches,
 dmg_scan's live side against a batch on that level is the comparison.
 
+**The damage review**, per runner stretch (and per manual one, where it shows what the user stepped out of):
+`python harness/damage_review.py --window <start_local>/<end_local> --json logs/nightly/$UO_NIGHTLY_DAY/review_<n>.json`
+(docs/HUNT_LOOP.md "The damage review"): every number on Logan with what was on screen before it, ranked by
+signature. A row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more in a runner stretch is a gap:
+the runner stood in something a player would have left. Read its dump (the timeline and the runner's log lines) before
+deciding what it is; the flags are where to look, not the finding.
+
 For every live death in the digest: its cause from dmg_scan over the 15 s before it, and for runner stretches from
 the task log (`logs/tasks/<task_id>.log`). Is the mechanic in the simulator?
 
 ## 4. Fixes
 
-Order the gaps: deaths first, then damage on Logan, then kills and gold. Fix at most 3 a night, each with:
+Order the gaps: deaths first, then the damage review's flagged rows by damage an hour, then the other damage on
+Logan, then kills and gold. A flagged row's fix is the mechanic measured over every capture that has it (its cue, the
+time to the number, who is hit by distance), put into the scenario with those numbers, and the runner's rule that
+keeps Logan out of it or steps him out on the cue. Fix at most 3 a night, each with:
 - the change (`harness/sim/*.py`, scenario data, or runner code);
 - a test in the matching `harness/test_*.py` (`test_sim.py` for the simulator; `test_loop_hunt.py`, `test_crawl.py`,
   ... for the runner) that fails before the fix and passes after;
@@ -187,6 +197,7 @@ Monster data: per scenario, what changed, old -> new, n
 Simulator: each fix, one line, with its batch effect
 Runner: each fix, or bugs seen and left
 Parity: the key rates live (interval) against sim
+Damage review: per runner dungeon, damage on Logan an hour, the telegraphed part, the flagged rows left
 TODOs: each docs/NIGHTLY_TODO.md item taken up, one line: nothing new / evidence (counts) / closed (answer)
 Open: gaps not fixed, captures wanted
 ```
