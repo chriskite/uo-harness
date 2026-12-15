@@ -5386,6 +5386,10 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
 - The level 2 crimson gates were never opened (Totem [INFERENCE]); a level 2 run's first leave is the first use.
 - The dread, the pierce, the boiler's cloud and the fire fields' ticks are not modelled; the Song of Discordance at the
   second death is [INFERENCE].
+- The bonfire wisp's spell through a wall: the simulator lands it on everyone within 7 sight or not, the runner's
+  cover trusts its map's sight and stands in a nook 3-4 tiles off. No capture has a cast with Logan out of the wisp's
+  sight (19 casts, all in sight: docs/NOTES.md "Inferno: dead to a bonfire wisp"), so which side is wrong is open,
+  and 9 of level 3's 14 simulated deaths are at that wisp.
 - `harness/data/moongates.json` (sim/gate_scan.py) was not rescanned: the scenario's `gates` and `death_gates` carry
   Inferno's seven. A full rescan would also pick up the old dungeon's gates from captures before 2026-12-14 inside the
   new boxes: check them against these seven first.

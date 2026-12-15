@@ -12609,6 +12609,17 @@ The ghost went on through the teleporter to level 3 and out by its death gate `0
   on the same stretch (docs/SIM.md "Inferno").
 - Whether the Song of Discordance was on him then is not in the capture (the last song before it was sung outside the
   window; he sang again at 23:22:40) [INFERENCE: it was, as at the other two wisps].
+- **Whether a wall keeps its spell off Logan is not in the captures** (2026-12-15: the three captures replayed, every
+  bonfire wisp animation of action 3, the numbers on Logan 1.0-2.0 s after it, the wisp's sight of him by our map,
+  `los.sight_for`). 19 casts, and by our map the wisp saw him at every one. With him 5-6 off both of 2 hit (26 + 9,
+  40 + 26), at 7 off 3 of 10 (35, 24, 27 + 16), at 9-16 none of 7. The last was cast with him 5 off and landed with
+  him 10 off: the cast decides, not where he is when it lands. The simulator lands the spell on every one of us
+  within 7 sight or not (`all_r`: measured on Mount Petram's casters, [INFERENCE] here); the runner's cover counts
+  its map's sight and stops in a nook 3-4 tiles from the wisp (simulated level 3 run, seed 41: "cover: the bonfire
+  wisp shoots us here; to (7969, 2209), 5 steps, out of its shot", dead there 12 s later to 172 in 15 s, every number
+  one aimed at a pet). One of the two is wrong for this type. The other eight simulated deaths at that wisp are on the
+  same tiles, the wisp's numbers on him aimed at a pet in every one (two with a juvenile fireworm's shots at him
+  besides; docs/SIM.md "Inferno").
 
 ## Inferno: the runner and the lava pool (simulator, 2026-12-15)
 
