@@ -12640,6 +12640,42 @@ The ghost went on through the teleporter to level 3 and out by its death gate `0
   (Logan 5 of 12), out of sight none seen, beyond 7 none of 7 hit. The nightly review reruns it on each night with
   Inferno time and settles the flag at 10 out-of-sight observations (docs/NIGHTLY_TODO.md "bonfire-wisp-sight").
 
+## The damage review: its first run (live 2026-12-15 11:35, hunt-20261215-113523-b1c8, capture 20261215_103515)
+
+`python harness/damage_review.py --task hunt-20261215-113523-b1c8` (docs/HUNT_LOOP.md "The damage review"). The
+runner's Ossuary level 3 run the user stopped after 8 minutes ("The runner lets Logan stand in many AOE mechanics and
+take damage unnecessarily"): 417 s alive in the dungeon (level 2 99 s, level 3 258 s), 446 on Logan in 25 numbers,
+3,850 an hour; 340 of it (2,935 an hour) telegraphed 1 s or more ahead. The simulator's level 3 batches put about
+880 an hour on him.
+
+| signature | hits | ticks | damage | cue to number | monster's distance | flags |
+|---|---|---|---|---|---|---|
+| ossuarian deathbringer: *begins rain of death* | 2 | 10 | 193 | 2.25 s | 5 | telegraphed, stood 2/2, beyond radius 4 |
+| effect 0x376A hue 2051 on his tile (the blightwalker's blight) | 1 | 3 | 77 | - | 3 | new |
+| ossuarian firebrand: *ignites* | 3 | 0 | 58 | 1.2 s | 6-8 | telegraphed, stood 2/3, new |
+| ossuarian sightless seer: *plumbs the darkness* | 2 | 0 | 56 | 1.03 s | 10-12 | telegraphed, stood 2/2 |
+| ground art 0x122C hue 2417 (the embalmer, level 2) | 1 | 0 | 33 | 4.19 s | 5 | telegraphed, stood 1/1, new |
+| effect 0xAC09 hue 2928 on his tile (a fiery leaper 5 off) | 1 | 0 | 18 | - | 5 | new |
+| melee (fire ant, skeletal archer, the walk in) | 2 | 0 | 11 | - | 1 | - |
+
+- **Rain of death**: the scenario had `radius` 4 from one earlier sight (Logan hit at 3), the runner's area rule
+  stands him radius + 1 off: 5, where both casts hit him ("stand-off to (5620, 1096) ... out of charge reach", then
+  38 with "A rain of deadly strikes hit you, causing you to bleed!" and 12 every 3 s). 24 effects 0x0F45/0x0F46 hue
+  2432 fly to the tiles 1-5 round him 2 s before it lands.
+- **The embalmer**: "*prepares mixture*" 6.15 s before, blood art of hue 2417 on the tiles round Logan 4.19 s before,
+  0x3709 on each of them and 33 on him; he stood on (5641, 1344) for 7.5 s through it.
+- **The firebrand**: "*ignites*", 1.2 s, "An explosion knocks you off your feet!", 28 + 4 and 26.
+- The blight's four numbers come 5 s apart with 0x376A hue 2051 on his tile each time; 5 s before the first, effects
+  of hue 2909 and art of hue 2052 / 2910 landed round him.
+- **What the tool is**: captures replayed through `WorldRuntime`; an emote counts as a cue from a creature (a name
+  with a lowercase article) that isn't one of the server's state emotes (`STATE_EMOTES`: "*looks calmed*", "*potion
+  stuck*", ...); the server's lines come from serial 0 or 0xFFFFFFFF, Logan's own (`OWN_LINES`) left out; a known
+  special's number is taken 0.4 s before to 0.5 s after its `delay_s`; three or more like numbers a steady 1.5-10 s
+  apart are ticks of the hit before them. On the same day's other stretches it finds the phantasm's "*laments*" (187
+  of 612 by hand on Ossuary 3, hit to 14 tiles against a radius of 12) and the ankheg's "*digs*" (359 of 1,610 on
+  Mount Petram 3, the runner's). test_damage_review.
+- The fixes for these five are their own section ("The Ossuary: standing in area mechanics").
+
 ## Inferno: the runner and the lava pool (simulator, 2026-12-15)
 
 - **A field for the Mover.** `agent_link.FIELD_GRAPHICS` has the pool's 0x3735 (`LAVA_POOL`); `loop_hunt.FIELD_LIFE_S`

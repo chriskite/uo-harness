@@ -1,0 +1,133 @@
+"""The damage review's reading of incidents (harness/damage_review.py classify / summarize): which signature a number
+gets, which numbers are a mechanic's ticks, and the flags a fix starts from. Synthetic incidents; the capture side is
+exercised on live captures (docs/NOTES.md "The Ossuary: standing in area mechanics")."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import damage_review as dr  # noqa: E402
+
+FAILURES = []
+
+
+def check(name, cond, extra=""):
+    print(f"  [{'OK' if cond else 'FAIL'}] {name} {'' if cond else extra}")
+    if not cond:
+        FAILURES.append(name)
+
+
+def inc(t, n, still=5.0, cues=(), lines=(), ground=None, fx=(), melee=(), shots=(), casts=(), hostiles=(), sc="oss"):
+    return {"t": float(t), "n": n, "at": [10, 10], "hits": 50, "scenario": sc, "level": "3", "still_s": still,
+            "hostiles": [list(h) for h in hostiles], "cues": [dict(c) for c in cues], "lines": list(lines),
+            "ground": ground, "fx": [list(f) for f in fx], "melee": list(melee), "shots": list(shots),
+            "casts": list(casts), "timeline": []}
+
+
+def cue(lead, kind, text, dist):
+    return {"lead": lead, "kind": kind, "text": text, "dist": dist}
+
+
+RAIN = "*begins rain of death*"
+KNOWN = {"texts": {RAIN: {"owner": "deathbringer", "kind": "burst", "delay_s": 2.25, "radius": 4, "center": None},
+                   "*plumbs*": {"owner": "seer", "kind": "burst", "delay_s": 1.03, "radius": 12, "center": None}},
+         "owners": {"deathbringer", "seer"}}
+
+
+def known(_scenario):
+    return KNOWN
+
+
+def row(summary, sig):
+    return next((r for r in summary["rows"] if r["sig"] == sig), None)
+
+
+def test_cue_and_ticks():
+    print("== a known emote's hit by its delay; the bleed after it is its ticks, an emote of the next cast beside one "
+          "of them is no cue ==")
+    # live 2026-12-15 11:41:35 (hunt-20261215-113523-b1c8): 38 on Logan 2.26 s after '*begins rain of death*' with the
+    # line 'A rain of deadly strikes hit you, causing you to bleed!', 5 off a deathbringer whose radius the scenario
+    # had as 4; then 12 every 3 s, the next cast's emote 3.05 s before the third tick
+    bleed = "A rain of deadly strikes hit you, causing you to bleed!"
+    incs = [inc(100.0, 38, still=2.9, cues=[cue(2.26, "deathbringer", RAIN, 5)], lines=[bleed]),
+            inc(103.0, 12, still=0.3),
+            inc(106.1, 10, still=0.2, cues=[cue(0.05, "deathbringer", RAIN, 6)]),
+            inc(109.1, 12, still=4.0, cues=[cue(3.05, "deathbringer", RAIN, 8)]),
+            inc(112.0, 12, still=1.0)]
+    dr.classify(incs, known)
+    s = dr.summarize(incs, {("oss", "3"): 360})
+    r = row(s, f"deathbringer: {RAIN}")
+    check("one signature: 1 hit and 4 ticks, 84 damage, 840 an hour, the cue 2.26 s before",
+          r is not None and (r["hits"], r["ticks"], r["damage"], r["per_hour"], r["lead_s"]) == (1, 4, 84, 840, 2.26),
+          str(s["rows"]))
+    check("flagged telegraphed, stood (on the tile since before the cue), and hit beyond the scenario's radius 4",
+          r is not None and r["flags"] == ["telegraphed", "stood 1/1", "beyond radius 4"], str(r and r["flags"]))
+    check("all of it counts as telegraphed damage, none unknown",
+          (s["telegraphed"], s["unknown"], s["telegraphed_per_hour"]) == (84, 0, 840), str(s))
+
+
+def test_new_and_ground():
+    print("== an emote the scenario doesn't have is a new mechanic; art put down round him before a number is a ground "
+          "one; a monster's state emote and Logan's own lines are neither ==")
+    # live 2026-12-15: the firebrand's '*ignites*' 1.2 s before 'An explosion knocks you off your feet!' (11:40:46);
+    # the embalmer's blood art of hue 2417 4.19 s before 33 on Logan, who stood on it (11:38:38)
+    art = {"n": 4, "lead": 4.19, "art": [0x122C, 2417], "own_tile": True}
+    incs = [inc(10.0, 28, still=3.5, cues=[cue(1.84, "embalmer", "*prepares mixture*", 9),
+                                           cue(1.2, "firebrand", "*ignites*", 6)],
+                lines=["An explosion knocks you off your feet!"]),
+            inc(50.0, 33, still=7.5, ground=art, fx=[(0x3709, 0)], hostiles=[(5, "embalmer", True)]),
+            inc(90.0, 20, still=0.1, ground={"n": 1, "lead": 0.0, "art": [0x122D, 2052], "own_tile": False},
+                hostiles=[(3, "seer", True)]),
+            inc(130.0, 9, melee=[{"lead": 0.4, "kind": "skeleton"}], hostiles=[(1, "skeleton", True)]),
+            inc(170.0, 31, shots=[{"lead": 0.5, "kind": "seer"}], hostiles=[(9, "seer", True)]),
+            inc(210.0, 14, casts=[{"lead": 1.1, "kind": "pyromancer"}], hostiles=[(8, "pyromancer", True)]),
+            inc(250.0, 7)]
+    dr.classify(incs, known)
+    s = dr.summarize(incs, {("oss", "3"): 3600})
+    fire, blood = row(s, "firebrand: *ignites*"), row(s, "ground art 0x122C hue 2417")
+    check("the explosion goes to the latest emote before it (1.2 s), flagged new and telegraphed",
+          fire is not None and fire["lead_s"] == 1.2 and "new" in fire["flags"] and "telegraphed" in fire["flags"]
+          and fire["dist"] == [6, 6], str(s["rows"]))
+    check("the blood art: a ground mechanic of the embalmer 5 off, 4.19 s of warning, stood, new",
+          blood is not None and blood["cls"] == "ground" and blood["owners"] == ["embalmer"]
+          and blood["flags"] == ["telegraphed", "stood 1/1", "new"], str(blood))
+    check("one tile of art at the instant is no ground mechanic: unknown; melee, shot and cast by the monster",
+          [i["cls"] for i in incs[2:]] == ["unknown", "melee", "shot", "shot", "unknown"]
+          and incs[5]["sig"] == "pyromancer: cast (by its animation)", str([(i["cls"], i["sig"]) for i in incs[2:]]))
+    check("telegraphed 61 of 142, unknown 27", (s["telegraphed"], s["unknown"], s["damage"]) == (61, 27, 142), str(s))
+    check("a state emote and a line about Logan's own act are filtered at the capture",
+          "*looks calmed*" in dr.STATE_EMOTES and "You fail to discord your opponent.".startswith(dr.OWN_LINES)
+          and not "An explosion knocks you off your feet!".startswith(dr.OWN_LINES))
+
+
+def test_unowned_ticks_and_delay():
+    print("== numbers a steady period apart with no hit before them are one mechanic (the blight's ticks); a known "
+          "emote too long before a number is not its cue ==")
+    # live 2026-12-15 11:39:41-57: 17, 20, 20, 20 on Logan 5 s apart, each with effect 0x376A hue 2051 on his tile
+    fx = [(0x376A, 2051)]
+    incs = [inc(0.0, 17, fx=fx, hostiles=[(3, "blightwalker", True)]), inc(5.03, 20, fx=fx),
+            inc(10.02, 20, fx=fx, ground={"n": 3, "lead": 5.0, "art": [0x122B, 2052], "own_tile": False}),
+            inc(15.06, 20, fx=fx),
+            inc(60.0, 25, cues=[cue(4.0, "seer", "*plumbs*", 10)]),
+            inc(61.0, 9), inc(64.5, 30)]
+    dr.classify(incs, known)
+    s = dr.summarize(incs, {("oss", "3"): 3600})
+    blight = row(s, "effect 0x376A hue 2051 on his tile")
+    check("the four are one signature: 1 hit, 3 ticks, 77, the blightwalker's",
+          blight is not None and (blight["hits"], blight["ticks"], blight["damage"]) == (1, 3, 77)
+          and blight["owners"] == ["blightwalker"], str(s["rows"]))
+    check("'*plumbs*' (delay 1.03 s) 4 s before a number is not its cue: unknown; two unlike numbers are no ticks",
+          [i["cls"] for i in incs[4:]] == ["unknown", "unknown", "unknown"], str([(i["cls"], i["sig"]) for i in incs[4:]]))
+
+
+def main():
+    test_cue_and_ticks()
+    test_new_and_ground()
+    test_unowned_ticks_and_delay()
+    print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
+    return 1 if FAILURES else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

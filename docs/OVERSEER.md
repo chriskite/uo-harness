@@ -1022,6 +1022,11 @@ Paste this (or point the session at this section) to start an overseer.
 >    failed at home with N gp carried: …"** (since 2026-10-21 the run ends there rather than going back in with
 >    the load): `act dropoff` by hand, read its `reply`, tell the parent session (or the user) the runner's
 >    error, and start the next run only once the gold is in.
+>    **The damage review, after every run that ended** (`task_done` or `task_failed`; since 2026-12-15):
+>    `python harness/damage_review.py --task <task_id> --detail 0` (read-only, a few seconds): every number on Logan
+>    in the run by what caused it. Any row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more:
+>    send the table and the task id to the parent session (`write agent://Main`): Logan stood in something a player
+>    would have left, and the parent fixes the runner. It is no stop: start the next run as usual.
 > 7. **An erroneous stop with Logan alive in the Mausoleum** (a `task_failed` from a walk-in that couldn't go
 >    on, a runner error; not a user pause, not a death): **get him home at once; never leave him standing
 >    in the dungeon waiting for an answer** (user 2026-10-24, after Logan died idle on Maus 2 thirty minutes after

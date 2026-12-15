@@ -5122,6 +5122,32 @@ for that nightly job to receive TODOs like that which we come up with during the
   - *Open*: with one wisp the cover stays held by the pets inside its 7; `tamer.COVER_UNHELD` (the witch harpy's
     rule from two) would free it. Not done: nobody asked, and it trades the pets' vet supplies for Logan's distance.
 
+## The runner's play judged by damage: the damage review (user 2026-12-15)
+
+User: "How can I convince you (AI coding agent) to find and fix these issues on your own? That would have been an
+easy way to reduce deaths: noticing that Logan was taking a lot of damage from mob mechanics, figuring out how to
+avoid them. I need a repeatable automated strategy for the coding agents to find issues like a human would who's
+looking at the game, and fix them itself to make the runner play better."
+
+- *Found*: one 8-minute live run held five avoidable mechanics, 76 % of the damage on Logan telegraphed 1 s or more
+  ahead, three of the five unknown to the scenario and one with a radius a tile short (the runner stood exactly where
+  it reached). None had killed him, so nothing had looked.
+- *Decided*: a second measure beside deaths, damage on Logan an hour by what caused it, read from live captures the
+  way a player sees them (`harness/damage_review.py`), and a standing trigger: after every run (Seer, shift skills),
+  every night (nightly review), and in AGENTS.md for any session asked about a run. A flagged row is a bug without a
+  death or a report.
+- *Decided*: the review ranks and shows; the agent reads the timeline and decides. Its signatures are heuristics
+  (the latest emote, tinted art, a steady period); a wrong one costs a look, not a wrong fix, because the fix starts
+  from measuring the mechanic over every capture.
+  - *Rejected*: a hook in `task_wrap.py` that posts the review as a juncture at every task's end. It puts a capture
+    replay into the run's exit path for something the Seer's one command does; revisit if runs go unreviewed.
+  - *Rejected*: finding these in the simulator alone (a batch's damage by attacker). The simulator and the runner
+    share the scenario's beliefs; only live numbers can contradict them.
+  - *Rejected*: a per-dungeon ledger file of mechanics and their status. The scenario's `specials` are that list, and
+    the review's `new` / `beyond radius` flags are the diff against it.
+- *Open*: the same reading of a simulated run (the review over a batch's trace), so a rule's effect shows in the
+  review's own terms before a live run; `sim/run.py` rows give damage by attacker only.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.
