@@ -497,7 +497,8 @@ class World:
         self.healers = []                     # the healer Mobs (scenario `healers`)
         self.recall_at = None                 # (arrival time, destination row)
         self.spawn_due = []                   # (time, spawn index)
-        self.player_log = []                  # (time, source, damage (a heal < 0), hits after, kind, cheb to the hitter): 15 s
+        self.player_log = []                  # (time, source, damage (a heal < 0), hits after, kind, cheb to the hitter,
+        #                                       the hitter's target was him: False a hit on another of ours he stood in): 15 s
         self.pet_logs = {}                    # pet serial -> [(time, source, damage (a heal < 0), cheb to us)]: 15 s
         self.intent_log = collections.deque() # (time, kind, text): the runner's intents (SimLink.intent), the last 15 s
         self.flights = []                     # ranged attacks released, on their way: (land time, attacker Mob, victim serial)
@@ -1170,7 +1171,8 @@ class World:
             self.count("player_damage_by", by.key if by is not None else kind, n)
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
-                                    cheb(by.pos, victim.pos) if by is not None else None))
+                                    cheb(by.pos, victim.pos) if by is not None else None,
+                                    by.target == victim.serial if by is not None else None))
             self.player_log = [e for e in self.player_log if self.t - e[0] <= 15.0]
         elif victim.kind == "pet":
             self._pet_log(victim, by.key if by is not None else kind, n)
@@ -1234,7 +1236,7 @@ class World:
         if m.kind == "pet" and n > 0:
             self._pet_log(m, source or "other", -n)
         elif m.kind == "player" and n > 0:
-            self.player_log.append((self.t, source or "other", -n, int(m.hits), "heal", None))
+            self.player_log.append((self.t, source or "other", -n, int(m.hits), "heal", None, None))
         self._ev("heal", m=m.serial, n=n, h=int(m.hits))
         self._overhead(m, f"+{n}")
         if m.kind == "player":
@@ -1264,12 +1266,15 @@ class World:
             m.hits, m.ghost = 0, True
             self.metrics["deaths"] += 1
             # its readout: who hurt him with what in the last 15 s (each hit: seconds before the death, source, kind,
-            # damage (a heal < 0), hits after, his distance to the hitter), the monsters on our side then, the pets,
-            # what the runner said it was doing (SimLink.intent)
-            by_src, healed = {}, {}
-            for _, k, n, _h, _kind, _d in self.player_log:
+            # damage (a heal < 0), hits after, his distance to the hitter, whether he was the hitter's target),
+            # `bystander_15s` the damage of hits aimed at another of ours (a pet on his tile or beside him), the
+            # monsters on our side then, the pets, what the runner said it was doing (SimLink.intent)
+            by_src, healed, beside = {}, {}, {}
+            for _, k, n, _h, _kind, _d, aimed in self.player_log:
                 d = by_src if n > 0 else healed
                 d[k] = d.get(k, 0) + abs(n)
+                if n > 0 and aimed is False:
+                    beside[k] = beside.get(k, 0) + n
             doing = {}
             for t, kind, _ in self.intent_log:
                 if self.t - t <= 15.0:
@@ -1277,8 +1282,9 @@ class World:
             team = {o.serial for o in self.team()}
             self.metrics.setdefault("death_causes", []).append(
                 {"t": round(self.t, 1), "at": list(m.pos), "last_15s": by_src, "healed_15s": healed,
-                 "from_hits": max((h + n for _, _, n, h, _k, _d in self.player_log if n > 0), default=0),
-                 "hits": [[round(t - self.t, 1), k, kind, n, h, d] for t, k, n, h, kind, d in self.player_log],
+                 "bystander_15s": beside,
+                 "from_hits": max((h + n for _, _, n, h, _k, _d, _a in self.player_log if n > 0), default=0),
+                 "hits": [[round(t - self.t, 1), k, kind, n, h, d, a] for t, k, n, h, kind, d, a in self.player_log],
                  "fighting": sorted([o.key, cheb(o.pos, m.pos), o.target == m.serial, self.can_see(o, m)]
                                     for o in self.mobs.values() if o.kind == "monster" and o.alive and o.target in team
                                     and cheb(o.pos, m.pos) <= 14),

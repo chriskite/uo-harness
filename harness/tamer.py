@@ -321,6 +321,33 @@ def _target_area(far: bool = False) -> dict:
 
 
 TARGET_AREA = _target_area()   # {kind: (reach, tiles to keep from each pet within that reach of it)}
+# A hit centred on its target with no radius (a scenario `burst`, `center` "target", `radius` 0, a number on Logan) still
+# lands on everyone on its target's own tile (the simulator's World._burst: within 0 of it), and a pet on guard that
+# casts from where it stands fights from our tile or one beside it. Simulator, Ossuary level 3 (seed 3109 of block
+# 3101, 00:10:36.7-38.9): two hierarchs 10 and 11 off channelled their ancient fire at AlaFlambe on Logan's tile, 12
+# ticks of 9-16 on him in 2.2 s, 100 -> 0 through a potion (the death's readout: `bystander_15s` 136 of 136). Live the
+# channel's numbers on a second victim came "beside the first" (ossuary.json `specials.hierarch`; Logan's two, 13 and 12,
+# among them [INFERENCE]). So each live pet within the reach of an awake one is a zone of 1, its own tile (target_zone):
+# the stand-off steps off it. Only a hit cast from TARGET_TILE_MIN_REACH or farther: a melee special's target is the
+# tank, which the spacing keeps us SPACING_R off already. Batches of 160 (docs/SIM.md "The Ossuary: level 3 against
+# Maus 3"): seed blocks 2001-2701 22 runs with a death without it, 14 with; blocks 3001-3701 (under GATE_FOUGHT_S 1800)
+# 15 and 17: a batch's spread is ~4. test_sim `test_target_tile`.
+TARGET_TILE_ON = True         # a switch for the simulator
+TARGET_TILE_MIN_REACH = 2
+
+
+def _target_tile() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if sp["kind"] == "burst" and sp.get("center") == "target" and not sp.get("radius") \
+                        and sp.get("damage_player") is not None and sp.get("reach", 0) >= TARGET_TILE_MIN_REACH:
+                    out[kind] = max(out.get(kind, 0), sp["reach"])
+    return out
+
+
+TARGET_TILE = _target_tile()   # {kind: reach}: types not in TARGET_AREA whose hit lands on its target's tile alone
 # The dip (Team.dip; user 2026-10-26: "you can walk up to the injured pet right as a vet supply tick is about to land,
 # you don't have to hang out next to a reanimated demon very long"): the vet supplies heal who is within --vet-range of
 # us at the channel's finish, wherever we stood or stepped during it (docs/NOTES.md "Vet channels and steps": 126 of 128
@@ -562,6 +589,16 @@ COVER_NEAR_PETS = True        # ...and only to tiles within --vet-range - 1 of e
 #                               now from one already beyond); none out of the shot: staying by them; not from a corpse
 #                               purger's or blightmare's shot (aggro.SHOOTERS; user 2026-11-06: "Everything but
 #                               purger/blightmare")
+COVER_HURT_FREE = True        # ...nor while the shot is taking our hits (below --heal-at, a hit on us within
+#                               HIT_ON_US_S): any tile out of it, "(under fire at N/M: not held by the pets)". Simulator,
+#                               Ossuary level 3 (160 runs, seed blocks 3001-3701, fight-via level 2, the two-layer room
+#                               avoided, 3 zones): 12 of 14 deaths in the pillared hall north of the arrival, Logan a
+#                               tile from the pets at 94-100 % in the sight of 3-4 casters aiming at him, "The pets are
+#                               fighting a phantasm" through a hierarch's spell and its six ticks, 100 -> 0 in 5-7 s.
+#                               The live 23:37 layout the bound was made for (sim/fight2337.py, 96 seeds): deaths 1 ->
+#                               0, under 20 hits 25 -> 1 runs, farthest from the pets 4 -> 9 (median; live 20).
+#                               Batches of 160, seed blocks 2001-2701, without -> with: Ossuary level 3 22 -> 14 runs
+#                               with a death, Maus 3 33 -> 21 (its walk in through Maus 2's calamities)
 BACK_OFF_S = 2.0              # back_off at most this often
 KEEP_OFF_S = 60.0             # ...and the purger it backed off from isn't sought this long (loop_hunt.SKIP_S)
 BACK_OFF_REPEAT = 3           # ...and in a fought leg (HuntLoop.walk_in_fought: it must arrive) from one this many times
@@ -2044,6 +2081,10 @@ class Team:
             return False
         v = self.view(st)
         kills = self.kills()
+        own = st["world"]["self"]
+        # under fire: their shot is what takes our hits, the pets by us need no vet supplies for it (COVER_HURT_FREE)
+        hurt = COVER_HURT_FREE and own.get("hits") is not None and h.frac(own) < h.heal_at_now() \
+            and now - h.hurt_t.get(h.me(st), -1e9) <= HIT_ON_US_S
         shy = [m for m in self.shy_threats(st, v) if self.faced.get(m["serial"]) != kills]
         if v.walk is None or not shy or not self.shot_at(v, shy, v.pos):
             return False
@@ -2065,7 +2106,7 @@ class Team:
         disease = COVER_NEAR_PETS and any(m["kind"] in aggro.SHOOTERS and v.sees(m, v.pos, CASTER_R if m["caster"]
                                                                                   else RANGED_R) for m in shy)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None] \
-            if COVER_NEAR_PETS and not disease else []
+            if COVER_NEAR_PETS and not disease and not hurt else []
         reach = max(self.a.vet_range - 1, 1)
         bound = [(p, max(reach, cheb(v.pos, p))) for p in pets]
         best, best_c, beyond = None, None, False
@@ -2095,7 +2136,8 @@ class Team:
         h.doing("reposition", f"Out of the {kinds}'s shot to {best[0]},{best[1]}", best[:2])
         self.count("covers")
         log(f"cover: the {kinds} shoots us here; to {best[:2]}, {best_c[1]} steps, out of its shot"
-            + (" (a disease shooter: not held by the pets)" if disease else ""))
+            + (" (a disease shooter: not held by the pets)" if disease else
+               f" (under fire at {own.get('hits')}/{own.get('hits_max')}: not held by the pets)" if hurt else ""))
         try:
             with self.around_areas(st):
                 h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * COVER_STEPS,
@@ -3686,6 +3728,8 @@ class Team:
             ta = TARGET_AREA.get(kind)
             if far and (wide := TARGET_AREA_FAR.get(kind)) is not None and wide[1] > self.a.vet_range:
                 ta = wide
+            if ta is None and TARGET_TILE_ON and kind in TARGET_TILE:
+                ta = (TARGET_TILE[kind], 1)       # its target's own tile: not on a pet's in its reach
             if ta is None:
                 continue
             c = (mob["x"], mob["y"])

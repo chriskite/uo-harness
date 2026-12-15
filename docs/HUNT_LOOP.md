@@ -1103,6 +1103,16 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    runs: runs with a death 24 -> 33, pet deaths 223 -> 271). **Ablation** (level 2, 432 runs, seeds 1-432, the new
    model): with neither rule 85 runs with a death; this one alone 101, the next one alone 93, both 69; Logan's damage an
    hour 1,512 / 1,584 / 1,321 / 1,328 (docs/SIM.md "Tidal Tomb: the zoas' lightning, ..."). Kept together only.
+   **A target-centred hit with no radius: the pet's own tile** (`tamer.TARGET_TILE`, since 2026-12-14): a scenario
+   `burst` with `center` "target", `radius` 0, a number on Logan and a reach of 2 or more (the hierarch's channelled
+   fire, the idols' volley, the earth dragons' breath, the gargoyles' sprays, the charoite's crush, the biolumen
+   shellpod's barrage) still lands on everyone on its target's tile, and a pet that casts from where it stands
+   fights from ours. Each live pet within the reach of an awake one is a zone of 1: "area hit on its target: the awake
+   hierarch 0x... at (x, y) hits each of us within 0 of the pet it targets; keeping 1+ off the pets within 12 of it",
+   and the stand-off steps off the pet's tile. Simulator, Ossuary level 3: two hierarchs' channels at AlaFlambe on
+   Logan's tile, 12 ticks on him in 2.2 s, 100 -> 0. test_sim `test_target_tile` (the ticks on Logan 10 -> 0). A melee
+   one (reach 1: the jackal spirit's ritual strike, the executioner's execution) is the tank's, which the spacing
+   keeps us 3 off.
    **An ocean bedrock's spray** (since 2026-10-26; user: "I stand
    behind the ocean bedrock so it doesn't do its spray attack on me"; docs/NOTES.md "The ocean bedrock's spray"). Its
    frontal cone is in the zone at 1 a tile (`Team.spray_cone`, `nav.in_cone`): 90°, 8 tiles, along its 0x77 direction
@@ -1524,7 +1534,14 @@ any tile out of the shot as before: "... out of its shot (a disease shooter: not
 23:37 three covers from calamities and an insane reanimator took Logan 20 off the pets, dead there (docs/NOTES.md "Dead
 on Maus 2's walk in (2026-11-05 23:37)"); held by the pets in a purger's shot too, Maus 3 batches lost 2 -> 12 runs with
 one in the last 15 s; with the exemption 2 -> 0, deaths 13 -> 11 of 392, Tidal Tomb level 2 13 -> 8 of 96 (docs/NOTES.md
-"The cover by the pets, tried for the whole hunt"). test_sim `test_cover_by_pets`, `test_cover_disease_not_held`. In
+"The cover by the pets, tried for the whole hunt"). **Nor while their shot is taking our hits** (`tamer.COVER_HURT_FREE`,
+since 2026-12-14): below --heal-at with a hit on us within `HIT_ON_US_S` 5 s, any tile out of the shot within
+`COVER_STEPS`: "... out of its shot (under fire at 56/100: not held by the pets)". The pets beside us at 94-100 % need
+no vet supplies while three casters aim at Logan: simulator, Ossuary level 3, 12 of 14 deaths in the pillared hall
+north of the arrival came so, "The pets are fighting a phantasm" through a hierarch's spell and its six ticks (docs/SIM.md
+"The Ossuary: level 3 against Maus 3"). On the live 23:37 layout (`sim/fight2337.py`, 96 seeds) deaths 1 -> 0, runs
+under 20 hits 25 -> 1, the farthest from the pets 4 -> 9 tiles (median; live 20, in three covers). The shooters a leg
+faced or the crawl waited out of stay left out as before. test_sim `test_cover_by_pets`, `test_cover_disease_not_held`. In
 care it comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)
@@ -2348,7 +2365,11 @@ moongate, and never near a red one).
       "bubbles at (x, y): no tile out of their reach within 3 steps; staying".
 - **`--crawl-avoid X0 Y0 X1 Y1`** (repeat): no waypoint in the box, and its tiles cost routes
   `DANGER_COST_X` (they keep out where they can). For the Mausoleum, `5170 690 5188 718` is the
-  nightstalker room Logan never went into (user 2026-10-13: stay out for now).
+  nightstalker room Logan never went into (user 2026-10-13: stay out for now). For the Ossuary's level 3,
+  `5618 1114 5640 1142` is the two-layer room west of the arrival, with `--crawl-zones 3` (the hunt within 120 route
+  steps of the arrival: the level's one gate is 130 steps off, and a leave from its far rooms fought 10 minutes and
+  walked the rest) and `--fight-via 5683 1363` (level 2 fought through on the way in): simulator, runs with a death 54
+  -> 14 of 160 (docs/SIM.md "The Ossuary: level 3 against Maus 3").
 - **The pets first at every wake** (since 2026-11-12; user 2026-11-11: "position the pets between him and the mob so
   that when it aggros 2s after seeing us, it attacks the pets and not him"; evidence, numbers and what was tried and
   dropped: docs/NOTES.md "Tidal Tomb level 2: the pets first at every wake"). An idle monster wakes about 2 s after one

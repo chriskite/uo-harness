@@ -6063,3 +6063,114 @@ special", "Off the tank").
 
   The level 2 batches put no execution on Logan either way (their executioners fight the pets: 39-69 on the pets a
   block), so they show only that the change costs nothing; the steps off the tank were 1,321 and 1,333 a block (seed 1).
+
+## The Ossuary: level 3 against Maus 3 (2026-12-14)
+
+User 2026-12-14 (a goal): "improve the hunt runner so it can crawl Ossuary level 3 with deaths at parity with or fewer
+than Mausoleum level 3", judged in the simulator on 8 seed blocks of 20 runs a dungeon, Maus 3 not to regress, at most
+10 change-and-measure cycles. Met in the first cycle: Ossuary level 3 **54 -> 14** runs with a death of 160, Maus 3
+**33 -> 21** on the same blocks. The runner's rules are in docs/HUNT_LOOP.md ("Held by the pets, but not from a disease
+shooter", "A target-centred hit with no radius", `--crawl-avoid`), the decisions in docs/PLAN.md "Ossuary level 3 at
+Maus 3's deaths".
+
+- **The measurement** (both dungeons, the same runner; from the repo root):
+
+  ```
+  for s in 2001 2101 2201 2301 2401 2501 2601 2701; do
+    python harness/sim/run.py --scenario <ossuary|mausoleum> --level 3 --runs 20 --seed $s --careers 4 --jobs 4 \
+      --team phoenix_incubus --prior <main checkout>/harness/data/harness.db --json -- --vet-range 5 --crawl-learn-s 180
+  done
+  ```
+
+  30 game minutes a run from home, careers of 5 runs on one store, the live team (AlaFlambe, Bussin), no other players
+  or reds on either side. Deaths: the sum of the summaries' `deaths` (no run had two). A batch repeats exactly: block
+  2001 run twice gave the same 20 rows, and Maus 3 with `--set tamer.COVER_HURT_FREE=False` gave the baseline's 33
+  block for block. Every rule and setting below was chosen on other blocks (3001, 3101, ... 3701: "the trial blocks"),
+  so the judged ones weren't tuned on.
+- **Baseline** (1fe28fe, the judged blocks):
+
+  | | runs with a death | deaths / game h | where | kills / h | banked / game h | damage on Logan / h | runs with a pet death |
+  |---|---|---|---|---|---|---|---|
+  | Ossuary level 3 | 54 of 160 | 0.70 | the two-layer room 36, level 2's walk in 8, level 1 1, elsewhere on level 3 9 | 137 | 77,507 | 1,256 | 59 |
+  | Maus 3 | 33 of 160 | 0.47 | Maus 2's walk in 29 (the calamities at x 5500-5512, y 647-675), Maus 3 4 | 162 | 146,367 | 1,111 | 0 |
+
+  Maus 3's 33 of 160 is above the 9-14 of 98 of the 2026-12-13 batches, which ran with `--others --eerie` and careers
+  of 7 runs; the walk in through Maus 2's six calamities is most of it either way, as noted open then.
+- **What killed the Ossuary runs**, from the logs, traces of single runs and the deaths' readouts:
+  1. **The two-layer room** (36): as on 2026-11-15, a monster on Logan's floor with the pets under or over it, the
+     hierarchs' fire from the other floor; "keeping off the tank" and the cover taking turns on the ramp.
+  2. **Level 2's walk in** (8): the plain walk of its 174 route steps ("attacked on the way in; the pets guard", then
+     on) into the hunters', lion warriors' and lich magi's packs at (5637-5645, 1291-1320), netted, dead in 6-15 s.
+  3. **The leave from the far rooms.** The floor is 401 route steps deep (11 zones) and its one gate is 130 steps from
+     the arrival. A time-up leave from the north-east fought its way 10 minutes (`loop_hunt.GATE_FOUGHT_S` 600), then
+     walked the rest through the north-west room: on the trial blocks 41 of 138 time-up leaves stopped short there
+     and 9 of those died; none of the 97 that arrived fought did.
+  4. **The pillared hall north of the arrival** (x 5645-5662, y 1078-1093: two hierarchs, two phantasms, two lich
+     magi), the way to everything once the room is closed. Every death there came from full hits in 5-7 s: a
+     hierarch's spell, then its channel's six ticks, with 3-4 casters aiming at Logan a tile from pets at 94-100 %
+     while the runner logged "The pets are fighting a phantasm". The cover held him by the pets (`COVER_NEAR_PETS`),
+     and in one traced run (block 3101 seed 3109) both hierarchs channelled at AlaFlambe on Logan's own tile: 12 ticks
+     on him in 2.2 s.
+  5. Of the shy monsters' wakes 24 % took Logan (hierarch 227 of 941), 70 % of those in a near tie (a pet within a
+     tile of his distance: `World._nearest_pick`), as the live wakes do (docs/NOTES.md "Shooters' and casters' first
+     target"). Not changed.
+- **The level's command** (`ossuary.json` `runner`: `fight_via`, `crawl_avoid`, `crawl_zones`, each with its note;
+  `run.runner_args` adds `--crawl-zones`, `scenario.select_level` takes a level's own `crawl_avoid` and `crawl_zones`;
+  levels 2 and 4 as before): `--fight-via 5683 1363` (level 2 fought through), `--crawl-avoid 5618 1114 5640 1142`
+  (the two-layer room), `--crawl-zones 3` (the hunt within 120 route steps of the arrival: the hall north of it, the
+  central hall, the rooms east). docs/OVERSEER.md §5 and the `ossuary-shift` skill have it for a live run.
+- **The runner** (tamer.py, each with a switch):
+  - `COVER_HURT_FREE`: below --heal-at with a hit on us within 5 s the cover goes to any tile out of the shot, not
+    only one within --vet-range - 1 of the pets ("under fire at N/M: not held by the pets"). The bound came from the
+    live death of 2026-11-05 23:37 (three covers 20 tiles from the pets); on that layout (`sim/fight2337.py`, 96
+    seeds) without -> with: deaths 1 -> 0, runs under 20 hits 25 -> 1, the farthest from the pets 4 -> 9 (median),
+    `--late` 0 -> 0 deaths.
+  - `TARGET_TILE`: a target-centred hit with no radius lands on its target's own tile; each live pet within the
+    reach of an awake one (the hierarch 12) is a zone of 1 and the stand-off steps off it.
+- **The simulator**: a death's readout (`death_causes`) has `bystander_15s`, the damage of hits aimed at another of
+  ours, and each hit's last field says whether Logan was the hitter's target. Nothing else changed in it.
+- **Trials** (the trial blocks, 160 runs each unless said; runs with a death):
+
+  | | runs with a death | banked / game h | note |
+  |---|---|---|---|
+  | 1fe28fe (60 runs) | 21 | 79,902 | |
+  | `--fight-via 5683 1363` (60) | 19 | 77,832 | no death on level 2's walk in |
+  | `--crawl-avoid` the room (60) | 8 | 105,382 | 3 on level 2's walk in |
+  | both (160) | 20 | 114,336 | 9 on a time-up leave stopped short |
+  | ... `--crawl-zones 2` / `3` / `4` (with `TARGET_TILE`) | 20 / 14 / 16 | 109,015 / 120,724 / 122,443 | |
+  | ... 3 zones, `COVER_HURT_FREE` (the command and both rules) | **11** | 122,791 | 35 runs with a pet death (30 before) |
+  | ... no zone cap, both rules | 22 | 111,072 | the cap is what the leave needs |
+  | dropped: `GATE_FOUGHT_S` 1800 | 15-17 | 93,549-97,824 | 21-26 runs ended "not there after 1200 s of fighting", Logan left on the level |
+  | dropped: `COVER_NEAR_PETS` off | 16 | 95,558 | runs with a pet death 33 -> 67 |
+  | dropped: the hierarch among `aggro.SHOOTERS` | 10 | 122,207 | runs with a pet death 62 |
+  | Maus 3, 1fe28fe -> both rules | 47 -> 36 | 146,011 -> 147,104 | 386 covers under fire |
+
+- **Result** (the judged blocks, cycle 1):
+
+  | | runs with a death | deaths / game h | where | kills / h | banked / game h | damage on Logan / h | runs with a pet death |
+  |---|---|---|---|---|---|---|---|
+  | Ossuary level 3 | **14** of 160 | 0.15 | the pillared hall 4, the rooms north of it 6, the north-west room 1, the two-layer room 1 (a target in it approached from the walkway), level 1 2 | 178 | 123,285 | 926 | 35 |
+  | Maus 3 | **21** of 160 | 0.28 | Maus 2's walk in 18, Maus 3 3 | 162 | 147,942 | 1,117 | 5 |
+  | Ossuary level 3 without `TARGET_TILE` | 22 | | | 177 | 116,821 | 1,023 | 33 |
+  | Ossuary level 3 without `COVER_HURT_FREE` | 22 | | | 177 | 116,266 | 978 | 32 |
+  | Maus 3 without `COVER_HURT_FREE` | 33 | | (the baseline's rows) | 162 | 146,367 | 1,111 | 0 |
+
+  No run ended with Logan left on level 3 (before: 8 "overall timeout" on the leave); 3 Ossuary runs still end on level
+  1's ramp ("the pets aren't within 3 tiles of us after 20 s", as before). A batch's spread is about 4 runs with a
+  death, so 14 against 21 is a margin of one to two spreads; on the trial blocks the same code gave 11 against 36.
+- **Open**:
+  - **Counted on the level alone** Maus 3 is 3 deaths in 160 runs and Ossuary level 3 is 12: the parity above is
+    whole runs, and most of Maus 3's are its walk in through Maus 2's calamities. Closing that walk in would move the
+    bar.
+  - The pillared hall and the rooms north of it: a hierarch that takes Logan as its first target (a near tie at its
+    wake) is 100 hits in 3.5 s. A step out of its sight at "*channels ancient fire*" would need the channel to stop
+    out of sight: the simulator checks reach and sight at every tick, live it was never seen either way.
+  - The leave: 42 of 179 leaves still stop short at `GATE_FOUGHT_S`; 5 of the 14 deaths were on a time-up leave.
+  - Level 1's skeletal archers (2 deaths on the plain walk in).
+  - `--crawl-avoid` bounds the patrol's waypoints and routes, not the targets taken: seed 2014 followed a cryptwing
+    down into the two-layer room ("toward a target: a fall onto (5623, 1128)") and died there.
+  - Level 3 has never been run live: the hall's hierarchs and the two-layer room's floors are the simulator's reading
+    of four hand-played visits.
+- **Tests:** test_sim `test_target_tile` (the channel's ticks on Logan 10 -> 0; the readout's `bystander_15s`),
+  `test_cover_by_pets` (unhurt: held by the pets; under fire: out past them), `test_levels` (level 3's three
+  arguments, none on levels 2 and 4, given ones win).

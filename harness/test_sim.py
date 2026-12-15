@@ -2362,6 +2362,23 @@ def test_levels():
     check("--compare's live trip is the level's own: the Ossuary's level 2 its runner visits, level 3 (the default) the "
           "scenario's, level 4 none (not level 3's)",
           trips["2"] == 6151.0 and trips["3"] == load("ossuary")["trip"]["hunt_s"] and trips["4"] is None, str(trips))
+    crawl = {}
+    for name in (None, "3", "2", "4"):
+        sc = load("ossuary")
+        select_level(sc, name)
+        a = simrun.runner_args(sc, [], 30)
+        crawl[name] = (pairs(a, "--fight-via"), [a[i + 1:i + 5] for i, v in enumerate(a) if v == "--crawl-avoid"],
+                       a[a.index("--crawl-zones") + 1] if "--crawl-zones" in a else None, pairs(a, "--leave-gate"))
+    l3 = ([["5683", "1363"]], [["5618", "1114", "5640", "1142"]], "3", [["5577", "1095"]])
+    check("the Ossuary's level 3 (the default, named or not): level 2 fought through, the two-layer room's box kept out "
+          "of, 3 zones, out by its crimson gate; levels 2 and 4 none of the three (a level's own crawl_avoid and "
+          "crawl_zones over the scenario's)",
+          crawl[None] == crawl["3"] == l3 and crawl["2"] == ([], [], None, [["5672", "1277"]])
+          and crawl["4"][:3] == ([], [], None), str(crawl))
+    given = simrun.runner_args(load("ossuary"), ["--crawl-zones", "5", "--no-crawl-avoid"], 30)
+    check("...and given after -- they win (--crawl-zones 5, --no-crawl-avoid)",
+          given.count("--crawl-zones") == 1 and given[given.index("--crawl-zones") + 1] == "5"
+          and "--crawl-avoid" not in given and "--no-crawl-avoid" not in given, str(given))
     try:
         select_level(load("mausoleum"), "9")
         refused = None
@@ -3875,45 +3892,57 @@ def test_cover_not_onto_monster():
 
 
 def test_cover_by_pets():
-    print("== the live 23:37:10 tiles: two calamities shooting us, the pets a tile behind: no cover walk beyond "
-          "--vet-range - 1 of them ==")
+    print("== the live 23:37:10 tiles: two calamities in war mode on us, the pets a tile behind: unhurt, no cover walk "
+          "beyond --vet-range - 1 of them; under fire (below --heal-at, their shots landing), out of the shot however far ==")
     # live 2026-11-05 23:37:10 (hunt-20261105-223546-b3bd): "cover: the calamity shoots us here; to (5506, 663), 5 steps"
     # from (5507, 668), 6 off the pets guarding at (5507, 669); two more covers took Logan 12 and 20 off, dead there
-    # (docs/NOTES.md "Dead on Maus 2's walk in (2026-11-05 23:37)"; sim/fight2337.py). Before the rule the same walk here
+    # (docs/NOTES.md "Dead on Maus 2's walk in (2026-11-05 23:37)"; sim/fight2337.py). Since 2026-12-14 the bound holds
+    # only while their shot isn't taking our hits (tamer.COVER_HURT_FREE: sim/fight2337.py 96 seeds, under 20 hits 25 -> 1
+    # runs; Maus 3's batch deaths on this walk in)
     from agent_link import cheb
     spawns = [{"key": "calamity", "at": [5497, 675, -10]}, {"key": "calamity", "at": [5511, 667, -8]}]
-    w = world_with(spawns, seed=7, start=(5507, 668))
-    cals = [m for m in w.mobs.values() if m.kind == "monster"]
-    loop, clock, store, patched = hurt_loop(w, 83, pets_at=((5507, 669), (5507, 670)))   # Bussin and AlaFlambe live
-    for m in cals:
-        m.hits = m.hits_max = 10 ** 6
-        m.spec = {**m.spec, "step_s": 999.0}
-        m.next_step = 1e9                      # they stood there live
-        m.target, m.threat = w.player.serial, {w.player.serial: 1e9}
-        w._warm(m, True)
-    for p in w.pets():
-        p.mode, p.next_step = "stay", 1e9
-    trail, world_tick = [], clock.on_advance
 
-    def watch(now):
-        world_tick(now)
-        if not trail or trail[-1] != w.player.pos[:2]:
-            trail.append(tuple(w.player.pos[:2]))
-    clock.on_advance = watch
-    out = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(out):
-            clock.advance(0.5)
-            loop.team.cover(loop.state())
-            clock.advance(0.5)
-    finally:
-        store.close()
-        simclock.uninstall(patched)
-    said = [ln for ln in out.getvalue().splitlines() if "cover:" in ln]
-    far = max(max(cheb(t, p.pos) for p in w.pets()) for t in trail)
-    check("in the shot, no tile walked more than 4 off a pet, and the stay said (before: 'to (5506, 663)', 6 off)",
-          said and far <= 4 and ("staying by them" in said[0] or "steps, out of its shot" in said[0]),
-          f"farthest {far} trail {trail} {said}")
+    def scene(hits, shots):
+        w = world_with(spawns, seed=7, start=(5507, 668))
+        cals = [m for m in w.mobs.values() if m.kind == "monster"]
+        loop, clock, store, patched = hurt_loop(w, hits, pets_at=((5507, 669), (5507, 670)))   # Bussin and AlaFlambe live
+        for m in cals:
+            m.hits = m.hits_max = 10 ** 6
+            m.spec = {**m.spec, "step_s": 999.0}
+            m.next_step = 1e9                      # they stood there live
+            m.target, m.threat = w.player.serial, {w.player.serial: 1e9}
+            w._warm(m, True)
+            if not shots:
+                m.next_swing = 1e9                 # awake on us, no shot in the scene
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+        trail, world_tick = [], clock.on_advance
+
+        def watch(now):
+            world_tick(now)
+            if not trail or trail[-1] != w.player.pos[:2]:
+                trail.append(tuple(w.player.pos[:2]))
+        clock.on_advance = watch
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.5)
+                loop.team.cover(loop.state())
+                clock.advance(0.5)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        said = [ln for ln in out.getvalue().splitlines() if "cover:" in ln]
+        return said, max(max(cheb(t, p.pos) for p in w.pets()) for t in trail), trail, int(w.player.hits)
+    said, far, trail, hits = scene(100, False)
+    check("unhurt in their shot: no tile walked more than 4 off a pet, and the stay said",
+          said and hits == 100 and far <= 4 and ("staying by them" in said[0] or "steps, out of its shot" in said[0]),
+          f"hits {hits} farthest {far} trail {trail} {said}")
+    said, far, trail, hits = scene(83, True)
+    check("their shots landing, below --heal-at: the cover walks out of the shot past 4 of the pets, 'under fire' said "
+          "(the live walk to (5506, 663), 6 off)",
+          said and hits < 80 and far > 4 and "(under fire at" in said[0] and "not held by the pets)" in said[0],
+          f"hits {hits} farthest {far} trail {trail} {said}")
 
 
 def test_cover_disease_not_held():
@@ -11043,6 +11072,71 @@ def test_ossuary_delayed_bursts():
           and all(abs(t - (cue + 1.0 + 0.5 * i)) < 0.06 for i, t in enumerate(ticks)), f"cue {cue} ticks {ticks}")
 
 
+def test_target_tile():
+    print("== a hit centred on its target with no radius lands on its target's own tile: an awake hierarch's channelled "
+          "fire at a pet on ours; the stand-off steps off the pet's tile (tamer.TARGET_TILE), and a death's readout names "
+          "the hits aimed at another of ours ==")
+    # simulator, Ossuary level 3 (seed 3109 of block 3101, 00:10:36.7-38.9): two hierarchs 10 and 11 off channelled at
+    # AlaFlambe on Logan's tile, 12 ticks on him in 2.2 s, 100 -> 0. Before: no rule kept us off a pet's own tile (the
+    # spacing needs a pet beside a monster; TARGET_AREA a radius of 1+)
+    from agent_link import cheb
+    x, y = OSS_L3
+    check("the table: the hierarch's channel (reach 12), the idols' volley, the earth dragon's breath; not a melee one "
+          "(the jackal spirit's ritual strike, the executioner's execution: reach 1), not one with no number on Logan "
+          "(the lighthouse shellpod's barrage, the lichenid's vines), none of TARGET_AREA's",
+          tamer.TARGET_TILE.get("hierarch") == 12 and tamer.TARGET_TILE.get("watcher idol") == 12
+          and tamer.TARGET_TILE.get("earth dragon") == 12
+          and not {"jackal spirit", "ossuarian executioner", "lighthouse shellpod", "lichenid"} & set(tamer.TARGET_TILE)
+          and not set(tamer.TARGET_TILE) & set(tamer.TARGET_AREA), str(tamer.TARGET_TILE))
+
+    def scene(on, hits):
+        w = ossuary_world(OSS_L3, [{"key": "hierarch", "at": [x + 6, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x, y), (x, y)))
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w.player.hits = hits
+        if hits > 100:
+            w.player.hits_max = hits
+        hurts = _log_hurts(w)
+        was, tamer.TARGET_TILE_ON = tamer.TARGET_TILE_ON, on
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(60):                       # 12 s: its first channel 1-6 s in, 1 s to the first tick
+                    clock.advance(0.2)
+                    if not w.player.ghost:
+                        moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.TARGET_TILE_ON = was
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [h for h in hurts if h[1] is w.player and h[2] == "burst"]
+        on_pet = [h for h in hurts if h[1] is pet and h[2] == "burst"]
+        return moved, len(on_us), len(on_pet), cheb(w.player.pos, pet.pos), out.getvalue(), w
+    moved, on_us, on_pet, d, said, _ = scene(True, 100000)
+    check("on the pet's tile with the hierarch awake 6 off: a stand-off walk off it, 'keeping 1+ off the pets within 12' "
+          "said, its channel's ticks on the pet alone",
+          moved >= 1 and d >= 1 and on_us == 0 and on_pet >= 6 and "keeping 1+ off the pets within 12 of it" in said,
+          f"moved {moved} dist {d} ticks on us {on_us} on the pet {on_pet} {said.splitlines()[:3]}")
+    moved, on_us, on_pet, d, said, _ = scene(False, 100000)
+    check("...with tamer.TARGET_TILE_ON off (before): no walk, every tick of the channel on Logan too",
+          moved == 0 and d == 0 and on_us >= 6 and on_us == on_pet, f"moved {moved} dist {d} ticks {on_us} / {on_pet}")
+    *_, w = scene(False, 30)
+    dc = (w.metrics.get("death_causes") or [{}])[0]
+    check("...and at 30 hits he dies to them: the death's readout has them as hits aimed at another of ours "
+          "(bystander_15s the hierarch's whole damage, each hit's last field False)",
+          w.player.ghost and dc.get("bystander_15s", {}).get("hierarch", 0) == dc.get("last_15s", {}).get("hierarch", -1)
+          and all(h[6] is False for h in dc.get("hits", []) if h[1] == "hierarch"), str({k: dc.get(k) for k in
+                                                                                         ("last_15s", "bystander_15s")}))
+
+
 def test_ossuary_execution_step():
     print("== the 18:00 death on the Ossuary's level 2 (sim/fight1800.py): an executioner on Logan beside him winds up "
           "'*prepares execution*'; he steps out of its reach before the hit, every time; seeds 1-3 ==")
@@ -12096,7 +12190,7 @@ def main():
               test_step_in_fallback, test_front_gate_crab, test_duck, test_oxygen_dolphin,
               test_tidal_hunt,
               test_ossuary_recall_rule,
-              test_ossuary_delayed_bursts, test_ossuary_execution_step,
+              test_ossuary_delayed_bursts, test_target_tile, test_ossuary_execution_step,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_recall_rule,
               test_cavernam_hunt,

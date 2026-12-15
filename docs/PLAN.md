@@ -4843,6 +4843,38 @@ numbers on it made `Team.engaged` read it as the pets' fight; a Discordance and 
 - *Open*: specials take no week factor in the simulator (the wave's Challenger numbers are 1.5 x the scenario's); the
   simulator has no swings of Logan's own outside the replay.
 
+## Ossuary level 3 at Maus 3's deaths (user goal 2026-12-14)
+
+Goal: "improve the hunt runner so it can crawl Ossuary level 3 with deaths at parity with or fewer than Mausoleum level
+3", judged in the simulator (8 seed blocks x 20 runs a dungeon, Maus 3 not to regress, at most 10 cycles). Met in cycle
+1: Ossuary level 3 54 -> 14 runs with a death of 160, Maus 3 33 -> 21 (docs/SIM.md "The Ossuary: level 3 against Maus
+3" has the measurement, the trials and what is left).
+- *Decided*: **the level's command carries the level's shape**: `--fight-via 5683 1363` (level 2 is a hunt level of
+  its own, not a corridor), `--crawl-avoid` the two-layer room (36 of 54 deaths; the pets under or over a monster is
+  the simulator's reading of ServUO's ranges, so keeping out is right live too) and `--crawl-zones 3` (one gate 130
+  steps from the arrival on a floor 401 steps deep: the hunt stays where a leave arrives). They live in
+  `ossuary.json`'s `runner` block (run.py's defaults), docs/OVERSEER.md §5 and the `ossuary-shift` skill.
+- *Decided*: **the cover leaves the pets' side while their shot is taking our hits** (`tamer.COVER_HURT_FREE`). The
+  2026-11-06 bound ("held by the pets") stays for a shot that isn't hurting us; under fire below --heal-at the pets
+  beside us need nothing and Logan dies in 5-7 s. The live death the bound came from replays better with it
+  (`sim/fight2337.py`: under 20 hits 25 -> 1 of 96), and Maus 3's batch loses 12 runs with a death of 160 (its walk in
+  through Maus 2's calamities 29 -> 18).
+- *Decided*: **not on a pet's own tile in reach of a target-centred hit** (`tamer.TARGET_TILE`), from scenario data
+  as `TARGET_AREA` is, for hits cast from 2 tiles or more.
+- *Decided*: the rules and settings were chosen on seed blocks other than the judged ones, and each kept rule has its
+  ablation on the judged blocks (either one off: 22 runs with a death; both on: 14).
+- *Rejected*: `GATE_FOUGHT_S` 1800 (fewer deaths, but 21-26 of 160 runs ended with Logan left on the level after 1200 s
+  of a fought leg: a stranded run is not a survived one); `COVER_NEAR_PETS` off and the hierarch among
+  `aggro.SHOOTERS` (the same deaths as the under-fire rule at twice the runs with a pet death); 2 or 4 zones; a step
+  out of a hierarch's sight at "*channels ancient fire*" (it would rest on the simulator's sight check at every tick of
+  the channel, which no capture shows either way).
+- *Not changed*: the simulator's monsters, spawns and targeting. One addition to a death's readout (`bystander_15s`).
+- *Open*: counted on the hunt level alone Maus 3 has 3 deaths in 160 runs and Ossuary level 3 12; Maus 3's other 18
+  are its walk in through Maus 2's calamities. The pillared hall north of level 3's arrival (a hierarch whose first
+  target is Logan), the leave's fought leg (42 of 179 still stop short at 600 s), a target inside a `--crawl-avoid` box
+  is still approached (1 death in the room so), level 1's archers on the plain walk in. Level 3 has never been run
+  live: the first live runs are the check of all of this.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

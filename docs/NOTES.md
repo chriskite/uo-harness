@@ -11852,6 +11852,36 @@ replay.timed_packets and world.runtime, scratch passes, not in the repo):
   the capture has no "They strike a potentially fatal blow!" and no number on Logan after it (83 -> 84). Ossuary 2
   that evening: 21:25-00:31, 337 kills, 200k gp banked over two runs, no death.
 
+## The Ossuary: level 3 as the runner meets it (simulator, 2026-12-14)
+
+From the simulator batches for the goal "Ossuary level 3 at Maus 3's deaths" (docs/SIM.md "The Ossuary: level 3 against
+Maus 3"; the map facts are the client's map files, the monsters the scenario's reading of the four hand visits).
+
+- **The floor.** 10,829 walkable tiles from the arrival (5666-5668, 1123), 401 route steps deep, 11 crawl zones of 40
+  steps. Its one moongate, the crimson gate (5577, 1095), is about 130 route steps from the arrival: north through the
+  hall, west out of the pillared hall at (5637-5640, 1080-1084), through the central hall (x 5605-5632, y 1079-1101)
+  and along the corridor at y 1090.
+- **Two ways on from the arrival**, both hard:
+  - west along the walkway (y 1126-1128, z 20) into the **two-layer room** (x 5619-5638, y 1116-1141; docs "The
+    Ossuary: level 3's two-layer room"): 36 of 54 simulated deaths before the room was closed to the crawl;
+  - north by the branch at x 5657-5659 into a hall (x 5653-5662, y 1096-1115) and the **pillared hall** behind it
+    (x 5645-5662, y 1078-1093): spawns of two hierarchs ((5646, 1081), (5660, 1085)), two phantasms, two lich magi, a
+    jackal spirit, cave bats and a fiery leaper. Every route to the rest of the level and to the gate crosses it.
+- **The hierarch's channel on Logan.** '*channels ancient fire*', then six ticks half a second apart from 1.0 s:
+  9-16 each on Logan under the Song of Discordance; with its spell before and another caster's beside, 100 hits in
+  5-7 s. It lands on its target
+  and on whoever stands on the target's tile (the scenario's `radius` 0): a pet that casts from where it stands
+  fights from Logan's tile or one beside it. In the simulator a shy monster takes Logan at its wake in 24 % of the
+  wakes, most of them near ties with a pet within a tile of his distance.
+- **The leave.** From the level's far rooms the fought leave doesn't arrive in `GATE_FOUGHT_S` 600 s: the
+  north-west room (x 5560-5600, y 985-1040) lies on the way and respawns under it. 9 of 41 leaves that stopped short
+  there died on the plain walk after; none of 97 that arrived fought did.
+- **Batches.** `run.py` with the same seed, `--careers` and arguments repeats exactly (the same 20 rows twice; a rule
+  switched off by `--set` gives the baseline's rows). A code change moves nearly every seed, so two batches of 160
+  differ by about 4 runs with a death from chance alone: settle rules on one set of seed blocks and judge on another.
+  A worker imports the harness at its first run, so an edit while a batch is starting lands in some of its runs.
+  `--set` values go through the shell: a type name with a space needs quoting all the way.
+
 ## Mount Petram: dead to the idols at level 1's strip (live 2026-12-13 20:17:08, hunt-20261213-201609-79f4)
 
 Logan Wolf 0x00104A60 with Bussin 0x000EA04F and AlaFlambe 0x0026EF56 (phoenix_incubus), a level 3 run (`--enter-via

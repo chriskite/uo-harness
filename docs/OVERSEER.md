@@ -833,14 +833,20 @@ Paste this (or point the session at this section) to start an overseer.
 >        teleporter back up to level 1: the runner lands on it and walks off it. The patrol may cross the gate's tile:
 >        "closing gump 0xE0E675B8 from the moongate at (5672, 1277) (passing through)" is harmless.
 >      - **Ossuary level 3**: `--enter-rune Ossuary --enter-via 1205 2816 --enter-via 5786 1327 --enter-via 5683 1363
->        --leave-gate 5577 1095`. Out by the crimson gate 0x493E7470 (5577, 1095) (Logan's way out 3 of 4 times).
->        The strips north to level 4 at (5588-5590, 985) and (5651-5654, 950) are known walls to the walk rules.
+>        --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-zones 3 --leave-gate 5577 1095`. Out by the
+>        crimson gate 0x493E7470 (5577, 1095) (Logan's way out 3 of 4 times). Since 2026-12-14 (docs/SIM.md "The
+>        Ossuary: level 3 against Maus 3") level 2 is fought through on the way in ("to the teleporter at 5683,1363:
+>        fought through"), the two-layer room west of the arrival is kept out of ("crawl: keeping out of 1 box(es), 421
+>        floor tiles") and the hunt stays within 3 zones of the arrival (the hall north of it, the central hall, the
+>        rooms east): all three are expected. The strips north to level 4 at (5588-5590, 985) and (5651-5654, 950) are
+>        known walls to the walk rules.
 >      - **Ossuary level 4**: no command. Every simulated run died. Tell the parent: runner work first.
 >    The runner's first live Ossuary run was level 2 on 2026-11-06 (docs/NOTES.md "The Ossuary: the runner's first
 >    live run, level 2"): 4 visits in 97 min, 69k gold banked, no death. Level 1's first live run was on 2026-11-15
 >    (one visit, no death, out by 0x40001A04 to Totem); level 3 has never been run live. In
 >    the simulator with AlaFlambe and Bussin, runs with a death were 0 of 16 on level 1 (docs/SIM.md "The fourth
->    visit"), 0 of 56 on level 2 and 17 of 48 on level 3 (2026-11-07, docs/SIM.md "Level 2 walked whole by the runner").
+>    visit"), 0 of 56 on level 2 (2026-11-07, docs/SIM.md "Level 2 walked whole by the runner") and, with level 3's
+>    command above, 14 of 160 on level 3 (2026-12-14; 54 of 160 before it; Maus 3 on the same seeds 21 of 160).
 >    The week from Friday 2026-11-06 the Ossuary is the Sanctuary dungeon ("Criminal actions are not permitted in the
 >    Sanctuary Dungeon."): about 0.65 x the usual gold; not a fault.
 >    Start an Ossuary level 3 run only when the parent passes the user's go for it.
