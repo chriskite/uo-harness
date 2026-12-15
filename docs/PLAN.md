@@ -5141,7 +5141,7 @@ level 3 run").
 - *Open*: the firebrand's ignite (1 s, no warning a step beats; a keep-off would need `TARGET_AREA` past its 15 s
   cut): docs/NIGHTLY_TODO.md `firebrand-ignite`. The sightless seer's plumb reaches 12-13 and lands 1 s after the
   emote on whoever is in reach: only the caster rule's distance avoids it.
-=======
+
 ## The runner's play judged by damage: the damage review (user 2026-12-15)
 
 User: "How can I convince you (AI coding agent) to find and fix these issues on your own? That would have been an
