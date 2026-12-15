@@ -1,6 +1,6 @@
 # The playbook: how Logan plays a dungeon
 
-**Status: a draft by the agent for the user's correction (2026-12-15).** Each principle says where it comes from:
+**Status: reviewed by the user (2026-12-15); P15, P23, P24 remain `[genre]`.** Each principle says where it comes from:
 **[user]** with the user's words, or **[genre]**: what players of games like this do, written from general knowledge
 and not yet confirmed for Outlands. The user's corrections replace the text; a corrected line loses its [genre] tag.
 
@@ -38,10 +38,11 @@ other way round.
   these 'area hitters' the same and avoid standing in their range" 2026-10-28; "stay out of their aggro range"
   2026-10-21]
 - **P3. Don't linger in reach to vet, bard, or loot.** Vet supplies and barding songs do not root Logan: keep moving
-  out of danger while a vet channel runs, step into range only right as the heal lands (or to loot once clear), and
-  step out immediately after. [user: "you can walk up to the injured pet right as a vet supply tick is about to land,
-  you don't have to hang out next to a reanimated demon very long" 2026-10-26; "Vet supplies and songs do not root
-  Logan" 2026-12-15]
+  out of danger while a vet channel runs, stay within `--vet-range` (5 tiles) when safe, and step into danger right
+  as the heal lands only when a pet genuinely needs it (down ~25 %+ health, around < 75 %) and can't be reached from
+  outside; step out immediately after (or loot once clear). [user: "you can walk up to the injured pet right as a
+  vet supply tick is about to land, you don't have to hang out next to a reanimated demon very long" 2026-10-26; "Vet
+  supplies and songs do not root Logan", Q5 2026-12-15]
 - **P4. Running damage is damage.** A bleed, a disease, a poison keeps taking hits after the hit: cure it, drink
   through it, and don't take the next hit while it runs. [user: "the runner seems not to use cure potions when Logan
   is poisoned" 2026-10-26]
@@ -54,19 +55,19 @@ other way round.
 - **P6. Don't go near other monsters while the pets are busy.** A walk to loot, to heal or to a better tile that
   crosses an idle monster's sight is a second fight Logan starts alone. [user: "I don't walk over to other mobs while
   our pets are fighting (i.e. I avoid being sighted by hostiles)" 2026-10-26]
-- **P7. A monster on Logan goes back onto the pets, at once.** Put the pets on it (`All Kill` / `All Guard Me`) and
-  move so they stand between while kiting out of its swing. Don't stand still dying on an earlier level when walking
-  through to a target level, and don't leave the whole level just because Logan caught aggro: shed it onto the pets
-  or fall back toward cleared ground, leaving through a gate only if the fight truly can't be reset or recovered.
-  [user: "We need to just 'all kill' if the mob is already aggro'd on something else" 2026-10-17; user 2026-12-15:
-  keep moving through transit levels and don't abandon the whole level just for aggro]
-- **P8. Don't share the pet's hits.** A monster's area hit lands round the pet it fights: heal from range, on the
-  side away from the monster, not beside the pet. [genre; the runner's vet tile and target-area rules already aim at
-  this]
+- **P7. A monster on Logan goes back onto the pets, at once.** Put the pets on it (`All Kill`), kite away from it
+  (getting behind a wall if it is ranged), and move so the pets stand between; if Logan still risks dying, call
+  `All Follow Me` and run away to a safe area. Don't stand still dying on an earlier level when walking through to a
+  target level, and don't leave the whole level just because Logan caught aggro unless the fight cannot be recovered.
+  [user: "We need to just 'all kill' if the mob is already aggro'd on something else" 2026-10-17; Q4 2026-12-15]
+- **P8. Stand at vet range (~5 tiles) out of AOE.** A monster's area hit lands round the pet it fights: stand within
+  `--vet-range` (5 tiles) on the side away from the monster so vet supplies reach without stepping into its AOE or
+  swing, and don't worry about rushing into range until a pet has lost ~25 % of its health. [user Q5, Q7 2026-12-15;
+  the runner's vet tile and target-area rules already aim at this]
 - **P9. One fight at a time, of a size the team wins.** Pull what the pets can kill; don't wake a second group
-  mid-fight; when one joins anyway, fall back toward where you came from rather than deeper. [user: "It's fine for our
-  pets to fight 2 purgers and a bound soul, they can handle it"; "we should be able to handle everything on Maus 3
-  with enough care"]
+  mid-fight. When extra mobs join anyway, fight on if the pets can handle them; if they are being overwhelmed, fall
+  back to a safe area (cleared ground toward the way out) rather than deeper. [user: "It's fine for our pets to fight
+  2 purgers and a bound soul, they can handle it"; Q2 2026-12-15]
 
 ## C. Where to stand
 
@@ -75,8 +76,9 @@ other way round.
   reached. Floors above and below count as walls. [user 2026-10-26, docs/NOTES.md "How the user plays the casters and
   purgers"; "it doesn't understand the z-levels put the creatures out of sight above it" 2026-10-17]
 - **P11. Not where things appear.** Don't stand on a spawn spot, in the doorway everything walks through, or where a
-  respawn would see you first. [user: "I move to spots where if a mob respawns ... I won't be standing in its sight"
-  2026-10-26]
+  respawn would see you first; keep moving around so Logan stays out of respawn sight rather than sitting still on one
+  tile. [user: "I move to spots where if a mob respawns ... I won't be standing in its sight" 2026-10-26; Q7
+  2026-12-15]
 - **P12. Keep a way out.** Know the nearest gate and the way to it, don't fight with the way out on the monsters'
   side, and with a load aboard work back toward the gate rather than away. A room entered with no way out but the
   door is a room to leave. [user: "Logan went into the Maus mini boss room and stood there while the custodian was
@@ -84,13 +86,13 @@ other way round.
 
 ## D. What comes from outside the fight
 
-- **P13. Reds: gone on sight.** A red player, or a known killer of ours, in view or tracked near: leave, by the
-  fastest way, and count it in the level's risk. Grays are left alone. [user: "Do we flee known PKs on sight? If not
-  we should"; "I don't think we need to escape from a gray player. Only reds."; "count red escapes as part of the
-  risk" 2026-10-17]
+- **P13. Reds: gone on sight; criminals and oranges: only if they attack.** A red player, or a known killer of ours, in
+  view or tracked near: leave by the fastest way and count it in the level's risk. Grays (criminals) and oranges
+  (guild-war) are left alone unless they attack us. [user: "Do we flee known PKs on sight? If not we should"; "I don't
+  think we need to escape from a gray player. Only reds."; Q6 2026-12-15]
 - **P14. A player running at you with monsters behind is bringing them to you.** Get off their line before they
-  arrive, don't let their pack become yours, and if it does treat it as a pull over the team's size (P9). [user
-  2026-12-15: "spotting incoming threats like a player dragging mobs to us"]
+  arrive and avoid taking their pack; if the pack does get onto you, fight on if the pets can handle them, or fall
+  back to a safe area if overwhelmed (P9). [user Q3 2026-12-15]
 - **P15. A monster that arrives already angry is a new pull.** Whoever sent it, it is in the fight now: the pets on
   it before it reaches Logan (P7), or back off if the fight is already full (P9). [genre]
 - **P16. Other players' fights are theirs, except passing through.** Don't take their kills or stand in what their
@@ -111,8 +113,8 @@ other way round.
 - **P20. Songs are for what the pets are fighting, in sight.** Weaken the one being killed, still the one that would
   be too many, and never spend a song on something Logan can't see. [user: "A lot of times it tries to bard a mob that
   cannot be seen and fails" 2026-10-17]
-- **P21. The dangerous one first.** Of several awake, the pets go to the one that hurts Logan most from where it
-  stands (the caster, the one with the area hit), not the nearest. [genre]
+- **P21. Pull the nearest isolated one first.** Of several targets, take or pull whichever is closest or easiest to
+  engage without pulling other monsters. [user Q1 2026-12-15]
 
 ## F. What we don't know
 
@@ -129,20 +131,6 @@ other way round.
 - **P25. Some things are not ours to fight.** What the user has ruled out stays out, and a room or creature the
   reviews show killing Logan whatever he does is boxed off (`--crawl-avoid`) until someone finds the way. [user:
   "handling pontiffs is beyond what the runner will be capable of, it should just avoid them"]
-
-## Questions for the user
-
-Where the draft guesses, or where two readings are possible:
-
-1. P21, kill order: when a caster and a melee monster are both awake, which do you put the pets on first, and do you
-   ever switch targets mid-fight?
-2. P9, a second group joining: do you fall back and fight on, still one of them with Peacemaking, or leave?
-3. P14, a dragged pack: do you step aside and carry on, or leave the level when it happens?
-4. P7, shedding a monster on Logan: how do you break aggro when "All Kill" isn't enough — running back through the
-   pets, breaking line of sight, or kiting to a cleared room?
-5. P3, stepping into a monster's reach right as a vet channel finishes: when is the pet worth that step in, and when
-   do you let it die?
-6. P13: does a criminal (gray-flagged attacker) or an orange (guild-war) player get the red treatment?
-7. Is there a distance from the fight you like to stand at when nothing forces another, and do you keep moving or
-   stand still between heals?
-8. Anything you do by habit that no section covers.
+- **P26. Both pets down: vet on the move, re-guard on raise, peace threats on Logan.** If both pets die, channel vet
+  supplies while stepping away from danger (and prioritize peacemaking any monster aggro'd on Logan); as soon as the
+  pets come back alive, send `All Guard Me` and keep channeling vets to keep them up. [user Q8 2026-12-15]
