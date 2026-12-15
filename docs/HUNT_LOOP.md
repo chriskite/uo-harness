@@ -611,9 +611,13 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
 3. **The aspects**: read when a worn hue says one is off against the saved outfit's (no armor piece in the armor
    aspect's hue; the book in hand not in the spellbook aspect's hue), or when step 1 or 2 put armor or the book on and
    no outfit is saved: the menu ("[aspect") and `aspects.armor_check`; armor off: Activate twice ("re-gear: the armor
-   aspect Command: Command aspect armor activated. (2387 -> 2382 essence)"); the book in hand not in the menu's
-   spellbook hue: the spellbook section's Activate (the aspect it shows, the last one used: "Madness aspect
-   activated."). No Arcane Essence: the run ends (item `arcane essence`).
+   aspect Command: Command aspect armor activated. (2387 -> 2382 essence)"); the book in hand not in the saved
+   outfit's spellbook hue (the book's own last aspect): the spellbook section stepped to that aspect (by name when the
+   outfit has it, else to the one the menu shows in that hue) and Activate ("re-gear: the spellbook aspect …: …
+   activated."). Never the aspect the menu happens to show: live 2026-12-14 17:53:59 that put Artisan on a book the
+   user had aspected by hand (hue 2843; "the spellbook aspect off (hue 2843, not 2096)"). An outfit whose book was
+   plain with no earlier aspect saved: the book stays as it is ("re-gear: no spellbook aspect known …"). No outfit
+   saved at all: the menu's spellbook aspect, as before. No Arcane Essence: the run ends (item `arcane essence`).
 4. **The instrument** (the bard skills or songs on): none in the pack (`tamer.pack_instrument`): the magic item vault
    (`vault.withdraw_instrument`: its category pages to the instruments, the Artistry filter "Supremely" unless selected,
    the first row whose graphic is an instrument; "re-gear: vault: withdrawing graphic 0x0E9C (row 301, 1 in the
@@ -658,7 +662,9 @@ is only logged.
 **The outfit** (`HuntLoop.save_outfit`, `regear.outfit_of`): saved per character in the store's meta
 (`regear_outfit:0x<serial>`) after the checks pass at home with the kit whole (the armor aspect on, an instrument when
 the bard skills are on, the spellbook in hand): the worn layers' serials and names, the armor and the armor aspect's
-hue from the menu, the spellbook and the spellbook aspect's hue, the bag, the pet roster. Logged when it changed:
+hue from the menu, the spellbook with the book's own hue (its aspect; named from the menu's spellbook section only when
+that shows the same hue; a plain book keeps the hue and name saved before for that book), the bag, the pet roster.
+Logged when it changed:
 "re-gear: the outfit saved: 5 worn (…), 6 armor pieces (aspect hue 1782), spellbook 0x42235568 (hue 1060), bag
 0x445BD9FB, pets Bussin 0x000EA04F, AlaFlambe 0x0026EF56". Without one (before the first whole start) the re-gear only
 does what needs no memory (the crooks, the instrument, the run's or the remembered pets). Nothing at all while the

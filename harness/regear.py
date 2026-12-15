@@ -207,10 +207,16 @@ def _full(p) -> bool:
 
 
 # ------------------------------------------------------------------ the outfit, remembered
-def outfit_of(st, *, armor_hue: int | None, book_hue: int | None, pets: dict) -> dict:
+def outfit_of(st, *, armor_hue: int | None, book_hue: int | None, pets: dict, book_aspect: str | None = None) -> dict:
     """The kit as worn now: {worn: {layer: {serial, name, graphic}} (clothes, amulet, lantern...: every worn layer but
-    the hands, the armor and SKIP_LAYERS), armor: {layer: {serial, name}}, armor_hue, spellbook: {serial, hue}, bag,
-    pets: [{serial, name}]}. `armor_hue`/`book_hue`: the aspects' hues (the menu's), `pets`: {serial: name}."""
+    the hands, the armor and SKIP_LAYERS), armor: {layer: {serial, name}}, armor_hue, spellbook: {serial, hue, aspect},
+    bag, pets: [{serial, name}]}. `armor_hue`: the armor aspect's hue (the menu's), `pets`: {serial: name}.
+    The spellbook's hue is the book's own (the aspect it wears; None when plain: the caller carries the last one
+    over), its aspect named by the menu's spellbook section (`book_aspect`) only when that shows the same hue
+    (`book_hue`): the menu shows whichever aspect it was last stepped to, not the book's. Live 2026-12-14 17:40:11
+    (hunt-20261214-174001-302b) the outfit took the menu's Artisan hue 2096 for a book worn in hue 2843 (the user's
+    aspect since 10:40), and the re-gear at 17:53:59 put Artisan on it ("the spellbook aspect off (hue 2843, not
+    2096)")."""
     items, out = _items(st), {"worn": {}, "armor": {}, "armor_hue": armor_hue, "spellbook": None, "bag": None,
                               "pets": [{"serial": _key(s), "name": n} for s, n in pets.items()]}
     for layer, s in sorted(worn(st).items()):
@@ -221,7 +227,9 @@ def outfit_of(st, *, armor_hue: int | None, book_hue: int | None, pets: dict) ->
             out["armor"][f"0x{layer:02X}"] = {"serial": _key(s), "name": it.get("name")}
         elif layer in HAND_LAYERS:
             if is_spellbook(it):
-                out["spellbook"] = {"serial": _key(s), "hue": book_hue}
+                own = it.get("hue") or None
+                out["spellbook"] = {"serial": _key(s), "hue": own,
+                                    "aspect": book_aspect if own is not None and own == book_hue else None}
         else:
             out["worn"][f"0x{layer:02X}"] = {"serial": _key(s), "name": it.get("name"), "graphic": it.get("graphic")}
     bag = bag_of(st, None)
@@ -605,17 +613,28 @@ def step_aspects(f: _Flow, plan: dict, regeared: bool):
     st = f.state()
     on, items = worn(st), _items(st)
     held = items.get(_key(on[LAYER_ONE_HANDED])) or {} if LAYER_ONE_HANDED in on else {}
-    if is_spellbook(held) and sec.get("hue") is not None and held.get("hue") != sec["hue"]:
+    if not is_spellbook(held):
+        return
+    book = outfit.get("spellbook")
+    if book is not None:
+        # the book's last aspect (its own hue when saved), the menu stepped to it: not whatever the menu shows
+        if book.get("hue") is None:
+            f.log("re-gear: no spellbook aspect known (the book was plain when the outfit was saved): it stays as is")
+        elif held.get("hue") != book["hue"]:
+            _activate(f, "spellbook", book.get("aspect"), hue=book["hue"])
+    elif sec.get("hue") is not None and held.get("hue") != sec["hue"]:
+        # no outfit saved yet: the menu's spellbook aspect
         if sec.get("activate") is None:
             f.log(f"re-gear: the spellbook section shows {sec.get('aspect')} with no Activate: the book stays plain")
         else:
             _activate(f, "spellbook", sec.get("aspect"))
 
 
-def _activate(f: _Flow, section: str, aspect: str | None):
+def _activate(f: _Flow, section: str, aspect: str | None, hue: int | None = None):
+    """The `section`'s aspect: by name (`aspect`), else stepped to the one shown in `hue`, else the menu's."""
     f.human.wait("read")
     try:
-        res = aspects.activate(f.io, section, f.human)
+        res = aspects.activate(f.io, section, f.human, want=aspect, want_hue=None if aspect else hue)
     except aspects.AspectError as e:
         raise RegearError(f"the {section} aspect: {e}", item=f"{section} aspect")
     if not res["ok"]:

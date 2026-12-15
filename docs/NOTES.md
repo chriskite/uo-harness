@@ -11812,6 +11812,17 @@ re-gear at home"); the packets are fixtures in harness/testdata/vault_gumps.json
   12:56:12) went with the corpse, the shelf was out of crooks, and the re-gear knew no rule for a crook missing
   altogether, so the run went in without one. The user stopped it ("we don't have a crook. The shelf must have run
   out"). Now a crook missing with pets is a need: one Resupply, then the run ends with `low_supplies` `crook`.
+- **The spellbook's aspect is the book's, not the menu's (live 2026-12-14).** The book 0x42235568's hue in the
+  captures (0x2E/0x78, 20261213_201000, 20261214_103906/162905/173716): 1060 (Madness) on 12-13; 2843 from
+  2026-12-14 10:40:22, the user's re-aspect by hand (0 for 7 s at 12:42:49 after a re-equip, then 2843 again; still
+  2843 at 16:29:06); **2096 from 17:54:07**. Hunt-20261214-174001-302b saved the outfit at 17:40:11 with "spellbook
+  0x42235568 (hue 2096)": `outfit_of` took the Aspect Mastery menu's spellbook section hue, which shows whichever aspect
+  the menu was last stepped to (Artisan), not the book's. The next re-gear at home, 17:53:59 "the spellbook aspect off
+  (hue 2843, not 2096)", activated Artisan ("Artisan aspect activated. (4173 -> 4168 essence)"), replacing the user's
+  aspect; the re-gear after the 19:21:15 death did the same. Fixed: the outfit saves the book's own hue (the menu's
+  name for it only when the menu shows that hue), keeps the last one over a plain book, and the re-gear steps the
+  spellbook section to that hue before Activate (`aspects.activate(want_hue=)`). The stored outfit was set back to
+  hue 2843 by hand (the user's aspect; its name not seen in the menu yet).
 
 ## The Ossuary: dead to an executioner's executions, level 2 (live 2026-12-13 18:00:05, hunt-20261213-174912-d3df)
 

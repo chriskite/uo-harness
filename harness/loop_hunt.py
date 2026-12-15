@@ -4938,7 +4938,12 @@ class HuntLoop:
             return
         secs = (self.aspect_menu or {}).get("sections") or {}
         outfit = regear_mod.outfit_of(st, armor_hue=(secs.get("armor") or {}).get("hue"),
-                                      book_hue=(secs.get("spellbook") or {}).get("hue"), pets=self.team.roster)
+                                      book_hue=(secs.get("spellbook") or {}).get("hue"), pets=self.team.roster,
+                                      book_aspect=(secs.get("spellbook") or {}).get("aspect"))
+        # a plain book (its aspect ran out, or off after a death): its last aspect stays the one to put back
+        old = (regear_mod.load_outfit(self.memory, self.me(st)) or {}).get("spellbook") or {}
+        if outfit["spellbook"]["hue"] is None and old.get("serial") == outfit["spellbook"]["serial"]:
+            outfit["spellbook"].update(hue=old.get("hue"), aspect=old.get("aspect"))
         if regear_mod.save_outfit(self.memory, self.me(st), outfit):
             log(f"re-gear: the outfit saved: {regear_mod.summary(outfit)}")
 
