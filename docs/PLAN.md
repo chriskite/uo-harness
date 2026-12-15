@@ -5069,15 +5069,24 @@ three trips by hand"; docs/SIM.md "Inferno"). Decisions:
   daemon, fyreworm, hexgunner): the per-victim numbers instead. The fire giant's has n=9, one under the override
   rule's 10; kept because the summed swing is no swing at all.
 - *Level 2 is the default*: 0 of 96 simulated runs with a death, 109k gp a game hour; level 1 is runnable (0 of 96,
-  66k); **level 3 is refused**: 7 of 96 runs with a death and 58 with a pet death, and its numbers were not tuned
-  down. Every level waits for the user's go the first time: the runner has never been there, Logan died twice on
-  level 2 by hand, and the simulator's damage on him there is a quarter of his hand trips'.
+  66k); **level 3 is refused** (withdrawn 2026-12-15, below): 7 of 96 runs with a death and 58 with a pet death, and
+  its numbers were not tuned down. Every level waits for the user's go the first time: the runner has never been
+  there, Logan died twice on level 2 by hand, and the simulator's damage on him there is a quarter of his hand trips'.
   - *Rejected*: level 3 as the default because the user spent most time there. He did it by hand beside other
     players with the pets dying seven times.
   - *Rejected*: the north teleporter (7961, 2118) as level 3's way down to pass the wisp. One crossing seen, 82
     steps more, and a wisp is a spawn like any other: a route is no rule.
 - *Not done, open*: level 4, the side room; other players and reds (`others`, `reds`); the dread, the pierce, the
   boiler's cloud; a rescan of `moongates.json` (the old dungeon's gates would come in with it).
+- *Level 3 runs* (user 2026-12-15: "Yes level 3; pets dying is not a big deal, they ressurect quickly with vet
+  supplies"): the refusal is withdrawn; the skill and docs/OVERSEER.md §5 give its command as a hunt. **Pet deaths
+  are no reason to refuse a level**, here or elsewhere: the runner resurrects with the vet supplies and hunts on.
+  What counts is Logan's deaths: 7 of 96 on each of two seed blocks (17, 3017), between the Ossuary's level 3 (7 of
+  160 on main 910ca8a) and the Mausoleum's (23 of 160), both run live. 10 of those 14 are on level 2's leg (9 at
+  one bonfire wisp), 4 on level 3 (docs/SIM.md "Inferno").
+- *The burning bridge is no open question* (user 2026-12-15: "What old burning bridge?"). Its only source was the
+  forum knowledge base's "inferno bridge hazard" entry (docs/research/FORUM_KB.md), of the dungeon before the
+  revamp; the user knows of none and no tile hurt Logan by itself on the three trips.
 
 ## Risks
 

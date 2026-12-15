@@ -913,13 +913,17 @@ Paste this (or point the session at this section) to start an overseer.
 >        --fight-via 7588 2100 --leave-gate 7858 2234 --leave-gate 7753 2139`. Across level 1, fought, to its gateway
 >        (7587-7589, 2100); the crawl from level 2's arrival (7919-7921, 2370); out by the easier of its crimson gates
 >        0x40A314DE and 0x40A30AD6 (never opened live [INFERENCE: Totem]).
->      - **Inferno level 3**: no hunt. `--enter-rune "Inferno" --enter-via 1998 3218 --enter-via 7588 2100 --enter-via
->        7993 2193 --fight-via 7588 2100 --fight-via 7993 2193 --leave-gate 8209 2232 --leave-gate 8203 2112` is for
->        the go-home run only (Logan found on level 3: out by the easier of its crimson gates 0x40A31200 and
->        0x40A30FF9, both of which he took to Totem live 2026-12-14). A level 3 hunt: tell the parent (7 of 96
->        simulated runs with a death, 58 with a pet death).
+>      - **Inferno level 3** (by the user's word 2026-12-15): `--enter-rune "Inferno" --enter-via 1998 3218
+>        --enter-via 7588 2100 --enter-via 7993 2193 --fight-via 7588 2100 --fight-via 7993 2193 --leave-gate 8209 2232
+>        --leave-gate 8203 2112`. Across level 1 and level 2, both fought, to level 2's south teleporter (7993,
+>        2193-2194); the crawl from level 3's arrival (8088, 2167-2168); out by the easier of its crimson gates
+>        0x40A31200 and 0x40A30FF9, both of which he took to Totem live 2026-12-14. The pets die there, about twice a
+>        simulated run, and the runner resurrects them with the vet supplies: no issue by itself (user 2026-12-15:
+>        "pets dying is not a big deal, they ressurect quickly with vet supplies"); `pet_down` and `pet_left_behind`
+>        stay what step 7 says.
 >    The runner has never run Inferno live. In the simulator (docs/SIM.md "Inferno"), with AlaFlambe and Bussin, runs
->    with a death were 0 of 96 on level 1, 0 of 96 on level 2 (6 left a pet at the gate) and 7 of 96 on level 3. Logan
+>    with a death were 0 of 96 on level 1, 0 of 96 on level 2 (6 left a pet at the gate) and 7 of 96 on level 3 (of
+>    two batches' 14, 9 at the bonfire wisp on level 2's leg, (7968-7972, 2199-2214), and 4 on level 3 itself). Logan
 >    died twice on level 2 by hand on 2026-12-14: standing in a dead lava elemental's lava pool, and to a bonfire
 >    wisp's spells on a run past it. Expected in its logs: "teleported: stepping onto (x, y) put us at ..." at each
 >    `--enter-via` tile; "a field lies on (x, y) now; replanning without stepping into it" and "no route from (x, y)

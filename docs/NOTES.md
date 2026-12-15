@@ -12540,9 +12540,10 @@ dungeon. The facts, each from the captures replayed through `WorldRuntime`:
   - **infernal chosen, knight, marauder**: "*parries spell*" (78 times, at the pets' spells);
   - **melting pot** (level 4's arrival): "A melting substance scorches you! (susceptible to damage from target)" two
     seconds after Logan arrived, and Bussin died there.
-- **Damage with no attacker.** Only two kinds: the lava pool, and the mages' fire fields. Nothing like the old
-  dungeon's burning bridge was walked: no tile hurt Logan by itself in 3,769 s inside (sim/dmg_scan.py: 35 of 983 on
-  level 2 and 9 of 380 on level 3 "unknown", single small numbers).
+- **Damage with no attacker.** Only two kinds: the lava pool, and the mages' fire fields. Nothing like the forum
+  knowledge base's "inferno bridge hazard" (docs/research/FORUM_KB.md, of the dungeon before the revamp; the user
+  knows of no such bridge, 2026-12-15) was walked: no tile hurt Logan by itself in 3,769 s inside (sim/dmg_scan.py:
+  35 of 983 on level 2 and 9 of 380 on level 3 "unknown", single small numbers).
 - **Damage on Logan** (sim/dmg_scan.py, an hour on the level): level 1 1,298 (330 s: the archers' arrows 6-14),
   level 2 2,193 (infernal mage 424, raw fire 370, bonfire wisp 321, the boiler's cloud 196, lava elemental 154, pool
   136), level 3 649 (wrath daemon 200, pyre daemon 104, infernal sorcerer 73, ashen sister 70).

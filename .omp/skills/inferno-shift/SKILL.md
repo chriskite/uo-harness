@@ -39,15 +39,18 @@ the user changes them. None: level 2 (below). Map each one before dispatch:
    |---|---|---|---|
    | level 1, the entrance level | Inferno 1 | `--enter-via 1998 3218 --leave-gate 7596 2169` | Runnable. 0 runs with a death of 96, 0 with a pet death, 66k gp a game hour, 209 kills an hour; 1 run left a pet at its gate. Out by level 1's golden gate (7596, 2169), 51 steps from the arrival, never opened live. **Never run live.** |
    | level 2, nothing | Inferno 2 | `--enter-via 1998 3218 --enter-via 7588 2100 --fight-via 7588 2100 --leave-gate 7858 2234 --leave-gate 7753 2139` | **The default.** 0 runs with a death of 96, 4 with a pet death, 109k gp a game hour, 229 kills an hour; 6 runs left a pet at the gate (4 of them at the simulator's time-up leave). Damage on Logan 580 an hour against 2,193 by hand, where he died twice in 26 minutes (the lava pool, the bonfire wisp): the simulator may be optimistic. Out by a crimson gate of level 2, neither opened live. **Never run live.** |
-   | level 3 | Inferno 3 | `--enter-via 1998 3218 --enter-via 7588 2100 --enter-via 7993 2193 --fight-via 7588 2100 --fight-via 7993 2193 --leave-gate 8209 2232 --leave-gate 8203 2112` | **Not runnable.** 7 runs with a death of 96 (4 at the bonfire wisp on level 2's leg, where Logan died by hand; 3 to burn victims and their charred flesh), 58 with a pet death (186 pet deaths), 149k gp a game hour. Live the pets died 7 times in 31 minutes there. **Never run live.** |
+   | level 3 | Inferno 3 | `--enter-via 1998 3218 --enter-via 7588 2100 --enter-via 7993 2193 --fight-via 7588 2100 --fight-via 7993 2193 --leave-gate 8209 2232 --leave-gate 8203 2112` | Runnable by the user's word (2026-12-15: "Yes level 3; pets dying is not a big deal"). 7 runs with a death of 96, and 7 of 96 again on seeds from 3017: of those 14, 9 at the bonfire wisp on level 2's leg at (7968-7972, 2199-2214), where Logan died by hand (6 on the first walk in, 3 on the second), 1 to a raw fire on that leg, 4 on level 3 itself to burn victims and their charred flesh. 54-58 runs with a pet death (about two pet deaths a run: expected, below), 149k gp a game hour. Live the pets died 7 times in 31 minutes there. **Never run live.** |
    | level 4, the side room (the custodian), a boss | none | none | **Refused.** Logan stood on level 4 for 6 s and in the side room for 17 s: no creature data, no gate seen. Needs a hand visit by the user first (section 4). |
 
-   **Level 3:** not runnable as it stands. Tell the user what the table says for it and that it needs runner work
-   (section 4) before a shift; start one only on their explicit word after that, and say again that it has never been
-   run live.
-   **Levels 1 and 2, the first live shift on each:** before the first run ever, tell the user in one message what
-   the table says for it (never run live; for level 2 the two hand deaths there and the simulator's lower damage) and
-   wait for their go. Their go stands for that level from then on.
+   **Level 3** runs by the user's word (2026-12-15: "Yes level 3; pets dying is not a big deal, they ressurect
+   quickly with vet supplies"). The pets die there, about twice a run in the simulator: the runner resurrects them
+   with the vet supplies ("<pet> is dead: its ghost follows us to be resurrected by the vet supplies") and hunts on.
+   A pet's death is no issue to report or fix by itself, on any level; `pet_down` (the run left because a pet stayed
+   dead or away) and `pet_left_behind` still are.
+   **The first live shift on each level:** before the first run ever, tell the user in one message what the table
+   says for it (never run live; for level 2 the two hand deaths there and the simulator's lower damage; for level 3
+   its 7 of 96 and the bonfire wisp on level 2's leg) and wait for their go. Their go stands for that level from then
+   on.
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull the bonfire wisps"): the flag
    from `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
    `--never-aggro "bonfire wisp"`, a room to keep out of as `--crawl-avoid X0 Y0 X1 Y1`). The flags the level's
@@ -164,6 +167,9 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
   the teleporters are tiles the runner never steps onto unaimed, so this should not happen; have the Seer `ctl stop`
   that run (§5 step 8) and start that level's go-home run at once (from outside: the shift's command again). A pet
   left behind at a gate (6 of 96 simulated level 2 runs: "to the moongate: attacked 8 tiles from it; through it now", then "PETS LEFT BEHIND (gate)") is urgent: `pet_left_behind`, the user fetches the pet.
+  On a level 3 shift the walk in across level 2 is the dangerous part (10 of the simulator's 14 deaths in 192 runs,
+  9 of them at the bonfire wisp by the south teleporter): Logan within 7 of a bonfire wisp and losing hits there is
+  an issue for the parent, with the log's lines from the leg.
 - **Never** `ctl wait` for Logan: it advances the Seer's shared cursors (`overseer_juncture_cursor`,
   `overseer_chat_cursor`) and the Seer misses those events. Never `ctl act`, `ctl run` or `ctl stop` while the
   Seer runs: have the Seer do it. Never fight by hand.

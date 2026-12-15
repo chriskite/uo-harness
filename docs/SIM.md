@@ -5346,10 +5346,16 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
 | 2 (the default) | 0 of 96 | 0 | 4 | 6 | 229 | 580 | 108,564 | - |
 | 3 | **7 of 96** | 0.13 | **58** (186 pet deaths) | 0 | 301 | 745 | 149,471 | 4 on level 2's leg at (7968-7972, 2206-2214), all the bonfire wisp's (131-186 on Logan in 15 s, him 3-7 tiles from it while the pets fought it): the stretch of his own death at (7965, 2195); 3 on level 3 at (8233, 2212), (8237, 2216) and (8121, 2171) to a burn victim and its charred flesh (175-193 in 15 s) |
 
-- **Level 3 is not runnable**: 7 runs of 96 with a death and 58 with a pet death. Not tuned. Its leg across level 2
-  passes the bonfire wisp by the south teleporter, where every cast lands on Logan too once he is within 7 of it (a
-  heal for a hurt pet takes him to 5); on level 3 the burn victims' fragments go for him. Live the pets died 7 times
-  in 31 minutes there (13.5 an hour; the simulator 5.9).
+- **Level 3 runs by the user's word** (2026-12-15: "Yes level 3; pets dying is not a big deal, they ressurect quickly
+  with vet supplies"; it was first written up as not runnable for its 58 runs with a pet death). Logan's 7 runs of 96
+  with a death stand, not tuned, and a second seed block says the same (`--seed 3017`: 7 of 96, 54 with a pet death,
+  167 pet deaths, 150,521 gp banked a game hour). **The walk in is what kills, not the level**: of the 14 dead runs
+  10 died on level 2's leg (9 at the bonfire wisp by the south teleporter, (7968-7972, 2199-2214); 1 to a raw fire
+  at (7966, 2258); 7 of them on the first walk in, before a kill on level 3, 3 on the second after taking loot
+  home) and 4 on level 3 itself, each to a burn victim and its charred flesh ((8233, 2212), (8237, 2216), (8121,
+  2171), (8125, 2152)). At the wisp every cast lands on Logan too once he is within 7 of it (a heal for a hurt pet
+  takes him to 5): all its numbers on him there are `bystander_15s` ones, 131-186 in 15 s. Live the pets died 7
+  times in 31 minutes on level 3 (13.5 an hour; the simulator 5.9).
 - **Level 2 against the hand trips** (an hour on the level): kills 229 against 170 (his share beside other players),
   **damage on Logan 580 against 2,193**, heal potions 12 against 23, vet supplies 158 against 198. By attacker
   (sim/dmg_scan.py, live / simulated): infernal mage 424 / 51, raw fire 370 / under 24, bonfire wisp 321 / under 24, the
