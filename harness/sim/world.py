@@ -169,7 +169,8 @@ CORPSE_GUMP = 0x09
 TOME_ROW_BUTTON0 = 100    # the tome's rows: 100 + row index (test_loop_hunt's layout, escape parses it)
 GHOST_BODY = 0x192
 # The ghost run home (docs/SIM.md "The ghost run home"; capture 20261129_120128, the user's ghost walk to a healer at
-# Prevalia 17:17-17:19): the scenario's `death_gates` (sent only to a ghost) and `healers` (their two offers)
+# Prevalia 17:17-17:19): the scenario's `death_gates` (sent only to a ghost), the captures' death gates of its dungeon
+# (escape.captured_gates: seen only as a ghost) it doesn't list, and `healers` (their two offers)
 RES_GUMP, RES_ACCEPT = 0xB04C9A31, 1          # "Resurrection": Accept 1, Decline 2 (live 17:18:11.94)
 RES_LINES = ["Resurrection", "Do you wish to resurrect at this time?", "Accept", "Decline"]
 TEXT_RES_MOVED = "You have moved too far from your original location to be resurrected."   # docs/NOTES.md 1468
@@ -560,8 +561,17 @@ class World:
         self.items[self.gold_pile] = {"graphic": combat.GOLD_GRAPHIC, "amount": lo.get("gold", 0),
                                       "container": self.backpack, "kind": "gold"}
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
-        # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect)
-        for g in sc.get("gates", []) + [{**g, "ghost_only": True} for g in sc.get("death_gates", [])]:
+        # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
+        # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
+        # [INFERENCE: no death gate's menu was opened live]
+        death = list(sc.get("death_gates", []))
+        listed = {tuple(g["at"][:2]) for g in sc.get("gates", []) + death}
+        rows = next((g["destinations"] for g in death + sc.get("gates", [])), None)
+        if sc.get("dungeon") and rows is not None:
+            death += [{"name": g["name"], "serial": int(g["serials"][0], 16), "at": g["at"], "graphic": g["graphic"],
+                       "hue": g["hue"], "destinations": rows} for g in escape.captured_gates(sc["dungeon"]["name"])
+                      if not g["seen_alive"] and tuple(g["at"][:2]) not in listed]
+        for g in sc.get("gates", []) + [{**g, "ghost_only": True} for g in death]:
             x, y = g["at"][:2]
             s = g.get("serial") or self._item_serial()
             self.items[s] = {"kind": "gate", "graphic": g.get("graphic", 0x0F6C), "x": x, "y": y,

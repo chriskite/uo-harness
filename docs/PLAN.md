@@ -4890,6 +4890,25 @@ wisp's burst and the day's shots on Logan (2026-12-14)").
   types on level 3 overrated (broodguard 307 an hour against 106 live); potions 1.55 x live; the pets' guard leash 14
   (not measured) decides whether an unheld cover takes them off the wisp.
 
+## The ghost takes the nearest gate, death gates included (user 2026-12-14)
+
+Live 21:34:00 Logan's ghost lay in Mount Petram level 2's arrival pocket and the runner knew no gate it could reach
+(docs/NOTES.md "Mount Petram: the ghost on level 2 with no gate known"). The user: "The runner should just take the
+nearest gate out when dead, including ghost gates."
+- *Decided*: `ghost_gate_way` takes the nearest moongate by route among those in view, every moongate known in the
+  dungeon (any hue, any level: the scenarios', the captures' `harness/data/moongates.json` from
+  `harness/sim/gate_scan.py`, and the store's learned ones) and `--leave-gate`. The `--leave-via` teleporters up stay
+  the fallback when none has a route.
+- *Decided*: the runner learns a moongate it sees inside a dungeon that the data lacks (store meta
+  `moongates:<dungeon>`). The corpse run's way out uses the same set without the death gates, which the living can't
+  see.
+- *Decided*: a known gate that isn't there when its tile comes within 12 tiles is skipped and does not count among the
+  4 gates the ghost steps onto.
+- *Decided (simulator)*: the captures' death gates join each scenario's world.
+- *Open*: Mount Petram's crimson gate lands at Totem (3848, 2867). In the simulator, with Totem's healer added, the walk
+  from there to Jacinda entered her range out of her sight, and 3 walks brought no offer. This was not tested live
+  [INFERENCE: the Maus landing's east-side problem, from the north-west].
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

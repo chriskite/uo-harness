@@ -3694,7 +3694,13 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
   at 17:18:11.94 the gump opened with Logan at (1688, 1554), he ran 2 steps west (confirms 17:18:12.14 and .24), and
   Accept from (1686, 1554) at 13.58 worked. The failure distance behind NOTES 1468 wasn't recorded. The strict rule proves
   the runner stops on the gump.
-- Only Tidal Tomb's scenario has `death_gates` and `healers`. In the other scenarios a ghost leaves by their gold or
+- Since 2026-12-14 every death gate the captures saw in the scenario's dungeon (`harness/data/moongates.json`, seen
+  only as a ghost; `escape.captured_gates`) joins the world as one of its `death_gates`, with the menu of its first
+  death gate, else its first gate [INFERENCE: no death gate's menu was opened live]. `test_ghost_data_gate`: Tidal Tomb
+  level 2, dead 21 steps from (6859, 2062) out of view, through it rather than the crimson gate 33 steps off;
+  `test_ghost_petram_pocket`: Mount Petram level 2's arrival pocket, out by level 2's crimson gate (5639, 2888), 93
+  steps (Mount Petram has no healer: the test ends at Totem).
+- Only Tidal Tomb's and the Mausoleum's scenarios have `healers`. In the other scenarios a ghost leaves by their gold or
   crimson gates, and no healer waits at Totem.
 
 ### The corpse run (2026-12-13)

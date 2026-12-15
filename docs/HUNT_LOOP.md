@@ -543,15 +543,27 @@ with `--no-ghost-home`). The guards are off for it (`check_guards`: a ghost drin
 it), and so are the monsters' danger zones on the routes. Its log lines start "ghost: ".
 1. **Out** (`ghost_out`): "All Follow Me" and Team.follow's wait (a bonded ghost pet follows its master anyway; whether
    a live pet obeys a dead master was never seen [INFERENCE]: on without it). The nearest moongate by route
-   (`ghost_gate_way`) among the moongates in view (a ghost is also sent the **death gates**, wiki Moongates:
-   "Monochrome. Seen only by dead players, scattered throughout dungeons much more than Dungeon Gates"; live 0x40049EB9,
-   hue 2825, at (6863, 1982, -88) on Tidal Tomb level 2), the dungeon's gold gates (escape.py) and the `--leave-gate`
-   ones. None in reach with spell fields in view (a red's Wall of Stone: live 2026-12-13 02:19:42 the ghost gave up 2 s
+   (`ghost_gate_way`, one search to the nearest of them all; user 2026-12-14: "The runner should just take the nearest
+   gate out when dead, including ghost gates") among the moongates in view (a ghost is also sent the **death gates**,
+   wiki Moongates: "Monochrome. Seen only by dead players, scattered throughout dungeons much more than Dungeon Gates";
+   live 0x40049EB9, hue 2825, at (6863, 1982, -88) on Tidal Tomb level 2), **every moongate known in the dungeon** of
+   any hue and level (`known_gates`: `escape.dungeon_gates`, the scenarios' `gates` and `death_gates` and the captures'
+   `harness/data/moongates.json`, plus the store's learned ones; a gate on another level has no route) and the
+   `--leave-gate` ones. A known gate whose tile comes within `GHOST_GATE_SEE_R` (12) with no moongate on it: "ghost:
+   the moongate at (x, y): none there, its tile N tiles off in view; the next nearest" (not counted among the 4).
+   Before 2026-12-14 only the dungeon's gold gates were known: on Mount Petram level 2's arrival pocket the ghost found
+   "no moongate in reach of (5570, 2866)" (NOTES "Mount Petram: the ghost on level 2 with no gate known"); now it walks
+   93 steps to level 2's crimson gate (5639, 2888), out through the pocket's north strip (it fires only on a step S).
+   **Learned gates** (`learn_gates`, every read): a moongate in view inside a known dungeon that neither the data nor
+   the store knows is kept in the store's meta `moongates:<dungeon>` (tile, z, hue, serial, seen only as a ghost), for
+   every later run: "moongates: learned the one at (x, y) in <dungeon> (hue H, 0x..., seen as a ghost)". Hue 0 gates
+   (a player's Gate Travel) are left out. `python harness/sim/gate_scan.py` rebuilds `moongates.json` from every
+   capture. None in reach with spell fields in view (a red's Wall of Stone: live 2026-12-13 02:19:42 the ghost gave up 2 s
    after the death, "no moongate in reach of (5216, 669)"): "ghost: no moongate in reach with N spell field(s) in view
    (a Wall of Stone): waiting up to S s for them to fall" (their `FIELD_LIFE_S` left + 2 s, `GHOST_FIELD_WAIT_S` 20 at
    most), then the way again. None in reach: the `--leave-via` teleporters up first. Beside it the pets again, then the step onto it (a
    ghost's step opens the menu: NOTES "Corpse run"; no menu: a double-click), `moongate.travel` to `--gate-dest`. No
-   menu or no `--gate-dest` on it: the next nearest, 4 gates at most. "ghost: to the moongate at (x, y): N steps, the
+   menu or no `--gate-dest` on it: the next nearest, 4 gates stepped onto at most. "ghost: to the moongate at (x, y): N steps, the
    nearest of M". [INFERENCE: a death gate's menu is the gold gates' one with Totem; never opened.] A Report Murder
    gump up meanwhile: Decline (user 2026-10-10).
 2. **The healer** (`ghost_resurrect`): `healer.HEALERS[--gate-dest]` (Totem: Jacinda at (3862, 2883), ~27 steps from
@@ -710,8 +722,9 @@ stuff". docs/PLAN.md has the decision.
      looted; then back to the crawl's floor the same way, "corpse run: back on the hunt's floor at (5516, 2779); hunting
      on". No way back by the known teleporters (Mount Petram's level 3 has none up): "corpse run: no way back to the
      hunt's floor from (5705, 2808) by the known teleporters; out by the nearest moongate, (5690, 2885) (85 steps)" (the
-     nearest by route of those in view, the dungeon's known ones (`escape.dungeon_gates`: its scenario's `gates`) and
-     `--leave-gate`), put first among the leave gates, and the run's planned leave (home, the run over). No way to its
+     nearest by route of those in view, the dungeon's known ones but its death gates (`known_gates`: its scenario's
+     `gates`, the captures' and the store's) and `--leave-gate`), put first among the leave gates, and the run's planned
+     leave (home, the run over). No way to its
      floor: "corpse run: given up: no way from (x, y) to its floor by the known teleporters".
 3. **The way** (`corpse_step`, the tick's step before the crawl's patrol): the tick fights, heals, loots and cares for
    the pets first as always; with nothing of that to do, the crawl walks a patrol leg to the corpse (`Crawl.to_goal`:

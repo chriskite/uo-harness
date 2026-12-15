@@ -12200,6 +12200,48 @@ Logan) and `sim/dmg_scan.py` (now with a shot rule and `--bursts`).
   neither walked into by `to_pet` nor covered from by the pets while every pet is at 70 %+ (docs/HUNT_LOOP.md "Pets";
   decision docs/PLAN.md).
 
+## Mount Petram: the ghost on level 2 with no gate known (live 2026-12-14 21:34:00, hunt-20261214-212535-2d8f)
+
+- **The death** (the level 3 command, `--leave-gate 5690 2885`, Challenger week; capture session_20261214_173716): on
+  level 1, 4 steps from the north strip (5517, 2780), an amber elemental 0x002330A4 (56 % hits, war mode) stood
+  beside Logan at (5519, 2784). At 21:33:55 the log read "to the teleporter at 5517,2780: attacked 4 steps from it;
+  through it now", and the walk went on past the elemental: -23 melee, a potion +23, then -15 and -32 with "Razor
+  sharp shards cause you to bleed and temporarily weaken your armor!", then bleeds -15 -15 -17 -7. He died on the strip
+  tile at 21:33:58.7. The ghost was carried through the strip to level 2's pocket (5570, 2866, 50): "to the teleporter
+  at 5517,2780: died (mob): ghost body; but we are through it already (at its arrival)".
+- **The ghost** 21:34:00-02: "ghost: dead at (5570, 2866, 50): out by the nearest moongate to Totem, the healer there,
+  then home"; "ghost: stopped at the gate: no moongate in reach of (5570, 2866)". `ghost_gate_way` knew only the gates
+  in view (one death gate, 0x400016C0 at (5509, 2779, 0) on level 1, sent at the death 21:33:58), the dungeon's four
+  gold gates (level 1) and `--leave-gate` (5690, 2885) on level 3. None had a route from the pocket. Level 2's crimson
+  gate (5639, 2888) is in petram.json's `gates`, but the ghost wasn't looking there. The user walked him out by hand.
+- **The gate data** (`python harness/sim/gate_scan.py`, 350 captures, 2026-09-28 .. 2026-12-14, ~10 s): every
+  moongate item (0x0F6C; no other moongate art in any dungeon box) inside a known dungeon, written to
+  `harness/data/moongates.json` with tile, z, hue, serials, level, first and last sighting and capture, and whether it
+  was ever sent while alive:
+
+  | dungeon | gates | gold (2822) | crimson (2820) | death (2825, only as a ghost) |
+  |---|---|---|---|---|
+  | Cavernam | 7 | 2 (L1) | 4 (L2 2, L3 2) | 1 (L3) |
+  | Mount Petram | 10 | 4 (L1) | 2: (5639, 2888, -20) L2, (5690, 2885, 15) L3 | 4 (L1 1, L2 2, L3 1) |
+  | Shadowspire Cathedral | 6 | 2 (L1) | 1 (L1) | 3 (L1 1, L2 2) |
+  | Tidal Tomb | 18 | 2 (L1) | 4 (L1 (6652, 2095), also seen gold; L2 2, L3 1) | 12 (L1 5, L2 6, L3 1) |
+  | the Mausoleum | 11 | 3 (L1) | 3 (L2 2, L3 1) | 5 (L2 1, L3 2, 2 east of L1's gold gates) |
+  | the Ossuary | 8 | 4 (L1) | 3 (L1, L2, L3) | 1 (L2) |
+
+  (`level` in the file is `dungeon_day.place_of`'s: "other" for a level the scenario doesn't hunt, e.g. the
+  Ossuary's level 1.)
+
+  New to the data: the death gates (only Tidal Tomb's (6863, 1982) and Maus 2's (5504, 666) were in the scenarios),
+  Cavernam's second gold gate (6090, 619), the Ossuary's gold (5865, 1364) and (5926, 1351) and crimson (5724, 1333),
+  Maus 2's crimson (5497, 744). Left out: 28 hue-0 moongates, players' Gate Travel (a new serial each, minutes long;
+  SSC level 2 and others). A death gate keeps its serial across weeks (Maus 3's 0x40001CD6 in 22 captures,
+  2026-10-14 .. 2026-12-13): they are fixed items, sent only to ghosts.
+- **Now** the ghost takes the nearest gate by route among all of them, plus the store's learned ones and `--leave-gate`
+  (docs/HUNT_LOOP.md "After a death"; user decision docs/PLAN.md). test_sim `test_ghost_petram_pocket` (from (5570,
+  2866): "ghost: to the moongate at (5639, 2888): 93 steps, the nearest of 10", out through the pocket's north strip,
+  which fires only on a step S, then through to Totem) and `test_ghost_data_gate` (Tidal Tomb level 2: the death gate
+  (6859, 2062), 21 tiles off and out of view, beats the crimson gate 33 steps off).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

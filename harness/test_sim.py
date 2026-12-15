@@ -5633,7 +5633,7 @@ def test_ghost_sim_tidal():
     for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
         w._teleport(p, (TT2_DEATH[0] + d[0], TT2_DEATH[1] + d[1], TT2_DEATH[2]))
     link, clock = link_for(w)
-    gate_key = f"0x{next(iter(w.death_gates)):08X}"
+    gate_key = f"0x{next(s for s in w.death_gates if (w.items[s]['x'], w.items[s]['y']) == TT2_DEATH_GATE):08X}"
 
     def walk(goal, r=0, stop=None):
         for d in _route(w, goal, r) or []:
@@ -5856,6 +5856,51 @@ def test_ghost_start_pets():
           and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
           and all(not p.ghost for p in w.pets()),
           f"exit {code} at {w.player.pos} pets {[(p.name, p.ghost) for p in w.pets()]}: {tail}")
+
+
+PETRAM_POCKET = (5570, 2866, 50)  # Mount Petram level 2's arrival pocket (the north strip's landing)
+PETRAM_L2_GATE = (5639, 2888)     # level 2's crimson moongate, 69 tiles off: out of view
+TT2_DATA_START = (6880, 2064, -89)   # Tidal Tomb level 2: 21 route steps from the death gate (6859, 2062) (21 tiles off:
+TT2_DATA_GATE = (6859, 2062)         # out of view), 33 from the crimson gate (6913, 2071)
+
+
+def test_ghost_petram_pocket():
+    print("== Mount Petram level 2's arrival pocket, dead with the level 3 command (live 2026-12-14 21:34:00): the ghost "
+          "out by level 2's crimson gate, known only from the data, to Totem ==")
+    # live (hunt-20261214-212535-2d8f): "ghost: stopped at the gate: no moongate in reach of (5570, 2866)": the ghost
+    # knew only the gates in view, level 1's gold ones and --leave-gate (5690, 2885) on level 3; the user rescued him.
+    # User 2026-12-14: "The runner should just take the nearest gate out when dead, including ghost gates."
+    code, out, w, js, evs = main_in_sim(PETRAM_POCKET, scenario="petram", at_hunt=True, job="ghost_home",
+                                        setup=lambda w: w.doom(t=0.0, pets=True))
+    ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+    tail = " | ".join(ghost)[-900:] or "\n".join(out.splitlines()[-15:])
+    deaths = w.metrics.get("death_causes") or []
+    check("dead in the pocket", w.metrics["deaths"] == 1 and bool(deaths)
+          and sim_cheb(deaths[0]["at"], PETRAM_POCKET) == 0 and sim_cheb(deaths[0]["at"], PETRAM_L2_GATE) > 18,
+          f"{[d['at'] for d in deaths]}: {tail}")
+    gl = w.metrics.get("gate_log") or []
+    check("...the ghost to the nearest moongate by route, level 2's crimson (5639, 2888) out of view, and through it to "
+          "Totem (the scenario has no healer: the run ends there)",
+          any(f"ghost: to the moongate at {PETRAM_L2_GATE}:" in ln for ln in ghost) and bool(gl)
+          and gl[0]["gate"] == list(PETRAM_L2_GATE) and gl[0]["ghost"] and gl[0]["dest"] == "Totem", f"{gl}: {tail}")
+
+
+def test_ghost_data_gate():
+    print("== Tidal Tomb level 2, dead 21 steps from a death gate out of view (hue 2825, known only from the captures): "
+          "the ghost through it, not the crimson gate 33 steps off ==")
+    code, out, w, js, evs = main_in_sim(TT2_DATA_START, scenario="tidal_tomb", level="2", at_hunt=True,
+                                        job="ghost_home", setup=lambda w: w.doom(t=0.3, pets=True))
+    ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+    tail = " | ".join(ghost)[-900:] or "\n".join(out.splitlines()[-15:])
+    deaths = w.metrics.get("death_causes") or []
+    check("dead out of view of the death gate (more than 18 tiles off)", w.metrics["deaths"] == 1 and bool(deaths)
+          and sim_cheb(deaths[0]["at"], TT2_DATA_GATE) > 18, f"{[d['at'] for d in deaths]}: {tail}")
+    gl = w.metrics.get("gate_log") or []
+    check("...the ghost to it first (the nearest by route) and through it to Totem, the crimson gate left",
+          bool(ghost) and f"ghost: to the moongate at {TT2_DATA_GATE}:" in next(
+              (ln for ln in ghost if "ghost: to the moongate at" in ln), "") and bool(gl)
+          and gl[0]["gate"] == list(TT2_DATA_GATE) and gl[0]["death_gate"] and gl[0]["dest"] == "Totem",
+          f"{gl}: {tail}")
 
 
 MAUS3_CORPSE = (5216, 669)        # Maus 3: the live death tile of 2026-12-13 02:19 (test_ghost_walled), 70 tiles from
@@ -12094,7 +12139,7 @@ def main():
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
               test_until_amulet, test_until_amulet_held,
-              test_ghost_walled, test_ghost_start_pets,
+              test_ghost_walled, test_ghost_start_pets, test_ghost_petram_pocket, test_ghost_data_gate,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,

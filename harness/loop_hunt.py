@@ -342,6 +342,7 @@ FIELD_LIFE_DEFAULT_S = 30.0   # ... its Energy Field (15 + Magery.Fixed / 5) / 7
 NO_LOS_CLILOCS = (500446, 500237)   # "That is too far away." / "Target cannot be seen."
 CORPSE_WAIT_S = 4.0           # a dead mob's corpse item shows up within this
 CORPSE_RUN_KEY = "corpse_run"  # store meta, per character (charsel.meta_key): the death a corpse run goes back to
+MOONGATES_KEY = "moongates"    # store meta, per dungeon ("moongates:<name>"): moongates seen there outside the data
 CORPSE_RUN_S = 900.0          # ...given up this long after the death (user 2026-12-13: "more than 15 mins since
 #                               death"; a player corpse lasts ~15 min, docs/research/TRAVEL_DEATH.md §3.3)
 CORPSE_HOPS = 4               # a corpse on another floor: at most this many known teleporters to it, or back (floor_route)
@@ -466,7 +467,9 @@ ESCAPE_RETRY_S = 5.0
 # After a death, the ghost home (ghost_home; user 2026-11-29: "when we die on a run, the runner should extract our ghost
 # from the dungeon (either via ghost gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has enough mana
 # it should recall home ... resurrect the pets at Totem too if they're dead"). healer.py has the healer's two gumps.
-GHOST_GATE_TRIES = 4          # moongates tried (no menu, none with --gate-dest) before the ghost run gives up
+GHOST_GATE_TRIES = 4          # moongates stepped onto (no menu, none with --gate-dest) before the ghost run gives up
+GHOST_GATE_SEE_R = 12         # a known gate's tile this close with no moongate on it: not there (a ghost is sent them
+#                               within the view range, 18; live a death gate 15 tiles off at the death 2026-11-29)
 GHOST_FIELD_WAIT_S = 20.0     # no moongate in reach with spell fields in view: the most the ghost waits for them to fall
 #                               (live 2026-12-13 02:19:42: SoulHak's Wall of Stone 2 s after the death, "no moongate in
 #                               reach of (5216, 669)", the ghost left there; FIELD_LIFE_S 10 s)
@@ -765,6 +768,8 @@ class HuntLoop:
         self.patrolling = False      # a crawl patrol walk is under way (check_guards may stop it)
         self.crawl = None
         self.aspect_menu = None      # check_aspect's last Aspect Mastery menu (save_outfit: the aspects' hues)
+        self.gates_learned = {}      # dungeon name -> the store's learned moongates there (learned_gates)
+        self.gates_checked = set()   # (facet, x, y, ghost) of moongates in view already looked up (learn_gates)
         self.team = tamer.Team(self) if args.pets else None   # --pets: the pet team fights (tamer.py)
 
     # ------------------------------------------------------------ reporting
@@ -1306,7 +1311,7 @@ class HuntLoop:
         seen = [(it["x"], it["y"]) for it in (st["world"].get("items") or {}).values()
                 if it.get("graphic") in moongate.GATE_GRAPHICS and not it.get("container") and it.get("x") is not None]
         best = None
-        for g in dict.fromkeys([*seen, *escape_mod.dungeon_gates(here, facet), *self.leave_gates]):
+        for g in dict.fromkeys([*seen, *self.known_gates(here, facet, False), *self.leave_gates]):
             path, _ = self.mover.plan(st, nav.within(g, 0), mobiles=False)
             if path and (best is None or len(path) < best[1]):
                 best = (g, len(path))
@@ -1429,7 +1434,53 @@ class HuntLoop:
             # guard's potion and vet supplies; Logan was at 6 by then and dead at 21.93)
             st = self.link.state()
         self.scan_events(st)
+        self.learn_gates(st)
         return st
+
+    def learned_gates(self, dungeon: str) -> dict:
+        """The moongates the store learned in `dungeon` (learn_gates): (x, y) -> {at, hue, serial, ghost, t}."""
+        got = self.gates_learned.get(dungeon)
+        if got is None:
+            raw = task_wrap.meta_get(self.memory, f"{MOONGATES_KEY}:{dungeon}")
+            got = self.gates_learned[dungeon] = {tuple(r["at"][:2]): r for r in json.loads(raw)} if raw else {}
+        return got
+
+    def known_gates(self, pos, facet, ghost: bool) -> list[tuple[int, int]]:
+        """Every moongate known in the dungeon `pos` stands in, any hue and level: the data's (escape.dungeon_gates:
+        the scenarios' and the captures', harness/sim/gate_scan.py) and the store's (learn_gates); a death gate (sent
+        only to the dead) only for a `ghost`. [] outside every known dungeon."""
+        d = escape_mod.dungeon_at(pos, facet)
+        if d is None:
+            return []
+        learned = [t for t, r in self.learned_gates(d["name"]).items() if ghost or not r["ghost"]]
+        return list(dict.fromkeys([*escape_mod.dungeon_gates(pos, facet, ghost), *learned]))
+
+    def learn_gates(self, st):
+        """A moongate in view inside a known dungeon that neither the data (escape.dungeon_gates) nor the store knows:
+        remembered in the store (MOONGATES_KEY, per dungeon: tile, z, hue, serial, seen only as a ghost), for the ghost's
+        way out next time (ghost_gate_way, known_gates; user 2026-12-14: "The runner should just take the nearest gate
+        out when dead, including ghost gates"). A learned ghost-only one seen alive: no longer a ghost's only. Hue 0
+        moongates are a player's Gate Travel (short-lived, gate_scan): left out."""
+        facet, ghost = st["world"]["self"].get("map"), self.is_dead(st)
+        for key, it in (st["world"].get("items") or {}).items():
+            if it.get("graphic") not in moongate.GATE_GRAPHICS or it.get("container") or it.get("x") is None \
+                    or not it.get("hue"):
+                continue
+            tile = (it["x"], it["y"])
+            if (facet, *tile, ghost) in self.gates_checked:
+                continue
+            self.gates_checked.add((facet, *tile, ghost))
+            d = escape_mod.dungeon_at(tile, facet)
+            if d is None or tile in escape_mod.dungeon_gates(tile, facet, ghost=ghost):
+                continue
+            learned = self.learned_gates(d["name"])
+            if tile in learned and (ghost or not learned[tile]["ghost"]):
+                continue
+            learned[tile] = {"at": [*tile, it.get("z")], "hue": it.get("hue"), "serial": key, "ghost": ghost,
+                             "t": round(time.time(), 1)}
+            task_wrap.meta_set(self.memory, f"{MOONGATES_KEY}:{d['name']}", json.dumps(list(learned.values())))
+            log(f"moongates: learned the one at {tile} in {d['name']} (hue {it.get('hue')}, {key}"
+                f"{', seen as a ghost' if ghost else ''})")
 
     # ------------------------------------------------------------ world lookups
     def me(self, st) -> int:
@@ -5663,18 +5714,21 @@ class HuntLoop:
     def ghost_out(self, out: dict):
         """The ghost out of the dungeon to --gate-dest: 'All Follow Me' and Team.follow's wait for the pets (a bonded
         ghost follows us anyway; a live pet may not obey a dead master [INFERENCE: never seen]: on without it), then the
-        nearest moongate by route (ghost_gate_way): a death gate in view (wiki Moongates: "Seen only by dead players";
-        live 0x40049EB9, hue 2825, on Tidal Tomb level 2 at the death 2026-11-29 15:28:02), a gold gate of the dungeon
-        or a --leave-gate; none in reach, the --leave-via teleporters up first. Beside it the pets again, then onto it
-        (a ghost's step opens the menu: docs/NOTES.md "Corpse run" 2026-10-03, 2026-10-14), else a double-click on it,
-        and moongate.travel to --gate-dest. A gate with no menu or no --gate-dest on it: the next nearest. A Report
-        Murder gump up meanwhile: declined (decline_report)."""
+        nearest moongate by route (ghost_gate_way; user 2026-12-14: "The runner should just take the nearest gate out
+        when dead, including ghost gates"): one in view (a death gate too: wiki Moongates: "Seen only by dead players";
+        live 0x40049EB9, hue 2825, on Tidal Tomb level 2 at the death 2026-11-29 15:28:02), any known in the dungeon
+        (known_gates: the data's and the store's, any hue) or a --leave-gate; none in reach, the --leave-via teleporters
+        up first. A known one not there when its tile comes within GHOST_GATE_SEE_R (ghost_gate_gone): the next nearest.
+        Beside it the pets again, then onto it (a ghost's step opens the menu: docs/NOTES.md "Corpse run" 2026-10-03,
+        2026-10-14), else a double-click on it, and moongate.travel to --gate-dest. A gate with no menu or no
+        --gate-dest on it: the next nearest, GHOST_GATE_TRIES of them. A Report Murder gump up meanwhile: declined
+        (decline_report)."""
         dest = self.args.gate_dest
         if self.team is not None:
             self.team.follow()
         self.decline_report()
-        tried = set()
-        for _ in range(GHOST_GATE_TRIES):
+        tried, tries = set(), 0
+        while tries < GHOST_GATE_TRIES:
             st = self.link.state()
             way = self.ghost_gate_way(st, tried)
             if way is None and (fields := self.mover.fields(st)):
@@ -5701,7 +5755,12 @@ class HuntLoop:
             tried.add(gate)
             log(f"ghost: to the moongate at {gate}: {steps} steps, the nearest of {n}")
             self.doing("leave", f"Dead: the ghost to the moongate at {gate[0]},{gate[1]}", gate)
-            self.mover.walk_to(lambda: gate, 1, "ghost: to the moongate", gate=gate, max_moves=max(250, 3 * steps))
+            gone = self.mover.walk_to(lambda: gate, 1, "ghost: to the moongate", gate=gate, max_moves=max(250, 3 * steps),
+                                      stop=lambda s: self.ghost_gate_gone(s, gate))
+            if gone:
+                log(f"ghost: the moongate at {gate}: {gone}; the next nearest")
+                continue
+            tries += 1
             if self.team is not None:
                 self.team.follow()                 # within FOLLOW_R: they come through with us
             mark = len(self.link.events)
@@ -5731,22 +5790,29 @@ class HuntLoop:
         raise Abort(f"no moongate took us to {dest} ({len(tried)} tried: {sorted(tried)})")
 
     def ghost_gate_way(self, st, tried) -> tuple | None:
-        """The nearest moongate by route not in `tried` -> (its tile, route steps, how many there were), else None:
-        the moongate items in view (moongate.GATE_GRAPHICS; a ghost is sent the death gates too), the gold gates of the
-        dungeon we stand in (escape.gold_gates) and the --leave-gate ones."""
+        """The nearest moongate by route not in `tried` -> (its tile, route steps, how many there were), else None,
+        among the moongate items in view (moongate.GATE_GRAPHICS; a ghost is sent the death gates too), every moongate
+        known in the dungeon we stand in (known_gates: any hue, any level; one on another level has no route) and the
+        --leave-gate ones. One search to the nearest of them all (nav.any_of). The death gates in view are learned first
+        (learn_gates)."""
+        self.learn_gates(st)
         here, facet = tuple(self.pos(st)[:2]), st["world"]["self"].get("map")
         seen = [(it["x"], it["y"]) for it in (st["world"].get("items") or {}).values()
                 if it.get("graphic") in moongate.GATE_GRAPHICS and not it.get("container") and it.get("x") is not None]
-        gold, _ = escape_mod.gold_gates(here, facet)
-        gates = list(dict.fromkeys([*seen, *gold, *self.leave_gates]))
-        best = None
-        for g in gates:
-            if g in tried:
-                continue
-            path, _ = self.mover.plan(st, nav.within(g, 0), mobiles=False)
-            if path and (best is None or len(path) - 1 < best[1]):
-                best = (g, len(path) - 1)
-        return None if best is None else (*best, len(gates))
+        gates = list(dict.fromkeys([*seen, *self.known_gates(here, facet, True), *self.leave_gates]))
+        left = [g for g in gates if g not in tried]
+        if not left:
+            return None
+        path, _ = self.mover.plan(st, nav.any_of((g, 0) for g in left), mobiles=False)
+        return None if not path else (tuple(path[-1]), len(path) - 1, len(gates))
+
+    def ghost_gate_gone(self, st, gate) -> str | None:
+        """ghost_out's walk to `gate`: why it stops, the gate not there (a known one: a death gate not sent this time,
+        a gate moved), its tile within GHOST_GATE_SEE_R and no moongate item on it; else None."""
+        d = cheb(self.pos(st)[:2], gate)
+        if d <= GHOST_GATE_SEE_R and moongate.gate_at(st, gate) is None:
+            return f"none there, its tile {d} tiles off in view"
+        return None
 
     def ghost_teleporter(self, tile):
         """A --leave-via teleporter for the ghost: beside it, then the step onto it (_onto)."""
