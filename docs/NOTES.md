@@ -2221,6 +2221,16 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   worktree whose `logs` isn't a junction; a branch that deletes anything under `logs/` is never merged.
 - **Gate:** a test file failing on the branch is rerun once, then run on the branch's base in a second detached
   worktree; failing there too is "pre-existing" and doesn't block.
+- **TODOs from the day** (since 2026-12-15; user: "can you also setup a mechanism for that nightly job to receive
+  TODOs like that which we come up with during the day?"): `docs/NIGHTLY_TODO.md`. A session writes an item under its
+  "Open" (the file gives the fields: where, the question, what is assumed until then, the look to run, the count
+  that decides and the change for each answer) and gets the commit onto `main`; the review's worktree is made from
+  `main`, so that is the delivery. The skill's "Day TODOs" has the agent take up each open item of a dungeon the
+  night's digest has: run its look, add a dated evidence line, or make the decided change and move the item to
+  "Done". The orchestrator adds `TODOs open: N (docs/NIGHTLY_TODO.md): <ids>` to the report's trailer (read from the
+  nightly branch after the agent) and to the "no dungeon time" post, when any wait (`nightly_review.todo_ids`,
+  test_nightly `test_todos`). A night without dungeon time runs no agent, so no item is looked at then. First item:
+  "bonfire-wisp-sight", with its scanner `harness/sim/sight_scan.py`.
 - **The digest:** captures replayed through WorldRuntime, one position sample a second while in a scenario's dungeon
   boxes (or on map 0 east of x 4600: "unmodeled"), classified by the store's task windows (task_done / task_failed
   junctures, meta `tasks`) and the proxy's `agent_intent` rows. A run's last intent stays logged after it ends (live
@@ -12620,6 +12630,15 @@ The ghost went on through the teleporter to level 3 and out by its death gate `0
   one aimed at a pet). One of the two is wrong for this type. The other eight simulated deaths at that wisp are on the
   same tiles, the wisp's numbers on him aimed at a pet in every one (two with a juvenile fireworm's shots at him
   besides; docs/SIM.md "Inferno").
+- **Taken to pass walls since 2026-12-15** (user: "let's assume for now that walls do not block it to be safe"):
+  `inferno.json` `ranged_observed."bonfire wisp".sight` false with a `sight_note` saying it is assumed. The runner's
+  shot rules count every tile within its reach (12) as in its shot (`aggro.shot_sight`, `tamer.shot_sees`; test_sim
+  `test_inferno_wisp_wall`: the nook (7969, 2209), hidden by our map from a wisp on (7966, 2205), is in its shot).
+  Simulated level 3, 480 runs: deaths at that wisp 19 -> 5, runs with a death 29 -> 27 (docs/SIM.md "Inferno").
+  `python harness/sim/sight_scan.py --scenario inferno --type "bonfire wisp" --logs <logs> TAG ...` counts each of us
+  within 7 of a casting wisp in its sight or out of it, hit or not: 2026-12-14's three captures, in sight 23 of 50
+  (Logan 5 of 12), out of sight none seen, beyond 7 none of 7 hit. The nightly review reruns it on each night with
+  Inferno time and settles the flag at 10 out-of-sight observations (docs/NIGHTLY_TODO.md "bonfire-wisp-sight").
 
 ## Inferno: the runner and the lava pool (simulator, 2026-12-15)
 

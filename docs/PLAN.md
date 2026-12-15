@@ -5088,6 +5088,40 @@ three trips by hand"; docs/SIM.md "Inferno"). Decisions:
   forum knowledge base's "inferno bridge hazard" entry (docs/research/FORUM_KB.md), of the dungeon before the
   revamp; the user knows of none and no tile hurt Logan by itself on the three trips.
 
+## TODOs for the nightly review; the bonfire wisp's spell taken to pass walls (user 2026-12-15)
+
+User: "For wisp casts and walls, let's assume for now that walls do not block it to be safe. The nightly job that
+improves the simulator and runner based on captures could look for evidence later... can you also setup a mechanism
+for that nightly job to receive TODOs like that which we come up with during the day?"
+
+- *Decided*: a committed file, `docs/NIGHTLY_TODO.md`, read by the nightly agent from its worktree (made from
+  `main`). An item says where it applies, the question, what is assumed until then, the look to run (a full
+  invocation), the count that decides and the change to make for each answer; the agent adds evidence lines and
+  closes items by the skill's "Day TODOs". AGENTS.md Rule 0 sends such questions there. The orchestrator names the
+  open ids in its posts, so the chat shows the list is being carried even on a night the agent ignores it.
+  - *Rejected*: a table in the memory store or a `ctl` verb. The store is runtime memory, read-only to the nightly,
+    and not on the other computer; an engineering question belongs in the repo (Rule 0).
+  - *Rejected*: a file under `logs/` (reaches the nightly at once through its junction, from any worktree). It is
+    gitignored: a TODO would live on one disk and in no history.
+  - *Rejected*: messages in the Seer chat for the nightly to read. Free text with no decide rule, and the agent would
+    have to guess which rows are meant for it.
+  - *Rejected*: the agent adding items of its own. Its gaps already go under the report's "Open"; the file stays what
+    the user and the day's sessions asked for.
+  - *Kept out*: running the agent on a night without dungeon time because items are open. An item asks for evidence
+    in new captures; there are none that night.
+- *Decided*: an item's Decide names its own count (10 observations for the wisp), not section 2's general n >= 10 on
+  an override value, and a code change it leads to is one of the night's three fixes.
+- *Decided, the wisp*: `inferno.json` `ranged_observed."bonfire wisp".sight` false, marked assumed (`sight_note`).
+  The runner's shot rules then take every tile within its reach (12) as in its shot, as for Mount Petram's witch
+  harpy; the simulator already landed the spell sight or not. `harness/sim/sight_scan.py` is the look: each of us
+  within 7 of a casting wisp, in its sight or out of it by our map, hit or not (2026-12-14's captures: in sight 23 of
+  50, out of sight none seen).
+  - *Found*: simulated level 3, 480 runs: deaths at the wisp 19 -> 5, but runs with a death 29 -> 27, level 3's own
+    deaths 9 -> 21 with no cause found (docs/SIM.md "Inferno"). Kept on the user's word: the assumption is the safe
+    side of an unknown, and the simulator can't judge it (its own spell passes walls either way).
+  - *Open*: with one wisp the cover stays held by the pets inside its 7; `tamer.COVER_UNHELD` (the witch harpy's
+    rule from two) would free it. Not done: nobody asked, and it trades the pets' vet supplies for Logan's distance.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

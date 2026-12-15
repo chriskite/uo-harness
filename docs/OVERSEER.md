@@ -922,8 +922,9 @@ Paste this (or point the session at this section) to start an overseer.
 >        "pets dying is not a big deal, they ressurect quickly with vet supplies"); `pet_down` and `pet_left_behind`
 >        stay what step 7 says.
 >    The runner has never run Inferno live. In the simulator (docs/SIM.md "Inferno"), with AlaFlambe and Bussin, runs
->    with a death were 0 of 96 on level 1, 0 of 96 on level 2 (6 left a pet at the gate) and 7 of 96 on level 3 (of
->    two batches' 14, 9 at the bonfire wisp on level 2's leg, (7968-7972, 2199-2214), and 4 on level 3 itself). Logan
+>    with a death were 0 of 96 on level 1, 0 of 96 on level 2 (6 left a pet at the gate) and 27 of 480 on level 3 (5
+>    at the bonfire wisp on level 2's leg, (7968-7972, 2199-2214), 21 on level 3 itself; the wisp's spell is taken to
+>    pass walls, so the cover from one takes Logan out of its reach, not behind a wall). Logan
 >    died twice on level 2 by hand on 2026-12-14: standing in a dead lava elemental's lava pool, and to a bonfire
 >    wisp's spells on a run past it. Expected in its logs: "teleported: stepping onto (x, y) put us at ..." at each
 >    `--enter-via` tile; "a field lies on (x, y) now; replanning without stepping into it" and "no route from (x, y)

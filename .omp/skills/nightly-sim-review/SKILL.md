@@ -115,6 +115,24 @@ h. The week factors, from S's `challenger` (or `sanctuary`) stretches of 5 minut
    +-10 % of the current factor, with the comment citing the dungeon, tags and n, and update `test_week_status` in
    harness/test_sim.py to match.
 
+## Day TODOs (docs/NIGHTLY_TODO.md)
+
+The user and the day's sessions leave you questions there that the captures at hand couldn't settle. After section 2,
+read the file's "Open" items. Take up each one whose **Where** names a scenario with runner or manual stretches in the
+digest (`any` always):
+
+- run its **Look** as written, over the tags it names and the window's;
+- nothing new: leave the file alone;
+- new evidence short of its **Decide** count: add one dated line under its "Evidence so far" (tags, counts) and
+  commit (`nightly YYYY-MM-DD: TODO <id>: evidence`);
+- the count met: make the change its **Decide** gives for that answer, with the test and docs it names, move the item
+  under "Done" with the date, the answer and the counts, and commit. A change to code (not data or docs) is one of
+  section 4's three fixes; a "report only" item is never acted on.
+
+Never delete an item, reword its Question or Decide, or add one of your own: the gaps you leave go under the
+report's "Open" as before. A Look that can't be run as written (a tool missing, a path wrong): say so in the report's
+`TODOs` line and leave the item.
+
 ## 3. Simulator against live
 
 Per (S, level, week) with runner stretches (the level: the stretch's `levels` key with the most seconds; "other" is
@@ -169,7 +187,8 @@ Monster data: per scenario, what changed, old -> new, n
 Simulator: each fix, one line, with its batch effect
 Runner: each fix, or bugs seen and left
 Parity: the key rates live (interval) against sim
+TODOs: each docs/NIGHTLY_TODO.md item taken up, one line: nothing new / evidence (counts) / closed (answer)
 Open: gaps not fixed, captures wanted
 ```
 
-The orchestrator appends the test, branch and transcript lines; don't write them.
+The orchestrator appends the test, branch, open-TODO and transcript lines; don't write them.

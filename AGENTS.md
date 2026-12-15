@@ -12,6 +12,7 @@ You are working on **uo-harness**: an AI agent harness that plays Ultima Online 
 - Decisions and their rationale (approach chosen, alternatives rejected) → `docs/PLAN.md`.
 - Anti-cheat / detection findings → `ANTICHEAT.md` (with evidence and confidence level; mark inference as such).
 - Phase status / done-criteria met → update `docs/PLAN.md` and `README.md` status line.
+- A question only later captures can settle (something assumed "for now", evidence wanted), or work that should wait for more play → an item in `docs/NIGHTLY_TODO.md`, in the format that file gives. The nightly sim review takes its open items up on every night with dungeon time and acts on them or records what it found. It reads the file from `main`: the item is delivered once its commit is on `main`.
 - Commit with a descriptive message and **push** (`git push` works via the `github.com-uoharness` SSH alias + deploy key). Verify the push succeeds — do not claim it without seeing it.
 - Never commit: secrets (`settings.json`, credentials, tokens), the 67 MB exe copy, string dumps, source tarballs, upstream source trees, the Ghidra project (all covered by `.gitignore` — extend it if a new large/regenerable artifact type appears).
 

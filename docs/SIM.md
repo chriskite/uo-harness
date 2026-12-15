@@ -5356,6 +5356,26 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
   2171), (8125, 2152)). At the wisp every cast lands on Logan too once he is within 7 of it (a heal for a hurt pet
   takes him to 5): all its numbers on him there are `bystander_15s` ones, 131-186 in 15 s. Live the pets died 7
   times in 31 minutes on level 3 (13.5 an hour; the simulator 5.9).
+- **The wisp's spell taken to pass walls** (2026-12-15, user: "let's assume for now that walls do not block it to be
+  safe"; `ranged_observed."bonfire wisp".sight` false, assumed: docs/NIGHTLY_TODO.md "bonfire-wisp-sight"). The
+  runner's cover no longer stops in a nook by the wisp. Level 3, five seed blocks (`--seed` 17, 3017, 5017, 7017,
+  9017: 480 runs), before -> after:
+
+  | | before | after |
+  |---|---|---|
+  | runs with a death | 29 | 27 |
+  | ...at the wisp by the south teleporter | 19 | 5 |
+  | ...to a raw fire on level 2's leg | 1 | 1 |
+  | ...on level 3 itself | 9 | 21 |
+  | pet deaths | 896 | 996 |
+  | banked gp a game hour | 151,084 | 148,569 |
+
+  The deaths at the wisp go, as the change means them to. Level 3's own deaths more than doubled with nothing on
+  level 3 changed (no bonfire wisp there): a visit there costs Logan 198 -> 193 hits, 4.85 -> 4.86 potions, the pets
+  the same damage a run (15,307 -> 15,175), arrival at 100 hits both. No cause found; [INFERENCE] chance (9 against
+  21 of 480 is 1 in 35 by itself), so in sum the change is not shown to cut level 3's deaths. Level 2 (seeds 17,
+  3017: 192 runs): 1 -> 2 runs with a death, the new one at a bonfire wisp at (7837, 2225), Logan 4-6 tiles from it,
+  every number aimed at a pet.
 - **Level 2 against the hand trips** (an hour on the level): kills 229 against 170 (his share beside other players),
   **damage on Logan 580 against 2,193**, heal potions 12 against 23, vet supplies 158 against 198. By attacker
   (sim/dmg_scan.py, live / simulated): infernal mage 424 / 51, raw fire 370 / under 24, bonfire wisp 321 / under 24, the
@@ -5386,10 +5406,11 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
 - The level 2 crimson gates were never opened (Totem [INFERENCE]); a level 2 run's first leave is the first use.
 - The dread, the pierce, the boiler's cloud and the fire fields' ticks are not modelled; the Song of Discordance at the
   second death is [INFERENCE].
-- The bonfire wisp's spell through a wall: the simulator lands it on everyone within 7 sight or not, the runner's
-  cover trusts its map's sight and stands in a nook 3-4 tiles off. No capture has a cast with Logan out of the wisp's
-  sight (19 casts, all in sight: docs/NOTES.md "Inferno: dead to a bonfire wisp"), so which side is wrong is open,
-  and 9 of level 3's 14 simulated deaths are at that wisp.
+- The bonfire wisp's spell through a wall: the simulator lands it on everyone within 7 sight or not, and since
+  2026-12-15 the runner assumes the same (the user's word). No capture has a cast with one of us out of the wisp's
+  sight (19 casts, all in sight: docs/NOTES.md "Inferno: dead to a bonfire wisp"); the nightly review looks for one
+  (docs/NIGHTLY_TODO.md "bonfire-wisp-sight", `sim/sight_scan.py`). With one wisp the cover is still held by the
+  pets, so Logan can stand inside its 7 with them (level 2's death above).
 - `harness/data/moongates.json` (sim/gate_scan.py) was not rescanned: the scenario's `gates` and `death_gates` carry
   Inferno's seven. A full rescan would also pick up the old dungeon's gates from captures before 2026-12-14 inside the
   new boxes: check them against these seven first.

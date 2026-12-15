@@ -136,6 +136,21 @@ def test_gate():
     check("durations", [nr.parse_duration(s) for s in ("3h", "90m", "600")] == [10800, 5400, 600])
 
 
+def test_todos():
+    print("== docs/NIGHTLY_TODO.md: the open items' ids, for the posts' 'TODOs open' line ==")
+    text = ("# Nightly TODOs\n\nUnder \"Open\", a heading `### <id>: <title>`.\n\n## Adding an item\n\n"
+            "### not-an-item: a heading outside Open\n\n## Open\n\n### wisp-sight: does a wall block it?\n\n"
+            "- **Added**: 2026-12-15\n\n### gate-menu: Totem on level 2's gates: yes or no?\n\n- **Added**: x\n\n"
+            "## Done\n\n### old-one: closed\n")
+    check("the headings under '## Open' only, the id up to the first colon",
+          nr.todo_ids(text) == ["wisp-sight", "gate-menu"], str(nr.todo_ids(text)))
+    check("no Open section, or an empty one: none",
+          nr.todo_ids("# x\n\n## Done\n\n### a: b\n") == [] and nr.todo_ids("## Open\n\n(none)\n\n## Done\n") == [])
+    check("the line the posts carry", nr.todo_line(["wisp-sight", "gate-menu"])
+          == "TODOs open: 2 (docs/NIGHTLY_TODO.md): wisp-sight, gate-menu"
+          and nr.todo_line([]) == "TODOs open: 0 (docs/NIGHTLY_TODO.md)", nr.todo_line(["a"]))
+
+
 def test_teardown_guard():
     print("== teardown refuses a worktree whose logs is a plain directory (never the captures) ==")
     d = tempfile.mkdtemp(prefix="nightly_wt_")
@@ -158,6 +173,7 @@ def main():
     test_task_id()
     test_window()
     test_gate()
+    test_todos()
     test_teardown_guard()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

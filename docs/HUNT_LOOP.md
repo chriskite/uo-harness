@@ -1587,7 +1587,9 @@ faced or the crawl waited out of stay left out as before. test_sim `test_cover_b
 danger zone round an awake shy monster and its shot tiles) takes a type's reach from a scenario's
 `ranged_observed.range` where that is past `CASTER_R` 12 / `RANGED_R` 13 (never nearer): the witch harpy 14, the volt
 wisp 15; and a type with `ranged_observed.sight` false (the witch harpy: 13 of its 48 numbers on Logan landed where our
-map has no sight of him from it) reaches by distance alone. The cover names such a reach: "cover: the witch harpy
+map has no sight of him from it; Inferno's bonfire wisp since 2026-12-15, assumed on the user's word "to be safe", no
+capture showing either way: docs/NIGHTLY_TODO.md "bonfire-wisp-sight") reaches by distance alone. The cover names
+such a reach: "cover: the witch harpy
 (reach 14) shoots us here; no tile out of its shot within 4 of the pets; staying by them". **Two harpies: not held by
 the pets** (`tamer.COVER_UNHELD`, `COVER_UNHELD_N` 2): with two or more witch harpies shooting us here the cover takes
 any tile out of their shot as for a disease shooter: "cover: the witch harpy (reach 14) shoots us here; to (5707,

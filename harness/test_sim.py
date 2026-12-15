@@ -12620,6 +12620,35 @@ def test_inferno_bonfire_wisp():
           0 < seconds < len(casts) and w.player.rooted_until == 0, f"{seconds} of {len(casts)}")
 
 
+def test_inferno_wisp_wall():
+    print("== a bonfire wisp's spell is taken to pass walls (assumed; user 2026-12-15): the nook 4 tiles off that our "
+          "map hides from it is in its shot for the runner, a tile 13 off is not ==")
+    # simulated 2026-12-15 (a level 3 run on level 2's leg, seed 41): "cover: the bonfire wisp shoots us here; to (7969,
+    # 2209), 5 steps, out of its shot" from the wisp at (7966, 2206), Logan dead there 12 s later to 172 in 15 s: the
+    # simulator lands the spell on every one of us within 7 sight or not. No capture has a cast with one of us out of
+    # its sight (docs/NIGHTLY_TODO.md "bonfire-wisp-sight"; user: "let's assume for now that walls do not block it").
+    # The wisp here on (7966, 2205), its tile at Logan's death by hand: no sight of the nook by our map
+    import aggro
+    wisp_at, nook = (7966, 2205), (7969, 2209)
+    w = inferno_world(INF_L2, [{"key": "bonfire wisp", "at": [*wisp_at, -52]}])
+    w._teleport(w.player, (*nook, w.stand_z(*nook, -61)))
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((nook[0] + 1, nook[1]), (nook[0], nook[1] + 1)))
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            v = aggro.View(loop, loop.state())
+            m = next(x for x in v.mobs if x["kind"] == "bonfire wisp")
+            r = tamer.shot_r(m)
+            hidden = not v.sees(m, v.pos, r)
+            here = tamer.shot_sees(v, m, v.pos)
+            far = tamer.shot_sees(v, m, (m["pos"][0] + r + 1, m["pos"][1], v.pos[2]))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("the nook is out of the wisp's sight by our map, and in its shot all the same; a tile past its reach is not",
+          hidden and here and not far and aggro.cheb(m["pos"], v.pos) <= 4,
+          f"wisp {m['pos']} us {v.pos} reach {r} hidden {hidden} in its shot {here} far {far}")
+
+
 def test_inferno_fragments():
     print("== a burn victim fragments: '*fragments*' and a charred flesh beside it, five in its life and no sixth ==")
     # live 2026-12-14 (captures 20261214_162905 16:57:13-28, 20261214_215529 23:23:22-37, 23:28:45-58, 23:29:00-20):
@@ -12766,7 +12795,7 @@ def main():
               test_petram_hunt,
               test_inferno_recall_rule, test_inferno_teleporters, test_inferno_lava_pool, test_inferno_pool_route,
               test_inferno_fire_rain,
-              test_inferno_bonfire_wisp, test_inferno_fragments, test_inferno_hunt):
+              test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

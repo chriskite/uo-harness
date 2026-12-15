@@ -11,6 +11,7 @@ gate on the branch (a file failing on the branch's base too doesn't block); the 
 Seer chat; Telegram silently); the merge into main and the push once no task runs. The window runs from the last
 review's end (meta `nightly_review_until`, at most 7 days back) to now. The worktree's `logs` is a junction to the
 main checkout's live captures; teardown removes the junction before the worktree and refuses a `logs` that isn't one.
+docs/NIGHTLY_TODO.md carries the day's questions to the agent (the skill's "Day TODOs"); the posts name the open ones.
 """
 from __future__ import annotations
 
@@ -45,6 +46,7 @@ GATE_JOBS = 8
 OMP_GRACE_S = 900
 FETCH_TIMEOUT_S = 120
 REPORT_MAX = 3600            # the agent's report is at most 3,500 characters; a longer one is cut here
+TODO_FILE = "docs/NIGHTLY_TODO.md"   # the day's questions for the agent (its "Open" items; the skill's "Day TODOs")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # the task runs under pythonw: no console may pop up
 LOCAL_FMT = "%Y-%m-%dT%H:%M:%S"
 FAILED_LINE = re.compile(r"^FAILED (\S+) \(rc")
@@ -222,6 +224,27 @@ def take_lock():
     return f
 
 
+def todo_ids(text: str) -> list[str]:
+    """The ids of the open items in docs/NIGHTLY_TODO.md's text: the `### <id>: <title>` headings under `## Open`."""
+    ids, section = [], None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip().lower()
+        elif section == "open" and line.startswith("### "):
+            ids.append(line[4:].split(":", 1)[0].strip())
+    return ids
+
+
+def open_todos(ref: str = "main") -> list[str]:
+    """The open TODO ids as of git `ref` (the nightly branch after the agent, else main)."""
+    r = git("show", f"{ref}:{TODO_FILE}")
+    return todo_ids(r.stdout) if r.returncode == 0 else []
+
+
+def todo_line(ids: list[str]) -> str:
+    return f"TODOs open: {len(ids)} ({TODO_FILE})" + (": " + ", ".join(ids) if ids else "")
+
+
 def out_dir(day: str) -> str:
     path, n = os.path.join(NIGHTLY_DIR, day), 2
     while os.path.exists(path):
@@ -368,7 +391,9 @@ def review(a) -> int:
         print(f"{len(digest['stretches'])} stretches; weeks {json.dumps(digest['weeks'])}; digest {path}")
         return 0
     if not any(s["source"] in ("runner", "manual") for s in digest["stretches"]):
-        post(f"Nightly sim review {day}: no dungeon time from {local(since)} to {local(until)}; nothing to review.")
+        waiting = open_todos()
+        post(f"Nightly sim review {day}: no dungeon time from {local(since)} to {local(until)}; nothing to review."
+             + (f"\n{todo_line(waiting)}, waiting for dungeon time" if waiting else ""))
         meta(META_UNTIL, repr(until), write=True)
         return 0
     out = out_dir(day)
@@ -399,6 +424,7 @@ def review(a) -> int:
     finally:
         teardown(WT)
     text = report_text(out, day, rc, a.max_time, base, branch)
+    todos = todo_line(open_todos(branch))
 
     if not commits:
         git("branch", "-D", branch)
@@ -424,7 +450,7 @@ def review(a) -> int:
         if result["new_failures"]:
             tests += f"; new failures: {', '.join(result['new_failures'])}"
     shown = status or f"merging after {', '.join(running)} finish"
-    text += (f"\n\n{tests}\nBranch {branch}: {commits} commits — {shown}\n"
+    text += (f"\n\n{tests}\nBranch {branch}: {commits} commits — {shown}\n{todos}\n"
              f"Transcript: omp --session-dir \"{os.path.join(NIGHTLY_DIR, 'sessions')}\" --resume {sid}")
     data = {"nightly": {"day": day, "branch": branch, "base": base, "commits": commits, "session_id": sid,
                         "gate": result, "merge": shown}}
