@@ -66,6 +66,7 @@ turned war mode on or swung: the pets do the killing, he keeps them alive and ma
 """
 from __future__ import annotations
 
+import collections
 import contextlib
 import json
 import os
@@ -553,6 +554,140 @@ BLIGHT_LEAD_S = 3.4
 GROUND_MARKS = {"scorch": (SCORCH_WINDUP_GRAPHIC, SCORCH_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a scorch"),
                 "blight": (None, BLIGHT_HUE, 0, BLIGHT_R, BLIGHT_LEAD_S, "2.1-3.0 s",
                            "the blightwalker's blight, a disease")}
+# Defaults for what no rule knows (docs/PLAYBOOK.md P1 "This holds for a mechanic nobody has seen before", P2, P23, P24;
+# docs/HUNT_LOOP.md "Defaults for the unknown"; docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)";
+# user 2026-12-15: "a human looking at this would have said 'oh taking lots of damage for no reason is bad ... in games
+# what we do is avoid AOE damage'"). Each has its switch, logs a line beginning "default (P..)" and counts itself
+# (default_ground, default_emote, default_reach); each gives way to a coded rule for the same thing.
+# What the captures have shown before is no stranger: data/seen_cues.json (written by sim/default_scan.py --write) holds
+# the hues of the tinted art and of the moving location effects put down within 3 tiles of Logan in a dungeon, and the
+# monsters' emotes, over the captures it names. Outlands draws most hits as tinted ground art (in a fight 245 volleys an
+# hour land beside Logan, 14 % of them with a number on him in the 4 s after, as after any second of a fight), so only
+# a hue or an emote that file has never seen, and that no rule's table names, is unknown.
+SEEN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "seen_cues.json")
+
+
+def _seen() -> dict:
+    with open(SEEN_PATH, encoding="utf-8") as f:
+        d = json.load(f)
+    return {"art": frozenset(d["art_hues"]), "fx": frozenset(d["fx_hues"]), "emotes": frozenset(d["emotes"])}
+
+
+SEEN = _seen()
+# 1. Ground that changes under him (P1): pieces of one unknown hue (tinted art put down, "art"; moving location
+# effects ending there, "fx") on DEFAULT_GROUND_TILES tiles or more within DEFAULT_GROUND_NEAR of us inside
+# DEFAULT_GROUND_VOLLEY_S, one of them on our tile or beside it, with an awake monster within DEFAULT_AWAKE_R and no
+# number over anyone within 1 of a piece DEFAULT_GROUND_QUIET_S before or after it (a hit's own splash comes with its
+# number: nothing left to step out of). Each piece's tile is then a ground mark (GROUND_MARKS "unknown": mark_tiles,
+# the stand-off's step off it, spray_stop, spray_wait, the routes) of reach DEFAULT_GROUND_R for DEFAULT_GROUND_S, and
+# so is every further piece of that hue till then. The shape and the numbers are the known ones': a grouper's bubbles
+# (8 a volley, reach 1, 1.9-2.0 s), an embalmer's puddles (6-31, reach 0, 1.9-6.7 s), a blightwalker's gore (5, reach
+# 1, 2.1-3.0 s). Not art seen within DEFAULT_JUMP_S of a jump of ours (a gate or a level's stairs show everything there
+# at once). In a dungeon the file has never seen the shape fired 0.6-15 times an hour of fighting (each dungeon's
+# captures against the others' hues: docs/NOTES.md).
+DEFAULT_GROUND = True
+DEFAULT_GROUND_TILES = 4
+DEFAULT_GROUND_NEAR = 2
+DEFAULT_GROUND_LOOK = 4       # pieces this far off are kept (and marked with the volley): the walks keep off them too
+DEFAULT_GROUND_VOLLEY_S = 0.6
+DEFAULT_GROUND_QUIET_S = 0.3
+DEFAULT_GROUND_SETTLE_S = 0.2  # a volley is judged once its first piece is this old: its pieces and a hit's number are in
+DEFAULT_GROUND_R = 1
+DEFAULT_GROUND_S = 5.0
+DEFAULT_AWAKE_R = 12
+DEFAULT_JUMP_S = 3.0
+DEFAULT_JUMP_TILES = 2
+GROUND_MARKS["unknown"] = (None, None, 0, DEFAULT_GROUND_R, DEFAULT_GROUND_S, f"{DEFAULT_GROUND_S:g} s or less",
+                           "what no rule knows (a default, P1)")
+
+
+def unknown_ground(kind: str, graphic, hue, seen=None) -> bool:
+    """Tinted art put down (`kind` "art") or a moving location effect ("fx") whose hue the captures have never shown
+    (`seen`, default SEEN's) and that no rule names (GROUND_POPS, GROUND_MARKS, fire, a spell field); never a corpse (a
+    kill beside us, in its monster's hue)."""
+    if not hue or hue in (SEEN[kind] if seen is None else seen):
+        return False
+    if kind == "fx":
+        return not any(hue == h and g in (None, graphic) for g, h, *_ in GROUND_MARKS.values())
+    return graphic != combat.CORPSE_GRAPHIC and graphic not in FIRE_GRAPHICS and graphic not in agent_link.FIELD_GRAPHICS \
+        and not any(hue == h and graphic in gs for gs, h, _r, _w in GROUND_POPS.values())
+
+
+def ground_volley(pieces, numbers, pos) -> bool:
+    """The default's shape (above) over `pieces` [(time, (x, y))] of one hue put down within DEFAULT_GROUND_VOLLEY_S,
+    with us on `pos` and `numbers` [(time, (x, y))] over anyone round us then."""
+    tiles = {p for _t, p in pieces if cheb(p, pos) <= DEFAULT_GROUND_NEAR}
+    if len(tiles) < DEFAULT_GROUND_TILES or not any(cheb(p, pos) <= 1 for p in tiles):
+        return False
+    return not any(abs(tn - tp) <= DEFAULT_GROUND_QUIET_S and cheb(pn, pp) <= 1 for tn, pn in numbers for tp, pp in pieces)
+
+
+# 2. A monster announcing something (P1, P23): a hostile creature within DEFAULT_EMOTE_D of us emotes ('*...*') a
+# wind-up (its first word one of DEFAULT_EMOTE_WORDS: '*prepares execution*', '*begins rain of death*', '*takes large
+# swing*', '*readies net*', '*channels ancient fire*' are the known ones; a bare verb, '*wails*', '*scavenges*',
+# '*frenzies*', is as often flavour as a hit and its hit comes too soon to step from) that the captures have never
+# shown (SEEN), no scenario's `specials` has, no rule here reads and that is no state (aggro.STATE_EMOTES; a past
+# participle, '*taunted*', '*chilled*': done to it, not by it): for DEFAULT_EMOTE_S its tile is an area hitter's of
+# radius DEFAULT_EMOTE_R (area_zone, zone_hitters; the stand-off goes at once, as for an apparition's '*phases*').
+# The numbers are the known announced hits': the emote to the number 0.5-2.25 s (the scenarios' specials with a delay;
+# the rain of death the longest), radius 1-5 round the monster (median 3).
+DEFAULT_EMOTE = True
+DEFAULT_EMOTE_WORDS = frozenset(("prepares", "begins", "readies", "channels", "gathers", "draws", "raises", "loads",
+                                 "takes", "inhales"))
+DEFAULT_EMOTE_D = 2           # "a monster by you" (P1): of 1,242 emotes no rule reads a number followed 46-57 % of those
+#                               from 0-1 tiles, 20 % from 2, 12-13 % from 3-4, 5-8 % (any second's share) from farther
+DEFAULT_EMOTE_R = 3
+DEFAULT_EMOTE_S = 3.0
+
+
+def _special_emotes() -> dict:
+    """{emote: {creature type: (delay s, radius)}} of every scenario special announced by an emote; the delay and the
+    radius only for a hit round the monster itself that lands one fixed delay after it (else None, None)."""
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                text = sp.get("text") if isinstance(sp, dict) else None
+                if not text or not text.startswith("*"):
+                    continue
+                d, r = sp.get("delay_s"), sp.get("radius")
+                own = isinstance(d, (int, float)) and d > 0 and r is not None and sp.get("center") != "target"
+                out.setdefault(text, {})[kind] = (float(d), r) if own else (None, None)
+    return out
+
+
+SPECIAL_EMOTES = _special_emotes()
+
+
+def unruled_emote(text: str | None) -> str | None:
+    """The key (aggro.emote_key) of an emote no rule reads: not a state, not a scenario special's, not one this module
+    acts on; else None."""
+    key = aggro.emote_key(text)
+    if key is None or key in aggro.STATE_EMOTES or key.endswith("ed*") or key in SPECIAL_EMOTES \
+            or key in (TEXT_CHARGES, TEXT_BLINK, TEXT_POISONED, TEXT_TRANSFIXED) or key in TELEGRAPHED:
+        return None
+    return key
+
+
+def unknown_emote(text: str | None, seen=None) -> bool:
+    """A wind-up no rule knows (above): an unruled emote beginning with one of DEFAULT_EMOTE_WORDS that the captures
+    have not shown (`seen`, default SEEN's)."""
+    key = unruled_emote(text)
+    return key is not None and key[1:-1].split(" ", 1)[0] in DEFAULT_EMOTE_WORDS \
+        and key not in (SEEN["emotes"] if seen is None else seen)
+
+
+# 3. A reach that failed (P2): a number on us DEFAULT_REACH_EARLY_S before to DEFAULT_REACH_LATE_S after the delay of
+# a known special's emote (SPECIAL_EMOTES: one with a delay and a radius round the monster), from a monster farther off
+# than the radius believed for it (Team.area_r - 1, else the scenario's) by DEFAULT_REACH_MAX at most (a number from
+# farther is likelier another monster's): for the rest of the run its type's keep is the distance seen + 1 (Team.area_r:
+# area_zone, zone_hitters, the patrol's eyes, the crawl's keep), logged once and written to the run's events
+# (Memory.job_event "hunt" / "reach"). Live 2026-12-15 11:41:35 and 11:42:06 two rains of death hit Logan 5 off a
+# deathbringer whose radius was believed 4 (docs/NOTES.md "The Ossuary: area hits on Logan in the 2026-12-15 level 3 run").
+DEFAULT_REACH = True
+DEFAULT_REACH_EARLY_S = 0.4
+DEFAULT_REACH_LATE_S = 0.5
+DEFAULT_REACH_MAX = 3
 PROVOKE_FIRST = "pairs"       # bard(): provocation before the discord when two monsters are in the fight ("pairs"; the
 #                               user on Tidal Tomb's level 2: "I'm generally able to keep the mobs provo'd onto each
 #                               other"; simulator 2026-10-26: level 3 runs with a death 12 -> 5 of 24, Maus 3 5 -> 2 of
@@ -1155,6 +1290,18 @@ class Team:
         self.spray_t = {}                # sprayer serial -> monotonic time of its action 18 (the spray's wind-up)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
         self.mark_t = {}                 # (x, y) a GROUND_MARKS effect named -> (monotonic time seen, its name)
+        self.area_r = dict(AREA_R)       # creature type -> tiles kept from it: AREA_R, wider where its hit reached
+        #                                  farther in this run (reach_watch, DEFAULT_REACH)
+        self.reach = {}                  # creature type -> the radius believed since a hit from beyond it (reach_watch)
+        self.cues = {}                   # monster serial -> (event time of its SPECIAL_EMOTES emote, the emote, its type)
+        self.emotes = {}                 # monster serial -> (monotonic time of its unknown emote, the emote): emote_watch
+        self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
+        self.ground_new = {}             # ("art" | "fx", hue) -> [(event time, (x, y), graphic)]: pieces of an unknown
+        #                                  hue not yet judged (ground_judge, DEFAULT_GROUND)
+        self.ground_hot = {}             # ("art" | "fx", hue) -> monotonic end: each further piece a mark till then
+        self.ground_numbers = []         # [(event time, (x, y))] numbers over anyone lately (ground_volley's quiet)
+        self.jump = (None, -1e9)         # our tile at the last look, the monotonic time of our last jump (ground_place)
+        self.default_said = set()        # the defaults' classes already in the run's events (default_event)
         self.spray_waited = None         # the wind-up spray_wait last logged for
         self.poisoned_t = {}             # pet serial -> "*looks violently ill*" over it
         self.seen_t = {}                 # pet serial -> last seen in view
@@ -1354,10 +1501,16 @@ class Team:
         """Events since the last look: the vet channel's end, Barding Breaks over creatures, pets
         poisoned, dead creatures forgotten."""
         now = time.monotonic()
-        evs = self.h.link.events
-        for e in evs[self.ev_upto:]:
+        evs, ets = self.h.link.events, self.h.link.event_t
+        for i in range(self.ev_upto, len(evs)):
+            e = evs[i]
             kind, text = e.get("ev"), e.get("text") or ""
             s = serial_of(e["serial"]) if e.get("serial") is not None else None
+            if kind == "speech_heard" and s is not None and s not in self.roster and text.startswith("*"):
+                self.emote_watch(st, s, text, now, ets[i])      # the defaults: an unknown emote, a known one's reach
+            elif kind == "speech_heard" and self.cues and s == self.h.me(st) and text.startswith("-") \
+                    and text[1:].isdigit():
+                self.reach_watch(st, ets[i])
             if kind == "speech_heard" and s in (None, 0, 0xFFFFFFFF):
                 if text in (TEXT_VET_FINISH, TEXT_VET_FAR):
                     self.vet_busy_until = min(self.vet_busy_until, now)
@@ -1398,6 +1551,8 @@ class Team:
                 self.effects.pop(s, None)
                 self.bard_said.pop(s, None)
                 self.attack_t.pop(s, None)
+                self.emotes.pop(s, None)
+                self.cues.pop(s, None)
                 self.pet_hurt.discard(s)
                 self.hurt_seen.pop(s, None)
                 if (seen := self.stealth_at.pop(s, None)) is not None:
@@ -1410,6 +1565,8 @@ class Team:
             del self.blinks[s]
         for s in [s for s, (t, text) in self.windups.items() if now - t > TELEGRAPHED[text][2]]:
             del self.windups[s]
+        for s in [s for s, (t, _text) in self.emotes.items() if now - t > DEFAULT_EMOTE_S]:
+            del self.emotes[s]
         for p in self.pets(st):
             s = p["serial"]
             if p["dead"] and s not in self.ghosts:
@@ -2535,7 +2692,7 @@ class Team:
     def step_kind(self, kind: str) -> bool:
         """A shy monster the step-in may wake onto the pets: its hit on a pet reaches no farther round it than
         STEP_IN_AREA_MAX (TARGET_AREA's keep, AREA_R); the others keep the patrol."""
-        return max((TARGET_AREA.get(kind) or (0, 0))[1], AREA_R.get(kind, 0)) <= STEP_IN_AREA_MAX
+        return max((TARGET_AREA.get(kind) or (0, 0))[1], self.area_r.get(kind, 0)) <= STEP_IN_AREA_MAX
 
     def step_ready(self, st, v, m, say_guard: bool = False) -> str | None:
         """Why no step-in at idle shy monster `m` now, else None: its kind (step_kind), something fighting or on us,
@@ -3372,7 +3529,7 @@ class Team:
         for o in eyes:
             k = o["kind"]
             heavy = o["weight"] > PATROL_EYE_W
-            why = ("an area hitter" if k in AREA_R and (AREA_R[k] > PATROL_EYE_AREA_R or heavy)
+            why = ("an area hitter" if k in self.area_r and (self.area_r[k] > PATROL_EYE_AREA_R or heavy)
                    or k in self.chargers or k in TARGET_AREA
                    else "a caster" if o["shy"] and aggro.caster(k)
                    else "a shooter" if o["shy"] and heavy
@@ -3698,8 +3855,9 @@ class Team:
         a Charge lands next to it); each live pet within the reach of one whose hit lands on its target and everyone near
         that one (target_zone; `far`: with its rare hits too where their reach is wider than --vet-range, the zone
         stand_off keeps us out of between the dip's steps in); each tile of an awake sprayer's frontal cone
-        (spray_tiles) at 1; each tile a ground mark named (mark_tiles: a scorch's wind-up, a blightwalker's gore) at its
-        reach + 1."""
+        (spray_tiles) at 1; each tile a ground mark named (mark_tiles: a scorch's wind-up, a blightwalker's gore, the
+        default's unknown pieces) at its reach + 1; the tile of a monster that made an unknown emote (emote_tiles, the
+        default) at DEFAULT_EMOTE_R + 1. AREA_R's as this run has them (area_r: wider where a hit reached farther)."""
         import threats
         world = st["world"]
         labels = world.get("labels") or {}
@@ -3713,7 +3871,7 @@ class Team:
                     or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
-            r = CHARGE_SAFE_R if kind in self.chargers else AREA_R.get(kind)
+            r = CHARGE_SAFE_R if kind in self.chargers else self.area_r.get(kind)
             if r is None:
                 continue
             c = (mob["x"], mob["y"])
@@ -3727,24 +3885,215 @@ class Team:
             zone[tile] = max(zone.get(tile, 0), reach + 1)
         for tile, (r, _name, _left) in self.mark_tiles().items():
             zone[tile] = max(zone.get(tile, 0), r + 1)
+        for tile, r in self.emote_tiles(st).items():
+            zone[tile] = max(zone.get(tile, 0), r)
         return zone
 
     def zone_hitters(self, st) -> set:
         """Serials of the monsters in war mode in view whose area hits make area_zone's charge and target zones
-        (chargers, AREA_R's, TARGET_AREA's)."""
+        (chargers, AREA_R's, TARGET_AREA's), and of those whose unknown emote makes one (emote_tiles)."""
         import threats
         world = st["world"]
         labels = world.get("labels") or {}
-        out = set()
+        out = set(self.emotes)
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
             if s in self.roster or s in self.h.dead or mob.get("x") is None \
                     or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
-            if kind in self.chargers or kind in AREA_R or kind in TARGET_AREA or (DIP and kind in TARGET_AREA_FAR):
+            if kind in self.chargers or kind in self.area_r or kind in TARGET_AREA \
+                    or (DIP and kind in TARGET_AREA_FAR):
                 out.add(s)
         return out
+
+    # ------------------------------------------------------------ defaults for the unknown (DEFAULT_*)
+    def default_event(self, st, key: str, data: dict):
+        """A default's firing in the run's events (Memory.job_event "hunt" / "default"), once a class a run: what the
+        run review reads to make a rule of it or to call it flavour (sim/default_scan.py --write)."""
+        if key in self.default_said:
+            return
+        self.default_said.add(key)
+        self.h.memory.job_event("hunt", "default", data, **self.h._where(st))
+
+    def awake_near(self, st, r: int = DEFAULT_AWAKE_R) -> tuple | None:
+        """(distance, creature type) of the nearest monster in war mode within `r` of us, else None."""
+        import threats
+        world, pos, best = st["world"], self.h.pos(st), None
+        labels = world.get("labels") or {}
+        for key, mob in world["mobiles"].items():
+            s = serial_of(key)
+            if s in self.roster or s in self.h.dead or mob.get("x") is None \
+                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+                continue
+            d = cheb(pos, (mob["x"], mob["y"]))
+            if d <= r and (best is None or d < best[0]) and combat.attackable(world, key)[0]:
+                best = (d, type_key(labels.get(key) or mob.get("name")))
+        return best
+
+    def emote_watch(self, st, s: int, text: str, now: float, et: float):
+        """update's part for the emote defaults, at a hostile creature's emote heard at event time `et`. A known
+        special's with a delay and a radius (SPECIAL_EMOTES) is kept for reach_watch (DEFAULT_REACH). One no rule knows
+        (unknown_emote) from within DEFAULT_EMOTE_D of us makes its tile an area hitter's for DEFAULT_EMOTE_S
+        (DEFAULT_EMOTE; emote_tiles): playbook P1, "a monster by you announcing something" is a warning whatever it
+        turns out to be, and P23, a stranger is dangerous until seen otherwise."""
+        if not text.endswith("*"):
+            return
+        world, key = st["world"], f"0x{s:08X}"
+        mob = world["mobiles"].get(key)
+        if mob is None or mob.get("x") is None or s in self.h.dead or not combat.attackable(world, key)[0]:
+            return
+        kind = type_key((world.get("labels") or {}).get(key) or mob.get("name"))
+        if DEFAULT_REACH and (SPECIAL_EMOTES.get(text) or {}).get(kind, (None, None))[0] is not None:
+            self.cues[s] = (et, text, kind)
+        if not DEFAULT_EMOTE or not unknown_emote(text):
+            return
+        d = cheb(self.h.pos(st), (mob["x"], mob["y"]))
+        if d > DEFAULT_EMOTE_D:
+            return
+        self.emotes[s] = (now, text)
+        self.count("default_emote")
+        log(f"default (P1, P23): the {kind} 0x{s:08X} {d} off says {text}, an emote no rule knows: its tile an area "
+            f"hit's of radius {DEFAULT_EMOTE_R} for {DEFAULT_EMOTE_S:g} s")
+        self.default_event(st, f"emote:{kind}:{aggro.emote_key(text)}",
+                           {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
+                            "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
+
+    def emote_tiles(self, st) -> dict:
+        """{(x, y): DEFAULT_EMOTE_R + 1} for each monster in view that made an unknown emote within DEFAULT_EMOTE_S
+        (emote_watch): where it stands now."""
+        if not self.emotes:
+            return {}
+        now, mobs, out = time.monotonic(), st["world"]["mobiles"], {}
+        for s, (t, _text) in self.emotes.items():
+            m = mobs.get(f"0x{s:08X}")
+            if m is not None and m.get("x") is not None and s not in self.h.dead and now - t <= DEFAULT_EMOTE_S:
+                out[(m["x"], m["y"])] = DEFAULT_EMOTE_R + 1
+        return out
+
+    def _pos_snap(self, st):
+        if (pos := self.h.pos(st)) is not None:
+            mobs = st["world"]["mobiles"]
+            self.pos_hist.append((time.time(), tuple(pos[:2]),
+                                  {serial_of(k): (m["x"], m["y"]) for k, m in mobs.items() if m.get("x") is not None}))
+
+    def reach_watch(self, st, et: float):
+        """update's part for DEFAULT_REACH, at a number over us at event time `et`: a monster whose known emote
+        (cues: emote_watch) came its special's delay before, standing farther off than the radius believed for its type
+        and no more than DEFAULT_REACH_MAX beyond it. Playbook P2: "A hit from beyond what we believed means the belief
+        is wrong: widen it now, in the run": the type's keep (area_r) is the distance seen + 1 from here on, logged
+        and written to the run's events once a distance. A type whose radius no fight stands out of (beyond AREA_MAX_R,
+        none in area_r: the phantasm's lament) is logged and written the same; the caster rules keep us from those."""
+        world, pos = st["world"], self.h.pos(st)
+        for s, (t, text, kind) in list(self.cues.items()):
+            delay, radius = SPECIAL_EMOTES[text][kind]
+            if et - t > delay + DEFAULT_REACH_LATE_S:
+                del self.cues[s]
+                continue
+            mob = world["mobiles"].get(f"0x{s:08X}")
+            if et - t < delay - DEFAULT_REACH_EARLY_S or mob is None or mob.get("x") is None:
+                continue
+            # pos is where we walked to after the hit (cover/stand-off mid-walk): compare at the hit's own time
+            # (pos_hist) and take the nearer, so walking away after being hit doesn't widen the believed radius
+            d = cheb(pos, (mob["x"], mob["y"]))
+            snap = min(self.pos_hist, key=lambda h: abs(h[0] - et), default=None)
+            if snap is not None and abs(snap[0] - et) <= 1.0 and s in snap[2]:
+                d = min(d, cheb(snap[1], snap[2][s]))
+            kept = kind in self.area_r
+            believed = self.reach.get(kind, self.area_r[kind] - 1 if kept else radius)
+            if not believed < d <= believed + DEFAULT_REACH_MAX:
+                continue
+            self.reach[kind] = d
+            if kept:
+                self.area_r[kind] = d + 1
+            self.count("default_reach")
+            log(f"default (P2): the {kind}'s {text} hit us {d} off, past its radius {believed}: "
+                + (f"radius {d}, keeping {d + 1} off it for this run" if kept else
+                   f"radius {d} for this run; no rule stands out of a reach beyond {AREA_MAX_R}"))
+            self.h.memory.job_event("hunt", "reach", {"type": kind, "emote": text, "dist": d, "radius": believed,
+                                                      "keep": d + 1 if kept else None, "serial": f"0x{s:08X}"},
+                                    **self.h._where(st))
+
+    def ground_place(self, st, now: float):
+        """Our tile for the ground default: a jump of more than DEFAULT_JUMP_TILES since the last look (a gate, a
+        recall, a level's stairs) is remembered DEFAULT_JUMP_S: what shows round us then was there already."""
+        pos = tuple(self.h.pos(st)[:2])
+        jumped = self.jump[0] is None or cheb(self.jump[0], pos) > DEFAULT_JUMP_TILES
+        self.jump = (pos, now if jumped else self.jump[1])
+
+    def ground_event(self, st, e: dict, s, et: float, now: float):
+        """spray_watch's part for DEFAULT_GROUND at an item, a delete or a number: a ground item seen for the first
+        time is a piece (ground_piece); a number over anyone is kept for ground_volley's quiet."""
+        ev, world = e.get("ev"), st["world"]
+        if s is None:
+            return
+        if ev in ("delete", "prune"):
+            self.ground_known.discard(s)
+        elif ev == "speech_heard":
+            text = e.get("text") or ""
+            if text.startswith("-") and text[1:].isdigit():
+                m = world["mobiles"].get(f"0x{s:08X}")
+                tile = tuple(self.h.pos(st)[:2]) if s == self.h.me(st) else \
+                    (m["x"], m["y"]) if m is not None and m.get("x") is not None else None
+                if tile is not None:
+                    self.ground_numbers.append((et, tile))
+                    if len(self.ground_numbers) > 128:
+                        del self.ground_numbers[:64]
+        elif e.get("container") is None and s not in self.ground_known:
+            self.ground_known.add(s)
+            it = world["items"].get(f"0x{s:08X}")
+            if it is not None and it.get("x") is not None and it.get("container") is None:
+                self.ground_piece(st, "art", it.get("graphic"), it.get("hue"), (it["x"], it["y"]), et, now)
+
+    def ground_piece(self, st, kind: str, graphic, hue, tile, et: float, now: float):
+        """A piece of tinted art put down or a moving location effect's end (`kind` "art" / "fx") at event time `et`:
+        one of an unknown hue (unknown_ground) within DEFAULT_GROUND_LOOK of us, not just after a jump of ours, is kept
+        for ground_judge; one of a hue whose volley was taken for a warning within DEFAULT_GROUND_S is a mark at once."""
+        if not unknown_ground(kind, graphic, hue) or now - self.jump[1] < DEFAULT_JUMP_S \
+                or cheb(tile, self.h.pos(st)) > DEFAULT_GROUND_LOOK:
+            return
+        if self.ground_hot.get((kind, hue), -1e9) > now:
+            self.mark_t[tuple(tile)] = (now, "unknown")
+        else:
+            self.ground_new.setdefault((kind, hue), []).append((et, tuple(tile), graphic))
+
+    def ground_judge(self, st, now: float):
+        """DEFAULT_GROUND's verdict on the pieces kept (ground_new), once a hue's first is DEFAULT_GROUND_SETTLE_S old:
+        the default's shape (ground_volley) with an awake monster within DEFAULT_AWAKE_R makes every piece's tile a
+        ground mark "unknown" (mark_tiles: the stand-off steps off it by its own tile choice, no walk goes beside it,
+        the routes bend round it) for DEFAULT_GROUND_S, and the hue hot that long (ground_piece). Playbook P1: ground
+        that changes under you is a warning whatever it turns out to be. A first piece no volley formed round within
+        DEFAULT_GROUND_VOLLEY_S is dropped."""
+        if not self.ground_new:
+            return
+        t, pos = time.time(), tuple(self.h.pos(st)[:2])
+        for key, pieces in list(self.ground_new.items()):
+            first = pieces[0][0]
+            if t - first < DEFAULT_GROUND_SETTLE_S:
+                continue
+            volley = [(pt, p) for pt, p, _g in pieces if pt - first <= DEFAULT_GROUND_VOLLEY_S]
+            near = self.awake_near(st) if ground_volley(volley, self.ground_numbers, pos) else None
+            if near is None:
+                if t - first > DEFAULT_GROUND_VOLLEY_S + DEFAULT_GROUND_SETTLE_S:
+                    del pieces[0]
+                    if not pieces:
+                        del self.ground_new[key]
+                continue
+            del self.ground_new[key]
+            tiles = list(dict.fromkeys(p for _pt, p, _g in pieces))
+            for p in tiles:
+                self.mark_t[p] = (now, "unknown")
+            self.ground_hot[key] = now + DEFAULT_GROUND_S
+            kind, hue = key
+            what = "ground art" if kind == "art" else "moving effects"
+            self.count("default_ground")
+            log(f"default (P1): unknown {what} 0x{pieces[0][2]:04X} hue {hue} on {len(tiles)} tiles round us "
+                f"({', '.join(map(str, tiles[:6]))}{', ...' if len(tiles) > 6 else ''}), the awake {near[1]} {near[0]} "
+                f"off: each a ground mark of reach {DEFAULT_GROUND_R} for {DEFAULT_GROUND_S:g} s")
+            self.default_event(st, f"ground:{kind}:{hue}",
+                               {"default": "ground", "kind": kind, "graphic": pieces[0][2], "hue": hue,
+                                "tiles": len(tiles), "awake": list(near), "reach": DEFAULT_GROUND_R,
+                                "seconds": DEFAULT_GROUND_S})
 
     def melee_zone(self, st) -> dict:
         """{(x, y): tiles to keep from it} (MELEE_KEEP): each awake monster in view (aggro.View `war`, its flag's drops
@@ -3871,9 +4220,15 @@ class Team:
             return                        # before setup: the events so far are history
         evs, now = self.h.link.events, time.monotonic()
         fresh = {}                        # name -> the tiles newly named in these events, logged once a volley
-        for e in evs[self.spray_upto:]:
+        self._pos_snap(st)
+        if DEFAULT_GROUND:
+            self.ground_place(st, now)
+        for i in range(self.spray_upto, len(evs)):
+            e = evs[i]
             s = serial_of(e["serial"]) if e.get("serial") is not None else None
-            if e.get("ev") == "animation" and s is not None and e.get("action") == SPRAY_ACTION and s not in self.roster:
+            if DEFAULT_GROUND and e.get("ev") in ("item_seen", "delete", "prune", "speech_heard"):
+                self.ground_event(st, e, s, self.h.link.event_t[i], now)
+            elif e.get("ev") == "animation" and s is not None and e.get("action") == SPRAY_ACTION and s not in self.roster:
                 m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
                 if type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name")) in SPRAY_R:
                     self.spray_t[s] = now
@@ -3881,6 +4236,9 @@ class Team:
                 name = next((n for n, (g, hue, *_) in GROUND_MARKS.items()
                              if e.get("hue") == hue and g in (None, e.get("graphic"))), None)
                 if name is None:
+                    if DEFAULT_GROUND:    # no rule names it: a piece of the default's, if its hue is unknown
+                        self.ground_piece(st, "fx", e.get("graphic"), e.get("hue"), (e["tx"], e["ty"]),
+                                          self.h.link.event_t[i], now)
                     continue
                 off = GROUND_MARKS[name][2]
                 tile = (e["tx"] - off, e["ty"] - off)
@@ -3888,6 +4246,8 @@ class Team:
                     fresh.setdefault(name, []).append(tile)
                 self.mark_t[tile] = (now, name)
         self.spray_upto = len(evs)
+        if DEFAULT_GROUND:
+            self.ground_judge(st, now)
         for name, tiles in fresh.items():
             _g, _hue, _off, r, _lead, lands, what = GROUND_MARKS[name]
             log(f"{name} wind-up on {', '.join(map(str, dict.fromkeys(tiles)))}: {what} lands there in {lands} on each "
@@ -4023,7 +4383,7 @@ class Team:
         for t, target in self.blinks.values():
             p = pets.get(target)
             if p is not None and now - t <= BLINK_S:
-                out[(p["x"], p["y"])] = AREA_R["apparition"]
+                out[(p["x"], p["y"])] = self.area_r["apparition"]
         return out
 
     def windup_hits(self, st) -> list:
@@ -4131,9 +4491,11 @@ class Team:
         wind-up (its action 18, spray_t) with us in its cone: the same, before its wave's ring reaches us (0.71 s and
         0.1 s a tile), to the tile out of it the fewest steps off (standoff_tile `spray`). Else a stand-off walk stops at
         such a wind-up (spray_stop) for that; its route bends round the cone (spray_watch). A ground mark with us within
-        its reach (mark_due: a scorch's wind-up, landing 3-4 s later; a blightwalker's gore, 2.1-3.0 s): the same, off it
-        by the fewest steps before it lands (standoff_tile `scorch`). A clearwater grouper's bubble within reach of us:
-        out of it first, every tick (out_of_pops; an embalmer's puddle the same)."""
+        its reach (mark_due: a scorch's wind-up, landing 3-4 s later; a blightwalker's gore, 2.1-3.0 s; the default's
+        unknown pieces, DEFAULT_GROUND): the same, off it by the fewest steps before it lands (standoff_tile `scorch`).
+        A monster's unknown emote with us within DEFAULT_EMOTE_R of it (emote_tiles, DEFAULT_EMOTE): at once too, as
+        for the '*phases*'. A clearwater grouper's bubble within reach of us: out of it first, every tick
+        (out_of_pops; an embalmer's puddle the same)."""
         h, now = self.h, time.monotonic()
         self.update(st)                   # a "*phases*" just heard: act on it in this tick, before a song or a channel
         if self.out_of_pops(st):
@@ -4142,7 +4504,8 @@ class Team:
             st = h.link.state()           # a wind-up seen: the sprayer's place and facing now (its 0x77 comes with it)
         pos = h.pos(st)
         sprayed, scorched = self.spray_due(st, pos), self.mark_due(pos)
-        landing = any(cheb(pos, t) < r for t, r in self.blink_tiles(st).items()) or sprayed or scorched
+        landing = any(cheb(pos, t) < r for t, r in self.blink_tiles(st).items()) or sprayed or scorched \
+            or any(cheb(pos, t) < r for t, r in self.emote_tiles(st).items())     # an unknown emote beside us (default)
         if DIP and not landing and self.dip(st):
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
         if now - self.standoff_t < STANDOFF_REPEAT_S and not landing:

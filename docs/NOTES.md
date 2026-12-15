@@ -12785,6 +12785,74 @@ take damage unnecessarily"): 417 s alive in the dungeon (level 2 99 s, level 3 2
   such corpses in the 16 runs). After: 16 of 16 runs done. test_sim `test_inferno_pool_route`.
 - **Not done**: no rule steps Logan off a pool that formed under him while he stands still (the 32 an hour left).
 
+## The runner's defaults for the unknown (2026-12-15)
+
+Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).
+
+### Cost scan on 20 captures (25.4 fight hours)
+
+Captures: all calibration tags plus `20261215_103515` (`tidal_tomb` 10.7 h, `mausoleum` 6.2 h, `ossuary` 2.3 h, `petram` 2.2 h, `ssc` 1.7 h, `unmodeled` 1.4 h, `inferno` 0.5 h, `cavernam` 0.3 h). Base rate (any fight second with a number on Logan within the life): 3 s: 5-12% (tidal_tomb 6%, mausoleum 10%, ossuary 7%, petram 6%, ssc 5%, unmodeled 10%, inferno 7%, cavernam 12%); 5 s: 7-15% (tidal_tomb 9%, mausoleum 14%, ossuary 10%, petram 9%, ssc 7%, unmodeled 15%, inferno 11%, cavernam 15%). Emotes no rule reads, by distance (number within 3 s): 0: 7 (57%), 1: 105 (46%), 2: 151 (20%), 3: 482 (13%), 4: 497 (12%), 5-14: 5-11%.
+
+| trigger | dungeon | firings | an hour | number followed (true) | ...in its reach | none (false) |
+|---|---|---|---|---|---|---|
+| ground art: any tinted piece beside him | all | 5391 | 212.4 | 1171 (22%) | 807 | 4220 |
+| ground art: the default's shape, any hue | all | 342 | 13.5 | 140 (41%) | 123 | 202 |
+| ground art: the default, the dungeon a stranger | tidal_tomb | 7 | 0.7 | 0 | 0 | 7 |
+| ground art: the default, the dungeon a stranger | petram | 1 | 0.5 | 0 | 0 | 1 |
+| ground art: the default, the dungeon a stranger | ssc | 2 | 1.2 | 0 | 0 | 2 |
+| ground art: the default, the dungeon a stranger | unmodeled | 6 | 4.2 | 3 | 3 | 3 |
+| ground art: the default, the dungeon a stranger | all | 16 | 0.6 | 3 (19%) | 3 | 13 |
+| ground art: the default as shipped | - | 0 | 0.0 | 0 | 0 | 0 |
+| moving effects: any tinted piece beside him | all | 2700 | 106.4 | 637 (24%) | 451 | 2063 |
+| moving effects: the default's shape, any hue | all | 561 | 22.1 | 162 (29%) | 135 | 399 |
+| moving effects: the default, the dungeon a stranger | tidal_tomb | 25 | 2.3 | 2 | 1 | 23 |
+| moving effects: the default, the dungeon a stranger | ossuary | 6 | 2.6 | 3 | 2 | 3 |
+| moving effects: the default, the dungeon a stranger | petram | 15 | 6.9 | 2 | 2 | 13 |
+| moving effects: the default, the dungeon a stranger | ssc | 5 | 2.9 | 0 | 0 | 5 |
+| moving effects: the default, the dungeon a stranger | unmodeled | 13 | 9.0 | 9 | 8 | 4 |
+| moving effects: the default, the dungeon a stranger | cavernam | 3 | 10.3 | 2 | 0 | 1 |
+| moving effects: the default, the dungeon a stranger | all | 67 | 2.6 | 18 (27%) | 13 | 49 |
+| moving effects: the default as shipped | - | 0 | 0.0 | 0 | 0 | 0 |
+| emote: any that no rule reads | all | 263 | 10.4 | 82 (31%) | 79 | 181 |
+| emote: the default's shape (a wind-up), seen before or not | all | 63 | 2.5 | 20 (32%) | 20 | 43 |
+| emote: the default, the dungeon a stranger | tidal_tomb | 61 | 5.7 | 20 | 20 | 41 |
+| emote: the default, the dungeon a stranger | unmodeled | 2 | 1.4 | 0 | 0 | 2 |
+| emote: the default, the dungeon a stranger | all | 63 | 2.5 | 20 (32%) | 20 | 43 |
+| emote: the default as shipped | - | 0 | 0.0 | 0 | 0 | 0 |
+
+Per-dungeon "the default's shape, any hue" rates: ground art 1.9-34.7/h (`mausoleum` 34.7/h, `cavernam` 34.2/h, `unmodeled` 12.5/h, `petram` 11.9/h, `ossuary` 7.4/h, `tidal_tomb` 4.6/h, `ssc` 2.3/h, `inferno` 1.9/h); moving effects 11.2-68.4/h (`cavernam` 68.4/h, `unmodeled` 40.9/h, `mausoleum` 31.1/h, `petram` 21.9/h, `ossuary` 18.4/h, `tidal_tomb` 15.9/h, `ssc` 12.8/h, `inferno` 11.2/h).
+
+Reach default over the same 20 captures:
+
+| emote (type) | emotes | a number at its delay | the monster's distance then | radius believed | fired (believed -> seen) | by chance |
+|---|---|---|---|---|---|---|
+| *plumbs the darkness* (ossuarian sightless seer) | 70 | 8 | 2-12 | 12 | - | 0 |
+| *laments* (phantasm) | 40 | 28 | 5-19 | 12 | 12 -> 13, 12 -> 14, 12 -> 14 | 1 |
+| *exhales* (anubite) | 31 | 1 | 8-8 | 12 | - | 0 |
+| *devil strike* (horned devil) | 23 | 2 | 3-5 | 1 | 1 -> 3 | 0 |
+| *begins rain of death* (ossuarian deathbringer) | 18 | 3 | 3-5 | 5 | - | 0 |
+| *terrifies* (spectral terror) | 12 | 8 | 9-14 | 12 | 12 -> 14 | 0 |
+| *shouts* (ursal throatsinger) | 3 | 3 | 3-9 | 10 | - | 0 |
+
+### Design choices and exclusions
+
+- **Ground (`DEFAULT_GROUND`)**: any tinted piece beside him fires 212/h (art) and 106/h (fx), mostly hit splashes (already landed) or single-tile clutter. Requiring a volley (4+ tiles within 2 in 0.6 s, one within 1, no hit number within 0.3 s, awake monster within 12, not within 3 s of a jump) and an unseen hue (`seen_cues.json`) drops stranger-dungeon firings to 0.6/h (art) and 2.6/h (fx), and 0/h on seen dungeons. Reach 1, life 5 s.
+- **Emote (`DEFAULT_EMOTE`)**: unruled emotes within 2 tiles fire 10.4/h across all captures; filtering to wind-up verbs (`DEFAULT_EMOTE_WORDS`, excluding `STATE_EMOTES`, past participles ending in `ed*`, `SPECIAL_EMOTES`, coded telegraphs, and `seen_cues.json`) drops it to 2.5/h on a stranger dungeon (mostly `*takes large swing*` at 32% hit rate) and 0/h on seen dungeons. Radius 3, life 3 s, distance 2.
+- **Reach (`DEFAULT_REACH`)**: triggers only on a known `SPECIAL_EMOTES` delay (`-0.4..+0.5 s`) when the monster is `1..3` tiles beyond the believed radius (using the nearer of current and hit-time positions). In the scan it caught the phantasm's lament (12 -> 13/14), horned devil's strike (1 -> 3), and spectral terror's terrifies (12 -> 14), with 1 chance hit across 25.4 h.
+
+### Judged batches (160 runs each, `--team phoenix_incubus --vet-range 5`)
+
+Seeds 2001, 2101, ..., 2701 (20 runs each). `default_ground` and `default_emote` fired 0 times across all 480 runs (nothing unknown in the simulator). `default_reach` fired 0 times in Mausoleum 3 and Tidal Tomb 2, and 74 times in Ossuary 3 (coincident numbers from other monsters or the player's own damage landing in the deathbringer/sightless seer delay window when Logan stood 6-7 or 13 off; Mausoleum 3 and Tidal Tomb 2 were identical to the run).
+
+| scenario | runs | outcome | game h | runs with a death | kills (/h) | banked gp (/h) | dmg on Logan (/h, /level h) | defaults fired |
+|---|---|---|---|---|---|---|---|---|
+| Ossuary 3 (before) | 160 | 139 done, 21 aborted | 86.4 | 15 | 15351 (177.6/h) | 10.49M (121367/h) | 89985 (1041/h, 1450/lh) | 0 |
+| Ossuary 3 (after) | 160 | 143 done, 17 aborted | 87.5 | 10 | 15574 (177.9/h) | 11.01M (125785/h) | 93262 (1065/h, 1480/lh) | 74 (`default_reach`) |
+| Mausoleum 3 (before) | 160 | 131 done, 29 aborted | 75.0 | 23 | 12067 (160.9/h) | 11.04M (147258/h) | 86989 (1160/h, 1312/lh) | 0 |
+| Mausoleum 3 (after) | 160 | 131 done, 29 aborted | 75.0 | 23 | 12067 (160.9/h) | 11.04M (147258/h) | 86989 (1160/h, 1312/lh) | 0 |
+| Tidal Tomb 2 (before) | 160 | 151 done, 6 aborted, 3 crashed | 82.0 | 6 | 13451 (164.0/h) | 12.23M (149095/h) | 44793 (546/h, 694/lh) | 0 |
+| Tidal Tomb 2 (after) | 160 | 151 done, 6 aborted, 3 crashed | 82.0 | 6 | 13451 (164.0/h) | 12.23M (149095/h) | 44793 (546/h, 694/lh) | 0 |
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

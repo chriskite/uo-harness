@@ -67,9 +67,7 @@ OWN_LINES = ("You drink", "You begin using", "You finish using", "You play", "Wh
              "You or your nearby", "You must wait", "You are no longer", "You have been healed", "Your ", "You feel",
              "You put", "You cannot", "You can't", "You see", "Target", "That is too far", "You fail", "You estimate",
              "You attempt", "You successfully", "[")
-# the server's emotes for a monster's state, not for something coming: never a cue
-STATE_EMOTES = ("*looks calmed*", "*looks furious*", "*potion stuck*", "*parries spell*", "*regens*", "*entangled*",
-                "*looks confused*", "*staggers*")
+from aggro import STATE_EMOTES  # noqa: E402  the server's emotes for a monster's state: never a cue
 
 
 def cheb(a, b):

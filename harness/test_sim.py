@@ -11391,6 +11391,276 @@ def test_embalmer_puddle_step():
           d == 0 and len(on) == 1, f"moved {moved} off the puddles by {d} hits {on}")
 
 
+def _unseen_hue():
+    """A hue no capture has shown on ground art or a moving effect (tamer.SEEN) and no rule's table names."""
+    taken = tamer.SEEN["art"] | tamer.SEEN["fx"] | {row[1] for row in tamer.GROUND_MARKS.values()} \
+        | {row[1] for row in tamer.GROUND_POPS.values()}
+    return next(h for h in range(2999, 1, -1) if h not in taken)
+
+
+def test_default_unknown_ground():
+    print("== the default for ground that changes under him (playbook P1; tamer.DEFAULT_GROUND): a volley of art in a "
+          "hue no capture has shown and no rule names lands round Logan and bursts 2 s later; he steps 2+ off every piece "
+          "first. The same for pieces thrown as moving effects. Known art fires nothing ==")
+    from agent_link import cheb
+    x, y = OSS_L3
+    hue = _unseen_hue()
+
+    def puddles(on, known=False):
+        # an embalmer's mixture in another art and hue: no row of tamer.GROUND_POPS, no hue of the seen list
+        w = ossuary_world(OSS_L3, [{"key": "ossuarian embalmer", "at": [x + 6, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        sp = {**next(s for s in w.sc["specials"]["ossuarian embalmer"] if s["kind"] == "mixture")}
+        if not known:
+            sp.update(graphic=0x0F00, hue=hue)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x, y), (x, y)))
+        _hold_on(w, m, w.pets()[0])
+        m.spec = {**m.spec, "specials": [], "step_s": 1e9}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+        hurts = _log_hurts(w)
+        tiles = tuple((x + dx, y + dy, w.stand_z(x + dx, y + dy, 0)) for dx in range(-1, 2) for dy in range(-1, 2))
+        was, tamer.DEFAULT_GROUND = tamer.DEFAULT_GROUND, on
+        pops, tamer.GROUND_POPS = tamer.GROUND_POPS, tamer.GROUND_POPS if not known else {}
+        out, moved = io.StringIO(), 0
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(20):                       # past the look after the arrival (DEFAULT_JUMP_S)
+                    clock.advance(0.2)
+                    loop.team.stand_off(loop.state())
+                w._mixture_land(m.serial, tiles, sp)
+                for _ in range(10):
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+                w._mixture_ignite(m.serial, tiles, sp)
+        finally:
+            tamer.DEFAULT_GROUND, tamer.GROUND_POPS = was, pops
+            events = [e for e in store.job_events("hunt") if e["kind"] == "default"]
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [h for h in hurts if h[1] is w.player and h[2] == "mixture"]
+        return moved, min(cheb(w.player.pos, t) for t in tiles), on_us, out.getvalue(), loop.totals, events
+    moved, d, on_us, said, totals, events = puddles(True)
+    check("art 0x0F00+ in an unseen hue on the 9 tiles round him, an awake monster 6 off: 'default (P1): unknown ground "
+          "art ...', a step off ('unknown on (x, y): stepping off it'), 2+ from every piece when they burst, no hit, "
+          "counted once (default_ground) and in the run's events",
+          moved >= 1 and d >= 2 and not on_us and "default (P1): unknown ground art 0x0F0" in said
+          and re.search(r"unknown on \(\d+, \d+\): stepping off it", said) and totals.get("default_ground") == 1
+          and totals.get("unknown_steps", 0) >= 1 and len(events) == 1 and events[0]["data"].get("hue") == hue,
+          f"moved {moved} off the pieces by {d} hits {on_us} totals "
+          f"{ {k: v for k, v in totals.items() if 'default' in k or 'unknown' in k} } events {events} "
+          f"{[ln for ln in said.splitlines() if 'default' in ln or 'unknown' in ln][:3]}")
+    moved, d, on_us, said, totals, _ = puddles(False)
+    check("...with tamer.DEFAULT_GROUND off (before): he stays on a piece and its burst hits him",
+          d == 0 and len(on_us) == 1 and not totals.get("default_ground"), f"moved {moved} dist {d} hits {on_us}")
+    moved, d, on_us, said, totals, _ = puddles(True, known=True)
+    check("...the embalmer's own puddles (a hue the captures have shown) with no row in tamer.GROUND_POPS: no default, "
+          "he stays (a known mechanic is its rule's, not the default's)",
+          d == 0 and not totals.get("default_ground") and "default (P1)" not in said,
+          f"moved {moved} dist {d} totals {totals.get('default_ground')}")
+
+    def gore(on):
+        # a blightwalker's gore in another hue, 8 pieces: no row of tamer.GROUND_MARKS names it
+        w = ossuary_world(OSS_L3, [{"key": "blightwalker", "at": [x + 6, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x, y), (x, y)))
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        sp = m.spec["specials"][0]
+        m.spec = {**m.spec, "step_s": 1e9, "specials": [{**sp, "first_s": [4.5, 5.0], "telegraph_effect": {
+            **sp["telegraph_effect"], "hue": hue, "pieces": 8}}]}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        was, tamer.DEFAULT_GROUND = tamer.DEFAULT_GROUND, on
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(50):                       # 10 s: its volley 4.5-5 s in, the burst 2.1-3.0 s later
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.DEFAULT_GROUND = was
+            store.close()
+            simclock.uninstall(patched)
+        return moved, [len(o.diseases) for o in (w.player, *w.pets())], out.getvalue(), loop.totals
+    moved, sick, said, totals = gore(True)
+    check("8 pieces of gore thrown in an unseen hue onto the tiles round the pets on his tile: 'default (P1): unknown "
+          "moving effects ...', a step off, Logan not blighted, a pet blighted",
+          moved >= 1 and sick[0] == 0 and max(sick[1:]) >= 1 and "default (P1): unknown moving effects" in said
+          and totals.get("default_ground") == 1,
+          f"moved {moved} diseases {sick} {[ln for ln in said.splitlines() if 'default' in ln][:2]}")
+    moved, sick, said, totals = gore(False)
+    check("...with tamer.DEFAULT_GROUND off (before): he stays and is blighted", sick[0] >= 1,
+          f"moved {moved} diseases {sick}")
+
+
+def test_default_unknown_emote():
+    print("== the default for a monster announcing something (playbook P1, P23; tamer.DEFAULT_EMOTE): a wind-up emote "
+          "no capture has shown, a burst of radius 3 two seconds later; Logan 2 off it steps out of its reach first. An "
+          "emote the captures know, a state and a bare verb fire nothing ==")
+    from agent_link import cheb
+    x, y = OSS_L3
+    text = "*gathers the dark*"
+    check("the test's emote is unknown; a special's, a rule's, a seen one, a state, a past participle, a bare verb and "
+          "one naming its victim are not",
+          tamer.unknown_emote(text) and not any(tamer.unknown_emote(t) for t in (
+              "*begins rain of death*", "*prepares execution*", "*takes large swing*", "*looks calmed*", "*gathered*",
+              "*shrieks*", "*draws 12s*")) and tamer.unknown_emote("*readies Bob*") == ("*readies <name>*" not in
+                                                                                       tamer.SEEN["emotes"]),
+          str(sorted(tamer.DEFAULT_EMOTE_WORDS)))
+
+    def scene(on, say=text):
+        w = ossuary_world(OSS_L3, [{"key": "ossuarian executioner", "at": [x + 2, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p, (px, py) in zip(w.pets(), ((x + 3, y), (x + 3, y + 1))):
+            w._place(p, (px, py, w.stand_z(px, py, 0)), d=0)
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": [
+            {"kind": "burst", "id": "dark", "text": say, "first_s": [1.0, 1.2], "every_s": 30.0, "delay_s": 2.0,
+             "radius": 3, "damage_pet": [20, 25], "damage_player": [35, 40]}]}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        hurts = _log_hurts(w)
+        was, tamer.DEFAULT_EMOTE = tamer.DEFAULT_EMOTE, on
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(25):                       # 5 s: the emote 1.0-1.2 s in, the burst 2 s later
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.DEFAULT_EMOTE = was
+            events = [e for e in store.job_events("hunt") if e["kind"] == "default"]
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [h for h in hurts if h[1] is w.player and h[2] == "burst"]
+        on_pet = [h for h in hurts if h[1] is pet and h[2] == "burst"]
+        return moved, cheb(w.player.pos, m.pos), on_us, on_pet, out.getvalue(), loop.totals, events
+    moved, d, on_us, on_pet, said, totals, events = scene(True)
+    check("2 off it at the emote: 'default (P1, P23): the ossuarian executioner ... says *gathers the dark*', a "
+          "stand-off out to 4+, the burst on the pet beside it alone, counted (default_emote) and in the run's events",
+          moved >= 1 and d >= 4 and not on_us and len(on_pet) == 1
+          and "default (P1, P23): the ossuarian executioner" in said and totals.get("default_emote") == 1
+          and len(events) == 1 and events[0]["data"].get("emote") == text,
+          f"moved {moved} dist {d} on Logan {on_us} on the pet {len(on_pet)} events {events} "
+          f"{[ln for ln in said.splitlines() if 'default' in ln][:2]}")
+    moved, d, on_us, on_pet, said, totals, _ = scene(False)
+    check("...with tamer.DEFAULT_EMOTE off (before): he stands 2 off and the burst hits him",
+          moved == 0 and d == 2 and len(on_us) == 1, f"moved {moved} dist {d} on Logan {on_us}")
+    moved, d, on_us, on_pet, said, totals, _ = scene(True, say="*shrieks*")
+    check("...a bare verb ('*shrieks*') is no wind-up: no default, the burst hits him",
+          moved == 0 and len(on_us) == 1 and not totals.get("default_emote"), f"moved {moved} on Logan {on_us}")
+    # nothing the simulator's worlds say over a monster is unknown: the default never fires on a modelled mechanic
+    import inspect
+    from sim import world as simworld
+    src = inspect.getsource(simworld)
+    said = set(re.findall(r"_overhead\([^,]+, \"(\*[^\"]+\*)\"", src))
+    for sc in tamer.aggro.scenarios():
+        for sps in (sc.get("specials") or {}).values():
+            for sp in sps if isinstance(sps, list) else ():
+                for k in ("text", "emote", "cue"):
+                    if isinstance(sp, dict) and isinstance(sp.get(k), str) and sp[k].startswith("*"):
+                        said.add(sp[k])
+                for rider in (sp.values() if isinstance(sp, dict) else ()):
+                    if isinstance(rider, dict):
+                        said.update(v for v in rider.values() if isinstance(v, str) and v.startswith("*"))
+    check("none of the emotes the simulator's worlds make (sim/world.py's own and every scenario special's) is unknown",
+          len(said) >= 20 and not [t for t in said if tamer.unknown_emote(t)],
+          str(sorted(t for t in said if tamer.unknown_emote(t))))
+
+
+def test_default_reach():
+    print("== the default for a reach that failed (playbook P2; tamer.DEFAULT_REACH): a deathbringer's rain of death "
+          "reaching 6 where the scenario and the runner believe 5; the first one hits Logan 6 off, the runner keeps 7 "
+          "off it from then on, says so once and writes it to the run's events ==")
+    from agent_link import cheb
+    x, y = OSS_L3
+    check("the belief: tamer.AREA_R keeps 6 off a deathbringer (radius 5), its emote among the specials with a delay",
+          tamer.AREA_R.get("ossuarian deathbringer") == 6
+          and tamer.SPECIAL_EMOTES["*begins rain of death*"]["ossuarian deathbringer"] == (2.25, 5),
+          str(tamer.SPECIAL_EMOTES.get("*begins rain of death*")))
+
+    def scene(on):
+        w = ossuary_world(OSS_L3, [{"key": "ossuarian deathbringer", "at": [x + 6, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p, (px, py) in zip(w.pets(), ((x + 8, y), (x + 8, y + 1))):
+            w._place(p, (px, py, w.stand_z(px, py, 0)), d=0)
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        sp = m.spec["specials"][0]
+        m.spec = {**m.spec, "step_s": 1e9, "specials": [{k: v for k, v in {**sp, "radius": 6, "first_s": [1.0, 1.2],
+                                                                           "every_s": 5.0}.items() if k != "bleed"}]}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w.player.hits = w.player.hits_max = 100000
+        hurts = _log_hurts(w)
+        was, tamer.DEFAULT_REACH = tamer.DEFAULT_REACH, on
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(100):                      # 20 s: rains at ~3.4, 8.4, 13.4 and 18.4 s
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.DEFAULT_REACH = was
+            events = [e for e in store.job_events("hunt") if e["kind"] == "reach"]
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [h for h in hurts if h[1] is w.player and h[2] == "burst"]
+        return moved, cheb(w.player.pos, m.pos), on_us, out.getvalue(), loop, events
+    moved, d, on_us, said, loop, events = scene(True)
+    lines = [ln for ln in said.splitlines() if "default (P2)" in ln]
+    check("6 off it (the keep believed): the first rain hits him, 'default (P2): the ossuarian deathbringer's *begins "
+          "rain of death* hit us 6 off, past its radius 5: radius 6, keeping 7 off it for this run' once, a stand-off "
+          "out to 7, no later rain on him, the event in the store, tamer.AREA_R itself untouched",
+          len(on_us) == 1 and d >= 7 and moved >= 1 and len(lines) == 1
+          and "hit us 6 off, past its radius 5: radius 6, keeping 7 off it for this run" in lines[0]
+          and loop.team.area_r["ossuarian deathbringer"] == 7 and tamer.AREA_R["ossuarian deathbringer"] == 6
+          and loop.totals.get("default_reach") == 1 and len(events) == 1
+          and events[0]["data"].get("type") == "ossuarian deathbringer" and events[0]["data"].get("dist") == 6,
+          f"rains on him {len(on_us)} dist {d} moved {moved} lines {lines} events {events}")
+    moved, d, on_us, said, loop, events = scene(False)
+    check("...with tamer.DEFAULT_REACH off (before): he stays 6 off and every rain hits him",
+          len(on_us) >= 3 and d == 6 and not events, f"rains on him {len(on_us)} dist {d} moved {moved}")
+
+    # walking away after a hit inside the believed radius must not measure the farther tile he reached later
+    w = ossuary_world(OSS_L3, [{"key": "ossuarian deathbringer", "at": [x + 6, y, 0]}], seed=7)
+    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    loop, clock, store, patched = hurt_loop(w, 100)
+    w._teleport(w.player, (x + 2, y, w.stand_z(x + 2, y, 0)))          # 4 off (inside radius 5)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            loop.team.update(loop.state())
+            t0 = clock.time()
+            loop.team.emote_watch(loop.state(), m.serial, "*begins rain of death*", clock.monotonic(), t0)
+            clock.advance(2.25)
+            loop.team.update(loop.state())                             # pos_hist records 4 off at the hit's time
+            clock.advance(0.6)
+            w._teleport(w.player, (x, y, w.stand_z(x, y, 0)))          # walked 2 steps to 6 off before next update
+            loop.team.reach_watch(loop.state(), t0 + 2.25)
+        events = [e for e in store.job_events("hunt") if e["kind"] == "reach"]
+        check("walking away after a hit inside radius 5 doesn't widen it to 6",
+              not events and loop.team.area_r["ossuarian deathbringer"] == 6,
+              f"events {events} area_r {loop.team.area_r['ossuarian deathbringer']}")
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+
+
 def test_ossuary_execution_step():
     print("== the 18:00 death on the Ossuary's level 2 (sim/fight1800.py): an executioner on Logan beside him winds up "
           "'*prepares execution*'; he steps out of its reach before the hit, every time; seeds 1-3 ==")

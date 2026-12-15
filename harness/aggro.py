@@ -206,6 +206,24 @@ def type_key(name: str | None) -> str:
     return re.sub(r"^(a|an|the)\s+", "", (name or "").strip().lower())
 
 
+# the server's emotes for a monster's state, not for something coming: never a number's cue (damage_review), never the
+# runner's warning (tamer.unknown_emote)
+STATE_EMOTES = ("*looks calmed*", "*looks furious*", "*potion stuck*", "*parries spell*", "*regens*", "*entangled*",
+                "*looks confused*", "*staggers*")
+_EMOTE_NAME = re.compile(r"\s[A-Z].*(?=\*$)")
+
+
+def emote_key(text: str | None) -> str | None:
+    """A creature's emote as the tables of emotes key it (tamer's seen list, sim/default_scan.py): a capitalised word
+    names its victim ('*entraps <a pet's name>*') and is replaced by '<name>' to the emote's end, so no pet's or
+    player's name is kept. None for what is no emote, and for one with a digit in it: a timer the client's overlay shows
+    ('*discord 1m 8s*')."""
+    text = text or ""
+    if len(text) < 3 or not (text.startswith("*") and text.endswith("*")) or any(ch.isdigit() for ch in text):
+        return None
+    return _EMOTE_NAME.sub(" <name>", text)
+
+
 def creatures() -> dict:
     """The wiki's creature stats of every scenario's dungeon (each one's evidence.kb file: mausoleum_kb.json,
     tidal_tomb_kb.json, ...), {} without them."""

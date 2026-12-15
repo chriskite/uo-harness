@@ -1207,7 +1207,25 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    17-21 a tick); each tile is kept 3.4 s, in the zone at 2. The log: "blight wind-up on (x, y), (x, y), ...: the
    blightwalker's blight, a disease lands there in 2.1-3.0 s on each of us within 1", then "blight on (x, y): stepping
    off it to (x, y), N step(s), D from it, the blightwalker's blight, a disease landing in S s" and "blight on (x, y):
-   no walk beside its reach till it has landed". test_sim `test_blightwalker_blight_step`. **A
+   no walk beside its reach till it has landed". test_sim    `test_blightwalker_blight_step`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
+   docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)"): three defaults for mechanics no rule names,
+   each with its switch, a `default (P..)` log line and a run counter (`default_ground`, `default_emote`,
+   `default_reach`), each giving way to a coded rule for the same thing. **Ground that changes under him**
+   (`tamer.DEFAULT_GROUND`, P1): tinted ground art put down or moving location effects ending within 4 of us in an
+   unseen hue (`harness/data/seen_cues.json`, written by `sim/default_scan.py --write`; not fire, a spell field, a
+   corpse, a known mark/pop, or art seen within 3 s of a jump of ours), 4 or more tiles within 2 of us in 0.6 s with
+   one on or beside our tile, an awake monster within 12, and no number over anyone within 1 of a piece within 0.3 s
+   of it (a hit's own splash comes with its number), make every piece's tile a `GROUND_MARKS["unknown"]` mark of
+   reach 1 for 5 s (`mark_tiles`, `mark_due`, `spray_stop`, `spray_wait`, the stand-off's tile choice; `test_sim`
+   `test_default_unknown_ground`). **A monster announcing something** (`tamer.DEFAULT_EMOTE`, P1, P23): a hostile
+   creature within 2 of us emotes an unseen wind-up (`DEFAULT_EMOTE_WORDS`, not a state emote `aggro.STATE_EMOTES`,
+   not a past participle, not a scenario special or coded rule) — its tile joins `area_zone` and `zone_hitters` at
+   radius 3 for 3 s, and the stand-off goes at once (`test_default_unknown_emote`). **A reach that failed**
+   (`tamer.DEFAULT_REACH`, P2): a number on us at the delay (`-0.4..+0.5 s`) of a known special's emote
+   (`SPECIAL_EMOTES`) from a monster farther off than the radius believed for its type (within `DEFAULT_REACH_MAX` 3,
+   using the nearer of current and hit-time positions so walking away after a hit does not widen it) widens
+   `Team.area_r[kind]` to distance + 1 for the rest of the run, logged once and written to `Memory.job_event`
+   (`hunt` / `reach`; `test_default_reach`). **A
    clearwater grouper's bubble** within 1 of us (since 2026-10-28; "Fire and
    bubbles on the ground"
    below): out of its reach before anything else in the stand-off, every tick (`Team.out_of_pops`). The stand-off

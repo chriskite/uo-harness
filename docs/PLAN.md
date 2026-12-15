@@ -5168,6 +5168,19 @@ looking at the game, and fix them itself to make the runner play better."
 - *Open*: the same reading of a simulated run (the review over a batch's trace), so a rule's effect shows in the
   review's own terms before a live run; `sim/run.py` rows give damage by attacker only.
 
+  are chosen (`harness/sim/default_scan.py`).
+  - *Ground (`DEFAULT_GROUND`)*: rejected firing on any single tinted piece beside him (212/h art, 106/h fx, mostly
+    already-landed hit splashes and single-tile clutter). Chose a volley shape (4+ tiles within 2 in 0.6 s, one within
+    1, no hit number within 0.3 s, awake monster within 12, not within 3 s of a jump) in an unseen hue (`seen_cues.json`,
+    which excludes known hues from `GROUND_POPS`, `GROUND_MARKS`, and prior captures): drops stranger-dungeon firings
+    to 0.6/h (art) and 2.6/h (fx) and 0/h on seen dungeons; reach 1, life 5 s.
+  - *Emote (`DEFAULT_EMOTE`)*: rejected any unruled emote within 2 tiles (10.4/h across captures, mostly flavour or
+    instant hits like `*wails*` / `*frenzies*`). Chose wind-up verbs (`DEFAULT_EMOTE_WORDS`, excluding `STATE_EMOTES`,
+    past participles `ed*`, `SPECIAL_EMOTES`, coded telegraphs, and `seen_cues.json`): 2.5/h on stranger dungeons,
+    0/h on seen; distance 2, radius 3, life 3 s.
+  - *Reach (`DEFAULT_REACH`)*: triggers only on a known `SPECIAL_EMOTES` delay (`-0.4..+0.5 s`) when the monster is
+    1-3 tiles beyond the believed radius (using the nearer of current and hit-time positions so walking away after a
+    hit does not widen it), widening `Team.area_r[kind]` to distance + 1 for the run and logging a `hunt`/`reach` event.
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

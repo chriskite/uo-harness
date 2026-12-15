@@ -733,7 +733,7 @@ class Crawl:
                                          else tamer.RANGED_R)
                 self.danger[s] = (tile, now, "awake", reach)
                 continue
-            area = tamer.AREA_R.get(type_key(name))
+            area = (self.h.team.area_r if self.h.team is not None else tamer.AREA_R).get(type_key(name))
             if war and area and getattr(self.h, "skip", {}).get(s, 0) > now:
                 # an awake area hitter the fight passed over (pinned, or out of our sight on another player): its hit's
                 # reach is no-go for the patrol and the routes while it is skipped (live 2026-10-23 23:29:34-23:30:19,
