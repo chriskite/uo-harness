@@ -156,11 +156,13 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
     request) logs "hunting home: ...; N route steps from the way out: the hunt goes on toward it, the leave from
     within 120" and Logan keeps hunting toward the gate for up to 20 minutes before "LEAVING": expected, not a stuck
     run (docs/HUNT_LOOP.md "Reach and the way home").
-- **The damage review, after every run** (docs/HUNT_LOOP.md "The damage review"): the Seer sends its table with each
-  finished run (§5 step 6), or run it yourself: `python harness/damage_review.py --task <task_id>` from the main
-  checkout. Every row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more is an issue to fix by
-  section 4, now, without a death and without the user pointing at it: Logan stood in something a player would have
-  left. The shift goes on while you fix it.
+- **The run review, after every run** (docs/HUNT_LOOP.md "The run review"; docs/PLAYBOOK.md): a coach's reading of
+  the run against the playbook lands in `logs/reviews/<task_id>/review.md` and the chat about 20 minutes after the
+  run ends; the Seer forwards it (§5 step 6). Every finding is an issue to fix by section 4, now, with no death and
+  no word from the user needed: a playbook principle is reason enough. To look yourself: `python
+  harness/play_review.py --task <id> [--moment HH:MM:SS]`, `python harness/damage_review.py --task <id>`. The shift
+  goes on while you fix it. Before a level's first run of the shift: `python harness/sim/ability_audit.py --scenario
+  <scenario> --level <N>`; a row marked `unmodelled` or `no rule` is an issue too.
 - **Never** `ctl wait` for Logan: it advances the Seer's shared cursors (`overseer_juncture_cursor`,
   `overseer_chat_cursor`) and the Seer misses those events. Never `ctl act`, `ctl run` or `ctl stop` while the
   Seer runs: have the Seer do it. Never fight by hand.

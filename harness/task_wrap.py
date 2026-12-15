@@ -8,7 +8,8 @@ end), and on exit removes the task from the
 `meta` key `tasks` and posts a juncture:
   task_done   (exit 0, severity info)
   task_failed (non-zero exit or stopped, severity attention)
-with data {task_id, task, args, exit_code, log, tail[, stopped]}.
+with data {task_id, task, args, exit_code, log, tail[, stopped]}. A hunt task's end also starts its run review
+(harness/run_review.py) when the store's `run_review` switch is on.
 
 Also the shared process helpers (liveness with identity check, terminate)
 that ctl.py uses, so a recycled pid is never mistaken for our task.
@@ -229,6 +230,18 @@ def post_end(mem: Memory, spec: dict, code: int, stopped: bool, source: str = No
                         char_serial=spec.get("char_serial"))
 
 
+def start_review(mem: Memory, spec: dict) -> list[str] | None:
+    """Start the ended task's run review (harness/run_review.py: its own windowless process) when the store's switch
+    is on and the task is one that gets reviewed; its command, else None. Never raises."""
+    try:
+        if meta_get(mem, "run_review") != "on":
+            return None
+        import run_review
+        return run_review.start(spec, "on")
+    except Exception:           # the task's end must not depend on its review
+        return None
+
+
 def stop_key(task_id: str) -> str:
     return f"{STOP_KEY}:{task_id}"
 
@@ -293,6 +306,7 @@ def run(spec: dict) -> int:
         meta_set(mem, stop_key(spec["task_id"]), None)       # per-task keys: nothing else would clear them
         meta_set(mem, finish_key(spec["task_id"]), None)
         post_end(mem, spec, code, stopped)
+        start_review(mem, spec)
         mem.close()
     return code
 

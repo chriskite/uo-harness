@@ -38,7 +38,10 @@ runs", and the section of each dungeon the digest names.
   `say`, `ack`, `stop`, the proxy, the game, or anything in-game.
 - Never `git clean`, never delete or move anything under `logs/` (it is the live captures), never push, never switch
   branch.
-- Do not edit `harness/nightly_review.py`, `harness/dungeon_day.py`, `register_nightly_task.ps1` or this skill.
+- Do not edit `harness/nightly_review.py`, `harness/run_review.py`, `harness/dungeon_day.py`,
+  `register_nightly_task.ps1`, this skill or the skill `run-review`.
+- Read `docs/PLAYBOOK.md` before section 3: it is the standard the runner's play is held to, and a principle there
+  is reason enough for a runner change (below).
 - Commit each finished change on the current branch with the subject `nightly YYYY-MM-DD: <what>` (YYYY-MM-DD of
   `UO_NIGHTLY_DAY`). Uncommitted work is discarded at the end.
 - Stop starting new work 30 minutes before `UO_NIGHTLY_DEADLINE`.
@@ -165,15 +168,22 @@ signature. A row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour 
 the runner stood in something a player would have left. Read its dump (the timeline and the runner's log lines) before
 deciding what it is; the flags are where to look, not the finding.
 
+**The day's run reviews**: `logs/reviews/<task_id>/review.md` and `findings.json` for every hunt task of the window
+(harness/run_review.py: a coach's reading of each run against the playbook, written right after it). Each finding
+not yet fixed (no commit since names it, the code it points at is unchanged) is a gap, with the weight the review
+gave it. The same finding in several runs is one gap, heavier. Where the reviews and your own reading disagree, look
+at the moment yourself (`python harness/play_review.py --task <id> --moment HH:MM:SS`).
+
 For every live death in the digest: its cause from dmg_scan over the 15 s before it, and for runner stretches from
 the task log (`logs/tasks/<task_id>.log`). Is the mechanic in the simulator?
 
 ## 4. Fixes
 
-Order the gaps: deaths first, then the damage review's flagged rows by damage an hour, then the other damage on
-Logan, then kills and gold. A flagged row's fix is the mechanic measured over every capture that has it (its cue, the
-time to the number, who is hit by distance), put into the scenario with those numbers, and the runner's rule that
-keeps Logan out of it or steps him out on the cue. Fix at most 3 a night, each with:
+Order the gaps: deaths first, then the run reviews' findings and the damage review's flagged rows by their weight an
+hour, then the other damage on Logan, then kills and gold. A mechanic's fix is the mechanic measured over every
+capture that has it (its cue, the time to the number, who is hit by distance), put into the scenario with those
+numbers, and the runner's rule that keeps Logan out of it or steps him out on the cue. Fix at most 3 a night, each
+with:
 - the change (`harness/sim/*.py`, scenario data, or runner code);
 - a test in the matching `harness/test_*.py` (`test_sim.py` for the simulator; `test_loop_hunt.py`, `test_crawl.py`,
   ... for the runner) that fails before the fix and passes after;
@@ -181,7 +191,9 @@ keeps Logan out of it or steps him out on the cue. Fix at most 3 a night, each w
 - a docs/SIM.md section `### <Dungeon>: <title> (nightly YYYY-MM-DD)` with live and simulated numbers, or a
   docs/NOTES.md entry for a runner finding.
 
-Runner code: only for a bug a log or capture line of the day shows (cite it), and never loosen a risk threshold
+Runner code: for a bug a log or capture line of the day shows (cite it), a run review's finding, or play the day
+shows breaking a playbook principle (name it: P-number; the user 2026-12-15: "a principle justifies a change"). The
+captures give the rule its numbers and the batch its proof. Never loosen a risk threshold
 (`--crawl-max-*`, `--max-*`, hits floors) without parity evidence.
 
 `python harness/run_tests.py <the touched test files' names>` must be green before each commit.

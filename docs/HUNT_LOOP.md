@@ -3158,6 +3158,46 @@ death and no user report needed:
 **First run of it** (hunt-20261215-113523-b1c8, 417 s in the Ossuary, 446 on Logan, 3,850 an hour, 340 of it
 telegraphed): docs/NOTES.md "The damage review: its first run".
 
+## The run review (`harness/run_review.py`, the skill `run-review`; user 2026-12-15)
+
+User: "how do I get you to use your own judgement to figure out the best ways to improve the runner? E.g. a human
+looking at this would have said 'oh taking lots of damage for no reason is bad and likely to lead to death, in games
+what we do is avoid AOE damage' and improved their play. Positioning, moving away from mechanics, managing aggro,
+spotting incoming threats like a player dragging mobs to us... these are all things human players do." Then: "Yes a
+principle justifies a change. Run the review after every run. I will read the playbook."
+
+**The playbook** (`docs/PLAYBOOK.md`): the principles of how Logan plays a dungeon, numbered P1-P25 in seven groups
+(damage you can see coming; aggro; where to stand; what comes from outside the fight; supplies and time; what we
+don't know; what is beyond us), each from the user's words or, marked [genre], from how such games are played until
+the user confirms it. A principle is reason enough to change the runner; captures set the numbers and prove the
+result. A runner rule's comment and doc paragraph name its principle.
+
+**After every hunt run** `task_wrap` starts `harness/run_review.py --task <id>` as its own process (when the store's
+`run_review` switch is on: `python harness/run_review.py --enable` from the main checkout, `--status`, `--disable`):
+
+1. **The pack**, into `logs/reviews/<task_id>/`: the damage review (above) and the play review
+   (`harness/play_review.py`): a scorecard (damage on Logan an hour and its announced part, his lowest hits and each
+   time under half, potions, vet channels, deaths), positioning (his distance to the awake monsters and to his pets,
+   the seconds in front of the pets and inside a known reach), aggro (when a monster was on him and how that began),
+   arrivals (what came from off screen already angry; other players and what they dragged), tempo (fighting, walking,
+   looting, idle), each with its moments and, where the user played that level by hand in the last 7 days, his own
+   numbers beside the runner's. `--moment HH:MM:SS` prints the seconds round a moment: how the reviewer watches it.
+2. **The coach**: `omp -p` with the skill `run-review`, read-only, 20 minutes: it reads the run against the playbook
+   and writes what a good player would have done differently: each finding with its time, the principle, what a
+   player does there, the runner rule or scenario data to change and how to prove it, and its weight. A run with
+   under 120 s in a dungeon is not reviewed.
+3. **Where it goes**: `review.md` and `findings.json` in that directory, and the review as a `system` row in the Seer
+   chat (Telegram with it). The Seer forwards it to the shift's session (docs/OVERSEER.md §5 step 6), which fixes the
+   findings by its skill's section 4; the nightly review takes up the day's unfixed ones first after deaths.
+
+The reviewer changes nothing: the orchestrator compares `git status` before and after and names any file that
+changed. test_run_review (the hook and the post), test_play_review, test_damage_review.
+
+**Before a level's first run: the read** (playbook P22; `python harness/sim/ability_audit.py --scenario S --level
+L`): every creature there, each thing it can do (the wiki's specials, the scenario's, the emotes it has made in the
+captures), and whether the simulator has it and which runner rule answers it. A row marked `unmodelled` or `no rule`
+is settled before the run, not found in it.
+
 ## Test
 
 Loot rights run (`python test_loop_hunt.py rights`, in process, ~1 s): `HuntLoop.loot` over a
