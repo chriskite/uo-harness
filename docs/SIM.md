@@ -108,6 +108,8 @@ python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam
 python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
 python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set M.N=V] [--harness DIR]   # Maus 3 2026-12-13 00:03-00:09: two purgers and four bound souls walked away from, a passed-over master reanimator the pets fought (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers ...")
 python harness/sim/fight1800.py 1-24 [--log] [--harness DIR]   # Ossuary level 2 2026-12-13 18:00: beside an executioner through two executions, dead (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2")
+python harness/sim/fight1848.py 1-24 [--land-p P] [--log] [--seconds S] [--harness DIR] [--set M.NAME=V]   # Mount Petram level 3, Challenger week: 2026-12-14 18:47:47 a volt wisp awake on the pets 14 off Logan (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan"); --land-p 1.0 its live cadence
+python harness/sim/shot_scan.py --logs <main checkout>/logs --type "volt wisp" [TAG ...]   # one caster type's shots at us in live captures: at whom, from how far, its shock, Logan's exposure
 python harness/sim/fight2017.py 1-24 [--at 2017|0032] [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1, Challenger week: 2026-12-13 20:17 the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"); --at 0032 the 2026-12-14 00:32 pass on follow, 100 -> 30 (docs/NOTES.md "Mount Petram: the four live strip passes of 2026-12-14")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
@@ -5093,6 +5095,82 @@ Live 2026-12-14 14:55:43-46 and 13:59:03-07 on level 3 two witch harpies took Lo
   sight, under 300 on Logan together, main's runner 2 such walks in each and 578, this branch 170; 13:58 seeds 1-3: under
   6 s in a harpy's shot each, no vet channel on himself in it, the two-harpy cover in a seed; main's 39.7 s mean and 9
   channels, this branch 2.1 s and none); `test_week_status` the harpy's spell x 1.3 in a Challenger week.
+
+### Mount Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)
+
+Live 2026-12-14 18:48:00.97-04.94 a volt wisp alone took Logan 100 -> 2 (shock 36, spell 41, shock 33, spell 41) after a
+walk to a hurt pet into its shot (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
+(2026-12-14)"). Challenger week throughout.
+
+- **Parity first** (`dmg_scan.py`: live `--scenario petram --level 3 --bursts 10` over the three runs' windows, 2.61 h;
+  simulated `--sim` over `run.py --scenario petram --level 3 --week challenger --team "AlaFlambe, Bussin" --prior` the
+  main store `-- --vet-range 5 --crawl-learn-s 180`, seeds 1 and 101, 64 runs, main's runner). The live attribution: a
+  number within 0.7 s after (0.06 before) an effect on Logan goes to its caster (new: the shot rule), else the old rules.
+  A window: the worst 4 s from a number on Logan, none overlapping (`dmg_scan.bursts`, run.py's `bursts` / `bursts_60`):
+
+  | on Logan an hour | live | before | after |
+  |---|---|---|---|
+  | all | 1,510 | 931 | 1,626 |
+  | witch harpy | 470 | 167 | 514 |
+  | volt wisp | 182 | 52 | 242 |
+  | terathan broodwitch | 170 | 104 | 189 |
+  | petram cultist | 101 | 12 | 50 |
+  | fen daemon | 74 | 29 | 34 |
+  | terathan broodguard | 106 | 253 | 307 |
+  | minotaur battleborne / runesmith | 18 / 18 | 90 / 69 | 79 / 47 |
+  | 4 s windows with 60+ (an hour) | 16 (6.1) | 18 (0.62) | 77 (2.69) |
+  | worst three | wisp 151, harpy 122, cultist 113 | battleborne + harpy 131, battleborne 99, living earth + broodguard 91 | battleborne 124, battleborne 120, wisp 117 |
+
+  `parity.py` (seed 1, 32 runs, `--since 2026-12-14T12:50`): damage on us 926 `<<` -> 1,548 (live 1,422, 965-1,927);
+  potions 26.4 -> 43.7 `>>` (live 28.2); kills 77.6 -> 75.0 (`<<` both, live 94.6).
+- **The model** (`petram.json` `ranged_observed`, `World._release` / `_impact` / `_in_all_r`): `all_r`: the spell goes
+  at every one of us within it of the caster at once, sight or not (the harpy 16 instead of its volley and at_player_p,
+  the wisp 16, the broodwitch 12, the fen daemon 5, the cultist 13, a new entry: action 233, bolt hue 2798); `every_s`
+  3.4 (the shots at us 3.33-3.44 s apart live; 6.0 before, the harpy 3.0); `land_p`: the share of its casts that land
+  on us at all, fitted to the live hour (harpy 0.27, wisp 0.2, broodwitch 0.15, fen daemon 0.15, cultist 0.2; live
+  within reach of an awake one a shot on Logan every 19-49 s, 0.07-0.18 of the 3.4 s turns, a floor); the wisp's
+  `shock` (chance 0.35 on each of us at the bolts' instant, Logan 24-32 a normal week x `spell_x`, the pets 42-45, Logan
+  held 3.1 s, "You have been shocked and cannot move!"). The overrated melee types (broodguard, battleborne, runesmith)
+  stay open.
+- **The replay, `sim/fight1848.py`:** 18:47:47.3, the wisp awake on AlaFlambe at (5739, 2870), both pets on it, Logan
+  at (5741, 2856) 14 off just after 'All Patrol', the live command's arguments, 40 s. `--land-p 1.0`: its shot on every
+  turn, as live 18:47:50-18:48:04; 0.2 the scenario's. Before = main 1091e5e's runner (`--harness` snapshot, this
+  simulator and data, `--set "aggro._BLIND={'witch harpy'}"`); reach = this branch with `tamer.COVER_HOLDERS` and
+  `TO_PET_HOLDERS` off; after = this branch:
+
+  | 24 seeds | runner | deaths | lowest hits median / min / under 30 | on Logan (mean) | most in 4 s median / max / 60+ | shocks on him | s in its reach awake | 'going in' | covers (not held) | the wisp dead |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | land_p 1.0 | before | 3 | 25 / 0 / 14 | 3,937 (164) | 87 / 120 / 23 | 29 | 19.0 | 16 | 1 (0) | 15 |
+  | land_p 1.0 | reach | 3 | 25 / 0 / 14 | 3,918 (163) | 87 / 120 / 23 | 30 | 19.2 | 16 | 8 (0) | 14 |
+  | land_p 1.0 | **after** | 1 | 100 / 0 / 2 | 373 (16) | 0 / 131 / 3 | 3 | 2.2 | 0 | 42 (40) | 0 |
+  | land_p 0.2 | before | 0 | 67 / 7 / 3 | 1,117 (47) | 34 / 87 / 8 | 10 | 22.9 | 4 | 0 (0) | 23 |
+  | land_p 0.2 | **after** | 0 | 100 / 100 / 0 | 0 (0) | 0 / 0 / 0 | 0 | 1.0 | 0 | 28 (28) | 0 |
+
+  After, the cover walks him out of its reach ("its shot holds us: not held by the pets"), the pets leave it on guard
+  (their leash 14 from him) and it lives. The after's death (seed 14): the cover took him 21 off, out of view, and a walk
+  to Bussin went back in reach of a wisp the runner no longer saw. Rejected: the cover's tile kept in view (17 off):
+  1.0 deaths 4, 2,088 on Logan (the wisp stepping after its target put him back in reach each time).
+- **Batches** (as above; per hour on the level, banked a game hour; the 128-run lines add seeds 201 and 301):
+
+  | batch | runner | runs with a death | with a pet death | leaving a pet | kills / h | on Logan / h | banked gp / h | 60+ in 4 s (an hour) |
+  |---|---|---|---|---|---|---|---|---|
+  | Petram 3, 64 | before (main) | 2 | 0 | 1 | 94.6 | 1,626 | 140,287 | 77 (2.69) |
+  | Petram 3, 64 | reach and sight only | 4 | 1 | 0 | 98.6 | 1,257 | 143,506 | 53 (1.88) |
+  | Petram 3, 64 | holders held at 0.5, cover unheld always | 2 | 3 | 0 | 98.8 | 1,292 | 144,982 | 49 (1.74) |
+  | Petram 3, 64 | **after** | 4 | 2 | 0 | 99.4 | 1,313 | 145,163 | 52 (1.84) |
+  | Petram 3, 128 | before (main) | 3 | 1 | 1 | 95.9 | 1,506 | 141,950 | 136 (2.35) |
+  | Petram 3, 128 | reach and sight only | 5 | 3 | 1 | 97.8 | 1,306 | 142,535 | 96 (1.66) |
+  | Petram 3, 128 | **after** | 5 | 2 | 1 | 97.3 | 1,351 | 143,094 | 103 (1.78) |
+  | Ossuary 2, 32 | before / after | 0 / 0 | 0 / 0 | 15 / 15 | 183.6 / 183.6 | 349 / 349 | 75,357 / 75,357 | 2 / 2 |
+  | Mausoleum 3, 32 | before / after | 5 / 5 | 0 / 0 | 2 / 2 | 173.8 / 173.8 | 1,296 / 1,296 | 144,339 / 144,339 | 10 / 10 |
+
+  Deaths in the 128: before two to the wisp (seeds 15, 113) and a runesmith; after one with the wisp (seed 1, with a
+  spider), the rest moss giants, a runesmith, a battleborne with a harpy (seeds 106, 123, 126, 212: the same in the reach
+  run: the paths change with the reach) [INFERENCE: 3 against 5 of 128 is within chance]. Kills +1.5 %, banked +0.8 %,
+  damage on Logan -10 %, 60+ windows -24 %. Ossuary and Mausoleum the same to the digit (no petram caster there).
+- **Tests:** test_sim `test_petram_wisp_shot` (fight1848 seeds 1-3 at land_p 1.0: alive, no "going in", under 200 on
+  Logan together (main's runner 624), the cover not held by the pets in each); `test_petram_brood_alone`'s alone_kill
+  check now with the wisp's cover held by the pets (with it unheld he is never alone with the broodguard).
 
 ## Player armor (2026-10-24)
 

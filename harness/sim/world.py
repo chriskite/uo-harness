@@ -498,6 +498,7 @@ class World:
         self.recall_at = None                 # (arrival time, destination row)
         self.spawn_due = []                   # (time, spawn index)
         self.player_log = []                  # (time, source, damage (a heal < 0), hits after, kind, cheb to the hitter): 15 s
+        self.level_hits = []                  # (time, source, damage) of every number on the player on the level (run.py bursts)
         self.pet_logs = {}                    # pet serial -> [(time, source, damage (a heal < 0), cheb to us)]: 15 s
         self.intent_log = collections.deque() # (time, kind, text): the runner's intents (SimLink.intent), the last 15 s
         self.flights = []                     # ranged attacks released, on their way: (land time, attacker Mob, victim serial)
@@ -1168,6 +1169,7 @@ class World:
         if victim.kind == "player" and self._on_level():
             self.metrics["player_damage_taken"] += n
             self.count("player_damage_by", by.key if by is not None else kind, n)
+            self.level_hits.append((self.t, by.key if by is not None else kind, n))
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
                                     cheb(by.pos, victim.pos) if by is not None else None))
@@ -2189,6 +2191,13 @@ class World:
         if m.kind == "pet" and self._fizzles(m):
             m.next_swing = max(m.next_swing, t)                 # live the next cast came on the usual 1.6 s
             return
+        if (lp := ranged.get("land_p")) is not None and m.kind == "monster" and self.rng.random() >= lp:
+            # `land_p`: the share of its casts that land a spell on us at all (Mount Petram's casters: live a shot on Logan
+            # every 16-49 s he stood in an awake one's reach, two in a row 3.4 s apart now and then; docs/NOTES.md "Mount
+            # Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)") [INFERENCE: the rest at others,
+            # its curses and heals, broken]
+            self._ev("cast_lost", by=m.serial, v=s, why="none on us")
+            return
         pl = self.player
         p = ranged.get("at_player_p", SHOT_AT_PLAYER_P)   # a type's own measured share (the Tidal Tomb shooters')
         if m.kind == "monster" and p and victim.kind == "pet" and pl.alive and not pl.ghost \
@@ -2200,10 +2209,24 @@ class World:
         if m.wake_rec is not None:
             self._wake_act(m, victim, land)
         e = ranged.get("effect")
-        if e and (m.serial in self.viewing or victim.serial in self.viewing or victim is pl or m is pl):
-            # [INFERENCE] the live server's broadcast range; the runner reacts only to effects on us
-            self.send(P.effect(0, m.serial, victim.serial, e["graphic"], m.x, m.y, m.z, victim.x, victim.y, victim.z,
-                               e["speed"], e["duration"], 0, e["explode"], e["hue"], e["render"]))
+        # `all_r`: the spell goes at every one of us within all_r of the caster at once, an effect at each (Mount
+        # Petram's casters, docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
+        # (2026-12-14)"); `_impact` lands it on each
+        at = [victim] + ([o for o in self._in_all_r(m, ranged) if o is not victim] if ranged.get("all_r") else [])
+        for o in at:
+            if e and (m.serial in self.viewing or o.serial in self.viewing or o is pl or m is pl):
+                # [INFERENCE] the live server's broadcast range; the runner reacts only to effects on us
+                self.send(P.effect(0, m.serial, o.serial, e["graphic"], m.x, m.y, m.z, o.x, o.y, o.z,
+                                   e["speed"], e["duration"], 0, e["explode"], e["hue"], e["render"]))
+        if (sh := ranged.get("shock")) and m.kind == "monster":
+            # the volt wisp's shock at the effects' instant, on each of them at `chance`: its own number and on Logan a
+            # hold of `hold_s` ("You have been shocked and cannot move!"; live 0.5 s before the spell lands)
+            for o in at:
+                if o.kind in ("player", "pet") and o.alive and not o.ghost and self.rng.random() < sh["chance"]:
+                    self.count("shocks", "logan" if o is pl else "pet")
+                    self.hurt(o, self.roll(sh["damage_player" if o is pl else "damage"]), m, "spell", ref=ranged.get("ref"))
+                    if o is pl and o.alive and not o.ghost:
+                        self._root(o, sh["hold_s"], sh.get("text"))
         self._ev("release", by=m.serial, v=victim.serial, land=round(land, 2), g=e["graphic"] if e else None,
                  x=m.x, y=m.y, z=m.z, spell=None)
         if land <= t:
@@ -2229,6 +2252,10 @@ class World:
         for sp in m.spec.get("specials", []):
             if sp["kind"] == "fire_mark":
                 self._fire_mark(victim, sp)
+        if ranged.get("all_r"):
+            for o in self._in_all_r(m, ranged):
+                if o is not victim:
+                    self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
         if ranged.get("area_r"):
             # `area_r`: the spell lands on every one of our side within area_r of its victim and the caster's reach
             # too, sight or not (live 2026-10-25 00:38:37.7-44.7, harness/sim/fight0038.py: a shadowguard's fireball and
@@ -2249,6 +2276,15 @@ class World:
                         or cheb(o.pos, m.pos) > ranged["range"] or not self._shot_sees(m, o, ranged):
                     continue
                 self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
+
+    def _in_all_r(self, m: Mob, ranged: dict) -> list:
+        """Those of our side (the player and his pets) alive within the caster's `all_r`, sight or not: Mount Petram's
+        witch harpy, volt wisp, broodwitch, fen daemon and cultist send their spell at every one of us there at once
+        (sim/shot_scan.py: 86 of 106 live shots at us went at all three of us, Logan targeted 1-17 tiles from them, 23
+        times where our map has no sight; docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on
+        Logan (2026-12-14)")."""
+        return [o for o in [self.player] + self.pets()
+                if o.alive and not o.ghost and cheb(o.pos, m.pos) <= ranged["all_r"]]
 
     def _shot_damage(self, ranged: dict, o: Mob) -> float:
         """A ranged attack's number on `o`: Logan's own measured numbers (`damage_player`) where the type has them,

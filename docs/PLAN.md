@@ -4866,6 +4866,30 @@ bolt hit him 3 s later (docs/NOTES.md "Mount Petram: the witch harpy's burst (20
   only the harpy (its 13 of 48); the 'All Kill' at the second harpy that took the pets off the first at 14 % (not
   changed).
 
+## The volt wisp's shock and the casters' spell on all of us (live 2026-12-14 18:48)
+
+A volt wisp alone took Logan 100 -> 2 in 3.97 s after "to a hurt pet: AlaFlambe (78%) ... going in" walked him from 14
+off it to 11: its shock (3.1 s held) and its spell on all three of us, twice (docs/NOTES.md "Mount Petram: the volt
+wisp's burst and the day's shots on Logan (2026-12-14)").
+- *Decided (simulator)*: level 3's casters (witch harpy, volt wisp, broodwitch, fen daemon, cultist) cast at every one
+  of us within `all_r` at once, a shot every 3.4 s landing on us at `land_p` (fitted to the day's live damage an hour),
+  the wisp's shock; damage on Logan an hour 931 -> 1,626 against 1,510 live, 60+ windows 0.62 -> 2.69 against 6.1
+  (docs/SIM.md "Mount Petram: the volt wisp's burst and the day's shots on Logan").
+- *Decided (runner)*: the reach from `all_r` (harpy and wisp 16), the wisp by distance alone; a shooter whose shot holds
+  us (the wisp) is held off by `to_pet` and covered from without the pets' hold while every pet is at 70 %+. **This
+  widens the user's rule "Everything but purger/blightmare" (2026-11-06/07: only the disease shooters hold the walk to a
+  hurt pet and leave the cover unheld) by the volt wisp, above 70 % pet hits** — for the user to confirm. Replay 18:47
+  deaths 3 -> 1 of 24 at the live cadence; Petram 3 (128 runs) kills +1.5 %, banked +0.8 %, damage on Logan -10 %,
+  runs with a death 3 -> 5 (two of main's to the wisp; the branch's mostly melee, the same with the reach alone).
+- *Rejected*: holding to `--pet-leave-at` 0.2 (a pet unvetted 94 -> 21 % -> dead), 0.5 with the cover always unheld (a
+  walk in and cover out shuttle; pet deaths 0 -> 3 of 64); the cover's tile kept in the wisp's view (replay deaths 4).
+- *Not done* [INFERENCE]: the potion before the vet supplies when low in a shot (live the vet dclick came at 100, 0.02 s
+  before the shock; a potion at 64 would have healed less and left -15); 'All Patrol' from out of a 16 reach (the
+  patrol spot is within 11 of us and 3 of it: none exists).
+- *Open*: the wisp's lightning on all of us 26 off its last tile at 18:48:11 (out of our view); the simulator's melee
+  types on level 3 overrated (broodguard 307 an hour against 106 live); potions 1.55 x live; the pets' guard leash 14
+  (not measured) decides whether an unheld cover takes them off the wisp.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.
