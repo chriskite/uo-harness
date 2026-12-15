@@ -4907,6 +4907,30 @@ amber elemental").
 - *Open*: the turn before the step onto the strip (live 0.37 s, 58.13 -> 58.50) and the 0.65 s from the tile beside it
   to that turn; the live idols' first volleys all early (p 0.32 each in the model); specials still take no week
   factor (the replay scales the elemental's shards itself).
+- *Superseded* (the same night, "Heal potions on the move" below): the potion hold (`DASH_POTION_R`) is gone with the
+  potion stop itself.
+
+## Heal potions on the move (user 2026-12-14)
+
+User 2026-12-14, on the dash's "potion stop" beside the amber elemental: "'Potion stop'? You don't have to stop to drink
+potions." Live the server takes a heal potion's double-click between two running steps with no move refused round it
+(the user's own 316 by hand, his steps 0.201 s apart round them; the answer 0.046 s after the click: docs/NOTES.md
+"Heal potions on the move").
+- *Decided* (Main's assignment): every walk drinks on the move (`HuntLoop.drink_on_the_move`): below `heal_at_now` with
+  a potion ready, the guard sends it between steps after the hotkey press and reads its answer on later steps
+  (`sip_tick`), the walk never stopped or replanned for it; `drink()`'s accounting and log lines kept (a 500119 clicked
+  again 0.6 s later, a potion wait refused, full health no drink). The dash's and the guarded walk's "a heal potion"
+  stops removed; the walk out's potion moved from `drink_on_the_run` to it; while a potion is on its way no other
+  item goes out (`Team.vet`, `cure`: the server's item-use delay refuses the second click). Standing keeps `drink()`.
+- *Removed*: the dash's potion hold beside a melee monster (`DASH_POTION_R` / `DASH_POTION_LOW`, `dash_melee_near`,
+  a8a78a9): with the potion on the move it changed nothing (sim/fight2133.py 200 seeds, damage 7,132 with / 7,114
+  without, 3 seeds' lowest lower with it; fight1627 / fight1619 identical).
+- *Numbers* (docs/SIM.md "Heal potions on the move"): fight2133 runs under 50 2 -> 0, mean damage 39 -> 36, teleport
+  7.2 -> 7.0 s; fight1627 deaths 12 -> 9 of 48; fight2233 (a flight) deaths 2 -> 1, lowest median 71 -> 77.
+- *Open*: the batches were cut short by the user: the committed version ran only Mausoleum seed 201 (deaths 9 -> 7);
+  the seed-1 blocks of a first version (the vet supplies not yet waiting for the potion) had Mausoleum deaths 5 -> 10
+  and Tidal Tomb 3 pet deaths 14 -> 26 [INFERENCE: noise in the cases read]: Petram 3, Tidal Tomb 3, Ossuary 2 and
+  Mausoleum seed 1 again with the committed version before a shift relies on it.
 
 ## The ghost takes the nearest gate, death gates included (user 2026-12-14)
 

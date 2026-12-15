@@ -5241,6 +5241,56 @@ stop held him 1.52 s beside it in its shards and a broken idol's volley, dead on
   in the Ossuary; the rest identical). Tidal Tomb's extra death (run 1) came on level 3 10.5 min after its dash (a
   voidfin and two ironscale groupers, 7/100 under the vet supplies). The Tidal Tomb walk-in replays
   (`sim/fight1627.py`, `fight1619.py`, 48 seeds each) are identical before and after.
+- **Superseded** by "Heal potions on the move" below: no potion stop on any walk; `DASH_POTION_R` / `DASH_POTION_LOW`
+  removed.
+
+## Heal potions on the move (2026-12-14)
+
+User 2026-12-14: "'Potion stop'? You don't have to stop to drink potions." Every walk's guard drinks between steps
+without stopping the walk (`HuntLoop.drink_on_the_move`; docs/HUNT_LOOP.md "Heal potions on the move"; the live
+evidence docs/NOTES.md "Heal potions on the move"). The simulator needs nothing new: `SimLink` answers a double-click at
+its send and `World._walk` never looks at item use (live: no move refused round a potion). Before = main a8a78a9 (the
+dash's potion stop held beside a melee monster, `DASH_POTION_R`), a `--harness` / `run.py` snapshot of it with this
+simulator.
+
+- **The replays** (after = the branch as committed):
+
+  | replay | before | after |
+  |---|---|---|
+  | `fight2133.py` 200 seeds: deaths / runs under 50 / lowest median (min) | 0 / 2 / 70 (46) | 0 / 0 / 72 (52) |
+  | ... damage on Logan mean / the idols' volleys / its shards | 39 / 3,848 / 27 | 36 / 3,259 / 0 |
+  | ... seconds beside the elemental (mean) / to the teleport (median) | 0.6 / 7.2 | 0.6 / 7.0 |
+  | `fight1627.py` 48 seeds (the Tidal Tomb dash): deaths / through / lowest median / under 50 | 12 / 36 / 26 / 30 | 9 / 38 / 42 / 28 |
+  | `fight1619.py` 48 seeds: deaths / through / lowest median / under 50 / damage | 0 / 5 / 59 / 13 / 4,517 | 0 / 8 / 63 / 9 / 4,417 |
+  | `fight2233.py` 48 seeds (the flight from reds): deaths / lowest median / damage / walk s median | 2 / 71 / 1,907 / 24.2 | 1 / 77 / 1,589 / 24.1 |
+  | `fight1853.py` level2, 24 seeds (the walk in from a red; a first version of the branch) | 0 deaths, home 24 | 0 deaths, home 24 |
+
+  **The dash's hold (`DASH_POTION_R`) with the potion on the move**, the branch with and without it (a first version,
+  the vet supplies not yet waiting for the potion): `fight2133.py` 200 seeds 0 / 0 deaths, under 50 0 / 0, damage
+  7,132 / 7,114, the only differences 3 seeds whose lowest the hold made lower (57 / 70, 55 / 69, 56 / 69);
+  `fight1627.py` and `fight1619.py` byte-identical. Removed.
+- **Batches** (`run.py --runs 32 --team "AlaFlambe, Bussin" --prior` the main store `--compare -- --vet-range 5
+  --crawl-learn-s 180`; cut short by the user): the seed-1 blocks ran a first version of the branch, in which the walk
+  out's vet supplies and the fight's could go out between the potion's decision and its click (its 500119: "clicking it
+  again" 9 -> 39 lines in the Mausoleum block); the committed version holds every other item use while a potion is on
+  its way (`Team.vet`, `cure`). Totals per block:
+
+  | block | deaths (runs) | pet deaths | damage on Logan | banked | kills | potions |
+  |---|---|---|---|---|---|---|
+  | Petram 3 Challenger, seed 1 (first version) | 2 -> 2 | 0 -> 0 | 21,807 -> 18,944 | 2,341,362 -> 2,463,668 | 1,390 -> 1,453 | 567 -> 532 |
+  | Petram 3 Challenger, seed 101 (first version) | 2 -> 1 | 1 -> 1 | 16,234 -> 17,492 | 2,482,831 -> 2,462,947 | 1,455 -> 1,440 | 464 -> 494 |
+  | Tidal Tomb 3, seed 1 (first version) | 10 -> 8 | 14 -> 26 | 5,885 -> 7,841 | 1,927,911 -> 2,154,496 | 2,062 -> 2,077 | 496 -> 519 |
+  | Ossuary 2, seed 1 (first version) | 0 -> 2 | 0 -> 0 | 6,221 -> 6,808 | 1,235,263 -> 1,367,916 | 3,039 -> 3,099 | 127 -> 149 |
+  | Mausoleum, seed 1 (first version) | 5 -> 10 | 0 -> 0 | 16,963 -> 13,833 | 2,068,457 -> 1,799,652 | 2,256 -> 1,930 | 524 -> 461 |
+  | Mausoleum, seed 201 (committed) | 9 -> 7 | 0 -> 0 | 16,882 -> 17,291 | 1,923,205 -> 1,989,585 | 2,133 -> 2,176 | 530 -> 531 |
+
+  Not run (cut short): the committed version's Petram, Tidal Tomb and Ossuary blocks; Mausoleum seed 101 after (before:
+  5 deaths, 16,601 damage, 2,181,279 banked, 2,357 kills). The Mausoleum seed-1 deaths: 6 of the 10 within the run's
+  first 3 kills (before 3 of 5); the four read (runs 7, 17, 24, 25) at Maus 2's three calamities on the walk in, the
+  potion as before's at the same hits, the courses parting from its timing (the calamities' shots) [INFERENCE: noise,
+  not the change; seed 201's block with the committed version 9 -> 7]. The two Ossuary deaths: a walk out after
+  "time is up" through a lich magus and a pyromancer, held twice; and a stand waiting on the pets after 'All Follow Me'
+  under skeletal archers (no walk, no potion due by the on-the-move rule there, as before).
 
 ## Player armor (2026-10-24)
 

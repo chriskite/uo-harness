@@ -8434,6 +8434,65 @@ def test_potion_after_vet():
           out["once"] is False and out["ready"] and "heal potion not drunk: 'You must wait" in log, str(out))
 
 
+def test_drink_on_the_move():
+    print("== a heal potion due mid-walk: its double-click between two steps, the step cadence kept (no gap beyond one "
+          "step interval), the walk not broken off or replanned, the potion clock and 'heal potion: A -> B hits' as "
+          "drink()'s ==")
+    # user 2026-12-14: "'Potion stop'? You don't have to stop to drink potions." Live: the user's own double-clicks
+    # between his running steps (316, 2026-11-01..12-14), his steps round them 0.201 s apart (median); the runner's
+    # potion stop held Logan 1.52 s beside an amber elemental on Mount Petram (21:33:55.58-57.01), dead on the strip
+    import healing
+    import humanize
+    import nav
+    from agent_link import serial_of
+
+    def walk(used: bool):
+        w = world_with([], seed=7, start=(5513, 647))
+        loop, clock, store, patched = hurt_loop(w, 56)
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                st = loop.state()
+                potion = serial_of(healing.heal_potions(st["world"], loop.me(st))[0][0])
+                path, _ = loop.mover.plan(st, nav.within((5522, 637), 0), mobiles=False)
+                goal = tuple(path[-3])
+                mark = len(loop.link.sent)
+                if used:
+                    w.last_use_t = w.t                  # an item use just now: the first click gets 500119
+                why = loop.mover.walk_to(lambda: goal, 0, "the test walk", urgent=True)
+                ready = loop.potions.ready(tamer.time.monotonic())
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        sent = loop.link.sent[mark:]
+        steps = [t for t, p in sent if p[0] == 0x02]
+        clicks = [t for t, p in sent if p[0] == 0x06 and int.from_bytes(p[1:5], "big") == potion]
+        gaps = [b - a for a, b in zip(steps, steps[1:])]
+        return {"why": why, "arrived": tuple(w.player.pos[:2]) == goal, "hits": w.player.hits, "clicks": len(clicks),
+                "between": sum(1 for a, b in zip(steps, steps[1:]) for c in clicks if a < c < b),
+                "around": [round(b - a, 3) for a, b in zip(steps, steps[1:]) for c in clicks if a < c < b],
+                "gap_max": max(gaps), "log": buf.getvalue(), "potions": loop.totals["potions"], "ready": ready}
+    r = walk(False)
+    log = r["log"]
+    check("arrived, one potion double-click between two steps of the walk, drunk: 56 -> 80+",
+          r["why"] is None and r["arrived"] and r["clicks"] == 1 and r["between"] == 1 and r["hits"] >= 80,
+          f"{ {k: v for k, v in r.items() if k != 'log'} }")
+    check("...no step gap of the walk, the one round the click included, reaches two step intervals (the cadence kept)",
+          r["gap_max"] < 2 * humanize.STEP_CADENCE_RUN, f"round it {r['around']} gaps max {r['gap_max']:.3f}")
+    check("...one route planned, no stop: the walk not broken off or replanned",
+          log.count("the test walk: route ") == 1 and "replanning" not in log, log[-400:])
+    check("...'heal potion: 56 -> N hits' logged, counted, the potion clock running",
+          "heal potion: 56 -> " in log and r["potions"] == 1 and not r["ready"], f"{r['potions']} {r['ready']}")
+    r = walk(True)
+    log = r["log"]
+    check("an item use just before: 'You must wait to perform another action.', clicked again USE_RETRY_S later on "
+          "the move, drunk; both clicks between steps, the cadence kept, one route",
+          r["why"] is None and r["arrived"] and r["clicks"] == 2 and r["between"] == 2 and r["hits"] >= 80
+          and "clicking it again in 0.6 s" in log and "heal potion: 56 -> " in log and r["potions"] == 1
+          and r["gap_max"] < 2 * humanize.STEP_CADENCE_RUN and log.count("the test walk: route ") == 1,
+          f"{ {k: v for k, v in r.items() if k != 'log'} } {log[-500:]}")
+
+
 def test_patrol_refused_hold():
     print("== a patrol walk refused before its first step for the same reason again: one 'stopped' line and a hold, "
           "not the walk again at once ==")
@@ -12033,20 +12092,27 @@ def test_petram_idols_strip():
 
 def test_petram_dash_melee():
     print("== Mount Petram level 1, attacked by an amber elemental 4 steps from the north strip (sim/fight2133.py, the "
-          "21:33 layout, Challenger week, the idols woken as live): the dash's potion out of its reach, the strip's "
-          "firing move at once; seeds 31 and 35 ==")
+          "21:33 layout, Challenger week, the idols woken as live): the dash's potion on the move, no stop beside it, "
+          "the strip's firing move at once; seeds 31 and 35 ==")
     # live 2026-12-14 21:33:55-58 (hunt-20261214-212535-2d8f): its swing -23 beside Logan, the dash's potion stop at 77
     # there, 1.52 s beside it in its shards (-32) and a broken idol's volley, dead on the strip by 1 hit (docs/NOTES.md
     # "Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)"). Main 4b3523f's runner here: both seeds
     # dead (125 and 123 on him, the potion beside it, a second on the strip waiting for a teleport the step onto it
-    # never fires)
+    # never fires). Main a8a78a9 held the potion while it stood within 2 (DASH_POTION_R); since drink_on_the_move the
+    # potion goes out between the dash's steps
     from sim import fight2133
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         rows = [fight2133.one(seed) for seed in (31, 35)]
     check("alive and through the strip on level 2, each seed", all(not r["dead"] and r["through"] for r in rows),
           " | ".join(f"seed {r['seed']}: dead {r['dead']} low {r['low']} by {r['by']}" for r in rows))
-    check("...the dash's potion not beside it: 'no potion beside the amber elemental', each seed",
-          all(any("no potion beside the amber elemental at" in ln for ln in r["log"]) for r in rows))
+
+    def dash(r):
+        i = next(i for i, ln in enumerate(r["log"]) if "through it now" in ln)
+        j = next(j for j, ln in enumerate(r["log"]) if j > i and ": arrived at" in ln)
+        return r["log"][i + 1:j]
+    check("...the potion drunk on the dash, which planned its route once (no stop for it), each seed",
+          all(any("heal potion: " in ln for ln in dash(r)) and sum(": route " in ln for ln in dash(r)) == 1
+              for r in rows), " | ".join(f"seed {r['seed']}: {dash(r)}" for r in rows))
 
 
 def test_petram_brood_alone():
@@ -12255,7 +12321,7 @@ def main():
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_scorch_windup_step,
-              test_potion_after_vet, test_patrol_refused_hold,
+              test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
               test_loot_tile_zoa_per_tile, test_to_pet_detour, test_rejoin_detour, test_shooter_hits,
               test_shooter_stand_off, test_loose_on_us, test_frenzyfin_reach, test_frenzyfin_on_pet,

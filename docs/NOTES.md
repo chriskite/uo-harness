@@ -12256,6 +12256,39 @@ pocket (5570, 2866), where the ghost's way out found no gate (the user rescued h
   (Shadowspire's and Mount Petram's strips: the step onto it never fires) the firing move goes at once instead of
   `TELEPORT_WAIT_S` 1 s for a teleport that doesn't come. Replay `sim/fight2133.py`, batches: docs/SIM.md "Mount Petram:
   dead dashing past an amber elemental".
+- **Superseded the same night** (user: "'Potion stop'? You don't have to stop to drink potions."): no walk stops for a
+  potion any more, it goes out between the steps ("Heal potions on the move" below); `DASH_POTION_R` /
+  `DASH_POTION_LOW` removed (with the potion on the move, the hold changed nothing in the replays).
+
+## Heal potions on the move (captures 2026-11-01 .. 2026-12-14)
+
+User 2026-12-14, after the 21:33 death above: "'Potion stop'? You don't have to stop to drink potions." Scratch pass over
+`logs/session_20261[12]*.jsonl` (5,643 double-clicks answered within 2.5 s by 1008158 "some damage has been healed"
+(0xCC), 1049547 "You are already at full health.", 500119 "You must wait to perform another action." or 500235; the
+answer the first such cliloc after the click). "Mid-walk": a move request (0x02) within 0.6 s before the click and
+another within 0.6 s after it; the move's outcome the proxy's next `step` / `blocked` event (the server's 0x22 / 0x21).
+
+- **The server takes a heal potion between moves:** the user's own double-clicks while he ran by hand (both moves
+  his client's), healed: 316. His steps round the click 0.201 s apart (median; p90 0.405): the run cadence, no pause
+  for the drink (e.g. 2026-12-13 13:05:34.79: his step 0.202 s before, the next 0.002 s after, healed 0.039 s after
+  the click). The move after the click accepted in 294, denied in 20 (6.3 %); his moves in those six busiest sessions
+  denied 3,196 of 60,335 (5.3 %): no more than any [INFERENCE: denials there are the crowds and pets he shoved].
+  The runner's own (`drink_on_the_run` on walks out and flights, both moves its own): 246 healed, the next move
+  accepted in 245.
+- **The answer's latency:** the runner's heal potions, healed, 0.046 s after the click (median, p90 0.073, n 2,728;
+  mid-walk 0.046, p90 0.059, max 0.142, n 247); the user's mid-walk 0.046 (p90 0.107). No potion-wait answer
+  mid-walk in either. The user's 500119 mid-walk (418 of his 750): 396 with another double-click of his within 1 s
+  before (the item-use delay after a click, not the walk [INFERENCE]).
+- **The runner's stop cost:** its blocking drink mid-walk (the hotkey press, the click, the answer waited for, then the
+  step) left 0.811 s between the steps round it (median, p90 1.024, n 246) against the 0.2 s cadence; the dash's potion
+  stop (the walk ended, the drink, the walk planned again) at 21:33 left 1.52 s between its steps (55.49-57.01).
+- **The simulator agrees:** `SimLink` answers a double-click at its send (`World._dclick`, cliloc 1008158 within
+  `SEND_COST_S`) and a move never looks at item use (`World._walk`); the item-use delay (`ACTION_DELAY_S` 0.5, 500119)
+  only between item uses, as live. Nothing to fix there.
+- **Changed** (docs/HUNT_LOOP.md "Heal potions on the move"; decision docs/PLAN.md): every walk's guard drinks below
+  `heal_at_now` between steps without stopping the walk (`HuntLoop.drink_on_the_move`, `sip_tick`); the dash's and the
+  guarded walk's potion stops and `DASH_POTION_R` / `DASH_POTION_LOW` removed. Replays and batches: docs/SIM.md "Heal
+  potions on the move".
 
 ## Mount Petram: the ghost on level 2 with no gate known (live 2026-12-14 21:34:00, hunt-20261214-212535-2d8f)
 

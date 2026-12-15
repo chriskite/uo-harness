@@ -1821,9 +1821,27 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   stood still in war mode). test_sim `test_ssc_pontiff_flee`.
   - **Healing on the run** (user 2026-10-17: "We absolutely must vet while fleeing"). Between the steps of
     every flight (a red's, a walk out to the gate), the vet supplies start whenever we're hurt
-    at all and no channel runs. A heal potion is drunk below `--heal-at` (`HuntLoop.drink_on_the_run`). A
+    at all, no channel runs and no heal potion is on its way (`HuntLoop.drink_on_the_run`). The heal potion is the
+    one every walk drinks on the move (**Heal potions on the move** below). A
     step doesn't stop the channel healing us. Live 16:38:32-41 a flight from an elder vampire countess had
     none of it: diseased, 87 to 11 hits in 9 s.
+  - **Heal potions on the move** (user 2026-12-14: "'Potion stop'? You don't have to stop to drink potions."): on
+    every walk (`Mover.walks`: the walk in and its dash and guarded walk, the walk out and a red's flight, a patrol, a
+    fight's step away or retreat, a cover walk), below `heal_at_now` with a heal potion ready, the Mover guard sends it
+    between two steps without stopping or replanning the walk (`HuntLoop.drink_on_the_move`, a `Sip`): its double-click
+    goes out once the hotkey press is due (`Human.reaction("hotkey")`), and its answer is read by the guard on a
+    later step (`sip_tick`), so no step waits for either. The answer as `drink()`'s: healed -> the potion clock
+    started, "heal potion: A -> B hits" (A when decided, B when answered); "You must wait to perform another action."
+    -> the click again `USE_RETRY_S` 0.6 s later (`DRINK_TRIES` 2 in all; then "heal potion not drunk: ..." and the
+    clock as it was); a potion wait -> "heal potion refused: N s to wait" and the clock set to it; "You are already at
+    full health." -> "heal potion not drunk: already at full health" and the clock as it was; no answer in
+    `DRINK_ANSWER_S` 2 s -> counted as drunk. The clock counts it from the decision, so nothing decides another
+    potion meanwhile; the walk-out's vet supplies wait for its answer (the server's item-use delay would refuse one of
+    the two clicks). Not while held (`Mover.held`: the server refuses a potion transfixed). Standing (no walk) the
+    drink is `drink()`'s as before (the hotkey press, the click, its answer waited for); a stand's `heal()` first
+    waits out a potion still on its way. Live (docs/NOTES.md "Heal potions on the move"): the user's own 316
+    double-clicks between his running steps, his steps round them 0.201 s apart (the run cadence) and the next
+    one accepted as often as any; the answer 0.046 s after the click. test_sim `test_drink_on_the_move`.
 - **Backspawn** (user 2026-10-15: "We know nightstalkers spawn in that room though. When a mob respawns
   behind you we call it backspawn. A human knows not to stand out in the open when stealth mobs are going to
   respawn there"; live 20261015_171928 18:40:10 an unseen nightstalker hit Logan -58 from 2 tiles, the side
@@ -1979,7 +1997,7 @@ moongate, and never near a red one).
     steps from 5522,637 until the user walked him through to Maus 3): attacked within `TELE_DASH_R` 15 route steps
     of the teleporter walked to, no stand: "<label>: attacked N steps from it; through it now", "All Follow Me"
     without waiting for the pets, on to the tile before it at flight pace with no stop for the attackers (a ready
-    heal potion below `--heal-at` on the way), then the step through with no wait for the pets beside it. Farther
+    heal potion below `--heal-at` on the move, no stop), then the step through with no wait for the pets beside it. Farther
     out it still stands. The leave gate's `GATE_DASH_R` below is the same rule. **Not past monsters ahead** (since
     2026-11-02; live 16:27:58 the dash on Tidal Tomb level 1 went in among a lowtide scavenger, a bottomfeeder and
     crabs by the teleporter, the bottomfeeder's grip held Logan 2.6 s, dead; docs/NOTES.md "Tidal Tomb: dead dashing for
@@ -1987,13 +2005,11 @@ moongate, and never near a red one).
     (`HuntLoop.dash_blocker`): "<label>: attacked N steps from it; no dash: the way there passes the <kind> at (x, y)",
     and the stand (`walk_in_fight`) instead. **Held on the dash** (`Mover.held`: a grip, a net): the dash ends, "<label>:
     held on the dash; the pets take what's on us", the stand, then the walk on. sim/fight1627.py replays the live
-    layout; test_sim `test_tele_dash_blocked`. **No potion beside a melee monster on the dash** (since 2026-12-14;
-    live 21:33:55-58 an amber elemental woke beside Logan 4 steps from Mount Petram's north strip, the dash's potion
-    stop at 77 held him 1.52 s beside it in its shards and a broken idol's volley, dead on the strip by 1 hit;
-    docs/NOTES.md "Mount Petram: dead dashing past an amber elemental"): below --heal-at the dash's stop for a potion
-    waits while a monster in war mode that swings (not shy, ranged or a caster) stands within `DASH_POTION_R` 2 of us,
-    unless below `DASH_POTION_LOW` 35 % ("<label>: no potion beside the <kind> at (x, y) (h/max); on out of its reach
-    first", once a dash), and drinks once out of it. **A one-way teleporter's firing move at once** (`teleport`):
+    layout; test_sim `test_tele_dash_blocked`. **No potion stop on the dash** (since 2026-12-14; live 21:33:55-58 an
+    amber elemental woke beside Logan 4 steps from Mount Petram's north strip, the dash's potion stop at 77 held him
+    1.52 s beside it in its shards and a broken idol's volley, dead on the strip by 1 hit; docs/NOTES.md "Mount
+    Petram: dead dashing past an amber elemental"): the dash's potion goes out between its steps (**Heal potions on
+    the move** under "Pets"), as does the guarded walk's. **A one-way teleporter's firing move at once** (`teleport`):
     Shadowspire's and Mount Petram's strips (the seeds' `dirs` / `z` in harness/data/teleporters.json) never fire on
     the step onto them, only on the move from them; the move from it goes right after the step ("on it at ..., no
     teleport on the step onto it; the move from it (direction d) fires it") instead of `TELEPORT_WAIT_S` 1 s first.
@@ -2215,7 +2231,7 @@ moongate, and never near a red one).
     tiles from it; through it now"). Live the route's first 3 steps went up a scavenger's way with the pets on follow
     behind Logan; in the simulator (test_sim `test_tidal_leave_coming`) the walk now stops at 9-10 tiles and the pets
     take it with Logan 8+ off (before: 1).
-  - **The walk's guard stays out of the stand** (`walk_fighting`): `drink_on_the_run` (potion, vet supplies, area
+  - **The walk's guard stays out of the stand** (`walk_fighting`): `drink_on_the_run` (vet supplies, area
     peace between steps) doesn't run inside `walk_in_fight`, whose own order puts the stand-off and the retreat before
     the vet supplies on a pet (live 22:53:17.6-21.1 the guard drank and started the vet supplies on Bussin at 89 % with
     Logan at 29, then 6; the retreat came after his death). A planned walk out doesn't play the area peace "walking
@@ -2339,8 +2355,8 @@ moongate, and never near a red one).
     - **Kiting and healing go on**: cover_tile's legs, its tiles now also kept out of idle monsters' wake (the least
       weight waking to us, none past `--pull-budget`) and preferring those that put idle monsters on his straight way
       after us, out of ours ("him first in its eyes", `lure_weight`: "…(seen by 1 -> 0; a soulcatcher on his way after
-      us)"); every hold reads the state (`flee_hold`), so the potion and vet guards run in it (the potion first, then
-      the vet supplies: `drink_on_the_run`). Since 2026-12-12 (`FLIGHT_AREA`) the area hits too: cover_tile ranks its
+      us)"); every hold reads the state (`flee_hold`), so the potion and vet guards run in it (the potion first,
+      `drink_on_the_move`, then the vet supplies: `drink_on_the_run`). Since 2026-12-12 (`FLIGHT_AREA`) the area hits too: cover_tile ranks its
       tiles by their depth in an area hit's reach (`Team.area_zone`: an awake shooter's hit on the pet it targets and
       those beside it) right after his sight, and with no cover tile better a stand in such a reach steps to the least
       deep tile within `FLIGHT_AREA_STEPS` (4) ("to the moongate: blocked, D into an area hit's reach here; to (x, y), K

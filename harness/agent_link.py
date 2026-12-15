@@ -680,6 +680,7 @@ class Mover:
         self.danger = {}             # key -> ((x, y), radius): tiles to route around (danger_cost)
         self.sticky = set()          # tiles of the route a danger replan left: cost STICKY_X (walk_to)
         self.route = None            # walk_to's planned route, (x, y) tiles from its start (the walks' stops look ahead)
+        self.walks = 0               # walk_to calls under way (a walk inside a walk's stop or guard counts too)
         self.danger_tiles = set()    # (x, y) around remembered monster sightings (travel_guard.remembered)
         self.avoid = {}              # key -> {(x, y)}: tiles to route around, DANGER_COST_X flat (tamer.Team.spray_watch)
         self.replan_requested = False   # set by a guard (new danger): replan after this step
@@ -1362,10 +1363,12 @@ class Mover:
         self.sticky = set()
         self.walled = set()
         outer = self.route
+        self.walks += 1
         try:
             return self._walk_to(center_fn, radius, label, max_moves, z_ok, gate, goal_fn, urgent, stop, max_route,
                                  MOBILE_WAIT_S if mobile_wait is None else mobile_wait, run)
         finally:
+            self.walks -= 1
             self.sticky = set()
             self.walled = set()
             self.route = outer

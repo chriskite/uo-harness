@@ -4915,10 +4915,11 @@ class Team:
         """Veterinary supplies when vet_needed and no channel runs: the stock double-click on the
         smallest stack (healing.in_pack: any bag depth, no bag opened), its answer read. `us_below`: our
         own share of hits that calls for it instead of --heal-at (on the run: 1.0, any damage). `calm`: no fight on,
-        the pets' threshold is CALM_HEAL_AT (heal_at)."""
+        the pets' threshold is CALM_HEAL_AT (heal_at). Not while a heal potion of ours is on its way (HuntLoop.sip,
+        drink_on_the_move): the server's item-use delay would refuse one of the two clicks, and the potion goes first."""
         self.update(st)                   # a channel begun or finished since the last look (his own vet loop too)
         h, now = self.h, time.monotonic()
-        if now < self.vet_busy_until:
+        if now < self.vet_busy_until or h.sip is not None:
             return False
         why = self.vet_needed(st, self.pets(st), us_below, calm)
         if why is None:

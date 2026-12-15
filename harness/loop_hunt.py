@@ -128,7 +128,7 @@ Run:  python harness/loop_hunt.py [--kills 5] [--enter] [--fight-spot X Y | --cr
       python harness/loop_hunt.py --enter-recall BOOK --enter-rune NAME --leave-recall BOOK --bank-gold 1
       python harness/loop_hunt.py --pets --leave-recall BOOK --crawl      # standing in the hunting area
 """
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import argparse
 import contextlib
 import json
@@ -255,6 +255,9 @@ GATE_CLICK_WAIT_S = 0.6       # ...as read this long after each (the refusal cam
 GATE_USE_DZ = 10
 DRINK_TRIES = 2               # a heal potion's double-click again after 500119 (live 2026-10-29 12:36:47.56: 0.26 s after the
 #                              vet supplies' click, refused; counted as drunk, no potion again at 56-23 hits, dead at 55.1)
+DRINK_ANSWER_S = 2.0          # a heal potion's answer looked for this long after its double-click (live 2026-11/12: 0.046 s
+#                              median, p90 0.073, n 2728 of the runner's; mid-walk 0.046, max 0.142, n 247)
+DRINK_ANSWERS = {healing.CLILOC_HEALED, healing.CLILOC_FULL_HEALTH, tamer.CLILOC_ACTION_WAIT}   # ...these, or a wait
 GATE_THROUGH_R = 30          # a jump from beside the leave gate to this far from it: through the gate (live 20261017 16:38:56)
 GATE_DASH_R = 8              # attacked on a planned walk out this close to the leave gate: through it, no stand (live 19:04)
 GATE_DASH_HIT_S = 2.0        # ...on the fought leave a hit this recent counts as attacked (leave_fought)
@@ -430,12 +433,6 @@ GUARD_WAIT_S = 0.0            # walk_in_guarded: beside the teleporter, at most 
 DASH_CLEAR_R = 1              # ...unless a monster in war mode not beside us stands within this of the way still ahead:
 #                               then the fight there (dash_blocker; live 2026-11-02 16:28; the live layout's replay
 #                               sim/fight1627.py, the grip on: deaths 22 -> 5 of 24; "round" them found no way 23 of 24)
-DASH_POTION_R = 2             # walk_in_dash: no stop for a heal potion with a melee monster in war mode this close (the
-#                               amber and amethyst elementals' shards reach 2 round them; live 2026-12-14 21:33:55-57 the
-#                               potion stop beside an amber elemental held Logan 1.52 s in its shards and a broken idol's
-#                               volley, dead on Mount Petram's north strip by 1 hit; sim/fight2133.py with the strip's
-#                               firing move at once, 200 seeds: runs under 50 hits 75 -> 2, deaths 4 -> 0)...
-DASH_POTION_LOW = 0.35        # ...unless our hits are below this share: then the drink at once
 WALK_FOUGHT_S = 1200.0        # --fight-via: a fought leg not at its teleporter after this long aborts (the escape)
 # Tidal Tomb's oxygen (oxygen.py, docs/HUNT_LOOP.md "Oxygen"; user 2026-10-28: "I would prefer it just fight normally to
 # the easiest oxygen refill to get to"): from OXY_MIN_S under water, a leg to the easiest refill in our underwater box
@@ -555,6 +552,20 @@ class WalkInOver(Exception):
     def __init__(self, why: str, way):
         super().__init__(why)
         self.why, self.way = why, way
+
+
+@dataclass
+class Sip:
+    """A heal potion drunk on the move (HuntLoop.drink_on_the_move): its hotkey press and its answer are looked at by the
+    walk's guard between steps (sip_tick), so no step waits for either."""
+    serial: int                  # the potion
+    hits: int | None             # our hits and hits_max when it was decided (its log line's "A -> B")
+    top: int | None
+    due: float                   # monotonic time its double-click goes out (the hotkey press; a retry after 500119)
+    prev: float | None           # the potion clock before it (PotionClock.last): back on an answer that drank nothing
+    sent: float | None = None    # monotonic time the double-click went out; None while it waits for `due`
+    mark: int = 0                # len(link.events) then: its answer is looked for after it
+    tries: int = 0               # double-clicks so far (DRINK_TRIES)
 
 
 class TeleporterOccupied(Abort):
@@ -748,6 +759,7 @@ class HuntLoop:
         self.in_t = None                # monotonic start of the recall in (enter_by_recall): the next visit's in_s
         self.low_posted = False
         self.potions = healing.PotionClock()
+        self.sip = None              # a heal potion on its way between steps (Sip: drink_on_the_move, sip_tick)
         self.refresh_t = -1e9        # monotonic time of our last stamina potion (refresh_potion)
         self.cure_t = -1e9           # ... of our last cure potion (cure)
         self.mover.refresh = self.refresh_potion
@@ -818,13 +830,79 @@ class HuntLoop:
         if self.team is not None:
             self.team.spray_watch(st)     # a wind-up mid-walk for its stop (Team.spray_stop); the cones for routes
         self.look(st)
+        self.sip_tick()
+        self.drink_on_the_move(st)          # before drink_on_the_run's cure and vet supplies: the heal potion first
         return self.drink_on_the_run(st)
 
+    def drink_on_the_move(self, st):
+        """Every walk (Mover.walks: the dash, the guarded walk in, the walk out and a red's flight, a patrol, a fight's
+        step away, ...), between steps: hurt below heal_at_now with a heal potion ready, one goes out without stopping
+        the walk (Sip). The hotkey press (Human.reaction "hotkey") and the answer are looked at by later guard calls
+        (sip_tick), so the next step goes out on time. The potion clock counts it from the decision (no second one
+        meanwhile), as drink() then answers it. User 2026-12-14: "'Potion stop'? You don't have to stop to drink
+        potions." Live 2026-11-01..12-14 (docs/NOTES.md "Heal potions on the move"): the user's own double-clicks
+        between his running steps, 316, the steps 0.201 s apart round them (median: the run cadence) and the next one
+        accepted as often as any; the answer 0.046 s after the click (median, n 247 mid-walk, max 0.142). While it is
+        out no other item goes out (cure, Team.vet): the server's item-use delay would refuse the second click (500119),
+        and the potion is the one that can't wait."""
+        if self.sip is not None or not self.mover.walks:
+            return
+        me = st["world"]["self"]
+        if me.get("hits") is None or not me.get("hits_max") or self.frac(me) >= self.heal_at_now() \
+                or self.mover.held(st):
+            return                        # held, the server refuses a potion (HELD_NO_USE_TEXT): the stand's heal
+        now = time.monotonic()
+        if not self.potions.ready(now) or not (pots := healing.heal_potions(st["world"], self.me(st))):
+            return
+        self.doing("heal", f"Drinking a heal potion on the move ({me.get('hits')}/{me.get('hits_max')} hits)")
+        self.sip = Sip(serial_of(pots[0][0]), me.get("hits"), me.get("hits_max"),
+                       now + self.human.reaction("hotkey"), self.potions.last)
+        self.potions.started(now)
+
+    def sip_tick(self) -> bool | None:
+        """The pending Sip's step: its double-click once due; its answer once heard (or DRINK_ANSWER_S without one), as
+        drink() reads it: "You must wait to perform another action." -> the click again USE_RETRY_S later
+        (DRINK_TRIES in all); else the potion clock and log lines as drink()'s (drink_answer). True / False when it
+        ended now (healed or not), None while it is out or none is."""
+        sip = self.sip
+        if sip is None:
+            return None
+        now = time.monotonic()
+        if sip.sent is None:
+            if now >= sip.due:
+                sip.mark, sip.sent, sip.tries = len(self.link.events), now, sip.tries + 1
+                self.link.act(actions.dclick(sip.serial))
+            return None
+        if not self.drink_answered(sip.mark) and now - sip.sent < DRINK_ANSWER_S:
+            return None
+        heard, wait = self.drink_heard(sip.mark)
+        if tamer.CLILOC_ACTION_WAIT in heard and healing.CLILOC_HEALED not in heard and sip.tries < DRINK_TRIES:
+            log(f"heal potion: 'You must wait to perform another action.' (an item use just before); clicking it "
+                f"again in {tamer.USE_RETRY_S:g} s")
+            sip.sent, sip.due = None, now + tamer.USE_RETRY_S
+            return None
+        self.sip = None
+        self.potions.last = sip.prev
+        return self.drink_answer(sip.hits, sip.top, heard, wait, now)
+
+    def sip_settle(self) -> bool | None:
+        """Standing (heal): the pending Sip to its end, as drink() blocks: True when it healed, None when none was out."""
+        done = None
+        while (sip := self.sip) is not None:
+            if sip.sent is None:
+                time.sleep(max(0.0, sip.due - time.monotonic()))
+            else:
+                self.wait_for(lambda s: self.drink_answered(sip.mark),
+                              max(0.0, sip.sent + DRINK_ANSWER_S - time.monotonic()))
+            done = self.sip_tick()
+        return done
+
     def drink_on_the_run(self, st) -> bool:
-        """On the walk out to --leave-gate, a red's flight included (Mover guard, between steps): a heal potion
-        when hurt below --heal-at and one is ready (user 2026-10-13: banshees catch real players on the way to the
-        gate too; 'I just run and heal and hope for the best, with pets guarding'), and (--pets) the vet supplies on
-        us when no channel runs (user 2026-10-15: "It needs to heal on the run when fleeing a red"; 2026-10-17, after
+        """On the walk out to --leave-gate, a red's flight included (Mover guard, between steps; the heal potion is
+        drink_on_the_move's, as on every walk): (--pets) the vet supplies on
+        us when no channel runs and no heal potion is on its way (user 2026-10-13: banshees catch real players on the
+        way to the gate too; 'I just run and heal and hope for the best, with pets guarding'; 2026-10-15: "It needs to
+        heal on the run when fleeing a red"; 2026-10-17, after
         a flight from an elder vampire countess took Logan from 87 to 11 diseased with no heal: "We absolutely must
         vet while fleeing": a channel whenever we are hurt at all, not only below --heal-at). A step doesn't stop the
         channel healing us: it only shortens the reach to the pets to 1 (live 20261014_221341 22:35:50-55 Logan
@@ -849,10 +927,6 @@ class HuntLoop:
             acted = self.cure(st)
             if me.get("hits") is None or me.get("hits_max") is None or me["hits"] >= me["hits_max"]:
                 return acted
-            if self.frac(me) < self.args.heal_at and self.potions.ready(time.monotonic()) \
-                    and healing.heal_potions(st["world"], self.me(st)):
-                self.heal(st, potions=True)
-                acted = True
             if self.team is not None and time.monotonic() >= self.team.vet_busy_until:
                 acted = self.team.vet(self.link.state(), us_below=1.0) or acted
             return acted
@@ -2155,6 +2229,10 @@ class HuntLoop:
         (`potions`), else Heal or Greater Heal by the missing hits, if it can be cast
         (mana, reagents or a spellstone, not refused this visit). When nothing is
         possible, one low_supplies juncture per visit."""
+        if self.sip is not None:
+            if self.sip_settle():
+                return True                   # the one on its way healed (drink_on_the_move)
+            st = self.link.state()
         world, me = st["world"], st["world"]["self"]
         ready = potions and self.potions.ready(time.monotonic())
         choice = healing.choose(world, self.me(st), ready, self.args.gheal_min_missing, self.no_reagents)
@@ -2204,37 +2282,50 @@ class HuntLoop:
         me = st["world"]["self"]
         self.doing("heal", f"Drinking a heal potion ({me.get('hits')}/{me.get('hits_max')} hits)")
         self.human.wait("hotkey")                     # the user's Razor "Drink Heal Potion" hotkey
-        answers = (healing.CLILOC_HEALED, healing.CLILOC_FULL_HEALTH, tamer.CLILOC_ACTION_WAIT)
         for n in range(1, DRINK_TRIES + 1):
             mark = len(self.link.events)
             self.link.act(actions.dclick(serial))
-            self.wait_for(lambda s: any((e.get("ev") == "cliloc" and e.get("cliloc") in answers)
-                                        or healing.potion_wait(e) is not None for e in self.link.events[mark:]), 2.0)
-            heard = {e.get("cliloc") for e in self.link.events[mark:] if e.get("ev") == "cliloc"}
+            self.wait_for(lambda s: self.drink_answered(mark), DRINK_ANSWER_S)
+            heard, wait = self.drink_heard(mark)
             if tamer.CLILOC_ACTION_WAIT not in heard or healing.CLILOC_HEALED in heard:
                 break
             if n < DRINK_TRIES:
                 log(f"heal potion: 'You must wait to perform another action.' (an item use just before); clicking it "
                     f"again in {tamer.USE_RETRY_S:g} s")
                 time.sleep(tamer.USE_RETRY_S)
-        now = time.monotonic()
+        return self.drink_answer(me.get("hits"), me.get("hits_max"), heard, wait, time.monotonic())
+
+    def drink_heard(self, mark: int) -> tuple[set, float | None]:
+        """A heal potion's answer in the events since its double-click (`mark`): the clilocs heard, and the wait a
+        refusal names (healing.potion_wait) or None."""
+        evs = self.link.events[mark:]
+        return ({e.get("cliloc") for e in evs if e.get("ev") == "cliloc"},
+                next((w for e in evs if (w := healing.potion_wait(e)) is not None), None))
+
+    def drink_answered(self, mark: int) -> bool:
+        """The heal potion clicked at `mark` has its answer (DRINK_ANSWERS, or a wait named: healing.potion_wait)."""
+        return any((e.get("ev") == "cliloc" and e.get("cliloc") in DRINK_ANSWERS) or healing.potion_wait(e) is not None
+                   for e in self.link.events[mark:])
+
+    def drink_answer(self, hits0, top, heard: set, wait: float | None, now: float) -> bool:
+        """drink()'s and sip_tick's accounting of a heal potion's answer (drink_heard), decided at `hits0`/`top` hits:
+        the potion clock, the count and the log line. True when it healed."""
         hits = self.link.last["world"]["self"].get("hits")
         if healing.CLILOC_FULL_HEALTH in heard and healing.CLILOC_HEALED not in heard:
-            log(f"heal potion not drunk: already at full health ({me.get('hits')} -> {hits} hits before the click)")
+            log(f"heal potion not drunk: already at full health ({hits0} -> {hits} hits before the click)")
             return False
         if tamer.CLILOC_ACTION_WAIT in heard and healing.CLILOC_HEALED not in heard:
             log(f"heal potion not drunk: 'You must wait to perform another action.' {DRINK_TRIES} times "
-                f"({hits}/{me.get('hits_max')} hits); the potion clock as it was")
+                f"({hits}/{top} hits); the potion clock as it was")
             return False
         self.potions.started(now)
-        wait = next((w for e in self.link.events[mark:] if (w := healing.potion_wait(e)) is not None), None)
         if wait is not None:
             self.potions.refused(now, wait)
-            log(f"heal potion refused: {wait:g} s to wait ({me.get('hits')}/{me.get('hits_max')} hits)")
+            log(f"heal potion refused: {wait:g} s to wait ({hits0}/{top} hits)")
             return False
         self.count("potions")
-        log(f"heal potion: {me.get('hits')} -> {hits} hits")
-        return healing.CLILOC_HEALED in heard or (hits or 0) > (me.get("hits") or 0)
+        log(f"heal potion: {hits0} -> {hits} hits")
+        return healing.CLILOC_HEALED in heard or (hits or 0) > (hits0 or 0)
 
     def cure(self, st) -> bool:
         """Poisoned (world.self.poisoned: the server's 0x17 about us) and a cure potion (healing.CURE_POTION_GRAPHIC) in
@@ -2244,8 +2335,8 @@ class HuntLoop:
         poison!", the flag off). True when the potion went out."""
         world = st["world"]
         now = time.monotonic()
-        if not world["self"].get("poisoned") or now - self.cure_t < healing.RETRY_S["cure"]:
-            return False
+        if not world["self"].get("poisoned") or now - self.cure_t < healing.RETRY_S["cure"] or self.sip is not None:
+            return False                  # a heal potion on its way first (drink_on_the_move)
         pots = healing.in_pack(world, self.me(st), healing.CURE_POTION_GRAPHIC)
         if not pots:
             return False
@@ -3649,7 +3740,7 @@ class HuntLoop:
 
     def flee_hold(self, seconds: float):
         """A flight's stand of `seconds` (flee_out's looks again) that reads the state every 0.1 s, so the guards run
-        meanwhile (check_guards: drink_on_the_run's potion and vet supplies), not a blind sleep."""
+        meanwhile (check_guards: drink_on_the_move's potion, drink_on_the_run's vet supplies), not a blind sleep."""
         end = time.monotonic() + seconds
         while (left := end - time.monotonic()) > 0:
             time.sleep(min(0.1, left))
@@ -5374,7 +5465,8 @@ class HuntLoop:
     def walk_in_rush(self, tiles, what: str = "From a hostile player"):
         """From a hostile player past the walk in's first level (no gold moongate there; the user 2026-10-22: "Dash
         on to Maus 3, crimson gate"): the rest of the --enter-via teleporters at flight pace, "All Follow Me" with
-        no wait for the pets, no stop for attackers, potions and vet supplies on the run (drink_on_the_run), no bard
+        no wait for the pets, no stop for attackers, potions and vet supplies on the run (drink_on_the_move,
+        drink_on_the_run), no bard
         skill; the threat checks off meanwhile (fleeing). `what`: why, for the visualizer (escape_home's way out)."""
         self.fleeing = self.walking_out = self.pk_flight = True
         try:
@@ -6193,10 +6285,6 @@ class HuntLoop:
             nonlocal follow
             if self.mover.held(s):
                 return "held"
-            me = s["world"]["self"]
-            if me.get("hits") is not None and self.frac(me) < self.args.heal_at \
-                    and self.potions.ready(time.monotonic()) and healing.heal_potions(s["world"], self.me(s)):
-                return "a heal potion"
             if not follow and (n := self.steps_to(s, tile)) is not None and n <= GUARD_FOLLOW_STEPS:
                 follow = True
                 return "follow"
@@ -6207,12 +6295,9 @@ class HuntLoop:
                 self.walk_in_fight(label)
                 self.team.follow(wait=False)
                 return False
-            if why == "follow":
-                n = self.steps_to(self.link.state(), tile)
-                log(f"{label}: the pets guarded the way; 'All Follow Me' {n} steps from it")
-                self.team.follow(wait=False)
-                continue
-            self.heal(self.link.state())
+            n = self.steps_to(self.link.state(), tile)        # "follow"
+            log(f"{label}: the pets guarded the way; 'All Follow Me' {n} steps from it")
+            self.team.follow(wait=False)
         if not follow:
             log(f"{label}: the pets guarded the way; 'All Follow Me' beside it")
             self.team.follow(wait=False)
@@ -6262,47 +6347,21 @@ class HuntLoop:
         would let it all hit us; walk_in_fight ('All Guard Me' and the fight order) instead, and False (walk_in walks
         on after). Live 2026-11-02 16:28:02-07 (hunt-20261102-142649-1bdb): gripped 4 from the teleporter among a
         bottomfeeder, a lowtide scavenger and two crabs, the pets following, 74 -> 0 in 2.6 s held (docs/NOTES.md
-        "Tidal Tomb: dead dashing for the teleporter"). The potion's stop waits while a melee monster in war mode
-        stands within DASH_POTION_R of us (dash_melee_near), unless our hits are below DASH_POTION_LOW: the drink there
-        was a stand beside it. Live 2026-12-14 21:33:55.58-57.01 (hunt-20261214-212535-2d8f): an amber elemental's
-        swing -23 beside Logan 4 steps from Mount Petram's north strip, the dash's potion stop at 77 there, 1.52 s
-        standing beside it in its shards (-32, radius 2) and a broken idol's volley, dead on the strip (docs/NOTES.md
-        "Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)"). True when at `near`."""
+        "Tidal Tomb: dead dashing for the teleporter"). The potion goes out on the move (drink_on_the_move), no stop:
+        live 2026-12-14 21:33:55.58-57.01 (hunt-20261214-212535-2d8f) the dash's potion stop at 77 beside an amber
+        elemental 4 steps from Mount Petram's north strip held Logan 1.52 s in its shards (-32, radius 2) and a broken
+        idol's volley, dead on the strip (docs/NOTES.md "Mount Petram: dead dashing past an amber elemental (2026-12-14
+        21:33)"). True when at `near`."""
         self.doing("enter", "Attacked near the teleporter: through it now")
         self.team.follow(wait=False)
-        waited = False
-
-        def stop(s):
-            nonlocal waited
-            if self.mover.held(s):
-                return "held"
-            me = s["world"]["self"]
-            if me.get("hits") is not None and self.frac(me) < self.args.heal_at \
-                    and self.potions.ready(time.monotonic()) and healing.heal_potions(s["world"], self.me(s)):
-                if self.frac(me) >= DASH_POTION_LOW and (m := self.dash_melee_near(s)) is not None:
-                    if not waited:
-                        waited = True
-                        log(f"{label}: no potion beside the {m['kind']} at {tuple(m['pos'][:2])} "
-                            f"({me.get('hits')}/{me.get('hits_max')}); on out of its reach first")
-                    return None
-                return "a heal potion"
-            return None
-        while why := self.mover.walk_to(lambda: near, 0, label, urgent=True, stop=stop):
-            if why == "held":
-                log(f"{label}: held on the dash; the pets take what's on us")
-                self.walk_in_fight(label)
-                self.team.follow(wait=False)
-                return False
-            self.heal(self.link.state())
+        why = self.mover.walk_to(lambda: near, 0, label, urgent=True,
+                                 stop=lambda s: "held" if self.mover.held(s) else None)
+        if why == "held":
+            log(f"{label}: held on the dash; the pets take what's on us")
+            self.walk_in_fight(label)
+            self.team.follow(wait=False)
+            return False
         return True
-
-    def dash_melee_near(self, st) -> dict | None:
-        """walk_in_dash's potion rule: the nearest monster in war mode within DASH_POTION_R of us that swings (not shy,
-        ranged or a caster: aggro.View), else None."""
-        v = self.team.view(st)
-        near = [m for m in v.mobs if m["war"] and not m["shy"] and not m["ranged"] and not m["caster"]
-                and cheb(m["pos"], v.pos) <= DASH_POTION_R]
-        return min(near, key=lambda m: cheb(m["pos"], v.pos)) if near else None
 
     def no_idle(self, st) -> bool:
         """Mover.no_idle: no walk pause or sidestep while walking out or with a monster in war mode in view (live
@@ -6695,8 +6754,9 @@ class HuntLoop:
         mobs, dying (the user took over); on follow the pets would let it hit us all the way. `coming` (the walk out's
         stop, HuntLoop.coming): no attack yet, a monster in war mode coming at us; on the way out the stand goes on while
         one comes (live 2026-10-28 22:53:04-09: the walk out went 3 steps up a lowtide scavenger's way, the pets on
-        follow behind Logan; dead 12.7 s later). drink_on_the_run stays out of it (walk_fighting): its potion and vet
-        supplies came before this order's retreat (live 22:53:17.6-21.1). `clear` (onto: a teleporter's (x, y) whose
+        follow behind Logan; dead 12.7 s later). drink_on_the_run stays out of it (walk_fighting): its vet supplies
+        came before this order's retreat (live 22:53:17.6-21.1; the potion is drink_on_the_move's, on any walk, and
+        holds no step). `clear` (onto: a teleporter's (x, y) whose
         step a monster on it refused): what stands on it is the target, and the fight ends once the tile is free,
         whatever else is on us (the step through it leaves them behind). `shot` (_wait_together): no attack yet, those
         awake shy monsters' shot reaching us where we wait."""
