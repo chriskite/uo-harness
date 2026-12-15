@@ -11652,8 +11652,9 @@ def test_default_reach():
             clock.advance(0.6)
             w._teleport(w.player, (x, y, w.stand_z(x, y, 0)))          # walked 2 steps to 6 off before next update
             loop.team.reach_watch(loop.state(), t0 + 2.25)
+        loop.team.reach_watch(loop.state(), t0 + 2.25, 10)   # a 10 bleed tick at 6 off doesn't widen it either
         events = [e for e in store.job_events("hunt") if e["kind"] == "reach"]
-        check("walking away after a hit inside radius 5 doesn't widen it to 6",
+        check("walking away after a hit inside radius 5 (or a bleed tick) doesn't widen it to 6",
               not events and loop.team.area_r["ossuarian deathbringer"] == 6,
               f"events {events} area_r {loop.team.area_r['ossuarian deathbringer']}")
     finally:

@@ -1221,10 +1221,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    creature within 2 of us emotes an unseen wind-up (`DEFAULT_EMOTE_WORDS`, not a state emote `aggro.STATE_EMOTES`,
    not a past participle, not a scenario special or coded rule) — its tile joins `area_zone` and `zone_hitters` at
    radius 3 for 3 s, and the stand-off goes at once (`test_default_unknown_emote`). **A reach that failed**
-   (`tamer.DEFAULT_REACH`, P2): a number on us at the delay (`-0.4..+0.5 s`) of a known special's emote
-   (`SPECIAL_EMOTES`) from a monster farther off than the radius believed for its type (within `DEFAULT_REACH_MAX` 3,
-   using the nearer of current and hit-time positions so walking away after a hit does not widen it) widens
-   `Team.area_r[kind]` to distance + 1 for the rest of the run, logged once and written to `Memory.job_event`
+   (`tamer.DEFAULT_REACH`, P2): a number larger than 15 (past bleeds and poisons) on us at the delay (`-0.4..+0.5 s`)
+   of a known special's emote (`SPECIAL_EMOTES`) from a monster farther off than the radius believed for its type
+   (within `DEFAULT_REACH_MAX` 3, using the minimum distance over `_pos_snap` within 0.35 s of the hit so walking
+   away after a hit does not widen it) widens `Team.area_r[kind]` to distance + 1 for the rest of the run, logged
+   once and written to `Memory.job_event`
    (`hunt` / `reach`; `test_default_reach`). **A
    clearwater grouper's bubble** within 1 of us (since 2026-10-28; "Fire and
    bubbles on the ground"

@@ -12735,6 +12735,55 @@ The ghost went on through the teleporter to level 3 and out by its death gate `0
   (Logan 5 of 12), out of sight none seen, beyond 7 none of 7 hit. The nightly review reruns it on each night with
   Inferno time and settles the flag at 10 out-of-sight observations (docs/NIGHTLY_TODO.md "bonfire-wisp-sight").
 
+## The runner's defaults for the unknown (2026-12-15)
+
+Built for playbook principles P1, P2, P23 and P24 (user 2026-12-15: "Yes a principle justifies a change";
+docs/PLAYBOOK.md; `tamer.DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`). Measurements from
+`python harness/sim/default_scan.py --logs <main>/logs` over 20 captures (25.4 fight hours: a second with an awake
+monster within 12):
+
+- **Ground art and moving effects** (4+ tiles within 2 of Logan in 0.6 s, one within 1 of him, an awake monster within
+  12, no number within 0.3 s of a piece). Base rate: 6-12 % of all fight seconds have a number on Logan within 3-5 s.
+
+| trigger | firings | / fight h | number followed | ...in its reach | none |
+|---|---|---|---|---|---|
+| ground art: any tinted piece beside him | 5,391 | 212.4 | 1,171 (22 %) | 807 | 4,220 |
+| ground art: the default's shape, any hue | 342 | 13.5 | 140 (41 %) | 123 | 202 |
+| ground art: the default, the dungeon a stranger | 16 | 0.6 | 3 (19 %) | 3 | 13 |
+| moving effects: any tinted piece beside him | 2,700 | 106.4 | 637 (24 %) | 451 | 2,063 |
+| moving effects: the default's shape, any hue | 561 | 22.1 | 162 (29 %) | 135 | 399 |
+| moving effects: the default, the dungeon a stranger | 67 | 2.6 | 18 (27 %) | 13 | 49 |
+
+  The default's shape (`GROUND_VOLLEY_S` 0.6, `GROUND_TILES` 4, `GROUND_QUIET_S` 0.3) cuts 212.4 and 106.4 an hour
+  to 13.5 and 22.1 even with every known hue erased (the rest were mostly blood/splashes from hits and the
+  embalmer's/grouper's own mechanics when unruled: 143 of 342 were hue 1166). Filtering against 178 captures'
+  `harness/data/seen_cues.json` (`default_scan.py --write`) leaves 0 firings on known captures and 0.6 / 2.6 an hour
+  when a dungeon is treated as a stranger.
+- **Unruled emotes** (`*...*`): over 1,242 emotes no rule reads, a number on Logan within 3 s followed 57 % at 0
+  tiles, 46 % at 1, 20 % at 2, 13 % at 3, 12 % at 4, 5-11 % at 5-11: so `DEFAULT_EMOTE_D` is 2. Any unruled emote
+  within 14 fired 263 times (10.4 / h, 82 followed). Restricting to wind-up prefixes (`DEFAULT_EMOTE_WORDS`) cuts
+  that to 63 (2.5 / h, 20 followed: 61 of them the lowtide scavenger's `*takes large swing*`, 2 in unmodeled dungeons),
+  and against `seen_cues.json` 0 on known captures.
+- **Reach widened at a late hit** (`DEFAULT_REACH`): over 7 known delayed specials in the 20 captures, 5 instances
+  hit farther than the scenario's radius: phantasm `*laments*` at 13 and 14 (believed 12), spectral terror
+  `*terrifies*` at 14 (believed 12), horned devil `*devil strike*` at 3 (believed 1). On simulated Ossuary 3, after
+  fixing `_pos_snap` (minimum distance over +-0.35 s of the hit so a step away mid-walk doesn't measure the farther
+  tile) and ignoring `<= 15` bleed/poison ticks (22+ for every `SPECIAL_EMOTES` burst), `default_reach` fired 8 times
+  across 160 runs (unrelated melee/spell numbers arriving inside the emote's delay window, as in seed 2701/2704/2713;
+  no false widening before the first hit, and `default_ground` / `default_emote` fired 0 times).
+
+  Judged batches (160 runs each, seeds 2001..2701, `phoenix_incubus`, `--vet-range 5`), before (`14ca9d7`) -> after:
+
+  | scenario | level | before deaths | after deaths | before kills/h | after kills/h | before banked/h | after banked/h | defaults fired |
+  |---|---|---|---|---|---|---|---|---|
+  | Ossuary | 3 | 15 | 16 | 178 | 177 | 121,367 | 120,697 | reach 8 |
+  | Mausoleum | 3 | 23 | 23 | 161 | 161 | 147,258 | 147,258 | 0 |
+  | Tidal Tomb | 2 | 6 | 6 | 164 | 164 | 149,095 | 149,095 | 0 |
+
+  Mausoleum 3 and Tidal Tomb 2 are bit-identical; Ossuary 3's +1 death (15 -> 16) is inside the ~4-run chance spread
+  (`kills/h` -0.6 %, `banked/h` -0.6 %). Tests: `test_sim` `test_default_unknown_ground`, `test_default_unknown_emote`,
+  `test_default_reach`.
+
 ## The damage review: its first run (live 2026-12-15 11:35, hunt-20261215-113523-b1c8, capture 20261215_103515)
 
 `python harness/damage_review.py --task hunt-20261215-113523-b1c8` (docs/HUNT_LOOP.md "The damage review"). The

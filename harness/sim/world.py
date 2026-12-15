@@ -2345,7 +2345,7 @@ class World:
                 # hit of its is followed `delay_s` later by a throw at its victim's tile, landing `flight_tile_s` a tile
                 # of the throw later on each of us within `radius` of that tile (`_burst` at=: no sight from it)
                 self.delayed.append((self.t + sp["delay_s"] + sp.get("flight_tile_s", 0.0) * cheb(m.pos, tgt.pos),
-                                     m.serial, sp, (tgt.x, tgt.y)))
+                                     m.serial, sp, ((tgt.x, tgt.y),)))
                 continue
             chance = sp.get("pet_chance", sp.get("chance", 0)) if tgt.kind == "pet" else sp.get("chance", 0)
             if kind not in ON_HIT or (kind == "ensnare" and not spell) or self.rng.random() >= chance:

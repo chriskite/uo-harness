@@ -5168,6 +5168,43 @@ looking at the game, and fix them itself to make the runner play better."
 - *Open*: the same reading of a simulated run (the review over a batch's trace), so a rule's effect shows in the
   review's own terms before a live run; `sim/run.py` rows give damage by attacker only.
 
+## Judgement: the playbook, the run review, the runner's defaults (user 2026-12-15)
+
+User: "What I meant by convince was, how do I get you to use your own judgement to figure out the best ways to
+improve the runner? E.g. a human looking at this would have said 'oh taking lots of damage for no reason is bad and
+likely to lead to death, in games what we do is avoid AOE damage' and improved their play. Positioning, moving away
+from mechanics, managing aggro, spotting incoming threats like a player dragging mobs to us... these are all things
+human players do. How do we get it to where you think about the game more like a human to play better?" On the
+proposal: "Yes a principle justifies a change. Run the review after every run. I will read the playbook. Go ahead
+and build it."
+
+- *Found, why judgement never showed*: (1) evidence was the permission, not only the proof: runner code changed "only
+  for a bug a log or capture line shows", and nearly every rule cites the user's words for its one case, so what any
+  player knows had no standing until the user said it ("Logan is still standing directly in ocean bedrock spray",
+  "Standing in the clearwater group's exploding bubbles is no good", "learning not to stand in fire": the same
+  finding, reported by hand each time since October); (2) no agent ever watched a run: batch totals and log lines
+  only; (3) goals were one number.
+- *Decided*: **a principle justifies a change** (the user's ruling). `docs/PLAYBOOK.md` holds the principles, drafted
+  by the agent from the user's recorded words and, marked [genre], from how such games are played; the user corrects
+  it. AGENTS.md Rule 0 and the nightly skill's runner-code rule say so. Evidence keeps two jobs: the numbers, and the
+  proof (the same seeds before and after, then the next live run's review).
+- *Decided*: **a coach's review after every hunt run**, by a headless agent started from `task_wrap` (the user: "Run
+  the review after every run"), reading a pack of what the run looked like against the playbook and writing findings
+  for the fixers. It reviews; it does not fix.
+  - *Why the reviewer doesn't fix*: one fixer at a time, behind a test gate. A shift's session fixes at once when
+    there is one (the Seer forwards the review); the nightly review takes the rest. A fixing agent per run would have
+    several of them changing `tamer.py` in the same hour with no gate between them.
+  - *Why a hook in task_wrap after all* (rejected the same morning for the damage review alone): the user asked for
+    every run, and a run started without a Seer (the user's own, that day's) would otherwise go unreviewed. The hook
+    starts a separate process and can't fail the task (`task_wrap.start_review`); the store's `run_review` switch is
+    off until `python harness/run_review.py --enable`.
+  - *Rejected*: the review in a fresh worktree like the nightly's. It writes two files under `logs/`; the orchestrator
+    checks `git status` before and after instead.
+- *Decided*: **the user's own play is the benchmark** where there is some: the play review's second column is the
+  same measures over his manual stretches on that level in the last 7 days.
+- *Decided*: **defaults for the unknown in the runner itself** (playbook P1, P2, P23, P24): unknown tinted art under
+  Logan, an unknown wind-up emote beside him, and a known mechanic hitting from beyond its believed radius each move
+  him without a rule for that monster. Their cost in false alarms is measured on past captures before their numbers
   are chosen (`harness/sim/default_scan.py`).
   - *Ground (`DEFAULT_GROUND`)*: rejected firing on any single tinted piece beside him (212/h art, 106/h fx, mostly
     already-landed hit splashes and single-tile clutter). Chose a volley shape (4+ tiles within 2 in 0.6 s, one within
@@ -5178,9 +5215,16 @@ looking at the game, and fix them itself to make the runner play better."
     instant hits like `*wails*` / `*frenzies*`). Chose wind-up verbs (`DEFAULT_EMOTE_WORDS`, excluding `STATE_EMOTES`,
     past participles `ed*`, `SPECIAL_EMOTES`, coded telegraphs, and `seen_cues.json`): 2.5/h on stranger dungeons,
     0/h on seen; distance 2, radius 3, life 3 s.
-  - *Reach (`DEFAULT_REACH`)*: triggers only on a known `SPECIAL_EMOTES` delay (`-0.4..+0.5 s`) when the monster is
-    1-3 tiles beyond the believed radius (using the nearer of current and hit-time positions so walking away after a
-    hit does not widen it), widening `Team.area_r[kind]` to distance + 1 for the run and logging a `hunt`/`reach` event.
+  - *Reach (`DEFAULT_REACH`)*: triggers only on a number larger than 15 (past bleeds/poisons; 22+ for every
+    `SPECIAL_EMOTES` burst) at a known `SPECIAL_EMOTES` delay (`-0.4..+0.5 s`) when the monster is 1-3 tiles beyond
+    the believed radius (minimum distance over `_pos_snap` within 0.35 s of the hit so walking away does not widen
+    it: cuts false firings on 160 Ossuary runs from 107 to 8), widening `Team.area_r[kind]` to distance + 1 for the
+    run and logging a `hunt`/`reach` event.
+- *Decided*: **the read before a level's first run** (P22): `harness/sim/ability_audit.py` lists every creature's
+  abilities from the wiki, the scenario and the captures' emotes against what the simulator and the runner know.
+- *Open*: the review reads live runs only; a simulated run can't be reviewed in the same terms yet. The playbook's
+  [genre] lines and its eight questions wait for the user.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

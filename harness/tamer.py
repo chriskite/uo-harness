@@ -1294,6 +1294,7 @@ class Team:
         #                                  farther in this run (reach_watch, DEFAULT_REACH)
         self.reach = {}                  # creature type -> the radius believed since a hit from beyond it (reach_watch)
         self.cues = {}                   # monster serial -> (event time of its SPECIAL_EMOTES emote, the emote, its type)
+        self.pos_hist = collections.deque(maxlen=120)  # (wall time matching link.event_t, our pos, {serial: mob pos})
         self.emotes = {}                 # monster serial -> (monotonic time of its unknown emote, the emote): emote_watch
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
         self.ground_new = {}             # ("art" | "fx", hue) -> [(event time, (x, y), graphic)]: pieces of an unknown
@@ -1501,6 +1502,7 @@ class Team:
         """Events since the last look: the vet channel's end, Barding Breaks over creatures, pets
         poisoned, dead creatures forgotten."""
         now = time.monotonic()
+        self._pos_snap(st)
         evs, ets = self.h.link.events, self.h.link.event_t
         for i in range(self.ev_upto, len(evs)):
             e = evs[i]
@@ -1510,7 +1512,7 @@ class Team:
                 self.emote_watch(st, s, text, now, ets[i])      # the defaults: an unknown emote, a known one's reach
             elif kind == "speech_heard" and self.cues and s == self.h.me(st) and text.startswith("-") \
                     and text[1:].isdigit():
-                self.reach_watch(st, ets[i])
+                self.reach_watch(st, ets[i], int(text[1:]))
             if kind == "speech_heard" and s in (None, 0, 0xFFFFFFFF):
                 if text in (TEXT_VET_FINISH, TEXT_VET_FAR):
                     self.vet_busy_until = min(self.vet_busy_until, now)
@@ -3977,13 +3979,18 @@ class Team:
             self.pos_hist.append((time.time(), tuple(pos[:2]),
                                   {serial_of(k): (m["x"], m["y"]) for k, m in mobs.items() if m.get("x") is not None}))
 
-    def reach_watch(self, st, et: float):
-        """update's part for DEFAULT_REACH, at a number over us at event time `et`: a monster whose known emote
-        (cues: emote_watch) came its special's delay before, standing farther off than the radius believed for its type
-        and no more than DEFAULT_REACH_MAX beyond it. Playbook P2: "A hit from beyond what we believed means the belief
-        is wrong: widen it now, in the run": the type's keep (area_r) is the distance seen + 1 from here on, logged
-        and written to the run's events once a distance. A type whose radius no fight stands out of (beyond AREA_MAX_R,
-        none in area_r: the phantasm's lament) is logged and written the same; the caster rules keep us from those."""
+    def reach_watch(self, st, et: float, amount: int = 0):
+        """update's part for DEFAULT_REACH, at a number `-amount` over us at event time `et`: a monster whose known
+        emote (cues: emote_watch) came its special's delay before, standing farther off than the radius believed for its
+        type and no more than DEFAULT_REACH_MAX beyond it. Playbook P2: "A hit from beyond what we believed means the
+        belief is wrong: widen it now, in the run": the type's keep (area_r) is the distance seen + 1 from here on,
+        logged and written to the run's events once a distance. A type whose radius no fight stands out of (beyond
+        AREA_MAX_R, none in area_r: the phantasm's lament) is logged and written the same; the caster rules keep us
+        from those."""
+        # a bleed tick (<= 15) running from an earlier hit isn't a burst landing now (every burst in SPECIAL_EMOTES is
+        # 22+; minimum 16 clears bleeds/poisons without a per-monster floor)
+        if 0 < amount <= 15:
+            return
         world, pos = st["world"], self.h.pos(st)
         for s, (t, text, kind) in list(self.cues.items()):
             delay, radius = SPECIAL_EMOTES[text][kind]
@@ -3993,12 +4000,12 @@ class Team:
             mob = world["mobiles"].get(f"0x{s:08X}")
             if et - t < delay - DEFAULT_REACH_EARLY_S or mob is None or mob.get("x") is None:
                 continue
-            # pos is where we walked to after the hit (cover/stand-off mid-walk): compare at the hit's own time
-            # (pos_hist) and take the nearer, so walking away after being hit doesn't widen the believed radius
+            # pos may be a step farther after the hit (mid-walk, step cadence 0.2 s): take the minimum over every
+            # snapshot from 0.35 s before the hit up to now
             d = cheb(pos, (mob["x"], mob["y"]))
-            snap = min(self.pos_hist, key=lambda h: abs(h[0] - et), default=None)
-            if snap is not None and abs(snap[0] - et) <= 1.0 and s in snap[2]:
-                d = min(d, cheb(snap[1], snap[2][s]))
+            near_snaps = [cheb(h[1], h[2][s]) for h in self.pos_hist if et - 0.35 <= h[0] <= et + 0.35 and s in h[2]]
+            if near_snaps:
+                d = min(d, *near_snaps)
             kept = kind in self.area_r
             believed = self.reach.get(kind, self.area_r[kind] - 1 if kept else radius)
             if not believed < d <= believed + DEFAULT_REACH_MAX:
