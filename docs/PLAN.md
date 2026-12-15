@@ -3144,12 +3144,12 @@ User, live on Tidal Tomb level 2: "Standing in the clearwater group's exploding 
 item that lands on a tile up to ~5 from the grouper and pops 1.9 s later on everyone within 1 of it. Decisions
 (docs/HUNT_LOOP.md "Fire and bubbles on the ground"):
 - *The fire model*, not an area hitter's. The hit is centred on each bubble's tile, which shows 1.9 s ahead. So the
-  reach of a bubble on the ground (`Team.bubble_tiles`) joins `fire_tiles` for its life, and every chooser and route
+  reach of a bubble on the ground (`Team.pop_tiles`) joins `fire_tiles` for its life, and every chooser and route
   that keeps off fire keeps off it.
   - Rejected: an `AREA_R` round the grouper. Its bubbles land up to 5 off at random, so a stand-off would keep Logan 6+
     from every awake clearwater grouper and out of `--vet-range` 5 of the tank beside it.
   - Rejected: the corpse purger's target-centred barrage. The bubbles don't follow the grouper's target.
-- *Out at once*: `Team.out_of_bubbles` runs first in `stand_off`, mid-channel too, unlike fire's step. The fire
+- *Out at once*: `Team.out_of_pops` runs first in `stand_off`, mid-channel too, unlike fire's step. The fire
   hasn't been seen to hurt; a pop costs Logan 31-45, and a step only shortens a channel's reach to 1. It also runs
   between a loot's lifts, since the live hits came while Logan looted.
 - *The bubble's own item, not its throw*. The 0xDD8F moving effect is also the ocean bedrock's spray wave, and the
@@ -5121,6 +5121,26 @@ for that nightly job to receive TODOs like that which we come up with during the
     side of an unknown, and the simulator can't judge it (its own spell passes walls either way).
   - *Open*: with one wisp the cover stays held by the pets inside its 7; `tamer.COVER_UNHELD` (the witch harpy's
     rule from two) would free it. Not done: nobody asked, and it trades the pets' vet supplies for Logan's distance.
+
+## The Ossuary's avoidable area hits: the blightwalker's gore, the embalmer's puddles, the rain's reach (live 2026-12-15)
+
+User: "Logan just stood in the disease shot the blightwalker puts out and got diseased which is bad", then "Logan
+taking damage from many avoidable AOE mechanics" (docs/NOTES.md "The Ossuary: area hits on Logan in the 2026-12-15
+level 3 run").
+
+- *Decided*: the combustive zoas' scorch rule became a table, `tamer.GROUND_MARKS` (a located moving effect naming the
+  tile a hit lands on: graphic or any, hue, offset, reach, lead), and the blightwalker's gore its second row (hue 2910,
+  reach 1, 3.4 s). The clearwater grouper's bubble rule became `tamer.GROUND_POPS` (a ground item whose tile bursts),
+  the embalmer's puddles its second row (hue 0x0971, reach 0). One mechanism each, the new monsters as data.
+  - *Rejected*: a TELEGRAPHED-style entry for the blightwalker. That rule is round the monster's own tile; the gore
+    lands round its target, 8-9 tiles off.
+  - *Rejected*: stepping off puddles only at the fire. The fire gives no warning (often our phoenix's own fire lights
+    it), so the puddle's tile is fire for its whole 180 s.
+- *Decided*: the deathbringer's rain radius 5 (measured), so the runner's zone round it is 6. The batch can't tell 5
+  and 6 apart (docs/SIM.md); the zone follows the measured reach.
+- *Open*: the firebrand's ignite (1 s, no warning a step beats; a keep-off would need `TARGET_AREA` past its 15 s
+  cut): docs/NIGHTLY_TODO.md `firebrand-ignite`. The sightless seer's plumb reaches 12-13 and lands 1 s after the
+  emote on whoever is in reach: only the caster rule's distance avoids it.
 
 ## Risks
 

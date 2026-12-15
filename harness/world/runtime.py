@@ -58,7 +58,8 @@ EFFECT_AT_LOCATION = 2
 EFFECT_MOVING = 0
 # Moving effects from a location to a location (0xC0 type 0, no source or target) ending within this many tiles of self
 # become events: a combustive zoa's scorch wind-up, aimed at (its tile +1, +1) 3-4 s before it lands on everyone within 3
-# of that tile (docs/NOTES.md "Tidal Tomb: the combustive zoas' spells")
+# of that tile (docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"); a blightwalker's gore, on the tile it bursts on
+# 2.1-3.0 s later, blighting everyone within 1 (docs/NOTES.md "The Ossuary: the blightwalker's disease (2026-12-15)")
 WINDUP_R = 5
 
 
@@ -439,8 +440,9 @@ def _h_effect(rt, f):
     location to a location (type 0, source and target 0) ending within WINDUP_R of us
     become an `effect` event: the threat checks read a spell landing on us from the first
     (harness/threats.py spell_on_us), the pouch alarm an explosion around us from the
-    second (harness/pouch.py), the hunt a combustive zoa's scorch wind-up from the third
-    (harness/tamer.py Team.spray_watch). Everyone else's effects are noise."""
+    second (harness/pouch.py), the hunt a combustive zoa's scorch wind-up and a blightwalker's
+    gore from the third (harness/tamer.py Team.spray_watch, GROUND_MARKS). Everyone else's
+    effects are noise."""
     me = rt.state.self.serial
     if me is None:
         return

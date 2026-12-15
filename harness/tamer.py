@@ -530,14 +530,29 @@ SPRAY_WARN_S = 1.6            # after its action 18: the wave's last ring lands 
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the
 #                               bedrock walks at its target and turns with it: live 2026-10-28 22:04:40-48 and 22:18:01-05
 #                               two came on 5-7 tiles; the user stood beside it 56 % of the time, in front beyond 8 only 8 %)
+# Ground marks: a moving location effect (no source or target) that names the tile an area hit lands on a few seconds
+# later. world/runtime.py passes one to the hunt when it ends within WINDUP_R of us; each named tile is an area zone of
+# its reach + 1 till its lead is past (Team.spray_watch, mark_tiles), the stand-off steps off it at once (mark_due),
+# no walk goes beside it (spray_wait) and the routes bend round it.
 # The combustive zoas' scorch wind-up (docs/NOTES.md "Tidal Tomb: the combustive zoas' spells", 15 captures): a moving
 # location effect SCORCH_WINDUP_GRAPHIC in SCORCH_HUE from (the zoa +1, +1) to (its tile +1, +1), the scorch landing on
-# that tile 3.0-4.0 s later on each of us within SCORCH_R of it (248 of 281; 4+ off by then 0 of 35). world/runtime.py
-# passes it to the hunt when it ends within WINDUP_R of us; the tile is an area zone till SCORCH_LEAD_S after it.
+# that tile 3.0-4.0 s later on each of us within SCORCH_R of it (248 of 281; 4+ off by then 0 of 35).
 SCORCH_WINDUP_GRAPHIC = 0x7B7F
 SCORCH_HUE = 1590
 SCORCH_R = 3
 SCORCH_LEAD_S = 4.3
+# The blightwalker's blight (docs/NOTES.md "The Ossuary: the blightwalker's disease (2026-12-15)", 15 volleys in 5
+# captures): five pieces of gore (moving location effects in BLIGHT_HUE, graphics 0x1CDD-0x1CF0 and 0x1D9F-0x1DB2) from
+# its own tile onto tiles within 1 of the one of us it targets, up to 9 tiles off; 2.1-3.0 s later they burst there and
+# each of us within BLIGHT_R of a piece is blighted (17 of 17 at 0-1 by then, 0 of 28 at 2+): a 4-tick disease, Logan
+# 17-20 every 5 s. Live 2026-12-15 11:39:34-36.93 Logan held on a piece's tile through it, -77.
+BLIGHT_HUE = 2910
+BLIGHT_R = 1
+BLIGHT_LEAD_S = 3.4
+# name -> (graphic or None: any, hue, the effect's offset from the named tile, reach, lead s, when it lands, what it does)
+GROUND_MARKS = {"scorch": (SCORCH_WINDUP_GRAPHIC, SCORCH_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a scorch"),
+                "blight": (None, BLIGHT_HUE, 0, BLIGHT_R, BLIGHT_LEAD_S, "2.1-3.0 s",
+                           "the blightwalker's blight, a disease")}
 PROVOKE_FIRST = "pairs"       # bard(): provocation before the discord when two monsters are in the fight ("pairs"; the
 #                               user on Tidal Tomb's level 2: "I'm generally able to keep the mobs provo'd onto each
 #                               other"; simulator 2026-10-26: level 3 runs with a death 12 -> 5 of 24, Maus 3 5 -> 2 of
@@ -799,11 +814,21 @@ FIRE_STEPS = 2                # a tile out of the fire within this many steps
 # volley (Logan 31-45, the pets 34-49; 282 pops in captures 20261024_102346 .. 20261028_182147, none of 70 on one of
 # us 2 off). User 2026-10-28: "Standing in the clearwater group's exploding bubbles is no good". Its reach is fire's
 # (fire_tiles: never a tile to step to, routed round) for its life, and standing in it we step out at once, mid-channel
-# and before a potion too (out_of_bubbles from stand_off), between a loot's lifts as well.
+# and before a potion too (out_of_pops from stand_off), between a loot's lifts as well.
 BUBBLE_GRAPHICS = range(0xDD8F, 0xDDAF)
 BUBBLE_HUE = 0x0B40
 BUBBLE_R = 1                  # a pop hits within this many tiles of the bubble
-BUBBLE_STEPS = 3              # a tile out of every bubble's reach within this many steps
+BUBBLE_STEPS = 3              # a tile out of every bubble's (and puddle's) reach within this many steps
+# An ossuarian embalmer's mixture (docs/NOTES.md "The Ossuary: the embalmer's mixture catches fire (2026-12-15)", 92
+# mixtures in 8 captures): 6-31 puddles (0x122A-0x122F, the blood splatter's art, in MIXTURE_HUE) within 4 of a tile by
+# one of us, there 180 s; 22 of 92 caught fire all at once (18 of them 1.9-6.7 s after the emote, often just after the
+# phoenix's own fire there): Logan on a burning puddle 8 of 8 hit (16-35), 1+ off 0 of 22. Live 2026-12-15 11:38:38
+# Logan stood on one, -33. No warning before the fire: a puddle's tile is a bubble's reach of 0 (fire_tiles, out_of_pops).
+MIXTURE_GRAPHICS = range(0x122A, 0x1230)
+MIXTURE_HUE = 0x0971
+# Ground items whose tile (and those within a reach of it) bursts: name -> (graphics, hue, reach, what the log calls it)
+GROUND_POPS = {"bubble": (BUBBLE_GRAPHICS, BUBBLE_HUE, BUBBLE_R, "bubbles"),
+               "mixture": (MIXTURE_GRAPHICS, MIXTURE_HUE, 0, "the embalmer's mixture")}
 BACKSPAWN_MERGE = 3           # stealther spawn spots closer than this are one (Team.backspawn)
 BACKSPAWN_SEED_R = 200        # a collected spawn spot this near us goes into Team.backspawn (seed_near)
 # The closed area round a live vampiric consort's spawn spot (aggro.STEALTH_CLOSED_R; user 2026-10-31). A death of one
@@ -1129,7 +1154,7 @@ class Team:
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
         self.spray_t = {}                # sprayer serial -> monotonic time of its action 18 (the spray's wind-up)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
-        self.scorch_t = {}               # (x, y) a scorch's wind-up named -> monotonic time seen (spray_watch)
+        self.mark_t = {}                 # (x, y) a GROUND_MARKS effect named -> (monotonic time seen, its name)
         self.spray_waited = None         # the wind-up spray_wait last logged for
         self.poisoned_t = {}             # pet serial -> "*looks violently ill*" over it
         self.seen_t = {}                 # pet serial -> last seen in view
@@ -1487,24 +1512,28 @@ class Team:
 
     @staticmethod
     def fire_tiles(st) -> set:
-        """(x, y) never to stand on now: the fire on the ground (FIRE_GRAPHICS) and each tile within BUBBLE_R of a
-        clearwater grouper's bubble (bubble_tiles)."""
+        """(x, y) never to stand on now: the fire on the ground (FIRE_GRAPHICS) and each tile within reach of a
+        GROUND_POPS item (pop_tiles: a clearwater grouper's bubble, an embalmer's puddle)."""
         return {(it["x"], it["y"]) for it in st["world"]["items"].values()
                 if it.get("graphic") in FIRE_GRAPHICS and it.get("container") is None and it.get("x") is not None} \
-            | set(Team.bubble_tiles(st))
+            | set(Team.pop_tiles(st))
 
     @staticmethod
-    def bubble_tiles(st) -> dict:
-        """{(x, y): the bubble's (x, y)} for each tile within BUBBLE_R of a clearwater grouper's bubble on the ground
-        (BUBBLE_GRAPHICS of BUBBLE_HUE): where its pop lands."""
+    def pop_tiles(st) -> dict:
+        """{(x, y): (the item's (x, y), its GROUND_POPS name)} for each tile within its reach of a GROUND_POPS item on
+        the ground (its graphics in its hue): where its burst lands."""
         out = {}
         for it in st["world"]["items"].values():
-            if it.get("graphic") in BUBBLE_GRAPHICS and it.get("hue") == BUBBLE_HUE and it.get("container") is None \
-                    and it.get("x") is not None:
-                b = (it["x"], it["y"])
-                for dx in range(-BUBBLE_R, BUBBLE_R + 1):
-                    for dy in range(-BUBBLE_R, BUBBLE_R + 1):
-                        out.setdefault((b[0] + dx, b[1] + dy), b)
+            if it.get("container") is not None or it.get("x") is None:
+                continue
+            name = next((n for n, (gs, hue, _r, _w) in GROUND_POPS.items()
+                         if it.get("hue") == hue and it.get("graphic") in gs), None)
+            if name is None:
+                continue
+            b, r = (it["x"], it["y"]), GROUND_POPS[name][2]
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    out.setdefault((b[0] + dx, b[1] + dy), (b, name))
         return out
 
     # ------------------------------------------------------------ what the pets are doing
@@ -3493,22 +3522,25 @@ class Team:
             frontier = nxt
         return out
 
-    def out_of_bubbles(self, st, near=None) -> bool:
-        """Standing within BUBBLE_R of a clearwater grouper's bubble (bubble_tiles): the nearest tile within BUBBLE_STEPS
-        out of every bubble's reach and fire, off an area hitter's tile, the least deep in an area hit's reach
+    def out_of_pops(self, st, near=None) -> bool:
+        """Standing within reach of a GROUND_POPS item (pop_tiles: within BUBBLE_R of a clearwater grouper's bubble, on an
+        embalmer's puddle): the nearest tile within BUBBLE_STEPS out of every such reach and fire, off an area hitter's
+        tile, the least deep in an area hit's reach
         (area_zone, as the stand-off's tiles), then keeping the pets within --vet-range where one does and, looting,
         within `near` (the corpse's tile, the loot range) where one does; mid-channel too
         (a pop is 31-45 on Logan; a step shortens the channel's reach to 1, wiki Veterinary). Live 2026-10-28
         21:13:48-58 (capture 20261028_182147) Logan looted at (6950, 2010) while bubbles landed beside him: -40 at
-        21:13:50.85, -42 at 21:13:58.75, each 1.9 s after its bubble showed."""
+        21:13:50.85, -42 at 21:13:58.75, each 1.9 s after its bubble showed. Live 2026-12-15 11:38:38.43 he stood on an
+        embalmer's puddle when the mixture caught fire, -33."""
         h = self.h
-        bub = self.bubble_tiles(st)
+        bub = self.pop_tiles(st)
         if not bub:
             return False
         v = self.view(st)
         if v.walk is None or v.pos[:2] not in bub:
             return False
-        at = bub[v.pos[:2]]
+        at, name = bub[v.pos[:2]]
+        what = GROUND_POPS[name][3]
         fire, zone = self.fire_tiles(st), self.area_zone(st)
         keep = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range]
         ok = [(self.zone_depth(zone, t), near is not None and cheb(t, near[0]) > near[1],
@@ -3517,29 +3549,29 @@ class Team:
               if k and t[:2] not in fire and t[:2] not in zone]
         if not ok:
             if self.bubble_stay != at:
-                log(f"bubbles at {at}: no tile out of their reach within {BUBBLE_STEPS} steps; staying")
+                log(f"{what} at {at}: no tile out of their reach within {BUBBLE_STEPS} steps; staying")
             self.bubble_stay = at
             return False
         self.bubble_stay = None
         best = min(ok)[4]
-        label = "out of the bubbles"
-        h.doing("reposition", f"Stepping out of the bubbles to {best[0]},{best[1]}", best[:2])
-        self.count("bubble_steps")
-        log(f"bubbles at {at}: stepping to {best[:2]}")
+        label = f"out of {what}"
+        h.doing("reposition", f"Stepping out of {what} to {best[0]},{best[1]}", best[:2])
+        self.count(f"{name}_steps")
+        log(f"{what} at {at}: stepping to {best[:2]}")
         try:
             h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * BUBBLE_STEPS,
                             max_route=2 * BUBBLE_STEPS, mobile_wait=0)
         except Abort as e:
             if not str(e).startswith(label):
                 raise
-            log(f"out of the bubbles: {e}")
+            log(f"{label}: {e}")
         return True
 
     def out_of_fire(self, st) -> bool:
-        """Standing in a bubble's reach: out_of_bubbles. Standing on fire (FIRE_GRAPHICS): the nearest tile within
+        """Standing in a bubble's reach or on an embalmer's puddle: out_of_pops. Standing on fire (FIRE_GRAPHICS): the nearest tile within
         FIRE_STEPS out of it and out of a Charge's reach, keeping the pets within --vet-range where one does; never
         mid-channel (a step breaks the channel's reach, and the fire hasn't been seen to hurt)."""
-        if self.out_of_bubbles(st):
+        if self.out_of_pops(st):
             return True
         h = self.h
         fire = self.fire_tiles(st)
@@ -3666,7 +3698,8 @@ class Team:
         a Charge lands next to it); each live pet within the reach of one whose hit lands on its target and everyone near
         that one (target_zone; `far`: with its rare hits too where their reach is wider than --vet-range, the zone
         stand_off keeps us out of between the dip's steps in); each tile of an awake sprayer's frontal cone
-        (spray_tiles) at 1; each tile a scorch wound up onto (scorch_tiles) at SCORCH_R + 1."""
+        (spray_tiles) at 1; each tile a ground mark named (mark_tiles: a scorch's wind-up, a blightwalker's gore) at its
+        reach + 1."""
         import threats
         world = st["world"]
         labels = world.get("labels") or {}
@@ -3692,8 +3725,8 @@ class Team:
             zone[tile] = max(zone.get(tile, 0), r)
         for _s, tile, reach, _left, _text in self.windup_hits(st):
             zone[tile] = max(zone.get(tile, 0), reach + 1)
-        for tile in self.scorch_tiles():
-            zone[tile] = max(zone.get(tile, 0), SCORCH_R + 1)
+        for tile, (r, _name, _left) in self.mark_tiles().items():
+            zone[tile] = max(zone.get(tile, 0), r + 1)
         return zone
 
     def zone_hitters(self, st) -> set:
@@ -3837,68 +3870,83 @@ class Team:
         if not self.roster:
             return                        # before setup: the events so far are history
         evs, now = self.h.link.events, time.monotonic()
+        fresh = {}                        # name -> the tiles newly named in these events, logged once a volley
         for e in evs[self.spray_upto:]:
             s = serial_of(e["serial"]) if e.get("serial") is not None else None
             if e.get("ev") == "animation" and s is not None and e.get("action") == SPRAY_ACTION and s not in self.roster:
                 m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
                 if type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name")) in SPRAY_R:
                     self.spray_t[s] = now
-            elif e.get("ev") == "effect" and e.get("type") == 0 and e.get("graphic") == SCORCH_WINDUP_GRAPHIC \
-                    and e.get("hue") == SCORCH_HUE and not e.get("source") and not e.get("target"):
-                tile = (e["tx"] - 1, e["ty"] - 1)
-                if tile not in self.scorch_tiles():
-                    log(f"scorch wind-up on {tile}: it lands there in 3-4 s on each of us within {SCORCH_R}")
-                self.scorch_t[tile] = now
+            elif e.get("ev") == "effect" and e.get("type") == 0 and not e.get("source") and not e.get("target"):
+                name = next((n for n, (g, hue, *_) in GROUND_MARKS.items()
+                             if e.get("hue") == hue and g in (None, e.get("graphic"))), None)
+                if name is None:
+                    continue
+                off = GROUND_MARKS[name][2]
+                tile = (e["tx"] - off, e["ty"] - off)
+                if tile not in self.mark_tiles():
+                    fresh.setdefault(name, []).append(tile)
+                self.mark_t[tile] = (now, name)
         self.spray_upto = len(evs)
+        for name, tiles in fresh.items():
+            _g, _hue, _off, r, _lead, lands, what = GROUND_MARKS[name]
+            log(f"{name} wind-up on {', '.join(map(str, dict.fromkeys(tiles)))}: {what} lands there in {lands} on each "
+                f"of us within {r}")
         for key, tiles in (("spray", set(self.spray_tiles(st))),
                            ("target_area", {(cx + dx, cy + dy) for (cx, cy), r in self.target_zone(st).items()
                                             for dx in range(1 - r, r) for dy in range(1 - r, r)}),
-                           ("scorch", {(cx + dx, cy + dy) for cx, cy in self.scorch_tiles()
-                                       for dx in range(-SCORCH_R, SCORCH_R + 1) for dy in range(-SCORCH_R, SCORCH_R + 1)})):
+                           ("marks", {(cx + dx, cy + dy) for (cx, cy), (r, _n, _l) in self.mark_tiles().items()
+                                      for dx in range(-r, r + 1) for dy in range(-r, r + 1)})):
             if tiles:
                 self.h.mover.avoid[key] = tiles
             else:
                 self.h.mover.avoid.pop(key, None)
 
-    def scorch_tiles(self) -> list:
-        """The tiles a scorch wind-up named within SCORCH_LEAD_S (spray_watch): it lands there on each of us within
-        SCORCH_R."""
-        now = time.monotonic()
-        for t in [t for t, at in self.scorch_t.items() if now - at > SCORCH_LEAD_S]:
-            del self.scorch_t[t]
-        return list(self.scorch_t)
+    def mark_tiles(self) -> dict:
+        """{tile: (reach, name, seconds left of its lead)} for each tile a GROUND_MARKS effect named within its lead
+        (spray_watch): its hit lands there on each of us within that reach."""
+        now, out = time.monotonic(), {}
+        for t, (at, name) in list(self.mark_t.items()):
+            lead = GROUND_MARKS[name][4]
+            if now - at > lead:
+                del self.mark_t[t]
+            else:
+                out[t] = (GROUND_MARKS[name][3], name, lead - (now - at))
+        return out
 
-    def scorch_due(self, pos) -> tuple | None:
-        """The tile of a scorch due within SCORCH_R of `pos` (scorch_tiles), else None."""
-        return next((t for t in self.scorch_tiles() if cheb(t, pos) <= SCORCH_R), None)
+    def mark_due(self, pos) -> tuple | None:
+        """(tile, name, seconds left of its lead) of a ground mark due with `pos` within its reach (mark_tiles), else
+        None."""
+        return next(((t, name, left) for t, (r, name, left) in self.mark_tiles().items() if cheb(t, pos) <= r), None)
 
     def spray_stop(self, st) -> str | None:
         """A walk's stop (Mover.walk_to `stop`): a sprayer wound up with us in its cone or a step from it (spray_due
         `near` 1), so the next tick steps out by the fewest steps (stand_off) or waits beside it for the wave
         (spray_wait) rather than walking on into it. Simulator 2026-10-28, level 2: out of the cone at a wind-up, the walk
-        to a hurt pet the next tick stepped back in under the wave. A scorch wound up onto a tile within SCORCH_R of us
-        (scorch_due) the same: the stand-off steps off it."""
+        to a hurt pet the next tick stepped back in under the wave. A ground mark (a scorch's wind-up, a blightwalker's
+        gore) with us within its reach (mark_due) the same: the stand-off steps off it."""
         if kind := self.spray_due(st, self.h.pos(st), near=1):
             return f"the {kind} wound up its spray with us in or beside its cone"
-        if tile := self.scorch_due(self.h.pos(st)):
-            return f"a scorch wound up onto {tile} with us within {SCORCH_R} of it"
+        if due := self.mark_due(self.h.pos(st)):
+            return f"{GROUND_MARKS[due[1]][6]} lands on {due[0]} with us within {GROUND_MARKS[due[1]][3]} of it"
         return None
 
     def spray_wait(self, st) -> str | None:
         """No walk while a sprayer's wave is due with us within a step of its cone (spray_due `near` 1): the stand-off
         took us out of it if we stood in it, any other walk waits up to SPRAY_WARN_S, till the wave is past. The same
-        within a step of a due scorch's reach (scorch_tiles, SCORCH_R + 1), up to SCORCH_LEAD_S: the walk after the
-        stand-off off it went straight back in (simulator, sim/fight1654.py). -> why (logged once a wind-up), or None."""
+        within a step of a due ground mark's reach (mark_tiles, reach + 1), up to its lead: the walk after the stand-off
+        off a scorch went straight back in (simulator, sim/fight1654.py). -> why (logged once a wind-up), or None."""
         pos = self.h.pos(st)
         kind = self.spray_due(st, pos, near=1)
         if kind is None:
-            tile = next((t for t in self.scorch_tiles() if cheb(t, pos) <= SCORCH_R + 1), None)
+            tile, name = next(((t, n) for t, (r, n, _l) in self.mark_tiles().items() if cheb(t, pos) <= r + 1),
+                              (None, None))
             if tile is None:
                 return None
-            if self.scorch_t[tile] != self.spray_waited:
-                self.spray_waited = self.scorch_t[tile]
-                log(f"scorch on {tile}: no walk beside its reach till it has landed")
-            return f"Waiting out the scorch on {tile[0]},{tile[1]} beside its reach"
+            if self.mark_t[tile] != self.spray_waited:
+                self.spray_waited = self.mark_t[tile]
+                log(f"{name} on {tile}: no walk beside its reach till it has landed")
+            return f"Waiting out the {name} on {tile[0]},{tile[1]} beside its reach"
         t = max(self.spray_t.values())
         if t != self.spray_waited:
             self.spray_waited = t
@@ -4082,17 +4130,18 @@ class Team:
         off that pet at once, past the repeat gap and the tank's heal, before the landing 1.1-1.6 s later. A sprayer's
         wind-up (its action 18, spray_t) with us in its cone: the same, before its wave's ring reaches us (0.71 s and
         0.1 s a tile), to the tile out of it the fewest steps off (standoff_tile `spray`). Else a stand-off walk stops at
-        such a wind-up (spray_stop) for that; its route bends round the cone (spray_watch). A scorch wound up onto a tile
-        within SCORCH_R of us (scorch_due): the same, off it by the fewest steps before it lands 3-4 s later (standoff_tile
-        `scorch`). A clearwater grouper's bubble within reach of us: out of it first, every tick (out_of_bubbles)."""
+        such a wind-up (spray_stop) for that; its route bends round the cone (spray_watch). A ground mark with us within
+        its reach (mark_due: a scorch's wind-up, landing 3-4 s later; a blightwalker's gore, 2.1-3.0 s): the same, off it
+        by the fewest steps before it lands (standoff_tile `scorch`). A clearwater grouper's bubble within reach of us:
+        out of it first, every tick (out_of_pops; an embalmer's puddle the same)."""
         h, now = self.h, time.monotonic()
         self.update(st)                   # a "*phases*" just heard: act on it in this tick, before a song or a channel
-        if self.out_of_bubbles(st):
+        if self.out_of_pops(st):
             return True
         if self.spray_t:
             st = h.link.state()           # a wind-up seen: the sprayer's place and facing now (its 0x77 comes with it)
         pos = h.pos(st)
-        sprayed, scorched = self.spray_due(st, pos), self.scorch_due(pos)
+        sprayed, scorched = self.spray_due(st, pos), self.mark_due(pos)
         landing = any(cheb(pos, t) < r for t, r in self.blink_tiles(st).items()) or sprayed or scorched
         if DIP and not landing and self.dip(st):
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
@@ -4238,7 +4287,7 @@ class Team:
             self.shuttle_note("standoff", tile=to)
         label = "out of charge reach"
         h.doing("standoff", f"Standing off an area hitter ({len(zone)} tile(s) in its reach)")
-        self.count("scorch_steps" if scorched else "standoffs")
+        self.count(f"{scorched[1]}_steps" if scorched else "standoffs")
         stop = None if sprayed or scorched else self.spray_stop
         try:
             with self.around_fights(st, zone if shallow else None):
@@ -4572,8 +4621,8 @@ class Team:
         -46); 20261015_204514 21:02:02 the only clear tiles in reach of the pets were 3 from an idle reanimated knight:
         it woke and hit Logan -46 (user: "Logan went and stood right in front of a reanimated knight while the pets were
         fighting another mob"). Live 2026-10-28 22:18:03-04.97 (capture 20261028_182147) the tile in reach of the
-        pets was 5 steps off down an ocean bedrock's cone; its wave came mid-walk, -42. `scorch` (a wound-up scorch's tile
-        within SCORCH_R of us: scorch_due) as `spray`."""
+        pets was 5 steps off down an ocean bedrock's cone; its wave came mid-walk, -42. `scorch` (a ground mark due with
+        us within its reach: mark_due's (tile, name, seconds left)) as `spray`."""
         v = self.view(st)
         if v.walk is None:
             return None, None
@@ -4641,8 +4690,10 @@ class Team:
             log(f"{spray}'s spray: stepping out of its cone to {pick[5][:2]}, {pick[3]} step(s)"
                 + (", beyond the vet supplies' reach of the pets" if pick[4] else ""))
         elif scorch:
-            log(f"scorch on {scorch}: stepping off it to {pick[5][:2]}, {pick[3]} step(s), "
-                f"{cheb(pick[5], scorch)} from it" + (", beyond the vet supplies' reach of the pets" if pick[4] else ""))
+            tile, name, left = scorch
+            log(f"{name} on {tile}: stepping off it to {pick[5][:2]}, {pick[3]} step(s), {cheb(pick[5], tile)} from it, "
+                f"{GROUND_MARKS[name][6]} landing in {left:.1f} s"
+                + (", beyond the vet supplies' reach of the pets" if pick[4] else ""))
         else:
             fresh = round(v.fresh_score(pick[5]))
             shooters = pick[0] - fresh
@@ -4704,7 +4755,7 @@ class Team:
         # (simulator 2026-10-26, Tidal Tomb seed 6: "to the corpse" 5 steps at 100 hits to beside a provoked ocean
         # bedrock, 13 hits seven seconds later)
         close = [m for m in v.mobs if m["war"] and not m["shy"] and cheb(m["pos"], spot) < lr + SPACING_R]
-        bub = self.bubble_tiles(st)
+        bub = self.pop_tiles(st)
         hot = any((spot[0] + dx, spot[1] + dy) in bub for dx in range(-lr, lr + 1) for dy in range(-lr, lr + 1))
         sealed = bool(v.closed) and any(v.stealth_closed((spot[0] + dx, spot[1] + dy))
                                         for dx in range(-lr, lr + 1) for dy in range(-lr, lr + 1))
