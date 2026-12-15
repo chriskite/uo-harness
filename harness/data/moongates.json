@@ -1,0 +1,1282 @@
+{
+ "note": "every moongate (moongate.GATE_GRAPHICS) the server sent inside a known dungeon's boxes (escape.dungeon_at) in the live captures, by python harness/sim/gate_scan.py; read by escape.dungeon_gates with each scenario's `gates` and `death_gates` and the store's learned ones (memory meta 'moongates:<dungeon>'). seen_alive false: sent only while we were a ghost (a death gate, wiki Moongates: 'Seen only by dead players'); level: dungeon_day.place_of (other: a level the scenario doesn't hunt); first_capture/last_capture: the logs/session_<tag>.jsonl of the first and last sighting. Left out: 28 hue-0 moongates (a player's Gate Travel, short-lived)",
+ "captures": 350,
+ "dungeons": {
+  "Cavernam": [
+   {
+    "at": [
+     5945,
+     1062,
+     0
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x4000210D"
+    ],
+    "first": "2026-10-31 21:41:34",
+    "last": "2026-10-31 21:41:34",
+    "first_capture": "20261031_170158",
+    "last_capture": "20261031_170158",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5957,
+     1097,
+     0
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x400FA895"
+    ],
+    "first": "2026-10-23 20:44:20",
+    "last": "2026-11-13 21:26:52",
+    "first_capture": "20261023_201849",
+    "last_capture": "20261113_151733",
+    "captures": 6,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     6011,
+     780,
+     0
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x400F8E8C"
+    ],
+    "first": "2026-10-23 20:32:50",
+    "last": "2026-12-13 18:26:14",
+    "first_capture": "20261023_201849",
+    "last_capture": "20261213_125400",
+    "captures": 11,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     6039,
+     831,
+     20
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x400F674A"
+    ],
+    "first": "2026-10-23 20:32:33",
+    "last": "2026-12-13 18:25:16",
+    "first_capture": "20261023_201849",
+    "last_capture": "20261213_125400",
+    "captures": 11,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     6049,
+     598,
+     0
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x400020EC"
+    ],
+    "first": "2026-10-23 20:31:50",
+    "last": "2026-12-13 18:23:50",
+    "first_capture": "20261023_201849",
+    "last_capture": "20261213_125400",
+    "captures": 12,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     6059,
+     1020,
+     1
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x400FC1EA"
+    ],
+    "first": "2026-10-29 20:45:53",
+    "last": "2026-12-13 19:04:54",
+    "first_capture": "20261029_100942",
+    "last_capture": "20261213_125400",
+    "captures": 5,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6090,
+     619,
+     20
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x400020E8"
+    ],
+    "first": "2026-10-30 20:48:07",
+    "last": "2026-11-13 21:21:18",
+    "first_capture": "20261030_175703",
+    "last_capture": "20261113_151733",
+    "captures": 3,
+    "seen_alive": true,
+    "seen_ghost": false
+   }
+  ],
+  "Mount Petram": [
+   {
+    "at": [
+     5509,
+     2779,
+     0
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x400016C0"
+    ],
+    "first": "2026-11-26 22:26:26",
+    "last": "2026-12-14 21:34:30",
+    "first_capture": "20261125_150950",
+    "last_capture": "20261214_173716",
+    "captures": 3,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5593,
+     2849,
+     -70
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x400016C4"
+    ],
+    "first": "2026-11-26 22:26:17",
+    "last": "2026-11-26 22:26:17",
+    "first_capture": "20261125_150950",
+    "last_capture": "20261125_150950",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5595,
+     2887,
+     10
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x400016C2"
+    ],
+    "first": "2026-11-26 22:25:50",
+    "last": "2026-11-26 22:25:50",
+    "first_capture": "20261125_150950",
+    "last_capture": "20261125_150950",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5602,
+     2768,
+     45
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x400016B9"
+    ],
+    "first": "2026-11-26 20:52:21",
+    "last": "2026-12-14 21:36:29",
+    "first_capture": "20261126_205052",
+    "last_capture": "20261214_173716",
+    "captures": 8,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5610,
+     2800,
+     43
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x400016BB"
+    ],
+    "first": "2026-11-03 20:59:53",
+    "last": "2026-11-26 20:55:46",
+    "first_capture": "20261103_101743",
+    "last_capture": "20261125_150950",
+    "captures": 3,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5629,
+     2786,
+     40
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x400016BA"
+    ],
+    "first": "2026-11-03 20:59:53",
+    "last": "2026-11-26 20:55:12",
+    "first_capture": "20261103_101743",
+    "last_capture": "20261125_150950",
+    "captures": 3,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5635,
+     2819,
+     10
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x400016BC"
+    ],
+    "first": "2026-11-03 21:00:01",
+    "last": "2026-11-26 20:55:50",
+    "first_capture": "20261103_101743",
+    "last_capture": "20261125_150950",
+    "captures": 3,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5639,
+     2888,
+     -20
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x4004A43A"
+    ],
+    "first": "2026-11-26 20:57:09",
+    "last": "2026-12-14 10:57:45",
+    "first_capture": "20261125_150950",
+    "last_capture": "20261214_103906",
+    "captures": 2,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5690,
+     2885,
+     15
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x4004A436"
+    ],
+    "first": "2026-11-03 21:10:31",
+    "last": "2026-12-14 21:32:43",
+    "first_capture": "20261103_101743",
+    "last_capture": "20261214_173716",
+    "captures": 9,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5734,
+     2920,
+     -15
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x400016CA"
+    ],
+    "first": "2026-12-05 23:51:51",
+    "last": "2026-12-05 23:51:51",
+    "first_capture": "20261204_220934",
+    "last_capture": "20261204_220934",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   }
+  ],
+  "Shadowspire Cathedral": [
+   {
+    "at": [
+     5128,
+     2622,
+     39
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40035E78"
+    ],
+    "first": "2026-10-31 14:24:50",
+    "last": "2026-10-31 14:24:50",
+    "first_capture": "20261031_132152",
+    "last_capture": "20261031_132152",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5145,
+     2480,
+     39
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40035E71"
+    ],
+    "first": "2026-10-24 20:22:22",
+    "last": "2026-12-13 15:55:02",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261213_125400",
+    "captures": 9,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5157,
+     2647,
+     39
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40035E72"
+    ],
+    "first": "2026-10-24 20:23:08",
+    "last": "2026-12-13 16:00:42",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261213_125400",
+    "captures": 9,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5176,
+     2489,
+     39
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40035E70"
+    ],
+    "first": "2026-10-24 20:42:52",
+    "last": "2026-12-13 15:56:41",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261213_125400",
+    "captures": 8,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5287,
+     2585,
+     -25
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40035E7F"
+    ],
+    "first": "2026-11-15 22:05:44",
+    "last": "2026-11-15 22:05:44",
+    "first_capture": "20261115_171431",
+    "last_capture": "20261115_171431",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5290,
+     2620,
+     -25
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40035E7C"
+    ],
+    "first": "2026-11-15 22:05:45",
+    "last": "2026-11-15 22:05:45",
+    "first_capture": "20261115_171431",
+    "last_capture": "20261115_171431",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   }
+  ],
+  "Tidal Tomb": [
+   {
+    "at": [
+     6636,
+     2042,
+     20
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40049E56"
+    ],
+    "first": "2026-10-28 22:53:39",
+    "last": "2026-10-28 22:53:48",
+    "first_capture": "20261028_182147",
+    "last_capture": "20261028_182147",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6642,
+     2062,
+     -18
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x4003D7B7"
+    ],
+    "first": "2026-10-24 11:01:19",
+    "last": "2026-12-12 20:32:03",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261212_135714",
+    "captures": 43,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6652,
+     2095,
+     -16
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x4001AA04",
+     "0x4003D7B5"
+    ],
+    "first": "2026-10-24 10:59:55",
+    "last": "2026-12-12 20:31:55",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261212_135714",
+    "captures": 44,
+    "seen_alive": true,
+    "seen_ghost": false,
+    "hue_also": [
+     2822
+    ]
+   },
+   {
+    "at": [
+     6657,
+     2070,
+     -18
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40049C9E"
+    ],
+    "first": "2026-10-28 22:53:41",
+    "last": "2026-10-28 22:53:46",
+    "first_capture": "20261028_182147",
+    "last_capture": "20261028_182147",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6659,
+     2017,
+     24
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40049DEF"
+    ],
+    "first": "2026-10-28 22:53:54",
+    "last": "2026-10-28 22:53:54",
+    "first_capture": "20261028_182147",
+    "last_capture": "20261028_182147",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6685,
+     2064,
+     -18
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x4003D7B6"
+    ],
+    "first": "2026-10-24 19:41:07",
+    "last": "2026-12-12 20:32:06",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261212_135714",
+    "captures": 38,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6692,
+     2049,
+     -16
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40049CB6"
+    ],
+    "first": "2026-10-28 22:53:55",
+    "last": "2026-11-15 22:25:40",
+    "first_capture": "20261028_182147",
+    "last_capture": "20261115_171431",
+    "captures": 4,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6695,
+     1962,
+     0
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40049DEA"
+    ],
+    "first": "2026-11-10 23:02:39",
+    "last": "2026-11-15 22:25:28",
+    "first_capture": "20261110_202925",
+    "last_capture": "20261115_171431",
+    "captures": 3,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6833,
+     1940,
+     -121
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40049EDC"
+    ],
+    "first": "2026-11-24 14:22:49",
+    "last": "2026-11-24 14:37:43",
+    "first_capture": "20261124_105250",
+    "last_capture": "20261124_105250",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6859,
+     2062,
+     -70
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40049EA9"
+    ],
+    "first": "2026-11-10 22:33:39",
+    "last": "2026-11-10 22:33:39",
+    "first_capture": "20261110_202925",
+    "last_capture": "20261110_202925",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6863,
+     1982,
+     -88
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40049EB9"
+    ],
+    "first": "2026-11-24 14:37:35",
+    "last": "2026-12-12 13:42:26",
+    "first_capture": "20261124_105250",
+    "last_capture": "20261212_124143",
+    "captures": 4,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6880,
+     2013,
+     -90
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40049EB8"
+    ],
+    "first": "2026-10-31 18:05:16",
+    "last": "2026-12-12 13:42:37",
+    "first_capture": "20261031_170158",
+    "last_capture": "20261212_124143",
+    "captures": 4,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6897,
+     1992,
+     -126
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x4003D7B9"
+    ],
+    "first": "2026-10-24 20:50:28",
+    "last": "2026-12-12 20:47:53",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261212_135714",
+    "captures": 36,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6906,
+     2041,
+     -90
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40049E73"
+    ],
+    "first": "2026-10-29 12:45:53",
+    "last": "2026-11-13 18:26:24",
+    "first_capture": "20261029_100942",
+    "last_capture": "20261113_151733",
+    "captures": 4,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6913,
+     2071,
+     -100
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x4003D7B8"
+    ],
+    "first": "2026-10-24 11:12:33",
+    "last": "2026-12-12 20:34:09",
+    "first_capture": "20261024_102346",
+    "last_capture": "20261212_135714",
+    "captures": 35,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     6952,
+     2059,
+     -126
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40049E5A"
+    ],
+    "first": "2026-12-08 13:07:09",
+    "last": "2026-12-08 13:07:09",
+    "first_capture": "20261208_130703",
+    "last_capture": "20261208_130703",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     7107,
+     2055,
+     -30
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x4003D7BA"
+    ],
+    "first": "2026-10-27 22:26:53",
+    "last": "2026-12-12 16:44:06",
+    "first_capture": "20261027_220057",
+    "last_capture": "20261212_135714",
+    "captures": 9,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     7171,
+     2189,
+     -50
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x40049FF6"
+    ],
+    "first": "2026-12-12 16:25:28",
+    "last": "2026-12-12 16:25:28",
+    "first_capture": "20261212_135714",
+    "last_capture": "20261212_135714",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   }
+  ],
+  "the Mausoleum": [
+   {
+    "at": [
+     5190,
+     680,
+     25
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x40001CD6"
+    ],
+    "first": "2026-10-14 17:23:37",
+    "last": "2026-12-13 02:21:08",
+    "first_capture": "20261014_170144",
+    "last_capture": "20261212_135714",
+    "captures": 22,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5203,
+     703,
+     0
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x4010E11F"
+    ],
+    "first": "2026-10-12 21:18:08",
+    "last": "2026-12-13 02:21:11",
+    "first_capture": "20261012_210013",
+    "last_capture": "20261212_135714",
+    "captures": 53,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5212,
+     708,
+     0
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x40001CD5"
+    ],
+    "first": "2026-10-14 17:23:42",
+    "last": "2026-12-13 02:21:12",
+    "first_capture": "20261014_170144",
+    "last_capture": "20261212_135714",
+    "captures": 22,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5371,
+     748,
+     15
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x4010C74E"
+    ],
+    "first": "2026-10-28 17:44:17",
+    "last": "2026-12-05 17:32:49",
+    "first_capture": "20261028_165135",
+    "last_capture": "20261204_220934",
+    "captures": 2,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5497,
+     744,
+     -10
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x4008E01C"
+    ],
+    "first": "2026-12-05 17:27:51",
+    "last": "2026-12-05 17:28:46",
+    "first_capture": "20261204_220934",
+    "last_capture": "20261204_220934",
+    "captures": 1,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5504,
+     666,
+     -3
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40001CD3"
+    ],
+    "first": "2026-11-05 23:37:32",
+    "last": "2026-12-05 16:02:19",
+    "first_capture": "20261105_084113",
+    "last_capture": "20261204_220934",
+    "captures": 2,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5588,
+     717,
+     0
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40001CC9"
+    ],
+    "first": "2026-10-12 21:16:38",
+    "last": "2026-12-12 23:18:23",
+    "first_capture": "20261012_210013",
+    "last_capture": "20261212_135714",
+    "captures": 43,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5618,
+     723,
+     0
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40001CC8"
+    ],
+    "first": "2026-10-12 21:16:38",
+    "last": "2026-11-06 21:38:57",
+    "first_capture": "20261012_210013",
+    "last_capture": "20261106_180112",
+    "captures": 11,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5626,
+     689,
+     0
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "1",
+    "serials": [
+     "0x40001CCA"
+    ],
+    "first": "2026-10-12 21:16:30",
+    "last": "2026-12-13 02:13:18",
+    "first_capture": "20261012_210013",
+    "last_capture": "20261212_135714",
+    "captures": 54,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5701,
+     718,
+     0
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "other",
+    "serials": [
+     "0x435724F1"
+    ],
+    "first": "2026-10-26 20:23:16",
+    "last": "2026-11-24 18:57:08",
+    "first_capture": "20261026_183552",
+    "last_capture": "20261124_105250",
+    "captures": 2,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5755,
+     702,
+     0
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "other",
+    "serials": [
+     "0x435724F5"
+    ],
+    "first": "2026-11-24 18:56:48",
+    "last": "2026-11-24 18:56:48",
+    "first_capture": "20261124_105250",
+    "last_capture": "20261124_105250",
+    "captures": 1,
+    "seen_alive": false,
+    "seen_ghost": true
+   }
+  ],
+  "the Ossuary": [
+   {
+    "at": [
+     5577,
+     1095,
+     0
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "3",
+    "serials": [
+     "0x493E7470"
+    ],
+    "first": "2026-10-28 17:25:42",
+    "last": "2026-12-14 10:47:14",
+    "first_capture": "20261028_165135",
+    "last_capture": "20261214_103906",
+    "captures": 4,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5645,
+     1347,
+     -40
+    ],
+    "hue": 2825,
+    "name": "death gate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x40001A0E"
+    ],
+    "first": "2026-12-13 18:00:10",
+    "last": "2026-12-14 19:21:15",
+    "first_capture": "20261213_125400",
+    "last_capture": "20261214_173716",
+    "captures": 2,
+    "seen_alive": false,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5672,
+     1277,
+     0
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "2",
+    "serials": [
+     "0x4004A43E"
+    ],
+    "first": "2026-10-28 17:14:28",
+    "last": "2026-12-14 19:13:29",
+    "first_capture": "20261028_165135",
+    "last_capture": "20261214_173716",
+    "captures": 16,
+    "seen_alive": true,
+    "seen_ghost": true
+   },
+   {
+    "at": [
+     5724,
+     1333,
+     0
+    ],
+    "hue": 2820,
+    "name": "crimson moongate",
+    "graphic": 3948,
+    "level": "other",
+    "serials": [
+     "0x400FC000"
+    ],
+    "first": "2026-10-23 21:32:03",
+    "last": "2026-11-29 17:40:34",
+    "first_capture": "20261023_201849",
+    "last_capture": "20261129_120128",
+    "captures": 5,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5865,
+     1364,
+     0
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "other",
+    "serials": [
+     "0x40001A06"
+    ],
+    "first": "2026-11-15 16:12:06",
+    "last": "2026-11-15 16:27:24",
+    "first_capture": "20261115_125007",
+    "last_capture": "20261115_125007",
+    "captures": 1,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5870,
+     1310,
+     5
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "other",
+    "serials": [
+     "0x40001A04"
+    ],
+    "first": "2026-10-23 21:31:11",
+    "last": "2026-11-15 16:29:03",
+    "first_capture": "20261023_201849",
+    "last_capture": "20261115_125007",
+    "captures": 6,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5926,
+     1326,
+     0
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "other",
+    "serials": [
+     "0x40001A02"
+    ],
+    "first": "2026-10-28 17:13:43",
+    "last": "2026-12-14 19:11:31",
+    "first_capture": "20261028_165135",
+    "last_capture": "20261214_173716",
+    "captures": 18,
+    "seen_alive": true,
+    "seen_ghost": false
+   },
+   {
+    "at": [
+     5926,
+     1351,
+     0
+    ],
+    "hue": 2822,
+    "name": "golden moongate",
+    "graphic": 3948,
+    "level": "other",
+    "serials": [
+     "0x40001A03"
+    ],
+    "first": "2026-11-03 20:32:01",
+    "last": "2026-11-15 16:24:29",
+    "first_capture": "20261103_101743",
+    "last_capture": "20261115_125007",
+    "captures": 2,
+    "seen_alive": true,
+    "seen_ghost": false
+   }
+  ]
+ }
+}

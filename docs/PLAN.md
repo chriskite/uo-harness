@@ -4921,6 +4921,118 @@ docs/SIM.md "The Ossuary: zones, reach and the way home"; the runner's rules: do
 - *Open*: Maus 3 with the new choice kills 17-27 % more vampire countesses (her rooms come up in the rotation); runs
   with a death 81 -> 86 of 480 over three seed sets, inside the spread.
 
+## The witch harpy's reach, sight and burst (live 2026-12-14 13:59 and 14:55)
+
+On Mount Petram level 3 (Challenger week) two witch harpies took Logan 100 -> 4 in under 4 s twice: three ordinary
+spells of ~32 from two harpies, no special and no damage-taken curse; the runner's cover had walked him "out of its
+shot" to 13 off one (its reach 14, the rule's 12) and, at 13:58:47, to a tile out of its sight by our map where its
+bolt hit him 3 s later (docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)").
+- *Decided*: the shot rules take a type's measured reach past 12/13 (`aggro.shot_reach`: the harpy 14, the volt wisp
+  15) and, for a type whose numbers landed out of our map's sight (`ranged_observed.sight` false, the harpy), reach by
+  distance alone; with two or more harpies shooting us the cover isn't held by the pets (`tamer.COVER_UNHELD`,
+  `COVER_UNHELD_N` 2), widening the user's "Everything but purger/blightmare" (2026-11-06) by the harpies' burst. The
+  simulator's harpy measured (range 14, a damaging cast every 3.0 s, an area within 4, sight-free) and the Challenger
+  week's spell factor 1.3. Replay `sim/fight1455.py` 14:55 176 -> 71, 13:58 137 -> 0 on Logan (24 seeds); Petram 3
+  batches -2 % kills and banked, no death saved (docs/SIM.md "Mount Petram: the witch harpy's burst").
+- *Rejected*: the reach with our map's sight (13:58 184 against main's 137: the walk to the slope tile live hits
+  landed on); one harpy unheld (14:55 24, but batches kills -5 %, banked -3 %, a pet death and a pet left more: a
+  `to_pet` / cover shuttle beside the pets' harpy), with `to_pet` held off it too (-7 % kills).
+- *Not tried* [INFERENCE]: no vet channel on himself in its shot, a potion threshold (the channel holds him nowhere
+  the cover wouldn't; at 14:55 the potion at 76 put him at 100 just before the burst, and the next was 10 s off).
+- *Open*: the simulator's harpies do a third of the live harpies' damage on Logan an hour (148 against 447): the shy
+  retarget to a nearer pet [INFERENCE]; whether our line of sight is wrong on Petram's slopes for every monster, not
+  only the harpy (its 13 of 48); the 'All Kill' at the second harpy that took the pets off the first at 14 % (not
+  changed).
+
+## The volt wisp's shock and the casters' spell on all of us (live 2026-12-14 18:48)
+
+A volt wisp alone took Logan 100 -> 2 in 3.97 s after "to a hurt pet: AlaFlambe (78%) ... going in" walked him from 14
+off it to 11: its shock (3.1 s held) and its spell on all three of us, twice (docs/NOTES.md "Mount Petram: the volt
+wisp's burst and the day's shots on Logan (2026-12-14)").
+- *Decided (simulator)*: level 3's casters (witch harpy, volt wisp, broodwitch, fen daemon, cultist) cast at every one
+  of us within `all_r` at once, a shot every 3.4 s landing on us at `land_p` (fitted to the day's live damage an hour),
+  the wisp's shock; damage on Logan an hour 931 -> 1,626 against 1,510 live, 60+ windows 0.62 -> 2.69 against 6.1
+  (docs/SIM.md "Mount Petram: the volt wisp's burst and the day's shots on Logan").
+- *Decided (runner)*: the reach from `all_r` (harpy and wisp 16), the wisp by distance alone; a shooter whose shot holds
+  us (the wisp) is held off by `to_pet` and covered from without the pets' hold while every pet is at 70 %+. **This
+  widens the user's rule "Everything but purger/blightmare" (2026-11-06/07: only the disease shooters hold the walk to a
+  hurt pet and leave the cover unheld) by the volt wisp, above 70 % pet hits** — for the user to confirm. Replay 18:47
+  deaths 3 -> 1 of 24 at the live cadence; Petram 3 (128 runs) kills +1.5 %, banked +0.8 %, damage on Logan -10 %,
+  runs with a death 3 -> 5 (two of main's to the wisp; the branch's mostly melee, the same with the reach alone).
+- *Rejected*: holding to `--pet-leave-at` 0.2 (a pet unvetted 94 -> 21 % -> dead), 0.5 with the cover always unheld (a
+  walk in and cover out shuttle; pet deaths 0 -> 3 of 64); the cover's tile kept in the wisp's view (replay deaths 4).
+- *Not done* [INFERENCE]: the potion before the vet supplies when low in a shot (live the vet dclick came at 100, 0.02 s
+  before the shock; a potion at 64 would have healed less and left -15); 'All Patrol' from out of a 16 reach (the
+  patrol spot is within 11 of us and 3 of it: none exists).
+- *Open*: the wisp's lightning on all of us 26 off its last tile at 18:48:11 (out of our view); the simulator's melee
+  types on level 3 overrated (broodguard 307 an hour against 106 live); potions 1.55 x live; the pets' guard leash 14
+  (not measured) decides whether an unheld cover takes them off the wisp.
+
+## The dash past a melee monster; a one-way teleporter's firing move (live 2026-12-14 21:33)
+
+On Mount Petram level 1 an amber elemental woke beside Logan 4 steps from the north strip; the dash ('through it now')
+stopped there for a potion at 77, 1.52 s beside it in its shards and a broken idol's volley, then 1 s from the tile
+beside the strip to the step onto it: dead on the strip by 1 hit (docs/NOTES.md "Mount Petram: dead dashing past an
+amber elemental").
+- *Decided* (Main, on the replay's numbers): the dash stays; its potion stop waits while a monster in war mode that swings
+  stands within `DASH_POTION_R` 2 (its shards' radius) unless below `DASH_POTION_LOW` 35 %; on a one-way teleporter (the
+  seeds' rule: the step onto it never fires, the move from it does: Shadowspire's and Mount Petram's strips) the firing
+  move goes at once, no `TELEPORT_WAIT_S`; every other teleporter keeps the wait. `sim/fight2133.py`, 200 seeds: deaths
+  4 -> 0, runs under 50 hits 75 -> 2 (docs/SIM.md "Mount Petram: dead dashing past an amber elemental").
+- *Rejected*: the stand with the pets at it while Logan's hits allow (49 deaths in 200: the idols volley the whole
+  stand); a potion before the dash (3 / 200, no gain); the dash's way round the tiles beside it (never differs in the
+  replay).
+- *Open*: the turn before the step onto the strip (live 0.37 s, 58.13 -> 58.50) and the 0.65 s from the tile beside it
+  to that turn; the live idols' first volleys all early (p 0.32 each in the model); specials still take no week
+  factor (the replay scales the elemental's shards itself).
+- *Superseded* (the same night, "Heal potions on the move" below): the potion hold (`DASH_POTION_R`) is gone with the
+  potion stop itself.
+
+## Heal potions on the move (user 2026-12-14)
+
+User 2026-12-14, on the dash's "potion stop" beside the amber elemental: "'Potion stop'? You don't have to stop to drink
+potions." Live the server takes a heal potion's double-click between two running steps with no move refused round it
+(the user's own 316 by hand, his steps 0.201 s apart round them; the answer 0.046 s after the click: docs/NOTES.md
+"Heal potions on the move").
+- *Decided* (Main's assignment): every walk drinks on the move (`HuntLoop.drink_on_the_move`): below `heal_at_now` with
+  a potion ready, the guard sends it between steps after the hotkey press and reads its answer on later steps
+  (`sip_tick`), the walk never stopped or replanned for it; `drink()`'s accounting and log lines kept (a 500119 clicked
+  again 0.6 s later, a potion wait refused, full health no drink). The dash's and the guarded walk's "a heal potion"
+  stops removed; the walk out's potion moved from `drink_on_the_run` to it; while a potion is on its way no other
+  item goes out (`Team.vet`, `cure`: the server's item-use delay refuses the second click). Standing keeps `drink()`.
+- *Removed*: the dash's potion hold beside a melee monster (`DASH_POTION_R` / `DASH_POTION_LOW`, `dash_melee_near`,
+  a8a78a9): with the potion on the move it changed nothing (sim/fight2133.py 200 seeds, damage 7,132 with / 7,114
+  without, 3 seeds' lowest lower with it; fight1627 / fight1619 identical).
+- *Numbers* (docs/SIM.md "Heal potions on the move"): fight2133 runs under 50 2 -> 0, mean damage 39 -> 36, teleport
+  7.2 -> 7.0 s; fight1627 deaths 12 -> 9 of 48; fight2233 (a flight) deaths 2 -> 1, lowest median 71 -> 77.
+- *Open*: the batches were cut short by the user: the committed version ran only Mausoleum seed 201 (deaths 9 -> 7);
+  the seed-1 blocks of a first version (the vet supplies not yet waiting for the potion) had Mausoleum deaths 5 -> 10
+  and Tidal Tomb 3 pet deaths 14 -> 26 [INFERENCE: noise in the cases read]: Petram 3, Tidal Tomb 3, Ossuary 2 and
+  Mausoleum seed 1 again with the committed version before a shift relies on it.
+
+## The ghost takes the nearest gate, death gates included (user 2026-12-14)
+
+Live 21:34:00 Logan's ghost lay in Mount Petram level 2's arrival pocket and the runner knew no gate it could reach
+(docs/NOTES.md "Mount Petram: the ghost on level 2 with no gate known"). The user: "The runner should just take the
+nearest gate out when dead, including ghost gates."
+- *Decided*: `ghost_gate_way` takes the nearest moongate by route among those in view, every moongate known in the
+  dungeon (any hue, any level: the scenarios', the captures' `harness/data/moongates.json` from
+  `harness/sim/gate_scan.py`, and the store's learned ones) and `--leave-gate`. The `--leave-via` teleporters up stay
+  the fallback when none has a route.
+- *Decided*: the runner learns a moongate it sees inside a dungeon that the data lacks (store meta
+  `moongates:<dungeon>`). The corpse run's way out uses the same set without the death gates, which the living can't
+  see.
+- *Decided*: a known gate that isn't there when its tile comes within 12 tiles is skipped and does not count among the
+  4 gates the ghost steps onto.
+- *Decided (simulator)*: the captures' death gates join each scenario's world.
+- *Decided (simulator, 2026-12-14)*: a healer offers on our step into 4 of him from any side, without checking his
+  sight, and not within 2 s of his last offer. All 69 live ghost arrivals at Totem got Jacinda's offer on such a step,
+  29 of the 71 offers on tiles our map puts out of her sight, including all 4 from Petram's landing (3848, 2867)
+  (docs/NOTES.md "Jacinda's offer, measured"). The sight rule had been taken from RunUO and was the trial's only cause.
+  Petram's scenario has Jacinda, and `test_sim` walks the ghost from every live Totem landing.
+- *Decided*: `ghost_away` comes back into the healer's range no sooner than 2 s after its walk off began. From Totem's
+  two nearest landings the walk is 3 steps each way, short enough to arrive inside the healer's 2 s.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

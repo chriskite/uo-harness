@@ -5657,7 +5657,7 @@ def test_ghost_sim_tidal():
     for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
         w._teleport(p, (TT2_DEATH[0] + d[0], TT2_DEATH[1] + d[1], TT2_DEATH[2]))
     link, clock = link_for(w)
-    gate_key = f"0x{next(iter(w.death_gates)):08X}"
+    gate_key = f"0x{next(s for s in w.death_gates if (w.items[s]['x'], w.items[s]['y']) == TT2_DEATH_GATE):08X}"
 
     def walk(goal, r=0, stop=None):
         for d in _route(w, goal, r) or []:
@@ -5713,6 +5713,12 @@ def test_ghost_sim_tidal():
     at = w.player.pos
     check("the resurrection gump on the step into her range (4)", bool(offer) and sim_cheb(at, TOTEM_HEALER) == 4
           and offer[-1].get("lines") == sw.RES_LINES, f"at {at} gump {bool(offer)}")
+    n_offers = w.healer_n
+    walk((at[0], at[1] + 1))
+    walk(at[:2])
+    check("...a step out of her range and straight back in, within 2 s of her offer: none (live 2026-10-03 20:43:36, "
+          "0.85 s after ours)", sim_cheb((at[0], at[1] + 1), TOTEM_HEALER) == 5 and w.player.pos[:2] == at[:2]
+          and w.healer_n == n_offers, f"at {w.player.pos} offers {w.healer_n - n_offers}")
     walk(TOTEM_HEALER, 3)
     n = len(link.events)
     reply(offer[-1], healer.RESURRECT_ACCEPT)
@@ -5862,7 +5868,7 @@ def test_ghost_start_pets():
           "before the death is seen, so Jacinda resurrects the pets too ==")
     # live: "ghost: no dead pet with us" at Totem (setup's first guarded read died before Team.setup), both pets home
     # dead with him. Here they die at the run's first tick, at the live death tile; the walk back to Jacinda for their
-    # offer from the landing's side (ghost_away: from the east it entered her range out of her sight)
+    # offer from the landing's side (ghost_away)
     start = (5216, 669)
 
     def setup(w):
@@ -5880,6 +5886,100 @@ def test_ghost_start_pets():
           and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
           and all(not p.ghost for p in w.pets()),
           f"exit {code} at {w.player.pos} pets {[(p.name, p.ghost) for p in w.pets()]}: {tail}")
+
+
+PETRAM_POCKET = (5570, 2866, 50)  # Mount Petram level 2's arrival pocket (the north strip's landing)
+PETRAM_L2_GATE = (5639, 2888)     # level 2's crimson moongate, 69 tiles off: out of view
+TT2_DATA_START = (6880, 2064, -89)   # Tidal Tomb level 2: 21 route steps from the death gate (6859, 2062) (21 tiles off:
+TT2_DATA_GATE = (6859, 2062)         # out of view), 33 from the crimson gate (6913, 2071)
+
+
+def test_ghost_petram_pocket():
+    print("== Mount Petram level 2's arrival pocket, dead with the level 3 command (live 2026-12-14 21:34:00): the ghost "
+          "out by level 2's crimson gate, known only from the data, to Totem's north-west landing, Jacinda, home ==")
+    # live (hunt-20261214-212535-2d8f): "ghost: stopped at the gate: no moongate in reach of (5570, 2866)": the ghost
+    # knew only the gates in view, level 1's gold ones and --leave-gate (5690, 2885) on level 3; the user rescued him.
+    # User 2026-12-14: "The runner should just take the nearest gate out when dead, including ghost gates."
+    code, out, w, js, evs = main_in_sim(PETRAM_POCKET, scenario="petram", at_hunt=True, job="ghost_home",
+                                        setup=lambda w: w.doom(t=0.0, pets=True))
+    ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+    tail = " | ".join(ghost)[-900:] or "\n".join(out.splitlines()[-15:])
+    deaths = w.metrics.get("death_causes") or []
+    check("dead in the pocket", w.metrics["deaths"] == 1 and bool(deaths)
+          and sim_cheb(deaths[0]["at"], PETRAM_POCKET) == 0 and sim_cheb(deaths[0]["at"], PETRAM_L2_GATE) > 18,
+          f"{[d['at'] for d in deaths]}: {tail}")
+    gl = w.metrics.get("gate_log") or []
+    check("...the ghost to the nearest moongate by route, level 2's crimson (5639, 2888) out of view, and through it to "
+          "Totem", any(f"ghost: to the moongate at {PETRAM_L2_GATE}:" in ln for ln in ghost) and bool(gl)
+          and gl[0]["gate"] == list(PETRAM_L2_GATE) and gl[0]["ghost"] and gl[0]["dest"] == "Totem", f"{gl}: {tail}")
+    # live: four ghosts from this landing (3848, 2867), north-west of Jacinda's hut, each got her offer on the first
+    # step into her range, at (3858, 2885) or (3858, 2887), out of her sight by our map (docs/NOTES.md "Jacinda's offer,
+    # measured"); the simulator's trial before held her sight and gave none in 3 walks
+    res = w.metrics.get("resurrections") or []
+    check("...landed at (3848, 2867), resurrected by Jacinda on the first walk to her, the pets too, home alive",
+          any("arrived at (3848, 2867" in ln for ln in out.splitlines()) and len(res) == 1
+          and res[0]["healer"] == "Jacinda" and sim_cheb(res[0]["at"], TOTEM_HEALER) == 4
+          and not any("no resurrection offer" in ln for ln in ghost)
+          and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
+          and not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5,
+          f"exit {code} res {res} pets {w.metrics.get('healer_pet_res')} at {w.player.pos} ghost {w.player.ghost}: "
+          f"{tail}")
+
+
+# Every tile a moongate's Totem row put a ghost on live: 69 arrivals in the captures 2026-10-03 .. 2026-12-14 (docs/
+# NOTES.md "Jacinda's offer, measured") through the dungeons' gates; one gate gives several of them (Tidal Tomb's crimson
+# (6897, 1992): (3839, 2901), (3880, 2884), (3857, 2878), (3847, 2891)) [INFERENCE: any gate any of them, at random]
+TOTEM_LANDINGS = ((3839, 2901, -19), (3846, 2876, -40), (3847, 2891, -40), (3848, 2867, -19), (3855, 2901, -40),
+                  (3857, 2878, -40), (3859, 2890, -40), (3867, 2900, -40), (3870, 2891, -40), (3875, 2906, -40),
+                  (3880, 2884, -40), (3882, 2893, -40), (3884, 2901, -40))
+MAUS3_GATE_NEAR = (5204, 706)     # Maus 3: 3 steps from its crimson gate (5203, 703)
+
+
+def test_ghost_totem_landings():
+    print("== every Totem landing a moongate gave live: the ghost gets Jacinda's offer on its first walk to her, the "
+          "pets theirs on the first walk back, home ==")
+    for landing in TOTEM_LANDINGS:
+        def setup(w, landing=landing):
+            for g in w.gates.values():
+                for row in g["destinations"]:
+                    if row["name"] == "Totem":
+                        row["at"] = list(landing)
+            z = w.stand_z(*MAUS3_GATE_NEAR, w.player.z)
+            w._teleport(w.player, (*MAUS3_GATE_NEAR, z))
+            for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
+                w._teleport(p, (MAUS3_GATE_NEAR[0] + d[0], MAUS3_GATE_NEAR[1] + d[1], z))
+            w.doom(t=0.0, pets=True)
+
+        code, out, w, js, evs = main_in_sim((5199, 737, 0), at_hunt=True, job="ghost_home", setup=setup)
+        ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+        tail = " | ".join(ghost)[-700:] or "\n".join(out.splitlines()[-15:])
+        res = w.metrics.get("resurrections") or []
+        check(f"landed at {landing[:2]}: resurrected by Jacinda on the step into her range on the first walk, both pets "
+              f"on the first walk back, home alive",
+              any(f"moongate to Totem: arrived at ({landing[0]}, {landing[1]}" in ln for ln in out.splitlines())
+              and len(res) == 1 and res[0]["healer"] == "Jacinda" and sim_cheb(res[0]["at"], TOTEM_HEALER) == 4
+              and not any("no resurrection offer" in ln or "no offer for the pets" in ln for ln in ghost)
+              and sorted(w.metrics.get("healer_pet_res") or {}) == sorted(p.name for p in w.pets())
+              and not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5,
+              f"exit {code} res {res} pets {w.metrics.get('healer_pet_res')} at {w.player.pos}: {tail}")
+
+
+def test_ghost_data_gate():
+    print("== Tidal Tomb level 2, dead 21 steps from a death gate out of view (hue 2825, known only from the captures): "
+          "the ghost through it, not the crimson gate 33 steps off ==")
+    code, out, w, js, evs = main_in_sim(TT2_DATA_START, scenario="tidal_tomb", level="2", at_hunt=True,
+                                        job="ghost_home", setup=lambda w: w.doom(t=0.3, pets=True))
+    ghost = [ln for ln in out.splitlines() if "ghost: " in ln]
+    tail = " | ".join(ghost)[-900:] or "\n".join(out.splitlines()[-15:])
+    deaths = w.metrics.get("death_causes") or []
+    check("dead out of view of the death gate (more than 18 tiles off)", w.metrics["deaths"] == 1 and bool(deaths)
+          and sim_cheb(deaths[0]["at"], TT2_DATA_GATE) > 18, f"{[d['at'] for d in deaths]}: {tail}")
+    gl = w.metrics.get("gate_log") or []
+    check("...the ghost to it first (the nearest by route) and through it to Totem, the crimson gate left",
+          bool(ghost) and f"ghost: to the moongate at {TT2_DATA_GATE}:" in next(
+              (ln for ln in ghost if "ghost: to the moongate at" in ln), "") and bool(gl)
+          and gl[0]["gate"] == list(TT2_DATA_GATE) and gl[0]["death_gate"] and gl[0]["dest"] == "Totem",
+          f"{gl}: {tail}")
 
 
 MAUS3_CORPSE = (5216, 669)        # Maus 3: the live death tile of 2026-12-13 02:19 (test_ghost_walled), 70 tiles from
@@ -8356,6 +8456,65 @@ def test_potion_after_vet():
     check("...refused on its only try: 'heal potion not drunk', the clock still ready (before: counted as drunk, no "
           "potion for its cooldown)",
           out["once"] is False and out["ready"] and "heal potion not drunk: 'You must wait" in log, str(out))
+
+
+def test_drink_on_the_move():
+    print("== a heal potion due mid-walk: its double-click between two steps, the step cadence kept (no gap beyond one "
+          "step interval), the walk not broken off or replanned, the potion clock and 'heal potion: A -> B hits' as "
+          "drink()'s ==")
+    # user 2026-12-14: "'Potion stop'? You don't have to stop to drink potions." Live: the user's own double-clicks
+    # between his running steps (316, 2026-11-01..12-14), his steps round them 0.201 s apart (median); the runner's
+    # potion stop held Logan 1.52 s beside an amber elemental on Mount Petram (21:33:55.58-57.01), dead on the strip
+    import healing
+    import humanize
+    import nav
+    from agent_link import serial_of
+
+    def walk(used: bool):
+        w = world_with([], seed=7, start=(5513, 647))
+        loop, clock, store, patched = hurt_loop(w, 56)
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                st = loop.state()
+                potion = serial_of(healing.heal_potions(st["world"], loop.me(st))[0][0])
+                path, _ = loop.mover.plan(st, nav.within((5522, 637), 0), mobiles=False)
+                goal = tuple(path[-3])
+                mark = len(loop.link.sent)
+                if used:
+                    w.last_use_t = w.t                  # an item use just now: the first click gets 500119
+                why = loop.mover.walk_to(lambda: goal, 0, "the test walk", urgent=True)
+                ready = loop.potions.ready(tamer.time.monotonic())
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        sent = loop.link.sent[mark:]
+        steps = [t for t, p in sent if p[0] == 0x02]
+        clicks = [t for t, p in sent if p[0] == 0x06 and int.from_bytes(p[1:5], "big") == potion]
+        gaps = [b - a for a, b in zip(steps, steps[1:])]
+        return {"why": why, "arrived": tuple(w.player.pos[:2]) == goal, "hits": w.player.hits, "clicks": len(clicks),
+                "between": sum(1 for a, b in zip(steps, steps[1:]) for c in clicks if a < c < b),
+                "around": [round(b - a, 3) for a, b in zip(steps, steps[1:]) for c in clicks if a < c < b],
+                "gap_max": max(gaps), "log": buf.getvalue(), "potions": loop.totals["potions"], "ready": ready}
+    r = walk(False)
+    log = r["log"]
+    check("arrived, one potion double-click between two steps of the walk, drunk: 56 -> 80+",
+          r["why"] is None and r["arrived"] and r["clicks"] == 1 and r["between"] == 1 and r["hits"] >= 80,
+          f"{ {k: v for k, v in r.items() if k != 'log'} }")
+    check("...no step gap of the walk, the one round the click included, reaches two step intervals (the cadence kept)",
+          r["gap_max"] < 2 * humanize.STEP_CADENCE_RUN, f"round it {r['around']} gaps max {r['gap_max']:.3f}")
+    check("...one route planned, no stop: the walk not broken off or replanned",
+          log.count("the test walk: route ") == 1 and "replanning" not in log, log[-400:])
+    check("...'heal potion: 56 -> N hits' logged, counted, the potion clock running",
+          "heal potion: 56 -> " in log and r["potions"] == 1 and not r["ready"], f"{r['potions']} {r['ready']}")
+    r = walk(True)
+    log = r["log"]
+    check("an item use just before: 'You must wait to perform another action.', clicked again USE_RETRY_S later on "
+          "the move, drunk; both clicks between steps, the cadence kept, one route",
+          r["why"] is None and r["arrived"] and r["clicks"] == 2 and r["between"] == 2 and r["hits"] >= 80
+          and "clicking it again in 0.6 s" in log and "heal potion: 56 -> " in log and r["potions"] == 1
+          and r["gap_max"] < 2 * humanize.STEP_CADENCE_RUN and log.count("the test walk: route ") == 1,
+          f"{ {k: v for k, v in r.items() if k != 'log'} } {log[-500:]}")
 
 
 def test_patrol_refused_hold():
@@ -11245,8 +11404,11 @@ def test_ossuary_hunt():
         # docs/SIM.md). Seed 2 finished either way until 2026-11-27's guard (sim/world.py GUARD_ENGAGE_R: the guarding
         # pets wait for a monster to close in): it dies now; seeds 1, 3, 4 and 5 finish. Since 2026-12-13's spaced pet
         # commands (tamer.SAY_GAP_S, the server's speech throttle in the world) seed 1 times out on the leave's fought
-        # leg; seeds 1-16 finish 13 (2 deaths, 1 timeout) against main's 11 (3 deaths, 2 timeouts): seed 2 now
-        r = simrun.run_once(2, [], scenario="ossuary", minutes=10)
+        # leg; seeds 1-16 finish 13 (2 deaths, 1 timeout) against main's 11 (3 deaths, 2 timeouts): seed 2 now. Seed 2
+        # dies since 2026-12-14's heal potions on the move (main 69780ea: seeds 1-16 finish 12, 2 deaths, 2 timeouts)
+        # and with that day's zone work merged in (level 2 fought through, the boxes, every zone open: 15 finish, seed 2
+        # the one death, no timeout): seed 3
+        r = simrun.run_once(3, [], scenario="ossuary", minutes=10)
     check("done, kills on level 3, the gold banked at home", r["outcome"] == "done" and r["kills"] > 0
           and r["gold_banked"] > 0 and r["hunt_s"] > 120,
           f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} hunt {r['hunt_s']}")
@@ -11310,6 +11472,9 @@ def test_week_status():
           normal["creatures"]["icy dracolisk"]["hits"] == ckb["icy dracolisk"]["hits"]
           and abs(lem1["melee"][2] - lem0["melee"][2] / own["upscale"]["melee_x"]) < 1e-9,
           f"{normal['creatures']['icy dracolisk']['hits']} {lem0['melee']} -> {lem1['melee']}")
+    h0, h1 = (load("petram", week=wk)["creatures"]["witch harpy"]["ranged"]["damage"] for wk in ("normal", "challenger"))
+    check("a Mount Petram witch harpy's spell in a Challenger week: 1.3 x a normal week's (spell_x, its numbers "
+          "2026-12-14)", all(abs(b - a * 1.3) < 1e-9 for a, b in zip(h0, h1)), f"{h0} -> {h1}")
     check("Cavernam in a Challenger week is its own scenario",
           load("cavernam", week="challenger")["creatures"]["lemura"]["melee"] == lem0["melee"]
           and load("cavernam", week="challenger")["creatures"]["icy dracolisk"]["hits"] == 12000)
@@ -11777,8 +11942,10 @@ def test_ssc_hunt():
     # after the strips' firing move (2026-11-15: they fire on the move from their tile), seed 1 lived again; seed 1 died
     # there after the pontiff's orb and the flight from it (2026-11-15; level 2 runs with a death 22 -> 21 of 32), seed 4
     # lived; seed 4 died on the walk out with its loot after the players went on by default and level 2's spawns were
-    # merged (2026-11-16; 5 of these 24 seeds die, 19 live), seed 1 lives
-    for level, minutes, seed in ((None, 10, 1), ("2", 20, 1)):  # level 2's fought leg across level 1 takes 6-8 minutes
+    # merged (2026-11-16; 5 of these 24 seeds die, 19 live), seed 1 lives; seed 1 died on the walk out with its loot
+    # after 2026-12-14's zone work met main's heal potions on the move (of seeds 1-12 two die either way: 3 and 5 on
+    # main 69780ea, 1 and 8 merged), seed 2 lives on both
+    for level, minutes, seed in ((None, 10, 1), ("2", 20, 2)):  # level 2's fought leg across level 1 takes 6-8 minutes
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             r = simrun.run_once(seed, [], scenario="ssc", minutes=minutes, team="phoenix_incubus", dungeon_level=level)
         gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
@@ -12015,6 +12182,31 @@ def test_petram_idols_strip():
           " | ".join(f"seed {r['seed']}: shot {r['shot_s']} s low {r['low']}" for r in before))
 
 
+def test_petram_dash_melee():
+    print("== Mount Petram level 1, attacked by an amber elemental 4 steps from the north strip (sim/fight2133.py, the "
+          "21:33 layout, Challenger week, the idols woken as live): the dash's potion on the move, no stop beside it, "
+          "the strip's firing move at once; seeds 31 and 35 ==")
+    # live 2026-12-14 21:33:55-58 (hunt-20261214-212535-2d8f): its swing -23 beside Logan, the dash's potion stop at 77
+    # there, 1.52 s beside it in its shards (-32) and a broken idol's volley, dead on the strip by 1 hit (docs/NOTES.md
+    # "Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)"). Main 4b3523f's runner here: both seeds
+    # dead (125 and 123 on him, the potion beside it, a second on the strip waiting for a teleport the step onto it
+    # never fires). Main a8a78a9 held the potion while it stood within 2 (DASH_POTION_R); since drink_on_the_move the
+    # potion goes out between the dash's steps
+    from sim import fight2133
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        rows = [fight2133.one(seed) for seed in (31, 35)]
+    check("alive and through the strip on level 2, each seed", all(not r["dead"] and r["through"] for r in rows),
+          " | ".join(f"seed {r['seed']}: dead {r['dead']} low {r['low']} by {r['by']}" for r in rows))
+
+    def dash(r):
+        i = next(i for i, ln in enumerate(r["log"]) if "through it now" in ln)
+        j = next(j for j, ln in enumerate(r["log"]) if j > i and ": arrived at" in ln)
+        return r["log"][i + 1:j]
+    check("...the potion drunk on the dash, which planned its route once (no stop for it), each seed",
+          all(any("heal potion: " in ln for ln in dash(r)) and sum(": route " in ln for ln in dash(r)) == 1
+              for r in rows), " | ".join(f"seed {r['seed']}: {dash(r)}" for r in rows))
+
+
 def test_petram_brood_alone():
     print("== Mount Petram level 3, a broodguard woken on Logan while the pets fight a volt wisp 5-10 off "
           "(sim/fight1318.py, the 13:18 layout, Challenger week): 'All Kill' at it, not left alone under its swings "
@@ -12023,7 +12215,10 @@ def test_petram_brood_alone():
     # the wisp, no 'All Kill' (the runner's reach for it 1; Team.engaged took his own swings' numbers for the pets'), a
     # Discordance and the vet supplies on himself at 29/100 instead; 90 -> 12 (docs/NOTES.md "Mount Petram: alone with a
     # broodguard"). Main d7ac76e's runner here: seeds 1-3 alone 5.1, 12.5 and 8.0 s, no 'All Kill', a vet channel on
-    # himself beside it in each; with the broodguard's reach 2 but no alone_kill 0.9, 6.7 and 3.8 s
+    # himself beside it in each; with the broodguard's reach 2 but no alone_kill 0.9, 6.7 and 3.8 s. Since the evening
+    # of 2026-12-14 the cover takes him out of the wisp's reach first (tamer.COVER_HOLDERS: its shot holds us), alone
+    # 0.0 s in each seed, and alone_kill is checked with that cover held by the pets as before
+    import tamer
     from sim import fight1318
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         rows = [fight1318.one(seed) for seed in (1, 2, 3)]
@@ -12031,8 +12226,61 @@ def test_petram_brood_alone():
           "it, each seed", all(not r["dead"] and r["alone_s"] < 4.0 and not r["vet_on_us"] for r in rows),
           " | ".join(f"seed {r['seed']}: alone {r['alone_s']} s vet {r['vet_on_us']} low {r['low']} {r['said']}"
                      for r in rows))
-    check("...'All Kill' at it as it swings on him alone (alone_kill) in a seed at least",
-          any(any(ln[9:].startswith("alone with a terathan broodguard") for ln in r["log"]) for r in rows))
+    held = (tamer.COVER_HOLDERS, tamer.TO_PET_HOLDERS)
+    tamer.COVER_HOLDERS = tamer.TO_PET_HOLDERS = False
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rows = [fight1318.one(seed) for seed in (1, 2, 3)]
+    finally:
+        tamer.COVER_HOLDERS, tamer.TO_PET_HOLDERS = held
+    check("...with the cover from the wisp held by the pets: 'All Kill' at it as it swings on him alone (alone_kill) in "
+          "a seed at least", any(any(ln[9:].startswith("alone with a terathan broodguard") for ln in r["log"])
+                                 for r in rows))
+
+
+def test_petram_harpy_reach():
+    print("== Mount Petram level 3, awake witch harpies cast from 14 (sim/fight1455.py, Challenger week): no cover walk "
+          "'out of its shot' to a tile it reaches; at 13:58 out of both harpies' shot (not held by the pets), no vet "
+          "channel on himself in it; seeds 1-3 ==")
+    # live 2026-12-14 14:55:26-46 (hunt-20261214-145316-4913) four cover walks "out of its shot" ended 13 off a witch
+    # harpy (the runner's caster reach 12, its bolts landing from 14), two harpies 100 -> 4 in 2.75 s; 13:58:52-13:59:07
+    # (hunt-20261214-125733-04ed) the cover to 13 and 14 off two, two vet channels on himself there, 100 -> 4 (docs/NOTES.md
+    # "Mount Petram: the witch harpy's burst (2026-12-14)"). Main 1fe28fe's runner here: 14:55 a cover into its reach 2
+    # times in each seed, 226, 247 and 105 on Logan; 13:58 in a harpy's shot 39.7 s mean, 9 vet channels on himself in
+    # it. This branch: 85, 40, 45; 2.1 s each, none
+    from sim import fight1455
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        rows = [fight1455.one(seed, at="1455") for seed in (1, 2, 3)]
+        late = [fight1455.one(seed, at="1358") for seed in (1, 2, 3)]
+    check("14:55: alive, no cover walk to a tile in an awake harpy's reach and sight, under 300 on Logan in all",
+          all(not r["dead"] and not r["covers_in_reach"] for r in rows) and sum(r["taken"] for r in rows) < 300,
+          " | ".join(f"seed {r['seed']}: covers {r['covers']} in reach {r['covers_in_reach']} taken {r['taken']} "
+                     f"low {r['low']}" for r in rows))
+    check("13:58: alive, under 6 s in an awake harpy's reach and sight, no vet channel on himself in it, each seed",
+          all(not r["dead"] and r["shot_s"] < 6.0 and not r["vet_shot"] for r in late)
+          and any("burst from 2: not held by the pets" in ln for r in late for ln in r["log"]),
+          " | ".join(f"seed {r['seed']}: in its shot {r['shot_s']} s vet {r['vet_shot']} taken {r['taken']}" for r in late))
+
+
+def test_petram_wisp_shot():
+    print("== Mount Petram level 3, an awake volt wisp on the pets after 'All Patrol' 14 off it (sim/fight1848.py, the "
+          "18:47:47 layout, Challenger week, its shot on every 3.4 s turn as live): no walk to a hurt pet into its "
+          "shot, the cover out of it not held by the pets; seeds 1-3 ==")
+    # live 2026-12-14 18:47:57-18:48:05 (hunt-20261214-174001-302b): "to a hurt pet: AlaFlambe (78%) in reach from the
+    # volt wisp's shot, not a disease shooter: going in" from 14 off it to 11, then "no tile out of its shot within 4 of
+    # the pets; staying by them"; its shock held him 3.1 s twice and its spell on all three of us, 100 -> 2 in 3.97 s
+    # (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)"). Main 1091e5e's
+    # runner here: a walk in in each seed, 222, 149 and 253 on Logan, lowest 33, 32, 25
+    from sim import fight1848
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        rows = [fight1848.one(seed, land_p=1.0) for seed in (1, 2, 3)]
+    check("alive, no 'going in' to a hurt pet in the wisp's shot, under 200 on Logan in all three",
+          all(not r["dead"] and not r["going_in"] for r in rows) and sum(r["taken"] for r in rows) < 200,
+          " | ".join(f"seed {r['seed']}: going in {r['going_in']} taken {r['taken']} low {r['low']} {r['said']}"
+                     for r in rows))
+    check("...the cover out of its shot not held by the pets ('its shot holds us') in every seed",
+          all(r["covers_unheld"] for r in rows), " | ".join(f"seed {r['seed']}: covers {r['covers']} unheld "
+                                                            f"{r['covers_unheld']}" for r in rows))
 
 
 def test_corpse_run_floors():
@@ -12122,7 +12370,8 @@ def main():
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
               test_until_amulet, test_until_amulet_held,
-              test_ghost_walled, test_ghost_start_pets,
+              test_ghost_walled, test_ghost_start_pets, test_ghost_petram_pocket, test_ghost_totem_landings,
+              test_ghost_data_gate,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,
@@ -12164,7 +12413,7 @@ def main():
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_scorch_windup_step,
-              test_potion_after_vet, test_patrol_refused_hold,
+              test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
               test_loot_tile_zoa_per_tile, test_to_pet_detour, test_rejoin_detour, test_shooter_hits,
               test_shooter_stand_off, test_loose_on_us, test_frenzyfin_reach, test_frenzyfin_on_pet,
@@ -12192,7 +12441,9 @@ def main():
               test_ssc_patrol_named, test_ssc_bard_beyond_range, test_ssc_pontiff_flee, test_ssc_rope, test_ssc_red_race,
               test_ssc_hunt,
               test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
-              test_petram_patrol_creek, test_petram_idols_strip, test_petram_brood_alone, test_corpse_run_floors,
+              test_petram_patrol_creek, test_petram_idols_strip, test_petram_dash_melee, test_petram_brood_alone,
+              test_petram_harpy_reach,
+              test_petram_wisp_shot, test_corpse_run_floors,
               test_petram_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))

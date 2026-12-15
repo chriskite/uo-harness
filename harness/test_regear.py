@@ -242,14 +242,15 @@ class Patches:
             s.sent.append(("aspect read",))
             return menu()
 
-        def activate(io, section, human, want=None):
+        def activate(io, section, human, want=None, want_hue=None):
             s.sent.append(("aspect", section))
+            s.aspect_wants = getattr(s, "aspect_wants", []) + [(section, want, want_hue)]
             for key, it in s.items.items():
                 if it.get("container") == k(ME) and it.get("layer") in aspects.ARMOR_LAYERS and section == "armor" \
                         and int(key, 16) != HELM:
                     it["hue"] = COMMAND
                 if it.get("container") == k(ME) and it.get("layer") == 0x01 and section == "spellbook":
-                    it["hue"] = MADNESS
+                    it["hue"] = want_hue if want_hue is not None else MADNESS
             aspect = "Command" if section == "armor" else "Madness"
             return {"ok": True, "already": False, "aspect": aspect, "tier": 9, "charges_before": self.charges,
                     "charges": self.charges - 5, "texts": [aspects.CONFIRM_TEXT, f"{aspect} aspect {section} activated."]}
@@ -469,7 +470,7 @@ def test_outfit_memory():
           and outfit["worn"]["0x3A"]["serial"] == k(0x43EE3ABC), sorted(outfit["worn"]))
     check("armor: six pieces and the aspect hue; the book and its hue; the bag; the pets",
           len(outfit["armor"]) == 6 and outfit["armor_hue"] == COMMAND
-          and outfit["spellbook"] == {"serial": k(BOOK), "hue": MADNESS} and outfit["bag"] == k(BAG)
+          and outfit["spellbook"] == {"serial": k(BOOK), "hue": MADNESS, "aspect": None} and outfit["bag"] == k(BAG)
           and [p["name"] for p in outfit["pets"]] == ["Bussin", "AlaFlambe"], outfit)
     db = os.path.join(tempfile.mkdtemp(prefix="regear_test_"), "harness.db")
     mem = memory.Memory(db)
@@ -492,6 +493,26 @@ def test_outfit_memory():
     except regear.RegearError as e:
         check("no essence: RegearError naming arcane essence, nothing activated",
               e.item == "arcane essence" and ("aspect", "armor") not in s.sent, f"{e} {e.item}")
+    # live 2026-12-14 17:40:11-17:54:09: the book worn in hue 2843 (the user's aspect), the menu's spellbook section on
+    # Artisan (2096); the outfit took 2096 and the re-gear put Artisan on the book
+    st = Server(*kit(book_hue=2843)).poll()[0]
+    mine = regear.outfit_of(st, armor_hue=COMMAND, book_hue=2096, book_aspect="Artisan",
+                            pets={BUSSIN: "Bussin", ALA: "AlaFlambe"})
+    check("the book's own aspect saved, not the menu's (live 17:40:11: hue 2843 worn, the menu on Artisan 2096)",
+          mine["spellbook"] == {"serial": k(BOOK), "hue": 2843, "aspect": None}, mine["spellbook"])
+    named = regear.outfit_of(st, armor_hue=COMMAND, book_hue=2843, book_aspect="Madness", pets={})
+    check("named by the menu only when the menu shows the book's hue", named["spellbook"]["aspect"] == "Madness",
+          named["spellbook"])
+    plain = regear.outfit_of(Server(*kit(book_hue=0)).poll()[0], armor_hue=COMMAND, book_hue=2096, pets={})
+    check("a plain book: no aspect taken from the menu", plain["spellbook"]["hue"] is None, plain["spellbook"])
+    s = Server(*kit(book_hue=2096))
+    run(s, plan(mine))
+    check("the re-gear steps the menu to the saved hue (2843), not the menu's aspect",
+          getattr(s, "aspect_wants", []) == [("spellbook", None, 2843)]
+          and s.items[k(BOOK)]["hue"] == 2843, getattr(s, "aspect_wants", None))
+    s = Server(*kit(book_hue=2096))
+    run(s, plan({**mine, "spellbook": {"serial": k(BOOK), "hue": None, "aspect": None}}))
+    check("no aspect known for the book: it stays as it is", ("aspect", "spellbook") not in s.sent, s.sent)
     s = Server(*kit())
     s.items[k(0x43EE3ABC)].update(container=k(SATCHEL), layer=None)
     s.items[k(0x41E5CFE7)].update(container=k(ME), layer=0x3A)

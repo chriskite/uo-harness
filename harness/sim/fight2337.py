@@ -27,7 +27,8 @@ walk arrived (`cover1_s`; live 10.3 s in), the covers that stayed by the pets (`
 teleporter (on Maus 3) or not, the damage on him by source.
 --alt tries other choices by monkeypatching the runner here (the repo's runner is unchanged); several with commas:
   nocover   no cover walk on the way in (Team.cover off inside walk_in_fight): Logan stands with the pets
-  potion    a heal potion below --heal-at between a cover walk's steps (its Mover guard), as drink_on_the_run
+  potion    a heal potion below --heal-at between a cover walk's steps (its Mover guard), a blocking drink (the
+            runner's own since 2026-12-14 is drink_on_the_move, on every walk, holding no step)
 (The cover within --vet-range - 1 of the pets, once `--alt near`, is the runner's own since 2026-11-06:
 tamer.COVER_NEAR_PETS; `--set tamer.COVER_NEAR_PETS=False` for the cover before it.)
 --no-save: no world save. --harness DIR: run another checkout's harness (a before/after pair on the same script).

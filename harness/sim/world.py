@@ -169,14 +169,20 @@ CORPSE_GUMP = 0x09
 TOME_ROW_BUTTON0 = 100    # the tome's rows: 100 + row index (test_loop_hunt's layout, escape parses it)
 GHOST_BODY = 0x192
 # The ghost run home (docs/SIM.md "The ghost run home"; capture 20261129_120128, the user's ghost walk to a healer at
-# Prevalia 17:17-17:19): the scenario's `death_gates` (sent only to a ghost) and `healers` (their two offers)
+# Prevalia 17:17-17:19): the scenario's `death_gates` (sent only to a ghost), the captures' death gates of its dungeon
+# (escape.captured_gates: seen only as a ghost) it doesn't list, and `healers` (their two offers)
 RES_GUMP, RES_ACCEPT = 0xB04C9A31, 1          # "Resurrection": Accept 1, Decline 2 (live 17:18:11.94)
 RES_LINES = ["Resurrection", "Do you wish to resurrect at this time?", "Accept", "Decline"]
 TEXT_RES_MOVED = "You have moved too far from your original location to be resurrected."   # docs/NOTES.md 1468
 # Accept from farther than this off the tile the gump opened on: TEXT_RES_MOVED and nothing else (docs/NOTES.md 1468: "any
-# step after it opens makes Accept fail"). But live 17:18:11.94-13.58 Logan ran 2 steps W after it opened (1688 -> 1686,
-# 1554) and Accept took: the server tolerates 2 at least [INFERENCE: 0 keeps the notes' rule; 2 the observed tolerance]
+# step after it opens makes Accept fail"). But live the server tolerates 3 at least: 70 resurrections by Jacinda at Totem
+# Accepted 0 (24), 1 (37), 2 (7) and 3 (2) tiles off the offer's tile, refused once from 5 (2026-10-03 20:43:00; docs/
+# NOTES.md "Jacinda's offer, measured") [INFERENCE: 0 keeps the notes' rule, so the runner must stop on the gump]
 RES_MOVE_R = 0
+# A healer's offer (either) no sooner than this after his last one to anyone (live Totem: the 4 steps into Jacinda's range
+# with no offer, of 75, came 0.16-1.26 s after her offer to another player's ghost, the 0x376A effect on it, or to ours;
+# docs/NOTES.md "Jacinda's offer, measured") [INFERENCE: 2 s, RunUO BaseHealer.ResurrectDelay; the pets' offer too]
+HEALER_OFFER_GAP_S = 2.0
 RES_MANA = 10             # our mana at the resurrection (live 17:18:13.62: body 0x190, hits 100/100, mana 10)
 HEALER_FX = 14186         # the healer's offer: this effect on us with each gump (live 0xC0 type 3, speed 10, duration 16)
 PET_RES_GUMP = 0x4C1DAFEB  # "Resurrect Followers": a toggle per dead pet from PET_RES_TOGGLE0, Guide 1, Accept 2, Decline 3
@@ -491,6 +497,7 @@ class World:
         self.healer_n = 0x7900                # the healers' gumps' serials
         self.res_offer = None                 # the resurrection gump up: (serial, the tile it opened on, healer serial)
         self.pet_res_offer = None             # the pets' one: {serial, healer, pets (serials, toggle order), selected}
+        self.healer_free = {}                 # healer serial -> the time his next offer may come (HEALER_OFFER_GAP_S)
         self.mana_next = None                 # when our mana regains its next point (MANA_REGEN_S), below max
         self.doomed = None                    # a test's death to come (doom): (time, tile, radius, the pets too)
         self.death_gates = set()              # serials of the moongates only a ghost sees (scenario `death_gates`)
@@ -499,6 +506,7 @@ class World:
         self.spawn_due = []                   # (time, spawn index)
         self.player_log = []                  # (time, source, damage (a heal < 0), hits after, kind, cheb to the hitter,
         #                                       the hitter's target was him: False a hit on another of ours he stood in): 15 s
+        self.level_hits = []                  # (time, source, damage) of every number on the player on the level (run.py bursts)
         self.pet_logs = {}                    # pet serial -> [(time, source, damage (a heal < 0), cheb to us)]: 15 s
         self.intent_log = collections.deque() # (time, kind, text): the runner's intents (SimLink.intent), the last 15 s
         self.flights = []                     # ranged attacks released, on their way: (land time, attacker Mob, victim serial)
@@ -560,8 +568,17 @@ class World:
         self.items[self.gold_pile] = {"graphic": combat.GOLD_GRAPHIC, "amount": lo.get("gold", 0),
                                       "container": self.backpack, "kind": "gold"}
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
-        # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect)
-        for g in sc.get("gates", []) + [{**g, "ghost_only": True} for g in sc.get("death_gates", [])]:
+        # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
+        # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
+        # [INFERENCE: no death gate's menu was opened live]
+        death = list(sc.get("death_gates", []))
+        listed = {tuple(g["at"][:2]) for g in sc.get("gates", []) + death}
+        rows = next((g["destinations"] for g in death + sc.get("gates", [])), None)
+        if sc.get("dungeon") and rows is not None:
+            death += [{"name": g["name"], "serial": int(g["serials"][0], 16), "at": g["at"], "graphic": g["graphic"],
+                       "hue": g["hue"], "destinations": rows} for g in escape.captured_gates(sc["dungeon"]["name"])
+                      if not g["seen_alive"] and tuple(g["at"][:2]) not in listed]
+        for g in sc.get("gates", []) + [{**g, "ghost_only": True} for g in death]:
             x, y = g["at"][:2]
             s = g.get("serial") or self._item_serial()
             self.items[s] = {"kind": "gate", "graphic": g.get("graphic", 0x0F6C), "x": x, "y": y,
@@ -1169,6 +1186,7 @@ class World:
         if victim.kind == "player" and self._on_level():
             self.metrics["player_damage_taken"] += n
             self.count("player_damage_by", by.key if by is not None else kind, n)
+            self.level_hits.append((self.t, by.key if by is not None else kind, n))
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
                                     cheb(by.pos, victim.pos) if by is not None else None,
@@ -2111,7 +2129,7 @@ class World:
             return
         ranged = spec.get("ranged")
         d = cheb(m.pos, tgt.pos)
-        if ranged and d <= ranged["range"] and self.can_see(m, tgt):
+        if ranged and d <= ranged["range"] and self._shot_sees(m, tgt, ranged):
             if t >= m.next_swing:
                 m.next_swing = self._due(m.next_swing, ranged["every_s"] * self.rng.uniform(0.85, 1.15))
                 self._cast(m, tgt, ranged)
@@ -2141,6 +2159,13 @@ class World:
             # live fights, docs/NOTES.md "Shadowspire Cathedral: level 2 live, ...")
             m.next_step = self._due(m.next_step, spec["step_s"])
             self._step_toward(m, tgt.pos, 1)
+
+    def _shot_sees(self, m: Mob, o: Mob, ranged: dict) -> bool:
+        """Whether monster `m`'s ranged attack reaches `o` by sight: our map's line of sight, or always for a type whose
+        numbers landed where our map has none of us (`ranged` `sight` false: the witch harpy's, 13 of its 48 numbers
+        on Logan in four captures, five at (5712, 2808) on Mount Petram level 3's slope; docs/NOTES.md "Mount Petram:
+        the witch harpy's burst (2026-12-14)")."""
+        return ranged.get("sight", True) is False or self.can_see(m, o)
 
     def _melee_on(self, tgt: Mob, spec: dict) -> float:
         """One monster melee hit on `tgt`. On the player: `melee_player` (the wiki melee x `player_melee_k`, uniform)
@@ -2180,7 +2205,7 @@ class World:
         victim = self.mobs.get(s)
         why = ("gone" if victim is None or not victim.alive or victim.ghost
                else "range" if cheb(m.pos, victim.pos) > ranged["range"]
-               else "sight" if not self.can_see(m, victim) else None)
+               else "sight" if not self._shot_sees(m, victim, ranged) else None)
         if why is not None:
             self._ev("cast_lost", by=m.serial, v=s, why=why)
             m.next_swing = t + ranged["every_s"] * self.rng.uniform(0.85, 1.15)
@@ -2188,10 +2213,17 @@ class World:
         if m.kind == "pet" and self._fizzles(m):
             m.next_swing = max(m.next_swing, t)                 # live the next cast came on the usual 1.6 s
             return
+        if (lp := ranged.get("land_p")) is not None and m.kind == "monster" and self.rng.random() >= lp:
+            # `land_p`: the share of its casts that land a spell on us at all (Mount Petram's casters: live a shot on Logan
+            # every 16-49 s he stood in an awake one's reach, two in a row 3.4 s apart now and then; docs/NOTES.md "Mount
+            # Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)") [INFERENCE: the rest at others,
+            # its curses and heals, broken]
+            self._ev("cast_lost", by=m.serial, v=s, why="none on us")
+            return
         pl = self.player
         p = ranged.get("at_player_p", SHOT_AT_PLAYER_P)   # a type's own measured share (the Tidal Tomb shooters')
         if m.kind == "monster" and p and victim.kind == "pet" and pl.alive and not pl.ghost \
-                and cheb(m.pos, pl.pos) <= ranged["range"] and self.can_see(m, pl) \
+                and cheb(m.pos, pl.pos) <= ranged["range"] and self._shot_sees(m, pl, ranged) \
                 and self.rng.random() < p:
             victim = pl
         fl = ranged.get("flight_s")
@@ -2199,10 +2231,24 @@ class World:
         if m.wake_rec is not None:
             self._wake_act(m, victim, land)
         e = ranged.get("effect")
-        if e and (m.serial in self.viewing or victim.serial in self.viewing or victim is pl or m is pl):
-            # [INFERENCE] the live server's broadcast range; the runner reacts only to effects on us
-            self.send(P.effect(0, m.serial, victim.serial, e["graphic"], m.x, m.y, m.z, victim.x, victim.y, victim.z,
-                               e["speed"], e["duration"], 0, e["explode"], e["hue"], e["render"]))
+        # `all_r`: the spell goes at every one of us within all_r of the caster at once, an effect at each (Mount
+        # Petram's casters, docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
+        # (2026-12-14)"); `_impact` lands it on each
+        at = [victim] + ([o for o in self._in_all_r(m, ranged) if o is not victim] if ranged.get("all_r") else [])
+        for o in at:
+            if e and (m.serial in self.viewing or o.serial in self.viewing or o is pl or m is pl):
+                # [INFERENCE] the live server's broadcast range; the runner reacts only to effects on us
+                self.send(P.effect(0, m.serial, o.serial, e["graphic"], m.x, m.y, m.z, o.x, o.y, o.z,
+                                   e["speed"], e["duration"], 0, e["explode"], e["hue"], e["render"]))
+        if (sh := ranged.get("shock")) and m.kind == "monster":
+            # the volt wisp's shock at the effects' instant, on each of them at `chance`: its own number and on Logan a
+            # hold of `hold_s` ("You have been shocked and cannot move!"; live 0.5 s before the spell lands)
+            for o in at:
+                if o.kind in ("player", "pet") and o.alive and not o.ghost and self.rng.random() < sh["chance"]:
+                    self.count("shocks", "logan" if o is pl else "pet")
+                    self.hurt(o, self.roll(sh["damage_player" if o is pl else "damage"]), m, "spell", ref=ranged.get("ref"))
+                    if o is pl and o.alive and not o.ghost:
+                        self._root(o, sh["hold_s"], sh.get("text"))
         self._ev("release", by=m.serial, v=victim.serial, land=round(land, 2), g=e["graphic"] if e else None,
                  x=m.x, y=m.y, z=m.z, spell=None)
         if land <= t:
@@ -2228,6 +2274,10 @@ class World:
         for sp in m.spec.get("specials", []):
             if sp["kind"] == "fire_mark":
                 self._fire_mark(victim, sp)
+        if ranged.get("all_r"):
+            for o in self._in_all_r(m, ranged):
+                if o is not victim:
+                    self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
         if ranged.get("area_r"):
             # `area_r`: the spell lands on every one of our side within area_r of its victim and the caster's reach
             # too, sight or not (live 2026-10-25 00:38:37.7-44.7, harness/sim/fight0038.py: a shadowguard's fireball and
@@ -2245,9 +2295,18 @@ class World:
             # level 2 live, ..."); its on-hit specials (the orb) follow the victim's hit alone, as live one orb a volley
             for o in [self.player] + self.pets():
                 if o is victim or not o.alive or o.ghost or cheb(o.pos, victim.pos) > vo["radius"] \
-                        or cheb(o.pos, m.pos) > ranged["range"] or not self.can_see(m, o):
+                        or cheb(o.pos, m.pos) > ranged["range"] or not self._shot_sees(m, o, ranged):
                     continue
                 self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
+
+    def _in_all_r(self, m: Mob, ranged: dict) -> list:
+        """Those of our side (the player and his pets) alive within the caster's `all_r`, sight or not: Mount Petram's
+        witch harpy, volt wisp, broodwitch, fen daemon and cultist send their spell at every one of us there at once
+        (sim/shot_scan.py: 86 of 106 live shots at us went at all three of us, Logan targeted 1-17 tiles from them, 23
+        times where our map has no sight; docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on
+        Logan (2026-12-14)")."""
+        return [o for o in [self.player] + self.pets()
+                if o.alive and not o.ghost and cheb(o.pos, m.pos) <= ranged["all_r"]]
 
     def _shot_damage(self, ranged: dict, o: Mob) -> float:
         """A ranged attack's number on `o`: Logan's own measured numbers (`damage_player`) where the type has them,
@@ -4493,14 +4552,17 @@ class World:
                            fixed_dir=1))
 
     def _healer_offers(self, old):
-        """Our move from `old` into a healer's `range` (in its sight, from a tile out of it): a ghost gets the
-        resurrection gump; the living with a dead bonded pet within the healer's `pet_range` of us the pets' one."""
+        """Our move from `old` into a healer's `range` (Chebyshev, from a tile out of it), HEALER_OFFER_GAP_S or more
+        after his last offer: a ghost gets the resurrection gump; the living with a dead bonded pet within the healer's
+        `pet_range` of us the pets' one. His sight isn't asked: live at Totem 29 of Jacinda's 71 offers came on tiles our
+        map puts out of her sight, behind her hut's walls (docs/NOTES.md "Jacinda's offer, measured")."""
         pl = self.player
         for h in self.healers:
             r = h.spec.get("range", 4)
-            if cheb(pl.pos, h.pos) > r or cheb(old, h.pos) <= r or not self.can_see(h, pl):
+            if cheb(pl.pos, h.pos) > r or cheb(old, h.pos) <= r or self.t < self.healer_free.get(h.serial, 0.0):
                 continue
             if pl.ghost:
+                self.healer_free[h.serial] = self.t + HEALER_OFFER_GAP_S
                 self.healer_n += 1
                 self.res_offer = (self.healer_n, (pl.x, pl.y), h.serial)
                 layout = ("{ page 0 }{ resizepic 0 0 2600 400 300 }{ text 150 30 2655 0 18 0 1 0 0 0 }"
@@ -4513,6 +4575,7 @@ class World:
             else:
                 dead = [p for p in self.pets() if p.ghost and cheb(p.pos, pl.pos) <= h.spec.get("pet_range", 12)]
                 if dead:
+                    self.healer_free[h.serial] = self.t + HEALER_OFFER_GAP_S
                     self._fx(pl)
                     self._pet_res_gump(h.serial, [p.serial for p in dead], set())
                     self._ev("healer", offer="pets", healer=h.serial)

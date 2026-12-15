@@ -128,7 +128,7 @@ Run:  python harness/loop_hunt.py [--kills 5] [--enter] [--fight-spot X Y | --cr
       python harness/loop_hunt.py --enter-recall BOOK --enter-rune NAME --leave-recall BOOK --bank-gold 1
       python harness/loop_hunt.py --pets --leave-recall BOOK --crawl      # standing in the hunting area
 """
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import argparse
 import contextlib
 import json
@@ -255,6 +255,9 @@ GATE_CLICK_WAIT_S = 0.6       # ...as read this long after each (the refusal cam
 GATE_USE_DZ = 10
 DRINK_TRIES = 2               # a heal potion's double-click again after 500119 (live 2026-10-29 12:36:47.56: 0.26 s after the
 #                              vet supplies' click, refused; counted as drunk, no potion again at 56-23 hits, dead at 55.1)
+DRINK_ANSWER_S = 2.0          # a heal potion's answer looked for this long after its double-click (live 2026-11/12: 0.046 s
+#                              median, p90 0.073, n 2728 of the runner's; mid-walk 0.046, max 0.142, n 247)
+DRINK_ANSWERS = {healing.CLILOC_HEALED, healing.CLILOC_FULL_HEALTH, tamer.CLILOC_ACTION_WAIT}   # ...these, or a wait
 GATE_THROUGH_R = 30          # a jump from beside the leave gate to this far from it: through the gate (live 20261017 16:38:56)
 GATE_DASH_R = 8              # attacked on a planned walk out this close to the leave gate: through it, no stand (live 19:04)
 GATE_DASH_HIT_S = 2.0        # ...on the fought leave a hit this recent counts as attacked (leave_fought)
@@ -349,6 +352,7 @@ FIELD_LIFE_DEFAULT_S = 30.0   # ... its Energy Field (15 + Magery.Fixed / 5) / 7
 NO_LOS_CLILOCS = (500446, 500237)   # "That is too far away." / "Target cannot be seen."
 CORPSE_WAIT_S = 4.0           # a dead mob's corpse item shows up within this
 CORPSE_RUN_KEY = "corpse_run"  # store meta, per character (charsel.meta_key): the death a corpse run goes back to
+MOONGATES_KEY = "moongates"    # store meta, per dungeon ("moongates:<name>"): moongates seen there outside the data
 CORPSE_RUN_S = 900.0          # ...given up this long after the death (user 2026-12-13: "more than 15 mins since
 #                               death"; a player corpse lasts ~15 min, docs/research/TRAVEL_DEATH.md §3.3)
 CORPSE_HOPS = 4               # a corpse on another floor: at most this many known teleporters to it, or back (floor_route)
@@ -473,14 +477,19 @@ ESCAPE_RETRY_S = 5.0
 # After a death, the ghost home (ghost_home; user 2026-11-29: "when we die on a run, the runner should extract our ghost
 # from the dungeon (either via ghost gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has enough mana
 # it should recall home ... resurrect the pets at Totem too if they're dead"). healer.py has the healer's two gumps.
-GHOST_GATE_TRIES = 4          # moongates tried (no menu, none with --gate-dest) before the ghost run gives up
+GHOST_GATE_TRIES = 4          # moongates stepped onto (no menu, none with --gate-dest) before the ghost run gives up
+GHOST_GATE_SEE_R = 12         # a known gate's tile this close with no moongate on it: not there (a ghost is sent them
+#                               within the view range, 18; live a death gate 15 tiles off at the death 2026-11-29)
 GHOST_FIELD_WAIT_S = 20.0     # no moongate in reach with spell fields in view: the most the ghost waits for them to fall
 #                               (live 2026-12-13 02:19:42: SoulHak's Wall of Stone 2 s after the death, "no moongate in
 #                               reach of (5216, 669)", the ghost left there; FIELD_LIFE_S 10 s)
-GHOST_HEALER_R = 1            # the walk to the healer's spot ends this close (the offer comes on the way, ~4 off)
+GHOST_HEALER_R = 1            # the walk to the healer's spot ends this close (the offer comes on the way, 4 off)
 GHOST_RES_TRIES = 3           # walks into the healer's range for an offer (each after a walk away: ghost_away)
 GHOST_AWAY = 8                # ...that far from the healer first (live 17:19:00-02: 9 tiles off and back brought the pets')
-GHOST_TOWN_MOVES = 120        # a walk in the town (Totem's landing to Jacinda is ~27 steps)
+GHOST_OFFER_GAP_S = 2.0       # ...and back no sooner than this after the walk off began: a healer offers nobody within
+#                               2 s of his last offer (live Totem: 4 steps into Jacinda's range 0.16-1.26 s after one got
+#                               none; docs/NOTES.md "Jacinda's offer, measured")
+GHOST_TOWN_MOVES = 120        # a walk in the town (Totem's landings are 6-27 route steps from Jacinda)
 GHOST_GUMP_WAIT_S = 3.0       # an offer after the walk stopped; a toggle's gump sent again (live 0.05 s)
 GHOST_RES_WAIT_S = 8.0        # Accept -> the body a living one (live 0.04 s; ctl.RESURRECT_WAIT_S)
 GHOST_PET_RES_WAIT_S = 5.0    # the pets' Accept -> them alive (live 0.04 s)
@@ -550,6 +559,20 @@ class WalkInOver(Exception):
     def __init__(self, why: str, way):
         super().__init__(why)
         self.why, self.way = why, way
+
+
+@dataclass
+class Sip:
+    """A heal potion drunk on the move (HuntLoop.drink_on_the_move): its hotkey press and its answer are looked at by the
+    walk's guard between steps (sip_tick), so no step waits for either."""
+    serial: int                  # the potion
+    hits: int | None             # our hits and hits_max when it was decided (its log line's "A -> B")
+    top: int | None
+    due: float                   # monotonic time its double-click goes out (the hotkey press; a retry after 500119)
+    prev: float | None           # the potion clock before it (PotionClock.last): back on an answer that drank nothing
+    sent: float | None = None    # monotonic time the double-click went out; None while it waits for `due`
+    mark: int = 0                # len(link.events) then: its answer is looked for after it
+    tries: int = 0               # double-clicks so far (DRINK_TRIES)
 
 
 class TeleporterOccupied(Abort):
@@ -746,6 +769,7 @@ class HuntLoop:
         self.in_t = None                # monotonic start of the recall in (enter_by_recall): the next visit's in_s
         self.low_posted = False
         self.potions = healing.PotionClock()
+        self.sip = None              # a heal potion on its way between steps (Sip: drink_on_the_move, sip_tick)
         self.refresh_t = -1e9        # monotonic time of our last stamina potion (refresh_potion)
         self.cure_t = -1e9           # ... of our last cure potion (cure)
         self.mover.refresh = self.refresh_potion
@@ -775,6 +799,8 @@ class HuntLoop:
         self.patrolling = False      # a crawl patrol walk is under way (check_guards may stop it)
         self.crawl = None
         self.aspect_menu = None      # check_aspect's last Aspect Mastery menu (save_outfit: the aspects' hues)
+        self.gates_learned = {}      # dungeon name -> the store's learned moongates there (learned_gates)
+        self.gates_checked = set()   # (facet, x, y, ghost) of moongates in view already looked up (learn_gates)
         self.team = tamer.Team(self) if args.pets else None   # --pets: the pet team fights (tamer.py)
 
     # ------------------------------------------------------------ reporting
@@ -814,13 +840,79 @@ class HuntLoop:
         if self.team is not None:
             self.team.spray_watch(st)     # a wind-up mid-walk for its stop (Team.spray_stop); the cones for routes
         self.look(st)
+        self.sip_tick()
+        self.drink_on_the_move(st)          # before drink_on_the_run's cure and vet supplies: the heal potion first
         return self.drink_on_the_run(st)
 
+    def drink_on_the_move(self, st):
+        """Every walk (Mover.walks: the dash, the guarded walk in, the walk out and a red's flight, a patrol, a fight's
+        step away, ...), between steps: hurt below heal_at_now with a heal potion ready, one goes out without stopping
+        the walk (Sip). The hotkey press (Human.reaction "hotkey") and the answer are looked at by later guard calls
+        (sip_tick), so the next step goes out on time. The potion clock counts it from the decision (no second one
+        meanwhile), as drink() then answers it. User 2026-12-14: "'Potion stop'? You don't have to stop to drink
+        potions." Live 2026-11-01..12-14 (docs/NOTES.md "Heal potions on the move"): the user's own double-clicks
+        between his running steps, 316, the steps 0.201 s apart round them (median: the run cadence) and the next one
+        accepted as often as any; the answer 0.046 s after the click (median, n 247 mid-walk, max 0.142). While it is
+        out no other item goes out (cure, Team.vet): the server's item-use delay would refuse the second click (500119),
+        and the potion is the one that can't wait."""
+        if self.sip is not None or not self.mover.walks:
+            return
+        me = st["world"]["self"]
+        if me.get("hits") is None or not me.get("hits_max") or self.frac(me) >= self.heal_at_now() \
+                or self.mover.held(st):
+            return                        # held, the server refuses a potion (HELD_NO_USE_TEXT): the stand's heal
+        now = time.monotonic()
+        if not self.potions.ready(now) or not (pots := healing.heal_potions(st["world"], self.me(st))):
+            return
+        self.doing("heal", f"Drinking a heal potion on the move ({me.get('hits')}/{me.get('hits_max')} hits)")
+        self.sip = Sip(serial_of(pots[0][0]), me.get("hits"), me.get("hits_max"),
+                       now + self.human.reaction("hotkey"), self.potions.last)
+        self.potions.started(now)
+
+    def sip_tick(self) -> bool | None:
+        """The pending Sip's step: its double-click once due; its answer once heard (or DRINK_ANSWER_S without one), as
+        drink() reads it: "You must wait to perform another action." -> the click again USE_RETRY_S later
+        (DRINK_TRIES in all); else the potion clock and log lines as drink()'s (drink_answer). True / False when it
+        ended now (healed or not), None while it is out or none is."""
+        sip = self.sip
+        if sip is None:
+            return None
+        now = time.monotonic()
+        if sip.sent is None:
+            if now >= sip.due:
+                sip.mark, sip.sent, sip.tries = len(self.link.events), now, sip.tries + 1
+                self.link.act(actions.dclick(sip.serial))
+            return None
+        if not self.drink_answered(sip.mark) and now - sip.sent < DRINK_ANSWER_S:
+            return None
+        heard, wait = self.drink_heard(sip.mark)
+        if tamer.CLILOC_ACTION_WAIT in heard and healing.CLILOC_HEALED not in heard and sip.tries < DRINK_TRIES:
+            log(f"heal potion: 'You must wait to perform another action.' (an item use just before); clicking it "
+                f"again in {tamer.USE_RETRY_S:g} s")
+            sip.sent, sip.due = None, now + tamer.USE_RETRY_S
+            return None
+        self.sip = None
+        self.potions.last = sip.prev
+        return self.drink_answer(sip.hits, sip.top, heard, wait, now)
+
+    def sip_settle(self) -> bool | None:
+        """Standing (heal): the pending Sip to its end, as drink() blocks: True when it healed, None when none was out."""
+        done = None
+        while (sip := self.sip) is not None:
+            if sip.sent is None:
+                time.sleep(max(0.0, sip.due - time.monotonic()))
+            else:
+                self.wait_for(lambda s: self.drink_answered(sip.mark),
+                              max(0.0, sip.sent + DRINK_ANSWER_S - time.monotonic()))
+            done = self.sip_tick()
+        return done
+
     def drink_on_the_run(self, st) -> bool:
-        """On the walk out to --leave-gate, a red's flight included (Mover guard, between steps): a heal potion
-        when hurt below --heal-at and one is ready (user 2026-10-13: banshees catch real players on the way to the
-        gate too; 'I just run and heal and hope for the best, with pets guarding'), and (--pets) the vet supplies on
-        us when no channel runs (user 2026-10-15: "It needs to heal on the run when fleeing a red"; 2026-10-17, after
+        """On the walk out to --leave-gate, a red's flight included (Mover guard, between steps; the heal potion is
+        drink_on_the_move's, as on every walk): (--pets) the vet supplies on
+        us when no channel runs and no heal potion is on its way (user 2026-10-13: banshees catch real players on the
+        way to the gate too; 'I just run and heal and hope for the best, with pets guarding'; 2026-10-15: "It needs to
+        heal on the run when fleeing a red"; 2026-10-17, after
         a flight from an elder vampire countess took Logan from 87 to 11 diseased with no heal: "We absolutely must
         vet while fleeing": a channel whenever we are hurt at all, not only below --heal-at). A step doesn't stop the
         channel healing us: it only shortens the reach to the pets to 1 (live 20261014_221341 22:35:50-55 Logan
@@ -845,10 +937,6 @@ class HuntLoop:
             acted = self.cure(st)
             if me.get("hits") is None or me.get("hits_max") is None or me["hits"] >= me["hits_max"]:
                 return acted
-            if self.frac(me) < self.args.heal_at and self.potions.ready(time.monotonic()) \
-                    and healing.heal_potions(st["world"], self.me(st)):
-                self.heal(st, potions=True)
-                acted = True
             if self.team is not None and time.monotonic() >= self.team.vet_busy_until:
                 acted = self.team.vet(self.link.state(), us_below=1.0) or acted
             return acted
@@ -1316,7 +1404,7 @@ class HuntLoop:
         seen = [(it["x"], it["y"]) for it in (st["world"].get("items") or {}).values()
                 if it.get("graphic") in moongate.GATE_GRAPHICS and not it.get("container") and it.get("x") is not None]
         best = None
-        for g in dict.fromkeys([*seen, *escape_mod.dungeon_gates(here, facet), *self.leave_gates]):
+        for g in dict.fromkeys([*seen, *self.known_gates(here, facet, False), *self.leave_gates]):
             path, _ = self.mover.plan(st, nav.within(g, 0), mobiles=False)
             if path and (best is None or len(path) < best[1]):
                 best = (g, len(path))
@@ -1439,7 +1527,53 @@ class HuntLoop:
             # guard's potion and vet supplies; Logan was at 6 by then and dead at 21.93)
             st = self.link.state()
         self.scan_events(st)
+        self.learn_gates(st)
         return st
+
+    def learned_gates(self, dungeon: str) -> dict:
+        """The moongates the store learned in `dungeon` (learn_gates): (x, y) -> {at, hue, serial, ghost, t}."""
+        got = self.gates_learned.get(dungeon)
+        if got is None:
+            raw = task_wrap.meta_get(self.memory, f"{MOONGATES_KEY}:{dungeon}")
+            got = self.gates_learned[dungeon] = {tuple(r["at"][:2]): r for r in json.loads(raw)} if raw else {}
+        return got
+
+    def known_gates(self, pos, facet, ghost: bool) -> list[tuple[int, int]]:
+        """Every moongate known in the dungeon `pos` stands in, any hue and level: the data's (escape.dungeon_gates:
+        the scenarios' and the captures', harness/sim/gate_scan.py) and the store's (learn_gates); a death gate (sent
+        only to the dead) only for a `ghost`. [] outside every known dungeon."""
+        d = escape_mod.dungeon_at(pos, facet)
+        if d is None:
+            return []
+        learned = [t for t, r in self.learned_gates(d["name"]).items() if ghost or not r["ghost"]]
+        return list(dict.fromkeys([*escape_mod.dungeon_gates(pos, facet, ghost), *learned]))
+
+    def learn_gates(self, st):
+        """A moongate in view inside a known dungeon that neither the data (escape.dungeon_gates) nor the store knows:
+        remembered in the store (MOONGATES_KEY, per dungeon: tile, z, hue, serial, seen only as a ghost), for the ghost's
+        way out next time (ghost_gate_way, known_gates; user 2026-12-14: "The runner should just take the nearest gate
+        out when dead, including ghost gates"). A learned ghost-only one seen alive: no longer a ghost's only. Hue 0
+        moongates are a player's Gate Travel (short-lived, gate_scan): left out."""
+        facet, ghost = st["world"]["self"].get("map"), self.is_dead(st)
+        for key, it in (st["world"].get("items") or {}).items():
+            if it.get("graphic") not in moongate.GATE_GRAPHICS or it.get("container") or it.get("x") is None \
+                    or not it.get("hue"):
+                continue
+            tile = (it["x"], it["y"])
+            if (facet, *tile, ghost) in self.gates_checked:
+                continue
+            self.gates_checked.add((facet, *tile, ghost))
+            d = escape_mod.dungeon_at(tile, facet)
+            if d is None or tile in escape_mod.dungeon_gates(tile, facet, ghost=ghost):
+                continue
+            learned = self.learned_gates(d["name"])
+            if tile in learned and (ghost or not learned[tile]["ghost"]):
+                continue
+            learned[tile] = {"at": [*tile, it.get("z")], "hue": it.get("hue"), "serial": key, "ghost": ghost,
+                             "t": round(time.time(), 1)}
+            task_wrap.meta_set(self.memory, f"{MOONGATES_KEY}:{d['name']}", json.dumps(list(learned.values())))
+            log(f"moongates: learned the one at {tile} in {d['name']} (hue {it.get('hue')}, {key}"
+                f"{', seen as a ghost' if ghost else ''})")
 
     # ------------------------------------------------------------ world lookups
     def me(self, st) -> int:
@@ -2105,6 +2239,10 @@ class HuntLoop:
         (`potions`), else Heal or Greater Heal by the missing hits, if it can be cast
         (mana, reagents or a spellstone, not refused this visit). When nothing is
         possible, one low_supplies juncture per visit."""
+        if self.sip is not None:
+            if self.sip_settle():
+                return True                   # the one on its way healed (drink_on_the_move)
+            st = self.link.state()
         world, me = st["world"], st["world"]["self"]
         ready = potions and self.potions.ready(time.monotonic())
         choice = healing.choose(world, self.me(st), ready, self.args.gheal_min_missing, self.no_reagents)
@@ -2154,37 +2292,50 @@ class HuntLoop:
         me = st["world"]["self"]
         self.doing("heal", f"Drinking a heal potion ({me.get('hits')}/{me.get('hits_max')} hits)")
         self.human.wait("hotkey")                     # the user's Razor "Drink Heal Potion" hotkey
-        answers = (healing.CLILOC_HEALED, healing.CLILOC_FULL_HEALTH, tamer.CLILOC_ACTION_WAIT)
         for n in range(1, DRINK_TRIES + 1):
             mark = len(self.link.events)
             self.link.act(actions.dclick(serial))
-            self.wait_for(lambda s: any((e.get("ev") == "cliloc" and e.get("cliloc") in answers)
-                                        or healing.potion_wait(e) is not None for e in self.link.events[mark:]), 2.0)
-            heard = {e.get("cliloc") for e in self.link.events[mark:] if e.get("ev") == "cliloc"}
+            self.wait_for(lambda s: self.drink_answered(mark), DRINK_ANSWER_S)
+            heard, wait = self.drink_heard(mark)
             if tamer.CLILOC_ACTION_WAIT not in heard or healing.CLILOC_HEALED in heard:
                 break
             if n < DRINK_TRIES:
                 log(f"heal potion: 'You must wait to perform another action.' (an item use just before); clicking it "
                     f"again in {tamer.USE_RETRY_S:g} s")
                 time.sleep(tamer.USE_RETRY_S)
-        now = time.monotonic()
+        return self.drink_answer(me.get("hits"), me.get("hits_max"), heard, wait, time.monotonic())
+
+    def drink_heard(self, mark: int) -> tuple[set, float | None]:
+        """A heal potion's answer in the events since its double-click (`mark`): the clilocs heard, and the wait a
+        refusal names (healing.potion_wait) or None."""
+        evs = self.link.events[mark:]
+        return ({e.get("cliloc") for e in evs if e.get("ev") == "cliloc"},
+                next((w for e in evs if (w := healing.potion_wait(e)) is not None), None))
+
+    def drink_answered(self, mark: int) -> bool:
+        """The heal potion clicked at `mark` has its answer (DRINK_ANSWERS, or a wait named: healing.potion_wait)."""
+        return any((e.get("ev") == "cliloc" and e.get("cliloc") in DRINK_ANSWERS) or healing.potion_wait(e) is not None
+                   for e in self.link.events[mark:])
+
+    def drink_answer(self, hits0, top, heard: set, wait: float | None, now: float) -> bool:
+        """drink()'s and sip_tick's accounting of a heal potion's answer (drink_heard), decided at `hits0`/`top` hits:
+        the potion clock, the count and the log line. True when it healed."""
         hits = self.link.last["world"]["self"].get("hits")
         if healing.CLILOC_FULL_HEALTH in heard and healing.CLILOC_HEALED not in heard:
-            log(f"heal potion not drunk: already at full health ({me.get('hits')} -> {hits} hits before the click)")
+            log(f"heal potion not drunk: already at full health ({hits0} -> {hits} hits before the click)")
             return False
         if tamer.CLILOC_ACTION_WAIT in heard and healing.CLILOC_HEALED not in heard:
             log(f"heal potion not drunk: 'You must wait to perform another action.' {DRINK_TRIES} times "
-                f"({hits}/{me.get('hits_max')} hits); the potion clock as it was")
+                f"({hits}/{top} hits); the potion clock as it was")
             return False
         self.potions.started(now)
-        wait = next((w for e in self.link.events[mark:] if (w := healing.potion_wait(e)) is not None), None)
         if wait is not None:
             self.potions.refused(now, wait)
-            log(f"heal potion refused: {wait:g} s to wait ({me.get('hits')}/{me.get('hits_max')} hits)")
+            log(f"heal potion refused: {wait:g} s to wait ({hits0}/{top} hits)")
             return False
         self.count("potions")
-        log(f"heal potion: {me.get('hits')} -> {hits} hits")
-        return healing.CLILOC_HEALED in heard or (hits or 0) > (me.get("hits") or 0)
+        log(f"heal potion: {hits0} -> {hits} hits")
+        return healing.CLILOC_HEALED in heard or (hits or 0) > (hits0 or 0)
 
     def cure(self, st) -> bool:
         """Poisoned (world.self.poisoned: the server's 0x17 about us) and a cure potion (healing.CURE_POTION_GRAPHIC) in
@@ -2194,8 +2345,8 @@ class HuntLoop:
         poison!", the flag off). True when the potion went out."""
         world = st["world"]
         now = time.monotonic()
-        if not world["self"].get("poisoned") or now - self.cure_t < healing.RETRY_S["cure"]:
-            return False
+        if not world["self"].get("poisoned") or now - self.cure_t < healing.RETRY_S["cure"] or self.sip is not None:
+            return False                  # a heal potion on its way first (drink_on_the_move)
         pots = healing.in_pack(world, self.me(st), healing.CURE_POTION_GRAPHIC)
         if not pots:
             return False
@@ -2906,8 +3057,12 @@ class HuntLoop:
             self.mover.pace(True)
             out = self.mover.step(d, run=True)
             if out == "moved":
-                here = tuple(self.pos(self.link.state())[:2])
-                if self.link.wait(lambda s: cheb(self.pos(s), here) > 1, TELEPORT_WAIT_S) is not None:
+                st = self.link.state()
+                here = tuple(self.pos(st)[:2])
+                # a one-way tile (a seed's rule: Shadowspire's and Mount Petram's strips) never fires on the step onto
+                # it, only on the move from it: no TELEPORT_WAIT_S for a teleport that doesn't come (below)
+                if (again or self.mover.one_way(st["world"]["self"].get("map")).get(here) is None) \
+                        and self.link.wait(lambda s: cheb(self.pos(s), here) > 1, TELEPORT_WAIT_S) is not None:
                     out = "teleported"
             if out == "teleported":
                 log(f"{what}: teleported to {self.pos(self.link.state())[:3]}")
@@ -2919,7 +3074,10 @@ class HuntLoop:
                 if rule is not None and not again:
                     # Shadowspire's strips fire on a move request from their tile, not on the step onto it (live, all
                     # 17 crossings in five captures; 2026-11-15 21:33:06 the runner stood 2 s on (5132, 2653) after
-                    # the step and nothing came): the step again from it, the way it fires
+                    # the step and nothing came): the step again from it, the way it fires, at once. It waited
+                    # TELEPORT_WAIT_S first until 2026-12-14: on Mount Petram's north strip that second stood in the
+                    # idols' volleys and beside what followed us (sim/fight2133.py, 200 seeds: deaths 4 -> 0, runs under
+                    # 50 hits 75 -> 1; docs/NOTES.md "Mount Petram: dead dashing past an amber elemental")
                     again = True
                     d = pathfind.fire_dir(rule, d)
                     log(f"{what}: on it at {tuple(pos[:3])}, no teleport on the step onto it; the move from it "
@@ -3598,7 +3756,7 @@ class HuntLoop:
 
     def flee_hold(self, seconds: float):
         """A flight's stand of `seconds` (flee_out's looks again) that reads the state every 0.1 s, so the guards run
-        meanwhile (check_guards: drink_on_the_run's potion and vet supplies), not a blind sleep."""
+        meanwhile (check_guards: drink_on_the_move's potion, drink_on_the_run's vet supplies), not a blind sleep."""
         end = time.monotonic() + seconds
         while (left := end - time.monotonic()) > 0:
             time.sleep(min(0.1, left))
@@ -4954,7 +5112,12 @@ class HuntLoop:
             return
         secs = (self.aspect_menu or {}).get("sections") or {}
         outfit = regear_mod.outfit_of(st, armor_hue=(secs.get("armor") or {}).get("hue"),
-                                      book_hue=(secs.get("spellbook") or {}).get("hue"), pets=self.team.roster)
+                                      book_hue=(secs.get("spellbook") or {}).get("hue"), pets=self.team.roster,
+                                      book_aspect=(secs.get("spellbook") or {}).get("aspect"))
+        # a plain book (its aspect ran out, or off after a death): its last aspect stays the one to put back
+        old = (regear_mod.load_outfit(self.memory, self.me(st)) or {}).get("spellbook") or {}
+        if outfit["spellbook"]["hue"] is None and old.get("serial") == outfit["spellbook"]["serial"]:
+            outfit["spellbook"].update(hue=old.get("hue"), aspect=old.get("aspect"))
         if regear_mod.save_outfit(self.memory, self.me(st), outfit):
             log(f"re-gear: the outfit saved: {regear_mod.summary(outfit)}")
 
@@ -5318,7 +5481,8 @@ class HuntLoop:
     def walk_in_rush(self, tiles, what: str = "From a hostile player"):
         """From a hostile player past the walk in's first level (no gold moongate there; the user 2026-10-22: "Dash
         on to Maus 3, crimson gate"): the rest of the --enter-via teleporters at flight pace, "All Follow Me" with
-        no wait for the pets, no stop for attackers, potions and vet supplies on the run (drink_on_the_run), no bard
+        no wait for the pets, no stop for attackers, potions and vet supplies on the run (drink_on_the_move,
+        drink_on_the_run), no bard
         skill; the threat checks off meanwhile (fleeing). `what`: why, for the visualizer (escape_home's way out)."""
         self.fleeing = self.walking_out = self.pk_flight = True
         try:
@@ -5674,18 +5838,21 @@ class HuntLoop:
     def ghost_out(self, out: dict):
         """The ghost out of the dungeon to --gate-dest: 'All Follow Me' and Team.follow's wait for the pets (a bonded
         ghost follows us anyway; a live pet may not obey a dead master [INFERENCE: never seen]: on without it), then the
-        nearest moongate by route (ghost_gate_way): a death gate in view (wiki Moongates: "Seen only by dead players";
-        live 0x40049EB9, hue 2825, on Tidal Tomb level 2 at the death 2026-11-29 15:28:02), a gold gate of the dungeon
-        or a --leave-gate; none in reach, the --leave-via teleporters up first. Beside it the pets again, then onto it
-        (a ghost's step opens the menu: docs/NOTES.md "Corpse run" 2026-10-03, 2026-10-14), else a double-click on it,
-        and moongate.travel to --gate-dest. A gate with no menu or no --gate-dest on it: the next nearest. A Report
-        Murder gump up meanwhile: declined (decline_report)."""
+        nearest moongate by route (ghost_gate_way; user 2026-12-14: "The runner should just take the nearest gate out
+        when dead, including ghost gates"): one in view (a death gate too: wiki Moongates: "Seen only by dead players";
+        live 0x40049EB9, hue 2825, on Tidal Tomb level 2 at the death 2026-11-29 15:28:02), any known in the dungeon
+        (known_gates: the data's and the store's, any hue) or a --leave-gate; none in reach, the --leave-via teleporters
+        up first. A known one not there when its tile comes within GHOST_GATE_SEE_R (ghost_gate_gone): the next nearest.
+        Beside it the pets again, then onto it (a ghost's step opens the menu: docs/NOTES.md "Corpse run" 2026-10-03,
+        2026-10-14), else a double-click on it, and moongate.travel to --gate-dest. A gate with no menu or no
+        --gate-dest on it: the next nearest, GHOST_GATE_TRIES of them. A Report Murder gump up meanwhile: declined
+        (decline_report)."""
         dest = self.args.gate_dest
         if self.team is not None:
             self.team.follow()
         self.decline_report()
-        tried = set()
-        for _ in range(GHOST_GATE_TRIES):
+        tried, tries = set(), 0
+        while tries < GHOST_GATE_TRIES:
             st = self.link.state()
             way = self.ghost_gate_way(st, tried)
             if way is None and (fields := self.mover.fields(st)):
@@ -5712,7 +5879,12 @@ class HuntLoop:
             tried.add(gate)
             log(f"ghost: to the moongate at {gate}: {steps} steps, the nearest of {n}")
             self.doing("leave", f"Dead: the ghost to the moongate at {gate[0]},{gate[1]}", gate)
-            self.mover.walk_to(lambda: gate, 1, "ghost: to the moongate", gate=gate, max_moves=max(250, 3 * steps))
+            gone = self.mover.walk_to(lambda: gate, 1, "ghost: to the moongate", gate=gate, max_moves=max(250, 3 * steps),
+                                      stop=lambda s: self.ghost_gate_gone(s, gate))
+            if gone:
+                log(f"ghost: the moongate at {gate}: {gone}; the next nearest")
+                continue
+            tries += 1
             if self.team is not None:
                 self.team.follow()                 # within FOLLOW_R: they come through with us
             mark = len(self.link.events)
@@ -5742,22 +5914,29 @@ class HuntLoop:
         raise Abort(f"no moongate took us to {dest} ({len(tried)} tried: {sorted(tried)})")
 
     def ghost_gate_way(self, st, tried) -> tuple | None:
-        """The nearest moongate by route not in `tried` -> (its tile, route steps, how many there were), else None:
-        the moongate items in view (moongate.GATE_GRAPHICS; a ghost is sent the death gates too), the gold gates of the
-        dungeon we stand in (escape.gold_gates) and the --leave-gate ones."""
+        """The nearest moongate by route not in `tried` -> (its tile, route steps, how many there were), else None,
+        among the moongate items in view (moongate.GATE_GRAPHICS; a ghost is sent the death gates too), every moongate
+        known in the dungeon we stand in (known_gates: any hue, any level; one on another level has no route) and the
+        --leave-gate ones. One search to the nearest of them all (nav.any_of). The death gates in view are learned first
+        (learn_gates)."""
+        self.learn_gates(st)
         here, facet = tuple(self.pos(st)[:2]), st["world"]["self"].get("map")
         seen = [(it["x"], it["y"]) for it in (st["world"].get("items") or {}).values()
                 if it.get("graphic") in moongate.GATE_GRAPHICS and not it.get("container") and it.get("x") is not None]
-        gold, _ = escape_mod.gold_gates(here, facet)
-        gates = list(dict.fromkeys([*seen, *gold, *self.leave_gates]))
-        best = None
-        for g in gates:
-            if g in tried:
-                continue
-            path, _ = self.mover.plan(st, nav.within(g, 0), mobiles=False)
-            if path and (best is None or len(path) - 1 < best[1]):
-                best = (g, len(path) - 1)
-        return None if best is None else (*best, len(gates))
+        gates = list(dict.fromkeys([*seen, *self.known_gates(here, facet, True), *self.leave_gates]))
+        left = [g for g in gates if g not in tried]
+        if not left:
+            return None
+        path, _ = self.mover.plan(st, nav.any_of((g, 0) for g in left), mobiles=False)
+        return None if not path else (tuple(path[-1]), len(path) - 1, len(gates))
+
+    def ghost_gate_gone(self, st, gate) -> str | None:
+        """ghost_out's walk to `gate`: why it stops, the gate not there (a known one: a death gate not sent this time,
+        a gate moved), its tile within GHOST_GATE_SEE_R and no moongate item on it; else None."""
+        d = cheb(self.pos(st)[:2], gate)
+        if d <= GHOST_GATE_SEE_R and moongate.gate_at(st, gate) is None:
+            return f"none there, its tile {d} tiles off in view"
+        return None
 
     def ghost_teleporter(self, tile):
         """A --leave-via teleporter for the ghost: beside it, then the step onto it (_onto)."""
@@ -5868,7 +6047,8 @@ class HuntLoop:
 
     def walk_for_offer(self, spot, gump_id: int, label: str) -> dict | None:
         """To within GHOST_HEALER_R of the healer's `spot`, stopped the moment gump `gump_id` opens (the healer's
-        offer as we come into his range; a step after it voids the resurrection) -> the open gump, else None."""
+        offer on our step into his range 4, from any side; steps after it can void the resurrection) -> the open gump,
+        else None."""
         mark = len(self.link.events)
         self.mover.walk_to(lambda: spot, GHOST_HEALER_R, label, max_moves=GHOST_TOWN_MOVES,
                            stop=lambda s: "offered" if healer.opened_since(self.link, gump_id, mark) else None)
@@ -5876,23 +6056,28 @@ class HuntLoop:
         return healer.opened_since(self.link, gump_id, mark)
 
     def ghost_away(self, spot, out: dict, label: str):
-        """GHOST_AWAY or more from the healer's `spot` (his offers come as we move into his range, in his sight, not while
-        we stand in it): on the gate landing's side, the way we came in (the resurrection's offer came on it), the landing
-        itself when it is that far; else (no landing, or no route there) as far east of him. The simulator 2026-12-13:
-        Totem's Maus landing (3859, 2890) is 7 off Jacinda, and the walk back from the east entered her range out of her
-        sight: no pets' offer in 3 walks."""
+        """GHOST_AWAY or more from the healer's `spot`, and GHOST_OFFER_GAP_S or more since this began: his offers come
+        only on a step into his range 4 from a tile out of it, from any side (his sight isn't needed), and not within 2 s
+        of his last one to anyone (docs/NOTES.md "Jacinda's offer, measured": 75 live steps into Jacinda's range at
+        Totem). The way off: on the gate landing's side, the way we came in (the resurrection's offer came on it), the
+        landing itself when it is that far; else (no landing, or no route there) as far east of him. Totem's nearest
+        landings (3857, 2878) and (3859, 2890) are 5 and 7 off Jacinda: off and back is 3 steps each way, and in the
+        simulator 2026-12-14 the pets' walk back came within 2 s of the resurrection's offer and got none."""
+        t0 = time.monotonic()
         st = self.link.state()
-        if cheb(tuple(self.pos(st)[:2]), spot) >= GHOST_AWAY:
-            return
-        land = tuple(out["to"][:2]) if out.get("to") else None
-        ways = []
-        if land is not None and land != spot:
-            dx, dy = land[0] - spot[0], land[1] - spot[1]
-            k = max(GHOST_AWAY / max(abs(dx), abs(dy)), 1.0)
-            ways.append((spot[0] + round(dx * k), spot[1] + round(dy * k)))
-        ways.append((spot[0] + GHOST_AWAY, spot[1]))
-        away = next((w for w in ways if self.mover.plan(st, nav.within(w, 1), mobiles=False)[0]), ways[-1])
-        self.mover.walk_to(lambda: away, 1, label, max_moves=GHOST_TOWN_MOVES)
+        if cheb(tuple(self.pos(st)[:2]), spot) < GHOST_AWAY:
+            land = tuple(out["to"][:2]) if out.get("to") else None
+            ways = []
+            if land is not None and land != spot:
+                dx, dy = land[0] - spot[0], land[1] - spot[1]
+                k = max(GHOST_AWAY / max(abs(dx), abs(dy)), 1.0)
+                ways.append((spot[0] + round(dx * k), spot[1] + round(dy * k)))
+            ways.append((spot[0] + GHOST_AWAY, spot[1]))
+            away = next((w for w in ways if self.mover.plan(st, nav.within(w, 1), mobiles=False)[0]), ways[-1])
+            self.mover.walk_to(lambda: away, 1, label, max_moves=GHOST_TOWN_MOVES)
+        left = GHOST_OFFER_GAP_S - (time.monotonic() - t0)
+        if left > 0:
+            time.sleep(left)
 
     def press(self, g: dict, button: int):
         """A reply to gump row `g` with `button`, after a reading pause."""
@@ -6116,10 +6301,6 @@ class HuntLoop:
             nonlocal follow
             if self.mover.held(s):
                 return "held"
-            me = s["world"]["self"]
-            if me.get("hits") is not None and self.frac(me) < self.args.heal_at \
-                    and self.potions.ready(time.monotonic()) and healing.heal_potions(s["world"], self.me(s)):
-                return "a heal potion"
             if not follow and (n := self.steps_to(s, tile)) is not None and n <= GUARD_FOLLOW_STEPS:
                 follow = True
                 return "follow"
@@ -6130,12 +6311,9 @@ class HuntLoop:
                 self.walk_in_fight(label)
                 self.team.follow(wait=False)
                 return False
-            if why == "follow":
-                n = self.steps_to(self.link.state(), tile)
-                log(f"{label}: the pets guarded the way; 'All Follow Me' {n} steps from it")
-                self.team.follow(wait=False)
-                continue
-            self.heal(self.link.state())
+            n = self.steps_to(self.link.state(), tile)        # "follow"
+            log(f"{label}: the pets guarded the way; 'All Follow Me' {n} steps from it")
+            self.team.follow(wait=False)
         if not follow:
             log(f"{label}: the pets guarded the way; 'All Follow Me' beside it")
             self.team.follow(wait=False)
@@ -6185,25 +6363,20 @@ class HuntLoop:
         would let it all hit us; walk_in_fight ('All Guard Me' and the fight order) instead, and False (walk_in walks
         on after). Live 2026-11-02 16:28:02-07 (hunt-20261102-142649-1bdb): gripped 4 from the teleporter among a
         bottomfeeder, a lowtide scavenger and two crabs, the pets following, 74 -> 0 in 2.6 s held (docs/NOTES.md
-        "Tidal Tomb: dead dashing for the teleporter"). True when at `near`."""
+        "Tidal Tomb: dead dashing for the teleporter"). The potion goes out on the move (drink_on_the_move), no stop:
+        live 2026-12-14 21:33:55.58-57.01 (hunt-20261214-212535-2d8f) the dash's potion stop at 77 beside an amber
+        elemental 4 steps from Mount Petram's north strip held Logan 1.52 s in its shards (-32, radius 2) and a broken
+        idol's volley, dead on the strip (docs/NOTES.md "Mount Petram: dead dashing past an amber elemental (2026-12-14
+        21:33)"). True when at `near`."""
         self.doing("enter", "Attacked near the teleporter: through it now")
         self.team.follow(wait=False)
-
-        def stop(s):
-            if self.mover.held(s):
-                return "held"
-            me = s["world"]["self"]
-            if me.get("hits") is not None and self.frac(me) < self.args.heal_at \
-                    and self.potions.ready(time.monotonic()) and healing.heal_potions(s["world"], self.me(s)):
-                return "a heal potion"
-            return None
-        while why := self.mover.walk_to(lambda: near, 0, label, urgent=True, stop=stop):
-            if why == "held":
-                log(f"{label}: held on the dash; the pets take what's on us")
-                self.walk_in_fight(label)
-                self.team.follow(wait=False)
-                return False
-            self.heal(self.link.state())
+        why = self.mover.walk_to(lambda: near, 0, label, urgent=True,
+                                 stop=lambda s: "held" if self.mover.held(s) else None)
+        if why == "held":
+            log(f"{label}: held on the dash; the pets take what's on us")
+            self.walk_in_fight(label)
+            self.team.follow(wait=False)
+            return False
         return True
 
     def no_idle(self, st) -> bool:
@@ -6597,8 +6770,9 @@ class HuntLoop:
         mobs, dying (the user took over); on follow the pets would let it hit us all the way. `coming` (the walk out's
         stop, HuntLoop.coming): no attack yet, a monster in war mode coming at us; on the way out the stand goes on while
         one comes (live 2026-10-28 22:53:04-09: the walk out went 3 steps up a lowtide scavenger's way, the pets on
-        follow behind Logan; dead 12.7 s later). drink_on_the_run stays out of it (walk_fighting): its potion and vet
-        supplies came before this order's retreat (live 22:53:17.6-21.1). `clear` (onto: a teleporter's (x, y) whose
+        follow behind Logan; dead 12.7 s later). drink_on_the_run stays out of it (walk_fighting): its vet supplies
+        came before this order's retreat (live 22:53:17.6-21.1; the potion is drink_on_the_move's, on any walk, and
+        holds no step). `clear` (onto: a teleporter's (x, y) whose
         step a monster on it refused): what stands on it is the target, and the fight ends once the tile is free,
         whatever else is on us (the step through it leaves them behind). `shot` (_wait_together): no attack yet, those
         awake shy monsters' shot reaching us where we wait."""

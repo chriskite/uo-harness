@@ -221,8 +221,9 @@ def read(io, human) -> dict:
         m.close()
 
 
-def activate(io, section: str, human, want: str | None = None) -> dict:
-    """Apply the `section`'s aspect (stepped to `want` first, by its right arrow) to
+def activate(io, section: str, human, want: str | None = None, want_hue: int | None = None) -> dict:
+    """Apply the `section`'s aspect (stepped to `want` first, by name, or to the aspect shown in `want_hue` when no
+    name is given, by its right arrow) to
     the worn gear, like a player: Activate, "Click again to confirm.", Activate.
     {ok, already, aspect, tier, charges_before, charges, texts, error?}; the menu is
     closed afterwards. AspectError when the menu doesn't open or the aspect isn't
@@ -233,7 +234,9 @@ def activate(io, section: str, human, want: str | None = None) -> dict:
         before = menu["charges"]
         for _ in range(MAX_STEPS):
             sec = menu["sections"].get(section) or {}
-            if want is None or (sec.get("aspect") or "").lower() == want.lower():
+            if (want is None and want_hue is None) \
+                    or (want is not None and (sec.get("aspect") or "").lower() == want.lower()) \
+                    or (want is None and sec.get("hue") == want_hue):
                 break
             if sec.get("next") is None:
                 raise AspectError(f"the {section} section has no aspect arrows")
@@ -242,7 +245,8 @@ def activate(io, section: str, human, want: str | None = None) -> dict:
                 raise AspectError(f"the menu didn't come back after stepping the {section} aspects")
             menu = m.menu()
         else:
-            raise AspectError(f"no aspect {want!r} among the {section} section's aspects")
+            raise AspectError(f"no aspect {want!r} among the {section} section's aspects" if want is not None
+                              else f"no aspect in hue {want_hue} among the {section} section's aspects")
         sec = menu["sections"][section]
         if sec.get("activate") is None:
             raise AspectError(f"the {section} section shows no Activate ({sec.get('aspect')} not unlocked?)")

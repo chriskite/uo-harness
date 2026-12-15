@@ -729,7 +729,8 @@ class Crawl:
                 awake.add(s)
                 if self.danger.get(s, (None, 0, None))[2] != "awake":
                     log(f"crawl: keeping out of the reach of the awake {type_key(name)} at {tile}")
-                reach = tamer.CASTER_R if aggro.caster(type_key(name)) else tamer.RANGED_R
+                reach = aggro.shot_reach(type_key(name), tamer.CASTER_R if aggro.caster(type_key(name))
+                                         else tamer.RANGED_R)
                 self.danger[s] = (tile, now, "awake", reach)
                 continue
             area = tamer.AREA_R.get(type_key(name))
@@ -975,7 +976,7 @@ class Crawl:
         shy = team.shy_threats(st, v)
         out = set()
         for m in shy:
-            r = tamer.CASTER_R if m["caster"] else tamer.RANGED_R
+            r = tamer.shot_r(m)
             cx, cy = m["pos"][:2]
             out.update(t for t in ((x, y) for x in range(cx - r, cx + r + 1) for y in range(cy - r, cy + r + 1))
                        if t in self.floor.adj and team.shot_at(v, [m], t))

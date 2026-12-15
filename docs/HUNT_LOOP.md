@@ -540,28 +540,46 @@ with `--no-ghost-home`). The guards are off for it (`check_guards`: a ghost drin
 it), and so are the monsters' danger zones on the routes. Its log lines start "ghost: ".
 1. **Out** (`ghost_out`): "All Follow Me" and Team.follow's wait (a bonded ghost pet follows its master anyway; whether
    a live pet obeys a dead master was never seen [INFERENCE]: on without it). The nearest moongate by route
-   (`ghost_gate_way`) among the moongates in view (a ghost is also sent the **death gates**, wiki Moongates:
-   "Monochrome. Seen only by dead players, scattered throughout dungeons much more than Dungeon Gates"; live 0x40049EB9,
-   hue 2825, at (6863, 1982, -88) on Tidal Tomb level 2), the dungeon's gold gates (escape.py) and the `--leave-gate`
-   ones. None in reach with spell fields in view (a red's Wall of Stone: live 2026-12-13 02:19:42 the ghost gave up 2 s
+   (`ghost_gate_way`, one search to the nearest of them all; user 2026-12-14: "The runner should just take the nearest
+   gate out when dead, including ghost gates") among the moongates in view (a ghost is also sent the **death gates**,
+   wiki Moongates: "Monochrome. Seen only by dead players, scattered throughout dungeons much more than Dungeon Gates";
+   live 0x40049EB9, hue 2825, at (6863, 1982, -88) on Tidal Tomb level 2), **every moongate known in the dungeon** of
+   any hue and level (`known_gates`: `escape.dungeon_gates`, the scenarios' `gates` and `death_gates` and the captures'
+   `harness/data/moongates.json`, plus the store's learned ones; a gate on another level has no route) and the
+   `--leave-gate` ones. A known gate whose tile comes within `GHOST_GATE_SEE_R` (12) with no moongate on it: "ghost:
+   the moongate at (x, y): none there, its tile N tiles off in view; the next nearest" (not counted among the 4).
+   Before 2026-12-14 only the dungeon's gold gates were known: on Mount Petram level 2's arrival pocket the ghost found
+   "no moongate in reach of (5570, 2866)" (NOTES "Mount Petram: the ghost on level 2 with no gate known"); now it walks
+   93 steps to level 2's crimson gate (5639, 2888), out through the pocket's north strip (it fires only on a step S).
+   **Learned gates** (`learn_gates`, every read): a moongate in view inside a known dungeon that neither the data nor
+   the store knows is kept in the store's meta `moongates:<dungeon>` (tile, z, hue, serial, seen only as a ghost), for
+   every later run: "moongates: learned the one at (x, y) in <dungeon> (hue H, 0x..., seen as a ghost)". Hue 0 gates
+   (a player's Gate Travel) are left out. `python harness/sim/gate_scan.py` rebuilds `moongates.json` from every
+   capture. None in reach with spell fields in view (a red's Wall of Stone: live 2026-12-13 02:19:42 the ghost gave up 2 s
    after the death, "no moongate in reach of (5216, 669)"): "ghost: no moongate in reach with N spell field(s) in view
    (a Wall of Stone): waiting up to S s for them to fall" (their `FIELD_LIFE_S` left + 2 s, `GHOST_FIELD_WAIT_S` 20 at
    most), then the way again. None in reach: the `--leave-via` teleporters up first. Beside it the pets again, then the step onto it (a
    ghost's step opens the menu: NOTES "Corpse run"; no menu: a double-click), `moongate.travel` to `--gate-dest`. No
-   menu or no `--gate-dest` on it: the next nearest, 4 gates at most. "ghost: to the moongate at (x, y): N steps, the
+   menu or no `--gate-dest` on it: the next nearest, 4 gates stepped onto at most. "ghost: to the moongate at (x, y): N steps, the
    nearest of M". [INFERENCE: a death gate's menu is the gold gates' one with Totem; never opened.] A Report Murder
    gump up meanwhile: Decline (user 2026-10-10).
-2. **The healer** (`ghost_resurrect`): `healer.HEALERS[--gate-dest]` (Totem: Jacinda at (3862, 2883), ~27 steps from
-   the gate's landing). The walk stops the moment the "Resurrection" gump 0xB04C9A31 opens (it comes as the ghost
-   moves into the healer's range; moving off after it can void the Accept, "You have moved too far from your original
-   location to be resurrected.", though live 2026-11-29 two steps after it still worked), then Accept (button 1). No
-   offer or no resurrection: off 8 tiles and back, 3 walks.
-   "ghost: resurrected at (x, y, z): hits 100/100, mana 10".
+2. **The healer** (`ghost_resurrect`): `healer.HEALERS[--gate-dest]` (Totem: Jacinda at (3862, 2883); a gate's Totem
+   row lands on one of 13 tiles, 6-27 route steps from her). The walk stops the moment the "Resurrection" gump
+   0xB04C9A31 opens, then Accept (button 1). The gump comes on the ghost's step into 4 tiles of her, from any side, her
+   sight not needed, but never within 2 s of her last offer to anyone (docs/NOTES.md "Jacinda's offer, measured": 71
+   live offers, 29 of them behind her hut's walls by our map; the 4 steps in without one came 0.16-1.26 s after another
+   ghost's offer or ours). Moving off after it can void the Accept: "You have moved too far from your original location
+   to be resurrected." came live from 5 tiles off, while 3 still worked. No offer or no resurrection: off 8 tiles and
+   back, no sooner than `GHOST_OFFER_GAP_S` (2 s) after the walk off began, 3 walks (live 2026-12-05 16:02: walk 1
+   stepped in 1.26 s after another ghost's offer, and walk 2 got it). "ghost: resurrected at (x, y, z): hits 100/100,
+   mana 10".
 3. **The pets** (`ghost_pets`): dead pets in view get the healer's "Resurrect Followers" gump 0x4C1DAFEB, which comes
    as we (alive, dead pets with us) move into his range, not while we stand there (live 17:19:02: the user walked 9
    tiles off and back). The walk off (`ghost_away`) goes `GHOST_AWAY` out on the gate landing's side (the way in, where
-   the resurrection's offer came), east only without a route there: the offer needs his sight on the step into his
-   range, and from the east at Totem it had none (simulator 2026-12-13). A run started as a ghost (the go-home run
+   the resurrection's offer came), east only without a route there, and comes back no sooner than `GHOST_OFFER_GAP_S`
+   after it began: from Totem's nearest landings, (3857, 2878) and (3859, 2890), it is 3 steps each way, and the
+   healer's 2 s since the resurrection's offer would not have passed [INFERENCE: the gap holds for the pets' offer too;
+   live the shortest seen was 2.39 s]. A run started as a ghost (the go-home run
    after a death) claims the roster before its first guarded read, so its dead pets are known (live 2026-12-13 02:21:22
    "ghost: no dead pet with us" with both pets dead beside him). Off 8 tiles, back, every pet's toggle (button 10, 11, …) pressed, Accept (2): "ghost: the healer
    resurrected NightmareB, a volt wisp". Still dead after 3 walks: on home, named in the result.
@@ -608,9 +626,13 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
 3. **The aspects**: read when a worn hue says one is off against the saved outfit's (no armor piece in the armor
    aspect's hue; the book in hand not in the spellbook aspect's hue), or when step 1 or 2 put armor or the book on and
    no outfit is saved: the menu ("[aspect") and `aspects.armor_check`; armor off: Activate twice ("re-gear: the armor
-   aspect Command: Command aspect armor activated. (2387 -> 2382 essence)"); the book in hand not in the menu's
-   spellbook hue: the spellbook section's Activate (the aspect it shows, the last one used: "Madness aspect
-   activated."). No Arcane Essence: the run ends (item `arcane essence`).
+   aspect Command: Command aspect armor activated. (2387 -> 2382 essence)"); the book in hand not in the saved
+   outfit's spellbook hue (the book's own last aspect): the spellbook section stepped to that aspect (by name when the
+   outfit has it, else to the one the menu shows in that hue) and Activate ("re-gear: the spellbook aspect …: …
+   activated."). Never the aspect the menu happens to show: live 2026-12-14 17:53:59 that put Artisan on a book the
+   user had aspected by hand (hue 2843; "the spellbook aspect off (hue 2843, not 2096)"). An outfit whose book was
+   plain with no earlier aspect saved: the book stays as it is ("re-gear: no spellbook aspect known …"). No outfit
+   saved at all: the menu's spellbook aspect, as before. No Arcane Essence: the run ends (item `arcane essence`).
 4. **The instrument** (the bard skills or songs on): none in the pack (`tamer.pack_instrument`): the magic item vault
    (`vault.withdraw_instrument`: its category pages to the instruments, the Artistry filter "Supremely" unless selected,
    the first row whose graphic is an instrument; "re-gear: vault: withdrawing graphic 0x0E9C (row 301, 1 in the
@@ -655,7 +677,9 @@ is only logged.
 **The outfit** (`HuntLoop.save_outfit`, `regear.outfit_of`): saved per character in the store's meta
 (`regear_outfit:0x<serial>`) after the checks pass at home with the kit whole (the armor aspect on, an instrument when
 the bard skills are on, the spellbook in hand): the worn layers' serials and names, the armor and the armor aspect's
-hue from the menu, the spellbook and the spellbook aspect's hue, the bag, the pet roster. Logged when it changed:
+hue from the menu, the spellbook with the book's own hue (its aspect; named from the menu's spellbook section only when
+that shows the same hue; a plain book keeps the hue and name saved before for that book), the bag, the pet roster.
+Logged when it changed:
 "re-gear: the outfit saved: 5 worn (…), 6 armor pieces (aspect hue 1782), spellbook 0x42235568 (hue 1060), bag
 0x445BD9FB, pets Bussin 0x000EA04F, AlaFlambe 0x0026EF56". Without one (before the first whole start) the re-gear only
 does what needs no memory (the crooks, the instrument, the run's or the remembered pets). Nothing at all while the
@@ -701,8 +725,9 @@ stuff". docs/PLAN.md has the decision.
      looted; then back to the crawl's floor the same way, "corpse run: back on the hunt's floor at (5516, 2779); hunting
      on". No way back by the known teleporters (Mount Petram's level 3 has none up): "corpse run: no way back to the
      hunt's floor from (5705, 2808) by the known teleporters; out by the nearest moongate, (5690, 2885) (85 steps)" (the
-     nearest by route of those in view, the dungeon's known ones (`escape.dungeon_gates`: its scenario's `gates`) and
-     `--leave-gate`), put first among the leave gates, and the run's planned leave (home, the run over). No way to its
+     nearest by route of those in view, the dungeon's known ones but its death gates (`known_gates`: its scenario's
+     `gates`, the captures' and the store's) and `--leave-gate`), put first among the leave gates, and the run's planned
+     leave (home, the run over). No way to its
      floor: "corpse run: given up: no way from (x, y) to its floor by the known teleporters".
 3. **The way** (`corpse_step`, the tick's step before the crawl's patrol): the tick fights, heals, loots and cares for
    the pets first as always; with nothing of that to do, the crawl walks a patrol leg to the corpse (`Crawl.to_goal`:
@@ -1538,8 +1563,39 @@ no vet supplies while three casters aim at Logan: simulator, Ossuary level 3, 12
 north of the arrival came so, "The pets are fighting a phantasm" through a hierarch's spell and its six ticks (docs/SIM.md
 "The Ossuary: level 3 against Maus 3"). On the live 23:37 layout (`sim/fight2337.py`, 96 seeds) deaths 1 -> 0, runs
 under 20 hits 25 -> 1, the farthest from the pets 4 -> 9 tiles (median; live 20, in three covers). The shooters a leg
-faced or the crawl waited out of stay left out as before. test_sim `test_cover_by_pets`, `test_cover_disease_not_held`. In
-care it comes right after
+faced or the crawl waited out of stay left out as before. test_sim `test_cover_by_pets`, `test_cover_disease_not_held`.
+**A shot's reach as measured, and sight where our map fails** (`aggro.shot_reach`, `aggro.shot_sight`,
+`tamer.shot_r`, `tamer.shot_sees`, since 2026-12-14): every shot rule (the cover, the cover's leg count, `shot_at` /
+`shot_here`, the stand-off's and vet tile's shot, `casters_at` for the reposition, `to_pet`'s caster rule, the crawl's
+danger zone round an awake shy monster and its shot tiles) takes a type's reach from a scenario's
+`ranged_observed.range` where that is past `CASTER_R` 12 / `RANGED_R` 13 (never nearer): the witch harpy 14, the volt
+wisp 15; and a type with `ranged_observed.sight` false (the witch harpy: 13 of its 48 numbers on Logan landed where our
+map has no sight of him from it) reaches by distance alone. The cover names such a reach: "cover: the witch harpy
+(reach 14) shoots us here; no tile out of its shot within 4 of the pets; staying by them". **Two harpies: not held by
+the pets** (`tamer.COVER_UNHELD`, `COVER_UNHELD_N` 2): with two or more witch harpies shooting us here the cover takes
+any tile out of their shot as for a disease shooter: "cover: the witch harpy (reach 14) shoots us here; to (5707,
+2798), 8 steps, out of its shot (a burst from 2: not held by the pets)"; one harpy keeps the pets' hold. Live
+2026-12-14 14:55:26-46 (hunt-20261214-145316-4913, Mount Petram level 3) four cover walks "out of its shot" ended 13 off
+a witch harpy (12 in the rule), two vet channels on himself and two potions there, the last walk back into a second
+harpy's sight 9 off; the two took him 100 -> 4 in 2.75 s (31, 33, 32); 13:58:47-13:59:07 a cover to (5712, 2808) "out
+of its shot" (out of sight by our map, hit 3 s later), then 13 and 14 off two harpies, 100 -> 4 (docs/NOTES.md
+"Mount Petram: the witch harpy's burst (2026-12-14)"). `sim/fight1455.py`, damage on Logan a replay (24 seeds): 14:55
+176 -> 71, 13:58 137 -> 0; test_sim `test_petram_harpy_reach`. One harpy unheld too (14:55 24) cost the Petram batches
+3 % kills and a pet death and a pet left more (a `to_pet` / cover shuttle beside a harpy the pets fight): not taken.
+**A spell on all of us within its reach** (since the evening of 2026-12-14): the reach is also a scenario's
+`ranged_observed.all_r` where farther (Mount Petram's harpy and volt wisp 16: their spell goes at every one of us within
+it at once), and the volt wisp reaches by distance alone too (`sight` false). **A shot that holds us**
+(`aggro.shot_holds`: `ranged_observed.shock.hold_s`, the volt wisp's shock, 3.1 s): the cover from it isn't held by the
+pets while every pet is at `tamer.TO_PET_HOLD_AT` 70 % or more (`COVER_HOLDERS`): "cover: the volt wisp (reach 16)
+shoots us here; to (5734, 2849), 8 steps, out of its shot (its shot holds us: not held by the pets)"; and `to_pet`
+doesn't walk into its shot for a pet at 70 %+ (`TO_PET_HOLDERS`): "to a hurt pet: AlaFlambe (94%) is only in reach from
+the volt wisp's shot; staying out of it"; below that it goes in and the cover holds by the pets again. Live 2026-12-14
+18:47:57 (hunt-20261214-174001-302b) "to a hurt pet: AlaFlambe (78%) in reach from the volt wisp's shot, not a disease
+shooter: going in" from 14 off it to 11, "no tile out of its shot within 4 of the pets; staying by them", two shocks
+and two spells 100 -> 2 in 3.97 s (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
+(2026-12-14)"). `sim/fight1848.py` at the live cadence (24 seeds): deaths 3 -> 1, damage on Logan 164 -> 16 a seed;
+Petram 3 batches kills +1.5 %, damage on Logan -10 % (docs/SIM.md); test_sim `test_petram_wisp_shot`.
+In care it comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)
 found no tile at any of its tries in the purger room (simulator seed 1003: an awake purger 8 off took Logan 100 -> 13
@@ -1779,9 +1835,27 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   stood still in war mode). test_sim `test_ssc_pontiff_flee`.
   - **Healing on the run** (user 2026-10-17: "We absolutely must vet while fleeing"). Between the steps of
     every flight (a red's, a walk out to the gate), the vet supplies start whenever we're hurt
-    at all and no channel runs. A heal potion is drunk below `--heal-at` (`HuntLoop.drink_on_the_run`). A
+    at all, no channel runs and no heal potion is on its way (`HuntLoop.drink_on_the_run`). The heal potion is the
+    one every walk drinks on the move (**Heal potions on the move** below). A
     step doesn't stop the channel healing us. Live 16:38:32-41 a flight from an elder vampire countess had
     none of it: diseased, 87 to 11 hits in 9 s.
+  - **Heal potions on the move** (user 2026-12-14: "'Potion stop'? You don't have to stop to drink potions."): on
+    every walk (`Mover.walks`: the walk in and its dash and guarded walk, the walk out and a red's flight, a patrol, a
+    fight's step away or retreat, a cover walk), below `heal_at_now` with a heal potion ready, the Mover guard sends it
+    between two steps without stopping or replanning the walk (`HuntLoop.drink_on_the_move`, a `Sip`): its double-click
+    goes out once the hotkey press is due (`Human.reaction("hotkey")`), and its answer is read by the guard on a
+    later step (`sip_tick`), so no step waits for either. The answer as `drink()`'s: healed -> the potion clock
+    started, "heal potion: A -> B hits" (A when decided, B when answered); "You must wait to perform another action."
+    -> the click again `USE_RETRY_S` 0.6 s later (`DRINK_TRIES` 2 in all; then "heal potion not drunk: ..." and the
+    clock as it was); a potion wait -> "heal potion refused: N s to wait" and the clock set to it; "You are already at
+    full health." -> "heal potion not drunk: already at full health" and the clock as it was; no answer in
+    `DRINK_ANSWER_S` 2 s -> counted as drunk. The clock counts it from the decision, so nothing decides another
+    potion meanwhile; the walk-out's vet supplies wait for its answer (the server's item-use delay would refuse one of
+    the two clicks). Not while held (`Mover.held`: the server refuses a potion transfixed). Standing (no walk) the
+    drink is `drink()`'s as before (the hotkey press, the click, its answer waited for); a stand's `heal()` first
+    waits out a potion still on its way. Live (docs/NOTES.md "Heal potions on the move"): the user's own 316
+    double-clicks between his running steps, his steps round them 0.201 s apart (the run cadence) and the next
+    one accepted as often as any; the answer 0.046 s after the click. test_sim `test_drink_on_the_move`.
 - **Backspawn** (user 2026-10-15: "We know nightstalkers spawn in that room though. When a mob respawns
   behind you we call it backspawn. A human knows not to stand out in the open when stealth mobs are going to
   respawn there"; live 20261015_171928 18:40:10 an unseen nightstalker hit Logan -58 from 2 tiles, the side
@@ -1937,7 +2011,7 @@ moongate, and never near a red one).
     steps from 5522,637 until the user walked him through to Maus 3): attacked within `TELE_DASH_R` 15 route steps
     of the teleporter walked to, no stand: "<label>: attacked N steps from it; through it now", "All Follow Me"
     without waiting for the pets, on to the tile before it at flight pace with no stop for the attackers (a ready
-    heal potion below `--heal-at` on the way), then the step through with no wait for the pets beside it. Farther
+    heal potion below `--heal-at` on the move, no stop), then the step through with no wait for the pets beside it. Farther
     out it still stands. The leave gate's `GATE_DASH_R` below is the same rule. **Not past monsters ahead** (since
     2026-11-02; live 16:27:58 the dash on Tidal Tomb level 1 went in among a lowtide scavenger, a bottomfeeder and
     crabs by the teleporter, the bottomfeeder's grip held Logan 2.6 s, dead; docs/NOTES.md "Tidal Tomb: dead dashing for
@@ -1945,8 +2019,17 @@ moongate, and never near a red one).
     (`HuntLoop.dash_blocker`): "<label>: attacked N steps from it; no dash: the way there passes the <kind> at (x, y)",
     and the stand (`walk_in_fight`) instead. **Held on the dash** (`Mover.held`: a grip, a net): the dash ends, "<label>:
     held on the dash; the pets take what's on us", the stand, then the walk on. sim/fight1627.py replays the live
-    layout; test_sim `test_tele_dash_blocked`. **Tidal Tomb level 2's walk in is fought** (`--fight-via 6718 1984` in
-    its command since 2026-11-13; live 16:19:15 the route to the teleporter went through seven idle monsters by it, the
+    layout; test_sim `test_tele_dash_blocked`. **No potion stop on the dash** (since 2026-12-14; live 21:33:55-58 an
+    amber elemental woke beside Logan 4 steps from Mount Petram's north strip, the dash's potion stop at 77 held him
+    1.52 s beside it in its shards and a broken idol's volley, dead on the strip by 1 hit; docs/NOTES.md "Mount
+    Petram: dead dashing past an amber elemental"): the dash's potion goes out between its steps (**Heal potions on
+    the move** under "Pets"), as does the guarded walk's. **A one-way teleporter's firing move at once** (`teleport`):
+    Shadowspire's and Mount Petram's strips (the seeds' `dirs` / `z` in harness/data/teleporters.json) never fire on
+    the step onto them, only on the move from them; the move from it goes right after the step ("on it at ..., no
+    teleport on the step onto it; the move from it (direction d) fires it") instead of `TELEPORT_WAIT_S` 1 s first.
+    Any other teleporter keeps the wait. sim/fight2133.py replays the live layout; test_sim `test_petram_dash_melee`.
+    **Tidal Tomb level 2's walk in is fought** (`--fight-via 6718 1984` in its command since 2026-11-13; live 16:19:15
+    the route to the teleporter went through seven idle monsters by it, the
     dash's end beside an idle bottomfeeder that gripped Logan, 85 -> 0 in 1.2 s: neither rule above stops for idle
     ones). sim/fight1619.py, the live layout, 24 seeds: deaths 23 walked, 23 with idle monsters blocking the dash too,
     24 with `LEAD_IN`, 3 fought (docs/SIM.md "Tidal Tomb: the crowd at the teleporter down").
@@ -2162,7 +2245,7 @@ moongate, and never near a red one).
     tiles from it; through it now"). Live the route's first 3 steps went up a scavenger's way with the pets on follow
     behind Logan; in the simulator (test_sim `test_tidal_leave_coming`) the walk now stops at 9-10 tiles and the pets
     take it with Logan 8+ off (before: 1).
-  - **The walk's guard stays out of the stand** (`walk_fighting`): `drink_on_the_run` (potion, vet supplies, area
+  - **The walk's guard stays out of the stand** (`walk_fighting`): `drink_on_the_run` (vet supplies, area
     peace between steps) doesn't run inside `walk_in_fight`, whose own order puts the stand-off and the retreat before
     the vet supplies on a pet (live 22:53:17.6-21.1 the guard drank and started the vet supplies on Bussin at 89 % with
     Logan at 29, then 6; the retreat came after his death). A planned walk out doesn't play the area peace "walking
@@ -2286,8 +2369,8 @@ moongate, and never near a red one).
     - **Kiting and healing go on**: cover_tile's legs, its tiles now also kept out of idle monsters' wake (the least
       weight waking to us, none past `--pull-budget`) and preferring those that put idle monsters on his straight way
       after us, out of ours ("him first in its eyes", `lure_weight`: "…(seen by 1 -> 0; a soulcatcher on his way after
-      us)"); every hold reads the state (`flee_hold`), so the potion and vet guards run in it (the potion first, then
-      the vet supplies: `drink_on_the_run`). Since 2026-12-12 (`FLIGHT_AREA`) the area hits too: cover_tile ranks its
+      us)"); every hold reads the state (`flee_hold`), so the potion and vet guards run in it (the potion first,
+      `drink_on_the_move`, then the vet supplies: `drink_on_the_run`). Since 2026-12-12 (`FLIGHT_AREA`) the area hits too: cover_tile ranks its
       tiles by their depth in an area hit's reach (`Team.area_zone`: an awake shooter's hit on the pet it targets and
       those beside it) right after his sight, and with no cover tile better a stand in such a reach steps to the least
       deep tile within `FLIGHT_AREA_STEPS` (4) ("to the moongate: blocked, D into an area hit's reach here; to (x, y), K

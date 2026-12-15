@@ -108,6 +108,8 @@ python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam
 python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
 python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set M.N=V] [--harness DIR]   # Maus 3 2026-12-13 00:03-00:09: two purgers and four bound souls walked away from, a passed-over master reanimator the pets fought (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers ...")
 python harness/sim/fight1800.py 1-24 [--log] [--harness DIR]   # Ossuary level 2 2026-12-13 18:00: beside an executioner through two executions, dead (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2")
+python harness/sim/fight1848.py 1-24 [--land-p P] [--log] [--seconds S] [--harness DIR] [--set M.NAME=V]   # Mount Petram level 3, Challenger week: 2026-12-14 18:47:47 a volt wisp awake on the pets 14 off Logan (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan"); --land-p 1.0 its live cadence
+python harness/sim/shot_scan.py --logs <main checkout>/logs --type "volt wisp" [TAG ...]   # one caster type's shots at us in live captures: at whom, from how far, its shock, Logan's exposure
 python harness/sim/fight2017.py 1-24 [--at 2017|0032] [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1, Challenger week: 2026-12-13 20:17 the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"); --at 0032 the 2026-12-14 00:32 pass on follow, 100 -> 30 (docs/NOTES.md "Mount Petram: the four live strip passes of 2026-12-14")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
@@ -3663,8 +3665,10 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
   pets don't take a ghost's command (`world.LIVE_PETS_OBEY_GHOST`). Ghost pets within 3 come along through a gate or a
   recall, as live ones do.
 - **Healers** (scenario `healers`): Jacinda the healer at Totem (3862, 2883), body 0x190, notoriety 7, labelled "Jacinda
-  the healer". The sim's Totem landing is 17 steps from her. The move that brings us within 4 of her, in her sight,
-  from a tile outside that range:
+  the healer". Totem's 13 live landings are 6-27 route steps from her. The move that brings us within 4 of her from a
+  tile outside that range, from any side, `HEALER_OFFER_GAP_S` (2 s) or more after her last offer (docs/NOTES.md
+  "Jacinda's offer, measured": all 71 live offers came on that step; 29 of them on tiles our map puts out of her sight,
+  so her sight isn't asked; the 4 steps in without an offer came 0.16-1.26 s after her previous one):
   - as a ghost: the resurrection gump 0xB04C9A31 (Accept 1, Decline 2) with the effect 14186 on us. Accept on the tile
     it opened on brings us back alive at full hits and mana 10. From farther than `RES_MOVE_R` (0) we get "You have moved
     too far from your original location to be resurrected." and nothing else.
@@ -3679,6 +3683,9 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
   - `test_ghost_home_tidal`: the runner on level 2 (`--at-hunt`), dead 3 s in.
   - The ghost leaves by the death gate (the nearest, 15 steps; the crimson gate is 49). It is resurrected by Jacinda,
     then the pets. The recall home is cast at mana 12, and the run ends at home with both pets.
+  - `test_ghost_totem_landings`: the runner dead 3 steps from Maus 3's crimson gate, its Totem row set to each of the
+    13 live landings in turn. Each time Jacinda's offer comes on the first walk to her, on a tile 4 off her, and the
+    pets' on the first walk back. Before 2026-12-14 the sim asked her sight, and 7 of the 13 failed.
 
 **[INFERENCE]:**
 
@@ -3690,10 +3697,19 @@ live server did in capture `20261129_120128` (the user's ghost walk to Sergio at
 - A ghost passing through mobiles (ServUO's `CanMoveOver`).
 - `RES_MOVE_R` 0 follows docs/NOTES.md 1468 ("any step after it opens makes Accept fail"). It is stricter than live:
   at 17:18:11.94 the gump opened with Logan at (1688, 1554), he ran 2 steps west (confirms 17:18:12.14 and .24), and
-  Accept from (1686, 1554) at 13.58 worked. The failure distance behind NOTES 1468 wasn't recorded. The strict rule proves
-  the runner stops on the gump.
-- Only Tidal Tomb's scenario has `death_gates` and `healers`. In the other scenarios a ghost leaves by their gold or
-  crimson gates, and no healer waits at Totem.
+  Accept from (1686, 1554) at 13.58 worked. At Totem, Accept worked from up to 3 tiles off the offer's tile, and the
+  one refusal came from 5 (NOTES "Jacinda's offer, measured"). The strict rule proves the runner stops on the gump.
+- `HEALER_OFFER_GAP_S` 2 s: RunUO's ResurrectDelay. Live, steps in 0.16-1.26 s after her previous offer got none,
+  and 2.39 s after got one. The sim applies it to the pets' offer too, which was never measured.
+- Since 2026-12-14 every death gate the captures saw in the scenario's dungeon (`harness/data/moongates.json`, seen
+  only as a ghost; `escape.captured_gates`) joins the world as one of its `death_gates`, with the menu of its first
+  death gate, else its first gate [INFERENCE: no death gate's menu was opened live]. `test_ghost_data_gate`: Tidal Tomb
+  level 2, dead 21 steps from (6859, 2062) out of view, through it rather than the crimson gate 33 steps off;
+  `test_ghost_petram_pocket`: Mount Petram level 2's arrival pocket, out by level 2's crimson gate (5639, 2888), 93
+  steps, to Totem's north-west landing (3848, 2867), resurrected at (3858, 2885) as the 4 live ghosts from that landing
+  were, then home.
+- Only Tidal Tomb's, the Mausoleum's and Mount Petram's scenarios have `healers`. In the other scenarios a ghost leaves
+  by their gold or crimson gates, and no healer waits at Totem.
 
 ### The corpse run (2026-12-13)
 
@@ -5009,6 +5025,273 @@ week throughout.
 - **Test:** test_sim `test_petram_brood_alone` (seeds 1-3: alive, under 4 s alone each, no vet channel on himself
   beside it, an 'All Kill' by the rule; main's runner 5.1, 12.5 and 8.0 s alone, the reach alone 0.9, 6.7 and 3.8 s).
 
+### Mount Petram: the witch harpy's burst (2026-12-14)
+
+Live 2026-12-14 14:55:43-46 and 13:59:03-07 on level 3 two witch harpies took Logan 100 -> 4 in under 4 s each time
+(31, 33, 32; 35, 28, 33), after cover walks "out of its shot" to 13 off one and vet channels on himself there
+(docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)"). Challenger week throughout.
+
+- **The scenario** (`petram.json` `ranged_observed["witch harpy"]`, from `sim/harpy_scan.py` over captures
+  20261125_150950, 20261127_111908, 20261213_201000 and 20261214_103906): range 14 (13 before; its bolts left for one of
+  us 14 off 8 times), `every_s` 3.0 (the default 6.0 before: a cast every 1.57 s live, one harpy's numbers on us 3.0 s
+  apart, median of 156), `volley` 0.3 within 4 (a number on one of us 1-4 off its victim at the same instant ~0.45 of
+  the time live), `at_player_p` 0.08 (with the volley: 25 of 124 live landed casts with a pet nearer hit Logan). Its
+  damage stays the wiki's x `ranged_kb_factor` (the pets 12.5-17.5, Logan x 1.6: 20-28; live normal week 7-25 median
+  16 and 23, 26), x the new Challenger `spell_x` 1.3 ("Weekly status" below).
+  `sight` false: its spells land within range whatever our map's sight (`World._shot_sees`; 13 of its 48 live numbers on
+  Logan came where our map has no sight of him from it; `fight1455.py --sighted` for the other model).
+- **Parity, open:** live the harpies put 447 an hour on Logan on level 3 in the two Challenger captures (2.64 h,
+  `dmg_scan.scan` with RANGED_R 14: 29 % of all he took there); the batches below 148 (main's runner).
+  [INFERENCE] the simulator's shy monsters turn to a nearer pet (`_retarget_near`); the live 14:55 harpy kept its bolts
+  on Logan 13 off with the pets 9 off it for 14 s.
+- **The replay, `sim/fight1455.py`:** --at 1455 (default): 14:55:25.4, Logan at (5690, 2823) on 100, the pets on (5689,
+  2822) on guard on the first harpy, it awake on Logan from (5691, 2831) (where it cast from live; the simulator's
+  casters stand), the second spawned idle at (5701, 2813) 12.6 s in (into view live 14:55:38.0), the live command's
+  arguments, the crawl from level 3's arrival as live, 40 s. --at 1358: 13:58:55.8, Logan at (5715, 2803) just after
+  the cover walk there, two harpies awake on the pets at (5702, 2814) and (5701, 2814), the pets at (5711, 2807). Before
+  = main 1fe28fe's runner (a `--harness` snapshot with this simulator and data). Variants of this branch by `--set`:
+  "reach, by sight" = the measured reach with our map's sight (`aggro._BLIND=set()`), "held" = reach and sight-free
+  shot but held by the pets (`tamer.COVER_UNHELD=()`), "one harpy unheld" (`tamer.COVER_UNHELD_N=1`), "after" = two
+  harpies unheld (shipped). Per seed: death, lowest hits, damage on Logan, the most from the harpies in any 4 s, the
+  seconds in an awake harpy's reach (and sight, the model's), the vet channels he began on himself there, the cover
+  walks and those ending in an awake harpy's reach (as they began).
+
+| 24 seeds, model | runner | deaths | lowest hits median / min / under 30 | damage on Logan (mean) | most in 4 s median / max | s in a harpy's shot (mean) | vet on himself in it | covers (into its reach) |
+|---|---|---|---|---|---|---|---|---|
+| 14:55 | before (main) | 1 | 49 / 0 / 3 | 4,217 (176) | 64 / 97 | 38.4 | 69 | 48 (47) |
+| 14:55 | reach, by sight | 0 | 63 / 48 / 0 | 1,698 (71) | 43 / 52 | 23.9 | 18 | 0 (0) |
+| 14:55 | held | 0 | 63 / 48 / 0 | 1,698 (71) | 43 / 52 | 23.9 | 18 | 0 (0) |
+| 14:55 | one harpy unheld | 0 | 72 / 65 / 0 | 573 (24) | 28 / 35 | 10.2 | 0 | 98 (7) |
+| 14:55 | **after** | 0 | 63 / 48 / 0 | 1,698 (71) | 43 / 52 | 23.9 | 18 | 0 (0) |
+| 13:58 | before (main) | 0 | 53 / 16 / 4 | 3,299 (137) | 54 / 82 | 38.6 | 54 | 0 (0) |
+| 13:58 | reach, by sight | 1 | 39 / 0 / 5 | 4,420 (184) | 67 / 108 | 36.5 | 34 | 30 (28) |
+| 13:58 | held | 0 | 53 / 16 / 4 | 3,109 (130) | 54 / 82 | 32.0 | 53 | 10 (0) |
+| 13:58 | **after** (one unheld the same) | 0 | 100 / 100 / 0 | 0 (0) | 0 / 0 | 2.1 | 0 | 48 (23) |
+| 13:58, `--sighted` | before (main) | 0 | 53 / 16 / 4 | 3,299 (137) | 54 / 82 | 38.6 | 54 | 0 (0) |
+| 13:58, `--sighted` | reach, by sight | 0 | 69 / 35 / 0 | 670 (28) | 31 / 65 | 3.0 | 0 | 46 (0) |
+| 13:58, `--sighted` | after | 0 | 100 / 100 / 0 | 0 (0) | 0 / 0 | 2.0 | 0 | 48 (19) |
+
+  14:55 is the same under both models (every tile there in sight). At 14:55 main's runner walked to 13 off the first
+  harpy ("out of its shot") and back and channelled on himself there; with its reach 14 there is no such tile within 4
+  of the pets: "cover: the witch harpy (reach 14) shoots us here; no tile out of its shot within 4 of the pets; staying
+  by them", the bard skills land and the pets kill it (seed 3: Peacemaking 13 s in, dead at 20 s); the second harpy
+  comes after, so the two-harpy rule doesn't fire there. At 13:58 the reach by our sight walks him to (5712, 2808), out of
+  both harpies' sight by our map (all 46 walks under `--sighted`): live a harpy's bolt hit him there 3 s after the same walk, and with
+  the harpy needing no sight (the scenario) that rule is worse than main's (184 against 137). Held by the pets with the
+  sight-free reach there is no tile and he stays in both shots (130). With two harpies unheld the first cover takes him
+  8 steps to (5707, 2798), out of both, and nothing lands. "Covers into its reach" counts every awake harpy at the walk's
+  start, also the one the pets fight off his target: none of those 23 put a number on him.
+- **Batches** (32 runs each, `--scenario petram --level 3 --week challenger --team "AlaFlambe, Bussin" --prior` the main
+  store `-- --vet-range 5 --crawl-learn-s 180`, seeds 1 and 101 together, 64 runs; the scenario's sight-free harpy;
+  before: the snapshot; per hour on the level as `--compare`, banked a game hour):
+
+| batch | runner | runs with a death | with a pet death | leaving a pet | kills / h | damage on Logan / h | of it the harpies' / the volt wisps' | banked gp / h |
+|---|---|---|---|---|---|---|---|---|
+| Petram 3 | before (main) | 1 | 2 | 0 | 101.1 | 964 | 148 / 64 | 149,651 |
+| Petram 3 | held | 1 | 2 | 0 | 98.8 | 925 | 172 / 53 | 146,464 |
+| Petram 3 | one harpy unheld | 1 | 3 | 1 | 95.6 | 981 | 147 / 39 | 144,847 |
+| Petram 3 | one harpy unheld, `to_pet` held off it too | 1 | 3 | 1 | 94.0 | 953 | 136 / 66 | 141,926 |
+| Petram 3 | **after** (two harpies unheld) | 1 | 2 | 0 | 98.6 | 931 | 167 / 52 | 146,583 |
+| Ossuary 2 (`--scenario ossuary --level 2`) | before (main) | 0 | 0 | 15 | 183.6 | 349 | - | 75,357 |
+| Ossuary 2 | after | 0 | 0 | 15 | 183.6 | 349 | - | 75,357 |
+
+  Per block (seed 1 / 101) the after: kills 98.2 / 99.1, banked 147,115 / 146,064, before 100.5 / 101.7 and 148,130 /
+  151,177. The deaths: before seed 119 (a lichenid), after seed 31 (a living earth and a broodguard beside him; re-run
+  alone the same, no harpy or wisp in its last minute): none to a harpy. One harpy unheld fired its cover 161 times in
+  32 runs (5 a run); beside a harpy the pets fight it shuttles with `to_pet` ("to a hurt pet: AlaFlambe (72%) in reach
+  from the witch harpy's shot, not a disease shooter: going in", the cover out again 1 s later, AlaFlambe 72 -> 44 %
+  unvetted), and holding `to_pet` off the harpy too costs more. The rules fire only where a type's measured reach is
+  past 12/13 or its sight is off (the harpy and the volt wisp, Petram level 3 only): the Ossuary's level 2 is the same
+  to the digit, as any other scenario would be. **So:** the replays gain (14:55 176 -> 71, 13:58 137 -> 0, no death or
+  near-death left); the batches cost about 2 % (kills 101.1 -> 98.6, banked -2.0 %, damage on Logan -3.4 %) and save
+  no death there, the simulator's harpies doing a third of the live harpies' damage an hour (parity above).
+- **Test:** test_sim `test_petram_harpy_reach` (14:55 seeds 1-3: alive, no cover walk into an awake harpy's reach and
+  sight, under 300 on Logan together, main's runner 2 such walks in each and 578, this branch 170; 13:58 seeds 1-3: under
+  6 s in a harpy's shot each, no vet channel on himself in it, the two-harpy cover in a seed; main's 39.7 s mean and 9
+  channels, this branch 2.1 s and none); `test_week_status` the harpy's spell x 1.3 in a Challenger week.
+
+### Mount Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)
+
+Live 2026-12-14 18:48:00.97-04.94 a volt wisp alone took Logan 100 -> 2 (shock 36, spell 41, shock 33, spell 41) after a
+walk to a hurt pet into its shot (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
+(2026-12-14)"). Challenger week throughout.
+
+- **Parity first** (`dmg_scan.py`: live `--scenario petram --level 3 --bursts 10` over the three runs' windows, 2.61 h;
+  simulated `--sim` over `run.py --scenario petram --level 3 --week challenger --team "AlaFlambe, Bussin" --prior` the
+  main store `-- --vet-range 5 --crawl-learn-s 180`, seeds 1 and 101, 64 runs, main's runner). The live attribution: a
+  number within 0.7 s after (0.06 before) an effect on Logan goes to its caster (new: the shot rule), else the old rules.
+  A window: the worst 4 s from a number on Logan, none overlapping (`dmg_scan.bursts`, run.py's `bursts` / `bursts_60`):
+
+  | on Logan an hour | live | before | after |
+  |---|---|---|---|
+  | all | 1,510 | 931 | 1,626 |
+  | witch harpy | 470 | 167 | 514 |
+  | volt wisp | 182 | 52 | 242 |
+  | terathan broodwitch | 170 | 104 | 189 |
+  | petram cultist | 101 | 12 | 50 |
+  | fen daemon | 74 | 29 | 34 |
+  | terathan broodguard | 106 | 253 | 307 |
+  | minotaur battleborne / runesmith | 18 / 18 | 90 / 69 | 79 / 47 |
+  | 4 s windows with 60+ (an hour) | 16 (6.1) | 18 (0.62) | 77 (2.69) |
+  | worst three | wisp 151, harpy 122, cultist 113 | battleborne + harpy 131, battleborne 99, living earth + broodguard 91 | battleborne 124, battleborne 120, wisp 117 |
+
+  `parity.py` (seed 1, 32 runs, `--since 2026-12-14T12:50`): damage on us 926 `<<` -> 1,548 (live 1,422, 965-1,927);
+  potions 26.4 -> 43.7 `>>` (live 28.2); kills 77.6 -> 75.0 (`<<` both, live 94.6).
+- **The model** (`petram.json` `ranged_observed`, `World._release` / `_impact` / `_in_all_r`): `all_r`: the spell goes
+  at every one of us within it of the caster at once, sight or not (the harpy 16 instead of its volley and at_player_p,
+  the wisp 16, the broodwitch 12, the fen daemon 5, the cultist 13, a new entry: action 233, bolt hue 2798); `every_s`
+  3.4 (the shots at us 3.33-3.44 s apart live; 6.0 before, the harpy 3.0); `land_p`: the share of its casts that land
+  on us at all, fitted to the live hour (harpy 0.27, wisp 0.2, broodwitch 0.15, fen daemon 0.15, cultist 0.2; live
+  within reach of an awake one a shot on Logan every 19-49 s, 0.07-0.18 of the 3.4 s turns, a floor); the wisp's
+  `shock` (chance 0.35 on each of us at the bolts' instant, Logan 24-32 a normal week x `spell_x`, the pets 42-45, Logan
+  held 3.1 s, "You have been shocked and cannot move!"). The overrated melee types (broodguard, battleborne, runesmith)
+  stay open.
+- **The replay, `sim/fight1848.py`:** 18:47:47.3, the wisp awake on AlaFlambe at (5739, 2870), both pets on it, Logan
+  at (5741, 2856) 14 off just after 'All Patrol', the live command's arguments, 40 s. `--land-p 1.0`: its shot on every
+  turn, as live 18:47:50-18:48:04; 0.2 the scenario's. Before = main 1091e5e's runner (`--harness` snapshot, this
+  simulator and data, `--set "aggro._BLIND={'witch harpy'}"`); reach = this branch with `tamer.COVER_HOLDERS` and
+  `TO_PET_HOLDERS` off; after = this branch:
+
+  | 24 seeds | runner | deaths | lowest hits median / min / under 30 | on Logan (mean) | most in 4 s median / max / 60+ | shocks on him | s in its reach awake | 'going in' | covers (not held) | the wisp dead |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | land_p 1.0 | before | 3 | 25 / 0 / 14 | 3,937 (164) | 87 / 120 / 23 | 29 | 19.0 | 16 | 1 (0) | 15 |
+  | land_p 1.0 | reach | 3 | 25 / 0 / 14 | 3,918 (163) | 87 / 120 / 23 | 30 | 19.2 | 16 | 8 (0) | 14 |
+  | land_p 1.0 | **after** | 1 | 100 / 0 / 2 | 373 (16) | 0 / 131 / 3 | 3 | 2.2 | 0 | 42 (40) | 0 |
+  | land_p 0.2 | before | 0 | 67 / 7 / 3 | 1,117 (47) | 34 / 87 / 8 | 10 | 22.9 | 4 | 0 (0) | 23 |
+  | land_p 0.2 | **after** | 0 | 100 / 100 / 0 | 0 (0) | 0 / 0 / 0 | 0 | 1.0 | 0 | 28 (28) | 0 |
+
+  After, the cover walks him out of its reach ("its shot holds us: not held by the pets"), the pets leave it on guard
+  (their leash 14 from him) and it lives. The after's death (seed 14): the cover took him 21 off, out of view, and a walk
+  to Bussin went back in reach of a wisp the runner no longer saw. Rejected: the cover's tile kept in view (17 off):
+  1.0 deaths 4, 2,088 on Logan (the wisp stepping after its target put him back in reach each time).
+- **Batches** (as above; per hour on the level, banked a game hour; the 128-run lines add seeds 201 and 301):
+
+  | batch | runner | runs with a death | with a pet death | leaving a pet | kills / h | on Logan / h | banked gp / h | 60+ in 4 s (an hour) |
+  |---|---|---|---|---|---|---|---|---|
+  | Petram 3, 64 | before (main) | 2 | 0 | 1 | 94.6 | 1,626 | 140,287 | 77 (2.69) |
+  | Petram 3, 64 | reach and sight only | 4 | 1 | 0 | 98.6 | 1,257 | 143,506 | 53 (1.88) |
+  | Petram 3, 64 | holders held at 0.5, cover unheld always | 2 | 3 | 0 | 98.8 | 1,292 | 144,982 | 49 (1.74) |
+  | Petram 3, 64 | **after** | 4 | 2 | 0 | 99.4 | 1,313 | 145,163 | 52 (1.84) |
+  | Petram 3, 128 | before (main) | 3 | 1 | 1 | 95.9 | 1,506 | 141,950 | 136 (2.35) |
+  | Petram 3, 128 | reach and sight only | 5 | 3 | 1 | 97.8 | 1,306 | 142,535 | 96 (1.66) |
+  | Petram 3, 128 | **after** | 5 | 2 | 1 | 97.3 | 1,351 | 143,094 | 103 (1.78) |
+  | Ossuary 2, 32 | before / after | 0 / 0 | 0 / 0 | 15 / 15 | 183.6 / 183.6 | 349 / 349 | 75,357 / 75,357 | 2 / 2 |
+  | Mausoleum 3, 32 | before / after | 5 / 5 | 0 / 0 | 2 / 2 | 173.8 / 173.8 | 1,296 / 1,296 | 144,339 / 144,339 | 10 / 10 |
+
+  Deaths in the 128: before two to the wisp (seeds 15, 113) and a runesmith; after one with the wisp (seed 1, with a
+  spider), the rest moss giants, a runesmith, a battleborne with a harpy (seeds 106, 123, 126, 212: the same in the reach
+  run: the paths change with the reach) [INFERENCE: 3 against 5 of 128 is within chance]. Kills +1.5 %, banked +0.8 %,
+  damage on Logan -10 %, 60+ windows -24 %. Ossuary and Mausoleum the same to the digit (no petram caster there).
+- **Tests:** test_sim `test_petram_wisp_shot` (fight1848 seeds 1-3 at land_p 1.0: alive, no "going in", under 200 on
+  Logan together (main's runner 624), the cover not held by the pets in each); `test_petram_brood_alone`'s alone_kill
+  check now with the wisp's cover held by the pets (with it unheld he is never alone with the broodguard).
+
+### Mount Petram: dead dashing past an amber elemental (2026-12-14)
+
+Live 2026-12-14 21:33:55-58 an amber elemental woke beside Logan 4 steps from level 1's north strip; the dash's potion
+stop held him 1.52 s beside it in its shards and a broken idol's volley, dead on the strip by 1 hit (docs/NOTES.md
+"Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)"). Challenger week throughout.
+
+- **The model:** the amber elemental's shards in `petram.json` `specials` (the amethyst's burst: action 5, 0.6 s, radius
+  2, a bleed; numbers the normal week's, the measured Challenger / 1.5); its swing as before (the kb's melee x 1.7
+  against the armor gives Logan 14-44, live 23).
+- **The replay, `sim/fight2133.py`:** 21:33:50.61, Logan at (5541, 2790) on follow with the pets beside him, the walk in's
+  leg to the strip (`walk_in_legs`), the live command's arguments with the live runner's human profile ("normal",
+  seeded: the live 0.43 s to 'All Follow Me' and the potion's stand; `--human off` left the stand 0.2 s shorter), the
+  four idols and the elemental idle where the capture had them, the elemental at 56 % woken only with Logan 2 off (as
+  live), the three idols woken 0.52, 1.19 and 1.97 s after it (live; the world's own wakes came later and took none of
+  the live volleys), its shards at their Challenger numbers (`SHARDS_X` 1.5: a special takes no week factor). Before =
+  main 4b3523f's runner (`--harness` snapshot, this simulator and data):
+
+  | 200 seeds | before | after |
+  |---|---|---|
+  | deaths | 4 | 0 |
+  | lowest hits median (min) | 60 (0) | 70 (46) |
+  | runs under 50 hits | 75 | 2 |
+  | damage on Logan (mean) | 11,723 (59) | 7,854 (39) |
+  | its shards / the idols' volleys on Logan | 689 / 2,558 | 27 / 142 |
+  | seconds beside it (mean) / to the teleport (median) | 1.1 / 8.2 | 0.6 / 7.2 |
+  | pets left on level 1 / dead | 0 / 0 | 0 / 0 |
+
+  24 seeds (1-24): deaths 0 / 0, lowest median 65 -> 71 (min 23 -> 52), under 50 9 -> 0, damage mean 53 -> 37. The
+  candidates (each alone, 200 seeds, deaths / under 50 / mean damage; before 4 / 75 / 59): the stand ('All Guard Me'
+  and the pets at it, `walk_in_fight`, at 60 %+) 49 / 126 / 103 (the idols volley the whole 20-30 s stand); a potion
+  before the dash 3 / 79 / 61; the dash's way round the tiles beside it 4 / 75 / 59 (never differs: woken 2 off the
+  elemental steps to his south, the way NW isn't beside it); no potion stop beside it 1 / 68 / 57; the strip's firing
+  move at once 0 / 1 / 39; both 0 / 2 / 39 (kept: the first is what live needed, out of the shards' radius by 56.99;
+  the second alone wouldn't have saved 21:33, dead 0.11 s after the step onto the strip).
+- **Batches** (`run.py`, `--prior` the main store, 32 runs each; Petram's before = the 4b3523f snapshot, the others' =
+  main 9437ca7 with the gold gates, after = this branch merged with it):
+
+  | | deaths | pet deaths | damage on Logan | banked | kills |
+  |---|---|---|---|---|---|
+  | Petram 3 Challenger, seeds 1 + 101 (`--team "AlaFlambe, Bussin" -- --vet-range 5 --crawl-learn-s 180`) | 2 -> 4 | 0 -> 1 | 35,524 -> 36,823 | 4,817,812 -> 4,678,997 | 2,820 -> 2,757 |
+  | Tidal Tomb 3, seed 1 | 4 -> 5 | 0 -> 0 | 5,449 -> 5,998 | 2,995,331 -> 2,952,999 | 2,631 -> 2,598 |
+  | Ossuary 2, seed 1 | 0 -> 0 | 0 -> 0 | 6,181 -> 6,389 | 1,690,422 -> 1,709,531 | 3,124 -> 3,168 |
+  | Mausoleum, seed 1 | 3 -> 3 | 0 -> 0 | 19,675 -> 19,675 | 2,422,105 -> 2,422,105 | 2,443 -> 2,443 |
+
+  Every Petram run crosses the strips, so every run's course differs after the first crossing; the four after-deaths
+  (seeds 14, 113, 123, 125) and the two before (10, 126) all came in level 3 fights, none on a dash or a strip (their
+  logs: seed 14's one dash, a shot at the strip, 11 minutes before; the others none). The strip rule never applies on
+  Tidal Tomb, the Ossuary or the Mausoleum (no one-way teleporter there): the Mausoleum's batch (37 dashes, the potion
+  rule never fired) is identical. The potion rule fired on 9 of 71 dashes in the Tidal Tomb and Ossuary batches (an
+  oozing noughtilus, a bottomfeeder, fire ants, a skeletal guardian beside Logan): all 9 through, the drink 0-2 s
+  later with the same hits as the drink before in 7 (57 against 75 and 60 against 65 in the other two), none under 50
+  on the dash, the step through as early or earlier; those runs' courses then differ (5 of 32 on Tidal Tomb, 6 of 32
+  in the Ossuary; the rest identical). Tidal Tomb's extra death (run 1) came on level 3 10.5 min after its dash (a
+  voidfin and two ironscale groupers, 7/100 under the vet supplies). The Tidal Tomb walk-in replays
+  (`sim/fight1627.py`, `fight1619.py`, 48 seeds each) are identical before and after.
+- **Superseded** by "Heal potions on the move" below: no potion stop on any walk; `DASH_POTION_R` / `DASH_POTION_LOW`
+  removed.
+
+## Heal potions on the move (2026-12-14)
+
+User 2026-12-14: "'Potion stop'? You don't have to stop to drink potions." Every walk's guard drinks between steps
+without stopping the walk (`HuntLoop.drink_on_the_move`; docs/HUNT_LOOP.md "Heal potions on the move"; the live
+evidence docs/NOTES.md "Heal potions on the move"). The simulator needs nothing new: `SimLink` answers a double-click at
+its send and `World._walk` never looks at item use (live: no move refused round a potion). Before = main a8a78a9 (the
+dash's potion stop held beside a melee monster, `DASH_POTION_R`), a `--harness` / `run.py` snapshot of it with this
+simulator.
+
+- **The replays** (after = the branch as committed):
+
+  | replay | before | after |
+  |---|---|---|
+  | `fight2133.py` 200 seeds: deaths / runs under 50 / lowest median (min) | 0 / 2 / 70 (46) | 0 / 0 / 72 (52) |
+  | ... damage on Logan mean / the idols' volleys / its shards | 39 / 3,848 / 27 | 36 / 3,259 / 0 |
+  | ... seconds beside the elemental (mean) / to the teleport (median) | 0.6 / 7.2 | 0.6 / 7.0 |
+  | `fight1627.py` 48 seeds (the Tidal Tomb dash): deaths / through / lowest median / under 50 | 12 / 36 / 26 / 30 | 9 / 38 / 42 / 28 |
+  | `fight1619.py` 48 seeds: deaths / through / lowest median / under 50 / damage | 0 / 5 / 59 / 13 / 4,517 | 0 / 8 / 63 / 9 / 4,417 |
+  | `fight2233.py` 48 seeds (the flight from reds): deaths / lowest median / damage / walk s median | 2 / 71 / 1,907 / 24.2 | 1 / 77 / 1,589 / 24.1 |
+  | `fight1853.py` level2, 24 seeds (the walk in from a red; a first version of the branch) | 0 deaths, home 24 | 0 deaths, home 24 |
+
+  **The dash's hold (`DASH_POTION_R`) with the potion on the move**, the branch with and without it (a first version,
+  the vet supplies not yet waiting for the potion): `fight2133.py` 200 seeds 0 / 0 deaths, under 50 0 / 0, damage
+  7,132 / 7,114, the only differences 3 seeds whose lowest the hold made lower (57 / 70, 55 / 69, 56 / 69);
+  `fight1627.py` and `fight1619.py` byte-identical. Removed.
+- **Batches** (`run.py --runs 32 --team "AlaFlambe, Bussin" --prior` the main store `--compare -- --vet-range 5
+  --crawl-learn-s 180`; cut short by the user): the seed-1 blocks ran a first version of the branch, in which the walk
+  out's vet supplies and the fight's could go out between the potion's decision and its click (its 500119: "clicking it
+  again" 9 -> 39 lines in the Mausoleum block); the committed version holds every other item use while a potion is on
+  its way (`Team.vet`, `cure`). Totals per block:
+
+  | block | deaths (runs) | pet deaths | damage on Logan | banked | kills | potions |
+  |---|---|---|---|---|---|---|
+  | Petram 3 Challenger, seed 1 (first version) | 2 -> 2 | 0 -> 0 | 21,807 -> 18,944 | 2,341,362 -> 2,463,668 | 1,390 -> 1,453 | 567 -> 532 |
+  | Petram 3 Challenger, seed 101 (first version) | 2 -> 1 | 1 -> 1 | 16,234 -> 17,492 | 2,482,831 -> 2,462,947 | 1,455 -> 1,440 | 464 -> 494 |
+  | Tidal Tomb 3, seed 1 (first version) | 10 -> 8 | 14 -> 26 | 5,885 -> 7,841 | 1,927,911 -> 2,154,496 | 2,062 -> 2,077 | 496 -> 519 |
+  | Ossuary 2, seed 1 (first version) | 0 -> 2 | 0 -> 0 | 6,221 -> 6,808 | 1,235,263 -> 1,367,916 | 3,039 -> 3,099 | 127 -> 149 |
+  | Mausoleum, seed 1 (first version) | 5 -> 10 | 0 -> 0 | 16,963 -> 13,833 | 2,068,457 -> 1,799,652 | 2,256 -> 1,930 | 524 -> 461 |
+  | Mausoleum, seed 201 (committed) | 9 -> 7 | 0 -> 0 | 16,882 -> 17,291 | 1,923,205 -> 1,989,585 | 2,133 -> 2,176 | 530 -> 531 |
+
+  Not run (cut short): the committed version's Petram, Tidal Tomb and Ossuary blocks; Mausoleum seed 101 after (before:
+  5 deaths, 16,601 damage, 2,181,279 banked, 2,357 kills). The Mausoleum seed-1 deaths: 6 of the 10 within the run's
+  first 3 kills (before 3 of 5); the four read (runs 7, 17, 24, 25) at Maus 2's three calamities on the walk in, the
+  potion as before's at the same hits, the courses parting from its timing (the calamities' shots) [INFERENCE: noise,
+  not the change; seed 201's block with the committed version 9 -> 7]. The two Ossuary deaths: a walk out after
+  "time is up" through a lich magus and a pyromancer, held twice; and a stand waiting on the pets after 'All Follow Me'
+  under skeletal archers (no walk, no potion due by the on-the-move rule there, as before).
+
 ## Player armor (2026-10-24)
 
 User 2026-10-24: the simulator ignores Logan's armor; his suit changed between captures and the aspect tier changes its
@@ -6015,10 +6298,13 @@ every other scenario's normal weeks.
   Cavernam keeps its own. A Sanctuary week: gold x 0.65 (the Ossuary's 2026-11-06 corpses). A normal week takes
   Cavernam's upscale off. The captures' own melee (`damage_per_swing`, `melee_observed`) and `gold_observed` were taken
   in the calibration week and are rescaled by the new week's factor over it (Cavernam's lemura 41.5 -> 24.4 a swing in
-  a normal week). Spell damage isn't scaled (never measured in a Challenger week). Test: `test_sim.test_week_status`.
+  a normal week). Since 2026-12-14 a Challenger week scales the wiki's spell damage x 1.3 (`spell_x`, measured on Mount
+  Petram's witch harpies: the pets' median 16 -> 21-24, Logan 23-26 -> 22-35 median ~30; "Mount Petram: the witch
+  harpy's burst" above); a scenario's own measured spell numbers (`ranged_observed` `damage`) and the specials stay as
+  taken. Test: `test_sim.test_week_status`.
 - **Mount Petram's Challenger week agrees** (the first nightly review, 2026-12-14, capture 20261213_201000 calibrated
   alone): hits taken to kill over the wiki's, median 1.50 over 32 types; corpse gold over the wiki's, median 1.66 over
-  29 types. **Not known:** the reset's hour, and the factors on spell damage.
+  29 types. **Not known:** the reset's hour; the spell factor beyond the harpy's (`spell_x` 1.3 is its).
 - **The nightly review** (docs/NOTES.md "Nightly sim review") reads each stretch's week from these lines and feeds a
   scenario's data only from its calibration week; the other weeks' stretches go to batches run with `--week`.
 

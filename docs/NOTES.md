@@ -1504,7 +1504,8 @@ t 1791153675; gump fixtures `harness/testdata/aspect_gumps.json`. Wiki: Aspect_M
     list there is Anchor's Rest 10 … Totem 17, Corpse Creek 18 (Travel 2); Totem lands ~27 steps
     from Jacinda the healer (3862,2883). The resurrection gump opens while the ghost walks up, and
     any step after it opens makes Accept fail ("You have moved too far from your original location
-    to be resurrected."): stop, then press Accept. Back at 94/94. First try (the overseer, staff
+    to be resurrected."; measured later: that walk had gone 5 tiles in, and Accept still takes from
+    3 tiles off, "Jacinda's offer, measured"): stop, then press Accept. Back at 94/94. First try (the overseer, staff
     and bag): 24 s walk in, 2 s per item, dead 8 s after reaching the corpse. Second try, scripted
     (one process, staff only): 35 s in, the staff in 1.8 s; then other players killed the orcs and
     everything else was taken. The first corpse had decayed to **bones (graphic 0x0ECD) that still
@@ -11640,7 +11641,8 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   home; but "ghost: no dead pet with us" with both pets dead (they came home as ghosts on his tile, hits 0). `setup`'s
   first guarded read died before `Team.setup`, so the roster was empty. Vet supplies at home resurrected both (one
   double-click, no target cursor). **Now** the roster comes first; and the walk off the healer for the pets' offer goes
-  to the landing's side (from the east, out of Jacinda's sight, the simulator's Maus landing gave no offer in 3 walks).
+  to the landing's side (from the east, out of Jacinda's sight, the simulator's Maus landing gave no offer in 3 walks;
+  that sight rule was the simulator's own and is gone: "Jacinda's offer, measured").
   test_sim `test_ghost_start_pets` (fails before).
 - **Lost to the corpse at (5216, 669, 25)**, no corpse run: the instruments (bamboo flute, drums), the exceptional
   avarwood shepherd's crook, the agapite command-aspect gloves, helm and gorget, ~86 Greater Heal, ~25 Greater Cure,
@@ -11812,6 +11814,17 @@ re-gear at home"); the packets are fixtures in harness/testdata/vault_gumps.json
   12:56:12) went with the corpse, the shelf was out of crooks, and the re-gear knew no rule for a crook missing
   altogether, so the run went in without one. The user stopped it ("we don't have a crook. The shelf must have run
   out"). Now a crook missing with pets is a need: one Resupply, then the run ends with `low_supplies` `crook`.
+- **The spellbook's aspect is the book's, not the menu's (live 2026-12-14).** The book 0x42235568's hue in the
+  captures (0x2E/0x78, 20261213_201000, 20261214_103906/162905/173716): 1060 (Madness) on 12-13; 2843 from
+  2026-12-14 10:40:22, the user's re-aspect by hand (0 for 7 s at 12:42:49 after a re-equip, then 2843 again; still
+  2843 at 16:29:06); **2096 from 17:54:07**. Hunt-20261214-174001-302b saved the outfit at 17:40:11 with "spellbook
+  0x42235568 (hue 2096)": `outfit_of` took the Aspect Mastery menu's spellbook section hue, which shows whichever aspect
+  the menu was last stepped to (Artisan), not the book's. The next re-gear at home, 17:53:59 "the spellbook aspect off
+  (hue 2843, not 2096)", activated Artisan ("Artisan aspect activated. (4173 -> 4168 essence)"), replacing the user's
+  aspect; the re-gear after the 19:21:15 death did the same. Fixed: the outfit saves the book's own hue (the menu's
+  name for it only when the menu shows that hue), keeps the last one over a plain book, and the re-gear steps the
+  spellbook section to that hue before Activate (`aspects.activate(want_hue=)`). The stored outfit was set back to
+  hue 2843 by hand (the user's aspect; its name not seen in the menu yet).
 
 ## The Ossuary: dead to an executioner's executions, level 2 (live 2026-12-13 18:00:05, hunt-20261213-174912-d3df)
 
@@ -12088,6 +12101,355 @@ lived: 90 -> 12 in 8 s with a melee monster on him and no pet on it.
   supplies
   (docs/HUNT_LOOP.md "Pets"). The replay `sim/fight1318.py`, the batches: docs/SIM.md "Mount Petram: alone with a
   broodguard".
+
+## Mount Petram: the witch harpy's burst (2026-12-14)
+
+Two near-deaths on level 3 the same day, Challenger week, Logan Wolf with Bussin (incubus) and AlaFlambe (phoenix),
+`--pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 ...`: "LEAVING by the moongate: hits 4/100" at
+13:59:07 (hunt-20261214-125733-04ed, runner ee5341c) and 14:55:46 (hunt-20261214-145316-4913, runner 1fe28fe), each
+~4 s after he stood at 100. Capture session_20261214_103906, read with `harness/sim/burst_scan.py` (every number over
+Logan with the hostiles in view, their distance and line of sight to him by our map (los.Sight), the animations,
+0xC0 effects, sounds, speech, buffs and our own C2S before it) and `harness/sim/harpy_scan.py` (every witch harpy's casts
+and numbers in a capture).
+
+- **14:55, the numbers on Logan** (harpy 1 = 0x001EB201, awake from 14:55:25.38 at (5691, 2833), from 29.8 on (5691,
+  2831); harpy 2 = 0x001EB2A6, into view idle 14:55:38.01 at (5701, 2813), awake by 40.22; the pets on (5689, 2822)
+  throughout; hits from 0x11/0xA1):
+
+  | time | number | source (the act before it) | Logan at | off harpy 1 / 2 | hits |
+  |---|---|---|---|---|---|
+  | 29.80 | -35 | harpy 1: action 6 at 28.06, a fire column (0xC0 type 3, 0x3709, hue 2243) on him at 29.29 | (5690, 2819) | 13 / - | 100 -> 65 |
+  | 30.73 | +35 | heal potion | | | 65 -> 100 |
+  | 33.16 | -33 | harpy 1: action 6 at 31.44, a fire column on him at 32.64 | (5692, 2818) | 13 / - | 100 -> 67 |
+  | 39.24 | +32 | the vet supplies on himself (begun 33.98 at 67) | | | 68 -> 100 |
+  | 39.93 | -29 | harpy 1: action 6 at 38.22, its bolt (0x36D4, hue 2243) left for him at 39.40; Bussin -17, AlaFlambe -22 the same instant | (5690, 2821) | 10 / 11 | 100 -> 71 |
+  | 42.28 | +19 | heal potion (the vet channel begun 41.08 ticking +5) | | | 76 -> 100 |
+  | 43.29 | -31 | harpy 1: action 6 at 41.57, its bolt left for him at 42.76; Bussin -19, AlaFlambe -24 the same instant | (5692, 2818) | 13 / 9 | 100 -> 69 |
+  | 45.75 | -33 | harpy 2: action 6 at 44.52, a lightning (type 1) on him and "You have been struck with a malediction, reducing your weapon and spellcasting damage!"; AlaFlambe -36 | (5692, 2818) | 13 / 9 | 69 -> 36 |
+  | 46.04 | -32 | harpy 1: action 6 at 44.91; Bussin -16, AlaFlambe -13 the same instant | (5692, 2818) | 13 / 9 | 36 -> 4 |
+  | 49.18 / 49.67 | -26 / -31 | harpy 2's bolt from 14 (malediction), harpy 1's bolt (on the walk out past it, 6 off) | | | 59 -> 2 |
+
+  96 in 2.75 s (43.29-46.04): three ordinary spells, two harpies, ~32 each. No poison, no other monster or player
+  within 18 of him (a broodguard and two broodwitches died 25+ off at 14:55:51, not ours [INFERENCE: another
+  player's]); the malediction lowers his damage dealt, not taken. Both harpies saw him on every tile he stood on (our
+  map).
+- **What the runner did** (task log): 14:55:25 "crawl: keeping out of the reach of the awake witch harpy at (5691,
+  2833)"; four cover walks "cover: the witch harpy shoots us here; to (5690, 2820) | (5690, 2819) | (5692, 2818) |
+  (5692, 2818), N steps, out of its shot" (26, 29, 31, 39): each tile 13 off harpy 1, past the runner's caster reach
+  (`tamer.CASTER_R` 12), inside its 14; vet supplies on himself at 67 (34) and 76 (41) and potions at 65 and 76 there;
+  14:55:37-38 harpy 2 seen 9 off: "duck: the idle  0x001EB2A6 ... no tile behind the pets within 4 steps", "witch harpy
+  0x001EB2A6 would see us before the pets at 9 tiles (ranged: its first sight takes us); back to (5690, 2821)", and 1 s
+  later the cover from harpy 1 walked him back to (5692, 2818), 9 off harpy 2, which woke (the ping-pong between one's
+  reach and the other's sight); 14:55:42 "target a witch harpy 0x001EB2A6 at 9 tiles", 'All Kill' 43.13: the pets
+  left harpy 1 at 14 % (alive at 14 % to 14:55:53); 14:55:46 the leave.
+- **13:58-13:59** (harpy A 0x001DF07F at (5702, 2814), harpy B 0x001DFDF2 at (5701, 2814), both awake from 13:58:47
+  on the pets at (5711, 2807); a third, 0x001DEFD7 at (5716, 2820), fought the player Meumoune): 13:58:50.11 -32 (A's
+  bolt at 49.54; Logan at (5712, 2808), 11 off; potion 68 -> 100). 13:58:52 "cover: the witch harpy shoots us here; to
+  (5715, 2803), 6 steps, out of its shot" (from the third's shot): 13 off A, 14 off B; there 12 s with two vet channels
+  on himself (at 71 and 65) and a potion: 57.43 -29 (A: lightning; 100 -> 71), 13:59:03.73 -35 (B: action 6 at 02.34,
+  lightning 03.48; pets -28, -25; 100 -> 65), 06.84 -28 (B's bolt from 14 with the malediction; 65 -> 37), 07.33 -33 (A:
+  action 6 at 06.10; pets -24, -26; 37 -> 4). 96 in 3.6 s, two harpies at 13 and 14.
+- **The witch harpy in every capture since 11-25** (`harpy_scan.py`; Logan's numbers within 0.95-1.95 s of a harpy's
+  action 6 within 14, no melee hostile beside him nor another caster type's action then):
+
+  | capture | week | casts | cast gap (median) | Logan's numbers | the pets' | Logan with a pet at once | most on Logan in 4 s | bolts at us by distance |
+  |---|---|---|---|---|---|---|---|---|
+  | 20261125_150950 | normal | 24 | 1.60 s | 23, 26 | 7-25 (median 16, n=11) | 2 of 2 | 26 | 4, 13 |
+  | 20261127_111908 | normal | 65 | 1.57 s | none | 11-24 (16, n=15) | - | 0 | - |
+  | 20261206_112437 | normal | 16 | 1.68 s | none | 12-24 (15, n=7) | - | 0 | - |
+  | 20261213_201000 | Challenger | 127 | 1.56 s | 28-35 (median 32, n=12) | 12-76 (24, n=62) | 11 of 12 | 99 (01:16:32-36, two harpies) | 3, 11, 12, 14, 15 |
+  | 20261214_103906 | Challenger | 314 | 1.57 s | 22-35 (29.5, n=34) | 13-69 (21, n=167) | 26 of 34 | 122 (14:55:45.8-49.7) | 3-13 x11, 14 x7 |
+
+  One harpy's numbers on us come 3.0 s apart (median of 156 gaps under 10 s; a cast every 1.57 s, 0.22-0.41 of them
+  with a number on us). Of its landed casts with a pet nearer it than Logan, 25 of 124 (Challenger) hit Logan, 6 of
+  them him alone. One of us 1-4 off its victim took a number at the same instant about 0.45 of the time, 5+ off never:
+  an area. Its reach: bolts left for one of us 14 off 8 times, 15 once; 13:59:06.84 Logan stood still 14 off B.
+- **So:** not a special and no curse raising damage taken. Two harpies casting at Logan at once (each ~1.5 s, a
+  number on us about every 3 s each, an area round its victim) put three ~32s on him in under 4 s; that happens
+  whenever two have him in reach: 99 and 122 in the two Challenger captures, never more than 26 before. The per-number
+  size is the week's: Logan 23-26 in a normal week against 22-35 (median ~30), the pets' median 16 against 21-24
+  [INFERENCE: Challenger scaling of spells ~1.3; only two normal-week numbers on Logan]. The runner's part: its caster
+  reach (12) let four cover walks end 13 off, in the shot, and the vet channels on himself ran there; the cover's walk
+  back into harpy 2's sight woke it on him.
+- **Our sight doesn't keep it off:** 13 of the 48 harpy numbers on Logan in these captures landed where our map
+  (los.Sight at the surface z) has no sight of him from the harpy that cast; five at (5712, 2808) (2026-12-14 00:35:23,
+  00:35:33, 01:15:04, 13:30:03, 13:58:50), the tile the 13:58:47 cover took him to "out of its shot"; seven round (5692,
+  2820) from (5691-5694, 2830-2832), one 11-26 22:48 at (5695, 2835) [INFERENCE: our sight is wrong on these slopes
+  (Logan's tile z 20 against its 35 at (5712, 2808)), or its spells need none].
+- **Changed:** the shot rules read a type's measured reach where it is past 12/13 (`aggro.shot_reach` from a scenario's
+  `ranged_observed.range`; `tamer.shot_r`): the harpy's 14, the volt wisp's 15; the harpy's by distance alone
+  (`ranged_observed.sight` false, `aggro.shot_sight`, `tamer.shot_sees`); with two harpies shooting us the cover isn't
+  held by the pets (`tamer.COVER_UNHELD`, `COVER_UNHELD_N`; docs/HUNT_LOOP.md "Pets"). The simulator's harpy
+  (`petram.json`: range 14, sight false, every_s 3.0, at_player_p 0.08, volley 0.3 within 4) and the Challenger week's
+  `spell_x` 1.3 on the wiki's spell damage. Replay `sim/fight1455.py`, batches: docs/SIM.md "Mount Petram: the witch
+  harpy's burst"; decision docs/PLAN.md.
+
+## Mount Petram: the volt wisp's burst and the day's shots on Logan (2026-12-14)
+
+Live 18:48:00.97-04.94 on level 3 (Challenger week, hunt-20261214-174001-302b, runner 1091e5e) a volt wisp alone took
+Logan 100 -> 2 in 3.97 s; "LEAVING by the moongate: hits 2/100" 18:48:05. Capture session_20261214_173716, read with
+`sim/burst_scan.py` and the new `sim/shot_scan.py` (every 0xC0 effect from the packets: the runtime keeps only those on
+Logan) and `sim/dmg_scan.py` (now with a shot rule and `--bursts`).
+
+- **18:47:40-18:48:20** (the wisp 0x00216B7E at (5739, 2870) throughout; its action 3 every 1.5-1.9 s from 18:47:47.39;
+  hits from 0x11/0xA1):
+
+  | time | Logan | number | source and the act before it | Logan at, off the wisp, our sight |
+  |---|---|---|---|---|
+  | 47:42-44 | 100 | - | "would see us before the pets at 11 tiles"; back to (5741, 2856), 'All Patrol' 44.9 to (5736, 2867) | 14, in sight |
+  | 47:47-57 | 100 | - | its first cast 47.39; cover to (5747, 2856) "out of its shot" (reach 15 by sight); its shot 50.16 at AlaFlambe and Bussin only (-58 shock, then -41, -34); two more numbers on AlaFlambe (-26 55.73, -40 57.39) | 14, out of sight |
+  | 47:57-48:00 | 100 | - | "to a hurt pet: AlaFlambe (78%) in reach from the volt wisp's shot, not a disease shooter: going in", 11 steps; arrived 18:48:00; "cover: ... no tile out of its shot within 4 of the pets; staying by them" | 11, in sight |
+  | 00.95 | 100 | - | our dclick: the vet supplies on AlaFlambe (78 %) | |
+  | 00.97 | 100 -> 64 | -36 | its shock: its action 3 at 59.77, a bolt (0x36D4, hue 2486) at each of us at once, "You have been shocked and cannot move!" (buff 19); AlaFlambe -55 | 11, in sight |
+  | 01.39-44 | | | our potion dclick: "You must wait to perform another action." (cliloc 500119, the vet dclick 0.44 s before) | |
+  | 01.49 | 64 -> 23 | -41 | its spell landing 0.52 s after the bolts; AlaFlambe -38, Bussin -30 the same instant | |
+  | 02.15 | 23 -> 76 | +53 | the potion, clicked again at 02.09 (the runner logged "64 -> 76" from a stale read) | |
+  | 04.10 | | | "You are no longer hindered." (3.13 s) | |
+  | 04.37 | 76 -> 43 | -33 | its shock again (action 3 at 03.13), bolts at Logan and AlaFlambe (-54) | |
+  | 04.94 | 43 -> 2 | -41 | its spell; AlaFlambe -38, Bussin -31 | |
+  | 05.43-07.48 | | | "All Follow Me", the leave "held in place" (the 04.37 shock, "no longer hindered" 07.48: 3.11 s; the runner "free after 1.8 s") | |
+  | 06.25 | 2 -> 35 | +32 | the vet channel begun 01.00 (Bussin +91, AlaFlambe +129), then +5 ticks | |
+  | 11.29 | 51 -> 5 | -46 | a lightning (0xC0 type 1) on Logan at (5737, 2844) 11.04, AlaFlambe -41, Bussin -30 the same instant: the wisp's pattern, 26 off its last tile (out of our view since 09.59) [INFERENCE: its, cast as he walked out] | 26 |
+  | 13.20-20 | 5 -> 100 | | the vet finish +26, a potion +31 at 14.00 ("1 s to wait" at 12.52), "leave called off ... healed to 100/100" | |
+
+  No other monster or player put a number on us: a runesmith and a battleborne 30 off on another player's black widow
+  (passed over 18:47:34), Templer and his widow and faerie wyrm 13-16 off (47:48-51), Zombie Ice and his incubus 15-17
+  off (48:10-14).
+- **Why the walk in:** `to_pet` held Logan off a hurt pet only for the disease shooters (the user's "Everything but
+  purger/blightmare", 2026-11-07); the caster rule (no walk nearer an awake caster from out of its sight within its
+  reach) only for a pet at 80 % or more (`TO_PET_CASTER_AT`): AlaFlambe was at 78 %. Logan was at 100, the potion ready
+  (the last 18:45:47): no hits or potion rule would have held him. His tile (5747, 2856), 14 off out of our map's sight,
+  had kept the wisp's two shots at the pets off him.
+- **Why the potion came late, and that it didn't matter:** the vet dclick 0.02 s before the shock took the item-use slot;
+  the potion went 0.7 s later, at 23 instead of 64. At 64 it would have healed 36 (to 100), and 41 + 33 + 41 after it
+  leave -15 [INFERENCE: the live numbers' arithmetic]; at 23 it used all 53. The walk did it: 151 in 3.97 s from one
+  wisp, two shocks holding him 3.1 s each so no walk out between.
+- **The class, every caster of level 3** (`shot_scan.py --type ...` over captures 20261125_150950, 20261127_111908,
+  20261213_201000, 20261214_103906, 20261214_173716): their spell goes at **every one of us within reach at once**, an
+  effect at each (86 of 106 shots at all three), not one victim and a volley within 4 (`harpy_scan.py` read the numbers
+  by its victim, seeing only the effects on Logan):
+
+  | type | shots at us (at all three) | Logan targeted, by distance | out of our sight | cast every | shots at us apart | Logan's numbers (Challenger) | within reach of an awake one: a shot on Logan every |
+  |---|---|---|---|---|---|---|---|
+  | witch harpy | 50 (45) | 3-14 39 of 41, 15 6 of 7, 16 1 of 1 | 13 | 1.56-1.6 s | 3.33-3.44 s | 22-35 | 19 s (45 in 849 s) |
+  | volt wisp | 21 (14) | 10-12 13 of 14, 14 0 of 1, 16-17 3 of 3, 18 0 of 1 | 4 | 1.56-1.78 s | 3.4 s | 37-47 + shock 31-41 | 21 s (12 in 252 s) |
+  | terathan broodwitch | 14 (11) | 2-9 13 of 14 | 3 | 1.56-1.63 s | 3.36 s | 20-41 | 44 s (8 in 356 s) |
+  | fen daemon | 13 (8) | 1-5 8 of 9, 6-13 0 of 4 | 1 | 1.54-1.57 s | 3.37 s | 32-47 | 43 s (7 in 298 s) |
+  | petram cultist (action 233) | 8 (8) | 5-13 8 of 8 | 2 | 1.52 s | 3.34 s | 33-41 | 49 s (8 in 389 s) |
+
+  The wisp's **shock** (knowledge #14486, DamageMax x 1.0, hinders): a number at the bolts' instant on 14 of 38 of us it
+  went at (Logan 5 of 12, 31-41, each "shocked" and held 3.1 s; the pets 54-58), its spell 0.5 s later. Within one fight
+  the shots on Logan come 3.4 s apart (harpy 11 gaps, 6.3-7.9 s 7, 10-17.6 s 8; wisp 3.3-3.4 s three times).
+- **The day's damage on Logan, level 3** (`dmg_scan.py --level 3 --bursts 10`, the three runs' windows, 2.61 h): 1,510
+  an hour; the harpies 470, the wisps 182, the broodwitches 170, the ankhegs 138, the broodguards 106, the cultists 101,
+  unknown 81, the fen daemons 74. 16 windows of 4 s with 60+ (6.1 an hour); the worst 10: 18:48:00 wisp 151, 14:55:45
+  harpy 122, 13:25:07 cultist 113, 17:59:25 wisp 108, 13:30:08 harpy 105, 18:44:28 harpy 99, 14:55:53 harpy 98,
+  13:59:03 harpy 96, 18:50:05 wisp 91, 13:59:26 harpy 83. 17:59:19 was the same as 18:48: 'All Patrol' 13 off a wisp,
+  "no tile out of its shot within 4 of the pets; staying by them", 108 in 4 s; 18:49:58-18:50:08 three wisp shots (46,
+  44, 47) on Logan at 11 off out of our map's sight ('off the tank' to (5742, 2878)); 18:43:57-18:44:45 seven harpy
+  numbers on him at 15-16 off ("keeping out of the reach", 14).
+- **Changed:** the simulator's five casters (`all_r`, `every_s` 3.4, `land_p`, the wisp's `shock`; docs/SIM.md "Mount
+  Petram: the volt wisp's burst and the day's shots on Logan"); the runner's reach from `all_r` (the harpy and the wisp
+  16), the wisp by distance alone (`sight` false), and a shooter whose shot holds us (`aggro.shot_holds`: the wisp)
+  neither walked into by `to_pet` nor covered from by the pets while every pet is at 70 %+ (docs/HUNT_LOOP.md "Pets";
+  decision docs/PLAN.md).
+
+## Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)
+
+Logan Wolf with Bussin (incubus) and AlaFlambe (phoenix), a level 3 run's walk in (hunt-20261214-212535-2d8f:
+`--pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 ... --enter-via 5517 2780 --enter-via 5571 2879
+--fight-via 5571 2879 --leave-gate 5690 2885 --until-amulet`), Challenger week, runner 4b3523f. From the task log
+(21:33:36-21:34:02) and the capture session_20261214_173716 (`sim/burst_scan.py --tag 20261214_173716 --window
+2026-12-14T21:33:40/2026-12-14T21:34:02`, and scratch passes over replay.timed_packets: each mobile's tile, war flag and
+hits, Logan's C2S moves). Dead on level 1's north strip (5517, 2780) by 1 hit, carried through as a ghost to level 2's
+pocket (5570, 2866), where the ghost's way out found no gate (the user rescued him; the ghost gates are a separate fix).
+
+- **The walk in:** recalled to (5600, 2764) 21:33:36, "route 83 steps" to the strip, the pets on follow 1-2 behind him
+  all the way (21:33:50.61 Logan (5541, 2790), both pets (5542, 2790); 97 % and 98 %). By the strip, idle: a watcher
+  idol 0x00239BE4 (5524, 2777), a broken idol 0x0023305B and the amber elemental 0x002330A4 on one tile (5519, 2784,
+  10), the elemental at 56 % (seen first 21:33:51.96, 14 off; someone else's fight, [INFERENCE]), a broken idol
+  0x00238E2A (5516-5515, 2782) and a watcher idol 0x00233380 (5511, 2792). Logan's steps (0.2 s apart, running):
+  (5533, 2790) 52.65, (5528, 2790) 53.66, (5524, 2788) 54.67, then (5520, 2784) at 55.49, beside the elemental's tile.
+- **The elemental woke 2 off:** its war flag at 55.32 with Logan stepping to (5521, 2785) [INFERENCE: on its z 10 ledge
+  it saw him only then; its other six live wakes came 9-10 off]; its swing (action 4) at 55.58 -23 (Logan's own
+  server swing at it 55.49). The runner: "attacked 4 steps from it; through it now" (`walk_in_dash`): the dash blocker
+  leaves out a monster already beside us, and `guard_shooters` none with a melee one on us.
+- **The 1.52 s beside it** (Logan's C2S): the last step acked 55.49; 'All Follow Me' 55.92 (0.43 s); the dash's stop
+  for a potion at 77 (below --heal-at): the drink 56.58, +23 56.63; the first dash step 57.01. Meanwhile its shards
+  (action 5, 10 frames, 56.39) -32 at 56.99 with "Razor sharp shards cause you to bleed and temporarily weaken your
+  armor!" (the pets beside him -33 -35; the bleed buff on all three), and the beside broken idol's war flag 55.84, its
+  volley (action 11) 56.51, bolts -15 56.94 and -15 57.10 (graphic 14068 hue 2815, the landing 14201 on him).
+- **The strip:** steps 57.01, 57.21, 57.43 to (5517, 2781), the elemental after him ((5518, 2783) 57.45, (5517, 2782)
+  57.94, its action 13 there with no number); the turn N 58.13, the step onto the strip 58.50 (acked 58.56). The west
+  broken idol's volley (war 56.51, action 11 57.13) -15 57.61 and -17 57.76; the east watcher idol's (war 57.29,
+  action 11 57.89) -7 at 58.61: dead on the strip tile, 3.0 s after the swing. The step onto it doesn't fire (the move
+  from it does), so the runner's next move 21:33:59 carried the ghost through. The south-west watcher idol never woke.
+- **The numbers:** 100 -23 (melee) +23 (potion) -15 -32 (shards) -15 -15 -17 -7: 124 taken on 123. The elemental's
+  melee was 23 of it, its shards 32, the idols' homing volleys 69 (all three of their first volleys 0.60-0.67 s after
+  their war flags, the model's early case, p 0.32 each). No bleed tick yet (the first comes ~3 s after the shards).
+  Away at once from 55.92 (0.2 s a step) he would have been 3+ off the elemental by 56.99, out of the shards' radius
+  2: 32 fewer, and through before the last two volleys [INFERENCE: the pace of his steps 57.01-57.43].
+- **The amber elemental, measured** (captures 20261125_150950 to 20261214_173716, 7 fought: scratch pass): its swing
+  action 4 with the number at once, the pets 32, 33, 37 and once 70, Logan 23 (the simulator's kb x 1.7 and his armor
+  give 14-44, the pets 30-38: kept); actions 4 and 13 (13 never with a number: a miss [INFERENCE]) 2.4-3.9 s apart on
+  us; its shards were missing from `petram.json`: action 5, 0.57-0.60 s later a number on each of us within 2 (6 casts:
+  this Challenger week the pets 33-42, Logan 32; 12-06, a normal week, the pets 22, 24), 0.47-2.6 s after its first
+  swing, then a bleed tick 8 on the pets ~3 s later (n=6). Now in `specials` (the normal week's: Challenger / 1.5).
+- **The earlier dashes** (`through it now` in logs/tasks/hunt-*.log, 131 lines; 117 in a capture, scratch pass: war-mode
+  monsters within 1 of Logan from 0.5 s before the line's second to 1 s after, his lowest hits in the 12 s after): 47
+  with a melee monster in war mode beside him (abominations at Maus 3's teleporter, bottomfeeders, flying mantas and
+  crabs on Tidal Tomb, this one), 70 without. The 47: 3 deaths (2026-11-02 16:27 and 11-13 16:19 on Tidal Tomb, crabs
+  and a bottomfeeder's grip at the teleporter down, since `dash_blocker` / held and `--fight-via`; this one), lowest
+  hits median 75, 8 under 50. 22 of them stopped for a potion on the dash: those 22 hold all 3 deaths and all 8 under
+  50 (lowest 0, 0, 0, 15, 21, 28, 38, 42); the 25 without a potion stop none under 50. The 70 without: no death, 4
+  under 50 (5, 30, 42, 44).
+- **Changed** (docs/HUNT_LOOP.md "Walk in"; decision docs/PLAN.md): the dash's potion stop waits while a melee monster
+  in war mode is within `DASH_POTION_R` 2 of us, unless below `DASH_POTION_LOW` 35 %; on a one-way teleporter tile
+  (Shadowspire's and Mount Petram's strips: the step onto it never fires) the firing move goes at once instead of
+  `TELEPORT_WAIT_S` 1 s for a teleport that doesn't come. Replay `sim/fight2133.py`, batches: docs/SIM.md "Mount Petram:
+  dead dashing past an amber elemental".
+- **Superseded the same night** (user: "'Potion stop'? You don't have to stop to drink potions."): no walk stops for a
+  potion any more, it goes out between the steps ("Heal potions on the move" below); `DASH_POTION_R` /
+  `DASH_POTION_LOW` removed (with the potion on the move, the hold changed nothing in the replays).
+
+## Heal potions on the move (captures 2026-11-01 .. 2026-12-14)
+
+User 2026-12-14, after the 21:33 death above: "'Potion stop'? You don't have to stop to drink potions." Scratch pass over
+`logs/session_20261[12]*.jsonl` (5,643 double-clicks answered within 2.5 s by 1008158 "some damage has been healed"
+(0xCC), 1049547 "You are already at full health.", 500119 "You must wait to perform another action." or 500235; the
+answer the first such cliloc after the click). "Mid-walk": a move request (0x02) within 0.6 s before the click and
+another within 0.6 s after it; the move's outcome the proxy's next `step` / `blocked` event (the server's 0x22 / 0x21).
+
+- **The server takes a heal potion between moves:** the user's own double-clicks while he ran by hand (both moves
+  his client's), healed: 316. His steps round the click 0.201 s apart (median; p90 0.405): the run cadence, no pause
+  for the drink (e.g. 2026-12-13 13:05:34.79: his step 0.202 s before, the next 0.002 s after, healed 0.039 s after
+  the click). The move after the click accepted in 294, denied in 20 (6.3 %); his moves in those six busiest sessions
+  denied 3,196 of 60,335 (5.3 %): no more than any [INFERENCE: denials there are the crowds and pets he shoved].
+  The runner's own (`drink_on_the_run` on walks out and flights, both moves its own): 246 healed, the next move
+  accepted in 245.
+- **The answer's latency:** the runner's heal potions, healed, 0.046 s after the click (median, p90 0.073, n 2,728;
+  mid-walk 0.046, p90 0.059, max 0.142, n 247); the user's mid-walk 0.046 (p90 0.107). No potion-wait answer
+  mid-walk in either. The user's 500119 mid-walk (418 of his 750): 396 with another double-click of his within 1 s
+  before (the item-use delay after a click, not the walk [INFERENCE]).
+- **The runner's stop cost:** its blocking drink mid-walk (the hotkey press, the click, the answer waited for, then the
+  step) left 0.811 s between the steps round it (median, p90 1.024, n 246) against the 0.2 s cadence; the dash's potion
+  stop (the walk ended, the drink, the walk planned again) at 21:33 left 1.52 s between its steps (55.49-57.01).
+- **The simulator agrees:** `SimLink` answers a double-click at its send (`World._dclick`, cliloc 1008158 within
+  `SEND_COST_S`) and a move never looks at item use (`World._walk`); the item-use delay (`ACTION_DELAY_S` 0.5, 500119)
+  only between item uses, as live. Nothing to fix there.
+- **Changed** (docs/HUNT_LOOP.md "Heal potions on the move"; decision docs/PLAN.md): every walk's guard drinks below
+  `heal_at_now` between steps without stopping the walk (`HuntLoop.drink_on_the_move`, `sip_tick`); the dash's and the
+  guarded walk's potion stops and `DASH_POTION_R` / `DASH_POTION_LOW` removed. Replays and batches: docs/SIM.md "Heal
+  potions on the move".
+
+## Mount Petram: the ghost on level 2 with no gate known (live 2026-12-14 21:34:00, hunt-20261214-212535-2d8f)
+
+- **The death** (the level 3 command, `--leave-gate 5690 2885`, Challenger week; capture session_20261214_173716): on
+  level 1, 4 steps from the north strip (5517, 2780), an amber elemental 0x002330A4 (56 % hits, war mode) stood
+  beside Logan at (5519, 2784). At 21:33:55 the log read "to the teleporter at 5517,2780: attacked 4 steps from it;
+  through it now", and the walk went on past the elemental: -23 melee, a potion +23, then -15 and -32 with "Razor
+  sharp shards cause you to bleed and temporarily weaken your armor!", then bleeds -15 -15 -17 -7. He died on the strip
+  tile at 21:33:58.7. The ghost was carried through the strip to level 2's pocket (5570, 2866, 50): "to the teleporter
+  at 5517,2780: died (mob): ghost body; but we are through it already (at its arrival)".
+- **The ghost** 21:34:00-02: "ghost: dead at (5570, 2866, 50): out by the nearest moongate to Totem, the healer there,
+  then home"; "ghost: stopped at the gate: no moongate in reach of (5570, 2866)". `ghost_gate_way` knew only the gates
+  in view (one death gate, 0x400016C0 at (5509, 2779, 0) on level 1, sent at the death 21:33:58), the dungeon's four
+  gold gates (level 1) and `--leave-gate` (5690, 2885) on level 3. None had a route from the pocket. Level 2's crimson
+  gate (5639, 2888) is in petram.json's `gates`, but the ghost wasn't looking there. The user walked him out by hand.
+- **The gate data** (`python harness/sim/gate_scan.py`, 350 captures, 2026-09-28 .. 2026-12-14, ~10 s): every
+  moongate item (0x0F6C; no other moongate art in any dungeon box) inside a known dungeon, written to
+  `harness/data/moongates.json` with tile, z, hue, serials, level, first and last sighting and capture, and whether it
+  was ever sent while alive:
+
+  | dungeon | gates | gold (2822) | crimson (2820) | death (2825, only as a ghost) |
+  |---|---|---|---|---|
+  | Cavernam | 7 | 2 (L1) | 4 (L2 2, L3 2) | 1 (L3) |
+  | Mount Petram | 10 | 4 (L1) | 2: (5639, 2888, -20) L2, (5690, 2885, 15) L3 | 4 (L1 1, L2 2, L3 1) |
+  | Shadowspire Cathedral | 6 | 2 (L1) | 1 (L1) | 3 (L1 1, L2 2) |
+  | Tidal Tomb | 18 | 2 (L1) | 4 (L1 (6652, 2095), also seen gold; L2 2, L3 1) | 12 (L1 5, L2 6, L3 1) |
+  | the Mausoleum | 11 | 3 (L1) | 3 (L2 2, L3 1) | 5 (L2 1, L3 2, 2 east of L1's gold gates) |
+  | the Ossuary | 8 | 4 (L1) | 3 (L1, L2, L3) | 1 (L2) |
+
+  (`level` in the file is `dungeon_day.place_of`'s: "other" for a level the scenario doesn't hunt, e.g. the
+  Ossuary's level 1.)
+
+  New to the data: the death gates (only Tidal Tomb's (6863, 1982) and Maus 2's (5504, 666) were in the scenarios),
+  Cavernam's second gold gate (6090, 619), the Ossuary's gold (5865, 1364) and (5926, 1351) and crimson (5724, 1333),
+  Maus 2's crimson (5497, 744). Left out: 28 hue-0 moongates, players' Gate Travel (a new serial each, minutes long;
+  SSC level 2 and others). A death gate keeps its serial across weeks (Maus 3's 0x40001CD6 in 22 captures,
+  2026-10-14 .. 2026-12-13): they are fixed items, sent only to ghosts.
+- **The dungeon recall rule's gold gates** (`dungeon.gold_gates` in each scenario, read by `escape.recall_forbidden`,
+  the runner's gold-gate escape and the simulator's red spawns) lacked four golden moongates the scan saw alive:
+  Cavernam's (6090, 619) 0x400020E8, the Ossuary's (5926, 1351) 0x40001A03 and (5865, 1364) 0x40001A06, Tidal
+  Tomb's (6685, 2064) 0x4003D7B6. Added 2026-12-14 (each scenario's `gold_gates_note`); test_escape
+  `test_no_recall_in_dungeon` now checks every golden moongate the captures saw alive allows a recall beside it.
+- **Now** the ghost takes the nearest gate by route among all of them, plus the store's learned ones and `--leave-gate`
+  (docs/HUNT_LOOP.md "After a death"; user decision docs/PLAN.md). test_sim `test_ghost_petram_pocket` (from (5570,
+  2866): "ghost: to the moongate at (5639, 2888): 93 steps, the nearest of 10", out through the pocket's north strip,
+  which fires only on a step S, then through to Totem) and `test_ghost_data_gate` (Tidal Tomb level 2: the death gate
+  (6859, 2062), 21 tiles off and out of view, beats the crimson gate 33 steps off).
+
+## Jacinda's offer, measured (every ghost at Totem in the captures, 2026-10-03 .. 2026-12-14)
+
+Since 6c356b5 a dead Logan can leave Mount Petram by its crimson gates, which land at Totem (3848, 2867), north-west of
+Jacinda's hut. The simulator then gave him no resurrection offer in 3 walks from there (docs/PLAN.md). So every capture
+with the resurrection gump 0xB04C9A31 (78) was replayed through `WorldRuntime` (`replay.timed_packets`; our tile per
+walk confirm, her offers' effects in view), keeping the ghost's steps inside x 3800-3930, y 2840-2940.
+- **70 ghosts at Totem**, the runner's and the user's: 69 by a moongate, one walked in from the north-east (11-02
+  21:02). Jacinda (serial 0x9BB) stood at (3862, 2883, -35) every time, on the plank floor of her hut. The hut's walls
+  (ruined walls, NoShoot, z -37..-17) run along x 3860 and 3864 and y 2878, and its door is on the south side (stairs
+  at (3862-3863, 2886)).
+- **The landings and where her offer came.** A gate's Totem row lands on any of 13 tiles. One gate gives several:
+  Tidal Tomb's crimson (6897, 1992) gave (3839, 2901), (3880, 2884), (3857, 2878) and (3847, 2891). In the table, *
+  marks a tile our `los.Sight` puts out of her sight (her eye at -21, the tile's surface + 14).
+
+  | landing | ghosts | the offers' tiles (all 4 off her) | steps into 4 of her with no offer |
+  |---|---|---|---|
+  | (3839, 2901, -19) | 7 | (3858, 2886)* x2, (3861, 2887)* x2, (3860, 2887)*, (3859, 2887)*, (3862, 2887) | 12-05 16:02:31 (3858, 2886)* |
+  | (3846, 2876) | 5 | (3858, 2886)* x2, (3858, 2887)*, (3863, 2887), (3864, 2887) | 10-31 21:41:43 (3858, 2887)* |
+  | (3847, 2891) | 2 | (3858, 2886)*, (3862, 2887) | |
+  | (3848, 2867, -19) | 4 | (3858, 2885)* x3, (3858, 2887)* | |
+  | (3855, 2901) | 5 | (3863, 2887) x3, (3862, 2887), (3859, 2887)* | |
+  | (3857, 2878) | 4 | (3858, 2879)* x2, (3858, 2886)* x2 | |
+  | (3859, 2890) | 7 | (3862, 2887) x5, (3863, 2887), (3861, 2887)* | |
+  | (3867, 2900) | 5 | (3864, 2887) x2, (3862, 2887) x2, (3863, 2887) | |
+  | (3870, 2891) | 5 | (3862, 2887) x2, (3863, 2887) x2, (3864, 2887) | |
+  | (3875, 2906) | 2 | (3861, 2887)*, (3864, 2887) | |
+  | (3880, 2884) | 9 | (3863, 2887) x3, (3864, 2887) x2, (3861, 2887)* x2, (3862, 2887), (3866, 2887)* | |
+  | (3882, 2893) | 10 | (3862, 2887) x5, (3864, 2887) x2, (3863, 2887), (3861, 2887)*, (3859, 2887)* | |
+  | (3884, 2901) | 4 | (3864, 2887) x2, (3862, 2887), (3860, 2887)*, (3859, 2887)* | 10-03 20:43:36 (3863, 2887); 10-28 17:26:34 (3861, 2887)* |
+
+  The ghost that walked in from the north-east got its offer at (3858, 2885)*. (3884, 2901) has a fifth offer: the
+  10-03 corpse run's Accept failed and the ghost walked out and back in.
+- **The rule, as measured:**
+  - **Range:** each of the 71 offers came on the step that took the ghost from 5 to 4 tiles of her (Chebyshev). The
+    server sent that step's confirm first, then the effect 0x376A on us, sound 0x1F2, the gump and her turn to face us
+    (a 0x77 with the new direction). No offer ever came on a later step inside her range.
+  - **Sight:** 29 of the 71 offers came on tiles our map puts out of her sight, behind the hut's walls. Most were west
+    or south-west of it: (3858, 2879), (3858, 2885-2887), (3859-3861, 2887). One was east, at (3866, 2887). Ghosts
+    from every side got the offer on their first step in (the gap below aside), including all 4 from Petram's
+    north-west landing (3848, 2867). [INFERENCE:
+    Outlands' healer skips the line-of-sight check, or its walls differ from the client's map. Either way, the sight we
+    compute isn't the rule.]
+  - **The gap:** 4 of the 75 steps into her range got no offer. Each came 0.16-1.26 s after her previous offer: at
+    10-03 20:43:36.56, ours 0.85 s before; at 10-28 17:26:34.27, another player's ghost 0x1236FB 0.51 s before; at 10-31
+    21:41:43.74, 0x3773C5 0.16 s before; at 12-05 16:02:31.09, 0xBBF5DF 1.26 s before. Her offer to another ghost shows
+    as the 0x376A effect on it on a tile 4 off her. Its resurrection effect follows 1.0-1.4 s later, nearer in. The
+    shortest gap that still got an offer was 2.39 s (the pets' offer after our resurrection's, 11-15 22:06). [INFERENCE:
+    RunUO BaseHealer.ResurrectDelay, 2 s, one timer per healer shared by everyone.] The runner's only "no resurrection
+    offer" at Totem was this kind: on 12-05 16:02 (hunt-20261205-151557-c72a) walk 1 stepped in 1.26 s after another
+    ghost's offer, and walk 2, on the same path, got it.
+  - **Accept after moving:** the resurrection took from 0 (24 times), 1 (37), 2 (7) and 3 (2) tiles off the offer's
+    tile. "You have moved too far from your original location to be resurrected." came once, from 5 tiles (10-03
+    20:43:00.99, Hackworth's corpse run in "Corpse run (20:40–20:50)" above).
+- **Now:** the simulator's healers offer on the step into range without checking sight, and not within
+  `HEALER_OFFER_GAP_S` (2 s) of their last offer (docs/SIM.md "The ghost run home"). `ghost_away` comes back no sooner
+  than `GHOST_OFFER_GAP_S` (2 s) after its walk off began (docs/HUNT_LOOP.md "After a death"). From Totem's two
+  nearest landings that walk is 3 steps each way, and the pets' walk back came within 2 s of the resurrection's offer.
+  Petram's scenario has Jacinda (`petram.json` `healers`). test_sim `test_ghost_petram_pocket` now runs through the
+  resurrection, at (3858, 2885) as live, and on home. `test_ghost_totem_landings` walks the ghost from each of the 13
+  landings: her offer on the first walk, the pets' on the first walk back, then home. With the old simulator 7 of the
+  13 failed.
 
 ## Network observations
 
