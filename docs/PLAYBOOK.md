@@ -37,10 +37,11 @@ other way round.
   believed means the belief is wrong: widen it now, in the run, and in the data after. [user: "we should treat all
   these 'area hitters' the same and avoid standing in their range" 2026-10-28; "stay out of their aggro range"
   2026-10-21]
-- **P3. A channel is when you get hit.** Vet supplies, a song, looting: each roots Logan for its length. Do them from
-  a tile nothing reaches, and step in only for the moment that needs it. [user: "you can walk up to the injured pet
-  right as a vet supply tick is about to land, you don't have to hang out next to a reanimated demon very long"
-  2026-10-26]
+- **P3. Don't linger in reach to vet, bard, or loot.** Vet supplies and barding songs do not root Logan: keep moving
+  out of danger while a vet channel runs, step into range only right as the heal lands (or to loot once clear), and
+  step out immediately after. [user: "you can walk up to the injured pet right as a vet supply tick is about to land,
+  you don't have to hang out next to a reanimated demon very long" 2026-10-26; "Vet supplies and songs do not root
+  Logan" 2026-12-15]
 - **P4. Running damage is damage.** A bleed, a disease, a poison keeps taking hits after the hit: cure it, drink
   through it, and don't take the next hit while it runs. [user: "the runner seems not to use cure potions when Logan
   is poisoned" 2026-10-26]
@@ -53,10 +54,12 @@ other way round.
 - **P6. Don't go near other monsters while the pets are busy.** A walk to loot, to heal or to a better tile that
   crosses an idle monster's sight is a second fight Logan starts alone. [user: "I don't walk over to other mobs while
   our pets are fighting (i.e. I avoid being sighted by hostiles)" 2026-10-26]
-- **P7. A monster on Logan goes back onto the pets, at once.** Put the pets on it, move so they stand between, and
-  don't channel in its face. Two on him, or one he can't shed: leave the fight, then the level. [user: "We need to
-  just 'all kill' if the mob is already aggro'd on something else" 2026-10-17; "Logan was dying to a mob instead of
-  running to Maus 3"]
+- **P7. A monster on Logan goes back onto the pets, at once.** Put the pets on it (`All Kill` / `All Guard Me`) and
+  move so they stand between while kiting out of its swing. Don't stand still dying on an earlier level when walking
+  through to a target level, and don't leave the whole level just because Logan caught aggro: shed it onto the pets
+  or fall back toward cleared ground, leaving through a gate only if the fight truly can't be reset or recovered.
+  [user: "We need to just 'all kill' if the mob is already aggro'd on something else" 2026-10-17; user 2026-12-15:
+  keep moving through transit levels and don't abandon the whole level just for aggro]
 - **P8. Don't share the pet's hits.** A monster's area hit lands round the pet it fights: heal from range, on the
   side away from the monster, not beside the pet. [genre; the runner's vet tile and target-area rules already aim at
   this]
@@ -90,8 +93,9 @@ other way round.
   2026-12-15: "spotting incoming threats like a player dragging mobs to us"]
 - **P15. A monster that arrives already angry is a new pull.** Whoever sent it, it is in the fight now: the pets on
   it before it reaches Logan (P7), or back off if the fight is already full (P9). [genre]
-- **P16. Other players' fights are theirs.** Don't walk through them, don't take their kills, don't stand in what
-  their monsters throw. [genre; the loot-rights rule covers the kills]
+- **P16. Other players' fights are theirs, except passing through.** Don't take their kills or stand in what their
+  monsters throw, though walking past or through another player's engaged monster is fine as long as it won't AOE
+  Logan. [user 2026-12-15; the loot-rights rule covers the kills]
 
 ## E. Supplies and time
 
@@ -134,8 +138,10 @@ Where the draft guesses, or where two readings are possible:
    ever switch targets mid-fight?
 2. P9, a second group joining: do you fall back and fight on, still one of them with Peacemaking, or leave?
 3. P14, a dragged pack: do you step aside and carry on, or leave the level when it happens?
-4. P7, a monster on Logan: is "All Kill" on it your whole answer, or do you also run it back through the pets?
-5. P3, vetting a pet inside a monster's reach: when is the pet worth the step in, and when do you let it die?
+4. P7, shedding a monster on Logan: how do you break aggro when "All Kill" isn't enough — running back through the
+   pets, breaking line of sight, or kiting to a cleared room?
+5. P3, stepping into a monster's reach right as a vet channel finishes: when is the pet worth that step in, and when
+   do you let it die?
 6. P13: does a criminal (gray-flagged attacker) or an orange (guild-war) player get the red treatment?
 7. Is there a distance from the fight you like to stand at when nothing forces another, and do you keep moving or
    stand still between heals?
