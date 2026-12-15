@@ -901,6 +901,33 @@ Paste this (or point the session at this section) to start an overseer.
 >    level 3's only gate. Level 3 has no recall and one gate: a red on the way to it leaves no other way out. In the
 >    simulator (docs/SIM.md "Mount Petram"), with AlaFlambe and Bussin, see the skill's table. Reds attacked Logan on
 >    level 3 on 2026-11-26 and 2026-11-27. Start a Petram level 3 run only when the parent passes the user's go for it.
+>    - **Inferno** (since 2026-12-15; the parent's `inferno-shift` skill; the dungeon as revamped, the user's three
+>      hand trips of 2026-12-14): `--enter-rune "Inferno"`. The tome's "Inferno" row (row 14, "Volcano" until the
+>      user renamed it) lands **outside** at (1997, 3230); the first `--enter-via` is the entrance teleporter 12 tiles
+>      north (1997-2000, 3218), which puts Logan on level 1 at (7598-7599, 2219). Every teleporter there fires on the
+>      step onto it. The level numbers are ours: the server names none.
+>      - **Inferno level 1**: `--enter-rune "Inferno" --enter-via 1998 3218 --leave-gate 7596 2169`. The crawl from
+>        the arrival; out by level 1's golden gate 0x400013B8, 51 steps north of it (never opened live [INFERENCE:
+>        Totem on its menu as on every gate seen]).
+>      - **Inferno level 2** (the default): `--enter-rune "Inferno" --enter-via 1998 3218 --enter-via 7588 2100
+>        --fight-via 7588 2100 --leave-gate 7858 2234 --leave-gate 7753 2139`. Across level 1, fought, to its gateway
+>        (7587-7589, 2100); the crawl from level 2's arrival (7919-7921, 2370); out by the easier of its crimson gates
+>        0x40A314DE and 0x40A30AD6 (never opened live [INFERENCE: Totem]).
+>      - **Inferno level 3**: no hunt. `--enter-rune "Inferno" --enter-via 1998 3218 --enter-via 7588 2100 --enter-via
+>        7993 2193 --fight-via 7588 2100 --fight-via 7993 2193 --leave-gate 8209 2232 --leave-gate 8203 2112` is for
+>        the go-home run only (Logan found on level 3: out by the easier of its crimson gates 0x40A31200 and
+>        0x40A30FF9, both of which he took to Totem live 2026-12-14). A level 3 hunt: tell the parent (7 of 96
+>        simulated runs with a death, 58 with a pet death).
+>    The runner has never run Inferno live. In the simulator (docs/SIM.md "Inferno"), with AlaFlambe and Bussin, runs
+>    with a death were 0 of 96 on level 1, 0 of 96 on level 2 (6 left a pet at the gate) and 7 of 96 on level 3. Logan
+>    died twice on level 2 by hand on 2026-12-14: standing in a dead lava elemental's lava pool, and to a bonfire
+>    wisp's spells on a run past it. Expected in its logs: "teleported: stepping onto (x, y) put us at ..." at each
+>    `--enter-via` tile; "a field lies on (x, y) now; replanning without stepping into it" and "no route from (x, y)
+>    round the lava pool (N tiles in view): through it" at a lava pool (the 30 s of burning tiles a dead lava
+>    elemental leaves; Logan standing still on one and losing hits is an issue for the parent); "to the corpse: no
+>    route within 12 steps ...; leaving it" at a lava elemental's corpse inside its pool. Start the first Inferno run
+>    of any level only when the parent passes the user's go for it. Logan on level 4 (x 8336-8586, y 2008-2323) or in
+>    level 3's side room (x 7706-7747, y 2304-2357): tell the parent, no command.
 >    The level's command replaces the step 3 command everywhere this shift: every run, a restart with Logan already
 >    inside on that level, and the go-home run (step 7: the level's command plus `--go-home`). "Only level N" means
 >    every run of the shift is on that level. Logan inside on another level (`status.pos` against the levels' boxes:
@@ -911,7 +938,8 @@ Paste this (or point the session at this section) to start an overseer.
 >    x 5581-5689, y 1225-1363, level 3 x 5527-5739, y 945-1156, level 4 x 4825-5000, y 1744-2073; Cavernam's level 1
 >    x 5895-6108, y 498-675, level 2 x 5886-6055, y 743-837, level 3 x 5915-6075, y 898-1152; Shadowspire's level 1
 >    x 5097-5195, y 2462-2660, level 2 x 5241-5359, y 2416-2644; Mount Petram's level 1 x 5502-5643, y 2750-2830, level 2
->    x 5549-5639, y 2840-2950, level 3 x 5681-5830, y 2755-2936): the go-home run with the command of the level he is on
+>    x 5549-5639, y 2840-2950, level 3 x 5681-5830, y 2755-2936; Inferno's level 1 x 7516-7669, y 2018-2219, level 2
+>    x 7752-8024, y 2034-2387, level 3 x 8074-8285, y 2021-2302): the go-home run with the command of the level he is on
 >    (Ossuary level 4, Shadowspire's east wing x 5400-5540, y 2400-2540, or its grounds: tell the parent, no command),
 >    then the shift's command from home.
 >    The runner never changes level on its own during a hunt: the crawl's

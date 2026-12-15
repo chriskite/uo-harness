@@ -1,4 +1,4 @@
-# Dungeon simulator (`harness/sim/`): the Mausoleum, Tidal Tomb, the Ossuary, Cavernam, Shadowspire Cathedral, Mount Petram
+# Dungeon simulator (`harness/sim/`): the Mausoleum, Tidal Tomb, the Ossuary, Cavernam, Shadowspire Cathedral, Mount Petram, Inferno
 
 An offline game world for the hunt runner (user request 2026-10-13: "train our combat runner in the
 emulated game world ... run tests much faster"). It is not an Outlands server: it is the one dungeon
@@ -9,8 +9,9 @@ a 30-minute hunt takes 16-24 s of CPU on a loaded desktop (75-115× real time; "
 `--jobs` processes. Since 2026-10-24 a second scenario, **Tidal Tomb** (`--scenario tidal_tomb`, "Tidal Tomb" below), from
 Logan's first visit there, since 2026-10-28 a third, **the Ossuary** (`--scenario ossuary`, "The Ossuary" below),
 since 2026-10-31 a fourth, **Cavernam** (`--scenario cavernam`, "Cavernam" below), since 2026-11-08 a fifth,
-**Shadowspire Cathedral** (`--scenario ssc`, "Shadowspire Cathedral" below), and since 2026-11-26 a sixth, **Mount
-Petram** (`--scenario petram`, "Mount Petram" below); everything below that names no dungeon is the Mausoleum's.
+**Shadowspire Cathedral** (`--scenario ssc`, "Shadowspire Cathedral" below), since 2026-11-26 a sixth, **Mount
+Petram** (`--scenario petram`, "Mount Petram" below), and since 2026-12-15 a seventh, the revamped **Inferno**
+(`--scenario inferno`, "Inferno" below); everything below that names no dungeon is the Mausoleum's.
 
 ```mermaid
 flowchart LR
@@ -72,6 +73,8 @@ python harness/sim/run.py --scenario ssc --level 2                      # ... it
 python harness/sim/run.py --scenario ssc --level 2 --no-others          # ... without its other players (on by default there)
 python harness/sim/run.py --scenario petram --runs 32 --team phoenix_incubus   # Mount Petram's level 3 ("Mount Petram" below)
 python harness/sim/run.py --scenario petram --level 2                   # ... its level 2 (--level 1: level 1, the recall's)
+python harness/sim/run.py --scenario inferno --runs 96 --team "AlaFlambe, Bussin"   # Inferno's level 2 ("Inferno" below)
+python harness/sim/run.py --scenario inferno --level 1                  # ... its level 1 (--level 3: level 3, through level 2)
 python harness/sim/run.py --runs 98 --links "current, effective_barding=10"   # Mastery Chain links ("Mastery Chain links")
 python harness/sim/bard_scan.py                                        # the live barding against the effective skill
 # live against simulated (docs below, "Parity with the live runs"): a batch as live plays, then the comparison
@@ -214,6 +217,7 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
 | `data/sim/tidal_tomb.json`, `_kb.json`, `_observed.json` | Tidal Tomb: the scenario ("Tidal Tomb" below), the wiki's 41 creatures and 7 patch-note mechanics (kb_scan), the observations of captures 20261024_102346 and 20261024_225113, three levels (calibrate). |
 | `data/sim/ossuary.json`, `_kb.json`, `_observed.json` | The Ossuary ("The Ossuary" below): four levels in two boxes, 292 spawns, specials of 19 types, level 2's own live trip; the wiki's 88 creatures (kb_scan) and 5 by hand; the user's four visits of 2026-10-28 and 10-31 and the runner's level 2 of 2026-11-06 (calibrate). |
 | `data/sim/cavernam.json`, `_kb.json`, `_observed.json` | Cavernam ("Cavernam" below): three levels in three boxes, 93 spawns, 6 specials, the creatures upscaled (`upscale`); the wiki's 69 creatures (kb_scan) and 3 by hand; the user's three visits of 2026-10-31 (calibrate). |
+| `data/sim/inferno.json`, `_kb.json`, `_observed.json` | Inferno after its revamp ("Inferno" below): levels 1-3 in three boxes (levels 4 and a side room boxed, not hunted), 275 spawns, the lava pool, the fire rain, the charges and the burn victim's fragments; the wiki's 38 creatures (kb_scan, the old dungeon's), 18 by hand and 8 rows changed by hand; the user's three trips of 2026-12-14 (calibrate). |
 | `data/sim/tamer/logan_wolf.json`, `_observed.json` | Logan the tamer: skills, species, the 8 pets, 5 team presets, the live anchors, the perk tables (hand-authored, each block with its evidence); the scan's codex, loadouts and Guide values (generated, committed). |
 | `sim/hgworld.py`, `sim/hgscenario.py`, `sim/run_hg.py`, `data/sim/hunting_grounds.json` | The Hunting Grounds deer event (a separate world for `loop_hg.HGLoop`, "Hunting Grounds simulator" below): `HGWorld`, its calibration loader, the batch CLI, the measured numbers and live gump templates. |
 
@@ -5243,6 +5247,143 @@ stop held him 1.52 s beside it in its shards and a broken idol's volley, dead on
   (`sim/fight1627.py`, `fight1619.py`, 48 seeds each) are identical before and after.
 - **Superseded** by "Heal potions on the move" below: no potion stop on any walk; `DASH_POTION_R` / `DASH_POTION_LOW`
   removed.
+
+## Inferno (2026-12-14)
+
+User 2026-12-14: "have a subagent build the simulator and runner and omp skill for the newly revamped Inferno dungeon.
+I made a few trips through it today." The seventh scenario, `harness/data/sim/inferno.json`, is built from those three
+hand trips of Logan Wolf (captures `20261214_103906` 12:36-12:52, `20261214_162905` 16:29-17:03, `20261214_215529`
+23:17-23:42; docs/NOTES.md "Inferno: three trips by hand" has the facts, and a section for each of his two deaths).
+Captures of Inferno before that day are the old dungeon: never mixed in. Every number carries its evidence in the
+scenario's notes. The runner has never run it live.
+
+```mermaid
+flowchart LR
+  Home -- "tome row 'Inferno'" --> Out["outside (1997, 3230)"]
+  Out -- "entrance row (1997-2000, 3218)" --> L1["level 1 (7598, 2219)<br/>golden gate (7596, 2169)"]
+  L1 -- "gateway (7587-7589, 2100)" --> L2["level 2 (7920, 2370): the default hunt<br/>crimson gates (7858, 2234), (7753, 2139)"]
+  L2 -- "(7993, 2193-2194), (7961, 2118)" --> L3["level 3 (8088, 2167)<br/>crimson gates (8209, 2232), (8203, 2112)"]
+  L3 -- "(8133, 2044), (8231-8232, 2024), both ways" --> L4["level 4: not built"]
+  L3 -- "(8244, 2151), both ways" --> Room["side room (a custodian): not built"]
+  L1 -- golden gate --> Totem
+  L2 -- "a crimson gate: the runner's leave" --> Totem
+  L3 -- crimson gate --> Totem
+  Totem -- recall --> Home
+```
+
+**What was built:**
+
+- **Levels 1-3 by a map flood fill**, a box each: level 1 (the entrance's) x 7516-7669, y 2018-2219 (8,100 tiles),
+  level 2 x 7752-8024, y 2034-2387 (27,485), level 3 x 8074-8285, y 2021-2302 (18,776). Level 2 is the scenario's
+  default (`area`); `--level 1`, `--level 3`. Level 4 (x 8336-8586, y 2008-2323, 19,755 tiles) and the side room (x
+  7706-7747, y 2304-2357) are in the dungeon's boxes (the recall rule, `dungeon_day`'s "other") and nothing else:
+  Logan stood there 6 s and 17 s. The level numbers are ours [INFERENCE: the forum's note of the revamp, knowledge
+  #16794].
+- **The way in as the Ossuary's**: the tome's "Inferno" row lands outside every dungeon box, the first `--enter-via`
+  is the entrance teleporter outside (1998, 3218). 19 teleporter tiles (`teleporters`, the same seeds in
+  `harness/data/teleporters.json`), all ordinary ones firing on the step onto them, both ways where both were walked.
+  Level 1's arrival tile (7598, 2219) is the way back out.
+- **Gates:** level 1's golden one (51 steps from the arrival: the only place a recall is allowed), two crimson on
+  level 2 (never opened [INFERENCE: Totem]), two on level 3 (both taken to Totem live), and a death gate on each of
+  levels 2 and 3 (`death_gates`: both taken by Logan's ghost).
+- **275 spawns** from first sightings over the three trips (level 1 38, level 2 141, level 3 96), one per cluster of
+  a type's sightings within 5 tiles. Each type lives on one level.
+- **`inferno_kb.json`**: `kb_scan.py --location Inferno --observed …` gives the wiki's 38 rows, which are the old
+  dungeon's. By hand, each with a `capture.note` citing its numbers (the Ossuary's format):
+  - **18 creatures the wiki lacks**: boiler, firebite spider, juvenile fireworm (level 2); ashen sister, balewing, burn
+    victim, charred flesh, dread daemon, fire giant, fyrefiend, fyreworm, giant firebite spider, infernal hexgunner,
+    infernal marauder, infernal pillager, pyre daemon, sulfuring, wrath daemon (level 3). Hits: the numbers one killed
+    in view took, less one (the wiki's types took exactly their wiki hits + 1, 20 types). Gold worth: the step of the
+    "Dousing the Inferno" quest counter at its kill (the wiki's value for every old type), else the corpses' gold.
+    Speed: its steps in war. Melee, armor, resist and spell damage: a wiki row of the same hits [INFERENCE], except
+    where the capture's numbers on the pets take over (`creature_spec`, n >= 3). The pillager is the marauder's row
+    whole [INFERENCE: one seen dying, no number].
+  - **8 rows changed**: searing bullvore (16,000 hits for 10,000; 2,080 gp), infernal knight (14,000 for 12,000),
+    infernal sorcerer (12,000 for 10,000; 2,343 gp), and the gold worth of the infernal chosen, soldier, beastmaster,
+    lava elemental and lesser molten daemon (the quest counter's steps).
+  A kb_scan rerun drops the 18 and the 8.
+- **`inferno_observed.json`** (`calibrate.py --scenario inferno`): 74 types (56 named ones of levels 1-3, level 4's
+  four, the custodian, an "emberhoof mount", and bodies never named).
+- **No `upscale`** (a normal week: no challenger or sanctuary line on five entries). **No `others`, no `reds`**: the
+  dungeon was busy (13-21 players inside on each trip) but nothing of them is measured; `reds_note` has the alert
+  lines.
+- **Mechanics new to the engine:**
+  - **`death_pool`** (sim/world.py `_death_pool`, `_pool_tick`): the lava elemental's death leaves 13-14 pool tiles
+    within 3 of it for 30-31 s (blood art hue 2839 and a 0x3735 on each, as live); Logan on one takes a 6 after 0.2 s
+    and 10-14 every 1.02 s (song-corrected in the data); the pets nothing. What killed Logan at 12:42:01.
+  - **a brood's `total`**: the burn victim's "*fragments*", a charred flesh each time, five in its life.
+  - **a `shock` without a hold**: the bonfire wisp's second number (Spellburn) with its spell.
+- **Specials and overrides from the captures:** the raw fire's fire rain (`burst`: three landings 0.5 s apart from
+  2.2 s after its animation 12, on who stands within 1 of its target, every 7.9 s); the charges of the bullvore,
+  searing bullvore, embear and infernal knight; the bonfire wisp's spell (`ranged_observed`: every 1.65 s, on every
+  one of us within 7, Logan 24-40 and a second 9-26, what killed him at 23:19:31); the ashen sister's spell (n=14);
+  the fireworms' and the hexgunner's share of shots at Logan (1 of 23, 1 of 28, 2 of 22 against the engine's fifth);
+  `melee_observed` for the sulfuring, fire giant, dread daemon, wrath daemon, fyreworm and hexgunner, whose observed
+  "swings" sum two pets' numbers.
+- **Not modelled** (the scenario's `specials.note`): the dread daemon's dread (the pets' damage cut), the balewing's
+  armor pierce, the hexgunner's enchanted gun, the parries, the webs, the mages' fire field's ticks (1-7 a second),
+  the boiler's cloud, the fire giant's and sulfuring's hit on both pets at once, level 4 and the side room.
+
+**Tools changed with it:** `sim/dmg_scan.py` attributes a number on a pool tile to `pool` (the simulator's name), a
+human-bodied creature of the scenario to its type instead of "red player" (the infernal mages, soldiers, hexgunners),
+and another dungeon's ground art to "ground". `harness/dungeon_day.py` needs nothing: the three stretches read
+`inferno` with seconds per level (level 1 191 / 68 / 131 s, level 2 516 / 1,072 / 170 s, level 3 250 / 859 / 1,180 s).
+Their `unknown_types` and `unspawned_types` are the **melting pot** (level 4's arrival, 16:58) and the **custodian**
+(the side room, 23:28): seen from the arrival tiles of parts that are not built, so no kb row and no spawn.
+
+**The runner** got one rule from the first death: a lava pool is a field (`agent_link.LAVA_POOL`; docs/HUNT_LOOP.md
+"A lava pool is a field"), walked through only when there is no way round. Level 2, 16 runs, the same seeds: the
+pool's damage on Logan 183 an hour before, 32 after; all damage on him 1,117 and 665. The scenario's raw fire also
+enters `tamer.TARGET_AREA` by the existing rule (keep 2 off each pet in its reach: test_sim `test_area_hitters`).
+
+**Runs for a shift**: the pets he had (`--team "AlaFlambe, Bussin"`), `--prior` the live store, 30 game minutes from
+home, `--runs 96 --seed 17 --jobs 8 -- --vet-range 5`, each level's command (docs/OVERSEER.md §5 "Another hunt level by
+the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
+
+| level | runs with a death | deaths a game hour | runs with a pet death | runs leaving a pet | kills an hour on it | damage on Logan an hour | banked gp a game hour | where the deaths were |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0 of 96 | 0 | 0 | 1 | 209 | 340 | 66,431 | - |
+| 2 (the default) | 0 of 96 | 0 | 4 | 6 | 229 | 580 | 108,564 | - |
+| 3 | **7 of 96** | 0.13 | **58** (186 pet deaths) | 0 | 301 | 745 | 149,471 | 4 on level 2's leg at (7968-7972, 2206-2214), all the bonfire wisp's (131-186 on Logan in 15 s, him 3-7 tiles from it while the pets fought it): the stretch of his own death at (7965, 2195); 3 on level 3 at (8233, 2212), (8237, 2216) and (8121, 2171) to a burn victim and its charred flesh (175-193 in 15 s) |
+
+- **Level 3 is not runnable**: 7 runs of 96 with a death and 58 with a pet death. Not tuned. Its leg across level 2
+  passes the bonfire wisp by the south teleporter, where every cast lands on Logan too once he is within 7 of it (a
+  heal for a hurt pet takes him to 5); on level 3 the burn victims' fragments go for him. Live the pets died 7 times
+  in 31 minutes there (13.5 an hour; the simulator 5.9).
+- **Level 2 against the hand trips** (an hour on the level): kills 229 against 170 (his share beside other players),
+  **damage on Logan 580 against 2,193**, heal potions 12 against 23, vet supplies 158 against 198. By attacker
+  (sim/dmg_scan.py, live / simulated): infernal mage 424 / 51, raw fire 370 / under 24, bonfire wisp 321 / under 24, the
+  boiler's cloud 196 / not modelled, lava elemental 154 / 72, pool 136 / 41. By hand Logan stood in the casters' reach
+  and died twice in 26 minutes; the runner keeps 12 off a caster and out of the pools. How much of the gap is the
+  runner's distance and how much the simulator's optimism needs its live runs [INFERENCE].
+- **Level 1**: kills 209 against 138, damage on Logan 340 against 1,298 (330 s by hand, the archers' arrows).
+- **Level 3**: kills 301 against 147, damage on Logan 745 against 649; by attacker the simulator's charred flesh and
+  burn victims put 254 an hour on him against 56 live: the fragments take him for a target more than live did.
+- **Pets left at the gate**: 6 level 2 runs and 1 level 1 run ("to the moongate: attacked 8 tiles from it; through it
+  now", then "PETS LEFT BEHIND (gate)"): 4 of level 2's at the simulator's time-up leave (live runs have no
+  `--timeout`), 2 mid-run on the loot-home leave, which then ended "not going back in: <pet> is not with us". The
+  gate dash with a pet behind is Shadowspire's and Mount Petram's open issue, not fixed here.
+- **What the data fixes moved** (the same 96 seeds each time):
+  - level 2 before the runner's pool rule and the shooters' measured shares: 1 run with a death, damage on Logan 953
+    an hour (the pool 231, the juvenile fireworm 182); after: 0 and 580 (41 and 55);
+  - level 3 before the fireworms' and the hexgunner's measured share of shots at Logan and the per-victim swings: 20
+    runs with a death (13 of them the fyreworm's 48-103 a shot on him, 1 the hexgunner's 84); after: 7.
+
+**Limits and open gaps:**
+
+- Three hand trips, 63 minutes inside: every spawn is one to three sightings, most specials a handful of numbers.
+  Level 3's 15 new creatures have by-hand rows whose melee on Logan, armor and resists are [INFERENCE].
+- Other players hunted beside Logan all day; the simulator has none here, so its kills an hour are a lone hunter's
+  against his share, and its monsters are all there for the runner.
+- The return teleporters from level 2 and level 3 (their arrival tiles, by the two-way ones' pattern) and the second
+  exit tile beside (7598, 2219) are [INFERENCE] and not in the data; a live run that steps onto one learns it.
+- The level 2 crimson gates were never opened (Totem [INFERENCE]); a level 2 run's first leave is the first use.
+- The dread, the pierce, the boiler's cloud and the fire fields' ticks are not modelled; the Song of Discordance at the
+  second death is [INFERENCE].
+- `harness/data/moongates.json` (sim/gate_scan.py) was not rescanned: the scenario's `gates` and `death_gates` carry
+  Inferno's seven. A full rescan would also pick up the old dungeon's gates from captures before 2026-12-14 inside the
+  new boxes: check them against these seven first.
+- Level 4, the side room and whatever lies past them: a hand visit first.
 
 ## Heal potions on the move (2026-12-14)
 

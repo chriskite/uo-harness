@@ -240,6 +240,21 @@ takes the exit step there.
   fires on N, level 2's (5569-5571, 2865) on S, each landing a pocket off which the walk crosses the other strip; level
   2's marked tile (5571, 2879) to level 3 fires on every direction [INFERENCE], so no walk crosses it unaimed.
   test_sim `test_petram_strips`, `test_petram_routes`.
+  Inferno's teleporters (seeds since 2026-12-15) are ordinary ones, as the Ossuary's: the entrance row outside
+  (1997-2000, 3218), level 1's gateway (7587-7589, 2100), level 2's (7993, 2193-2194) and (7961, 2118), level 3's to
+  level 4 and its side room; each fires on the step onto it, and level 1's arrival tile (7598, 2219) is the way back
+  out. test_sim `test_inferno_teleporters`.
+  **A lava pool is a field** (since 2026-12-15; `agent_link.LAVA_POOL` in `FIELD_GRAPHICS`): Inferno's dead lava
+  elementals leave 13-14 burning tiles within 3 of the corpse for 30 s, each with ground art 0x3735 (live 2026-12-14
+  12:42:01 Logan died standing in one: 6, then 10-14 a second; docs/NOTES.md "Inferno: dead in a lava pool"). Every
+  plan takes its tiles for walls, as a spell field's, and a step onto one that appeared after the plan is replanned
+  ("a field lies on (x, y) now; replanning without stepping into it"). **No way round it: through it.** A pool forms
+  round whoever stood near the dying elemental, so a plan that finds nothing plans again without the pool's tiles (the
+  other fields still walls; `Mover.through_pool` lets those steps go): "no route from (x, y) round the lava pool (N
+  tiles in view): through it". Never to a goal within 1 of a pool tile: its corpse inside the pool waits ("to the
+  corpse: no route within 12 steps ...; leaving it"). Simulated, level 2, 16 runs: the pool's damage on Logan 183 an
+  hour before the rule, 32 after; a leave that ended "no route from (7867, 2245)" beside a fresh pool goes through.
+  test_sim `test_inferno_lava_pool`, `test_inferno_pool_route`.
   **No drop into a sink** (since 2026-11-26; `pathfind.Walk(no_sinks=True)`, the Mover's Walkers): a step down with no
   step straight back, onto a region that every walk from it keeps within `SINK_TILES` 100 nodes and that doesn't hold
   the tile stepped from, is no step for the runner: the planner, the crawl's floor and every tactical tile search

@@ -17,7 +17,9 @@ hours: one-second samples of the same. Each number goes to one attacker, the fir
   shock at the bolt's instant, from 11-17 tiles; docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's
   shots on Logan (2026-12-14)");
 - **ground:** an item of GROUND's graphics put down within GROUND_R of Logan within GROUND_S before (the fungaloid's
-  spores: three ticks 0.76 s apart);
+  spores: three ticks 0.76 s apart); or Logan on a lava pool's tile (a POOL item there, put down within POOL_S and
+  not deleted since: `pool`, the simulator's name for it), at most one number each POOL_GAP_S (its ticks come 1.02 s
+  apart; Inferno, docs/NOTES.md "Inferno: dead in a lava pool");
 - **melee:** the latest animation of a hostile within 1 of Logan within MELEE_S before;
 - **ranged:** the latest animation of a hostile within RANGED_R within RANGED_S before (an animation spammer, a mobile
   with SPAM_N or more in the last second, skipped: the fungaloid's action 4 comes every 0.05 s);
@@ -43,6 +45,9 @@ SPECIAL_TOL_S = 0.2
 GROUND = {27854: "fungaloid"}      # 0x6CCE: the fungaloid's spore cloud on its target's tile (docs/NOTES.md)
 GROUND_R = 2
 GROUND_S = 1.9
+POOL = 0x3735       # the glow on each tile of a dead lava elemental's pool (agent_link.FIELD_GRAPHICS)
+POOL_S = 31.0       # ...which lasts 30-31 s
+POOL_GAP_S = 0.6    # ...and ticks 1.02 s apart: a second number sooner is another attacker's
 MELEE_S = 1.0
 RANGED_R = 12
 RANGED_S = 2.5
@@ -95,7 +100,8 @@ def scan(tag, keys, specials, area, windows, logs=None, casters=None):
     anims = collections.deque(maxlen=600)          # (t, serial, who, action, pos)
     ground = collections.deque(maxlen=50)          # (t, who, pos)
     shots = collections.deque(maxlen=50)           # (t, who): an effect on Logan and its caster's type
-    pending = []                                   # (t, pos, poisoned, n): numbers read SHOT_AFTER_S later
+    pending = []                                   # (t, pos, poisoned, n, on a pool): numbers read SHOT_AFTER_S later
+    pools, pool_t = {}, [-1e9]                     # serial -> (t, tile) of the lava pool items up; the last pool number
     every = []                                     # (t, who, n)
     casters = casters or {}
     dmg, nums, kinds = collections.Counter(), collections.Counter(), collections.Counter()
@@ -103,8 +109,10 @@ def scan(tag, keys, specials, area, windows, logs=None, casters=None):
 
     def settle(upto):
         while pending and pending[0][0] < upto:
-            t0, pos, poisoned, n = pending.pop(0)
+            t0, pos, poisoned, n, on_pool = pending.pop(0)
             who, kind = attribute(t0, pos, anims, ground, specials, poisoned, shots)
+            if on_pool and kind not in ("special", "shot", "ground") and t0 - pool_t[0] >= POOL_GAP_S:
+                who, kind, pool_t[0] = "pool", "ground", t0
             dmg[who] += n
             nums[who] += 1
             kinds[(who, kind)] += n
@@ -122,8 +130,11 @@ def scan(tag, keys, specials, area, windows, logs=None, casters=None):
             if ev == "animation" and e["serial"] != me.serial:
                 m = st.mobiles.get(e["serial"])
                 if m is not None and m.x is not None:
-                    who = "red player" if m.notoriety == 6 or (m.graphic in HUMAN and m.notoriety not in (1, 2)) \
-                        else type_key(m.name, keys)
+                    # a human body that is one of the scenario's creatures is that creature (Inferno's infernal mages,
+                    # soldiers, hexgunners: notoriety 3-4), any other hostile one a red player
+                    who = type_key(m.name, keys) if m.notoriety != 6 else None
+                    if who is None and (m.notoriety == 6 or (m.graphic in HUMAN and m.notoriety not in (1, 2))):
+                        who = "red player"
                     if who:
                         anims.append((t, e["serial"], who, e["action"], (m.x, m.y)))
             elif ev == "effect" and e["target"] == me.serial and e["type"] in (0, 1) and me.x is not None:
@@ -138,12 +149,21 @@ def scan(tag, keys, specials, area, windows, logs=None, casters=None):
             elif ev == "item_seen" and e.get("graphic") in GROUND:
                 it = st.items.get(e.get("serial"))
                 if it is not None and getattr(it, "x", None) is not None:
-                    ground.append((t, GROUND[e["graphic"]], (it.x, it.y)))
+                    # the art in a dungeon without that creature (Inferno's level 2: 3 numbers, 88): "ground"
+                    who = GROUND[e["graphic"]]
+                    ground.append((t, who if who in keys else "ground", (it.x, it.y)))
+            elif ev == "item_seen" and e.get("graphic") == POOL:
+                it = st.items.get(e.get("serial"))
+                if it is not None and getattr(it, "x", None) is not None:
+                    pools[e["serial"]] = (t, (it.x, it.y))
+            elif ev == "delete":
+                pools.pop(e["serial"], None)
             elif ev == "speech_heard" and on and e["serial"] == me.serial and e["type"] == 0:
                 text = e["text"] or ""
                 if not (text.startswith("-") and text[1:].isdigit()):
                     continue
-                pending.append((t, (me.x, me.y), bool(me.poisoned), int(text[1:])))
+                pending.append((t, (me.x, me.y), bool(me.poisoned), int(text[1:]),
+                                any(t - at <= POOL_S and tile == (me.x, me.y) for at, tile in pools.values())))
         if on and t >= nxt:
             nxt = t + 1.0
             seconds += 1

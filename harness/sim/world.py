@@ -347,6 +347,7 @@ class Mob:
     feed: list | None = None      # a vampire's feed: [next time, ticks left (None: still attempting), target, special]
     pulse: list | None = None     # an ooze aura under way: [next burst time, bursts left, special]
     brood_at: tuple | None = None  # a nest crab's dig: (time its broodling emerges, special)
+    brood_n: int = 0              # broodlings it has called in its life (a brood's `total`: the burn victim's five fragments)
     dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, the target whose tile it comes up on)
     swing_at: tuple | None = None  # a large swing called: (time it lands, target serial, special)
     dive_at: tuple | None = None  # a voidfin's dive called after its spin (special `dive`): (time it goes under, special)
@@ -490,6 +491,8 @@ class World:
         self.oxygen_warned = set()            # ... stages whose `warn` line went out since the last refill
         self.bubble_throws = []               # clearwater groupers' bubbles in the air: (land time, grouper serial, tile, special)
         self.bubble_hit_t = {}                # serial -> time a bubble last hit it (one hit a volley)
+        self.pool_tiles = {}                  # (x, y) -> a death_pool special's block: the lava pools' tiles now (_death_pool)
+        self.pool_next = None                 # (time, damage key) of Logan's next tick while he stands in one (_pool_tick)
         self.gump_n = 0x7700
         self.gate_n = 0x7800                  # moongate menus' serials
         self.gate_gump = None                 # (serial, gate, picked destination) of the menu up
@@ -1048,14 +1051,14 @@ class World:
                     # to 19 tiles, 17:37:13.63 Botan); the client model would keep it at its last tile to 24
                     self.send(P.delete(s))
         for s, it in self.items.items():
-            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud"):
+            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool"):
                 near = cheb((it["x"], it["y"]), self.player.pos) <= VIEW and (self.player.ghost or s not in self.death_gates)
                 if near and s not in self.viewing_items:
                     self.viewing_items.add(s)
                     if it["kind"] == "eerie" and not it.get("seen"):
                         it["seen"] = True
                         self.count("eerie_seen")
-                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud"):
+                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool"):
                         self.send(P.ground_item(s, it["graphic"], 1, it["x"], it["y"], it["z"], hue=it.get("hue", 0)))
                     else:
                         self.send(P.ground_item(s, combat.CORPSE_GRAPHIC, it["body"], it["x"], it["y"], it["z"]),
@@ -1408,6 +1411,8 @@ class World:
                 # on its target, gone `lifetime_s` later with no loot (not a kill: `expires`)
                 for _ in range(sp["count"]):
                     self._emerge(m, sp)
+            elif sp["kind"] == "death_pool":
+                self._death_pool(m, sp)
         # a boss's summons die with it (Marinerbane's deep dwellers: 43 of the 51 seen alive in its room died in the
         # boss's death tick over three kills, nothing came for the other 8; docs/NOTES.md "Tidal Tomb: Marinerbane's room")
         for o in [o for o in self.mobs.values() if o.alive and o.kind == "monster" and o.spec.get("with_summoner")
@@ -1523,8 +1528,11 @@ class World:
         for s, it in list(self.items.items()):
             if it.get("kind") == "corpse" and t - it["t"] > it.get("decay_s", CORPSE_DECAY_S):
                 self._remove_corpse(s)
-            elif it.get("kind") in ("fire", "bubble", "wall", "mud") and t >= it["until"]:
+            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool") and t >= it["until"]:
                 del self.items[s]
+                if it["kind"] == "pool" and not any(o.get("kind") == "pool" and (o["x"], o["y"]) == (it["x"], it["y"])
+                                                    for o in self.items.values()):
+                    self.pool_tiles.pop((it["x"], it["y"]), None)       # no later pool lies on the tile
                 if s in self.viewing_items or it["kind"] == "wall":
                     # a wall out of our view stays in the client model to its 24-tile prune (the simulator sends no
                     # 0xC8; live the client dropped the field at 19 tiles): gone with it, not kept stale
@@ -1752,6 +1760,7 @@ class World:
                     self.hurt(m, n, None, "pressure")
         if m.kind == "player":
             self._poison_flag()
+            self._pool_tick(m)
         if m.bleed_until and t >= m.bleed_next:
             self.hurt(m, self.roll(m.bleed[0]), None, "bleed")
             m.bleed_next += m.bleed[1]
@@ -2247,8 +2256,8 @@ class World:
                 if o.kind in ("player", "pet") and o.alive and not o.ghost and self.rng.random() < sh["chance"]:
                     self.count("shocks", "logan" if o is pl else "pet")
                     self.hurt(o, self.roll(sh["damage_player" if o is pl else "damage"]), m, "spell", ref=ranged.get("ref"))
-                    if o is pl and o.alive and not o.ghost:
-                        self._root(o, sh["hold_s"], sh.get("text"))
+                    if o is pl and o.alive and not o.ghost and sh.get("hold_s"):
+                        self._root(o, sh["hold_s"], sh.get("text"))     # none: a second number only (the bonfire wisp's)
         self._ev("release", by=m.serial, v=victim.serial, land=round(land, 2), g=e["graphic"] if e else None,
                  x=m.x, y=m.y, z=m.z, spell=None)
         if land <= t:
@@ -2505,6 +2514,45 @@ class World:
                 self.count("mud", "puddles")
                 return
 
+    def _death_pool(self, m: Mob, sp: dict):
+        """A lava elemental's death (Inferno; docs/NOTES.md "Inferno: dead in a lava pool"): `count` of the standable
+        tiles within `radius` of where it died become a pool for `lifetime_s`, each with two ground items as live (the
+        hued art `graphic` / `hue`, and the `glow` the runner reads as a field, agent_link.FIELD_GRAPHICS). Logan on a
+        pool tile takes `first_player` `first_s` after he came onto it and `tick_player` every `every_s` after
+        (_pool_tick); the pets take nothing (live 17.7 pet seconds on pool tiles, no tick)."""
+        rng, r = self.rng, sp["radius"]
+        tiles = []
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                x, y = m.x + dx, m.y + dy
+                z = self.stand_z(x, y, m.z)
+                if abs(z - m.z) <= 10 and any(self.walk.can_walk(x, y, z, k) for k in range(8)):
+                    tiles.append((x, y, z))
+        until = self.t + rng.uniform(*sp["lifetime_s"])
+        for x, y, z in rng.sample(tiles, min(len(tiles), rng.randint(*sp["count"]))):
+            self.pool_tiles[(x, y)] = sp
+            for graphic, hue in ((sp["graphic"], sp["hue"]), (sp["glow"], 0)):
+                s = self._item_serial()
+                self.items[s] = {"kind": "pool", "graphic": graphic, "hue": hue, "x": x, "y": y, "z": z, "until": until}
+                if cheb((x, y), self.player.pos) <= VIEW:
+                    self.viewing_items.add(s)
+                    self.send(P.ground_item(s, graphic, 1, x, y, z, hue=hue))
+        self.count("pools", "made")
+
+    def _pool_tick(self, pl: Mob):
+        """Logan in a lava pool (_death_pool): the first number `first_s` after he came onto a pool tile, then one
+        every `every_s` while he stands on one; off the pool the count starts over."""
+        sp = self.pool_tiles.get((pl.x, pl.y)) if self.pool_tiles else None
+        if sp is None or pl.ghost or not pl.alive:
+            self.pool_next = None
+            return
+        if self.pool_next is None:
+            self.pool_next = (self.t + sp["first_s"], "first_player")
+        elif self.t >= self.pool_next[0]:
+            self.hurt(pl, self.roll(sp[self.pool_next[1]]), None, "pool")
+            self.count("pools", "ticks")
+            self.pool_next = (self.pool_next[0] + sp["every_s"], "tick_player")
+
     def _mud_step(self):
         """Logan stepped onto a mud puddle: Entangle for its `hold_s` with its `text`, at its `chance` a step (live 8 of
         16 steps onto one)."""
@@ -2678,6 +2726,9 @@ class World:
                         1 for o in self.mobs.values() if o.alive and o.kind == "monster"
                         and o.spec.get("summoner") == m.serial) >= sp.get("max", 1)):
                     continue
+                if sp.get("total") is not None and m.brood_n >= sp["total"]:
+                    continue                             # `total`: that many in its life (Inferno's burn victim: 5 of 5, n=4)
+                m.brood_n += 1
                 m.cd[kind] = t + self.rng.uniform(*sp["every_s"])
                 self._ev("ability", by=m.serial, kind=kind, v=None)
                 if sp.get("cue", "*digs*"):

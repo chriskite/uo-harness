@@ -12451,6 +12451,178 @@ walk confirm, her offers' effects in view), keeping the ghost's steps inside x 3
   landings: her offer on the first walk, the pets' on the first walk back, then home. With the old simulator 7 of the
   13 failed.
 
+## Inferno: three trips by hand (2026-12-14, captures 20261214_103906, 20261214_162905, 20261214_215529)
+
+The user took Logan Wolf through the revamped Inferno three times (12:36-12:52, 16:29-17:03, 23:17-23:42; AlaFlambe
+`0x0026EF56` and Bussin `0x000EA04F` beside him, songs 18.7 %) and asked for the simulator, the runner and a shift
+skill from them (docs/SIM.md "Inferno", `.omp/skills/inferno-shift`). Captures of Inferno before that day are the old
+dungeon. The facts, each from the captures replayed through `WorldRuntime`:
+
+- **The rune.** Row 14 of the tome `0x444AB1F3` was "Volcano"; the user renamed it "Inferno" at 12:36:57 (gump
+  180710450 "Please Name Your Rune"). Button 113 lands **outside** at (1997, 3230, 25), five times that day.
+- **The way in.** 12 tiles north of the landing a step N onto the row (1997-2000, 3218) teleports to level 1 at
+  (7598-7599, 2219, 35), "Your mount finds a quiet place to rest safely." on arriving. No "You are entering a
+  challenger dungeon." / "sanctuary" line on any of the five entries: a normal week.
+- **Teleporters fire on the step onto them** (22 of 22: the walk request toward the tile answered by a deny and the
+  0x77 at the far end; the Ossuary's kind, no one-way strip). Both ends:
+
+  | from | step | to | seen |
+  |---|---|---|---|
+  | outside (1997-2000, 3218) | N | level 1 (7598-7599, 2219, 35) | 7 |
+  | level 1 (7598, 2219), its arrival tile | S | outside (1997, 3218, 5) | 1 (12:36:20) |
+  | level 1's gateway (7587-7589, 2100) | N | level 2 (x + 332, 2370, -60) | 5 |
+  | level 2 (7993, 2193-2194) | E | level 3 (8088, y - 26, 0) | 3 (one as a ghost) |
+  | level 2 (7961, 2118) | E | level 3 (8074, 2085, -16) | 1 (16:48:55) |
+  | level 3 (8133, 2044) | N | level 4 (8386, 2318, -44) | 1; back from (8388, 2318) to (8135, 2044, -1) |
+  | level 3 (8231-8232, 2024) | N, NE, NW | level 4 (x + 261, 2323, -18) | 3; back 3 |
+  | level 3 (8244, 2151) | N | a side room (7724, 2357, 5) | 1; back from (7723, 2357) to (8243, 2151, 26) |
+
+  The two-way ones put Logan on the other end's teleporter tile, which doesn't fire until he steps off and on again.
+  Nobody walked back up from level 2 or level 3, so whether their arrival tiles lead back is [INFERENCE].
+- **The levels** (a map flood fill from each arrival, `localmap._flood`; all 6,561 of Logan's steps inside walk on the
+  install's map, so the client files have the new dungeon). The numbers 1-4 are ours [INFERENCE: the forum's
+  2025-05-25 note, knowledge #16794: "splitting part of Level 2 into a new Level 3 and adding a new Level 4"]; the
+  server names none on entry.
+
+  | level | box | tiles | Logan's time alive | gates |
+  |---|---|---|---|---|
+  | 1 | x 7516-7669, y 2018-2219 | 8,100 | 340 s | golden `0x400013B8` (7596, 2169, 35) |
+  | 2 | x 7752-8024, y 2034-2387 | 27,485 | 1,566 s | crimson `0x40A314DE` (7858, 2234, -92), `0x40A30AD6` (7753, 2139, 25); death gate `0x4029A2F4` (7987, 2266, -82) |
+  | 3 | x 8074-8285, y 2021-2302 | 18,776 | 1,863 s | crimson `0x40A31200` (8209, 2232, 55), `0x40A30FF9` (8203, 2112, 22); death gate `0x4029A2B5` (8123, 2158, 0) |
+  | 4 | x 8336-8586, y 2008-2323 | 19,755 | 6 s | none seen |
+  | side room | x 7706-7747, y 2304-2357 | 1,735 | 17 s | none seen |
+
+- **Out.** By level 3's crimson gates each time he lived: `0x40A31200` at 12:52:15 and 23:41:58, `0x40A30FF9` at
+  17:03:20 (menu `0xE0E675B8`, "Travel to Destination" with Totem remembered), landing at Totem (3880, 2884, -40),
+  (3870, 2891, -40) and (3884, 2901, -40), then the tome home. Never a recall from inside; the one golden gate is
+  level 1's.
+- **A quest giver by level 1's gateway**: "Dousing the Inferno" (slay 50,000 gold worth of monsters in Inferno,
+  repeatable every 23 hours). Its counter steps by each kill's gold worth: the wiki's value for 20 old types (firebat
+  175, bullvore 1,117, burning ash tree 1,515, raw fire 1,056, infernal mage 1,455 ...), which gave the new types'
+  worth and showed eight old rows changed.
+- **Creatures**, by level (first sightings, `logs/session_*` replayed; each type on one level only):
+  - level 1: embear, fire salamander, firebat, flamehound, infernal archer, infernal soldier, living flame, searing
+    imp, searing lizard, searing mantis (all in the wiki);
+  - level 2: bonfire wisp, bullvore, burning ash tree, fire crawler, firestorm, flame purger, hellhound, infernal
+    beastmaster / chosen / gargoyle / giant / knight / mage, lava elemental, lesser molten daemon, molten hellion,
+    molten mongbat, raw fire, searing earth, volcanite, and new: **boiler** (6,000 hits), **firebite spider** (4,000),
+    **juvenile fireworm** (6,000);
+  - level 3: infernal daemon, infernal sorcerer, molten daemon, searing bullvore, and new: **ashen sister** (12,000),
+    **balewing** (12,000), **burn victim** (16,000) with its **charred flesh** (4,000), **dread daemon** (18,000),
+    **fire giant** (16,000), **fyrefiend** (14,000), **fyreworm** (12,000; its corpse "fireworm corpse"), **giant
+    firebite spider** (8,000), **infernal hexgunner** (14,000), **infernal marauder** (14,000), **infernal pillager**,
+    **pyre daemon** (18,000), **sulfuring** (14,000), **wrath daemon** (18,000);
+  - level 4, from its arrival tiles: infernal demolisher, infernal warmaster, melting pot, towering fireworm; the side
+    room: a custodian.
+  Hits are the numbers a creature killed in view took, less one (the wiki's types took exactly their wiki hits + 1).
+  Changed against the wiki: searing bullvore 16,000 hits (wiki 10,000) and 2,080 gp, infernal knight 14,000 (12,000),
+  infernal sorcerer 12,000 (10,000) and 2,343 gp, and the gold worth of the infernal chosen 825 (736), soldier 528
+  (487), beastmaster 933 (700), lava elemental 1,044 (1,004), lesser molten daemon 1,475 (1,298).
+- **What they do** (numbers as seen under the 18.7 % Song of Discordance):
+  - **lava elemental**: its death leaves a lava pool ("Inferno: dead in a lava pool" below);
+  - **raw fire**: a fire rain, animation 12 and 1.02-1.05 s later 18 fireballs over 1.75 s onto the tiles within 1 of
+    its target from 6-12 tiles, a number on whoever stands where one lands (Logan 5-23, n=6; a pet 7). The firestorm
+    threw one such volley; the flame purger's and living flame's shots are smaller ones (4-12 balls, 6-15);
+  - **bonfire wisp**: a cast every 1.5-1.9 s that lands on every one of us within 7 at once, often two numbers
+    ("Inferno: dead to a bonfire wisp" below);
+  - **infernal mage, sorcerer**: their spell on Logan (21-36, with a 3-10 beside it) leaves a fire field under him
+    (art 0x398C / 0x3996 hue 2839, 5.6 s), 1-7 a second while he stands in it (n=6);
+  - **bullvore, searing bullvore, embear, infernal knight**: "*charges*", 1.01-1.06 s later a number on each of us
+    where it lands (35-41, 61-71, 16-17, 43-47); a searing bullvore again 16.8 s later;
+  - **burn victim**: "*fragments*" and a charred flesh 1-3 tiles off at the same instant, five in its life (4 of 4);
+  - **dread daemon**: "*spreads dread*" and "A nearby dread icon is reducing your follower's damage dealt to the
+    target." (n=9);
+  - **balewing**: "*frenzies*"; once on Logan "A baleful claw pierces your armor and scorches you! (susceptible to
+    damage from target)", "Your armor is no longer pierced." later;
+  - **infernal hexgunner**: "*enchants gun*" every 15.6-16.0 s, its shots 19-63 on a pet from range;
+  - **fire giant, sulfuring**: their hit lands on both pets at once (61-70 and 42-49 each);
+  - **boiler**: a cloud of the fungaloid's art (0x6CCE) on its target, 26-32 on Logan within 2 of it (n=3);
+  - **infernal chosen, knight, marauder**: "*parries spell*" (78 times, at the pets' spells);
+  - **melting pot** (level 4's arrival): "A melting substance scorches you! (susceptible to damage from target)" two
+    seconds after Logan arrived, and Bussin died there.
+- **Damage with no attacker.** Only two kinds: the lava pool, and the mages' fire fields. Nothing like the old
+  dungeon's burning bridge was walked: no tile hurt Logan by itself in 3,769 s inside (sim/dmg_scan.py: 35 of 983 on
+  level 2 and 9 of 380 on level 3 "unknown", single small numbers).
+- **Damage on Logan** (sim/dmg_scan.py, an hour on the level): level 1 1,298 (330 s: the archers' arrows 6-14),
+  level 2 2,193 (infernal mage 424, raw fire 370, bonfire wisp 321, the boiler's cloud 196, lava elemental 154, pool
+  136), level 3 649 (wrath daemon 200, pyre daemon 104, infernal sorcerer 73, ashen sister 70).
+- **The pets died 9 times** (bonded: resurrected with the veterinary supplies each time): once on level 2, seven
+  times on level 3 in 1,863 s, once on level 4's arrival tiles.
+- **Other players** everywhere: 21, 21 and 13 seen inside on the three trips, their pets and summons on every level,
+  no red among them. 16:29:55 on entering: "This dungeon is currently on low alert (murder occurred within last 20
+  minutes)."; 16:55:17: "A murder has occurred within this area and warning ravens sent forth!".
+- **Tools.** `harness/sim/calibrate.py --scenario inferno` (74 types with the unnamed and level 4's),
+  `harness/sim/kb_scan.py --location Inferno` (the wiki's 38 rows, the old dungeon's), `harness/dungeon_day.py`
+  (the three stretches now `inferno`, seconds per level).
+
+## Inferno: dead in a lava pool (2026-12-14 12:42:01, capture 20261214_103906)
+
+Level 2, (8018, 2282, -109), five minutes into the first trip. The last 16 s (sim/dmg_scan.py: 148 on Logan, raw
+fire 93, pool 55):
+
+| time | what |
+|---|---|
+| 12:41:42.7 | a lava elemental dies at (8018, 2285); 14 ground items of blood art (0x122A / 0x122D / 0x122F) hue 2839, each with a 0x3735 on its tile, appear on tiles within 3 of it: (8016-8021, 2282-2288) |
+| 12:41:51.45 | a raw fire at (8016, 2272), 12 tiles north, animates action 12 |
+| 12:41:52.47-54.2 | 18 fireballs (0xC0 graphic 14036 hue 2838) from its tile onto (8014-8016, 2283-2285), each landing as 14089 0.75 s later |
+| 12:41:53.86-54.39 | on Logan at (8015, 2284): 16, 23, 22; AlaFlambe 7, Bussin 14. Logan 100 -> 39, a heal potion +46 |
+| 12:41:56.3-56.7 | Logan walks three tiles east, onto the pool tile (8018, 2284) |
+| 12:41:56.90, 57.15 | 6 (the pool) and 27 (the raw fire's spell) |
+| 12:41:57.91-12:42:00.98 | 10, 14, 13, 12, one every 1.01-1.04 s: the pool. "You must wait 4 seconds before using another healing potion." |
+| 12:42:01.50 | 5 from the next rain; dead. Out as a ghost by the death gate `0x4029A2F4` 33 tiles west at 12:42:34 |
+
+- **The pool.** Five whole pools seen (12:41:43, 12:46:37, 16:35:31, 16:37:57, 16:38:52), each within 0.4 s of a
+  lava elemental's death: 13-14 such tiles in the 7 x 7 box round the corpse; parts of two more at the edge of view.
+  The items whose delete was seen lasted 29-31 s at the median (n=56), 31.0 the longest. On a pool tile Logan took a 6 within 0.2-1.4 s (n=2) and then
+  10-14 a second. The pets stood 17.7 s on pool tiles in all with no tick: it burns players only. The art was seen
+  nowhere else in the day's five captures (ten hours of Ossuary and Mount Petram).
+- **Not in the simulator before; in it now**: special kind `death_pool` (sim/world.py `_death_pool`, `_pool_tick`),
+  test_sim `test_inferno_lava_pool`. The raw fire's rain is a `burst` (`test_inferno_fire_rain`).
+- **The runner** takes the pool's 0x3735 for a spell field (`agent_link.FIELD_GRAPHICS`): a wall for every plan, so
+  no walk steps into one ("Inferno: the runner and the lava pool" below).
+
+## Inferno: dead to a bonfire wisp on the run through level 2 (2026-12-14 23:19:31, capture 20261214_215529)
+
+Level 2, (7965, 2195), 58 s after arriving on it. Logan ran north from the arrival toward level 3's teleporter with
+the pets on "All Follow Me" and 100 hits, nothing fought on the way (sim/dmg_scan.py: 101 on Logan in the last 16 s).
+
+| time | what |
+|---|---|
+| 23:19:28.72 | a bonfire wisp at (7966, 2205), 6 tiles east of his path, animates action 3 |
+| 23:19:29.91 | 26 and 9 on Logan at (7961, 2205), at the same instant (100 -> 65) |
+| 23:19:30.22 | its action 3 again, 1.50 s after the first |
+| 23:19:30.58 | 27 on AlaFlambe and 27 on Bussin |
+| 23:19:31.97 | 40 and 26 on Logan at (7965, 2195), 19 and 25 on AlaFlambe, 18 on Bussin, all at once; dead |
+
+The ghost went on through the teleporter to level 3 and out by its death gate `0x4029A2B5` at 23:19:53.
+
+- **The wisp**, from this one and two more of 16:35-16:38 (capture 20261214_162905): awake, it casts every 1.49-1.92 s
+  (median 1.6, n=16 gaps); a cast's numbers land 1.19-1.75 s later on Logan and both pets at the same instant. Logan
+  was hit by 5 of the 12 casts made with him within 7 tiles and none of 7 from farther: 35, 24, 27, 26, 40. With three
+  of the five a second number at the same instant (16, 9, 26): the wiki's Spellburn ("an additional (DamageMax * 1.0)
+  damage that ignores half of target's armor", knowledge #14470; 15 % for the tamed one, 3 of 5 here). The pets took
+  10-27 (median 18, n=24), four times with a second 21-25.
+- **Half in the simulator before**: a wiki mage's spell every 6 s on one target. Now `ranged_observed` gives it the
+  measured cadence, the spell on everyone within 7 (`all_r`), and the second number as a `shock` without a hold
+  (sim/world.py: `hold_s` optional). test_sim `test_inferno_bonfire_wisp`. A simulated level 3 run dies the same way
+  on the same stretch (docs/SIM.md "Inferno").
+- Whether the Song of Discordance was on him then is not in the capture (the last song before it was sung outside the
+  window; he sang again at 23:22:40) [INFERENCE: it was, as at the other two wisps].
+
+## Inferno: the runner and the lava pool (simulator, 2026-12-15)
+
+- **A field for the Mover.** `agent_link.FIELD_GRAPHICS` has the pool's 0x3735 (`LAVA_POOL`); `loop_hunt.FIELD_LIFE_S`
+  gives it 31 s. Level 2, 16 runs of 30 game minutes, the same seeds: the pool's damage on Logan 183 an hour before,
+  32 after (all damage on him 1,117 -> 665 an hour).
+- **Through it when there is no way round.** A pool forms round whoever stands within 3 of the dying elemental. With
+  its tiles walls, a simulated time-up leave ended inside: "recall home failed (moongate: to the moongate: no route
+  from (7867, 2245))" (seed 29, a lava elemental dead 2 tiles off, 1 run of 16). `Mover.plan` now plans a second time
+  without the pool's tiles when the first finds nothing ("no route from (x, y) round the lava pool (N tiles in view):
+  through it"), the other fields still walls, and never to a goal within 1 of a pool tile: a lava elemental's corpse
+  inside its pool is left until the pool is gone ("to the corpse: no route within 12 steps ...; leaving it": 6 of 53
+  such corpses in the 16 runs). After: 16 of 16 runs done. test_sim `test_inferno_pool_route`.
+- **Not done**: no rule steps Logan off a pool that formed under him while he stands still (the 32 an hour left).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

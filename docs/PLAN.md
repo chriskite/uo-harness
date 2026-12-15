@@ -5033,6 +5033,52 @@ nearest gate out when dead, including ghost gates."
 - *Decided*: `ghost_away` comes back into the healer's range no sooner than 2 s after its walk off began. From Totem's
   two nearest landings the walk is 3 steps each way, short enough to arrive inside the healer's 2 s.
 
+## Inferno in the simulator; an inferno-shift skill (user 2026-12-14)
+
+User: "have a subagent build the simulator and runner and omp skill for the newly revamped Inferno dungeon. I made a
+few trips through it today." Three hand trips of Logan Wolf, 63 minutes inside, two deaths (docs/NOTES.md "Inferno:
+three trips by hand"; docs/SIM.md "Inferno"). Decisions:
+
+- *The Ossuary's way*: the tome row lands outside, so the entrance teleporter is the first `--enter-via`; a box per
+  level from a map flood fill; first-sighting spawns; `kb_scan`, `calibrate`; Logan's blocks inherited from the
+  Mausoleum. Only the three December captures: the older ones are the old dungeon.
+- *Level numbers are ours* (1 the entrance's level, 2 past its gateway, 3 past level 2's teleporters, 4 past level
+  3's): the server names none; the forum's note of the revamp (knowledge #16794) fits them [INFERENCE].
+- *Teleporters as ordinary ones, the tile stepped onto* (the Ossuary's convention, not the strips' move-from-a-tile):
+  the two-way pairs put Logan on the far end's tile, which doesn't fire again until he steps off and on: a tile that
+  fires when entered, from N, NE and NW alike on level 3's.
+  - *Rejected*: adding the return tiles nobody walked (level 2's and level 3's arrivals) as [INFERENCE] seeds. A
+    wrong seed walls a tile for every plan; a live step onto a real one is learnt by the Mover anyway.
+- *18 creatures and 8 changed rows by hand in the kb*, from the captures: hits from the numbers a kill took, gold
+  worth from the quest counter's steps, the rest by a wiki row of the same hits and marked [INFERENCE].
+  - *Rejected*: waiting for the wiki. It still describes the old dungeon; level 3 would have had 4 of its 19 types.
+- *The lava pool as a new on-death kind* (`death_pool`) rather than a burst or the mud puddle: it is tiles that
+  burn whoever stands on them for 30 s, players only, and the first death was a walk into one.
+- *The runner reads the pool as a spell field* (`agent_link.LAVA_POOL` in `FIELD_GRAPHICS`): one constant, and the
+  Mover's field rules (walls for plans, the replanned step) do the rest. The art was seen only there in the day's five
+  captures.
+  - *Through it when boxed in*: with the tiles plain walls a simulated leave ended "no route" beside a fresh pool.
+    The second plan drops only the pool's tiles and refuses a goal in the pool.
+  - *Rejected*: a step-off rule for a pool forming under a standing Logan. No capture line shows the runner there;
+    the simulator's 32 an hour left from pools is small beside the casters'.
+  - *Rejected*: `--crawl-avoid` boxes. No room killed: the simulated deaths are spread over the level.
+- *Shots at Logan by measured share* for the fireworms and the hexgunner (`at_player_p`, `damage_player`): with the
+  engine's fifth and the pets' numbers scaled to him, the fyreworm killed 13 of level 3's 20 dead runs by 48-103 a
+  shot; live it put at most one pair (24 + 7) on him in 31 minutes. That is data the captures have, not tuning.
+- *`melee_observed` where the observed swing sums two pets' numbers* (sulfuring, fire giant, dread daemon, wrath
+  daemon, fyreworm, hexgunner): the per-victim numbers instead. The fire giant's has n=9, one under the override
+  rule's 10; kept because the summed swing is no swing at all.
+- *Level 2 is the default*: 0 of 96 simulated runs with a death, 109k gp a game hour; level 1 is runnable (0 of 96,
+  66k); **level 3 is refused**: 7 of 96 runs with a death and 58 with a pet death, and its numbers were not tuned
+  down. Every level waits for the user's go the first time: the runner has never been there, Logan died twice on
+  level 2 by hand, and the simulator's damage on him there is a quarter of his hand trips'.
+  - *Rejected*: level 3 as the default because the user spent most time there. He did it by hand beside other
+    players with the pets dying seven times.
+  - *Rejected*: the north teleporter (7961, 2118) as level 3's way down to pass the wisp. One crossing seen, 82
+    steps more, and a wisp is a spawn like any other: a route is no rule.
+- *Not done, open*: level 4, the side room; other players and reds (`others`, `reds`); the dread, the pierce, the
+  boiler's cloud; a rescan of `moongates.json` (the old dungeon's gates would come in with it).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

@@ -62,7 +62,16 @@ DOOR_REFUSED_CLILOC = 1061637
 # "field of paralysis" 0x3967-0x398A, "Field of fire" 0x398C-0x399F (the server lets you walk into
 # fire, poison and paralysis fields; tiledata doesn't flag them). Some are lasting decoration (fire
 # field art at 1176-1182,1340-1349, seen 12:54-13:29 the same day): they count too.
-FIELD_GRAPHICS = frozenset([0x4D1B, *range(0x3914, 0x392A), *range(0x3946, 0x3965), *range(0x3967, 0x398B),
+# 0x3735: the glow on every tile of a lava pool, what a dead lava elemental leaves in Inferno for 30 s (live 2026-12-14
+# 12:41:42.7, capture 20261214_103906: 14 tiles within 3 of the corpse, each blood art hue 2839 with a 0x3735; Logan
+# stepped in at 12:41:56.7 and took 6, then 10, 14, 13, 12 a second, dead at 12:42:01.5; 111 of them in the day's three
+# Inferno captures, none in its ten hours of Ossuary and Mount Petram; docs/NOTES.md "Inferno: dead in a lava pool").
+# A plan with no way round a pool goes through it (Mover.plan, `through_pool`): it forms round whoever stood within 3
+# of the dying elemental, and a spot with pool tiles on every way off it is no route for 30 s (simulated 2026-12-15, a
+# time-up leave 2 tiles from one's corpse: "recall home failed (moongate: to the moongate: no route from (7867,
+# 2245))", 1 run of 16); two or three tiles of it at a run cost one tick.
+LAVA_POOL = 0x3735
+FIELD_GRAPHICS = frozenset([0x4D1B, LAVA_POOL, *range(0x3914, 0x392A), *range(0x3946, 0x3965), *range(0x3967, 0x398B),
                             *range(0x398C, 0x39A0)])
 # After a dispel went out: how long to look for the field's delete before replanning.
 FIELD_GONE_WAIT_S = 1.0
@@ -654,6 +663,7 @@ class Mover:
         self.use_map = use_map
         self.dispel = dispel
         self.walkers = pathfind.Walkers(no_sinks=True)   # never a drop into a pit with no way out (pathfind.SINK_TILES)
+        self.through_pool = set()    # lava pool tiles the last plan had to cross: no way round them (plan)
         self.denied = set()          # (x, y, d) server denies seen this session (map planner)
         self.denied_t = {}           # the ones of them on map-walkable steps -> monotonic time (expire: DENY_RETRY_S)
         self.denied_short = set()    # the ones of denied_t refused short of stamina (a shove: _retry_refused)
@@ -1318,6 +1328,22 @@ class Mover:
                                      tick=lambda: self.guard(self.link.state()), max_expand=expand,
                                      turn_cost=TURN_COST, facing=facing, fall_cost=FALL_COST,
                                      one_way=one_way, aim=goal_tile)
+            pool = set() if through_fields else {(it["x"], it["y"]) for it in fields.values()
+                                                 if it.get("graphic") == LAVA_POOL}
+            if path is None and pool:
+                # no way round a lava pool (LAVA_POOL): through it, the other fields still walls
+                path = pathfind.plan(walk, start, goal,
+                                     blocked_moves=self.denied, occupied=hard - pool, cost_scale=cost,
+                                     max_steps=max_steps, tick=lambda: self.guard(self.link.state()), max_expand=expand,
+                                     turn_cost=TURN_COST, facing=facing, fall_cost=FALL_COST,
+                                     one_way=one_way, aim=goal_tile)
+                if path is not None and any(cheb(path[-1], t) <= 1 for t in pool):
+                    path = None                          # a goal in the pool itself (its corpse): not into it
+                if path is not None and not self.through_pool:
+                    log(f"no route from {cur} round the lava pool ({len(pool)} tiles in view): through it")
+                self.through_pool = pool if path is not None else set()
+            elif not through_fields:
+                self.through_pool = set()
             if path is None:
                 return None, walk
             self.plan_z = {(x, y): z for x, y, z in path}
@@ -1519,7 +1545,7 @@ class Mover:
                         f"replanning without sending it")
                     replan = True
                     break
-                if nxt in {(it["x"], it["y"]) for it in self.fields(st).values()}:
+                if nxt in {(it["x"], it["y"]) for it in self.fields(st).values()} - self.through_pool:
                     # a field cast on the route after the plan: it goes away, so no lasting deny
                     self.refused_steps += 1
                     log(f"{label}: a field lies on {nxt} now; replanning without stepping into it")

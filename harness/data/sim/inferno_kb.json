@@ -1,0 +1,2775 @@
+{
+ "creatures": {
+  "ashen sister": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x81"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 12,000: 4 killed in view took at most 12,001 in numbers; one corpse held 2,680 gp; her numbers on the pets all from 2+ tiles (n=14, median 31, p90 47): a caster (scenario ranged_observed). Steps 0.34 s in war: VeryFast. Melee 40-50, spell 40-50, armor 25, resist 200 [INFERENCE: the infernal sorcerer's row]",
+    "serials": 13,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 268.0,
+   "gold_value": 2680,
+   "graphic": 129,
+   "hits": 12000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": 200,
+   "magic_resist": 200,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling",
+    "spell_damage",
+    "magery"
+   ],
+   "name": "an ashen sister",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "balewing": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x4da"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 12,000: 3 killed in view took at most 12,001 in numbers; no gold seen [INFERENCE: the fyreworm's 2,108, the same hits]; 39-74 on the pets from 2+ tiles (n=6); '*frenzies*' (n=3); 'A baleful claw pierces your armor and scorches you! (susceptible to damage from target)' on Logan 16:54:50; the Guide's tamed Balewing (gump 23:34:54: 284 hits). Steps 0.34 s: VeryFast. Melee 50-60, armor 50, resist 25 [INFERENCE: the 12,000-hit infernal knight's]",
+    "serials": 4,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 210.8,
+   "gold_value": 2108,
+   "graphic": 1242,
+   "hits": 12000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "a balewing",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "boiler": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x4db"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 6,000: 2 killed in view took at most 6,001 in numbers; gold worth 1,087 (the quest counter's step at 4 kills), corpses 1,037-1,179; its numbers on the pets 25 a hit (n=15), 32 from 2+ tiles (n=5); steps 0.44 s in war: Medium. Melee 40-50, armor 50, resist 25 [INFERENCE: the wiki's 6,000-hit Inferno rows]",
+    "serials": 7,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 108.7,
+   "gold_value": 1087,
+   "graphic": 1243,
+   "hits": 6000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "a boiler",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 90
+  },
+  "bonfire wisp": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x3a"
+    ],
+    "serials": 3,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 138.1,
+   "gold_value": 1381,
+   "graphic": 58,
+   "hits": 6000,
+   "knowledge_ids": [
+    10494,
+    10659,
+    14470,
+    14476,
+    14654
+   ],
+   "location": "Inferno",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a bonfire wisp",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14470; that the wild creature uses it is [INFERENCE]] Spellburn (Passive): Has a 15% chance on spellcast to inflict an additional (DamageMax * 1.0) damage that ignores half of target's armor",
+    "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Elusive Form (Innate): Creature has an innate 25 parry skill against melee attacks."
+   ],
+   "speed": "Medium",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 130
+  },
+  "bullvore": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x2cb"
+    ],
+    "serials": 3,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 111.6,
+   "gold_value": 1117,
+   "graphic": 715,
+   "hits": 8000,
+   "knowledge_ids": [
+    10495,
+    10546,
+    14462,
+    14717
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a bullvore",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14462; that the wild creature uses it is [INFERENCE]] Charge (Cooldown): Teleports to a location up to 12 tiles away, hitting up to 3 targets within 1 tile. Inflicts (DamageMax * 0.8) damage, with the first target hit taking +75% damage"
+   ],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 95
+  },
+  "burn victim": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 5,
+    "graphics": [
+     "0x3"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 16,000: 4 killed in view took at most 16,001 in numbers; corpses 1,680 and 1,721 gp; 45 a swing on a pet (n=7), 2.05 s apart; '*fragments*' (n=20: charred flesh comes out of it, scenario specials). Steps 0.53 s: Slow. Melee 60-70, armor 25, resist 25 [INFERENCE: the 16,000-hit daemons' melee]",
+    "serials": 16,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 170.0,
+   "gold_value": 1700,
+   "graphic": 3,
+   "hits": 16000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "burn victim",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "burning ash tree": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x2f"
+    ],
+    "serials": 4,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 151.4,
+   "gold_value": 1515,
+   "graphic": 47,
+   "hits": 10000,
+   "knowledge_ids": [
+    10655,
+    15132
+   ],
+   "location": "Inferno",
+   "magery": 125,
+   "magic_resist": 150,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a burning ash tree",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperSlow",
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 90
+  },
+  "charred flesh": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 29,
+    "graphics": [
+     "0x309"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 4,000: 25 killed in view took at most 4,001 in numbers; gold worth 341 at most (the quest counter), corpses 357-420 (n=14); 12 a hit on the pets (n=18), 9 on Logan (n=1); a burn victim's fragments (31 seen, 29 dead in view). Steps 0.53 s: Slow. Melee 20-30, armor 25, resist 25 [INFERENCE: the molten mongbat's row]",
+    "serials": 31,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 34.1,
+   "gold_value": 341,
+   "graphic": 777,
+   "hits": 4000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "charred flesh",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 80
+  },
+  "dread daemon": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x9"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 18,000: 3 killed in view took at most 18,001 in numbers; corpses 2,902 and 2,967 gp; 56 on a pet (n=14), 36 from 2+ tiles (n=7); casts (animation 12, n=49; a fireball hue 4105 at Logan: 24); '*spreads dread*' (n=6; 'A nearby dread icon is reducing your follower's damage dealt to the target.', n=9). Steps 0.43 s: Medium. Melee 60-70, spell 35-45, armor 25, resist 200 [INFERENCE: the infernal daemon's row]",
+    "serials": 4,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 293.4,
+   "gold_value": 2934,
+   "graphic": 9,
+   "hits": 18000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling",
+    "spell_damage",
+    "magery"
+   ],
+   "name": "a dread daemon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 130
+  },
+  "embear": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0xfb"
+    ],
+    "serials": 4,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 47.2,
+   "gold_value": 472,
+   "graphic": 251,
+   "hits": 3500,
+   "knowledge_ids": [
+    10495,
+    10545,
+    14462,
+    14483,
+    14587
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    25,
+    35
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an embear",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14462; that the wild creature uses it is [INFERENCE]] Charge (Cooldown): Teleports to a location up to 12 tiles away, hitting up to 3 targets within 1 tile. Inflicts (DamageMax * 0.8) damage, with the first target hit taking +75% damage",
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage."
+   ],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 75
+  },
+  "fire beetle": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 51.6,
+   "gold_value": 517,
+   "hits": 4000,
+   "knowledge_ids": [
+    10495,
+    10545,
+    14483,
+    14909
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a fire beetle",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage."
+   ],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 80
+  },
+  "fire crawler": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x13b"
+    ],
+    "serials": 3,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 80.0,
+   "gold_value": 801,
+   "graphic": 315,
+   "hits": 6000,
+   "knowledge_ids": [
+    10495,
+    10558,
+    14463,
+    14483,
+    14915
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a fire crawler",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14463; that the wild creature uses it is [INFERENCE]] Crush (Passive): Has a 15% chance on melee attack to apply a pierce effect of (10 * Control Slots) for 15 seconds. If successful, has a (10% * Control Slot) chance to Hinder creatures for 3 seconds or Hamstring players for 2 seconds. Chances are reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds",
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage."
+   ],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 100
+  },
+  "fire giant": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x24c"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 16,000: 3 killed in view took at most 16,001 in numbers; no gold seen [INFERENCE: the molten daemon's 2,206, the same hits]; 61-70 on each pet at once (n=9, both pets 0.0 s apart, from 2+ tiles n=6): scenario melee_observed. Steps 0.45 s: Medium. Melee 60-70, armor 50, resist 25 [INFERENCE]",
+    "serials": 4,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 220.6,
+   "gold_value": 2206,
+   "graphic": 588,
+   "hits": 16000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "a fire giant",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "fire minion": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 27.3,
+   "gold_value": 273,
+   "hits": 2000,
+   "knowledge_ids": [
+    10495,
+    10631,
+    14470,
+    14834
+   ],
+   "location": "Inferno",
+   "magery": 25,
+   "magic_resist": 50,
+   "melee_damage": [
+    15,
+    25
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a fire minion",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14470; that the wild creature uses it is [INFERENCE]] Spellburn (Passive): Has a 15% chance on spellcast to inflict an additional (DamageMax * 1.0) damage that ignores half of target's armor"
+   ],
+   "speed": "Medium",
+   "spell_damage": [
+    5,
+    15
+   ],
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 65
+  },
+  "fire salamander": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x2de"
+    ],
+    "serials": 8,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 29.3,
+   "gold_value": 294,
+   "graphic": 734,
+   "hits": 2500,
+   "knowledge_ids": [
+    10496,
+    10588,
+    14482,
+    14483,
+    14630
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    15,
+    25
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a fire salamander",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage.",
+    "[tamed-version follower ability, knowledge #14482; that the wild creature uses it is [INFERENCE]] Frenzy (Passive): Has a 15% chance on melee attack to increase attack speed by 10% for 30 seconds (cannot stack)."
+   ],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 80
+  },
+  "firebat": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x13d"
+    ],
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 17.4,
+   "gold_value": 175,
+   "graphic": 317,
+   "hits": 1500,
+   "knowledge_ids": [
+    10496,
+    10563,
+    14480,
+    14483,
+    15378
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    10,
+    20
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a firebat",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage.",
+    "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+   ],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 85
+  },
+  "firebite spider": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 5,
+    "graphics": [
+     "0x4dc"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 4,000: 3 killed in view took at most 4,001 in numbers; gold worth 732 (the quest counter, 6 kills), corpses 743-793; 16-27 on the pets (n=4); '*spins web*' once; the Guide's tamed Firebite Spider (gump 12:40:39: 148 hits, attack 3.33 s). Steps 0.43 s: Medium. Melee 30-40, armor 50, resist 25 [INFERENCE: the 4,000-hit rows]",
+    "serials": 10,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 73.2,
+   "gold_value": 732,
+   "graphic": 1244,
+   "hits": 4000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "firebite spider",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 85
+  },
+  "firestorm": {
+   "ai": "meleemage",
+   "armor": 0,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0xd"
+    ],
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 92.0,
+   "gold_value": 920,
+   "graphic": 13,
+   "hits": 6000,
+   "knowledge_ids": [
+    10657,
+    16348
+   ],
+   "location": "Inferno",
+   "magery": 100,
+   "magic_resist": 125,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a firestorm",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    20,
+    30
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 130
+  },
+  "flame purger": {
+   "ai": "ranged",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x2d0"
+    ],
+    "serials": 5,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 65.2,
+   "gold_value": 653,
+   "graphic": 720,
+   "hits": 5000,
+   "knowledge_ids": [
+    10542,
+    14903
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a flame purger",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 80
+  },
+  "flamehound": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0xe1"
+    ],
+    "serials": 5,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 24.1,
+   "gold_value": 242,
+   "graphic": 225,
+   "hits": 2000,
+   "knowledge_ids": [
+    10496,
+    10576,
+    14482,
+    14483,
+    14605
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    15,
+    25
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a flamehound",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage.",
+    "[tamed-version follower ability, knowledge #14482; that the wild creature uses it is [INFERENCE]] Frenzy (Passive): Has a 15% chance on melee attack to increase attack speed by 10% for 30 seconds (cannot stack)."
+   ],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 70
+  },
+  "fyrefiend": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 5,
+    "graphics": [
+     "0x76"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 14,000: 2 killed in view took at most 14,001 in numbers; one corpse held 2,522 gp (the quest counter's steps 1,516 and 1,652 were shared kills); 41 on a pet (n=7). Steps 0.46 s: Medium. Melee 50-60, armor 50, resist 25 [INFERENCE: the 12,000-14,000-hit knights']",
+    "serials": 8,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 252.2,
+   "gold_value": 2522,
+   "graphic": 118,
+   "hits": 14000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "a fyrefiend",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "fyreworm": {
+   "ai": "ranged",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 5,
+    "graphics": [
+     "0x4dd"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 12,000: 4 killed in view took at most 12,001 in numbers; live name 'fyreworm', corpse 'fireworm corpse'; gold worth 2,108 (the quest counter, 2 kills); 40 on a pet from 2+ tiles (n=19), 42.5 a swing (n=8), 3.1 s apart: it spits and bites for the same. Steps 0.45 s: Medium. Melee 70-90 (x kb_melee_to_pet 0.5 = the capture's 35-45 a shot) [INFERENCE: fitted to the capture], armor 50, resist 25 [INFERENCE]",
+    "serials": 7,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 210.8,
+   "gold_value": 2108,
+   "graphic": 1245,
+   "hits": 12000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    70,
+    90
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "fyreworm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "giant firebite spider": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x4dc"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 8,000: 3 killed in view took at most 8,001 in numbers; gold worth 1,548 (the quest counter, 2 kills); 28 a hit on the pets (n=13); '*spins web*' once; the Guide's tamed Giant Firebite Spider (gumps 12:49:46, 23:25:45: 214-245 hits). Steps 0.45 s: Medium. Melee 50-60, armor 50, resist 25 [INFERENCE: the bullvore's row]",
+    "serials": 3,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 154.8,
+   "gold_value": 1548,
+   "graphic": 1244,
+   "hits": 8000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "giant firebite spider",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 100
+  },
+  "heart of the mountain": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 846.0,
+   "gold_value": 50000,
+   "hits": 100000,
+   "knowledge_ids": [
+    10382,
+    10654
+   ],
+   "location": "Inferno",
+   "magery": 125,
+   "magic_resist": 150,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a heart of the mountain",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": 1.8,
+   "wrestling": 90
+  },
+  "hellhound": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x42d"
+    ],
+    "serials": 2,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 93.8,
+   "gold_value": 939,
+   "graphic": 1069,
+   "hits": 6000,
+   "knowledge_ids": [
+    10496,
+    10539,
+    14462,
+    14466,
+    14483,
+    14721
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a hellhound",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14462; that the wild creature uses it is [INFERENCE]] Charge (Cooldown): Teleports to a location up to 12 tiles away, hitting up to 3 targets within 1 tile. Inflicts (DamageMax * 0.8) damage, with the first target hit taking +75% damage",
+    "[tamed-version follower ability, knowledge #14466; that the wild creature uses it is [INFERENCE]] Fire Breath (Cooldown): Fires a projectile at a target up to 12 tiles away, dealing (DamageMax * 1.5) damage.",
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage."
+   ],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 105
+  },
+  "infernal archer": {
+   "ai": "ranged",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x190"
+    ],
+    "serials": 8,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 39.8,
+   "gold_value": 399,
+   "graphic": 400,
+   "hits": 4000,
+   "knowledge_ids": [
+    10637,
+    15136
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal archer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 85
+  },
+  "infernal beastmaster": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 45,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's gold 700; the quest counter stepped 933 at 4 kills, corpses 903-981",
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 93.3,
+   "gold_value": 933,
+   "graphic": 400,
+   "hits": 8000,
+   "knowledge_ids": [
+    10630,
+    15137
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "an infernal beastmaster",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 110
+  },
+  "infernal chosen": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 11,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's gold 736; the quest counter ('Slay 50,000 gold worth of monsters in Inferno') stepped 825 at 8 kills, corpses 749-862 (n=3)",
+    "serials": 17,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 82.5,
+   "gold_value": 825,
+   "graphic": 400,
+   "hits": 8000,
+   "knowledge_ids": [
+    10638,
+    15138
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal chosen",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 120
+  },
+  "infernal daemon": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 5,
+    "graphics": [
+     "0x9"
+    ],
+    "serials": 7,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 217.5,
+   "gold_value": 2175,
+   "graphic": 9,
+   "hits": 16000,
+   "knowledge_ids": [
+    10633,
+    15139
+   ],
+   "location": "Inferno",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal daemon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 130
+  },
+  "infernal gargoyle": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x4"
+    ],
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 94.5,
+   "gold_value": 945,
+   "graphic": 4,
+   "hits": 6000,
+   "knowledge_ids": [
+    10627,
+    15140
+   ],
+   "location": "Inferno",
+   "magery": 100,
+   "magic_resist": 125,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal gargoyle",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    20,
+    30
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 100
+  },
+  "infernal giant": {
+   "ai": "ranged",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 0,
+    "graphics": [
+     "0x310"
+    ],
+    "serials": 1,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 130.8,
+   "gold_value": 1308,
+   "graphic": 784,
+   "hits": 10000,
+   "knowledge_ids": [
+    10648,
+    15141
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal giant",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 90
+  },
+  "infernal hexgunner": {
+   "ai": "ranged",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 14,000: 4 killed in view took at most 14,001 in numbers; gold worth 2,256 (the quest counter, 2 kills); shoots: 50.5 on a pet from 2+ tiles (n=20, p10-p90 19-63), 3.57 s apart (n=6); '*enchants gun*' every 15.6-16.0 s (n=3 gaps). Melee 50-60, armor 25, resist 25 [INFERENCE: the infernal giant's row]",
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 225.6,
+   "gold_value": 2256,
+   "graphic": 400,
+   "hits": 14000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "an infernal hexgunner",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "infernal knight": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 1,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's hits 12,000; the one killed in view took 14,001 in numbers",
+    "serials": 1,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 102.7,
+   "gold_value": 1028,
+   "graphic": 400,
+   "hits": 14000,
+   "knowledge_ids": [
+    10633,
+    15142
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal knight",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.35,
+   "wrestling": 130
+  },
+  "infernal mage": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 11,
+    "graphics": [
+     "0x190"
+    ],
+    "serials": 17,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 145.5,
+   "gold_value": 1455,
+   "graphic": 400,
+   "hits": 8000,
+   "knowledge_ids": [
+    10629,
+    15143
+   ],
+   "location": "Inferno",
+   "magery": 150,
+   "magic_resist": 175,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal mage",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 110
+  },
+  "infernal marauder": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 14,000: 3 killed in view took at most 14,001 in numbers; corpses 1,869 and 1,883 gp; '*parries spell*' (n=33), '*deflects*' (n=2); 33 on a pet with no swing of its own attributed (n=27 'from range': fighting beside the hexgunners). Melee 50-60, armor 75, resist 25 [INFERENCE: the infernal knight's row]",
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 187.6,
+   "gold_value": 1876,
+   "graphic": 400,
+   "hits": 14000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "an infernal marauder",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 130
+  },
+  "infernal pillager": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 1,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 14,000: none killed in view; one died in view, no numbers and no gold seen: the marauder's row stands for it, the two fought side by side on level 3 [INFERENCE: every stat]",
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 187.6,
+   "gold_value": 1876,
+   "graphic": 400,
+   "hits": 14000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "an infernal pillager",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 130
+  },
+  "infernal soldier": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 6,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's gold 487; the quest counter stepped 528 at 3 kills, corpses 474-529",
+    "serials": 9,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 52.8,
+   "gold_value": 528,
+   "graphic": 400,
+   "hits": 5000,
+   "knowledge_ids": [
+    10648,
+    15144
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal soldier",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 95
+  },
+  "infernal sorcerer": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 1,
+    "graphics": [
+     "0x190"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's hits 10,000 and gold 1,962; the one killed in view took 12,001 in numbers and its corpse held 2,343 gp",
+    "serials": 7,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 234.3,
+   "gold_value": 2343,
+   "graphic": 400,
+   "hits": 12000,
+   "knowledge_ids": [
+    10639,
+    15145
+   ],
+   "location": "Inferno",
+   "magery": 200,
+   "magic_resist": 225,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernal sorcerer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 110
+  },
+  "infernus": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 1536.0,
+   "gold_value": 100000,
+   "hits": 200000,
+   "knowledge_ids": [
+    10389,
+    10627
+   ],
+   "location": "Inferno",
+   "magery": 125,
+   "magic_resist": 150,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an infernus",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": 2.0,
+   "wrestling": 110
+  },
+  "juvenile fireworm": {
+   "ai": "ranged",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 8,
+    "graphics": [
+     "0x4dd"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 6,000: 5 killed in view took at most 6,001 in numbers; gold worth 1,253 (the quest counter, 6 kills), corpses 1,273-1,295; every number of its on the pets came from 2+ tiles (n=22, median 26): ranged, no swing seen. Steps 0.44 s: Medium. Melee 40-50 (x kb_melee_to_pet 0.5 = 20-25 a shot, the capture's 26), armor 50, resist 25 [INFERENCE]",
+    "serials": 14,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 125.3,
+   "gold_value": 1253,
+   "graphic": 1245,
+   "hits": 6000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "juvenile fireworm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 90
+  },
+  "lava elemental": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 6,
+    "graphics": [
+     "0x10"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's gold 1,004; the quest counter stepped 1,044 at 7 kills, corpses 994-1,148 (n=4)",
+    "serials": 7,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 104.4,
+   "gold_value": 1044,
+   "graphic": 16,
+   "hits": 6000,
+   "knowledge_ids": [
+    10675,
+    15146
+   ],
+   "location": "Inferno",
+   "magery": 100,
+   "magic_resist": 125,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a lava elemental",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    20,
+    30
+   ],
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 90
+  },
+  "lesser molten daemon": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x2b"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's gold 1,298; the quest counter stepped 1,475 at 2 kills, one corpse 1,591",
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 147.5,
+   "gold_value": 1475,
+   "graphic": 43,
+   "hits": 8000,
+   "knowledge_ids": [
+    10631,
+    15239
+   ],
+   "location": "Inferno",
+   "magery": 150,
+   "magic_resist": 175,
+   "melee_damage": [
+    45,
+    55
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a lesser molten daemon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.1,
+   "wrestling": 120
+  },
+  "living flame": {
+   "ai": "melee",
+   "armor": 0,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0xc7"
+    ],
+    "serials": 8,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 39.9,
+   "gold_value": 399,
+   "graphic": 199,
+   "hits": 3000,
+   "knowledge_ids": [
+    10665,
+    15147
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    15,
+    25
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a living flame",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 80
+  },
+  "molten daemon": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 1,
+    "graphics": [
+     "0x9"
+    ],
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 220.6,
+   "gold_value": 2206,
+   "graphic": 9,
+   "hits": 16000,
+   "knowledge_ids": [
+    10632,
+    15148
+   ],
+   "location": "Inferno",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a molten daemon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 130
+  },
+  "molten hellion": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0xf1"
+    ],
+    "serials": 7,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 65.5,
+   "gold_value": 656,
+   "graphic": 241,
+   "hits": 4000,
+   "knowledge_ids": [
+    10642,
+    15149
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a molten hellion",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 95
+  },
+  "molten mongbat": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 10,
+    "graphics": [
+     "0x27"
+    ],
+    "serials": 24,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 34.3,
+   "gold_value": 344,
+   "graphic": 39,
+   "hits": 2500,
+   "knowledge_ids": [
+    10496,
+    10638,
+    14483,
+    14911
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a molten mongbat",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage."
+   ],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 90
+  },
+  "pyre daemon": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x9"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 18,000: 3 killed in view took at most 18,001 in numbers; no gold seen [INFERENCE: the dread daemon's 2,934, the same hits]; casts (animation 12, n=43; a fireball hue 1184 at Logan: 28); 29 on a pet from 2+ tiles (n=7). Steps 0.44 s: Medium. Melee 60-70, spell 35-45, armor 25, resist 200 [INFERENCE: the infernal daemon's row]",
+    "serials": 3,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 293.4,
+   "gold_value": 2934,
+   "graphic": 9,
+   "hits": 18000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling",
+    "spell_damage",
+    "magery"
+   ],
+   "name": "a pyre daemon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 130
+  },
+  "raw fire": {
+   "ai": "mage",
+   "armor": 0,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 5,
+    "graphics": [
+     "0xf"
+    ],
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 105.5,
+   "gold_value": 1056,
+   "graphic": 15,
+   "hits": 6000,
+   "knowledge_ids": [
+    10661,
+    15150
+   ],
+   "location": "Inferno",
+   "magery": 125,
+   "magic_resist": 150,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a raw fire",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": 1.1,
+   "wrestling": 90
+  },
+  "searing bullvore": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x2cb"
+    ],
+    "note": "changed by hand 2026-12-14: the wiki's row is the old dungeon's (hits 10,000, gold 1,389): 4 of 4 killed in view took 16,001 in numbers and one corpse held 2,080 gp",
+    "serials": 4,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 208.0,
+   "gold_value": 2080,
+   "graphic": 715,
+   "hits": 16000,
+   "knowledge_ids": [
+    10497,
+    10580,
+    14462,
+    14483,
+    14724
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a searing bullvore",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14462; that the wild creature uses it is [INFERENCE]] Charge (Cooldown): Teleports to a location up to 12 tiles away, hitting up to 3 targets within 1 tile. Inflicts (DamageMax * 0.8) damage, with the first target hit taking +75% damage",
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage."
+   ],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 100
+  },
+  "searing earth": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0xe"
+    ],
+    "serials": 4,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 71.1,
+   "gold_value": 711,
+   "graphic": 14,
+   "hits": 5000,
+   "knowledge_ids": [
+    10658,
+    15151
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a searing earth",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 80
+  },
+  "searing imp": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 1,
+    "graphics": [
+     "0x4a"
+    ],
+    "serials": 3,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 24.3,
+   "gold_value": 244,
+   "graphic": 74,
+   "hits": 1500,
+   "knowledge_ids": [
+    10497,
+    10622,
+    14470,
+    14830
+   ],
+   "location": "Inferno",
+   "magery": 50,
+   "magic_resist": 75,
+   "melee_damage": [
+    10,
+    20
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a searing imp",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14470; that the wild creature uses it is [INFERENCE]] Spellburn (Passive): Has a 15% chance on spellcast to inflict an additional (DamageMax * 1.0) damage that ignores half of target's armor"
+   ],
+   "speed": "Medium",
+   "spell_damage": [
+    10,
+    20
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 60
+  },
+  "searing lizard": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0xce"
+    ],
+    "serials": 5,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 30.5,
+   "gold_value": 306,
+   "graphic": 206,
+   "hits": 2500,
+   "knowledge_ids": [
+    10497,
+    10564,
+    14463,
+    14483,
+    14795
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a searing lizard",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14463; that the wild creature uses it is [INFERENCE]] Crush (Passive): Has a 15% chance on melee attack to apply a pierce effect of (10 * Control Slots) for 15 seconds. If successful, has a (10% * Control Slot) chance to Hinder creatures for 3 seconds or Hamstring players for 2 seconds. Chances are reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds",
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage."
+   ],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 65
+  },
+  "searing mantis": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0xf2"
+    ],
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 37.3,
+   "gold_value": 373,
+   "graphic": 242,
+   "hits": 3000,
+   "knowledge_ids": [
+    10497,
+    10560,
+    14057,
+    14480,
+    14483
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    15,
+    25
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a searing mantis",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [
+    "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flamestrike (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) damage.",
+    "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+   ],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 85
+  },
+  "sulfuring": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x13a"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 14,000: 4 killed in view took at most 14,001 in numbers; gold worth 1,613 at least (the quest counter, one kill; 1,125 a shared one); 42-49 on each pet at once (n=34: both pets 0.5 s apart every ~3.3 s): scenario melee_observed. Steps 0.40 s: Fast. Melee 50-60, armor 50, resist 25 [INFERENCE]",
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 161.3,
+   "gold_value": 1613,
+   "graphic": 314,
+   "hits": 14000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling"
+   ],
+   "name": "sulfuring",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "volcanite": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x12c"
+    ],
+    "serials": 6,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 87.2,
+   "gold_value": 872,
+   "graphic": 300,
+   "hits": 6000,
+   "knowledge_ids": [
+    10677,
+    15152
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a volcanite",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VerySlow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.35,
+   "wrestling": 90
+  },
+  "wrath daemon": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x9"
+    ],
+    "note": "added by hand 2026-12-14: no wiki row (the revamped Inferno's creature). Hits 18,000: 4 killed in view took at most 18,001 in numbers; no gold seen [INFERENCE: the dread daemon's 2,934, the same hits]; casts (animation 12, n=45; fireballs hue 3037 at Logan: 26, 27, 30); on the pets a 19 (n=40, the median) and swings to 93. Steps 0.33 s: VeryFast. Melee 60-70, spell 35-45, armor 25, resist 200 [INFERENCE: the infernal daemon's row]",
+    "serials": 5,
+    "tags": [
+     "20261214_103906",
+     "20261214_162905",
+     "20261214_215529"
+    ]
+   },
+   "difficulty": 293.4,
+   "gold_value": 2934,
+   "graphic": 9,
+   "hits": 18000,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed",
+    "armor",
+    "magic_resist",
+    "melee_damage",
+    "wrestling",
+    "spell_damage",
+    "magery"
+   ],
+   "name": "a wrath daemon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 130
+  }
+ },
+ "mechanics": {},
+ "source": "harness/sim/kb_scan.py --location 'Inferno' --observed harness/data/sim/inferno_observed.json (wiki rows of the memory store: the dungeon before its revamp), then by hand from the captures of 2026-12-14: 18 creatures the wiki lacks and 8 rows it has old numbers for (each row's capture.note; docs/SIM.md 'Inferno'). A kb_scan rerun drops the by-hand rows"
+}

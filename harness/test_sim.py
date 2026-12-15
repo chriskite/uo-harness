@@ -10215,10 +10215,11 @@ def test_area_hitters():
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
-            "fungaloid": (10, 3)}
+            "fungaloid": (10, 3), "raw fire": (12, 2)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
-          "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s); nothing else (not a shellpod's barrage, radius "
+          "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
+          "target (every 7.9 s); nothing else (not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
           "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
           "not the lichenid's vines, radius 0)", tamer.TARGET_AREA == want, str(tamer.TARGET_AREA))
@@ -12342,6 +12343,324 @@ def test_petram_hunt():
               f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} hunt {r['hunt_s']} gates {gates}")
 
 
+INF_OUT = (1997, 3230)        # Inferno: the tome's 'Inferno' landing outside, 12 tiles south of the entrance teleporter
+INF_L1 = (7598, 2219)         # ...level 1's arrival by the entrance (its gateway (7587-7589, 2100) north)
+INF_L2 = (7920, 2370)         # ...level 2's arrival by the gateway (the default hunting level)
+INF_L3 = (8088, 2167)         # ...level 3's arrival by level 2's south teleporter (7993, 2193-2194)
+INF_OPEN = (7944, 2331, -73)  # ...level 2: open floor 8 tiles every way round, 39 steps from the arrival
+INF_TEAM = "AlaFlambe, Bussin"
+
+
+def inferno_world(start, spawns=(), seed=1, z=-60):
+    from sim import pets
+    sc = load("inferno")
+    pets.select(sc, INF_TEAM)
+    sc["spawns"] = [{**s, "respawn_s": [9999, 9999]} for s in spawns]
+    sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+    sc["player"]["start"] = [start[0], start[1], z]
+    return World(sc, seed=seed)
+
+
+def test_inferno_recall_rule():
+    print("== Inferno's recall rule: beside level 1's golden gate only; its arrival 50 tiles south refused, levels 2 and 3 "
+          "refused; the tome's landing outside allowed ==")
+    import escape
+    check("a recall beside the golden gate (7596, 2169) is allowed", escape.recall_forbidden((7596, 2171, 35), 0) is None)
+    why = escape.recall_forbidden((*INF_L1, 35), 0)
+    check("...at level 1's arrival (7598, 2219) refused", why is not None and "Inferno" in why, str(why))
+    check("...on level 2, level 3 and level 4 refused", all(escape.recall_forbidden(p, 0) is not None for p in
+                                                           ((*INF_L2, -60), (*INF_L3, 0), (8386, 2318, -44))))
+    check("...at the tome's 'Inferno' landing outside allowed", escape.recall_forbidden((*INF_OUT, 25), 0) is None)
+    check("its gates for a ghost: the two death gates with the five seen alive; alive only those five",
+          {(7987, 2266), (8123, 2158)} <= set(escape.dungeon_gates((*INF_L2, -60), 0, ghost=True))
+          and set(escape.dungeon_gates((*INF_L2, -60), 0)) >= {(7596, 2169), (7858, 2234), (7753, 2139), (8209, 2232),
+                                                               (8203, 2112)}
+          and not {(7987, 2266), (8123, 2158)} & set(escape.dungeon_gates((*INF_L2, -60), 0)))
+
+
+def test_inferno_teleporters():
+    print("== Inferno's teleporters fire on the step onto them: the entrance outside to level 1, its gateway to level 2, "
+          "level 2's south one to level 3; the seeds (teleporters.json) are the scenario's; the runner's routes to each "
+          "level's gates and on down never cross one unaimed ==")
+    # live 2026-12-14 (captures 20261214_103906, _162905, _215529): 22 of 22 crossings, the step toward the tile denied
+    # with the teleport; (1998, 3219) N at 12:36:17, (7588, 2101) N at 12:38:39, (7992, 2193) E at 12:48:04
+    import tempfile
+    import agent_link
+    import loop_hunt
+    import memory
+    import nav
+    from sim import run as simrun
+    w = inferno_world((1998, 3221), z=25)
+    for want in ((1998, 3220), (1998, 3219), INF_L1):
+        _step(w, 0)
+        check(f"a step N: at {want}", w.player.pos[:2] == want, str(w.player.pos))
+    w._teleport(w.player, (7588, 2102, -30))
+    _step(w, 0)
+    _step(w, 0)
+    check("N onto level 1's gateway (7588, 2100): level 2's arrival (7920, 2370)", w.player.pos[:2] == INF_L2,
+          str(w.player.pos))
+    w._teleport(w.player, (7991, 2193, 17))
+    _step(w, 2)
+    _step(w, 2)
+    check("E onto level 2's south teleporter (7993, 2193): level 3's arrival (8088, 2167)", w.player.pos[:2] == INF_L3,
+          str(w.player.pos))
+    sc = load("inferno")
+    seeds = {tuple(t["from"]): tuple(t["to"][1:]) for t in agent_link.teleporter_seeds()
+             if "Inferno" in t.get("note", "")}
+    check("the 19 seeds are the scenario's teleporters, none one-way",
+          len(seeds) == 19 and seeds == {tuple(t["from"]): tuple(t["to"]) for t in sc["teleporters"]}
+          and not any("dirs" in t or "z" in t for t in sc["teleporters"]), str(len(seeds)))
+    tele = set(seeds)
+    db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+    store = memory.Memory(db)
+    routes = {}
+    for level, start, z, goals in (("1", INF_L1, 35, ((7596, 2169), (7588, 2100))),
+                                   (None, INF_L2, -60, ((7858, 2234), (7753, 2139), (7993, 2193))),
+                                   ("3", INF_L3, 0, ((8209, 2232), (8203, 2112)))):
+        w = inferno_world(start, z=z)
+        link, clock = link_for(w)
+        args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, [], 10, at_hunt=True)
+                                                 + ["--memory", db, "--seed", "1", "--human", "off"])
+        patched = simclock.install(clock)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop = loop_hunt.HuntLoop(link, store, args)
+                st = loop.state()
+                for goal in goals:
+                    path, _ = loop.mover.plan(st, nav.within(goal, 0 if goal in tele else 1), mobiles=False)
+                    routes[(level or "2", goal)] = path
+        finally:
+            simclock.uninstall(patched)
+    bad = {k: p and [t for t in p[:-1] if tuple(t) in tele and tuple(t) != tuple(p[0])] for k, p in routes.items()}
+    check("a route from each level's arrival to its gates (and to the teleporter down), no teleporter tile on the way",
+          all(routes.values()) and not any(bad.values()),
+          str({k: (p and len(p), bad[k]) for k, p in routes.items()}))
+
+
+def test_inferno_lava_pool():
+    print("== a lava elemental's death leaves a lava pool: 13-14 tiles within 3 of it for 30-31 s, each with its hued art "
+          "and the glow the runner takes for a field; Logan on one: a first number 0.2 s in, then one every 1.02 s; a "
+          "pet on one: none; off it and after it: none ==")
+    # live 2026-12-14 12:41:42.7 (capture 20261214_103906): the pool at (8016-8021, 2282-2288); Logan stepped in at
+    # 12:41:56.7: 6, then 10, 14, 13, 12 a tick 1.01-1.04 s apart, dead at 12:42:01.5 (docs/NOTES.md "Inferno: dead in
+    # a lava pool"); the pets 17.7 s on pool tiles in all, no tick
+    import agent_link
+    x, y = INF_L2[0], INF_L2[1] - 12
+    w = inferno_world(INF_L2, [{"key": "lava elemental", "at": [x, y, -60]}])
+    link, _clock = link_for(w)
+    hurts = _log_hurts(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    sp = next(s for s in m.spec["specials"] if s["kind"] == "death_pool")
+    w.player.hits = w.player.hits_max = 100000
+    w._teleport(w.player, (x + 6, y, w.stand_z(x + 6, y, -60)))
+    w.run_until(w.t + 0.5)
+    at = m.pos[:2]
+    w.die(m, None)
+    t0 = w.t
+    tiles = sorted({(it["x"], it["y"]) for it in w.items.values() if it.get("kind") == "pool"})
+    arts = collections.Counter((it["graphic"], it.get("hue", 0)) for it in w.items.values() if it.get("kind") == "pool")
+    check("13-14 pool tiles within 3 of where it died, the art 0x122A hue 2839 and the glow 0x3735 on each",
+          len(tiles) in (13, 14) and all(max(abs(tx - at[0]), abs(ty - at[1])) <= 3 for tx, ty in tiles)
+          and arts == {(0x122A, 2839): len(tiles), (0x3735, 0): len(tiles)}, f"{len(tiles)} tiles, {dict(arts)}")
+    w.run_until(w.t + 0.3)
+    fields = agent_link.Mover.fields(link.state())
+    check("...the runner's Mover reads every pool tile as a field (a wall for its plans)",
+          {(it["x"], it["y"]) for it in fields.values()} == set(tiles), f"{len(fields)} fields")
+    pet = w.pets()[0]
+    pet.mode, pet.hits, pet.hits_max = "stay", 100000, 100000
+    w._teleport(pet, (*tiles[0], w.stand_z(*tiles[0], -60)))
+    free = next((tx, ty) for tx in range(at[0] - 5, at[0] + 6) for ty in range(at[1] - 5, at[1] + 6)
+                if (tx, ty) not in tiles and max(abs(tx - at[0]), abs(ty - at[1])) == 5)
+    w._teleport(w.player, (*free, w.stand_z(*free, -60)))
+    w.run_until(w.t + 3.0)
+    check("beside the pool: no number on Logan", not [h for h in hurts if h[2] == "pool"], str(hurts[-3:]))
+    w._teleport(w.player, (*tiles[1], w.stand_z(*tiles[1], -60)))
+    t_in = w.t
+    w.run_until(t_in + 4.6)
+    ticks = [(round(t - t_in, 2), n) for t, v, k, n in hurts if k == "pool" and v is w.player]
+    check("on a pool tile: the first number 0.2 s in (6 live), then one every 1.02 s (10-14 live), 5 in 4.6 s",
+          len(ticks) == 5 and abs(ticks[0][0] - sp["first_s"]) < 0.25
+          and all(abs((b[0] - a[0]) - sp["every_s"]) < 0.15 for a, b in zip(ticks, ticks[1:]))
+          and 4 <= ticks[0][1] <= 8 and all(8 <= n <= 17 for _, n in ticks[1:]), str(ticks))
+    check("...the pet on a pool tile takes none", not [h for h in hurts if h[2] == "pool" and h[1] is pet])
+    w._teleport(w.player, (*free, w.stand_z(*free, -60)))
+    n = len(hurts)
+    w.run_until(t0 + 31.5)
+    check("off the pool no more; 31 s after the death the pool is gone",
+          len(hurts) == n and not any(it.get("kind") == "pool" for it in w.items.values()) and not w.pool_tiles,
+          f"{len(hurts) - n} more, {sum(1 for it in w.items.values() if it.get('kind') == 'pool')} items")
+
+
+def test_inferno_pool_route():
+    print("== the runner and a lava pool: its tiles are walls for a route with a way round; boxed in by one (every way "
+          "off the spot a pool tile) the route goes through it; never to a goal in the pool itself ==")
+    # simulated 2026-12-15 (level 2, seed 29 of 16): a lava elemental died 2 tiles from Logan on the time-up leave and
+    # "recall home failed (moongate: to the moongate: no route from (7867, 2245))" ended the run inside
+    import tempfile
+    import loop_hunt
+    import memory
+    import nav
+    from sim import run as simrun
+    x, y, z = INF_OPEN                                             # open floor 8 tiles every way round
+    w = inferno_world(INF_L2, [{"key": "lava elemental", "at": [x, y, z]}])
+    link, clock = link_for(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    whole = {**next(s for s in m.spec["specials"] if s["kind"] == "death_pool"), "count": [49, 49]}
+    m.spec = {**m.spec, "specials": [whole]}                       # every tile within 3 of it: Logan in the middle
+    w._teleport(w.player, (x, y + 1, w.stand_z(x, y + 1, z)))
+    w.run_until(w.t + 0.5)
+    at = m.pos[:2]
+    w.die(m, None)
+    w.player.hits = w.player.hits_max = 100000
+    w._teleport(w.player, (*at, w.stand_z(*at, z)))
+    w.run_until(w.t + 0.3)
+    pool = set(w.pool_tiles)
+    db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+    args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, [], 10, at_hunt=True)
+                                             + ["--memory", db, "--seed", "1", "--human", "off"])
+    patched = simclock.install(clock)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            loop = loop_hunt.HuntLoop(link, memory.Memory(db), args)
+            mv = loop.mover
+            st = loop.state()
+            far, _ = mv.plan(st, nav.within((at[0], at[1] + 9), 0), mobiles=False)
+            crossed = set(mv.through_pool)
+            inside, _ = mv.plan(st, nav.within((at[0] + 2, at[1]), 0), mobiles=False)
+            w._teleport(w.player, (at[0], at[1] + 5, w.stand_z(at[0], at[1] + 5, z)))    # outside it, south
+            st = loop.state()
+            round_it, _ = mv.plan(st, nav.within((at[0], at[1] - 5), 0), mobiles=False)   # to its north side
+            left = set(mv.through_pool)
+    finally:
+        simclock.uninstall(patched)
+    check("boxed in (the whole 7 x 7 a pool): a route out through it, the pool tiles it may cross remembered",
+          len(pool) >= 40 and far is not None and any(t in pool for t in far[1:]) and crossed == pool,
+          f"{len(pool)} pool tiles, route {far and len(far)}")
+    check("...none to a tile in the pool", inside is None, str(inside))
+    check("from outside it to its far side: round it, no pool tile on the route",
+          round_it is not None and not any(t in pool for t in round_it) and not left,
+          f"{round_it and len(round_it)} steps, {round_it and [t for t in round_it if t in pool]}")
+
+
+def test_inferno_fire_rain():
+    print("== a raw fire's fire rain: its cast (action 12), then three landings 0.5 s apart from 2.2 s on who stands within "
+          "1 of its target; one 2 off spared ==")
+    # live 2026-12-14 12:41:51.45 (capture 20261214_103906): action 12, the volley 1.02 s later for 1.79 s, Logan 16, 23
+    # and 22 at +2.41, +2.89 and +2.94 s, AlaFlambe 7; 16:35:10 (capture 20261214_162905): Logan 18 and 12
+    x, y = INF_L2[0], INF_L2[1] - 12
+    w = inferno_world(INF_L2, [{"key": "raw fire", "at": [x + 8, y, -60]}])
+    hurts = _log_hurts(w)
+    sent, orig = [], w.send
+
+    def send(*pkts):
+        sent.extend((w.t, p) for p in pkts)
+        orig(*pkts)
+    w.send = send
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    bus = next(p for p in w.pets() if p.name == "Bussin")
+    _hold_on(w, m, ala)
+    rain = {**next(s for s in m.spec["specials"] if s["kind"] == "burst"), "chance": 1.0, "chance_player": 1.0}
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [rain]}        # every landing lands: the timing and the reach alone
+    for p, at in ((ala, (x, y)), (bus, (x - 2, y))):
+        p.mode = "stay"
+        w._teleport(p, (*at, w.stand_z(*at, -60)))
+        p.hits = p.hits_max = 100000
+    w._teleport(w.player, (x, y + 1, w.stand_z(x, y + 1, -60)))    # Logan beside AlaFlambe (its target), Bussin 2 off
+    w.player.hits = w.player.hits_max = 100000
+    cue = None
+    while cue is None and w.t < 12.0:
+        w.run_until(w.t + 0.1)
+        cue = next((t for t, p in sent if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                    and int.from_bytes(p[5:7], "big") == 12), None)
+    m.spec = {**m.spec, "specials": []}
+    w.run_until((cue or 0.0) + 6.0)
+    lands = [(t, v) for t, v, k, _ in hurts if k == "burst"]
+    times = sorted({round(t, 1) for t, _ in lands})
+    check("3 landings 0.5 s apart from 2.2 s after the cast, each on AlaFlambe and Logan, none on Bussin 2 off",
+          cue is not None and len(times) == 3 and all(abs(t - (cue + 2.2 + 0.5 * i)) < 0.11 for i, t in enumerate(times))
+          and all({v.serial for t, v in lands if round(t, 1) == c} == {ala.serial, w.player.serial} for c in times),
+          f"cue {cue} landings {[(round(t, 2), v.name) for t, v in lands]}")
+    live = next(s for s in load("inferno")["specials"]["raw fire"] if s["kind"] == "burst")
+    check("the scenario's own chances: Logan 0.8 a landing, a pet 0.33 (three numbers on him through a volley, one on a "
+          "pet)", (live["chance_player"], live["chance"]) == (0.8, 0.33) and live["damage_player"][:2] == [6, 28])
+
+
+def test_inferno_bonfire_wisp():
+    print("== a bonfire wisp's spell: every 1.65 s, on every one of us within 7 of it at the same instant, with it at "
+          "times a second number (its Spellburn) and no hold; one 9 off spared ==")
+    # live 2026-12-14 23:19:28.7-31.97 (capture 20261214_215529, Logan's death): two casts 1.5 s apart, 26 + 9 and
+    # 40 + 26 on Logan 5-6 tiles off it, the pets 27 and 18-25 at the same instants
+    x, y = INF_L2[0], INF_L2[1] - 12
+    w = inferno_world(INF_L2, [{"key": "bonfire wisp", "at": [x + 5, y, -60]}])
+    hurts = _log_hurts(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    bus = next(p for p in w.pets() if p.name == "Bussin")
+    m.hits = m.hits_max = 100000
+    m.spec = {**m.spec, "step_s": 1e9, "ranged": {**m.spec["ranged"], "land_p": 1.0}}    # every cast lands: who it hits
+    for p, at in ((ala, (x + 3, y)), (bus, (x - 4, y))):
+        p.mode = "stay"
+        w._teleport(p, (*at, w.stand_z(*at, -60)))
+        p.hits = p.hits_max = 100000
+    w._teleport(w.player, (x, y + 1, w.stand_z(x, y + 1, -60)))    # Logan 5 off it, AlaFlambe 2, Bussin 9
+    w.player.hits = w.player.hits_max = 100000
+    m.target, m.threat = ala.serial, {ala.serial: 1e6}
+    w.run_until(w.t + 40.0)
+    spells = [(t, v) for t, v, k, _ in hurts if k == "spell" and v is not m]
+    casts = sorted({t for t, _ in spells})
+    on = collections.Counter(v.name for _, v in spells)
+    both = sum(1 for c in casts if {v.serial for t, v in spells if t == c} >= {ala.serial, w.player.serial})
+    gaps = [b - a for a, b in zip(casts, casts[1:])]
+    check("casts 1.2-2.2 s apart, each on AlaFlambe and Logan at the same instant, none on Bussin 9 off",
+          len(casts) >= 15 and both == len(casts) and not on[bus.name] and all(1.2 <= g <= 2.2 for g in gaps),
+          f"{len(casts)} casts, both {both}, {dict(on)}, gaps {min(gaps, default=0):.2f}-{max(gaps, default=0):.2f}")
+    seconds = on[w.player.name] - len(casts)
+    check("...a second number on Logan with some casts (3 of 5 live; chance 0.28), and he is never held",
+          0 < seconds < len(casts) and w.player.rooted_until == 0, f"{seconds} of {len(casts)}")
+
+
+def test_inferno_fragments():
+    print("== a burn victim fragments: '*fragments*' and a charred flesh beside it, five in its life and no sixth ==")
+    # live 2026-12-14 (captures 20261214_162905 16:57:13-28, 20261214_215529 23:23:22-37, 23:28:45-58, 23:29:00-20):
+    # 20 of 20 '*fragments*' with a charred flesh 1-3 tiles off at the same instant, five a victim (n=4)
+    x, y = INF_L3[0] + 8, INF_L3[1]
+    w = inferno_world(INF_L3, [{"key": "burn victim", "at": [x, y, 0]}], z=0)
+    said = _log_overhead(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    for p in w.pets():
+        p.mode = "stay"
+    w._teleport(ala, (x + 1, y, w.stand_z(x + 1, y, 0)))
+    for _ in range(120):
+        w.run_until(w.t + 1.0)
+        for o in [o for o in w.mobs.values() if o.kind == "monster" and o is not m]:
+            o.spec = {**o.spec, "melee": None}               # the fragments harmless: the count alone
+    flesh = [o for o in w.mobs.values() if o.kind == "monster" and o.key == "charred flesh"]
+    cues = [s for s in said if s[-1] == "*fragments*"]
+    check("five charred flesh in 120 s of fighting, five '*fragments*', each within 1 of it at its coming",
+          len(flesh) == 5 and len(cues) == 5 and m.brood_n == 5, f"{len(flesh)} flesh, {len(cues)} cues")
+    for o in flesh:
+        w.die(o, None)
+    w.run_until(w.t + 30.0)
+    check("...none after the fifth, though all five are dead",
+          not [o for o in w.mobs.values() if o.kind == "monster" and o.key == "charred flesh"])
+
+
+def test_inferno_hunt():
+    print("== Inferno hunts from home: level 2 (the default) by the entrance outside and level 1's gateway, out by a "
+          "crimson moongate of its; level 1 out by its golden one; both to Totem and home ==")
+    from sim import run as simrun
+    for level, minutes, seed in ((None, 30, 1), ("1", 10, 1)):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            r = simrun.run_once(seed, [], scenario="inferno", minutes=minutes, team=INF_TEAM, dungeon_level=level)
+        gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
+        check(f"level {level or 2}: done, kills there, the gold banked at home, out by a moongate",
+              r["outcome"] == "done" and r["kills"] > 0 and r["gold_banked"] > 0 and r["hunt_s"] > 120 and gates,
+              f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} hunt {r['hunt_s']} gates {gates}")
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -12444,7 +12763,10 @@ def main():
               test_petram_patrol_creek, test_petram_idols_strip, test_petram_dash_melee, test_petram_brood_alone,
               test_petram_harpy_reach,
               test_petram_wisp_shot, test_corpse_run_floors,
-              test_petram_hunt):
+              test_petram_hunt,
+              test_inferno_recall_rule, test_inferno_teleporters, test_inferno_lava_pool, test_inferno_pool_route,
+              test_inferno_fire_rain,
+              test_inferno_bonfire_wisp, test_inferno_fragments, test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
