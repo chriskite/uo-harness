@@ -12200,6 +12200,61 @@ Logan) and `sim/dmg_scan.py` (now with a shot rule and `--bursts`).
   neither walked into by `to_pet` nor covered from by the pets while every pet is at 70 %+ (docs/HUNT_LOOP.md "Pets";
   decision docs/PLAN.md).
 
+## Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)
+
+Logan Wolf with Bussin (incubus) and AlaFlambe (phoenix), a level 3 run's walk in (hunt-20261214-212535-2d8f:
+`--pets --crawl --heal-in-place --vet-range 5 --crawl-learn-s 180 ... --enter-via 5517 2780 --enter-via 5571 2879
+--fight-via 5571 2879 --leave-gate 5690 2885 --until-amulet`), Challenger week, runner 4b3523f. From the task log
+(21:33:36-21:34:02) and the capture session_20261214_173716 (`sim/burst_scan.py --tag 20261214_173716 --window
+2026-12-14T21:33:40/2026-12-14T21:34:02`, and scratch passes over replay.timed_packets: each mobile's tile, war flag and
+hits, Logan's C2S moves). Dead on level 1's north strip (5517, 2780) by 1 hit, carried through as a ghost to level 2's
+pocket (5570, 2866), where the ghost's way out found no gate (the user rescued him; the ghost gates are a separate fix).
+
+- **The walk in:** recalled to (5600, 2764) 21:33:36, "route 83 steps" to the strip, the pets on follow 1-2 behind him
+  all the way (21:33:50.61 Logan (5541, 2790), both pets (5542, 2790); 97 % and 98 %). By the strip, idle: a watcher
+  idol 0x00239BE4 (5524, 2777), a broken idol 0x0023305B and the amber elemental 0x002330A4 on one tile (5519, 2784,
+  10), the elemental at 56 % (seen first 21:33:51.96, 14 off; someone else's fight, [INFERENCE]), a broken idol
+  0x00238E2A (5516-5515, 2782) and a watcher idol 0x00233380 (5511, 2792). Logan's steps (0.2 s apart, running):
+  (5533, 2790) 52.65, (5528, 2790) 53.66, (5524, 2788) 54.67, then (5520, 2784) at 55.49, beside the elemental's tile.
+- **The elemental woke 2 off:** its war flag at 55.32 with Logan stepping to (5521, 2785) [INFERENCE: on its z 10 ledge
+  it saw him only then; its other six live wakes came 9-10 off]; its swing (action 4) at 55.58 -23 (Logan's own
+  server swing at it 55.49). The runner: "attacked 4 steps from it; through it now" (`walk_in_dash`): the dash blocker
+  leaves out a monster already beside us, and `guard_shooters` none with a melee one on us.
+- **The 1.52 s beside it** (Logan's C2S): the last step acked 55.49; 'All Follow Me' 55.92 (0.43 s); the dash's stop
+  for a potion at 77 (below --heal-at): the drink 56.58, +23 56.63; the first dash step 57.01. Meanwhile its shards
+  (action 5, 10 frames, 56.39) -32 at 56.99 with "Razor sharp shards cause you to bleed and temporarily weaken your
+  armor!" (the pets beside him -33 -35; the bleed buff on all three), and the beside broken idol's war flag 55.84, its
+  volley (action 11) 56.51, bolts -15 56.94 and -15 57.10 (graphic 14068 hue 2815, the landing 14201 on him).
+- **The strip:** steps 57.01, 57.21, 57.43 to (5517, 2781), the elemental after him ((5518, 2783) 57.45, (5517, 2782)
+  57.94, its action 13 there with no number); the turn N 58.13, the step onto the strip 58.50 (acked 58.56). The west
+  broken idol's volley (war 56.51, action 11 57.13) -15 57.61 and -17 57.76; the east watcher idol's (war 57.29,
+  action 11 57.89) -7 at 58.61: dead on the strip tile, 3.0 s after the swing. The step onto it doesn't fire (the move
+  from it does), so the runner's next move 21:33:59 carried the ghost through. The south-west watcher idol never woke.
+- **The numbers:** 100 -23 (melee) +23 (potion) -15 -32 (shards) -15 -15 -17 -7: 124 taken on 123. The elemental's
+  melee was 23 of it, its shards 32, the idols' homing volleys 69 (all three of their first volleys 0.60-0.67 s after
+  their war flags, the model's early case, p 0.32 each). No bleed tick yet (the first comes ~3 s after the shards).
+  Away at once from 55.92 (0.2 s a step) he would have been 3+ off the elemental by 56.99, out of the shards' radius
+  2: 32 fewer, and through before the last two volleys [INFERENCE: the pace of his steps 57.01-57.43].
+- **The amber elemental, measured** (captures 20261125_150950 to 20261214_173716, 7 fought: scratch pass): its swing
+  action 4 with the number at once, the pets 32, 33, 37 and once 70, Logan 23 (the simulator's kb x 1.7 and his armor
+  give 14-44, the pets 30-38: kept); actions 4 and 13 (13 never with a number: a miss [INFERENCE]) 2.4-3.9 s apart on
+  us; its shards were missing from `petram.json`: action 5, 0.57-0.60 s later a number on each of us within 2 (6 casts:
+  this Challenger week the pets 33-42, Logan 32; 12-06, a normal week, the pets 22, 24), 0.47-2.6 s after its first
+  swing, then a bleed tick 8 on the pets ~3 s later (n=6). Now in `specials` (the normal week's: Challenger / 1.5).
+- **The earlier dashes** (`through it now` in logs/tasks/hunt-*.log, 131 lines; 117 in a capture, scratch pass: war-mode
+  monsters within 1 of Logan from 0.5 s before the line's second to 1 s after, his lowest hits in the 12 s after): 47
+  with a melee monster in war mode beside him (abominations at Maus 3's teleporter, bottomfeeders, flying mantas and
+  crabs on Tidal Tomb, this one), 70 without. The 47: 3 deaths (2026-11-02 16:27 and 11-13 16:19 on Tidal Tomb, crabs
+  and a bottomfeeder's grip at the teleporter down, since `dash_blocker` / held and `--fight-via`; this one), lowest
+  hits median 75, 8 under 50. 22 of them stopped for a potion on the dash: those 22 hold all 3 deaths and all 8 under
+  50 (lowest 0, 0, 0, 15, 21, 28, 38, 42); the 25 without a potion stop none under 50. The 70 without: no death, 4
+  under 50 (5, 30, 42, 44).
+- **Changed** (docs/HUNT_LOOP.md "Walk in"; decision docs/PLAN.md): the dash's potion stop waits while a melee monster
+  in war mode is within `DASH_POTION_R` 2 of us, unless below `DASH_POTION_LOW` 35 %; on a one-way teleporter tile
+  (Shadowspire's and Mount Petram's strips: the step onto it never fires) the firing move goes at once instead of
+  `TELEPORT_WAIT_S` 1 s for a teleport that doesn't come. Replay `sim/fight2133.py`, batches: docs/SIM.md "Mount Petram:
+  dead dashing past an amber elemental".
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

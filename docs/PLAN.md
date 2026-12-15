@@ -4890,6 +4890,24 @@ wisp's burst and the day's shots on Logan (2026-12-14)").
   types on level 3 overrated (broodguard 307 an hour against 106 live); potions 1.55 x live; the pets' guard leash 14
   (not measured) decides whether an unheld cover takes them off the wisp.
 
+## The dash past a melee monster; a one-way teleporter's firing move (live 2026-12-14 21:33)
+
+On Mount Petram level 1 an amber elemental woke beside Logan 4 steps from the north strip; the dash ('through it now')
+stopped there for a potion at 77, 1.52 s beside it in its shards and a broken idol's volley, then 1 s from the tile
+beside the strip to the step onto it: dead on the strip by 1 hit (docs/NOTES.md "Mount Petram: dead dashing past an
+amber elemental").
+- *Decided* (Main, on the replay's numbers): the dash stays; its potion stop waits while a monster in war mode that swings
+  stands within `DASH_POTION_R` 2 (its shards' radius) unless below `DASH_POTION_LOW` 35 %; on a one-way teleporter (the
+  seeds' rule: the step onto it never fires, the move from it does: Shadowspire's and Mount Petram's strips) the firing
+  move goes at once, no `TELEPORT_WAIT_S`; every other teleporter keeps the wait. `sim/fight2133.py`, 200 seeds: deaths
+  4 -> 0, runs under 50 hits 75 -> 2 (docs/SIM.md "Mount Petram: dead dashing past an amber elemental").
+- *Rejected*: the stand with the pets at it while Logan's hits allow (49 deaths in 200: the idols volley the whole
+  stand); a potion before the dash (3 / 200, no gain); the dash's way round the tiles beside it (never differs in the
+  replay).
+- *Open*: the turn before the step onto the strip (live 0.37 s, 58.13 -> 58.50) and the 0.65 s from the tile beside it
+  to that turn; the live idols' first volleys all early (p 0.32 each in the model); specials still take no week
+  factor (the replay scales the elemental's shards itself).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

@@ -5172,6 +5172,59 @@ walk to a hurt pet into its shot (docs/NOTES.md "Mount Petram: the volt wisp's b
   Logan together (main's runner 624), the cover not held by the pets in each); `test_petram_brood_alone`'s alone_kill
   check now with the wisp's cover held by the pets (with it unheld he is never alone with the broodguard).
 
+### Mount Petram: dead dashing past an amber elemental (2026-12-14)
+
+Live 2026-12-14 21:33:55-58 an amber elemental woke beside Logan 4 steps from level 1's north strip; the dash's potion
+stop held him 1.52 s beside it in its shards and a broken idol's volley, dead on the strip by 1 hit (docs/NOTES.md
+"Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)"). Challenger week throughout.
+
+- **The model:** the amber elemental's shards in `petram.json` `specials` (the amethyst's burst: action 5, 0.6 s, radius
+  2, a bleed; numbers the normal week's, the measured Challenger / 1.5); its swing as before (the kb's melee x 1.7
+  against the armor gives Logan 14-44, live 23).
+- **The replay, `sim/fight2133.py`:** 21:33:50.61, Logan at (5541, 2790) on follow with the pets beside him, the walk in's
+  leg to the strip (`walk_in_legs`), the live command's arguments with the live runner's human profile ("normal",
+  seeded: the live 0.43 s to 'All Follow Me' and the potion's stand; `--human off` left the stand 0.2 s shorter), the
+  four idols and the elemental idle where the capture had them, the elemental at 56 % woken only with Logan 2 off (as
+  live), the three idols woken 0.52, 1.19 and 1.97 s after it (live; the world's own wakes came later and took none of
+  the live volleys), its shards at their Challenger numbers (`SHARDS_X` 1.5: a special takes no week factor). Before =
+  main 4b3523f's runner (`--harness` snapshot, this simulator and data):
+
+  | 200 seeds | before | after |
+  |---|---|---|
+  | deaths | 4 | 0 |
+  | lowest hits median (min) | 60 (0) | 70 (46) |
+  | runs under 50 hits | 75 | 2 |
+  | damage on Logan (mean) | 11,723 (59) | 7,854 (39) |
+  | its shards / the idols' volleys on Logan | 689 / 2,558 | 27 / 142 |
+  | seconds beside it (mean) / to the teleport (median) | 1.1 / 8.2 | 0.6 / 7.2 |
+  | pets left on level 1 / dead | 0 / 0 | 0 / 0 |
+
+  24 seeds (1-24): deaths 0 / 0, lowest median 65 -> 71 (min 23 -> 52), under 50 9 -> 0, damage mean 53 -> 37. The
+  candidates (each alone, 200 seeds, deaths / under 50 / mean damage; before 4 / 75 / 59): the stand ('All Guard Me'
+  and the pets at it, `walk_in_fight`, at 60 %+) 49 / 126 / 103 (the idols volley the whole 20-30 s stand); a potion
+  before the dash 3 / 79 / 61; the dash's way round the tiles beside it 4 / 75 / 59 (never differs: woken 2 off the
+  elemental steps to his south, the way NW isn't beside it); no potion stop beside it 1 / 68 / 57; the strip's firing
+  move at once 0 / 1 / 39; both 0 / 2 / 39 (kept: the first is what live needed, out of the shards' radius by 56.99;
+  the second alone wouldn't have saved 21:33, dead 0.11 s after the step onto the strip).
+- **Batches** (`run.py`, `--prior` the main store, 32 runs each, before = the 4b3523f snapshot):
+
+  | | deaths | pet deaths | damage on Logan | banked | kills |
+  |---|---|---|---|---|---|
+  | Petram 3 Challenger, seeds 1 + 101 (`--team "AlaFlambe, Bussin" -- --vet-range 5 --crawl-learn-s 180`) | 2 -> 4 | 0 -> 1 | 35,524 -> 36,823 | 4,817,812 -> 4,678,997 | 2,820 -> 2,757 |
+  | Tidal Tomb 3, seed 1 | 3 -> 3 | 1 -> 1 | 5,439 -> 5,937 | 3,044,653 -> 3,062,395 | 2,645 -> 2,623 |
+  | Ossuary 2, seed 1 | 0 -> 0 | 0 -> 0 | 6,181 -> 6,389 | 1,690,422 -> 1,709,531 | 3,124 -> 3,168 |
+  | Mausoleum, seed 1 | 3 -> 3 | 0 -> 0 | 19,675 -> 19,675 | 2,422,105 -> 2,422,105 | 2,443 -> 2,443 |
+
+  Every Petram run crosses the strips, so every run's course differs after the first crossing; the four after-deaths
+  (seeds 14, 113, 123, 125) and the two before (10, 126) all came in level 3 fights, none on a dash or a strip (their
+  logs: no dash at all). The strip rule never applies on Tidal Tomb, the Ossuary or the Mausoleum (no one-way
+  teleporter there): the Mausoleum's batch is identical. The potion rule fired on 9 of 77 dashes in the Tidal Tomb and
+  Ossuary batches (an oozing noughtilus, a bottomfeeder, fire ants, a skeletal guardian beside Logan): all 9 through,
+  the drink 0-2 s later with the same hits as the drink before in 7 (57 against 75 and 60 against 65 in the other two),
+  none under 50 on the dash, the step through as early or earlier; the runs' courses then differ (Tidal Tomb's level 3
+  damage +9 %, the Ossuary's +3 %, the deaths the same). The Tidal Tomb walk-in replays (`sim/fight1627.py`,
+  `fight1619.py`, 48 seeds each) are identical before and after.
+
 ## Player armor (2026-10-24)
 
 User 2026-10-24: the simulator ignores Logan's armor; his suit changed between captures and the aspect tier changes its

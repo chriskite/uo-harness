@@ -1968,8 +1968,19 @@ moongate, and never near a red one).
     (`HuntLoop.dash_blocker`): "<label>: attacked N steps from it; no dash: the way there passes the <kind> at (x, y)",
     and the stand (`walk_in_fight`) instead. **Held on the dash** (`Mover.held`: a grip, a net): the dash ends, "<label>:
     held on the dash; the pets take what's on us", the stand, then the walk on. sim/fight1627.py replays the live
-    layout; test_sim `test_tele_dash_blocked`. **Tidal Tomb level 2's walk in is fought** (`--fight-via 6718 1984` in
-    its command since 2026-11-13; live 16:19:15 the route to the teleporter went through seven idle monsters by it, the
+    layout; test_sim `test_tele_dash_blocked`. **No potion beside a melee monster on the dash** (since 2026-12-14;
+    live 21:33:55-58 an amber elemental woke beside Logan 4 steps from Mount Petram's north strip, the dash's potion
+    stop at 77 held him 1.52 s beside it in its shards and a broken idol's volley, dead on the strip by 1 hit;
+    docs/NOTES.md "Mount Petram: dead dashing past an amber elemental"): below --heal-at the dash's stop for a potion
+    waits while a monster in war mode that swings (not shy, ranged or a caster) stands within `DASH_POTION_R` 2 of us,
+    unless below `DASH_POTION_LOW` 35 % ("<label>: no potion beside the <kind> at (x, y) (h/max); on out of its reach
+    first", once a dash), and drinks once out of it. **A one-way teleporter's firing move at once** (`teleport`):
+    Shadowspire's and Mount Petram's strips (the seeds' `dirs` / `z` in harness/data/teleporters.json) never fire on
+    the step onto them, only on the move from them; the move from it goes right after the step ("on it at ..., no
+    teleport on the step onto it; the move from it (direction d) fires it") instead of `TELEPORT_WAIT_S` 1 s first.
+    Any other teleporter keeps the wait. sim/fight2133.py replays the live layout; test_sim `test_petram_dash_melee`.
+    **Tidal Tomb level 2's walk in is fought** (`--fight-via 6718 1984` in its command since 2026-11-13; live 16:19:15
+    the route to the teleporter went through seven idle monsters by it, the
     dash's end beside an idle bottomfeeder that gripped Logan, 85 -> 0 in 1.2 s: neither rule above stops for idle
     ones). sim/fight1619.py, the live layout, 24 seeds: deaths 23 walked, 23 with idle monsters blocking the dash too,
     24 with `LEAD_IN`, 3 fought (docs/SIM.md "Tidal Tomb: the crowd at the teleporter down").

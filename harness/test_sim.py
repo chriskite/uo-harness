@@ -11931,6 +11931,24 @@ def test_petram_idols_strip():
           " | ".join(f"seed {r['seed']}: shot {r['shot_s']} s low {r['low']}" for r in before))
 
 
+def test_petram_dash_melee():
+    print("== Mount Petram level 1, attacked by an amber elemental 4 steps from the north strip (sim/fight2133.py, the "
+          "21:33 layout, Challenger week, the idols woken as live): the dash's potion out of its reach, the strip's "
+          "firing move at once; seeds 31 and 35 ==")
+    # live 2026-12-14 21:33:55-58 (hunt-20261214-212535-2d8f): its swing -23 beside Logan, the dash's potion stop at 77
+    # there, 1.52 s beside it in its shards (-32) and a broken idol's volley, dead on the strip by 1 hit (docs/NOTES.md
+    # "Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)"). Main 4b3523f's runner here: both seeds
+    # dead (125 and 123 on him, the potion beside it, a second on the strip waiting for a teleport the step onto it
+    # never fires)
+    from sim import fight2133
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        rows = [fight2133.one(seed) for seed in (31, 35)]
+    check("alive and through the strip on level 2, each seed", all(not r["dead"] and r["through"] for r in rows),
+          " | ".join(f"seed {r['seed']}: dead {r['dead']} low {r['low']} by {r['by']}" for r in rows))
+    check("...the dash's potion not beside it: 'no potion beside the amber elemental', each seed",
+          all(any("no potion beside the amber elemental at" in ln for ln in r["log"]) for r in rows))
+
+
 def test_petram_brood_alone():
     print("== Mount Petram level 3, a broodguard woken on Logan while the pets fight a volt wisp 5-10 off "
           "(sim/fight1318.py, the 13:18 layout, Challenger week): 'All Kill' at it, not left alone under its swings "
@@ -12164,7 +12182,8 @@ def main():
               test_ssc_patrol_named, test_ssc_bard_beyond_range, test_ssc_pontiff_flee, test_ssc_rope, test_ssc_red_race,
               test_ssc_hunt,
               test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
-              test_petram_patrol_creek, test_petram_idols_strip, test_petram_brood_alone, test_petram_harpy_reach,
+              test_petram_patrol_creek, test_petram_idols_strip, test_petram_dash_melee, test_petram_brood_alone,
+              test_petram_harpy_reach,
               test_petram_wisp_shot, test_corpse_run_floors,
               test_petram_hunt):
         t()

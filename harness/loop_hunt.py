@@ -429,6 +429,12 @@ GUARD_WAIT_S = 0.0            # walk_in_guarded: beside the teleporter, at most 
 DASH_CLEAR_R = 1              # ...unless a monster in war mode not beside us stands within this of the way still ahead:
 #                               then the fight there (dash_blocker; live 2026-11-02 16:28; the live layout's replay
 #                               sim/fight1627.py, the grip on: deaths 22 -> 5 of 24; "round" them found no way 23 of 24)
+DASH_POTION_R = 2             # walk_in_dash: no stop for a heal potion with a melee monster in war mode this close (the
+#                               amber and amethyst elementals' shards reach 2 round them; live 2026-12-14 21:33:55-57 the
+#                               potion stop beside an amber elemental held Logan 1.52 s in its shards and a broken idol's
+#                               volley, dead on Mount Petram's north strip by 1 hit; sim/fight2133.py with the strip's
+#                               firing move at once, 200 seeds: runs under 50 hits 75 -> 2, deaths 4 -> 0)...
+DASH_POTION_LOW = 0.35        # ...unless our hits are below this share: then the drink at once
 WALK_FOUGHT_S = 1200.0        # --fight-via: a fought leg not at its teleporter after this long aborts (the escape)
 # Tidal Tomb's oxygen (oxygen.py, docs/HUNT_LOOP.md "Oxygen"; user 2026-10-28: "I would prefer it just fight normally to
 # the easiest oxygen refill to get to"): from OXY_MIN_S under water, a leg to the easiest refill in our underwater box
@@ -2890,8 +2896,12 @@ class HuntLoop:
             self.mover.pace(True)
             out = self.mover.step(d, run=True)
             if out == "moved":
-                here = tuple(self.pos(self.link.state())[:2])
-                if self.link.wait(lambda s: cheb(self.pos(s), here) > 1, TELEPORT_WAIT_S) is not None:
+                st = self.link.state()
+                here = tuple(self.pos(st)[:2])
+                # a one-way tile (a seed's rule: Shadowspire's and Mount Petram's strips) never fires on the step onto
+                # it, only on the move from it: no TELEPORT_WAIT_S for a teleport that doesn't come (below)
+                if (again or self.mover.one_way(st["world"]["self"].get("map")).get(here) is None) \
+                        and self.link.wait(lambda s: cheb(self.pos(s), here) > 1, TELEPORT_WAIT_S) is not None:
                     out = "teleported"
             if out == "teleported":
                 log(f"{what}: teleported to {self.pos(self.link.state())[:3]}")
@@ -2903,7 +2913,10 @@ class HuntLoop:
                 if rule is not None and not again:
                     # Shadowspire's strips fire on a move request from their tile, not on the step onto it (live, all
                     # 17 crossings in five captures; 2026-11-15 21:33:06 the runner stood 2 s on (5132, 2653) after
-                    # the step and nothing came): the step again from it, the way it fires
+                    # the step and nothing came): the step again from it, the way it fires, at once. It waited
+                    # TELEPORT_WAIT_S first until 2026-12-14: on Mount Petram's north strip that second stood in the
+                    # idols' volleys and beside what followed us (sim/fight2133.py, 200 seeds: deaths 4 -> 0, runs under
+                    # 50 hits 75 -> 1; docs/NOTES.md "Mount Petram: dead dashing past an amber elemental")
                     again = True
                     d = pathfind.fire_dir(rule, d)
                     log(f"{what}: on it at {tuple(pos[:3])}, no teleport on the step onto it; the move from it "
@@ -6174,16 +6187,29 @@ class HuntLoop:
         would let it all hit us; walk_in_fight ('All Guard Me' and the fight order) instead, and False (walk_in walks
         on after). Live 2026-11-02 16:28:02-07 (hunt-20261102-142649-1bdb): gripped 4 from the teleporter among a
         bottomfeeder, a lowtide scavenger and two crabs, the pets following, 74 -> 0 in 2.6 s held (docs/NOTES.md
-        "Tidal Tomb: dead dashing for the teleporter"). True when at `near`."""
+        "Tidal Tomb: dead dashing for the teleporter"). The potion's stop waits while a melee monster in war mode
+        stands within DASH_POTION_R of us (dash_melee_near), unless our hits are below DASH_POTION_LOW: the drink there
+        was a stand beside it. Live 2026-12-14 21:33:55.58-57.01 (hunt-20261214-212535-2d8f): an amber elemental's
+        swing -23 beside Logan 4 steps from Mount Petram's north strip, the dash's potion stop at 77 there, 1.52 s
+        standing beside it in its shards (-32, radius 2) and a broken idol's volley, dead on the strip (docs/NOTES.md
+        "Mount Petram: dead dashing past an amber elemental (2026-12-14 21:33)"). True when at `near`."""
         self.doing("enter", "Attacked near the teleporter: through it now")
         self.team.follow(wait=False)
+        waited = False
 
         def stop(s):
+            nonlocal waited
             if self.mover.held(s):
                 return "held"
             me = s["world"]["self"]
             if me.get("hits") is not None and self.frac(me) < self.args.heal_at \
                     and self.potions.ready(time.monotonic()) and healing.heal_potions(s["world"], self.me(s)):
+                if self.frac(me) >= DASH_POTION_LOW and (m := self.dash_melee_near(s)) is not None:
+                    if not waited:
+                        waited = True
+                        log(f"{label}: no potion beside the {m['kind']} at {tuple(m['pos'][:2])} "
+                            f"({me.get('hits')}/{me.get('hits_max')}); on out of its reach first")
+                    return None
                 return "a heal potion"
             return None
         while why := self.mover.walk_to(lambda: near, 0, label, urgent=True, stop=stop):
@@ -6194,6 +6220,14 @@ class HuntLoop:
                 return False
             self.heal(self.link.state())
         return True
+
+    def dash_melee_near(self, st) -> dict | None:
+        """walk_in_dash's potion rule: the nearest monster in war mode within DASH_POTION_R of us that swings (not shy,
+        ranged or a caster: aggro.View), else None."""
+        v = self.team.view(st)
+        near = [m for m in v.mobs if m["war"] and not m["shy"] and not m["ranged"] and not m["caster"]
+                and cheb(m["pos"], v.pos) <= DASH_POTION_R]
+        return min(near, key=lambda m: cheb(m["pos"], v.pos)) if near else None
 
     def no_idle(self, st) -> bool:
         """Mover.no_idle: no walk pause or sidestep while walking out or with a monster in war mode in view (live
