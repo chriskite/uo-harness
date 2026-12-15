@@ -254,7 +254,9 @@ takes the exit step there.
   tiles in view): through it". Never to a goal within 1 of a pool tile: its corpse inside the pool waits ("to the
   corpse: no route within 12 steps ...; leaving it"). Simulated, level 2, 16 runs: the pool's damage on Logan 183 an
   hour before the rule, 32 after; a leave that ended "no route from (7867, 2245)" beside a fresh pool goes through.
-  test_sim `test_inferno_lava_pool`, `test_inferno_pool_route`.
+  A pool is never dispelled (`Mover._clear_fields` skips it: tiledata calls the art 'fizzle', no spell field; only the
+  lumber runner's Mover has a dispel). test_sim `test_inferno_lava_pool`, `test_inferno_pool_route`; test_mover
+  `test_fields` ("a lava pool cutting the corridor", "a goal beside the pool").
   **No drop into a sink** (since 2026-11-26; `pathfind.Walk(no_sinks=True)`, the Mover's Walkers): a step down with no
   step straight back, onto a region that every walk from it keeps within `SINK_TILES` 100 nodes and that doesn't hold
   the tile stepped from, is no step for the runner: the planner, the crawl's floor and every tactical tile search

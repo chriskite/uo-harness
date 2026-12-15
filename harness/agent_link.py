@@ -1412,7 +1412,8 @@ class Mover:
         path, _ = self.plan(st, goal, mobiles=False, max_steps=max_route, through_fields=True)
         if path is None:
             return False
-        todo = [(k, it) for k, it in self.fields_on(path, fields) if serial_of(k) not in dispelled]
+        todo = [(k, it) for k, it in self.fields_on(path, fields)
+                if serial_of(k) not in dispelled and it.get("graphic") != LAVA_POOL]    # a pool is no spell field
         if not todo:
             return False
         key, it = todo[0]

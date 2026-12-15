@@ -100,7 +100,9 @@ class FakeLink:
             if nxt in self.deny_teleports:
                 self.pending_jump, self.jump_armed = self.deny_teleports[nxt], False
                 return "OK"
-            if nxt in self.walls or self.doors.get(nxt) is False or nxt in {f[:2] for f in self.fields.values()}:
+            # a lava pool is walked into live (Logan, 2026-12-14 12:41:56); the spell fields here stand for walls
+            if nxt in self.walls or self.doors.get(nxt) is False \
+                    or nxt in {f[:2] for f in self.fields.values() if f[2] != agent_link.LAVA_POOL}:
                 self.denies.append(nxt)
                 return "OK"
             if any((m[0], m[1]) == nxt and m[2] > 0 for m in self.mobiles):
@@ -1060,9 +1062,10 @@ def test_fields():
     print("== spell fields: walls for the planner; dispelled once when one cuts the only route ==")
     td = agent_link.uomap.tiledata()
     names = {"wall of stone", "field of energy", "field of fire", "field of poison", "field of paralysis"}
-    bad = sorted(hex(g) for g in agent_link.FIELD_GRAPHICS
+    bad = sorted(hex(g) for g in agent_link.FIELD_GRAPHICS - {agent_link.LAVA_POOL}
                  if td.item(g) is None or (td.item(g).name or "").lower() not in names)
-    check("every FIELD_GRAPHICS art is a field or wall of stone in tiledata", not bad, str(bad))
+    check("every FIELD_GRAPHICS art is a field or wall of stone in tiledata (Inferno's lava pool apart: 'fizzle')",
+          not bad and (td.item(agent_link.LAVA_POOL).name or "").lower() == "fizzle", str(bad))
 
     def dispeller(link, vanish=True):
         calls = []
@@ -1094,6 +1097,21 @@ def test_fields():
     msg = walk_msg(mv, (6, 0))
     check("no dispel callable: today's failure, nothing sent into the field",
           "no route" in msg and link.denies == [] and tuple(link.here) == (0, 0), f"{msg} {link.denies} {link.here}")
+
+    # a lava pool (agent_link.LAVA_POOL) is no spell field: walked through where there is no way round, never dispelled,
+    # and a goal beside it is no route
+    link = FakeLink((0, 0), facing=2, fields={FIELD: (3, 0, agent_link.LAVA_POOL)})
+    mv = map_mover(link, HALLWAY)
+    mv.dispel, calls = dispeller(link)
+    msg = walk_msg(mv, (6, 0))
+    check("a lava pool cutting the corridor: through it, no dispel",
+          msg == "arrived" and calls == [] and link.denies == [], f"{msg} {calls} {link.denies}")
+    link = FakeLink((0, 0), facing=2, fields={FIELD: (3, 0, agent_link.LAVA_POOL)})
+    mv = map_mover(link, HALLWAY)
+    mv.dispel, calls = dispeller(link)
+    msg = walk_msg(mv, (4, 0))
+    check("a goal beside the pool: no route, no dispel at the pool",
+          "no route" in msg and calls == [] and tuple(link.here) == (0, 0), f"{msg} {calls} {link.here}")
 
     # fire fields (0x398C) are passable to the server and tiledata; the planner still goes round
     link = FakeLink((0, 0), facing=2, fields={FIELD: (2, 0, 0x398C), FIELD + 1: (2, 1, 0x398C)})
