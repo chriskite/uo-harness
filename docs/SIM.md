@@ -5220,24 +5220,27 @@ stop held him 1.52 s beside it in its shards and a broken idol's volley, dead on
   elemental steps to his south, the way NW isn't beside it); no potion stop beside it 1 / 68 / 57; the strip's firing
   move at once 0 / 1 / 39; both 0 / 2 / 39 (kept: the first is what live needed, out of the shards' radius by 56.99;
   the second alone wouldn't have saved 21:33, dead 0.11 s after the step onto the strip).
-- **Batches** (`run.py`, `--prior` the main store, 32 runs each, before = the 4b3523f snapshot):
+- **Batches** (`run.py`, `--prior` the main store, 32 runs each; Petram's before = the 4b3523f snapshot, the others' =
+  main 9437ca7 with the gold gates, after = this branch merged with it):
 
   | | deaths | pet deaths | damage on Logan | banked | kills |
   |---|---|---|---|---|---|
   | Petram 3 Challenger, seeds 1 + 101 (`--team "AlaFlambe, Bussin" -- --vet-range 5 --crawl-learn-s 180`) | 2 -> 4 | 0 -> 1 | 35,524 -> 36,823 | 4,817,812 -> 4,678,997 | 2,820 -> 2,757 |
-  | Tidal Tomb 3, seed 1 | 3 -> 3 | 1 -> 1 | 5,439 -> 5,937 | 3,044,653 -> 3,062,395 | 2,645 -> 2,623 |
+  | Tidal Tomb 3, seed 1 | 4 -> 5 | 0 -> 0 | 5,449 -> 5,998 | 2,995,331 -> 2,952,999 | 2,631 -> 2,598 |
   | Ossuary 2, seed 1 | 0 -> 0 | 0 -> 0 | 6,181 -> 6,389 | 1,690,422 -> 1,709,531 | 3,124 -> 3,168 |
   | Mausoleum, seed 1 | 3 -> 3 | 0 -> 0 | 19,675 -> 19,675 | 2,422,105 -> 2,422,105 | 2,443 -> 2,443 |
 
   Every Petram run crosses the strips, so every run's course differs after the first crossing; the four after-deaths
   (seeds 14, 113, 123, 125) and the two before (10, 126) all came in level 3 fights, none on a dash or a strip (their
-  logs: no dash at all). The strip rule never applies on Tidal Tomb, the Ossuary or the Mausoleum (no one-way
-  teleporter there): the Mausoleum's batch is identical. The potion rule fired on 9 of 77 dashes in the Tidal Tomb and
-  Ossuary batches (an oozing noughtilus, a bottomfeeder, fire ants, a skeletal guardian beside Logan): all 9 through,
-  the drink 0-2 s later with the same hits as the drink before in 7 (57 against 75 and 60 against 65 in the other two),
-  none under 50 on the dash, the step through as early or earlier; the runs' courses then differ (Tidal Tomb's level 3
-  damage +9 %, the Ossuary's +3 %, the deaths the same). The Tidal Tomb walk-in replays (`sim/fight1627.py`,
-  `fight1619.py`, 48 seeds each) are identical before and after.
+  logs: seed 14's one dash, a shot at the strip, 11 minutes before; the others none). The strip rule never applies on
+  Tidal Tomb, the Ossuary or the Mausoleum (no one-way teleporter there): the Mausoleum's batch (37 dashes, the potion
+  rule never fired) is identical. The potion rule fired on 9 of 71 dashes in the Tidal Tomb and Ossuary batches (an
+  oozing noughtilus, a bottomfeeder, fire ants, a skeletal guardian beside Logan): all 9 through, the drink 0-2 s
+  later with the same hits as the drink before in 7 (57 against 75 and 60 against 65 in the other two), none under 50
+  on the dash, the step through as early or earlier; those runs' courses then differ (5 of 32 on Tidal Tomb, 6 of 32
+  in the Ossuary; the rest identical). Tidal Tomb's extra death (run 1) came on level 3 10.5 min after its dash (a
+  voidfin and two ironscale groupers, 7/100 under the vet supplies). The Tidal Tomb walk-in replays
+  (`sim/fight1627.py`, `fight1619.py`, 48 seeds each) are identical before and after.
 
 ## Player armor (2026-10-24)
 
