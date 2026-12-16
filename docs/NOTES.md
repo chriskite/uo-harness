@@ -13039,6 +13039,35 @@ effects and ground art round them and every number on Logan and the pets. Song o
   `repeat`'s `repeat_s`): "boiler: cast (action 4)" with its 1.31 s lead, "burning ash tree: volley (action 23)" for
   the numbers it filed under "effect 0x3709 hue 2838 on his tile".
 
+## Inferno: a portcullis shut level 1's gateway, three runs aborted on "no route" (live 2026-12-16 02:18-02:29) (nightly 2026-12-16)
+
+- **What happened.** Three hunt tasks in a row ended on Inferno level 1's walk in, 20-25 steps short of the gateway
+  teleporter (7588, 2100), at 100/100 with nothing on Logan or the pets: hunt-20261216-014104-377b 02:18:11 "to the
+  teleporter at 7588,2100: no route from (7578, 2121)", hunt-20261216-022057-429d 02:24:29 "... no route from (7579,
+  2121)", hunt-20261216-022636-a9fa 02:29:41 "... no route from (7577, 2121)"; each then "ERROR inside the dungeon at
+  (x, y, -30): ...; escaping home" and "ABORTED: ... (escaped home by the gold moongate at 7596,2169)", exit 1. On the
+  02:24 escape a flamehound hit Logan for 47 by the gold gate (run review 429d finding 2).
+- **Why: not the planner.** Replaying capture 20261215_170803 (replay.timed_packets) to 02:24:14 and 02:24:29.5 and
+  planning with Mover.plan on the live map from each position: the 02:24:14 state routes 24 steps from (7579, 2125) and
+  20 from (7579, 2121); the 02:24:29.5 state routes from neither, mobiles=False too. Between them 7 + 7 ground items came
+  into view at y 2103, x 7585-7591: graphics 0x8DDD (z -30) and 0x8DDE (z -10), hue 2833, tiledata "portcullis",
+  impassable, height 20. The corridor at y 2103 is 8 tiles wide (7584-7591 on the map) and the row closes it; the
+  planner was right. The z (-30) was the floor's (the world model's self z 35 was stale; the mover's is the server's),
+  no field was down, the store's only teleporter there is the goal, the replay's fresh Mover (no denied steps) fails
+  the same, and the gray pack animals were not on the route. The portcullis row seen over the night (the client keeps
+  items within 18 tiles, so it shows from y 2121 and is forgotten at 2122): 00:58 2 pieces, 01:23-01:44 5 (gaps at
+  7587 and 7589: the 01:26:14 walk in went through), from 02:17:55 all 7 (store fact #17207). What lowers and raises
+  it: unknown [the players and their explosive pack llama and demolition oxen by it suggest an event; INFERENCE].
+- **Why a step back wouldn't do**: from (7579, 2125) the row is out of view, so the plan runs through it again (the
+  02:24:14 "route 24 steps" was that); a step back and on would loop.
+- **The change** (docs/HUNT_LOOP.md "A leg with no route"; P18, P19): a walk in's leg with no route while safe
+  (`walk_in_safe`: hits 80 %+, nothing on us, the pets not fighting nor down, no hostile player) is planned again in
+  place 3 times 5 s apart (`walk_in_no_route`); a way still shut is the planned leave by the first level's gold moongate
+  (`walk_in_end`: fought back to it, home, the drop-off, rest, back in on a new visit), not the error's escape; shut on
+  two visits in a row, the run ends at home ("not going back in: the way in was shut 2 visits in a row"). Unsafe, or
+  past the first level: the error and its escape as before. test_sim `test_walk_in_shut` (fails before: "ABORTED: to
+  the teleporter at 5554,700: no route from (5626, 688)").
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

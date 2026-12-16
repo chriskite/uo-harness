@@ -2198,6 +2198,18 @@ moongate, and never near a red one).
     - **None** (past the first teleporter): "walk in: done; no gold moongate within 120 steps: on through the
       teleporters, the wind-down on the hunt level", as before.
     test_sim `test_walk_in_stop_turns_back`.
+  - **A leg with no route** (since 2026-12-16; P18, P19): taken while safe (`walk_in_safe`: hits at least
+    `WALK_IN_SAFE_HITS` 80 %, nothing on us, the pets neither fighting nor down, no hostile player in view or on us),
+    the leg is planned again where he stands, `WALK_IN_NO_ROUTE_TRIES` 3 times `WALK_IN_NO_ROUTE_WAIT_S` 5 s apart
+    ("<label>: no route from (x, y); safe here: planning again in 5 s (1/3)"). Not a step back to where the route was:
+    what cuts it may be out of view from there. Still none: the way is shut, and with a gold moongate within
+    `GOLD_GATE_STEPS` the walk in turns back to it as for the run's end above ("LEAVING the walk in by the gold moongate
+    at (x, y): the way is shut (…)"), home, the drop-off, the rest and back in on a new visit; shut on
+    `WALK_IN_SHUT_MAX` 2 visits in a row, the run ends at home ("ABORTED: left the walk in (…); not going back in: the
+    way in was shut 2 visits in a row", exit 1). Unsafe (or no longer safe during a wait), or no gold moongate in reach:
+    the error and its escape (below) as before. Live 2026-12-16 02:18:11, 02:24:29, 02:29:41: a portcullis lowered
+    across Inferno level 1's gateway corridor (7585-7591, 2103) ended three runs in a row by the escape (docs/NOTES.md
+    "Inferno: a portcullis shut level 1's gateway"). test_sim `test_walk_in_shut`.
 - **Out:** `--leave-gate X Y --gate-dest NAME` (`moongate.py`; repeat `--leave-gate` for several: the easiest, below).
   - A leave that isn't a planned one (a hurt leave, a pet's, a hostile player's) says "All Follow Me" and walks to the
     gate (user 2026-10-17, after a time-up walk out on "All Guard Me" left the pets fighting behind: "all follow me to
@@ -3050,7 +3062,8 @@ was left alive on Maus 2 by the walk in's "no route" (00:40:32) and a calamity k
 (docs/NOTES.md "Entangled beside a door on the walk in"): "Overseers should escape from the dungeon and return home
 when there is an erroneous stoppage like that." Any error that ends the run (an `Abort`, a `WalkFailed`, a crash)
 while Logan is alive inside a dungeon where recall is forbidden (`escape.recall_forbidden`) and `--leave-recall` is
-given now gets him home first, and the run still exits 1:
+given now gets him home first, and the run still exits 1 (a walk in's leg with no route while safe is planned again
+and left by the gold moongate first: "A leg with no route" above):
 - `ERROR inside the dungeon at (x, y, z): <error>; escaping home`
 - `escape: …` names the way out it takes (below); a way that fails is looked for again from where it left him,
   `ESCAPE_TRIES` 3 ways at most, `ESCAPE_RETRY_S` 5 s apart (`escape: <way>: <why>`). **Attacked between tries**

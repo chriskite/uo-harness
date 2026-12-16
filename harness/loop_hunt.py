@@ -399,6 +399,17 @@ WALK_IN_ARRIVED_R = 3         # --enter-via: this close to a teleporter's known 
 WALK_IN_QUIET_S = 5.0         # --enter-via: first wait this long for a lagging pet without a word (it is on follow)
 WALK_IN_FIGHT_S = 90.0        # --enter-via: attacked on the way, stand this long at most while the guarding pets take it
 WALK_IN_CALM_S = 4.0          # ...until nothing attacks us and no hit has come for this long
+# A leg of the walk in with no route from where we stand, taken while safe (walk_in_safe: hits, nothing on us or the
+# pets, no hostile player): planned again in place WALK_IN_NO_ROUTE_TRIES times WALK_IN_NO_ROUTE_WAIT_S apart before
+# the way counts as shut (walk_in_no_route); shut, the planned leave by the first level's gold moongate (walk_in_end),
+# not the error's escape and the run's end (P18, P19). Live 2026-12-16 02:18:11, 02:24:29, 02:29:41 (Inferno level 1,
+# 100/100): a portcullis lowered across the gateway corridor (7585-7591, 2103) cut the way to (7588, 2100), and each
+# "no route" ended its run. Not a step back to where the route was: the portcullis is out of view from there (the view's
+# 18 tiles), so the plan from there runs through it again.
+WALK_IN_NO_ROUTE_TRIES = 3
+WALK_IN_NO_ROUTE_WAIT_S = 5.0
+WALK_IN_SAFE_HITS = 0.8       # ...safe: our hits at least this share of the max
+WALK_IN_SHUT_MAX = 2          # ...the way in shut on this many visits in a row: the run ends at home (ready_to_go_back)
 COMING_R = 10                 # a planned walk out stops (and its stand goes on) for a monster in war mode this close coming
 #                               at us (HuntLoop.coming): tamer.HOLD_R, the hunt's "letting it come" (live 2026-10-28
 #                               22:53:04.5: the lowtide scavenger went to war mode 10 tiles off; the walk met it 3 steps on)
@@ -545,8 +556,8 @@ class PlayerThreat(Exception):
 
 
 class WalkInFled(Exception):
-    """A hostile player (walk_in_leave) or the run's end (walk_in_end) on the walk in sent us home by a gold moongate's
-    recall; enter_by_recall goes back in once ready_to_go_back allows (never after the run's end)."""
+    """A hostile player (walk_in_leave), the run's end or a shut way (walk_in_end) on the walk in sent us home by a gold
+    moongate's recall; enter_by_recall goes back in once ready_to_go_back allows (never after the run's end)."""
 
     def __init__(self, why: str):
         super().__init__(why)
@@ -554,8 +565,8 @@ class WalkInFled(Exception):
 
 
 class WalkInOver(Exception):
-    """The run's end asked for on the walk in with a gold moongate in reach (walk_in_over): `way` is gold_gate_way's;
-    walk_in turns back to it (walk_in_end)."""
+    """The run's end asked for on the walk in (walk_in_over), or the way on shut (walk_in_no_route), with a gold moongate
+    in reach: `way` is gold_gate_way's; walk_in turns back to it (walk_in_end)."""
 
     def __init__(self, why: str, way):
         super().__init__(why)
@@ -701,6 +712,7 @@ class HuntLoop:
         self.leave_air_plan = (-1e9, None)       # leave_air: when the gate's route was last planned, and its steps
         self.leave_short_air = None              # why this leave's fought leg ended for the air: no looting on the way
         self.escape_tried = False                # escape_home ran: an error after it ends the run where it stands
+        self.walk_in_shut = 0                    # visits in a row whose walk in found the way shut (walk_in_no_route)
         self.halt = None                         # why an error ends the run without the escape (a death)
         self.ghost = False                       # the ghost run home after a death (ghost_home): the guards are off
         self.rope_next = 0.0                     # --rope: the next rope jump not before
@@ -5370,6 +5382,7 @@ class HuntLoop:
         try:
             try:
                 self.walk_in_legs(tiles)
+                self.walk_in_shut = 0
             except WalkInOver as e:
                 self.walk_in_end(e.why, *e.way[:2])
         except PlayerThreat as e:
@@ -5400,8 +5413,8 @@ class HuntLoop:
         """WalkInOver: back to beside the gold moongate `gate` (`near`) fought through as a walk in's leg
         (walk_in_fought: the pets on guard, what's in reach killed, a hostile player still PlayerThreat), the recall home
         from there (escape.recall_forbidden allows it only beside a gold gate), the `leave` event, the drop-off
-        (home_landed); then WalkInFled, after which ready_to_go_back ends the run at home. A recall that doesn't land
-        stops the run."""
+        (home_landed); then WalkInFled, after which ready_to_go_back ends the run at home (the run's end) or goes back in
+        (a shut way, walk_in_no_route). A recall that doesn't land stops the run."""
         st = self.link.state()
         log(f"LEAVING the walk in by the gold moongate at {gate}: {why}")
         self.doing("leave", f"Back to the gold moongate at {gate[0]},{gate[1]}: {why}", gate)
@@ -6172,7 +6185,7 @@ class HuntLoop:
         self.walk_hits, self.walk_hurt_t = None, -1e9
         if self.team is not None:
             self.team.follow()
-        i = 0
+        i, tries = 0, 0                         # tries: the leg's plans again after no route (walk_in_no_route)
         while (i := self.walk_in_through(tiles, i)) < len(tiles):
             self.walk_in_i = i                  # the leg a hostile player cut short: walk_in_rush goes on from it
             tile = tiles[i]
@@ -6237,11 +6250,58 @@ class HuntLoop:
                 self.onto(tile, label)
             except Abort as e:
                 if self.walk_in_through(tiles, i) == i:
+                    if kind == "enter" and "no route" in str(e) and self.walk_in_no_route(label, e, tries):
+                        tries += 1
+                        continue             # the same leg planned again from here
                     raise
                 log(f"{label}: {e}; but we are through it already (at its arrival)")
             if self.team is not None:
                 self.team.landed(self.state(), "in")
-            i += 1
+            i, tries = i + 1, 0
+
+    def walk_in_no_route(self, label, e, tries: int) -> bool:
+        """A walk in's leg found no route (`e`; `tries` plans again so far on this leg), where it stands (P18: what can
+        be waited out isn't left for; P19: nor waited on for long). Safe (walk_in_safe): WALK_IN_NO_ROUTE_WAIT_S standing,
+        then True (the caller plans the leg again), WALK_IN_NO_ROUTE_TRIES times; after them the way is shut: WalkInOver
+        to the gold moongate gold_gate_way finds (walk_in_end: home, then back in on the next visit; WALK_IN_SHUT_MAX
+        visits in a row and the run ends at home, ready_to_go_back). False (the caller raises `e`: on_error's escape, as
+        before): not safe, or no longer safe while waiting, or shut with no gold moongate in reach or no
+        --leave-recall."""
+        st = self.link.state()
+        if (unsafe := self.walk_in_safe(st)) is not None:
+            log(f"{e}; not safe to wait here ({unsafe})")
+            return False
+        if tries < WALK_IN_NO_ROUTE_TRIES:
+            log(f"{e}; safe here: planning again in {WALK_IN_NO_ROUTE_WAIT_S:.0f} s "
+                f"({tries + 1}/{WALK_IN_NO_ROUTE_TRIES})")
+            self.doing("enter", f"No way on to the teleporter: waiting {WALK_IN_NO_ROUTE_WAIT_S:.0f} s")
+            end = time.monotonic() + WALK_IN_NO_ROUTE_WAIT_S
+            while time.monotonic() < end:
+                time.sleep(0.5)
+                if (unsafe := self.walk_in_safe(self.link.state())) is not None:
+                    log(f"{label}: no longer safe waiting for a way ({unsafe})")
+                    return False
+            return True
+        if self.args.leave_recall is None or (way := self.gold_gate_way(st)) is None:
+            return False
+        self.walk_in_shut += 1
+        raise WalkInOver(f"the way is shut ({e}; the same after {tries} more plans "
+                         f"{WALK_IN_NO_ROUTE_WAIT_S:.0f} s apart)", way)
+
+    def walk_in_safe(self, st) -> str | None:
+        """Why standing here isn't safe on the walk in (walk_in_no_route), None when it is: our hits under
+        WALK_IN_SAFE_HITS of the max, something on us, the pets fighting or one down, a hostile player in view or on us."""
+        me = st["world"]["self"]
+        hits, hmax = me.get("hits"), me.get("hits_max")
+        if hits is not None and hmax and hits < WALK_IN_SAFE_HITS * hmax:
+            return f"hits {hits}/{hmax}"
+        if attackers := self.attackers(st):
+            return f"{len(attackers)} on us"
+        if self.team is not None and ((busy := self.pets_busy(st)) is not None or (busy := self.team.down(st))):
+            return busy
+        if self.hostile_spots(st) or not self.player_calm(st):
+            return "a hostile player"
+        return None
 
     def walk_in_through(self, tiles, i: int) -> int:
         """The index of the first --enter-via teleporter from `i` on still ahead: past every one whose known
@@ -7513,6 +7573,9 @@ class HuntLoop:
         --pk-wait after a hostile player. Abort when we may not go back (a pet down, a hostile player without
         --leave-recall, --rest-to 0, the rest takes too long, no --enter-recall); False when the time is up
         meanwhile (the run ends at home)."""
+        if self.walk_in_shut >= WALK_IN_SHUT_MAX:
+            raise Abort(f"left the walk in ({why}); not going back in: the way in was shut {self.walk_in_shut} visits "
+                        f"in a row")
         recall = self.args.leave_recall is not None
         if self.team is not None and (down := self.team.down(self.state())):
             self.memory.juncture("hunt", "pet_down", f"Not going back in: {down}", "attention",

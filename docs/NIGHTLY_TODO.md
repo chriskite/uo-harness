@@ -356,6 +356,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     Inferno section. One code change.
 - **Evidence so far**: 2026-12-16 01:20-01:26 (hunt-20261215-235554-940b): 3 of them idle through 4 step-ins
   (01:23:30, 01:24:10, 01:24:46, 01:25:07), none acted; 41 log lines name them in today's runs, none a fight.
+  2026-12-16 (nightly): the three walk ins that ended "no route" by them (02:18:11 at (7578, 2121, -30), 02:24:29 at
+  (7579, 2121, -30), 02:29:41 at (7577, 2121, -30)) were cut by a portcullis row down across (7585-7591, 2103), not by
+  them: replayed through Mover.plan, the route there is gone only once those items are in view (docs/NOTES.md "Inferno:
+  a portcullis shut level 1's gateway").
 
 ## Done
 
