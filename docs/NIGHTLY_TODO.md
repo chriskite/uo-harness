@@ -203,6 +203,18 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - 2026-12-15 (session): Inferno level 2's first two live runs (hunt-20261215-204214-a552, hunt-20261215-223509-cc5f),
     7 drop-offs: 279,769 carried, 192,829 of it gold and 86,940 items (31 %; 66 % in visit 1, 12 % in visit 2;
     `drop-off:` lines in logs/tasks/). The seek score counts the gold part only.
+  - 2026-12-16 (nightly): Look 1-3 done, `harness/sim/value_scan.py` (docs/SIM.md "All dungeons: value an hour by
+    creature type and level"), the store 2026-10-15 to 2026-12-16 04:00. **Items change the ranking** on every level
+    with counted types: Maus 3 19 counted types, 27 pairs swap between the gold-only and full-value ranks, items 25 %+
+    in 15; Ossuary 2 18 types, 23 pairs, 7; Inferno 2 8 types, 8 pairs, 4 (Ossuary 3: 50 kills, every type thin). But
+    the big drops (10k+: cores, research materials, maps) are a chance a kill alike for every type of a level (2.0 % of
+    Maus 3's kills, chi-square 18.5 on 18 df; 0.9 % Ossuary 2, 16.6 on 17; 1.1 % Inferno 2, 4.0 on 7), so the raw
+    swaps chase single drops (Maus 3's bound soul first on one 399,999 bottle); with the level's big drops pooled a kill
+    (306 / 128 / 162 gp) 14 / 3 / 4 pairs still swap: the fast kills gain (Maus 3's shade wolf 12th -> 6th). Step 2:
+    the simulator's corpses hold gold only (items 25-36 % of the live value carried home). No zone at half its floor's
+    value an hour over 60+ minutes. Per level live value / deaths an hour: Maus 3 146,974 / 0.52 (sim 147,857 gold /
+    ~0.31), Ossuary 2 86,510 / 0.30 (sim 103k / 0), Ossuary 3 141,287 / 2.5 over 0.4 h (sim 122,545 / ~0.18),
+    Inferno 2 124,238 / 0 with 1.31 pet deaths (sim 108,564 / 0).
 
 ### tome-main-page: read only the rune tome's main page before a run
 

@@ -116,6 +116,7 @@ python harness/sim/shot_scan.py --logs <main checkout>/logs --type "volt wisp" [
 python harness/sim/fight2017.py 1-24 [--at 2017|0032] [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1, Challenger week: 2026-12-13 20:17 the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"); --at 0032 the 2026-12-14 00:32 pass on follow, 100 -> 30 (docs/NOTES.md "Mount Petram: the four live strip passes of 2026-12-14")
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
+python harness/sim/value_scan.py --scenario mausoleum [--level 3] [--since 2026-10-15] --db <main checkout>/harness/data/harness.db [--json OUT]   # value an hour per creature type, zone and level from the store's hunt events, gold-only beside full value ("All dungeons: value an hour by creature type and level")
 python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-23 23:30 blightmare death, the pets off guard
 python harness/sim/fight0038.py 1-200 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-25 00:38 death vetting a pet in two casters' reach
 # with red players (docs below, "Red players"): gold banked an hour with them, their numbers against the live ones
@@ -209,6 +210,7 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
 | `sim/reds.py` | Red players (`--reds`, `World.add_red`): arrivals, Tracking, the walk graph across levels, the kits, the PvP rules ("Red players"). |
 | `sim/red_scan.py`, `sim/entry_scan.py` | Every red-player encounter in the live captures, and where players appear and leave on Maus 3 (the evidence of "Red players", docs/NOTES.md "Red players met live"). |
 | `sim/dmg_scan.py` | Live damage on Logan by attacker (special by its animation and delay, a ground item, melee, ranged, red, poison) per hour on a level from captures; `--sim` the same table from run.py's `player_damage_by` ("Mount Petram: fixing the gaps"). |
+| `sim/value_scan.py` | The runner's kills per creature type, zone and level from the memory store (read-only): gold and priced items a kill, fight seconds, hits lost, value an hour by the crawl's seek cost, the deaths and pet deaths each took part in; the visit rows' value and deaths an hour per level ("All dungeons: value an hour by creature type and level"). |
 | `sim/fight1949.py`, `sim/fight1822.py`, `sim/fight1820.py`, `sim/fight2330.py`, `sim/fight0038.py` | Live fights replayed from the capture's positions over many seeds, the deployed runner (`--harness`) against the current one. `fight2330` also sets the runner's state as live (the pets on a dropped 'All Kill', following, taken for guarding) and places another player's party on a reanimated daemon. `fight0038` gives its two casters the capture's cadence and `ranged.area_r` (a spell landing on every one of our side within `area_r` of its victim and in the caster's range, sight or not: the live 00:38:37.7-44.7 lightnings and fireballs on Logan and all three pets at once); no scenario type has `area_r`. |
 | `harness/los.py` | Line of sight (ServUO `Map.LineOfSight`), shared with the live harness: 61 of 61 server answers on the trip agree (59 accepted targets seen, both "Target cannot be seen." blocked) once our z comes from the map; ~100,000 checks/s. |
 | `data/sim/mausoleum.json` | The scenario: player, his tamer block (`tamer`: character and team; the pets in `data/sim/tamer/`), pack, tome rows, bard/vet/potion numbers, defaults, specials, 74 spawns (checked against the live sightings 2026-10-20), eerie corpses, other players, the trip reference. Every number has its evidence in a `note`. |
@@ -6940,3 +6942,45 @@ and each of us within 1, and `tamer.TARGET_AREA` keeps Logan 2+ off the pets wit
 shipped "after" row: runs with a death 11 -> 10 (the hierarch on top 5 -> 7), damage on Logan 1,125 -> 1,145 an hour,
 pet deaths 47 -> 76 (its ticks now reach both pets on one tile), banked 123,301 -> 122,094 an hour. The simulator got
 harder and the runner kept level. Spike traps aren't in the simulator.
+
+### All dungeons: value an hour by creature type and level (nightly 2026-12-16)
+
+docs/NIGHTLY_TODO.md "most-gold-an-hour", its Look 1-3. `sim/value_scan.py` (test: `harness/test_value_scan.py`)
+reads the store read-only: each `kill` on a level (dungeon_day.place_of of its tile) joined by serial to its `fight`
+events (seconds, hits lost, the crawl's zone) and its `loot` (gold; the items priced by hunt_return.price under the
+name the client showed, the store's `names` events, else tiledata's; a refused corpse is no kill). Value an hour by
+type is the seek score's own: value a kill over `fight_s + SEEK_KILL_S`. The store from 2026-10-15 (the live server)
+to 2026-12-16 04:00, the runner only:
+
+- **The simulator's corpses carry gold only** (`World` death: `spec.gold` from the kb, x the gold links; items only as
+  weight, `pack_stones`), so run.py's banked gp counts gold only. Live the items are 25-36 % of what the visits carried
+  home on every level hunted (the drop-offs' `carried.items_gp`); the scan's own pricing of the loot events comes
+  within 10 % of it (Maus 3 2.52M against 2.28M, Inferno 2 145k against 147k, Tidal Tomb 2 4.06M against 4.07M).
+- **The big drops are a chance a kill, not a type's**: items of 10,000 gp and over (aspect and chromatic cores,
+  research materials, the dearer maps) fall 2.0 % of kills on Maus 3 (101 in 5,020), 0.9 % on Ossuary 2 (14 in
+  1,545), 1.1 % on Inferno 2 (6 in 556), alike for every type with 30+ kills (chi-square 18.5 on 18 df, 16.6 on 17,
+  4.0 on 7; Tidal Tomb 2 17.4 on 15); the smaller items (gems, arcane scrolls, small maps) run about a tenth of a type's
+  gold. So a type's own big drops are noise (Maus 3's bound soul tops the full-value rank on one 399,999 redline
+  bottle; Ossuary 2's black cat on two drops); the scan's `pooled` value counts the level's big drops a kill (306,
+  128, 162 gp) in place of the type's, which raises the fast kills (Maus 3's shade wolf 12th by gold to 6th, Inferno
+  2's infernal gargoyle 4th to 2nd).
+- **Per level** (live: the hunt visit rows on it, recall in to home, and the deaths on its tiles; simulated: the
+  shift skills' tables and the sections above, gold only, 30 game minutes from home unless said):
+
+  | level | live hours | live gold an hour | live value an hour (items) | live deaths an hour (PK) | live pet deaths an hour | simulated gp a game hour | simulated deaths a game hour |
+  |---|---|---|---|---|---|---|---|
+  | Maus 2 | 1.5 | 81,252 | 126,556 (36 %) | 2.0 (3; 1) | 0 | ~73k | - |
+  | Maus 3 | 46.3 | 97,648 | 146,974 (34 %) | 0.52 (24; 6) | 0.06 | 147,857 | ~0.31 (25 of 160 runs) |
+  | Ossuary 2 | 13.4 | 64,872 (Sanctuary weeks among them) | 86,510 (25 %) | 0.30 (4; 2) | 0.37 | 103k | 0 (0 of 56) |
+  | Ossuary 3 | 0.4 (4 visits) | 113,328 | 141,287 (20 %) | 2.5 (1; 0) | 0 | 122,545 | ~0.18 (14 of 160) |
+  | Inferno 2 | 4.6 | 92,274 | 124,238 (26 %) | 0 | 1.31 | 108,564 | 0 (0 of 96) |
+  | Tidal Tomb 1 | 20.4 | 85,946 | 117,314 (27 %) | 0.20 (4; 0) | 0 | - | - |
+  | Tidal Tomb 2 | 64.9 | 116,989 | 179,730 (35 %) | 0.20 (13; 3) | 1.03 | 123,030 (120-minute runs) | ~0.03 (3 of 48) |
+  | Mount Petram 3 | 6.2 | 131,707 | 191,485 (31 %) | 0.32 (2; 2) | 0.32 | 107k | 0 (0 of 32) |
+  | SSC 1 | 6.1 | 65,795 | 95,556 (31 %) | 0.16 (1; 1) | 0 | 150k | 0 (0 of 48) |
+
+  The simulated deaths an hour are runs with a death over run hours (a floor). Live gold an hour is near the
+  simulator's gp on Tidal Tomb 2 (117k against 123k) and Inferno 2 (92k against 109k), above it on Mount Petram 3
+  (132k against 107k), a third under it on Maus 3 (98k against 148k: there the live full value is the simulator's
+  gold) and Ossuary 2, more than half under on SSC 1. Maus 3 dies live 1.7 times as often as simulated. No zone of a
+  hunted floor with 60+ minutes is at half its floor's value an hour or less.
