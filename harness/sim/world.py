@@ -686,7 +686,7 @@ class World:
         fill = o.get("unseen", {}).get("start_fill", 1.0)
         for i, sp in enumerate(self.spawns):
             m = self.mobs.get(sp["mob"])
-            if m is not None and self.orng.random() >= fill:
+            if m is not None and self.orng.random() >= fill and not m.spec.get("passive"):
                 self._unseen_kill(m, due=self.orng.uniform(0, self._respawn_s(i)[1]))
 
     def _respawn_s(self, i) -> list:
@@ -700,7 +700,7 @@ class World:
             return
         pl = self.player
         for m in [m for m in self.mobs.values() if m.kind == "monster" and m.alive and m.spawn is not None
-                  and m.target is None and not m.warmode and cheb(m.pos, pl.pos) > VIEW]:
+                  and m.target is None and not m.warmode and not m.spec.get("passive") and cheb(m.pos, pl.pos) > VIEW]:
             if self.orng.random() < 1.0 / life:
                 self._unseen_kill(m)
 
@@ -838,7 +838,7 @@ class World:
             return
         mine, team = {m.serial, m.owner}, {x.serial for x in self.team()}
         near = [x for x in self.mobs.values() if x.kind == "monster" and x.alive and not x.hidden_until
-                and x.expires is None and cheb(x.pos, m.pos) <= o["engage_r"]]
+                and x.expires is None and not x.spec.get("passive") and cheb(x.pos, m.pos) <= o["engage_r"]]
         pick = [x for x in near if x.target in mine]
         if not pick and self.t < m.leave_t:
             pick = [x for x in near if x.target not in team and self.can_see(m, x)]
@@ -1013,7 +1013,11 @@ class World:
         return cheb(m.pos, self.player.pos) <= VIEW
 
     def _flags(self, m: Mob, war: bool) -> int:
-        return (0x40 if war else 0) | (FLAG_PLAYER if m.kind in ("other", "red") else 0)
+        """Its 0x20/0x78 flags: war mode, the player flag, and a `passive` creature's yellow bar (0x08, blessed) and
+        frozen bit (0x01), as live (docs/SIM.md "Inferno: the yellow-bar pack animals by level 1's gateway")."""
+        pa = m.spec.get("passive") or {}
+        return ((0x40 if war else 0) | (FLAG_PLAYER if m.kind in ("other", "red") else 0)
+                | (0x08 if pa.get("blessed") else 0) | (0x01 if pa.get("frozen") else 0))
 
     def _show(self, m: Mob):
         flags = self._flags(m, m.warmode)
@@ -1126,8 +1130,8 @@ class World:
     def hurt(self, victim: Mob, amount: float, by: Mob | None, kind="melee", song_pets=True, dtype=None, ref=None):
         """`amount` of `kind` on `victim` from `by`. A pet takes a monster's number (measured on the reference pet
         `ref`, default the scenario's) through its own mitigation (DTYPE, or `dtype`; sim/pets.taken_factor)."""
-        if not victim.alive or victim.ghost or amount <= 0:
-            return
+        if not victim.alive or victim.ghost or amount <= 0 or (victim.spec.get("passive") or {}).get("blessed"):
+            return                           # a blessed one: no hit lands (live: the pets on it 15 s, no fight)
         if by is not None and by.kind in ("player", "pet") and self.penalty:
             amount = 1                       # Stationary Penalty: our and our followers' damage is 1
         if victim.discord_until > self.t and by is not None and by.kind != "monster":
@@ -1825,6 +1829,8 @@ class World:
     # ------------------------------------------------------------ monsters
     def _monster(self, m: Mob):
         t = self.t
+        if m.spec.get("passive"):
+            return                               # never thinks, wakes or acts (scenario kb `passive`)
         if m.expires is not None and t >= m.expires:
             self._vanish(m)
             return
@@ -3474,6 +3480,7 @@ class World:
             take = (m.spec.get("ranged") or {}).get("patrol_take")
             arrived = cheb(m.pos, m.patrol) <= 1
             near = [o for o in self.mobs.values() if o.kind == "monster" and o.alive and not o.hidden_until
+                    and not o.spec.get("passive")
                     and cheb(o.pos, m.patrol) <= PATROL_TAKE_R and (arrived or take and cheb(o.pos, m.pos) <= take)
                     and self.can_see(m, o)] if arrived or take else []
             if near:

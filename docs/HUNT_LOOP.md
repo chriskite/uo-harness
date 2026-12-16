@@ -136,7 +136,10 @@ Each tick re-reads the proxy state and decides, in this order:
    - Targets come only from the live world model (`world.mobiles` holds what the stock client still
      has; docs/WORLDMODEL.md) and pass the `ctl act attack` guard (`combat.attackable`: threats.py
      monster, notoriety 3-6, on screen). Serials the server reported dead (`mobile_death`) are never
-     targeted.
+     targeted. A creature with the yellow bar (flags 0x08: blessed, nothing hurts it) out of war mode is no
+     monster (`threats.FLAG_YELLOW_BAR`, P19): never a target, a hold, a front, a step-in, a duck or pull-budget
+     weight (live 2026-12-16 Inferno level 1's gateway: a pack llama and two oxen held the walk in for minutes;
+     docs/NOTES.md "Inferno: the yellow-bar pack animals by level 1's gateway").
    - A mob attacking us comes first: the current one, else the one with the lowest hits.
      Otherwise the nearest within `--pull-range` of the fight spot. "Attacking us" (`attackers()`,
      within 10 s): a `0x2F` swing at us in `world.swings`, **or the mob our own latest swing is

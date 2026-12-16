@@ -5486,6 +5486,40 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
   new boxes: check them against these seven first.
 - Level 4, the side room and whatever lies past them: a hand visit first.
 
+### Inferno: the yellow-bar pack animals by level 1's gateway (nightly 2026-12-16)
+
+Live 2026-12-16 00:58-02:42 a blessed pack llama and two frozen oxen stood by level 1's gateway (7588, 2100). The
+runner held, fronted, stepped in, ducked and targeted round them for minutes; docs/NOTES.md "Inferno: the yellow-bar
+pack animals by level 1's gateway" has the evidence.
+
+- **Data.** `inferno_kb.json` has hand-made rows for "questionably trained explosive pack llama" (body 0x124) and
+  "highly trained demolition ox" (0xE3). Each has a `passive` block (`blessed`, `frozen`, `note`) with the evidence.
+  `inferno.json` puts their three spawns where they stood live: the llama at (7586, 2114), the oxen at (7588, 2110)
+  and (7587, 2110), all with `spread` 0. The llama's live wandering is not modelled.
+- **Engine** (`scenario.creature_spec` passes `passive` through; `World`):
+  - A passive creature's 0x20/0x78 flags carry 0x08 when blessed and 0x01 when frozen (`_flags`).
+  - It never thinks, wakes or acts (`_monster`), and no hit lands on a blessed one (`hurt`).
+  - Pets on patrol and other players never pick it, and the unseen hunters never kill it.
+  - A pet ordered onto it stands by it with no fight, as live.
+- **Test.** `test_sim` `test_inferno_idle_gateway` walks in from (7580, 2132) past the three to the gateway. The pass
+  must take under a minute and the runner log must not name them. Before `threats.FLAG_YELLOW_BAR` it took 83.6 s
+  with 14 lines on them (seeds 1-4 alike); after, 7.9 s and none.
+- **Before/after** (`--set threats.FLAG_YELLOW_BAR=0` for the runner before; the same creatures placed in both):
+  - Level 1, `--level 1 --runs 24 --seed 17 --prior <main store> --team "AlaFlambe, Bussin" -- --heal-in-place
+    --vet-range 5`:
+    - kills 172.2 -> 207.5 an hour;
+    - gold 55,520 -> 65,641 an hour;
+    - damage on Logan 430 -> 544 an hour (2.5 -> 2.6 a kill);
+    - no deaths or pet deaths either way;
+    - runner log lines naming them 1,992 -> 0, step-ins on them 420 -> 0.
+  - The default level 2 hunt, `--runs 12 --seed 17 --minutes 12`:
+    - level 1's crossing (from the entrance teleporter's arrival to the gateway's, a fought leg) took a median 388 s
+      (353-416) before and 279 s (244-322) after;
+    - runner log lines naming them 241 -> 0;
+    - kills an hour of the run's game time 180.7 -> 195.7, gold 98,526 -> 109,644;
+    - kills an hour on level 2 itself 298 -> 284 (short runs: noise);
+    - no deaths either way, a pet death in 1 run of 12 both times.
+
 ## Heal potions on the move (2026-12-14)
 
 User 2026-12-14: "'Potion stop'? You don't have to stop to drink potions." Every walk's guard drinks between steps

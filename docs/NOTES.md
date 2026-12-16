@@ -13068,6 +13068,45 @@ effects and ground art round them and every number on Logan and the pets. Song o
   past the first level: the error and its escape as before. test_sim `test_walk_in_shut` (fails before: "ABORTED: to
   the teleporter at 5554,700: no route from (5626, 688)").
 
+## Inferno: the yellow-bar pack animals by level 1's gateway (live 2026-12-16 00:58-02:42) (nightly 2026-12-16)
+
+- **What happened.** By level 1's gateway (7588, 2100), on every visit from 00:58 to 02:42, stood "a questionably
+  trained explosive pack llama" 0x000CB7C3 and two "a highly trained demolition ox" 0x000CC875 (7588, 2110) and
+  0x000CDA90 (7587, 2110), with players gathered round them. The runner took them for idle monsters. In the four runs
+  that met them (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa) 101 log lines name
+  them: 26 "holding here: … the pets first", 9 fronts and 17 "no front", **9 step-ins that ended "still idle after
+  10-14 s with no act"**, 13 ducks out of their sight, 6 "no 'All Patrol'", 9 targets of which 7 were dropped after
+  15 s with no fight (the llama 3, each ox 2), 2 "passing over". Visit 4 of 940b stood about 3 minutes before the
+  gateway (01:23:01-01:26:02), 377b about 90 s (01:42:42-01:44:12). No hits were lost to them.
+- **What they are** (`python harness/sim/idle_scan.py 20261215_170803`, a replay of the capture through WorldRuntime;
+  store #17206). The llama has body 0x124, notoriety 3, flags 0x08. It wandered over (7583-7589,
+  2110-2116), 55 position changes. The oxen have body 0xE3, notoriety 3, flags 0x09, and never stepped. All three
+  carried the 0x16/0x17 health-bar entry type 2 (the yellow bar), and their click lines read "[0/2000 stones]" or
+  "[0/4000 stones]" and "[0/125 items]" like a pack animal's. None ever went into war mode. None swung, cast, emoted
+  or sent an 0xA1, and none died, so whether the llama explodes is unknown. The llama's only animations were actions
+  3, 9 and 10 (idle); the oxen had none.
+- **0x08 is the yellow bar.** ClassicUO's `Flags` enum gives 0x01 Frozen, 0x02 Female, 0x04 Poisoned/Flying,
+  0x08 YellowBar, 0x10 IgnoreMobiles, 0x20 Movable, 0x40 WarMode and 0x80 Hidden. ServUO's `GetPacketFlags` sets 0x08
+  for Blessed or YellowHealthbar and 0x01 for Paralyzed or Frozen [the names are the emulator's; Outlands was not
+  decompiled]. The captures fit: every 0x08 mobile also got the health-bar type 2 entry, which is the client's other
+  way to set YellowBar.
+- **No hostile carries it.** I scanned the 5 Inferno captures since 20261214_103906 and the 8 largest other captures
+  (20261123_101257, 20261125_150950, 20261129_120128, 20261204_220934, 20261208_222053, 20261210_223007,
+  20261212_135714, 20261213_125400). Twelve mobiles carried 0x08: these three; "Lord Woofington III" (body 217,
+  notoriety 3, in town); and 8 town NPCs of notoriety 1 (a cambrian footman, prevalian marksmen and a knight, "Aranea
+  the cambrian envoy"). None was ever in war mode, swung, lost hits or died.
+- **The change** (`harness/threats.py` `FLAG_YELLOW_BAR`, `identify`). A mobile that is not a player and carries 0x08
+  while out of war mode is kind `npc`. It is not a monster, so `combat.attackable` refuses it. Every runner piece that
+  reads monsters goes through that check: aggro.View (holds, fronts, step-ins, ducks, the pull budget, danger zones),
+  targets, crawl seeks and the walk in. The player flag still wins, so a blessed player stays a player. A yellow-bar
+  creature in war mode is still a monster, in case one ever fights. The principle is P19 ("don't wait for nothing").
+  The run review suggested a new one, "what can't be hurt is scenery"; PLAYBOOK.md was not edited.
+- **Simulator** (docs/SIM.md "Inferno: the yellow-bar pack animals by level 1's gateway"). The kb's `passive` rows
+  place them, and `test_threats` `test_yellow_bar` and `test_sim` `test_inferno_idle_gateway` both fail before the
+  change. With them placed, before -> after:
+  - Level 1 hunt, 24 runs: kills 172.2 -> 207.5 an hour, gold 55,520 -> 65,641 an hour, no deaths either way.
+  - Level 2 hunt: level 1's crossing took a median 388 -> 279 s.
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

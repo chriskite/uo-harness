@@ -5449,16 +5449,17 @@ def main_in_sim(start, extra=(), walk_to=None, seed=7, scenario="mausoleum", lev
     return code, buf.getvalue(), w, js, [e for e in evs if e["kind"] == job]
 
 
-def no_route_once(label):
-    """A Mover.walk_to stand-in whose first walk labelled `label` fails as the live walk in did at 00:40:32 (its door
-    walled: "<label>: no route from (5507, 691)"); every other walk, and that one again, goes on."""
+def no_route(label, times=None, failed=None):
+    """A Mover.walk_to stand-in whose first `times` walks labelled `label` (None: every one) fail as the live walk in
+    did at 00:40:32 (its door walled: "<label>: no route from (5507, 691)"); every other walk goes on. `failed`: a list
+    that gets a (x, y) per failure."""
     from agent_link import WalkFailed
-    failed = []
+    failed = [] if failed is None else failed
 
     def walk_to(orig, mover, *a, **k):
-        if (a[2] if len(a) > 2 else k.get("label")) == label and not failed:
-            failed.append(1)
+        if (a[2] if len(a) > 2 else k.get("label")) == label and (times is None or len(failed) < times):
             here = mover.link.pos(mover.link.state())
+            failed.append(tuple(here[:2]))
             raise WalkFailed(f"{label}: no route from {tuple(here[:2])}")
         return orig(mover, *a, **k)
     return walk_to
@@ -5469,7 +5470,11 @@ def test_escape_after_walk_in_error():
           "home; not left inside ==")
     # live 2026-10-24 (hunt-20261024-000844-30b5): "ABORTED: to the teleporter at 5522,637: no route from (5507, 691)",
     # Logan alive at (5507, 691, -8), nobody moved him; a calamity attacked at 01:10:32 and killed him at 01:10:48
-    code, out, w, js, evs = main_in_sim(MAUS2_STUCK, walk_to=no_route_once("to the teleporter at 5522,637"))
+    # since 2026-12-16 a no route while safe is planned again first (test_walk_in_shut): one that stays through them
+    # (the escape's own walk there then goes)
+    import loop_hunt
+    code, out, w, js, evs = main_in_sim(MAUS2_STUCK, walk_to=no_route("to the teleporter at 5522,637",
+                                                                      1 + loop_hunt.WALK_IN_NO_ROUTE_TRIES))
     err = "to the teleporter at 5522,637: no route from (5507, 691)"
     check("home and alive, the run's exit non-zero", code == 1 and not w.player.ghost
           and sim_cheb(w.player.pos, SIM_HOME) <= 5, f"exit {code} at {w.player.pos} ghost {w.player.ghost}")
@@ -5482,6 +5487,39 @@ def test_escape_after_walk_in_error():
           and len(evs) == 1 and evs[0]["data"]["ok"], f"{[(j['severity'], j['summary']) for j in js]}")
     check("...both pets came home with him", all(sim_cheb(p.pos, w.player.pos) <= 3 for p in w.pets()),
           str([(p.name, p.pos) for p in w.pets()]))
+
+
+def test_walk_in_shut():
+    print("== the walk in finds no route while safe (Inferno level 1's portcullis, live 2026-12-16): planned again in "
+          "place; a way that opens goes on, a shut one is left by the gold moongate, never the error's escape ==")
+    # live 02:18:11, 02:24:29, 02:29:41 (hunt-20261216-014104-377b, -022057-429d, -022636-a9fa): at 100/100 with
+    # nothing on him, "to the teleporter at 7588,2100: no route from (7579, 2121)" (a portcullis down across
+    # (7585-7591, 2103)), then "ERROR inside the dungeon ...; escaping home" and "ABORTED", exit 1: three runs ended on
+    # level 1 in a row
+    label = "to the teleporter at 5554,700"
+    failed = []
+    code, out, w, js, evs = main_in_sim((*SIM_HOME, 0), ["--timeout", "120"], walk_to=no_route(label, 2, failed),
+                                        job="leave")
+    check("cut twice, then open: planned again 5 s apart, on through it, no escape, the run's own end (exit 0)",
+          code == 0 and len(failed) == 2 and out.count("safe here: planning again in 5 s") == 2
+          and "put us at" in out and "ERROR inside" not in out and "LEAVING the walk in" not in out,
+          f"exit {code} failed {failed} | " + " | ".join(ln for ln in out.splitlines() if "no route" in ln
+                                                           or "ERROR" in ln or "ABORTED" in ln
+                                                           or "LEAVING" in ln)[-700:])
+    code, out, w, js, evs = main_in_sim((*SIM_HOME, 0), walk_to=no_route(label), job="leave")
+    lines = [ln for ln in out.splitlines() if "no route" in ln or "ERROR" in ln or "ABORTED" in ln or "LEAVING" in ln
+             or "escap" in ln]
+    check("shut: 3 plans again, then back by the gold moongate and home, twice; the run ends at home (exit 1), never "
+          "'ERROR inside'", code == 1 and not w.player.ghost and sim_cheb(w.player.pos, SIM_HOME) <= 5
+          and out.count("safe here: planning again in 5 s") == 6 and out.count("LEAVING the walk in by the gold "
+                                                                              "moongate") == 2
+          and "ERROR inside" not in out and "escaping home" not in out
+          and "not going back in: the way in was shut 2 visits in a row" in out,
+          f"exit {code} at {w.player.pos} | " + " | ".join(lines)[-900:])
+    check("...two walk-in `leave` events, both pets home with him",
+          sum(1 for e in evs if e["data"].get("walk_in")) == 2
+          and all(sim_cheb(p.pos, w.player.pos) <= 3 for p in w.pets()),
+          f"{[e['data'].get('why') for e in evs]} {[(p.name, p.pos) for p in w.pets()]}")
 
 
 def test_go_home():
@@ -10221,11 +10259,12 @@ def test_area_hitters():
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
-            "fungaloid": (10, 3), "raw fire": (12, 2), "anubite": (12, 2), "hierarch": (12, 2)}
+            "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "anubite": (12, 2), "hierarch": (12, 2)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
-          "target (every 7.9 s), the Ossuary's anubite's blight and hierarch's channel within 1 of their target (every "
+          "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), the Ossuary's anubite's blight "
+          "and hierarch's channel within 1 of their target (every "
           "7.6 and 8.0 s); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
@@ -13050,6 +13089,52 @@ def test_inferno_teleporters():
           str({k: (p and len(p), bad[k]) for k, p in routes.items()}))
 
 
+def test_inferno_idle_gateway():
+    print("== Inferno level 1: the yellow-bar pack llama and the frozen oxen by the gateway never act; the walk in passes "
+          "them within a minute, no hold, front, step-in or duck on them ==")
+    # live 2026-12-16 (hunt-20261215-235554-940b .. -022636-a9fa; docs/NOTES.md "Inferno: the yellow-bar pack animals by
+    # level 1's gateway"): 26 holds, 9 fronts, 9 step-ins with no act, 13 ducks, 9 targets on them over 4 runs; the
+    # leg stood up to ~3 min before the gateway. Before threats.FLAG_YELLOW_BAR this layout took 83.6 s and 14 lines on
+    # them (seeds 1-4 alike), after it 7.9 s and none
+    import tempfile
+    import loop_hunt
+    import memory
+    from sim import run as simrun
+    w = inferno_world((7580, 2132), [{"key": "questionably trained explosive pack llama", "at": [7586, 2114, -30]},
+                                     {"key": "highly trained demolition ox", "at": [7588, 2110, -30]},
+                                     {"key": "highly trained demolition ox", "at": [7587, 2110, -30]}], z=-35)
+    props = [m for m in w.mobs.values() if m.kind == "monster"]
+    link, clock = link_for(w)
+    db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+    gate = ["7588", "2100"]
+    args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, ["--no-songs", "--enter-via", *gate,
+                                                                       "--fight-via", *gate], 10, at_hunt=False)
+                                             + ["--memory", db, "--seed", "1", "--human", "off"])
+    patched = simclock.install(clock)
+    store = memory.Memory(db)
+    err, t0 = None, w.t
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            loop = loop_hunt.HuntLoop(link, store, args)
+            loop.team.setup(loop.state())
+            try:
+                loop.walk_in([(7588, 2100)])
+            except loop_hunt.Abort as e:
+                err = str(e)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    named = [ln for ln in buf.getvalue().splitlines() if "llama" in ln or "demolition ox" in ln]
+    flags = sorted(w._flags(m, m.warmode) for m in props)
+    check("the sim shows them as live: the llama 0x08, the oxen 0x09 (yellow bar, the oxen frozen)",
+          flags == [0x08, 0x09, 0x09], str(flags))
+    check("through the gateway to level 2 within a minute, none of them acted or was hurt, no runner line on them",
+          err is None and sim_cheb(w.player.pos, INF_L2) <= 3 and w.t - t0 <= 60
+          and all(m.alive and m.target is None and not m.warmode and m.hits == m.hits_max for m in props) and not named,
+          f"err {err!r} at {w.player.pos} after {w.t - t0:.1f} s | " + " | ".join(named[:4])[:600])
+
+
 def test_inferno_lava_pool():
     print("== a lava elemental's death leaves a lava pool: 13-14 tiles within 3 of it for 30-31 s, each with its hued art "
           "and the glow the runner takes for a field; Logan on one: a first number 0.2 s in, then one every 1.02 s; a "
@@ -13606,7 +13691,7 @@ def main():
               test_blightmare_awake_patrol, test_seek_by_kill_value, test_guard_after_dropped_kill,
               test_purger_back_off, test_purger_no_ping_pong, test_caster_room_pets_first, test_patrol_pull, test_patrol_after_back_off,
               test_patrol_after_pass_over, test_vet_channel_not_ours,
-              test_restart_inside, test_walk_in_through_neighbour,
+              test_restart_inside, test_walk_in_through_neighbour, test_walk_in_shut,
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
               test_until_amulet, test_until_amulet_held,
@@ -13686,7 +13771,8 @@ def main():
               test_petram_harpy_reach,
               test_petram_wisp_shot, test_corpse_run_floors,
               test_petram_hunt,
-              test_inferno_recall_rule, test_inferno_teleporters, test_inferno_lava_pool, test_inferno_pool_route,
+              test_inferno_recall_rule, test_inferno_teleporters, test_inferno_idle_gateway, test_inferno_lava_pool,
+              test_inferno_pool_route,
               test_inferno_fire_rain,
               test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
               test_inferno_ash_tree_volley, test_inferno_boiler_cast, test_far_shot,

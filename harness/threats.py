@@ -21,6 +21,16 @@ Game/Data/NotorietyFlag.cs:9-16 and its hue/HTML-colour switch at :21-60:
 Kinds: `red` (6), `grey` (3, 4), `orange` (5), `blue` (1, 2), `npc`,
 `monster` (any non-human body: animals too), `ghost`, `unknown` (0 or none).
 
+Yellow bar (flags bit 0x08, ClassicUO Flags.YellowBar; ServUO GetPacketFlags sets it for Blessed or
+YellowHealthbar, and Outlands' 0x16/0x17 health-bar entry type 2 came on with it on every such mobile): a
+mobile that isn't a player and carries it outside war mode is `npc`, never a monster: nothing hurts it, so
+it is scenery to the runner (no target, hold, front, step-in, duck, pull-budget weight or danger zone; they
+all go through combat.attackable). Live 2026-12-16, Inferno level 1 by its gateway (7588, 2100): 'a
+questionably trained explosive pack llama' (0x08) and two 'a highly trained demolition ox' (0x09, frozen too),
+gray (3), held the walk in for minutes over 4 runs and 9 step-ins and never acted; across 13 captures the 12
+yellow-bar mobiles (those three, 'Lord Woofington III', town soldiers and envoys) never went into war mode
+(docs/NOTES.md "Inferno: the yellow-bar pack animals by level 1's gateway").
+
 Player vs NPC (heuristic where marked). Evidence, strongest first:
   - notoriety 7 -> npc. Across the 27 captures, all 47 notoriety-7 mobiles
     were human-bodied "Name the <title>" vendors, bankers or guards.
@@ -240,6 +250,7 @@ HUMAN_BODIES = frozenset([*range(0x190, 0x194), *range(0xB7, 0xBB),
 LAYER_MOUNT = 0x19               # ClassicUO Game/Data/Layers.cs:32
 FLAG_PLAYER_HINT = 0x20          # EntityFlags.Movable; players only in captures
 FLAG_WARMODE = 0x40              # EntityFlags.WarMode (EntityFlags.cs:18)
+FLAG_YELLOW_BAR = 0x08           # ClassicUO Flags.YellowBar: blessed, invulnerable (module docstring)
 # Staff marks (docs/NOTES.md "What staff look like to the client"; seen on Owyn 2026-12-13, on no other mobile in
 # any capture). A staff member is never a threat, a thief or a player to leave from (identify's kind "staff"):
 # the staff alarm handles him (speech_guard.staff_marks; user 2026-12-14). Owyn came grey (notoriety 3), which
@@ -525,7 +536,8 @@ def identify(mob: dict, label: str | None, monster_before: bool = False,
              robe: bool = False) -> tuple[str, bool | None, list]:
     """(kind, player?, evidence) for one mobile dict from world.mobiles. `monster_before`: this
     serial was identified as a monster earlier (Watch.monsters); `robe`: it wears a GM robe (robed).
-    A mobile with a staff mark is kind "staff", not a player: never fled from or kept away from."""
+    A mobile with a staff mark is kind "staff", not a player: never fled from or kept away from.
+    A non-player with the yellow bar (flag 0x08) out of war mode is kind "npc": invulnerable scenery."""
     body = mob.get("graphic")
     noto = mob.get("notoriety")
     flags = mob.get("flags") or 0
@@ -546,6 +558,10 @@ def identify(mob: dict, label: str | None, monster_before: bool = False,
         ev.append("label (Young)")
     if player_flag or young:
         return KIND_BY_NOTORIETY.get(noto, "unknown"), True, ev
+    if flags & FLAG_YELLOW_BAR and not flags & FLAG_WARMODE:
+        # P19 (don't wait for nothing; the suggested principle: what can't be hurt is scenery): the yellow bar, not
+        # fighting, is no monster to hold, front, duck or target (module docstring)
+        return "npc", False, ["flags 0x08 (yellow bar: invulnerable), not in war mode"]
     if text and _CREATURE.match(text) and not human:
         return "monster", None, [f"creature label {text!r}"]
     if not human:

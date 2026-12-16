@@ -594,9 +594,34 @@ def test_staff():
     eq("staff alone: nothing to do (no flee, no thief, no watch)", (calm.action, calm.thieves), ("ignore", []))
 
 
+def test_yellow_bar():
+    print("== yellow bar (flag 0x08): an invulnerable creature out of war mode is scenery, not a monster ==")
+    import combat
+    # live 2026-12-16 (capture 20261215_170803; hunt-20261215-235554-940b .. -022636-a9fa): by Inferno level 1's gateway,
+    # gray (3), never in war mode, 9 step-ins with no act
+    labels = {0x300: "a questionably trained explosive pack llama", 0x301: "a highly trained demolition ox",
+              0x302: "a highly trained demolition ox", 0x303: "a fire beetle", 0x304: "a red guard"}
+    mobs = [mob(0x300, 8, 0, body=0x124, noto=3, flags=0x08),
+            mob(0x301, 9, 0, body=0xE3, noto=3, flags=0x09),        # the ox: frozen (0x01) too
+            mob(0x302, 9, 1, body=0xE3, noto=3, flags=0x48),        # the same in war mode: a monster again
+            mob(0x303, 7, 0, body=0xA9, noto=3, flags=0x00),        # no flag: the monster it always was
+            mob(0x304, 6, 0, body=0x190, noto=6, flags=0x28)]       # a blessed red player stays a player
+    st = state(mobs, labels=labels)
+    a = assess(st, recall_s=4.0, margin_s=1.0, now=NOW)
+    eq("the pack llama (0x08) and the frozen ox (0x09): npc, not players",
+       [(one(a, s).kind, one(a, s).player) for s in (0x300, 0x301)], [("npc", False)] * 2)
+    eq("...neither attackable (no target, hold, front, duck or pull weight: all go through combat.attackable)",
+       [combat.attackable(st["world"], f"0x{s:08X}")[0] for s in (0x300, 0x301)], [False, False])
+    eq("a yellow-bar creature in war mode, and one without the flag: monsters, attackable",
+       [(one(a, s).kind, combat.attackable(st["world"], f"0x{s:08X}")[0]) for s in (0x302, 0x303)],
+       [("monster", True)] * 2)
+    eq("the player flag wins over the yellow bar: a red player stays one", (one(a, 0x304).kind, one(a, 0x304).player),
+       ("red", True))
+
+
 TESTS = [test_reds, test_npcs_and_players, test_monsters, test_pets, test_damage, test_label_grace,
          test_fighting_others, test_acknowledge, test_steal_guard, test_hit_attackers, test_spells,
-         test_own_pets, test_unseen_attackers, test_known_pks, test_staff]
+         test_own_pets, test_unseen_attackers, test_known_pks, test_staff, test_yellow_bar]
 
 
 def main():

@@ -323,6 +323,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     Decide met; not built tonight (the night's three code changes went to idle-blockers, the no-route abort and
     aspect-keep-users).
 
+## Done
+
 ### idle-blockers: monsters that never wake shouldn't hold the walk in
 
 - **Added**: 2026-12-16, the session's own finding (the Seer's report on hunt-20261215-235554-940b): visit 4's walk in
@@ -360,8 +362,24 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   (7579, 2121, -30), 02:29:41 at (7577, 2121, -30)) were cut by a portcullis row down across (7585-7591, 2103), not by
   them: replayed through Mover.plan, the route there is gone only once those items are in view (docs/NOTES.md "Inferno:
   a portcullis shut level 1's gateway").
-
-## Done
+  2026-12-16 (nightly, the Look): capture 20261215_170803 replayed (`harness/sim/idle_scan.py`) and the four runs'
+  logs (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; 101 lines name them). The
+  llama 0x000CB7C3 (body 0x124, gray 3, flags 0x08) and the oxen 0x000CC875, 0x000CDA90 (body 0xE3, gray 3, flags
+  0x09, never stepped): no war mode, swing, cast, emote, 0xA1 or death; only idle animations (the llama's actions 3,
+  9, 10); the 0x16/0x17 health-bar type 2 (yellow) on all three. **9 step-ins with no act** (4 + 4 + 0 + 1), 26 holds,
+  9 fronts, 13 ducks, 9 targets of which 7 were dropped after 15 s with no fight. The store had them (#17206: blessed,
+  never act).
+- **Done**: 2026-12-16 (nightly). **Answer**: a blessed (yellow-bar, flags 0x08) pack llama and two frozen oxen
+  (0x09), invulnerable and never acting: scenery, not monsters. Across 13 captures (the 5 Inferno ones since
+  20261214_103906 and the 8 largest others) the 12 mobiles carrying 0x08 (these three, "Lord Woofington III", 8 town
+  NPCs) never went into war mode, swung, lost hits or died; no hostile carries it. **Change** (root cause, the flag
+  rather than learning the type after a step-in): `threats.identify` makes a non-player with 0x08 out of war mode an
+  `npc`, so `combat.attackable` and everything built on it (holds, fronts, step-ins, ducks, the pull budget, targets)
+  skip it (`threats.FLAG_YELLOW_BAR`; P19). kb `passive` rows for both types in `inferno_kb.json`, their three spawns
+  by the gateway in `inferno.json`, and the simulator's `passive` creatures (flags 0x08/0x01, never think, nothing
+  lands). Tests: `test_threats` `test_yellow_bar`; `test_sim` `test_inferno_idle_gateway` (the walk in past them:
+  83.6 s and 14 lines on them before, 7.9 s and none after). docs/NOTES.md "Inferno: the yellow-bar pack animals by
+  level 1's gateway". Undo: `--set threats.FLAG_YELLOW_BAR=0` (simulator) or set it to 0 in threats.py.
 
 ### aspect-keep-users: re-apply the aspect the book last wore, never overwrite the user's
 

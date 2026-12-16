@@ -1239,6 +1239,55 @@
    "unique_scaler": 1.25,
    "wrestling": 105
   },
+  "highly trained demolition ox": {
+   "ai": "melee",
+   "armor": 0,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 0,
+    "graphics": [
+     "0xe3"
+    ],
+    "note": "added by hand 2026-12-16 (nightly): no wiki row, nothing in the store but its observation. Two by level 1's gateway (7588, 2110) and (7587, 2110) on every visit 2026-12-16 00:58-02:42, gray (3), flags 0x09 (yellow bar + frozen: never stepped); click labels '[0/4000 stones]', '[0/125 items]' (a pack animal's). Never in war mode, no swing, cast, emote or 0xA1; idle through the hunt runner's step-ins, the pets on one 15 s with no fight 4 times (2 each). Hits, armor, damage unknown (blessed: nothing lands)",
+    "serials": 2,
+    "tags": [
+     "20261215_170803"
+    ]
+   },
+   "difficulty": null,
+   "gold_value": 0,
+   "graphic": 227,
+   "hits": 1000,
+   "knowledge_ids": [
+    17206
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 0,
+   "melee_damage": null,
+   "missing": [
+    "hits",
+    "armor",
+    "melee_damage"
+   ],
+   "name": "a highly trained demolition ox",
+   "parry": null,
+   "passive": {
+    "blessed": true,
+    "frozen": true,
+    "note": "never acts: no war mode, swing, cast or emote over 4 runs and 9 of the runner's step-ins (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; capture 20261215_170803); flags 0x08 (yellow bar) and 0x01 (frozen), the 0x16/0x17 health-bar type 2 on"
+   },
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": null
+  },
   "infernal archer": {
    "ai": "ranged",
    "armor": 25,
@@ -2307,6 +2356,55 @@
    "stealth": false,
    "unique_scaler": 1.0,
    "wrestling": 130
+  },
+  "questionably trained explosive pack llama": {
+   "ai": "melee",
+   "armor": 0,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 0,
+    "graphics": [
+     "0x124"
+    ],
+    "note": "added by hand 2026-12-16 (nightly): no wiki row, nothing in the store but its observation. One (0x000CB7C3) by level 1's gateway on every visit 2026-12-16 00:58-02:42, wandering (7583-7589, 2110-2116), gray (3), flags 0x08 (yellow bar); click labels '[0/2000 stones]', '[0/125 items]' (a pack animal's). Never in war mode, no swing, cast, emote or 0xA1; only idle animations (actions 3, 9, 10); the pets on it 15 s with no fight 3 times. Hits, armor, damage unknown (blessed: nothing lands); no death seen, so whether it explodes is unknown",
+    "serials": 1,
+    "tags": [
+     "20261215_170803"
+    ]
+   },
+   "difficulty": null,
+   "gold_value": 0,
+   "graphic": 292,
+   "hits": 1000,
+   "knowledge_ids": [
+    17206
+   ],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": 0,
+   "melee_damage": null,
+   "missing": [
+    "hits",
+    "armor",
+    "melee_damage"
+   ],
+   "name": "a questionably trained explosive pack llama",
+   "parry": null,
+   "passive": {
+    "blessed": true,
+    "frozen": false,
+    "note": "never acts: no war mode, swing, cast or emote over 4 runs and 9 of the runner's step-ins (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; capture 20261215_170803); flag 0x08 (yellow bar), the 0x16/0x17 health-bar type 2 on"
+   },
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": null
   },
   "raw fire": {
    "ai": "mage",
