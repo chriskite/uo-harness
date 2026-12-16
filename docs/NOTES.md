@@ -13413,6 +13413,72 @@ Seeds 2001, 2101, ..., 2701 (20 runs each). `default_ground` and `default_emote`
 | Tidal Tomb 2 (before) | 160 | 151 done, 6 aborted, 3 crashed | 82.0 | 6 | 13451 (164.0/h) | 12.23M (149095/h) | 44793 (546/h, 694/lh) | 0 |
 | Tidal Tomb 2 (after) | 160 | 151 done, 6 aborted, 3 crashed | 82.0 | 6 | 13451 (164.0/h) | 12.23M (149095/h) | 44793 (546/h, 694/lh) | 0 |
 
+## The Ossuary: dead to three reds on level 2 (live 2026-12-14 19:21:15, hunt-20261214-185510-e877)
+
+Visit 2 of a level 2 run (pets Bussin and AlaFlambe), 14 kills, 7,545 gp carried. Capture session_20261214_173716,
+`sim/red_scan.py` and a `WorldRuntime` replay of 19:21:03-15.
+
+- **The reds:** Baltic Playboy (hands empty, a halberd after), HawkerDaemon (empty) and Sparkus (a spellbook), [DKR],
+  in view at 19:21:03.22 / 03.33 / 06.23 at (5642-5643, 1322), 18 tiles north of Logan at (5648, 1340). In view of the
+  monsters only a lich magus (14 tiles, idle) and an ossuarian lion warrior that came to (5642, 1323).
+- **The flight:** "LEAVING by the moongate: red player Baltic Playboy in view at 18 tiles"; level 2's only gate for the
+  living, the crimson (5672, 1277), lies past them ("a dead end: past them at once"), the way round them 179-194 steps
+  west and north. The rope went 7 tiles west to (5641, 1340), the mouth of the corridor the reds were running down at
+  x 5640 (they were at (5640, 1333) on landing); the walk went south down that corridor with them 2-7 tiles behind.
+  The death gate (5645, 1347) 4 tiles off is a ghost's only.
+- **The hold:** Baltic Playboy's An Ex Por (06.73) landed at 08.37: "You cannot move!", buff 135, "held in place;
+  waiting it out". The three said Vas Ort Flam (09.50, 09.51, 11.24) and Corp Por (11.97, 12.61) and held them; at
+  14.38 the first landed, the Paralyze broke ("You can move!", "free to move again after 5.6 s"), and five spells took
+  100 -> 0 in 0.68 s (-24, -26, -21, a heal potion +25, -31, -24; Sparkus' Telekinesis between). Dead 19:21:15.06 at
+  (5641, 1347). Nothing in the pack breaks a Paralyze: no trapped pouch (knowledge #1260), no Magery.
+- **The same shape on 2026-11-28 22:44** (the section "dead to four reds on level 2"): its "held in place" 3.5 s were a
+  huntress' net first, then Magus Toxotai's An Ex Por (30.14), Corp Pors said 30.90 and 31.24 landing from 34.07, when
+  the hold broke; dead 36.77. Both fatal groups paralyzed, held their ready casts and let them go together (the
+  "dump"; knowledge #17225).
+- **Changed:** the simulator has the Ossuary's reds and their dump (docs/SIM.md "The Ossuary: red players"); the runner
+  sets off a live trapped pouch when a Paralyze holds Logan (`--pouch`, docs/HUNT_LOOP.md "A Paralyze: the trapped
+  pouch"). Logan's loot bag is one (set off last); spare ones need his shelf loadout (Outland Dan's has 3, the DTF shelf
+  stocks them; Errol the provisioner sells them at 25 gp).
+
+## The Ossuary: its red players (captures 2026-10-28..12-16)
+
+`sim/red_scan.py` over the 16 captures with Ossuary time (20261028_165135 to 20261216_084141), each red's first
+sighting placed by Logan's tile then (level boxes: level 1 x 5760-5940, y 1280-1385; level 2 x 5575-5700, y
+1220-1366; level 3 x 5520-5745, y 945-1160; level 4 x 4820-5005, y 1740-2078).
+
+- **Time and groups:** alive 13.49 h on level 2, 1.35 h on level 3, 1.17 h on level 1, 0.24 h on level 4. Level 2: 12
+  groups in view (0.89 an hour): 10-28 17:17 Monex, I Make Bodies, Dfence, Saint Natalie (the user's own play; none
+  attacked); 11-15 13:13 Copium; 13:55 Munnizza; 11-21 18:55 Munnizza; 19:16 The Red Shaka; 20:09 Flat Lander; 11-28
+  22:44 AIice Cooper, Magus Toxotai, mAn of war, Shadyville, Dkdarkestdayz (fatal); 12-05 21:15 The Predator-; 22:43 'l
+  l t' and 'o u n' (fatal on the detour, the section "dead on a 210-step detour"); 12-13 20:12 hexerr; 12-14 19:21
+  Baltic Playboy, HawkerDaemon, Sparkus (fatal). Sizes 8 x 1, then 2, 3, 4, 5. Level 3: Munnizza 12-14 10:47:35, Di ve
+  nha (two summons) 12-16 08:57:38. The store's runner visits on level 2 agree: 41 visits, 13.37 h, 10 red leaves. The
+  12-14 00:30:33 leave for "Lady Glitter Goon" was a known PK in blue (notoriety 1), not a red.
+- **Where they came from on level 2:** the arrival's column room (5660-5681, 1242-1285; 5 groups) or out of the hall
+  north of the south rooms (x 5640-5644, y 1292-1330; 6), all first seen at 12-18 tiles: from the level's arrival
+  (5689, 1248), beside the only gate. Every red met on level 2's south half stands between Logan and the gate.
+- **Kits:** of 25 appearances 22 a spellbook, a shield or empty hands, 3 a halberd or a war fork (Baltic Playboy cast
+  with one), no bow. First harmful spells at Logan (6 attackers): An Ex Por 2, Vas Ort Flam 2, Kal Vas Flam 1, Corp
+  Por 1 (the Mausoleum's 21: no Paralyze). All their words in view: Vas Ort Flam 7, Corp Por 7, In Vas Mani 4, In Mani 2,
+  An Ex Por 2, Ort Por Ylem 2, Rel Por 2, Kal Vas Flam 1, In Sanct Ylem 1. Knowledge #17226.
+
+## The Ossuary 3: the 08:57 flight past idle monsters (live 2026-12-16, run review hunt-20261216-084456-552f)
+
+Run review finding 3, the capture session_20261216_084141 replayed for 08:57:37.5-58:01.
+
+- **The layout:** Logan at (5621, 1104), Bussin and AlaFlambe 5-6 off on an awake ossuarian pyromancer (8 %). Idle in
+  view: a sand muck (5629, 1107), a cave bat (5637, 1094), a fiery leaper (5638, 1103), a pyromancer (5623, 1086). Di
+  ve nha (a spellbook, two water elemental summons) came into view at (5603, 1090), 18 WNW, toward level 3's crimson
+  gate (5577, 1095).
+- **The flight:** east to (5628, 1106), 1 off the sand muck, which woke (-10, -15); "rope: no landing in reach farther
+  from the hostile player(s)" on the route, so the off-route rope, the tile farthest from him: (5637, 1106), 2 off the
+  fiery leaper, 9 tiles farther from the gate; "A swarm of dust penetrates and compromises your armor!" -11, the leaper
+  and the cave bat woke. Back west past Di ve nha (Corp Por, hamstrung at 08:57:53), 55 hits at the gate 08:58:01.
+- **Changed:** the flight's rope lands only where no idle monster sees the tile within its aggro range and no nearer
+  than 3 to an awake one, and off its route only while the route passes the reds (`ROPE_CLEAR`, docs/HUNT_LOOP.md "The
+  rope's landing among monsters"). Keeping the flight's routes off idle monsters (`FLEE_IDLE_R`) was tried and left off
+  (docs/SIM.md "The Ossuary: red players").
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

@@ -4682,6 +4682,157 @@ def test_red_follows_teleporter():
           str([(m.name, m.pos) for m in w2.reds.mobs()]))
 
 
+OSS_L2 = (5648, 1340, -40)       # the Ossuary's level 2, live 2026-12-14 19:21:03: Logan's tile at the reds' first sight
+
+
+def ossuary_l2_world(start=OSS_L2, seed=1, reds=False):
+    from sim.scenario import select_level
+    sc = load("ossuary")
+    select_level(sc, "2")
+    sc["spawns"] = []
+    sc["reds"] = {**sc["reds"], "enabled": reds, "arrive_per_h": 0.0}
+    sc["player"]["start"] = list(start)
+    return World(sc, seed=seed)
+
+
+def test_ossuary_reds():
+    print("== the Ossuary's reds: its levels, level 2's fight level and landing, its mages (Paralyze openers, the dump); "
+          "a red on level 2 tracks us; a group recalled in by level 1's gold gates runs down to level 2 ==")
+    # docs/NOTES.md "The Ossuary: dead to three reds on level 2": Baltic Playboy came from (5642, 1322), 18 tiles N
+    from sim.scenario import select_level
+    w = ossuary_l2_world()
+    cfg, mage = w.reds.cfg, w.reds.cfg.get("kits", {}).get("mage", {})
+    red = w.add_red(5642, 1322, name="Baltic Playboy", spec={"summon_share": 0.0, "jump": {}})
+    d0 = sim_cheb(red.pos, w.player.pos)
+    w.run_until(w.t + 6.0)
+    check("level 2: the reds' fight level l2, landing (5689, 1248); the mage kit with Paralyze openers and its dump; "
+          "the red from 18 tiles closes in", cfg.get("hunt_level") == "l2" and cfg.get("entry") == [5689, 1248, 0]
+          and mage.get("opener", {}).get("para") == 2 and mage["spells"]["para"].get("dump_s") == [3.9, 6.0]
+          and mage["spells"]["para"].get("paralyze_s") == 10 and sim_cheb(red.pos, w.player.pos) <= d0 - 10,
+          f"{cfg.get('hunt_level')} {cfg.get('entry')} {mage.get('opener')} d {d0} -> {sim_cheb(red.pos, w.player.pos)}")
+    sc = load("ossuary")
+    select_level(sc, "2")
+    sc["reds"] = {**sc["reds"], "enabled": True, "arrive_per_h": 0.0}
+    sc["player"]["start"] = sc["recall"]["rows"][0]["at"]          # home: no one to hunt
+    w2 = World(sc, seed=1)
+    for m in list(w2.reds.mobs()):
+        w2.reds._gone(m)
+    w2.reds._group((5926, 1326, 0), stay=600.0)
+    w2.run_until(240.0)
+    on2 = [m for m in w2.reds.mobs() if w2.reds.level(m.pos) == "l2"]
+    check("a group recalled in by level 1's gold gate runs the teleporter down to level 2",
+          len(on2) == len(w2.reds.mobs()) > 0, str([(m.name, m.pos) for m in w2.reds.mobs()]))
+
+
+def test_red_paralyze_dump():
+    print("== a red's Paralyze: the buff with its end (the runner's Mover.held waits it out, as live); the group's ready "
+          "spells held and let go together at the dump, the Paralyze broken by the first ==")
+    # live 2026-12-14 19:21:08.37 'You cannot move!' (Baltic Playboy's An Ex Por); Vas Ort Flam / Corp Por said 09.50-12.61,
+    # all five landed 14.38-15.06 (docs/NOTES.md "The Ossuary: dead to three reds on level 2")
+    w = ossuary_l2_world()
+    pl = w.player
+    loop, clock, store, patched = hurt_loop(w, 100)
+    for p in w.pets():                                      # out of it: only the reds' casting is under test
+        w._place(p, (5620, 1353, -40), d=0)
+        p.mode, p.next_step = "stay", 1e9
+    hits = []
+    orig = w.hurt
+
+    def hurt(victim, amount, by, kind="melee", *a, **kw):
+        if victim is pl and by is not None:
+            hits.append((round(w.t, 2), by.name))
+        return orig(victim, amount, by, kind, *a, **kw)
+    w.hurt = hurt
+    base = {"summon_share": 0.0, "jump": {}, "open_r": 12, "cast_from_r": 12, "mix": {"eb": 1}}
+    a = w.add_red(OSS_L2[0] - 5, OSS_L2[1], name="Baltic Playboy", spec={**base, "opener": {"para": 1}})
+    b = w.add_red(OSS_L2[0] + 5, OSS_L2[1], name="HawkerDaemon", spec={**base, "opener": {"eb": 1}})
+    a.next_step = b.next_step = 1e9                         # they stand: only their casting is under test
+    a.spec["spells"]["para"] = {**a.spec["spells"]["para"], "resist": 0.0}
+    held, para_t = False, None
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            while w.t < 20 and not hits:
+                clock.advance(0.1)
+                if para_t is None and w.paralyzed_until > w.t:
+                    para_t = w.t
+                    held = loop.mover.held(loop.link.state())
+            clock.advance(1.0)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    dump = w.reds.dump_t
+    check("paralyzed: Mover.held reads the buff's end; no damage until the dump (3.9-6.0 s in), then both spells land "
+          "within 0.5 s and the Paralyze is broken",
+          para_t is not None and held and dump is not None and 3.9 <= dump - para_t <= 6.0 and len(hits) >= 2
+          and hits[0][0] >= dump - 0.05 and hits[1][0] - hits[0][0] <= 0.5
+          and {h[1] for h in hits[:2]} == {"Baltic Playboy", "HawkerDaemon"} and w.paralyzed_until == 0.0,
+          f"para {para_t} held {held} dump {dump} hits {hits[:3]}")
+
+
+def test_red_rope_quiet():
+    print("== the Ossuary 3 flight of 2026-12-16 08:57 (sim/fight0857.py): no rope lands where an idle monster of the "
+          "layout sees it within its aggro range; through the gate ==")
+    # review hunt-20261216-084456-552f finding 3: the off-route rope landed 2 off an idle fiery leaper; before the rule,
+    # seed 1's first rope landed at (5619, 1095), 9 off the idle ossuarian pyromancer at (5623, 1086), which woke on him
+    import aggro
+    import los
+    from sim import fight0857 as f
+    r = f.one(1)
+    sc = load("ossuary")
+    w = World(sc, seed=1)
+    lands = [tuple(int(v) for v in s.split(")")[0].strip("(").split(", ")) for s in r["ropes"]]
+    seen = []
+    for x, y in lands:
+        eye = (x, y, w.stand_z(x, y, 0) + los.EYE)
+        for key, (mx, my, mz), _frac, on in f.LIVE:
+            if not on and sim_cheb((mx, my), (x, y)) <= aggro.aggro_range(key) \
+                    and w.sight.point_blocked((mx, my, mz + los.EYE), eye) is None:
+                seen.append(((x, y), key))
+    check("every landing out of the idle monsters' sight within their range; through the gate alive",
+          lands and not seen and r["gate"] and not r["dead"], f"{lands} seen {seen} gate {r['gate']} dead {r['dead']}")
+
+
+def test_pouch_breaks_paralyze():
+    print("== a Paralyze on us with live trapped pouches in the pack: the runner sets one off a reaction later, its hit "
+          "breaks the hold, the loot bag's last; without a pouch it waits the Paralyze out ==")
+    # knowledge #1260: "Opening a trapped (red) pouch deals 1 HP damage, which interrupts and removes the Paralyze
+    # effect"; live 2026-12-14 19:21:08.37-14.38 Logan held 6.0 s by Baltic Playboy's An Ex Por (fight1921.py)
+    import loop_hunt
+    from sim import world as simworld
+    out = {}
+    for n in (2, 0, -1):                                     # -1: no loot bag either
+        old, simworld.POUCHES = simworld.POUCHES, max(n, 0)
+        try:
+            w = ossuary_l2_world()
+        finally:
+            simworld.POUCHES = old
+        if n < 0:
+            del w.items[simworld.LOOT_BAG]
+        loop, clock, store, patched = hurt_loop(w, 100)
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                w.paralyze_player(10.0)
+                t0 = w.t
+                while w.t - t0 < 3.0 and w.paralyzed_until > w.t:
+                    clock.advance(0.1)
+                    loop.state()
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        live = sum(1 for it in w.items.values() if it.get("kind") == "pouch" and it.get("hue") == 38)
+        bag = (w.items.get(simworld.LOOT_BAG) or {}).get("hue")
+        out[n] = (round(w.t - t0, 1), w.paralyzed_until > w.t, live, w.player.hits, bag,
+                  [ln for ln in buf.getvalue().splitlines() if "paralyzed:" in ln])
+    took, held, live, hits, bag, lines = out[2]
+    check("two pouches and the loot bag: the Paralyze broken within 1.5 s by one of the two, 1 hit, the loot bag still "
+          "live; 'set off the trapped pouch'", not held and took <= 1.5 and live == 2 and hits == 99 and bag == 38
+          and any("set off the trapped pouch" in ln for ln in lines), str(out[2]))
+    check("...the loot bag alone: it is set off, the Paralyze broken", not out[0][1] and out[0][4] == 0, str(out[0]))
+    check("...none: still held 3 s in, 'no live trapped pouch' said once", out[-1][1] and len(out[-1][5]) == 1
+          and "no live trapped pouch" in out[-1][5][0], str(out[-1]))
+
+
 def test_gold_banked():
     print("== gold banked: what we carried at our last landing home; a death loses only what came after ==")
     w = world_with([], start=FLOOR)
@@ -14329,7 +14480,8 @@ def main():
               test_bard_other_on_pets, test_bard_provoke, test_rope_sight, test_red_flight,
               test_red_out_of_view, test_red_walled, test_tidal_red_unseen, test_tidal_blocked_flight,
               test_rope_cancel_attacked, test_rope_combat_cooldown, test_rope_ranged, test_red_caster_sight,
-              test_red_hamstring, test_red_breaks_recall, test_red_follows_teleporter, test_gold_banked,
+              test_red_hamstring, test_red_breaks_recall, test_red_follows_teleporter, test_ossuary_reds,
+              test_red_paralyze_dump, test_pouch_breaks_paralyze, test_red_rope_quiet, test_gold_banked,
               test_ledge_attacker,
               test_caster_at_12, test_blightmare_reach, test_cover, test_cover_route_clear, test_cover_not_onto_monster,
               test_cover_by_pets, test_cover_disease_not_held, test_to_pet_not_into_shot, test_to_pet_into_caster_shot,

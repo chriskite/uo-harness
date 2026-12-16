@@ -111,6 +111,10 @@ python harness/sim/fight1619.py 1-24 [--seconds S] [--no-refresh] [--no-hit-stam
 python harness/sim/fight1625.py 1-24 [--wake S] [--no-frenzyfin] [--secs S] [--team T] [--log] [--harness DIR]   # Tidal Tomb level 3 2026-12-12 16:24:34: the pets patrolled onto a giant combustive zoa, an idle greater frenzyfin 13 off the spot (--wake 6.8: on AlaFlambe as live) (docs/NOTES.md "Tidal Tomb level 3: first live run, ...")
 python harness/sim/fight0337.py [0337|0409|0848] 1-24 [--log] [--minutes M] [--set M.N=V] [--harness DIR]   # Maus 3 2026-12-13 00:03-00:09: two purgers and four bound souls walked away from, a passed-over master reanimator the pets fought (docs/NOTES.md "Maus 3: the patrol walked away from two corpse purgers ...")
 python harness/sim/fight1800.py 1-24 [--log] [--harness DIR]   # Ossuary level 2 2026-12-13 18:00: beside an executioner through two executions, dead (docs/NOTES.md "The Ossuary: dead to an executioner's executions, level 2")
+python harness/sim/fight1921.py 1-24 [--pouch S] [--log] [--harness DIR] [--set M.N=V]   # Ossuary level 2 2026-12-14 19:21: three reds, a Paralyze and the dump (docs/NOTES.md "The Ossuary: dead to three reds on level 2")
+python harness/sim/fight0857.py 1-24 [--log] [--harness DIR] [--set M.N=V]   # Ossuary level 3 2026-12-16 08:57: a red flight among idle monsters (docs/NOTES.md "The Ossuary 3: the 08:57 flight past idle monsters")
+python harness/sim/run.py --scenario ossuary --level 2 --runs 96 --reds --team "AlaFlambe, Bussin" --prior <store> \
+    -- --vet-range 5                               # the Ossuary's level 2 with its reds ("The Ossuary: red players")
 python harness/sim/fight1848.py 1-24 [--land-p P] [--log] [--seconds S] [--harness DIR] [--set M.NAME=V]   # Mount Petram level 3, Challenger week: 2026-12-14 18:47:47 a volt wisp awake on the pets 14 off Logan (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan"); --land-p 1.0 its live cadence
 python harness/sim/shot_scan.py --logs <main checkout>/logs --type "volt wisp" [TAG ...]   # one caster type's shots at us in live captures: at whom, from how far, its shock, Logan's exposure
 python harness/sim/fight2017.py 1-24 [--at 2017|0032] [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1, Challenger week: 2026-12-13 20:17 the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"); --at 0032 the 2026-12-14 00:32 pass on follow, 100 -> 30 (docs/NOTES.md "Mount Petram: the four live strip passes of 2026-12-14")
@@ -7053,6 +7057,68 @@ puddles a ground pop (`tamer.GROUND_POPS` "mixture", the bubbles' rule). Not mod
   s") come on level 1's way in, in every arm.
 - Tests: test_sim `test_blightwalker_blight_step`, `test_embalmer_puddle_step`, `test_area_hitters` (the
   deathbringer's 6), `test_scorch_windup_step` and `test_scorch_telegraph` (the tile tuples).
+
+## The Ossuary: red players (2026-12-16)
+
+The nightly review's open gap "Ossuary has no reds block (the 19:21 death)". `run.py --scenario ossuary --reds`
+(`--level 2` for level 2). Evidence: docs/NOTES.md "The Ossuary: its red players" and "The Ossuary: dead to three reds
+on level 2" (`sim/red_scan.py` over the 16 Ossuary captures).
+
+- **The block** (`ossuary.json` `reds`, the Mausoleum's model inherited): its levels' boxes; the fight level the run's
+  (level 3; a runner level's own `reds` keys over the scenario's, `scenario.select_level`: level 2's fight level, walk-in
+  level 1, landing (5689, 1248)); groups of 1-5 (live 8 / 1 / 1 / 1 / 1 of 12); `kits_update` (new in `sim/reds.py`:
+  a dungeon's numbers over the inherited kits, spell by spell): mages 22 / melee 3 / archers 0, the openers and mix of
+  the Ossuary's own words (Paralyze 2 of 6 openers). `arrive_per_h` 0.8: at 0.6 level 2 showed 0.69 groups in view an
+  hour against the live 0.89 (46.3 h, seed 17); fatal share 0.22 against the live 3 of 12.
+- **The dump** (`para.dump_s` [3.9, 6.0], `Reds._dumping`): after a red's Paralyze on us the mages hold their ready
+  damage spells until the dump time or the Paralyze's end; a hit breaks the Paralyze and they all let go (live
+  6.0 s and 3.9 s). test_sim `test_red_paralyze_dump`.
+- **A Paralyze the runner can read:** `World.paralyze_player` sends a TimeSync and the buff's end, as the entangle's;
+  before, the runner (`Mover.held`) never saw the simulated hold and stepped into refusals (live it waited).
+- **Trapped pouches** (`--set sim.world.POUCHES=N` beside the loot bag, 0 by default as Logan's live pack): a
+  double-click sets one off, 1 hit (the loot bag's pop too, unmodelled before), a Paralyze broken. The batches below
+  ran before the loot bag came into the simulator (no pouch in the "after" arm).
+- **The replay** (`sim/fight1921.py`, 24 seeds; the live tiles and steps of the reds to Logan's rope, then the AI with
+  each one's live first spell and hands; level 2's spawns near Logan's live track dropped as cleared):
+
+  | runner | deaths | through the gate | paralyzed s (Paralyzes) | damage on Logan (reds) |
+  |---|---|---|---|---|
+  | before | 22 | 2 | 86.4 (27) | 4,730 (4,593) |
+  | the rope rule (`ROPE_CLEAR`) | 22 | 2 | 86.4 (27) | 4,730 (4,593) |
+  | ... and idle zones (`FLEE_IDLE_R` 3, left off) | 24 | 0 | 90.7 (29) | 3,897 (3,785) |
+  | the Paralyze broken 0.6 s in (`--pouch 0.6`, by fiat) | 15 | 9 | 23.7 (31) | 6,372 (6,176) |
+  | **three pouches** (`--set sim.world.POUCHES=3`, the runner's `pop_pouch`) | **19** | **5** | 24.9 (32) | 6,073 (5,818) |
+  | the loot bag alone (rebased on the loot bag's `LOOT_BAG`, a live trapped pouch; its pop now -1 and a Paralyze broken) | 20 | 4 | | 6,270 (6,040) |
+
+  Every flight as live: the rope west into the reds' corridor, south down it, the Paralyze, the dump. A broken hold
+  lets the walk go on, so they chase longer (more damage in all), but fewer die.
+- **The 08:57 replay** (`sim/fight0857.py`, Ossuary 3, 24 seeds; Main's run review finding):
+
+  | runner | deaths | through the gate | walk s (median) | damage on Logan (monsters / reds) | runs an idle one woke on him |
+  |---|---|---|---|---|---|
+  | before | 8 | 16 | 15.5 | 3,052 (1,388 / 1,664) | 15 |
+  | **the rope rule** | **4** | **20** | 17.1 | 3,456 (1,602 / 1,854) | 10 |
+  | ... and idle zones (`FLEE_IDLE_R` 3, left off) | 6 | 18 | 19.1 | 3,294 (702 / 2,528) | 12 |
+
+  test_sim's red-flight cases (test_red_flight, _out_of_view, _walled, test_tidal_red_unseen, _blocked_flight, the
+  rope tests, test_ssc_red_race, test_leave_fought_red_ahead) pass before and after, the same times (test_red_flight
+  through the gate at 30.5 s both): no idle monster near their landings.
+- **Batches** (`--runs 96 --seed 17 --reds --team "AlaFlambe, Bussin" --prior` the main store `-- --vet-range 5`; before
+  = `--set loop_hunt.ROPE_CLEAR=False --set loop_hunt.POUCH_PARALYZE=False`):
+
+  | batch | runner | runs with a death | red deaths | runs with a pet death | banked an hour | net of downtime | red groups in view an hour | Paralyzes |
+  |---|---|---|---|---|---|---|---|---|
+  | level 2 | before | 11 | 10 | 1 | 66.2k | 61.1k | 0.99 | 18 |
+  | level 2 | **after** | **9** | **8** | **0** | 66.3k | 62.1k | 1.06 | 21 |
+  | level 2 | after, three pouches | 10 | 9 | 0 | 67.5k | 62.6k | 1.05 | 23 |
+  | level 3 | before | 20 | 12 | 24 | 97.2k | 85.6k | 1.12 | 10 |
+  | level 3 | **after** | **19** | **10** | **20** | 99.8k | 88.2k | 1.03 | 14 |
+  | level 3 | after, three pouches | 16 | 8 | 20 | 100.9k | 90.9k | 1.06 | 12 |
+
+  Within the noise of 96 runs each, but no arm has more runs with a death or more pet deaths than before: both rules
+  kept. The pouches' worth shows on level 3 (19 -> 16) and in the replay; on level 2 18-23 Paralyzes in about 46 h are too
+  few to tell. The simulated in-view rate at 0.8 came out 0.99-1.12 an hour against the live 0.89 (level
+  2) and 2 in 1.35 h (level 3); the fatal share 0.16-0.26 against the live 3 of 12.
 
 ## The Ossuary: the anubite's blight on its target, the firebrand's bomb (2026-12-15 evening)
 

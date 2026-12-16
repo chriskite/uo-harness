@@ -2636,6 +2636,14 @@ moongate, and never near a red one).
     Logan was out of its sight by then; since 2026-10-23 (docs/SIM.md "Red players") range and sight are checked when
     its cast ends and the spell is held while they fail, and reds hamstring: fight2203 0 of 24 dead with this runner,
     2 of 24 with the one before this rule; fight2001 0 of 24.
+    **The rope's landing among monsters** (since 2026-12-16, `ROPE_CLEAR`; run review hunt-20261216-084456-552f, docs/NOTES.md
+    "The Ossuary 3: the 08:57 flight past idle monsters"). A flight's rope lands only on a tile no idle monster in view
+    sees within its aggro range (`aggro.View.sees`) and no nearer than `ROPE_AWAKE_R` 3 to an awake one: a landing is a
+    stand among them for the rope's cooldown. And off the route only while the route passes them (`passes_hostile`):
+    a way they don't pass is the one to rope along. Live 08:57:42 the off-route landing, the tile farthest from the red,
+    was 2 off an idle fiery leaper and 9 tiles farther from the gate. Simulator replay `sim/fight0857.py` (24 seeds):
+    8 -> 4 dead; test_sim `test_red_rope_quiet`. The flight's routes don't keep off idle monsters (`FLEE_IDLE_R` 0;
+    at 3 the replays lost more: docs/SIM.md "The Ossuary: red players").
   - Then "Travel to Destination" on the re-sent menu, or on the first one when the menu opens with
     that destination already selected (it remembers the last one, live), and `--leave-recall` home
     from the town.
@@ -3130,6 +3138,18 @@ Guard Me", 2026-10-21 09:49:20.84 the leave's "All Follow Me"), so `Team.say` wa
 "All Guard Me": held in place; waiting it out'): nothing else can be done meanwhile (steps denied, items and skills
 refused).
 test_sim `test_countess_reguard`.
+
+**A Paralyze: the trapped pouch** (`HuntLoop.pop_pouch`, `POUCH_PARALYZE`, since 2026-12-16). A Paralyze on Logan (buff
+135 before its end) with a live trapped pouch (pouch 0x0E79, hue 38) anywhere in the pack: a hotkey's reaction later
+the pouch is double-clicked; its blast's hit breaks the Paralyze (knowledge #1260, #9808, #16854; the user's 'PK
+Getaway' script does it). Every `healing.RETRY_S["pouch"]` 1 s again while it holds. Log "paralyzed: set off the
+trapped pouch 0x… to break it (N left)", job event `pouch`; with none, "paralyzed: no live trapped pouch in the pack
+to break it; waiting it out" once a run. Live 2026-12-14 19:21 a red's Paralyze held Logan 6.0 s while three reds
+readied their spells, all five landing together as it broke (docs/NOTES.md "The Ossuary: dead to three reds on level
+2"). Any live trapped pouch but the loot bag first; the loot bag (the user's trapped pouch the loot goes into, "Loot")
+last, its trap spent then. Spare pouches need Logan's shelf loadout (the drop-off's Resupply then keeps them topped
+up). Simulator replay `sim/fight1921.py` (24 seeds): 22 dead before, 20 with the loot bag alone, 19 with three
+pouches (paralyzed 86 -> 25 s). test_sim `test_pouch_breaks_paralyze`.
 
 **A world save doesn't use up a wait** (`agent_link.Deadline`, `Link.save_t0`; the wait begun mid-save since
 2026-11-06). The server answers nothing during a save ("The world is saving, please wait." ... "World save complete"),

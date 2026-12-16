@@ -14,8 +14,27 @@
  },
  "inherit": {
   "from": "mausoleum",
-  "keys": ["player", "tamer", "loadout", "bard", "vet", "potions", "defaults"],
+  "keys": ["player", "tamer", "loadout", "bard", "vet", "potions", "defaults", "reds"],
   "note": "Logan Wolf's own blocks (hits, stamina, his tamer block, pack, bard skill and song numbers, vet supplies, potions) and the engine defaults: the Mausoleum's, as Tidal Tomb's (the same character and kit: his 'A Rune Tome', the same pets; Bussin since 2026-10-28 in his roster, run.py --team phoenix_incubus); a dict here updates the base's (player.start, defaults, bard.capture_d)"
+ },
+ "reds": {
+  "levels": {"l1": [5760, 1280, 5940, 1385], "l2": [5575, 1220, 5700, 1366], "l3": [5520, 945, 5745, 1160],
+             "l4": [4820, 1740, 5005, 2078]},
+  "hunt_level": "l3",
+  "walkin_levels": ["l1", "l2"],
+  "entry": [5668, 1123, 37],
+  "arrive_per_h": 0.8,
+  "group": {"sizes": [1, 2, 3, 4, 5], "w": [8, 1, 1, 1, 1], "gap_s": [0, 4], "late_p": 0.13, "late_s": [11, 15],
+            "note": "the Ossuary's 12 live groups on level 2: 8 alone, then 2 (12-05 22:43), 3 (12-14 19:21), 4 (10-28 17:17) and 5 (11-28 22:44); later members 0-5 s after the first; the late ones the Mausoleum's"},
+  "kits_update": {
+   "mage": {"w": 22, "opener": {"para": 2, "expl": 2, "fs": 1, "eb": 1},
+            "mix": {"eb": 7, "expl": 7, "para": 2, "tk": 2, "fs": 1, "self": 6},
+            "spells": {"para": {"dump_s": [3.9, 6.0]}}},
+   "melee": {"w": 3},
+   "archer": {"w": 0}
+  },
+  "kits_note": "the Ossuary's reds (sim/red_scan.py over its 16 captures, docs/NOTES.md 'The Ossuary: its red players'): 25 appearances, 22 with a spellbook, a shield or empty hands, 3 a halberd or a war fork (Baltic Playboy, one of them, cast), no bow. Their first harmful spell at Logan (6 attackers): An Ex Por 2 (Baltic Playboy 12-14 19:21:06.73; Magus Toxotai 11-28 22:44:28.45 after a Rel Por), Vas Ort Flam 2, Kal Vas Flam 1, Corp Por 1, against the Mausoleum's 21 openers with no Paralyze. Every word of theirs in view: Vas Ort Flam 7, Corp Por 7, In Vas Mani 4, In Mani 2, An Ex Por 2, Ort Por Ylem 2, Rel Por 2, Kal Vas Flam 1, In Sanct Ylem 1 (the mix: the harmful ones and the heals as `self`). The dump (`para.dump_s`): both fatal groups paralyzed him and held their ready casts, released together 6.0 s (12-14: 08.37 'You cannot move!', the Explosions said 09.50 and 11.24 and two Energy Bolts 11.97-12.61 all landed 14.38-15.06, 126 damage in 0.7 s) and 3.9 s (11-28: 30.14, Energy Bolts said 30.90 and 31.24 landed from 34.07) after it",
+  "note": "red players in the Ossuary (run.py --reds; added 2026-12-16 after the 2026-12-14 19:21:15 death to three reds on level 2, docs/NOTES.md 'The Ossuary: dead to three reds on level 2'): the Mausoleum's model and numbers (inherit) with this dungeon's levels (map boxes round the runner levels' areas), its groups and its mages (kits_update). The fight level is the run's: level 3 here (the scenario's default level), level 2 by its runner level's `reds`; groups recall in by level 1's gold gates (magic travel lands only there) and take the teleporters down as Logan does, (5786, 1327) to level 2's arrival (5689, 1248) and (5684, 1363) on to level 3's (5668, 1123). Live first sightings on level 2 came down the arrival's column room (5660-5681, 1242-1285: 5 groups) or out of the hall north of the south rooms (x 5640-5644, y 1292-1330: 6), all at 12-18 tiles. Rate: Logan's 16 Ossuary captures hold 13.49 h alive on level 2 with 12 red groups in view (0.89 an hour; 3 of them fatal: 11-28 22:44:36, 12-05 22:45:04 on the detour, 12-14 19:21:15), 1.35 h on level 3 with 2 (Munnizza, 12-14 10:47:35; Di ve nha, 12-16 08:57:38, the capture to 09:27), 1.17 h on level 1 and 0.24 h on level 4 with none; arrive_per_h is set so the simulator's level 2 shows about the live 0.89 an hour (at 0.6 the level 2 batch of 96 runs, seed 17, showed 0.69 in 46.3 h: 0.6 x 0.89 / 0.69 = 0.77) (docs/SIM.md 'The Ossuary: red players'), and level 3 takes the same [INFERENCE: two groups there are no rate]"
  },
  "player": {
   "start": [5668, 1123, 37],
@@ -357,7 +376,7 @@
   "gate_dest": "Totem",
   "heal_in_place": true,
   "levels": [
-   {"name": "2", "area": [5581, 1225, 5689, 1363], "start": [5689, 1248, 0], "enter_via": [[1205, 2816], [5786, 1327]], "fight_via": [], "crawl_avoid": [], "leave_gates": [[5672, 1277]], "note": "out by its crimson gate (5672, 1277), his second leave and the runner's way out (2026-11-06)",
+   {"name": "2", "area": [5581, 1225, 5689, 1363], "start": [5689, 1248, 0], "enter_via": [[1205, 2816], [5786, 1327]], "fight_via": [], "crawl_avoid": [], "leave_gates": [[5672, 1277]], "reds": {"hunt_level": "l2", "walkin_levels": ["l1"], "entry": [5689, 1248, 0]}, "note": "out by its crimson gate (5672, 1277), his second leave and the runner's way out (2026-11-06)",
     "trip": {"note": "the hunt runner's five visits on level 2 (capture 20261106_221216, 2026-11-06 22:18:38-00:16:50; hunt-20261106-221743-9644 and hunt-20261106-235557-7ed5) with Debuffy (a Bird of Paradise) and LayMore (a lemura), not a simulator team; AR 130: 6,151 s there (gaps under 30 s); per hour on the level beside the sim's (run.py --level 2 --compare). Kills: deaths of creatures that took a number in our hue (89); damage: the numbers over Logan; vet: 'You finish using veterinary supplies.'; gold: every gold lift there, the runner's banked 69,311 + 10,942 to the coin. Discordance 15, Peacemaking 9, Provocation 22 by skill id (ok + fail; the refusals and the unanswered left out). gold_x: that week the Ossuary was the Sanctuary dungeon ('Criminal actions are not permitted in the Sanctuary Dungeon.' 22:49:48): its corpses held 0.65 x the wiki gold (median of 206 corpses, 0.61-0.68 per type and per half hour; the 2026-10-28 and 10-31 visits 0.97-0.99), so --compare puts the trip's gold back at a normal week's rate", "hunt_s": 6151.0, "kills": 212, "player_damage": 735, "vet_uses": 145, "potions": 10, "discord_ok": 170, "discord_fail": 17, "peace_ok": 97, "peace_fail": 9, "provoke": 26, "gold": 80253, "gold_x": 0.65}},
    {"name": "3", "default": true, "note": "the scenario's: the hunt on level 3, out by its crimson gate"},
    {"name": "4", "area": [4825, 1744, 5000, 2073], "start": [4853, 2073, -3], "enter_via": [[1205, 2816], [5786, 1327], [5683, 1363], [5590, 985]], "fight_via": [], "crawl_avoid": [], "note": "by level 3's north strip; no gate seen there: the leave walks back up the strip to level 3's crimson gate. Not runnable yet: all 16 runs died, most on level 3 on the way to the strip (docs/SIM.md)"}

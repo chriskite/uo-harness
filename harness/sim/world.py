@@ -64,6 +64,7 @@ import escape
 import los
 import nav
 import pathfind
+import pouch
 import soul_jar
 import tamer
 import uomap
@@ -86,6 +87,9 @@ PACK_WEIGHT = None        # (base, max) stones: the pack weighs base + 0.01 a go
 RESUPPLY = None           # {loadout kind: amount}: at each landing home the pack's stacks of those kinds are set to the
 #                           amount (live the drop-off's shelf Resupply, and XP farming's top-up: loop_hunt --carry-vet /
 #                           --carry-heal); None: never refilled. --set "sim.world.RESUPPLY={'vet':400,'heal_potion':90}"
+POUCHES = 0               # live trapped pouches (pouch 0x0E79, hue 38) in Logan's pack at the start beside the loot bag
+#                           (LOOT_BAG): not in his live loadout (docs/SIM.md "The Ossuary: red players"); a double-click
+#                           sets one off, its 1 hit breaks a Paralyze (knowledge #1260, #9808). --set sim.world.POUCHES=3
 TICK_S = 0.1              # world step
 _NUMBER = re.compile(r"^[+-]\d+$")  # an overhead damage/heal number: the trace has it as hurt/heal, not as a `say`
 THINK_S = 0.5             # a monster/pet re-decides its target this often (RunUO AI ~0.5-1 s) [INFERENCE]
@@ -169,7 +173,7 @@ POUCH_GUMP = 0x3C         # live 20261214_103906 8597.23: a pouch's 0x24
 # The loot bag (docs/HUNT_LOOP.md "Loot"): a trapped pouch (graphic 0x0E79, hue 38) in the pack, the user's of
 # 20261214_103906; run.py's runner_args points --loot-bag at it. A drop into it needs no open (the client's grid loot
 # drops into it closed; the server answers with the 0x25); its first double-click sets the trap off (the pouch re-sent
-# with hue 0, "You now have N trapped pouches remaining."; live -1 hit on Logan, not modelled), the next opens it.
+# with hue 0, "You now have N trapped pouches remaining."; -1 hit on Logan, which breaks a Paralyze), the next opens it.
 LOOT_BAG = 0x45AB0DB0
 TRAPPED_POUCH_LINE = "You now have 3 trapped pouches remaining."
 CORPSE_GUMP = 0x09
@@ -576,6 +580,9 @@ class World:
                                         "container": it.get("container", self.backpack), "kind": it.get("kind")}
         self.supply = {it["kind"]: (it["serial"], it["graphic"], it.get("container", self.backpack))
                        for it in lo["items"] if it.get("kind")}       # RESUPPLY's stacks
+        for _ in range(POUCHES):
+            self.items[self._item_serial()] = {"graphic": pouch.POUCH_GRAPHIC, "amount": 1, "container": self.backpack,
+                                               "kind": "pouch", "hue": pouch.TRAPPED_HUE}
         if self.eerie_on and self.sc["eerie"].get("jars"):
             self.items[self._item_serial()] = {"graphic": soul_jar.EMPTY_JAR_GRAPHIC, "amount": self.sc["eerie"]["jars"],
                                                "container": self.backpack, "kind": "soul_jar"}
@@ -957,7 +964,10 @@ class World:
             return
         self.paralyzed_until = self.t + seconds
         self._sys("You cannot move!")
-        self.send(P.buff(pl.serial, PARALYZE_ICON, 0, "Paralyze", "You are paralyzed.", seconds))
+        # with its end after a TimeSync, as the entangle's (_root): the runner's Mover.held reads it and waits, as live
+        # (2026-12-14 19:21:08 "held in place; waiting it out"); without the end it stepped into refusals
+        self.send(P.time_sync(int(self.t * 1000)), P.buff(pl.serial, PARALYZE_ICON, 0, "Paralyze", "You are paralyzed.",
+                                                          seconds, end_ms=int(self.paralyzed_until * 1000)))
 
     def _unparalyze(self):
         self.paralyzed_until = 0.0
@@ -996,7 +1006,7 @@ class World:
                P.equip(self.backpack, 0x0E75, 0x15, pl.serial)]
         for s, it in self.items.items():
             if it.get("container") is not None:
-                out.append(P.contained(s, it["graphic"], it["amount"], it["container"]))
+                out.append(P.contained(s, it["graphic"], it["amount"], it["container"], hue=it.get("hue", 0)))
         out += [P.name(pl.serial, pl.name),          # live the 0x11 status names us; the runner reads world.self.name
                 P.hits(pl.serial, int(pl.hits), int(pl.hits_max)), P.mana(pl.serial, pl.mana, pl.mana_max),
                 P.stam(pl.serial, pl.stam, pl.stam_max)] + self._status()
@@ -4187,6 +4197,7 @@ class World:
                 self.count("pouch_pops")
                 self.send(P.contained(s, it["graphic"], 1, it["container"], hue=0))
                 self._sys(TRAPPED_POUCH_LINE)
+                self.hurt(pl, 1, None, "pouch")    # live -1; its damage breaks a Paralyze (knowledge #1260, #9808)
             else:
                 self._open(s, POUCH_GUMP)
             return

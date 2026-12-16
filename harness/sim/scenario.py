@@ -218,7 +218,7 @@ LEVEL_RUNNER_KEYS = ("enter_via", "fight_via", "leave_gates", "leave_via", "craw
 
 def levels(sc: dict) -> list[dict]:
     """The dungeon's levels a run can hunt (the runner block's `levels`): each {name, note, default?, area?, start?,
-    enter_via?, fight_via?, leave_gates?, leave_via?, crawl_avoid?, others?}."""
+    enter_via?, fight_via?, leave_gates?, leave_via?, crawl_avoid?, others?, reds?}."""
     return (sc.get("runner") or {}).get("levels") or []
 
 
@@ -227,7 +227,8 @@ def select_level(sc: dict, name: str | None) -> None:
     --at-hunt starts), the ways in and out it names (`enter_via`, `fight_via`, `leave_gates`, `leave_via`: run.py's
     runner defaults) and its `crawl_avoid` boxes instead of the scenario's, a key it
     lacks staying the scenario's; its `others` keys over the
-    scenario's `others` block (the level's own crowd: Shadowspire's level 2); and its own live `trip` (run.py --compare),
+    scenario's `others` block (the level's own crowd: Shadowspire's level 2), its `reds` keys over the scenario's `reds`
+    (the reds' fight level, walk-in levels and landing there: the Ossuary's level 2); and its own live `trip` (run.py --compare),
     none if it has none: the scenario's trip is the default level's. None: as it is. ValueError for a level the scenario
     hasn't."""
     if not name:
@@ -245,6 +246,8 @@ def select_level(sc: dict, name: str | None) -> None:
             sc["runner"][k] = [list(p) for p in lv[k]]
     if "others" in lv and "others" in sc:
         sc["others"] = {**sc["others"], **lv["others"]}
+    if "reds" in lv and "reds" in sc:
+        sc["reds"] = {**sc["reds"], **lv["reds"]}
     if not lv.get("default"):
         sc["trip"] = dict(lv.get("trip") or {})
 

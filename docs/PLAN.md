@@ -5317,6 +5317,26 @@ and does the same thing so it looks like a regular client."
 - *Rejected*: opening the pouch to learn what's in it (the user's single-click "(N items)" doesn't name the items),
   and lifting from it closed (no client can do that).
 
+## The Ossuary's reds: a trapped pouch for a Paralyze, ropes clear of monsters (2026-12-16)
+
+The nightly review of 2026-12-16 left "Ossuary has no reds block (the 19:21 death)". The simulator has it now
+(docs/SIM.md "The Ossuary: red players"), and the 19:21 death's "held 5.6 s" was a red's Paralyze: both fatal groups
+on level 2 paralyzed Logan and let their held spells go together (docs/NOTES.md "The Ossuary: dead to three reds on
+level 2"). Decisions (no one to ask; by the evidence):
+
+- **A Paralyze is broken with a trapped pouch** (`--pouch`, on): the game's own counter (knowledge #1260, #16854) and the
+  user's 'PK Getaway' script's. In the replay it was the one change that mattered (22 -> 19 dead of 24 with the runner's
+  pops; a Paralyze broken 0.6 s in by fiat, 22 -> 15). Logan's loot bag is a live trapped pouch: it is set off last,
+  so live the rule acts from now on and spends the loot bag's trap when nothing else is there. **Spare trapped pouches
+  in Logan's shelf loadout** (3, as Outland Dan's) keep the loot bag's trap: a step for the user or the Seer.
+- **The flight's rope keeps clear of monsters** (`ROPE_CLEAR`, on; Main's ask from run review
+  hunt-20261216-084456-552f finding 3): no landing in an idle monster's sight within its aggro range or within 3 of an
+  awake one, off the route only while the route passes the reds.
+- **The flight's routes don't keep off idle monsters** (`FLEE_IDLE_R` 0, a switch): at 3 tiles both replays lost more
+  (fight0857 4 -> 6 dead, fight1921 22 -> 24); their whole sight (aggro range 10) would bend a flight much farther.
+- Not done: a different way off level 2 when reds come (its only gate for the living lies beside the level's arrival,
+  where they come down from; the teleporter down to level 3 leads 113 steps from level 3's gate).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

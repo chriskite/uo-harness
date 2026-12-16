@@ -302,6 +302,17 @@ SPELL_BLOCK_S = 10.0          # after "too far away" / "cannot be seen": melee o
 # them: dead 8 s after the leave at (5244, 710))
 RED_RECENT_S = 20.0           # a hostile player out of view still counts where last seen this long (hostile_spots)
 RED_ZONE_R = 6                # ...the Mover's danger zone round each: the flight's routes bend round them
+FLEE_IDLE_R = 0               # >0: a flight's routes keep this far off each idle monster in view where they can (Mover
+#                               zones 'idle:<serial>'; review hunt-20261216-084456-552f: the flight passed 1 off an idle
+#                               sand muck, which woke). Off: at 3, sim/fight0857.py 4 -> 6 dead of 24 and fight1921.py
+#                               22 -> 24 (docs/SIM.md "The Ossuary: red players")
+POUCH_PARALYZE = True         # a Paralyze on us (buff PARALYZE_ICON): set off a live trapped pouch in the pack, its hit
+#                               breaks it (pop_pouch; the 2026-12-14 19:21 death held 5.6 s by one)
+PARALYZE_ICON = 135           # the Paralyze buff ("You cannot move!"; agent_link.HOLD_ICONS)
+ROPE_CLEAR = True             # a flight's rope lands where no idle monster sees it within its aggro range and no nearer
+ROPE_AWAKE_R = 3              # ...than this to an awake one, and off its route only while the route passes them
+#                               (rope_jump; the same review: a landing 2 off an idle fiery leaper, 9 tiles farther from
+#                               the gate)
 RED_PASS_R = SPELL_RANGE      # a route to the gate that comes this close to one, nearer than we stand, passes it...
 RED_RUN_TPS = 5               # ...and as many more tiles a second it has been out of view (running: a step every 0.2 s)
 # ...when he can also cut it off: be within RED_REACH_R of one of its tiles before we step there (cut_step). His pace
@@ -817,6 +828,8 @@ class HuntLoop:
         self.low_posted = False
         self.potions = healing.PotionClock()
         self.sip = None              # a heal potion on its way between steps (Sip: drink_on_the_move, sip_tick)
+        self.pouch_due = None        # monotonic: a Paralyze on us seen, the pouch's double-click then (pop_pouch)
+        self.pouch_none_said = False  # "no trapped pouch" logged (once a run)
         self.refresh_t = -1e9        # monotonic time of our last stamina potion (refresh_potion)
         self.cure_t = -1e9           # ... of our last cure potion (cure)
         self.mover.refresh = self.refresh_potion
@@ -888,8 +901,47 @@ class HuntLoop:
             self.team.spray_watch(st)     # a wind-up mid-walk for its stop (Team.spray_stop); the cones for routes
         self.look(st)
         self.sip_tick()
+        self.pop_pouch(st)                  # a Paralyze first: nothing else moves us while it holds
         self.drink_on_the_move(st)          # before drink_on_the_run's cure and vet supplies: the heal potion first
         return self.drink_on_the_run(st)
+
+    def paralyzed(self, st) -> bool:
+        """A Paralyze on us: its buff (PARALYZE_ICON) before the end the server gave it."""
+        buffs = (st["world"].get("buffs") or {}).get(f"0x{self.me(st):08X}") or {}
+        b = buffs.get(str(PARALYZE_ICON)) or buffs.get(PARALYZE_ICON)
+        return b is not None and b.get("ends_t") is not None and b["ends_t"] > time.time()
+
+    def pop_pouch(self, st):
+        """A Paralyze on us (paralyzed): a live trapped pouch in the pack (pouch.TRAPPED_HUE) double-clicked a hotkey's
+        reaction after it was seen; its blast's hit breaks the Paralyze (knowledge #1260 "Opening a trapped (red) pouch
+        deals 1 HP damage, which interrupts and removes the Paralyze effect", #9808, #16854: "can help escape players
+        casting Paralyze"; the user's own 'PK Getaway' Razor script pops one, healing.SelfCare). Again every
+        healing.RETRY_S['pouch'] while it holds (an item use just before: 500119). Live 2026-12-14 19:21:08.37-14.38
+        Baltic Playboy's An Ex Por held Logan 6.0 s on level 2 while three reds readied their spells, and they landed
+        together when the first broke it (docs/NOTES.md "The Ossuary: dead to three reds on level 2"); the replay
+        (sim/fight1921.py, 24 seeds) with three pouches: 22 -> 19 dead, paralyzed 86 -> 25 s in all."""
+        if not POUCH_PARALYZE or not self.paralyzed(st):
+            self.pouch_due = None
+            return
+        now = time.monotonic()
+        if self.pouch_due is None:
+            self.pouch_due = now + self.human.reaction("hotkey")
+        if now < self.pouch_due:
+            return
+        # the loot bag (a live trapped pouch too, the user's: docs/HUNT_LOOP.md "Loot") last: its trap guards the loot
+        live = sorted(healing.in_pack(st["world"], self.me(st), pouch.POUCH_GRAPHIC, pouch.TRAPPED_HUE),
+                      key=lambda it: serial_of(it[0]) == self.loot_bag_want)
+        if not live:
+            if not self.pouch_none_said:
+                self.pouch_none_said = True
+                log("paralyzed: no live trapped pouch in the pack to break it; waiting it out")
+            self.pouch_due = now + 1e9
+            return
+        self.pouch_due = now + healing.RETRY_S["pouch"]
+        self.link.act(actions.dclick(serial_of(live[0][0])))
+        self.count("pouch_pops")
+        log(f"paralyzed: set off the trapped pouch 0x{serial_of(live[0][0]):08X} to break it ({len(live) - 1} left)")
+        self.memory.job_event("hunt", "pouch", {"left": len(live) - 1}, **self._where(st))
 
     def drink_on_the_move(self, st):
         """Every walk (Mover.walks: the dash, the guarded walk in, the walk out and a red's flight, a patrol, a fight's
@@ -3525,9 +3577,13 @@ class HuntLoop:
             where = self._where(st) if st.get("movement") else {}
             known_pks.mark(self.memory, name, serial, f"attacked us (hunt, visit {self.visit_n})", "runner", **where)
 
-    def hostile_zones(self, spots: dict):
+    def hostile_zones(self, spots: dict, st=None):
         """The Mover's danger zones (keys 'red:<serial>', RED_ZONE_R) round `spots`: a flight's routes bend round
-        them (Mover.danger_cost), a moved one asks for a replan; the ones not in `spots` go."""
+        them (Mover.danger_cost), a moved one asks for a replan; the ones not in `spots` go. With them, given the state
+        `st`, a zone of FLEE_IDLE_R round each idle monster in view (keys 'idle:<serial>'; none the crawl's zones price
+        already, no --never-aggro one): the flight's routes keep off them where they can (review
+        hunt-20261216-084456-552f, Ossuary 3 08:57: the flight passed 1 off an idle sand muck, which woke on him); the
+        ones awake or gone go, and all of them with the flight's end ({})."""
         mv = self.mover
         for k in [k for k in mv.danger if k.startswith("red:") and int(k[4:], 16) not in spots]:
             del mv.danger[k]
@@ -3535,6 +3591,18 @@ class HuntLoop:
             k, old = f"red:{s:08X}", mv.danger.get(f"red:{s:08X}")
             if old is None or cheb(old[0], xy) >= 2:
                 mv.danger[k] = (xy, RED_ZONE_R)
+                mv.replan_requested = True
+        idle = {}
+        if spots and st is not None and FLEE_IDLE_R > 0:
+            v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+            idle = {f"idle:{m['serial']:08X}": tuple(m["pos"][:2]) for m in v.mobs
+                    if not m["war"] and not m["never"] and f"crawl:{m['serial']:08X}" not in mv.danger}
+        for k in [k for k in mv.danger if k.startswith("idle:") and k not in idle]:
+            del mv.danger[k]
+        for k, xy in idle.items():
+            old = mv.danger.get(k)
+            if old is None or old[0] != xy:
+                mv.danger[k] = (xy, FLEE_IDLE_R)
                 mv.replan_requested = True
 
     def passes_hostile(self, path, spots: dict, here, aged: bool = True):
@@ -3935,6 +4003,16 @@ class HuntLoop:
         # every one of them ranged (ranged_fight; user 2026-10-22): a landing beside one is no worse than a few tiles
         # off, so out of their sight first, then along the way, then the farthest from them
         ranged = bool(spots) and self.ranged_fight(st)
+        # no landing an idle monster sees within its aggro range, none within ROPE_AWAKE_R of an awake one (review
+        # hunt-20261216-084456-552f, Ossuary 3 08:57:42: the off-route rope landed 2 off an idle fiery leaper, which
+        # woke with a cave bat; a landing is a stand among them for the rope's cooldown)
+        v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+        idle = [m for m in v.mobs if not m["war"]]
+        awake = [m["pos"] for m in v.mobs if m["war"]]
+
+        def quiet(t) -> bool:
+            return not ROPE_CLEAR or (not any(cheb(xy, t) <= ROPE_AWAKE_R for xy in awake)
+                                      and not any(v.sees(m, t, m["r"]) for m in idle))
 
         def ok(t) -> bool:
             # from melee ones: no landing nearer to one than we stand unless it stays out of his spell range (a route
@@ -3945,7 +4023,7 @@ class HuntLoop:
             return cheb(pos, t) >= 4 and sight.point_blocked(eye, t) is None and t[:2] not in occupied \
                 and t[:2] not in self.rope_refused and t[:2] not in tele \
                 and (ranged or all(cheb(t, xy) > min(cheb(pos, xy), RED_PASS_R) for xy in spots.values())) \
-                and tamer.ground_at(walk, *t[:3]) is not None
+                and tamer.ground_at(walk, *t[:3]) is not None and quiet(t)
         best, cur, on_route = None, pos, []
         for t in path[1:] if path else ():
             if cheb(pos, t) > ROPE_R:
@@ -3962,7 +4040,10 @@ class HuntLoop:
             # along the way only, the least seen first: ranking every tile in reach "out of their sight first" landed
             # Logan back in the dead end and behind them (sim/fight2001.py: 7 of 24 dead that way, 0 without ranged ropes)
             best = min(enumerate(on_route), default=(0, None), key=lambda it: (seen_by(it[1]), -it[0]))[1]
-        elif best is None and spots and off_route:
+        elif best is None and spots and off_route \
+                and (not ROPE_CLEAR or not path or self.passes_hostile(path, spots, pos[:2]) is not None):
+            # off the route only while it passes them: a way they don't pass is the one to rope along (the same review:
+            # the off-route landing was 9 tiles farther from the gate, and the walk came back past the red)
             steps = localmap.steps(walk, pos, radius=ROPE_R)
             cands = [(t[0], t[1], los.surface_z(walk, t[0], t[1], pos[2])) for t, n in steps.items()
                      if n <= FLEE_DETOUR * cheb(pos, t)]
@@ -4585,7 +4666,7 @@ class HuntLoop:
             if through(s):
                 return "through the gate"
             spots = self.hostile_spots(s)
-            self.hostile_zones(spots)
+            self.hostile_zones(spots, s)
             if (not leg["past"] or self.ranged_fight(s)) and self.rope_worth(s):
                 return "a rope is worth it"
             if spots.keys() - leg["known"]:
@@ -4625,7 +4706,7 @@ class HuntLoop:
                 if through(st):
                     return gate, near
                 spots = self.hostile_spots(st)
-                self.hostile_zones(spots)
+                self.hostile_zones(spots, st)
                 if stuck["why"] is not None:
                     if stuck["at"] is not None and opened(st):
                         unstick(f"the way from {here} is open again")

@@ -168,6 +168,14 @@ class Reds:
         self.w = world
         self.dt = tick_s
         self.cfg = world.sc.get("reds") or {}
+        if self.cfg.get("kits_update"):        # a dungeon's own numbers over the inherited kits' (the Ossuary's mages)
+            kits = dict(self.cfg.get("kits") or {})
+            for k, v in self.cfg["kits_update"].items():
+                spells = dict(kits[k].get("spells") or {})
+                for key, spl in (v.get("spells") or {}).items():
+                    spells[key] = {**spells.get(key, {}), **spl}
+                kits[k] = {**kits[k], **v, "spells": spells}
+            self.cfg = {**self.cfg, "kits": kits}
         self.on = bool(self.cfg.get("enabled"))
         self.rng = random.Random(seed * 7907 + 29)    # their own draws: the rest of the world's stay put
         self._graph = None
@@ -178,6 +186,7 @@ class Reds:
         self.groups = {}                  # group id -> {"size", "sightings", "last_view_t"}
         self.pending = []                 # (time, group id, spot, stay, at the fight level): a group's later members
         self.potions_due = []             # (time, red serial, hits): heal potions drunk (hurt), landing then
+        self.dump_t = None                # a Paralyze on us: the mages hold their ready spells until then (_dumping)
         self.m = {"groups_arrived": 0, "reds_arrived": 0, "level_s": 0.0, "walkin_s": 0.0, "appearances": [],
                   "jumps": 0, "hamstrings": 0, "paralyzes": 0, "potions_stuck": 0, "spells": {}, "damage": 0,
                   "monster_on_red_s": 0.0, "disturbed_recalls": 0, "stealth": 0, "potions": 0, "fled": 0, "died": 0,
@@ -311,7 +320,7 @@ class Reds:
         from sim.world import Mob
         w = self.w
         cfg = self.cfg
-        base = {k: v for k, v in cfg.items() if k not in ("kits", "note", "names", "levels")}
+        base = {k: v for k, v in cfg.items() if k not in ("kits", "kits_update", "note", "names", "levels")}
         spec = {**base, **((cfg.get("kits") or {}).get(kit) or {}), "kit": kit, **(spec or {})}
         z = w.stand_z(x, y, w.player.z if z is None else z)
         hp = spec.get("hits", 120)
@@ -857,7 +866,7 @@ class Reds:
                 s["held"] = None
                 self._heal(m, self.roll(spl["heal"]) if spl.get("heal") else m.hits_max)
                 s["cast_ready"] = t + self.roll(sp.get("recover_s", [0.2, 0.6]))
-            elif d <= sp.get("spell_r", 12) and sees:
+            elif d <= sp.get("spell_r", 12) and sees and not self._dumping(spl):
                 s["held"] = None
                 land = t + self.roll(spl.get("delay", 0.0))
                 m.casts.append([land, c["key"]])        # wherever we go by then
@@ -878,6 +887,14 @@ class Reds:
                 return
         if moving:
             self._step_at(m, s["keep"], sees)
+
+    def _dumping(self, spl) -> bool:
+        """A damage spell held for the dump: we're paralyzed by a red whose Paralyze carries `dump_s`, and its time
+        hasn't come (the Ossuary's two fatal groups: each mage's cast ready and held, all released together 3.9 and
+        6.0 s after the Paralyze; a hit breaks it, and they all let go then)."""
+        t = self.w.t
+        return bool(spl.get("damage")) and self.dump_t is not None and t < self.dump_t \
+            and self.w.paralyzed_until > t
 
     def _choose_spell(self, m) -> str | None:
         s, sp, t = m.rs, m.spec, self.w.t
@@ -920,6 +937,7 @@ class Reds:
             if spl.get("paralyze_s") and not pl.ghost and self.rng.random() >= spl.get("resist", 0.0):
                 w.paralyze_player(spl["paralyze_s"])
                 self.m["paralyzes"] += 1
+                self.dump_t = t + self.roll(spl["dump_s"]) if spl.get("dump_s") else None
             if spl.get("potion"):
                 po = spl["potion"]
                 m.rs["tk_ready"] = t + po.get("tk_cd_s", 30.0)
