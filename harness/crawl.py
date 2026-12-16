@@ -115,12 +115,12 @@ SEEK_R = 18             # a monster in view this close (the client's view range)
 SEEK_KILL_S = 20.0      # ...scored by its value a kill over the time the kill costs: the fight, this much more (the loot,
 #                         the care, the next pull: live 37.9 s on Maus 3 per kill 2026-10-22..25 against a 15.7 s mean fight)
 SEEK_STEP_S = 0.3       # ...and the walk there by route (live patrols ~0.28 s a step with the pets)
-VALUE_ITEMS = False     # a kill's value counts its loot items at their `loot:<name>` price (Model.add_value), not its gold
+VALUE_ITEMS = True      # a kill's value counts its loot items at their `loot:<name>` price (Model.add_value), not its gold
 #                         coins alone (live the items are 20-36 % of what the visits carried home; docs/NIGHTLY_TODO.md
-#                         Done "most-gold-an-hour"). Off: the simulator's full value banked an hour rose with it on every
-#                         level and seed block (Maus 3, Ossuary 3, Inferno 2 at seed 17; Inferno 2 at 113 and 209:
-#                         +0.3 to +1.5 %) and runs with a death never rose, but Inferno 2's pet deaths did (44 -> 54 in
-#                         288 runs), and a runner change ships only without more (docs/SIM.md "Value a kill")
+#                         Done "most-gold-an-hour"). On since 2026-12-16 (user: "I'm not concerned about pet deaths"): the
+#                         simulator's full value banked an hour rose with it on every level and seed block (Maus 3,
+#                         Ossuary 3, Inferno 2 at seed 17; Inferno 2 at 113 and 209: +0.3 to +1.5 %) and runs with a death
+#                         never rose; Inferno 2's pet deaths went 44 -> 54 in 288 runs (docs/SIM.md "Value a kill")
 KILL_COST = False       # the seek's value a kill less its cost: the heal potions for its hits lost (POTION_GP a POTION_HEAL
 #                         hits), and a type in DEATH_AVOID_N+ of our monster deaths at this place at a rate a kill over
 #                         the place's avoided (Model.death_avoid). Off: Maus 3 banked 2.1 % less value an hour with it

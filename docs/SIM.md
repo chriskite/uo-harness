@@ -7421,9 +7421,10 @@ docs/NIGHTLY_TODO.md Done "most-gold-an-hour", its Decide.
   Value banked an hour rose in all five blocks (each alone within its noise: the paired per-run difference +768 ±
   4,473, +2,044 ± 3,552, +2,461 ± 1,901, +415 ± 879, +2,275 ± 1,401), runs with a death never rose; Inferno 2's pet
   deaths did, 44 -> 54 over 288 runs (runs with one 37 -> 40), 18 of 21 in the seed 17 block to an infernal chosen as
-  before (12 of 14; its kills 764 -> 789 of 9,587 -> 9,799, its place in the ranking second to last either way). A
-  runner change ships only without more runs with a death or more pet deaths, so it ships off: `crawl.VALUE_ITEMS =
-  True` turns it on. Why the gain is small: every type gets about the same items for its gold (Maus 3's counted types
+  before (12 of 14; its kills 764 -> 789 of 9,587 -> 9,799, its place in the ranking second to last either way). It
+  shipped off under the then rule (no more pet deaths) and is **on** since 2026-12-16 (user: "I'm not concerned about
+  pet deaths, remove whatever rule is preventing you from keeping changes that only increase pet deaths and turn on
+  that ranking feature"): `crawl.VALUE_ITEMS = True`. Why the gain is small: every type gets about the same items for its gold (Maus 3's counted types
   26-263 gp of small items a kill against 700-1,600 gold), and the pooled big drops add the same to every type, so
   the ranking moves only where a fast kill gains (the order by value an hour by the store's estimates, Inferno 2:
   boiler, fire crawler, infernal gargoyle, firestorm by gold; boiler, infernal gargoyle, fire crawler, firestorm by

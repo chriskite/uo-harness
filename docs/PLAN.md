@@ -5364,9 +5364,11 @@ change the types' ranking on every level (docs/SIM.md "All dungeons: value an ho
 - *Decided*: a kill's value is its gold plus its items at their `loot:<name>` price with the big drops (10,000+ a
   piece) pooled over every kill: they are a chance a kill alike for every type (store #17231), so a type's own few
   are noise. The `loot` events record each item's client name from now on.
-- *Decided, off*: the crawl's seek by that value (`crawl.VALUE_ITEMS`). It banked 0.3-1.5 % more value an hour in
-  all five seed blocks (Maus 3, Ossuary 3, Inferno 2 x 3) with no more runs with a death, but Inferno 2's pet deaths
-  rose 44 -> 54 over 288 runs, and a runner change ships only without more. On with `crawl.VALUE_ITEMS = True`.
+- *Decided, on* (user 2026-12-16: "I'm not concerned about pet deaths, remove whatever rule is preventing you from
+  keeping changes that only increase pet deaths and turn on that ranking feature"): the crawl's seek by that value
+  (`crawl.VALUE_ITEMS = True`). It banked 0.3-1.5 % more value an hour in all five seed blocks (Maus 3, Ossuary 3,
+  Inferno 2 x 3) with no more runs with a death; Inferno 2's pet deaths rose 44 -> 54 over 288 runs. It first shipped
+  off under a keep rule that counted pet deaths; that rule is gone (AGENTS.md: Logan's deaths and the gold decide).
 - *Decided, off*: the cost of a kill (`crawl.KILL_COST`: the potions for its hits lost, the types in our deaths here
   avoided). Maus 3 banked 2.1 % less with it though its runs with a death fell 27 -> 21 of 96; with a death's 21
   minutes of downtime counted it nets more (155,275 -> 159,408 an hour). Whether fewer deaths are worth the gross is

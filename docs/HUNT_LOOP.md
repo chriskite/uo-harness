@@ -3034,7 +3034,7 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
 - **The efficiency model** (`crawl.Model`). Per creature type: its fights (time to kill, hits lost,
   outcome) and its value a kill; estimates are shrunk toward the pool of all fights with 2 pseudo-fights.
   - **Value a kill** (2026-12-16, docs/NIGHTLY_TODO.md Done "most-gold-an-hour"): the kill's gold coins. With
-    `crawl.VALUE_ITEMS` (built, **off**) also the loot items taken from its corpse, each at its `loot:<name>` price
+    `crawl.VALUE_ITEMS` (**on** since 2026-12-16) also the loot items taken from its corpse, each at its `loot:<name>` price
     (hunt_return.price, the carried value's lookup; unpriced: 0), an item of `BIG_GP` 10,000+ a piece (cores,
     research materials, the dearer maps) a big drop: live a chance a kill alike for every type of a level, so it goes
     to a pool and every type's value gets the pool's big drops a kill (Maus 3 ~300 gp) instead of its own few. Off
