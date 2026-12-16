@@ -12676,6 +12676,29 @@ def petram_world(start, spawns=(), seed=1, z=0, team="phoenix_incubus"):
     return World(sc, seed=seed)
 
 
+def test_petram_week_spawns():
+    print("== Mount Petram spawns the same every week (user #17212): its rock guar (level 1) and diamond elemental "
+          "(level 3) in a normal week as in a Challenger one, the week's factors on their stats alone; level 3's three "
+          "witch harpy spawns, two at (5699, 2813) (the captures' first sightings, #17214/#17215) ==")
+    def at(sc, key):
+        return sorted(tuple(s["at"][:2]) for s in sc["spawns"] if s["key"] == key)
+    normal, chal = load("petram", week="normal"), load("petram", week="challenger")
+    for week, sc in (("normal", normal), ("challenger", chal)):
+        check(f"{week}: a rock guar at (5607, 2771) and a diamond elemental at (5727, 2794)",
+              at(sc, "rock guar") == [(5607, 2771)] and at(sc, "diamond elemental") == [(5727, 2794)],
+              f"{at(sc, 'rock guar')} {at(sc, 'diamond elemental')}")
+        harpies = at(sc, "witch harpy")
+        check(f"{week}: four witch harpies from three spots, two at (5699-5701, 2813-2814), one at (5691, 2834)",
+              len(harpies) == 4 and sum(abs(x - 5700) <= 1 and abs(y - 2813) <= 1 for x, y in harpies) == 2
+              and (5691, 2834) in harpies, str(harpies))
+    wn, wc = World(normal, seed=1), World(chal, seed=1)
+    kinds = {m.key for m in wn.mobs.values()}
+    check("a normal week's world has both", {"rock guar", "diamond elemental"} <= kinds,
+          str(sorted(k for k in kinds if "guar" in k or "diamond" in k)))
+    hn, hc = (next(m.hits for m in w.mobs.values() if m.key == "diamond elemental") for w in (wn, wc))
+    check("...the Challenger week's diamond elemental on the week's hits factor (1.5)", hc == 1.5 * hn, f"{hn} -> {hc}")
+
+
 def test_petram_recall_rule():
     print("== Mount Petram's recall rule: beside level 1's four golden gates only; the tome's landing 4 tiles from the "
           "nearest refused, levels 2 and 3 refused; outside allowed ==")
@@ -14281,7 +14304,7 @@ def main():
               test_ssc_stoneshaper, test_ssc_pontiff_volley, test_ssc_others,
               test_ssc_patrol_named, test_ssc_bard_beyond_range, test_ssc_pontiff_flee, test_ssc_rope, test_ssc_red_race,
               test_ssc_hunt,
-              test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
+              test_petram_week_spawns, test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
               test_petram_patrol_creek, test_petram_idols_strip, test_petram_dash_melee, test_petram_brood_alone,
               test_petram_harpy_reach,
               test_petram_wisp_shot, test_corpse_run_floors,

@@ -5271,6 +5271,26 @@ stop held him 1.52 s beside it in its shards and a broken idol's volley, dead on
 - **Superseded** by "Heal potions on the move" below: no potion stop on any walk; `DASH_POTION_R` / `DASH_POTION_LOW`
   removed.
 
+### Mount Petram: every week's spawns (2026-12-16)
+
+The rock guar (level 1, (5607, 2771, 45)) and the diamond elemental (level 3, (5727, 2794, -10)) spawn every week
+(user #17212; docs/NOTES.md "Mount Petram: the rock guar, the diamond elemental and the witch harpies' spawns"); the
+week (`--week`) changes their stats and gold only, as every type's. Level 3's witch harpies: four from three spots
+(two at (5699-5701, 2813-2814), one at (5718, 2821), one at (5691, 2834)), not two. `test_petram_week_spawns`.
+
+Level 3, 96 runs, seed 17, `--week challenger --team "AlaFlambe, Bussin" -- --vet-range 5`; per hour on the level
+(parity.py `--since 2026-12-14T00:30`; live 21 visits, 3.76 h):
+
+| | runs with a death | pet deaths | kills | on Logan | witch harpy on Logan | harpies met | diamond elementals met | banked gp |
+|---|---|---|---|---|---|---|---|---|
+| before | 10 | 4 | 96.1 | 1,238 | 146 (0.12) | 6.5 | 0.0 | 170,816 |
+| after | 7 | 5 | 94.0 | 1,425 | 340 (0.24) | 11.4 | 2.3 | 164,355 |
+| live | | | 91.7 | 1,372 | 261 (0.19) | 11.7 | 2.1 | |
+
+The harpies and diamond elementals met are now within live's interval; the harpy's share of Logan's damage went from
+under live's to over it (340 against 261 an hour), the whole on Logan inside live's interval (984-1,810). The living
+earth (5.6 met against 11.4) is the level's next spawn gap.
+
 ## Inferno (2026-12-14)
 
 User 2026-12-14: "have a subagent build the simulator and runner and omp skill for the newly revamped Inferno dungeon.

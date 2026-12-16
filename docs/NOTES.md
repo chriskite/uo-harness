@@ -12651,6 +12651,31 @@ another within 0.6 s after it; the move's outcome the proxy's next `step` / `blo
   which fires only on a step S, then through to Totem) and `test_ghost_data_gate` (Tidal Tomb level 2: the death gate
   (6859, 2062), 21 tiles off and out of view, beats the crimson gate 33 steps off).
 
+## Mount Petram: the rock guar, the diamond elemental and the witch harpies' spawns (2026-12-16)
+
+The nightly review of 2026-12-16 had the diamond elemental and the rock guar unspawned in the simulator "(Challenger
+only)" and the witch harpy at 153 an hour on Logan against 419 live. The user corrected it (store #17212): those two
+spawn every week; we hadn't passed their spawns while they were alive in the normal weeks. Every first sighting of the
+three types (sim/calibrate.py's Session over the Petram captures 20261125_150950, 20261127_111908, 20261213_201000,
+20261214_103906, 20261214_173716, 20261214_215529):
+
+- **The rock guar**: 19 first sightings, 18 at (5605-5609, 2767-2776, z45) beside level 1's moongate, 5 of them in the
+  normal weeks (11-26 22:22-23:00, 11-27 11:21 and 12:43); one wanderer at (5576, 2792, z10). One spawn, every week
+  (#17214).
+- **The diamond elemental**: 12 first sightings, all at (5725-5730, 2792-2796, z-10) in level 3's gem room, 2 in the
+  normal weeks (11-26 23:10, 11-27 12:27). One spawn, every week (#17214). The Challenger week's factors are on its
+  stats and gold as on every type (14,000 hits, 21,000 in a Challenger week).
+- **The witch harpies**: 89 first sightings from three spots, not two (#17215): (5699-5703, 2811-2815, z35), where two
+  were first seen in the same second 9 times (two harpies on that spawn), (5716-5720, 2815-2821, z30), and (5686-5693,
+  2824-2836, z29-30) on the creek's west side, 20 sightings, the 12-14 14:55 near-death's harpy 1 among them. The
+  simulator had one harpy at each of the first two: met 6.5 an hour on level 3 against 11.7 live. Each harpy's damage
+  was not the gap: per harpy met the simulator put more on Logan than live (149/h over 6.5 met against 261/h over 11.7).
+  The missing two harpies were. [INFERENCE: the nightly's 419/h is its window's live rate; this one is 261/h over
+  2026-12-14T00:30 on, the team "AlaFlambe, Bussin".]
+
+Scenario `petram.json` now has the rock guar, the diamond elemental and two more witch harpies (docs/SIM.md "Mount
+Petram: every week's spawns").
+
 ## Jacinda's offer, measured (every ghost at Totem in the captures, 2026-10-03 .. 2026-12-14)
 
 Since 6c356b5 a dead Logan can leave Mount Petram by its crimson gates, which land at Totem (3848, 2867), north-west of
