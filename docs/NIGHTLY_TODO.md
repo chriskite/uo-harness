@@ -68,6 +68,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**:
   - 2026-12-15 (session, tags 20261214_103906, 20261214_162905, 20261214_215529): 19 casts; within 7 and in sight 50
     observations, 23 hit (Logan 5 of 12); out of sight 0; beyond 7 none of 7 hit.
+  - 2026-12-16 (nightly, tags 20261215_103515, 20261215_170803; sight_scan over all five): 170 casts (151 new); within
+    7 and in sight 255 observations, 72 hit (new 205, 49; Logan 7 of 15); out of sight 4, 0 hit (all new: Logan at
+    (7970, 2209), 7 off the wisp at (7968, 2202), four casts 20261215_103515 10:55:21-26, no number, so nothing for
+    dmg_scan); beyond 7 25 of 245 with a number in the landing window (not checked against other attackers).
+    Out of sight 4 of the 10 the Decide needs.
 
 ### firebrand-ignite: keep off the pets while an ossuarian firebrand is awake?
 
@@ -121,7 +126,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   stood at the emote), with a test beside `test_firebrand_bomb_step`. Landed round the target's new tile in 4+: the
   reverse for the anubite (`aim` dropped, `delay_s` landing on the target). Rerun Ossuary level 3's judged batches
   before and after (docs/SIM.md "The Ossuary"). This is a code change: one of the night's three. Fewer: record counts.
-- **Evidence so far**: none.
+- **Evidence so far**:
+  - 2026-12-16 (nightly, tags 20261214_103906, 20261214_173716, 20261214_215529, 20261215_103515, 20261215_170803;
+    aoe_scan `--area 4800,900,6000,2100`): anubite 0 cases of 5 `*exhales*` (20261214_215529 3, 20261215_170803 2):
+    every ring centred on the pets' tile, the pets on it at the emote and at the landing. Firebrand 0 cases of 17
+    `*ignites*` (14 with the 0xABF6 item, 7 of those within 1 of one of ours, the one nearest it unmoved between the
+    emote and the item); 1 undecidable (20261215_170803 17:31:35: AlaFlambe moved 2 tiles, the item 1 off both).
 
 ### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator
 
@@ -229,6 +239,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - Docs: docs/OVERSEER.md §2's `act recall` row and §5 step 2 (the check is the main page now), the shift skills'
     rune step unchanged (same command).
 - **Evidence so far**: 2026-12-15 20:41 (session): `act recall 0x444AB1F3 --check` took 13.0 s for the tome's 26 rows.
+  - 2026-12-16 (nightly, the Seer chat's `act recall 0x444AB1F3` actions with the captures 20261214_103906,
+    20261215_103515, 20261215_170803): 12 checks in the window (all `remembered`, none recalled), each the tome's
+    double-click then 14-15 gump presses: 12.0-17.9 s from the double-click to the result, median 13.2, 163 s in all.
+    Readers (grep): `escape.read_book` in `ctl._act_recall` and `loop_lumber.read_books`, `read_runetome` in `act
+    read_tomes`; `places.known_books` in `act recall --rune`, `ctl runes near`, `lumber_opt` and `mining_opt`
+    (`spot_landings`). No lumber task in the window.
 
 ### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does
 
@@ -284,6 +300,16 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     and its evidence), docs/NOTES.md (the captures' findings), the store (`know add --source observed`).
 - **Evidence so far**: none. 2026-12-15 (session): Logan's pack holds pouches 0x429DE7C9-CC (graphic 0x0E79, not in a
   container per the world model at the time); the trapped ones of #17192 are 0x63C3AAB2-AAB5 and 0x672FF6F6.
+  - 2026-12-16 (nightly, the 10 manual stretches of the window, tags 20261214_103906 .. 20261215_103515; rows in
+    logs/nightly/20261216/TodoLooks/loot_bag_drops.json): the wire is in the captures. 653 C2S drops by the user's
+    client, 503 from a corpse into a pouch (0x0E79 inside a 0x0E76 bag; 214 of them gold; 5 pouches, one a session):
+    0x07 lift of the whole stack and 0x08 drop in the same instant, 22 bytes, x and y 0x7FFFFFFF, z 0, grid 0, the
+    pouch as container, 0.55-1.11 s apart (median 0.88); the server answered 120 with a 0x25. The runner's 464 drops
+    in 20261214_103906 have the same shape into the backpack 0x445E9F92. The pouch was opened at the drop-off 3 of 3
+    times: the first double-click sets the trap off (-1 on Logan, "You now have 3 trapped pouches remaining."), the
+    second opens it; a spent pouch reopened 27 min later opened at once (1 case). The ClassicUO source is not local.
+    Decide met; not built tonight (the night's three code changes went to idle-blockers, the no-route abort and
+    aspect-keep-users).
 
 ### idle-blockers: monsters that never wake shouldn't hold the walk in
 
