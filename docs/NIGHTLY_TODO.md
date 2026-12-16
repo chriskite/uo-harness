@@ -153,6 +153,60 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - 2026-12-15 (session): 13 fields of hue 2839 under Logan in captures 20261115_125007 .. 20261215_170803; 12 burned
     him (1-8 a tick, ~1.1 s apart, 53 ticks while on it, none off it).
 
+### deathbringer-rain-on-logan: does the deathbringer's rain land on Logan live, now he keeps off its pets?
+
+- **Added**: 2026-12-16, session RainOfDeath (docs/NOTES.md "The Ossuary: the deathbringer's rain of death lands on
+  its target (2026-12-16)"; docs/SIM.md "The Ossuary: the deathbringer's rain of death on its target").
+- **Where**: the Ossuary level 3, the ossuarian deathbringer.
+- **Question**: the runner no longer keeps 6 off the deathbringer itself (`tamer.AREA_R`), only 3 off the pets near it
+  (`TARGET_AREA`, `TARGET_EMOTES`). In the simulator its melee on Logan rose 8.5 -> 15 an hour and the rain left on
+  him comes with it on him (its target, his tile). Does it take Logan as its target live, and how often?
+- **Until then**: no keep round the deathbringer itself (ossuary.json `specials."ossuarian deathbringer"` is centred on
+  its target; `tamer._AREA_HAND` has no entry for it).
+- **Look**: `python harness/sim/aoe_scan.py --tag <each new capture with Ossuary level 3 time> --area
+  5540,980,5700,1370 --json OUT.jsonl`; each `*begins rain of death*` emote's centre is the most common `to` tile of
+  the hue 2432 throws 1.8-3.2 s after it; count the rains centred on Logan's tile, and from
+  `python harness/damage_review.py --task <task>` the deathbringer's melee and rain on him a fight hour.
+- **Decide**: 3+ rains centred on Logan over 20+ rains on ours: add `"ossuarian deathbringer": 3` to `tamer._AREA_HAND`
+  (keep 3 off it as well), batch Ossuary level 3 both teams before/after (`--runs 96 --seed 17 --jobs 4`), keep it if
+  the rain on Logan drops and runs with a death don't rise past the spread; test_sim `test_area_hitters`. Fewer:
+  report only.
+- **Evidence so far**: none.
+
+### arrival-stall: Logan stands still for seconds after stepping onto the hunt level
+
+- **Added**: 2026-12-16, the user: "After stepping through to level 3 of a dungeon, Logan stands there for several
+  seconds doing nothing".
+- **Where**: any; every dungeon's hunt level on a run's first visit (`harness/loop_hunt.py` the visit's start, ~line
+  7725; `harness/hunt_return.py` `model`; `crawl.Crawl` floor build).
+- **Question**: none about where the time goes (below); the question is how to remove it without losing what it
+  computes.
+- **Until then**: on arriving on the hunt level the runner computes the return threshold on the spot: it reads every
+  `hunt` job event since `hunt_return.LIVE_SINCE` from the store (`memory.job_events`) and the episodes for
+  `hunt_return.model`, then builds the crawl's floor map. Nothing moves meanwhile; Logan and the pets stand on the
+  teleporter's landing, where monsters and players arrive too.
+- **Look**: the task logs' gap between "the hunt: arrival (x, y)" and the next lines ("return threshold: …",
+  "crawl: dungeon level 1 floor: … (map, N s)") on each run's first visit, and on later visits (`grep -n -A3 "the hunt:
+  arrival\|teleported: stepping onto" logs/tasks/hunt-*.log`). Time `memory.job_events("hunt", LIVE_SINCE, …)` and
+  `hunt_return.model` against the live store (read-only) to see which part is slow and how it grows with the store.
+- **Decide**: make the arrival act at once:
+  - Compute the return threshold (and anything else read from the store) before the run leaves home, or once at the
+    run's start, or in a background thread, and only refresh it per visit from the run's own events; the first
+    visit must not wait on the store. If `job_events` is slow because of the store's size, add the index or a
+    narrower query it needs (docs/MEMORY.md).
+  - Build the crawl's floor map before the recall in, or cache it per level (it is the same floor every visit).
+  - The arrival's first act (the pets' guard, the first patrol or a fight with what is there) within ~1 s of the
+    landing. A test that times the visit's start with a large store (a fixture with tens of thousands of hunt events)
+    and fails while the query is on the arrival path; check every task log of the next night for the gap.
+  Docs: HUNT_LOOP.md (the visit's start), NOTES.md (the numbers).
+- **Evidence so far**:
+  - 2026-12-16 (session): the gap is the first visit's, 13-19 s; later visits ~1 s:
+    - Ossuary 3: hunt-20261216-134533-0090 13:48:12 arrival -> 13:48:25 "return threshold" (13 s), then the floor
+      13:48:26 (0.7 s map); its visits 2 and 3: 14:05:51 -> 14:05:51 and 14:29:16 -> 14:29:17. hunt-20261216-084456-552f
+      08:47:26 -> 08:47:39 (13 s).
+    - Inferno 2: hunt-20261215-204214-a552 20:44:39 -> 20:44:58 (19 s) then the floor (3.0 s map); hunt-20261216-
+      050641-e6a7 05:11:25 -> 05:11:39 (14 s) then the floor (2.1 s).
+
 ## Done
 
 ### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does (done 2026-12-16)
@@ -247,28 +301,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     `test_loot_bag_popped`; `test_corpse_run` counts the bag's gold).
   - Simulator: Ossuary 3, 24 runs each, same seeds. Backpack vs pouch: 1 vs 0 runs with a death, 2 vs 1 with a pet
     death, 361 vs 352 kills and 287k vs 288k gold an hour on the level (docs/SIM.md "The loot bag"). Kept on.
-
-### deathbringer-rain-on-logan: does the deathbringer's rain land on Logan live, now he keeps off its pets?
-
-- **Added**: 2026-12-16, session RainOfDeath (docs/NOTES.md "The Ossuary: the deathbringer's rain of death lands on
-  its target (2026-12-16)"; docs/SIM.md "The Ossuary: the deathbringer's rain of death on its target").
-- **Where**: the Ossuary level 3, the ossuarian deathbringer.
-- **Question**: the runner no longer keeps 6 off the deathbringer itself (`tamer.AREA_R`), only 3 off the pets near it
-  (`TARGET_AREA`, `TARGET_EMOTES`). In the simulator its melee on Logan rose 8.5 -> 15 an hour and the rain left on
-  him comes with it on him (its target, his tile). Does it take Logan as its target live, and how often?
-- **Until then**: no keep round the deathbringer itself (ossuary.json `specials."ossuarian deathbringer"` is centred on
-  its target; `tamer._AREA_HAND` has no entry for it).
-- **Look**: `python harness/sim/aoe_scan.py --tag <each new capture with Ossuary level 3 time> --area
-  5540,980,5700,1370 --json OUT.jsonl`; each `*begins rain of death*` emote's centre is the most common `to` tile of
-  the hue 2432 throws 1.8-3.2 s after it; count the rains centred on Logan's tile, and from
-  `python harness/damage_review.py --task <task>` the deathbringer's melee and rain on him a fight hour.
-- **Decide**: 3+ rains centred on Logan over 20+ rains on ours: add `"ossuarian deathbringer": 3` to `tamer._AREA_HAND`
-  (keep 3 off it as well), batch Ossuary level 3 both teams before/after (`--runs 96 --seed 17 --jobs 4`), keep it if
-  the rain on Logan drops and runs with a death don't rise past the spread; test_sim `test_area_hitters`. Fewer:
-  report only.
-- **Evidence so far**: none.
-
-## Done
 
 ### most-gold-an-hour: hunt the mobs that pay best for what they cost (done 2026-12-16)
 
