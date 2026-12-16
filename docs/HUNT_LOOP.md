@@ -514,7 +514,10 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   world model knows in it (runes, maps; the user's three drop-offs left 1, 3 and 1 such item) is lifted into the chest
   after the bag is opened as the user opens it: its first double-click sets a live trap off (a hit, "You now have N
   trapped pouches remaining."), the second opens it (`pouch.open_container`; log "; opened the loot bag 0x… for
-  them"). The trap is spent only then: a bag the entries emptied is never double-clicked. A spent pouch stays spent
+  them"). Also opened for an item left in it that the world model can't name (no client hovers a closed pouch's
+  items; live 2026-12-16 14:04 a carpet dye stayed in the opened pouch, nameless): once open, the nameless ones are
+  named by the item query a hover sends and go to the chest when `to_chest` names them (`dropoff.unnamed_in`). The
+  trap is spent only then: a bag the entries emptied is never double-clicked. A spent pouch stays spent
   (it opened at once 27 min later). A drop-off that can't run (not at home, an
   item out of reach, a container that won't open) ends the run at home with the load (`Abort`, task_failed; a
   `dropoff` job event with the error): until 2026-10-21 the run went back in with it (live 22:32:36, 25.5k gp back

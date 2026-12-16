@@ -311,6 +311,26 @@ def test_dropoff_loot_bag():
           out["ok"] and sorted(c["serial"] for c in out["chest"]) == ["0x48D9F8F6", "0x48D9F8F7", "0x4BE8B326"]
           and room.sent.count(actions.dclick(old)) == 1 and room.sent.count(actions.dclick(pouch_s)) == 2
           and out["opened"] == [f"0x{old:08X}", f"0x{pouch_s:08X}"], str(out.get("error")) + str(out["chest"]))
+    # live 2026-12-16 14:04 (hunt-20261216-134533-0090): the pouch was opened for the rune and a carpet dye stayed in
+    # it, never named (no client hovers a closed pouch's items); to_chest takes every "dye"
+    dye = 0x48D9F8F8
+    with_dye = {**copy.deepcopy(bag), f"0x{dye:08X}": {"graphic": 0x4C3B, "amount": 1, "container": f"0x{pouch_s:08X}"}}
+    room = Room(plan, copy.deepcopy(with_dye), names={dye: "carpet dye"})
+    room.restock_takes = {0x0F15}
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[pouch_s])
+    check("a nameless item left in the pouch: named once the pouch is open, the carpet dye into the chest with the rune",
+          out["ok"] and sorted(c["serial"] for c in out["chest"]) == ["0x48D9F8F6", "0x48D9F8F7", f"0x{dye:08X}"]
+          and actions.item_query(dye) in room.sent
+          and room.sent.index(actions.item_query(dye)) > max(i for i, p in enumerate(room.sent)
+                                                           if p == actions.dclick(pouch_s)),
+          f"{out.get('error')} {out['chest']}")
+    only_dye = {k: dict(v) for k, v in with_dye.items() if k != "0x48D9F8F6"}
+    room = Room(plan, only_dye, names={dye: "carpet dye"})
+    room.restock_takes = {0x0F15}
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[pouch_s])
+    check("only a nameless item left: the pouch opened for it all the same, the dye into the chest",
+          out["ok"] and f"0x{dye:08X}" in [c["serial"] for c in out["chest"]] and out["opened"] == [f"0x{pouch_s:08X}"],
+          f"{out.get('error')} {out['chest']} {out['opened']}")
     room = Room(plan, copy.deepcopy(bag))
     room.restock_takes = {0x0F15}
     out = dropoff.run(room, NoHuman(), plan, timeout=0.5)

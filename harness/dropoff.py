@@ -22,8 +22,10 @@ The loot bags (`bags`: the trapped pouches our loot went into, pouch.loot_bags; 
 "from backpack" entries take what they take out of it closed, as from the pack's top level (the user's drop-offs,
 20261214_103906 8144.4-8144.5: the pouch's aspect cores, gems and gold went with the picks; pouch.py's docstring). What
 `to_chest` names stays in it (runes, maps); a closed pouch's items can't be lifted, so the bag is opened as the user
-opens it: only then, and only when the world model knows such an item in it, its trap going off on the first
-double-click if still live (pouch.open_container), then each item lifted and dropped into the chest.
+opens it: only then, and only when the world model knows such an item in it or an item it can't name yet (no client
+hovers a closed pouch's items: live 2026-12-16 a carpet dye stayed in an opened pouch, nameless), its trap going off
+on the first double-click if still live (pouch.open_container); then the nameless ones are named (the item query a
+hover sends) and every `to_chest` item lifted and dropped into the chest.
 
 IO-agnostic like shelf.py and stockpile.py: `io` has send(pkt) and poll() -> (state, new world
 events) (escape.LinkIO for runners, ctl._CtlIO for ctl)."""
@@ -128,6 +130,16 @@ def chest_items(state: dict, rules: dict, bags=()) -> list[tuple[int, dict]]:
         if any(lo <= graphic <= hi for lo, hi in spans) or any(n.search(name) for n in names):
             out.append((s, it))
     return out
+
+
+def unnamed_in(state: dict, rules: dict, bag: int) -> list[int]:
+    """Items in loot bag `bag` (any depth) with no name in the world model that no graphic of `rules` takes: a closed
+    pouch's items can't be asked about (no client hovers them), so they ride nameless until the bag is opened. Live
+    2026-12-16 14:04 (hunt-20261216-134533-0090): the drop-off opened the pouch for a rune and left a carpet dye in it,
+    never named, though `to_chest` takes every "dye"."""
+    spans = _graphic_spans(rules)
+    return [s for s, it in _in_bags(state, (bag,)) if not it.get("name")
+            and not any(lo <= _serial(it.get("graphic") or 0) <= hi for lo, hi in spans)]
 
 
 def unnamed(state: dict, rules: dict) -> list[int]:
@@ -240,34 +252,46 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=()) -> dic
     if error is None and plan.get("chest") and plan.get("to_chest"):
         chest = _serial(plan["chest"]["serial"])
         st, _ = io.poll()
-        ask = unnamed(st, plan["to_chest"])
-        for i in range(0, len(ask), NAME_BATCH):   # what the client's hover would ask: the loot's names
-            batch = set(ask[i:i + NAME_BATCH])
-            flow.send_wait(actions.item_query(*ask[i:i + NAME_BATCH]),
-                           lambda e, b=batch: e.get("ev") == "names" and any(
-                               _serial(x.get("serial") or 0) in b for x in e.get("entries") or []),
-                           "asking the pack's item names", min(timeout, NAME_WAIT_S))
-        if ask:
-            st, _ = io.poll()
+
+        def ask_names(ask, what):
+            for i in range(0, len(ask), NAME_BATCH):   # what the client's hover would ask: the loot's names
+                batch = set(ask[i:i + NAME_BATCH])
+                flow.send_wait(actions.item_query(*ask[i:i + NAME_BATCH]),
+                               lambda e, b=batch: e.get("ev") == "names" and any(
+                                   _serial(x.get("serial") or 0) in b for x in e.get("entries") or []),
+                               what, min(timeout, NAME_WAIT_S))
+            return io.poll()[0] if ask else None
+        st = ask_names(unnamed(st, plan["to_chest"]), "asking the pack's item names") or st
         todo = chest_items(st, plan["to_chest"], bags)
-        if todo and f"0x{chest:08X}" not in (st["world"].get("containers") or {}):
-            human.wait("use")              # a player opens the chest before dragging into it
-            flow.send_wait(actions.dclick(chest), lambda e: e.get("ev") == "container_open"
-                           and _serial(e.get("serial")) == chest, "opening the chest", timeout)
         for bag in bags:
             inside = [s for s, _ in todo if pouch.in_bag(st["world"]["items"], s, bag)]
-            if not inside:
+            nameless = unnamed_in(st, plan["to_chest"], bag)
+            if not inside and not nameless:
                 continue
-            # what the entries left in a closed loot bag: lifted only through its open gump (the user's way)
-            for c in containers_to_open(io.poll()[0]["world"], inside[0]):
+            # what the entries left in a closed loot bag: lifted only through its open gump (the user's way: "open the
+            # trapped pouch to pull out any items that aren't grabbed by the tomes/shelf/stockpile"); a nameless item
+            # may be bound for the chest too, so it opens the bag as well, and is named once the bag is open
+            failed = False
+            for c in containers_to_open(io.poll()[0]["world"], (inside or nameless)[0]):
                 why = pouch.open_container(io, human, io.poll()[0]["world"], c)
                 if why is not None:
                     left += [f"0x{s:08X}" for s in inside]
                     error = f"the loot bag 0x{bag:08X}'s items stay in it: {why}"
                     todo = [(s, it) for s, it in todo if s not in inside]
+                    failed = True
                     break
                 if c == bag:
                     opened.append(f"0x{c:08X}")
+            if failed:
+                continue
+            if nameless:
+                st = ask_names(nameless, f"asking the loot bag 0x{bag:08X}'s item names")
+                have = {s for s, _ in todo}
+                todo += [(s, it) for s, it in chest_items(st, plan["to_chest"], (bag,)) if s not in have]
+        if todo and f"0x{chest:08X}" not in (io.poll()[0]["world"].get("containers") or {}):
+            human.wait("use")              # a player opens the chest before dragging into it
+            flow.send_wait(actions.dclick(chest), lambda e: e.get("ev") == "container_open"
+                           and _serial(e.get("serial")) == chest, "opening the chest", timeout)
         for serial, it in todo:
             human.wait("use")
             flow.send_wait(actions.lift(serial, it.get("amount") or 1), lambda e: False, "lifting", 0.0)
