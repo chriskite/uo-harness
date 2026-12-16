@@ -953,8 +953,9 @@ Paste this (or point the session at this section) to start an overseer.
 >    - **In:** the recall to "Maus Near 2", the four teleporters with the pets on "All Follow Me" (a fight on
 >      the way: the pets guard until it's over, unless he is within 15 steps of the teleporter: then he goes through
 >      it; a pet behind: a wait for it). **A red on the way in** (in view, or "… is attacking you!"; since
->      2026-10-22): on the first level "LEAVING the walk in by the gold moongate at (x, y)", the flight there and the
->      recall home (a `threat` juncture, then `--pk-wait` and back in by itself); past it "on through the teleporters
+>      2026-10-22): on the first level "LEAVING the walk in by the gold moongate at (x, y)", the flight there, through
+>      it to Totem and the recall home from there, never a recall cast beside the gate (user 2026-12-15; a `threat`
+>      juncture, then `--pk-wait` and back in by itself); past it "on through the teleporters
 >      at flight pace, then the leave gate", and on Maus 3 the crimson gate's red leave at once. Both are the runner's
 >      own leave: nothing for thee to do. "return threshold: home once
 >      this visit adds N gp" on arrival is the plan, not a leave.

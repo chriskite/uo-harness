@@ -2145,8 +2145,14 @@ moongate, and never near a red one).
       moongates from (x, y): …", "LEAVING the walk in by the gold moongate at (x, y): <why>". It is the gate's flight
       (`flee_out`: "All Follow Me" with no wait, away from them first when the way passes them, ropes, potions and
       the vet on the run, no bard skill), and it switches to another gold gate when the way to this one passes them
-      ("to the moongate: the way to (x, y) passes them; to the one at (x, y) instead"). Then the recall home, a
-      `threat` juncture, the drop-off, `--pk-wait`, and back in.
+      ("to the moongate: the way to (x, y) passes them; to the one at (x, y) instead"). Then **through the gate** to
+      `--gate-dest` ("moongate to Totem: arrived at …") and the recall home from there (`gold_gate_out`, `use_gate`:
+      the click and menu the crimson leave uses), a `threat` juncture, the drop-off, `--pk-wait`, and back in. Never
+      the recall beside the gate (user 2026-12-15, after the flight from Lady Apocrypha on Inferno level 1 at 23:02
+      ended in a 2.57 s recall cast at the gate: "Recalling at the gold gate when running from a red gives them an
+      extra 2.5s to attack and interrupt the recall cast, the runner should just use the gate to escape"); only when
+      the gate won't take us (no `--gate-dest`, no such row, no menu): "the gold moongate at (x, y): …; the recall
+      beside it instead".
     - **None** (past the first teleporter): "walk in: no gold moongate within 120 steps; on through the teleporters
       at flight pace, then the leave gate". The rest of the teleporters go at flight pace with no stop for
       attackers and no wait for the pets. On Maus 3 the visit's first act is the red's leave by the crimson gate

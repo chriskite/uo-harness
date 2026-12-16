@@ -4206,76 +4206,88 @@ class HuntLoop:
                         return {"ok": False, "from": list(self.pos(self.link.state())[:2]),
                                 "called_off": f"the pets aren't with us at the gate ({', '.join(t for _, t in apart)})",
                                 "dest": self.args.gate_dest}
-            fast = urgent or dash
-            for attempt in range(HOB_GATE_TRIES):
-                mark = len(self.link.events)
-                st = self.link.state()
-                me = st["world"]["self"]
-                due = (self.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic()
-                if me.get("hits") is not None and self.frac(me) < self.args.heal_at and 0 < due <= GATE_POTION_WAIT_S \
-                        and healing.heal_potions(st["world"], self.me(st)):
-                    time.sleep(due)    # live 20261015_115604 12:53:42-43.5: due 0.4 s after the gate's click, dead at 43
-                st = self.state()                                # its guards: a potion if one is due
-                serial = moongate.gate_at(st, gate)
-                if serial is not None and cheb(self.pos(st), gate) <= 1:
-                    self.human.wait("gate_macro")         # the user's gate macro, planned leave or not
-                    up = False
-                    for _ in range(GATE_CLICK_TRIES):
-                        # an item use just before (the guards' vet supplies on the run, a potion) makes the server
-                        # answer 500119 "You must wait to perform another action." and send no menu: again once it's
-                        # over (live 2026-10-19 10:19:32.55 the vet, 32.75 the gate refused, the run aborted beside it,
-                        # Logan dying)
-                        mark = len(self.link.events)
-                        self.link.act(actions.dclick(serial))
-                        self.wait_for(lambda s: moongate.answered(self.link, mark), GATE_CLICK_WAIT_S)
-                        st = self.link.state()
-                        if not up and any(e.get("ev") == "cliloc" and e.get("cliloc") in tamer.NO_LOS_CLILOCS
-                                          for e in self.link.events[mark:]) \
-                                and (gz := moongate.gate_z(st, gate)) is not None:
-                            # beside it on another floor (GATE_USE_DZ): up beside it at its height, then again
-                            up = True
-                            log(f"the moongate: too far from {tuple(self.pos(st)[:3])}, its item at z {gz}; "
-                                f"up beside it")
-                            self.mover.walk_to(lambda: gate, 1, "beside the moongate", gate=gate, urgent=fast,
-                                               z_ok=lambda z: abs(z - gz) <= GATE_USE_DZ,
-                                               max_moves=max(250, 3 * self.out_steps))
-                            continue
-                        if not any(e.get("ev") == "cliloc" and e.get("cliloc") == tamer.CLILOC_ACTION_WAIT
-                                   for e in self.link.events[mark:]):
-                            break
-                        log("the moongate: 'You must wait to perform another action.'; clicking it again")
-                        time.sleep(tamer.USE_RETRY_S)
-                else:
-                    self.mover.walk_to(lambda: gate, 0, "onto the moongate", gate=gate, urgent=fast,
-                                       max_moves=max(250, 3 * self.out_steps))
-                # a leave to survive: the gate's menu at the user's macro pace (live 20261015_210709 21:57:21-25.4 the
-                # red's flight took 4.2 s from the gate's tile to Totem: a second "All Follow Me", the reader's pauses;
-                # the user: "My macro gets me out basically instantly")
-                try:
-                    return moongate.travel(self.link, self.human, self.args.gate_dest, since=mark, log=log, urgent=True)
-                except moongate.HeatOfBattle as e:
-                    # our pets' fight with a player (the blocked flight, pets_on_attacker) locks every gate 30 s after
-                    # (patch 2020-09-28): not the gate failing; away from him till it's over, then the gate again
-                    if not flee or near is None or attempt == HOB_GATE_TRIES - 1:
-                        raise
-                    self.hob_until = max(self.hob_until, time.monotonic() + HOB_RETRY_S)
-                    log(f"the moongate: {e}; away from them till the heat of battle is over, then again")
-                    gate, near = self.flee_out(gate, near, through, choose=self.gate_choice if several else None,
-                                               gates=self.leave_gates if several else ())
-                    self.leave_gate = gate
+            def reflee(g, n):
+                g, n = self.flee_out(g, n, through, choose=self.gate_choice if several else None,
+                                     gates=self.leave_gates if several else ())
+                self.leave_gate = g
+                return g, n
+            return self.use_gate(gate, near, urgent or dash, reflee if flee and near is not None else None)
         except moongate.NoDestination as e:
             # several --leave-gate: the next one (leave_by_gate); the menu is closed again
-            self.gate_no_dest.add(gate)
+            self.gate_no_dest.add(self.leave_gate)
             return {"ok": False, "from": list(self.pos(self.link.state())[:2]), "error": str(e),
-                    "dest": self.args.gate_dest, "no_dest": True, "gate": list(gate)}
+                    "dest": self.args.gate_dest, "no_dest": True, "gate": list(self.leave_gate)}
         except (Abort, moongate.GateError) as e:
-            if (out := self.through_gate(gate, t_walk, through)) is not None:
+            if (out := self.through_gate(self.leave_gate, t_walk, through)) is not None:
                 return out
             return {"ok": False, "from": list(self.pos(self.link.state())[:2]), "error": str(e),
                     "dest": self.args.gate_dest}
         finally:
             self.walking_out = self.pk_flight = self.left_level = self.walk_out_fought = False
             self.leave_short_air = None
+
+    def use_gate(self, gate, near, fast: bool, reflee=None) -> dict:
+        """Through the moongate `gate` from beside it (or onto it when its item isn't in view) to --gate-dest: a potion
+        first when one is due within GATE_POTION_WAIT_S and we're hurt, a double-click at the user's gate macro pace
+        (again on 'You must wait to perform another action.'; up beside it when it is on another floor), then its menu's
+        row (moongate.travel). The heat of battle (our pets' fight with a player locks every gate): `reflee(gate, near)`
+        runs from them again and returns the (gate, beside it) to try next; None: raised. -> moongate.travel's result.
+        Raises moongate.NoDestination, moongate.GateError, Abort."""
+        for attempt in range(HOB_GATE_TRIES):
+            mark = len(self.link.events)
+            st = self.link.state()
+            me = st["world"]["self"]
+            due = (self.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic()
+            if me.get("hits") is not None and self.frac(me) < self.args.heal_at and 0 < due <= GATE_POTION_WAIT_S \
+                    and healing.heal_potions(st["world"], self.me(st)):
+                time.sleep(due)    # live 20261015_115604 12:53:42-43.5: due 0.4 s after the gate's click, dead at 43
+            st = self.state()                                # its guards: a potion if one is due
+            serial = moongate.gate_at(st, gate)
+            if serial is not None and cheb(self.pos(st), gate) <= 1:
+                self.human.wait("gate_macro")         # the user's gate macro, planned leave or not
+                up = False
+                for _ in range(GATE_CLICK_TRIES):
+                    # an item use just before (the guards' vet supplies on the run, a potion) makes the server
+                    # answer 500119 "You must wait to perform another action." and send no menu: again once it's
+                    # over (live 2026-10-19 10:19:32.55 the vet, 32.75 the gate refused, the run aborted beside it,
+                    # Logan dying)
+                    mark = len(self.link.events)
+                    self.link.act(actions.dclick(serial))
+                    self.wait_for(lambda s: moongate.answered(self.link, mark), GATE_CLICK_WAIT_S)
+                    st = self.link.state()
+                    if not up and any(e.get("ev") == "cliloc" and e.get("cliloc") in tamer.NO_LOS_CLILOCS
+                                      for e in self.link.events[mark:]) \
+                            and (gz := moongate.gate_z(st, gate)) is not None:
+                        # beside it on another floor (GATE_USE_DZ): up beside it at its height, then again
+                        up = True
+                        log(f"the moongate: too far from {tuple(self.pos(st)[:3])}, its item at z {gz}; "
+                            f"up beside it")
+                        self.mover.walk_to(lambda: gate, 1, "beside the moongate", gate=gate, urgent=fast,
+                                           z_ok=lambda z: abs(z - gz) <= GATE_USE_DZ,
+                                           max_moves=max(250, 3 * self.out_steps))
+                        continue
+                    if not any(e.get("ev") == "cliloc" and e.get("cliloc") == tamer.CLILOC_ACTION_WAIT
+                               for e in self.link.events[mark:]):
+                        break
+                    log("the moongate: 'You must wait to perform another action.'; clicking it again")
+                    time.sleep(tamer.USE_RETRY_S)
+            else:
+                self.mover.walk_to(lambda: gate, 0, "onto the moongate", gate=gate, urgent=fast,
+                                   max_moves=max(250, 3 * self.out_steps))
+            # a leave to survive: the gate's menu at the user's macro pace (live 20261015_210709 21:57:21-25.4 the
+            # red's flight took 4.2 s from the gate's tile to Totem: a second "All Follow Me", the reader's pauses;
+            # the user: "My macro gets me out basically instantly")
+            try:
+                return moongate.travel(self.link, self.human, self.args.gate_dest, since=mark, log=log, urgent=True)
+            except moongate.HeatOfBattle as e:
+                # our pets' fight with a player (the blocked flight, pets_on_attacker) locks every gate 30 s after
+                # (patch 2020-09-28): not the gate failing; away from him till it's over, then the gate again
+                if reflee is None or attempt == HOB_GATE_TRIES - 1:
+                    raise
+                self.hob_until = max(self.hob_until, time.monotonic() + HOB_RETRY_S)
+                log(f"the moongate: {e}; away from them till the heat of battle is over, then again")
+                gate, near = reflee(gate, near)
+        raise AssertionError("unreachable: the last heat-of-battle try re-raises")
 
     def leave_fought(self, gate, near, severity: str, through) -> tuple[str, bool]:
         """A planned leave's way to `near` (beside the gate) fought as the hunt fights (walk_in_fought: the pets on guard,
@@ -5440,9 +5452,10 @@ class HuntLoop:
     def walk_in_leave(self, why, gate, near):
         """From a hostile player on the walk in's first level: "All Follow Me" (no wait), the flight to beside the
         gold moongate `gate` (flee_out: away from them first when the way passes them, rope jumps, potions and vet
-        supplies on the run, no bard skill), the recall home from there (a dungeon allows it only beside a gold
-        gate: escape.recall_forbidden), the `threat` juncture and `leave` event, the drop-off; then WalkInFled.
-        A recall that doesn't land stops the run."""
+        supplies on the run, no bard skill), through it to --gate-dest and the recall home from there (gold_gate_out;
+        the recall beside it, which a dungeon allows only there, escape.recall_forbidden, only when the gate won't
+        take us), the `threat` juncture and `leave` event, the drop-off; then WalkInFled. A recall that doesn't land
+        stops the run."""
         st = self.link.state()
         t_fire = time.monotonic()
         data = {"why": why, "hits": [st["world"]["self"].get("hits"), st["world"]["self"].get("hits_max")],
@@ -5457,11 +5470,13 @@ class HuntLoop:
             if self.team is not None:
                 self.team.follow("urgent", wait=False)
             data["react_s"] = round(time.monotonic() - t_fire, 2)
+            choose = lambda s: self.gold_gate_way(s, quiet=True)  # noqa: E731
             try:
-                self.flee_out(gate, near, lambda s: False, choose=lambda s: self.gold_gate_way(s, quiet=True))
+                gate, near = self.flee_out(gate, near, lambda s: False, choose=choose)
             except WalkFailed as e:
                 log(f"to the gold moongate: {e}")
-            res = self.recall(self.args.leave_recall, None, True, "home")
+            data["gate"] = self.gold_gate_out(gate, near, choose)
+            res = self.recall_home(True) if data["gate"]["ok"] else self.recall(self.args.leave_recall, None, True, "home")
         finally:
             self.fleeing = self.walking_out = self.pk_flight = False
         data.update(cursor_cancelled=cancelled,
@@ -5469,7 +5484,8 @@ class HuntLoop:
                                                     "failure")})
         if res["ok"]:
             data["out_s"] = round(time.monotonic() - t_fire, 1)
-        self.memory.juncture("hunt", "threat", f"Leaving the walk in by a gold moongate's recall: {why}"
+        how = f"through a gold moongate to {self.args.gate_dest}" if data["gate"].get("ok") else "a gold moongate's recall"
+        self.memory.juncture("hunt", "threat", f"Leaving the walk in by {how}: {why}"
                              + ("" if res["ok"] else f" (recall failed: {res['failure']})"), "urgent", data)
         self.memory.job_event("hunt", "leave", data, **self._where(st))
         self.count("leaves")
@@ -5478,6 +5494,28 @@ class HuntLoop:
             raise Abort(f"recall home from the gold moongates' level failed ({res['failure']}) after: {why}")
         self.home_landed(res)
         raise WalkInFled(why)
+
+    def gold_gate_out(self, gate, near, choose) -> dict:
+        """From a hostile player on the walk in, beside the gold moongate `gate`: through it to --gate-dest (use_gate;
+        the recall home from there), not the recall beside it (user 2026-12-15, after the flight from Lady Apocrypha on
+        Inferno level 1 at 23:02 ended in a 2.57 s recall cast at the gate: "Recalling at the gold gate when running from
+        a red gives them an extra 2.5s to attack and interrupt the recall cast, the runner should just use the gate to
+        escape"). The heat of battle: away from them again (flee_out with `choose`), then the gate. A gate that won't
+        take us (no --gate-dest, no such row, no menu): {"ok": False, "error"}, and the caller's recall beside it.
+        -> use_gate's result, or that."""
+        if not self.args.gate_dest:
+            return {"ok": False, "error": "no --gate-dest"}
+
+        def reflee(g, n):
+            return self.flee_out(g, n, lambda s: False, choose=choose)
+        try:
+            res = self.use_gate(gate, near, True, reflee if near is not None else None)
+        except (moongate.NoDestination, moongate.GateError, Abort) as e:
+            log(f"the gold moongate at {gate}: {e}; the recall beside it instead")
+            return {"ok": False, "error": str(e), "gate": list(gate)}
+        if res.get("ok") and self.team is not None:
+            self.team.landed(self.state(), "gate")
+        return {**res, "gate": list(gate)}
 
     def walk_in_rush(self, tiles, what: str = "From a hostile player"):
         """From a hostile player past the walk in's first level (no gold moongate there; the user 2026-10-22: "Dash

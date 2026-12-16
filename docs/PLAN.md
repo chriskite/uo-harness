@@ -4744,6 +4744,11 @@ pets to fight 2 purgers and a bound soul, they can handle it."
   ends). The off-floor legs are `walk_in_fought` legs: no crawl floor graph exists there, and a fought leg is what the
   walk in already uses across a floor that isn't hunted. *Rejected*: leaving a deeper floor's corpse for a run of that
   level (the corpse lasts 15 min; the next run of that level may not come in time).
+- *Decided* (user 2026-12-15, after the walk in's flight from Lady Apocrypha to Inferno level 1's gold gate ended in a
+  2.57 s recall cast beside it): a red on the walk in sends us **through** the gold moongate to `--gate-dest` and the
+  recall home from there (`gold_gate_out`, the crimson leave's `use_gate` extracted for it), never the recall beside
+  the gate. Only a gate that won't take us falls back to that recall. The run's own end on the walk in (no red,
+  `walk_in_end`) keeps the recall beside the gate: nobody to interrupt it, and no Totem leg.
 - *Decided* (user 2026-12-15 20:32, chat 10935, after the 20:28 Ossuary level 3 death on a one-run shift: the Seer
   ended the shift at the ghost run home, the next shift was Inferno, and the corpse with 19.7k gold expired: "You're
   supposed to do a corpse run in this situation, you don't need my word to do so"): the corpse run is the Seer's

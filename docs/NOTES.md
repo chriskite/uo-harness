@@ -12965,6 +12965,13 @@ The runner's first Inferno shift, level 2 (task `hunt-20261215-204214-a552`, cap
 - **The simulator** had the bullvore's, searing bullvore's, embear's and infernal knight's charge, landing beside its
   target; now the firestorm's and hellhound's too, all six onto their target's tile (`onto`, sim/world.py `_charge`):
   docs/SIM.md "Inferno" has the before/after.
+- **A red on the walk in's level 1** (hunt-20261215-223509-cc5f, visit 2): 23:01:57 "walk in: red player Lady
+  Apocrypha in view at 14 tiles", the gold moongate (7596, 2169) 25 steps on, past her; "(a dead end): past them at
+  once", her way and ours closed to 3 tiles, a rope at 23:02:07 to (7598, 2167), beside the gate 23:02:08, then a
+  2.57 s recall cast there (23:02:11 home), no hit taken. The user: the recall cast at the gate gives a red 2.5 s to hit
+  and interrupt it; go through the gate. Since then the walk in's red flight goes through the gold gate to Totem and
+  recalls from there (docs/HUNT_LOOP.md "A hostile player on the way"). Level 1's gold gate 0x400013B8's menu has
+  never opened live: [INFERENCE] it lists Totem as the other dungeons' golden gates do (the Mausoleum's 2026-10-24).
 
 ## The runner's defaults for the unknown (2026-12-15)
 

@@ -5353,15 +5353,21 @@ def walk_in_red(start, place, tiles):
 
 
 def test_walk_in_red_first_level():
-    print("== a red on the walk in's first level: the flight to a gold moongate and the recall home ==")
+    print("== a red on the walk in's first level: the flight through a gold moongate, the recall home from Totem ==")
     # live 2026-10-22 18:52:33 (hunt-20261022-185159-c0c5): Botan in view at (5610, 677), 18 tiles from Logan at about
     # (5592, 688) on the first level; no check on the walk in, so it walked on (sim/fight1853.py, docs/NOTES.md)
     import loop_hunt
     err, out, w, _ = walk_in_red((5600, 689), lambda w: w.add_red(5610, 677, name="Botan") if w.t >= 1.0 else None,
                                  [tuple(t) for t in w_enter_via()])
-    check("WalkInFled: by a gold moongate's recall, home and alive",
+    check("WalkInFled: through a gold moongate, home and alive",
           isinstance(err, loop_hunt.WalkInFled) and not w.player.ghost and w.player.pos[0] < 5000
           and "LEAVING the walk in by the gold moongate" in out, f"{err!r} at {w.player.pos}")
+    # user 2026-12-15: a recall cast beside the gate gives the red 2.5 s to hit and interrupt it; the gate is instant
+    gate_at = out.find("moongate to Totem: arrived")
+    check("...through the gate to Totem, the recall only after it (no 2.5 s cast beside the gate)",
+          gate_at >= 0 and "recall beside it instead" not in out and "recall try 1" in out[gate_at:]
+          and "recall try" not in out[:gate_at],
+          [ln for ln in out.splitlines() if "moongate" in ln or "recall" in ln][-6:])
     check("...no fight, guard or bard skill against him", "attacked on the way in" not in out
           and "area peace" not in out, "")
 
