@@ -1239,6 +1239,48 @@
    "unique_scaler": 1.25,
    "wrestling": 105
   },
+  "highly trained demolition ox": {
+   "ai": "passive",
+   "armor": null,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 0,
+    "graphics": [
+     "0xE3"
+    ],
+    "note": "added by hand 2026-12-16 (no wiki page): two live 01:23-02:24 on 12-16 at level 1 gateway (7588, 2110) and (7587, 2110), never a step, body 0xE3, notoriety 3 (gray), flags 0x09 (the yellow bar: blessed, and 0x01: frozen), their click labels with \"[0/4000 stones]\" and \"[0/125 items]\" (a pack ox); never in war mode, no animation, swing, cast or emote; idle through the runner's step-ins; the pets sent at each 15 s with no fight (hunt-20261216-014104-377b 01:43:41, 01:43:57); players walked onto their tiles (Kafral 01:23:52, GUDETAMA 01:24:11: a shove). passive: it never takes a target",
+    "serials": 2,
+    "tags": [
+     "20261215_170803"
+    ]
+   },
+   "difficulty": null,
+   "flags": 9,
+   "gold_value": 0,
+   "graphic": 227,
+   "hits": 100,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": null,
+   "melee_damage": null,
+   "missing": [
+    "wiki"
+   ],
+   "name": "a highly trained demolition ox",
+   "parry": null,
+   "passive": true,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
   "infernal archer": {
    "ai": "ranged",
    "armor": 25,
@@ -2307,6 +2349,48 @@
    "stealth": false,
    "unique_scaler": 1.0,
    "wrestling": 130
+  },
+  "questionably trained explosive pack llama": {
+   "ai": "passive",
+   "armor": null,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 0,
+    "graphics": [
+     "0x124"
+    ],
+    "note": "added by hand 2026-12-16 (no wiki page): live 00:58-02:24 on 12-16 by level 1 gateway (7582-7589, 2110-2117), body 0x124 (a pack llama), notoriety 3 (gray), flags 0x08 (the yellow bar: blessed), hits 100/100 throughout, its click label with \"[0/2000 stones]\" and \"[0/125 items]\" (a pack animal); never in war mode, no swing, cast or emote; 15 animations, all idle fidgets (actions 3, 9, 10); idle through 4 of the runner's step-ins; the pets sent at it 15 s with no fight (hunt-20261216-014104-377b 01:43:06). passive: it never takes a target",
+    "serials": 1,
+    "tags": [
+     "20261215_170803"
+    ]
+   },
+   "difficulty": null,
+   "flags": 8,
+   "gold_value": 0,
+   "graphic": 292,
+   "hits": 100,
+   "knowledge_ids": [],
+   "location": "Inferno",
+   "magery": null,
+   "magic_resist": null,
+   "melee_damage": null,
+   "missing": [
+    "wiki"
+   ],
+   "name": "a questionably trained explosive pack llama",
+   "parry": null,
+   "passive": true,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
   },
   "raw fire": {
    "ai": "mage",

@@ -39,6 +39,12 @@ NOTORIETY = {1: "innocent", 2: "ally", 3: "attackable", 4: "criminal", 5: "enemy
 # Notoriety 3-6 is attackable without a criminal flag; 1 (innocent: players' pets) and
 # 2 (ally) are criminal to attack, 7 is invulnerable.
 ATTACKABLE_NOTORIETY = frozenset([3, 4, 5, 6])
+# The 0x20/0x77/0x78 flags' yellow health bar (ClassicUO Flags.YellowBar [INFERENCE: the name; Outlands not decompiled]):
+# blessed, no hit lands. Live 2026-12-16 (capture 20261215_170803): of 2,238 mobiles that night only Inferno level 1's
+# gateway pack animals (a pack llama, flags 0x08; two oxen, 0x09) and two blue humans carried it; the pets sent at the
+# animals stood 15 s by each with no fight (hunt-20261216-014104-377b 01:43:41, 01:43:57; docs/NOTES.md "Inferno: the
+# gateway's pack animals"). Not a target and nothing the hunt's rules weigh (aggro.View takes attackable ones only).
+FLAG_BLESSED = 0x08
 ATTACK_MIN_HP = 0.3                  # refuse to start a fight below this share of max hits
 VIEW_RANGE = 18                      # ClassicUO ClientViewRange: the client drops objects beyond it
 CORPSE_GRAPHIC = 0x2006
@@ -260,6 +266,8 @@ def attackable(world: dict, key: str) -> tuple[bool, str]:
     if noto not in ATTACKABLE_NOTORIETY:
         return False, (f"{key} has notoriety {noto} ({NOTORIETY.get(noto, '?')}): likely someone's pet or a "
                        f"protected creature")
+    if (mob.get("flags") or 0) & FLAG_BLESSED:
+        return False, f"{key} ({label or mob.get('name')}) is blessed (the yellow bar): no hit lands on it"
     return True, ""
 
 

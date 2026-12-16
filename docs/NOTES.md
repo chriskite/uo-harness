@@ -13010,6 +13010,52 @@ effects and ground art round them and every number on Logan and the pets. Song o
   `repeat`'s `repeat_s`): "boiler: cast (action 4)" with its 1.31 s lead, "burning ash tree: volley (action 23)" for
   the numbers it filed under "effect 0x3709 hue 2838 on his tile".
 
+## Inferno: the gateway's pack animals (2026-12-16)
+
+Capture 20261215_170803 (the night's hunts hunt-20261215-235554-940b, -20261216-014104-377b, -022057-429d,
+-022636-a9fa); scanned with WorldRuntime replays (the play_review decode).
+
+- **What they are, as far as the evidence goes.** Three mobiles by level 1's gateway, the same serials on every visit
+  from 00:58:06 on 12-16 (no run log before names them): "a questionably trained explosive pack llama" 0x000CB7C3 (body
+  0x124, the pack llama's) and "a highly trained demolition ox" 0x000CC875 at (7588, 2110) and 0x000CDA90 at (7587,
+  2110) (body 0xE3). Notoriety 3 (gray), so the runner and the review tools class them hostile monsters. Their flags:
+  the llama 0x08, the oxen 0x09: **0x08 is the yellow bar (blessed)** and 0x01 frozen [INFERENCE: ClassicUO's names].
+  Of the 2,238 mobiles of that capture only these three and two blue humans carried 0x08 (one of them Aranea, the
+  gateway's quest NPC). Their click labels carry a pack animal's lines: "[0/2000 stones]" and "[0/125 items]" (the
+  llama), "[0/4000 stones]" (the oxen: the pack ox's 4,000 stones, knowledge #5144). The llama's hits 100/100
+  throughout.
+- **They never act.** No war mode in any of their 87 updates, no swing, cast, emote or speech; the llama's 15
+  animations are idle fidgets (actions 3, 9, 10) and it drifted over 27 tiles of (7582-7589, 2110-2117); the oxen
+  never stepped nor animated. Idle through 9 of the runner's step-ins (10 s each), and the pets sent at one stood by it
+  15 s with no fight 7 times ("dropping …: neither fighting the pets nor us for 15 s"). 91 log lines name them, no
+  fight. The walk in held for them 40 s (00:58), 6 min (01:20-01:26) and ~100 s (01:42-01:44).
+- **Players walk through them**: Kafral stepped onto 0x000CC875's tile at 01:23:52.4 and GUDETAMA onto 0x000CDA90's at
+  01:24:11.1 (a shove; the server's rule holds for them). At 02:24:31 a player beside them said "come on llamas"
+  [INFERENCE: some event's or quest's animals; the names suggest the portcullis below].
+- **The runner since** (docs/HUNT_LOOP.md "Idle monsters that never act"): a blessed monster is no target and nothing
+  the rules weigh (`combat.attackable`); the kb marks both types `passive` (inferno_kb.json, `aggro.passive`); a type
+  the kb doesn't know that stays idle through a step-in is passive for the run unless one is seen in war mode. The
+  simulator places them (inferno.json, kb `flags`/`passive`: blessed, the oxen frozen, never a target);
+  test_sim `test_inferno_gateway_blockers`: the walk in past them 110 -> 26 s, no hold.
+
+## Inferno: the gateway's portcullis (2026-12-16)
+
+- **The three "no route" aborts were a closed gate, not the animals.** 02:18:11 (hunt-20261216-014104-377b), 02:24:29
+  (-022057-429d) and 02:29:41 (-022636-a9fa): "to the teleporter at 7588,2100: no route from (7578, 2121)", the
+  escape home and the run's end. Across the gateway's corridor at y 2103 lie items 0x8DDD (z -30) and 0x8DDE (z -10),
+  tiledata name "portcullis", flags 0x2050 (Impassable), height 20. At 01:42:43-01:44:22 0x8DDD lay on 7585, 7586,
+  7588, 7590 and 7591 only: through x 7587 and 7589 Logan (01:44:19) and the other players went. From 02:17:55 on all
+  seven were down (again at 02:24:17 and 02:29:18). The real `Mover.plan` on the captured state of 02:18:06.7 finds no
+  route even past the mobiles; without the 0x8DDD items it finds 21 steps. Other players turned back at it too
+  (Chumber up to (7588, 2104) and back at 02:18:06-09). Not danger zones and not the planner's expansion cap: the
+  floor reachable from there is 8,379 nodes.
+- The world model sees the row only from about 18 tiles off (the view edge, (7578-7580, 2121) on the way up).
+  [INFERENCE: how long it stays down and what raises it; at least 02:17:55-02:29:44 that night.]
+- **The runner since** (docs/HUNT_LOOP.md "A way shut by ground items"): no route only because of impassable ground
+  items is `WalkShut` ("… the way is shut (a portcullis on (7588, 2103), …)"); the walk in's leg waits up to 120 s
+  where it stands, then leaves by the gold moongate (the rest at home and back in) instead of the error's escape.
+  test_sim `test_inferno_gateway_shut` (the sim's walls as the portcullis: before, "no route from (7590, 2104)").
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

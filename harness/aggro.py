@@ -256,6 +256,11 @@ def weight(kind: str) -> float:
     return 1.0 if d is None else min(3.0, max(0.25, (d - 50.0) / 40.0))
 
 
+def passive(kind: str) -> bool:
+    """A type the kb marks `passive`: it never takes a target (Inferno level 1's gateway pack animals, inferno_kb.json)."""
+    return bool((creatures().get(kind) or {}).get("passive"))
+
+
 def caster(kind: str) -> bool:
     return (creatures().get(kind) or {}).get("ai") in CASTER_AI
 
@@ -395,6 +400,10 @@ class View:
                     seen[s] = now
                 else:
                     war = now - seen.get(s, -1e9) < WAR_HOLD_S
+            if war:
+                h.acted_kind(kind)
+            elif passive(kind) or kind in h.passive:
+                continue                     # idle and never acts: no hold, front, pull budget or duck for it
             self.mobs.append({"serial": s, "kind": kind, "pos": (x, y, z), "war": war,
                               "weight": weight(kind), "caster": caster(kind), "never": kind in never,
                               "ranged": ranged(kind), "shy": shy(kind), "r": aggro_range(kind)})

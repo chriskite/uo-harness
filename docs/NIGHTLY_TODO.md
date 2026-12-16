@@ -323,6 +323,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none. 2026-12-15 (session): Logan's pack holds pouches 0x429DE7C9-CC (graphic 0x0E79, not in a
   container per the world model at the time); the trapped ones of #17192 are 0x63C3AAB2-AAB5 and 0x672FF6F6.
 
+## Done
+
 ### idle-blockers: monsters that never wake shouldn't hold the walk in
 
 - **Added**: 2026-12-16, the session's own finding (the Seer's report on hunt-20261215-235554-940b): visit 4's walk in
@@ -356,7 +358,18 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     Inferno section. One code change.
 - **Evidence so far**: 2026-12-16 01:20-01:26 (hunt-20261215-235554-940b): 3 of them idle through 4 step-ins
   (01:23:30, 01:24:10, 01:24:46, 01:25:07), none acted; 41 log lines name them in today's runs, none a fight.
-
-## Done
-
-(none)
+  2026-12-16 (session, capture 20261215_170803 to 02:42, four runs' logs): 9 step-ins, none acted; 0 war-mode flags in
+  87 updates; the pets sent at one 7 times, no fight; 91 log lines, none a fight.
+- **Done**: 2026-12-16, the session (worktree wt/gateway-blockers). **Answer**: both types are blessed pack animals
+  that never act: notoriety 3, flags 0x08 (the yellow bar; the oxen 0x09, also frozen), the llama body 0x124, the oxen
+  0xE3, pack-animal labels "[0/2000 stones]" / "[0/4000 stones]", the llama's hits 100/100, never war mode, idle
+  fidgets only; no kill possible (the pets stood 15 s by each, 7 times), so no death explosion either. Players walk
+  onto their tiles (a shove: Kafral 01:23:52, GUDETAMA 01:24:11). **Done about it**: a blessed monster is no target and
+  nothing the hunt's rules weigh (`combat.attackable`); both types `passive` in inferno_kb.json (`aggro.passive`, the
+  simulator's `flags`/`passive`) and placed at the gateway in inferno.json; a type the kb doesn't know that stays idle
+  through a step-in is passive for the run unless one is seen in war mode (`HuntLoop.learn_passive`); test_sim
+  `test_inferno_gateway_blockers` (the walk in 110 -> 26 s; a wall of them before the strip: through with a shove).
+  **The "no route" aborts** (02:18:11, 02:24:29, 02:29:41) were the gateway's portcullis down across (7585-7591,
+  2103), not these: `agent_link.WalkShut`, the walk in waits up to 120 s, then the gold moongate
+  (`test_inferno_gateway_shut`). docs/NOTES.md "Inferno: the gateway's pack animals" and "Inferno: the gateway's
+  portcullis"; the store's entries for both types and the portcullis.

@@ -2156,6 +2156,29 @@ moongate, and never near a red one).
     fight with a hostile player in view, without pets, or for a player or another's pet on the tile: the error as
     before. A hold with nothing on the tile: waited out, the step again (not a try). sim/fight2301.py replays the live
     layout; test_sim `test_tele_occupied`.
+  - **A way shut by ground items** (since 2026-12-16; `agent_link.WalkShut`, `Mover.shut_by`, `HuntLoop.shut_wait`;
+    live 02:18:11, 02:24:29 and 02:29:41 three runs ended "to the teleporter at 7588,2100: no route from (7578, 2121)"
+    and the escape: Inferno level 1's gateway portcullis was down across (7585-7591, 2103); docs/NOTES.md "Inferno: the
+    gateway's portcullis"). A walk with no route even past mobiles whose map alone has one names the impassable ground
+    items on that route and raises `WalkShut` instead of the plain no route. A walk in's leg (the walked one and the
+    fought one) then stands where the walk stopped, "to the teleporter at x,y: the way is shut (a portcullis on (7588,
+    2103), …); waiting up to 120 s for it to open", tries the way again every `GATE_SHUT_POLL_S` 3 s (the fought leg's
+    rounds in between: what comes is fought), and on arrival "… the way is open again after N s". Still shut after
+    `GATE_SHUT_WAIT_S` 120 s: the leave by the gold moongate as for the run's end (`walk_in_end`: "LEAVING the walk in by
+    the gold moongate at (x, y): to the teleporter at x,y: the way still shut after 120 s (…)"), the recall home, the
+    rest and back in; with no gold moongate in reach, or on a leg that isn't the walk in's, the error as before. The leg's
+    tile before the teleporter (`near`) comes from the map alone when the items shut the way already. test_sim
+    `test_inferno_gateway_shut`.
+  - **Idle monsters that never act** (since 2026-12-16; docs/NOTES.md "Inferno: the gateway's pack animals"). A
+    blessed monster (the yellow bar, flag 0x08: `combat.FLAG_BLESSED`) is no target and nothing the rules weigh
+    (`combat.attackable`), nor is an idle one of a type the kb marks `passive` (`aggro.passive`), nor one of a type
+    learnt passive this run: idle through a step-in with no act ("the <type>: passive for the run (idle through a
+    step-in 10 s at 0x…)", `HuntLoop.learn_passive`), unless one of the type was seen in war mode this run, and never
+    a type the kb knows (its wake is known). `aggro.View` leaves them out: no hold, front, pull-budget weight or duck (a
+    blessed one: no target either); the walk goes past or, wall to wall, through them with a shove. Before, Inferno
+    level 1's three gateway pack animals held each walk in 40 s to 6 min (step-ins, fronts, ducks, the pets sent at
+    them 15 s each). test_sim `test_inferno_gateway_blockers` (110 -> 26 s, and a wall of them before the strip: one
+    shove).
   - Before each step onto a teleporter (not after a dash), every pet within 3 tiles of it, else the waits above.
     A caution: on "All Follow Me" pets come through with us while in view (user 2026-10-20, Outlands), not only
     from within 3 tiles. `--songs`: a song due before each leg.

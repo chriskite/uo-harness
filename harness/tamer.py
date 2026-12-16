@@ -3389,6 +3389,8 @@ class Team:
             log(f"step-in: {name} {'in war mode' if (mob.get('flags') or 0) & aggro.WAR else 'still idle'} after "
                 f"{dt:.0f} s with no act; the hold ends")
             self.count("step_in_timeouts")
+            if not (mob.get("flags") or 0) & aggro.WAR:
+                h.learn_passive(s["kind"], f"idle through a step-in {dt:.0f} s at 0x{s['serial']:08X}")
             return self.step_in_end()
         if s.get("apart") and (mob.get("flags") or 0) & aggro.WAR and not s.get("guarded"):
             s["guarded"], self.guard_t = True, -1e9     # awake: the pets told to stay (apart) back on guard

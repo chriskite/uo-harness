@@ -258,6 +258,8 @@ HOB_BY_PETS = True
 HOB_CLILOC = 1005564
 OTHERS = ("other", "otherpet")   # Mob kinds of other players and their pets (never ours: not in `team()`)
 FLAG_PLAYER = 0x20               # live: every other player's 0x20/0x77 carries it (threats.FLAG_PLAYER_HINT)
+FLAG_BLESSED = 0x08              # the yellow bar (combat.FLAG_BLESSED): a kb `flags` with it takes no damage
+FLAG_FROZEN = 0x01               # ...with this too it never steps (live: Inferno's demolition oxen, flags 0x09)
 ATTACKED_TEXT = " is attacking you!"   # the server's line over us when a player makes us its target (loop_hunt.ATTACKED_BY)
 # Our side of a red's specials (docs/NOTES.md "Hinder, Hamstring and the rope"; the reds themselves: sim/reds.py)
 HAMSTRING_ICON, HAMSTRING_GUMP = 53, 4523      # "Can Only Walk and Cannot Regain Stamina": 3 s at stamina 0
@@ -1013,7 +1015,8 @@ class World:
         return cheb(m.pos, self.player.pos) <= VIEW
 
     def _flags(self, m: Mob, war: bool) -> int:
-        return (0x40 if war else 0) | (FLAG_PLAYER if m.kind in ("other", "red") else 0)
+        return (0x40 if war else 0) | (FLAG_PLAYER if m.kind in ("other", "red") else 0) \
+            | (m.spec.get("flags", 0) if m.kind == "monster" else 0)
 
     def _show(self, m: Mob):
         flags = self._flags(m, m.warmode)
@@ -1172,6 +1175,8 @@ class World:
                 return
             if HOB_BY_PETS:
                 self.hob_until = max(self.hob_until, self.t + HOB_S)
+        if victim.kind == "monster" and victim.spec.get("flags", 0) & FLAG_BLESSED:
+            return                                   # blessed (the yellow bar): no hit lands
         n = max(1, int(round(amount)))
         victim.hits -= n
         self._ev("hurt", v=victim.serial, by=by.serial if by is not None else None, n=n, kind=kind, h=int(victim.hits))
@@ -1905,7 +1910,8 @@ class World:
                 return
             if m.hits < m.hits_max and int(t / TICK_S) % int(REGEN_S / TICK_S) == 0:
                 m.hits = min(m.hits_max, m.hits + max(1, m.hits_max * 0.01))
-            if m.expires is None and self.wrng.random() < self.sc["defaults"].get("wander_per_s", 0.0) * TICK_S:
+            if m.expires is None and not m.spec.get("flags", 0) & FLAG_FROZEN \
+                    and self.wrng.random() < self.sc["defaults"].get("wander_per_s", 0.0) * TICK_S:
                 for d in self.wrng.sample(range(8), 8):         # the first open way within 2 of home
                     to = self.walk.can_walk(m.x, m.y, m.z, d)
                     if to is not None and cheb(to, m.home) <= 2 and not self._occupied(to[0], to[1], m.serial):
@@ -1972,6 +1978,9 @@ class World:
         on went to a pet first, docs/NOTES.md), or the nearest of us when no pet guards nearby. Other players
         and their pets are candidates by the same rules (`others`)."""
         t = self.t
+        if m.spec.get("passive"):
+            m.target = None                          # never takes a target (kb `passive`: the gateway's pack animals)
+            return
         if m.provoke and m.provoke[0] in self.mobs:
             m.target = m.provoke[0]
             return

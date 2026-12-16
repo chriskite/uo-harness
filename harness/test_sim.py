@@ -13050,6 +13050,95 @@ def test_inferno_teleporters():
           str({k: (p and len(p), bad[k]) for k, p in routes.items()}))
 
 
+def test_inferno_gateway_blockers():
+    print("== Inferno level 1's gateway: the blessed, passive pack llama and two oxen by the strip (and an infernal "
+          "soldier idle beside them) never wake; the walk in goes past them through the gateway within a minute, no "
+          "ERROR ==")
+    # live 2026-12-16 02:17:54-02:18:11 (hunt-20261216-014104-377b): a step-in at the llama, 'holding here: highly
+    # trained demolition ox ahead', 'no front', 'no All Patrol', then "ERROR inside the dungeon at (7578, 2121, -30): to the
+    # teleporter at 7588,2100: no route from (7578, 2121)" and the escape home; visit 4 of hunt-20261215-235554-940b held
+    # 6 min before them (docs/NOTES.md "Inferno: the gateway's pack animals")
+    llama, ox = "questionably trained explosive pack llama", "highly trained demolition ox"
+    w, err, dt, lines = _gateway_walk_in([{"key": llama, "at": [7588, 2114, -30]}, {"key": ox, "at": [7588, 2110, -30]},
+                                          {"key": ox, "at": [7587, 2110, -30]},
+                                          {"key": "infernal soldier", "at": [7585, 2106, -30]}])
+    blockers = [m for m in w.mobs.values() if m.kind == "monster" and m.key != "infernal soldier"]
+    check("through the gateway onto level 2 within a minute, alive, no ERROR, the pack animals unharmed",
+          err is None and w.player.alive and sim_cheb(w.player.pos, INF_L2) <= 3 and dt <= 60.0
+          and all(m.alive and m.hits == m.hits_max for m in blockers),
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s | " + " | ".join(lines[-8:])[-900:])
+    check("no hold, front, patrol or duck for them", not any(
+        k in ln for ln in lines for k in ("pack llama", "demolition ox")), " | ".join(
+        ln for ln in lines if "pack llama" in ln or "demolition ox" in ln)[:600])
+    # the corridor (x 7584-7591) filled wall to wall by them a tile before the strip (y 2102): Logan through one with a
+    # shove (full stamina), the pets behind them within reach of the strip (they come through on 'All Follow Me')
+    w, err, dt, lines = _gateway_walk_in([{"key": llama if x % 2 else ox, "at": [x, 2102, -30]}
+                                          for x in range(7584, 7592)])
+    check("idle ones filling the corridor wall to wall: through with a shove within a minute, no ERROR",
+          err is None and sim_cheb(w.player.pos, INF_L2) <= 3 and dt <= 60.0 and w.metrics["shoves"] >= 1,
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s, {w.metrics['shoves']} shoves | "
+          + " | ".join(lines[-6:])[-700:])
+
+
+def _gateway_walk_in(spawns, wall_s: float | None = None, legs: bool = False):
+    """Inferno level 1's walk in from (7578, 2123) to the gateway (7588, 2100), fought (--fight-via) as live, with
+    `spawns`; `wall_s`: its portcullis down across (7585-7591, 2103) that long first (World.add_wall, tiledata
+    'portcullis' 0x8DDD as live). `legs`: walk_in_legs, so a WalkInOver comes out. (world, the Abort's or
+    WalkInOver's text or None, sim seconds, log lines)."""
+    import tempfile
+    import loop_hunt
+    import memory
+    from sim import run as simrun
+    w = inferno_world((7578, 2123), spawns, z=-30)
+    if wall_s is not None:
+        w.add_wall([(x, 2103) for x in range(7585, 7592)], life_s=wall_s, graphic=0x8DDD)
+    link, clock = link_for(w)
+    db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+    tele = ["7588", "2100"]
+    args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, ["--no-songs", "--enter-via", *tele,
+                                                                       "--fight-via", *tele], 10, at_hunt=False)
+                                             + ["--memory", db, "--seed", "1", "--human", "off"])
+    patched = simclock.install(clock)
+    store = memory.Memory(db)
+    err, t0 = None, w.t
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            loop = loop_hunt.HuntLoop(link, store, args)
+            loop.team.setup(loop.state())
+            loop.walking_in = True
+            try:
+                if legs:
+                    loop.walk_in_legs([(7588, 2100)])
+                else:
+                    loop.walk_in([(7588, 2100)])
+            except (loop_hunt.Abort, loop_hunt.WalkInOver) as e:
+                err = f"{type(e).__name__}: {e}"
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    return w, err, w.t - t0, buf.getvalue().splitlines()
+
+
+def test_inferno_gateway_shut():
+    print("== Inferno level 1's gateway portcullis down across the way: the walk in waits where it stands and goes "
+          "through once it is up, no ERROR; still down after the wait: the leave by the gold moongate, not the error ==")
+    # live 2026-12-16 02:18:11, 02:24:29, 02:29:41 (hunt-20261216-014104-377b, -022057-429d, -022636-a9fa): the
+    # portcullis (0x8DDD, z -30) down on all of (7585-7591, 2103) from 02:17:55, "no route from (7578, 2121)" and the
+    # escape home three runs in a row; at 01:43 two of its pieces were up and the walk in went through
+    # (docs/NOTES.md "Inferno: the gateway's portcullis")
+    w, err, dt, lines = _gateway_walk_in([], wall_s=40.0)
+    shut = [ln for ln in lines if "the way is shut" in ln]
+    check("down 40 s: waited out, then through onto level 2, no ERROR",
+          err is None and sim_cheb(w.player.pos, INF_L2) <= 3 and shut and "portcullis" in shut[0]
+          and any("the way is open again" in ln for ln in lines) and dt <= 90.0,
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s | " + " | ".join(lines[-6:])[-700:])
+    w, err, dt, lines = _gateway_walk_in([], wall_s=3600.0, legs=True)
+    check("down for good: the leave by the gold moongate after the wait (WalkInOver), not 'no route'",
+          err is not None and err.startswith("WalkInOver") and "still shut" in err and "no route" not in err,
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s | " + " | ".join(lines[-4:])[-500:])
+
+
 def test_inferno_lava_pool():
     print("== a lava elemental's death leaves a lava pool: 13-14 tiles within 3 of it for 30-31 s, each with its hued art "
           "and the glow the runner takes for a field; Logan on one: a first number 0.2 s in, then one every 1.02 s; a "
@@ -13686,7 +13775,8 @@ def main():
               test_petram_harpy_reach,
               test_petram_wisp_shot, test_corpse_run_floors,
               test_petram_hunt,
-              test_inferno_recall_rule, test_inferno_teleporters, test_inferno_lava_pool, test_inferno_pool_route,
+              test_inferno_recall_rule, test_inferno_teleporters, test_inferno_gateway_blockers, test_inferno_gateway_shut,
+              test_inferno_lava_pool, test_inferno_pool_route,
               test_inferno_fire_rain,
               test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
               test_inferno_ash_tree_volley, test_inferno_boiler_cast, test_far_shot,

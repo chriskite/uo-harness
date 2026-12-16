@@ -129,6 +129,8 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
             "aggro_range": (sc.get("aggro_observed", {}).get(key) or {}).get("range", df["aggro_range"]),
             "ranged": ranged, "gold": gold_seen if gold_seen is not None else [round(gold * 0.9), round(gold * 1.15)],
             "specials": sc.get("specials", {}).get(key, []), "source": src,
+            # kb `flags` (the 0x77 flags it shows live: 0x08 blessed, 0x01 frozen) and `passive` (it never takes a target)
+            "flags": kb.get("flags") or 0, "passive": bool(kb.get("passive")),
             "size_per_player": next((s["per_player"] for s in sc.get("specials", {}).get(key, []) if s["kind"] == "size"),
                                     None)}
 

@@ -170,7 +170,7 @@ import soul_jar  # noqa: E402
 import stationary  # noqa: E402
 import tamer  # noqa: E402
 import task_wrap  # noqa: E402
-from agent_link import (Abort, GatePaused, Link, Mover, WalkFailed, bank_opened, cheb,  # noqa: E402
+from agent_link import (Abort, GatePaused, Link, Mover, WalkFailed, WalkShut, bank_opened, cheb,  # noqa: E402
                         containers_to_open, find_banker, log, same_floor, serial_of)
 from humanize import PROFILES, Human  # noqa: E402
 from room import labelled_button  # noqa: E402
@@ -442,6 +442,14 @@ DASH_CLEAR_R = 1              # ...unless a monster in war mode not beside us st
 #                               then the fight there (dash_blocker; live 2026-11-02 16:28; the live layout's replay
 #                               sim/fight1627.py, the grip on: deaths 22 -> 5 of 24; "round" them found no way 23 of 24)
 WALK_FOUGHT_S = 1200.0        # --fight-via: a fought leg not at its teleporter after this long aborts (the escape)
+# A walk in's leg whose way ground items shut (agent_link.WalkShut: Inferno level 1's gateway portcullis, down across
+# (7585-7591, 2103) from 02:17:55 on 2026-12-16, three runs ended "no route" and the escape; at 01:43 two of its seven
+# pieces were up and Logan and the other players went through; other players turned back at it too, Chumber 02:18:08):
+# waited out where we stand up to GATE_SHUT_WAIT_S, the way tried again every GATE_SHUT_POLL_S (the fought leg: its tick
+# between); still shut, the leave by the gold moongate as for the run's end (walk_in_end), the rest and back in
+# (ready_to_go_back), never the error's escape. [INFERENCE: how long it stays down; at least 12 min that night]
+GATE_SHUT_WAIT_S = 120.0
+GATE_SHUT_POLL_S = 3.0
 # Tidal Tomb's oxygen (oxygen.py, docs/HUNT_LOOP.md "Oxygen"; user 2026-10-28: "I would prefer it just fight normally to
 # the easiest oxygen refill to get to"): from OXY_MIN_S under water, a leg to the easiest refill in our underwater box
 # once our time under reaches the deprivation (732 s) - OXY_MARGIN_S - the leg's estimate: its route steps x OXY_STEP_S.
@@ -755,6 +763,9 @@ class HuntLoop:
         self.spell_block = {}        # serial -> monotonic time until spells at it are skipped
         self.no_reagents = set()     # spell ids the server refused for reagents this visit (502630)
         self.skip = {}               # serial -> monotonic time until pick_target passes it over (pinned)
+        self.passive = {}            # type -> why: idle monsters no rule holds for (aggro.View; learn_passive)
+        self.acted = set()           # types seen in war mode this run: never learnt passive (aggro.View)
+        self.shut_t = None           # (label, monotonic) a walk in's leg first found its way shut (shut_wait)
         self.ally_fought = {}        # serial -> the ally seen fighting it (ally_seen): not our target, its corpse not ours
         self.floor_seen = {}         # serial -> (its tile, our tile, on our floor?) (on_our_floor's cache)
         self.progress_t = 0.0        # monotonic: the engaged target was last adjacent or hurt
@@ -6168,6 +6179,7 @@ class HuntLoop:
         i = 0
         while (i := self.walk_in_through(tiles, i)) < len(tiles):
             self.walk_in_i = i                  # the leg a hostile player cut short: walk_in_rush goes on from it
+            self.shut_t = None
             tile = tiles[i]
             label = f"to the teleporter at {tile[0]},{tile[1]}"
             self.doing(kind, f"Walking to the teleporter at {tile[0]},{tile[1]}", tile)
@@ -6179,8 +6191,11 @@ class HuntLoop:
                 self.team.song(self.state())
             try:
                 # the tile the route onto it steps from: a teleporter on stairs is entered from one side only
-                # (the Mausoleum's at 5554,700: from 5554,701 northwards, the step denied and then the move)
-                path, _ = self.mover.plan(self.link.state(), nav.within(tile, 0), mobiles=False)
+                # (the Mausoleum's at 5554,700: from 5554,701 northwards, the step denied and then the move); a way
+                # ground items shut (a lowered portcullis): the map's, its walk waits for it to open (shut_wait)
+                st = self.link.state()
+                path = self.mover.plan(st, nav.within(tile, 0), mobiles=False)[0] \
+                    or self.mover.plan(st, nav.within(tile, 0), mobiles=False, items=False)[0]
                 # standing on it already (a firing move that didn't fire): _onto sends the one that does
                 near = tuple(path[-2]) if path and len(path) >= 2 else tuple(tile[:2]) if path else None
                 if near is None:
@@ -6188,9 +6203,9 @@ class HuntLoop:
                 dash = False
                 self.led, self.lead_label = {}, label
                 if kind == "enter" and tuple(tile[:2]) in {tuple(t) for t in self.args.fight_via or []}:
-                    self.walk_in_fought(label, near, bail=self.walk_in_over, walk_stop=self.walk_in_over)
+                    self.walk_in_fought(label, near, bail=self.walk_in_over, walk_stop=self.walk_in_over, shut_out=True)
                 stop = (lambda s: self.walk_in_stop(s, tile)) if kind == "enter" else self.walk_in_stop
-                while why := self.mover.walk_to(lambda: near, 0, label, stop=stop):
+                while why := self.walk_leg(label, near, stop, shut_out=kind == "enter"):
                     st = self.link.state()
                     if why in ("under attack", SHOT_AT) and kind == "enter" and (shy := self.guard_shooters(st)) \
                             and (n := self.steps_to(st, tile)) is not None and n <= TELE_DASH_R:
@@ -6235,6 +6250,73 @@ class HuntLoop:
             if self.team is not None:
                 self.team.landed(self.state(), "in")
             i += 1
+
+    def walk_leg(self, label, near, stop, shut_out: bool) -> str | None:
+        """A walk in's leg's walk_to `near`: a way ground items shut (WalkShut) waited out (shut_wait); stop's reason,
+        else None when there."""
+        while True:
+            try:
+                why = self.mover.walk_to(lambda: near, 0, label, stop=stop)
+            except WalkShut as e:
+                if why := self.shut_wait(label, e, shut_out, stop):
+                    return why
+                continue
+            if why is None:
+                self.shut_open(label)
+            return why
+
+    def shut_wait(self, label, e: WalkShut, out: bool, stop=None, poll: float = GATE_SHUT_POLL_S) -> str | None:
+        """A walk in's leg whose way ground items shut (WalkShut: Inferno level 1's gateway portcullis): standing where
+        the walk stopped, `poll` seconds (`stop(st)`'s reason if it fires meanwhile, else None: try the way again).
+        Shut GATE_SHUT_WAIT_S since the leg first found it so: the leave by the gold moongate (WalkInOver, walk_in_end)
+        when `out` (the walk in's legs: the rest at home and back in after) and one is in reach with --leave-recall,
+        else the walk's error as before."""
+        now = time.monotonic()
+        if self.shut_t is None or self.shut_t[0] != label:
+            self.shut_t = (label, now)
+            log(f"{label}: the way is shut ({e.what}); waiting up to {GATE_SHUT_WAIT_S:.0f} s for it to open")
+            self.count("ways_shut")
+        elif now - self.shut_t[1] > GATE_SHUT_WAIT_S:
+            self.shut_t = None
+            why = f"{label}: the way still shut after {GATE_SHUT_WAIT_S:.0f} s ({e.what})"
+            if out and self.args.leave_recall is not None \
+                    and (way := self.gold_gate_way(self.link.state())) is not None:
+                raise WalkInOver(why, way)
+            raise Abort(why)
+        self.doing("hold", f"Waiting for the way to open: {e.what}")
+        end = now + poll
+        while time.monotonic() < end:
+            st = self.state()
+            if stop is not None and (why := stop(st)):
+                return why
+            time.sleep(POLL_S)
+        return None
+
+    def learn_passive(self, kind: str, why: str):
+        """A type idle through a step-in with no act (tamer.Team.step_in_watch): passive for the run, so aggro.View
+        leaves its idle ones out (no hold, front, pull-budget weight or duck for them) until one of it is seen in war
+        mode (acted_kind). Not a type seen in war mode this run, nor one the kb knows (its wake is known: one idle through
+        a step-in didn't see it). Live 2026-12-15/16: Inferno's gateway pack animals idle through 5+ step-ins, a 6 min
+        hold (hunt-20261215-235554-940b visit 4) before the kb knew them (docs/NOTES.md "Inferno: the gateway's pack
+        animals")."""
+        if kind in self.acted or kind in self.passive or kind in aggro.creatures():
+            return
+        self.passive[kind] = why
+        log(f"the {kind}: passive for the run ({why}); no hold, front or duck for its idle ones")
+
+    def acted_kind(self, kind: str):
+        """A monster of `kind` in war mode (aggro.View): never passive this run (learn_passive)."""
+        if kind in self.acted:
+            return
+        self.acted.add(kind)
+        if self.passive.pop(kind, None) is not None:
+            log(f"the {kind} in war mode: no longer passive")
+
+    def shut_open(self, label):
+        """A leg's walk shut_wait waited for got there: its log line."""
+        if self.shut_t is not None and self.shut_t[0] == label:
+            log(f"{label}: the way is open again after {time.monotonic() - self.shut_t[1]:.0f} s")
+            self.shut_t = None
 
     def walk_in_through(self, tiles, i: int) -> int:
         """The index of the first --enter-via teleporter from `i` on still ahead: past every one whose known
@@ -6886,7 +6968,8 @@ class HuntLoop:
             return "a target in reach"
         return self.team.pull_check(st) or self.patrol_hold(st) if self.team is not None else None
 
-    def walk_in_fought(self, label, near, kind: str | None = None, bail=None, follow_wait=None, walk_stop=None) -> bool:
+    def walk_in_fought(self, label, near, kind: str | None = None, bail=None, follow_wait=None, walk_stop=None,
+                       shut_out: bool = False) -> bool:
         """--fight-via: the leg to this teleporter fought through as on the hunt level, not walked (user 2026-10-26:
         "in TT we'll always have to fight in 2 in order to get to 3"; simulator 2026-10-26: all 8 level 3 runs died on
         the walk across level 2, at its arrival among the drowned mariners and soulcatchers). The pets on 'All Guard
@@ -6899,7 +6982,9 @@ class HuntLoop:
         round. True when there. A shy monster backed off from tamer.BACK_OFF_REPEAT times in the leg with no kill between
         gets the pass by it (Team.pass_by), else is gone on past, the pets on guard (Team.back_off: the leg must arrive);
         an awake one covered from tamer.COVER_LEG_REPEAT times is gone on past the same way (Team.cover_leg_over).
-        At the end 'All Follow Me', waiting for the pets when `follow_wait(st)` (default: no leave rule fires)."""
+        At the end 'All Follow Me', waiting for the pets when `follow_wait(st)` (default: no leave rule fires).
+        A way ground items shut (WalkShut): shut_wait between the rounds (`shut_out`: the walk in's leave by the gold
+        moongate once it stays shut)."""
         log(f"{label}: fought through")
         if self.team is not None:
             self.team.leg, self.team.backed, self.team.faced, self.team.passing = label, {}, {}, None
@@ -6932,11 +7017,16 @@ class HuntLoop:
                     time.sleep(POLL_S)
                     continue
                 if cheb(self.pos(st), near) == 0:
+                    self.shut_open(label)
                     return True
                 self.doing(kind or ("enter" if label.startswith("to the teleporter") else "leave"),
                            f"Fighting through, {label}", near)
-                self.mover.walk_to(lambda: near, 0, label,
-                                   stop=lambda s: (walk_stop is not None and walk_stop(s)) or self.fought_stop(s))
+                stop = lambda s: (walk_stop is not None and walk_stop(s)) or self.fought_stop(s)  # noqa: E731
+                try:
+                    self.mover.walk_to(lambda: near, 0, label, stop=stop)
+                except WalkShut as e:
+                    self.shut_wait(label, e, shut_out, stop)       # the round's fighting again on its stop
+                    continue
         finally:
             self.fought_s += time.monotonic() - (end - WALK_FOUGHT_S)
             self.fought_end = None
