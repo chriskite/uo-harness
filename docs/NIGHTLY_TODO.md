@@ -139,6 +139,57 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - 2026-12-15 (session): 13 fields of hue 2839 under Logan in captures 20261115_125007 .. 20261215_170803; 12 burned
     him (1-8 a tick, ~1.1 s apart, 53 ticks while on it, none off it).
 
+### most-gold-an-hour: hunt the mobs that pay best for what they cost
+
+- **Added**: 2026-12-15, the user: "since typically deeper into a level in a dungeon has harder mobs that drop more
+  gold and loot, the runner should try to make the most gold per hour it can by focusing on the most profitable mobs it
+  can farm efficiently without dying".
+- **Where**: any; the dungeons with runner time first (`mausoleum` level 3, `ossuary` level 3, `inferno` level 2).
+  Every creature type, every zone of a hunted floor.
+- **Question**: which creature types, and which zones of a floor, give the most value an hour (gold and loot) for what
+  they cost (fight time, the walk, hits lost and potions, pet deaths, the deaths they take part in)? Does the runner's
+  choice of what to pull and where to patrol follow that?
+- **Until then**: the crawl's pick of a monster in view (`harness/crawl.py` `Crawl.seek`) scores it by **gold coins**
+  per kill (`Model.estimate`, `add_gold` from the `loot` events' `gold`) over `fight_s + SEEK_KILL_S + SEEK_STEP_S x
+  route steps`. It counts neither the loot items (priced in the store as `loot:<name>`, valued by
+  `harness/hunt_return.py` for the leave threshold) nor the damage or the risk. The patrol's zones are walked for
+  coverage, not ranked by value. The level is the user's to choose per shift (the shift skills' tables, docs/SIM.md
+  per-level gp an hour).
+- **Look**:
+  1. Value per type, per dungeon and level, from the store (read-only): the `hunt` job events `loot` (`name`, `gold`,
+     `items`; skip `refused`), `fight` (fight seconds, hits lost, outcome), `kill`, `death` (the attackers), and the
+     `where` of each (escape.dungeon_at for the level, `Crawl.zone_at` for the zone). Value an item at its
+     `loot:<name>` price with hunt_return's lookup (unpriced: 0, listed). Write it as a read-only scan,
+     `harness/sim/value_scan.py --scenario S [--level N] [--since DATE] --json OUT`, with a test on a small store
+     fixture. Per type: kills, gold a kill, item value a kill, the items' share, fight s, hits lost a kill, value a
+     fight minute, value an hour by the seek score's own cost (`fight_s + SEEK_KILL_S`), deaths and pet deaths with it
+     among the attackers. Per zone: minutes, kills, value, hits lost. Rank the types by gold-only value an hour and by
+     full value an hour, side by side.
+  2. Check whether the simulator's corpses carry priced items (sim/world.py loot, the scenario's kb `gold`). If they
+     hold gold only, its gp an hour undercounts the item-rich types, and the before/after below must count item value
+     too (sim/run.py `banked` and the batch rows).
+  3. Per dungeon, value an hour and deaths an hour by level: live (the store's visit rows) and simulated (docs/SIM.md).
+- **Decide**: a type's row counts with 30+ kills.
+  - **Items change the ranking**: two or more counted types swap places between the gold-only and full-value ranks,
+    or items are 25 %+ of the value of a counted type. Make `Model` learn value per kill (gold plus priced items) in
+    place of gold, with a test in harness/test_crawl.py (or the crawl's tests) on a type whose items outweigh another's
+    gold. Prove it on Maus 3, Ossuary 3 and Inferno 2: 96 runs each, seed 17, before and after, with full value banked
+    an hour as the measure (item value added in sim/run.py first if step 2 found it missing). Keep it only if value an
+    hour rises and runs with a death don't.
+  - **Cost of the kill**: then a risk term in the seek score, the potions' price for its hits lost a kill (the store's
+    potion price), with the deaths it takes part in as an avoid list (`--never-aggro`-style, the runner's own) only for
+    a type in 2+ deaths and a rate over the level's. Same batches; keep it only on the same test.
+  - **Zones**: a zone at half the floor's value an hour or less over 60+ minutes in the store: report it. A patrol
+    weight toward the best zones (a change in `Crawl.choose`) only with the same batches' proof.
+  - **Levels**: report only. Write the per-dungeon table of value an hour and deaths an hour by level, live beside
+    simulated, in the night's report for the user. The level stays the user's word, as do the shift skills' tables.
+  One code change a night, as the review's three allow; the scan and its report count as none. Fewer than 30 kills of
+  a type: list it as thin.
+- **Evidence so far**:
+  - 2026-12-15 (session): Inferno level 2's first two live runs (hunt-20261215-204214-a552, hunt-20261215-223509-cc5f),
+    7 drop-offs: 279,769 carried, 192,829 of it gold and 86,940 items (31 %; 66 % in visit 1, 12 % in visit 2;
+    `drop-off:` lines in logs/tasks/). The seek score counts the gold part only.
+
 ## Done
 
 (none)
