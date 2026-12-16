@@ -129,8 +129,8 @@ digest (`any` always):
 - new evidence short of its **Decide** count: add one dated line under its "Evidence so far" (tags, counts) and
   commit (`nightly YYYY-MM-DD: TODO <id>: evidence`);
 - the count met: make the change its **Decide** gives for that answer, with the test and docs it names, move the item
-  under "Done" with the date, the answer and the counts, and commit. A change to code (not data or docs) is one of
-  section 4's three fixes; a "report only" item is never acted on.
+  under "Done" with the date, the answer and the counts, and commit. A change to code comes with section 4's test,
+  batch and docs; a "report only" item is never acted on.
 
 Never delete an item, reword its Question or Decide, or add one of your own: the gaps you leave go under the
 report's "Open" as before. A Look that can't be run as written (a tool missing, a path wrong): say so in the report's
@@ -182,8 +182,7 @@ the task log (`logs/tasks/<task_id>.log`). Is the mechanic in the simulator?
 Order the gaps: deaths first, then the run reviews' findings and the damage review's flagged rows by their weight an
 hour, then the other damage on Logan, then kills and gold. A mechanic's fix is the mechanic measured over every
 capture that has it (its cue, the time to the number, who is hit by distance), put into the scenario with those
-numbers, and the runner's rule that keeps Logan out of it or steps him out on the cue. Fix at most 3 a night, each
-with:
+numbers, and the runner's rule that keeps Logan out of it or steps him out on the cue. Each fix comes with:
 - the change (`harness/sim/*.py`, scenario data, or runner code);
 - a test in the matching `harness/test_*.py` (`test_sim.py` for the simulator; `test_loop_hunt.py`, `test_crawl.py`,
   ... for the runner) that fails before the fix and passes after;
@@ -200,7 +199,7 @@ captures give the rule its numbers and the batch its proof. Never loosen a risk 
 
 ## 5. Report
 
-Plain text, at most 3,500 characters, no Markdown tables, these sections in this order:
+Plain text, no Markdown tables, these sections in this order:
 
 ```
 Nightly sim review YYYY-MM-DD (window <since> to <until>)

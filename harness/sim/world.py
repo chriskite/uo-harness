@@ -258,6 +258,8 @@ HOB_BY_PETS = True
 HOB_CLILOC = 1005564
 OTHERS = ("other", "otherpet")   # Mob kinds of other players and their pets (never ours: not in `team()`)
 FLAG_PLAYER = 0x20               # live: every other player's 0x20/0x77 carries it (threats.FLAG_PLAYER_HINT)
+FLAG_BLESSED = 0x08              # the yellow bar (threats.FLAG_YELLOW_BAR): a kb `flags` with it takes no damage
+FLAG_FROZEN = 0x01               # ...with this too it never steps (live: Inferno's demolition oxen, flags 0x09)
 ATTACKED_TEXT = " is attacking you!"   # the server's line over us when a player makes us its target (loop_hunt.ATTACKED_BY)
 # Our side of a red's specials (docs/NOTES.md "Hinder, Hamstring and the rope"; the reds themselves: sim/reds.py)
 HAMSTRING_ICON, HAMSTRING_GUMP = 53, 4523      # "Can Only Walk and Cannot Regain Stamina": 3 s at stamina 0
@@ -405,6 +407,7 @@ class Mob:
 class World:
     def __init__(self, scenario: dict, seed: int = 0, walkers: pathfind.Walkers | None = None):
         self.sc = scenario
+        self.seed = seed
         self.rng = random.Random(seed)
         self.t = 0.0
         self.out: list[bytes] = []
@@ -1013,11 +1016,11 @@ class World:
         return cheb(m.pos, self.player.pos) <= VIEW
 
     def _flags(self, m: Mob, war: bool) -> int:
-        """Its 0x20/0x78 flags: war mode, the player flag, and a `passive` creature's yellow bar (0x08, blessed) and
-        frozen bit (0x01), as live (docs/SIM.md "Inferno: the yellow-bar pack animals by level 1's gateway")."""
-        pa = m.spec.get("passive") or {}
-        return ((0x40 if war else 0) | (FLAG_PLAYER if m.kind in ("other", "red") else 0)
-                | (0x08 if pa.get("blessed") else 0) | (0x01 if pa.get("frozen") else 0))
+        """Its 0x20/0x78 flags: war mode, the player flag, and a monster's kb `flags` (the gateway pack animals' yellow bar
+        0x08, the oxen's frozen 0x01), as live (docs/SIM.md "Inferno: the yellow-bar pack animals by level 1's
+        gateway")."""
+        return (0x40 if war else 0) | (FLAG_PLAYER if m.kind in ("other", "red") else 0) \
+            | (m.spec.get("flags", 0) if m.kind == "monster" else 0)
 
     def _show(self, m: Mob):
         flags = self._flags(m, m.warmode)
@@ -1130,7 +1133,7 @@ class World:
     def hurt(self, victim: Mob, amount: float, by: Mob | None, kind="melee", song_pets=True, dtype=None, ref=None):
         """`amount` of `kind` on `victim` from `by`. A pet takes a monster's number (measured on the reference pet
         `ref`, default the scenario's) through its own mitigation (DTYPE, or `dtype`; sim/pets.taken_factor)."""
-        if not victim.alive or victim.ghost or amount <= 0 or (victim.spec.get("passive") or {}).get("blessed"):
+        if not victim.alive or victim.ghost or amount <= 0 or victim.spec.get("flags", 0) & FLAG_BLESSED:
             return                           # a blessed one: no hit lands (live: the pets on it 15 s, no fight)
         if by is not None and by.kind in ("player", "pet") and self.penalty:
             amount = 1                       # Stationary Penalty: our and our followers' damage is 1
@@ -1829,8 +1832,6 @@ class World:
     # ------------------------------------------------------------ monsters
     def _monster(self, m: Mob):
         t = self.t
-        if m.spec.get("passive"):
-            return                               # never thinks, wakes or acts (scenario kb `passive`)
         if m.expires is not None and t >= m.expires:
             self._vanish(m)
             return
@@ -1911,7 +1912,8 @@ class World:
                 return
             if m.hits < m.hits_max and int(t / TICK_S) % int(REGEN_S / TICK_S) == 0:
                 m.hits = min(m.hits_max, m.hits + max(1, m.hits_max * 0.01))
-            if m.expires is None and self.wrng.random() < self.sc["defaults"].get("wander_per_s", 0.0) * TICK_S:
+            if m.expires is None and not m.spec.get("flags", 0) & FLAG_FROZEN \
+                    and self.wrng.random() < self.sc["defaults"].get("wander_per_s", 0.0) * TICK_S:
                 for d in self.wrng.sample(range(8), 8):         # the first open way within 2 of home
                     to = self.walk.can_walk(m.x, m.y, m.z, d)
                     if to is not None and cheb(to, m.home) <= 2 and not self._occupied(to[0], to[1], m.serial):
@@ -1978,6 +1980,9 @@ class World:
         on went to a pet first, docs/NOTES.md), or the nearest of us when no pet guards nearby. Other players
         and their pets are candidates by the same rules (`others`)."""
         t = self.t
+        if m.spec.get("passive"):
+            m.target = None                          # never takes a target (kb `passive`: the gateway's pack animals)
+            return
         if m.provoke and m.provoke[0] in self.mobs:
             m.target = m.provoke[0]
             return

@@ -300,6 +300,18 @@ class WalkFailed(Abort):
     2026-10-20 19:23:30 "too many blocked moves" ended the run on Maus 3 and Logan died standing 7 min later)."""
 
 
+class WalkShut(WalkFailed):
+    """No route only because of ground items on the way (Mover.shut_by: a lowered portcullis): the map alone has one, so
+    the way may open again. `what`: the items, as the log names them. Live 2026-12-16 02:18:11, 02:24:29, 02:29:41
+    (hunt-20261216-014104-377b, -022057-429d, -022636-a9fa): Inferno level 1's gateway shut by a portcullis across
+    (7585-7591, 2103), "no route" and the escape home three runs in a row (docs/NOTES.md "Inferno: the gateway's
+    portcullis")."""
+
+    def __init__(self, msg: str, what: str):
+        super().__init__(msg)
+        self.what = what
+
+
 class GatePaused(BaseException):
     """The agent gate was paused while Link.end_on_pause (the hunt runner: user 2026-10-18, after the run walked on
     out of the Mausoleum while he played Logan, "have the run end once I pause the agent gate"). A BaseException,
@@ -823,6 +835,12 @@ class Mover:
         if mv is None:
             raise Abort("walk outcome never arrived")
         after = self.link.pos(mv)
+        if after[:2] == before[:2] and after[3] != before[3]:
+            # a turn: the move goes out at the cadence, no full state read or guard first
+            # (live hunt-20261215-235554-940b, the step off a Charge's landing: the move 0.35-0.79 s after its turn,
+            # the cadence 0.2 s; the guard runs with the move's outcome)
+            self._after = None
+            return "turned"
         if after[:2] == before[:2] and after[3] == before[3]:
             # denied: a teleporter may be about to move us (its position packet follows the deny)
             self.link.wait(lambda s: tuple(self.link.pos(s)[:2]) != tuple(before[:2]),
@@ -1267,7 +1285,7 @@ class Mover:
         return m
 
     def plan(self, st, goal, mobiles: bool = True, max_steps: int | None = None, through_fields: bool = False,
-             refused: bool = True):
+             refused: bool = True, items: bool = True):
         """(path of (x, y) tiles including the start, walk or None). Also points
         self.mem at the current facet's walk memory. Mobiles' tiles cost
         MOBILE_COST_X (shove through them if going around is longer); tiles
@@ -1279,7 +1297,8 @@ class Mover:
         threat raises out of it instead of waiting for the search to end. Spell fields
         (fields) and doors that refused us (walled) are walls; `through_fields`: as if the
         fields weren't there (would a dispel open the way?). `refused=False`: as if the steps the
-        server refused on walkable tiles (denied_t) hadn't been (the way past a mobile that stopped us)."""
+        server refused on walkable tiles (denied_t) hadn't been (the way past a mobile that stopped us). `items=False`: the
+        map alone, as if no ground item lay anywhere (shut_by)."""
         pos = st["movement"]["pos"]
         cur = (pos[0], pos[1])
         occ = self.occupied(st) - {cur}
@@ -1301,9 +1320,9 @@ class Mover:
         one_way = self.one_way(facet)
         hard = hard | (self.teleporter_walls(facet) - {goal_tile}) | self.walled
         fields = self.fields(st)
-        if not through_fields:
+        if not through_fields and items:
             hard |= {(it["x"], it["y"]) for it in fields.values()}
-        walk = self.walk_map(st, skip=fields if through_fields else ())
+        walk = self.walk_map(st, skip=st["world"]["items"] if not items else fields if through_fields else ())
         if walk is not None:
             for edge in [e for e, t in self.denied_t.items() if now - t > DENY_RETRY_S]:
                 self.denied.discard(edge)
@@ -1399,6 +1418,29 @@ class Mover:
             self.walled = set()
             self.route = outer
 
+    def shut_by(self, st, goal, max_route: int | None = None) -> str | None:
+        """What shuts every route to `goal` when the map alone has one: the impassable ground items (tiledata) on the
+        route the map alone gives, as "a portcullis on (7585, 2103), (7586, 2103)"; None when the map alone has no
+        route either (or no map here), or no such item lies on it."""
+        path, walk = self.plan(st, goal, mobiles=False, max_steps=max_route, items=False)
+        if path is None or walk is None:
+            return None
+        on = set()
+        for a, b in zip(path, path[1:]):
+            on.add(tuple(b))
+            if a[0] != b[0] and a[1] != b[1]:
+                on |= {(b[0], a[1]), (a[0], b[1])}       # a diagonal's corners (pathfind.Walk.can_walk)
+        names = collections.defaultdict(set)
+        for it in st["world"]["items"].values():
+            if it.get("container") is None and it.get("x") is not None and (it["x"], it["y"]) in on \
+                    and it.get("graphic") is not None:
+                tile = walk.td.item(it["graphic"])
+                if tile is not None and tile.flags & uomap.IMPASSABLE:
+                    names[tile.name or f"0x{it['graphic']:04X}"].add((it["x"], it["y"]))
+        if not names:
+            return None
+        return "; ".join(f"a {n} on {', '.join(map(str, sorted(ts)))}" for n, ts in sorted(names.items()))
+
     def _clear_fields(self, st, goal, max_route, cur, label: str, dispelled: set) -> bool:
         """No route (within max_route): if one runs through spell fields, dispel the first field on
         it not tried in this walk_to (Mover `dispel`), then look for it to go (FIELD_GONE_WAIT_S).
@@ -1469,6 +1511,8 @@ class Mover:
                         took.add(way[0])
                         self.through_teleporter(way, label, urgent)
                         continue
+                    if (what := self.shut_by(st, goal, max_route)) is not None:
+                        raise WalkShut(f"{label}: no route from {cur}: shut by {what}", what)
                     if max_route is not None and walk is not None:
                         raise WalkFailed(f"{label}: no route within {max_route} steps from {cur} (a longer detour, "
                                          f"if any)")

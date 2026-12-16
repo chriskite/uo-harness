@@ -1248,13 +1248,14 @@
     "graphics": [
      "0xe3"
     ],
-    "note": "added by hand 2026-12-16 (nightly): no wiki row, nothing in the store but its observation. Two by level 1's gateway (7588, 2110) and (7587, 2110) on every visit 2026-12-16 00:58-02:42, gray (3), flags 0x09 (yellow bar + frozen: never stepped); click labels '[0/4000 stones]', '[0/125 items]' (a pack animal's). Never in war mode, no swing, cast, emote or 0xA1; idle through the hunt runner's step-ins, the pets on one 15 s with no fight 4 times (2 each). Hits, armor, damage unknown (blessed: nothing lands)",
+    "note": "added by hand 2026-12-16 (no wiki row; nothing in the store but its observation, #17206): two by level 1's gateway (7588, 2110) and (7587, 2110) on every visit 2026-12-16 00:58-02:42, never a step, body 0xE3, gray (3), flags 0x09 (`flags`: the yellow bar 0x08, blessed, and 0x01, frozen); click labels '[0/4000 stones]', '[0/125 items]' (a pack ox). Never in war mode, no animation, swing, cast, emote or 0xA1 over 4 runs and 9 of the runner's step-ins (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; capture 20261215_170803); the pets sent at each 15 s with no fight (hunt-20261216-014104-377b 01:43:41, 01:43:57); players walked onto their tiles (Kafral 01:23:52, GUDETAMA 01:24:11: a shove). `passive`: it never takes a target. Hits, armor, damage unknown (blessed: nothing lands)",
     "serials": 2,
     "tags": [
      "20261215_170803"
     ]
    },
    "difficulty": null,
+   "flags": 9,
    "gold_value": 0,
    "graphic": 227,
    "hits": 1000,
@@ -1266,17 +1267,14 @@
    "magic_resist": 0,
    "melee_damage": null,
    "missing": [
+    "wiki",
     "hits",
     "armor",
     "melee_damage"
    ],
    "name": "a highly trained demolition ox",
    "parry": null,
-   "passive": {
-    "blessed": true,
-    "frozen": true,
-    "note": "never acts: no war mode, swing, cast or emote over 4 runs and 9 of the runner's step-ins (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; capture 20261215_170803); flags 0x08 (yellow bar) and 0x01 (frozen), the 0x16/0x17 health-bar type 2 on"
-   },
+   "passive": true,
    "poison": null,
    "poison_resist": null,
    "poisoning": null,
@@ -2366,16 +2364,17 @@
     "graphics": [
      "0x124"
     ],
-    "note": "added by hand 2026-12-16 (nightly): no wiki row, nothing in the store but its observation. One (0x000CB7C3) by level 1's gateway on every visit 2026-12-16 00:58-02:42, wandering (7583-7589, 2110-2116), gray (3), flags 0x08 (yellow bar); click labels '[0/2000 stones]', '[0/125 items]' (a pack animal's). Never in war mode, no swing, cast, emote or 0xA1; only idle animations (actions 3, 9, 10); the pets on it 15 s with no fight 3 times. Hits, armor, damage unknown (blessed: nothing lands); no death seen, so whether it explodes is unknown",
+    "note": "added by hand 2026-12-16 (no wiki row; nothing in the store but its observation, #17206): one (0x000CB7C3) by level 1's gateway on every visit 2026-12-16 00:58-02:42, wandering (7582-7589, 2110-2117), body 0x124 (a pack llama), gray (3), flags 0x08 (`flags`: the yellow bar, blessed), hits 100/100 throughout; click labels '[0/2000 stones]', '[0/125 items]' (a pack animal's). Never in war mode, no swing, cast, emote or 0xA1 over 4 runs (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; capture 20261215_170803); only idle animations (actions 3, 9, 10); idle through 4 of the runner's step-ins; the pets sent at it 15 s with no fight 3 times (hunt-20261216-014104-377b 01:43:06). `passive`: it never takes a target. Armor, damage unknown (blessed: nothing lands); no death seen, so whether it explodes is unknown",
     "serials": 1,
     "tags": [
      "20261215_170803"
     ]
    },
    "difficulty": null,
+   "flags": 8,
    "gold_value": 0,
    "graphic": 292,
-   "hits": 1000,
+   "hits": 100,
    "knowledge_ids": [
     17206
    ],
@@ -2384,17 +2383,13 @@
    "magic_resist": 0,
    "melee_damage": null,
    "missing": [
-    "hits",
+    "wiki",
     "armor",
     "melee_damage"
    ],
    "name": "a questionably trained explosive pack llama",
    "parry": null,
-   "passive": {
-    "blessed": true,
-    "frozen": false,
-    "note": "never acts: no war mode, swing, cast or emote over 4 runs and 9 of the runner's step-ins (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; capture 20261215_170803); flag 0x08 (yellow bar), the 0x16/0x17 health-bar type 2 on"
-   },
+   "passive": true,
    "poison": null,
    "poison_resist": null,
    "poisoning": null,

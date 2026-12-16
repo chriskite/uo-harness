@@ -44,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.path.dirname(HERE), "data", "sim")
 MIN_N = 3
 MIN_SWING_S = 1.5
+STILL_STEP_S = 1e9            # the step of a type in `still_observed`: never
 # The dungeon's weekly status (run.py --week; docs/NOTES.md "Nightly sim review"): each Friday night reset one core
 # dungeon becomes the Challenger dungeon (knowledge #12657, #16459: creatures upscaled like a Paragon, gold
 # recalculated) and one the Sanctuary dungeon; entering either prints "You are entering a challenger dungeon." /
@@ -125,12 +126,15 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
             "melee_player": [kb["melee_damage"][0] * df["player_melee_k"] * up.get("melee_x", 1.0),
                              kb["melee_damage"][1] * df["player_melee_k"] * up.get("melee_x", 1.0)]
             if ai != "mage" and kb.get("melee_damage") else None,
-            "step_s": df["speed_step_s"].get(kb.get("speed") or "Medium", df["speed_step_s"]["Medium"]),
+            # one the captures never saw step (`still_observed`: the burning ash tree) stays on its tile
+            "step_s": STILL_STEP_S if key in (sc.get("still_observed") or {}) else
+            df["speed_step_s"].get(kb.get("speed") or "Medium", df["speed_step_s"]["Medium"]),
             "aggro_range": (sc.get("aggro_observed", {}).get(key) or {}).get("range", df["aggro_range"]),
             "ranged": ranged, "gold": gold_seen if gold_seen is not None else [round(gold * 0.9), round(gold * 1.15)],
             "specials": sc.get("specials", {}).get(key, []), "source": src,
-            # a type seen never to act (the kb's `passive`: blessed = the yellow bar, no hit lands; frozen = never steps)
-            "passive": kb.get("passive"),
+            # kb `flags` (the 0x77 flags it shows live: 0x08 the yellow bar, blessed: no hit lands; 0x01 frozen: never
+            # steps) and `passive` (a type seen never to act: it never takes a target)
+            "flags": kb.get("flags") or 0, "passive": bool(kb.get("passive")),
             "size_per_player": next((s["per_player"] for s in sc.get("specials", {}).get(key, []) if s["kind"] == "size"),
                                     None)}
 

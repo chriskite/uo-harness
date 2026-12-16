@@ -45,7 +45,6 @@ POLL_S = 60
 GATE_JOBS = 8
 OMP_GRACE_S = 900
 FETCH_TIMEOUT_S = 120
-REPORT_MAX = 3600            # the agent's report is at most 3,500 characters; a longer one is cut here
 TODO_FILE = "docs/NIGHTLY_TODO.md"   # the day's questions for the agent (its "Open" items; the skill's "Day TODOs")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # the task runs under pythonw: no console may pop up
 LOCAL_FMT = "%Y-%m-%dT%H:%M:%S"
@@ -339,7 +338,7 @@ def report_text(out: str, day: str, rc: int | None, max_time: str, base: str, br
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read().strip()
     if text:
-        return text if len(text) <= REPORT_MAX else text[:REPORT_MAX].rstrip() + " ..."
+        return text
     why = f"timed out after {max_time}" if rc is None else f"omp exit {rc}"
     commits = git("log", "--oneline", f"{base}..{branch}").stdout.strip() or "(no commits)"
     tail = ""

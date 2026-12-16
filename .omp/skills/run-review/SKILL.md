@@ -82,7 +82,7 @@ tile, a tool's flag you looked at and found to be nothing (say that in one line,
 
 ## The two files
 
-`$UO_REVIEW_REPORT`: plain text, at most 3,500 characters, no Markdown tables:
+`$UO_REVIEW_REPORT`: plain text, no Markdown tables:
 
 ```
 Run review <task id> (<dungeon> level N, M minutes, K kills)

@@ -1213,7 +1213,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    toward it and was hit more often than standing). Again each tick till the landing: "the firestorm 0x… charges (1.2
    s to the landing): off the pets to (x, y), 1 step(s)" (", on its side of the pets" where no tile behind them is in
    reach). The learnt charger's `CHARGE_SAFE_R` keep ("Out of a Charge's reach" above) stays. test_sim
-   `test_inferno_charge_step`. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
+   `test_inferno_charge_step`. **Faster, and before the cue** (since 2026-12-16; docs/NOTES.md "Inferno: the charge
+   step comes after the landing"): live the step's tile was 2 off the pets but the move went out 1.0-1.6 s after the
+   emote, after the landing (a turn first, 0.35-0.79 s more). The tiles rank by walk requests (a turn counts) before
+   steps, a one-step move goes straight out, and a turn returns at once from `Mover.step`; the wind-up's clock runs
+   from the emote's arrival: "charges (0.4 s to the landing, heard 0.8 s ago)". `tamer.CHARGE_KEEP`: while a charger
+   (Inferno's six are known from the start) is in war mode, each live pet within 12 of it is in the area zone at 2, so
+   the stand-off keeps him 2+ off them before any cue. test_sim `test_inferno_charge_keep`. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
    step off the tile"; docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"): its 0x7B7F hue 1590 effect from (zoa
    +1, +1) to (tile +1, +1) names the tile it lands on 3.0-4.0 s later, on each of us within 3. The world model passes it
    when it ends within 5 of us (`world/runtime.py` `WINDUP_R`); `Team.spray_watch` keeps the tile 4.3 s
@@ -1714,6 +1720,29 @@ back would end with the pets a tile behind Logan at its wake ("no front at the b
 the pet it takes"); the pets go alone ('All Patrol', `patrol_pull`), `front_stop` stopping the walk a tile sooner (its
 range + 1, what the patrol wants) and, refused there, a duck a tile farther out first. Live 2026-12-15 21:26:18 "front at
 the boiler ... 5 steps to (7917, 2243)": its first cast on the pets beside him, -41.
+**The pets sent at a target-area hitter, Logan off them** (`AREA_KILL`, `Team.area_kill`, since 2026-12-16; run reviews
+hunt-20261215-204214-a552 finding 2 and hunt-20261215-235554-940b finding 1): pets on 'All Guard Me' wait beside Logan
+for a melee monster to close in and follow every stand-off walk, so a boiler's zone (3 round each pet within 12 of it)
+comes along with him and its opening casts land on him too. In the stand-off, with an awake melee `TARGET_AREA` hitter
+whose keep is past `STEP_IN_AREA_MAX` in view (`aggro.melee`, keep 3+: the boiler, the fungaloid, the white wyrmling;
+not the casters and shooters, which guarding pets take on at once, nor the anubite's keep of 2, which has its emote
+step), not engaged, and a live pet out of war mode within its keep
+of us and its reach: 'All Kill' at it (the nearest such), with no wait for its answer (`all_kill(settle=False)`: a
+"cannot be seen" is read in a later tick by `kill_order_over`, which then asks for 'All Guard Me'), and no 'All Guard
+Me' over it until its kill (`on_kill`) or drop. The pets go and fight it where it is; the stand-off then keeps Logan its
+keep off them, inside `--vet-range` 5. Not on 'All Follow Me' (a leave's walk), with an 'All Kill' or 'All Patrol' of
+ours running, an awake pontiff seeing one of us, or at one 'All Kill'ed within `KILL_REPEAT_S`; nor with another monster
+awake in view (`awake_other`: pets on 'All Kill' guard us no more), logged once a pair: "area hit on its target: no 'All
+Kill' at the boiler 0x...: the molten mongbat 0x... is awake too; the pets stay on guard". The log: "area hit on its
+target: the awake boiler 0x... 8 off, Bussin and AlaFlambe on guard within 2 of us out of the fight (they'd come along
+with us): 'All Kill' at it, the pets fight it there and we keep 3+ off them". **Its cast's cue** (`TARGET_ACTION`): a
+scenario special with an `action` and `"action_step": true` (the boiler's cast, action 4, 1.27-1.36 s to the landing)
+goes into `TARGET_EMOTES` keyed `("action", 4)`; the animation (`spray_watch`, `target_action`) makes each live pet
+within its reach a zone of its radius + 1 until the hit (`target_emote_tiles`), and the stand-off steps off them at once,
+past its repeat gap, mid-channel too: "the boiler 0x... winds up (action 4): its hit lands on the pet it takes and each
+of us within 2 of it in 1.6 s or less; 3+ off the pets within 12 of it till then". The loot walk keeps the same zone
+(`loot_tile` reads `area_zone`). test_sim `test_inferno_boiler_keep_off`, `test_inferno_boiler_loot`; the numbers in
+docs/SIM.md "Inferno".
 In care the cover comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)
@@ -2167,6 +2196,28 @@ moongate, and never near a red one).
     fight with a hostile player in view, without pets, or for a player or another's pet on the tile: the error as
     before. A hold with nothing on the tile: waited out, the step again (not a try). sim/fight2301.py replays the live
     layout; test_sim `test_tele_occupied`.
+  - **A way shut by ground items** (since 2026-12-16; `agent_link.WalkShut`, `Mover.shut_by`, `HuntLoop.shut_wait`;
+    live 02:18:11, 02:24:29 and 02:29:41 three runs ended "to the teleporter at 7588,2100: no route from (7578, 2121)"
+    and the escape: Inferno level 1's gateway portcullis was down across (7585-7591, 2103); docs/NOTES.md "Inferno: the
+    gateway's portcullis"). A walk with no route even past mobiles whose map alone has one names the impassable ground
+    items on that route and raises `WalkShut` instead of the plain no route. A walk in's leg (the walked one and the
+    fought one) then stands where the walk stopped, "to the teleporter at x,y: the way is shut (a portcullis on (7588,
+    2103), …); waiting up to 120 s for it to open", tries the way again every `GATE_SHUT_POLL_S` 3 s (the fought leg's
+    rounds in between: what comes is fought), and on arrival "… the way is open again after N s". Still shut after
+    `GATE_SHUT_WAIT_S` 120 s: the leave by the gold moongate as for the run's end (`walk_in_shut_leave`, `walk_in_end`:
+    "LEAVING the walk in by the gold moongate at (x, y): to the teleporter at x,y: the way still shut after 120 s (…)"),
+    the recall home, the rest and back in, the visit counted towards `WALK_IN_SHUT_MAX` as "A leg with no route" below;
+    with no gold moongate in reach, or on a leg that isn't the walk in's, the error as before. The leg's tile before the
+    teleporter (`near`) comes from the map alone when the items shut the way already. A no route that no ground item in
+    view explains is "A leg with no route" below. test_sim `test_inferno_gateway_shut`.
+  - **Yellow-bar creatures out of war mode are scenery** (since 2026-12-16; docs/NOTES.md "Inferno: the yellow-bar pack
+    animals by level 1's gateway"): the rule of the targets above (`threats.FLAG_YELLOW_BAR`, P19). A non-player with
+    flag 0x08 (blessed: nothing hurts it) not in war mode is an `npc`, so `combat.attackable` and everything built on it
+    skip it: no target, hold, front, step-in, duck or pull-budget weight (`aggro.View` takes attackable ones only).
+    The walk goes past them or, wall to wall, through them with a shove as through any mobile. Before, Inferno level
+    1's three gateway pack animals held each walk in 40 s to 6 min (step-ins, fronts, ducks, the pets sent at them
+    15 s each). test_sim `test_inferno_gateway_blockers` (110 -> 26 s, and a wall of them before the strip: one
+    shove).
   - Before each step onto a teleporter (not after a dash), every pet within 3 tiles of it, else the waits above.
     A caution: on "All Follow Me" pets come through with us while in view (user 2026-10-20, Outlands), not only
     from within 3 tiles. `--songs`: a song due before each leg.
@@ -2201,7 +2252,8 @@ moongate, and never near a red one).
     - **None** (past the first teleporter): "walk in: done; no gold moongate within 120 steps: on through the
       teleporters, the wind-down on the hunt level", as before.
     test_sim `test_walk_in_stop_turns_back`.
-  - **A leg with no route** (since 2026-12-16; P18, P19): taken while safe (`walk_in_safe`: hits at least
+  - **A leg with no route** (since 2026-12-16; P18, P19), not a way shut by ground items in view (above, which waits
+    for it to open): taken while safe (`walk_in_safe`: hits at least
     `WALK_IN_SAFE_HITS` 80 %, nothing on us, the pets neither fighting nor down, no hostile player in view or on us),
     the leg is planned again where he stands, `WALK_IN_NO_ROUTE_TRIES` 3 times `WALK_IN_NO_ROUTE_WAIT_S` 5 s apart
     ("<label>: no route from (x, y); safe here: planning again in 5 s (1/3)"). Not a step back to where the route was:
@@ -2212,7 +2264,8 @@ moongate, and never near a red one).
     way in was shut 2 visits in a row", exit 1). Unsafe (or no longer safe during a wait), or no gold moongate in reach:
     the error and its escape (below) as before. Live 2026-12-16 02:18:11, 02:24:29, 02:29:41: a portcullis lowered
     across Inferno level 1's gateway corridor (7585-7591, 2103) ended three runs in a row by the escape (docs/NOTES.md
-    "Inferno: a portcullis shut level 1's gateway"). test_sim `test_walk_in_shut`.
+    "Inferno: the gateway's portcullis"; that portcullis, in view, is now the shut way above and waited out; this rule
+    takes what no item in view explains). test_sim `test_walk_in_shut`.
 - **Out:** `--leave-gate X Y --gate-dest NAME` (`moongate.py`; repeat `--leave-gate` for several: the easiest, below).
   - A leave that isn't a planned one (a hurt leave, a pet's, a hostile player's) says "All Follow Me" and walks to the
     gate (user 2026-10-17, after a time-up walk out on "All Guard Me" left the pets fighting behind: "all follow me to

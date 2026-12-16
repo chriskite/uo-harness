@@ -13039,7 +13039,7 @@ effects and ground art round them and every number on Logan and the pets. Song o
   `repeat`'s `repeat_s`): "boiler: cast (action 4)" with its 1.31 s lead, "burning ash tree: volley (action 23)" for
   the numbers it filed under "effect 0x3709 hue 2838 on his tile".
 
-## Inferno: a portcullis shut level 1's gateway, three runs aborted on "no route" (live 2026-12-16 02:18-02:29) (nightly 2026-12-16)
+## Inferno: the gateway's portcullis, three runs aborted on "no route" (live 2026-12-16 02:18-02:29) (session and nightly 2026-12-16)
 
 - **What happened.** Three hunt tasks in a row ended on Inferno level 1's walk in, 20-25 steps short of the gateway
   teleporter (7588, 2100), at 100/100 with nothing on Logan or the pets: hunt-20261216-014104-377b 02:18:11 "to the
@@ -13047,65 +13047,128 @@ effects and ground art round them and every number on Logan and the pets. Song o
   2121)", hunt-20261216-022636-a9fa 02:29:41 "... no route from (7577, 2121)"; each then "ERROR inside the dungeon at
   (x, y, -30): ...; escaping home" and "ABORTED: ... (escaped home by the gold moongate at 7596,2169)", exit 1. On the
   02:24 escape a flamehound hit Logan for 47 by the gold gate (run review 429d finding 2).
-- **Why: not the planner.** Replaying capture 20261215_170803 (replay.timed_packets) to 02:24:14 and 02:24:29.5 and
-  planning with Mover.plan on the live map from each position: the 02:24:14 state routes 24 steps from (7579, 2125) and
-  20 from (7579, 2121); the 02:24:29.5 state routes from neither, mobiles=False too. Between them 7 + 7 ground items came
-  into view at y 2103, x 7585-7591: graphics 0x8DDD (z -30) and 0x8DDE (z -10), hue 2833, tiledata "portcullis",
-  impassable, height 20. The corridor at y 2103 is 8 tiles wide (7584-7591 on the map) and the row closes it; the
-  planner was right. The z (-30) was the floor's (the world model's self z 35 was stale; the mover's is the server's),
-  no field was down, the store's only teleporter there is the goal, the replay's fresh Mover (no denied steps) fails
-  the same, and the gray pack animals were not on the route. The portcullis row seen over the night (the client keeps
-  items within 18 tiles, so it shows from y 2121 and is forgotten at 2122): 00:58 2 pieces, 01:23-01:44 5 (gaps at
-  7587 and 7589: the 01:26:14 walk in went through), from 02:17:55 all 7 (store fact #17207). What lowers and raises
-  it: unknown [the players and their explosive pack llama and demolition oxen by it suggest an event; INFERENCE].
+- **A closed gate, not the planner and not the animals.** Replaying capture 20261215_170803 (replay.timed_packets) to
+  02:24:14 and 02:24:29.5 and planning with Mover.plan on the live map from each position: the 02:24:14 state routes
+  24 steps from (7579, 2125) and 20 from (7579, 2121); the 02:24:29.5 state routes from neither, mobiles=False too; on
+  the state of 02:18:06.7 likewise no route even past the mobiles, and 21 steps without the 0x8DDD items. Between them
+  7 + 7 ground items came into view at y 2103, x 7585-7591: graphics 0x8DDD (z -30) and 0x8DDE (z -10), hue 2833,
+  tiledata "portcullis", flags 0x2050 (Impassable), height 20. The corridor at y 2103 is 8 tiles wide (7584-7591 on the
+  map) and the row closes it; the planner was right. The z (-30) was the floor's (the world model's self z 35 was
+  stale; the mover's is the server's), no field was down, the store's only teleporter there is the goal, the replay's
+  fresh Mover (no denied steps) fails the same, the gray pack animals were not on the route, and it was not the
+  planner's expansion cap (the floor reachable from there is 8,379 nodes). Other players turned back at it too
+  (Chumber up to (7588, 2104) and back at 02:18:06-09).
+- **The row over the night** (the client keeps items within 18 tiles, so it shows from y 2121 and is forgotten at
+  2122): 00:58 2 pieces, 01:23-01:44 5 (0x8DDD on 7585, 7586, 7588, 7590, 7591: through the gaps at 7587 and 7589 went
+  the 01:26:14 walk in, Logan at 01:44:19 and the other players), from 02:17:55 all 7 (again at 02:24:17 and 02:29:18;
+  store fact #17207). What lowers and raises it, and how long it stays down: unknown [at least 02:17:55-02:29:44 that
+  night; the players and their explosive pack llama and demolition oxen by it suggest an event; INFERENCE].
 - **Why a step back wouldn't do**: from (7579, 2125) the row is out of view, so the plan runs through it again (the
   02:24:14 "route 24 steps" was that); a step back and on would loop.
-- **The change** (docs/HUNT_LOOP.md "A leg with no route"; P18, P19): a walk in's leg with no route while safe
-  (`walk_in_safe`: hits 80 %+, nothing on us, the pets not fighting nor down, no hostile player) is planned again in
-  place 3 times 5 s apart (`walk_in_no_route`); a way still shut is the planned leave by the first level's gold moongate
-  (`walk_in_end`: fought back to it, home, the drop-off, rest, back in on a new visit), not the error's escape; shut on
-  two visits in a row, the run ends at home ("not going back in: the way in was shut 2 visits in a row"). Unsafe, or
-  past the first level: the error and its escape as before. test_sim `test_walk_in_shut` (fails before: "ABORTED: to
-  the teleporter at 5554,700: no route from (5626, 688)").
+- **The runner since**, two rules (docs/HUNT_LOOP.md "A way shut by ground items" and "A leg with no route"; P18,
+  P19):
+  - No route only because of impassable ground items in view is `WalkShut` (`Mover.shut_by`): the walk in's leg logs
+    "… the way is shut (a portcullis on (7588, 2103), …); waiting up to 120 s for it to open", waits where it stands
+    (`shut_wait`, the way tried every 3 s, a fought leg fighting between), "… the way is open again after N s" when it
+    is; still shut after `GATE_SHUT_WAIT_S` 120 s, the leave by the gold moongate (`walk_in_shut_leave`, `walk_in_end`:
+    home, the drop-off, the rest, back in on a new visit) instead of the error's escape. test_sim
+    `test_inferno_gateway_shut` (the sim's walls as the portcullis: before, "no route from (7590, 2104)").
+  - Any other no route while safe (`walk_in_safe`: hits 80 %+, nothing on us, the pets not fighting nor down, no
+    hostile player) is planned again in place 3 times 5 s apart (`walk_in_no_route`: "…; safe here: planning again in
+    5 s (1/3)"), then the same leave by the gold moongate. Either leave counts a shut visit; shut on two visits in a
+    row, the run ends at home ("not going back in: the way in was shut 2 visits in a row"). Unsafe, or no gold moongate
+    in reach: the error and its escape as before. test_sim `test_walk_in_shut` (fails before: "ABORTED: to the
+    teleporter at 5554,700: no route from (5626, 688)").
 
-## Inferno: the yellow-bar pack animals by level 1's gateway (live 2026-12-16 00:58-02:42) (nightly 2026-12-16)
+## Inferno: the yellow-bar pack animals by level 1's gateway (live 2026-12-16 00:58-02:42) (session and nightly 2026-12-16)
 
-- **What happened.** By level 1's gateway (7588, 2100), on every visit from 00:58 to 02:42, stood "a questionably
-  trained explosive pack llama" 0x000CB7C3 and two "a highly trained demolition ox" 0x000CC875 (7588, 2110) and
-  0x000CDA90 (7587, 2110), with players gathered round them. The runner took them for idle monsters. In the four runs
-  that met them (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa) 101 log lines name
-  them: 26 "holding here: … the pets first", 9 fronts and 17 "no front", **9 step-ins that ended "still idle after
-  10-14 s with no act"**, 13 ducks out of their sight, 6 "no 'All Patrol'", 9 targets of which 7 were dropped after
-  15 s with no fight (the llama 3, each ox 2), 2 "passing over". Visit 4 of 940b stood about 3 minutes before the
-  gateway (01:23:01-01:26:02), 377b about 90 s (01:42:42-01:44:12). No hits were lost to them.
+- **What happened.** By level 1's gateway (7588, 2100), on every visit from 00:58:06 to 02:42 (no run log before
+  names them), stood "a questionably trained explosive pack llama" 0x000CB7C3 and two "a highly trained demolition ox"
+  0x000CC875 (7588, 2110) and 0x000CDA90 (7587, 2110), with players gathered round them. Notoriety 3 (gray), so the
+  runner and the review tools took them for idle monsters. In the four runs that met them (hunt-20261215-235554-940b,
+  hunt-20261216-014104-377b, -022057-429d, -022636-a9fa) 101 log lines name them: 26 "holding here: … the pets first",
+  9 fronts and 17 "no front", **9 step-ins that ended "still idle after 10-14 s with no act"**, 13 ducks out of their
+  sight, 6 "no 'All Patrol'", 9 targets of which 7 were dropped after 15 s with no fight (the llama 3, each ox 2;
+  "dropping …: neither fighting the pets nor us for 15 s"), 2 "passing over". The walk in held for them 40 s (00:58),
+  about 3-6 min (visit 4 of 940b, 01:20-01:26) and about 90-100 s (377b, 01:42:42-01:44:12). No hits were lost to them.
 - **What they are** (`python harness/sim/idle_scan.py 20261215_170803`, a replay of the capture through WorldRuntime;
-  store #17206). The llama has body 0x124, notoriety 3, flags 0x08. It wandered over (7583-7589,
-  2110-2116), 55 position changes. The oxen have body 0xE3, notoriety 3, flags 0x09, and never stepped. All three
-  carried the 0x16/0x17 health-bar entry type 2 (the yellow bar), and their click lines read "[0/2000 stones]" or
-  "[0/4000 stones]" and "[0/125 items]" like a pack animal's. None ever went into war mode. None swung, cast, emoted
-  or sent an 0xA1, and none died, so whether the llama explodes is unknown. The llama's only animations were actions
-  3, 9 and 10 (idle); the oxen had none.
+  store #17206). The llama has body 0x124 (the pack llama's), notoriety 3, flags 0x08, hits 100/100 throughout. It
+  wandered over (7582-7589, 2110-2117), 55 position changes. The oxen have body 0xE3, notoriety 3, flags 0x09, and
+  never stepped nor animated. All three carried the 0x16/0x17 health-bar entry type 2 (the yellow bar), and their click
+  lines read "[0/2000 stones]" (the llama) or "[0/4000 stones]" (the oxen: the pack ox's 4,000 stones, knowledge
+  #5144) and "[0/125 items]" like a pack animal's. None ever went into war mode in any of their 87 updates. None swung,
+  cast, emoted, spoke or sent an 0xA1, and none died, so whether the llama explodes is unknown. The llama's only
+  animations were actions 3, 9 and 10 (idle fidgets).
 - **0x08 is the yellow bar.** ClassicUO's `Flags` enum gives 0x01 Frozen, 0x02 Female, 0x04 Poisoned/Flying,
   0x08 YellowBar, 0x10 IgnoreMobiles, 0x20 Movable, 0x40 WarMode and 0x80 Hidden. ServUO's `GetPacketFlags` sets 0x08
   for Blessed or YellowHealthbar and 0x01 for Paralyzed or Frozen [the names are the emulator's; Outlands was not
   decompiled]. The captures fit: every 0x08 mobile also got the health-bar type 2 entry, which is the client's other
   way to set YellowBar.
-- **No hostile carries it.** I scanned the 5 Inferno captures since 20261214_103906 and the 8 largest other captures
-  (20261123_101257, 20261125_150950, 20261129_120128, 20261204_220934, 20261208_222053, 20261210_223007,
-  20261212_135714, 20261213_125400). Twelve mobiles carried 0x08: these three; "Lord Woofington III" (body 217,
-  notoriety 3, in town); and 8 town NPCs of notoriety 1 (a cambrian footman, prevalian marksmen and a knight, "Aranea
-  the cambrian envoy"). None was ever in war mode, swung, lost hits or died.
-- **The change** (`harness/threats.py` `FLAG_YELLOW_BAR`, `identify`). A mobile that is not a player and carries 0x08
-  while out of war mode is kind `npc`. It is not a monster, so `combat.attackable` refuses it. Every runner piece that
-  reads monsters goes through that check: aggro.View (holds, fronts, step-ins, ducks, the pull budget, danger zones),
-  targets, crawl seeks and the walk in. The player flag still wins, so a blessed player stays a player. A yellow-bar
-  creature in war mode is still a monster, in case one ever fights. The principle is P19 ("don't wait for nothing").
-  The run review suggested a new one, "what can't be hurt is scenery"; PLAYBOOK.md was not edited.
-- **Simulator** (docs/SIM.md "Inferno: the yellow-bar pack animals by level 1's gateway"). The kb's `passive` rows
-  place them, and `test_threats` `test_yellow_bar` and `test_sim` `test_inferno_idle_gateway` both fail before the
-  change. With them placed, before -> after:
+- **No hostile carries it.** Of the 2,238 mobiles of capture 20261215_170803 only these three and two blue humans
+  carried 0x08 (one of them Aranea, the gateway's quest NPC). Over the 5 Inferno captures since 20261214_103906 and the
+  8 largest other captures (20261123_101257, 20261125_150950, 20261129_120128, 20261204_220934, 20261208_222053,
+  20261210_223007, 20261212_135714, 20261213_125400), twelve mobiles carried 0x08: these three; "Lord Woofington III"
+  (body 217, notoriety 3, in town); and 8 town NPCs of notoriety 1 (a cambrian footman, prevalian marksmen and a
+  knight, "Aranea the cambrian envoy"). None was ever in war mode, swung, lost hits or died.
+- **Players walk through them**: Kafral stepped onto 0x000CC875's tile at 01:23:52.4 and GUDETAMA onto 0x000CDA90's at
+  01:24:11.1 (a shove; the server's rule holds for them). At 02:24:31 a player beside them said "come on llamas"
+  [INFERENCE: some event's or quest's animals; the names suggest the portcullis above].
+- **The runner since** (docs/HUNT_LOOP.md "Yellow-bar creatures out of war mode are scenery"; `harness/threats.py`
+  `FLAG_YELLOW_BAR`, `identify`). A mobile that is not a player and carries 0x08 while out of war mode is kind `npc`.
+  It is not a monster, so `combat.attackable` refuses it. Every runner piece that reads monsters goes through that
+  check: aggro.View (holds, fronts, step-ins, ducks, the pull budget, danger zones), targets, crawl seeks and the walk
+  in. The player flag still wins, so a blessed player stays a player. A yellow-bar creature in war mode is still a
+  monster, in case one ever fights. The walk goes past them, or through a wall of them with a shove. The principle is
+  P19 ("don't wait for nothing"); the run review suggested a new one, "what can't be hurt is scenery"; PLAYBOOK.md was
+  not edited. One rule only: no second path through the kb's `passive` types or types learnt passive after an idle
+  step-in (the flag is the root cause and covers a type the kb doesn't know with no step-in first), and no refusal of
+  a blessed mobile in war mode.
+- **Simulator** (docs/SIM.md "Inferno: the yellow-bar pack animals by level 1's gateway"). The kb rows carry the live
+  `flags` (8, 9) and `passive`; the scenario places them. `test_threats` `test_yellow_bar` and `test_sim`
+  `test_inferno_gateway_blockers` both fail before the change (the walk in past them 83.6 s from (7580, 2132) on the
+  nightly's layout and 110 s from (7578, 2123), after 7.9 s and 26 s; a wall of them before the strip: one shove).
+  With them placed, before -> after:
   - Level 1 hunt, 24 runs: kills 172.2 -> 207.5 an hour, gold 55,520 -> 65,641 an hour, no deaths either way.
   - Level 2 hunt: level 1's crossing took a median 388 -> 279 s.
+
+## Inferno: the charge step comes after the landing (2026-12-16)
+
+Run review hunt-20261215-235554-940b, findings 3 and 4 (capture 20261215_170803, 23:55-01:37).
+- **The tile was right, the step late.** Of the 7 charges on Logan with a step logged (bullvore 01:10:34, 01:15:49,
+  01:18:01; firestorm 00:25:17, 00:38:08, 01:02:09; the hellhound 01:15:10 during a loot), each picked tile was 2 off
+  the pets (e.g. 01:10:33 "off the pets to (7772, 2150)", the pets on (7770, 2149)), and the pets did not move before
+  the landing. The raw packets: the emote, then the agent's first walk request 0.47-0.84 s later (median 0.64, 10
+  steps), which only turned him (a request in a new direction), then the move 0.35-0.79 s after that, against a
+  landing 1.00-1.14 s after the emote. Cue to move 1.0-1.6 s live, 0.0-0.2 s in the simulator (its runner costs no
+  time to think). 00:22:34 was a charge onto Logan himself (no step can help). The 7 charges stepped in time came with
+  no turn or a fast tick.
+- **Fixes** (tamer, agent_link): `Team.windup_step` ranks the tiles by walk requests (a turn counts) before steps and
+  sends a one-step move straight (no route, no state read of its own); `Mover.step` returns a turn at once (no full
+  state read and guard before the move); a wind-up's clock runs from the emote's arrival (`heard_age`), logged as
+  "charges (0.4 s to the landing, heard 0.8 s ago)"; `CHARGE_KEEP`: 2+ off each pet within 12 of a charger in war mode
+  before any cue (area_zone); Inferno's six chargers known from the start (`CHARGERS`).
+- **Simulator** (`sim.link.EMOTE_LAG_S`, off by default): each emote reaches the runner a live lag late. Level 2, 96
+  runs, seed 17, `--team "AlaFlambe, Bussin" -- --vet-range 5`, the lag (0.45-0.82 s), the burning ash tree still:
+
+  | | before | after | after, CHARGE_KEEP off |
+  |---|---|---|---|
+  | charges on Logan a game hour | 90.4 | 28.8 | 55.2 |
+  | ...firestorm / bullvore / hellhound | 49.1 / 30.0 / 10.5 | 5.7 / 15.9 / 6.3 | 26.8 / 19.1 / 8.5 |
+  | runs with a death | 1 | 2 (a bonfire wisp, a boiler) | 3 |
+  | pet deaths (runs) | 11 (11) | 16 (12) | 14 (14) |
+  | damage on Logan a game hour | 762 | 734 | 738 |
+  | banked gp a game hour | 109,800 | 107,049 | 106,898 |
+
+  The pet deaths are the infernal chosen's (10 of 11 before, 12 of 16 after), none at a charge; the deaths are no
+  charge's. [INFERENCE] chance; one seed block.
+- **The ash tree** never moves (17 seen, no step: `still_observed`; knowledge #17205); the simulator walked it at the
+  default step until now. The cover farther from the pets out of a still sight-bound hitter's sight
+  (`tamer.COVER_STILL_X`, `Team.still_cover`) is built and **off**: with 3, the tree's volleys on Logan 57.6 -> 62.4 an
+  hour (43 far covers in 96 runs), pet deaths 16 -> 16; the pets are seldom all at --pet-heal-at 95 % in a fight, and
+  each channel walks him back into its sight. The live layout at (7904, 2336) is no spawn of the scenario's.
+- **damage_review**: '*charges*' is read from a special's kind (`KIND_TEXT`) and `delay_s` as a range, so the charges
+  are no longer "new"; the null sigs were incidents nothing explained (sig "unknown" now), one a bonfire wisp's spell
+  with it 13 off (an animation beyond `CAST_R` now names its cast).
 
 ## The runner's defaults for the unknown (2026-12-15)
 

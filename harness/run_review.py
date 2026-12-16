@@ -38,7 +38,6 @@ REVIEW_DIR = os.path.join(MAIN, "logs", "reviews")
 META_ON = "run_review"       # the store's switch: "on" and task_wrap starts a review at every hunt task's end
 MIN_S = 120                  # seconds alive in a dungeon below which a run is not reviewed (a walk in that failed)
 COMPARE_DAYS = 7             # the user's manual play of this many days back is the pack's second column
-REPORT_MAX = 3600            # the agent's review is at most 3,500 characters; a longer one is cut here
 OMP_GRACE_S = 300
 TASKS = ("hunt",)            # the task kinds reviewed
 PROMPT = ("Run review for the hunt run {task}. Read the skill run-review (skill://run-review, file "
@@ -113,7 +112,7 @@ def report_text(path: str, task_id: str, rc: int | None, max_time: str, log_path
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read().strip()
     if text:
-        return text if len(text) <= REPORT_MAX else text[:REPORT_MAX].rstrip() + " ..."
+        return text
     why = f"timed out after {max_time}" if rc is None else f"omp exit {rc}"
     tail = ""
     try:

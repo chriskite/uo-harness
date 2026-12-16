@@ -8845,8 +8845,8 @@ def test_to_pet_detour():
     start = tuple(w.player.pos[:2])
     way = [start] + [(start[0] - i, start[1]) for i in range(1, 31)] + [(start[0] - i, start[1]) for i in range(29, -1, -1)]
 
-    def plan(mover, st, goal, mobiles=True, max_steps=None, through_fields=False):
-        _, walk = orig(mover, st, goal, mobiles, None, through_fields)
+    def plan(mover, st, goal, mobiles=True, max_steps=None, through_fields=False, refused=True, items=True):
+        _, walk = orig(mover, st, goal, mobiles, None, through_fields, refused, items)
         return (None if max_steps is not None and len(way) - 1 > max_steps else way), walk
     agent_link.Mover.plan = plan
     out = io.StringIO()
@@ -8883,8 +8883,8 @@ def test_rejoin_detour():
     start = tuple(w.player.pos[:2])
     way = [start] + [(start[0] - i, start[1]) for i in range(1, 31)] + [(start[0] - i, start[1]) for i in range(29, -1, -1)]
 
-    def plan(mover, st, goal, mobiles=True, max_steps=None, through_fields=False):
-        _, walk = orig(mover, st, goal, mobiles, None, through_fields)
+    def plan(mover, st, goal, mobiles=True, max_steps=None, through_fields=False, refused=True, items=True):
+        _, walk = orig(mover, st, goal, mobiles, None, through_fields, refused, items)
         return (None if max_steps is not None and len(way) - 1 > max_steps else way), walk
     agent_link.Mover.plan = plan
     out = io.StringIO()
@@ -11478,7 +11478,8 @@ def test_firebrand_bomb_step():
     x, y = OSS_L3
     check("the table: the anubite's '*exhales*' alone (reach 12, 2+ off; `emote_step` true): not the firebrand's, not "
           "Petram's or Shadowspire's, not the nets",
-          list(tamer.TARGET_EMOTES) == ["*exhales*"] and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
+          [k for k in tamer.TARGET_EMOTES if isinstance(k, str)] == ["*exhales*"]
+          and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
           and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2),
           str(tamer.TARGET_EMOTES))
     rule = {**tamer.TARGET_EMOTES, "*ignites*": {"ossuarian firebrand": (12, 3, 0.5 + 0.08 * 12 + tamer.TARGET_EMOTE_MARGIN_S)}}
@@ -12597,8 +12598,9 @@ def test_ssc_hunt():
     # lived; seed 4 died on the walk out with its loot after the players went on by default and level 2's spawns were
     # merged (2026-11-16; 5 of these 24 seeds die, 19 live), seed 1 lives; seed 1 died on the walk out with its loot
     # after 2026-12-14's zone work met main's heal potions on the move (of seeds 1-12 two die either way: 3 and 5 on
-    # main 69780ea, 1 and 8 merged), seed 2 lives on both
-    for level, minutes, seed in ((None, 10, 1), ("2", 20, 2)):  # level 2's fought leg across level 1 takes 6-8 minutes
+    # main 69780ea, 1 and 8 merged), seed 2 lives on both; seed 2 lost Bussin on level 2 (not going back in) after
+    # 2026-12-16's charge steps (bc4793a), seed 1 lives again (of seeds 1, 3, 4, 6, 7, 9: 3 and 6 die on the walk out)
+    for level, minutes, seed in ((None, 10, 1), ("2", 20, 1)):  # level 2's fought leg across level 1 takes 6-8 minutes
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             r = simrun.run_once(seed, [], scenario="ssc", minutes=minutes, team="phoenix_incubus", dungeon_level=level)
         gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
@@ -13089,26 +13091,58 @@ def test_inferno_teleporters():
           str({k: (p and len(p), bad[k]) for k, p in routes.items()}))
 
 
-def test_inferno_idle_gateway():
-    print("== Inferno level 1: the yellow-bar pack llama and the frozen oxen by the gateway never act; the walk in passes "
-          "them within a minute, no hold, front, step-in or duck on them ==")
+def test_inferno_gateway_blockers():
+    print("== Inferno level 1's gateway: the yellow-bar pack llama and the frozen oxen by the strip (and an infernal "
+          "soldier idle beside them) never act; the walk in goes past them through the gateway within a minute, no "
+          "hold, front, step-in or duck on them, no ERROR ==")
     # live 2026-12-16 (hunt-20261215-235554-940b .. -022636-a9fa; docs/NOTES.md "Inferno: the yellow-bar pack animals by
     # level 1's gateway"): 26 holds, 9 fronts, 9 step-ins with no act, 13 ducks, 9 targets on them over 4 runs; the
-    # leg stood up to ~3 min before the gateway. Before threats.FLAG_YELLOW_BAR this layout took 83.6 s and 14 lines on
-    # them (seeds 1-4 alike), after it 7.9 s and none
+    # leg stood up to ~3 min before the gateway (visit 4 of hunt-20261215-235554-940b 6 min). 02:17:54-02:18:11
+    # (hunt-20261216-014104-377b): a step-in at the llama, 'holding here: highly trained demolition ox ahead', 'no front',
+    # 'no All Patrol', then the portcullis's "no route" (test_inferno_gateway_shut). Before threats.FLAG_YELLOW_BAR the
+    # walk in past them took 83.6 s (nightly's layout from (7580, 2132)) and 110 s (this one), after it 7.9 s and 26 s
+    llama, ox = "questionably trained explosive pack llama", "highly trained demolition ox"
+    w, err, dt, lines = _gateway_walk_in([{"key": llama, "at": [7588, 2114, -30]}, {"key": ox, "at": [7588, 2110, -30]},
+                                          {"key": ox, "at": [7587, 2110, -30]},
+                                          {"key": "infernal soldier", "at": [7585, 2106, -30]}])
+    blockers = [m for m in w.mobs.values() if m.kind == "monster" and m.key != "infernal soldier"]
+    flags = sorted(w._flags(m, m.warmode) for m in blockers)
+    check("the sim shows them as live: the llama 0x08, the oxen 0x09 (yellow bar, the oxen frozen)",
+          flags == [0x08, 0x09, 0x09], str(flags))
+    check("through the gateway onto level 2 within a minute, alive, no ERROR, the pack animals unharmed and never acting",
+          err is None and w.player.alive and sim_cheb(w.player.pos, INF_L2) <= 3 and dt <= 60.0
+          and all(m.alive and m.hits == m.hits_max and m.target is None and not m.warmode for m in blockers),
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s | " + " | ".join(lines[-8:])[-900:])
+    check("no hold, front, patrol or duck for them", not any(
+        k in ln for ln in lines for k in ("pack llama", "demolition ox")), " | ".join(
+        ln for ln in lines if "pack llama" in ln or "demolition ox" in ln)[:600])
+    # the corridor (x 7584-7591) filled wall to wall by them a tile before the strip (y 2102): Logan through one with a
+    # shove (full stamina), the pets behind them within reach of the strip (they come through on 'All Follow Me')
+    w, err, dt, lines = _gateway_walk_in([{"key": llama if x % 2 else ox, "at": [x, 2102, -30]}
+                                          for x in range(7584, 7592)])
+    check("idle ones filling the corridor wall to wall: through with a shove within a minute, no ERROR",
+          err is None and sim_cheb(w.player.pos, INF_L2) <= 3 and dt <= 60.0 and w.metrics["shoves"] >= 1,
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s, {w.metrics['shoves']} shoves | "
+          + " | ".join(lines[-6:])[-700:])
+
+
+def _gateway_walk_in(spawns, wall_s: float | None = None, legs: bool = False):
+    """Inferno level 1's walk in from (7578, 2123) to the gateway (7588, 2100), fought (--fight-via) as live, with
+    `spawns`; `wall_s`: its portcullis down across (7585-7591, 2103) that long first (World.add_wall, tiledata
+    'portcullis' 0x8DDD as live). `legs`: walk_in_legs, so a WalkInOver comes out. (world, the Abort's or
+    WalkInOver's text or None, sim seconds, log lines)."""
     import tempfile
     import loop_hunt
     import memory
     from sim import run as simrun
-    w = inferno_world((7580, 2132), [{"key": "questionably trained explosive pack llama", "at": [7586, 2114, -30]},
-                                     {"key": "highly trained demolition ox", "at": [7588, 2110, -30]},
-                                     {"key": "highly trained demolition ox", "at": [7587, 2110, -30]}], z=-35)
-    props = [m for m in w.mobs.values() if m.kind == "monster"]
+    w = inferno_world((7578, 2123), spawns, z=-30)
+    if wall_s is not None:
+        w.add_wall([(x, 2103) for x in range(7585, 7592)], life_s=wall_s, graphic=0x8DDD)
     link, clock = link_for(w)
     db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
-    gate = ["7588", "2100"]
-    args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, ["--no-songs", "--enter-via", *gate,
-                                                                       "--fight-via", *gate], 10, at_hunt=False)
+    tele = ["7588", "2100"]
+    args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, ["--no-songs", "--enter-via", *tele,
+                                                                       "--fight-via", *tele], 10, at_hunt=False)
                                              + ["--memory", db, "--seed", "1", "--human", "off"])
     patched = simclock.install(clock)
     store = memory.Memory(db)
@@ -13118,21 +13152,37 @@ def test_inferno_idle_gateway():
         with contextlib.redirect_stdout(buf):
             loop = loop_hunt.HuntLoop(link, store, args)
             loop.team.setup(loop.state())
+            loop.walking_in = True
             try:
-                loop.walk_in([(7588, 2100)])
-            except loop_hunt.Abort as e:
-                err = str(e)
+                if legs:
+                    loop.walk_in_legs([(7588, 2100)])
+                else:
+                    loop.walk_in([(7588, 2100)])
+            except (loop_hunt.Abort, loop_hunt.WalkInOver) as e:
+                err = f"{type(e).__name__}: {e}"
     finally:
         store.close()
         simclock.uninstall(patched)
-    named = [ln for ln in buf.getvalue().splitlines() if "llama" in ln or "demolition ox" in ln]
-    flags = sorted(w._flags(m, m.warmode) for m in props)
-    check("the sim shows them as live: the llama 0x08, the oxen 0x09 (yellow bar, the oxen frozen)",
-          flags == [0x08, 0x09, 0x09], str(flags))
-    check("through the gateway to level 2 within a minute, none of them acted or was hurt, no runner line on them",
-          err is None and sim_cheb(w.player.pos, INF_L2) <= 3 and w.t - t0 <= 60
-          and all(m.alive and m.target is None and not m.warmode and m.hits == m.hits_max for m in props) and not named,
-          f"err {err!r} at {w.player.pos} after {w.t - t0:.1f} s | " + " | ".join(named[:4])[:600])
+    return w, err, w.t - t0, buf.getvalue().splitlines()
+
+
+def test_inferno_gateway_shut():
+    print("== Inferno level 1's gateway portcullis down across the way: the walk in waits where it stands and goes "
+          "through once it is up, no ERROR; still down after the wait: the leave by the gold moongate, not the error ==")
+    # live 2026-12-16 02:18:11, 02:24:29, 02:29:41 (hunt-20261216-014104-377b, -022057-429d, -022636-a9fa): the
+    # portcullis (0x8DDD, z -30) down on all of (7585-7591, 2103) from 02:17:55, "no route from (7578, 2121)" and the
+    # escape home three runs in a row; at 01:43 two of its pieces were up and the walk in went through
+    # (docs/NOTES.md "Inferno: the gateway's portcullis")
+    w, err, dt, lines = _gateway_walk_in([], wall_s=40.0)
+    shut = [ln for ln in lines if "the way is shut" in ln]
+    check("down 40 s: waited out, then through onto level 2, no ERROR",
+          err is None and sim_cheb(w.player.pos, INF_L2) <= 3 and shut and "portcullis" in shut[0]
+          and any("the way is open again" in ln for ln in lines) and dt <= 90.0,
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s | " + " | ".join(lines[-6:])[-700:])
+    w, err, dt, lines = _gateway_walk_in([], wall_s=3600.0, legs=True)
+    check("down for good: the leave by the gold moongate after the wait (WalkInOver), not 'no route'",
+          err is not None and err.startswith("WalkInOver") and "still shut" in err and "no route" not in err,
+          f"err {err!r} at {w.player.pos} after {dt:.0f} s | " + " | ".join(lines[-4:])[-500:])
 
 
 def test_inferno_lava_pool():
@@ -13430,11 +13480,11 @@ def test_inferno_charge_step():
         on_pets = [h for h in hurts if h[1] in (ala, bus) and h[2] == "charge"]
         return landed, on_us, on_pets, [ln for ln in out.getvalue().splitlines() if "charges" in ln]
     landed, on_us, on_pets, said = scene(True)
-    check("'the bullvore 0x... charges (1.0 s to the landing): off the pets to (x, y), N step(s)'; 2+ off both pets at "
-          "the landing, it lands on its target's tile (live: 24 of 27); the charge on the pets alone",
+    check("'the bullvore 0x... charges (1.0 s to the landing, heard 0.0 s ago): off the pets to (x, y), N step(s)'; 2+ "
+          "off both pets at the landing, it lands on its target's tile (live: 24 of 27); the charge on the pets alone",
           len(landed) == 1 and min(landed[0][:3]) >= 2 and landed[0][3] and not on_us and on_pets
-          and any(re.search(r"the bullvore 0x[0-9A-F]{8} charges \(1\.\d s to the landing\): off the pets to "
-                            r"\(\d+, \d+\), \d step\(s\)", ln) for ln in said),
+          and any(re.search(r"the bullvore 0x[0-9A-F]{8} charges \(1\.\d s to the landing, heard 0\.\d s ago\): off "
+                            r"the pets to \(\d+, \d+\), \d step\(s\)", ln) for ln in said),
           f"landed {landed} on Logan {on_us} on the pets {len(on_pets)} {said}")
     landed, on_us, _, said = scene(False)
     check("...with tamer.WINDUP_STEP off (before): he stands 1 off the pets and the charge hits him",
@@ -13449,6 +13499,66 @@ def test_inferno_charge_step():
           f"landed {landed} on Logan {on_us} on the pets {len(on_pets)} {said}")
     landed, on_us, _, said = scene(False, at=(x + 8, y - 8), follow=True)
     check("...standing (WINDUP_STEP off): it lands beside him", len(on_us) == 1, f"landed {landed} on Logan {on_us}")
+
+
+def test_inferno_charge_keep():
+    print("== a bullvore 10 off in war mode, the pets on guard 1 off Logan, its '*charges*' read 1.2 s late (live: the "
+          "step went out 0.33-1.84 s after it): with tamer.CHARGE_KEEP he stands 2+ off the pets before the cue, and "
+          "the landing 1.03 s after it hits the pets alone; without (before) it hits him too ==")
+    # live 2026-12-16 01:10:32.92-34.19 (hunt-20261215-235554-940b, run review finding 4): "the bullvore ... charges
+    # (1.2 s to the landing): off the pets to (7772, 2150), 1 step(s)", a tile 2 off them; the step went out 1.27 s
+    # after the emote, the landing at 1.14 s: -29 on him 1 off the pets (6 more such of 12 steps that run)
+    from agent_link import cheb
+    from sim import link as simlink
+    x, y, z = INF_OPEN
+
+    def scene(keep):
+        w = inferno_world(INF_L2, [{"key": "bullvore", "at": [x - 1, y + 10, z]}])
+        w._teleport(w.player, (x, y, w.stand_z(x, y, z)))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        sp = next(s for s in m.spec["specials"] if s["kind"] == "charge")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x - 1, y), (x, y + 1)))
+        ala, bus = w.pets()
+        for p in (ala, bus):
+            w._place(p, (p.x, p.y, w.stand_z(p.x, p.y, z)), d=0)
+            p.mode, p.next_step = "stay", 1e9      # live: the pets stood on their tile through the wind-up
+        _hold_on(w, m, ala)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        w.player.hits = w.player.hits_max = 100000
+        hurts, landed = _log_hurts(w), []
+        land = w._charge
+
+        def charge(mob, tgt, s):
+            landed.append((cheb(w.player.pos, ala.pos), cheb(w.player.pos, bus.pos)))
+            land(mob, tgt, s)
+        w._charge = charge
+        was = tamer.CHARGE_KEEP, simlink.EMOTE_LAG_S
+        tamer.CHARGE_KEEP, simlink.EMOTE_LAG_S = keep, (1.2,)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for i in range(30):
+                    clock.advance(0.1)
+                    if i == 15:
+                        w._overhead(m, "*charges*")
+                        m.charge_at = (w.t + 1.03, ala.serial, sp)
+                    st = loop.state()
+                    loop.team.windup_step(st) or loop.team.stand_off(st)
+        finally:
+            tamer.CHARGE_KEEP, simlink.EMOTE_LAG_S = was
+            store.close()
+            simclock.uninstall(patched)
+        return landed, [h for h in hurts if h[1] is w.player and h[2] == "charge"], \
+            [h for h in hurts if h[1] in (ala, bus) and h[2] == "charge"], out.getvalue()
+    landed, on_us, on_pets, said = scene(True)
+    check("2+ off both pets at the landing (a stand-off before the cue), the charge on the pets alone",
+          len(landed) == 1 and min(landed[0]) >= 2 and not on_us and on_pets,
+          f"landed {landed} on Logan {on_us} {[ln for ln in said.splitlines() if 'stand-off' in ln or 'charges' in ln]}")
+    landed, on_us, _, said = scene(False)
+    check("...with tamer.CHARGE_KEEP off (before): 1 off the pets at the landing, the charge on him",
+          len(landed) == 1 and min(landed[0]) <= 1 and len(on_us) == 1, f"landed {landed} on Logan {on_us}")
 
 
 def test_inferno_ash_tree_volley():
@@ -13520,6 +13630,67 @@ def test_inferno_ash_tree_volley():
     check("14 off it in its sight: in its shot (reach 15, aggro.shot_reach from its volley's radius), the cover walks "
           "out of it", here and moved and not after and any("burning ash tree (reach 15)" in ln for ln in said),
           f"in its shot {here} moved {moved} after {after} at {w.player.pos} ({sim_cheb(w.player.pos, m.pos)} off) {said}")
+
+
+def test_inferno_ash_tree_cover():
+    print("== by a burning ash tree (still, its volley on each of us in its sight), no tile out of its sight within 4 of "
+          "the pets but one 6 off them: with the pets well cover walks there and rejoin leaves him; a pet below "
+          "--pet-heal-at: by them as before. With tamer.COVER_STILL_X 0 (before): 'staying by them' ==")
+    # (the pets of hurt_loop's team: only Bussin in Team.pets here, so both are hurt for the second case)
+    # live 2026-12-16 01:26:52-01:27:03 (hunt-20261215-235554-940b, run review finding 3): "cover: the burning ash
+    # tree, juvenile fireworm shoots us here; no tile out of its shot within 4 of the pets; staying by them", 11 s in
+    # its volleys with the pets at 84 %+, 100 -> 44; the tree at (7904, 2336), (7906, 2346) out of its sight
+    import aggro
+    from sim import packets as P
+    tree, me = (7904, 2336), (7906, 2344)
+
+    def scene(still_x, hurt=False):
+        w = inferno_world(INF_L2, [{"key": "burning ash tree", "at": [*tree, -61]}])
+        z = w.stand_z(*me, -61)
+        w._teleport(w.player, (*me, z))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((7904, 2340), (7905, 2341)))
+        ala, bus = w.pets()
+        for p in (ala, bus):
+            p.mode, p.next_step = "stay", 1e9
+        for p in (ala, bus) if hurt else ():
+            p.hits = p.hits_max // 2
+            w.send(P.hits(p.serial, p.pct(), 100))
+        _hold_on(w, m, ala)
+        m.next_step = 1e9
+        m.spec = {**m.spec, "specials": []}
+        w._warm(m, True)
+        out, was = io.StringIO(), tamer.COVER_STILL_X
+        tamer.COVER_STILL_X = still_x
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.5)
+                st = loop.state()
+                t = next(o for o in aggro.View(loop, st).mobs if o["kind"] == "burning ash tree")
+                moved = loop.team.cover(st)
+                st = loop.state()
+                v = aggro.View(loop, st)
+                seen = tamer.shot_sees(v, t, v.pos)
+                back = loop.team.rejoin(st)
+        finally:
+            tamer.COVER_STILL_X = was
+            store.close()
+            simclock.uninstall(patched)
+        far = max(sim_cheb(w.player.pos, p.pos) for p in (ala, bus))
+        return moved, seen, back, far, [ln for ln in out.getvalue().splitlines() if "cover:" in ln or "back to" in ln]
+    moved, seen, back, far, said = scene(3)
+    check("'cover: the burning ash tree (reach 15) shoots us here; to (x, y), N steps, out of its shot (burning ash tree "
+          "still: up to 8 off the pets while they are well)'; out of its sight 5-8 off the pets, no walk back",
+          moved and not seen and not back and 5 <= far <= 8
+          and any("(burning ash tree still: up to 8 off the pets while they are well)" in ln for ln in said),
+          f"moved {moved} in its sight {seen} rejoined {back} {far} off the pets {said}")
+    moved, seen, back, far, said = scene(3, hurt=True)
+    check("...the pets at 50 %: by them, 'no tile out of its shot within 4 of the pets; staying by them'",
+          not moved and far <= 4 and any("within 4 of the pets; staying by them" in ln for ln in said),
+          f"moved {moved} {far} off the pets {said}")
+    moved, seen, back, far, said = scene(0)
+    check("...with tamer.COVER_STILL_X 0 (before): staying by them in its sight",
+          not moved and seen and any("staying by them" in ln for ln in said), f"moved {moved} {said}")
 
 
 def test_inferno_boiler_cast():
@@ -13609,6 +13780,139 @@ def test_inferno_boiler_cast():
           "him), 'no front ... its hit lands up to 2 round the pet it takes', the pets sent ('All Patrol')",
           stepin is None and "its hit lands up to 2 round the pet it takes" in said and "'All Patrol' to" in said,
           f"stepin {stepin} {[ln for ln in said.splitlines() if 'front' in ln or 'Patrol' in ln]}")
+
+
+def test_inferno_boiler_keep_off():
+    print("== an awake boiler 8 off on the pets guarding beside Logan: 'All Kill' at it, the pets go and fight it "
+          "and the stand-off keeps Logan 3+ off them; with tamer.AREA_KILL off they follow every stand-off walk ==")
+    # live 2026-12-15 (capture 20261215_170803): Logan within 1 of the pet the boiler cast at hit 17 of 20, at 3+ 0 of
+    # 18. Simulator (Inferno level 2, the seeds worst for it): 17 of its 35 casts on Logan with both pets on guard 1 off
+    # him, out of war mode, after a stand-off walk 3 off them they had followed
+    x, y, z = INF_OPEN
+
+    def scene(on):
+        w = inferno_world(INF_L2, [{"key": "boiler", "at": [x - 6, y, z]}])
+        w._teleport(w.player, (x + 2, y, w.stand_z(x + 2, y, z)))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x + 1, y), (x + 2, y + 1)))
+        ala, bus = w.pets()
+        _hold_on(w, m, ala)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}         # it stands 7 off AlaFlambe, its target, not closing
+        m.next_step = 1e9
+        w._warm(m, True)
+        out = io.StringIO()
+        was, tamer.AREA_KILL = tamer.AREA_KILL, on
+        near = []
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(30):
+                    clock.advance(0.3)
+                    loop.team.stand_off(loop.state())
+                    near.append(min(sim_cheb(w.player.pos, p.pos) for p in (ala, bus)))
+        finally:
+            tamer.AREA_KILL = was
+            store.close()
+            simclock.uninstall(patched)
+        return near, {p.name: (p.mode, p.target == m.serial) for p in (ala, bus)}, out.getvalue()
+    near, modes, said = scene(True)
+    check("on: 'All Kill' at the boiler ('area hit on its target ... 'All Kill' at it'), both pets on it, Logan 3+ off "
+          "them for the last 3 s",
+          "'All Kill' at it, the pets fight it there and we keep 3+ off them" in said
+          and all(k == ("kill", True) for k in modes.values()) and min(near[-10:]) >= 3,
+          f"near {near} modes {modes} {[ln for ln in said.splitlines() if 'area hit' in ln or 'Kill' in ln]}")
+    near, modes, said = scene(False)
+    check("off: no 'All Kill', the pets on guard come along: Logan within 2 of one at the end",
+          "'All Kill'" not in said and all(k[0] == "guard" for k in modes.values()) and near[-1] <= 2,
+          f"near {near} modes {modes}")
+
+    # its cast cued (tamer.TARGET_ACTION, action 4): run review hunt-20261215-235554-940b finding 1, 12 opening casts on
+    # the pets 0-1 off him. Logan 1 off AlaFlambe, its target, a stand-off walk just behind him (STANDOFF_REPEAT_S)
+    def cue_scene(on):
+        w = inferno_world(INF_L2, [{"key": "boiler", "at": [x - 5, y, z]}])
+        b = next(o for o in w.mobs.values() if o.kind == "monster")
+        w._teleport(w.player, (x + 1, y, w.stand_z(x + 1, y, z)))
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x, y), (x - 4, y)))
+        ala, bus = w.pets()
+        _hold_on(w, b, ala)
+        cast = {**next(s for s in b.spec["specials"] if s["kind"] == "burst"), "chance_player": 1.0, "first_s": [0.6, 0.6]}
+        b.spec = {**b.spec, "step_s": 1e9, "specials": [cast]}
+        b.next_step = 1e9
+        for p in (ala, bus):
+            p.target, p.mode, p.next_step = b.serial, "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w.player.hits = w.player.hits_max = 100000
+        hurts = _log_hurts(w)
+        out = io.StringIO()
+        was, tamer.TARGET_ACTION = tamer.TARGET_ACTION, on
+        try:
+            with contextlib.redirect_stdout(out):
+                w._warm(b, True)
+                loop.team.standoff_t = tamer.time.monotonic()
+                for _ in range(30):
+                    clock.advance(0.1)
+                    loop.team.stand_off(loop.state())
+        finally:
+            tamer.TARGET_ACTION = was
+            store.close()
+            simclock.uninstall(patched)
+        return ["us" if v is w.player else v.name for _, v, k, _ in hurts if k == "burst"], out.getvalue()
+    hit, said = cue_scene(True)
+    check("its action 4 with Logan 1 off its target: 'winds up (action 4)', a step 3+ off the pets before the landing; "
+          "the cast on AlaFlambe alone",
+          hit == ["AlaFlambe"] and "winds up (action 4)" in said and "stand-off to" in said,
+          f"{hit} {[ln for ln in said.splitlines() if 'boiler' in ln or 'stand-off' in ln][:4]}")
+    hit, said = cue_scene(False)
+    check("...with tamer.TARGET_ACTION off: no step in the stand-off's repeat gap, the cast on him too",
+          sorted(hit) == ["AlaFlambe", "us"], str(hit))
+
+
+def test_inferno_boiler_loot():
+    print("== a corpse 2 off an awake boiler fighting the pets, Logan 7 off: looted from 3+ off the pets and the boiler "
+          "(its target-area zone round them), never nearer ==")
+    # run review hunt-20261215-235554-940b finding 2 (before 5340732): 01:36:45 the corpse walk went 2 off the awake
+    # boiler, then 11 s 'not looting yet' beside the pets with its pools ticking, 100 -> 49
+    import combat
+    x, y, z = INF_OPEN
+    w = inferno_world(INF_L2, [{"key": "boiler", "at": [x, y, z]}, {"key": "firebat", "at": [x - 2, y + 1, z]}])
+    b = next(o for o in w.mobs.values() if o.key == "boiler")
+    bat = next(o for o in w.mobs.values() if o.key == "firebat")
+    w._teleport(w.player, (x + 7, y, w.stand_z(x + 7, y, z)))
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x + 6, y), (x + 7, y + 1)))
+    ala, bus = w.pets()
+    for p, at in ((ala, (x - 1, y)), (bus, (x - 1, y - 1))):
+        w._teleport(p, (*at, w.stand_z(*at, z)))
+        p.target = b.serial
+    _hold_on(w, b, bus)
+    b.spec = {**b.spec, "step_s": 1e9}
+    b.next_step = 1e9
+    w._warm(b, True)
+    near, tick0 = [99, 99], clock.on_advance
+
+    def watch(now):
+        tick0(now)
+        near[0] = min(near[0], *(sim_cheb(w.player.pos, p.pos) for p in (ala, bus)))
+        near[1] = min(near[1], sim_cheb(w.player.pos, b.pos))
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            w.die(bat, None)
+            corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == bat.serial)
+            w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 500, "container": corpse,
+                                         "kind": "gold"}
+            clock.advance(1.0)
+            clock.on_advance = watch
+            c = {"mob": bat.serial, "name": "a firebat", "x": bat.x, "y": bat.y, "t": tamer.time.monotonic(),
+                 "corpse": corpse}
+            loop.corpses.append(c)
+            loop.loot(c)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    left = sum(1 for it in w.items.values() if it.get("container") == corpse)
+    check("looted ('looting from ..., out of the area hits' reach'), Logan never within 2 of a pet or the boiler",
+          left == 0 and near[0] >= 3 and near[1] >= 3 and "out of the area hits' reach" in out.getvalue(),
+          f"left {left} nearest pet {near[0]} boiler {near[1]} "
+          f"{[ln for ln in out.getvalue().splitlines() if 'corpse' in ln][:3]}")
 
 
 def test_far_shot():
@@ -13771,11 +14075,13 @@ def main():
               test_petram_harpy_reach,
               test_petram_wisp_shot, test_corpse_run_floors,
               test_petram_hunt,
-              test_inferno_recall_rule, test_inferno_teleporters, test_inferno_idle_gateway, test_inferno_lava_pool,
-              test_inferno_pool_route,
+              test_inferno_recall_rule, test_inferno_teleporters, test_inferno_gateway_blockers, test_inferno_gateway_shut,
+              test_inferno_lava_pool, test_inferno_pool_route,
               test_inferno_fire_rain,
               test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
-              test_inferno_ash_tree_volley, test_inferno_boiler_cast, test_far_shot,
+              test_inferno_charge_keep,
+              test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
+              test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot,
               test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))

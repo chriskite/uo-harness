@@ -199,12 +199,20 @@ def test_door():
           f"{link.door_reqs} {link.denies} {link.here}")
 
 
+class NoTiledata:
+    """Stand-in for pathfind.Walk's tiledata: no item graphic known (Mover.shut_by names no ground item)."""
+
+    def item(self, graphic):
+        return None
+
+
 class GridWalk:
     """Stand-in for pathfind.Walk (Mover's map planner): only `open` tiles are walkable."""
 
     def __init__(self, open_tiles):
         self.open = set(open_tiles)
         self.dynamic = None
+        self.td = NoTiledata()
 
     def set_ground(self, index):
         pass

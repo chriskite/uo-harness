@@ -72,8 +72,8 @@ def test_switch():
 
 
 def test_report():
-    print("== what is posted: the agent's review, cut at the limit; without one, why and the log's tail; files the "
-          "read-only reviewer changed ==")
+    print("== what is posted: the agent's review whole; without one, why and the log's tail; files the read-only "
+          "reviewer changed ==")
     d = tempfile.mkdtemp(prefix="run_review_")
     report, omp_log = os.path.join(d, "review.md"), os.path.join(d, "omp.log")
     with open(omp_log, "w", encoding="utf-8") as f:
@@ -86,7 +86,8 @@ def test_report():
     with open(report, "w", encoding="utf-8") as f:
         f.write("Run review hunt-x\n" + "x" * 5000)
     text = rr.report_text(report, "hunt-x", 0, "20m", omp_log)
-    check("a review over the limit is cut there", len(text) == rr.REPORT_MAX + 4 and text.endswith(" ..."), str(len(text)))
+    check("a long review comes through whole (no length limit; the Telegram bridge splits it)",
+          text == "Run review hunt-x\n" + "x" * 5000, str(len(text)))
     before = " M docs/NOTES.md\n?? scratch.txt\n"
     after = " M docs/NOTES.md\n?? scratch.txt\n M harness/tamer.py\n?? logs/reviews/hunt-x/review.md\nMM docs/PLAN.md\n"
     check("files new or newly changed in git status since the review began, logs/ apart",

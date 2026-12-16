@@ -5124,7 +5124,11 @@ for that nightly job to receive TODOs like that which we come up with during the
   - *Kept out*: running the agent on a night without dungeon time because items are open. An item asks for evidence
     in new captures; there are none that night.
 - *Decided*: an item's Decide names its own count (10 observations for the wisp), not section 2's general n >= 10 on
-  an override value, and a code change it leads to is one of the night's three fixes.
+  an override value.
+- *Decided* (user 2026-12-16: "I didn't ask for that cap, so you can just delete it entirely"): no cap on the night's
+  code fixes; each still needs its failing-before test, its batch and its docs. Nor a length limit on the nightly's
+  report or the run review (user 2026-12-16: "I also didn't ask for a limit on the report"): both are posted whole
+  (the Telegram bridge splits a long message into 4096-character chunks).
 - *Decided, the wisp*: `inferno.json` `ranged_observed."bonfire wisp".sight` false, marked assumed (`sight_note`).
   The runner's shot rules then take every tile within its reach (12) as in its shot, as for Mount Petram's witch
   harpy; the simulator already landed the spell sight or not. `harness/sim/sight_scan.py` is the look: each of us

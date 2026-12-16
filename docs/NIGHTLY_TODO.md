@@ -62,7 +62,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     us for a type whose row says `"all_sight": true`, set that on the bonfire wisp, with a test in
     `harness/test_sim.py` beside `test_inferno_bonfire_wisp`; turn `test_inferno_wisp_wall` round (the nook is out
     of its shot); rerun level 3's batches (`--level 3 --runs 96 --seed 17` and `--seed 3017`, docs/SIM.md
-    "Inferno") before and after, and write both into docs/SIM.md. This is a code change: one of the night's three.
+    "Inferno") before and after, and write both into docs/SIM.md. This is a code change.
   - 1 hit: leave it open and record the counts.
   Fewer than 10: record the new counts under "Evidence so far" only.
 - **Evidence so far**:
@@ -96,7 +96,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   Then two Ossuary level 3 batches (`--runs 96 --team phoenix_incubus --prior harness/data/harness.db -- --vet-range
   5`), the firebrand in `TARGET_AREA` (a per-special `"keep": true` read by `tamer._target_area`) and not; keep it
   only if damage on Logan an hour drops and runs with a death don't rise; write both into docs/SIM.md "The Ossuary".
-  This is a code change: one of the night's three.
+  This is a code change.
 - **Evidence so far**:
   - 2026-12-15 (session, 8 Ossuary tags 20261028_165135 .. 20261215_103515): 23 ignites with the explosion's item;
     Logan 18-28, the pets 30-42; period 14.9-16.6 s.
@@ -125,7 +125,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   on the emote's tile and make `tamer.TARGET_EMOTES` keep Logan's own tile too (a zone of radius + 1 round where he
   stood at the emote), with a test beside `test_firebrand_bomb_step`. Landed round the target's new tile in 4+: the
   reverse for the anubite (`aim` dropped, `delay_s` landing on the target). Rerun Ossuary level 3's judged batches
-  before and after (docs/SIM.md "The Ossuary"). This is a code change: one of the night's three. Fewer: record counts.
+  before and after (docs/SIM.md "The Ossuary"). This is a code change. Fewer: record counts.
 - **Evidence so far**:
   - 2026-12-16 (nightly, tags 20261214_103906, 20261214_173716, 20261214_215529, 20261215_103515, 20261215_170803;
     aoe_scan `--area 4800,900,6000,2100`): anubite 0 cases of 5 `*exhales*` (20261214_215529 3, 20261215_170803 2):
@@ -197,8 +197,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     weight toward the best zones (a change in `Crawl.choose`) only with the same batches' proof.
   - **Levels**: report only. Write the per-dungeon table of value an hour and deaths an hour by level, live beside
     simulated, in the night's report for the user. The level stays the user's word, as do the shift skills' tables.
-  One code change a night, as the review's three allow; the scan and its report count as none. Fewer than 30 kills of
-  a type: list it as thin.
+  The scan and its report are no code change. Fewer than 30 kills of a type: list it as thin.
 - **Evidence so far**:
   - 2026-12-15 (session): Inferno level 2's first two live runs (hunt-20261215-204214-a552, hunt-20261215-223509-cc5f),
     7 drop-offs: 279,769 carried, 192,829 of it gold and 86,940 items (31 %; 66 % in visit 1, 12 % in visit 2;
@@ -214,7 +213,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     the simulator's corpses hold gold only (items 25-36 % of the live value carried home). No zone at half its floor's
     value an hour over 60+ minutes. Per level live value / deaths an hour: Maus 3 146,974 / 0.52 (sim 147,857 gold /
     ~0.31), Ossuary 2 86,510 / 0.30 (sim 103k / 0), Ossuary 3 141,287 / 2.5 over 0.4 h (sim 122,545 / ~0.18),
-    Inferno 2 124,238 / 0 with 1.31 pet deaths (sim 108,564 / 0).
+    Inferno 2 124,238 / 0 with 1.31 pet deaths (sim 108,564 / 0). Its code change was not made that night; due on
+    the next night.
 
 ### tome-main-page: read only the rune tome's main page before a run
 
@@ -239,7 +239,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   remembered tiles (`places.known_books`: `ctl runes near`, `ctl lumber plan`, `act recall --rune`'s expected
   landing). Time a `--check` in the task logs or the Seer chat (`ctl chat --role overseer`, kind `action`, `act recall
   … --check`) for the before figure.
-- **Decide**: one code change (one of the night's three):
+- **Decide**: one code change:
   - `act recall <book> --check` reads only the main page (`escape.check_ready`'s open, parse, close plus
     `runetome_rows` for the names): title, charges, default, row names. It keeps the tiles already remembered for rows
     whose name didn't change; `places.remember_book` gets a merge that never drops a known tile for the same row name.
@@ -297,7 +297,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   drop into a closed pouch (0x25), and for a trapped pouch's open (its trap message, the 0x24/0x3C).
 - **Decide**: the code change waits only on the evidence: the client's packets for a loot-bag drop, from ClassicUO's
   source and, if the captures hold any, the user's own drops. No evidence of the wire yet: build nothing that sends,
-  and report what is missing. Otherwise one code change (one of the night's three):
+  and report what is missing. Otherwise one code change:
   - The loot (corpse items and gold) goes into the loot bag with the client's exact packets and pacing. The
     corpse run's own gear (`loot_own`: the crook, the hand items, armor) keeps going where the re-gear looks for it,
     unless the client sends those to the bag too.
@@ -320,8 +320,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     in 20261214_103906 have the same shape into the backpack 0x445E9F92. The pouch was opened at the drop-off 3 of 3
     times: the first double-click sets the trap off (-1 on Logan, "You now have 3 trapped pouches remaining."), the
     second opens it; a spent pouch reopened 27 min later opened at once (1 case). The ClassicUO source is not local.
-    Decide met; not built tonight (the night's three code changes went to idle-blockers, the no-route abort and
-    aspect-keep-users).
+    Decide met; not built on 2026-12-16; due on the next night.
 
 ## Done
 
@@ -355,13 +354,16 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - Seen to act, or to explode on death: model it (`specials`) and make the leg go round it or let the pets kill it from
     range, with the same test shape.
   - Either way, record what it is in the store (`know add --source observed --entity "<type>"`) and docs/NOTES.md's
-    Inferno section. One code change.
+    Inferno section.
 - **Evidence so far**: 2026-12-16 01:20-01:26 (hunt-20261215-235554-940b): 3 of them idle through 4 step-ins
   (01:23:30, 01:24:10, 01:24:46, 01:25:07), none acted; 41 log lines name them in today's runs, none a fight.
   2026-12-16 (nightly): the three walk ins that ended "no route" by them (02:18:11 at (7578, 2121, -30), 02:24:29 at
   (7579, 2121, -30), 02:29:41 at (7577, 2121, -30)) were cut by a portcullis row down across (7585-7591, 2103), not by
   them: replayed through Mover.plan, the route there is gone only once those items are in view (docs/NOTES.md "Inferno:
-  a portcullis shut level 1's gateway").
+  the gateway's portcullis").
+  2026-12-16 (session, capture 20261215_170803 to 02:42, four runs' logs): 9 step-ins, none acted; 0 war-mode flags in
+  87 updates; the pets sent at one 7 times, no fight; 91 log lines, none a fight; players walked onto their tiles (a
+  shove: Kafral 01:23:52, GUDETAMA 01:24:11).
   2026-12-16 (nightly, the Look): capture 20261215_170803 replayed (`harness/sim/idle_scan.py`) and the four runs'
   logs (hunt-20261215-235554-940b, hunt-20261216-014104-377b, -022057-429d, -022636-a9fa; 101 lines name them). The
   llama 0x000CB7C3 (body 0x124, gray 3, flags 0x08) and the oxen 0x000CC875, 0x000CDA90 (body 0xE3, gray 3, flags
@@ -369,17 +371,24 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   9, 10); the 0x16/0x17 health-bar type 2 (yellow) on all three. **9 step-ins with no act** (4 + 4 + 0 + 1), 26 holds,
   9 fronts, 13 ducks, 9 targets of which 7 were dropped after 15 s with no fight. The store had them (#17206: blessed,
   never act).
-- **Done**: 2026-12-16 (nightly). **Answer**: a blessed (yellow-bar, flags 0x08) pack llama and two frozen oxen
+- **Done**: 2026-12-16 (nightly and session). **Answer**: a blessed (yellow-bar, flags 0x08) pack llama and two frozen oxen
   (0x09), invulnerable and never acting: scenery, not monsters. Across 13 captures (the 5 Inferno ones since
   20261214_103906 and the 8 largest others) the 12 mobiles carrying 0x08 (these three, "Lord Woofington III", 8 town
   NPCs) never went into war mode, swung, lost hits or died; no hostile carries it. **Change** (root cause, the flag
   rather than learning the type after a step-in): `threats.identify` makes a non-player with 0x08 out of war mode an
   `npc`, so `combat.attackable` and everything built on it (holds, fronts, step-ins, ducks, the pull budget, targets)
   skip it (`threats.FLAG_YELLOW_BAR`; P19). kb `passive` rows for both types in `inferno_kb.json`, their three spawns
-  by the gateway in `inferno.json`, and the simulator's `passive` creatures (flags 0x08/0x01, never think, nothing
-  lands). Tests: `test_threats` `test_yellow_bar`; `test_sim` `test_inferno_idle_gateway` (the walk in past them:
-  83.6 s and 14 lines on them before, 7.9 s and none after). docs/NOTES.md "Inferno: the yellow-bar pack animals by
-  level 1's gateway". Undo: `--set threats.FLAG_YELLOW_BAR=0` (simulator) or set it to 0 in threats.py.
+  by the gateway in `inferno.json`, and the simulator's `passive` creatures (kb `flags` 8/9 shown live; never a target,
+  the oxen frozen, nothing lands). Tests: `test_threats` `test_yellow_bar`; `test_sim` `test_inferno_gateway_blockers` (the walk in past them:
+  83.6 s and 14 lines on them before, 7.9 s and none after on the nightly's layout; 110 -> 26 s on the session's, and a
+  wall of them before the strip: through with a shove). docs/NOTES.md "Inferno: the yellow-bar pack animals by level
+  1's gateway". Undo: `--set threats.FLAG_YELLOW_BAR=0` (simulator) or set it to 0 in threats.py. The session found
+  and fixed the same the same night (blessed never a target, kb `passive` types and types learnt passive after an idle
+  step-in left out of aggro.View); the two were merged into this one flag rule, the kb rows keeping the session's
+  `flags` (8, 9) and `passive: true` for the simulator. **The "no route" aborts** (02:18:11, 02:24:29, 02:29:41) were
+  the gateway's portcullis, not these: `agent_link.WalkShut`, the walk in waits up to 120 s for a way ground items
+  in view shut, then the gold moongate (`test_inferno_gateway_shut`); any other no route while safe is planned again
+  3 times, then the gold moongate (`test_walk_in_shut`). docs/NOTES.md "Inferno: the gateway's portcullis".
 
 ### aspect-keep-users: re-apply the aspect the book last wore, never overwrite the user's
 
@@ -406,7 +415,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
      capture's item rows; the book is 0x42235568.
   2. `grep -h "spellbook aspect\|armor aspect\|outfit saved" logs/tasks/hunt-*.log`: every re-gear that activated an
      aspect, with the hue it found.
-- **Decide**: make the fix whatever Look finds, as a code change (one of the night's three):
+- **Decide**: make the fix whatever Look finds, as a code change:
   - The book's last aspect is the one it wore last. A hued book in hand whose hue differs from the saved one is the
     user's choice: adopt it (save it into the outfit, its aspect named by the menu only when the menu shows that hue,
     as `outfit_of` does) and activate nothing. Re-apply the saved aspect only to a plain book (hue 0/None), which is
