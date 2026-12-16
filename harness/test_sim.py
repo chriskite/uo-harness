@@ -13283,6 +13283,82 @@ def test_inferno_fragments():
           not [o for o in w.mobs.values() if o.kind == "monster" and o.key == "charred flesh"])
 
 
+def test_inferno_charge_step():
+    print("== a charger 10 off says '*charges*' with the pets 1 off Logan: before its landing 1.03 s later he steps 2+ "
+          "off both pets, the log names the charger; the landing hits the pets, not him; the pets following him, he goes "
+          "behind them from the charger. With tamer.WINDUP_STEP off he stands and it hits him ==")
+    # live 2026-12-15 20:47:44.76 (hunt-20261215-204214-a552, Inferno level 2): a firestorm 10 off said '*charges*',
+    # 1.01 s later on the pets' tile, AlaFlambe -27, Bussin -21, Logan -28 one off them (docs/NOTES.md "Inferno: the
+    # first live level 2 run (2026-12-15)")
+    from agent_link import cheb
+    x, y, z = INF_OPEN
+
+    def scene(step, at=(x - 1, y + 10), follow=False):
+        w = inferno_world(INF_L2, [{"key": "bullvore", "at": [*at, z]}])
+        w._teleport(w.player, (x, y, w.stand_z(x, y, z)))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        sp = next(s for s in m.spec["specials"] if s["kind"] == "charge")
+        if follow:
+            sp = {**sp, "onto": False}         # a charger landing beside its target (the Mausoleum's), not onto it
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x - 1, y), (x, y + 1)))
+        ala, bus = w.pets()
+        for p in (ala, bus):
+            w._place(p, (p.x, p.y, w.stand_z(p.x, p.y, z)), d=0)
+            if not follow:
+                p.mode, p.next_step = "stay", 1e9
+        _hold_on(w, m, ala)                    # AlaFlambe its target: it lands beside her on its side
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        w.player.hits = w.player.hits_max = 100000
+        hurts = _log_hurts(w)
+        landed, out = [], io.StringIO()
+        land = w._charge
+
+        def charge(mob, tgt, s):
+            d = (cheb(w.player.pos, ala.pos), cheb(w.player.pos, bus.pos))
+            land(mob, tgt, s)
+            landed.append((*d, cheb(w.player.pos, mob.pos), mob.pos[:2] == tgt.pos[:2]))
+        w._charge = charge
+        was, tamer.WINDUP_STEP = tamer.WINDUP_STEP, step
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                w._overhead(m, "*charges*")
+                m.charge_at = (w.t + 1.03, ala.serial, sp)
+                for _ in range(15):
+                    clock.advance(0.1)
+                    loop.team.windup_step(loop.state())
+        finally:
+            tamer.WINDUP_STEP = was
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [h for h in hurts if h[1] is w.player and h[2] == "charge"]
+        on_pets = [h for h in hurts if h[1] in (ala, bus) and h[2] == "charge"]
+        return landed, on_us, on_pets, [ln for ln in out.getvalue().splitlines() if "charges" in ln]
+    landed, on_us, on_pets, said = scene(True)
+    check("'the bullvore 0x... charges (1.0 s to the landing): off the pets to (x, y), N step(s)'; 2+ off both pets at "
+          "the landing, it lands on its target's tile (live: 24 of 27); the charge on the pets alone",
+          len(landed) == 1 and min(landed[0][:3]) >= 2 and landed[0][3] and not on_us and on_pets
+          and any(re.search(r"the bullvore 0x[0-9A-F]{8} charges \(1\.\d s to the landing\): off the pets to "
+                            r"\(\d+, \d+\), \d step\(s\)", ln) for ln in said),
+          f"landed {landed} on Logan {on_us} on the pets {len(on_pets)} {said}")
+    landed, on_us, _, said = scene(False)
+    check("...with tamer.WINDUP_STEP off (before): he stands 1 off the pets and the charge hits him",
+          len(landed) == 1 and min(landed[0][:2]) == 1 and len(on_us) == 1, f"landed {landed} on Logan {on_us} {said}")
+    # a charger that lands beside its target (the Mausoleum's) with the pets on guard following him, the charger
+    # north-east: the one step 2 off both pets is toward it, and it lands beside AlaFlambe on its own side (simulator
+    # 2026-12-15, Inferno level 2 with the landing beside: 11 charges on Logan in 96 runs stepping so, 6 standing)
+    landed, on_us, on_pets, said = scene(True, at=(x + 8, y - 8), follow=True)
+    check("...landing beside its target, the pets following him, the charger north-east: away from it past the pets, "
+          "the landing 2+ off him",
+          len(landed) == 1 and landed[0][2] >= 2 and not on_us and on_pets and said,
+          f"landed {landed} on Logan {on_us} on the pets {len(on_pets)} {said}")
+    landed, on_us, _, said = scene(False, at=(x + 8, y - 8), follow=True)
+    check("...standing (WINDUP_STEP off): it lands beside him", len(on_us) == 1, f"landed {landed} on Logan {on_us}")
+
+
 def test_inferno_hunt():
     print("== Inferno hunts from home: level 2 (the default) by the entrance outside and level 1's gateway, out by a "
           "crimson moongate of its; level 1 out by its golden one; both to Totem and home ==")
@@ -13402,7 +13478,8 @@ def main():
               test_petram_hunt,
               test_inferno_recall_rule, test_inferno_teleporters, test_inferno_lava_pool, test_inferno_pool_route,
               test_inferno_fire_rain,
-              test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_hunt):
+              test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
+              test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

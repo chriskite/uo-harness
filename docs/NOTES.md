@@ -12925,6 +12925,47 @@ take damage unnecessarily"): 417 s alive in the dungeon (level 2 99 s, level 3 2
   such corpses in the 16 runs). After: 16 of 16 runs done. test_sim `test_inferno_pool_route`.
 - **Not done**: no rule steps Logan off a pool that formed under him while he stands still (the 32 an hour left).
 
+## Inferno: the first live level 2 run (2026-12-15)
+
+The runner's first Inferno shift, level 2 (task `hunt-20261215-204214-a552`, capture `20261215_170803`,
+`--vet-range 5`, AlaFlambe and Bussin on 'All Guard Me').
+
+- **The charges land on the pets, and Logan stands beside them.** `python harness/damage_review.py --task
+  hunt-20261215-204214-a552` at 3,568 s on level 2: firestorm `*charges*` 13 numbers, 240 on Logan (227 an hour,
+  stood 7 of 13), bullvore 4, 120 (stood 3 of 4), hellhound 1, 28 (stood 1 of 1); the number 1.01-1.04 s after the
+  emote every time (at 3,214 s: 8 / 173, 3 / 95, 1 / 28). All three flagged `new`: no rule read them.
+- **One of them** (`python harness/play_review.py --task hunt-20261215-204214-a552 --moment 20:47:46`): at
+  20:47:44.76 the firestorm at (7921, 2290), 10 tiles off, says `*charges*` and animates (action 12) on its own
+  tile; at 20:47:45.77 it is on the pets' tile (7930, 2286): AlaFlambe -27, Bussin -21, Logan -28 on (7931, 2287), one
+  off them. The log said "firestorm charges: standing 3 tiles off it and the pet it fights" (the learnt charger,
+  `CHARGE_SAFE_R`, a keep round a melee charger) and, after the hit, "out of charge reach: route 2 steps": the keep
+  is round where the charger stands, and a 12-tile jump starts far outside it.
+- **What changed** (docs/HUNT_LOOP.md "A Charge"): `*charges*` is a `tamer.TELEGRAPHED` wind-up whose hit jumps,
+  each live pet within 12 of the charger a landing tile for `CHARGE_LAND_S` (1.2 s: the 1.01-1.04 s here, the
+  scenarios' 0.99-1.09 s, a margin); with Logan within 1 of one, `Team.windup_step` steps him 2+ off every one at
+  once, behind the pets from the charger. Every `*charges*` alike; the Mausoleum's nightstalker and reanimated
+  knight [INFERENCE: the same Outlands Charge by the wiki rows]. test_sim `test_inferno_charge_step`.
+- **Every charge in the capture** (a replay of `20261215_170803`, 20:42-22:40, each `*charges*` with the numbers 0.6-1.8
+  s after it): the firestorm 28, the bullvore 4, the hellhound 1. The number 1.01-1.06 s after the emote (once 1.16
+  s), on each of us within 1 of the landing at once. **The landing is on its target's tile**: 24 of 27 landings seen
+  on a pet's tile (ours, or another player's), our two pets mostly stacked on one tile beside Logan; all 18 numbers on
+  him came with him within 1 of the landing (16 standing there since the cue, 2 walking in meanwhile), none of the 9
+  landings with him 2+ off hit him. Numbers: firestorm on the pets 21-29
+  (median 25, n=32), on Logan 18-28 (median 24, n=13); bullvore pets 38-45 (n=7), Logan 25-38 (n=4); hellhound pets 34
+  and 28, Logan 28 (n=1). One firestorm charged again 15.3-16.2 s later (n=5). The firestorm 1-10 tiles off its target
+  at the cue. Song of Discordance played the whole run. These are now the scenario's (`inferno.json` `specials`:
+  the firestorm's and hellhound's charge, Logan's own numbers as `damage_player`, `onto` for the landing).
+- **21:52:25, "the landing hit him on arrival (-34)"** (the run review's finding 3): it did not. The firestorm landed on
+  the pets' tile (7925, 2238) at 21:52:25.33, -27 and -25 on them, Logan 2 off at (7926, 2236) and spared. The -34 on
+  him at 21:52:26.66 came with -40 and -37 on the pets at the same instant, 1.33 s after the boiler (6 off) animated
+  (action 4) at 25.33, then 12 effects 0x36D4 hue 2838 flying 2-4 tiles out: the boiler's cast (the review's "the
+  boiler's 1.3 s animation cue reads as 0 s"), which damage_review files under the charge 2.35 s before. The runner's
+  "out of charge reach" step (the `CHARGE_SAFE_R` keep round the firestorm, now on the pets' tile) had him mid-step
+  then.
+- **The simulator** had the bullvore's, searing bullvore's, embear's and infernal knight's charge, landing beside its
+  target; now the firestorm's and hellhound's too, all six onto their target's tile (`onto`, sim/world.py `_charge`):
+  docs/SIM.md "Inferno" has the before/after.
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

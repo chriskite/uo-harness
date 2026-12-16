@@ -145,8 +145,9 @@ def test_gaps():
           len(k["rules"]) == 1 and k["rules"][0].startswith("tamer.GROUND_MARKS 'strike': a ritual strike")
           and k["rules"][0].endswith(aa.GUESS), str(k["rules"]))
     c = row(a, "bone lord", "*charges*")
-    check("the charge is covered by the emote the runner reads", c["gap"] == "" and c["rules"] == [
-        "tamer.TEXT_CHARGES: the emote is read"], str(c["rules"]))
+    check("the charge is covered by the emote the runner reads: off every pet within its jump",
+          c["gap"] == "" and c["rules"] == [f"tamer.TEXT_CHARGES: {aa.EMOTE_RULES['tamer.TEXT_CHARGES']}"],
+          str(c["rules"]))
     s = row(a, "bone lord", "spells")
     check("the measured spells of a type no caster rule names (an area rule is not one): no rule",
           s["gap"] == "no rule", str(s["rules"]))

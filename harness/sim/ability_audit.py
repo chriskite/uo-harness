@@ -112,6 +112,8 @@ RULES = {
     "tamer.COVER_UNHELD": (("ranged",), False, "cover from its shot not held by the pets"),
     "tamer.SPRAY_R": (("area",), False, "keep out of its cone"),
 }
+# an emote constant -> what the runner does on that emote (else: "the emote is read")
+EMOTE_RULES = {"tamer.TEXT_CHARGES": "2+ off every pet within its jump till it lands (Team.windup_step)"}
 # a rule found only by its name (a `GROUND_*` table's key equal to the ability's name): shown, worded as the guess it
 # is, and not enough to clear `no rule`
 GUESS = "(named alike: a guess that it is this)"
@@ -566,7 +568,8 @@ def rules_for(kind: str, ab: dict, tables: dict) -> list[str]:
         val = "" if v is True else f" {tuple(v) if isinstance(v, list) else v}"
         out.append(f"{table}{val}" + (f": {what}" if what else ""))
     if ab.get("emote") in tables["texts"]:
-        out.append(f"{tables['texts'][ab['emote']]}: the emote is read")
+        table = tables["texts"][ab["emote"]]
+        out.append(f"{table}: {EMOTE_RULES.get(table, 'the emote is read')}")
     art = [f"{t}: its ground art is kept off" for t, (arts, hue) in tables["graphics"].items()
            if any(g in arts for g in ab.get("graphic") or ()) and (hue is None or ab.get("hue") in (None, hue))]
     names = {norm(n) for n in [ab.get("name") or "", *(ab.get("aka") or ())]}

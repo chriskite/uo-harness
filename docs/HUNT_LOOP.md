@@ -1101,7 +1101,8 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    **Out of a Charge's reach** (user 2026-10-13). A charger is a nightstalker (knowledge #14625:
    it teleports up to 12 tiles next to its target and hits up to 3 within 1 tile), or any type seen
    to say "*charges*". While one is in war mode, the runner keeps 3 tiles from it and from the pet
-   beside it (`tamer.Team.stand_off`, up to 6 steps, running). Other area hitters likewise
+   beside it (`tamer.Team.stand_off`, up to 6 steps, running); on the "*charges*" itself, 2+ off every pet within
+   its jump till it lands ("A Charge" below). Other area hitters likewise
    (`tamer.AREA_R`): an apparition 3 (its hit lands on everyone within 2: 20261015_090607 and _115604),
    a reanimated daemon 6 (its bone burst reached Logan at 5, 20261014_221341), since 2026-10-26 a corpse purger 3 (its
    barrage lands on the ground round its target's tile, spread 2, and the disease stacks) and a master reanimator 3
@@ -1189,7 +1190,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    0x… winds up its execution (2.0 s to the hit) with us within 1: out of its execution's reach to (x, y), 1 step(s)".
    Again each tick while it is due; a bard skill's cursor that comes up meanwhile is cancelled (`Team._aim`); its tile
    is in the area zone (reach + 1) till the hit, so no other walk steps back in. test_sim `test_ossuary_execution_step`
-   (sim/fight1800.py). **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
+   (sim/fight1800.py). **A Charge** (since 2026-12-15, the same rule: `TELEGRAPHED`'s `*charges*` row, a jump of 12;
+   docs/NOTES.md "Inferno: the first live level 2 run (2026-12-15)"): on `*charges*` over a monster (any type: the
+   Inferno's, the Mausoleum's nightstalker and reanimated knight, the Ossuary's, Mount Petram's) it lands on or beside
+   whichever of us it fights `CHARGE_LAND_S` (1.2 s) later and hits up to 3 within 1 of the landing. Its target
+   unknown, the tile of each live pet within 12 of it is a wind-up tile at reach 1 till then; Logan's own never is (one
+   on him lands on him wherever he goes). With him within 1 of such a pet `Team.windup_step` steps him 2+ off every one
+   of them, within `--vet-range` - 1 of them as above, and then to a tile farther from the charger than every pet, in
+   tiles and in straight-line distance: it lands beside its target on its own side, and the pets on guard follow him,
+   so only behind them does the landing stay 2+ off (simulator: by the step's fewest steps alone he went sideways or
+   toward it and was hit more often than standing). Again each tick till the landing: "the firestorm 0x… charges (1.2
+   s to the landing): off the pets to (x, y), 1 step(s)" (", on its side of the pets" where no tile behind them is in
+   reach). The learnt charger's `CHARGE_SAFE_R` keep ("Out of a Charge's reach" above) stays. test_sim
+   `test_inferno_charge_step`. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
    step off the tile"; docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"): its 0x7B7F hue 1590 effect from (zoa
    +1, +1) to (tile +1, +1) names the tile it lands on 3.0-4.0 s later, on each of us within 3. The world model passes it
    when it ends within 5 of us (`world/runtime.py` `WINDUP_R`); `Team.spray_watch` keeps the tile 4.3 s

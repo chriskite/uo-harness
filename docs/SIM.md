@@ -5337,6 +5337,40 @@ Their `unknown_types` and `unspawned_types` are the **melting pot** (level 4's a
 pool's damage on Logan 183 an hour before, 32 after; all damage on him 1,117 and 665. The scenario's raw fire also
 enters `tamer.TARGET_AREA` by the existing rule (keep 2 off each pet in its reach: test_sim `test_area_hitters`).
 
+**The Charge** (2026-12-15, docs/NOTES.md "Inferno: the first live level 2 run (2026-12-15)"; docs/HUNT_LOOP.md "A
+Charge"). The first live level 2 run took the firestorm's, bullvore's and hellhound's charges beside the pets (261 an
+hour from the firestorm over the run). The scenario gained the firestorm's and hellhound's charge from that capture,
+Logan's own numbers as `damage_player` (the bullvore's too), and `onto`: the jump lands on its target's tile (24 of 27
+landings live; sim/world.py `_charge`, beside it before). The runner steps 2+ off every pet within 12 of a charger on
+its `*charges*`, behind them from it (`TELEGRAPHED`, `Team.windup_step`). Level 2, `--runs 96 --seed 17 --jobs 8
+--team "AlaFlambe, Bussin" --prior <live store> -- --vet-range 5`, the scenario's new data in both:
+
+| | before (runner unchanged) | after |
+|---|---|---|
+| runs with a death | 0 | 1 (a bonfire wisp, seed 96) |
+| pet deaths (runs) | 4 (4) | 3 (3) |
+| kills a game hour | 184.8 | 185.2 |
+| banked gp a game hour | 108,474 | 108,176 |
+| damage on Logan a game hour (a level hour, sim/dmg_scan.py) | 656 (810) | 539 (662) |
+| the charges on Logan a game hour | 164 | 45 |
+| ...firestorm / bullvore / hellhound / infernal knight (in all) | 5,492 / 2,111 / 944 / 78 | 459 / 1,249 / 560 / 46 |
+| wind-up steps | 0 | 591 |
+
+The charges' damage comes from the World's new `player_damage_kind` count (`'<kind>: <attacker>'`, a row field of
+sim/run.py). What is left is [INFERENCE: as a replay of 48 seeds showed before the data change] the pets on guard with
+no target following him: 1 off him again at the landing.
+- **Rejected: 2+ off every pet the whole time a charger is awake** (the run review's suggestion: no tile within 1 of a
+  pet within 12 of a charger in war mode, in `area_zone`): 42 an hour from the charges against the cue step's 45, damage
+  on Logan 545 against 539, banked 107,416 against 108,176, the same death. No gain over the step on the cue, a little
+  gold lost: not added.
+- **Before the data change** (the landing beside its target, no firestorm charge): the bullvore's charge alone, 3.6
+  an hour standing; the step by the fewest steps alone 8.2 (Logan stepped sideways or toward the charger, the pets
+  following, and it landed beside the pet on its side); behind the pets from it, 7.4.
+- **The Mausoleum** (default scenario, 48 runs, `--seed 17`, its data unchanged: the landing beside its target): the
+  nightstalker's and reanimated knight's charges on Logan 175 an hour before, 73 after (2,501 -> 1,044 and 1,437 ->
+  568); damage on Logan 1,334 -> 1,190 an hour; runs with a death 4 -> 5 (calamity 3 -> 4, an elder vampire 1 -> 0, a
+  bound soul 0 -> 1, none to a charge); no pet death either way; banked 157,721 -> 153,981 gp a game hour.
+
 **Runs for a shift**: the pets he had (`--team "AlaFlambe, Bussin"`), `--prior` the live store, 30 game minutes from
 home, `--runs 96 --seed 17 --jobs 8 -- --vet-range 5`, each level's command (docs/OVERSEER.md §5 "Another hunt level by
 the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):

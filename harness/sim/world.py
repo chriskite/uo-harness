@@ -1191,6 +1191,7 @@ class World:
         if victim.kind == "player" and self._on_level():
             self.metrics["player_damage_taken"] += n
             self.count("player_damage_by", by.key if by is not None else kind, n)
+            self.count("player_damage_kind", f"{kind}: {by.key}" if by is not None else kind, n)   # 'charge: bullvore'
             self.level_hits.append((self.t, by.key if by is not None else kind, n))
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
@@ -3294,9 +3295,13 @@ class World:
     def _charge(self, m: Mob, tgt: Mob, sp: dict):
         """Charge (knowledge #14625: teleports up to 12 tiles, hits up to 3 targets within 1 tile; live the
         jump onto or beside its target 1.0 s after '*charges*', each of us within a tile hit at once). A rope (no
-        `damage`): the jump beside its target only."""
+        `damage`): the jump beside its target only. `onto` (Inferno, live 2026-12-15: 24 of 27 landings on its target's
+        tile): onto its target's tile."""
         self._ev("ability", by=m.serial, kind="charge_land", v=tgt.serial)
-        if cheb(m.pos, tgt.pos) > 1:
+        if sp.get("onto") and m.pos[:2] != tgt.pos[:2]:
+            self._teleport(m, (tgt.x, tgt.y, tgt.z))
+            self._moved(m)
+        elif cheb(m.pos, tgt.pos) > 1:
             spots = [(tgt.x + dx, tgt.y + dy) for dx, dy in nav.DIR_DELTA
                      if not self._occupied(tgt.x + dx, tgt.y + dy)
                      and self.walk.can_walk(tgt.x, tgt.y, tgt.z, nav.direction((tgt.x, tgt.y), (tgt.x + dx, tgt.y + dy)))]

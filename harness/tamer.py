@@ -561,7 +561,21 @@ BLINK_TARGET_R = 2            # its target when no swing names it: the nearest p
 # 1.98-2.05 s later on the one beside it, Logan 36-50 and a bleed; none of 67 wind-ups moved; live 2026-12-13
 # 17:59:50-18:00:05 Logan stood beside it through two (-46, -50) and died to their bleeds; 2026-11-06 23:38:00 and
 # 00:11:58 he stepped 2 off during one and took nothing. Only types with that evidence here.
-TELEGRAPHED = {"*prepares execution*": ("execution", 1, 2.01)}
+# A jump (the last field, its reach; 0: none) lands the hit round whichever of us it fights instead: '*charges*' (the
+# Outlands Charge, knowledge #14625: a jump of up to 12 tiles onto or beside its target, up to 3 within 1 of the
+# landing hit). Its target unknown, each live pet within the jump of it is a landing tile till CHARGE_LAND_S: a step
+# 2+ off every one of them (a pet's tile at reach 1), behind them from the charger (windup_step); ours never is (one
+# on us lands on us wherever we go). Live 2026-12-15 20:47:44.76 (hunt-20261215-204214-a552, Inferno level 2): a
+# firestorm 10 off said '*charges*', 1.01 s later it stood on the pets' tile (7930, 2286): AlaFlambe -27, Bussin -21,
+# Logan -28 one off them; that run's charges on Logan 13 + 4 + 1 numbers (firestorm, bullvore, hellhound), 7 of 13, 3
+# of 4 and 1 of 1 with him standing still (docs/NOTES.md "Inferno: the first live level 2 run (2026-12-15)"). Every
+# '*charges*' alike: the Mausoleum's nightstalker and reanimated knight too [INFERENCE: the same Charge by the wiki
+# rows; their landings never measured against the pets].
+CHARGE_LAND_S = 1.2           # '*charges*' -> its landing: 1.01 s live (above); scenario delay_s 1.01-1.06 (Inferno),
+#                               0.99-1.09 (Petram, n=11); + a margin
+CHARGE_JUMP = 12              # ...from up to this far (knowledge #14625; every scenario's charge `range`)
+TELEGRAPHED = {"*prepares execution*": ("execution", 1, 2.01, 0),
+               TEXT_CHARGES: ("charge", 1, CHARGE_LAND_S, CHARGE_JUMP)}
 WINDUP_STEP = True            # a switch for the simulator
 WINDUP_STEPS = 3              # the step out goes this far at most (it stands still: one step from beside it does)
 SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swings)
@@ -1621,6 +1635,7 @@ class Team:
                     if kind and kind not in self.chargers:
                         self.chargers.add(kind)
                         log(f"{kind} charges: standing {CHARGE_SAFE_R} tiles off it and the pet it fights")
+                    self.windups[s] = (now, text)
                 elif text in TELEGRAPHED and s not in self.roster:
                     self.windups[s] = (now, text)
                 elif text == TEXT_BLINK and s not in self.roster:
@@ -4573,16 +4588,24 @@ class Team:
         return out
 
     def windup_hits(self, st) -> list:
-        """[(serial, its tile, reach, seconds to the hit, emote)] for each monster in view whose TELEGRAPHED special is
-        wound up and not landed yet (none with WINDUP_STEP off)."""
+        """[(serial, the tile its hit lands round, reach, seconds to the hit, emote)] for each monster in view whose
+        TELEGRAPHED special is wound up and not landed yet (none with WINDUP_STEP off): its own tile, or for a jump (a
+        Charge) the tile of each live pet within the jump of it, one row each; never ours."""
         if not WINDUP_STEP or not self.windups:
             return []
-        now, mobs, out = time.monotonic(), st["world"]["mobiles"], []
+        now, mobs, out, pets = time.monotonic(), st["world"]["mobiles"], [], None
         for s, (t, text) in self.windups.items():
             m = mobs.get(f"0x{s:08X}")
-            _name, reach, delay = TELEGRAPHED[text]
-            if m is not None and m.get("x") is not None and s not in self.h.dead and now - t <= delay:
-                out.append((s, (m["x"], m["y"]), reach, delay - (now - t), text))
+            _name, reach, delay, jump = TELEGRAPHED[text]
+            if m is None or m.get("x") is None or s in self.h.dead or now - t > delay:
+                continue
+            c, left = (m["x"], m["y"]), delay - (now - t)
+            if not jump:
+                out.append((s, c, reach, left, text))
+                continue
+            if pets is None:
+                pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+            out += [(s, p, reach, left, text) for p in pets if cheb(p, c) <= jump]
         return out
 
     def windup_on_us(self, st) -> list:
@@ -4591,7 +4614,8 @@ class Team:
         return [w for w in self.windup_hits(st) if cheb(pos, w[1]) <= w[2]]
 
     def windup_step(self, st) -> bool:
-        """A TELEGRAPHED special wound up with us within its reach (the executioner's '*prepares execution*' beside us):
+        """A TELEGRAPHED special wound up with us within its reach (the executioner's '*prepares execution*' beside us;
+        a '*charges*' with us within 1 of a pet within its jump):
         at once a step to a tile out of its reach (reach + 1 off it, and off every other one wound up), out of fire and
         the area hits (area_zone), within WINDUP_STEPS steps: within --vet-range - 1 of every live pet near first (a step
         keeps the vet channel going and its reach: docs/NOTES.md), out of an awake purger's or blightmare's or other
@@ -4600,7 +4624,8 @@ class Team:
         tick while one is on us and its hit not landed. True when we walked. Live 2026-12-13 17:59:50-18:00:05
         (hunt-20261213-174912-d3df, Ossuary level 2): Logan stood beside an executioner on him through a vet channel,
         a potion and a Provocation's cursor, two executions -46 and -50 and their bleeds, dead (docs/NOTES.md "The
-        Ossuary: dead to an executioner's executions, level 2")."""
+        Ossuary: dead to an executioner's executions, level 2"); 2026-12-15 20:47:44.76 (hunt-20261215-204214-a552,
+        Inferno level 2): a firestorm's Charge landed on the pets one off him, -28 (CHARGE_LAND_S)."""
         self.update(st)
         hot = self.windup_on_us(st)
         if not hot:
@@ -4613,30 +4638,49 @@ class Team:
         fire, clear = self.fire_tiles(st), ClearOf(zone)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range + 2]
         shy = self.shy_on_us(st, v)
+        # a jump on us (a Charge): {the charger's tile: (its farthest landing pet's tiles off, squared distance)}. It
+        # lands beside its target on its own side, and the pets on guard follow us: a tile farther from it than every
+        # pet, by both, keeps us behind them, the landing 2+ off (simulator 2026-12-15, Inferno level 2: stepping off
+        # by stand_score alone, 11 charges on Logan in 96 runs against 6 standing, the pets 1 off him again at the
+        # landing; a step farther by tiles alone went sideways, the pets after him)
+        mobs, jumps = st["world"]["mobiles"], {}
+        d2 = lambda a, b: (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2   # noqa: E731
+        for s, tile, _reach, _left, text in self.windup_hits(st):
+            m = mobs.get(f"0x{s:08X}")
+            if TELEGRAPHED[text][3] and m is not None and any(w[0] == s for w in hot):
+                c = (m["x"], m["y"])
+                far = jumps.get(c, (0, 0))
+                jumps[c] = (max(far[0], cheb(tile, c)), max(far[1], d2(tile, c)))
         best, best_c = None, None
         for t, k in self.tiles_within(v, WINDUP_STEPS).items():
             if k == 0 or t[:2] in fire or not clear(t):
                 continue
-            c = (any(cheb(t, p) > self.a.vet_range - 1 for p in pets), bool(shy and self.shot_at(v, shy, t)), k,
+            c = (any(cheb(t, p) > self.a.vet_range - 1 for p in pets), bool(shy and self.shot_at(v, shy, t)),
+                 any(cheb(t, j) <= far or d2(t, j) <= far2 for j, (far, far2) in jumps.items()), k,
                  round(v.stand_score(t)))
             if best_c is None or c < best_c:
                 best, best_c = t, c
         s, tile, reach, left, text = min(hot, key=lambda w: w[3])
         mob = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
         kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or mob.get("name")) or f"0x{s:08X}"
-        name = TELEGRAPHED[text][0]
+        name, jump = TELEGRAPHED[text][0], TELEGRAPHED[text][3]
         if best is None:
             if self.windup_stuck != (s, text, self.windups[s][0]):
                 self.windup_stuck = (s, text, self.windups[s][0])
-                log(f"the {kind} 0x{s:08X} winds up its {name} with us within {reach}: no tile out of its reach "
-                    f"within {WINDUP_STEPS} steps")
+                log(f"the {kind} 0x{s:08X} " + (
+                    f"charges with us within {reach} of a pet: no tile {reach + 1} off the pets" if jump else
+                    f"winds up its {name} with us within {reach}: no tile out of its reach")
+                    + f" within {WINDUP_STEPS} steps")
             return False
-        label = f"out of its {name}"
+        label = "off the pets" if jump else f"out of its {name}"
         self.count("windup_steps")
-        h.doing("standoff", f"Stepping out of the {kind}'s {name} to {best[0]},{best[1]}", best[:2])
-        log(f"the {kind} 0x{s:08X} winds up its {name} ({left:.1f} s to the hit) with us within {reach}: {label}'s "
-            f"reach to {best[:2]}, {best_c[2]} step(s)" + (", beyond the vet supplies' reach of a pet" if best_c[0] else "")
-            + (", in a shooter's shot" if best_c[1] else ""))
+        h.doing("standoff", f"Stepping {'off the pets from' if jump else 'out of'} the {kind}'s {name} to "
+                            f"{best[0]},{best[1]}", best[:2])
+        log(f"the {kind} 0x{s:08X} " + (
+            f"charges ({left:.1f} s to the landing): {label}" if jump else
+            f"winds up its {name} ({left:.1f} s to the hit) with us within {reach}: {label}'s reach")
+            + f" to {best[:2]}, {best_c[3]} step(s)" + (", beyond the vet supplies' reach of a pet" if best_c[0] else "")
+            + (", in a shooter's shot" if best_c[1] else "") + (", on its side of the pets" if best_c[2] else ""))
         try:
             h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * WINDUP_STEPS,
                             max_route=2 * WINDUP_STEPS, mobile_wait=0)

@@ -254,6 +254,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "deaths": m["deaths"], "pet_deaths": m["pet_deaths"], "pets_left": m["pets_left"],
             "pets_end": {p.name: p.pct() for p in world.pets()},
             "pet_damage_taken": m["pet_damage_taken"], "player_damage_by": m.get("player_damage_by", {}),
+            "player_damage_kind": m.get("player_damage_kind", {}),          # {'<kind>: <attacker>': damage}
             # the worst 4 s windows on Logan on the level, none overlapping, of BURST_HIGH or more: [game s, total, by]
             # (sim/dmg_scan.bursts, as the live scan counts them)
             "bursts": [[round(t, 1), n, by] for t, n, by in dmg_scan.bursts(world.level_hits,
