@@ -26,7 +26,11 @@ with dashes, unique in this file, never reused) and these fields, each a list it
 - **Evidence so far**: dated lines, one per night that found something new (tags, counts). "none" at first.
 
 Keep an item to what a headless agent can do alone in one night: read-only on the store and the game, a look that
-runs in minutes. A question the captures at hand already answer is no item: answer it in the session. A closed item
+runs in minutes. **Nobody answers at night** (user 2026-12-15: "the nightly runner is headless at 4am so I'm not
+around to answer questions. I want it to use its best judgement and then report what it actually did"). So an item
+never waits on a question to the user. Where the evidence leaves a choice open, the review makes the call a careful
+player would, inside AGENTS.md's constraints and ANTICHEAT.md, and acts. Its report says what it did, why, and how to
+undo it. A question the captures at hand already answer is no item: answer it in the session. A closed item
 moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
@@ -286,8 +290,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
      to look inside (it sets the trap off, 1 hit each; a shift on 2026-12-12 spent four that way)"; #9808: no damage
      to the owner since 2019, still breaks Paralyze). Does a drop into a closed pouch need it opened? Does the
      client learn what's inside without opening it (0x25 per item dropped in)? Does the trap re-arm? Opening it at the
-     drop-off may cost the trap the user keeps it for. Find out from the captures and the store; ask the user in the
-     report before any code opens it.
+     drop-off may cost the trap the user keeps it for. Find out from the captures and the store, then decide by best
+     judgement (the user keeps the pouch trapped against thieves and Paralyze, so the code opens it only when the
+     evidence shows nothing else gets the items out) and report it.
   3. **Which pouch.** The client keeps the loot bag in its profile; the runner can't take it from there (Constraint 1:
      the client's files are the user's). Take the pouch the user's own grid looting dropped into most recently (the
      captures), or a setting the user gives (a store meta per character, set by a `ctl` command), and say which.
@@ -300,15 +305,16 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   .id=="0x08"))'` over the manual stretches' session files, each drop's container against the pouches in his pack
   (graphic 0x0E79, under the bag 0x63C3AAB1; #17192). The same captures for what the server sends the client for a
   drop into a closed pouch (0x25), and for a trapped pouch's open (its trap message, the 0x24/0x3C).
-- **Decide**: report only until the wire and the trap are settled from evidence and the user has answered on
-  opening the pouch. Then one code change (one of the night's three):
+- **Decide**: the code change waits only on the evidence: the client's packets for a loot-bag drop, from ClassicUO's
+  source and, if the captures hold any, the user's own drops. No evidence of the wire yet: build nothing that sends,
+  and report what is missing. Otherwise one code change (one of the night's three):
   - The loot (corpse items and gold) goes into the loot bag with the client's exact packets and pacing. The
     corpse run's own gear (`loot_own`: the crook, the hand items, armor) keeps going where the re-gear looks for it,
     unless the client sends those to the bag too.
   - Everything that reads the pack's loot reads the bag at any depth: `hunt_return`'s carried value, the weight and
     `drop_gold` (its pile is in the bag now), the drop-off. Check whether the tomes', the shelf's and the stockpile's
     "from backpack" entries take items out of sub-containers. Whatever they leave in the bag goes to the chest by lift
-    and drop from the bag, opening it only as the user agreed.
+    and drop from the bag, opening it as decided above (Question 2).
   - Tests: harness/test_ctl.py `act loot` (the drop's container is the bag), harness/test_dropoff.py (items in the bag
     reach the chest), the simulator's loot (sim/world.py: drops into a pouch) with a `test_sim.py` loot test, and the
     hunt-return value with gold in the bag.
