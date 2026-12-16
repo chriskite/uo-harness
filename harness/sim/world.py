@@ -60,6 +60,7 @@ from dataclasses import dataclass, field, replace
 
 import combat
 import aggro
+import dungeon_day
 import escape
 import los
 import nav
@@ -80,6 +81,8 @@ COMMAND_R = 14            # a pet takes a spoken command this far from us [INFER
 #                           25 captures to 2026-10-24: from 11-13 tiles 9 of 15 were beside us 3 s later, from 15-17 none
 #                           of 7 (live 18:26:51-18:27:28 GraveRobber at 17 fought on through three while AlaFlambe at 6
 #                           came); tamer.COMMAND_R]
+LOOT_ITEMS = True         # the corpses carry the loot items of the scenario's `loot` table (World._loot) beside their
+#                           gold; False (`--set sim.world.LOOT_ITEMS=False`): gold only, as every batch before 2026-12-16
 PACK_WEIGHT = None        # (base, max) stones: the pack weighs base + 0.01 a gold coin carried since the last landing
 #                           home (docs/NOTES.md "gold ~0.01 stone a coin"), sent in a 0x11 status; None: no weight (the
 #                           runner's weight rules off). --set sim.world.PACK_WEIGHT=(100,450): Logan's Tidal Tomb level 2
@@ -441,9 +444,12 @@ class World:
         self.lift_ok_t = -1e9                 # the last lift taken (LIFT_GAP_S)
         self.speech_t = -1e9                  # the last speech the server took (SPEECH_THROTTLE_S)
         self.pack_stones = 0.0                # stones in the pack from corpses beyond the gold model (_drop, _status)
+        self.loot_stones = [0.0, 0.0]         # stones of the loot items taken, and of those banked (_drop, _land)
+        self.corpse_n = 0                     # monster corpses so far: the n-th one's items draw from their own seed
         self.metrics = {"kills": 0, "kills_by": {}, "player_damage_taken": 0.0, "pet_damage_taken": {},
                         "team_damage": 0.0, "vet_uses": 0, "potions": 0, "bard": {}, "steps": 0, "denied_steps": 0,
-                        "recalls": 0, "deaths": 0, "pet_deaths": [], "gold_looted": 0, "gold_banked": 0, "violations": [],
+                        "recalls": 0, "deaths": 0, "pet_deaths": [], "gold_looted": 0, "gold_banked": 0,
+                        "items_looted_gp": 0, "items_banked_gp": 0, "violations": [],
                         "aggressive_acts": 0, "kill_commands": 0, "guard_commands": 0, "follow_commands": 0,
                         "patrol_commands": 0, "silenced": 0, "speech_throttled": 0, "lift_waits": 0, "shoves": 0,
                         "refresh_potions": 0,
@@ -1020,7 +1026,8 @@ class World:
         if PACK_WEIGHT is None:
             return []
         pl, (base, top) = self.player, PACK_WEIGHT
-        w = base + (self.metrics["gold_looted"] - self.metrics["gold_banked"]) // 100 + int(self.pack_stones)
+        w = base + (self.metrics["gold_looted"] - self.metrics["gold_banked"]) // 100 + int(self.pack_stones) \
+            + int(self.loot_stones[0] - self.loot_stones[1])
         return [P.status(pl.serial, pl.name, int(pl.hits), int(pl.hits_max), pl.stam, pl.stam_max, pl.mana,
                          pl.mana_max, self._pack_gold(), w, top)]
 
@@ -1411,6 +1418,7 @@ class World:
         if gold:
             g = self._item_serial()
             self.items[g] = {"graphic": combat.GOLD_GRAPHIC, "amount": gold, "container": corpse, "kind": "gold"}
+        self._loot(corpse, m)
         if not others and not ally:
             # mastery-chain XP: the creature's gold value x our damage share (docs/NOTES.md "Experience"), looted or not
             self.metrics["xp"] = self.metrics.get("xp", 0) + round(gold * ours / max(1, sum(m.damage_by.values())))
@@ -4318,9 +4326,35 @@ class World:
 
     def _open(self, s, gump):
         self.send(P.open_container(s, gump))
+        named = []
         for c, it in self.items.items():
             if it.get("container") == s:
-                self.send(P.contained(c, it["graphic"], it["amount"], s, hue=it.get("hue", 0)))
+                self.send(P.contained(c, it["graphic"], it["amount"], s, hue=it.get("hue") or 0))
+                if it.get("name"):
+                    named.append((c, it["name"]))
+        if named:
+            self.send(P.names(named))             # the client's names of the loot items (hunt_return.price's keys)
+
+    def _loot(self, corpse, m):
+        """The loot items on a monster's corpse (the scenario's `loot`, sim/value_scan.py --loot-table, from the
+        runner's live kills): the level's big drops (alike for every type), then its type's items under BIG_GP a piece
+        (a type with fewer than 30 live kills: the level's), each in with its share of the live kills, at its mean
+        amount. None without a `loot` table, on a level it hasn't, or with LOOT_ITEMS off. The n-th corpse draws from
+        its own seed, so two runs of one seed give their n-th kills the same big drops whatever came between."""
+        tab = (self.sc.get("loot") or {}).get("levels") or {}
+        if not tab or not LOOT_ITEMS:
+            return
+        p = dungeon_day.place_of(m.x, m.y, self.facet)
+        lv = tab.get(p[2]) if p is not None and p[0] == self.sc.get("name") else None
+        if lv is None:
+            return
+        self.corpse_n += 1
+        r = random.Random(self.seed * 1_000_003 + self.corpse_n)
+        for row in lv["big"] + (lv["types"].get(m.key) or {"items": lv["pool"]})["items"]:
+            if r.random() < row["p"]:
+                self.items[self._item_serial()] = {
+                    "graphic": row["graphic"], "amount": max(1, round(row["amount"])), "container": corpse,
+                    "kind": "loot", "hue": row["hue"], "gp": row["gp"], **({"name": row["name"]} if row["name"] else {})}
 
     def _consume(self, s, n=1):
         it = self.items[s]
@@ -4496,9 +4530,14 @@ class World:
         it = self.items[s]
         own = (self.items.get(it.get("container")) or {}).get("owner") == self.player.serial
         if own:
-            # out of our own corpse (the corpse run): ours again, not loot (gold_looted); its stones count (_status)
+            # out of our own corpse (the corpse run): ours again, not loot (gold_looted); its stones count (_status), a
+            # loot item's already in loot_stones
             self.metrics["own_corpse_items"] = self.metrics.get("own_corpse_items", 0) + 1
-            self.pack_stones += self._stones(s)
+            if it.get("kind") != "loot":
+                self.pack_stones += self._stones(s)
+        elif it.get("kind") == "loot":
+            self.metrics["items_looted_gp"] += it["gp"] * it["amount"]
+            self.loot_stones[0] += self._stones(s)
         if it.get("kind") == "gold":
             if cont == self.backpack:
                 pile = self.gold_pile
@@ -4742,6 +4781,8 @@ class World:
             # home: what we carried is banked (live the drop-off takes it; run.py adds --no-drop-off, the simulator
             # has no house), so a later death loses only what came after (docs/SIM.md "Red players": Gold banked)
             self.metrics["gold_banked"] = self.metrics["gold_looted"]
+            self.metrics["items_banked_gp"] = self.metrics["items_looted_gp"]    # the loot items too (World._loot)
+            self.loot_stones[1] = self.loot_stones[0]
             for kind, n in (RESUPPLY or {}).items():
                 if kind in self.supply:
                     s, graphic, c = self.supply[kind]

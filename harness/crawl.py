@@ -28,7 +28,9 @@ human pace, fighting what it meets within --pull-range of where it stands.
   wall), none next to a teleporter. Each floor tile belongs to its nearest waypoint by
   route (`cells`): the waypoint's area.
 - **The efficiency model** (`Model`): per creature type the fights (time, hits lost,
-  gold, outcome), per zone the minutes, hits lost and gold, and per waypoint when it was
+  outcome) and the value a kill (gold and the loot items at their `loot:<name>` price,
+  the big drops pooled over every kill: BIG_GP), per zone the minutes, hits lost and gold,
+  and per waypoint when it was
   last hunted, persisted as `fight` job events and the episode rows' `crawl` block and
   loaded back from the store at the start (`load_prior`; kills before `fight` events
   existed are rebuilt from the event log). A type's estimates are shrunk toward the pool
@@ -63,6 +65,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import aggro  # noqa: E402
 import combat  # noqa: E402
+import hunt_return  # noqa: E402
 import nav  # noqa: E402
 import pathfind  # noqa: E402
 import tamer  # noqa: E402
@@ -71,7 +74,7 @@ from agent_link import Abort, log  # noqa: E402
 
 # measured in the NPD (memory store 2026-10-03, docs/HUNT_LOOP.md "Crawl"): used when the
 # store has no fights at all
-DEFAULT_FIGHT = {"fight_s": 63.0, "hits": 34.6, "gold": 13.7}
+DEFAULT_FIGHT = {"fight_s": 63.0, "hits": 34.6, "value": 13.7}
 FLOOR = 1               # the dungeon level crawled: the one entered (the NPD has only level 1)
 ZONE_BAND = 40          # route steps from the arrival per zone (the visit rows' bookkeeping unit)
 PRIOR_N = 2.0           # pseudo-fights: a type's estimate starts at the pool of all fights
@@ -109,9 +112,30 @@ TELEPORT_GAP = 2        # no waypoint within this many tiles of a teleporter
 MAX_ROUTE = 400         # floor BFS bound (route steps from the start)
 MAX_TILES = 60000
 SEEK_R = 18             # a monster in view this close (the client's view range) is patrolled toward (Crawl.seek)
-SEEK_KILL_S = 20.0      # ...scored by its gold per kill over the time the kill costs: the fight, this much more (the loot,
+SEEK_KILL_S = 20.0      # ...scored by its value a kill over the time the kill costs: the fight, this much more (the loot,
 #                         the care, the next pull: live 37.9 s on Maus 3 per kill 2026-10-22..25 against a 15.7 s mean fight)
 SEEK_STEP_S = 0.3       # ...and the walk there by route (live patrols ~0.28 s a step with the pets)
+VALUE_ITEMS = False     # a kill's value counts its loot items at their `loot:<name>` price (Model.add_value), not its gold
+#                         coins alone (live the items are 20-36 % of what the visits carried home; docs/NIGHTLY_TODO.md
+#                         Done "most-gold-an-hour"). Off: the simulator's full value banked an hour rose with it on every
+#                         level and seed block (Maus 3, Ossuary 3, Inferno 2 at seed 17; Inferno 2 at 113 and 209:
+#                         +0.3 to +1.5 %) and runs with a death never rose, but Inferno 2's pet deaths did (44 -> 54 in
+#                         288 runs), and a runner change ships only without more (docs/SIM.md "Value a kill")
+KILL_COST = False       # the seek's value a kill less its cost: the heal potions for its hits lost (POTION_GP a POTION_HEAL
+#                         hits), and a type in DEATH_AVOID_N+ of our monster deaths at this place at a rate a kill over
+#                         the place's avoided (Model.death_avoid). Off: Maus 3 banked 2.1 % less value an hour with it
+#                         (its runs with a death 27 -> 21 of 96), Ossuary 3 and Inferno 2 the same (docs/SIM.md "Value a
+#                         kill")
+POTION_GP = 10.0        # gold a heal potion: the only potion price on record, a lesser heal at the Shelter healer (store
+#                         #29); the prices table has none
+POTION_HEAL = 27.5      # hits a heal potion heals: 20-35 since the 2025-06-06 patch (store #4909)
+DEATH_AVOID_N = 2       # our monster deaths (not PK) a type took part in at this place before it may be avoided for them
+DEATH_LINK_S = 30.0     # a fight spanning a death or ended this long before it took part in it (sim/value_scan.py)
+BIG_GP = 10_000         # an item worth this much a piece is a big drop (aspect and chromatic cores, research materials,
+#                         the dearer maps): live a chance a kill the same for every type of a level (the store to
+#                         2026-12-16: Maus 3 101 in 5,020 kills, chi-square 18.5 on 18 df; Ossuary 2 14 in 1,545, 16.6
+#                         on 17; Inferno 2 6 in 556, 4.0 on 7; Tidal Tomb 2 150 in 6,538, 17.4 on 15), so a type's own
+#                         few say nothing of it: the Model pools them over every kill (sim/value_scan.py `pooled`)
 SEEK_EVERY_S = 1.0      # the patrol's look for one (interrupt) at most this often
 SEEN_R = 7              # a waypoint in our line of sight this near counts as looked at (Crawl.glimpse, interrupt)
 LEFT_R = 15             # a patrol leg to a waypoint LEFT_FAR+ from every monster we passed over or keep off within
@@ -292,18 +316,20 @@ def tour(floor: Floor, wps: list) -> list:
 
 # --------------------------------------------------------------------------- the model
 class Model:
-    """Per creature type: fights [(fight_s or None, hits lost, outcome)], gold per kill.
-    Per zone: seconds, hits lost, gold, kills, survival leaves (store + this run).
-    `hunted`: {waypoint tile: the time (time.time) we last hunted there} from earlier runs."""
+    """Per creature type: fights [(fight_s or None, hits lost, outcome)], value per kill (gold and the items under
+    BIG_GP; the big drops pooled over every kill). Per zone: seconds, hits lost, gold, kills, survival leaves (store +
+    this run). `hunted`: {waypoint tile: the time (time.time) we last hunted there} from earlier runs."""
 
     def __init__(self, fights=(), zones=None, hunted: dict | None = None):
         self.fights = collections.defaultdict(list)     # type -> [(fight_s, hits, outcome)]
-        self.gold = collections.defaultdict(list)       # type -> [gold per kill; 0: no corpse / taken]
-        self._pool_cache = None                         # _pool() until the next fight or gold
+        self.value = collections.defaultdict(list)      # type -> [gold + small items a kill; 0: no corpse / taken]
+        self.big_gp = 0.0                               # the big drops (BIG_GP) of every kill in `value`
+        self.death_avoid = {}                           # type -> why: its share of our deaths here (KILL_COST)
+        self._pool_cache = None                         # _pool() until the next fight or value
         for f in fights:
             self.add_fight(f["name"], f.get("fight_s"), f.get("hits") or 0, f.get("outcome") or "kill")
             if f.get("gold") is not None:
-                self.add_gold(f["name"], f["gold"])
+                self.add_value(f["name"], f["gold"], f.get("items_gp") or 0.0, f.get("big_gp") or 0.0)
         self.zones = collections.defaultdict(lambda: {"s": 0.0, "hits": 0, "gold": 0, "kills": 0, "leaves": 0})
         for k, v in (zones or {}).items():
             row = self.zones[int(k)]
@@ -316,27 +342,34 @@ class Model:
         self.fights[type_key(name)].append((fight_s, hits, outcome))
         self._pool_cache = None
 
-    def add_gold(self, name, gold):
-        self.gold[type_key(name)].append(gold)
+    def add_value(self, name, gold, items_gp=0.0, big_gp=0.0):
+        """A kill's loot: its gold, its items' value (hunt_return.price) and of that the big drops' (BIG_GP a piece),
+        which go to the pool of every kill. VALUE_ITEMS off: its gold alone."""
+        if not VALUE_ITEMS:
+            items_gp = big_gp = 0.0
+        self.value[type_key(name)].append(gold + items_gp - big_gp)
+        self.big_gp += big_gp
         self._pool_cache = None
 
     def _pool(self):
-        """The prior means over every fight (DEFAULT_FIGHT when there are none)."""
+        """The prior means over every fight (DEFAULT_FIGHT when there are none); `big`: the big drops a kill."""
         if self._pool_cache is None:
             all_f = [f for fs in self.fights.values() for f in fs]
             timed = [f[0] for f in all_f if f[0] is not None and f[2] == "kill"]
-            golds = [g for gs in self.gold.values() for g in gs]
+            vals = [v for vs in self.value.values() for v in vs]
             self._pool_cache = {
                 "fight_s": sum(timed) / len(timed) if timed else DEFAULT_FIGHT["fight_s"],
                 "hits": sum(f[1] for f in all_f) / len(all_f) if all_f else DEFAULT_FIGHT["hits"],
-                "gold": sum(golds) / len(golds) if golds else DEFAULT_FIGHT["gold"],
+                "value": sum(vals) / len(vals) if vals else DEFAULT_FIGHT["value"],
+                "big": self.big_gp / len(vals) if vals else 0.0,
                 "flee": FLEE_PRIOR}
         return self._pool_cache
 
     def estimate(self, name) -> dict:
-        """Shrunk estimates for a type: fights `n`, `fight_s` (kills only), `hits` lost per
-        fight, `gold` per kill (0 for a kill a pet or player looted), `flee` share, `gold_min` while fighting it."""
-        fs, gs, pool = self.fights.get(type_key(name), []), self.gold.get(type_key(name), []), self._pool()
+        """Shrunk estimates for a type: fights `n`, `fight_s` (kills only), `hits` lost per fight, `value` per kill
+        (gold and small items shrunk to the pool, 0 for a kill a pet or player looted, and the pool's big drops a kill),
+        `flee` share."""
+        fs, vs, pool = self.fights.get(type_key(name), []), self.value.get(type_key(name), []), self._pool()
 
         def shrink(vals, prior):
             return (PRIOR_N * prior + sum(vals)) / (PRIOR_N + len(vals))
@@ -344,13 +377,15 @@ class Model:
         est = {"n": len(fs), "kills": sum(1 for f in fs if f[2] == "kill"),
                "fight_s": shrink(timed, pool["fight_s"]),
                "hits": shrink([f[1] for f in fs], pool["hits"]),
-               "gold": shrink(gs, pool["gold"]),
+               "value": shrink(vs, pool["value"]) + pool["big"],
                "flee": shrink([1.0 if f[2] == "fled" else 0.0 for f in fs], pool["flee"])}
-        est["gold_min"] = est["gold"] * 60.0 / max(1.0, est["fight_s"])
+        est["cost"] = est["hits"] * POTION_GP / POTION_HEAL       # the heal potions for its hits lost (KILL_COST)
         return est
 
     def avoid(self, name, hits_max, max_hits: float, max_fight_s: float) -> str | None:
         """Why a type is too strong or too slow for us now, or None."""
+        if KILL_COST and type_key(name) in self.death_avoid:
+            return self.death_avoid[type_key(name)]
         e = self.estimate(name)
         if not e["n"]:
             return None                       # never fought: the pool says nothing about it
@@ -370,17 +405,82 @@ class Model:
 
 
 # --------------------------------------------------------------------------- the store
+def kill_loot(con) -> list:
+    """[(the `loot` job event, (gold, items gp, big drops gp) or None for a refused corpse: not our kill's)] of the
+    store: each item priced by hunt_return.loot_item_gp (its own `name`, else the store's `names` events for the older
+    events), the big drops those of BIG_GP a piece."""
+    rows = [json.loads(d) for (d,) in con.execute("SELECT data FROM job_events WHERE job='hunt' AND kind='loot'")]
+    gold_g = f"0x{combat.GOLD_GRAPHIC:04X}"
+    need = {int(it["serial"], 16) for e in rows if not e.get("refused") for it in e.get("items") or ()
+            if not it.get("name") and it.get("graphic") != gold_g and isinstance(it.get("serial"), str)}
+    names, prices = hunt_return.store_names(con, need), hunt_return.store_prices(con)
+    out = []
+    for e in rows:
+        if e.get("refused"):
+            out.append((e, None))
+            continue
+        items = big = 0.0
+        for it in e.get("items") or ():
+            if it.get("graphic") == gold_g:
+                continue
+            gp, _ = hunt_return.loot_item_gp(it, names, prices)
+            items += gp
+            if gp >= BIG_GP * (it.get("amount") or 1):
+                big += gp
+        out.append((e, (e.get("gold") or 0, items, big)))
+    return out
+
+
+def death_avoid(con, spot) -> dict:
+    """{type: why} of the types in DEATH_AVOID_N+ of our monster deaths (not PK) within hunt_return.PLACE_R of `spot`
+    at a rate a kill over the place's: a death's types are the fights spanning it (or ended DEATH_LINK_S before it),
+    its attackers and the hostile monsters among its threats (sim/value_scan.py's rule); kills: the `kill` events
+    there."""
+    if spot is None:
+        return {}
+
+    def near(x, y):
+        return x is not None and y is not None and cheb((x, y), spot) <= hunt_return.PLACE_R
+    kills = collections.Counter()
+    for x, y, d in con.execute("SELECT x, y, data FROM job_events WHERE job='hunt' AND kind='kill'"):
+        if near(x, y):
+            kills[type_key(json.loads(d).get("name"))] += 1
+    spans = []
+    for t, x, y, d in con.execute("SELECT t, x, y, data FROM job_events WHERE job='hunt' AND kind='fight'"):
+        if near(x, y):
+            e = json.loads(d)
+            spans.append((t - (e.get("fight_s") or 0.0), t + DEATH_LINK_S, type_key(e.get("name"))))
+    deaths, last = collections.Counter(), None
+    n = 0
+    for t, x, y, d in con.execute("SELECT t, x, y, data FROM job_events WHERE job='hunt' AND kind='death' ORDER BY t"):
+        e = json.loads(d)
+        if (last is not None and t - last <= 60.0) or not near(x, y):
+            continue
+        last = t
+        if (e.get("cause") or "") == "pk":
+            continue
+        n += 1
+        took = {ty for a, b, ty in spans if a <= t <= b}
+        took |= {type_key(a if isinstance(a, str) else a.get("name")) for a in e.get("attackers") or ()}
+        took |= {type_key(h.get("name")) for h in ((e.get("threats") or {}).get("threats") or ())
+                 if h.get("hostile") and h.get("kind") == "monster"}
+        deaths.update(took)
+    rate = n / max(1, sum(kills.values()))
+    return {ty: f"in {k} of our {n} deaths here, {k / kills[ty]:.2%} a kill against the place's {rate:.2%}"
+            for ty, k in deaths.items() if k >= DEATH_AVOID_N and kills[ty] and k / kills[ty] > rate}
+
+
 def _hunt_windows(con):
     return [(a, b, json.loads(d)) for a, b, d in con.execute(
         "SELECT t_start, t_end, data FROM episodes WHERE loop='hunt' AND t_end IS NOT NULL ORDER BY t_start")]
 
 
-def fights_from_events(con, windows, skip=frozenset()) -> list:
+def fights_from_events(con, windows, skip=frozenset(), loot=None) -> list:
     """Fights rebuilt from the event log for `kill` job events without a `fight` event
     (before the crawl recorded them): the first attack/cast intent at the serial starts
     it, the kill ends it; hits lost = the '-N' overhead numbers on us in between (us: the
-    attackers of the 0x2F swings, all our own on Outlands; threats.py); gold from the loot
-    event (its `mob`, else the corpse named by the 0xDEAD event)."""
+    attackers of the 0x2F swings, all our own on Outlands; threats.py); gold and items from the loot
+    event (its `mob`, else the corpse named by the 0xDEAD event; `loot`: kill_loot's, else read)."""
     if not windows:
         return []
     lo, hi = windows[0][0] - 60, windows[-1][1] + 60
@@ -409,12 +509,11 @@ def fights_from_events(con, windows, skip=frozenset()) -> list:
         e = json.loads(d)
         if e.get("corpse") is not None:
             corpse_mob[e["corpse"]] = e.get("serial")
-    gold = {}
-    for (d,) in con.execute("SELECT data FROM job_events WHERE job='hunt' AND kind='loot'"):
-        e = json.loads(d)
+    value = {}
+    for e, v in loot if loot is not None else kill_loot(con):
         mob = int(e["mob"], 16) if e.get("mob") else corpse_mob.get(int(e.get("corpse") or "0", 16))
         if mob is not None:
-            gold[mob] = None if e.get("refused") else (e.get("gold") or 0)   # refused: not our kill's gold
+            value[mob] = v                       # None (refused): not our kill's loot
     out = []
     for t, d in kills:
         s = int(d["serial"], 16)
@@ -422,30 +521,33 @@ def fights_from_events(con, windows, skip=frozenset()) -> list:
         hits = sum(v for _, v in hurt[bisect.bisect_left(hurt_t, t0):bisect.bisect_right(hurt_t, t)]) \
             if t0 is not None else None
         out.append({"name": d.get("name"), "fight_s": (t - t0) if t0 is not None else None,
-                    "hits": hits or 0, "outcome": "kill", "gold": gold.get(s, 0)})
+                    "hits": hits or 0, "outcome": "kill", **_loot_fields(value.get(s, (0, 0.0, 0.0)))})
     return out
 
 
+def _loot_fields(v) -> dict:
+    """A fight's `gold`, `items_gp`, `big_gp` for Model from kill_loot's triple (None: no sample)."""
+    return {"gold": None} if v is None else {"gold": v[0], "items_gp": v[1], "big_gp": v[2]}
+
+
 def load_prior(con, spot=None) -> Model:
-    """The model the crawl starts from: every `fight` job event (gold joined from the
-    loot events by mob serial), the older kills rebuilt from the event log, and from the
+    """The model the crawl starts from: every `fight` job event (gold and items joined from the
+    loot events by mob serial: kill_loot), the older kills rebuilt from the event log, and from the
     earlier crawl visits from `spot` their zone stats (rows from before the rename keep them
     as 0-based `levels`: level k is zone k + 1) and when each waypoint was last hunted
     (`hunted`). `con`: the store's sqlite connection."""
-    gold = {}
-    for (d,) in con.execute("SELECT data FROM job_events WHERE job='hunt' AND kind='loot'"):
-        e = json.loads(d)
-        if e.get("mob"):
-            gold[e["mob"]] = None if e.get("refused") else (e.get("gold") or 0)   # refused: no gold sample
+    loot = kill_loot(con)
+    value = {e["mob"]: v for e, v in loot if e.get("mob")}        # None (refused): no sample
     fights, seen = [], set()
     for (d,) in con.execute("SELECT data FROM job_events WHERE job='hunt' AND kind='fight' ORDER BY id"):
         e = json.loads(d)
         seen.add(e.get("serial"))
         fights.append({"name": e.get("name"), "fight_s": e.get("fight_s") if e.get("outcome") == "kill" else None,
                        "hits": e.get("hits_lost") or 0, "outcome": e.get("outcome"),
-                       "gold": gold.get(e.get("serial"), 0) if e.get("outcome") == "kill" else None})
+                       **(_loot_fields(value.get(e.get("serial"), (0, 0.0, 0.0))) if e.get("outcome") == "kill"
+                          else {"gold": None})})
     windows = _hunt_windows(con)
-    fights += fights_from_events(con, windows, frozenset(seen))
+    fights += fights_from_events(con, windows, frozenset(seen), loot)
     zones, hunted = collections.defaultdict(dict), {}
     for _, _, row in windows:
         c = row.get("crawl") or {}
@@ -461,7 +563,10 @@ def load_prior(con, spot=None) -> Model:
         for k, t in (c.get("hunted") or {}).items():
             tile = tuple(int(v) for v in k.split(","))
             hunted[tile] = max(t, hunted.get(tile, t))
-    return Model(fights, zones, hunted)
+    m = Model(fights, zones, hunted)
+    if KILL_COST:
+        m.death_avoid = death_avoid(con, spot)
+    return m
 
 
 # --------------------------------------------------------------------------- the crawl
@@ -845,7 +950,8 @@ class Crawl:
         a monster we'd fight (wanted, attackable, not --never-aggro, not a type we avoid, on our floor) within
         SEEK_R, beyond --pull-range and not passed over (HuntLoop.skip; pick_target has the rest), whose area is in an
         open zone, in reach of the way out (in_reach), not near an avoided creature, and not where we stand. The best
-        by its gold a kill (the store's estimate) over the time it costs: the fight, SEEK_KILL_S, the walk by route.
+        by its value a kill (the store's estimate: gold and items, Model.estimate) over the time it costs: the fight,
+        SEEK_KILL_S, the walk by route.
         -> (waypoint index, kind, tiles, serial) or None. The patrol to that
         waypoint stops on the usual rules (a target in reach, the hold when it sees us, the pull budget)."""
         h, world = self.h, st["world"]
@@ -890,8 +996,10 @@ class Crawl:
             # tormented soul (857 gp in 13 s) 21 steps off ahead of a reanimated daemon (1,491 gp in 35 s) 15 off, and the
             # patrol walked away from the daemon to the soul and on (live 2026-10-25 22:02:08; user: "walked away from a
             # freshly spawned reanimated demon to patrol elsewhere which makes no sense")
+            # (items too with VALUE_ITEMS: Model.add_value)
             e = self.model.estimate(name)
-            score = max(e["gold"], 1.0) / (e["fight_s"] + SEEK_KILL_S + SEEK_STEP_S * dist[self.wps[i]])
+            score = max(e["value"] - (e["cost"] if KILL_COST else 0.0), 1.0) \
+                / (e["fight_s"] + SEEK_KILL_S + SEEK_STEP_S * dist[self.wps[i]])
             if score > best_s:
                 best, best_s = (i, type_key(name), d, s), score
         return best
@@ -1290,7 +1398,7 @@ def _cli_priors(args):
     for name in sorted(m.fights, key=lambda n: -len(m.fights[n])):
         e = m.estimate(name)
         print(f"{name}: {e['n']} fights ({e['kills']} kills), {e['fight_s']:.0f} s/kill, {e['hits']:.1f} hits/fight, "
-              f"{e['gold']:.1f} gold/kill, flee {e['flee']:.0%}; avoid at 94 hits: "
+              f"{e['value']:.1f} gp/kill, flee {e['flee']:.0%}; avoid at 94 hits: "
               f"{m.avoid(name, 94, 0.5, 180) or 'no'}")
     for k in sorted(m.zones):
         print(f"zone {k}: {m.zones[k]}")

@@ -2175,7 +2175,7 @@ class HuntLoop:
                                                "hits_max": mob.get("hits_max"), "visit": self.visit_n},
                               **self._where(st))
         if self.args.loot and aggro.type_key(name) in EMPTY_CORPSES:
-            self.kill_gold({"name": name, "x": mob.get("x"), "y": mob.get("y")}, 0)
+            self.kill_value({"name": name, "x": mob.get("x"), "y": mob.get("y")}, 0)
         elif self.args.loot:
             self.corpses.append({"mob": serial, "name": name, "x": mob.get("x"), "y": mob.get("y"),
                                  "t": time.monotonic()})
@@ -2586,7 +2586,7 @@ class HuntLoop:
             if time.monotonic() - c["t"] > CORPSE_WAIT_S:
                 log(f"no corpse seen for {c['name']}; nothing to loot")
                 self.corpses.remove(c)
-                self.kill_gold(c, 0)
+                self.kill_value(c, 0)
             else:
                 time.sleep(POLL_S)
             return
@@ -2749,7 +2749,8 @@ class HuntLoop:
                 continue
             got = self.grab(k, it, into)
             if got == "taken":
-                taken.append({"serial": k, "graphic": f"0x{it.get('graphic') or 0:04X}", "amount": it.get("amount")})
+                taken.append({"serial": k, "graphic": f"0x{it.get('graphic') or 0:04X}", "amount": it.get("amount"),
+                              **({"name": it["name"]} if it.get("name") else {})})
             elif got == "rejected":
                 rejects += 1
             elif got == "stop":
@@ -2770,7 +2771,7 @@ class HuntLoop:
             self.count("loot_stops")
             log(f"looting {name} stopped after {len(taken)} item(s): {unsafe}; the rest once it is clear")
             return
-        self.kill_gold(c, gained, spot)
+        self.kill_value(c, gained, spot, taken)
         log(f"looted {len(taken)} item(s) from {name}: +{gained} gold, ~{xp} xp"
             + (f" ({rejects} lift(s) rejected)" if rejects else ""))
         self.memory.job_event("hunt", "loot", {"corpse": key_of(c["corpse"]), "mob": key_of(c["mob"]),
@@ -2923,12 +2924,18 @@ class HuntLoop:
                                                        "weight_max": wmax, "visit": self.visit_n}, **self._where(st))
         return True
 
-    def kill_gold(self, c, gold, at=None):
-        """Crawling: a kill's gold for the model (0 when its corpse never showed: a pet or
-        player took it) and for the zone it lay in."""
+    def kill_value(self, c, gold, at=None, taken=()):
+        """Crawling: a kill's gold and the items `taken` (the loot event's, priced as hunt_return.loot_item_gp) for the
+        model (0 when its corpse never showed: a pet or player took it), its gold for the zone it lay in."""
         if self.crawl is None:
             return
-        self.crawl.model.add_gold(c["name"], gold)
+        items = big = 0.0
+        for it in taken:
+            if it["graphic"] != f"0x{combat.GOLD_GRAPHIC:04X}":
+                gp, _ = hunt_return.loot_item_gp(it, {}, self.prices)
+                items += gp
+                big += gp if gp >= crawl.BIG_GP * (it.get("amount") or 1) else 0.0
+        self.crawl.model.add_value(c["name"], gold, items, big)
         if at is not None or c.get("x") is not None:
             self.crawl.on_gold(at or (c["x"], c["y"]), gold)
 

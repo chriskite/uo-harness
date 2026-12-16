@@ -59,10 +59,11 @@ _WAKE_FLOOR = None
 
 
 def scenarios() -> list[dict]:
-    """Every simulator scenario (harness/data/sim/<name>.json, not its _kb / _observed files): the dungeons known."""
+    """Every simulator scenario (harness/data/sim/<name>.json, not its _kb / _observed / _loot files): the dungeons
+    known."""
     out = []
     for path in sorted(glob.glob(os.path.join(SCENARIO_DIR, "*.json"))):
-        if path.endswith(("_kb.json", "_observed.json")):
+        if path.endswith(("_kb.json", "_observed.json", "_loot.json")):
             continue
         try:
             with open(path, encoding="utf-8") as f:

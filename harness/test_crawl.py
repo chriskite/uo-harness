@@ -107,8 +107,90 @@ def test_model():
     m.add_fight("a slime", 400.0, 0, "kill")
     check("too slow to kill: avoided", "s per kill" in (m.avoid("slime", 94, 0.5, 180) or ""), m.estimate("slime"))
     e = m.estimate("mongbat")
-    check("gold per kill and gold/min while fighting shrunk toward the pool",
-          abs(e["gold"] - 20) < 0.1 and abs(e["gold_min"] - e["gold"] * 60 / e["fight_s"]) < 1e-6, e)
+    check("value per kill shrunk toward the pool", abs(e["value"] - 20) < 0.1, e)
+
+
+def seek_state(mobs):
+    """A state with Logan at (2, 5) in room A, 100 hits, and `mobs` {serial: (name, (x, y))}."""
+    return {"world": {"self": {"hits_max": 100}, "labels": {},
+                      "mobiles": {f"0x{s:08X}": {"x": x, "y": y, "graphic": 0x32, "notoriety": 3, "name": name}
+                                  for s, (name, (x, y)) in mobs.items()}},
+            "movement": {"self_serial": 1}}
+
+
+def test_value_seek():
+    print("== value a kill (VALUE_ITEMS): the items count beside the gold, the big drops pooled; the seek follows it ==")
+    old = crawl.VALUE_ITEMS
+    crawl.VALUE_ITEMS = True
+    try:
+        _value_seek()
+    finally:
+        crawl.VALUE_ITEMS = old
+
+
+def _value_seek():
+    fights = [{"name": "a ghoul", "fight_s": 30.0, "hits": 5, "outcome": "kill", "gold": 1000}] * 100 \
+        + [{"name": "a wraith", "fight_s": 30.0, "hits": 5, "outcome": "kill", "gold": 400, "items_gp": 900.0}] * 100 \
+        + [{"name": "a zombie", "fight_s": 30.0, "hits": 5, "outcome": "kill", "gold": 300}] * 99 \
+        + [{"name": "a zombie", "fight_s": 30.0, "hits": 5, "outcome": "kill", "gold": 300, "items_gp": 400000.0,
+            "big_gp": 400000.0}] \
+        + [{"name": "a skeleton", "fight_s": 30.0, "hits": 5, "outcome": "kill", "gold": 300}] * 100
+    m = crawl.Model(fights)
+    g, w = m.estimate("ghoul"), m.estimate("wraith")
+    check("a wraith's 400 gold and 900 gp of items a kill outweigh a ghoul's 1,000 gold", w["value"] > g["value"] + 250,
+          (w["value"], g["value"]))
+    check("a zombie's one 400,000 gp drop is pooled over every kill (1,000 a kill): the zombie is worth a skeleton",
+          abs(m.estimate("zombie")["value"] - m.estimate("skeleton")["value"]) < 1e-6
+          and m.estimate("skeleton")["value"] > 1250, (m.estimate("zombie")["value"], m.estimate("skeleton")["value"]))
+    st = seek_state({0x100: ("a ghoul", (12, 5)), 0x101: ("a wraith", (19, 5))})
+    hunt = FakeHunt(args())
+    hunt.pos = lambda st: (2, 5)
+    hunt.wanted = lambda world, key, mob: True
+    found = {}
+    for on in (False, True):
+        crawl.VALUE_ITEMS = on
+        c = make_crawl(crawl.Model(fights))
+        c.h = hunt
+        found[on] = c.seek(st, (2, 5))
+    check("the seek walks past the nearer ghoul to the wraith by value a kill (gold coins alone: the ghoul)",
+          found[True] is not None and found[True][1] == "wraith" and found[False] is not None
+          and found[False][1] == "ghoul", found)
+
+
+def test_kill_cost():
+    print("== the cost of a kill (KILL_COST): the heal potions for its hits lost, the types in our deaths avoided ==")
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    mem = Memory(db)
+    t = time.time() - 86400
+    for i in range(100):
+        for name in ("a lich", "a ghoul"):
+            mem.job_event("hunt", "kill", {"serial": f"0x{i:08X}", "name": name}, x=9, y=0)
+    for k, name in enumerate(("a lich", "a lich", "a ghoul")):          # PK death aside: the lich 2 of 2, the ghoul 1
+        mem.con.execute("INSERT INTO job_events(t, job, kind, x, y, data) VALUES(?, 'hunt', 'death', 9, 0, ?)",
+                        (t + k * 3600, json.dumps({"cause": "mob", "attackers": [name]})))
+    mem.con.execute("INSERT INTO job_events(t, job, kind, x, y, data) VALUES(?, 'hunt', 'death', 9, 0, ?)",
+                    (t + 5 * 3600, json.dumps({"cause": "pk", "attackers": ["a ghoul"]})))
+    mem.con.execute("INSERT INTO job_events(t, job, kind, x, y, data) VALUES(?, 'hunt', 'death', 900, 0, ?)",
+                    (t + 6 * 3600, json.dumps({"cause": "mob", "attackers": ["a ghoul"]})))     # another place
+    mem.con.commit()
+    d = crawl.death_avoid(mem.con, (9, 0))
+    check("the lich (2 of our 3 deaths here, 2 % a kill against 1.5 %) is listed; the ghoul (1 here, a PK death and "
+          "one elsewhere not counted) isn't", set(d) == {"lich"}, d)
+    old = crawl.KILL_COST
+    try:
+        crawl.KILL_COST = True
+        m = crawl.load_prior(mem.con, (9, 0))
+        on = m.avoid("a lich", 100, 0.5, 180), m.avoid("a ghoul", 100, 0.5, 180)
+        crawl.KILL_COST = False
+        off = crawl.load_prior(mem.con, (9, 0)).avoid("a lich", 100, 0.5, 180)
+    finally:
+        crawl.KILL_COST = old
+        mem.close()
+    check("KILL_COST on: the lich avoided, the ghoul not; off: neither", on[0] and on[1] is None and off is None,
+          (on, off))
+    m = crawl.Model([{"name": "a troll", "fight_s": 30.0, "hits": 55, "outcome": "kill", "gold": 500}] * 50)
+    check("a kill costing 55 hits: two heal potions' worth (20 gp) off its value", abs(m.estimate("troll")["cost"] - 20.0)
+          < 1e-6, m.estimate("troll"))
 
 
 class FakeHunt:
@@ -385,6 +467,19 @@ def test_prior():
                                         "outcome": "kill"})
         if i < 2:
             mem.job_event("hunt", "loot", {"mob": s, "name": "a mongbat", "gold": 40})
+    mem.price_record("loot:citrine", 20.0, "test")
+    mem.price_record("loot:research materials", 25000.0, "test")
+    for i, items in enumerate(([{"serial": "0x40000001", "graphic": "0x0F15", "amount": 5, "name": "citrine : 5"}],
+                               [{"serial": "0x40000002", "graphic": "0x5F72", "amount": 1}])):
+        s = f"0x01{i:06X}"
+        mem.job_event("hunt", "fight", {"serial": s, "name": "a lich", "fight_s": 30.0, "hits_lost": 10,
+                                        "outcome": "kill"})
+        mem.job_event("hunt", "loot", {"mob": s, "name": "a lich", "gold": 100, "items": items})
+    # the older loot events' items carry no name: the client's came in a `names` event
+    mem.con.execute("INSERT INTO events(session, seq, t, origin, ev, data) VALUES(1, 1, ?, 'proxy', 'names', ?)",
+                    (time.time(), json.dumps({"ev": "names", "entries": [{"serial": 0x40000002,
+                                                                           "name": "research materials"}]})))
+    mem.con.commit()
     mem.job_event("hunt", "fight", {"serial": "0x00FF0000", "name": "an ogre", "fight_s": 12.0,
                                     "hits_lost": 50, "outcome": "fled"})
     t = time.time() - 3600
@@ -398,10 +493,20 @@ def test_prior():
     mem.episode("hunt", {"t_start": t + 1400, "t_end": t + 1400, "gold": 0, "hits_lost": 0,
                          "crawl": {"spot": [9, 0], "floor": 1, "zones": {"2": {"s": 120.0, "hits": 6}},
                                    "hunted": {"3,4": t + 1400}}})
-    m = crawl.load_prior(mem.con, (9, 0))
+    old = crawl.VALUE_ITEMS
+    crawl.VALUE_ITEMS = True
+    try:
+        m = crawl.load_prior(mem.con, (9, 0))
+    finally:
+        crawl.VALUE_ITEMS = old
     e = m.estimate("mongbat")
-    check("gold joined by mob serial; kills without a loot count 0 gold: 20 a kill (shrunk toward the pool)",
-          m.gold["mongbat"] == [40, 40, 0, 0] and abs(e["gold"] - 20.0) < 1e-6, (m.gold["mongbat"], e))
+    pool = (40 + 40 + 200 + 100) / 6
+    check("gold joined by mob serial; kills without a loot count 0 gold (shrunk toward the pool, the big drops a kill "
+          "added)", m.value["mongbat"] == [40, 40, 0, 0]
+          and abs(e["value"] - ((2 * pool + 80) / 6 + 25000 / 6)) < 1e-6, (m.value["mongbat"], e))
+    check("items priced by their own name or the store's names event: the lich's citrines a kill, its research "
+          "materials pooled as a big drop", m.value["lich"] == [200, 100] and m.big_gp == 25000.0, (m.value["lich"],
+                                                                                                    m.big_gp))
     check("the fled ogre is avoided from the start of the next run", m.avoid("ogre", 94, 0.5, 180) is not None)
     check("zone stats from earlier crawls from starts within 80 tiles only; a pre-rename row's level 0 is zone 1",
           m.zones[1]["s"] == 600.0 and m.zones[1]["hits"] == 30 and m.zones[2]["s"] == 120.0
@@ -418,6 +523,8 @@ def test_prior():
 if __name__ == "__main__":
     test_geometry()
     test_model()
+    test_value_seek()
+    test_kill_cost()
     test_zones()
     test_hunted()
     test_reach()

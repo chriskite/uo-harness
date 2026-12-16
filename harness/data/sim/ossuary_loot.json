@@ -1,0 +1,3093 @@
+{
+ "scenario": "ossuary",
+ "since": 1792116429.0,
+ "until": 1797415200.0,
+ "counted": 30,
+ "big_gp": 10000,
+ "levels": {
+  "2": {
+   "kills": 1545,
+   "from": "level",
+   "pool": [
+    {
+     "name": null,
+     "graphic": 3861,
+     "hue": 0,
+     "gp": 20,
+     "p": 0.05696,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3877,
+     "hue": 0,
+     "gp": 40,
+     "p": 0.04984,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3862,
+     "hue": 0,
+     "gp": 50,
+     "p": 0.04919,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3885,
+     "hue": 0,
+     "gp": 30,
+     "p": 0.04919,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3827,
+     "hue": 1,
+     "gp": 1000,
+     "p": 0.03366,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 3859,
+     "hue": 0,
+     "gp": 60,
+     "p": 0.02718,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3865,
+     "hue": 0,
+     "gp": 70,
+     "p": 0.02589,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3878,
+     "hue": 0,
+     "gp": 100,
+     "p": 0.01683,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3873,
+     "hue": 0,
+     "gp": 90,
+     "p": 0.01489,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3856,
+     "hue": 0,
+     "gp": 80,
+     "p": 0.0123,
+     "amount": 2.0
+    },
+    {
+     "name": "amber",
+     "graphic": 3877,
+     "hue": 0,
+     "gp": 40,
+     "p": 0.00194,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.00129,
+     "amount": 1.0
+    },
+    {
+     "name": "plant chemicals",
+     "graphic": 29030,
+     "hue": 0,
+     "gp": 1000,
+     "p": 0.00129,
+     "amount": 1.0
+    },
+    {
+     "name": "air phylactery",
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.00065,
+     "amount": 1.0
+    },
+    {
+     "name": "death phylactery",
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.00065,
+     "amount": 1.0
+    },
+    {
+     "name": "arcane scroll",
+     "graphic": 3827,
+     "hue": 1,
+     "gp": 1000,
+     "p": 0.00065,
+     "amount": 1.0
+    },
+    {
+     "name": "stealth skill mastery scroll",
+     "graphic": 8826,
+     "hue": 0,
+     "gp": 5000,
+     "p": 0.00065,
+     "amount": 1.0
+    },
+    {
+     "name": "forensic eval skill mastery scroll",
+     "graphic": 8826,
+     "hue": 0,
+     "gp": 5000,
+     "p": 0.00065,
+     "amount": 1.0
+    },
+    {
+     "name": "bronze ore map",
+     "graphic": 70154,
+     "hue": 0,
+     "gp": 6000,
+     "p": 0.00065,
+     "amount": 1.0
+    }
+   ],
+   "big": [
+    {
+     "name": null,
+     "graphic": 3985,
+     "hue": 0,
+     "gp": 10000,
+     "p": 0.00647,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 24434,
+     "hue": 0,
+     "gp": 25000,
+     "p": 0.00129,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 4025,
+     "hue": 0,
+     "gp": 35000,
+     "p": 0.00065,
+     "amount": 1.0
+    },
+    {
+     "name": "gold ore map",
+     "graphic": 70154,
+     "hue": 0,
+     "gp": 12000,
+     "p": 0.00065,
+     "amount": 1.0
+    }
+   ],
+   "types": {
+    "black cat": {
+     "kills": 48,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.08333,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.04167,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.04167,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.04167,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04167,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02083,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.02083,
+       "amount": 2.0
+      }
+     ]
+    },
+    "cave bat": {
+     "kills": 41,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.07317,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.04878,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.04878,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.04878,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04878,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02439,
+       "amount": 2.0
+      }
+     ]
+    },
+    "lich": {
+     "kills": 70,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.1,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02857,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01429,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.01429,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01429,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.01429,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01429,
+       "amount": 2.0
+      }
+     ]
+    },
+    "lich magus": {
+     "kills": 160,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05625,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05625,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.03125,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.03125,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.025,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01875,
+       "amount": 2.0
+      }
+     ]
+    },
+    "mummy": {
+     "kills": 99,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.07071,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05051,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.0404,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.0303,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.0202,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.0202,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.0101,
+       "amount": 2.0
+      },
+      {
+       "name": "amber",
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.0101,
+       "amount": 2.0
+      }
+     ]
+    },
+    "nightmare": {
+     "kills": 33,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": "amber",
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.0303,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian embalmer": {
+     "kills": 111,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.07207,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.06306,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.04505,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.03604,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03604,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.01802,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01802,
+       "amount": 2.0
+      },
+      {
+       "name": "plant chemicals",
+       "graphic": 29030,
+       "hue": 0,
+       "gp": 1000,
+       "p": 0.00901,
+       "amount": 1.0
+      }
+     ]
+    },
+    "ossuarian executioner": {
+     "kills": 155,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.07742,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05806,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.04516,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.04516,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.04516,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03871,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.02581,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01935,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.0129,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.00645,
+       "amount": 2.0
+      },
+      {
+       "name": "stealth skill mastery scroll",
+       "graphic": 8826,
+       "hue": 0,
+       "gp": 5000,
+       "p": 0.00645,
+       "amount": 1.0
+      }
+     ]
+    },
+    "ossuarian hunter": {
+     "kills": 116,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.07759,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05172,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.0431,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03448,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02586,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02586,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01724,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01724,
+       "amount": 2.0
+      },
+      {
+       "name": "air phylactery",
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.00862,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.00862,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.00862,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian huntress": {
+     "kills": 123,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06504,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.04065,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.04065,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04065,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03252,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02439,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02439,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01626,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.00813,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian lion warrior": {
+     "kills": 54,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.07407,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.03704,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.03704,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03704,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.01852,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01852,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian pyromancer": {
+     "kills": 131,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.0916,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.0916,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.07634,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.06107,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.0458,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03817,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.03053,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.0229,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.0229,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.01527,
+       "amount": 2.0
+      },
+      {
+       "name": "bronze ore map",
+       "graphic": 70154,
+       "hue": 0,
+       "gp": 6000,
+       "p": 0.00763,
+       "amount": 1.0
+      }
+     ]
+    },
+    "ossuarian skirmisher": {
+     "kills": 41,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.07317,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02439,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02439,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian slinger": {
+     "kills": 94,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05319,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04255,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.03191,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03191,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03191,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.02128,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02128,
+       "amount": 2.0
+      },
+      {
+       "name": "death phylactery",
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01064,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": "amber",
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": "forensic eval skill mastery scroll",
+       "graphic": 8826,
+       "hue": 0,
+       "gp": 5000,
+       "p": 0.01064,
+       "amount": 1.0
+      },
+      {
+       "name": "plant chemicals",
+       "graphic": 29030,
+       "hue": 0,
+       "gp": 1000,
+       "p": 0.01064,
+       "amount": 1.0
+      }
+     ]
+    },
+    "rag witch": {
+     "kills": 35,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.11429,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.02857,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.02857,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02857,
+       "amount": 2.0
+      }
+     ]
+    },
+    "sand crawler": {
+     "kills": 55,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.07273,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05455,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05455,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.03636,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.01818,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.01818,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01818,
+       "amount": 2.0
+      }
+     ]
+    },
+    "skeletal knight": {
+     "kills": 50,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.06,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.04,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02,
+       "amount": 1.0
+      },
+      {
+       "name": "arcane scroll",
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02,
+       "amount": 2.0
+      }
+     ]
+    },
+    "temple guardian": {
+     "kills": 37,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.18919,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.10811,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.10811,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05405,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05405,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02703,
+       "amount": 2.0
+      }
+     ]
+    }
+   }
+  },
+  "3": {
+   "kills": 50,
+   "from": "dungeon",
+   "pool": [
+    {
+     "name": null,
+     "graphic": 3861,
+     "hue": 0,
+     "gp": 20,
+     "p": 0.05831,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3877,
+     "hue": 0,
+     "gp": 40,
+     "p": 0.05078,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3862,
+     "hue": 0,
+     "gp": 50,
+     "p": 0.05016,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3885,
+     "hue": 0,
+     "gp": 30,
+     "p": 0.0489,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3827,
+     "hue": 1,
+     "gp": 1000,
+     "p": 0.03386,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 3859,
+     "hue": 0,
+     "gp": 60,
+     "p": 0.02759,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3865,
+     "hue": 0,
+     "gp": 70,
+     "p": 0.02633,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3878,
+     "hue": 0,
+     "gp": 100,
+     "p": 0.0163,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3856,
+     "hue": 0,
+     "gp": 80,
+     "p": 0.01442,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3873,
+     "hue": 0,
+     "gp": 90,
+     "p": 0.01442,
+     "amount": 2.0
+    },
+    {
+     "name": "amber",
+     "graphic": 3877,
+     "hue": 0,
+     "gp": 40,
+     "p": 0.00188,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.00125,
+     "amount": 1.0
+    },
+    {
+     "name": "plant chemicals",
+     "graphic": 29030,
+     "hue": 0,
+     "gp": 1000,
+     "p": 0.00125,
+     "amount": 1.0
+    },
+    {
+     "name": "air phylactery",
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.00063,
+     "amount": 1.0
+    },
+    {
+     "name": "death phylactery",
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.00063,
+     "amount": 1.0
+    },
+    {
+     "name": "arcane scroll",
+     "graphic": 3827,
+     "hue": 1,
+     "gp": 1000,
+     "p": 0.00063,
+     "amount": 1.0
+    },
+    {
+     "name": "stealth skill mastery scroll",
+     "graphic": 8826,
+     "hue": 0,
+     "gp": 5000,
+     "p": 0.00063,
+     "amount": 1.0
+    },
+    {
+     "name": "forensic eval skill mastery scroll",
+     "graphic": 8826,
+     "hue": 0,
+     "gp": 5000,
+     "p": 0.00063,
+     "amount": 1.0
+    },
+    {
+     "name": "bronze ore map",
+     "graphic": 70154,
+     "hue": 0,
+     "gp": 6000,
+     "p": 0.00063,
+     "amount": 1.0
+    }
+   ],
+   "big": [
+    {
+     "name": null,
+     "graphic": 3985,
+     "hue": 0,
+     "gp": 10000,
+     "p": 0.0069,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 24434,
+     "hue": 0,
+     "gp": 25000,
+     "p": 0.00125,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 4025,
+     "hue": 0,
+     "gp": 35000,
+     "p": 0.00063,
+     "amount": 1.0
+    },
+    {
+     "name": "gold ore map",
+     "graphic": 70154,
+     "hue": 0,
+     "gp": 12000,
+     "p": 0.00063,
+     "amount": 1.0
+    }
+   ],
+   "types": {
+    "black cat": {
+     "kills": 48,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.08333,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.04167,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.04167,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.04167,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04167,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02083,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.02083,
+       "amount": 2.0
+      }
+     ]
+    },
+    "cave bat": {
+     "kills": 46,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.06522,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.04348,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.04348,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.04348,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04348,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02174,
+       "amount": 2.0
+      }
+     ]
+    },
+    "lich": {
+     "kills": 70,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.1,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02857,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01429,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.01429,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01429,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.01429,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01429,
+       "amount": 2.0
+      }
+     ]
+    },
+    "lich magus": {
+     "kills": 160,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05625,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05625,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.03125,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.03125,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.025,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01875,
+       "amount": 2.0
+      }
+     ]
+    },
+    "mummy": {
+     "kills": 99,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.07071,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05051,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.0404,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.0303,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.0202,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.0202,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.0101,
+       "amount": 2.0
+      },
+      {
+       "name": "amber",
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.0101,
+       "amount": 2.0
+      }
+     ]
+    },
+    "nightmare": {
+     "kills": 33,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": "amber",
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.0303,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.0303,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian embalmer": {
+     "kills": 115,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.06957,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.06087,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.04348,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.03478,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03478,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.02609,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02609,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02609,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.01739,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01739,
+       "amount": 2.0
+      },
+      {
+       "name": "plant chemicals",
+       "graphic": 29030,
+       "hue": 0,
+       "gp": 1000,
+       "p": 0.0087,
+       "amount": 1.0
+      }
+     ]
+    },
+    "ossuarian executioner": {
+     "kills": 156,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.07692,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05769,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.04487,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.04487,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.04487,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03846,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.02564,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01923,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.01282,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.00641,
+       "amount": 2.0
+      },
+      {
+       "name": "stealth skill mastery scroll",
+       "graphic": 8826,
+       "hue": 0,
+       "gp": 5000,
+       "p": 0.00641,
+       "amount": 1.0
+      }
+     ]
+    },
+    "ossuarian hunter": {
+     "kills": 117,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.07692,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05128,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.04274,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03419,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02564,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02564,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01709,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01709,
+       "amount": 2.0
+      },
+      {
+       "name": "air phylactery",
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.00855,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.00855,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.00855,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian huntress": {
+     "kills": 124,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06452,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.04032,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.04032,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04032,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03226,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02419,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02419,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01613,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.00806,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian lion warrior": {
+     "kills": 55,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.07273,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05455,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.05455,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05455,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.03636,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03636,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.01818,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01818,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian pyromancer": {
+     "kills": 134,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.08955,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.08955,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.07463,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.06716,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.04478,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03731,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.02985,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02239,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.02239,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02239,
+       "amount": 2.0
+      },
+      {
+       "name": "bronze ore map",
+       "graphic": 70154,
+       "hue": 0,
+       "gp": 6000,
+       "p": 0.00746,
+       "amount": 1.0
+      }
+     ]
+    },
+    "ossuarian skirmisher": {
+     "kills": 41,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.07317,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02439,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02439,
+       "amount": 2.0
+      }
+     ]
+    },
+    "ossuarian slinger": {
+     "kills": 94,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05319,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.04255,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.03191,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03191,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03191,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.02128,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02128,
+       "amount": 2.0
+      },
+      {
+       "name": "death phylactery",
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01064,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": "amber",
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01064,
+       "amount": 2.0
+      },
+      {
+       "name": "forensic eval skill mastery scroll",
+       "graphic": 8826,
+       "hue": 0,
+       "gp": 5000,
+       "p": 0.01064,
+       "amount": 1.0
+      },
+      {
+       "name": "plant chemicals",
+       "graphic": 29030,
+       "hue": 0,
+       "gp": 1000,
+       "p": 0.01064,
+       "amount": 1.0
+      }
+     ]
+    },
+    "rag witch": {
+     "kills": 35,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.11429,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05714,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.02857,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.02857,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02857,
+       "amount": 2.0
+      }
+     ]
+    },
+    "sand crawler": {
+     "kills": 55,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.07273,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05455,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05455,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.03636,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.01818,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.01818,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01818,
+       "amount": 2.0
+      }
+     ]
+    },
+    "skeletal knight": {
+     "kills": 50,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.06,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.04,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02,
+       "amount": 1.0
+      },
+      {
+       "name": "arcane scroll",
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.02,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.02,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02,
+       "amount": 2.0
+      }
+     ]
+    },
+    "temple guardian": {
+     "kills": 37,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.18919,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.10811,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.10811,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05405,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05405,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02703,
+       "amount": 2.0
+      }
+     ]
+    }
+   }
+  }
+ }
+}

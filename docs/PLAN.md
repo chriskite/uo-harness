@@ -5347,6 +5347,28 @@ level 2"). Decisions (no one to ask; by the evidence):
 - Not done: a different way off level 2 when reds come (its only gate for the living lies beside the level's arrival,
   where they come down from; the teleporter down to level 3 leads 113 steps from level 3's gate).
 
+## Value a kill: the loot items in the simulator and the crawl's model (nightly TODO, 2026-12-16)
+
+docs/NIGHTLY_TODO.md "most-gold-an-hour" (user 2026-12-15: "the runner should try to make the most gold per hour it
+can by focusing on the most profitable mobs it can farm efficiently without dying"); the nightly scan found the items
+change the types' ranking on every level (docs/SIM.md "All dungeons: value an hour by creature type and level").
+
+- *Decided*: the simulator's corpses carry the live loot items (`data/sim/<scenario>_loot.json` from the runner's
+  kills, `World._loot`) and run.py banks their value (`value_banked_per_h`), the measure for a value change; without
+  them its gp an hour was gold alone, 17-29 % under the full value.
+- *Decided*: a kill's value is its gold plus its items at their `loot:<name>` price with the big drops (10,000+ a
+  piece) pooled over every kill: they are a chance a kill alike for every type (store #17231), so a type's own few
+  are noise. The `loot` events record each item's client name from now on.
+- *Decided, off*: the crawl's seek by that value (`crawl.VALUE_ITEMS`). It banked 0.3-1.5 % more value an hour in
+  all five seed blocks (Maus 3, Ossuary 3, Inferno 2 x 3) with no more runs with a death, but Inferno 2's pet deaths
+  rose 44 -> 54 over 288 runs, and a runner change ships only without more. On with `crawl.VALUE_ITEMS = True`.
+- *Decided, off*: the cost of a kill (`crawl.KILL_COST`: the potions for its hits lost, the types in our deaths here
+  avoided). Maus 3 banked 2.1 % less with it though its runs with a death fell 27 -> 21 of 96; with a death's 21
+  minutes of downtime counted it nets more (155,275 -> 159,408 an hour). Whether fewer deaths are worth the gross is
+  the user's call; the switch is there.
+- *Rejected*: ranking the zones by value (`Crawl.choose`): no zone of a hunted floor with 60+ minutes is at half its
+  floor's value an hour.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

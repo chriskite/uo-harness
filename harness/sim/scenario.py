@@ -180,6 +180,11 @@ def load(name: str = "mausoleum", data_dir: str = DATA, week: str | None = None)
     if os.path.exists(obs_path):
         with open(obs_path, encoding="utf-8") as f:
             obs = json.load(f)
+    loot_path = os.path.join(data_dir, f"{name}_loot.json")
+    if os.path.exists(loot_path):
+        # the corpses' loot items from the runner's live kills (sim/value_scan.py --loot-table; World._loot)
+        with open(loot_path, encoding="utf-8") as f:
+            sc["loot"] = json.load(f)
     keys = spawn_types(sc)
     missing = [k for k in keys if k not in kb["creatures"]]
     if missing:

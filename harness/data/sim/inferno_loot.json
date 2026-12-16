@@ -1,0 +1,1325 @@
+{
+ "scenario": "inferno",
+ "since": 1792116429.0,
+ "until": 1797415200.0,
+ "counted": 30,
+ "big_gp": 10000,
+ "levels": {
+  "1": {
+   "kills": 26,
+   "from": "dungeon",
+   "pool": [
+    {
+     "name": null,
+     "graphic": 3861,
+     "hue": 0,
+     "gp": 20,
+     "p": 0.06357,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3885,
+     "hue": 0,
+     "gp": 30,
+     "p": 0.06014,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3862,
+     "hue": 0,
+     "gp": 50,
+     "p": 0.05498,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3877,
+     "hue": 0,
+     "gp": 40,
+     "p": 0.05155,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3827,
+     "hue": 1,
+     "gp": 1000,
+     "p": 0.04124,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 3865,
+     "hue": 0,
+     "gp": 70,
+     "p": 0.04124,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3859,
+     "hue": 0,
+     "gp": 60,
+     "p": 0.02749,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3856,
+     "hue": 0,
+     "gp": 80,
+     "p": 0.02062,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3873,
+     "hue": 0,
+     "gp": 90,
+     "p": 0.0189,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3878,
+     "hue": 0,
+     "gp": 100,
+     "p": 0.0189,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.01375,
+     "amount": 1.0
+    }
+   ],
+   "big": [
+    {
+     "name": null,
+     "graphic": 3985,
+     "hue": 0,
+     "gp": 10000,
+     "p": 0.00687,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 24434,
+     "hue": 0,
+     "gp": 25000,
+     "p": 0.00344,
+     "amount": 1.0
+    }
+   ],
+   "types": {
+    "boiler": {
+     "kills": 54,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.11111,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.07407,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03704,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01852,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01852,
+       "amount": 2.0
+      }
+     ]
+    },
+    "fire crawler": {
+     "kills": 57,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.14035,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05263,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.03509,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03509,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03509,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01754,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.01754,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01754,
+       "amount": 2.0
+      }
+     ]
+    },
+    "firebite spider": {
+     "kills": 33,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.12121,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.0303,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.0303,
+       "amount": 1.0
+      }
+     ]
+    },
+    "firestorm": {
+     "kills": 55,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.07273,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.07273,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.05455,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03636,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01818,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.01818,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01818,
+       "amount": 2.0
+      }
+     ]
+    },
+    "infernal chosen": {
+     "kills": 36,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.13889,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05556,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.02778,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02778,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02778,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02778,
+       "amount": 2.0
+      }
+     ]
+    },
+    "infernal gargoyle": {
+     "kills": 37,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.13514,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.10811,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.08108,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05405,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05405,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02703,
+       "amount": 2.0
+      }
+     ]
+    },
+    "lava elemental": {
+     "kills": 36,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.13889,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.11111,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.08333,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.08333,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.05556,
+       "amount": 2.0
+      }
+     ]
+    },
+    "molten hellion": {
+     "kills": 31,
+     "from": "dungeon",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.12903,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06452,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.06452,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.06452,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.03226,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.03226,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.03226,
+       "amount": 2.0
+      }
+     ]
+    }
+   }
+  },
+  "2": {
+   "kills": 556,
+   "from": "level",
+   "pool": [
+    {
+     "name": null,
+     "graphic": 3861,
+     "hue": 0,
+     "gp": 20,
+     "p": 0.06475,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3885,
+     "hue": 0,
+     "gp": 30,
+     "p": 0.06295,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3862,
+     "hue": 0,
+     "gp": 50,
+     "p": 0.05755,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3877,
+     "hue": 0,
+     "gp": 40,
+     "p": 0.05036,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3827,
+     "hue": 1,
+     "gp": 1000,
+     "p": 0.04317,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 3865,
+     "hue": 0,
+     "gp": 70,
+     "p": 0.04317,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3859,
+     "hue": 0,
+     "gp": 60,
+     "p": 0.02698,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3856,
+     "hue": 0,
+     "gp": 80,
+     "p": 0.02158,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3873,
+     "hue": 0,
+     "gp": 90,
+     "p": 0.01978,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 3878,
+     "hue": 0,
+     "gp": 100,
+     "p": 0.01978,
+     "amount": 2.0
+    },
+    {
+     "name": null,
+     "graphic": 576,
+     "hue": 0,
+     "gp": 1500,
+     "p": 0.01259,
+     "amount": 1.0
+    }
+   ],
+   "big": [
+    {
+     "name": null,
+     "graphic": 3985,
+     "hue": 0,
+     "gp": 10000,
+     "p": 0.00719,
+     "amount": 1.0
+    },
+    {
+     "name": null,
+     "graphic": 24434,
+     "hue": 0,
+     "gp": 25000,
+     "p": 0.0036,
+     "amount": 1.0
+    }
+   ],
+   "types": {
+    "boiler": {
+     "kills": 54,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.11111,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.07407,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.03704,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01852,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.01852,
+       "amount": 2.0
+      }
+     ]
+    },
+    "fire crawler": {
+     "kills": 57,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.14035,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.05263,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.03509,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03509,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.03509,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01754,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.01754,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.01754,
+       "amount": 2.0
+      }
+     ]
+    },
+    "firebite spider": {
+     "kills": 33,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.12121,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.06061,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.0303,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.0303,
+       "amount": 1.0
+      }
+     ]
+    },
+    "firestorm": {
+     "kills": 55,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.09091,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.07273,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.07273,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.05455,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.03636,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.01818,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.01818,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.01818,
+       "amount": 2.0
+      }
+     ]
+    },
+    "infernal chosen": {
+     "kills": 36,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.13889,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.05556,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3856,
+       "hue": 0,
+       "gp": 80,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 576,
+       "hue": 0,
+       "gp": 1500,
+       "p": 0.02778,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.02778,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02778,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.02778,
+       "amount": 2.0
+      }
+     ]
+    },
+    "infernal gargoyle": {
+     "kills": 37,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.13514,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.10811,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.08108,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.05405,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.05405,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.02703,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.02703,
+       "amount": 2.0
+      }
+     ]
+    },
+    "lava elemental": {
+     "kills": 36,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.13889,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3862,
+       "hue": 0,
+       "gp": 50,
+       "p": 0.11111,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.08333,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.08333,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.05556,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3878,
+       "hue": 0,
+       "gp": 100,
+       "p": 0.05556,
+       "amount": 2.0
+      }
+     ]
+    },
+    "molten hellion": {
+     "kills": 31,
+     "from": "level",
+     "items": [
+      {
+       "name": null,
+       "graphic": 3865,
+       "hue": 0,
+       "gp": 70,
+       "p": 0.12903,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3861,
+       "hue": 0,
+       "gp": 20,
+       "p": 0.06452,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3877,
+       "hue": 0,
+       "gp": 40,
+       "p": 0.06452,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3885,
+       "hue": 0,
+       "gp": 30,
+       "p": 0.06452,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3827,
+       "hue": 1,
+       "gp": 1000,
+       "p": 0.03226,
+       "amount": 1.0
+      },
+      {
+       "name": null,
+       "graphic": 3859,
+       "hue": 0,
+       "gp": 60,
+       "p": 0.03226,
+       "amount": 2.0
+      },
+      {
+       "name": null,
+       "graphic": 3873,
+       "hue": 0,
+       "gp": 90,
+       "p": 0.03226,
+       "amount": 2.0
+      }
+     ]
+    }
+   }
+  }
+ }
+}

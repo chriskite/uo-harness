@@ -111,6 +111,12 @@ def corpse_flags(corpse, serial, text, noto=3):
     return var(0xFF, u32(0xDEAD) + u32(corpse) + u32(serial) + bytes([noto]) + text.encode() + b"\x00")
 
 
+def names(entries):
+    """Outlands 0xFF sub 0x15 (OutlandsItemNameResponse): [(serial, name)], the names the client shows."""
+    return var(0xFF, u32(0x15) + b"\x00" + u16(len(entries))
+               + b"".join(u32(s) + n.encode("ascii", "replace") + b"\x00" for s, n in entries))
+
+
 def system_text(text):
     """0xAE unicode speech from "System" (serial 0xFFFFFFFF), as live."""
     return var(0xAE, u32(0xFFFFFFFF) + b"\xff\xff\x00" + u16(0x3B2) + u16(3) + b"ENU\x00"

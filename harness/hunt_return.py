@@ -34,6 +34,7 @@ for any "... aspect core", `loot:skill scroll` for any skill scroll). Unpriced i
 
 from __future__ import annotations
 
+import json
 import math
 import re
 
@@ -80,6 +81,42 @@ def price(it: dict, prices: dict) -> float | None:
     if row is None:
         row = next((prices.get(f"loot:{key}") for tail, key in GENERIC if name.endswith(tail)), None)
     return None if row is None else float(row["price_gp"])
+
+
+def store_prices(con) -> dict:
+    """{item: {price_gp}}: the newest observation of each from a store connection (Memory.prices, read-only)."""
+    return {item: {"price_gp": gp} for item, gp in con.execute("SELECT item, price_gp FROM prices ORDER BY t, id")}
+
+
+def store_names(con, serials: set, since: float = 0.0) -> dict:
+    """{item serial: the name the client showed} from the store's `names` events since `since` (a `loot` event's items
+    carry their own `name` since 2026-12-16; the older ones only their serial)."""
+    out = {}
+    if not serials:
+        return out
+    for (d,) in con.execute("SELECT data FROM events WHERE ev = 'names' AND t >= ?", (since,)):
+        for e in json.loads(d).get("entries") or []:
+            if e.get("serial") in serials and e.get("name"):
+                out[e["serial"]] = e["name"]
+    return out
+
+
+def loot_item_gp(it: dict, names: dict, prices: dict) -> tuple[float, str | None]:
+    """(gold value, the unpriced item's name or None) of one `loot` event item {serial, graphic, amount, name?}: priced
+    by its own `name`, else the client's from `names` (store_names), else tiledata's. A blank scroll the runner took was
+    a hued one (combat.worth_looting takes no plain one): an arcane scroll."""
+    g = int(it["graphic"], 16) if isinstance(it.get("graphic"), str) else it.get("graphic")
+    x = {"graphic": g}
+    s = it.get("serial")
+    name = it.get("name") or names.get(int(s, 16) if isinstance(s, str) else s)
+    if name:
+        x["name"] = name
+    if g in combat.BLANK_SCROLL_GRAPHICS:
+        x["hue"] = 1
+    p = price(x, prices)
+    if p is None:
+        return 0.0, loot_name(x)
+    return p * (it.get("amount") or 1), None
 
 
 def carried(state: dict, prices: dict, bag: int | None = None) -> dict:

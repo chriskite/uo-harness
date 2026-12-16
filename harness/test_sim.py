@@ -4220,7 +4220,7 @@ def test_seek_by_kill_value():
             for name, fight_s, gold in (("a reanimated daemon", 34.7, 1491), ("tormented soul", 13.1, 857)):
                 for _ in range(200):
                     model.add_fight(name, fight_s, 5, "kill")
-                    model.add_gold(name, gold)
+                    model.add_value(name, gold)
             c = loop.crawl = crawl.Crawl(loop, model)
             c.setup(loop.state())
             st = loop.state()
@@ -4846,6 +4846,65 @@ def test_gold_banked():
     w._land(w.sc["recall"]["rows"][1])                     # back in: nothing banked by that
     check("5000 banked at home, the 3000 since not", w.metrics["gold_banked"] == 5000, str(w.metrics["gold_banked"]))
 
+
+
+def test_loot_items():
+    print("== loot items on the corpses: named as the client shows them, looted, learnt by the crawl's model at their "
+          "price, banked at home ==")
+    import json
+    import crawl
+    from sim import world as simworld
+    w = world_with([{"key": "shade wolf", "at": [5266, 649, 0]}], seed=7)
+    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    w.sc["loot"] = {"levels": {"3": {"big": [{"name": "research materials", "graphic": 0x5F72, "hue": 0, "gp": 25000,
+                                              "p": 1.0, "amount": 1}], "pool": [],
+                                     "types": {"shade wolf": {"items": [
+                                         {"name": "citrine", "graphic": 0x0F15, "hue": 0, "gp": 20, "p": 1.0,
+                                          "amount": 5},
+                                         {"name": None, "graphic": 0x0EF3, "hue": 1, "gp": 1149, "p": 1.0,
+                                          "amount": 1}]}}}}}
+    loop, clock, store, patched = hurt_loop(w, 100)
+    loop.prices = {"loot:citrine": {"price_gp": 20}, "loot:research materials": {"price_gp": 25000},
+                   "loot:arcane scroll": {"price_gp": 1149}}
+    loop.crawl = crawl.Crawl(loop, crawl.Model())                  # no floor: the model alone
+    off, value_items = {}, crawl.VALUE_ITEMS
+    crawl.VALUE_ITEMS = True
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            w.die(m, None)
+            corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == m.serial)
+            gold = sum(it["amount"] for it in w.items.values() if it.get("container") == corpse
+                       and it.get("kind") == "gold")
+            clock.advance(0.5)
+            c = {"mob": m.serial, "name": "a shade wolf", "x": m.x, "y": m.y, "t": tamer.time.monotonic(),
+                 "corpse": corpse}
+            loop.corpses.append(c)
+            loop.loot(c)
+            looted = w.metrics["items_looted_gp"]
+            w._land(w.sc["recall"]["rows"][0])
+        ev = [json.loads(d) for (d,) in store.con.execute("SELECT data FROM job_events WHERE kind='loot'")]
+        old = simworld.LOOT_ITEMS
+        simworld.LOOT_ITEMS = False
+        try:
+            w2 = world_with([{"key": "shade wolf", "at": [5266, 649, 0]}], seed=7)
+            w2.sc["loot"] = w.sc["loot"]
+            m2 = next(m for m in w2.mobs.values() if m.kind == "monster")
+            w2.die(m2, None)
+            off = [it for it in w2.items.values() if it.get("kind") == "loot"]
+        finally:
+            simworld.LOOT_ITEMS = old
+    finally:
+        crawl.VALUE_ITEMS = value_items
+        store.close()
+        simclock.uninstall(patched)
+    check("the three items taken (an arcane scroll by its hue): 100 + 25,000 + 1,149 gp looted, then banked at home",
+          looted == 26249 and w.metrics["items_banked_gp"] == 26249, (looted, w.metrics["items_banked_gp"]))
+    check("the loot event names the items as the client showed them (the 0xFF 0x15 names)",
+          ev and {it.get("name") for it in ev[-1]["items"]} >= {"citrine", "research materials"}, ev[-1:])
+    check("VALUE_ITEMS: the model learns the kill's gold, its citrines and scroll, the research materials pooled",
+          loop.crawl.model.value["shade wolf"] == [gold + 100 + 1149] and loop.crawl.model.big_gp == 25000,
+          (loop.crawl.model.value["shade wolf"], gold, loop.crawl.model.big_gp))
+    check("LOOT_ITEMS off: gold alone on the corpse", off == [], off)
 
 
 def test_xp_farm():
@@ -14538,6 +14597,7 @@ def main():
               test_rope_cancel_attacked, test_rope_combat_cooldown, test_rope_ranged, test_red_caster_sight,
               test_red_hamstring, test_red_breaks_recall, test_red_follows_teleporter, test_ossuary_reds,
               test_red_paralyze_dump, test_pouch_breaks_paralyze, test_red_rope_quiet, test_gold_banked,
+              test_loot_items,
               test_ledge_attacker,
               test_caster_at_12, test_blightmare_reach, test_cover, test_cover_route_clear, test_cover_not_onto_monster,
               test_cover_by_pets, test_cover_disease_not_held, test_to_pet_not_into_shot, test_to_pet_into_caster_shot,

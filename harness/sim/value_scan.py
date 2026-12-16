@@ -40,19 +40,14 @@ import aggro  # noqa: E402
 import combat  # noqa: E402
 import dungeon_day  # noqa: E402
 import hunt_return  # noqa: E402
-from crawl import SEEK_KILL_S  # noqa: E402
+from crawl import BIG_GP, SEEK_KILL_S  # noqa: E402
 from memory import DEFAULT_DB  # noqa: E402
 
 COUNTED = 30            # a type's row counts with this many kills (the TODO item's Decide)
 DEATH_LINK_S = 30.0     # a fight spanning a death, or ended this long before it, took part in it (the death event
 #                         comes when the ghost body shows: the fights end 1-30 s before it, the store 2026-10-15..12-13)
-BIG_GP = 10_000         # an item worth this much a piece is a big drop (aspect and chromatic cores, research materials,
-#                         the dearer maps): live a chance a kill the same for every type of a level (the store to
-#                         2026-12-16: Maus 3 101 in 5,020 kills, chi-square 18.5 on 18 df; Ossuary 2 14 in 1,545, 16.6
-#                         on 17; Inferno 2 6 in 556, 4.0 on 7; Tidal Tomb 2 150 in 6,538, 17.4 on 15), so a type's own
-#                         few say nothing of it: the `pooled` value counts the level's big drops a kill in place of the
-#                         type's
-RARE_GP = 100_000       # ... and one this dear a jackpot (the redline bottle, 399,999): left out of the pool, listed
+RARE_GP = 100_000       # a big drop (crawl.BIG_GP) this dear is a jackpot (the redline bottle, 399,999): left out of the
+#                         pool, listed
 DEATH_SAME_S = 60.0     # Logan's death events this close are one death (the runner logs a ghost body twice)
 PET_SAME_S = 30.0       # a pet's 0xAF deaths this close are one (several captures of one moment)
 DROPOFF_AFTER_S = 180.0  # a drop-off this soon after a visit's end carried that visit's loot
@@ -65,37 +60,6 @@ def epoch(s: str | None) -> float | None:
 
 def _rows(con, sql, args=()):
     return [(*r[:-1], json.loads(r[-1])) for r in con.execute(sql, args)]
-
-
-def _names(con, serials: set, since: float) -> dict:
-    """{item serial: the name the client showed} from the store's `names` events since `since`."""
-    out = {}
-    for (d,) in con.execute("SELECT data FROM events WHERE ev = 'names' AND t >= ?", (since,)):
-        for e in json.loads(d).get("entries") or []:
-            if e.get("serial") in serials and e.get("name"):
-                out[e["serial"]] = e["name"]
-    return out
-
-
-def _prices(con) -> dict:
-    """{item: {price_gp}}: the newest observation of each (Memory.prices, read-only)."""
-    return {item: {"price_gp": gp} for item, gp in con.execute("SELECT item, price_gp FROM prices ORDER BY t, id")}
-
-
-def item_value(it: dict, names: dict, prices: dict) -> tuple[float, str | None]:
-    """(gold value, the unpriced item's name or None) of one `loot` event item {serial, graphic, amount}."""
-    g = int(it["graphic"], 16) if isinstance(it.get("graphic"), str) else it.get("graphic")
-    x = {"graphic": g}
-    s = it.get("serial")
-    name = names.get(int(s, 16) if isinstance(s, str) else s)
-    if name:
-        x["name"] = name
-    if g in combat.BLANK_SCROLL_GRAPHICS:
-        x["hue"] = 1            # taken, so hued (combat.worth_looting): an arcane scroll
-    p = hunt_return.price(x, prices)
-    if p is None:
-        return 0.0, hunt_return.loot_name(x)
-    return p * (it.get("amount") or 1), None
 
 
 def _dedupe(ts: list[float], gap: float) -> list[float]:
@@ -141,7 +105,7 @@ def scan(con, scenario: str, level: str | None = None, since: float | None = Non
             loots[e["d"]["mob"]].append(e["d"])
     item_serials = {int(it["serial"], 16) for ls in loots.values() for d in ls for it in d.get("items") or []
                     if it.get("graphic") != f"0x{combat.GOLD_GRAPHIC:04X}" and isinstance(it.get("serial"), str)}
-    names, prices = _names(con, item_serials, since), _prices(con)
+    names, prices = hunt_return.store_names(con, item_serials, since), hunt_return.store_prices(con)
 
     acc = collections.defaultdict(lambda: collections.defaultdict(lambda: {
         "kills": 0, "refused": 0, "gold": 0, "items_gp": 0.0, "timed": [], "hits": 0, "deaths": 0, "pk_deaths": 0,
@@ -162,7 +126,7 @@ def scan(con, scenario: str, level: str | None = None, since: float | None = Non
             for it in d.get("items") or []:
                 if it.get("graphic") == f"0x{combat.GOLD_GRAPHIC:04X}":
                     continue
-                v, unpriced = item_value(it, names, prices)
+                v, unpriced = hunt_return.loot_item_gp(it, names, prices)
                 items += v
                 each = v / (it.get("amount") or 1)
                 if each >= RARE_GP:
@@ -292,6 +256,94 @@ def scan(con, scenario: str, level: str | None = None, since: float | None = Non
     return out
 
 
+BIG_MIN_KILLS = 300     # a level with fewer kills draws its big drops from the whole dungeon's kills (loot_table)
+
+
+def loot_table(con, scenario: str, since: float | None = None, until: float | None = None) -> dict:
+    """The simulator's corpse items (World._loot, docs/SIM.md "Loot items on the corpses") from the runner's kills in
+    the store: per level of `scenario`, per type with COUNTED+ kills on it (else on the whole dungeon: its kills on
+    every level), the items under BIG_GP a piece its kills gave, each {name (the client's, else None: tiledata's),
+    graphic, hue, gp (a piece, hunt_return.price now), p (the share of its kills that gave it), amount (the mean when
+    it did)}; `pool`: the same over every kill of the level (a thin or never-killed type's); `big`: the big drops over
+    every kill of the level (BIG_GP: a chance a kill alike for every type), but the jackpots (RARE_GP: one 399,999 gp
+    bottle in 5,020 Maus 3 kills would swing a batch's value by a tenth); a level with fewer than BIG_MIN_KILLS kills
+    takes its pool and big drops from the whole dungeon's."""
+    since = hunt_return.LIVE_SINCE if since is None else since
+    until = until if until is not None else float("inf")
+    kills = {}
+    for t, facet, x, y, d in _rows(con, "SELECT t, facet, x, y, data FROM job_events WHERE job = 'hunt' AND kind = "
+                                        "'kill' AND t >= ? ORDER BY t, id", (since,)):
+        p = dungeon_day.place_of(x, y, facet)
+        if t < until and p is not None and p[0] == scenario and p[2] not in (None, "other") \
+                and d.get("serial") and d["serial"] not in kills:
+            kills[d["serial"]] = (p[2], aggro.type_key(d.get("name")))
+    loots = collections.defaultdict(list)
+    for t, d in _rows(con, "SELECT t, data FROM job_events WHERE job = 'hunt' AND kind = 'loot' AND t >= ?", (since,)):
+        if t < until and d.get("mob") in kills:
+            loots[d["mob"]].append(d)
+    gold_g = f"0x{combat.GOLD_GRAPHIC:04X}"
+    need = {int(it["serial"], 16) for ls in loots.values() for d in ls for it in d.get("items") or ()
+            if not it.get("name") and it.get("graphic") != gold_g and isinstance(it.get("serial"), str)}
+    names, prices = hunt_return.store_names(con, need, since), hunt_return.store_prices(con)
+    # level -> type -> kills, and (level, type) -> item key -> [kills with it, amount]
+    n = collections.defaultdict(collections.Counter)
+    got = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
+    shown = {}
+    for s, (lv, ty) in kills.items():
+        ls = loots.get(s, [])
+        if any(d.get("refused") for d in ls):
+            continue
+        n[lv][ty] += 1
+        for d in ls:
+            for it in d.get("items") or ():
+                gp, _ = hunt_return.loot_item_gp(it, names, prices)
+                if it.get("graphic") == gold_g or not gp:
+                    continue
+                g = int(it["graphic"], 16)
+                sr = it.get("serial")
+                client = it.get("name") or names.get(int(sr, 16) if isinstance(sr, str) else sr)
+                x = {"graphic": g, **({"name": client} if client else {})}
+                key = (hunt_return.loot_name(x), g)
+                amount = it.get("amount") or 1
+                shown[key] = (key[0] if client else None, 1 if g in combat.BLANK_SCROLL_GRAPHICS else 0,
+                              round(gp / amount))
+                row = got[(lv, ty)][key]
+                row[0] += 1
+                row[1] += amount
+
+    def rows(pairs, kills_n, big):
+        acc = collections.defaultdict(lambda: [0, 0])
+        for pair in pairs:
+            for key, (k, a) in got[pair].items():
+                if (shown[key][2] >= BIG_GP) == big and shown[key][2] < RARE_GP:
+                    acc[key][0] += k
+                    acc[key][1] += a
+        return sorted(({"name": shown[key][0], "graphic": key[1], "hue": shown[key][1], "gp": shown[key][2],
+                        "p": round(k / kills_n, 5), "amount": round(a / k, 2)} for key, (k, a) in acc.items()),
+                      key=lambda r: (-r["p"], r["graphic"]))
+    every = [(lv, ty) for lv in n for ty in n[lv]]
+    all_n = sum(sum(c.values()) for c in n.values())
+    out = {"scenario": scenario, "since": since, "until": None if until == float("inf") else until,
+           "counted": COUNTED, "big_gp": BIG_GP, "levels": {}}
+    by_type = collections.Counter()
+    for c in n.values():
+        by_type.update(c)
+    for lv in sorted(n, key=str):
+        lv_n = sum(n[lv].values())
+        mine = [(lv, ty) for ty in n[lv]] if lv_n >= BIG_MIN_KILLS else every
+        mine_n = lv_n if lv_n >= BIG_MIN_KILLS else all_n
+        types = {}
+        for ty in sorted(by_type):
+            if n[lv][ty] >= COUNTED:
+                types[ty] = {"kills": n[lv][ty], "from": "level", "items": rows([(lv, ty)], n[lv][ty], False)}
+            elif by_type[ty] >= COUNTED:
+                types[ty] = {"kills": by_type[ty], "from": "dungeon",
+                             "items": rows([(v, ty) for v in n if n[v][ty]], by_type[ty], False)}
+        out["levels"][lv] = {"kills": lv_n, "from": "level" if lv_n >= BIG_MIN_KILLS else "dungeon",
+                             "pool": rows(mine, mine_n, False), "big": rows(mine, mine_n, True), "types": types}
+    return out
+
+
 def _homogeneity(rows: dict) -> tuple[float | None, int]:
     """(Pearson chi-square, degrees of freedom) of the big drops' chance a kill being one for every counted type: a
     value near the df says the types differ no more than chance makes them."""
@@ -409,14 +461,31 @@ def main(argv=None):
     ap.add_argument("--until", help="local date/time (default now)")
     ap.add_argument("--db", default=DEFAULT_DB, help="the memory store, opened read-only")
     ap.add_argument("--json", help="write the result here")
+    ap.add_argument("--loot-table", action="store_true",
+                    help="write the simulator's corpse items, harness/data/sim/<scenario>_loot.json (loot_table), "
+                         "instead of the scan")
     a = ap.parse_args(argv)
     if not os.path.exists(a.db):
         raise SystemExit(f"no memory store at {a.db}")
     con = sqlite3.connect("file:" + a.db.replace("\\", "/") + "?mode=ro", uri=True)
     try:
-        res = scan(con, a.scenario, a.level, epoch(a.since), epoch(a.until))
+        if a.loot_table:
+            res = loot_table(con, a.scenario, epoch(a.since), epoch(a.until))
+        else:
+            res = scan(con, a.scenario, a.level, epoch(a.since), epoch(a.until))
     finally:
         con.close()
+    if a.loot_table:
+        path = os.path.join(REPO, "harness", "data", "sim", f"{a.scenario}_loot.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=1)
+        for lv, L in res["levels"].items():
+            print(f"{a.scenario} level {lv}: {L['kills']} kills, {len(L['types'])} types counted, "
+                  f"{sum(r['p'] * r['amount'] * r['gp'] for r in L['pool']):.0f} gp of small items a kill, "
+                  f"{sum(r['p'] * r['amount'] * r['gp'] for r in L['big']):.0f} of big drops (pool and big drops "
+                  f"from the {L['from']})")
+        print(f"wrote {path}")
+        return
     if a.json:
         os.makedirs(os.path.dirname(os.path.abspath(a.json)), exist_ok=True)
         with open(a.json, "w", encoding="utf-8") as f:

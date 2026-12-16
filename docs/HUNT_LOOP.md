@@ -3015,7 +3015,8 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
   - **Monsters in view first** (`Crawl.seek`, user 2026-10-17): a monster we'd fight within 18 tiles beyond the
     pull range sets the next waypoint (its area: not in a closed zone, in reach of the way out, not near an avoided
     creature, and the monster not standing in a `--crawl-avoid` box; the best by its
-    gold a kill over the time the kill costs: the fight, `SEEK_KILL_S` 20 s more, 0.3 s a route step; by gold a
+    value a kill (the model's below: gold coins, with `crawl.VALUE_ITEMS` the loot items too) over the time the kill
+    costs: the fight, `SEEK_KILL_S` 20 s more, 0.3 s a route step; by gold a
     fighting minute over the route until 2026-10-25, when a tormented soul won over a reanimated daemon at the same
     range and the patrol walked away from the daemon), stops a patrol elsewhere and ends a waypoint's dwell. Live
     before: 68 of 159 patrol starts walked away from every such monster in view. Not one the fight passed over
@@ -3028,12 +3029,26 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     10 min: "crawl: staying by the N monster(s) we passed over ...") ships **off**: in the simulator it halved these legs
     and cost kills and damage on Logan (docs/SIM.md "Maus 3: the patrol at a purger's neighbours").
 - **The efficiency model** (`crawl.Model`). Per creature type: its fights (time to kill, hits lost,
-  gold per kill, outcome); estimates are shrunk toward the pool of all fights with 2 pseudo-fights.
+  outcome) and its value a kill; estimates are shrunk toward the pool of all fights with 2 pseudo-fights.
+  - **Value a kill** (2026-12-16, docs/NIGHTLY_TODO.md Done "most-gold-an-hour"): the kill's gold coins. With
+    `crawl.VALUE_ITEMS` (built, **off**) also the loot items taken from its corpse, each at its `loot:<name>` price
+    (hunt_return.price, the carried value's lookup; unpriced: 0), an item of `BIG_GP` 10,000+ a piece (cores,
+    research materials, the dearer maps) a big drop: live a chance a kill alike for every type of a level, so it goes
+    to a pool and every type's value gets the pool's big drops a kill (Maus 3 ~300 gp) instead of its own few. Off
+    because in the simulator it banked 0.3-1.5 % more value an hour on every level tried, no more runs with a death,
+    but more pet deaths on Inferno 2 (44 -> 54 in 288 runs; docs/SIM.md "Value a kill"). The `loot` event's items
+    carry the name the client showed (`name`) since then; load_prior prices the older ones by the store's `names`
+    events (crawl.kill_loot).
   A type is **avoided** when its estimated hits lost per fight exceed `--crawl-max-hits` × our max
   hits, its kills take longer than `--crawl-max-fight-s`, or we fled in more than 30 % of its
   fights (one flee from a type never killed is enough; 153 mongbat kills absorb a bad fight).
   Avoided means: never pulled (fought only when it attacks us), a Mover danger zone of 6 tiles
   around it (also where it was last seen, for 5 min), and its area is not patrolled to.
+  - **The cost of a kill** (`crawl.KILL_COST`, built 2026-12-16, **off**): the seek's value a kill less the heal
+    potions for its hits lost (`POTION_GP` 10 gp a `POTION_HEAL` 27.5 hits), and a type in 2+ of our monster deaths
+    within 120 tiles of the spot at a rate a kill over the place's avoided (`crawl.death_avoid`: "in 3 of our 20
+    deaths here, 1.64% a kill against the place's 0.36%"). Off because Maus 3 banked 2.1 % less value an hour with it
+    (its runs with a death 27 -> 21 of 96; Ossuary 3 and Inferno 2 the same; docs/SIM.md "Value a kill").
 - **Zones** (user 2026-12-14). A zone is a band of 40 route steps from the arrival, and since
   2026-12-14 only the visit rows' bookkeeping unit (minutes, hits lost, gold, kills, survival
   leaves): **every zone is open from the start**. Before, a zone opened only once the one before
@@ -3380,10 +3395,10 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   `ctl act loot` paces and retries the same way. test_sim `test_loot_lift_gap` (the simulator refuses lifts
   within `world.LIFT_GAP_S` 0.5 s).
 - A blue or refused corpse is **someone else's kill**: its kill credit is taken back (`kills` - 1,
-  `lost_kills` + 1; `--kills` counts only ours), it adds no xp, no gold and no gold-model sample
-  (`kill_gold` isn't called). Its `loot` event has `refused` (`blue` or the text) with gold 0, and
-  crawl.load_prior gives such kills no gold sample (gold unknown, not 0), so the crawl's per-type
-  gold estimate doesn't learn 0 from another player's kill. The fight itself (time, hits lost) is
+  `lost_kills` + 1; `--kills` counts only ours), it adds no xp, no gold and no value-model sample
+  (`kill_value` isn't called). Its `loot` event has `refused` (`blue` or the text) with gold 0, and
+  crawl.load_prior gives such kills no value sample (unknown, not 0), so the crawl's per-type
+  value estimate doesn't learn 0 from another player's kill. The fight itself (time, hits lost) is
   still recorded: those costs were ours.
 
 ## The damage review (`harness/damage_review.py`; user 2026-12-15)

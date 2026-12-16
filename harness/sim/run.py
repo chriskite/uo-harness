@@ -92,7 +92,10 @@ def runner_args(sc: dict, extra: list[str], minutes: float, at_hunt: bool = Fals
 def seed_prior(db: str, prior: str, serial: int) -> int:
     """Copy the hunt history of character `serial` from the store `prior` (the live one) into `db`: the hunt episodes
     and job events the runner learns from (crawl.load_prior's fights, loot and zone stats, hunt_return.model's visits,
-    deaths and leaves), rows older than EPOCH only. The rows read; 0 when none."""
+    deaths and leaves), rows older than EPOCH only; and the prices (the runner's carried value, crawl.kill_loot's item
+    values). A `loot` event's items get the name the client showed them by (the store's `names` events, which aren't
+    copied), as the runner records it since 2026-12-16. The rows read; 0 when none."""
+    import hunt_return
     import memory
     import sqlite3
     src = sqlite3.connect(f"file:{prior}?mode=ro", uri=True)
@@ -100,12 +103,27 @@ def seed_prior(db: str, prior: str, serial: int) -> int:
                       "AND (char_serial=? OR char_serial IS NULL) AND t_start<?", (serial, EPOCH)).fetchall()
     evs = src.execute("SELECT t, job, kind, facet, x, y, data, char_serial FROM job_events WHERE job='hunt' "
                       "AND (char_serial=? OR char_serial IS NULL) AND t<?", (serial, EPOCH)).fetchall()
+    prices = src.execute("SELECT item, price_gp, t, source, note FROM prices").fetchall()
+    loot = {i: json.loads(e[6]) for i, e in enumerate(evs) if e[2] == "loot"}
+    need = {int(it["serial"], 16) for d in loot.values() for it in d.get("items") or ()
+            if not it.get("name") and isinstance(it.get("serial"), str)}
+    names = hunt_return.store_names(src, need)
     src.close()
+    for i, d in loot.items():
+        named = False
+        for it in d.get("items") or ():
+            s = it.get("serial")
+            n = names.get(int(s, 16)) if isinstance(s, str) and not it.get("name") else None
+            if n:
+                it["name"], named = n, True
+        if named:
+            evs[i] = (*evs[i][:6], json.dumps(d), evs[i][7])
     store = memory.Memory(db)
     with store.con:
         store.con.executemany("INSERT INTO episodes(loop, t_start, t_end, data, char_serial) VALUES(?,?,?,?,?)", eps)
         store.con.executemany("INSERT INTO job_events(t, job, kind, facet, x, y, data, char_serial) "
                               "VALUES(?,?,?,?,?,?,?,?)", evs)
+        store.con.executemany("INSERT INTO prices(item, price_gp, t, source, note) VALUES(?,?,?,?,?)", prices)
     store.close()
     return len(eps) + len(evs)
 
@@ -245,6 +263,9 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "gold_looted": m["gold_looted"], "xp": m.get("xp", 0),
             # banked: what reached home (World._land); lost: what a death left on the corpse
             "gold_banked": m["gold_banked"], "gold_lost": m["gold_looted"] - m["gold_banked"] if m["deaths"] else 0,
+            # the loot items' value (World._loot: their `loot:<name>` price), looted and banked; value: gold + items
+            "items_looted_gp": m["items_looted_gp"], "items_banked_gp": m["items_banked_gp"],
+            "value_banked": m["gold_banked"] + m["items_banked_gp"],
             "hunt_s": round(m["hunt_s"], 1), "place_s": {k: round(v, 1) for k, v in m.get("place_s", {}).items()},
             "kills_per_min": round(m["kills"] / max(clock.elapsed / 60, 1e-9), 2),
             "player_damage_taken": round(m["player_damage_taken"]), "player_hits_end": int(pl.hits), "player_ar": pl.ar,
@@ -501,13 +522,15 @@ def main(argv=None):
             print(json.dumps(r))
         return 0
     print(f"{'seed':>4} {'outcome':>8} {'game min':>8} {'x real':>7} {'kills':>5} {'k/min':>5} {'gold':>6} "
-          f"{'banked':>6} {'dmg us':>6} {'deaths':>6} {'pet deaths':>10} {'vet':>4} {'pots':>4} {'viol':>4}")
+          f"{'banked':>6} {'items':>6} {'value':>6} {'dmg us':>6} {'deaths':>6} {'pet deaths':>10} {'vet':>4} "
+          f"{'pots':>4} {'viol':>4}")
     for r in results:
         if "sim_s" not in r:
             print(f"{r['seed']:>4} {r['outcome']}")
             continue
         print(f"{r['seed']:>4} {r['outcome']:>8} {r['sim_s'] / 60:>8.1f} {r['speed_x'] or 0:>7.1f} {r['kills']:>5} "
-              f"{r['kills_per_min']:>5} {r['gold_looted']:>6} {r['gold_banked']:>6} {r['player_damage_taken']:>6} "
+              f"{r['kills_per_min']:>5} {r['gold_looted']:>6} {r['gold_banked']:>6} {r['items_banked_gp']:>6} "
+              f"{r['value_banked']:>6} {r['player_damage_taken']:>6} "
               f"{r['deaths']:>6} {len(r['pet_deaths']):>10} {r['vet_uses']:>4} {r['potions']:>4} {len(r['violations']):>4}")
         if r.get("error"):
             print("      " + r["error"].splitlines()[0][:150])
@@ -542,7 +565,9 @@ def bard_latency(ok: list[dict]) -> dict:
 def aggregate(results: list[dict], downtime_s: float = 0.0) -> dict:
     """Across runs: game hours, kills per game hour, deaths per game hour, the share of runs with a death, a pet
     death, a pet left behind, a crash or a rule violation; gold looted and gold banked (what reached home) per game
-    hour, and banked per hour with `downtime_s` of game time added for each death (banked_per_h_net); the player's ARs
+    hour, and banked per hour with `downtime_s` of game time added for each death (banked_per_h_net); the loot items'
+    value banked per game hour (World._loot) and the full value banked, gold and items (value_banked_per_h, and
+    value_banked_per_h_net with the deaths' downtime); the player's ARs
     and his damage taken on the level per game hour; the clearwater groupers' bubbles', the ocean bedrocks' spray's, the
     lowtide scavengers' large swings' and the nest crabs' digs' totals (thrown, sprayed or dug, hits and damage on us and
     on the pets) when any came; Tidal Tomb's oxygen (oxygen_summary) under water; the pet deaths' readouts
@@ -552,6 +577,7 @@ def aggregate(results: list[dict], downtime_s: float = 0.0) -> dict:
     deaths = sum(r["deaths"] for r in ok)
     left = sum(1 for r in ok if any(j["kind"] == "pet_left_behind" for j in r["junctures"]))
     banked = sum(r.get("gold_banked", 0) for r in ok)
+    items = sum(r.get("items_banked_gp", 0) for r in ok)
     return {"runs": len(results), "game_h": round(hours, 2), "kills_per_h": round(sum(r["kills"] for r in ok) / hours, 1),
             # our kills with no bard skill of ours at them (World.barded)
             "kills_unbarded_share": round(sum(r.get("kills_unbarded", 0) for r in ok)
@@ -560,6 +586,9 @@ def aggregate(results: list[dict], downtime_s: float = 0.0) -> dict:
             "gold_per_h": round(sum(r["gold_looted"] for r in ok) / hours),
             "banked_per_h": round(banked / hours),
             "banked_per_h_net": round(banked / (hours + deaths * downtime_s / 3600)),
+            "items_banked_per_h": round(items / hours),
+            "value_banked_per_h": round((banked + items) / hours),
+            "value_banked_per_h_net": round((banked + items) / (hours + deaths * downtime_s / 3600)),
             "gold_lost": sum(r.get("gold_lost", 0) for r in ok),
             # the scenario's `places`: their share of our time alive on the level
             "place_share": {k: round(sum((r.get("place_s") or {}).get(k, 0) for r in ok)

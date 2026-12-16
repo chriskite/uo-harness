@@ -121,6 +121,7 @@ python harness/sim/fight2017.py 1-24 [--at 2017|0032] [--lost-follow] [--log] [-
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
 python harness/sim/value_scan.py --scenario mausoleum [--level 3] [--since 2026-10-15] --db <main checkout>/harness/data/harness.db [--json OUT]   # value an hour per creature type, zone and level from the store's hunt events, gold-only beside full value ("All dungeons: value an hour by creature type and level")
+python harness/sim/value_scan.py --scenario mausoleum --loot-table [--until 2026-12-16T04:00] --db <main checkout>/harness/data/harness.db   # the corpses' loot items, data/sim/<scenario>_loot.json ("Value a kill: the loot items on the corpses")
 python harness/sim/fight2330.py 1,2,...,96 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-23 23:30 blightmare death, the pets off guard
 python harness/sim/fight0038.py 1-200 [--log] [--trace DIR] [--harness DIR]   # the 2026-10-25 00:38 death vetting a pet in two casters' reach
 # with red players (docs below, "Red players"): gold banked an hour with them, their numbers against the live ones
@@ -163,8 +164,10 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
   2026-10-17). The desktop has 16 cores / 32 threads (user 2026-10-13): batches
   since then use `--runs 98 --jobs 16 --careers 14` (careers of 7 runs, as the earlier `--runs 49
   --jobs 7` ones).
-- Each run prints a row (kills, gold, damage taken, deaths, pet deaths, vet uses, potions, rule
-  violations); `all:` aggregates (kills and gold per game hour, deaths per hour, runs with a death /
+- Each run prints a row (kills, gold, gold banked, the loot items' value banked, the full value banked, damage taken,
+  deaths, pet deaths, vet uses, potions, rule violations); `all:` aggregates (kills and gold per game hour,
+  `value_banked_per_h`: gold and loot items banked a game hour, the measure since 2026-12-16 ("Value a kill: the
+  loot items on the corpses"), deaths per hour, runs with a death /
   a pet death / a pet left behind, crashes, violations; `pet_deaths`: the pet deaths' readouts summed); `--compare`
   sets the runs per hour on the level beside the live trip's; `--json` prints every run's summary (with
   `death_causes`: who did the damage in the 15 s before a death; `pet_deaths`: each pet death's readout, who hurt it
@@ -220,6 +223,7 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
 | `data/sim/mausoleum.json` | The scenario: player, his tamer block (`tamer`: character and team; the pets in `data/sim/tamer/`), pack, tome rows, bard/vet/potion numbers, defaults, specials, 74 spawns (checked against the live sightings 2026-10-20), eerie corpses, other players, the trip reference. Every number has its evidence in a `note`. |
 | `data/sim/mausoleum_kb.json` | Wiki stats of 31 creatures, both pets, 22 mechanics, with knowledge ids. |
 | `data/sim/mausoleum_observed.json` | The capture's observations (86 KB), every number with its sample size. |
+| `data/sim/<scenario>_loot.json` | The corpses' loot items from the runner's live kills (`sim/value_scan.py --loot-table`, generated, committed; mausoleum, ossuary, inferno): per level, per type its items and their share of its kills, the level's pool and big drops ("Value a kill: the loot items on the corpses"). |
 | `data/sim/tidal_tomb.json`, `_kb.json`, `_observed.json` | Tidal Tomb: the scenario ("Tidal Tomb" below), the wiki's 41 creatures and 7 patch-note mechanics (kb_scan), the observations of captures 20261024_102346 and 20261024_225113, three levels (calibrate). |
 | `data/sim/ossuary.json`, `_kb.json`, `_observed.json` | The Ossuary ("The Ossuary" below): four levels in two boxes, 292 spawns, specials of 19 types, level 2's own live trip; the wiki's 88 creatures (kb_scan) and 5 by hand; the user's four visits of 2026-10-28 and 10-31 and the runner's level 2 of 2026-11-06 (calibrate). |
 | `data/sim/cavernam.json`, `_kb.json`, `_observed.json` | Cavernam ("Cavernam" below): three levels in three boxes, 93 spawns, 6 specials, the creatures upscaled (`upscale`); the wiki's 69 creatures (kb_scan) and 3 by hand; the user's three visits of 2026-10-31 (calibrate). |
@@ -7340,8 +7344,9 @@ name the client showed, the store's `names` events, else tiledata's; a refused c
 type is the seek score's own: value a kill over `fight_s + SEEK_KILL_S`. The store from 2026-10-15 (the live server)
 to 2026-12-16 04:00, the runner only:
 
-- **The simulator's corpses carry gold only** (`World` death: `spec.gold` from the kb, x the gold links; items only as
-  weight, `pack_stones`), so run.py's banked gp counts gold only. Live the items are 25-36 % of what the visits carried
+- **The simulator's corpses carried gold only** then (`World` death: `spec.gold` from the kb, x the gold links; items
+  only as weight, `pack_stones`), so run.py's banked gp counted gold only (since 2026-12-16 they carry the live loot
+  items: "Value a kill" below). Live the items are 25-36 % of what the visits carried
   home on every level hunted (the drop-offs' `carried.items_gp`); the scan's own pricing of the loot events comes
   within 10 % of it (Maus 3 2.52M against 2.28M, Inferno 2 145k against 147k, Tidal Tomb 2 4.06M against 4.07M).
 - **The big drops are a chance a kill, not a type's**: items of 10,000 gp and over (aspect and chromatic cores,
@@ -7372,3 +7377,70 @@ to 2026-12-16 04:00, the runner only:
   (132k against 107k), a third under it on Maus 3 (98k against 148k: there the live full value is the simulator's
   gold) and Ossuary 2, more than half under on SSC 1. Maus 3 dies live 1.7 times as often as simulated. No zone of a
   hunted floor with 60+ minutes is at half its floor's value an hour or less.
+
+### Value a kill: the loot items on the corpses and in the crawl's model (2026-12-16)
+
+docs/NIGHTLY_TODO.md Done "most-gold-an-hour", its Decide.
+
+- **The corpses carry loot items** (`World._loot`; `sim.world.LOOT_ITEMS`, on). `sim/value_scan.py --loot-table`
+  writes `data/sim/<scenario>_loot.json` from the runner's live kills (the store to 2026-12-16 04:00; mausoleum,
+  ossuary, inferno): per level, each type with 30+ kills there (else 30+ on the dungeon's levels together) its items
+  under 10,000 gp a piece, each with its share of the type's kills, its mean amount, its price now and the name the
+  client showed it by; the level's pool of those for a thin or unseen type; and the level's big drops (10,000+ a piece,
+  a chance a kill alike for every type; the 100,000+ jackpots left out: one 399,999 bottle in 5,020 Maus 3 kills would
+  swing a batch by a tenth). A level with under 300 kills (Ossuary 3: 50, Inferno 1: 26) takes its pool and big drops
+  from the whole dungeon's. Each of our corpses gets each row's item with its share as the chance, the n-th corpse from
+  its own seed, so runs of one seed give their n-th kills the same big drops whatever came between. The items go out
+  with their hue and their names (0xFF sub 0x15, `packets.names`), weigh in the pack (tiledata), count as
+  `items_looted_gp` when lifted and `items_banked_gp` at the landing home, as the gold does; run.py's rows and `all:`
+  carry them and `value_banked_per_h`. `seed_prior` copies the store's prices and names the copied loot events' items
+  by the store's `names` events, so the runner prices them as live. `--set sim.world.LOOT_ITEMS=False`: gold only.
+  - Small items a kill / big drops a kill in the tables: Maus 3 116 / 306 gp, Ossuary 3 79 / 130 (the dungeon's),
+    Inferno 2 98 / 162. Items' share of the simulated value banked: Maus 3 29 % (live 34 %), Ossuary 3 17 % (live 20 %,
+    4 visits), Inferno 2 25 % (live 26 %).
+  - What the items cost in time (seed 17, 96 runs a level, the runner as shipped, gold-only corpses -> with items):
+    gold banked a game hour Maus 3 139,092 -> 134,318, Ossuary 3 120,796 -> 120,381, Inferno 2 109,225 -> 107,059;
+    kills an hour 154 -> 152, 173 -> 173, 185 -> 182; value banked an hour 139,092 -> 189,514, 120,796 -> 145,524,
+    109,225 -> 143,140. Runs with a death 25 -> 28, 6 -> 4, 0 -> 1; pet deaths 6 -> 1, 38 -> 23, 28 -> 14 (trajectories
+    part early: pet deaths swing this much between seed blocks of one setup, below).
+- **Value a kill in the crawl's model** (`crawl.VALUE_ITEMS`, **off**; docs/HUNT_LOOP.md "Crawl"): `Model.add_value`
+  learns the kill's gold and the items taken at their `loot:<name>` price, the 10,000+ ones pooled over every kill;
+  `Crawl.seek` scores by it. Before: gold coins alone (`--set crawl.VALUE_ITEMS=False`, the shipped default); after:
+  `--set crawl.VALUE_ITEMS=True`. `--team "AlaFlambe, Bussin" --prior <store> -- --vet-range 5`, 30 game minutes,
+  96 runs from seed 17 (Inferno 2 also from 113 and 209), the same code otherwise:
+
+  | level, seeds | value banked a game hour | gold | items | kills an hour | runs with a death | runs with a pet death (pet deaths) |
+  |---|---|---|---|---|---|---|
+  | Maus 3, 17 | 189,514 -> **191,266** (+0.9 %) | 134,318 -> 133,802 | 55,196 -> 57,464 | 152 -> 152 | 28 -> 27 | 1 -> 2 (1 -> 2) |
+  | Ossuary 3, 17 | 145,524 -> **147,704** (+1.5 %) | 120,381 -> 121,222 | 25,143 -> 26,481 | 173 -> 172 | 4 -> 3 | 19 -> 21 (23 -> 22) |
+  | Inferno 2, 17 | 143,140 -> **144,490** (+0.9 %) | 107,059 -> 107,151 | 36,081 -> 37,339 | 182 -> 183 | 1 -> 0 | 13 -> 18 (14 -> 21) |
+  | Inferno 2, 113 | 153,760 -> **154,173** (+0.3 %) | 108,556 -> 108,819 | 45,204 -> 45,353 | 184 -> 186 | 1 -> 1 | 13 -> 12 (19 -> 21) |
+  | Inferno 2, 209 | 144,589 -> **146,624** (+1.4 %) | 106,130 -> 106,217 | 38,460 -> 40,407 | 182 -> 181 | 2 -> 2 | 11 -> 10 (11 -> 12) |
+
+  Value banked an hour rose in all five blocks (each alone within its noise: the paired per-run difference +768 ±
+  4,473, +2,044 ± 3,552, +2,461 ± 1,901, +415 ± 879, +2,275 ± 1,401), runs with a death never rose; Inferno 2's pet
+  deaths did, 44 -> 54 over 288 runs (runs with one 37 -> 40), 18 of 21 in the seed 17 block to an infernal chosen as
+  before (12 of 14; its kills 764 -> 789 of 9,587 -> 9,799, its place in the ranking second to last either way). A
+  runner change ships only without more runs with a death or more pet deaths, so it ships off: `crawl.VALUE_ITEMS =
+  True` turns it on. Why the gain is small: every type gets about the same items for its gold (Maus 3's counted types
+  26-263 gp of small items a kill against 700-1,600 gold), and the pooled big drops add the same to every type, so
+  the ranking moves only where a fast kill gains (the order by value an hour by the store's estimates, Inferno 2:
+  boiler, fire crawler, infernal gargoyle, firestorm by gold; boiler, infernal gargoyle, fire crawler, firestorm by
+  value).
+- **The cost of a kill** (`crawl.KILL_COST`, **off**): value a kill less the heal potions for its hits lost (10 gp a
+  27.5 hits: the store has no potion price, the lesser heal's at the Shelter healer is the only one on record), and
+  the types in 2+ of our monster deaths within 120 tiles of the spot at a rate a kill over the place's avoided (Maus
+  3's spot: vampire countess, graverobber, shadowguard, vampire bat, tormented soul, void slime, nightstalker,
+  blightmare, reanimated daemon; none at Ossuary 3's or Inferno 2's). On the after rows (seed 17, VALUE_ITEMS on):
+
+  | level | value banked a game hour | runs with a death | runs with a pet death (pet deaths) |
+  |---|---|---|---|
+  | Maus 3 | 191,266 -> 187,276 (-2.1 %) | 27 -> **21** | 2 -> 1 (2 -> 1) |
+  | Ossuary 3 | 147,704 -> 147,519 | 3 -> 3 | 21 -> 19 (22 -> 20) |
+  | Inferno 2 | 144,490 -> 144,469 | 0 -> 0 | 18 -> 18 (21 -> 21) |
+
+  It fails the value test (Maus 3 banks less), so it ships off. It took a quarter of Maus 3's runs with a death away;
+  with the scenario's 21 minutes a death costs beyond the run (`reds.death_downtime_s`) Maus 3's value an hour net is
+  155,275 -> 159,408. The potions' part is a few gp a kill (55 hits: 20 gp), nothing beside a kill's 700-2,000.
+- **Zones** (report only): no zone of a hunted floor with 60+ minutes is at half its floor's value an hour or less
+  (the nightly scan); `Crawl.choose` keeps its order.
