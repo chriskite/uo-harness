@@ -323,6 +323,40 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none. 2026-12-15 (session): Logan's pack holds pouches 0x429DE7C9-CC (graphic 0x0E79, not in a
   container per the world model at the time); the trapped ones of #17192 are 0x63C3AAB2-AAB5 and 0x672FF6F6.
 
+### idle-blockers: monsters that never wake shouldn't hold the walk in
+
+- **Added**: 2026-12-16, the session's own finding (the Seer's report on hunt-20261215-235554-940b): visit 4's walk in
+  stood ~6 min (01:20:11 on level 1 -> 01:26:14 through the gateway) before level 1's gateway (7588, 2100). Three idle
+  monsters stood by it at (7583-7589, 2110-2116): "questionably trained explosive pack llama" 0x000CB7C3 and "highly
+  trained demolition ox" 0x000CC875, 0x000CDA90, with an infernal soldier. The same group took ~40 s on visit 3
+  (00:58:08). No hits lost.
+- **Where**: `inferno`, level 1 (the gateway); types `questionably trained explosive pack llama`, `highly trained
+  demolition ox`, and any type that stays idle through the runner's step-ins.
+- **Question**: what are these two types? Are they spawned monsters that never aggro, or do they act once attacked
+  (their names suggest an explosion)? None is in `inferno_kb.json` or `inferno.json`, and the store has nothing on
+  them (`know search "explosive pack llama demolition ox"`). Then: what should the walk in do with an idle type that
+  doesn't wake through a step-in?
+- **Until then**: the runner treats them as any idle hostile. The fought leg loops through "holding here: … ahead at
+  10 tiles: the pets first", "front at …", "step-in: … still idle after 10-14 s with no act; the hold ends", "no front
+  at … (its clock on us)", "duck: the idle … has us in its range and sight", "would wake 4 worth 3.2 at once (budget
+  3)" (they count in the pull budget), and "dropping …: neither fighting the pets nor us for 15 s; skipping it for
+  60 s", after which it holds for them again.
+- **Look**: every Inferno capture since 20261214_103906 (`python harness/play_review.py --task <id> --moment <t>` round
+  each sighting; the run logs: `grep -h -i "llama\|demolition ox" logs/tasks/hunt-*.log`). Per type: whether it ever
+  went into war mode, swung, cast or emoted; its notoriety and body; any kill of one (its corpse, loot, what happened
+  on its death: an explosion's effect and numbers on ours within a few tiles); the wiki and the store (`know search`).
+- **Decide**: by best judgement, as the file's intro says.
+  - Never seen to act after 3+ step-ins in all: the runner learns such a type as passive for the run after one step-in
+    with no act (no hold, no front, no pull-budget weight, no duck). The walk in goes past it and keeps the step-in's
+    distance. Add a test in `test_sim.py` (an idle type that never wakes beside the gateway: the walk in passes within
+    a minute) and a kb/scenario entry marking it `passive` with its evidence.
+  - Seen to act, or to explode on death: model it (`specials`) and make the leg go round it or let the pets kill it from
+    range, with the same test shape.
+  - Either way, record what it is in the store (`know add --source observed --entity "<type>"`) and docs/NOTES.md's
+    Inferno section. One code change.
+- **Evidence so far**: 2026-12-16 01:20-01:26 (hunt-20261215-235554-940b): 3 of them idle through 4 step-ins
+  (01:23:30, 01:24:10, 01:24:46, 01:25:07), none acted; 41 log lines name them in today's runs, none a fight.
+
 ## Done
 
 (none)
