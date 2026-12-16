@@ -1207,7 +1207,25 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    17-21 a tick); each tile is kept 3.4 s, in the zone at 2. The log: "blight wind-up on (x, y), (x, y), ...: the
    blightwalker's blight, a disease lands there in 2.1-3.0 s on each of us within 1", then "blight on (x, y): stepping
    off it to (x, y), N step(s), D from it, the blightwalker's blight, a disease landing in S s" and "blight on (x, y):
-   no walk beside its reach till it has landed". test_sim    `test_blightwalker_blight_step`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
+   no walk beside its reach till it has landed". test_sim    `test_blightwalker_blight_step`. **An anubite's spray**
+   (since 2026-12-15 evening; run review hunt-20261215-171318-3fd4, finding 1; docs/NOTES.md "The Ossuary: the
+   anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)"): a third row, `"anubite"`: 18
+   effects 0xAC00 in hue 2914 onto the tiles within 1 of the one it targets, 0.2-1.3 s before its blight lands there
+   (radius 1, a 4-tick disease, Logan 20-24 a tick); each tile kept 1.4 s. Its blight is also a hit on its target
+   (`ossuary.json`: `center` "target", radius 1, every 7.6 s), so `tamer.TARGET_AREA` keeps Logan 2+ off every pet
+   within 12 of an awake anubite ("area hit on its target: the awake anubite ... keeping 2+ off the pets within 12 of
+   it"). test_sim `test_anubite_blight_spread`. **A hit announced onto its target** (`tamer.TARGET_EMOTES`,
+   `TARGET_EMOTE`; since 2026-12-15 evening; finding 2; playbook P1, P8): a scenario special that is a `burst` on its
+   target with a radius, a `'*...*'` emote, a delay, a number or disease on us, and `"emote_step": true`: so far only
+   the anubite's `*exhales*` (the user: off outside the Ossuary until measured there; Mount Petram's ankheg and
+   Shadowspire's gargans qualify but aren't marked). From the emote until its hit is past (its delay, its flight from
+   its reach, 0.3 s) each live pet within its reach is an area zone of radius + 1, and the stand-off steps off them at
+   once, mid-channel too, as for an apparition's `*phases*`. Its target can't be told at the emote and is a pet most
+   often. The log: "the anubite 0x... says *exhales*: its hit lands on the one of us it targets and each of us within
+   1 of that one in 2.0 s or less; 2+ off the pets within 12 of it till then" (once a monster). Not the ossuarian
+   firebrand's `*ignites*` (a bomb, radius 2): with the step Ossuary level 3 lost more runs to a death in the
+   simulator (20 -> 26 of 320) for 9 % less of its damage on Logan, because the pets on guard follow him off (docs/SIM.md).
+   test_sim `test_firebrand_bomb_step`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
    docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)"): three defaults for mechanics no rule names,
    each with its switch, a `default (P..)` log line and a run counter (`default_ground`, `default_emote`,
    `default_reach`), each giving way to a coded rule for the same thing. **Ground that changes under him**
@@ -1641,8 +1659,16 @@ the volt wisp's shot; staying out of it"; below that it goes in and the cover ho
 shooter: going in" from 14 off it to 11, "no tile out of its shot within 4 of the pets; staying by them", two shocks
 and two spells 100 -> 2 in 3.97 s (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
 (2026-12-14)"). `sim/fight1848.py` at the live cadence (24 seeds): deaths 3 -> 1, damage on Logan 164 -> 16 a seed;
-Petram 3 batches kills +1.5 %, damage on Logan -10 % (docs/SIM.md); test_sim `test_petram_wisp_shot`.
-In care it comes right after
+Petram 3 batches kills +1.5 %, damage on Logan -10 % (docs/SIM.md); test_sim `test_petram_wisp_shot`. **A shot on a
+tile the model has out of its shot** (`Team.shot_watch`, since 2026-12-15 evening; playbook P2, P24; run review
+hunt-20261215-171318-3fd4, finding 3): an effect sent from a caster or ranged monster onto Logan while `shot_sees` says
+its shot doesn't reach his tile from its tile means our sight model is wrong for that pair: (its serial, its tile, our
+tile) goes into `Team.shot_seen`, which `aggro.View.shot_seen` hands to `shot_sees`, so the cover counts that tile as
+in its shot and walks off it. The log: "shot at here: the ossuarian pyromancer 0x... at (x, y) hit us on (x, y), a tile
+our sight model had out of its shot; in its shot from here on". Live 17:23:49-24:08 "cover: the ossuarian pyromancer
+shoots us here; to (5668, 1071), 3 steps, out of its shot", then its fireball there (-23) and 'All Kill' at it "cannot
+be seen" (the server's sight from Logan, not the pyromancer's), 18 s on that tile. test_sim `test_shot_seen_cover`.
+In care the cover comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)
 found no tile at any of its tries in the purger room (simulator seed 1003: an awake purger 8 off took Logan 100 -> 13
@@ -2472,10 +2498,14 @@ moongate, and never near a red one).
   - Until then: the vet supplies, potions and the retreat.
   - Logan never left mid-trip: he vetted, drank and ran 18 tiles from the countess' copies.
 - **Fire and bubbles on the ground** (`Team.fire_tiles`). Fire is `tamer.FIRE_GRAPHICS`, the forgotten souls' 0x6D70
-  (user 2026-10-14: "learning not to stand in fire"). It is never a pull spot or a repositioning tile, it is a danger
-  tile for routes, and the runner steps off it (`Team.out_of_fire`, within 2 steps, the pets kept within
-  `--vet-range`) when it is under us, never mid-channel. Live it hurt no one standing on or beside it (docs/NOTES.md
-  "Logan Wolf's run through Maus 4").
+  (user 2026-10-14: "learning not to stand in fire"; live it hurt no one standing on or beside it, docs/NOTES.md
+  "Logan Wolf's run through Maus 4"), and since 2026-12-15 evening an ossuarian pyromancer's fire field
+  (`FIRE_FIELD_GRAPHICS` 0x398C-0x399F in `FIRE_FIELD_HUE` 0x0B17: its fireball leaves one on the tile of each of us it
+  hits, 1-8 every 1.1 s on whoever stands on it; the same art in hue 0 isn't fire). It is never a pull spot or a
+  repositioning tile, it is a danger tile for routes, and the runner steps off it (`Team.out_of_fire`, within 2 steps,
+  the pets kept within `--vet-range`) when it is under us, mid-channel too (`FIRE_MID_CHANNEL`; playbook P3: the vet
+  supplies don't root Logan). Until 2026-12-15 never mid-channel: live 17:23:55-24:01 (hunt-20261215-171318-3fd4) Logan
+  stood on a field through a channel, six burns (run review finding 3). test_sim `test_fire_field_mid_channel`.
   - **A clearwater grouper's bubbles** (Tidal Tomb level 2+, since 2026-10-28; user: "Standing in the clearwater
     group's exploding bubbles is no good"; docs/NOTES.md "Tidal Tomb: the clearwater grouper's bubbles"):
     - A bubble is a ground item, graphic 0xDD8F-0xDDAE (`BUBBLE_GRAPHICS`) with hue 0x0B40 (`BUBBLE_HUE`). It pops
@@ -3173,6 +3203,12 @@ where a fix starts:
 - `stood N/M`: he was on that tile from the cue to the landing;
 - `new`: the scenario's `specials` have nothing with that emote, or nothing for that monster;
 - `beyond radius R`: it hit him farther from the monster than the radius the scenario and the area rule believe.
+
+A disease's ticks (the server's "*looks violently ill*" over Logan a period before the first) go under what gave it:
+the hit up to 1 s before that start, as a bleed's ticks go under the hit with its line; else the emote 0.3-6 s before
+it (a cue, its lead the time from the emote to the start); else the start's line. The effect each tick shows on him
+names a row only when none of these is there (since 2026-12-15: hunt-20261215-171318-3fd4 had an anubite's blight
+after its "*exhales*" and a mummy's curse after its swing under "effect 0x376A hue 2051 on his tile").
 
 The table's first line gives damage on Logan an hour and the telegraphed part of it: the figure a fix must move.
 `--detail N` prints the worst incident's timeline for the top N signatures; read it before deciding what a row is.

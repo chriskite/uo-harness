@@ -131,6 +131,12 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
     for 30 s ("You are no longer diseased.");
   - "They strike a potentially fatal blow!": an executioner's execution on Logan beside it (36-38), then a bleed of
     11-13 every 3 s for 15 s;
+  - since 2026-12-15 evening (the first run review's findings): "area hit on its target: the awake anubite ...
+    keeping 2+ off the pets within 12 of it", "anubite wind-up on (x, y), ...: the anubite's blight, a disease lands
+    there in 1.3 s or less" and a step off it; "the anubite 0x... says *exhales*: ... 2+ off the pets within 12 of it
+    till then" and a stand-off step; "standing in fire at (x, y): stepping to (x, y)" mid vet channel
+    too (a pyromancer's fire field); "shot at here: the ossuarian pyromancer ... a tile our sight model had out of its
+    shot", then a cover;
   - "You have been struck by an ancient blight!": an anubite's blight, 20-24 every 5 s for 20 s;
   - "Criminal actions are not permitted in the Sanctuary Dungeon.": the Ossuary is that week's Sanctuary dungeon
     (the week from Friday 2026-11-06: its corpses hold about 0.65 x their usual gold; docs/NOTES.md "The Ossuary:

@@ -349,6 +349,48 @@ def _target_tile() -> dict:
 
 
 TARGET_TILE = _target_tile()   # {kind: reach}: types not in TARGET_AREA whose hit lands on its target's tile alone
+# A hit announced by an emote that lands, a moment later, on its target (one of us up to `reach` off) and on everyone
+# within `radius` of that one (a scenario `burst`: `center` "target", a radius, a '*...*' `text`, a delay, a number or a
+# disease on us): the anubite's '*exhales*' (radius 1) and the ossuarian firebrand's '*ignites*' (a bomb, radius 2;
+# docs/NOTES.md "The Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)": 0.59 s
+# beside it to 1.41 s from 10, 0.5 s + 0.08 s a tile; of ours within 2 of where it burst 27 of 32 hit, at 3+ 0 of 16).
+# Its target can't be told at the emote, and it is a pet most often: from the emote till the hit is past (window: the
+# delay, the flight from its reach, TARGET_EMOTE_MARGIN_S) each live pet within its reach is an area zone of radius + 1
+# (target_emote_tiles; area_zone), and the stand-off steps off them at once as for an apparition's '*phases*'.
+# Playbook P1 ("a monster announcing something"), P8 ("don't share the pet's hits"); live 2026-12-15 17:21:34
+# (hunt-20261215-171318-3fd4) Logan 0 and the pets 1 off where the firebrand's bomb burst: -40, -31, -28 (run review,
+# finding 2). A burst with neither number nor disease (the hunters' net) isn't one. Only a special that says
+# `"emote_step": true` (the anubite's; user 2026-12-15: off outside the Ossuary until measured there, so Mount Petram's
+# ankheg and Shadowspire's gargans are left out). Not the firebrand's: simulator, Ossuary level 3, 320 runs (docs/SIM.md
+# "The Ossuary: the anubite's blight on its target, the firebrand's bomb"), with its step runs with a death 26, without
+# 20 (the hierarchs' 14 and 9), for 9 % less of its damage on Logan: the pets on guard follow him off, so the step mostly
+# moves him, pets and all.
+TARGET_EMOTE = True           # a switch for the simulator
+TARGET_EMOTE_MARGIN_S = 0.3
+
+
+def _target_emotes() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                text = sp.get("text") or ""
+                if sp["kind"] != "burst" or sp.get("center") != "target" or (sp.get("radius") or 0) < 1 \
+                        or not text.startswith("*") or not sp.get("emote_step"):
+                    continue
+                tel = sp.get("telegraph_s") or 0.0
+                lead = sp.get("delay_s") or (max(tel) if isinstance(tel, list) else tel)
+                hurts = sp.get("damage_player") is not None or sp.get("damage_pet") is not None \
+                    or sp.get("disease") or sp.get("bleed")
+                if not lead or not hurts:
+                    continue
+                window = lead + sp.get("flight_tile_s", 0.0) * sp["reach"] + TARGET_EMOTE_MARGIN_S
+                old = out.setdefault(text, {}).get(kind, (0, 0, 0.0))
+                out[text][kind] = (max(old[0], sp["reach"]), max(old[1], sp["radius"] + 1), max(old[2], window))
+    return out
+
+
+TARGET_EMOTES = _target_emotes()   # {emote: {kind: (reach, tiles to keep from each pet in it, seconds)}}
 # The dip (Team.dip; user 2026-10-26: "you can walk up to the injured pet right as a vet supply tick is about to land,
 # you don't have to hang out next to a reanimated demon very long"): the vet supplies heal who is within --vet-range of
 # us at the channel's finish, wherever we stood or stepped during it (docs/NOTES.md "Vet channels and steps": 126 of 128
@@ -409,7 +451,10 @@ def shot_r(m: dict) -> int:
 
 def shot_sees(v, m: dict, tile) -> bool:
     """Whether the shot of `m` (an aggro.View mob) reaches `tile`: within shot_r and in its sight, or within shot_r
-    alone for a type our map's sight doesn't keep off us (aggro.shot_sight: the witch harpy)."""
+    alone for a type our map's sight doesn't keep off us (aggro.shot_sight: the witch harpy); or where a shot of its
+    from its tile hit us there (View.shot_seen, Team.shot_watch)."""
+    if (m["serial"], tuple(m["pos"][:2]), tuple(tile[:2])) in v.shot_seen:
+        return True
     r = shot_r(m)
     return v.sees(m, tile, r) if aggro.shot_sight(m["kind"]) else cheb(m["pos"], tile) <= r
 
@@ -550,10 +595,22 @@ SCORCH_LEAD_S = 4.3
 BLIGHT_HUE = 2910
 BLIGHT_R = 1
 BLIGHT_LEAD_S = 3.4
+# The anubite's blight (docs/NOTES.md "The Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire
+# (2026-12-15)", 34 exhales in 5 captures): '*exhales*', 0.18-0.25 s later 18 moving location effects 0xAC00 in
+# ANUBITE_SPRAY_HUE over ~0.9 s onto the tiles within 1 of the one it targets (28 of the 34 one of ours), landing
+# 0.08 s + 0.133 s a tile from it after the emote (0.2 s beside it, 0.95-1.42 s from 7-9): each of us within 1 of
+# that one blighted (27 of 28; 0 of ours at 2+), a 4-tick disease, Logan 20-24 every 5 s. Live 2026-12-15 17:22:39
+# (hunt-20261215-171318-3fd4) Logan 1 off the pets it targeted from 8: all three blighted (run review, finding 1).
+ANUBITE_SPRAY_GRAPHIC = 0xAC00
+ANUBITE_SPRAY_HUE = 2914
+ANUBITE_R = 1
+ANUBITE_LEAD_S = 1.4
 # name -> (graphic or None: any, hue, the effect's offset from the named tile, reach, lead s, when it lands, what it does)
 GROUND_MARKS = {"scorch": (SCORCH_WINDUP_GRAPHIC, SCORCH_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a scorch"),
                 "blight": (None, BLIGHT_HUE, 0, BLIGHT_R, BLIGHT_LEAD_S, "2.1-3.0 s",
-                           "the blightwalker's blight, a disease")}
+                           "the blightwalker's blight, a disease"),
+                "anubite": (ANUBITE_SPRAY_GRAPHIC, ANUBITE_SPRAY_HUE, 0, ANUBITE_R, ANUBITE_LEAD_S, "1.3 s or less",
+                            "the anubite's blight, a disease")}
 # Defaults for what no rule knows (docs/PLAYBOOK.md P1 "This holds for a mechanic nobody has seen before", P2, P23, P24;
 # docs/HUNT_LOOP.md "Defaults for the unknown"; docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)";
 # user 2026-12-15: "a human looking at this would have said 'oh taking lots of damage for no reason is bad ... in games
@@ -943,6 +1000,18 @@ PATROL_DETOUR = 6
 # souls"): never a tile to step to, costly to route through, and stepped off when we stand on one.
 FIRE_GRAPHICS = frozenset([0x6D70])
 FIRE_STEPS = 2                # a tile out of the fire within this many steps
+# A fire field (0x398C-0x399F, the spell field's art, in FIRE_FIELD_HUE) put on the tile of each of us a fire hit lands
+# on [INFERENCE: an ossuarian pyromancer's fireball: live 17:23:55.33 its 0x36D4 at Logan 0.5 s before, the field on his
+# tile and the pets' with -23, -10, -14], and standing on it burns: 1-8 every 1.1 s for up to 6 s (docs/NOTES.md "The
+# Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)"; 12 such fields under
+# Logan in 7 captures, 53 small numbers on him while he stood on them, none once off). Live 2026-12-15 17:23:55-24:01
+# (hunt-20261215-171318-3fd4) he stood on one through a vet channel, six ticks. Its tiles are fire's (fire_tiles).
+# The same art in hue 0 (20 under Logan, a player's field spell [INFERENCE]) put no number on him: not ours to step from.
+FIRE_FIELD_GRAPHICS = range(0x398C, 0x39A0)
+FIRE_FIELD_HUE = 0x0B17
+FIRE_MID_CHANNEL = True       # out_of_fire mid vet channel too (playbook P3; a switch for the simulator)
+SHOT_SEEN_S = 0.5             # Team.shot_watch: our and its tiles this near the shot's event time count as where it was sent
+SHOT_WATCH = True             # Team.shot_watch on (a switch for the simulator)
 # A clearwater grouper's bubbles (Tidal Tomb level 2+; docs/NOTES.md "Tidal Tomb: the clearwater grouper's bubbles"):
 # every 7.5-9.0 s a volley of 8 thrown over 0.6-0.9 s onto tiles up to 5 from it, each a ground item 0xDD8F-0xDDAE
 # (its animation frames) of hue 0x0B40 that pops 1.88-2.04 s after it lands, hitting each of us within BUBBLE_R once a
@@ -1296,6 +1365,10 @@ class Team:
         self.cues = {}                   # monster serial -> (event time of its SPECIAL_EMOTES emote, the emote, its type)
         self.pos_hist = collections.deque(maxlen=120)  # (wall time matching link.event_t, our pos, {serial: mob pos})
         self.emotes = {}                 # monster serial -> (monotonic time of its unknown emote, the emote): emote_watch
+        self.target_emotes = {}          # monster serial -> (monotonic time of its TARGET_EMOTES emote, the emote, type)
+        self.target_emote_seen = set()   # serials whose TARGET_EMOTES emote was logged
+        self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
+        #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
         self.ground_new = {}             # ("art" | "fx", hue) -> [(event time, (x, y), graphic)]: pieces of an unknown
         #                                  hue not yet judged (ground_judge, DEFAULT_GROUND)
@@ -1510,6 +1583,9 @@ class Team:
             s = serial_of(e["serial"]) if e.get("serial") is not None else None
             if kind == "speech_heard" and s is not None and s not in self.roster and text.startswith("*"):
                 self.emote_watch(st, s, text, now, ets[i])      # the defaults: an unknown emote, a known one's reach
+            elif kind == "effect" and e.get("source") and e.get("target") == self.h.me(st) \
+                    and serial_of(e["source"]) not in self.roster:
+                self.shot_watch(st, serial_of(e["source"]), ets[i])
             elif kind == "speech_heard" and self.cues and s == self.h.me(st) and text.startswith("-") \
                     and text[1:].isdigit():
                 self.reach_watch(st, ets[i], int(text[1:]))
@@ -1569,6 +1645,8 @@ class Team:
             del self.windups[s]
         for s in [s for s, (t, _text) in self.emotes.items() if now - t > DEFAULT_EMOTE_S]:
             del self.emotes[s]
+        for s in [s for s, (t, text, k) in self.target_emotes.items() if now - t > TARGET_EMOTES[text][k][2]]:
+            del self.target_emotes[s]
         for p in self.pets(st):
             s = p["serial"]
             if p["dead"] and s not in self.ghosts:
@@ -1671,10 +1749,13 @@ class Team:
 
     @staticmethod
     def fire_tiles(st) -> set:
-        """(x, y) never to stand on now: the fire on the ground (FIRE_GRAPHICS) and each tile within reach of a
-        GROUND_POPS item (pop_tiles: a clearwater grouper's bubble, an embalmer's puddle)."""
+        """(x, y) never to stand on now: the fire on the ground (FIRE_GRAPHICS; a pyromancer's fire field,
+        FIRE_FIELD_GRAPHICS in FIRE_FIELD_HUE) and each tile within reach of a GROUND_POPS item (pop_tiles: a clearwater
+        grouper's bubble, an embalmer's puddle)."""
         return {(it["x"], it["y"]) for it in st["world"]["items"].values()
-                if it.get("graphic") in FIRE_GRAPHICS and it.get("container") is None and it.get("x") is not None} \
+                if it.get("container") is None and it.get("x") is not None
+                and (it.get("graphic") in FIRE_GRAPHICS
+                     or it.get("graphic") in FIRE_FIELD_GRAPHICS and it.get("hue") == FIRE_FIELD_HUE)} \
             | set(Team.pop_tiles(st))
 
     @staticmethod
@@ -3727,14 +3808,17 @@ class Team:
         return True
 
     def out_of_fire(self, st) -> bool:
-        """Standing in a bubble's reach or on an embalmer's puddle: out_of_pops. Standing on fire (FIRE_GRAPHICS): the nearest tile within
-        FIRE_STEPS out of it and out of a Charge's reach, keeping the pets within --vet-range where one does; never
-        mid-channel (a step breaks the channel's reach, and the fire hasn't been seen to hurt)."""
+        """Standing in a bubble's reach or on an embalmer's puddle: out_of_pops. Standing on fire (fire_tiles): the
+        nearest tile within FIRE_STEPS out of it and out of a Charge's reach, keeping the pets within --vet-range where
+        one does; mid-channel too (playbook P3: the vet supplies don't root Logan, and heal the pets within --vet-range
+        of him at the finish wherever he stepped: docs/NOTES.md "Vet channels and steps"). Until 2026-12-15 never
+        mid-channel: live 17:23:55-24:01 (hunt-20261215-171318-3fd4) Logan stood on a pyromancer's fire field through a
+        channel, six burns."""
         if self.out_of_pops(st):
             return True
         h = self.h
         fire = self.fire_tiles(st)
-        if not fire or time.monotonic() < self.vet_busy_until:
+        if not fire or (not FIRE_MID_CHANNEL and time.monotonic() < self.vet_busy_until):
             return False
         v = self.view(st)
         if v.walk is None or v.pos[:2] not in fire:
@@ -3889,6 +3973,8 @@ class Team:
             zone[tile] = max(zone.get(tile, 0), r + 1)
         for tile, r in self.emote_tiles(st).items():
             zone[tile] = max(zone.get(tile, 0), r)
+        for tile, r in self.target_emote_tiles(st).items():
+            zone[tile] = max(zone.get(tile, 0), r)
         return zone
 
     def zone_hitters(self, st) -> set:
@@ -3897,7 +3983,7 @@ class Team:
         import threats
         world = st["world"]
         labels = world.get("labels") or {}
-        out = set(self.emotes)
+        out = set(self.emotes) | set(self.target_emotes)
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
             if s in self.roster or s in self.h.dead or mob.get("x") is None \
@@ -3948,6 +4034,14 @@ class Team:
         kind = type_key((world.get("labels") or {}).get(key) or mob.get("name"))
         if DEFAULT_REACH and (SPECIAL_EMOTES.get(text) or {}).get(kind, (None, None))[0] is not None:
             self.cues[s] = (et, text, kind)
+        if TARGET_EMOTE and kind in TARGET_EMOTES.get(text, {}):
+            self.target_emotes[s] = (now, text, kind)
+            if s not in self.target_emote_seen:
+                self.target_emote_seen.add(s)
+                reach, keep, window = TARGET_EMOTES[text][kind]
+                log(f"the {kind} 0x{s:08X} says {text}: its hit lands on the one of us it targets and each of us "
+                    f"within {keep - 1} of that one in {window:.1f} s or less; {keep}+ off the pets within {reach} of "
+                    f"it till then")
         if not DEFAULT_EMOTE or not unknown_emote(text):
             return
         d = cheb(self.h.pos(st), (mob["x"], mob["y"]))
@@ -3960,6 +4054,51 @@ class Team:
         self.default_event(st, f"emote:{kind}:{aggro.emote_key(text)}",
                            {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
                             "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
+
+    def target_emote_tiles(self, st) -> dict:
+        """{pet tile: tiles to keep from it} for each live pet within the reach of a monster in view whose TARGET_EMOTES
+        emote came within its window (emote_watch): where its hit may land."""
+        if not self.target_emotes:
+            return {}
+        now, mobs, out = time.monotonic(), st["world"]["mobiles"], {}
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+        for s, (t, text, kind) in self.target_emotes.items():
+            reach, keep, window = TARGET_EMOTES[text][kind]
+            m = mobs.get(f"0x{s:08X}")
+            if m is None or m.get("x") is None or s in self.h.dead or now - t > window:
+                continue
+            for p in pets:
+                if cheb(p, (m["x"], m["y"])) <= reach:
+                    out[p] = max(out.get(p, 0), keep)
+        return out
+
+    def shot_watch(self, st, s: int, et: float):
+        """update's part at an effect sent from monster `s` onto us at event time `et` (a bolt, a fireball): a caster
+        or ranged monster whose shot our sight model (shot_sees) says doesn't reach our tile from its tile has shown it
+        does. Judged where both stood when it was sent (pos_hist within SHOT_SEEN_S of `et`, and now): any of those
+        pairs in its shot by the model is no error (a step out of reach while it flew; simulator, Mount Petram's
+        fight1455 seed 1: a witch harpy's spell sent at 16 seen at 17). Playbook P2 ("a hit from beyond what we believed
+        means the belief is wrong"), P24: the pair counts as in its shot from here on (shot_seen, read by aggro.View),
+        so the cover walks on out of it. Live 2026-12-15 17:23:49-24:08 (hunt-20261215-171318-3fd4): "cover: ... to
+        (5668, 1071), out of its shot", then the pyromancer 6 off sent its fireball at him there (-23 and its field's
+        burns) and 'All Kill' at it got "cannot be seen"; he stayed 18 s (run review, finding 3)."""
+        if not SHOT_WATCH:
+            return
+        v = self.view(st)
+        m = next((m for m in v.mobs if m["serial"] == s), None)
+        if m is None or v.walk is None or not (m["caster"] or m["ranged"]):
+            return
+        then = [(h[1], h[2][s]) for h in self.pos_hist if abs(h[0] - et) <= SHOT_SEEN_S and s in h[2]]
+        if any(shot_sees(v, {**m, "pos": (at[0], at[1], m["pos"][2])}, us) for us, at in then) \
+                or shot_sees(v, m, v.pos):
+            return
+        pair = (s, tuple(m["pos"][:2]), tuple(v.pos[:2]))
+        if pair in self.shot_seen:
+            return
+        self.shot_seen.add(pair)
+        self.count("shot_seen")
+        log(f"shot at here: the {m['kind']} 0x{s:08X} at {pair[1]} hit us on {pair[2]}, a tile our sight model had "
+            f"out of its shot; in its shot from here on")
 
     def emote_tiles(self, st) -> dict:
         """{(x, y): DEFAULT_EMOTE_R + 1} for each monster in view that made an unknown emote within DEFAULT_EMOTE_S
@@ -4512,7 +4651,9 @@ class Team:
         pos = h.pos(st)
         sprayed, scorched = self.spray_due(st, pos), self.mark_due(pos)
         landing = any(cheb(pos, t) < r for t, r in self.blink_tiles(st).items()) or sprayed or scorched \
-            or any(cheb(pos, t) < r for t, r in self.emote_tiles(st).items())     # an unknown emote beside us (default)
+            or any(cheb(pos, t) < r for t, r in self.emote_tiles(st).items()) \
+            or any(cheb(pos, t) < r for t, r in self.target_emote_tiles(st).items())   # an unknown emote (default),
+        #                                                                                  a known one onto its target
         if DIP and not landing and self.dip(st):
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
         if now - self.standoff_t < STANDOFF_REPEAT_S and not landing:

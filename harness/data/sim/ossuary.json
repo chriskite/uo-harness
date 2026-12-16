@@ -2026,10 +2026,13 @@
     "text": "*exhales*",
     "first_s": [1.0, 6.0],
     "every_s": 7.63,
-    "delay_s": 1.35,
-    "radius": 12,
-    "targets": 1,
-    "chance": 0.3,
+    "telegraph_s": [0.05, 0.12],
+    "flight_tile_s": 0.133,
+    "telegraph_effect": {"graphic": 44032, "hue": 2914, "offset": 0, "pieces": 18, "scatter": 1, "aim": "center", "lag_s": 0.2},
+    "emote_step": true,
+    "center": "target",
+    "reach": 12,
+    "radius": 1,
     "damage_pet": null,
     "damage_player": null,
     "disease": {
@@ -2039,7 +2042,25 @@
      "ticks": 4,
      "text": "You have been struck by an ancient blight!"
     },
-    "note": "'*exhales*' 29 times, 7.52-10.23 s apart (median 7.63); 1.31-1.42 s later 'You have been struck by an ancient blight!' on Logan (2 of 2 he took), then a number every 5.0 s four times (20-24) and 'You are no longer diseased.' 20 s after; 8 of the 29 exhales blighted one of us (the 5-s ticks from 5.5-6.5 s after it: Logan 20-24, the pets 24-31), 7 of 8 at 7-9 tiles from it and 1 beside it, none of 52 at 2-6: one of us at range, not its melee target [INFERENCE: one of those within 12 at random, chance 0.3]. No number of its own"
+    "note": "2026-12-15 remeasured (docs/NOTES.md 'The Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)'; sim/aoe_scan.py over captures 20261028_182147, 20261031_170158, 20261214_215529, 20261215_170803: 34 exhales): '*exhales*', 0.18-0.25 s later 18 moving location effects 0xAC00 hue 2914 (no source or target) over ~0.9 s onto the tiles within 1 of the one it targets (28 of 34 one of ours: beside it its melee target, from 7-9 a pet or Logan); the blight lands 0.2 s after the emote beside it, 0.95-1.42 s from 7-9 (0.08 s + 0.133 s a tile [fit]); each of ours within 1 of the target blighted (27 of 28; 0 of ours 2+ off it), 'You have been struck by an ancient blight!' on Logan, '*looks violently ill*' over each victim. A disease of 4 ticks 5.0 s apart (Logan 20-24, the pets 24-31), 'You are no longer diseased.' 20 s after. Before: radius 12 round itself, one victim at random (chance 0.3), from '8 of 29 blighted one of us, 7 of 8 at 7-9 tiles' (the target's distance, not the victim's). No number of its own"
+   }
+  ],
+  "ossuarian firebrand": [
+   {
+    "kind": "burst",
+    "id": "bomb",
+    "text": "*ignites*",
+    "first_s": [0.5, 3.0],
+    "every_s": 15.5,
+    "delay_s": 0.5,
+    "flight_tile_s": 0.08,
+    "center": "target",
+    "reach": 12,
+    "radius": 2,
+    "damage_pet": [28, 50, 33],
+    "damage_player": [18, 40, 26],
+    "emote_step_note": "no `emote_step`: tamer.TARGET_EMOTES leaves it out. The runner's step off the pets on '*ignites*' cost runs with a death 20 -> 26 of 320 (Ossuary level 3, blocks 2001-2701 and 3001-3701; the hierarchs' 9 -> 14) for 9 % less of its damage on Logan (docs/SIM.md 'The Ossuary: the anubite's blight on its target, the firebrand's bomb')",
+    "note": "2026-12-15 measured (docs/NOTES.md 'The Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)'; sim/aoe_scan.py over 7 captures, 30 ignites): '*ignites*', 15.1-16.6 s apart per firebrand; 0.59 s later beside it, 0.89-1.41 s from 3-11 (0.5 s + 0.08 s a tile [fit]) an explosion where its target stands (art 0xABF6 hue 2929 put down there, 'An explosion knocks you off your feet!' on Logan; no warning but the emote): of ours within 2 of it 27 of 32 hit, 3+ off 0 of 16 (the 15 explosions with a number on one of ours); its target a pet most often, Logan 3 times. Logan 18-40 (29+11, 28+4, 26, 19, 18: a second number at the same instant twice), the pets 28-50 (median 33). first_s [INFERENCE]: live 17:21:34 it ignited as it woke 5 off. Before: not modelled"
    }
   ],
   "blightwalker": [

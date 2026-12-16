@@ -12022,6 +12022,77 @@ No warning comes before the fire, so the runner treats a puddle's tile as fire (
 simulator: `ossuary.json` `specials."ossuarian embalmer"` (`kind` "mixture": the puddles, and a fire with chance 0.2
 1.9-6.7 s after the emote on each of us on one; the trigger not modelled).
 
+## The Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)
+
+The run review of hunt-20261215-171318-3fd4 (level 3, 17:13-17:33, capture 20261215_170803; `logs/reviews/<id>/
+review.md`) found three things a player wouldn't have stood in. Measured over the Ossuary captures with
+`python harness/sim/aoe_scan.py --tag <tag> --area 4800,900,6000,2100 --json OUT` (152 tags from 20261028 on; the
+counts below are from scratch passes over its rows, not in the repo):
+
+- **The anubite's blight** (34 `*exhales*` in 20261028_182147, 20261031_170158, 20261214_215529, 20261215_170803):
+  0.18-0.25 s after the emote, 18 moving location effects 0xAC00 hue 2914 (no source or target) over ~0.9 s onto the
+  tiles within 1 of the one it targets. 28 of the 34 targeted one of ours (beside it: its melee target, always a pet;
+  from 7-9: a pet, or the pets with Logan on their tile). The blight lands 0.2 s after the emote beside it and
+  0.95-1.42 s after from 7-9 (0.08 s + 0.133 s a tile, a fit): each of ours within 1 of the target blighted, 27 of 28
+  (the one miss: AlaFlambe at 0 at 21:00:26), none of ours 2+ off it. Logan 1 off was blighted 3 of 3 (20:44:58,
+  20:52:09 and today 17:22:39.81: 1.12 s after the emote, 24 a tick on all three); 2 off 0 of 4. Until now the model
+  was "radius 12 round itself, one victim at random, chance 0.3", read from "7 of 8 at 7-9 tiles", which was the
+  target's distance from it, not the victim's.
+- **The firebrand's bomb** (30 `*ignites*` in 8 captures, 16 with a number on one of ours): no warning but the emote;
+  0.59 s later beside it, 0.89-1.41 s from 3-11 (0.5 s + 0.08 s a tile, a fit), an explosion where its target stands:
+  art 0xABF6 hue 2929 put down there, "An explosion knocks you off your feet!" on Logan. Of ours within 2 of that
+  tile 27 of 32 hit, 3+ off 0 of 16. Logan 18-40 (29+11 and 28+4: two numbers at once), the pets 28-50 (median 33).
+  15.1-16.6 s apart per firebrand. Today 17:21:34.37: Logan on the tile, the pets 1 off: -40, -31, -28 (100 -> 60).
+- **The fire field under Logan** (12 fields 0x398C / 0x3996 in hue 2839 under him in 7 captures, 2026-11-15 to
+  12-15): 1-8 every 1.1 s while he stood on one, 53 numbers in all, none once off; up to 6 ticks. The same art in hue 0
+  (20 under him, 2026-11-13 and 12-04) put almost nothing on him. Today 17:23:55.33 an ossuarian pyromancer 6 off sent
+  its fireball (0x36D4) at him, 0.5 s later -23 on him and -10, -14 on the pets 3 off, and a field on his tile and
+  theirs [INFERENCE: the pyromancer's]; he had walked there at 17:23:50 as "cover: the ossuarian pyromancer shoots us
+  here; to (5668, 1071), 3 steps, out of its shot"; 'All Kill' at it got "cannot be seen" (the server's sight from
+  Logan), and he stood on the field through a vet channel (out_of_fire never stepped mid-channel), six burns, 100 ->
+  72, until it died 17:24:08.
+
+What changed (docs/HUNT_LOOP.md "In a fight" ground marks, "A hit announced onto its target", the cover, "Fire and
+bubbles on the ground"):
+- `ossuary.json`: the anubite's blight on its target (`center` "target", radius 1, `telegraph_effect` the spray,
+  `aim` "center", `lag_s` 0.2, `flight_tile_s` 0.133); the firebrand's bomb (`center` "target", radius 2, `delay_s`
+  0.5, `flight_tile_s` 0.08). `sim/world.py`: `flight_tile_s` on a delayed or telegraphed burst, a telegraph's
+  effects `lag_s` after the emote, `aim` "center".
+- `tamer.GROUND_MARKS["anubite"]` (the spray's tiles, reach 1, kept 1.4 s); with the blight now a hit on its target
+  every 7.6 s, `TARGET_AREA` keeps Logan 2+ off the pets within 12 of an awake anubite.
+- `tamer.TARGET_EMOTES` / `TARGET_EMOTE`: on an emote announcing a hit onto its target (a special marked
+  `"emote_step": true`: the anubite's alone), each live pet within its reach is a zone of radius + 1 until the hit is
+  past; the stand-off steps at once. Tried for the firebrand and left out (below).
+- `tamer.FIRE_FIELD_GRAPHICS` in `FIRE_FIELD_HUE` are fire; `out_of_fire` steps mid-channel too (`FIRE_MID_CHANNEL`).
+- `Team.shot_watch`: a shot onto Logan from a tile our sight model says can't reach him puts that pair in its shot
+  (`shot_seen`), so the cover walks on.
+
+The simulator: Ossuary level 3, Mausoleum 3 (160 runs a block, 4 careers, `phoenix_incubus`, `--vet-range 5`, the new
+`ossuary.json` both ways; "before" is the same code with `TARGET_EMOTE`, `FIRE_MID_CHANNEL`, `SHOT_WATCH` off and no
+anubite in `GROUND_MARKS` or `TARGET_AREA`; "+ firebrand step" the rule with the firebrand's `*ignites*` in it too):
+
+| block | runs with a death | dmg on Logan / h | disease on Logan / h | the firebrand on Logan / h | pet deaths | banked / h |
+|---|---|---|---|---|---|---|
+| Oss 3, 2001-2701 before | 11 | 1,175 | 62 | 131 | 66 | 126,330 |
+| Oss 3, 2001-2701 after | 11 | 1,125 | 18 | 125 | 47 | 123,301 |
+| Oss 3, 2001-2701 + firebrand step | 19 | 1,120 | 26 | 114 | 54 | 117,957 |
+| Oss 3, 3001-3701 before | 11 | 1,195 | 63 | 123 | 64 | 123,606 |
+| Oss 3, 3001-3701 after | 9 | 1,132 | 19 | 115 | 57 | 126,392 |
+| Oss 3, 3001-3701 + firebrand step | 7 | 1,068 | 25 | 104 | 44 | 125,401 |
+| Maus 3, 2001-2701 before | 23 | 1,160 | 72 | - | 4 | 147,258 |
+| Maus 3, 2001-2701 after | 23 | 1,176 | 73 | - | 4 | 147,169 |
+
+As shipped: Ossuary 3 runs with a death 22 -> 20 of 320 (a block's chance spread is ~4), damage on Logan -4 to -5 %,
+the disease on him -70 % (the anubite's blight; the mummy's curse is the rest), pet deaths 130 -> 104. Mausoleum 3 the
+same 23. The firebrand's step: 26 of 320 (the hierarchs' deaths 9 -> 14) for 9 % less of its damage on Logan. In a
+traced run (seed 2008) Logan was hit by 4 of its bombs, each time 1-4 steps off the pets at the emote and they 0-1 off
+him at the bomb: pets on guard follow him, so stepping off them while they aren't fighting yet carries them along. Left
+out. The first version of `shot_watch` judged the shot where both stood when the runner read it, not when it was sent:
+in the simulator, against our own sight model, it fired ~5 times a run (a harpy's spell sent at 16 read at 17, Mount
+Petram's fight1455); judged at the event time (`pos_hist`, `SHOT_SEEN_S` 0.5) 0 and 1 in 16 runs of each. The fire
+field and a sight model wrong for a pair aren't in the simulator (docs/NIGHTLY_TODO.md `pyromancer-fire-field-sim`);
+test_sim `test_fire_field_mid_channel` and `test_shot_seen_cover` hold them.
+
 ## Mount Petram: dead to the idols at level 1's strip (live 2026-12-13 20:17:08, hunt-20261213-201609-79f4)
 
 Logan Wolf 0x00104A60 with Bussin 0x000EA04F and AlaFlambe 0x0026EF56 (phoenix_incubus), a level 3 run (`--enter-via

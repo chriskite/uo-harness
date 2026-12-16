@@ -515,6 +515,7 @@ class World:
         self.intent_log = collections.deque() # (time, kind, text): the runner's intents (SimLink.intent), the last 15 s
         self.flights = []                     # ranged attacks released, on their way: (land time, attacker Mob, victim serial)
         self.delayed = []                     # bursts due later: (time, attacker serial, special, target serial)
+        self.fx_due = []                      # telegraph effects sent later: (time, attacker serial, [packets])
         self.boss_due = []                    # a boss's rotation in hand (_boss_due): (time, what, boss serial, special, tile)
         self.trace = None                     # the sim/trace.Tracer recording this run, or None
         self.reds = Reds(self, seed, TICK_S)  # red players (sim/reds.py; arrivals only with the scenario's `reds` on)
@@ -1589,6 +1590,14 @@ class World:
                             self._burst(m, sp, at=ts)                     # a telegraphed one: on its named tiles
                         else:
                             self._burst(m, sp, self.mobs.get(ts))
+        if self.fx_due:
+            due = [f for f in self.fx_due if f[0] <= t + 1e-6]
+            if due:
+                self.fx_due = [f for f in self.fx_due if f[0] > t + 1e-6]
+                for _due, ms, pkts in due:
+                    if ms in self.viewing:
+                        for pkt in pkts:
+                            self.send(pkt)
         if self.boss_due:
             due = [b for b in self.boss_due if b[0] <= t + 1e-6]
             if due:
@@ -2692,19 +2701,30 @@ class World:
                         sc = fx.get("scatter", 0)
                         tiles = tuple((on.x + self.rng.randint(-sc, sc), on.y + self.rng.randint(-sc, sc))
                                       for _ in range(fx.get("pieces", 1))) if sc else ((on.x, on.y),)
-                        self.delayed.append((t + self.rng.uniform(*sp["telegraph_s"]), m.serial, sp, tiles))
+                        # `flight_tile_s`: the landing later by that a tile from it (the anubite's spray); `aim`
+                        # "center": the hit on those within its radius of its target's tile, the pieces only drawn
+                        # round it (the anubite's: 0 of ours 2 off its target blighted)
+                        hit_at = ((on.x, on.y),) if fx.get("aim") == "center" else tiles
+                        self.delayed.append((t + self.rng.uniform(*sp["telegraph_s"])
+                                             + sp.get("flight_tile_s", 0.0) * cheb(m.pos, on.pos), m.serial, sp, hit_at))
                         if fx and m.serial in self.viewing:
                             # live: from (it + offset) to (the tile + offset) (the scorch's 1, the gore's 0), no
-                            # source or target, 15 over its z
+                            # source or target, 15 over its z; `lag_s` after the emote (the anubite's: 0.18-0.25 s)
                             k = fx.get("offset", 1)
-                            for x, y in tiles:
-                                self.send(P.effect(0, 0, 0, fx["graphic"], m.x + k, m.y + k, m.z + 15, x + k, y + k,
-                                                   on.z + 15, speed=2, hue=fx["hue"]))
+                            pkts = [P.effect(0, 0, 0, fx["graphic"], m.x + k, m.y + k, m.z + 15, x + k, y + k,
+                                             on.z + 15, speed=2, hue=fx["hue"]) for x, y in tiles]
+                            if fx.get("lag_s"):
+                                self.fx_due.append((t + fx["lag_s"], m.serial, pkts))
+                            else:
+                                for pkt in pkts:
+                                    self.send(pkt)
                 elif sp.get("delay_s") or sp.get("repeat"):
-                    # `repeat` hits `repeat_s` apart (a hierarch's channelled fire): each one checks its reach then
+                    # `repeat` hits `repeat_s` apart (a hierarch's channelled fire): each one checks its reach then;
+                    # `flight_tile_s` later by that a tile from its target (the firebrand's bomb)
+                    fly = sp.get("flight_tile_s", 0.0) * cheb(m.pos, tgt.pos)
                     for i in range(sp.get("repeat", 1)):
-                        self.delayed.append((t + sp.get("delay_s", 0.0) + i * sp.get("repeat_s", 0.0), m.serial, sp,
-                                             tgt.serial))
+                        self.delayed.append((t + sp.get("delay_s", 0.0) + fly + i * sp.get("repeat_s", 0.0), m.serial,
+                                             sp, tgt.serial))
                 else:
                     self._burst(m, sp, tgt)
                 dive = next((d for d in spec.get("specials", []) if d["kind"] == "dive" and d.get("after") == key), None)

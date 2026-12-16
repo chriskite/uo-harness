@@ -6819,3 +6819,49 @@ puddles a ground pop (`tamer.GROUND_POPS` "mixture", the bubbles' rule). Not mod
   s") come on level 1's way in, in every arm.
 - Tests: test_sim `test_blightwalker_blight_step`, `test_embalmer_puddle_step`, `test_area_hitters` (the
   deathbringer's 6), `test_scorch_windup_step` and `test_scorch_telegraph` (the tile tuples).
+
+## The Ossuary: the anubite's blight on its target, the firebrand's bomb (2026-12-15 evening)
+
+From the first run review's findings (hunt-20261215-171318-3fd4; docs/NOTES.md "The Ossuary: the anubite's blight,
+the firebrand's bomb, the pyromancer's fire (2026-12-15)"):
+
+- **The anubite** (`ossuary.json` `specials.anubite`): its blight is a hit on its target and on each of us within 1 of
+  it (`center` "target", `reach` 12, `radius` 1), landing `telegraph_s` 0.05-0.12 s + `flight_tile_s` 0.133 s a tile
+  from it after the emote, round the target's tile at the emote (`telegraph_effect.aim` "center"); its spray is 18
+  effects 0xAC00 hue 2914 onto that tile's ring, sent `lag_s` 0.2 s after the emote (`World.fx_due`). Before: radius 12
+  round itself, one of us at random at chance 0.3.
+- **The ossuarian firebrand** (`specials."ossuarian firebrand"`, new): '*ignites*' every 15.5 s, the bomb on its target
+  and each of us within 2, `delay_s` 0.5 + `flight_tile_s` 0.08 s a tile, Logan 18-40, the pets 28-50.
+- `sim/world.py`: `flight_tile_s` on a delayed burst and a telegraphed one (until now only the pontiff's orb had it),
+  the telegraph's `lag_s` and `aim`.
+- Not modelled: the pyromancer's fire field (docs/NIGHTLY_TODO.md `pyromancer-fire-field-sim`), nor a sight model that
+  is wrong for a pair (the runner's `Team.shot_watch` never fires against our own sight).
+
+**Batches**, the new data both ways (160 runs a block, seeds 2001-2701 and 3001-3701 by 100, `--careers 4 --team
+phoenix_incubus --prior harness/data/harness.db -- --vet-range 5`). "Before" is the same code with `--set
+tamer.TARGET_EMOTE=False --set tamer.FIRE_MID_CHANNEL=False --set tamer.SHOT_WATCH=False` and the anubite out of
+`tamer.GROUND_MARKS` and `tamer.TARGET_AREA`; "+ firebrand step" the emote rule with the firebrand's `*ignites*` too:
+
+| scenario, block | runs with a death | dmg on Logan / h | disease, firebrand on Logan / h | pet deaths | kills / h | banked / h |
+|---|---|---|---|---|---|---|
+| Ossuary 3, 2001 before | 11 | 1,175 | 62, 131 | 66 | 178 | 126,330 |
+| Ossuary 3, 2001 after | 11 | 1,125 | 18, 125 | 47 | 178 | 123,301 |
+| Ossuary 3, 2001 + firebrand step | 19 | 1,120 | 26, 114 | 54 | 178 | 117,957 |
+| Ossuary 3, 3001 before | 11 | 1,195 | 63, 123 | 64 | 179 | 123,606 |
+| Ossuary 3, 3001 after | 9 | 1,132 | 19, 115 | 57 | 179 | 126,392 |
+| Ossuary 3, 3001 + firebrand step | 7 | 1,068 | 25, 104 | 44 | 178 | 125,401 |
+| Mausoleum 3, 2001 before | 23 | 1,160 | 72, - | 4 | 161 | 147,258 |
+| Mausoleum 3, 2001 after | 23 | 1,176 | 73, - | 4 | 161 | 147,169 |
+
+- Ossuary 3 as shipped: runs with a death 22 -> 20 of 320, a block's spread ~4; damage on Logan -4 to -5 %; the
+  disease on him -70 % (the anubite's blight; the mummy's curse is the rest); pet deaths 130 -> 104.
+- The firebrand's step: 26 of 320, the hierarchs' deaths 9 -> 14, for 9 % less of its damage on Logan. Traced (seed
+  2008): Logan 1-4 off the pets at the emote and they 0-1 off him at the bomb; pets on guard follow him, so the step
+  takes them along until they fight. Left out (`emote_step` opt-in, the anubite's alone).
+- Mausoleum 3: the same runs with a death (the mid-channel fire step for the forgotten souls' fire changes little).
+- Mount Petram and Shadowspire: the rule would cover the ankheg's `*digs*` and the gargans' `*detonates*`, `*shapes
+  stone*`; an earlier pass (before the final `shot_watch`, one block each) had their hits on Logan -66 % and -26 %,
+  deaths 0 -> 1 and 4 -> 6 (none of those types'). Left unmarked (user 2026-12-15: skip them, the rule off outside the
+  Ossuary).
+- Tests: test_sim `test_anubite_blight_spread`, `test_firebrand_bomb_step`, `test_fire_field_mid_channel`,
+  `test_shot_seen_cover`, `test_ossuary_net_and_blight` (the anubite's blight on its target and within 1).

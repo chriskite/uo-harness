@@ -5225,6 +5225,34 @@ and build it."
 - *Open*: the review reads live runs only; a simulated run can't be reviewed in the same terms yet. The playbook's
   [genre] lines and its eight questions wait for the user.
 
+## The first run review's findings: the anubite, the firebrand, the pyromancer (2026-12-15 evening)
+
+User: "Yes fix those findings" (run review hunt-20261215-171318-3fd4; docs/NOTES.md "The Ossuary: the anubite's
+blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)").
+
+- *Decided*: the anubite's blight is a hit on its target (radius 1), not a random one round itself: the old model read
+  the target's distance from the anubite as the victim's. Being a hit on its target every 7.6 s, it falls in
+  `tamer.TARGET_AREA` (Logan 2+ off the pets within 12 of an awake anubite) with no new rule; its spray is a third
+  `GROUND_MARKS` row.
+- *Decided*: one rule for a special announced by an emote that lands on its target with a radius
+  (`tamer.TARGET_EMOTES`, built from the scenarios' `specials` like `TARGET_AREA`): on the emote, off the pets in its
+  reach until the hit is past. Opt-in per special (`"emote_step": true`), the anubite's only: user 2026-12-15 "skip
+  them and turn the rule off" for Mount Petram's ankheg and Shadowspire's gargans (an unfinished batch had their hits
+  on Logan -66 % and -26 %, deaths within the spread; not measured to the end).
+  - *Rejected*: the step for the firebrand's bomb. Simulator, Ossuary level 3, 320 runs: runs with a death 20 -> 26
+    (the hierarchs' 9 -> 14) for 9 % less of its damage on Logan: pets on guard follow Logan, so stepping off them
+    before they fight carries them along.
+  - *Rejected*: the firebrand in `TARGET_AREA` (a steady 3+ off the pets while one is awake). Its 15.5 s period is
+    past `TARGET_AREA_EVERY_S`, and that cut came from a batch where a rare hit's keep cost more than it saved;
+    docs/NIGHTLY_TODO.md `firebrand-ignite` keeps the question.
+- *Decided*: the vet supplies don't root (playbook P3), so standing on fire Logan steps off it mid-channel too
+  (`FIRE_MID_CHANNEL`), and a pyromancer's hue-2839 fire field is fire. The hue-0 fields are not (no numbers measured).
+- *Decided*: a shot landing on Logan from a tile our sight model says can't reach him is the model's error for that
+  pair (playbook P2): the pair counts as in its shot (`Team.shot_watch`), so the cover moves on. A "cannot be seen"
+  answer to 'All Kill' is the server's sight from Logan, not the shooter's, and isn't taken for the shooter's.
+  - *Rejected*: fixing the sight model from this one pair. One live case; the learned pair fixes the run, and more
+    such lines in the logs would show whether the map's sight is wrong somewhere systematic.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

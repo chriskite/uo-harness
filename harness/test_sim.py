@@ -10215,11 +10215,12 @@ def test_area_hitters():
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
-            "fungaloid": (10, 3), "raw fire": (12, 2)}
+            "fungaloid": (10, 3), "raw fire": (12, 2), "anubite": (12, 2)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
-          "target (every 7.9 s); nothing else (not a shellpod's barrage, radius "
+          "target (every 7.9 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s); nothing else (not "
+          "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
           "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
           "not the lichenid's vines, radius 0)", tamer.TARGET_AREA == want, str(tamer.TARGET_AREA))
@@ -11346,6 +11347,191 @@ def test_blightwalker_blight_step():
           near and min(near) <= 1 and sick[0] >= 1, f"moved {moved} diseases {sick} Logan from the pieces {near}")
 
 
+def _held_scene(key, at, pets_at, hits=100000):
+    """A HuntLoop on Ossuary level 3 with a `key` monster at `at`, awake and held on the first pet (unkillable, no
+    melee or spells: its specials only), the pets staying on `pets_at`, every one of ours at `hits`."""
+    x, y = OSS_L3
+    w = ossuary_world(OSS_L3, [{"key": key, "at": [at[0], at[1], 0]}], seed=7)
+    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=pets_at)
+    pet = w.pets()[0]
+    _hold_on(w, m, pet)
+    m.spec = {**m.spec, "step_s": 1e9}
+    m.next_step = 1e9
+    w._warm(m, True)
+    for p in w.pets():
+        p.mode, p.next_step = "stay", 1e9
+        p.hits = p.hits_max = 100000
+    w.player.hits = w.player.hits_max = hits
+    return w, m, pet, loop, clock, store, patched
+
+
+def test_anubite_blight_spread():
+    print("== an anubite exhaling at the pet on Logan's tile from 8 off: he keeps 2+ off the pets near an awake anubite "
+          "(tamer.TARGET_AREA), steps off the spray (GROUND_MARKS 'anubite') and is not blighted; the pet is ==")
+    # live 2026-12-15 17:22:39.81 (hunt-20261215-171318-3fd4, run review finding 1): '*exhales*' from 8 off at the pets
+    # 1 from Logan, the spray onto the tiles round them, all three blighted 1.12 s later, 24 a tick. Before: the sim had
+    # the blight round the anubite (radius 12, one of us at random) and the runner no rule for it
+    from agent_link import cheb
+    x, y = OSS_L3
+    blind_marks = {k: v for k, v in tamer.GROUND_MARKS.items() if k != "anubite"}
+    blind_area = {k: v for k, v in tamer.TARGET_AREA.items() if k != "anubite"}
+
+    def scene(on):
+        w, m, pet, loop, clock, store, patched = _held_scene("anubite", (x + 8, y), ((x, y), (x, y)))
+        landed = []
+        orig = w._burst
+
+        def burst(mob, sp, tgt=None, at=None):
+            if at is not None:
+                landed.append((w.t, at, w.player.pos[:2], pet.pos[:2]))
+            orig(mob, sp, tgt, at)
+        w._burst = burst
+        saved = tamer.GROUND_MARKS, tamer.TARGET_AREA, tamer.TARGET_EMOTE
+        if not on:
+            tamer.GROUND_MARKS, tamer.TARGET_AREA, tamer.TARGET_EMOTE = blind_marks, blind_area, False
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(60):                       # 12 s: its first exhale 1-6 s in, the next ~7.6 s later
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.GROUND_MARKS, tamer.TARGET_AREA, tamer.TARGET_EMOTE = saved
+            store.close()
+            simclock.uninstall(patched)
+        return moved, len(w.player.diseases), len(pet.diseases), landed, out.getvalue()
+    moved, us, on_pet, landed, said = scene(True)
+    check("with the rules: a step off the pets, 'keeping 2+ off the pets within 12 of it' said, every blight on the pet "
+          "with Logan 2+ off it, Logan not blighted, the pet blighted",
+          moved >= 1 and landed and all(at == (p,) and cheb(me, p) >= 2 for _t, at, me, p in landed)
+          and us == 0 and on_pet >= 1 and "keeping 2+ off the pets within 12 of it" in said,
+          f"moved {moved} Logan's diseases {us} the pet's {on_pet} landings {landed} "
+          f"{[ln for ln in said.splitlines() if 'anubite' in ln][:3]}")
+    moved, us, on_pet, landed, said = scene(False)
+    check("...without them (before): he stays on the pet's tile and is blighted with it",
+          landed and us >= 1 and on_pet >= 1, f"moved {moved} Logan's diseases {us} the pet's {on_pet}")
+
+
+def test_firebrand_bomb_step():
+    print("== a firebrand's '*ignites*' at the pet on Logan's tile from 8 off: the bomb bursts on the pet and each of us "
+          "within 2 of it 0.5 s + 0.08 s a tile later; the emote rule (tamer.TARGET_EMOTES) steps Logan 3+ off the pets "
+          "for such a hit, but leaves the firebrand's out (its `emote_step` false) ==")
+    # live 2026-12-15 17:21:34.37 (hunt-20261215-171318-3fd4, run review finding 2): '*ignites*' 5 off, 1.02 s later
+    # 'An explosion knocks you off your feet!' on Logan (0 off where it burst) and the pets 1 off: -40, -31, -28
+    from agent_link import cheb
+    x, y = OSS_L3
+    check("the table: the anubite's '*exhales*' alone (reach 12, 2+ off; `emote_step` true): not the firebrand's, not "
+          "Petram's or Shadowspire's, not the nets",
+          list(tamer.TARGET_EMOTES) == ["*exhales*"] and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
+          and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2),
+          str(tamer.TARGET_EMOTES))
+    rule = {**tamer.TARGET_EMOTES, "*ignites*": {"ossuarian firebrand": (12, 3, 0.5 + 0.08 * 12 + tamer.TARGET_EMOTE_MARGIN_S)}}
+
+    def scene(on):
+        w, m, pet, loop, clock, store, patched = _held_scene("ossuarian firebrand", (x + 8, y), ((x, y), (x, y)))
+        hurts, said_w = _log_hurts(w), _log_overhead(w)
+        was = tamer.TARGET_EMOTES
+        tamer.TARGET_EMOTES = rule if on else was
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(30):                       # 6 s: its first bomb 0.5-3 s in, 1.14 s to land from 8
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.TARGET_EMOTES = was
+            store.close()
+            simclock.uninstall(patched)
+        cue = next((t for t, s, text in said_w if s == m.serial and text == "*ignites*"), None)
+        bursts = [(t, v) for t, v, k, _ in hurts if k == "burst"]
+        return moved, cue, bursts, cheb(w.player.pos, pet.pos), out.getvalue(), pet, w
+    moved, cue, bursts, d, said, pet, w = scene(True)
+    check("with the rule for it: the bomb on the pets (both on its target's tile) 1.14 s after the emote, none on Logan "
+          "3+ off them by then, the emote logged",
+          cue is not None and bursts and all(v is not w.player and abs(t - cue - 1.14) < 0.11 for t, v in bursts)
+          and d >= 3
+          and "says *ignites*" in said, f"cue {cue} bursts {[(t, v.name) for t, v in bursts]} dist {d} moved {moved}")
+    moved, cue, bursts, d, said, pet, w = scene(False)
+    check("...as shipped (the firebrand left out): on the pet's tile, the bomb on both",
+          cue is not None and {pet.serial, w.player.serial} <= {v.serial for _t, v in bursts},
+          f"cue {cue} bursts {[(t, v.name) for t, v in bursts]} dist {d}")
+
+
+def test_fire_field_mid_channel():
+    print("== a pyromancer's fire field (0x398C hue 0x0B17) under Logan mid vet channel: he steps off it at once "
+          "(tamer.FIRE_MID_CHANNEL; playbook P3); the same art in hue 0 is not fire ==")
+    # live 2026-12-15 17:23:55.33-24:01.65 (hunt-20261215-171318-3fd4, run review finding 3): the fireball's field on
+    # his tile, a vet channel begun 1 s later, six burns of 2-6 standing on it
+    import time
+    x, y = OSS_L3
+
+    def scene(mid, hue):
+        w = ossuary_world(OSS_L3, seed=7)
+        loop, clock, store, patched = hurt_loop(w, 100)
+        s = w._item_serial()
+        w.items[s] = {"kind": "fire", "graphic": 0x398C, "hue": hue, "x": x, "y": y, "z": w.player.z,
+                      "until": w.t + 30.0}
+        w._view()                                        # sent to the client, as when it lands
+        was, tamer.FIRE_MID_CHANNEL = tamer.FIRE_MID_CHANNEL, mid
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.2)                       # the field sent (in view)
+                loop.team.vet_busy_until = time.monotonic() + 4.0
+                st = loop.state()
+                fire = tamer.Team.fire_tiles(st)
+                walked = loop.team.out_of_fire(st)
+        finally:
+            tamer.FIRE_MID_CHANNEL = was
+            store.close()
+            simclock.uninstall(patched)
+        return (x, y) in fire, walked, w.player.pos[:2] != (x, y)
+    check("in hue 0x0B17: fire, and a step off it mid-channel", scene(True, 0x0B17) == (True, True, True),
+          str(scene(True, 0x0B17)))
+    check("...without tamer.FIRE_MID_CHANNEL (before): no step while the channel runs",
+          scene(False, 0x0B17)[1:] == (False, False), str(scene(False, 0x0B17)))
+    check("in hue 0: no fire, no step", scene(True, 0) == (False, False, False), str(scene(True, 0)))
+
+
+def test_shot_seen_cover():
+    print("== a pyromancer's fireball on Logan on a tile our sight model has out of its shot: that tile counts as in "
+          "its shot from then on (Team.shot_watch), and the cover walks off it ==")
+    # live 2026-12-15 17:23:49-24:08 (hunt-20261215-171318-3fd4, run review finding 3): "cover: ... to (5668, 1071),
+    # out of its shot", the pyromancer 6 off sent its fireball there (-23 and its field's burns), 'All Kill' at it got
+    # "cannot be seen", 18 s on that tile. Here the model's miss is its reach: the pyromancer 14 off (shot_r 12)
+    import time
+    import aggro
+    x, y = OSS_L3
+
+    def scene(learn):
+        w, m, pet, loop, clock, store, patched = _held_scene("ossuarian pyromancer", (x + 14, y),
+                                                             ((x - 1, y), (x, y + 1)))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                clock.advance(0.2)
+                st = loop.state()
+                before = tamer.Team.shot_at(loop.team.view(st), [mm for mm in loop.team.view(st).mobs
+                                                                  if mm["serial"] == m.serial], (x, y))
+                if learn:
+                    loop.team.shot_watch(st, m.serial, time.time())
+                st = loop.state()
+                v = aggro.View(loop, st)
+                after = tamer.Team.shot_at(v, [mm for mm in v.mobs if mm["serial"] == m.serial], (x, y))
+                loop.team.cover_t = -1e9
+                covered = loop.team.cover(st)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return before, after, covered, w.player.pos[:2] != (x, y), out.getvalue()
+    before, after, covered, moved, said = scene(True)
+    check("learned: out of its shot before, in it after, 'shot at here' logged, the cover off the tile",
+          (before, after, covered, moved) == (0, 1, True, True) and "a tile our sight model had out of its shot" in said,
+          f"before {before} after {after} covered {covered} moved {moved}")
+    before, after, covered, moved = scene(False)[:4]
+    check("...not learned (before): no cover, he stays", (after, covered, moved) == (0, False, False),
+          f"after {after} covered {covered} moved {moved}")
+
+
 def test_embalmer_puddle_step():
     print("== an embalmer's puddles under Logan and round him: he steps off them at once (out_of_pops), so their fire "
           "doesn't reach him; standing on one it does ==")
@@ -11733,9 +11919,16 @@ def test_ossuary_net_and_blight():
     m = next(m for m in w.mobs.values() if m.kind == "monster")
     gb = next(p for p in w.pets() if p.name == "GraveRobber")
     _hold_on(w, m, gb)
-    m.spec = {**m.spec, "specials": [{**m.spec["specials"][0], "chance": 1.0}]}
     for o in w.team():
         o.hits = o.hits_max = 100000
+    landed, orig = [], w._burst
+
+    def burst(mob, sp, tgt=None, at=None):
+        if at is not None:
+            landed.append((w.t, at, {o.serial: sim_cheb(o.pos, gb.pos) for o in w.team()}, sim_cheb(m.pos, gb.pos),
+                           gb.pos[:2]))
+        orig(mob, sp, tgt, at)
+    w._burst = burst
     cue = None
     while cue is None and w.t < 12.0:
         w.run_until(w.t + 0.1)
@@ -11743,10 +11936,15 @@ def test_ossuary_net_and_blight():
     m.spec = {**m.spec, "specials": []}                  # one exhale: its blight's ticks alone
     w.run_until((cue or 0.0) + 23.0)
     ticks = [(t, v) for t, v, k, _ in hurts if k == "disease"]
-    check("one of us blighted 1.35 s after the exhale: 4 disease ticks 5 s apart from 5 s later, no other number",
-          cue is not None and len(ticks) == 4 and len({v.serial for _, v in ticks}) == 1
-          and all(abs(t - (cue + 1.35 + 5.0 * (i + 1))) < 0.16 for i, (t, _) in enumerate(ticks))
-          and not [k for _, _, k, _ in hurts if k == "burst"], f"cue {cue} ticks {[(t, v.name) for t, v in ticks]}")
+    land = landed[0] if landed else None
+    near = {s for s, d in land[2].items() if d <= 1} if land else set()
+    check("its exhale blights GraveRobber, its target, and each of us within 1 of it, 0.05-0.12 s + 0.133 s a tile "
+          "after the emote: 4 disease ticks 5 s apart on each, no other number",
+          cue is not None and land is not None and land[1] == (land[4],)
+          and 0.05 - 0.11 <= land[0] - cue - 0.133 * land[3] <= 0.12 + 0.11 and gb.serial in near
+          and {v.serial for _, v in ticks} == near and len(ticks) == 4 * len(near)
+          and not [k for _, _, k, _ in hurts if k == "burst"],
+          f"cue {cue} landed {land} ticks {[(t, v.name) for t, v in ticks]}")
 
 
 def test_pets_pass_through():

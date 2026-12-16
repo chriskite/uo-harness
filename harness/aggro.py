@@ -354,6 +354,9 @@ class View:
         self.walk = mv.walk_map(st)
         self.sight = los.sight_for(mv.walkers, st["world"]["self"].get("map")) if self.walk is not None else None
         self.wall_sight = None           # sees(strict): built on first use
+        # (shooter serial, its (x, y), our (x, y)) a shot of its hit us on though our sight model said no (tamer.Team
+        # shot_watch): tamer.shot_sees counts them in its shot
+        self.shot_seen = getattr(h.team, "shot_seen", frozenset()) if h.team is not None else frozenset()
         pets = set(h.team.roster) if h.team is not None else set()
         never = set(getattr(h.args, "never_aggro", None) or NEVER_AGGRO)
         world, me = st["world"], h.me(st)

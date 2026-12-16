@@ -73,8 +73,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Question**: its '*ignites*' explodes 0.59-1.37 s later on a tile by one of us (within 1: 16 of 17 hit, 2: 6 of 7,
   3+: 0 of 39), with no warning a step can beat. Does keeping 3 off the pets within its reach while one is awake
   (`tamer.TARGET_AREA`, the combustive zoas' scorch rule) cost the Ossuary less than the ignites do?
-- **Until then**: neither the simulator nor the runner knows the ignite (`harness/data/sim/ossuary.json` has no
-  `specials."ossuarian firebrand"`; `TARGET_AREA_EVERY_S` 15 keeps a 15.4 s hit out of `TARGET_AREA`).
+- **Until then**: since 2026-12-15 evening (run review hunt-20261215-171318-3fd4, finding 2) the simulator has it
+  (`harness/data/sim/ossuary.json` `specials."ossuarian firebrand"`: `center` "target", `radius` 2, `delay_s` 0.5 +
+  `flight_tile_s` 0.08 a tile, `every_s` 15.5). The runner does nothing for it: the emote step (`tamer.TARGET_EMOTES`)
+  was tried and left out (runs with a death 20 -> 26 of 320 for 9 % less of its damage on Logan: the guarding pets
+  follow him off), and `TARGET_AREA_EVERY_S` 15 keeps a 15.5 s hit out of `TARGET_AREA`. So the question left is the
+  steady keep's worth, or a way to have the pets engage it so they stop following.
 - **Look**: `python harness/sim/aoe_scan.py --tag <tag> --area 5540,980,5700,1370 --json OUT` on each Ossuary tag of
   the night; per '*ignites*' emote the 0xABF6 hue 2929 `item` 0.5-1.5 s after it and the `num` rows on ours at its
   instant, by Chebyshev distance from that item; the period between one firebrand's emotes.
@@ -87,6 +91,53 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**:
   - 2026-12-15 (session, 8 Ossuary tags 20261028_165135 .. 20261215_103515): 23 ignites with the explosion's item;
     Logan 18-28, the pets 30-42; period 14.9-16.6 s.
+  - 2026-12-15 evening (session, those tags and 20261215_170803; `logs`-local scratch over aoe_scan rows): 30
+    ignites, 26 with the 0xABF6 item, 16 with a number on one of ours: within 2 of the item 27 of 32 of ours hit, 3+
+    0 of 16; the item 0.59 s after the emote beside it, 0.89-1.41 s from 3-11; Logan 18-40 (5 hits), the pets 28-50.
+
+### target-burst-follow: does an anubite's blight or a firebrand's bomb follow its target?
+
+- **Added**: 2026-12-15 evening, the session fixing run review hunt-20261215-171318-3fd4's findings 1 and 2.
+- **Where**: `ossuary`, levels 2-3; types `anubite`, `ossuarian firebrand`.
+- **Question**: both land 0.2-1.4 s after the emote on the one they target and those within 1 (blight) or 2 (bomb)
+  of it. Do they land round the tile the target stood on at the emote, or round where it stands when they land? When
+  Logan is the target, only the first can be stepped out of.
+- **Until then**: the simulator lands the anubite's blight round its target's tile at the emote (`ossuary.json`
+  `specials.anubite` `telegraph_effect.aim` "center", the spray's 18 effects onto that tile's ring) and the firebrand's
+  bomb round its target wherever it stands at the landing (`delay_s`, `_burst` `center` "target"). The runner steps
+  off the pets on either emote (`tamer.TARGET_EMOTES`) and off the spray's tiles (`GROUND_MARKS["anubite"]`).
+- **Look**: `python harness/sim/aoe_scan.py --tag <tag> --area 4800,900,6000,2100 --json OUT` on each Ossuary tag of
+  the night. Per `*exhales*`: the ring the 0xAC00 hue 2914 `throw` rows land on (its centre), each of ours' tile at
+  the emote and at the `*looks violently ill*` rows, and who is blighted. Per `*ignites*`: the 0xABF6 hue 2929 `item`
+  tile and each of ours' tile at the emote and at the item. A case is one where the target (the one of ours on the
+  centre / the item at the landing) stood 1+ tiles elsewhere at the emote.
+- **Decide**: 5 or more such cases for a type: landed where it stood at the emote in 4+ of them: that type's hit is
+  dodgeable by its target. For the anubite keep the model; for the firebrand give its special a `telegraph_s` landing
+  on the emote's tile and make `tamer.TARGET_EMOTES` keep Logan's own tile too (a zone of radius + 1 round where he
+  stood at the emote), with a test beside `test_firebrand_bomb_step`. Landed round the target's new tile in 4+: the
+  reverse for the anubite (`aim` dropped, `delay_s` landing on the target). Rerun Ossuary level 3's judged batches
+  before and after (docs/SIM.md "The Ossuary"). This is a code change: one of the night's three. Fewer: record counts.
+- **Evidence so far**: none.
+
+### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator
+
+- **Added**: 2026-12-15 evening, the session fixing run review hunt-20261215-171318-3fd4's finding 3.
+- **Where**: `ossuary`, levels 2-3; type `ossuarian pyromancer`.
+- **Question**: its fireball (0x36D4 sent at one of us) leaves a fire field (0x398C or 0x3996 in hue 0x0B17) on the
+  tile of each of us it hits; standing on it burns 1-8 every 1.1 s for ~6 s. How often does a fireball leave one, on
+  whom, and for how long does it stay?
+- **Until then**: the runner treats the field as fire (`tamer.FIRE_FIELD_GRAPHICS`, `FIRE_FIELD_HUE`; `fire_tiles`,
+  `out_of_fire` mid-channel too); the simulator has no field, so the batches can't show what the step saves.
+- **Look**: `aoe_scan.py` (as above) per Ossuary tag: the `item` rows of graphic 0x398C-0x399F hue 2839 and their
+  deletes, the 0x36D4 effects from a pyromancer before each, and the `num` rows on whoever stood on the field tile
+  after. `logs`-local scratch on 2026-12-15 found 13 under Logan in 7 captures, 53 small numbers while on them.
+- **Decide**: 20+ fields with their fireballs: model it (`sim/world.py`: a ranged attack's `field` rider putting a
+  `kind` "fire" item of that graphic and hue on its victim's tile for the measured life, burning whoever stands on it
+  each 1.1 s), with a test; then Ossuary level 3's judged batches with `tamer.FIRE_MID_CHANNEL` on and off. Fewer:
+  record counts.
+- **Evidence so far**:
+  - 2026-12-15 (session): 13 fields of hue 2839 under Logan in captures 20261115_125007 .. 20261215_170803; 12 burned
+    him (1-8 a tick, ~1.1 s apart, 53 ticks while on it, none off it).
 
 ## Done
 
