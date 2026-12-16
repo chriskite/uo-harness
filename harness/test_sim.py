@@ -6490,6 +6490,17 @@ def test_corpse_run_expired():
           and not w.metrics.get("own_corpse_items") and rec is None, " | ".join(lines))
 
 
+def test_corpse_run_from_outside():
+    print("== the corpse run's record read at the walk in's start, outside at the recall's landing: taken up for the "
+          "run's own dungeon (live 2026-12-16 14:35:47: 'isn't in this dungeon' at the Ossuary's landing) ==")
+    code, out, w, evs, rec = corpse_run_sim(70.0, kit=None, scenario="ossuary", level="3", tile=(5671, 1067),
+                                            start=(4134, 1429, 0), at_hunt=False, timeout=60)   # home: the recall lands outside
+    lines = [ln for ln in out.splitlines() if "corpse run: " in ln]
+    check("'corpse run: to our corpse at (5671, 1067) first', not 'isn't in this dungeon'",
+          any("corpse run: to our corpse at (5671, 1067) first" in ln for ln in lines)
+          and not any("isn't in this dungeon" in ln for ln in lines), " | ".join(lines) or out[-600:])
+
+
 def test_corpse_run_weight():
     print("== the corpse run at the weight limit: the crook and the spellbook first, the harp and the platemail left "
           "for the weight, never over the limit less LOOT_WEIGHT_MARGIN ==")
@@ -14730,7 +14741,7 @@ def main():
               test_petram_week_spawns, test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
               test_petram_patrol_creek, test_petram_idols_strip, test_petram_dash_melee, test_petram_brood_alone,
               test_petram_harpy_reach,
-              test_petram_wisp_shot, test_corpse_run_floors,
+              test_petram_wisp_shot, test_corpse_run_floors, test_corpse_run_from_outside,
               test_petram_hunt,
               test_inferno_recall_rule, test_inferno_teleporters, test_inferno_gateway_blockers, test_inferno_gateway_shut,
               test_inferno_lava_pool, test_inferno_pool_route,

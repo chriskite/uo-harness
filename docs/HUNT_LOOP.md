@@ -766,7 +766,9 @@ stuff". docs/PLAN.md has the decision.
    in's start (`walk_in`), else its first tick inside (`corpse_start`), it takes the record up when the death was in
    this dungeon (`dungeon` and `facet`), on whatever floor (user 2026-12-13: "It should do a corpse run no matter what
    floor the corpse is on"), younger than `CORPSE_RUN_S` 900 s: "corpse run: to our corpse at (5216, 669) first, 5.0 min
-   since the death (0x…), fighting on the way". Another dungeon or facet: "… isn't in this dungeon; not now", the record
+   since the death (0x…), fighting on the way". "This dungeon" is the run's (`run_dungeon`: the one we stand in, else
+   the one its `--leave-gate`/`--enter-via` lie in), so the check at the recall's landing outside takes it up too (live
+   2026-12-16 14:35:47 it read the outside landing as no dungeon and skipped it). Another dungeon or facet: "… isn't in this dungeon; not now", the record
    kept for a run there. Without `--crawl`: none. Its floor decides the way:
    - **a floor the walk in passes** (`corpse_on_way`; a route to it from where a walk in's leg starts, the planner never
      crossing a teleporter): before that leg's teleporter, "corpse run: our corpse at (5555, 2776) lies on this floor,

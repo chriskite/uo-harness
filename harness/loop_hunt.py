@@ -1354,8 +1354,11 @@ class HuntLoop:
         if self.corpse_age() >= CORPSE_RUN_S:
             self.corpse_clear(f"given up: {mins:.0f} min since the death", "expired", st)
             return
-        pos, facet = self.pos(st), st["world"]["self"].get("map")
-        d = escape_mod.dungeon_at(pos, facet)
+        facet = st["world"]["self"].get("map")
+        # the run's dungeon, not where we stand: the walk in starts at the recall's landing outside (live 2026-12-16
+        # 14:35:47, hunt-20261216-143248-b5b5: "the death at (5671, 1067) (the Ossuary) isn't in this dungeon" at the
+        # Ossuary's outside landing (1213, 2816), the record never looked at again)
+        d = self.run_dungeon(st)
         tile = (rec["x"], rec["y"])
         here = d.get("name") if d else None
         crawling = self.args.crawl or self.args.crawl_loop
@@ -1366,6 +1369,15 @@ class HuntLoop:
             return
         log(f"corpse run: to our corpse at {tile} first, {mins:.1f} min since the death"
             + (f" ({rec['corpse']})" if rec.get("corpse") else "") + ", fighting on the way")
+
+    def run_dungeon(self, st) -> dict | None:
+        """The run's dungeon (escape.dungeon_at): the one we stand in, else the one the first --leave-gate / --enter-via
+        lies in (outside, at the recall's landing, the run's own); None for a run with neither in a known dungeon."""
+        facet = st["world"]["self"].get("map")
+        for p in [self.pos(st), *(self.args.leave_gate or []), *(self.args.enter_via or [])]:
+            if p is not None and (d := escape_mod.dungeon_at(p, facet)) is not None:
+                return d
+        return None
 
     def corpse_on_way(self, tele):
         """The walk in's leg to the teleporter `tele` (walk_in_legs): our corpse on the floor we stand on (a route to
@@ -2156,11 +2168,7 @@ class HuntLoop:
         None. The dungeon: the one (escape.dungeon_at) we stand in, else the first --leave-gate / --enter-via lies in;
         the amulet's: its clicked name less AMULET_NAME within the dungeon's name less "the" or around it (an amulet
         not yet clicked, tiledata "winter amulet" alone, is no one's)."""
-        facet = st["world"]["self"].get("map")
-        dungeon = None
-        for p in [self.pos(st), *(self.args.leave_gate or []), *(self.args.enter_via or [])]:
-            if p is not None and (dungeon := escape_mod.dungeon_at(p, facet)) is not None:
-                break
+        dungeon = self.run_dungeon(st)
         if dungeon is None:
             return None
         where = dungeon.get("name", "").lower().removeprefix("the ")
