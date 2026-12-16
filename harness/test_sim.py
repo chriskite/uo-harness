@@ -13699,7 +13699,6 @@ def test_inferno_boiler_cast():
     # live 2026-12-15 (capture 20261215_170803; inferno.json specials): its cast 1.27-1.36 s after action 4 on the pet and
     # Logan within 2 of it (20 of 24), none at 3+ (0 of 18); 3 pools 0xCBC4 hue 1185, Logan on one 3-11 every 1.07 s.
     # 21:26:18 "front at the boiler ... 5 steps to (7917, 2243)": the pets beside him at its wake, -41 (finding 2)
-    import time
     x, y, z = INF_OPEN
     w = inferno_world(INF_L2, [{"key": "boiler", "at": [x - 6, y, z]}])
     hurts = _log_hurts(w)
@@ -13748,7 +13747,7 @@ def test_inferno_boiler_cast():
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 clock.advance(0.2)
-                loop.team.vet_busy_until = time.monotonic() + 4.0
+                loop.team.vet_busy_until = tamer.time.monotonic() + 4.0     # the runner's clock: the simulator's
                 st = loop.state()
                 walked = loop.team.out_of_fire(st)
         finally:
@@ -13769,7 +13768,7 @@ def test_inferno_boiler_cast():
             with contextlib.redirect_stdout(out):
                 for _ in range(2):                                 # 'All Guard Me' first, then the front
                     clock.advance(0.3)
-                    loop.team.front_for = (b.serial, time.monotonic())
+                    loop.team.front_for = (b.serial, tamer.time.monotonic())
                     loop.team.front(loop.state())
         finally:
             store.close()
