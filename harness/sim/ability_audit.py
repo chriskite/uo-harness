@@ -414,7 +414,7 @@ def scenario_abilities(key: str, sc: dict, caster: bool = False, on_hit=frozense
                                         **mv, "kind": sp.get("kind"), "id": mv.get("id") or sp.get("kind"), **pool},
                                        on_hit))
     ro = (sc.get("ranged_observed") or {}).get(key)
-    if isinstance(ro, dict):
+    if isinstance(ro, dict) and not ro.get("none"):      # `none`: no shot of its own (its numbers a special's)
         who = (f"one of us up to {span(ro['range'])} off" if ro.get("range") else "one of us in its reach and sight") \
             + (f" and everyone within {ro['area_r']} of that one" if ro.get("area_r") else "") \
             + (f"; all of us within {ro['all_r']} at once" if ro.get("all_r") else "") \

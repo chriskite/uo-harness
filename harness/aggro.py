@@ -100,7 +100,10 @@ def shot_reach(kind: str, default: int) -> int:
     farther: the reach of a spell that goes at every one of us at once whoever it is cast at (Mount Petram's witch
     harpies hit Logan 7 times at 15-16 tiles 18:43:57-18:44:45 with the runner 'keeping out of the reach' 14; the volt
     wisp at 16-17 three times: docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan
-    (2026-12-14)")."""
+    (2026-12-14)"). Since 2026-12-15 also the `radius` of a `specials` burst round itself on each of us in its sight
+    (`sight`): the same spell at all of us at once, as an area hit's reach no fight stands out of (the burning ash
+    tree's volley, 15: live 2026-12-15 21:33:45-57, hunt-20261215-204214-a552, Logan stood 12-14 off one, its CASTER_R
+    12 believed, 100 -> 11; docs/NOTES.md "Inferno: the boiler's cast and the burning ash tree's volley (2026-12-15)")."""
     global _SHOT
     if _SHOT is None:
         _SHOT = {}
@@ -108,6 +111,11 @@ def shot_reach(kind: str, default: int) -> int:
             for k, v in (sc.get("ranged_observed") or {}).items():
                 if isinstance(v, dict) and (r := max(v.get("range") or 0, v.get("all_r") or 0)):
                     _SHOT[k] = max(int(r), _SHOT.get(k, 0))
+            for k, sps in (sc.get("specials") or {}).items():
+                for sp in sps if isinstance(sps, list) else ():
+                    if isinstance(sp, dict) and sp.get("kind") == "burst" and sp.get("sight") \
+                            and sp.get("center") != "target" and sp.get("radius"):
+                        _SHOT[k] = max(int(sp["radius"]), _SHOT.get(k, 0))
     return max(default, _SHOT.get(kind, 0))
 
 

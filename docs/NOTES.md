@@ -12973,6 +12973,43 @@ The runner's first Inferno shift, level 2 (task `hunt-20261215-204214-a552`, cap
   recalls from there (docs/HUNT_LOOP.md "A hostile player on the way"). Level 1's gold gate 0x400013B8's menu has
   never opened live: [INFERENCE] it lists Totem as the other dungeons' golden gates do (the Mausoleum's 2026-10-24).
 
+## Inferno: the boiler's cast and the burning ash tree's volley (2026-12-15)
+
+The run review of hunt-20261215-204214-a552 (findings 1 and 2): the two biggest sources on Logan there that nothing
+knew. Measured over both of the day's runner runs on level 2 (capture `20261215_170803`, 20:42-23:16, tasks
+hunt-20261215-204214-a552 and hunt-20261215-223509-cc5f) by a replay of every boiler and ash tree animation, the
+effects and ground art round them and every number on Logan and the pets. Song of Discordance played throughout:
+`inferno.json` holds the numbers song-corrected (/ 0.813), as its other entries. In the memory store: #17200-#17203.
+
+- **The boiler's cast.** Animation action 4 (62 seen), no emote, nothing flies; 1.27-1.36 s later (median 1.31, 42
+  casts at a pet of ours) a number on its target, always one of the pets, 1-11 tiles off it, and on each of us within
+  2 of that pet: the pets 33-41 (median 37, n=80), Logan 31-41 (median 37, n=19). Logan within 1 of the pet hit 17 of
+  20, at 2 3 of 4, at 3+ 0 of 18; two pets 3-5 apart, only the target hit (n=4). The same boiler cast again 7.6-9.6 s
+  later (median 7.9, n=28); its first came 0.8 s before to 1.4 s after the pets' first hit on it (21 of 27). The
+  review's "Logan hit at the first cast only" is where he stood: beside the pets at its wake (the front walk), 3-4
+  off them by the second. The 21:52:26 -34 (the section above) is one of these.
+- **The boiling pools.** With each landing (56 of 62 casts) 3 art 0xCBC4 hue 1185 on tiles within 2 of where it lands,
+  one on the pet's tile (42 of 44), and one 0x6CCE for ~1 s; the 0xCBC4 last 5.4-5.8 s (median 5.6, n=172). Logan on
+  one: 5-10 0.08-0.29 s after it came (n=6), then 3-11 every 1.07 s (n=26), six or seven ticks when he stays; the pets
+  take none (their numbers on pool tiles are the boiler's swings). damage_review's "3.5 s warning" was art put down
+  near him earlier: the pools come with the cast's own number.
+- **The burning ash tree's volley.** Animation action 23 four times 1.02-1.05 s apart, a run every 7.9-10.2 s (median
+  8.8; 12.8 and 15.8 once). 0.35-0.60 s after each of the second to fourth (median 0.48; none after the first, 0 of
+  41) a 0x3709 hue 2838 on the tile of each of us within 15 in its sight with a number there: the pets 15-18 (median
+  17; 75 of 80 in sight within 15), Logan 8-15 (median 11; 28 of 34 in sight, 4-15 off); none of 9 of ours out of its
+  sight by our map (knowledge #9758: "Burning Ash Trees now need a LOS to their targets for their Fire Rain ability").
+  The 0x36D4 fireballs the review saw are the pets' own spells at it. No other shot of its: the wiki's Mage AI spell
+  damage is the volley.
+- **The ash tree's fire.** 0.49-0.58 s after a volley hit a fire field (0x398C or 0x3996, **hue 0**) on the victim's
+  tile, 13 of its 29 hits on Logan, 5.36-5.72 s (n=23). On one Logan took 2-11 every 1.0-1.17 s (median 1.07, 48
+  numbers, none once off it): at 21:33:41-57 about half of the 89 was this fire, him never moving off it. The runner
+  took hue-0 fire fields for a player's (the Ossuary's 20, no number) and stood on them.
+- **The second run** (hunt-20261215-223509-cc5f): the boiler's cast 6 numbers and 2 ticks, 147 (313 an hour), its
+  pools 5 of 5 stood on; one ash tree fight (23:15), Logan 13-15 off it with the fire under him.
+- **The tools**: damage_review now reads a special the scenario names by its animation (`action`, `delay_s`, a
+  `repeat`'s `repeat_s`): "boiler: cast (action 4)" with its 1.31 s lead, "burning ash tree: volley (action 23)" for
+  the numbers it filed under "effect 0x3709 hue 2838 on his tile".
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

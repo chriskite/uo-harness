@@ -12,7 +12,9 @@ the art put down on the tiles by him, the effects on his tile, the server's line
 swinging and shooting, and how long he had stood on the tile. `classify` gives each incident a signature:
 
 - **cue**: a monster's emote ("*begins rain of death*") the number follows: by the scenario's `specials` delay where it
-  knows the text, else the latest emote 0.3-6 s before;
+  knows the text; else a monster's animation the scenario's `specials` name (`action`) its delay before (each `repeat`
+  `repeat_s` later too), from within its reach (the boiler's cast, action 4, 1.31 s; the burning ash tree's volley,
+  action 23); else the latest emote 0.3-6 s before;
 - **line**: the server's line to Logan at the number's instant ("An explosion knocks you off your feet!");
 - **ground**: tinted art put down on three or more tiles within 2 of his 0.5 s or more before, or an effect on his
   tile at the instant;
@@ -58,6 +60,7 @@ AT_ONCE_S = 0.12        # a line or an effect this close to the number is the nu
 MELEE_R, MELEE_S = 2, 1.0
 SHOT_S = 2.5            # a bolt or spell at him, or a monster's cast animation within CAST_R, this long before
 CAST_R = 12
+ACT_R = 18              # ...and any animation from this far, for a special the scenario names by its action
 TELEGRAPH_S = 1.0       # a cue this long before the number left time to step out (a tile each 0.2 s at a run)
 TICK_GAP_S = (1.5, 10.0)
 TICK_TOL_S = 0.4
@@ -189,7 +192,7 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
     still_s = t - trail[-1][0] if trail else 0.0
     near = sorted((cheb((o.x, o.y), at), key(o.name), bool((o.flags or 0) & WAR_FLAG)) for o in st.mobiles.values()
                   if hostile(o) and cheb((o.x, o.y), at) <= CUE_R)
-    cues, lines, art, fx, melee, shots, casts, ill, timeline = [], [], [], [], [], [], [], [], []
+    cues, lines, art, fx, melee, shots, casts, acts, ill, timeline = [], [], [], [], [], [], [], [], [], []
     flying = collections.defaultdict(list)      # (what, hue) -> [(lead, tiles off, graphic)]: many effects, one line
     for a, kind, text, pos, extra in seen:
         lead = t - a
@@ -219,7 +222,9 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
         elif kind == "shot" and lead <= SHOT_S:
             shots.append({"lead": round(lead, 2), "kind": text})
             timeline.append((lead, f"{text} sends 0x{extra[0]:04X} at Logan from {dist} tiles"))
-        elif kind == "anim" and dist is not None and dist <= MELEE_R and lead <= MELEE_S:
+        if kind == "anim" and dist is not None and dist <= ACT_R:
+            acts.append({"lead": round(lead, 2), "kind": text, "action": extra, "dist": dist})
+        if kind == "anim" and dist is not None and dist <= MELEE_R and lead <= MELEE_S:
             melee.append({"lead": round(lead, 2), "kind": text})
             timeline.append((lead, f"{text} animates (action {extra}) {dist} off"))
         elif kind == "anim" and dist is not None and MELEE_R < dist <= CAST_R and lead <= SHOT_S:
@@ -245,26 +250,51 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
     return {"t": t, "n": n, "at": list(at), "hits": me.hits, "scenario": place[0] or place[1], "level": place[2] or "-",
             "still_s": round(still_s, 2), "hostiles": [list(x) for x in near[:6]], "cues": cues, "lines": lines,
             "ground": ground, "fx": [list(x) for x in fx[:1]], "melee": melee, "shots": shots, "casts": casts,
-            "ill": ill, "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
+            "acts": acts, "ill": ill, "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
 
 
 def specials_of(scenario: str | None) -> dict:
-    """The scenario's emote specials: text -> {owner, kind, delay_s, radius, center}; and its types with any special."""
+    """The scenario's emote specials: text -> {owner, kind, delay_s, radius, center}; its specials with no emote that
+    an animation announces: (owner, action) -> the same and its `id`, `repeat`, `repeat_s`, `reach`; and its types with
+    any special."""
     path = os.path.join(HERE, "data", "sim", f"{scenario}.json")
     if not scenario or not os.path.exists(path):
-        return {"texts": {}, "owners": set()}
+        return {"texts": {}, "actions": {}, "owners": set()}
     with open(path, encoding="utf-8") as f:
         sc = json.load(f)
-    texts, owners = {}, set()
+    texts, actions, owners = {}, {}, set()
     for owner, sps in (sc.get("specials") or {}).items():
         for sp in sps if isinstance(sps, list) else ():
             if not isinstance(sp, dict):
                 continue
             owners.add(owner)
+            k = {"owner": owner, "kind": sp.get("kind"), "delay_s": sp.get("delay_s"), "radius": sp.get("radius"),
+                 "center": sp.get("center")}
             if sp.get("text"):
-                texts[sp["text"]] = {"owner": owner, "kind": sp.get("kind"), "delay_s": sp.get("delay_s"),
-                                     "radius": sp.get("radius"), "center": sp.get("center")}
-    return {"texts": texts, "owners": owners}
+                texts[sp["text"]] = k
+            elif sp.get("action") is not None and sp.get("delay_s") is not None:
+                actions[(owner, sp["action"])] = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"),
+                                                  "repeat": sp.get("repeat", 1), "repeat_s": sp.get("repeat_s", 0.0)}
+    return {"texts": texts, "actions": actions, "owners": owners}
+
+
+def _act_match(inc: dict, actions: dict):
+    """The animation in `inc` that a known special (specials_of `actions`) times the number by: its delay (or a
+    `repeat`'s) before, KNOWN_EARLY_S / KNOWN_LATE_S either side, from within its reach (round itself: `radius`; round
+    its target: `reach` + `radius`) + 1. The nearest to its expected time: (act, special), else None."""
+    best = None
+    for a in inc.get("acts") or ():
+        k = actions.get((a["kind"], a["action"]))
+        if k is None:
+            continue
+        r = (k.get("reach") or 0) + (k.get("radius") or 0) if k.get("center") == "target" else (k.get("radius") or 0)
+        if a["dist"] > r + 1:
+            continue
+        for i in range(k["repeat"]):
+            late = a["lead"] - (k["delay_s"] + i * k["repeat_s"])
+            if -KNOWN_EARLY_S <= late <= KNOWN_LATE_S and (best is None or abs(late) < best[0]):
+                best = (abs(late), a, k)
+    return None if best is None else best[1:]
 
 
 def classify(incidents: list[dict], known=specials_of) -> list[dict]:
@@ -282,6 +312,12 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
             if k is not None and k.get("delay_s") is not None \
                     and k["delay_s"] - KNOWN_EARLY_S <= c["lead"] <= k["delay_s"] + KNOWN_LATE_S:
                 matched = (c, k)
+        act = _act_match(inc, sp.get("actions") or {}) if matched is None else None
+        if act is not None:                              # a known special by its animation: the boiler's cast
+            a, k = act
+            inc.update(sig=f"{a['kind']}: {k['id']} (action {a['action']})", cls="cue", lead=a["lead"],
+                       owner=a["kind"], dist=a["dist"], known=k, firm=True)
+            continue
         if matched is None:
             fresh = [c for c in inc["cues"] if c["text"] not in sp["texts"] and CUE_MIN_S <= c["lead"] <= CUE_S]
             if fresh:

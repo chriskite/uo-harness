@@ -94,7 +94,9 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
         ranged = {"range": df["ranged_range"], "damage": [lo * f, hi * f], "every_s": df["ranged_every_s"], "keep": 1}
     elif ai == "ranged" and melee:
         ranged = {"range": df["ranged_range"] - 2, "damage": melee[:2], "every_s": swing, "keep": 4}
-    if (seen := sc.get("ranged_observed", {}).get(key)) is not None:
+    if (seen := sc.get("ranged_observed", {}).get(key)) is not None and seen.get("none"):
+        ranged = None     # no shot of its own live: its numbers are a special's (the burning ash tree's volley)
+    elif seen is not None:
         ranged = {**(ranged or {"range": df["ranged_range"], "keep": 1}),
                   **{k: v for k, v in seen.items() if k not in ("note", "cast_note")}}
     if ranged is not None and ranged.get("shock") and up.get("spell_x", 1.0) != 1.0:

@@ -681,6 +681,7 @@ def unknown_ground(kind: str, graphic, hue, seen=None) -> bool:
     if kind == "fx":
         return not any(hue == h and g in (None, graphic) for g, h, *_ in GROUND_MARKS.values())
     return graphic != combat.CORPSE_GRAPHIC and graphic not in FIRE_GRAPHICS and graphic not in agent_link.FIELD_GRAPHICS \
+        and (graphic, hue) != (BOILING_POOL, BOILING_POOL_HUE) \
         and not any(hue == h and graphic in gs for gs, h, _r, _w in GROUND_POPS.values())
 
 
@@ -928,6 +929,8 @@ FRONT_SETTLE_S = 1.0          # ...after the pets closed up to within a tile of 
 FRONT_SIGHT_MARGIN = 1        # Logan counts as in its eyes this far beyond its aggro range (the simulator: within it)
 FRONT_PATROL = True           # no such walk: the pets sent to it ('All Patrol', patrol_pull), out of its eyes first (duck)
 FRONT_PACK = True             # ...at one of a pack: the others may see the walk, within --pull-budget, the pets first
+FRONT_AREA = True             # ...none at one whose hit on the pet it takes reaches past STEP_IN_AREA_MAX round it
+#                               (TARGET_AREA's keep: the boiler's cast): the patrol, from a tile past its range + 1
 #                               in each one's eyes at its end (pass_plan `pack`)
 # Out of an idle monster's eyes while the pets are busy (Team.duck): front's rule where the pets can't be put in front
 DUCK = True
@@ -1020,12 +1023,28 @@ FIRE_STEPS = 2                # a tile out of the fire within this many steps
 # Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)"; 12 such fields under
 # Logan in 7 captures, 53 small numbers on him while he stood on them, none once off). Live 2026-12-15 17:23:55-24:01
 # (hunt-20261215-171318-3fd4) he stood on one through a vet channel, six ticks. Its tiles are fire's (fire_tiles).
-# The same art in hue 0 (20 under Logan, a player's field spell [INFERENCE]) put no number on him: not ours to step from.
+# The same art in hue 0 (20 under Logan there, a player's field spell [INFERENCE]) put no number on him; but in Inferno
+# the burning ash tree's volley leaves it in hue 0 under one of us it hit (0.5 s after, 5.4-5.7 s), and on one Logan
+# took 2-11 every 1.07 s (48 numbers in capture 20261215_170803, none off one): fire in either hue since 2026-12-15.
+# The boiler's boiling pools (BOILING_POOL in BOILING_POOL_HUE, 3 round where its cast lands, 5.4-5.8 s): Logan on one
+# 5-10, then 3-11 every 1.07 s (32 numbers, none on the pets), fire too (docs/NOTES.md "Inferno: the boiler's cast and
+# the burning ash tree's volley (2026-12-15)").
 FIRE_FIELD_GRAPHICS = range(0x398C, 0x39A0)
-FIRE_FIELD_HUE = 0x0B17
+FIRE_FIELD_HUES = frozenset((0x0B17, 0))
+BOILING_POOL = 0xCBC4
+BOILING_POOL_HUE = 1185
 FIRE_MID_CHANNEL = True       # out_of_fire mid vet channel too (playbook P3; a switch for the simulator)
 SHOT_SEEN_S = 0.5             # Team.shot_watch: our and its tiles this near the shot's event time count as where it was sent
 SHOT_WATCH = True             # Team.shot_watch on (a switch for the simulator)
+# A number on us with no monster nearer than FAR_SHOT_R and no caster or ranged monster whose shot our model has
+# reaching us (shot_sees), with one such monster awake in view FAR_SHOT_R or more off: that one's shot reaches us here
+# (Team.far_watch; playbook P2, P24): our tile and its count as in its shot from here on (shot_seen), as a bolt of its
+# seen landing does (shot_watch). Not on fire (fire_tiles) nor poisoned: those ticks are no shot. Live 2026-12-15
+# 21:33:45-57 (hunt-20261215-204214-a552) a burning ash tree's volley, no bolt from it (its fire falls with no source),
+# hit Logan 12-14 off it, its reach believed CASTER_R 12 and our tile out of its shot: no cover, 100 -> 11 (run review,
+# finding 1). A switch for the simulator.
+FAR_SHOT = True
+FAR_SHOT_R = 10
 # A spike trap (the Ossuary level 3; live 2026-12-15 20:27:52-55, hunt-20261215-201614-e095): "You trigger a spike
 # trap!" on each of six tiles the patrol crossed at (5534-5539, 1101-1104), spikes (0x119B, 0x11A4) put down on each,
 # then 5 on Logan every 0.25-1.2 s (22 numbers, ~110) till he died 10 s later beside a hierarch. No warning before it;
@@ -1610,9 +1629,10 @@ class Team:
             elif kind == "effect" and e.get("source") and e.get("target") == self.h.me(st) \
                     and serial_of(e["source"]) not in self.roster:
                 self.shot_watch(st, serial_of(e["source"]), ets[i])
-            elif kind == "speech_heard" and self.cues and s == self.h.me(st) and text.startswith("-") \
-                    and text[1:].isdigit():
-                self.reach_watch(st, ets[i], int(text[1:]))
+            elif kind == "speech_heard" and s == self.h.me(st) and text.startswith("-") and text[1:].isdigit():
+                if self.cues:
+                    self.reach_watch(st, ets[i], int(text[1:]))
+                self.far_watch(st)
             if kind == "speech_heard" and s in (None, 0, 0xFFFFFFFF):
                 if text == TEXT_TRAP:
                     self.trap_seen(st)
@@ -1776,13 +1796,14 @@ class Team:
 
     @staticmethod
     def fire_tiles(st) -> set:
-        """(x, y) never to stand on now: the fire on the ground (FIRE_GRAPHICS; a pyromancer's fire field,
-        FIRE_FIELD_GRAPHICS in FIRE_FIELD_HUE) and each tile within reach of a GROUND_POPS item (pop_tiles: a clearwater
-        grouper's bubble, an embalmer's puddle)."""
+        """(x, y) never to stand on now: the fire on the ground (FIRE_GRAPHICS; a fire field, FIRE_FIELD_GRAPHICS in
+        FIRE_FIELD_HUES: a pyromancer's, a burning ash tree's; a boiler's boiling pool) and each tile within reach of a
+        GROUND_POPS item (pop_tiles: a clearwater grouper's bubble, an embalmer's puddle)."""
         return {(it["x"], it["y"]) for it in st["world"]["items"].values()
                 if it.get("container") is None and it.get("x") is not None
                 and (it.get("graphic") in FIRE_GRAPHICS
-                     or it.get("graphic") in FIRE_FIELD_GRAPHICS and it.get("hue") == FIRE_FIELD_HUE)} \
+                     or it.get("graphic") in FIRE_FIELD_GRAPHICS and (it.get("hue") or 0) in FIRE_FIELD_HUES
+                     or it.get("graphic") == BOILING_POOL and it.get("hue") == BOILING_POOL_HUE)} \
             | set(Team.pop_tiles(st))
 
     @staticmethod
@@ -2317,11 +2338,12 @@ class Team:
         self.locked_at = {}
         return True
 
-    def duck(self, st, force: bool = False) -> bool:
+    def duck(self, st, force: bool = False, margin: int = 0) -> bool:
         """Out of an idle monster's eyes while the pets can't be put in front of us (front: nothing fighting, the pets
         with us on guard): a fight on, something on us, the pets sent off ('All Patrol', 'All Kill') or apart. An idle
         monster with us in its range and sight and no pet nearer (aggro.View.first_on_us) takes us about 2 s on; the
-        pets, busy, don't come between. Step (up to DUCK_STEPS, at most every DUCK_S, mid-channel too: its wake costs
+        pets, busy, don't come between (`margin`: or a tile from it, front's for an area hitter's patrol).
+        Step (up to DUCK_STEPS, at most every DUCK_S, mid-channel too: its wake costs
         more than a channel's reach) to the nearest tile no idle monster would take us on (first_on_us with a tile's
         margin), out of area hits, fire and every awake shy monster's shot, within --vet-range of the live pets near
         where one is. Its clock stops when none of us is in its range and sight (the simulator's World._think), so it
@@ -2343,7 +2365,7 @@ class Team:
             return False                  # front's (and back_off's, the hold's)
         kills = self.kills()
         first = []
-        for m in v.first_on_us(v.pos, margin=0):
+        for m in v.first_on_us(v.pos, margin=margin):
             n, k = self.ducked.get(m["serial"], (0, kills))
             if k != kills or n < DUCK_REPEAT:
                 first.append(m)
@@ -3093,10 +3115,14 @@ class Team:
         except (ValueError, IndexError):
             return None
         pets = follow(list(v.pets), nxt)
-        for m in sorted(v.wakes(nxt, margin=0), key=lambda m: cheb(m["pos"], nxt)):
+        near = {m["serial"] for m in v.wakes(nxt, margin=0)}
+        for m in sorted(v.wakes(nxt, margin=1), key=lambda m: cheb(m["pos"], nxt)):
             d = cheb(m["pos"], nxt)
-            if m["shy"] or self.front_out(m) or v.sees(m, v.pos, m["r"]) \
-                    or any(cheb(m["pos"], p) < d and v.sees(m, p, m["r"]) for p in pets):
+            # one whose hit on the pet it takes reaches past STEP_IN_AREA_MAX round it (front's `area`) a tile sooner:
+            # its 'All Patrol' (patrol_pull) wants us out of its range + 1
+            r = m["r"] + (1 if FRONT_AREA and (TARGET_AREA.get(m["kind"]) or (0, 0))[1] > STEP_IN_AREA_MAX else 0)
+            if (r == m["r"] and m["serial"] not in near) or m["shy"] or self.front_out(m) or v.sees(m, v.pos, r) \
+                    or any(cheb(m["pos"], p) < d and v.sees(m, p, r) for p in pets):
                 continue
             self.front_for = (m["serial"], time.monotonic())
             return f"{m['kind'] or 'a monster'} ahead at {d} tiles: the pets first"
@@ -3153,9 +3179,16 @@ class Team:
         face = pos[3] & 7 if len(pos) > 3 and pos[3] is not None else -1
         allow = frozenset(o["serial"] for o in v.wakes(v.pos, margin=0))
         at = [(p["name"], (p["x"], p["y"])) for p in pets]
-        plan = self.pass_plan(st, v, m, at, live, steps=FRONT_WALK, face=face, allow=allow, comes=True)
+        # not at a monster whose hit on the pet it takes reaches past STEP_IN_AREA_MAX round that pet (TARGET_AREA's
+        # keep): the walk ends with the pets a tile behind us, inside it (live 2026-12-15 21:26:18-24,
+        # hunt-20261215-204214-a552: "front at the boiler ... 5 steps to (7917, 2243)", its first cast 1.3 s after it
+        # woke on the pets beside him, -41); the pets go alone ('All Patrol', FRONT_PATROL)
+        keep = (TARGET_AREA.get(m["kind"]) or (0, 0))[1]
+        area = FRONT_AREA and keep > STEP_IN_AREA_MAX
+        plan = None if area else self.pass_plan(st, v, m, at, live, steps=FRONT_WALK, face=face, allow=allow,
+                                                comes=True)
         packed = False
-        if plan is None and FRONT_PACK:
+        if plan is None and FRONT_PACK and not area:
             # one of a pack: the others that come on may see the walk too, within the pull budget, the pets first in
             # each one's eyes at its end
             budget = self.a.pull_budget if self.a.pull_budget > 0 else 1e9
@@ -3163,9 +3196,10 @@ class Team:
                                   pack=budget - m["weight"])
             packed = plan is not None
         if plan is None:
-            self.count("front_none")
-            log(f"no front at {name} at {m['pos'][:2]} ({'its clock on us' if live else 'ahead'}): no walk within "
-                f"{FRONT_WALK} steps that leaves a pet the nearest in its range and sight")
+            self.count("front_area" if area else "front_none")
+            log(f"no front at {name} at {m['pos'][:2]} ({'its clock on us' if live else 'ahead'}): "
+                + (f"its hit lands up to {keep - 1} round the pet it takes" if area else
+                   f"no walk within {FRONT_WALK} steps that leaves a pet the nearest in its range and sight"))
             if not FRONT_PATROL:
                 return False
             # the pets sent to it instead ('All Patrol': patrol_pull's rules and spot); in its eyes already, out of
@@ -3175,7 +3209,10 @@ class Team:
             if self.patrol_pull(st, m["serial"], any_kind=True):
                 self.count("front_patrols")
                 return True
-            return False
+            # an area hitter's 'All Patrol' refused with us at the edge of its eyes (patrol_pull: its range + 1): a
+            # tile farther out first, the patrol from there (simulator, Inferno level 2: "holding here: boiler in
+            # sight at 10 tiles: letting it come", its first cast on the pets beside him)
+            return area and self.duck(st, force=True, margin=1)
         tile, path, pet, gap, on = plan
         self.count("fronts_live" if live else "fronts_ahead")
         if packed:
@@ -4154,6 +4191,29 @@ class Team:
         self.count("shot_seen")
         log(f"shot at here: the {m['kind']} 0x{s:08X} at {pair[1]} hit us on {pair[2]}, a tile our sight model had "
             f"out of its shot; in its shot from here on")
+
+    def far_watch(self, st):
+        """update's part for FAR_SHOT at a number over us: nothing within FAR_SHOT_R - 1, no shot our model has on our
+        tile, and one awake caster or ranged monster in view FAR_SHOT_R or more off: its tile and ours are in its shot
+        from here on (shot_seen), logged once a pair."""
+        if not FAR_SHOT:
+            return
+        v = self.view(st)
+        if v.walk is None or tuple(v.pos[:2]) in self.fire_tiles(st) or (st["world"].get("self") or {}).get("poisoned"):
+            return
+        if any(cheb(m["pos"], v.pos) < FAR_SHOT_R for m in v.mobs):
+            return
+        shooters = [m for m in v.mobs if m["war"] and (m["caster"] or m["ranged"])]
+        if len(shooters) != 1 or shot_sees(v, shooters[0], v.pos):
+            return
+        m = shooters[0]
+        pair = (m["serial"], tuple(m["pos"][:2]), tuple(v.pos[:2]))
+        if pair in self.shot_seen:
+            return
+        self.shot_seen.add(pair)
+        self.count("shot_seen_far")
+        log(f"shot at here: a number on us with the {m['kind']} 0x{m['serial']:08X} at {pair[1]} the one shooter in view, "
+            f"{cheb(m['pos'], v.pos)} off, nothing nearer; our tile {pair[2]} in its shot from here on")
 
     def emote_tiles(self, st) -> dict:
         """{(x, y): DEFAULT_EMOTE_R + 1} for each monster in view that made an unknown emote within DEFAULT_EMOTE_S

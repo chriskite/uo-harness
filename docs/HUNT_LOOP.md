@@ -1681,6 +1681,28 @@ in its shot and walks off it. The log: "shot at here: the ossuarian pyromancer 0
 our sight model had out of its shot; in its shot from here on". Live 17:23:49-24:08 "cover: the ossuarian pyromancer
 shoots us here; to (5668, 1071), 3 steps, out of its shot", then its fireball there (-23) and 'All Kill' at it "cannot
 be seen" (the server's sight from Logan, not the pyromancer's), 18 s on that tile. test_sim `test_shot_seen_cover`.
+**A number with no shot seen** (`Team.far_watch`, `FAR_SHOT`, since 2026-12-15 night; playbook P2, P24; run review
+hunt-20261215-204214-a552, finding 1): a number on Logan with no monster within `FAR_SHOT_R` - 1 (9), no caster or
+ranged monster whose shot the model has on his tile, and one awake caster or ranged monster in view 10+ off: that one's
+shot reaches here, the pair goes into `shot_seen` as above ("shot at here: a number on us with the <kind> 0x... at
+(x, y) the one shooter in view, N off, nothing nearer; our tile (x, y) in its shot from here on"). Not on fire or a pool
+(`fire_tiles`) nor poisoned. A volley that falls with no source (the burning ash tree's) never shows the bolt
+`shot_watch` reads. test_sim `test_far_shot`. **A spell at all of us at once as a shot's reach**: a scenario `burst`
+round itself with `sight` (each of us in its sight within its radius: the burning ash tree's volley, 15) gives the
+type's shot reach (`aggro.shot_reach`), so the cover keeps out of its sight or past 15 ("cover: the burning ash tree
+(reach 15) shoots us here"); before, its CASTER_R 12 had Logan 12-14 off one, in its volleys (test_sim
+`test_inferno_ash_tree_volley`).
+**Fire and pools underfoot** (`Team.fire_tiles`, `out_of_fire`): a fire field in either hue (the pyromancer's 0x0B17,
+since 2026-12-15 night the burning ash tree's hue 0: 48 burns on Logan live, none off one) and the boiler's boiling
+pools (`BOILING_POOL` 0xCBC4 in `BOILING_POOL_HUE` 1185, 3 round where its cast lands for 5.6 s, 3-11 every 1.07 s) are
+fire: never a tile to step to, and stood on, a step off at once, mid-channel too (docs/NOTES.md "Inferno: the boiler's
+cast and the burning ash tree's volley (2026-12-15)"; test_sim `test_inferno_boiler_cast`, `test_fire_field_mid_channel`).
+**No front walk at a target-area hitter** (`FRONT_AREA`): at an idle monster whose hit on the pet it takes reaches past
+`STEP_IN_AREA_MAX` round it (TARGET_AREA's keep: the boiler's cast, 2 round its target, keep 3) the front walk in and
+back would end with the pets a tile behind Logan at its wake ("no front at the boiler ...: its hit lands up to 2 round
+the pet it takes"); the pets go alone ('All Patrol', `patrol_pull`), `front_stop` stopping the walk a tile sooner (its
+range + 1, what the patrol wants) and, refused there, a duck a tile farther out first. Live 2026-12-15 21:26:18 "front at
+the boiler ... 5 steps to (7917, 2243)": its first cast on the pets beside him, -41.
 In care the cover comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)

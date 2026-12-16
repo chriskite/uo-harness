@@ -492,7 +492,8 @@ class World:
         self.bubble_throws = []               # clearwater groupers' bubbles in the air: (land time, grouper serial, tile, special)
         self.mixture_due = []                 # embalmers' mixtures: (time, embalmer serial, tiles, special, "land" | "ignite")
         self.bubble_hit_t = {}                # serial -> time a bubble last hit it (one hit a volley)
-        self.pool_tiles = {}                  # (x, y) -> a death_pool special's block: the lava pools' tiles now (_death_pool)
+        self.pool_tiles = {}                  # (x, y) -> a pool's block: the lava pools' tiles (_death_pool), a burst's
+        #                                       `pool` rider's (the boiler's boiling pools, the ash tree's fire: _pool_drop)
         self.pool_next = None                 # (time, damage key) of Logan's next tick while he stands in one (_pool_tick)
         self.gump_n = 0x7700
         self.gate_n = 0x7800                  # moongate menus' serials
@@ -2573,19 +2574,45 @@ class World:
                 if abs(z - m.z) <= 10 and any(self.walk.can_walk(x, y, z, k) for k in range(8)):
                     tiles.append((x, y, z))
         until = self.t + rng.uniform(*sp["lifetime_s"])
-        for x, y, z in rng.sample(tiles, min(len(tiles), rng.randint(*sp["count"]))):
+        self._pool_put(sp, rng.sample(tiles, min(len(tiles), rng.randint(*sp["count"]))), until,
+                       ((sp["graphic"], sp["hue"]), (sp["glow"], 0)))
+        self.count("pools", "made")
+
+    def _pool_drop(self, m: Mob, pd: dict, c: tuple):
+        """A burst's `pool` rider: for `lifetime_s` the standable tile `c` and, with `count`, `count` - 1 more within
+        `radius` of it become pool tiles, each with a ground item (`graphic`, `hue`) as live; Logan on one takes its ticks
+        (_pool_tick), set down as `m`'s. The boiler's boiling pools (3 round where its cast lands, one on its target's
+        tile) and the burning ash tree's fire (under one of us its volley hit)."""
+        rng, r = self.rng, pd.get("radius", 0)
+        z0 = self.stand_z(c[0], c[1], m.z)
+        tiles = [(c[0], c[1], z0)]
+        for _ in range(8 * pd.get("count", 1)):
+            if len(tiles) >= pd.get("count", 1):
+                break
+            x, y = c[0] + rng.randint(-r, r), c[1] + rng.randint(-r, r)
+            z = self.stand_z(x, y, z0)
+            if (x, y) not in [t[:2] for t in tiles] and abs(z - z0) <= 10 \
+                    and any(self.walk.can_walk(x, y, z, k) for k in range(8)):
+                tiles.append((x, y, z))
+        self._pool_put({**pd, "owner": m.serial}, tiles, self.t + rng.uniform(*pd["lifetime_s"]),
+                       ((pd["graphic"], pd["hue"]),))
+        self.count("pools", m.key)
+
+    def _pool_put(self, sp: dict, tiles: list, until: float, art: tuple):
+        """Pool tiles `tiles` [(x, y, z)] of block `sp` till `until`, an item of each (graphic, hue) of `art` on each."""
+        for x, y, z in tiles:
             self.pool_tiles[(x, y)] = sp
-            for graphic, hue in ((sp["graphic"], sp["hue"]), (sp["glow"], 0)):
+            for graphic, hue in art:
                 s = self._item_serial()
                 self.items[s] = {"kind": "pool", "graphic": graphic, "hue": hue, "x": x, "y": y, "z": z, "until": until}
                 if cheb((x, y), self.player.pos) <= VIEW:
                     self.viewing_items.add(s)
                     self.send(P.ground_item(s, graphic, 1, x, y, z, hue=hue))
-        self.count("pools", "made")
 
     def _pool_tick(self, pl: Mob):
-        """Logan in a lava pool (_death_pool): the first number `first_s` after he came onto a pool tile, then one
-        every `every_s` while he stands on one; off the pool the count starts over."""
+        """Logan on a pool tile (_death_pool, _pool_drop): the first number `first_s` after he came onto one, then one
+        every `every_s` while he stands on one; off them the count starts over. A burst's pool's ticks are its owner's
+        (`owner`: player_damage_by), a lava pool's "pool"."""
         sp = self.pool_tiles.get((pl.x, pl.y)) if self.pool_tiles else None
         if sp is None or pl.ghost or not pl.alive:
             self.pool_next = None
@@ -2593,7 +2620,7 @@ class World:
         if self.pool_next is None:
             self.pool_next = (self.t + sp["first_s"], "first_player")
         elif self.t >= self.pool_next[0]:
-            self.hurt(pl, self.roll(sp[self.pool_next[1]]), None, "pool")
+            self.hurt(pl, self.roll(sp[self.pool_next[1]]), self.mobs.get(sp.get("owner")), "pool")
             self.count("pools", "ticks")
             self.pool_next = (self.pool_next[0] + sp["every_s"], "tick_player")
 
@@ -3093,11 +3120,13 @@ class World:
         tiles (a telegraphed burst's named tiles, `telegraph_s`). `damage_pet` / `damage_player` null: no number on a pet / on
         Logan (a debuff or bleed only, or its numbers already in the type's swings: the biolumen shellpod's barrage on a
         pet beside it); `numbers` of them on each victim (the shellpod's barrage: two on Logan); `min_r`: none of us
-        nearer its centre than that (the stoneshaper's far ticks, 3-11 tiles off it).
+        nearer its centre than that (the stoneshaper's far ticks, 3-11 tiles off it); `sight` (round itself): only those
+        of us in its sight (the burning ash tree's volley: 0 of 9 of ours out of it hit, 103 of 114 in it).
         A `bleed` rider: a stacked bleed on each victim (`_bleed_stack`); a `disease` one (`_disease`, the anubite's
         blight); a `root` one (`_root`, the ossuarian hunters' net: no step for `hold_s`); a `mud` one (`_mud_drop`, the
-        mud gargoyle's spray: a puddle near each victim that may root Logan when he steps into it). A `debuff`, a stack of
-        `per_stack` for `duration_s` on each victim: "backlash" a fizzle chance (`_fizzles`), "festering" a heal cut
+        mud gargoyle's spray: a puddle near each victim that may root Logan when he steps into it); a `pool` one
+        (_pool_drop: ground that burns Logan standing on it after, round its centre or under each victim). A `debuff`, a
+        stack of `per_stack` for `duration_s` on each victim: "backlash" a fizzle chance (`_fizzles`), "festering" a heal cut
         (`heal`), "glowmark" extra threat drawn (`hurt`), "susceptible" more damage taken from the `from` types (`hurt`;
         each stack's time refreshed by the next, the combustive zoas' scorch)."""
         if at is not None:
@@ -3111,7 +3140,8 @@ class World:
                 return
             hit = [o for o in self.team() if cheb(o.pos, tgt.pos) <= sp["radius"]]
         else:
-            hit = [o for o in self.team() if cheb(o.pos, m.pos) <= sp["radius"]]
+            hit = [o for o in self.team() if cheb(o.pos, m.pos) <= sp["radius"]
+                   and (not sp.get("sight") or self.can_see(m, o))]
         if sp.get("min_r"):
             cs = at if at is not None else [tgt.pos if sp.get("center") == "target" else m.pos]
             hit = [o for o in hit if min(cheb(o.pos, c) for c in cs) >= sp["min_r"]]
@@ -3124,6 +3154,11 @@ class World:
             hit = [o for o in hit if self.rng.random() < (sp.get("chance_player", sp.get("chance", 1.0))
                                                            if o.kind == "player" else sp.get("chance", 1.0))]
         db = sp.get("debuff") or {}
+        pd = sp.get("pool")
+        if pd and pd.get("at") == "center":
+            # the boiler's boiling pools: put down where its cast lands whoever it hits, one on its centre's tile
+            c = at[0] if at is not None else (tgt.x, tgt.y) if sp.get("center") == "target" else m.pos[:2]
+            self._pool_drop(m, pd, c)
         for o in hit:
             dmg = sp.get("damage_player" if o.kind == "player" else "damage_pet")
             for _ in range(sp.get("numbers", 1) if dmg is not None else 0):
@@ -3148,6 +3183,8 @@ class World:
                 self._root(o, sp["root"]["hold_s"], sp["root"].get("text"), sp["root"].get("emote"))
             if sp.get("mud"):
                 self._mud_drop(o, sp["mud"])
+            if pd and pd.get("at") == "victim" and self.rng.random() < pd.get("chance", 1.0):
+                self._pool_drop(m, pd, o.pos[:2])
             if db:
                 stack = [self.t + db["duration_s"], db["per_stack"]]
                 if db["kind"] == "backlash":

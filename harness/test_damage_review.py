@@ -160,11 +160,47 @@ def test_disease_ticks():
     check("no row of the tick's effect", row(s, "effect 0x376A hue 2051 on his tile") is None, str(s["rows"]))
 
 
+def test_action_specials():
+    print("== a special the scenario names by its animation: the number its delay after that animation is its, the "
+          "effect on his tile with it too ==")
+    # live hunt-20261215-204214-a552 (capture 20261215_170803): 21:52:25.33 a boiler 6 off animated (action 4), 1.33 s
+    # later -34 on Logan; 21:33:44.99 a burning ash tree 14 off animated (action 23, the second of a run of four),
+    # 0.58 s later -11 on Logan with 0x3709 hue 2838 on his tile
+    acts = {("boiler", 4): {"owner": "boiler", "kind": "burst", "id": "cast", "delay_s": 1.31, "radius": 2,
+                            "center": "target", "reach": 12, "repeat": 1, "repeat_s": 0.0},
+            ("burning ash tree", 23): {"owner": "burning ash tree", "kind": "burst", "id": "volley", "delay_s": 1.5,
+                                       "radius": 15, "center": None, "reach": None, "repeat": 3, "repeat_s": 1.02}}
+    k = {"texts": {}, "actions": acts, "owners": {"boiler", "burning ash tree"}}
+
+    def act(lead, kind, action, dist):
+        return {"lead": lead, "kind": kind, "action": action, "dist": dist}
+    fx = [(0x3709, 2838)]
+    incs = [inc(0.0, 34, still=1.0, casts=[{"lead": 1.33, "kind": "boiler"}], hostiles=[(6, "boiler", True)]),
+            inc(100.0, 11, still=4.0, fx=fx, hostiles=[(14, "burning ash tree", True)]),
+            inc(200.0, 20, casts=[{"lead": 0.3, "kind": "boiler"}], hostiles=[(6, "boiler", True)])]
+    incs[0]["acts"] = [act(1.33, "boiler", 4, 6)]
+    incs[1]["acts"] = [act(1.6, "burning ash tree", 23, 14), act(0.58, "burning ash tree", 23, 14)]
+    incs[2]["acts"] = [act(0.3, "boiler", 4, 6)]
+    dr.classify(incs, lambda _sc: k)
+    s = dr.summarize(incs, {("inferno", "2"): 3600})
+    cast, volley = row(s, "boiler: cast (action 4)"), row(s, "burning ash tree: volley (action 23)")
+    check("the boiler's -34: its cast, its animation 1.33 s before (not 0 s), telegraphed, known",
+          cast is not None and cast["lead_s"] == 1.33 and "telegraphed" in cast["flags"] and "new" not in cast["flags"],
+          str(s["rows"]))
+    check("the tree's -11 with the effect on his tile is its volley's (the first animation of the run 1.6 s before), "
+          "not 'effect 0x3709 hue 2838 on his tile'",
+          volley is not None and (volley["hits"], volley["damage"], volley["dist"]) == (1, 11, [14, 14])
+          and row(s, "effect 0x3709 hue 2838 on his tile") is None, str(s["rows"]))
+    check("an animation 0.3 s before is not the cast's: the old reading",
+          incs[2]["sig"] == "boiler: cast (by its animation)", str(incs[2]["sig"]))
+
+
 def main():
     test_cue_and_ticks()
     test_new_and_ground()
     test_unowned_ticks_and_delay()
     test_disease_ticks()
+    test_action_specials()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

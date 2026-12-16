@@ -11476,7 +11476,7 @@ def test_firebrand_bomb_step():
 
 def test_fire_field_mid_channel():
     print("== a pyromancer's fire field (0x398C hue 0x0B17) under Logan mid vet channel: he steps off it at once "
-          "(tamer.FIRE_MID_CHANNEL; playbook P3); the same art in hue 0 is not fire ==")
+          "(tamer.FIRE_MID_CHANNEL; playbook P3); the same art in hue 0 (a burning ash tree's) is fire too ==")
     # live 2026-12-15 17:23:55.33-24:01.65 (hunt-20261215-171318-3fd4, run review finding 3): the fireball's field on
     # his tile, a vet channel begun 1 s later, six burns of 2-6 standing on it
     import time
@@ -11506,7 +11506,8 @@ def test_fire_field_mid_channel():
           str(scene(True, 0x0B17)))
     check("...without tamer.FIRE_MID_CHANNEL (before): no step while the channel runs",
           scene(False, 0x0B17)[1:] == (False, False), str(scene(False, 0x0B17)))
-    check("in hue 0: no fire, no step", scene(True, 0) == (False, False, False), str(scene(True, 0)))
+    check("in hue 0 (the ash tree's, Logan burnt on it 48 times live): fire, a step off it",
+          scene(True, 0) == (True, True, True), str(scene(True, 0)))
 
 
 def test_spike_trap_remembered():
@@ -13365,6 +13366,209 @@ def test_inferno_charge_step():
     check("...standing (WINDUP_STEP off): it lands beside him", len(on_us) == 1, f"landed {landed} on Logan {on_us}")
 
 
+def test_inferno_ash_tree_volley():
+    print("== a burning ash tree's volley: three numbers ~1 s apart from 1.5 s after its action 23 on each of us within "
+          "15 in its sight; for the runner its shot reaches 15: 14 off it, the cover walks out ==")
+    # live 2026-12-15 21:33:41-57 (hunt-20261215-204214-a552): Logan 12-14 off one, its reach believed CASTER_R 12, no
+    # cover, its volleys and the fire under him 100 -> 11 (run review, finding 1; inferno.json specials)
+    import aggro
+    x, y, z = INF_OPEN
+    w = inferno_world(INF_L2, [{"key": "burning ash tree", "at": [x - 8, y, z]}])
+    hurts = _log_hurts(w)
+    sent, orig = [], w.send
+
+    def send(*pkts):
+        sent.extend((w.t, p) for p in pkts)
+        orig(*pkts)
+    w.send = send
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala, bus = w.pets()
+    _hold_on(w, m, ala)
+    vol = {**next(s for s in m.spec["specials"] if s["kind"] == "burst"), "chance": 1.0, "chance_player": 1.0,
+           "pool": None}
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [vol]}
+    for p, at in ((ala, (x - 6, y)), (bus, (x + 5, y))):
+        p.mode, p.next_step = "stay", 1e9
+        w._teleport(p, (*at, w.stand_z(*at, z)))
+        p.hits = p.hits_max = 100000
+    w._teleport(w.player, (x + 6, y, w.stand_z(x + 6, y, z)))      # Logan 14 off, Bussin 13, AlaFlambe 2
+    w.player.hits = w.player.hits_max = 100000
+    cue = None
+    while cue is None and w.t < 12.0:
+        w.run_until(w.t + 0.1)
+        cue = next((t for t, p in sent if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                    and int.from_bytes(p[5:7], "big") == 23), None)
+    m.spec = {**m.spec, "specials": []}
+    w.run_until((cue or 0.0) + 5.0)
+    lands = [(t, v) for t, v, k, _ in hurts if k == "burst"]
+    times = sorted({round(t, 1) for t, _ in lands})
+    check("3 landings ~1.02 s apart from 1.5 s after its action 23, each on all three of us (2, 13 and 14 off)",
+          cue is not None and len(times) == 3 and all(abs(t - (cue + 1.5 + 1.02 * i)) < 0.11 for i, t in enumerate(times))
+          and all({v.serial for t, v in lands if round(t, 1) == c} == {ala.serial, bus.serial, w.player.serial}
+                  for c in times),
+          f"cue {cue} landings {[(round(t, 2), v.name) for t, v in lands]}")
+
+    w = inferno_world(INF_L2, [{"key": "burning ash tree", "at": [x - 8, y, z]}])
+    w._teleport(w.player, (x + 6, y, w.stand_z(x + 6, y, z)))
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    loop, clock, store, patched = hurt_loop(w, 90, ("--no-peace",), pets_at=((x + 5, y), (x + 6, y + 1)))
+    _hold_on(w, m, w.player)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+    m.next_step = 1e9
+    w._warm(m, True)
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            clock.advance(0.5)
+            st = loop.state()
+            v = aggro.View(loop, st)
+            t = next(o for o in v.mobs if o["kind"] == "burning ash tree")
+            here = tamer.shot_sees(v, t, v.pos)
+            moved = loop.team.cover(st)
+            st = loop.state()
+            v = aggro.View(loop, st)
+            after = tamer.shot_sees(v, t, v.pos)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    said = [ln for ln in out.getvalue().splitlines() if "cover:" in ln]
+    check("14 off it in its sight: in its shot (reach 15, aggro.shot_reach from its volley's radius), the cover walks "
+          "out of it", here and moved and not after and any("burning ash tree (reach 15)" in ln for ln in said),
+          f"in its shot {here} moved {moved} after {after} at {w.player.pos} ({sim_cheb(w.player.pos, m.pos)} off) {said}")
+
+
+def test_inferno_boiler_cast():
+    print("== a boiler's cast: 1.31 s after its action 4 on the pet it fights and each of us within 2 of that pet, one 3 "
+          "off spared, with boiling pools round the pet; the runner steps off a pool and walks no front at an idle one ==")
+    # live 2026-12-15 (capture 20261215_170803; inferno.json specials): its cast 1.27-1.36 s after action 4 on the pet and
+    # Logan within 2 of it (20 of 24), none at 3+ (0 of 18); 3 pools 0xCBC4 hue 1185, Logan on one 3-11 every 1.07 s.
+    # 21:26:18 "front at the boiler ... 5 steps to (7917, 2243)": the pets beside him at its wake, -41 (finding 2)
+    import time
+    x, y, z = INF_OPEN
+    w = inferno_world(INF_L2, [{"key": "boiler", "at": [x - 6, y, z]}])
+    hurts = _log_hurts(w)
+    sent, orig = [], w.send
+
+    def send(*pkts):
+        sent.extend((w.t, p) for p in pkts)
+        orig(*pkts)
+    w.send = send
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala, bus = w.pets()
+    _hold_on(w, m, ala)
+    cast = {**next(s for s in m.spec["specials"] if s["kind"] == "burst"), "chance_player": 1.0}
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [cast]}
+    for p, at in ((ala, (x, y)), (bus, (x + 1, y + 2))):
+        p.mode, p.next_step = "stay", 1e9
+        w._teleport(p, (*at, w.stand_z(*at, z)))
+        p.hits = p.hits_max = 100000
+    w._teleport(w.player, (x + 3, y, w.stand_z(x + 3, y, z)))      # Logan 3 off AlaFlambe (its target), Bussin 2
+    w.player.hits = w.player.hits_max = 100000
+    cue = None
+    while cue is None and w.t < 12.0:
+        w.run_until(w.t + 0.1)
+        cue = next((t for t, p in sent if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                    and int.from_bytes(p[5:7], "big") == 4), None)
+    m.spec = {**m.spec, "specials": []}
+    w.run_until((cue or 0.0) + 2.0)
+    lands = [(t, v) for t, v, k, _ in hurts if k == "burst"]
+    pools = [it for it in w.items.values() if it.get("kind") == "pool" and it["graphic"] == tamer.BOILING_POOL]
+    check("one landing 1.31 s after its action 4 on AlaFlambe and Bussin 2 off her, not on Logan 3 off; 3 boiling "
+          "pools within 2 of her, one on her tile",
+          cue is not None and lands and all(abs(t - (cue + 1.31)) < 0.11 for t, _ in lands)
+          and {v.serial for _, v in lands} == {ala.serial, bus.serial} and len(pools) == 3
+          and any((p["x"], p["y"]) == ala.pos[:2] for p in pools) and all(sim_cheb((p["x"], p["y"]), ala.pos) <= 2
+                                                                         for p in pools),
+          f"cue {cue} landings {[(round(t, 2), v.name) for t, v in lands]} pools {[(p['x'], p['y']) for p in pools]}")
+
+    def pool_scene():
+        w = inferno_world(INF_L2, [])
+        w._teleport(w.player, (x, y, w.stand_z(x, y, z)))
+        loop, clock, store, patched = hurt_loop(w, 100)
+        s = w._item_serial()
+        w.items[s] = {"kind": "pool", "graphic": tamer.BOILING_POOL, "hue": tamer.BOILING_POOL_HUE, "x": x, "y": y,
+                      "z": w.player.z, "until": w.t + 30.0}
+        w._view()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.2)
+                loop.team.vet_busy_until = time.monotonic() + 4.0
+                st = loop.state()
+                walked = loop.team.out_of_fire(st)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return walked, w.player.pos[:2] != (x, y)
+    check("a boiling pool under Logan mid vet channel: fire, a step off it", pool_scene() == (True, True),
+          str(pool_scene()))
+
+    def front_scene():
+        w = inferno_world(INF_L2, [{"key": "boiler", "at": [x - 8, y, z]}])
+        w._teleport(w.player, (x + 4, y, w.stand_z(x + 4, y, z)))                 # 12 off the idle boiler
+        b = next(o for o in w.mobs.values() if o.kind == "monster")
+        b.next_step = 1e9
+        loop, clock, store, patched = hurt_loop(w, 100, (), pets_at=((x + 5, y), (x + 4, y + 1)))
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(2):                                 # 'All Guard Me' first, then the front
+                    clock.advance(0.3)
+                    loop.team.front_for = (b.serial, time.monotonic())
+                    loop.team.front(loop.state())
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return loop.team.stepin, out.getvalue()
+    stepin, said = front_scene()
+    check("at an idle boiler 12 off, the pets by us: no walk in and back (its first cast would land on the pets beside "
+          "him), 'no front ... its hit lands up to 2 round the pet it takes', the pets sent ('All Patrol')",
+          stepin is None and "its hit lands up to 2 round the pet it takes" in said and "'All Patrol' to" in said,
+          f"stepin {stepin} {[ln for ln in said.splitlines() if 'front' in ln or 'Patrol' in ln]}")
+
+
+def test_far_shot():
+    print("== a number on Logan with nothing within 9 and one awake caster 13 off, out of the shot our model gives it: "
+          "our tile is in its shot from here on ('shot at here'); with tamer.FAR_SHOT off it isn't ==")
+    # live 2026-12-15 21:33:45-57 (hunt-20261215-204214-a552): a burning ash tree's volley (no bolt from it) on Logan
+    # 12-14 off it, its reach believed 12: no cover, no 'shot at here' (run review, finding 1)
+    import aggro
+    x, y, z = INF_OPEN
+
+    def scene(on):
+        w = inferno_world(INF_L2, [{"key": "infernal mage", "at": [x - 7, y, z]}])
+        w._teleport(w.player, (x + 6, y, w.stand_z(x + 6, y, z)))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x + 7, y), (x + 6, y + 1)))
+        _hold_on(w, m, w.player)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        out = io.StringIO()
+        was, tamer.FAR_SHOT = tamer.FAR_SHOT, on
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                v = aggro.View(loop, loop.state())
+                mage = next(o for o in v.mobs if o["kind"] == "infernal mage")
+                before = tamer.shot_sees(v, mage, v.pos)
+                w.hurt(w.player, 20, m, "spell")
+                clock.advance(0.2)
+                loop.team.update(loop.state())
+                v = aggro.View(loop, loop.state())
+                after = tamer.shot_sees(v, mage, v.pos)
+        finally:
+            tamer.FAR_SHOT = was
+            store.close()
+            simclock.uninstall(patched)
+        return before, after, [ln for ln in out.getvalue().splitlines() if "shot at here" in ln]
+    before, after, said = scene(True)
+    check("out of its shot by the model before the number (13 off, CASTER_R 12), in it after, logged once",
+          not before and after and len(said) == 1 and "the infernal mage" in said[0], f"{before} {after} {said}")
+    before, after, said = scene(False)
+    check("...with tamer.FAR_SHOT off: still out of it", not before and not after and not said, f"{before} {after} {said}")
+
+
 def test_inferno_hunt():
     print("== Inferno hunts from home: level 2 (the default) by the entrance outside and level 1's gateway, out by a "
           "crimson moongate of its; level 1 out by its golden one; both to Totem and home ==")
@@ -13485,6 +13689,7 @@ def main():
               test_inferno_recall_rule, test_inferno_teleporters, test_inferno_lava_pool, test_inferno_pool_route,
               test_inferno_fire_rain,
               test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
+              test_inferno_ash_tree_volley, test_inferno_boiler_cast, test_far_shot,
               test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))

@@ -5430,6 +5430,39 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
   - level 3 before the fireworms' and the hexgunner's measured share of shots at Logan and the per-victim swings: 20
     runs with a death (13 of them the fyreworm's 48-103 a shot on him, 1 the hexgunner's 84); after: 7.
 
+- **The boiler's cast and pools, the burning ash tree's volley and fire** (2026-12-15 night; docs/NOTES.md "Inferno:
+  the boiler's cast and the burning ash tree's volley (2026-12-15)"; `inferno.json` `specials`, calibration now also
+  over the runner's capture 20261215_170803): the boiler a `burst` on its target and everyone within 2 of it 1.31 s
+  after action 4, every 7.9 s, with a `pool` rider (3 boiling pools 0xCBC4 hue 1185 round where it lands, Logan 3-11
+  every 1.07 s on one; `World._pool_drop`, the lava pool's ticks); the ash tree a `burst` round itself on each of us
+  in its sight (`sight`) within 15, three 1.02 s apart from 1.5 s after action 23, every 8.8 s, with a hue-0 fire field
+  under a victim (`pool` at the victim, 0.45); `ranged_observed."burning ash tree".none`: no shot of its own. The
+  runner since: the volley's 15 its shot reach (`aggro.shot_reach`), fire fields in hue 0 and the boiling pools fire
+  (`fire_tiles`), no front walk at a target-area hitter (`FRONT_AREA`), a number with no shot seen widening the one
+  shooter's reach (`FAR_SHOT`). Before / after, the same scenario data, only the runner changed (`--runs 96 --seed 17
+  --jobs 8 --team "AlaFlambe, Bussin" --prior <store> -- --vet-range 5`):
+
+  | | level 2 before | level 2 after | level 3 before | level 3 after |
+  |---|---|---|---|---|
+  | runs with a death (deaths) | 2 (2) | 1 (1) | 6 (6) | 4 (4) |
+  | pet deaths | 14 | 9 | 189 | 187 |
+  | kills a game hour | 183.1 | 184.3 | 175.5 | 174.4 |
+  | gold looted a game hour | 108,595 | 110,527 | 154,864 | 156,151 |
+  | damage on Logan a game hour | 686 | 712 | 527 | 551 |
+  | ...the boiler's (its cast / its pools) | 102 (71 / 22) | 118 (99 / 9) | 0 | 0 |
+  | ...the ash tree's (its volley / its fire) | 82 (57 / 25) | 65 (60 / 5) | 0 | 0 |
+
+  (`sim/dmg_scan.py --sim`, an hour on the level: on Logan 843 -> 876, the boiler 125 -> 146, the ash tree 101 -> 80.)
+  The fire rule works (pools 22 -> 9, the tree's fire 25 -> 5). The volley's reach did not move its own damage: with
+  the pets fighting the tree 2-8 off it no tile within --vet-range - 1 of them is out of its sight or past 15, and the
+  cover holds by the pets. The boiler's cast went up, not down, with the front rule: the patrol sends the pets ahead,
+  but at its wake the pets on guard come back to Logan and fight from beside him; with `FRONT_AREA` off (the rest on)
+  the boiler 106 (cast 84), runs with a death 3, pet deaths 19, damage on Logan 668. Within a batch's spread either way
+  [INFERENCE]; what would cut the cast is Logan 3+ off the pets at its first landing, which pets on guard beside him
+  don't allow. `FAR_SHOT` is general: the Mausoleum's default, 48 runs (`--runs 48 --seed 17`), before -> after: runs
+  with a death 5 -> 5, pet deaths 0 -> 0, kills 160.6 -> 160.5 an hour, gold 155,526 -> 155,812, damage on Logan 1,190
+  -> 1,202 an hour.
+
 **Limits and open gaps:**
 
 - Three hand trips, 63 minutes inside: every spawn is one to three sightings, most specials a handful of numbers.
@@ -5439,7 +5472,7 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
 - The return teleporters from level 2 and level 3 (their arrival tiles, by the two-way ones' pattern) and the second
   exit tile beside (7598, 2219) are [INFERENCE] and not in the data; a live run that steps onto one learns it.
 - The level 2 crimson gates were never opened (Totem [INFERENCE]); a level 2 run's first leave is the first use.
-- The dread, the pierce, the boiler's cloud and the fire fields' ticks are not modelled; the Song of Discordance at the
+- The dread and the pierce are not modelled (the boiler's cast and pools and the ash tree's fire since 2026-12-15 night); the Song of Discordance at the
   second death is [INFERENCE].
 - The bonfire wisp's spell through a wall: the simulator lands it on everyone within 7 sight or not, and since
   2026-12-15 the runner assumes the same (the user's word). No capture has a cast with one of us out of the wisp's
