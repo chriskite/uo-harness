@@ -1947,9 +1947,12 @@
     "first_s": [1.0, 6.0],
     "every_s": 8.44,
     "delay_s": 2.25,
-    "radius": 5,
-    "damage_pet": [20, 25],
-    "damage_player": [35, 38, 37],
+    "center": "target",
+    "reach": 12,
+    "radius": 2,
+    "emote_step": true,
+    "damage_pet": [20, 41, 36],
+    "damage_player": [23, 38, 36],
     "bleed": {
      "tick_pet": [8, 8],
      "tick_player": [12, 12],
@@ -1957,7 +1960,7 @@
      "seconds": 15.0,
      "text": "A rain of deadly strikes hit you, causing you to bleed!"
     },
-    "note": "'*begins rain of death*' twice (17:23:21.5, 17:23:30.0, 8.44 s apart); 2.25-2.28 s later a number on each of us within 4 tiles (GraveRobber at 1: 20, 25; Logan at 3: 35, 'A rain of deadly strikes hit you, causing you to bleed!'), then Logan 12 every 3.0 s five times ('You are no longer bleeding.' 15.0 s after) and GraveRobber 8s 3.0 s apart. Radius 5 since 2026-12-15 (docs/NOTES.md 'The Ossuary: area hits on Logan in the 2026-12-15 level 3 run'; sim/aoe_scan.py over 7 captures, 23 rains): of ours 1-3 off it when it landed 11 of 12 hit, 5 off 4 of 6 (Logan 37 and 38 live 2026-12-15 11:41:35 and 11:42:06, 5 off it), 6+ off 0 of 45; Logan 35-38"
+    "note": "On its target and each of us within 2 of where that one stands when it lands (user 2026-12-16: 'For sure rain of death lands on its target, not at the deathbringer'; docs/NOTES.md 'The Ossuary: the deathbringer's rain of death lands on its target (2026-12-16)'; sim/aoe_scan.py over 15 captures, 40 rains): 2.23-2.30 s after '*begins rain of death*' ~50 effects 0x0F45/0x0F46 hue 2432 fall on the tiles within 2 of one tile, half of them on it: one of ours 15 times (always a pet, 1-6 off the deathbringer), another player's 21. Of ours within 2 of that tile at the landing 33 of 33 hit (0: 23, 1: 5, 2: 5), at 3-6 0 of 13; the centre follows its target (GraveRobber 3 off it at the emote, on it at the landing: hit). 25 effects 0.25-0.6 s after the emote onto the tiles within 4 of the deathbringer itself are only drawn (Logan 6 off it live 2026-12-16 08:52:42, hit 1 off the pets it rained on). Logan 23-38 (n=6), the pets 31-41 (AlaFlambe, Bussin; n=26), GraveRobber 20, 25; then the bleed. Reach: 1-6 off it on ours, 12 once on another's"
    }
   ],
   "khamsin": [

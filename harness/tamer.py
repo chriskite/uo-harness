@@ -242,8 +242,9 @@ CHARGE_SAFE_R = 3             # tiles from a charger and from a pet beside it: c
 # of itself in the simulator's scenarios (the measured specials: burst, ooze, wail, bleed_area; not one centred on its
 # target) adds radius + 1: the fins' spins (2: razorfin, voidfin, frenzyfin, greater
 # razorfin and frenzyfin), the colossal scourgeon's sweep (2), the tidal sea serpent's burst (3), the buccaneer's bleed
-# (1), the corpsebride's wail (2), the bound soul's bleed (1); the Ossuary's deathbringer's rain of death (4) and, since
-# 2026-11-07, the mummy's curse (1: a 6-tick disease on everyone within 1 of it, live level 2 2026-11-06). A hit
+# (1), the corpsebride's wail (2), the bound soul's bleed (1) and, since 2026-11-07, the mummy's curse (1: a 6-tick
+# disease on everyone within 1 of it, live level 2 2026-11-06). (The Ossuary's deathbringer's rain of death was here
+# until 2026-12-16 at radius 4, then 5: it lands round its target, TARGET_EMOTES and TARGET_AREA below.) A hit
 # reaching beyond AREA_MAX_R (the phantasm's lament 12, the spectral terror's 11) can't be stood out of in a fight: the
 # caster rules keep us from those. Since 2026-10-28 22:53 (Logan dead on Tidal Tomb level 1
 # beside both, docs/NOTES.md "Tidal Tomb: dead on level 1 on the way out") also a hit on everyone within `radius` of its
@@ -360,6 +361,13 @@ TARGET_TILE = _target_tile()   # {kind: reach}: types not in TARGET_AREA whose h
 # Its target can't be told at the emote, and it is a pet most often: from the emote till the hit is past (window: the
 # delay, the flight from its reach, TARGET_EMOTE_MARGIN_S) each live pet within its reach is an area zone of radius + 1
 # (target_emote_tiles; area_zone), and the stand-off steps off them at once as for an apparition's '*phases*'.
+# The ossuarian deathbringer's '*begins rain of death*' too (radius 2, 2.25 s; user 2026-12-16: "For sure rain of death
+# lands on its target, not at the deathbringer"; docs/NOTES.md "The Ossuary: the deathbringer's rain of death lands on
+# its target (2026-12-16)": 40 rains in 15 captures, on a pet of ours 15 times, never on Logan; of ours within 2 of
+# where that pet stood at the landing 33 of 33 hit, at 3-6 0 of 13; it follows the pet). Live 2026-12-16 08:52:42
+# (hunt-20261216-084456-552f) Logan held 6 off the deathbringer and 1 off the pets it rained on: -36 and the bleed. The
+# step goes ahead of a potion (potion_first: the landing first), so mid step-in hold and before the vet and bard skills.
+# If Logan is its target the rain follows him: no step gets out of that.
 # Playbook P1 ("a monster announcing something"), P8 ("don't share the pet's hits"); live 2026-12-15 17:21:34
 # (hunt-20261215-171318-3fd4) Logan 0 and the pets 1 off where the firebrand's bomb burst: -40, -31, -28 (run review,
 # finding 2). A burst with neither number nor disease (the hunters' net) isn't one. Only a special that says
@@ -794,8 +802,9 @@ def unknown_emote(text: str | None, seen=None) -> bool:
 # than the radius believed for it (Team.area_r - 1, else the scenario's) by DEFAULT_REACH_MAX at most (a number from
 # farther is likelier another monster's): for the rest of the run its type's keep is the distance seen + 1 (Team.area_r:
 # area_zone, zone_hitters, the patrol's eyes, the crawl's keep), logged once and written to the run's events
-# (Memory.job_event "hunt" / "reach"). Live 2026-12-15 11:41:35 and 11:42:06 two rains of death hit Logan 5 off a
-# deathbringer whose radius was believed 4 (docs/NOTES.md "The Ossuary: area hits on Logan in the 2026-12-15 level 3 run").
+# (Memory.job_event "hunt" / "reach"). Made for the rains of death that hit Logan 5 off a deathbringer whose radius was
+# believed 4 (live 2026-12-15 11:41:35 and 11:42:06); that rain turned out to land round its target (TARGET_EMOTES),
+# so the rule reads it no more.
 DEFAULT_REACH = True
 DEFAULT_REACH_EARLY_S = 0.4
 DEFAULT_REACH_LATE_S = 0.5
@@ -4964,6 +4973,16 @@ class Team:
             at = min(at, self.a.standoff_vet_at)
         return min(at, CALM_HEAL_AT) if calm else at
 
+    def landing(self, st, pos, sprayed=None, scorched=None) -> bool:
+        """A hit due within seconds with `pos` in its reach: an apparition's blink onto a pet, a sprayer's wave
+        (`sprayed`: spray_due), a ground mark (`scorched`: mark_due), a monster's unknown emote (the default), a known
+        one onto its target (target_emote_tiles: the anubite's blight, the deathbringer's rain)."""
+        if sprayed is None:
+            sprayed, scorched = self.spray_due(st, pos), self.mark_due(pos)
+        return any(cheb(pos, t) < r for t, r in self.blink_tiles(st).items()) or bool(sprayed or scorched) \
+            or any(cheb(pos, t) < r for t, r in self.emote_tiles(st).items()) \
+            or any(cheb(pos, t) < r for t, r in self.target_emote_tiles(st).items())
+
     def stand_off(self, st) -> bool:
         """A charger or another area hitter in the fight (area_zone): keep its distance from it and the pet
         beside it, unless that pet needs healing (heal_at) and our supplies don't reach that far. Mid-channel
@@ -4988,10 +5007,7 @@ class Team:
             st = h.link.state()           # a wind-up seen: the sprayer's place and facing now (its 0x77 comes with it)
         pos = h.pos(st)
         sprayed, scorched = self.spray_due(st, pos), self.mark_due(pos)
-        landing = any(cheb(pos, t) < r for t, r in self.blink_tiles(st).items()) or sprayed or scorched \
-            or any(cheb(pos, t) < r for t, r in self.emote_tiles(st).items()) \
-            or any(cheb(pos, t) < r for t, r in self.target_emote_tiles(st).items())   # an unknown emote (default),
-        #                                                                                  a known one onto its target
+        landing = self.landing(st, pos, sprayed, scorched)
         if DIP and not landing and self.dip(st):
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
         if not landing and self.area_kill(st, pos):
@@ -6948,12 +6964,16 @@ class Team:
     def potion_first(self, st) -> bool:
         """Below --heal-at with a heal potion ready now: drink before a bard skill goes out (live 20261015_171928
         19:19:30.9-35.2: a Discordance started at 100 hits, -58 meanwhile, its cursor answered at 42, the
-        potion 3.6 s later)."""
+        potion 3.6 s later). Not with a hit about to land on our tile (landing): the step out goes first, the potion
+        the tick after (live 2026-12-16 08:52:44.39: the potion 0.3 s after a rain of death Logan stood in for 2.3 s)."""
         me = st["world"]["self"]
         if me.get("hits") is None or self.h.frac(me) >= self.a.heal_at:
             return False
         due = (self.h.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic()
-        return due <= 0 and bool(healing.heal_potions(st["world"], self.h.me(st)))
+        if due > 0 or not healing.heal_potions(st["world"], self.h.me(st)):
+            return False
+        self.update(st)                   # an emote just heard counts in this tick
+        return not self.landing(st, self.h.pos(st))
 
     def use(self, sid: int, serial: int, second: int | None = None) -> bool:
         """A bard skill at `serial` (Provocation: `serial` incited onto `second`); the answer sets the

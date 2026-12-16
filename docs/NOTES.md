@@ -12026,6 +12026,8 @@ gave no rows):
 - **The deathbringer's rain of death** (23 rains): of ours 1-3 off it when it landed (2.23-2.28 s after the emote,
   2.6 once) 11 of 12 hit, 5 off 4 of 6 (Logan both times today), 6+ off 0 of 45. Its radius is 5, not 4
   (`ossuary.json` since 2026-12-15): the runner's area zone round it and the pet beside it is 6 (`tamer.AREA_R`).
+  [Superseded 2026-12-16: it lands round its target, radius 2; "The Ossuary: the deathbringer's rain of death lands
+  on its target (2026-12-16)".]
 - **The firebrand's ignite**: every 14.9-16.6 s (median ~15.4); 0.59-1.37 s after '*ignites*' an explosion (0xABF6
   hue 2929 put down at the instant, no warning before it) on a tile by one of us, 1-11 from the firebrand: of ours
   within 1 of that tile then 16 of 17 hit, at 2 6 of 7, at 3+ 0 of 39; Logan 18-28, the pets 30-42; "An explosion
@@ -13031,6 +13033,8 @@ take damage unnecessarily"): 417 s alive in the dungeon (level 2 99 s, level 3 2
 - **The firebrand**: "*ignites*", 1.2 s, "An explosion knocks you off your feet!", 28 + 4 and 26.
 - The blight's four numbers come 5 s apart with 0x376A hue 2051 on his tile each time; 5 s before the first, effects
   of hue 2909 and art of hue 2052 / 2910 landed round him.
+  [2026-12-16: the "beyond radius 4/5" and the "5 off" were the distance to the deathbringer; the rain lands round its
+  target, 1-2 off those pets: "The Ossuary: the deathbringer's rain of death lands on its target (2026-12-16)".]
 - **What the tool is**: captures replayed through `WorldRuntime`; an emote counts as a cue from a creature (a name
   with a lowercase article) that isn't one of the server's state emotes (`STATE_EMOTES`: "*looks calmed*", "*potion
   stuck*", ...); the server's lines come from serial 0 or 0xFFFFFFFF, Logan's own (`OWN_LINES`) left out; a known
@@ -13313,6 +13317,33 @@ the commits after it.
   no capture shows otherwise), and the ash tree's volley as a dip zone; hunt-20261215-201614-e095 finding 1 (no pull
   while a trap's ticks run: the traps are routed round since 265421e); the rain of death and the firebrand's ignite
   (their own work and NIGHTLY_TODO firebrand-ignite); the infernal giant's throw (Inferno parity).
+
+## The Ossuary: the deathbringer's rain of death lands on its target (2026-12-16)
+
+Live 2026-12-16 08:52:42.10 (hunt-20261216-084456-552f, capture 20261216_084141, Ossuary level 3): the deathbringer at
+(5553, 1101) said '*begins rain of death*'; Logan (5552, 1095) and the pets (5551, 1095) stood 6 off it (the runner's
+step-in hold, its keep of 6 round the deathbringer, `AREA_R`, met). 2.29 s later -36 on Logan ("A rain of deadly strikes
+hit you, causing you to bleed!"), -31 and -37 on the pets, then the bleed; the potion went 0.34 s after the landing.
+The user (2026-12-16): "For sure rain of death lands on its target, not at the deathbringer" (knowledge #17213).
+
+**Measured** (`harness/sim/aoe_scan.py --area 5540,980,5700,1370` over the 15 captures with Ossuary time,
+20261028_165135 to 20261216_084141; the scan now carries each emote's latest 0x2F target and each number's emoters'
+tiles; knowledge #17216): 40 rains, 36 seen whole.
+- **Two volleys of effects** 0x0F45/0x0F46 hue 2432 (moving, no source or target): 25 at 0.25-0.6 s after the emote
+  onto the tiles within 4 of the deathbringer itself (drawn only), then ~50 at the landing, 2.23-2.30 s after the
+  emote, onto the tiles within 2 of one tile, half of them on that tile. No warning shows where before it lands.
+- **That tile is its target's at the landing.** On one of ours 15 times, always a pet (1-6 off the deathbringer, 8
+  times beside it), never Logan; another player's or pet's 21 times (up to 12 off it). It follows the target:
+  20261028_165135 17:23:21 GraveRobber was 3 off the centre at the emote and stood on it at the landing (hit).
+- **Radius 2**: of ours at the landing within 0 of the centre 23 of 23 hit, 1: 5 of 5, 2: 5 of 5; 3: 0 of 4, 4: 0 of
+  1, 5: 0 of 4, 6: 0 of 4. Live 08:52 Logan was 1 off the pets it rained on; 2026-12-14 22:54:07 he was 2 off the pets
+  at the emote and 3 at the landing (not hit).
+- Damage: Logan 23-38 (n=6), AlaFlambe and Bussin 31-41 (n=26), a gravebug 20, 25. The 0x2F swings name no target
+  (no swing between a monster and a pet reaches the client), so its target can't be told at the emote.
+- **What the runner does with it** (`tamer.TARGET_EMOTES`, `TARGET_AREA`; docs/HUNT_LOOP.md): from the emote until
+  2.55 s after it each live pet within 12 of the deathbringer is a zone of 3 and the stand-off steps off them at once;
+  a ready potion waits for that step (`Team.potion_first`); before any emote it keeps 3+ off the pets within 12 of an
+  awake deathbringer. If Logan is its target the rain lands on him wherever he goes.
 
 ## The runner's defaults for the unknown (2026-12-15)
 

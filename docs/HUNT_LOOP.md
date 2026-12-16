@@ -1277,13 +1277,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    within 12 of an awake anubite ("area hit on its target: the awake anubite ... keeping 2+ off the pets within 12 of
    it"). test_sim `test_anubite_blight_spread`. **A hit announced onto its target** (`tamer.TARGET_EMOTES`,
    `TARGET_EMOTE`; since 2026-12-15 evening; finding 2; playbook P1, P8): a scenario special that is a `burst` on its
-   target with a radius, a `'*...*'` emote, a delay, a number or disease on us, and `"emote_step": true`: so far only
-   the anubite's `*exhales*` (the user: off outside the Ossuary until measured there; Mount Petram's ankheg and
+   target with a radius, a `'*...*'` emote, a delay, a number or disease on us, and `"emote_step": true`: the
+   anubite's `*exhales*` and, since 2026-12-16, the ossuarian deathbringer's `*begins rain of death*` (radius 2 round
+   the pet it fights, 2.25 s; docs/NOTES.md "The Ossuary: the deathbringer's rain of death lands on its target
+   (2026-12-16)"; the user: off outside the Ossuary until measured there; Mount Petram's ankheg and
    Shadowspire's gargans qualify but aren't marked). From the emote until its hit is past (its delay, its flight from
    its reach, 0.3 s) each live pet within its reach is an area zone of radius + 1, and the stand-off steps off them at
    once, mid-channel too, as for an apparition's `*phases*`. Its target can't be told at the emote and is a pet most
    often. The log: "the anubite 0x... says *exhales*: its hit lands on the one of us it targets and each of us within
-   1 of that one in 2.0 s or less; 2+ off the pets within 12 of it till then" (once a monster). Not the ossuarian
+   1 of that one in 2.0 s or less; 2+ off the pets within 12 of it till then" (once a monster). While such a hit is
+   due on our tile (`Team.landing`) a ready potion waits for the step (`Team.potion_first` is false), so the step goes
+   first in the tick, mid step-in hold too; the potion follows. The deathbringer's rain is also in `TARGET_AREA`
+   (every 8.4 s): 3+ off the pets within 12 of an awake one before any emote; it left `AREA_R` (its keep of 6 round
+   itself, which stood Logan 6 off it and 1 off the pets it rained on, live 2026-12-16 08:52:42). Not the ossuarian
    firebrand's `*ignites*` (a bomb, radius 2): with the step Ossuary level 3 lost more runs to a death in the
    simulator (20 -> 26 of 320) for 9 % less of its damage on Logan, because the pets on guard follow him off (docs/SIM.md).
    test_sim `test_firebrand_bomb_step`. **A hierarch's channelled fire** reaches 1 off its target since 2026-12-15 20:40 (`ossuary.json` radius 1; Logan's death at 20:28 1 off the pets): `TARGET_AREA` keeps him 2+ off the pets within 12 of an awake hierarch. **Spike traps** (`tamer.SPIKE_ART`, since 2026-12-16; docs/NOTES.md "The Ossuary: the spike-trap field"): a trap going off puts its spikes (0x119B) 1 east and 1 south of its tile for 1 s; that tile is remembered (the store's job_events `hunt` / `trap`, loaded at every run's setup with `TRAPS_KNOWN`, level 3's 18), our own tile only for a "You trigger a spike trap!" with no spikes (`TRAP_ART_S`); "spike trap at (x, y): its tile and those within 1 kept off by the routes from here on (N known)". A known trap is a wall to every route but one ending on it (`Mover.traps`); its field (traps within `TRAP_FIELD_R` 3 of each other, their bounding box + `TRAP_R` 1, less `TRAPS_SAFE`: the user's lane x 5535 across level 3's field) costs routes `DANGER_COST_X` a tile (`Mover.avoid["traps"]`) and is never a tile to stand on: `Team.tiles_within` gives no field tile and walks through no trap, so the spacing step, the front, the stand-offs, the cover, the vet and loot tiles all keep out; standing in one, `out_of_fire` steps out by the fewest steps (`TRAP_OUT_STEPS` 5; "standing in a spike-trap field at (x, y): stepping out to (x, y)"); a corpse whose loot tiles all lie in one is waited on and left ("the corpse at (x, y) lies in a spike-trap field, ..."). test_sim `test_spike_trap_field`, `test_spike_trap_world`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;

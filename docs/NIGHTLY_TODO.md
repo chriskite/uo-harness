@@ -310,6 +310,28 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - Simulator: Ossuary 3, 24 runs each, same seeds. Backpack vs pouch: 1 vs 0 runs with a death, 2 vs 1 with a pet
     death, 361 vs 352 kills and 287k vs 288k gold an hour on the level (docs/SIM.md "The loot bag"). Kept on.
 
+### deathbringer-rain-on-logan: does the deathbringer's rain land on Logan live, now he keeps off its pets?
+
+- **Added**: 2026-12-16, session RainOfDeath (docs/NOTES.md "The Ossuary: the deathbringer's rain of death lands on
+  its target (2026-12-16)"; docs/SIM.md "The Ossuary: the deathbringer's rain of death on its target").
+- **Where**: the Ossuary level 3, the ossuarian deathbringer.
+- **Question**: the runner no longer keeps 6 off the deathbringer itself (`tamer.AREA_R`), only 3 off the pets near it
+  (`TARGET_AREA`, `TARGET_EMOTES`). In the simulator its melee on Logan rose 8.5 -> 15 an hour and the rain left on
+  him comes with it on him (its target, his tile). Does it take Logan as its target live, and how often?
+- **Until then**: no keep round the deathbringer itself (ossuary.json `specials."ossuarian deathbringer"` is centred on
+  its target; `tamer._AREA_HAND` has no entry for it).
+- **Look**: `python harness/sim/aoe_scan.py --tag <each new capture with Ossuary level 3 time> --area
+  5540,980,5700,1370 --json OUT.jsonl`; each `*begins rain of death*` emote's centre is the most common `to` tile of
+  the hue 2432 throws 1.8-3.2 s after it; count the rains centred on Logan's tile, and from
+  `python harness/damage_review.py --task <task>` the deathbringer's melee and rain on him a fight hour.
+- **Decide**: 3+ rains centred on Logan over 20+ rains on ours: add `"ossuarian deathbringer": 3` to `tamer._AREA_HAND`
+  (keep 3 off it as well), batch Ossuary level 3 both teams before/after (`--runs 96 --seed 17 --jobs 4`), keep it if
+  the rain on Logan drops and runs with a death don't rise past the spread; test_sim `test_area_hitters`. Fewer:
+  report only.
+- **Evidence so far**: none.
+
+## Done
+
 ### tome-main-page: read only the rune tome's main page before a run (done 2026-12-16)
 
 - **Added**: 2026-12-15, the user: "The seer and/or runner seem to waste a little bit of time at the start of the run

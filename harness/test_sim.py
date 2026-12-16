@@ -10306,18 +10306,19 @@ def test_area_hitters():
     want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": 4, "drowned buccaneer": 2,
             "corpsebride": 3, "oozing noughtilus": 3, "reanimated daemon": 6, "giant astral zoa": None,
             "giant combustive zoa": None, "combustive zoa": None, "biolumen shellpod": None,
-            "ossuarian deathbringer": 6, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
+            "ossuarian deathbringer": None, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
             "gargan stoneshaper": None, "gargan scorcher": None}
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
-            "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "anubite": (12, 2), "hierarch": (12, 2)}
+            "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "anubite": (12, 2), "hierarch": (12, 2),
+            "ossuarian deathbringer": (12, 3)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
           "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), the Ossuary's anubite's blight "
           "and hierarch's channel within 1 of their target (every "
-          "7.6 and 8.0 s); nothing else (not "
+          "7.6 and 8.0 s), the deathbringer's rain of death within 2 of its target (every 8.4 s); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
           "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
@@ -11528,9 +11529,9 @@ def test_firebrand_bomb_step():
     # 'An explosion knocks you off your feet!' on Logan (0 off where it burst) and the pets 1 off: -40, -31, -28
     from agent_link import cheb
     x, y = OSS_L3
-    check("the table: the anubite's '*exhales*' alone (reach 12, 2+ off; `emote_step` true): not the firebrand's, not "
-          "Petram's or Shadowspire's, not the nets",
-          [k for k in tamer.TARGET_EMOTES if isinstance(k, str)] == ["*exhales*"]
+    check("the table: the anubite's '*exhales*' and the deathbringer's rain (`emote_step` true; the anubite reach 12, "
+          "2+ off): not the firebrand's, not Petram's or Shadowspire's, not the nets",
+          sorted(k for k in tamer.TARGET_EMOTES if isinstance(k, str)) == ["*begins rain of death*", "*exhales*"]
           and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
           and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2),
           str(tamer.TARGET_EMOTES))
@@ -11564,6 +11565,65 @@ def test_firebrand_bomb_step():
     check("...as shipped (the firebrand left out): on the pet's tile, the bomb on both",
           cue is not None and {pet.serial, w.player.serial} <= {v.serial for _t, v in bursts},
           f"cue {cue} bursts {[(t, v.name) for t, v in bursts]} dist {d}")
+
+
+def test_deathbringer_rain_step():
+    print("== a deathbringer 6 off raining death on the pet it fights, Logan 1 off that pet (live 2026-12-16 08:52:42): "
+          "the rain lands 2.25 s after '*begins rain of death*' on the pet and each of us within 2 of it; Logan steps 3+ "
+          "off the pets before it lands (tamer.TARGET_EMOTES), ahead of the potion he is due (Team.potion_first) ==")
+    # live (hunt-20261216-084456-552f): the deathbringer at (5553, 1101), Logan (5552, 1095) and the pets (5551, 1095)
+    # 6 off it, held there 7.4 s in a step-in hold; -36 and the bleed on him, the potion 0.34 s after the landing
+    from agent_link import cheb
+    from sim import packets as P
+    x, y = OSS_L3
+    rain = "*begins rain of death*"
+    check("the table: its rain round its target (reach 12, 3+ off each pet in it for 2.25 s + the margin), 3+ off the "
+          "pets near an awake one (TARGET_AREA), no keep round itself (AREA_R) nor a reach it widens (DEFAULT_REACH)",
+          tamer.TARGET_EMOTES[rain] == {"ossuarian deathbringer": (12, 3, 2.25 + tamer.TARGET_EMOTE_MARGIN_S)}
+          and tamer.TARGET_AREA["ossuarian deathbringer"] == (12, 3) and "ossuarian deathbringer" not in tamer.AREA_R
+          and tamer.SPECIAL_EMOTES[rain]["ossuarian deathbringer"] == (None, None),
+          f"{tamer.TARGET_EMOTES.get(rain)} {tamer.TARGET_AREA.get('ossuarian deathbringer')}")
+    blind_area = {k: v for k, v in tamer.TARGET_AREA.items() if k != "ossuarian deathbringer"}
+    blind_emotes = {k: v for k, v in tamer.TARGET_EMOTES.items() if k != rain}
+
+    def scene(on):
+        # the emote step alone: the standing keep off the pets (TARGET_AREA) blinded both ways, so he stands 1 off them
+        # till the emote as live
+        w, m, pet, loop, clock, store, patched = _held_scene("ossuarian deathbringer", (x + 1, y + 6),
+                                                             ((x - 1, y), (x - 1, y)))
+        w.player.hits_max, w.player.hits = 1000, 500       # below --heal-at, a potion ready
+        w.send(P.hits(w.player.serial, 500, 1000))
+        hurts, said_w = _log_hurts(w), _log_overhead(w)
+        was = tamer.TARGET_AREA, tamer.TARGET_EMOTES
+        tamer.TARGET_AREA, tamer.TARGET_EMOTES = blind_area, (tamer.TARGET_EMOTES if on else blind_emotes)
+        ticks, out = [], io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(45):                       # 9 s: its first rain 1-6 s in, 2.25 s to land
+                    clock.advance(0.2)
+                    st = loop.state()
+                    first = loop.team.potion_first(st)
+                    ticks.append((round(w.t, 2), first, bool(loop.team.stand_off(st)), cheb(w.player.pos, pet.pos)))
+        finally:
+            tamer.TARGET_AREA, tamer.TARGET_EMOTES = was
+            store.close()
+            simclock.uninstall(patched)
+        cue = next((t for t, s, text in said_w if s == m.serial and text == rain), None)
+        rains = [(t, v) for t, v, k, _ in hurts if k == "burst"]
+        return cue, rains, ticks, out.getvalue(), pet, w
+    cue, rains, ticks, said, pet, w = scene(True)
+    step = next(((t, first, d) for t, first, moved, d in ticks if cue is not None and t >= cue and moved), None)
+    check("the rule on: the rain on the pets 2.25 s after the emote, none on Logan; he stepped 3+ off them after the "
+          "emote and before the landing, the potion held for that step (potion_first true the tick before the emote, "
+          "false at the step), the emote logged",
+          cue is not None and rains and all(v is not w.player and abs(t - cue - 2.25) < 0.21 for t, v in rains)
+          and step is not None and step[0] < cue + 2.25 and not step[1] and ticks[-1][3] >= 3
+          and [first for t, first, _m, _d in ticks if t < cue][-1:] == [True] and f"says {rain}" in said,
+          f"cue {cue} rains {[(t, v.name) for t, v in rains]} step {step} ticks {[k for k in ticks if cue and k[0] >= cue - 0.4][:8]}")
+    cue, rains, ticks, said, pet, w = scene(False)
+    check("...without it (before): 1 off the pet, the rain on him too",
+          cue is not None and w.player.serial in {v.serial for _t, v in rains} and ticks[-1][3] <= 2,
+          f"cue {cue} rains {[(t, v.name) for t, v in rains]} dist {ticks[-1][3]}")
 
 
 def test_fire_field_mid_channel():
@@ -11948,27 +12008,30 @@ def test_default_unknown_emote():
 
 
 def test_default_reach():
-    print("== the default for a reach that failed (playbook P2; tamer.DEFAULT_REACH): a deathbringer's rain of death "
-          "reaching 6 where the scenario and the runner believe 5; the first one hits Logan 6 off, the runner keeps 7 "
-          "off it from then on, says so once and writes it to the run's events ==")
+    print("== the default for a reach that failed (playbook P2; tamer.DEFAULT_REACH): a horned devil's strike reaching 2 "
+          "where the scenario and the runner believe 1; the first one hits Logan 2 off, the runner keeps 3 off it from "
+          "then on, says so once and writes it to the run's events ==")
+    # (made for the deathbringer's rain of death, believed round itself until 2026-12-16; it lands round its target)
     from agent_link import cheb
-    x, y = OSS_L3
-    check("the belief: tamer.AREA_R keeps 6 off a deathbringer (radius 5), its emote among the specials with a delay",
-          tamer.AREA_R.get("ossuarian deathbringer") == 6
-          and tamer.SPECIAL_EMOTES["*begins rain of death*"]["ossuarian deathbringer"] == (2.25, 5),
-          str(tamer.SPECIAL_EMOTES.get("*begins rain of death*")))
+    x, y = SSC_L1
+    strike = "*devil strike*"
+    check("the belief: tamer.AREA_R keeps 2 off a horned devil (radius 1), its emote among the specials with a delay",
+          tamer.AREA_R.get("horned devil") == 2 and tamer.SPECIAL_EMOTES[strike]["horned devil"] == (0.64, 1),
+          str(tamer.SPECIAL_EMOTES.get(strike)))
+
+    def devil_world():
+        w = ssc_world(SSC_L1, [{"key": "horned devil", "at": [x + 2, y, 39]}], seed=7)
+        return w, next(m for m in w.mobs.values() if m.kind == "monster")
 
     def scene(on):
-        w = ossuary_world(OSS_L3, [{"key": "ossuarian deathbringer", "at": [x + 6, y, 0]}], seed=7)
-        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        w, m = devil_world()
         loop, clock, store, patched = hurt_loop(w, 100)
-        for p, (px, py) in zip(w.pets(), ((x + 8, y), (x + 8, y + 1))):
-            w._place(p, (px, py, w.stand_z(px, py, 0)), d=0)
+        for p, (px, py) in zip(w.pets(), ((x + 3, y), (x + 3, y + 1))):
+            w._place(p, (px, py, w.stand_z(px, py, w.player.z)), d=0)
         pet = w.pets()[0]
         _hold_on(w, m, pet)
         sp = m.spec["specials"][0]
-        m.spec = {**m.spec, "step_s": 1e9, "specials": [{k: v for k, v in {**sp, "radius": 6, "first_s": [1.0, 1.2],
-                                                                           "every_s": 5.0}.items() if k != "bleed"}]}
+        m.spec = {**m.spec, "step_s": 1e9, "specials": [{**sp, "radius": 2, "first_s": [1.0, 1.2], "every_s": 5.0}]}
         m.next_step = 1e9
         w._warm(m, True)
         for p in w.pets():
@@ -11980,7 +12043,7 @@ def test_default_reach():
         moved, out = 0, io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
-                for _ in range(100):                      # 20 s: rains at ~3.4, 8.4, 13.4 and 18.4 s
+                for _ in range(100):                      # 20 s: strikes at ~1.8, 6.8, 11.8 and 16.8 s
                     clock.advance(0.2)
                     moved += bool(loop.team.stand_off(loop.state()))
         finally:
@@ -11992,39 +12055,38 @@ def test_default_reach():
         return moved, cheb(w.player.pos, m.pos), on_us, out.getvalue(), loop, events
     moved, d, on_us, said, loop, events = scene(True)
     lines = [ln for ln in said.splitlines() if "default (P2)" in ln]
-    check("6 off it (the keep believed): the first rain hits him, 'default (P2): the ossuarian deathbringer's *begins "
-          "rain of death* hit us 6 off, past its radius 5: radius 6, keeping 7 off it for this run' once, a stand-off "
-          "out to 7, no later rain on him, the event in the store, tamer.AREA_R itself untouched",
-          len(on_us) == 1 and d >= 7 and moved >= 1 and len(lines) == 1
-          and "hit us 6 off, past its radius 5: radius 6, keeping 7 off it for this run" in lines[0]
-          and loop.team.area_r["ossuarian deathbringer"] == 7 and tamer.AREA_R["ossuarian deathbringer"] == 6
+    check("2 off it (the keep believed): the first strike hits him, 'default (P2): the horned devil's *devil strike* hit "
+          "us 2 off, past its radius 1: radius 2, keeping 3 off it for this run' once, a stand-off out to 3, no later "
+          "strike on him, the event in the store, tamer.AREA_R itself untouched",
+          len(on_us) == 1 and d >= 3 and moved >= 1 and len(lines) == 1
+          and "hit us 2 off, past its radius 1: radius 2, keeping 3 off it for this run" in lines[0]
+          and loop.team.area_r["horned devil"] == 3 and tamer.AREA_R["horned devil"] == 2
           and loop.totals.get("default_reach") == 1 and len(events) == 1
-          and events[0]["data"].get("type") == "ossuarian deathbringer" and events[0]["data"].get("dist") == 6,
-          f"rains on him {len(on_us)} dist {d} moved {moved} lines {lines} events {events}")
+          and events[0]["data"].get("type") == "horned devil" and events[0]["data"].get("dist") == 2,
+          f"strikes on him {len(on_us)} dist {d} moved {moved} lines {lines} events {events}")
     moved, d, on_us, said, loop, events = scene(False)
-    check("...with tamer.DEFAULT_REACH off (before): he stays 6 off and every rain hits him",
-          len(on_us) >= 3 and d == 6 and not events, f"rains on him {len(on_us)} dist {d} moved {moved}")
+    check("...with tamer.DEFAULT_REACH off (before): he stays 2 off and every strike hits him",
+          len(on_us) >= 3 and d == 2 and not events, f"strikes on him {len(on_us)} dist {d} moved {moved}")
 
     # walking away after a hit inside the believed radius must not measure the farther tile he reached later
-    w = ossuary_world(OSS_L3, [{"key": "ossuarian deathbringer", "at": [x + 6, y, 0]}], seed=7)
-    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    w, m = devil_world()
     loop, clock, store, patched = hurt_loop(w, 100)
-    w._teleport(w.player, (x + 2, y, w.stand_z(x + 2, y, 0)))          # 4 off (inside radius 5)
+    w._teleport(w.player, (x + 1, y, w.stand_z(x + 1, y, w.player.z)))    # 1 off (inside radius 1)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             loop.team.update(loop.state())
             t0 = clock.time()
-            loop.team.emote_watch(loop.state(), m.serial, "*begins rain of death*", clock.monotonic(), t0)
-            clock.advance(2.25)
-            loop.team.update(loop.state())                             # pos_hist records 4 off at the hit's time
+            loop.team.emote_watch(loop.state(), m.serial, strike, clock.monotonic(), t0)
+            clock.advance(0.64)
+            loop.team.update(loop.state())                             # pos_hist records 1 off at the hit's time
             clock.advance(0.6)
-            w._teleport(w.player, (x, y, w.stand_z(x, y, 0)))          # walked 2 steps to 6 off before next update
-            loop.team.reach_watch(loop.state(), t0 + 2.25)
-        loop.team.reach_watch(loop.state(), t0 + 2.25, 10)   # a 10 bleed tick at 6 off doesn't widen it either
+            w._teleport(w.player, (x, y, w.stand_z(x, y, w.player.z)))  # walked a step to 2 off before next update
+            loop.team.reach_watch(loop.state(), t0 + 0.64)
+        loop.team.reach_watch(loop.state(), t0 + 0.64, 10)   # a 10 bleed tick at 2 off doesn't widen it either
         events = [e for e in store.job_events("hunt") if e["kind"] == "reach"]
-        check("walking away after a hit inside radius 5 (or a bleed tick) doesn't widen it to 6",
-              not events and loop.team.area_r["ossuarian deathbringer"] == 6,
-              f"events {events} area_r {loop.team.area_r['ossuarian deathbringer']}")
+        check("walking away after a hit inside radius 1 (or a bleed tick) doesn't widen it to 2",
+              not events and loop.team.area_r["horned devil"] == 2,
+              f"events {events} area_r {loop.team.area_r['horned devil']}")
     finally:
         store.close()
         simclock.uninstall(patched)
@@ -14343,7 +14405,7 @@ def main():
               test_tidal_hunt,
               test_ossuary_recall_rule,
               test_ossuary_delayed_bursts, test_target_tile, test_blightwalker_blight_step, test_embalmer_puddle_step,
-              test_ossuary_execution_step,
+              test_ossuary_execution_step, test_deathbringer_rain_step,
               test_spike_trap_world, test_spike_trap_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_recall_rule,

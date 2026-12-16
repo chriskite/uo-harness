@@ -7108,6 +7108,45 @@ shipped "after" row: runs with a death 11 -> 10 (the hierarch on top 5 -> 7), da
 pet deaths 47 -> 76 (its ticks now reach both pets on one tile), banked 123,301 -> 122,094 an hour. The simulator got
 harder and the runner kept level. Spike traps weren't in the simulator then ("The spike-trap field" above, 2026-12-16).
 
+## The Ossuary: the deathbringer's rain of death on its target (2026-12-16)
+
+Live 2026-12-16 08:52:42 (hunt-20261216-084456-552f) a rain of death hit Logan 6 off the deathbringer, 1 off the pets
+it rained on; the user: "For sure rain of death lands on its target, not at the deathbringer". Measured over 15
+captures (docs/NOTES.md "The Ossuary: the deathbringer's rain of death lands on its target (2026-12-16)"): it lands on
+its target and each of us within 2 of where that one stands at the landing, 2.25 s after the emote.
+
+- `ossuary.json` `specials."ossuarian deathbringer"` rain: `center` "target", `reach` 12, `radius` 2 (was 5 round
+  itself), `"emote_step": true`; `damage_pet` [20, 41, 36], `damage_player` [23, 38, 36]. `World._burst` already
+  resolves a delayed target-centred burst on its target's tile at the landing (the firebrand's); no code change.
+- The runner reads it from there: `tamer.AREA_R` drops it (no keep round the deathbringer), `TARGET_EMOTES` steps 3+ off
+  each pet within 12 at '*begins rain of death*', `TARGET_AREA` keeps 3+ off them while one is awake (every 8.4 s, under
+  `TARGET_AREA_EVERY_S`), and `Team.potion_first` holds a ready potion while a landing is due on our tile.
+
+**Batches** (Ossuary level 3, `--runs 96 --seed 17 --jobs 4 --careers 4 --prior harness/data/harness.db -- --vet-range
+5`, the new scenario data in every arm). "Before" is main's runner (62b5085) with `--set tamer.AREA_R=<the deathbringer
+at 6>`, `tamer.TARGET_AREA` and `tamer.TARGET_EMOTES` without it; "step only" is the new runner with `TARGET_AREA`
+without it. "Rain" is its burst on Logan, "bleed" every bleed on him (the executioner's too); a game hour on the level.
+
+| team, arm | runs with a death | not done | pet deaths | rain / h | bleed / h | on Logan / h | its melee on Logan / h | kills / h | banked / h |
+|---|---|---|---|---|---|---|---|---|---|
+| phoenix_incubus, before | 1 | 2 | 37 | 59.2 | 107.2 | 1,358 | 8.2 | 235.0 | 175,374 |
+| phoenix_incubus, step only | 5 | 6 | 25 | 41.4 | 74.4 | 1,280 | 13.7 | 241.2 | 171,852 |
+| phoenix_incubus, after | 5 | 6 | 32 | 19.8 | 35.5 | 1,247 | 14.4 | 235.9 | 169,757 |
+| AlaFlambe, Bussin, before | 7 | 8 | 45 | 49.5 | 93.0 | 1,492 | 8.8 | 231.7 | 165,390 |
+| AlaFlambe, Bussin, step only | 7 | 8 | 34 | 34.9 | 59.3 | 1,381 | 16.5 | 236.6 | 166,057 |
+| AlaFlambe, Bussin, after | 5 | 7 | 35 | 21.8 | 38.3 | 1,354 | 15.1 | 229.3 | 164,497 |
+
+- The rain on Logan -63 % (-30 % with the step alone [INFERENCE: the pets on guard follow his step, as with the
+  firebrand's bomb]), every bleed on him -62 %, all damage on him -8 to -9 %, pet deaths 82 -> 67. Runs with a death
+  8 -> 10 of 192 (a block's spread ~4): hierarchs 5, the sightless seer 2, a jackal spirit, a blightwalker, the
+  deathbringer once; the other not-done runs: one "the pets aren't within 3 tiles" on level 1's way in a batch, one
+  recall home timed out (AlaFlambe, Bussin, after).
+- The three deaths after with the rain in them (seeds 30 and 106 phoenix_incubus, 95 AlaFlambe, Bussin) had the
+  deathbringer's melee on Logan from 1 before its rain: on its target, his tile, no step gets out. Its melee on him
+  8.5 -> 15 an hour without the old keep of 6 round it.
+- Tests: test_sim `test_deathbringer_rain_step` (the step before the landing, the potion held for it),
+  `test_area_hitters`, `test_firebrand_bomb_step`'s table; `test_default_reach` now on Shadowspire's horned devil.
+
 ### All dungeons: value an hour by creature type and level (nightly 2026-12-16)
 
 docs/NIGHTLY_TODO.md "most-gold-an-hour", its Look 1-3. `sim/value_scan.py` (test: `harness/test_value_scan.py`)
