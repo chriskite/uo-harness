@@ -497,9 +497,8 @@ lift. The server takes the drop into the closed pouch and answers with a 0x25 of
 stack merged into a pile there, a 0x1D of the dropped serial and a 0x25 of the pile with its new amount (20261214_103906
 lines 22745-22754). **The runner and `ctl act loot` now send exactly this** (`combat.grab_packets` with the bag as
 the container; the human drag pause and `LIFT_GAP_S` before each lift as before, so the pace is the runner's 0.85 s
-median beside the user's 0.89 s). The pouch is the store's setting (`ctl lootbag set`) or the container of the user's
-own latest grid-loot drop in the captures (`pouch.captured_loot_bag`: a client 0x07 and its 0x08 of one serial within
-0.05 s, x and y 0x7FFFFFFF), used only while the world model has it in the pack; else the backpack. The corpse run's
+median beside the user's 0.89 s). The pouch is the store's setting (`ctl lootbag set`), else any live trapped pouch in
+the pack (user 2026-12-16: "pick any trapped pouch"); with none, the backpack. The corpse run's
 own gear still goes to the backpack (the re-gear looks there). Taking items back out of the closed pouch is the
 drop-off's: the "from backpack" context entries take from it closed (20261214_103906 8144.4-8144.5); what is left for
 the chest is lifted through the pouch's open gump, as the user does (`pouch.open_container`: its first double-click

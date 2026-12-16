@@ -798,9 +798,12 @@ class HuntLoop:
         self.chase_said = None       # the chaser (chase_hold) the 'not looting yet' line was written for
         self.looted = set()          # corpse serials handled (looted or refused)
         self.lift_ok_t = -1e9        # monotonic time of our last lift the server took (loot: combat.LIFT_GAP_S)
-        # the loot bag (--loot-bag; auto: resolved in setup, the store's, else the captures'), None: the pack
-        self.loot_bag_want = None if (args.loot_bag or "auto").lower() == "auto" else self.loot_bag_setting()[0]
-        self.loot_bag_said = None    # the loot_into line last written (its changes only)
+        # the loot bag (--loot-bag; auto: setup reads the store's setting, else pouch.AUTO), None: the pack
+        self.loot_bag_want, self.loot_bag_why = (pouch.AUTO, "any live trapped pouch") \
+            if (args.loot_bag or "auto").lower() == "auto" else self.loot_bag_setting()   # auto: setup reads the store
+        self.loot_bag_cur = None     # pouch.AUTO: the pouch in use (loot_bag), kept while it stays live in the pack
+        self.loot_bags_noted = []    # the containers our loot went into (pouch.remember_loot_bag), oldest first
+        self.loot_bag_said = None    # the loot_bag line last written (its changes only)
         self.jar_tried = set()       # eerie corpse serials a soul jar was tried at (fill_soul_jar): never again
         self.jar_later = {}          # eerie corpse serial -> (monotonic time before which its walk isn't tried, why)
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
@@ -929,8 +932,9 @@ class HuntLoop:
         if now < self.pouch_due:
             return
         # the loot bag (a live trapped pouch too, the user's: docs/HUNT_LOOP.md "Loot") last: its trap guards the loot
+        bag = self.loot_bag(st)
         live = sorted(healing.in_pack(st["world"], self.me(st), pouch.POUCH_GRAPHIC, pouch.TRAPPED_HUE),
-                      key=lambda it: serial_of(it[0]) == self.loot_bag_want)
+                      key=lambda it: serial_of(it[0]) == bag)
         if not live:
             if not self.pouch_none_said:
                 self.pouch_none_said = True
@@ -2020,10 +2024,10 @@ class HuntLoop:
             raise Abort("backpack not known to the world model")
         return pack
 
-    def loot_bag_setting(self) -> tuple[int | None, str]:
-        """--loot-bag: a serial; `pack` (none: the backpack's root, as before 2026-12-16); `auto` (the default): the
-        store's setting (`ctl lootbag set`), else the user's own grid loot's latest drop in the captures
-        (pouch.loot_bag_setting). -> (serial or None, why)."""
+    def loot_bag_setting(self) -> tuple[int | str | None, str]:
+        """--loot-bag: a serial; `pack` (None: the backpack's root, as before 2026-12-16); `auto` (the default): the
+        store's setting (`ctl lootbag set`), else pouch.AUTO, any live trapped pouch (pouch.loot_bag_setting).
+        -> (setting, why)."""
         val = (self.args.loot_bag or "auto").strip().lower()
         if val == "pack":
             return None, "--loot-bag pack"
@@ -2031,25 +2035,37 @@ class HuntLoop:
             return int(val, 0), "--loot-bag"
         return pouch.loot_bag_setting(self.memory, self.memory.char_serial)
 
-    def loot_into(self, st) -> int:
-        """Where a loot drop goes now (pouch.loot_into): the loot bag while the world model has it in the pack, else the
-        backpack; a change of it logged once."""
-        pack = self.backpack(st)
-        into = pouch.loot_into(st["world"], pack, self.loot_bag_want)
+    def loot_bag(self, st) -> int | None:
+        """The loot bag now (pouch.loot_into), None when the loot lands in the backpack's root. With pouch.AUTO the
+        pouch in use while it stays live in the pack, else the next live one (user 2026-12-16: "pick any trapped pouch,
+        it won't be the same one after we pop it and resupply them from the shelf"); a change logged once."""
+        pack = combat.backpack(st["world"]["items"], self.me(st))
+        if pack is None:
+            return None
+        into = pouch.loot_into(st["world"], pack, self.loot_bag_want, self.loot_bag_cur)
+        if into != pack:
+            self.loot_bag_cur = into
         if self.loot_bag_want is not None and into != self.loot_bag_said:
             self.loot_bag_said = into
-            log(f"looting into the loot bag 0x{into:08X}" if into != pack else
-                f"the loot bag 0x{self.loot_bag_want:08X} isn't in the pack as far as the world model knows: looting "
-                f"into the backpack")
-        return into
-
-    def loot_bag(self, st) -> int | None:
-        """The loot bag in the pack now (loot_into), None when the loot lands in the backpack's root."""
-        pack = combat.backpack(st["world"]["items"], self.me(st))
-        if pack is None or self.loot_bag_want is None:
-            return None
-        into = pouch.loot_into(st["world"], pack, self.loot_bag_want)
+            log(f"loot bag now: {pouch.describe(self.loot_bag_want, into, pack, self.loot_bag_why)}")
         return None if into == pack else into
+
+    def loot_into(self, st) -> int:
+        """Where a loot drop goes now: the loot bag (loot_bag), else the backpack. Noted as holding loot
+        (pouch.remember_loot_bag) for the carried value and the drop-off after it is popped."""
+        bag = self.loot_bag(st)
+        if bag is None:
+            return self.backpack(st)
+        if not self.loot_bags_noted or self.loot_bags_noted[-1] != bag:
+            self.loot_bags_noted = pouch.remember_loot_bag(self.memory, self.memory.char_serial, bag)
+        return bag
+
+    def loot_bags(self, st) -> list[int]:
+        """Every container in the pack holding our loot (pouch.loot_bags): the noted ones and the bag in use."""
+        pack = combat.backpack(st["world"]["items"], self.me(st))
+        if pack is None:
+            return []
+        return pouch.loot_bags(st["world"], pack, self.loot_bags_noted, self.loot_bag(st))
 
     def pack_gold(self, st) -> int:
         """Gold in the backpack at any bag depth (piles merge, so serials change)."""
@@ -5035,8 +5051,8 @@ class HuntLoop:
         home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
         if not home or not home.get("dropoff"):
             return
-        bag = self.loot_bag(st)
-        before, t0 = hunt_return.carried(st, self.prices, bag), time.monotonic()
+        bags = self.loot_bags(st)
+        before, t0 = hunt_return.carried(st, self.prices, bags), time.monotonic()
         self.doing("store", "Dropping off the loot at home")
         try:
             pos = self.pos(st)
@@ -5047,13 +5063,13 @@ class HuntLoop:
             landing = tuple(home["landing"][:2])
             if tuple(self.pos(self.state())[:2]) != landing:
                 self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
-            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, home["dropoff"], bag=bag)
+            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, home["dropoff"], bags=bags)
         except (dropoff.DropoffError, Abort) as e:
             self.memory.job_event("hunt", "dropoff", {"ok": False, "error": str(e), "carried": before,
                                                       "elapsed_s": round(time.monotonic() - t0, 1)},
                                   **self._where(self.state()))
             raise Abort(f"drop-off failed at home with {before['total']} gp carried: {e}") from e
-        after = hunt_return.carried(self.state(), self.prices, bag)
+        after = hunt_return.carried(self.state(), self.prices, bags)
         # gold and the items' priced value apart: an XP-farm visit carries no gold, only items (live 2026-12-12 16:10:00
         # "56280 gp carried" read as gold by the Seer)
         log(f"drop-off: {before['total']} gp carried (gold {before['gold']}, items {before['items_gp']}) -> "
@@ -5166,7 +5182,7 @@ class HuntLoop:
         if wmax and self.gold_no_room is not None:
             # live 2026-11-12 11:10-11:12 (hunt-20261112-102724-f592): 435/450, every corpse's gold left behind
             return f"taking the loot home: no room for gold ({w}/{wmax} stones)", "return"
-        c = hunt_return.carried(st, self.prices, self.loot_bag(st))
+        c = hunt_return.carried(st, self.prices, self.loot_bags(st))
         m = self.return_model or {}
         target = m.get("v_star") if self.args.return_at == "auto" else int(self.args.return_at)
         # what this visit added: a load the drop-off couldn't take (no room, an error, --no-drop-off) would send us
@@ -7408,7 +7424,7 @@ class HuntLoop:
         r = m.get("r")
         if site is None or not r:
             return None
-        added = hunt_return.carried(st, self.prices, self.loot_bag(st))["total"] - self.return_floor
+        added = hunt_return.carried(st, self.prices, self.loot_bags(st))["total"] - self.return_floor
         if added <= 0:
             return None
         me = st["world"]["self"]
@@ -7706,7 +7722,7 @@ class HuntLoop:
             self.in_t = None
         if self.args.leave_recall is not None and self.args.return_at != "off":
             self.visit_t0, self.visit_w0 = time.monotonic(), st["world"]["self"].get("weight") or 0
-            self.return_floor = hunt_return.carried(st, self.prices, self.loot_bag(st))["total"]
+            self.return_floor = hunt_return.carried(st, self.prices, self.loot_bags(st))["total"]
             since = hunt_return.LIVE_SINCE
             evs = self.memory.job_events("hunt", since, char_serial=self.me(st))
             self.return_model = m = hunt_return.model(self.memory.episodes("hunt", since=since), evs, self.spot,
@@ -8176,8 +8192,20 @@ class HuntLoop:
         if st is None:
             raise Abort("proxy has no player position yet (log in first)")
         self.memory.char_serial = int(st["movement"]["self_serial"])   # tags our rows; scopes our reads
-        self.loot_bag_want, why = self.loot_bag_setting()          # auto: the character is known now
-        log(f"loot bag: {'none' if self.loot_bag_want is None else f'0x{self.loot_bag_want:08X}'} ({why})")
+        self.loot_bag_want, self.loot_bag_why = self.loot_bag_setting()    # auto: the character is known now
+        self.loot_bags_noted = pouch.noted_loot_bags(self.memory, self.memory.char_serial)
+        self.loot_bag_cur = self.loot_bags_noted[-1] if self.loot_bags_noted else None
+        pack, into = combat.backpack(st["world"]["items"], self.me(st)), None
+        if pack is not None:
+            into = self.loot_bag_said = pouch.loot_into(st["world"], pack, self.loot_bag_want, self.loot_bag_cur)
+            if into != pack:
+                self.loot_bag_cur = into
+        if self.loot_bag_want == pouch.AUTO:
+            log("loot bag: any live trapped pouch, now "
+                + (f"0x{into:08X}" if into not in (None, pack) else "none known (the backpack)"))
+        else:
+            log("loot bag: " + (self.loot_bag_why if pack is None
+                                else pouch.describe(self.loot_bag_want, into, pack, self.loot_bag_why)))
         # a run started as a ghost (the go-home run after a death) dies at the first guarded read (check_guards: died,
         # then on_error's ghost run), and the ghost run's pet resurrection needs the roster: unguarded until it is in
         # (live 2026-12-13 02:21:22 "ghost: no dead pet with us" with both pets dead beside him)
@@ -8491,9 +8519,10 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--loot", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--loot-max", type=int, default=25, help="items taken per corpse")
     ap.add_argument("--loot-bag", default="auto", metavar="SERIAL|auto|pack",
-                    help="where the loot goes: auto (default): the store's setting (`ctl lootbag set`), else the "
-                         "container of your own grid loot's latest drop in the captures, while it is in the pack; "
-                         "a serial; pack: the backpack's root. Your corpse run's gear always goes to the backpack")
+                    help="where the loot goes: auto (default): the store's setting (`ctl lootbag set`), else any live "
+                         "trapped pouch in the pack (the one in use while it stays live, then the next); a serial "
+                         "(while it is in the pack); pack: the backpack's root. Your corpse run's gear always goes to "
+                         "the backpack")
     ap.add_argument("--loot-all", action=argparse.BooleanOptionalAction, default=None,
                     help="take every item (default on; --pets off: all but reagents, spell scrolls and worn items "
                          "other than jewellery, combat.worth_looting; user 2026-10-15)")

@@ -129,17 +129,20 @@ Each tick re-reads the proxy state and decides, in this order:
    **The loot bag** (since 2026-12-16, user 2026-12-15: "in the client I would use the 'Set loot bag' button on the
    grid loot interface and have the loot and gold go into a trapped pouch in my bag"): the client's grid loot drops
    each item into the pouch closed, the lift and the drop in one instant, x and y 0x7FFFFFFF (ANTICHEAT.md "The loot
-   bag"; 503 such drops in the captures), and so does the runner (`loot_into`, `grab`). `--loot-bag` (default
-   `auto`): the store's setting per character (`ctl lootbag set <serial>|pack`), else the container of the user's own
-   latest grid-loot drop in the captures (`pouch.captured_loot_bag`, the newest 20 sessions of the character); a
-   serial; `pack`: the backpack's root as before. Used only while the world model has it in the pack (the bag holding
-   it opened this session), else the backpack, logged once ("the loot bag 0x… isn't in the pack as far as the world
-   model knows: looting into the backpack"); the run's start logs "loot bag: 0x… (why)". Never opened to loot into: its
-   trap stays for thieves and Paralyze. The corpse run's own gear (`loot_own`) goes to the backpack, where the re-gear
-   looks. What reads the loot reads the bag at any depth: `hunt_return.carried` (the return rule, the drop-off's
-   "gp carried"), `pack_gold`, and `drop_gold` (a pile the client shows without a live trapped pouch on the way goes
-   first; one only in the loot bag is reached by opening it, its trap going off, `pouch.open_container`). The
-   drop-off: "Taking the loot home".
+   bag"; 503 such drops in the captures), and so does the runner (`loot_bag`, `loot_into`, `grab`). `--loot-bag`
+   (default `auto`): the store's setting per character (`ctl lootbag set <serial>|pack`), else **any live trapped
+   pouch** in the pack (user 2026-12-16: "pick any trapped pouch, it won't be the same one after we pop it and resupply
+   them from the shelf"; `pouch.loot_into`): the one in use while it stays live and in the pack, else the next one
+   (`pouch.live`: the shallowest, then by serial); none: the backpack. A serial: that container while the world model
+   has it in the pack. `pack`: the backpack's root as before. The run's start logs "loot bag: any live trapped pouch,
+   now 0x…", each change "loot bag now: any live trapped pouch: 0x…". Never opened to loot into: its trap stays for
+   thieves and Paralyze; `pop_pouch` sets the bag in use off last. The corpse run's own gear (`loot_own`) goes to the
+   backpack, where the re-gear looks. Every pouch the loot went into is noted (store meta `loot_bags`, the last 8,
+   `pouch.remember_loot_bag`), so a popped one still counts: what reads the loot reads those still in the pack and the
+   one in use at any depth (`loot_bags`): `hunt_return.carried` (the return rule, the drop-off's "gp carried"), the
+   drop-off; `pack_gold` reads any depth anyway, and `drop_gold` takes a pile the client shows without a live trapped
+   pouch on the way first (one only in a live loot bag is reached by opening it, its trap going off,
+   `pouch.open_container`). The drop-off: "Taking the loot home".
    **Not while chased** (since 2026-11-17): a war-mode monster within `CHASE_R` 3 tiles with a hit on us in the last
    `tamer.HIT_ON_US_S` 5 s holds the loot ("not looting yet: <name> <serial> in war mode N off, a hit on us N s ago"),
    though `attackers()` sees nothing (no swing packet; not beside us after a step away), and the fight takes it up.

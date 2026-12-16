@@ -35,7 +35,6 @@ sys.path.insert(0, os.path.dirname(HERE))
 import cpu_budget  # noqa: E402
 from sim import dmg_scan  # noqa: E402
 from sim import trace as simtrace  # noqa: E402
-from sim.world import LOOT_BAG  # noqa: E402
 
 # game time: after the live-server cut (hunt_return.LIVE_SINCE), so the return rule reads a career's own visits as it
 # reads the live store's (from 2026-10-12 21:16:30, the trip's start, it read none: "a death every 80 min", its prior,
@@ -56,8 +55,7 @@ def runner_args(sc: dict, extra: list[str], minutes: float, at_hunt: bool = Fals
     out = list(extra)
     defaults = [("--pets", []), ("--leave-recall", [tome]), ("--timeout", [str(minutes * 60)]),
                 ("--no-drop-off", []),   # no home in the scenario
-                ("--no-armor-aspect", []),   # no Aspect Mastery menu: the suit's aspect is the scenario's armor.suit
-                ("--loot-bag", [f"0x{LOOT_BAG:08X}"])]   # the World's loot pouch; never the live captures
+                ("--no-armor-aspect", [])]   # no Aspect Mastery menu: the suit's aspect is the scenario's armor.suit
     rn = sc.get("runner") or {}
     if rn.get("leave_gates"):
         if "--leave-gate" not in have:

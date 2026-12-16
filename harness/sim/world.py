@@ -173,9 +173,10 @@ TELEPORT_DIRS = range(8)
 BACKPACK_GUMP = 0x3C
 BAG_GUMP = 0x3D
 POUCH_GUMP = 0x3C         # live 20261214_103906 8597.23: a pouch's 0x24
-# The loot bag (docs/HUNT_LOOP.md "Loot"): a trapped pouch (graphic 0x0E79, hue 38) in the pack, the user's of
-# 20261214_103906; run.py's runner_args points --loot-bag at it. A drop into it needs no open (the client's grid loot
-# drops into it closed; the server answers with the 0x25); its first double-click sets the trap off (the pouch re-sent
+# The loot bag (docs/HUNT_LOOP.md "Loot"): a trapped pouch (graphic 0x0E79, hue 38) in the pack, the user's serial of
+# 20261214_103906, below every other pouch's (_item_serial), so the runner's `--loot-bag auto` (any live trapped pouch,
+# by serial) takes it first. A drop into any pouch in the pack needs no open (the client's grid loot drops into it
+# closed; the server answers with the 0x25); its first double-click sets the trap off (the pouch re-sent
 # with hue 0, "You now have N trapped pouches remaining."; -1 hit on Logan, which breaks a Paralyze), the next opens it.
 LOOT_BAG = 0x45AB0DB0
 TRAPPED_POUCH_LINE = "You now have 3 trapped pouches remaining."
@@ -598,7 +599,7 @@ class World:
         self.items[self.gold_pile] = {"graphic": combat.GOLD_GRAPHIC, "amount": lo.get("gold", 0),
                                       "container": self.backpack, "kind": "gold"}
         self.items[LOOT_BAG] = {"graphic": 0x0E79, "amount": 1, "container": self.backpack, "kind": "pouch", "hue": 38}
-        self.bag_gold = None                  # the gold pile in the loot bag, once gold went in
+        self.bag_gold = {}                    # pouch serial -> the gold pile in it, once loot gold went in
         # spike traps (the scenario's `traps`, _spike_trap): (x, y) -> its block; Logan's step onto one sets it off
         tr = sc.get("traps")
         self.traps = {tuple(t[:2]): tr for t in tr["tiles"]} if tr else {}
@@ -1032,11 +1033,10 @@ class World:
                          pl.mana_max, self._pack_gold(), w, top)]
 
     def _pack_gold(self) -> int:
-        """Gold in the pack at any depth (the status bar's): the pack's pile and the loot bag's while it is in the pack."""
-        bag = self.items.get(LOOT_BAG) or {}
-        return self.items[self.gold_pile]["amount"] + (
-            self.items[self.bag_gold]["amount"] if self.bag_gold in self.items and bag.get("container") == self.backpack
-            else 0)
+        """Gold in the pack at any depth (the status bar's): the pack's pile and the pouches' while they are in it."""
+        return self.items[self.gold_pile]["amount"] + sum(
+            self.items[g]["amount"] for b, g in self.bag_gold.items()
+            if g in self.items and (self.items.get(b) or {}).get("container") == self.backpack)
 
     # ------------------------------------------------------------ helpers
     def send(self, *pkts):
@@ -4517,16 +4517,18 @@ class World:
         self.lifted = s
 
     def _drop(self, p):
-        """A lifted corpse item dropped into the backpack or the loot bag in it (closed: the server takes it and sends
-        the 0x25, live 20261214_103906 503 drops)."""
+        """A lifted corpse item dropped into the backpack or a pouch in it (the loot bag; closed: the server takes it and
+        sends the 0x25, live 20261214_103906 503 drops)."""
         s = int.from_bytes(p[1:5], "big")
         cont = int.from_bytes(p[18:22], "big") if len(p) >= 22 else None
-        bag_ok = cont == LOOT_BAG and (self.items.get(LOOT_BAG) or {}).get("container") == self.backpack
+        box = self.items.get(cont) or {}
+        bag_ok = box.get("kind") == "pouch" and box.get("container") == self.backpack
         if getattr(self, "lifted", None) != s or (cont != self.backpack and not bag_ok):
             return
         self.lifted = None
         if bag_ok:
             self.metrics["loot_bag_drops"] = self.metrics.get("loot_bag_drops", 0) + 1
+            self.count("loot_bag_pouches", f"0x{cont:08X}")
         it = self.items[s]
         own = (self.items.get(it.get("container")) or {}).get("owner") == self.player.serial
         if own:
@@ -4542,11 +4544,11 @@ class World:
             if cont == self.backpack:
                 pile = self.gold_pile
             else:
-                if self.bag_gold not in self.items:
-                    self.bag_gold = self._item_serial()
-                    self.items[self.bag_gold] = {"graphic": combat.GOLD_GRAPHIC, "amount": 0, "container": LOOT_BAG,
-                                                 "kind": "gold"}
-                pile = self.bag_gold
+                if self.bag_gold.get(cont) not in self.items:
+                    self.bag_gold[cont] = self._item_serial()
+                    self.items[self.bag_gold[cont]] = {"graphic": combat.GOLD_GRAPHIC, "amount": 0, "container": cont,
+                                                       "kind": "gold"}
+                pile = self.bag_gold[cont]
             self.items[pile]["amount"] += it["amount"]
             if not own:
                 self.metrics["gold_looted"] += it["amount"]

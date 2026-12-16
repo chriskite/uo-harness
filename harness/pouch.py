@@ -6,9 +6,10 @@
     contents(world, container, graphics=None) -> [(serial, item)]   items directly inside
     holding(world, pack, graphics) -> [serial]   live pouches holding any of `graphics`
     PopWatch().observe(world, pack, pos, events, now) -> [pop]
-    captured_loot_bag(char_serial) -> {container, tag, t} | None   the user's latest grid-loot drop (captures)
-    loot_bag_setting(memory, char) -> (serial | None, why)   the loot bag: the store's, else the captures'
-    loot_into(world, pack, want) -> serial          where a loot drop goes now: `want` while in the pack, else the pack
+    loot_bag_setting(memory, char) -> (serial | None | AUTO, why)   the loot bag: the store's, else any live pouch
+    loot_into(world, pack, want, current) -> serial  where a loot drop goes now (AUTO: a live trapped pouch, sticky)
+    remember_loot_bag(memory, char, bag) -> noted; noted_loot_bags(memory, char) -> [serial]
+    loot_bags(world, pack, noted, current) -> [serial]   the containers in the pack holding our loot
     in_bag(items, serial, bag) -> bool               an item inside `bag` at any depth
     open_container(io, human, world, serial)        open like the client, a live trapped pouch with two double-clicks
 
@@ -31,9 +32,10 @@ The trap does not re-arm: a spent pouch opened at once 27 min later (20261214_21
 client reopened at its next login (20261214_173716) opened at once.
 
 The loot bag (docs/HUNT_LOOP.md "Loot"; docs/ANTICHEAT.md "The loot bag"): the user loots through ClassicUO's grid loot
-gump with "Set loot bag" on a trapped pouch in his bag. The captures (the 2026-12-16 nightly, 10 manual stretches
-20261214_103906 .. 20261215_103515) hold 503 such drops from a corpse into a pouch (0x0E79 inside a 0x0E76 bag, 214 of
-them gold, 5 pouches, about one a session): the client's 0x07 lift of the whole stack and its 0x08 drop in the same
+gump with "Set loot bag" on a trapped pouch in his bag; any live one will do (user 2026-12-16: "pick any trapped pouch,
+it won't be the same one after we pop it and resupply them from the shelf"). The captures (the 2026-12-16 nightly, 10
+manual stretches 20261214_103906 .. 20261215_103515) hold 503 such drops from a corpse into a pouch (0x0E79 in a 0x0E76
+bag, 214 of them gold, 5 pouches): the client's 0x07 lift of the whole stack and its 0x08 drop in the same
 instant (0-1 ms), 22 bytes, x and y 0x7FFFFFFF, z 0, grid 0, the pouch as the container, 0.55-1.11 s apart (median
 0.89; the runner's drops into the backpack: 0.85). The pouch stays closed: the server takes the drop and answers with a
 0x25 of the new item in it (or, merged into a pile there, a 0x1D of the dropped serial and a 0x25 of the pile), so the
@@ -57,7 +59,6 @@ going off next to us also reads as one [INFERENCE: RunUO's explosion potion uses
 from __future__ import annotations
 
 import json
-import os
 import time
 
 import actions
@@ -73,11 +74,9 @@ OWN_POP_S = 3.0                 # an explosion this soon after our double-click 
 OWN_SKEW_S = 0.5                # the signal may carry a time slightly before the runner's own note
 CARRY = 3                       # pouches a run carries: one used up a trip (lumber_opt plan, low_supplies)
 LOOT_BAG_KEY = "loot_bag"       # store meta, per character (charsel.meta_key): the loot bag `ctl lootbag set` names
-LOOT_BAG_SCAN_KEY = "loot_bag_scan"   # store meta, per character: {through: the newest closed capture read, found}
-CAPTURE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs")
-CAPTURE_SCAN_FILES = 20         # the newest session captures of the character read for its latest grid-loot drop
-GRID_DROP_S = 0.05              # the grid loot's lift -> drop (0-1 ms live; a dragged item's drop comes 0.4 s+ later)
-DROP_ANY = "7fffffff7fffffff"   # the drop's x and y (0x7FFFFFFF): "anywhere in the container"
+LOOT_BAGS_KEY = "loot_bags"     # store meta, per character: JSON [serial] of the containers loot went into, newest last
+LOOT_BAGS_KEPT = 8
+AUTO = "auto"                   # the loot bag setting without `ctl lootbag set`: any live trapped pouch (loot_into)
 POP_WAIT_S = 4.0                # our double-click on a live pouch -> its hue 0 (convert.POP_WAIT_S)
 OPEN_WAIT_S = 3.0               # a double-click -> the server's 0x24
 
@@ -172,92 +171,18 @@ class PopWatch:
         return pops
 
 
-def _login_serial(path: str) -> int | None:
-    """The character a session capture logged in (the server's first 0x1B), from its first rows."""
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for n, line in enumerate(f):
-            if n > 400:
-                return None
-            if '"id": "0x1B"' in line and '"s2c"' in line:
-                return int(json.loads(line)["hex"][2:10], 16)
-    return None
-
-
-def _grid_drops(path: str):
-    """(t, container) of every grid-loot drop the user's client sent in one capture: the client's 0x07 and its 0x08 of
-    the same serial within GRID_DROP_S, x and y 0x7FFFFFFF."""
-    lift = None
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            if '"src": "client"' not in line:
-                continue
-            if '"id": "0x07"' in line:
-                r = json.loads(line)
-                lift = (r["t"], r["hex"][2:10])
-            elif '"id": "0x08"' in line:
-                r = json.loads(line)
-                h = r["hex"]
-                if lift is not None and lift[1] == h[2:10] and r["t"] - lift[0] <= GRID_DROP_S \
-                        and h[10:26] == DROP_ANY and len(h) == 44:
-                    yield r["t"], int(h[36:44], 16)
-                lift = None
-
-
-def captured_loot_bag(char_serial: int | None = None, log_dir: str | None = None,
-                      files: int = CAPTURE_SCAN_FILES, after: str | None = None) -> dict | None:
-    """The container of the user's latest grid-loot drop by the captures ({container, tag, t}), reading the newest
-    `files` session captures of `char_serial` (any character's when None) newest first, only those named after
-    `after` when given; None when none holds one. Its container is the client's loot bag, or the backpack itself when
-    no loot bag was set."""
-    read = 0
-    for name in _captures(log_dir):
-        if after is not None and name <= after:
-            return None
-        path = os.path.join(log_dir or CAPTURE_DIR, name)
-        if char_serial is not None and _login_serial(path) not in (char_serial, None):
-            continue
-        last = None
-        for last in _grid_drops(path):
-            pass
-        if last is not None:
-            return {"container": last[1], "tag": name[len("session_"):-len(".jsonl")], "t": last[0]}
-        read += 1
-        if read >= files:
-            return None
-    return None
-
-
-def _captures(log_dir: str | None = None) -> list[str]:
-    """The session capture files (session_<tag>.jsonl), newest first."""
-    try:
-        return sorted((n for n in os.listdir(log_dir or CAPTURE_DIR)
-                       if n.startswith("session_") and n.endswith(".jsonl")), reverse=True)
-    except OSError:
-        return []
-
-
-def loot_bag_setting(memory, char_serial: int | None, log_dir: str | None = None) -> tuple[int | None, str]:
-    """Character `char_serial`'s loot bag and where it comes from: the store meta LOOT_BAG_KEY (`ctl lootbag set`),
-    else the user's latest grid-loot drop in the captures (captured_loot_bag). (None, why) when neither names one
-    ("pack" set, no capture)."""
+def loot_bag_setting(memory, char_serial: int | None) -> tuple[int | str | None, str]:
+    """Character `char_serial`'s loot bag setting and why: the store meta LOOT_BAG_KEY (`ctl lootbag set`): a serial,
+    or None for the backpack (`pack`); else AUTO, any live trapped pouch in the pack (loot_into). User 2026-12-16:
+    "pick any trapped pouch, it won't be the same one after we pop it and resupply them from the shelf"."""
     import charsel
     import task_wrap
     raw = task_wrap.meta_get(memory, charsel.meta_key(LOOT_BAG_KEY, char_serial))
+    if raw == "pack":
+        return None, "the store's setting: the backpack (ctl lootbag set pack)"
     if raw:
-        if raw == "pack":
-            return None, "the store's setting: the backpack (ctl lootbag set pack)"
         return _serial(raw), "the store's setting (ctl lootbag set)"
-    # the captures read before (LOOT_BAG_SCAN_KEY) aren't read again: only the newer ones and the newest, which the
-    # proxy may still be writing (a full read of the newest 20 is up to ~5 GB)
-    key = charsel.meta_key(LOOT_BAG_SCAN_KEY, char_serial)
-    cached = json.loads(task_wrap.meta_get(memory, key) or "{}")
-    names = _captures(log_dir)
-    got = captured_loot_bag(char_serial, log_dir, after=cached.get("through")) or cached.get("found")
-    if len(names) > 1:
-        task_wrap.meta_set(memory, key, json.dumps({"through": names[1], "found": got}))
-    if got is None:
-        return None, "no grid-loot drop in the captures"
-    return got["container"], f"the captures: your grid loot's latest drop ({got['tag']})"
+    return AUTO, "any live trapped pouch"
 
 
 def in_bag(items: dict, serial, bag: int) -> bool:
@@ -274,11 +199,63 @@ def in_bag(items: dict, serial, bag: int) -> bool:
     return False
 
 
-def loot_into(world: dict, pack: int, want: int | None) -> int:
-    """Where a loot drop goes now: the loot bag `want` while the world model has it in the pack, else the pack."""
+def loot_into(world: dict, pack: int, want, current: int | None = None) -> int:
+    """Where a loot drop goes now. `want` a serial: that container while the world model has it in the pack; None: the
+    pack; AUTO: `current` (the bag in use) while it is still a live trapped pouch in the pack, else the first of
+    live(world, pack) (shallowest, then by serial). The pack when none fits."""
+    if want == AUTO:
+        pouches = live(world, pack)
+        if current in pouches:
+            return current
+        return pouches[0] if pouches else pack
     if want is None or want == pack or not in_bag(world["items"], want, pack):
         return pack
     return want
+
+
+def noted_loot_bags(memory, char_serial: int | None) -> list[int]:
+    """The containers this character's loot went into (meta LOOT_BAGS_KEY), oldest first."""
+    import charsel
+    import task_wrap
+    return json.loads(task_wrap.meta_get(memory, charsel.meta_key(LOOT_BAGS_KEY, char_serial)) or "[]")
+
+
+def remember_loot_bag(memory, char_serial: int | None, bag: int) -> list[int]:
+    """Note `bag` among the containers this character's loot went into (the last LOOT_BAGS_KEPT): a pouch popped since
+    (a Paralyze, the drop-off) still holds loot that loot_bags reads. -> the noted list."""
+    import charsel
+    import task_wrap
+    bags = [b for b in noted_loot_bags(memory, char_serial) if b != bag] + [bag]
+    task_wrap.meta_set(memory, charsel.meta_key(LOOT_BAGS_KEY, char_serial), json.dumps(bags[-LOOT_BAGS_KEPT:]))
+    return bags[-LOOT_BAGS_KEPT:]
+
+
+def describe(want, into: int, pack: int, why: str) -> str:
+    """The loot bag choice in words: AUTO names the pouch in use ("any live trapped pouch: 0x…")."""
+    if want == AUTO:
+        return f"{why}: 0x{into:08X}" if into != pack else f"{why}: none in the pack (the backpack)"
+    if want is not None:
+        return f"{why}: 0x{want:08X}" + (", not in the pack as far as the world model knows (the backpack)"
+                                         if into == pack else "")
+    return why
+
+
+def resolve_loot_bag(memory, char_serial: int | None, world: dict, pack: int) -> tuple[int, str, list[int]]:
+    """For a one-shot caller (ctl): (where a loot drop goes now, why, the noted bags). The bag the last loot went into
+    (noted_loot_bags) is AUTO's `current`, so ctl keeps to the runner's choice."""
+    want, why = loot_bag_setting(memory, char_serial)
+    noted = noted_loot_bags(memory, char_serial)
+    into = loot_into(world, pack, want, noted[-1] if noted else None)
+    return into, describe(want, into, pack, why), noted
+
+
+def loot_bags(world: dict, pack: int, noted, current: int | None = None) -> list[int]:
+    """Every container in the pack holding our loot (what reads the loot: the carried value, the drop-off): the `noted`
+    ones (noted_loot_bags) the world model still has in the pack, and `current` (the bag in use, not the pack)."""
+    out = [b for b in noted if b != pack and in_bag(world["items"], b, pack)]
+    if current is not None and current != pack and current not in out:
+        out.append(current)
+    return out
 
 
 def open_container(io, human, world: dict, serial: int, *, log=None) -> str | None:

@@ -18,7 +18,7 @@ else; a step's line is the system text heard before the next step's menu (the se
 Then every item in the backpack's top level or in the loot bag (where loot lands; never the user's own bags or
 anything worn) that `to_chest` names goes into the home chest: lift, a drag pause, drop (the stock drag).
 
-The loot bag (`bag`: the user's trapped loot pouch, pouch.loot_bag_setting; docs/HUNT_LOOP.md "Loot"): the script's
+The loot bags (`bags`: the trapped pouches our loot went into, pouch.loot_bags; docs/HUNT_LOOP.md "Loot"): the script's
 "from backpack" entries take what they take out of it closed, as from the pack's top level (the user's drop-offs,
 20261214_103906 8144.4-8144.5: the pouch's aspect cores, gems and gold went with the picks; pouch.py's docstring). What
 `to_chest` names stays in it (runes, maps); a closed pouch's items can't be lifted, so the bag is opened as the user
@@ -108,23 +108,21 @@ def _graphic_spans(rules: dict) -> list[tuple[int, int]]:
             for g in rules.get("graphics") or []]
 
 
-def _in_bag(state: dict, bag: int | None):
-    """(serial, item) inside the loot bag `bag` at any depth (none without one)."""
-    if bag is None:
-        return []
+def _in_bags(state: dict, bags):
+    """(serial, item) inside the loot bags `bags` at any depth."""
     items = state["world"]["items"]
-    return [(_serial(k), it) for k, it in items.items() if pouch.in_bag(items, k, bag)]
+    return [(_serial(k), it) for k, it in items.items() if any(pouch.in_bag(items, k, b) for b in bags)]
 
 
-def chest_items(state: dict, rules: dict, bag: int | None = None) -> list[tuple[int, dict]]:
-    """(serial, item) in the backpack's top level or in the loot bag `bag` (any depth) that `rules` sends to the
+def chest_items(state: dict, rules: dict, bags=()) -> list[tuple[int, dict]]:
+    """(serial, item) in the backpack's top level or in the loot bags `bags` (any depth) that `rules` sends to the
     chest: a graphic of rules["graphics"] (a graphic, or an inclusive range "0x9BD1-0x9BEE"), or a name holding one of
     rules["names"] as words (case-blind; _name_rule). Worn items and whatever lies in another bag inside the pack are
     never moved."""
     spans = _graphic_spans(rules)
     names = [_name_rule(n) for n in rules.get("names") or []]
     out = []
-    for s, it in _top_level(state) + _in_bag(state, bag):
+    for s, it in _top_level(state) + _in_bags(state, bags):
         name = (it.get("name") or "").lower()
         graphic = _serial(it.get("graphic") or 0)
         if any(lo <= graphic <= hi for lo, hi in spans) or any(n.search(name) for n in names):
@@ -156,7 +154,7 @@ def ground_item(items: dict, serial: int) -> dict | None:
     return it if it is not None and it.get("x") is not None else None
 
 
-def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bag: int | None = None) -> dict:
+def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=()) -> dict:
     """The drop-off `plan` (homes.json `dropoff`: steps [{serial, name, entry (cliloc), target?:
     "pack", in?: container serial}], chest {serial}, to_chest {graphics, names}) from where we stand. Each step: its
     context menu, the entry with that cliloc (refused when missing or disabled), the backpack targeted when
@@ -168,9 +166,9 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bag: int | None
     hunt's drop-off after the recall home: "a treasure map tome … isn't in view within 2 tiles"). So a step whose
     item is unknown is reached through the container its `in` names: that one opened, then its item looked for.
     A step whose item (or `in` container) isn't in view within RANGE stops the drop-off before anything is sent.
-    `bag`: the loot bag in the pack (module docstring): its `to_chest` items go to the chest too, the bag opened first.
-    Returns {ok, steps [{serial, name, lines}], chest [{serial, name, amount}], left [serials not moved], error?,
-    heard, opened [the loot bag when it had to be opened]}."""
+    `bags`: the loot bags in the pack (module docstring): their `to_chest` items go to the chest too, each bag opened
+    first. Returns {ok, steps [{serial, name, lines}], chest [{serial, name, amount}], left [serials not moved], error?,
+    heard, opened [the loot bags that had to be opened]}."""
     from agent_link import Deadline, containers_to_open
     st, _ = io.poll()
     items, pos = st["world"]["items"], st["movement"].get("pos")
@@ -251,19 +249,21 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bag: int | None
                            "asking the pack's item names", min(timeout, NAME_WAIT_S))
         if ask:
             st, _ = io.poll()
-        todo = chest_items(st, plan["to_chest"], bag)
+        todo = chest_items(st, plan["to_chest"], bags)
         if todo and f"0x{chest:08X}" not in (st["world"].get("containers") or {}):
             human.wait("use")              # a player opens the chest before dragging into it
             flow.send_wait(actions.dclick(chest), lambda e: e.get("ev") == "container_open"
                            and _serial(e.get("serial")) == chest, "opening the chest", timeout)
-        inside = [s for s, _ in todo if pouch.in_bag(st["world"]["items"], s, bag)] if bag is not None else []
-        if inside:
-            # what the entries left in the closed loot bag: lifted only through its open gump (the user's way)
-            for c in containers_to_open(st["world"], inside[0]):
+        for bag in bags:
+            inside = [s for s, _ in todo if pouch.in_bag(st["world"]["items"], s, bag)]
+            if not inside:
+                continue
+            # what the entries left in a closed loot bag: lifted only through its open gump (the user's way)
+            for c in containers_to_open(io.poll()[0]["world"], inside[0]):
                 why = pouch.open_container(io, human, io.poll()[0]["world"], c)
                 if why is not None:
-                    left = [f"0x{s:08X}" for s in inside]
-                    error = f"the loot bag's items stay in it: {why}"
+                    left += [f"0x{s:08X}" for s in inside]
+                    error = f"the loot bag 0x{bag:08X}'s items stay in it: {why}"
                     todo = [(s, it) for s, it in todo if s not in inside]
                     break
                 if c == bag:

@@ -233,17 +233,18 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
      pouch the entries emptied is never double-clicked. `drop_gold` takes a pile it can reach without a live trapped
      pouch first.
   3. **Which pouch**: `--loot-bag auto` (default) and `act loot` take the store's per-character setting (`ctl lootbag
-     set <serial>|pack`, `clear`), else the container of the user's latest grid-loot drop in the captures
-     (`pouch.captured_loot_bag`; the captures read once are remembered under meta `loot_bag_scan`). The bag is used
-     only while the world model has it in the pack. Today that is 0x4C302375 (20261215_103515), which Logan's pack
-     no longer shows (the bag 0x429DE7C8 holds the pouches 0x429DE7C9-CC). So the loot goes into the backpack, with
-     the log line "the loot bag 0x4C302375 isn't in the pack …", until the user grid-loots again or runs `ctl
-     lootbag set`.
-  - Everything that reads the loot reads the bag: `hunt_return.carried(…, bag)` (the return rule, the drop-off's
-    "gp carried"), `pack_gold` (any depth already), `drop_gold`, `dropoff.chest_items(…, bag)`.
-  - Tests: test_ctl.py (`lootbag` from the captures, set/pack/clear; `act loot` drops into the pouch), test_dropoff.py
-    (`test_dropoff_loot_bag`), test_hunt_return.py (gold in the bag), test_pouch.py (`test_loot_bag_captures`),
-    test_sim.py (`test_loot_bag`; `test_corpse_run` counts the bag's gold).
+     set <serial>|pack`, `clear`), else any live trapped pouch in the pack. The first build took the captures'
+     latest grid-loot drop (0x4C302375, no longer in Logan's pack); the user replaced that the same day: "Loot bag:
+     pick any trapped pouch, it won't be the same one after we pop it and resupply them from the shelf". The pouch
+     in use is kept while it stays live and in the pack, then the next live one (`pouch.live`: shallowest, then by
+     serial); none: the backpack. A Paralyze pops the one in use last (`pop_pouch`). Every pouch the loot went into
+     is noted (meta `loot_bags`), so the carried value and the drop-off still read a popped one.
+  - Everything that reads the loot reads the bags: `hunt_return.carried(…, bags)` (the return rule, the drop-off's
+    "gp carried"), `pack_gold` (any depth already), `drop_gold`, `dropoff.chest_items(…, bags)`.
+  - Tests: test_ctl.py (`lootbag`: any live pouch, the next once popped, kept while live, set/pack/clear; `act loot`
+    drops into the pouch), test_dropoff.py (`test_dropoff_loot_bag`, a popped bag and the one in use),
+    test_hunt_return.py (gold in the bag), test_pouch.py (`test_loot_bag`), test_sim.py (`test_loot_bag`,
+    `test_loot_bag_popped`; `test_corpse_run` counts the bag's gold).
   - Simulator: Ossuary 3, 24 runs each, same seeds. Backpack vs pouch: 1 vs 0 runs with a death, 2 vs 1 with a pet
     death, 361 vs 352 kills and 287k vs 288k gold an hour on the level (docs/SIM.md "The loot bag"). Kept on.
 

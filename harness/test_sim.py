@@ -1588,7 +1588,7 @@ def test_loot_bag():
                     "xy": {p[5:13] for p in drops}, "gem_in": w.items[gem]["container"],
                     "pouch_clicked": actions.dclick(simworld.LOOT_BAG) in [p for _, p in loop.link.sent[mark:]],
                     "left": sum(1 for it in w.items.values() if it.get("container") == corpse),
-                    "carried": hunt_return.carried(st, {}, loop.loot_bag(st))["gold"],
+                    "carried": hunt_return.carried(st, {}, loop.loot_bags(st))["gold"],
                     "status_gold": st["world"]["self"].get("gold"), "hue": w.items[simworld.LOOT_BAG].get("hue")}
     bagged, packed = out[None], out["pack"]
     check("into the pouch: both drops' container the pouch, x and y 0x7FFFFFFF, the pouch never double-clicked (its "
@@ -1598,6 +1598,51 @@ def test_loot_bag():
           and bagged["left"] == 0 and bagged["carried"] == packed["carried"], str(out))
     check("--loot-bag pack: into the backpack, as before", packed["drops_into"] == [w.backpack]
           and packed["gem_in"] == w.backpack and packed["left"] == 0, str(packed))
+
+
+def test_loot_bag_popped():
+    print("== the loot bag popped mid-run (a Paralyze): the next live trapped pouch takes the loot; the popped one's "
+          "loot still counts as carried ==")
+    import combat
+    import hunt_return
+    from sim import world as simworld
+    old, simworld.POUCHES = simworld.POUCHES, 1
+    try:
+        w = world_with([{"key": "shade wolf", "at": [5266, 649, 0]}, {"key": "shade wolf", "at": [5267, 650, 0]}],
+                       seed=7)
+    finally:
+        simworld.POUCHES = old
+    other = next(s for s, it in w.items.items() if it.get("kind") == "pouch" and s != simworld.LOOT_BAG)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    buf, drops = io.StringIO(), []
+    try:
+        with contextlib.redirect_stdout(buf):
+            for i, m in enumerate([m for m in w.mobs.values() if m.kind == "monster"][:2]):
+                if i == 1:
+                    w._dclick(simworld.LOOT_BAG)          # popped: hue 0, a hit
+                    clock.advance(0.5)
+                w.die(m, None)
+                corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == m.serial)
+                w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 100 + i, "container": corpse,
+                                             "kind": "gold"}
+                clock.advance(0.5)
+                mark = len(loop.link.sent)
+                c = {"mob": m.serial, "name": "a shade wolf", "x": m.x, "y": m.y, "t": tamer.time.monotonic(),
+                     "corpse": corpse}
+                loop.corpses.append(c)
+                loop.loot(c)
+                drops.append(sorted({int.from_bytes(p[18:22], "big") for _, p in loop.link.sent[mark:]
+                                     if p[0] == 0x08}))
+            st = loop.state()
+            carried = hunt_return.carried(st, {}, loop.loot_bags(st))["gold"]
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("the first corpse into the loot bag, the second (after its pop) into the other live pouch; both pouches' "
+          "gold carried; 'loot bag now: any live trapped pouch: 0x…'",
+          drops == [[simworld.LOOT_BAG], [other]] and carried == w._pack_gold()
+          and f"loot bag now: any live trapped pouch: 0x{other:08X}" in buf.getvalue(),
+          f"{drops} other 0x{other:08X} carried {carried} pack {w._pack_gold()}")
 
 
 def test_loot_off_area_hitter():
@@ -14613,7 +14658,7 @@ def main():
               test_ghost_data_gate,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
-              test_loot_bag,
+              test_loot_bag, test_loot_bag_popped,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,
               test_theirs_passed_over,
               test_theirs_after_kill_sent,

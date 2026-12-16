@@ -4185,12 +4185,13 @@ logs/nightly/20261216/TodoLooks/loot_bag_drops.json), read again 2026-12-16:
 - **Which pouch.** A new one about every session (0x45AB0DB0 and 0x48E3D6C2 on 12-14 morning, 0x49536526,
   0x4BBC05E7, 0x4C302375). None after 20261215_103515: the 20261215_170803 and 20261216_084141 captures hold no client
   grid-loot drop. On 2026-12-16 Logan's pack showed the pouches 0x429DE7C9-CC in the bag 0x429DE7C8, and 0x4C302375
-  wasn't in the world model. So `--loot-bag auto` loots into the backpack until the user's next grid loot or a
-  `ctl lootbag set`.
+  wasn't in the world model. Hence the user's rule the same day: "pick any trapped pouch, it won't be the same one
+  after we pop it and resupply them from the shelf" (his loadout holds 4, the shelf resupplies them).
 - **Built** (docs/HUNT_LOOP.md "Loot", "Taking the loot home"; ANTICHEAT.md "The loot bag"): the runner and
   `act loot` drop into the loot bag with that shape. `ctl lootbag` / `--loot-bag` choose it: the store's setting,
-  else the captures' latest grid-loot drop. The carried value, `drop_gold` and the drop-off read the bag. The pouch
-  is opened only for `to_chest` items the entries left in it, as the user does.
+  else any live trapped pouch, the one in use kept while it stays live. The carried value, `drop_gold` and the
+  drop-off read every pouch the loot went into. A pouch is opened only for `to_chest` items the entries left in it,
+  as the user does.
 
 ## Field of Souls: eerie corpses and soul jars (Halloween event 2026-10-17 to 10-24)
 

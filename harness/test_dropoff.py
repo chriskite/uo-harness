@@ -281,7 +281,7 @@ def test_dropoff_loot_bag():
            "0x48D9F8F7": {"graphic": 0x5F72, "amount": 1, "container": f"0x{PACK:08X}", "name": "research materials"}}
     room = Room(plan, copy.deepcopy(bag))
     room.restock_takes = {0x0F15}
-    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bag=pouch_s)
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[pouch_s])
     opens = [i for i, p in enumerate(room.sent) if p == actions.dclick(pouch_s)]
     lift = room.sent.index(actions.lift(0x48D9F8F6, 1))
     check("the rune in the pouch and the research materials in the pack into the chest; the citrine taken by the "
@@ -296,9 +296,21 @@ def test_dropoff_loot_bag():
           f"{out} {[p.hex() for p in room.sent if p[0] in (0x06, 0x07, 0x08)]}")
     room = Room(plan, {k: dict(v) for k, v in bag.items() if k != "0x48D9F8F6"})
     room.restock_takes = {0x0F15}
-    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bag=pouch_s)
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[pouch_s])
     check("the entries emptied the pouch of all but nothing for the chest: the pouch never double-clicked",
           out["ok"] and actions.dclick(pouch_s) not in room.sent and not out["opened"], str(out))
+    old = 0x4BBC05E7                                  # a loot bag popped earlier (a Paralyze): spent, a map still in it
+    two = {**copy.deepcopy(bag),
+           f"0x{old:08X}": {"graphic": 0x0E79, "hue": 0, "amount": 1, "container": f"0x{BAG:08X}"},
+           "0x4BE8B326": {"graphic": 0x1120A, "amount": 1, "container": f"0x{old:08X}"}}
+    room = Room(plan, two)
+    room.restock_takes = {0x0F15}
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[old, pouch_s])
+    check("two loot bags (one popped earlier, the one in use): the map and the rune into the chest; the spent one opened "
+          "with one double-click, the live one with two",
+          out["ok"] and sorted(c["serial"] for c in out["chest"]) == ["0x48D9F8F6", "0x48D9F8F7", "0x4BE8B326"]
+          and room.sent.count(actions.dclick(old)) == 1 and room.sent.count(actions.dclick(pouch_s)) == 2
+          and out["opened"] == [f"0x{old:08X}", f"0x{pouch_s:08X}"], str(out.get("error")) + str(out["chest"]))
     room = Room(plan, copy.deepcopy(bag))
     room.restock_takes = {0x0F15}
     out = dropoff.run(room, NoHuman(), plan, timeout=0.5)

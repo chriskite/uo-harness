@@ -160,49 +160,43 @@ def test_capture_113229():
           [(g["signal"], g["own"]) for g in thief][:8])
 
 
-def _capture(root, tag, char, drops):
-    """A session capture with the login of `char` and grid-loot drops [(item, container)] (lift and drop 1 ms apart)."""
-    import json
-    import actions
-    rows = [{"dir": "s2c", "id": "0x1B", "hex": f"1b{char:08x}00000000", "t": 1.0}]
-    for i, (item, cont) in enumerate(drops):
-        rows += [{"dir": "c2s", "src": "client", "id": "0x07", "hex": f"07{item:08x}0001", "t": 10.0 + i},
-                 {"dir": "c2s", "src": "client", "id": "0x08", "t": 10.001 + i,
-                  "hex": actions.drop(item, 0x7FFFFFFF, 0x7FFFFFFF, 0, 0, cont).hex()}]
-    with open(os.path.join(root, f"session_{tag}.jsonl"), "w") as f:
-        f.writelines(json.dumps(r) + "\n" for r in rows)
-
-
-def test_loot_bag_captures():
-    print("== the loot bag from the captures: the character's latest grid-loot drop; captures read once are not read "
-          "again (the store remembers them), a newer one still wins ==")
+def test_loot_bag():
+    print("== the loot bag: any live trapped pouch, the one in use kept while it stays live, the next live one once "
+          "it is popped; the store's setting over it; the bags that hold loot ==")
     import tempfile
+    import charsel
     import memory
-    root = tempfile.mkdtemp(prefix="pouch_caps_")
+    import task_wrap
+    bag_in, a, b, c = 0x50000010, 0x50000001, 0x50000002, 0x50000003
+    items = {bag_in: (0x0E76, 0, PACK), a: (pouch.POUCH_GRAPHIC, 0, PACK),               # a spent one
+             b: (pouch.POUCH_GRAPHIC, 38, bag_in), c: (pouch.POUCH_GRAPHIC, 38, bag_in)}
+    w = world(items)
+    first = pouch.loot_into(w, PACK, pouch.AUTO)
+    check("auto: the first live pouch by serial (the spent one passed over), in its bag", first == b, hex(first))
+    w["items"][f"0x{a:08X}"]["hue"] = 38                         # resupplied: a live one with a lower serial
+    check("the one in use kept while it stays live", pouch.loot_into(w, PACK, pouch.AUTO, b) == b)
+    w["items"][f"0x{b:08X}"]["hue"] = 0                          # popped (a Paralyze)
+    check("popped: the next live one, the shallowest first", pouch.loot_into(w, PACK, pouch.AUTO, b) == a)
+    for s in (a, c):
+        w["items"][f"0x{s:08X}"]["hue"] = 0
+    check("no live pouch: the backpack", pouch.loot_into(w, PACK, pouch.AUTO, b) == PACK)
+    check("a set serial in the pack, live or not; one not in the pack: the backpack",
+          pouch.loot_into(w, PACK, c) == c and pouch.loot_into(w, PACK, 0x5000FFFF) == PACK)
+    check("the bags holding loot: the noted ones still in the pack and the one in use",
+          pouch.loot_bags(w, PACK, [0x5000FFFF, b], a) == [b, a])
     store = memory.Memory(os.path.join(tempfile.mkdtemp(prefix="pouch_db_"), "harness.db"))
-    logan, dan, a, b, c = 0x104A60, 0x2D7EE7, 0x45AB0DB0, 0x4C302375, 0x50000001
     try:
-        _capture(root, "20261214_103906", logan, [(0x48000001, a)])
-        _capture(root, "20261215_103515", logan, [(0x48000002, PACK), (0x48000003, b)])
-        _capture(root, "20261215_170803", dan, [(0x48000004, c)])      # another character's
-        _capture(root, "20261216_084141", logan, [])                    # the live one, nothing yet
-        got = pouch.loot_bag_setting(store, logan, root)
-        check("the latest drop of Logan's: the pouch of 20261215_103515, not Dan's later one",
-              got[0] == b and "20261215_103515" in got[1], str(got))
-        os.remove(os.path.join(root, "session_20261215_103515.jsonl"))
-        got = pouch.loot_bag_setting(store, logan, root)
-        check("read once: remembered (the older captures aren't read again)", got[0] == b, str(got))
-        _capture(root, "20261216_084141", logan, [(0x48000005, a)])     # the live one grows
-        got = pouch.loot_bag_setting(store, logan, root)
-        check("a drop in the newest (still written) capture wins", got[0] == a and "20261216_084141" in got[1],
-              str(got))
-        _capture(root, "20261216_120000", logan, [(0x48000006, b)])
-        check("a newer capture still wins", pouch.loot_bag_setting(store, logan, root)[0] == b)
+        check("no setting: AUTO", pouch.loot_bag_setting(store, ME) == (pouch.AUTO, "any live trapped pouch"))
+        task_wrap.meta_set(store, charsel.meta_key(pouch.LOOT_BAG_KEY, ME), "pack")
+        check("`ctl lootbag set pack`: the backpack", pouch.loot_bag_setting(store, ME)[0] is None)
+        for s in (b, a, b):
+            pouch.remember_loot_bag(store, ME, s)
+        check("remembered: each once, the latest last", pouch.noted_loot_bags(store, ME) == [a, b])
     finally:
         store.close()
 
 
-TESTS = [test_pack_pouches, test_popwatch_synthetic, test_beyond, test_capture_113229, test_loot_bag_captures]
+TESTS = [test_pack_pouches, test_popwatch_synthetic, test_beyond, test_capture_113229, test_loot_bag]
 
 
 def main():

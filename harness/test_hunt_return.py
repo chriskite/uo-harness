@@ -59,7 +59,7 @@ def test_carried():
                   "0x40000008": {"graphic": 0x0F15, "amount": 2, "name": "citrine : 2",
                                  "container": f"0x{pouch_s:08X}"}})
     st = {"world": {"items": items}, "movement": {"self_serial": ME}}
-    c = hunt_return.carried(st, PRICES, pouch_s)
+    c = hunt_return.carried(st, PRICES, [pouch_s])
     check("with the loot bag: its 4200 gold and 2 citrine counted too; the bag's own potions and gold still not",
           c == {"gold": 16211, "items_gp": 25160, "total": 41371, "unpriced": ["shawm"]}, str(c))
     check("without it (as before): the pouch's loot not counted",

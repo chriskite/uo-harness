@@ -119,17 +119,17 @@ def loot_item_gp(it: dict, names: dict, prices: dict) -> tuple[float, str | None
     return p * (it.get("amount") or 1), None
 
 
-def carried(state: dict, prices: dict, bag: int | None = None) -> dict:
+def carried(state: dict, prices: dict, bags=()) -> dict:
     """{gold, items_gp, total, unpriced [names]} of what lies where loot lands: the backpack's top level and the loot
-    bag `bag` at any depth (pouch.loot_into; our own bags of supplies, tools and books aside)."""
+    bags `bags` at any depth (pouch.loot_bags; our own bags of supplies, tools and books aside)."""
     import pouch
     items = state["world"]["items"]
     pack = combat.backpack(items, state["movement"].get("self_serial"))
     gold = items_gp = 0.0
     unpriced = set()
     for k, it in items.items():
-        if pack is None or it.get("container") is None or (combat._serial(it["container"]) != pack and (
-                bag is None or not pouch.in_bag(items, k, bag))):
+        if pack is None or it.get("container") is None or (combat._serial(it["container"]) != pack and not any(
+                pouch.in_bag(items, k, b) for b in bags)):
             continue
         n = it.get("amount") or 1
         if it.get("graphic") == combat.GOLD_GRAPHIC:

@@ -976,10 +976,11 @@ fixes of 10-21/22, not the model]. Not matched: the simulator meets 55 % of its 
 arrival, beside the gate.
 
 **The loot bag** (since 2026-12-16; docs/HUNT_LOOP.md "Loot"): the World's pack holds a trapped pouch
-(`world.LOOT_BAG`, the user's 0x45AB0DB0 of 20261214_103906; hue 38), and run.py passes `--loot-bag` with it, so the
-simulator never reads the live captures. A drop into it needs no open, as live: the item goes in (gold onto the pouch's
-own pile, created on its first coin), the 0x25 follows, and the status bar's gold counts both piles (`_pack_gold`). Its
-first double-click sets the trap off (hue 0, "You now have 3 trapped pouches remaining."; live -1 hit, not modelled)
+(`world.LOOT_BAG`, the user's 0x45AB0DB0 of 20261214_103906; hue 38), below the serials of `POUCHES`' extra ones, so the
+runner's `--loot-bag auto` (any live trapped pouch) takes it first and the next one once it is popped. A drop into any
+pouch in the pack needs no open, as live: the item goes in (gold onto that pouch's own pile, created on its first
+coin), the 0x25 follows, and the status bar's gold counts every pile in the pack (`_pack_gold`). Its
+first double-click sets the trap off (hue 0, "You now have 3 trapped pouches remaining.", -1 hit as live)
 and the second opens it (gump 0x3C). Ossuary level 3, 30 game minutes, `--prior` the live store, seeds 101-108 and
 201-216, `--loot-bag pack` (before) vs the pouch:
 

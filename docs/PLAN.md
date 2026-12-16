@@ -5318,9 +5318,14 @@ and does the same thing so it looks like a regular client."
   y 0x7FFFFFFF, the pouch as the container (503 of the user's drops; ANTICHEAT.md "The loot bag"). The pace stays the
   runner's (0.85 s median between drops beside the user's 0.89). The corpse run's own gear still goes to the backpack,
   where the re-gear looks.
-- *Decided*: which pouch: the store's setting per character (`ctl lootbag set`), else the container of the user's own
-  latest grid-loot drop in the captures. The user's ClassicUO profile holds the real setting, but its files are the
-  user's (Constraint 1). The pouch is used only while the world model has it in the pack, else the backpack.
+- *Decided* (user 2026-12-16: "Loot bag: pick any trapped pouch, it won't be the same one after we pop it and resupply
+  them from the shelf"): which pouch: the store's setting per character (`ctl lootbag set`), else any live trapped
+  pouch in the pack, kept while it stays live and in the pack, then the next one (shallowest, then by serial); none:
+  the backpack. A Paralyze pops the one in use last. Every pouch the loot went into is noted, so the carried value and
+  the drop-off still read a popped one.
+- *Rejected* (2026-12-16, by the user's rule): the pouch of the user's own latest grid-loot drop in the captures. The
+  user's pouches change with every pop and resupply, and on 2026-12-16 the captures' latest (0x4C302375) was no
+  longer in the pack.
 - *Decided*: the pouch is opened only at the drop-off and only for what the drop-off's entries leave in it that
   `to_chest` names. The entries take everything else out of the closed pouch, so nothing else needs it open. The user
   opens it then too and spends its trap (-1 hit). A gold drop for weight opens it only when no other pile is in reach.
