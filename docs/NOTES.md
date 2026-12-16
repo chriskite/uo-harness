@@ -13295,18 +13295,32 @@ the commits after it.
   finding 3, a sightless seer that woke at 11:41:49 mid-loot, -28; and hunt-20261216-050641-e6a7 05:45:03, a '*charges*'
   mid-loot, -27): the loot's item loop broke only on a leave rule and a heal. `LOOT_AWAKE_STOP` (`HuntLoop.loot_unsafe`)
   stops it between items on something on us, a chaser, a wind-up on us or our tile no longer clear by `Team.loot_tile`,
-  and requeues the corpse; test_sim `test_loot_awake_stop` (fails with it off). Off until the batches below.
+  and requeues the corpse; test_sim `test_loot_awake_stop` (fails with it off). **Off** by the batches below: Ossuary
+  level 3 runs with a death 6 -> 10.
 - **Barding into a caster's sight** (hunt-20261216-014104-377b finding 4 at 01:55:56, the infernal mage's shot -28;
   hunt-20261215-201614-e095 finding 3 at 20:26:48, the phantasm's '*laments*' -33 right after the cover took him out of
   its shot; store #17220): `Team.bard_step` counts no shot. `tamer.BARD_STEP_UNSHOT` refuses a tile in an awake
-  shooter's shot (the cover's rule); test_sim `test_bard_step_shot`. Off until the batches: on, it also ends the peek at a
-  blightmare or purger fighting the pets that the user asked for on 2026-10-25 (`test_bard_peek`,
-  `test_bard_peek_corner` fail with it on).
+  shooter's shot (the cover's rule); test_sim `test_bard_step_shot`. **Off** by the batches below (Inferno level 2 runs
+  with a death 0 -> 2, Ossuary level 3 6 -> 3: mixed), and on it ends the peek at a blightmare or purger fighting the
+  pets that the user asked for on 2026-10-25 (`test_bard_peek`, `test_bard_peek_corner` fail with it on).
 - **To a hurt pet at 77 % beside a burning ash tree** (hunt-20261216-050641-e6a7 finding 2, 05:12:34, 142 on Logan):
-  `TO_PET_CASTER_AT` 0.8 let the walk go; P3 says round 75 %. 0.75 is in the batches, 0.8 meanwhile.
+  `TO_PET_CASTER_AT` 0.8 let the walk go; P3 says round 75 %. **0.75 since 2026-12-16** (batches below: pet deaths
+  28 -> 21, no more deaths); test_sim `test_to_pet_not_into_caster_reach` at 77 % (fails at 0.8).
 - **Batches** (`--runs 96 --seed 17 --jobs 4 --team "AlaFlambe, Bussin" --prior` the live store `-- --vet-range 5`,
-  each switch alone against all off): Inferno level 2 off / loot / bard / to_pet 0.75, Ossuary level 3 off / bard /
-  loot. Not finished at the handoff (2026-12-16 09:20); their numbers decide the switches.
+  each change alone against all off; runs with a death / pet deaths / on Logan an hour / banked an hour on the level):
+
+  | batch | Inferno level 2 | Ossuary level 3 |
+  |---|---|---|
+  | all off | 0 / 28 / 740 / 134.1k | 6 / 38 / 1,611 / 173.9k |
+  | `LOOT_AWAKE_STOP` | 0 / 25 / 826 / 135.0k | 10 / 30 / 1,582 / 169.2k |
+  | `BARD_STEP_UNSHOT` | 2 / 20 / 798 / 133.3k | 3 / 32 / 1,555 / 173.9k |
+  | `TO_PET_CASTER_AT` 0.75 | 0 / 21 / 750 / 133.9k | - |
+
+  The batches' `error` rows (Ossuary 10, 13, 4) are no runner exception: the deaths ("died (mob): ghost body") and a
+  walk-in Abort, "to the teleporter at 5786,1327: the pets aren't within 3 tiles of us after 20 s; not going on without
+  them" (seeds 22, 27, 30, 32, 35, 73; seed 73 in all three batches, the pets 9 tiles back on level 1's first leg from
+  (5927, 1316), 25 s in): the same with every switch off, so none of these changes made it. Inferno's one row a batch
+  is a planned leave ("taking the loot home"), not an error.
 - **Verified fixed**: the boiler (e713063): 524 an hour on Logan in hunt-20261215-235554-940b, 61 in
   hunt-20261216-050641-e6a7; the ash tree's cover (5340732): its volley 117 -> 67 an hour (014104), then 212 in 050641,
   all of it the 77 % walk above; the charges (bc4793a): the cue's step went out before the landing in 050641 (05:19:46,

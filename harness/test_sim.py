@@ -4108,7 +4108,9 @@ def test_to_pet_not_into_caster_reach():
     import healing
     from agent_link import serial_of
     out, res = io.StringIO(), {}
-    for frac in (0.92, 0.70):     # 70 %: live 2026-10-25 21:48:55-49:06 GraveRobber held at 56-64 % (user: "didn't vet")
+    # 70 %: live 2026-10-25 21:48:55-49:06 GraveRobber held at 56-64 % (user: "didn't vet"); 77 %: live 2026-12-16
+    # 05:12:34 (hunt-20261216-050641-e6a7) Bussin at 77 % walked Logan out of cover to 7 off an awake burning ash tree
+    for frac in (0.92, 0.77, 0.70):
         w = world_with([{"key": "master reanimator", "at": [5239, 721, 0]}], seed=7, start=(5243, 733))
         mr = next(m for m in w.mobs.values() if m.key == "master reanimator")
         loop, clock, store, patched = hurt_loop(w, 100)
@@ -4143,6 +4145,8 @@ def test_to_pet_not_into_caster_reach():
     check("at 92 %: no walk nearer the awake reanimator, the reason logged",
           res[0.92][0] and not res[0.92][1] and res[0.92][2] == 12 and "awake master reanimator" in out.getvalue(),
           f"(awake, walked, from it) {res[0.92]}")
+    check("at 77 % (P3: only round 75 % or lower; before 2026-12-16 the walk): no walk nearer it",
+          res[0.77][0] and not res[0.77][1] and res[0.77][2] == 12, f"(awake, walked, from it) {res[0.77]}")
     check(f"at 70 % (below tamer.TO_PET_CASTER_AT {tamer.TO_PET_CASTER_AT:.0%}): the walk to the pet",
           res[0.70][1] and res[0.70][2] < 12,
           f"(awake, walked, from it) {res[0.70]}")

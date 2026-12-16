@@ -5755,6 +5755,24 @@ holds them off with `--set tamer.TARGET_AREA=...`, `TARGET_AREA_FAR`, `AT_PETS` 
 Test: `test_sim` `test_inferno_area_casts` (the giant's cast on its target and each of us within 1, none 2 off; the
 searing earth's the same; the purger's never on Logan): fails before the data, passes after.
 
+### Inferno and the Ossuary: three review-finding rules on the batches (2026-12-16)
+
+Run reviews hunt-20261216-014104-377b, hunt-20261215-201614-e095 and hunt-20261216-050641-e6a7 (docs/NOTES.md "Review
+findings left by the nightly (2026-12-16)"). `--runs 96 --seed 17 --jobs 4 --team "AlaFlambe, Bussin" --prior` the live
+store `-- --vet-range 5`, each change alone against all off (`--set`), the scenario before the parity work above; runs
+with a death / pet deaths / on Logan an hour / banked an hour on the level:
+
+| change | Inferno level 2 | Ossuary level 3 | kept |
+|---|---|---|---|
+| all off | 0 / 28 / 740 / 134.1k | 6 / 38 / 1,611 / 173.9k | |
+| `loop_hunt.LOOT_AWAKE_STOP` (the loot stops when its tile stops being clear) | 0 / 25 / 826 / 135.0k | 10 / 30 / 1,582 / 169.2k | off: deaths 6 -> 10 |
+| `tamer.BARD_STEP_UNSHOT` (no bard step into an awake shooter's shot) | 2 / 20 / 798 / 133.3k | 3 / 32 / 1,555 / 173.9k | off: Inferno deaths 0 -> 2, and it ends the user's peek |
+| `tamer.TO_PET_CASTER_AT` 0.75 (was 0.8) | 0 / 21 / 750 / 133.9k | - | on |
+
+The Ossuary batches' `error` rows (10, 13, 4) are deaths and a walk-in Abort with the pets 9 tiles behind on level 1's
+first leg ("the pets aren't within 3 tiles of us after 20 s", seeds 22, 27, 30, 32, 35, 73, seed 73 in every batch), no
+runner exception and the same with all off.
+
 ## Heal potions on the move (2026-12-14)
 
 User 2026-12-14: "'Potion stop'? You don't have to stop to drink potions." Every walk's guard drinks between steps

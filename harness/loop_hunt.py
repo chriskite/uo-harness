@@ -380,8 +380,8 @@ LOOT_HELD_MAX_S = 120.0       # ...and left after this long held so: the leave r
 # a shy one's shot) stops the loot; the corpse goes back to the head of the queue, the rest of it taken once the tile is
 # clear again (P3, P7). Live 2026-12-16 02:01:20-31 (hunt-20261216-014104-377b, Inferno level 2): a lesser molten daemon
 # woke 2 off the corpse at 02:01:21, Logan looted on until 02:01:27 beside it, its melee 26 and its shot 27 walking off.
-# Off until its simulator batches (Inferno level 2, Ossuary level 3, 96 runs seed 17) show no more runs with a death or pet
-# deaths: docs/NOTES.md "Review findings left by the nightly (2026-12-16)".
+# Off: its batches (96 runs seed 17, against off) had Ossuary level 3 runs with a death 6 -> 10 (Inferno level 2 0 -> 0, pet
+# deaths 28 -> 25, on Logan 740 -> 826 an hour): docs/NOTES.md "Review findings left by the nightly (2026-12-16)".
 LOOT_AWAKE_STOP = False
 CONTAINER_WAIT_S = 3.0
 # Kills whose corpse never holds anything: never walked to or opened. The pincer crab is brooded by a dungeon-nest crab

@@ -863,9 +863,10 @@ PEEK_ON_US = False
 # begun lands though we step back (P10, P20). Live 2026-12-16 01:55:56 (hunt-20261216-014104-377b, Inferno level 2)
 # "infernal mage out of our sight: stepping to (7832, 2262)", its shot -28 before the Discordance failed, the cover back
 # out at 01:56:00; 2026-12-15 20:26:48 (hunt-20261215-201614-e095, Ossuary level 3) the cover out of a phantasm's shot,
-# then the step back into it to bard, its '*laments*' -33 from 10 off, the cover out again. Off until its simulator
-# batches decide: on, it also ends the peek at a blightmare or purger on the pets the user asked for on 2026-10-25
-# (test_sim test_bard_peek, test_bard_peek_corner); docs/NOTES.md "Review findings left by the nightly (2026-12-16)"
+# then the step back into it to bard, its '*laments*' -33 from 10 off, the cover out again. Off: its batches (96 runs seed
+# 17, against off) had Inferno level 2 runs with a death 0 -> 2 (Ossuary level 3 6 -> 3, mixed), and on it ends the peek at
+# a blightmare or purger on the pets the user asked for on 2026-10-25 (test_sim test_bard_peek, test_bard_peek_corner);
+# docs/NOTES.md "Review findings left by the nightly (2026-12-16)"
 BARD_STEP_UNSHOT = False
 REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle monster's weight
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
@@ -874,13 +875,15 @@ CASTER_STEPS = 4              # ...and a reposition out of its sight goes this f
 RANGED_R = 13                 # a ranged monster in war mode this close in sight is shooting at us (the purger's barrage: 12)
 #                              Either one farther for a type whose shots were measured landing farther (shot_r,
 #                              aggro.shot_reach: the witch harpy's 14, the volt wisp's 15)
-TO_PET_CASTER_AT = 0.8        # to_pet: a pet at this share of hits or more isn't walked to nearer an awake caster or ranged
+TO_PET_CASTER_AT = 0.75       # to_pet: a pet at this share of hits or more isn't walked to nearer an awake caster or ranged
 #                              monster, within its reach (live 2026-10-25 00:38:30, the tank at 92 %); 0.5 until 2026-10-25
 #                              21:48:55-49:06 held GraveRobber at 56-64 % unvetted (user: "didn't use vet supplies on GR
-#                              for quite a while even though he was ~70% health"); simulator: no change in deaths. 0.75
-#                              (P3's "around < 75 %", user Q5 2026-12-15) is in the simulator's batches: live 05:12:34
+#                              for quite a while even though he was ~70% health"); simulator: no change in deaths. 0.8
+#                              until 2026-12-16: P3's "around < 75 %" (user Q5 2026-12-15); live 05:12:34
 #                              (hunt-20261216-050641-e6a7) Bussin at 77 % took Logan from cover to 7 off an awake burning
-#                              ash tree, 17 s in its volley, 142 on him (docs/NOTES.md "Review findings left by the nightly")
+#                              ash tree, 17 s in its volley, 142 on him. Inferno level 2, 96 runs seed 17: runs with a death
+#                              0 -> 0, pet deaths 28 -> 21, on Logan 740 -> 750 an hour (docs/NOTES.md "Review findings left
+#                              by the nightly (2026-12-16)")
 COVER_STEPS = 8               # cover: out of an awake purger's or blightmare's shot this far at most
 COVER_S = 2.0                 # ...at most this often
 COVER_NEAR_PETS = True        # ...and only to tiles within --vet-range - 1 of every live pet in view (no farther than

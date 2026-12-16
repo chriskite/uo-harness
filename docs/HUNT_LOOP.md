@@ -991,8 +991,9 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    out of the sight of a blightmare, purger or caster the pets fight, so no tile ever counted as good enough: 0 skills
    at 96 shy kills 2026-10-22..25; round a corner from two awake purgers, 23:31, one skill in 50 s with four monsters
    on the pets, the only seeing tile 4 steps off; docs/NOTES.md "No bard skill at a caster or shy monster").
-   **Never into an awake shooter's shot** (`tamer.BARD_STEP_UNSHOT`, built 2026-12-16 and off until its simulator
-   batches decide; on, it ends the peek above at a blightmare or purger on the pets; P10, P20): no step or peek onto a
+   **Never into an awake shooter's shot** (`tamer.BARD_STEP_UNSHOT`, built 2026-12-16, off: Inferno level 2 runs with a
+   death 0 -> 2 in the simulator, and on it ends the peek above at a blightmare or purger on the pets; P10, P20): no step
+   or peek onto a
    tile in the shot of an awake shy monster ours to keep out of (`Team.shy_threats`, its pets-side exemption judged from
    the tile as the cover's), the target included: seeing a caster is its sight of us, and a spell begun lands though we
    step back. No other tile: no skill this tick, "no bard at X: the tiles within N steps that see it are in an awake
@@ -1803,7 +1804,7 @@ in". Live 2026-11-06 on Ossuary level 2 the hold for every shy kind kept Logan a
 and a slinger took it 44 -> 20 % (dead at 8 %), 89 -> 21 % and 93 -> 27 % (docs/NOTES.md "The Ossuary: the runner's
 first live run, level 2"). Simulator (docs/SIM.md "The Ossuary: the hold for the disease shooters only"): deaths
 Ossuary level 2 1 -> 1 of 192, Maus 3 9 -> 7 of 196, banked within noise, damage on Logan +4-9 %. The "going in" line
-is written only when the walk goes: a pet at `TO_PET_CASTER_AT` (80 %) or more with Logan out of the caster's sight
+is written only when the walk goes: a pet at `TO_PET_CASTER_AT` (75 %) or more with Logan out of the caster's sight
 still gets that rule's "is only in reach N from the awake X, out of its sight ... staying out of it" alone (live
 2026-11-07 23:32:31 both lines on one tick, four times; docs/NOTES.md "The Ossuary: the second live shift, level 2").
 test_sim `test_to_pet_not_into_shot` (the purger), `test_to_pet_into_caster_shot` (a master reanimator; the 90 % hold).
@@ -1867,13 +1868,14 @@ their tick): in the simulator's Ossuary level 2 (32 runs) the ungated rule sent 
 **No walk to a hurt pet from out of an awake caster's sight into its reach** (`Team.to_pet`, since 2026-10-25): with
 an awake caster or ranged monster (not a corpse purger or blightmare: their shot rule above; the casters made shy on
 2026-10-26 keep this rule, test_sim `test_to_pet_not_into_caster_reach`) that doesn't see us here (`CASTER_R` 12,
-`RANGED_R` 13), a live pet at `tamer.TO_PET_CASTER_AT` (80 %; 75 %, P3's "around < 75 %", is in the simulator's batches
-since live 2026-12-16 05:12:34, hunt-20261216-050641-e6a7, Bussin at 77 % took Logan out of cover to 7 off an awake
-burning ash tree, 17 s in its volley, 142 on him; 50 % until 2026-10-25 21:49, when GraveRobber went
+`RANGED_R` 13), a live pet at `tamer.TO_PET_CASTER_AT` (75 % since 2026-12-16, P3's "around < 75 %": live 05:12:34,
+hunt-20261216-050641-e6a7, Bussin at 77 % took Logan out of cover to 7 off an awake burning ash tree, 17 s in its volley,
+142 on him; Inferno level 2 in the simulator pet deaths 28 -> 21, runs with a death 0 -> 0; 80 % before; 50 % until
+2026-10-25 21:49, when GraveRobber went
 unvetted at 56-64 % for 20 s beside a reanimated daemon, user: "didn't use vet supplies on GR for quite a while") or more
 isn't walked to when the vet tile (or the pet's tile) is within that reach of it by distance, sight or not, and nearer
 it than here: "to a hurt pet: GirthyEarthy (92%) is only in reach 4 from the awake master reanimator, out of its
-sight 12 off here (80% or more); staying out of it". Below 80 %, or a ghost, the walk goes on; so does one with us in
+sight 12 off here (75% or more); staying out of it". Below 75 %, or a ghost, the walk goes on; so does one with us in
 its sight already. Live 2026-10-25 00:38:27-45
 the reposition had taken Logan out of a master reanimator's sight 12 off, and the walk took him to 4 of it for the
 tank at 92 %; its spells and a shadowguard's landed on all of us at once, Logan behind a wall by our map, 100 -> 0 in
@@ -3346,8 +3348,9 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   the loot waits ("… lies in a clearwater grouper's bubbles' reach, every tile within 2 too"); a bubble lasts ~2 s. A
   bubble landing beside us mid-loot steps us out between lifts, keeping the corpse within 2 (live 2026-10-28
   21:13:48-51: Logan looted from beside one, -40).
-  **And the loot stops when the tile stops being clear** (`LOOT_AWAKE_STOP`, `HuntLoop.loot_unsafe`, built 2026-12-16
-  and off until its simulator batches decide; P3, P7): before each item, something on us (`attackers`), a chaser, a
+  **And the loot stops when the tile stops being clear** (`LOOT_AWAKE_STOP`, `HuntLoop.loot_unsafe`, built 2026-12-16,
+  off: Ossuary level 3 runs with a death 6 -> 10 in the simulator; P3, P7): before each item, something on us
+  (`attackers`), a chaser, a
   TELEGRAPHED wind-up with us in its reach
   (`Team.windup_on_us`), or our tile no longer clear by `Team.loot_tile`'s own rule (a monster woken within 2, an
   awake one's keep, an area hit's reach, a shy one's shot): "looting <name> stopped after N item(s): <why>; the rest
