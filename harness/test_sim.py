@@ -11439,7 +11439,8 @@ def test_firebrand_bomb_step():
     x, y = OSS_L3
     check("the table: the anubite's '*exhales*' alone (reach 12, 2+ off; `emote_step` true): not the firebrand's, not "
           "Petram's or Shadowspire's, not the nets",
-          list(tamer.TARGET_EMOTES) == ["*exhales*"] and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
+          [k for k in tamer.TARGET_EMOTES if isinstance(k, str)] == ["*exhales*"]
+          and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
           and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2),
           str(tamer.TARGET_EMOTES))
     rule = {**tamer.TARGET_EMOTES, "*ignites*": {"ossuarian firebrand": (12, 3, 0.5 + 0.08 * 12 + tamer.TARGET_EMOTE_MARGIN_S)}}
@@ -13736,6 +13737,139 @@ def test_inferno_boiler_cast():
           f"stepin {stepin} {[ln for ln in said.splitlines() if 'front' in ln or 'Patrol' in ln]}")
 
 
+def test_inferno_boiler_keep_off():
+    print("== an awake boiler 8 off on the pets guarding beside Logan: 'All Kill' at it, the pets go and fight it "
+          "and the stand-off keeps Logan 3+ off them; with tamer.AREA_KILL off they follow every stand-off walk ==")
+    # live 2026-12-15 (capture 20261215_170803): Logan within 1 of the pet the boiler cast at hit 17 of 20, at 3+ 0 of
+    # 18. Simulator (Inferno level 2, the seeds worst for it): 17 of its 35 casts on Logan with both pets on guard 1 off
+    # him, out of war mode, after a stand-off walk 3 off them they had followed
+    x, y, z = INF_OPEN
+
+    def scene(on):
+        w = inferno_world(INF_L2, [{"key": "boiler", "at": [x - 6, y, z]}])
+        w._teleport(w.player, (x + 2, y, w.stand_z(x + 2, y, z)))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x + 1, y), (x + 2, y + 1)))
+        ala, bus = w.pets()
+        _hold_on(w, m, ala)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}         # it stands 7 off AlaFlambe, its target, not closing
+        m.next_step = 1e9
+        w._warm(m, True)
+        out = io.StringIO()
+        was, tamer.AREA_KILL = tamer.AREA_KILL, on
+        near = []
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(30):
+                    clock.advance(0.3)
+                    loop.team.stand_off(loop.state())
+                    near.append(min(sim_cheb(w.player.pos, p.pos) for p in (ala, bus)))
+        finally:
+            tamer.AREA_KILL = was
+            store.close()
+            simclock.uninstall(patched)
+        return near, {p.name: (p.mode, p.target == m.serial) for p in (ala, bus)}, out.getvalue()
+    near, modes, said = scene(True)
+    check("on: 'All Kill' at the boiler ('area hit on its target ... 'All Kill' at it'), both pets on it, Logan 3+ off "
+          "them for the last 3 s",
+          "'All Kill' at it, the pets fight it there and we keep 3+ off them" in said
+          and all(k == ("kill", True) for k in modes.values()) and min(near[-10:]) >= 3,
+          f"near {near} modes {modes} {[ln for ln in said.splitlines() if 'area hit' in ln or 'Kill' in ln]}")
+    near, modes, said = scene(False)
+    check("off: no 'All Kill', the pets on guard come along: Logan within 2 of one at the end",
+          "'All Kill'" not in said and all(k[0] == "guard" for k in modes.values()) and near[-1] <= 2,
+          f"near {near} modes {modes}")
+
+    # its cast cued (tamer.TARGET_ACTION, action 4): run review hunt-20261215-235554-940b finding 1, 12 opening casts on
+    # the pets 0-1 off him. Logan 1 off AlaFlambe, its target, a stand-off walk just behind him (STANDOFF_REPEAT_S)
+    def cue_scene(on):
+        w = inferno_world(INF_L2, [{"key": "boiler", "at": [x - 5, y, z]}])
+        b = next(o for o in w.mobs.values() if o.kind == "monster")
+        w._teleport(w.player, (x + 1, y, w.stand_z(x + 1, y, z)))
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x, y), (x - 4, y)))
+        ala, bus = w.pets()
+        _hold_on(w, b, ala)
+        cast = {**next(s for s in b.spec["specials"] if s["kind"] == "burst"), "chance_player": 1.0, "first_s": [0.6, 0.6]}
+        b.spec = {**b.spec, "step_s": 1e9, "specials": [cast]}
+        b.next_step = 1e9
+        for p in (ala, bus):
+            p.target, p.mode, p.next_step = b.serial, "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w.player.hits = w.player.hits_max = 100000
+        hurts = _log_hurts(w)
+        out = io.StringIO()
+        was, tamer.TARGET_ACTION = tamer.TARGET_ACTION, on
+        try:
+            with contextlib.redirect_stdout(out):
+                w._warm(b, True)
+                loop.team.standoff_t = tamer.time.monotonic()
+                for _ in range(30):
+                    clock.advance(0.1)
+                    loop.team.stand_off(loop.state())
+        finally:
+            tamer.TARGET_ACTION = was
+            store.close()
+            simclock.uninstall(patched)
+        return ["us" if v is w.player else v.name for _, v, k, _ in hurts if k == "burst"], out.getvalue()
+    hit, said = cue_scene(True)
+    check("its action 4 with Logan 1 off its target: 'winds up (action 4)', a step 3+ off the pets before the landing; "
+          "the cast on AlaFlambe alone",
+          hit == ["AlaFlambe"] and "winds up (action 4)" in said and "stand-off to" in said,
+          f"{hit} {[ln for ln in said.splitlines() if 'boiler' in ln or 'stand-off' in ln][:4]}")
+    hit, said = cue_scene(False)
+    check("...with tamer.TARGET_ACTION off: no step in the stand-off's repeat gap, the cast on him too",
+          sorted(hit) == ["AlaFlambe", "us"], str(hit))
+
+
+def test_inferno_boiler_loot():
+    print("== a corpse 2 off an awake boiler fighting the pets, Logan 7 off: looted from 3+ off the pets and the boiler "
+          "(its target-area zone round them), never nearer ==")
+    # run review hunt-20261215-235554-940b finding 2 (before 5340732): 01:36:45 the corpse walk went 2 off the awake
+    # boiler, then 11 s 'not looting yet' beside the pets with its pools ticking, 100 -> 49
+    import combat
+    x, y, z = INF_OPEN
+    w = inferno_world(INF_L2, [{"key": "boiler", "at": [x, y, z]}, {"key": "firebat", "at": [x - 2, y + 1, z]}])
+    b = next(o for o in w.mobs.values() if o.key == "boiler")
+    bat = next(o for o in w.mobs.values() if o.key == "firebat")
+    w._teleport(w.player, (x + 7, y, w.stand_z(x + 7, y, z)))
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x + 6, y), (x + 7, y + 1)))
+    ala, bus = w.pets()
+    for p, at in ((ala, (x - 1, y)), (bus, (x - 1, y - 1))):
+        w._teleport(p, (*at, w.stand_z(*at, z)))
+        p.target = b.serial
+    _hold_on(w, b, bus)
+    b.spec = {**b.spec, "step_s": 1e9}
+    b.next_step = 1e9
+    w._warm(b, True)
+    near, tick0 = [99, 99], clock.on_advance
+
+    def watch(now):
+        tick0(now)
+        near[0] = min(near[0], *(sim_cheb(w.player.pos, p.pos) for p in (ala, bus)))
+        near[1] = min(near[1], sim_cheb(w.player.pos, b.pos))
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            w.die(bat, None)
+            corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == bat.serial)
+            w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 500, "container": corpse,
+                                         "kind": "gold"}
+            clock.advance(1.0)
+            clock.on_advance = watch
+            c = {"mob": bat.serial, "name": "a firebat", "x": bat.x, "y": bat.y, "t": tamer.time.monotonic(),
+                 "corpse": corpse}
+            loop.corpses.append(c)
+            loop.loot(c)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    left = sum(1 for it in w.items.values() if it.get("container") == corpse)
+    check("looted ('looting from ..., out of the area hits' reach'), Logan never within 2 of a pet or the boiler",
+          left == 0 and near[0] >= 3 and near[1] >= 3 and "out of the area hits' reach" in out.getvalue(),
+          f"left {left} nearest pet {near[0]} boiler {near[1]} "
+          f"{[ln for ln in out.getvalue().splitlines() if 'corpse' in ln][:3]}")
+
+
 def test_far_shot():
     print("== a number on Logan with nothing within 9 and one awake caster 13 off, out of the shot our model gives it: "
           "our tile is in its shot from here on ('shot at here'); with tamer.FAR_SHOT off it isn't ==")
@@ -13901,7 +14035,8 @@ def main():
               test_inferno_fire_rain,
               test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
               test_inferno_charge_keep,
-              test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast, test_far_shot,
+              test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
+              test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot,
               test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))

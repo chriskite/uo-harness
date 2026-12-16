@@ -1709,6 +1709,29 @@ back would end with the pets a tile behind Logan at its wake ("no front at the b
 the pet it takes"); the pets go alone ('All Patrol', `patrol_pull`), `front_stop` stopping the walk a tile sooner (its
 range + 1, what the patrol wants) and, refused there, a duck a tile farther out first. Live 2026-12-15 21:26:18 "front at
 the boiler ... 5 steps to (7917, 2243)": its first cast on the pets beside him, -41.
+**The pets sent at a target-area hitter, Logan off them** (`AREA_KILL`, `Team.area_kill`, since 2026-12-16; run reviews
+hunt-20261215-204214-a552 finding 2 and hunt-20261215-235554-940b finding 1): pets on 'All Guard Me' wait beside Logan
+for a melee monster to close in and follow every stand-off walk, so a boiler's zone (3 round each pet within 12 of it)
+comes along with him and its opening casts land on him too. In the stand-off, with an awake melee `TARGET_AREA` hitter
+whose keep is past `STEP_IN_AREA_MAX` in view (`aggro.melee`, keep 3+: the boiler, the fungaloid, the white wyrmling;
+not the casters and shooters, which guarding pets take on at once, nor the anubite's keep of 2, which has its emote
+step), not engaged, and a live pet out of war mode within its keep
+of us and its reach: 'All Kill' at it (the nearest such), with no wait for its answer (`all_kill(settle=False)`: a
+"cannot be seen" is read in a later tick by `kill_order_over`, which then asks for 'All Guard Me'), and no 'All Guard
+Me' over it until its kill (`on_kill`) or drop. The pets go and fight it where it is; the stand-off then keeps Logan its
+keep off them, inside `--vet-range` 5. Not on 'All Follow Me' (a leave's walk), with an 'All Kill' or 'All Patrol' of
+ours running, an awake pontiff seeing one of us, or at one 'All Kill'ed within `KILL_REPEAT_S`; nor with another monster
+awake in view (`awake_other`: pets on 'All Kill' guard us no more), logged once a pair: "area hit on its target: no 'All
+Kill' at the boiler 0x...: the molten mongbat 0x... is awake too; the pets stay on guard". The log: "area hit on its
+target: the awake boiler 0x... 8 off, Bussin and AlaFlambe on guard within 2 of us out of the fight (they'd come along
+with us): 'All Kill' at it, the pets fight it there and we keep 3+ off them". **Its cast's cue** (`TARGET_ACTION`): a
+scenario special with an `action` and `"action_step": true` (the boiler's cast, action 4, 1.27-1.36 s to the landing)
+goes into `TARGET_EMOTES` keyed `("action", 4)`; the animation (`spray_watch`, `target_action`) makes each live pet
+within its reach a zone of its radius + 1 until the hit (`target_emote_tiles`), and the stand-off steps off them at once,
+past its repeat gap, mid-channel too: "the boiler 0x... winds up (action 4): its hit lands on the pet it takes and each
+of us within 2 of it in 1.6 s or less; 3+ off the pets within 12 of it till then". The loot walk keeps the same zone
+(`loot_tile` reads `area_zone`). test_sim `test_inferno_boiler_keep_off`, `test_inferno_boiler_loot`; the numbers in
+docs/SIM.md "Inferno".
 In care the cover comes right after
 the retreat, before the vet supplies on anyone, the spacing and the rest; the spacing off the tank and the vet tile
 keep out of such shots too. The reposition's caster rule (4 steps, the pets kept in vet range, no more idle eyes)

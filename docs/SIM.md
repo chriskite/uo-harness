@@ -5469,6 +5469,56 @@ the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):
   with a death 5 -> 5, pet deaths 0 -> 0, kills 160.6 -> 160.5 an hour, gold 155,526 -> 155,812, damage on Logan 1,190
   -> 1,202 an hour.
 
+- **The pets sent at the boiler, Logan off them; its cast's cue** (2026-12-16; run reviews hunt-20261215-204214-a552
+  finding 2, hunt-20261215-235554-940b findings 1-2; docs/HUNT_LOOP.md "The pets sent at a target-area hitter"). Traced
+  first (8 seeds of block 17 worst for the boiler, `--trace`): 35 of its 137 casts landed on Logan, 4 of them centred on
+  him, 17 with both pets on guard 1 off him and out of war mode, the boiler 3-12 off coming on, right after a stand-off
+  walk 3 off them that they had followed (a guarding pet waits for a melee monster to close within `GUARD_ENGAGE_R`).
+  The runner since: `AREA_KILL` ('All Kill' at an awake melee target-area hitter whose keep is past `STEP_IN_AREA_MAX`
+  while pets on guard by us are out of the fight, no other monster awake in view, its answer read later) and
+  `TARGET_ACTION` (the boiler's action 4 a 1.6 s zone round the pets, `"action_step": true` on its cast). Before / after,
+  the same scenario data, only the runner changed (`--runs 96 --jobs 8 --team "AlaFlambe, Bussin" --prior <store> --
+  --vet-range 5`; "before" is the code as of 5340732 for blocks 17 and 3017, `--set tamer.AREA_KILL=False --set
+  tamer.TARGET_ACTION=False` for the other three):
+
+  | block (seed) | runs with a death | pet deaths | kills / h | gold / h | on Logan / h | the boiler's cast on Logan / h | 'All Kill's |
+  |---|---|---|---|---|---|---|---|
+  | 17 before / after | 1 / 0 | 9 / 11 | 184.3 / 185.2 | 110,527 / 111,284 | 712 / 631 | 99 / 43 | 0 / 143 |
+  | 3017 before / after | 0 / 0 | 17 / 8 | 186.0 / 186.3 | 110,533 / 110,449 | 686 / 637 | 89 / 32 | 0 / 139 |
+  | 6017 before / after | 1 / 3 | 16 / 19 | 183.9 / 185.5 | 110,591 / 110,774 | 695 / 711 | 111 / 51 | 0 / 144 |
+  | 9017 before / after | 2 / 1 | 6 / 14 | 187.0 / 186.1 | 110,220 / 109,282 | 685 / 593 | 111 / 39 | 0 / 172 |
+  | 12017 before / after | 0 / 1 | 19 / 21 | 183.7 / 183.9 | 110,774 / 110,762 | 669 / 674 | 96 / 46 | 0 / 145 |
+  | all five | 4 / 5 | 67 / 73 | 185.0 / 185.4 | 110,530 / 110,514 | 689 / 649 | 101 / 42 | 0 / 743 |
+
+  (`sim/dmg_scan.py --sim`, an hour on the level, blocks 17 and 3017: on Logan 876 -> 774 and 846 -> 787, the boiler
+  146 -> 65 and 126 -> 53.) The cast on Logan -58 %, damage on him -6 %; runs with a death and pet deaths within a
+  block's spread (a block's pet deaths run 6-21). The deaths after: two to a bonfire wisp, one to a fireworm and a
+  purger (seed 9035, dead the same way before), two by the west moongate (7849-7876, 2253-2260) with a boiler among
+  the monsters: seed 6027 22 min after the rule's last 'All Kill', seed 6023 10 s after one at a boiler beside an
+  infernal giant the crawl had passed over, which woke and took Logan (134 in 15 s). Kept: on the assignment's two
+  blocks (17, 3017) runs with a death 1 -> 0 and pet deaths 26 -> 19; on all five 4 -> 5 and 67 -> 73, within the
+  spread. The arms tried on the way, all five blocks or three:
+  - 'All Kill' with its 0.6 s wait for a "cannot be seen" (blocks 17, 3017): the cast 99 -> 57 and 89 -> 57; the first
+    cast after the wake still caught him beside the pets (the kill's cursor and wait ~1.1 s, the cast 1.3-2.8 s after
+    the wake): sent with no wait since.
+  - The rule at every `TARGET_AREA` type (casters and shooters too): Tidal Tomb level 2 (`--level 2 --runs 96 --seed
+    17`) runs with a death 0 -> 4 (scourgeon, ocean bedrock, razorfin, pincer crab on Logan; 329 'All Kill's at zoas,
+    mariners and soulcatchers, which guarding pets take on at once anyway): melee hitters only since. With the
+    anubite's keep of 2 in it, Ossuary level 3 (`--level 3 --runs 96 --seed 17 --team phoenix_incubus`) runs with a
+    death 6 -> 9 for 49 'All Kill's: keep 3+ only since (the boiler, the fungaloid, the white wyrmling).
+  - With another monster awake in view (no `awake_other` check), all five blocks: runs with a death 9, pet deaths 56,
+    the cast 40, on Logan 648.
+  - The cue alone (`--set tamer.AREA_KILL=False`, blocks 17, 3017, 6017): the cast 97, 102, 106 (no change: the pets on
+    guard follow the step), runs with a death 2, 0, 1.
+  Elsewhere as shipped: Ossuary, Tidal Tomb and the Mausoleum have no type the rule takes (the same runs by
+  construction; the Mausoleum's default 48, `--runs 48 --seed 17`, ran identical either way: runs with a death 12,
+  pet deaths 3, kills 153.7 an hour; Ossuary level 3's first 8 runs identical to before); Cavernam (the white wyrmling;
+  `--runs 48 --seed 17 -- --vet-range 5`): 19 'All Kill's, runs with a death 8 -> 9, pet deaths 0 -> 0, kills 94.3 ->
+  94.8 an hour, damage on Logan 1,333 -> 1,410 an hour, none of it the wyrmling's either way (a block's spread). The corpse
+  walk beside an awake boiler (finding 2 of hunt-20261215-235554-940b, a run from before 5340732) already keeps its
+  zone round the pets (`loot_tile` reads `area_zone`, the boiler in `TARGET_AREA` since 5340732): test_sim
+  `test_inferno_boiler_loot`. Tests: `test_inferno_boiler_keep_off` (the 'All Kill' and the cue, each off and on).
+
 **Limits and open gaps:**
 
 - Three hand trips, 63 minutes inside: every spawn is one to three sightings, most specials a handful of numbers.
