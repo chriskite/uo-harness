@@ -190,6 +190,44 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     7 drop-offs: 279,769 carried, 192,829 of it gold and 86,940 items (31 %; 66 % in visit 1, 12 % in visit 2;
     `drop-off:` lines in logs/tasks/). The seek score counts the gold part only.
 
+### aspect-keep-users: re-apply the aspect the book last wore, never overwrite the user's
+
+- **Added**: 2026-12-15, the user: "The runner seems to be always applying Fortune aspect to the spellbook, but my
+  original instruction was to reapply whatever the last aspect was after death. At the start of todays runs I had it
+  set on Void to level it, and now we're wasting XP since Fortune is currently already at its cap".
+- **Where**: any (Logan Wolf's re-gear at home, every hunt run's start); `harness/regear.py`.
+- **Question**: none about the cause (below). One fact to settle: does a death take the spellbook's aspect off (the book
+  plain, hue 0), or does the book keep it? PLAN.md's simulator notes say "the aspect lost on death" for the armor. At
+  20:42 the book wore hue 2599 (Void) 14 min after the Ossuary death at 20:28:05, but the user may have set it again
+  in between.
+- **Until then** (the bug): the re-gear (`regear.needs`, `step_aspects`) compares the book in hand with the saved
+  outfit's `spellbook.hue` (store meta `OUTFIT_KEY`) and calls any other hue "off". The outfit was saved with Fortune's
+  2843 (the user's aspect of 2026-12-14). So each run start today found the user's Void and put Fortune back: 11:35:25
+  "re-gear at home: the spellbook aspect off (hue 2599, not 2843)", 11:35:57 "re-gear: the spellbook aspect Fortune:
+  Fortune aspect activated. (12484 -> 12479 essence)", the same at 20:42:23/20:42:56
+  (logs/tasks/hunt-20261215-113523-b1c8.log, hunt-20261215-204214-a552.log). Then "the outfit saved … spellbook (hue
+  2843)" re-saved the runner's own choice. The armor aspect is checked the same way (`armor_hue`, "the armor aspect off
+  (no piece in hue N)").
+- **Look**:
+  1. Each `death` job event of Logan in the store, and its session capture: the spellbook's hue (its item's 0x1A/0x25
+     hue in `logs/session_*.jsonl`) in the last minute before the death and after the resurrection (the ghost run's
+     `ghost_home` time), and the armor pieces' hues the same. `jq.exe -c 'select(.serial=="<book serial>")'` over the
+     capture's item rows; the book is 0x42235568.
+  2. `grep -h "spellbook aspect\|armor aspect\|outfit saved" logs/tasks/hunt-*.log`: every re-gear that activated an
+     aspect, with the hue it found.
+- **Decide**: make the fix whatever Look finds, as a code change (one of the night's three):
+  - The book's last aspect is the one it wore last. A hued book in hand whose hue differs from the saved one is the
+    user's choice: adopt it (save it into the outfit, its aspect named by the menu only when the menu shows that hue,
+    as `outfit_of` does) and activate nothing. Re-apply the saved aspect only to a plain book (hue 0/None), which is
+    what a death leaves if Look shows it does. Do the same for the armor aspect (`armor_hue`).
+  - Tests in harness/test_regear.py: a book in hue 2599 with 2843 saved -> no `needs` line, no activation, the outfit
+    now 2599; a plain book with 2599 saved -> Void activated; the armor's two cases the same.
+  - If Look shows a death leaves the book's hue on, write that in docs/NOTES.md and the store (`know add --source
+    observed`): re-gear then has nothing to re-apply after a death but a plain book.
+  - Docs: docs/HUNT_LOOP.md "The re-gear at home" (the aspect rule), docs/PLAN.md (the decision with the user's quote).
+- **Evidence so far**: the two run starts above (2026-12-15 11:35, 20:42), each 5 essence spent putting Fortune over
+  Void.
+
 ## Done
 
 (none)
