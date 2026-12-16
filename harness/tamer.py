@@ -849,6 +849,15 @@ BARD_STEP_MELEE_ONLY = True
 # monster is on us
 PET_HIT_KILL = True
 PEEK_ON_US = False
+# bard_step never onto a tile in the shot of an awake shy monster ours to keep out of (shy_threats, its pets-side exemption
+# judged from the tile, as the cover's: cover_shot), the target included: seeing a caster is its sight of us, and a spell
+# begun lands though we step back (P10, P20). Live 2026-12-16 01:55:56 (hunt-20261216-014104-377b, Inferno level 2)
+# "infernal mage out of our sight: stepping to (7832, 2262)", its shot -28 before the Discordance failed, the cover back
+# out at 01:56:00; 2026-12-15 20:26:48 (hunt-20261215-201614-e095, Ossuary level 3) the cover out of a phantasm's shot,
+# then the step back into it to bard, its '*laments*' -33 from 10 off, the cover out again. Off until its simulator
+# batches decide: on, it also ends the peek at a blightmare or purger on the pets the user asked for on 2026-10-25
+# (test_sim test_bard_peek, test_bard_peek_corner); docs/NOTES.md "Review findings left by the nightly (2026-12-16)"
+BARD_STEP_UNSHOT = False
 REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle monster's weight
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
@@ -859,7 +868,10 @@ RANGED_R = 13                 # a ranged monster in war mode this close in sight
 TO_PET_CASTER_AT = 0.8        # to_pet: a pet at this share of hits or more isn't walked to nearer an awake caster or ranged
 #                              monster, within its reach (live 2026-10-25 00:38:30, the tank at 92 %); 0.5 until 2026-10-25
 #                              21:48:55-49:06 held GraveRobber at 56-64 % unvetted (user: "didn't use vet supplies on GR
-#                              for quite a while even though he was ~70% health"); simulator: no change in deaths
+#                              for quite a while even though he was ~70% health"); simulator: no change in deaths. 0.75
+#                              (P3's "around < 75 %", user Q5 2026-12-15) is in the simulator's batches: live 05:12:34
+#                              (hunt-20261216-050641-e6a7) Bussin at 77 % took Logan from cover to 7 off an awake burning
+#                              ash tree, 17 s in its volley, 142 on him (docs/NOTES.md "Review findings left by the nightly")
 COVER_STEPS = 8               # cover: out of an awake purger's or blightmare's shot this far at most
 COVER_S = 2.0                 # ...at most this often
 COVER_NEAR_PETS = True        # ...and only to tiles within --vet-range - 1 of every live pet in view (no farther than
@@ -6706,6 +6718,8 @@ class Team:
         # and round (simulator, the live 2026-10-29 12:36 layout: "stepping to (6892, 2063)" 3 from the pets a combustive
         # zoa scorched, every 6-8 s, test_scorch_stand_off)
         clear, fire = ClearOf(self.area_zone(st)), self.fire_tiles(st)
+        shy = self.shy_threats(st, v, every=True) if BARD_STEP_UNSHOT else []
+        pw = self.pets_war(st) if shy else []
         fighting = [o["pos"][:2] for o in v.mobs if o["war"]]
         if BARD_STEP_MELEE_ONLY:
             near_r, near = 1, fighting
@@ -6730,7 +6744,8 @@ class Team:
             rule = "area" if not clear(t) else "fire" if t[:2] in fire \
                 else "vet" if any(cheb(t, p) > self.a.vet_range for p in in_range) \
                 else "melee" if any(cheb(t, n) <= near_r for n in near) \
-                else "stealth" if v.stealth_closed(t, pets=[]) else None
+                else "stealth" if v.stealth_closed(t, pets=[]) \
+                else "shot" if shy and self.shot_at(v, self.on_us_at(shy, pw, t), t) else None
             if rule is not None:
                 refused.append((t, rule))
                 continue
@@ -6747,7 +6762,8 @@ class Team:
                      "vet": f"out of --vet-range {self.a.vet_range} of a pet",
                      "melee": "beside a monster in the fight" if BARD_STEP_MELEE_ONLY
                      else f"within {SPACING_R - 1} of a monster in the fight or a pet (spacing)",
-                     "stealth": "by a lurking stealther's spawn spot"}
+                     "stealth": "by a lurking stealther's spawn spot",
+                     "shot": "in an awake shooter's shot"}
             self.step_why = ("+".join(rules), f"the tiles within {steps} steps that see it are "
                                               + " or ".join(texts[r] for r in rules)) if rules \
                 else ("none", f"no tile within {steps} steps sees it")

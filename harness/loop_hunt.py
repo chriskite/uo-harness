@@ -363,6 +363,14 @@ LOOT_HELD_MAX_S = 120.0       # ...and left after this long held so: the leave r
 #                               empty (tick), so a corpse in the shot of a shooter that stays awake held the run there
 #                               (live 2026-11-22 20:07:22-20:17:21, hunt-20261122-190724-5bf4: a drowned mariner's corpse
 #                               in a soulcatcher's shot; `ctl stop --after-trip` never left)
+# Between a corpse's items (loot, loot_unsafe): something on us, a chaser, or (--pets) the tile we loot from no longer
+# clear by the loot walk's own rule (tamer.Team.loot_tile: an awake monster beside us or in its keep, an area hit's reach,
+# a shy one's shot) stops the loot; the corpse goes back to the head of the queue, the rest of it taken once the tile is
+# clear again (P3, P7). Live 2026-12-16 02:01:20-31 (hunt-20261216-014104-377b, Inferno level 2): a lesser molten daemon
+# woke 2 off the corpse at 02:01:21, Logan looted on until 02:01:27 beside it, its melee 26 and its shot 27 walking off.
+# Off until its simulator batches (Inferno level 2, Ossuary level 3, 96 runs seed 17) show no more runs with a death or pet
+# deaths: docs/NOTES.md "Review findings left by the nightly (2026-12-16)".
+LOOT_AWAKE_STOP = False
 CONTAINER_WAIT_S = 3.0
 # Kills whose corpse never holds anything: never walked to or opened. The pincer crab is brooded by a dungeon-nest crab
 # mid-fight (docs/SIM.md "Tidal Tomb"); user 2026-10-28: "its corpse cannot be looted, but the runner keeps stopping for
@@ -496,6 +504,16 @@ GOLD_GATE_STEPS = 120        # --enter-via: a hostile player on the walk in: fle
 # own way
 ESCAPE_TRIES = 3
 ESCAPE_RETRY_S = 5.0
+# The escape's walk to a gold moongate (escape_by_gold_gate): it ends on the first tile the recall is allowed from
+# (escape.recall_forbidden: within 2 of the gate), not beside the gate; and with monsters on us or one in war mode coming
+# at us (coming, the planned walk out's stop) and no hostile player tracked, the pets take them before the walk goes on and
+# before the recall (walk_in_fight, the fight between the escape's tries), ESCAPE_GATE_FIGHTS times at most (P7, P15).
+# Live 2026-12-16 02:25:41-02:26:08 (hunt-20261216-022057-429d,
+# Inferno level 1): Logan stood 27 s at (7598, 2167), 2 off the gate and in the recall's reach, "to the moongate: route
+# 1 steps" three times with no step, while a flamehound that came in already angry swung on him 47 (100 -> 63), the pets
+# beside him on 'All Follow Me' and no 'All Kill'
+ESCAPE_RECALL_REACH = True
+ESCAPE_GATE_FIGHTS = 2
 # After a death, the ghost home (ghost_home; user 2026-11-29: "when we die on a run, the runner should extract our ghost
 # from the dungeon (either via ghost gate, crimson gate, yellow gate) and resurrect at Totem. Then when it has enough mana
 # it should recall home ... resurrect the pets at Totem too if they're dead"). healer.py has the healer's two gumps.
@@ -697,6 +715,7 @@ class HuntLoop:
         self.pk_flight = False                   # walking out from a hostile player: no bard skill on the way
         self.walk_out_fought = False             # a planned walk to --leave-gate: it stops for what comes (walk_in_fight)
         self.walk_fighting = False               # in walk_in_fight: its own order, no drink_on_the_run
+        self.walk_hits, self.walk_hurt_t = None, -1e9    # walk_hurt's (walk_in_fight); a walk in or out sets them again
         self.coming_seen = {}                    # serial -> (monotonic time it was last nearer, its least distance)
         self.led = {}                            # serial -> "led" / "passed": idle_ahead's monsters done on this walk
         self.ahead = None                        # idle_ahead's find for lead_pets
@@ -2598,7 +2617,11 @@ class HuntLoop:
         # Mastery-chain XP of a kill = the creature's gold value x our damage share
         # (wiki Experience_Gain); solo, the gold the corpse holds is that value [INFERENCE].
         xp = sum(it.get("amount") or 1 for it in inside.values() if it.get("graphic") == combat.GOLD_GRAPHIC)
-        self.count("xp", xp)
+        if "xp" in c:
+            xp = c["xp"]                  # opened before and stopped (loot_unsafe): its gold counted then
+        else:
+            c["xp"] = xp
+            self.count("xp", xp)
         taken, rejects = [], 0
         items = combat.loot_order(inside)
         if self.args.xp_farm:
@@ -2609,7 +2632,7 @@ class HuntLoop:
             items = [(k, it) for k, it in items if combat.worth_looting(it, self.loot_keep)]
             if skipped:
                 log(f"leaving {len(skipped)} item(s) of no value to us: {', '.join(sorted(set(skipped))[:6])}")
-        stop = False
+        stop, unsafe = False, None
         for k, it in items[: self.args.loot_max]:
             if stop:
                 break
@@ -2619,6 +2642,8 @@ class HuntLoop:
             me = st["world"]["self"]
             if self.leave_reason(st):
                 log("a leave rule fired while looting: leaving the rest")
+                break
+            if LOOT_AWAKE_STOP and (unsafe := self.loot_unsafe(st, spot)) is not None:
                 break
             if me.get("hits") is not None and self.frac(me) < self.heal_at_now() and self.heal(st):
                 me = self.state()["world"]["self"]
@@ -2644,12 +2669,48 @@ class HuntLoop:
         gained = max(self.pack_gold(st) - gold0,
                      (st["world"]["self"].get("gold") or 0) - (sgold0 or 0) if sgold0 is not None else 0)
         self.count("gold", gained)
+        taken = c.pop("taken", []) + taken
+        gained += c.pop("gained", 0)
+        rejects += c.pop("rejects", 0)
+        if unsafe is not None:
+            # the rest once the tile is clear again: back at the head of the queue, looked at after LOOT_DEFER_S (the
+            # tick's care steps us off meanwhile); the kill's gold and its `loot` event once it is done
+            c.update(taken=taken, gained=gained, rejects=rejects, defer_until=time.monotonic() + LOOT_DEFER_S)
+            self.looted.discard(c["corpse"])
+            self.corpses.insert(0, c)
+            self.count("loot_stops")
+            log(f"looting {name} stopped after {len(taken)} item(s): {unsafe}; the rest once it is clear")
+            return
         self.kill_gold(c, gained, spot)
         log(f"looted {len(taken)} item(s) from {name}: +{gained} gold, ~{xp} xp"
             + (f" ({rejects} lift(s) rejected)" if rejects else ""))
         self.memory.job_event("hunt", "loot", {"corpse": key_of(c["corpse"]), "mob": key_of(c["mob"]),
                                                "name": c["name"], "gold": gained, "xp": xp, "items": taken,
                                                "lift_rejects": rejects, "visit": self.visit_n}, **self._where(st))
+
+    def loot_unsafe(self, st, spot) -> str | None:
+        """Why a loot stops between the corpse's items (LOOT_AWAKE_STOP), else None: something on us (attackers), a
+        chaser (one in war mode beside us that hit us lately), or (--pets) the tile we loot from no longer clear by the
+        loot walk's own rule (Team.loot_tile: an awake monster within SPACING_R or its keep, an area hit's reach, a shy
+        one's shot, with a clear tile elsewhere or none), or a TELEGRAPHED wind-up with us in its reach (Team.windup_on_us:
+        the tick's windup_step goes first; live 2026-12-16 05:45:03, hunt-20261216-050641-e6a7, a firestorm's '*charges*'
+        came mid-loot, the step went after the last item and the landing hit -27). P1, P3 (don't linger in reach to
+        loot), P7."""
+        if atts := self.attackers(st):
+            return f"{atts[0]['name'] or 'a monster'} on us"
+        if (ch := self.chaser(st)) is not None:
+            return f"{ch['name'] or 'a monster'} in war mode {ch['dist']} off, a hit on us lately"
+        if self.team is None:
+            return None
+        self.team.update(st)
+        if hot := self.team.windup_on_us(st):
+            return f"a {tamer.TELEGRAPHED[hot[0][4]][0]} wound up with us in its reach"
+        tile, why = self.team.loot_tile(st, spot)
+        if why:
+            return why
+        if tile is not None and tuple(tile[:2]) != tuple(self.pos(st)[:2]):
+            return f"this tile no longer clear (one that is: {tuple(tile[:2])})"
+        return None
 
     def grab(self, k, it, pack) -> str:
         """One item lifted out of an open corpse and dropped into the backpack (loot, loot_own): "taken" once it lies in
@@ -5818,13 +5879,40 @@ class HuntLoop:
     def escape_by_gold_gate(self, gate, near) -> dict:
         """The escape from the first level: "All Follow Me", the walk-in leave's flight to beside the gold moongate
         `gate` (flee_out: a red's danger zones and ropes when one shows up; another gold gate when his way passes it),
-        'All Follow Me' again beside it so the pets come along, the recall home (allowed only there)."""
+        'All Follow Me' again beside it so the pets come along, the recall home (allowed only there). The flight ends
+        in the recall's reach (ESCAPE_RECALL_REACH); monsters on us with no hostile player tracked: the pets take them
+        first (walk_in_fight; ESCAPE_GATE_FIGHTS), then on, and the recall with nothing on us (P7)."""
         self.doing("leave", f"Escaping home: to the gold moongate at {gate[0]},{gate[1]}", gate)
         if self.team is not None:
             self.team.follow(wait=False)
+        fights = [0]
+
+        def reach(s) -> bool:
+            return ESCAPE_RECALL_REACH and escape_mod.recall_forbidden(self.pos(s), s["world"]["self"].get("map")) is None
+
+        def fight_first(s) -> str | None:
+            if self.team is None or fights[0] >= ESCAPE_GATE_FIGHTS or self.hostile_spots(s):
+                return None
+            if atts := self.attackers(s):
+                return f"{atts[0]['name'] or 'a monster'} on us"
+            return self.coming(s)
         self.walking_out = True
         try:
-            self.flee_out(gate, near, lambda s: False, choose=lambda s: self.gold_gate_way(s, quiet=True))
+            while True:
+                self.flee_out(gate, near, lambda s: reach(s) or fight_first(s),
+                              choose=lambda s: self.gold_gate_way(s, quiet=True))
+                st = self.state()
+                if not (why := fight_first(st)):
+                    break
+                fights[0] += 1
+                at = tuple(self.pos(st)[:2])
+                log(f"escape: {why} at {at} on the way to the gold moongate at {gate}; the pets take it first "
+                    f"({fights[0]} of {ESCAPE_GATE_FIGHTS})")
+                self.walking_out = False
+                self.walk_in_fight("escape", way="out", coming=None if self.attackers(st) else why)
+                self.walking_out = True
+                if (g := self.gold_gate_way(self.state(), quiet=True)) is not None:
+                    gate, near = g[0], g[1]
         finally:
             self.walking_out = False
         if self.team is not None:

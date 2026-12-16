@@ -969,6 +969,15 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    out of the sight of a blightmare, purger or caster the pets fight, so no tile ever counted as good enough: 0 skills
    at 96 shy kills 2026-10-22..25; round a corner from two awake purgers, 23:31, one skill in 50 s with four monsters
    on the pets, the only seeing tile 4 steps off; docs/NOTES.md "No bard skill at a caster or shy monster").
+   **Never into an awake shooter's shot** (`tamer.BARD_STEP_UNSHOT`, built 2026-12-16 and off until its simulator
+   batches decide; on, it ends the peek above at a blightmare or purger on the pets; P10, P20): no step or peek onto a
+   tile in the shot of an awake shy monster ours to keep out of (`Team.shy_threats`, its pets-side exemption judged from
+   the tile as the cover's), the target included: seeing a caster is its sight of us, and a spell begun lands though we
+   step back. No other tile: no skill this tick, "no bard at X: the tiles within N steps that see it are in an awake
+   shooter's shot". Live 2026-12-16 01:55:56 (hunt-20261216-014104-377b) "infernal mage ... out of our sight: stepping to
+   (7832, 2262)", its shot -28 before the Discordance failed; 2026-12-15 20:26:48 (hunt-20261215-201614-e095) the cover
+   out of a phantasm's shot, the step straight back into it to bard, '*laments*' -33 (docs/NOTES.md "Review findings
+   2026-12-16: barding into a caster's sight"). test_sim `test_bard_step_shot`.
    **Beyond 10 too** (since 2026-11-15): a target up to 10 + `PEEK_STEPS` off gets the same peek, to a tile within 10
    that sees it ("no bard at …: N tiles off, beyond 10; <why no tile>" when none). Live Shadowspire level 1
    (hunt-20261115-193909-8e17, 19:43-19:45): the pets patrolled onto four gargoyles and a winged hulk while the stand-off
@@ -1826,7 +1835,9 @@ their tick): in the simulator's Ossuary level 2 (32 runs) the ungated rule sent 
 **No walk to a hurt pet from out of an awake caster's sight into its reach** (`Team.to_pet`, since 2026-10-25): with
 an awake caster or ranged monster (not a corpse purger or blightmare: their shot rule above; the casters made shy on
 2026-10-26 keep this rule, test_sim `test_to_pet_not_into_caster_reach`) that doesn't see us here (`CASTER_R` 12,
-`RANGED_R` 13), a live pet at `tamer.TO_PET_CASTER_AT` (80 %; 50 % until 2026-10-25 21:49, when GraveRobber went
+`RANGED_R` 13), a live pet at `tamer.TO_PET_CASTER_AT` (80 %; 75 %, P3's "around < 75 %", is in the simulator's batches
+since live 2026-12-16 05:12:34, hunt-20261216-050641-e6a7, Bussin at 77 % took Logan out of cover to 7 off an awake
+burning ash tree, 17 s in its volley, 142 on him; 50 % until 2026-10-25 21:49, when GraveRobber went
 unvetted at 56-64 % for 20 s beside a reanimated daemon, user: "didn't use vet supplies on GR for quite a while") or more
 isn't walked to when the vet tile (or the pet's tile) is within that reach of it by distance, sight or not, and nearer
 it than here: "to a hurt pet: GirthyEarthy (92%) is only in reach 4 from the awake master reanimator, out of its
@@ -3127,6 +3138,16 @@ and left by the gold moongate first: "A leg with no route" above):
   fight (`walk_in_fight`, "escape: attacked; fighting before looking for the way out again") instead of the 5 s wait.
   Live 23:01:15-21 (hunt-20261110-224149-29c6) Logan stood the 5 s gripped and fed on by a bottomfeeder and hit by a
   flying manta between two tries of the same teleporter step, and died in the third.
+- **The walk to a gold moongate** (`escape_by_gold_gate`, since 2026-12-16; P7, P15): it ends on the first tile the
+  recall is allowed from (`ESCAPE_RECALL_REACH`: `escape.recall_forbidden`, within 2 of the gate), not beside the gate;
+  and with something on us or a monster in war mode coming at us (`coming`, the planned walk out's stop) and no hostile
+  player tracked, the pets take it first (`walk_in_fight`: "escape: flamehound in war mode 10 tiles off at (x, y) on the
+  way to the gold moongate at (x, y); the pets take it first (1 of 2)"), `ESCAPE_GATE_FIGHTS` 2 times at most, then
+  on and the recall with nothing on us (a hit breaks a recall's cast). Live 2026-12-16 02:25:41-02:26:08
+  (hunt-20261216-022057-429d, Inferno level 1): Logan stood 27 s at (7598, 2167), in the recall's reach, "to the
+  moongate: route 1 steps" three times with no step, while a flamehound that came in already angry swung on him 47,
+  the pets beside him on 'All Follow Me' and no 'All Kill' (docs/NOTES.md "Review findings 2026-12-16: the escape
+  stood at the gold moongate"). test_sim `test_escape_gate_fight`.
 - Home: `recalled home to …`, the bank and the drop-off as after a leave, `escaped home after: <error> (by <way>)`,
   then `ABORTED: <error> (escaped home by <way>)`, the line the wrapper's task_failed quotes. An `escape` juncture
   (severity attention) and an `escape` job event.
@@ -3136,8 +3157,8 @@ and left by the gold moongate first: "A leg with no route" above):
 The way out by level (the planner never routes over a teleporter, so each level has the ways it can walk; docs/PLAN.md
 "Escape home after an error"):
 - **First level** (a gold moongate within `GOLD_GATE_STEPS` 120 route steps, `gold_gate_way`): the walk-in leave's
-  flight to it (`flee_out`: a red's danger zones and ropes if one shows up), "All Follow Me" again beside it, the
-  recall home.
+  flight to it (`flee_out`: a red's danger zones and ropes if one shows up) into the recall's reach, what comes at us
+  fought first (above), "All Follow Me" again there, the recall home.
 - **Hunt level** (a route to `--leave-gate`; of several, the easiest, `pick_gate`: "escape: the leave gate at x,y is in
   reach, the easiest of 3 (…)"): the leave by the crimson gate as on time up (`leave_by_gate` planned: the pets on "All
   Follow Me" waited for, attackers fought; a red's flight if one is in view), to `--gate-dest`, the recall home from
@@ -3273,6 +3294,17 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   the loot waits ("… lies in a clearwater grouper's bubbles' reach, every tile within 2 too"); a bubble lasts ~2 s. A
   bubble landing beside us mid-loot steps us out between lifts, keeping the corpse within 2 (live 2026-10-28
   21:13:48-51: Logan looted from beside one, -40).
+  **And the loot stops when the tile stops being clear** (`LOOT_AWAKE_STOP`, `HuntLoop.loot_unsafe`, built 2026-12-16
+  and off until its simulator batches decide; P3, P7): before each item, something on us (`attackers`), a chaser, a
+  TELEGRAPHED wind-up with us in its reach
+  (`Team.windup_on_us`), or our tile no longer clear by `Team.loot_tile`'s own rule (a monster woken within 2, an
+  awake one's keep, an area hit's reach, a shy one's shot): "looting <name> stopped after N item(s): <why>; the rest
+  once it is clear". The corpse goes back to the head of the queue (`LOOT_DEFER_S`), the tick's care or wind-up step
+  goes first, and the rest is taken once the walk's rules allow it; the kill's gold model sample and its `loot` event
+  come once, with the whole corpse. Live 2026-12-16 02:01:20-31 (hunt-20261216-014104-377b) a lesser molten daemon woke
+  2 off the corpse and Logan looted on 6 s beside it, -26 and -27; 2026-12-15 11:41:49 (hunt-20261215-113523-b1c8) a
+  sightless seer woke during a loot, its plumb -28; 2026-12-16 05:45:03 (hunt-20261216-050641-e6a7) a firestorm's
+  '*charges*' came mid-loot, the step after the last item, -27. test_sim `test_loot_awake_stop`.
 - Our open answered by "Players cannot commit aggressive actions in that location." or "You may not
   loot this corpse." (the server's 0xAE system text; the client's Auto Open Corpses got the latter,
   ANTICHEAT.md A14) **stops at once**: no lift. The runner waits for the corpse's `0x24` or such a

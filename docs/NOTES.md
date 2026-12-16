@@ -13171,6 +13171,50 @@ Run review hunt-20261215-235554-940b, findings 3 and 4 (capture 20261215_170803,
   are no longer "new"; the null sigs were incidents nothing explained (sig "unknown" now), one a bonfire wisp's spell
   with it 13 off (an animation beyond `CAST_R` now names its cast).
 
+## Review findings left by the nightly (2026-12-16)
+
+The nightly report's "Reviews left" and a sweep of every run review since 2026-12-15 (logs/reviews/*/review.md) against
+the commits after it.
+- **The escape stood at the gold moongate** (hunt-20261216-022057-429d finding 2). From 02:25:41 Logan stood 27 s at
+  (7598, 2167), 2 off level 1's gold gate (7596, 2169) and inside the recall's reach (`escape.recall_forbidden`,
+  `recall_r` 2; the wiki's 8, store #13695). The capture has no agent walk from 02:25:41.15 to 02:26:02.97 while the log
+  says "to the moongate: route 1 steps" three times; the guard's area peace and vet supplies went meanwhile. Why the walk
+  sent no step was not found ([INFERENCE] a candidate: `flee_out`'s stop "a rope is worth it" firing before the first
+  step once `ROPE_RETRY_S` 2 s has passed since a rope try that found no landing 4+ off, the guard's seconds counting
+  toward it; the simulator, whose clock doesn't count the runner's own time, walks the same layout with no stand). A
+  flamehound in war mode from 13 off reached him at 02:25:46 and swung 47 (100 -> 63); the pets stood beside him on
+  'All Follow Me', no 'All Kill'. Fix (`escape_by_gold_gate`, on): the walk ends on the first tile of the recall's reach
+  (`ESCAPE_RECALL_REACH`: here 02:25:41), and something on us or coming at us with no hostile player tracked is the
+  pets' first (`walk_in_fight`, `ESCAPE_GATE_FIGHTS` 2). test_sim `test_escape_gate_fight`: the live layout, the hound
+  dead before the recall, the recall from 2 off; with both off the recall goes with it alive, from 1 off. `walk_hits`
+  is set at start (an escape's `walk_in_fight` under `--go-home` crashed on it).
+- **Looting beside an awake monster** (hunt-20261216-014104-377b finding 2; the same in hunt-20261215-113523-b1c8
+  finding 3, a sightless seer that woke at 11:41:49 mid-loot, -28; and hunt-20261216-050641-e6a7 05:45:03, a '*charges*'
+  mid-loot, -27): the loot's item loop broke only on a leave rule and a heal. `LOOT_AWAKE_STOP` (`HuntLoop.loot_unsafe`)
+  stops it between items on something on us, a chaser, a wind-up on us or our tile no longer clear by `Team.loot_tile`,
+  and requeues the corpse; test_sim `test_loot_awake_stop` (fails with it off). Off until the batches below.
+- **Barding into a caster's sight** (hunt-20261216-014104-377b finding 4 at 01:55:56, the infernal mage's shot -28;
+  hunt-20261215-201614-e095 finding 3 at 20:26:48, the phantasm's '*laments*' -33 right after the cover took him out of
+  its shot; store #17220): `Team.bard_step` counts no shot. `tamer.BARD_STEP_UNSHOT` refuses a tile in an awake
+  shooter's shot (the cover's rule); test_sim `test_bard_step_shot`. Off until the batches: on, it also ends the peek at a
+  blightmare or purger fighting the pets that the user asked for on 2026-10-25 (`test_bard_peek`,
+  `test_bard_peek_corner` fail with it on).
+- **To a hurt pet at 77 % beside a burning ash tree** (hunt-20261216-050641-e6a7 finding 2, 05:12:34, 142 on Logan):
+  `TO_PET_CASTER_AT` 0.8 let the walk go; P3 says round 75 %. 0.75 is in the batches, 0.8 meanwhile.
+- **Batches** (`--runs 96 --seed 17 --jobs 4 --team "AlaFlambe, Bussin" --prior` the live store `-- --vet-range 5`,
+  each switch alone against all off): Inferno level 2 off / loot / bard / to_pet 0.75, Ossuary level 3 off / bard /
+  loot. Not finished at the handoff (2026-12-16 09:20); their numbers decide the switches.
+- **Verified fixed**: the boiler (e713063): 524 an hour on Logan in hunt-20261215-235554-940b, 61 in
+  hunt-20261216-050641-e6a7; the ash tree's cover (5340732): its volley 117 -> 67 an hour (014104), then 212 in 050641,
+  all of it the 77 % walk above; the charges (bc4793a): the cue's step went out before the landing in 050641 (05:19:46,
+  05:42:07), the firestorm's 148 an hour left there a charge at Logan himself (05:28:14, pets 7-9 off) and one mid-loot.
+- **Left**: hunt-20261216-050641-e6a7 finding 1 (step-ins that woke a caster or ranged monster onto Logan, 7 of 38: a
+  per-type measure of the wake against `STEP_IN_GAP` first), finding 3's charge at Logan himself (the store, #17195, and
+  the simulator land a charge on its target's tile wherever it stands, so a step only helps when a pet is the target;
+  no capture shows otherwise), and the ash tree's volley as a dip zone; hunt-20261215-201614-e095 finding 1 (no pull
+  while a trap's ticks run: the traps are routed round since 265421e); the rain of death and the firebrand's ignite
+  (their own work and NIGHTLY_TODO firebrand-ignite); the infernal giant's throw (Inferno parity).
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

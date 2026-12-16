@@ -4068,7 +4068,12 @@ def test_to_pet_not_into_caster_reach():
         gr = next(p for p in w.pets() if p.name == "GraveRobber")
         for p, xy in zip(w.pets(), ((5239, 722), (5241, 725))):
             p.x, p.y = xy
-        w.hurt(gr, gr.hits_max * (1 - frac), mr, "spell")     # its bar sent hurt
+        target = round(gr.hits_max * frac)
+        while gr.hits > target:                    # its bar sent hurt, to `frac` through the pet's mitigation
+            was = gr.hits
+            w.hurt(gr, gr.hits - target, mr, "spell")
+            if gr.hits >= was:
+                break
         mr.target, mr.threat = gr.serial, {gr.serial: 50}
         w._warm(mr, True)
         try:
@@ -13957,6 +13962,165 @@ def test_far_shot():
     check("...with tamer.FAR_SHOT off: still out of it", not before and not after and not said, f"{before} {after} {said}")
 
 
+def test_loot_awake_stop():
+    print("== looting a corpse of three gold piles, a lesser molten daemon 2 off wakes onto a pet after the first: the "
+          "loot stops, the corpse back at the head of the queue; once the daemon is dead the rest is taken, one `loot` "
+          "event with all of its gold ==")
+    # run review hunt-20261216-014104-377b finding 2: 02:01:20-31 a lesser molten daemon came 2 off the corpse, war at
+    # 02:01:21, Logan looted on till 02:01:27 beside it, its melee -26 and its shot -27 on the walk off (before
+    # loop_hunt.LOOT_AWAKE_STOP the loop between items broke only on a leave rule and a heal)
+    import combat
+    import loop_hunt
+    was = loop_hunt.LOOT_AWAKE_STOP
+    loop_hunt.LOOT_AWAKE_STOP = True
+    x, y, z = INF_OPEN
+    w = inferno_world(INF_L2, [{"key": "lesser molten daemon", "at": [x + 2, y - 1, z]},
+                               {"key": "firebat", "at": [x + 1, y, z]}])
+    d = next(o for o in w.mobs.values() if o.key == "lesser molten daemon")
+    bat = next(o for o in w.mobs.values() if o.key == "firebat")
+    w._teleport(w.player, (x, y, w.stand_z(x, y, z)))
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x - 2, y), (x - 2, y + 1)))
+    ala = w.pets()[0]
+    d.spec = {**d.spec, "step_s": 1e9, "specials": []}
+    d.next_step = 1e9
+    tick0, piles, n0 = clock.on_advance, (400, 300, 200), [0]
+
+    def wake(now):
+        tick0(now)
+        if not d.warmode and sum(1 for it in w.items.values() if it.get("container") == corpse) < n0[0]:
+            _hold_on(w, d, ala)                       # the first pile taken: it wakes 2 off us onto AlaFlambe
+            w._warm(d, True)
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            w.die(bat, None)
+            corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == bat.serial)
+            for n in piles:
+                w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": n, "container": corpse,
+                                             "kind": "gold"}
+            inside = [it for it in w.items.values() if it.get("container") == corpse]
+            n0[0], gold = len(inside), sum(it["amount"] for it in inside if it.get("graphic") == combat.GOLD_GRAPHIC)
+            clock.advance(1.0)
+            clock.on_advance = wake
+            c = {"mob": bat.serial, "name": "a firebat", "x": bat.x, "y": bat.y, "t": tamer.time.monotonic(),
+                 "corpse": corpse}
+            loop.corpses.append(c)
+            loop.loot(c)
+            first = (loop.corpses[:1] == [c], sum(1 for it in w.items.values() if it.get("container") == corpse))
+            w.die(d, ala)
+            clock.advance(loop_hunt.LOOT_DEFER_S + 0.5)
+            if (nxt := loop.loot_next()) is not None:
+                loop.loot(nxt)
+            evs = [e["data"] for e in store.job_events("hunt") if e["kind"] == "loot"]
+    finally:
+        loop_hunt.LOOT_AWAKE_STOP = was
+        store.close()
+        simclock.uninstall(patched)
+    left = sum(1 for it in w.items.values() if it.get("container") == corpse)
+    lines = [ln for ln in out.getvalue().splitlines() if "loot" in ln]
+    check("stopped after the first pile with the daemon awake 2 off (before: every pile taken beside it), the corpse "
+          "first in the queue; looted after its death; one `loot` event of all its gold",
+          first[0] and first[1] == n0[0] - 1 and left == 0 and c not in loop.corpses
+          and any("looting a firebat stopped after 1 item(s)" in ln for ln in lines)
+          and len(evs) == 1 and evs[0]["gold"] == gold and len(evs[0]["items"]) == n0[0],
+          f"first {first} left {left} events {[(e['gold'], len(e['items'])) for e in evs]} | {lines[:4]}")
+
+
+def test_bard_step_shot():
+    print("== the live 01:55:56 layout: an infernal mage awake on AlaFlambe 9 off, out of Logan's sight, the pets on the "
+          "tile that sees it: no step into its sight to bard (its shot), with tamer.BARD_STEP_UNSHOT off the step ==")
+    # run review hunt-20261216-014104-377b finding 4: "infernal mage out of our sight: stepping to (7832, 2262)" for a
+    # Discordance, its shot -28 before the skill failed, the cover out of it at 01:56:00 (and hunt-20261215-201614-e095
+    # finding 3, a phantasm on the Ossuary's level 3, -33)
+    def scene(on):
+        w = inferno_world((7832, 2263), [{"key": "infernal mage", "at": [7835, 2254, 0]}], z=0)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((7832, 2262), (7832, 2262)))
+        ala = w.pets()[0]
+        _hold_on(w, m, ala)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        out = io.StringIO()
+        was, tamer.BARD_STEP_UNSHOT = tamer.BARD_STEP_UNSHOT, on
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                st = loop.state()
+                seen = loop.team.bard_sees(st, m.serial)
+                stepped = loop.team.bard_step(st, m.serial, peek=True)
+        finally:
+            tamer.BARD_STEP_UNSHOT = was
+            store.close()
+            simclock.uninstall(patched)
+        return seen, stepped, loop.team.step_why, tuple(w.player.pos[:2])
+    after, before = scene(True), scene(False)
+    check("out of its sight at (7832, 2263); no step (refused: 'in an awake shooter's shot'), Logan where he stood",
+          not after[0] and not after[1] and after[2] is not None and "shot" in after[2][0]
+          and after[3] == (7832, 2263), str(after))
+    check("...with BARD_STEP_UNSHOT off: the step into its sight, as live", not before[0] and before[1]
+          and before[3] != (7832, 2263), str(before))
+
+
+def test_escape_gate_fight():
+    print("== the escape home from beside Inferno level 1's gold moongate, a flamehound coming at Logan already angry "
+          "(live 02:25:38): the pets take it before the recall; the walk ends in the recall's reach (2 off the gate) ==")
+    # run review hunt-20261216-022057-429d finding 2: 02:25:41-02:26:08 Logan stood 27 s at (7598, 2167), in the
+    # recall's reach, 'to the moongate: route 1 steps' three times with no step; the flamehound from 13 off swung on him
+    # from 1 off, 47 (100 -> 63), the pets beside him on 'All Follow Me', no 'All Kill' (escape_by_gold_gate had no
+    # aggro rule and walked on to the tile beside the gate)
+    import loop_hunt
+    start, gate = (7598, 2164), (7596, 2169)
+
+    def scene(hound, on):
+        info, recalls = {}, []
+
+        def setup(w):
+            z = w.stand_z(*start, w.player.z)
+            w._teleport(w.player, (*start, z))
+            for p, d in zip(w.pets(), ((0, -1), (-1, -1))):
+                w._teleport(p, (start[0] + d[0], start[1] + d[1], z))
+            if hound:
+                at = (7606, 2177)
+                w.spawns.append({"key": "flamehound", "at": [*at, w.stand_z(*at, z)], "spread": 0,
+                                 "respawn_s": [9999, 9999], "mob": None})
+                w._spawn(len(w.spawns) - 1)
+                m = info["hound"] = w.mobs[w.spawns[-1]["mob"]]
+                m.target, m.threat = w.player.serial, {w.player.serial: 1e9}
+                w._warm(m, True)
+            info["w"] = w
+        orig = loop_hunt.HuntLoop.recall
+
+        def recall(self, *a, **k):
+            m = info.get("hound")
+            recalls.append((tuple(info["w"].player.pos[:2]), m is not None and m.alive))
+            return orig(self, *a, **k)
+        saved = loop_hunt.ESCAPE_RECALL_REACH, loop_hunt.ESCAPE_GATE_FIGHTS, loop_hunt.HuntLoop.recall
+        loop_hunt.ESCAPE_RECALL_REACH, loop_hunt.ESCAPE_GATE_FIGHTS = on, 2 if on else 0
+        loop_hunt.HuntLoop.recall = recall
+        try:
+            code, out, w, js, evs = main_in_sim((*start, 35), ["--go-home"], scenario="inferno", level="1",
+                                                setup=setup)
+        finally:
+            loop_hunt.ESCAPE_RECALL_REACH, loop_hunt.ESCAPE_GATE_FIGHTS, loop_hunt.HuntLoop.recall = saved
+        lines = [ln.split(" ", 1)[-1] for ln in out.splitlines() if "escape" in ln or "recall" in ln or "moongate" in ln
+                 or "All " in ln]
+        return code, recalls, w.player.ghost, lines
+    code, recalls, ghost, lines = scene(True, True)
+    fought = next((i for i, ln in enumerate(lines) if ln.startswith("escape: flamehound")), None)
+    cast = next((i for i, ln in enumerate(lines) if ln.startswith("recall try 1")), None)
+    check("home (exit 0, alive); 'escape: flamehound ... the pets take it first' before the recall, the hound dead when "
+          "the recall goes out, from within 2 of the gate (before: the recall cast with it alive)",
+          code == 0 and not ghost and fought is not None and cast is not None and fought < cast
+          and recalls and not recalls[0][1] and sim_cheb(recalls[0][0], gate) <= 2,
+          f"exit {code} recalls {recalls} | {' | '.join(lines)[:700]}")
+    code, recalls, ghost, lines = scene(False, True)
+    code0, recalls0, _, _ = scene(False, False)
+    check("no monster: the walk ends on the first tile of the recall's reach, 2 off the gate (before: beside it, 1 off)",
+          code == 0 and recalls and sim_cheb(recalls[0][0], gate) == 2 and recalls0
+          and sim_cheb(recalls0[0][0], gate) == 1, f"after {recalls} before {recalls0}")
+
+
 def test_inferno_hunt():
     print("== Inferno hunts from home: level 2 (the default) by the entrance outside and level 1's gateway, out by a "
           "crimson moongate of its; level 1 out by its golden one; both to Totem and home ==")
@@ -14081,6 +14245,7 @@ def main():
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot,
+              test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
               test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
