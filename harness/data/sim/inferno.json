@@ -6,8 +6,8 @@
   "calibration": {
     "facet": 0,
     "boxes": [[7511, 2013, 7674, 2224], [7749, 2029, 8029, 2392], [8069, 2016, 8290, 2307], [8331, 2003, 8591, 2328], [7701, 2299, 7748, 2362]],
-    "tags": ["20261214_103906", "20261214_162905", "20261214_215529", "20261215_170803"],
-    "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 2's west edge by 3, the side room's box ends at x 7748), level 4 and the side room included. Only the packets with Logan in a box count: the three trips of 2026-12-14 and the runner's first level 2 runs (20261215_170803, 2026-12-15 20:42-23:16; the boiler's cast and the ash tree's volley). Captures before that day are the old dungeon: never added"
+    "tags": ["20261214_103906", "20261214_162905", "20261214_215529", "20261215_170803", "20261215_103515"],
+    "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 2's west edge by 3, the side room's box ends at x 7748), level 4 and the side room included. Only the packets with Logan in a box count: the three trips of 2026-12-14 and the runner's first level 2 runs (20261215_170803, 2026-12-15 20:42-23:16; the boiler's cast and the ash tree's volley; through 12-16 02:30 since nightly 2026-12-16), and the user's hand trip 20261215_103515 (12-15 10:52-11:12, level 3; nightly 2026-12-16). Captures before that day are the old dungeon: never added"
   },
   "inherit": {
     "from": "mausoleum",
@@ -115,6 +115,7 @@
   },
   "spawns": [
     {"key": "firebat", "at": [7596, 2200, 34], "note": "level 1: first seen 12-14 12:37:20 (7596, 2200) at 16 tiles, 2 first sightings within 5"},
+    {"key": "fire minion", "at": [7627, 2171, 35], "note": "level 1: first seen in 20261215_170803 (runner, 12-15 22:35-23:02) at (7627, 2171) at 18 tiles, 1 sighting, killed in view (nightly 2026-12-16)"},
     {"key": "living flame", "at": [7617, 2140, 17], "note": "level 1: first seen 12-14 12:37:28 (7617, 2140) at 18 tiles, 4 first sightings within 5"},
     {"key": "infernal soldier", "at": [7627, 2129, 30], "note": "level 1: first seen 12-14 12:37:31 (7627, 2129) at 18 tiles, 2 first sightings within 5"},
     {"key": "infernal archer", "at": [7635, 2144, 30], "note": "level 1: first seen 12-14 12:37:43 (7635, 2144) at 18 tiles"},
@@ -431,6 +432,7 @@
     "note": "measured specials only. Not modelled (seen, no number of their own or no engine kind): the dread daemon's '*spreads dread*' (n=6; 'A nearby dread icon is reducing your follower's damage dealt to the target.', n=9: the pets' damage cut, size never measured), the balewing's '*frenzies*' and its 'baleful claw pierces your armor and scorches you! (susceptible to damage from target)' on Logan (n=1), the infernal hexgunner's '*enchants gun*' (every 15.6-16.0 s), the infernal chosen's, knight's and marauder's '*parries spell*' (n=78) and '*deflects*', the firebite spiders' '*spins web*' (n=2), the beastmaster's '*stirs aggression*', the hellhound's '*aggressive*', the flamehound's and fire salamander's '*frenzies*', the infernal mage's and sorcerer's fire field under their target (art 0x398C / 0x3996 hue 2839, 5.6 s: on Logan the spell's 21-36 and 3-10 with it, then 1-7 a second while he stood in it, n=6 fields; the runner's Mover takes field art as a wall), the fire giant's and sulfuring's hits landing on both pets at once (melee_observed: one victim here), the boiler's cloud (ground art 0x6CCE, Mount Petram's fungaloid's: 32, 26 and 30 on Logan within 2 of it, n=3; 26-37 on a pet from 2+ tiles, n=5), level 4's melting pot ('A melting substance scorches you!')"
   },
   "melee_observed": {
+    "infernal giant": {"melee": [28, 36, 32], "swing_s": 3.0, "note": "its cast (ai ranged: the sim's spell is its melee): 23-29 a number (median 26, n=223, damage_ranged_sole; 23-30 on the pets, n=11; on Logan 610 in 36 numbers over the window's level 2, sim/dmg_scan.py), as seen under Logan's 18.7 % Song of Discordance, song-corrected here (/ 0.813). The recalibration over the runner's 12-16 captures gave it a swing of 49-54 every 2.01 s (n=6, n=4): both pets' numbers of one cast summed, which put 57-68 a cast on Logan in the simulator (4 of 5 deaths in the level 2 batch). swing_s the engine default as before [INFERENCE: the summed numbers halve the period] (nightly 2026-12-16: n=223, tags 20261215_170803)"},
     "sulfuring": {"melee": [52, 60, 54], "swing_s": 3.3, "note": "42-49 on each pet (median 44, n=34), both pets within 0.5 s every ~3.3 s: inferno_observed's swing (86 every 0.52 s) is two pets' numbers summed. as seen under Logan's 18.7 % Song of Discordance, song-corrected here (/ 0.813)"},
     "fire giant": {"melee": [75, 86, 79], "note": "61-70 on each pet at once (median 64, n=9; 6 of them from 2+ tiles): inferno_observed's swing (131 every 0.62 s) is both pets' numbers summed. as seen under Logan's 18.7 % Song of Discordance, song-corrected here (/ 0.813). n=9, under the 10 an override wants: kept because the summed swing is no swing"},
     "dread daemon": {"melee": [36, 86, 69], "note": "29-70 on a pet (median 56, n=14): inferno_observed's swing (64, to 113) sums its spell's numbers on two pets. as seen under Logan's 18.7 % Song of Discordance, song-corrected here (/ 0.813)"},
