@@ -2237,6 +2237,24 @@
     "note": "level 4 (2026-10-31): '*grasps*' twice, 10.1 s apart; 101 and 103 on the pet within 2 tiles 0.5 s later. Logan's the pets' [INFERENCE]"
    }
   ],
+  "radiant burrowbug": [
+   {
+    "kind": "burst",
+    "id": "dig",
+    "text": "*digs*",
+    "first_s": [0.7, 0.8],
+    "every_s": 15.65,
+    "telegraph_s": [1.75, 2.03],
+    "dig": {"under_s": [0.5, 0.56]},
+    "center": "target",
+    "reach": 12,
+    "radius": 2,
+    "targets": 3,
+    "damage_pet": [46, 55, 49],
+    "damage_player": [33, 40, 34],
+    "note": "level 3, capture 20261216_084141 (the runner, 14:15-14:45; sim/aoe_scan.py and the bugs' tiles from the replay; docs/NOTES.md 'The Ossuary: the radiant burrowbug's Fiery Dig (2026-12-16)'): '*digs*' 7 times by 5 bugs (action 27, dirt art hue 2675 on its own tiles), gone (0x1D) 0.50-0.56 s later, up 1.75-2.03 s after the emote on the tile its target stood on at the emote (7 of 7: a pet's 5, Logan's 2) with art 0x6DC3 hue 2929 there and its hit on each of ours within 2 of that tile: the pets 14 of 14 (46-55), Logan 3 of 3 at 1-2 (33, 40, 34), none of 4 at 3-4. The first 0.74 and 0.76 s after its war flag; one bug's 15.44 and 15.86 s apart. The wiki's Fiery Dig (#14728): up to 12 tiles, up to 3 targets within 2"
+   }
+  ],
   "note": "measured from the four visits (2026-10-28, 10-31; docs/SIM.md 'The Ossuary') and the runner's level 2 (2026-11-06; docs/SIM.md 'Level 2 walked whole by the runner'): each emote's period per creature and the numbers on our side after it with no other monster beside the victim. Not modelled (seen, numbers unclear or no mechanic): the ossuarian lion warrior's '*parries spell*' (26 on level 2, 24 followed 0.23-0.53 s later by 42-85 in our hue 89 on Debuffy: the pet's own spell reflected, a reaction to a pet's cast, no timed kind), the ossuarian firebrand's '*ignites*' (15, 15.6 s apart, no number pattern), the ossuarian embalmer's '*prepares mixture*' (23 on level 2, 15.0-15.9 s apart per embalmer: its action 9 at +0.5 s, a thrown effect at +1.1 s, then 7-31 puddles (0x122A-0x122F, hue 0x971) within 4-5 tiles of a tile near the pets 1.2-1.9 s after it, gone 180 s later; no number, message or emote on us, Logan and the pets standing in it took nothing [INFERENCE: cosmetic, or an effect on monsters not seen]), the ossuarian discguard's disc ('A razor-sharp disc cuts and causes you to bleed!', level 4), the remnant's '*gathers remains*' (4 in 38 s, level 4; the mummified remains near it [INFERENCE]), the sand muck's '*regens*', the bugman's '*deflects*' and '*taunted*', the level 4 zephyrs (summons: one every 8-12 s beside a fight, no wiki row), 'A swarm of dust penetrates and compromises your armor!' (level 3, 20:51:53, a pierce), and the wiki's tamed-version abilities (kb specials)"
  },
  "trip": {

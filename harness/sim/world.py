@@ -367,6 +367,8 @@ class Mob:
     brood_at: tuple | None = None  # a nest crab's dig: (time its broodling emerges, special)
     brood_n: int = 0              # broodlings it has called in its life (a brood's `total`: the burn victim's five fragments)
     dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, the target whose tile it comes up on)
+    dig_land: tuple | None = None  # a burst's `dig` under way (the radiant burrowbug's Fiery Dig): (time it goes under,
+    #                                None once under; the landing tile, where the burst comes up)
     swing_at: tuple | None = None  # a large swing called: (time it lands, target serial, special)
     dive_at: tuple | None = None  # a voidfin's dive called after its spin (special `dive`): (time it goes under, special)
     surface: dict | None = None   # ...under: its `dive` special, beside its target with its strike when hidden_until ends
@@ -1632,6 +1634,8 @@ class World:
                 self.delayed = [b for b in self.delayed if b[0] > t + 1e-6]
                 for _due, ms, sp, ts in due:
                     m = self.mobs.get(ms)
+                    if m is not None and m.alive and sp.get("dig") and m.dig_land is not None:
+                        self._dig_up(m)                                   # up on its landing tile, the hit with it
                     if m is not None and m.alive and not m.hidden_until and m.calm_until <= t:
                         if isinstance(ts, tuple):
                             self._burst(m, sp, at=ts)                     # a telegraphed one: on its named tiles
@@ -1873,6 +1877,14 @@ class World:
         if m.expires is not None and t >= m.expires:
             self._vanish(m)
             return
+        if m.dig_land is not None and m.dig_land[0] is not None and t >= m.dig_land[0]:
+            # a dig's going under: gone from view (0x1D), unhittable, till its burst brings it up (_dig_up)
+            m.dig_land = (None, m.dig_land[1])
+            m.hidden_until = float("inf")
+            self._cancel_cast(m, "hidden")
+            if m.serial in self.viewing:
+                self.send(P.delete(m.serial))
+                self.viewing.discard(m.serial)
         if m.hidden_until:
             if m.lurk is not None and self._lurk(m):
                 m.hidden_until, m.lurk = t, None         # beside its victim: out now, the bite at once
@@ -2801,6 +2813,13 @@ class World:
                         hit_at = ((on.x, on.y),) if fx.get("aim") == "center" else tiles
                         self.delayed.append((t + self.rng.uniform(*sp["telegraph_s"])
                                              + sp.get("flight_tile_s", 0.0) * cheb(m.pos, on.pos), m.serial, sp, hit_at))
+                        if sp.get("dig"):
+                            # a dig (the radiant burrowbug's Fiery Dig, docs/NOTES.md "The Ossuary: the radiant
+                            # burrowbug's Fiery Dig"): it stands `under_s`, goes under (0x1D) and comes up on the tile
+                            # its target stood on at the emote with the hit (the delayed burst: _dig_up)
+                            under = t + self.rng.uniform(*sp["dig"]["under_s"])
+                            m.dig_land = (under, hit_at[0])
+                            m.rooted_until = max(m.rooted_until, under)
                         if fx and m.serial in self.viewing:
                             # live: from (it + offset) to (the tile + offset) (the scorch's 1, the gore's 0), no
                             # source or target, 15 over its z; `lag_s` after the emote (the anubite's: 0.18-0.25 s)
@@ -3268,6 +3287,15 @@ class World:
                 if o.kind == "player" and db.get("text"):
                     self._sys(db["text"])
                 self.count(db["kind"], o.name)
+
+    def _dig_up(self, m: Mob):
+        """A dig's landing (`dig_land`): up on the tile its target stood on at the emote (live 7 of 7, on a pet or
+        beside it), a swing at once. The delayed burst then hits each of us within its radius of that tile."""
+        tile = m.dig_land[1]
+        m.dig_land = None
+        m.hidden_until, m.next_swing = 0.0, self.t
+        self._teleport(m, (tile[0], tile[1], m.z))
+        self._moved(m)
 
     def _fizzles(self, m: Mob) -> bool:
         """A pet's cast under Backlash fizzles: each live stack rolls its own chance (live, AlaFlambe 54 of 140 casts

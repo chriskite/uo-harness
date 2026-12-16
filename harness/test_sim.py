@@ -12125,6 +12125,228 @@ def test_deathbringer_rain_step():
           f"cue {cue} rains {[(t, v.name) for t, v in rains]} dist {ticks[-1][3]}")
 
 
+def test_burrowbug_dig_step():
+    print("== a radiant burrowbug 8 off digs at the pet on Logan's tile: under 0.5 s later, up on that tile 1.75-2.03 s "
+          "after the emote with its hit on each of us within 2; Logan steps 3+ off every tile of ours it named "
+          "(tamer.DIG_MARKS, the ground marks) before it lands ==")
+    # live 2026-12-16 14:43:10.80 and 14:43:13.23 (hunt-20261216-144044-ce82, run review finding 1): '*digs*' from 10 and
+    # 6 off, up 2.01 and 1.88 s later on the tile Logan stood on at the emote, 1 and 2 off him: -40, -34
+    from agent_link import cheb
+    x, y = OSS_L3
+    check("the table: the burrowbug's '*digs*', reach 12, radius 2, its lead 2.03 s + the margin; a ground mark of it",
+          tamer.DIG_MARKS == {"*digs*": {"radiant burrowbug": (12, 2, 2.03 + tamer.DIG_MARGIN_S)}}
+          and tamer.GROUND_MARKS["radiant burrowbug's dig"][3] == 2, str(tamer.DIG_MARKS))
+
+    def scene(on):
+        w, m, pet, loop, clock, store, patched = _held_scene("radiant burrowbug", (x + 8, y), ((x, y), (x, y)))
+        hurts, said_w = _log_hurts(w), _log_overhead(w)
+        gone = []
+        orig = w.send
+
+        def send(*pkts):
+            gone.extend(w.t for p in pkts if p[:1] == b"\x1d" and p[1:5] == m.serial.to_bytes(4, "big"))
+            return orig(*pkts)
+        w.send = send
+        was, tamer.DIG_MARK = tamer.DIG_MARK, on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(20):                       # 4 s: its first dig 0.7-0.8 s in, up ~2 s later
+                    clock.advance(0.2)
+                    loop.team.stand_off(loop.state())
+        finally:
+            tamer.DIG_MARK = was
+            w.send = orig
+            store.close()
+            simclock.uninstall(patched)
+        cue = next((t for t, s, text in said_w if s == m.serial and text == "*digs*"), None)
+        digs = [(t, v) for t, v, k, _ in hurts if k == "burst"]
+        return cue, digs, gone, m.pos[:2], cheb(w.player.pos, (x, y)), out.getvalue(), w
+    cue, digs, gone, up, d, said, w = scene(True)
+    check("with the marks: '*digs*', gone 0.5 s later, up on the pets' tile with its hit on the pets 1.75-2.03 s after "
+          "the emote, none on Logan 3+ off that tile by then, the dig logged",
+          cue is not None and gone and 0.45 <= gone[0] - cue <= 0.65 and up == (x, y) and digs
+          and all(v is not w.player and 1.7 <= t - cue <= 2.1 for t, v in digs) and d >= 3
+          and "digs: it comes up on the tile" in said,
+          f"cue {cue} gone {gone[:1]} up {up} digs {[(round(t - cue, 2), v.name) for t, v in digs] if cue else digs} "
+          f"dist {d}")
+    cue, digs, gone, up, d, said, w = scene(False)
+    check("...without them (before): on the pets' tile, the dig on him too",
+          cue is not None and w.player.serial in {v.serial for _t, v in digs} and d == 0,
+          f"cue {cue} digs {[(t, v.name) for t, v in digs]} dist {d}")
+
+
+def test_retreat_dry():
+    print("== Logan at half his hits, his potion drunk a moment ago, an awake radiant burrowbug 2 off him (melee reach 1): "
+          "the retreat backs off from it (tamer.RETREAT_DRY) ==")
+    # live 2026-12-16 14:43:15-25 (hunt-20261216-144044-ce82, run review finding 2): 55 then 30 hits, the potion 2 s
+    # before, two bugs 2-3 off; "Provocation ... failed" twice, -34 and -25, no retreat (retreat_from counted reach 1)
+    import time
+    from agent_link import cheb
+    x, y = OSS_L3
+
+    def scene(on):
+        w = ossuary_world(OSS_L3, [{"key": "radiant burrowbug", "at": [x + 2, y, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        m.hits = m.hits_max = 100000
+        m.spec = {**m.spec, "specials": [], "melee": None, "step_s": 1e9}
+        m.next_step = 1e9
+        m.target, m.threat = w.player.serial, {w.player.serial: 1e6}
+        w._warm(m, True)
+        was, tamer.RETREAT_DRY = tamer.RETREAT_DRY, on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.4)
+                w.player.hits_max = w.player.hits = 1000
+                w.hurt(w.player, 500, m)                            # a hit on him: below --retreat-at
+                loop.potions.last = time.monotonic()                # the potion just drunk: on its cooldown
+                clock.advance(0.2)
+                st = loop.state()
+                near = loop.team.retreat_from(st)
+                walked = loop.team.retreat(st)
+        finally:
+            tamer.RETREAT_DRY = was
+            store.close()
+            simclock.uninstall(patched)
+        return [a["name"] for a in near], walked, cheb(w.player.pos, m.pos), out.getvalue()
+    near, walked, d, said = scene(True)
+    check("dry (below --retreat-at, the potion not ready, hit just now): the bug 2 off counts, the retreat walks 5+ off it",
+          near == ["radiant burrowbug"] and walked and d >= 5 and "retreating 7 tiles from radiant burrowbug" in said,
+          f"near {near} walked {walked} dist {d}")
+    near, walked, d, said = scene(False)
+    check("...without the rule (before): nothing within its melee reach, no retreat", not near and not walked and d == 2,
+          f"near {near} walked {walked} dist {d}")
+
+
+def test_hunter_net_apart():
+    print("== the front at an idle ossuarian hunter (live 2026-12-16 14:37:24-31, level 2): Logan held 1 off the pets out of "
+          "its sight; its first net at the pet took him too. The step-in's apart ('All Stay', 2+ off the pets) for a hit "
+          "only TARGET_AREA_FAR has (tamer.APART_FAR), the pets kept on stay past its first net ==")
+    # live (hunt-20261216-143248-b5b5, run review finding 3): "front at the ossuarian hunter 0x00157816 at (5640, 1302)
+    # ...: 4 steps to (5636, 1293), out of its sight, Bussin in it", the pets on (5637, 1293); war 14:37:28.88,
+    # '*readies net*' 29.19, "You have been entangled in a net!" 30.88 on Logan and both pets
+    import time
+    x, y, z = 5636, 1293, -40
+    check("the table: the net (radius 1, every 15.3 s) only in TARGET_AREA_FAR, its first landed 1.5 + 1.3 s after the "
+          "wake at the latest", "ossuarian hunter" not in tamer.TARGET_AREA
+          and tamer.TARGET_AREA_FAR["ossuarian hunter"] == (12, 2)
+          and abs(tamer.FIRST_HIT_S["ossuarian hunter"] - (1.5 + 1.3 + tamer.TARGET_EMOTE_MARGIN_S)) < 1e-9,
+          f"{tamer.TARGET_AREA_FAR.get('ossuarian hunter')} {tamer.FIRST_HIT_S.get('ossuarian hunter')}")
+
+    def scene(on):
+        w = ossuary_world((x, y), [{"key": "ossuarian hunter", "at": [5640, 1302, z]}], seed=7, z=z)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x + 1, y), (x + 1, y)))
+        pet = w.pets()[0]
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        nets = []
+        orig = w._root
+
+        def root(o, *a, **k):
+            nets.append(o.serial)
+            orig(o, *a, **k)
+        w._root = root
+        was, tamer.APART_FAR = tamer.APART_FAR, on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.2)
+                loop.team.stepin = {"serial": m.serial, "kind": "ossuarian hunter", "tile": (x, y),
+                                    "t": time.monotonic(), "pet": pet.name}
+                for _ in range(15):                       # the hold: the pets closed up, 'All Stay', the step apart
+                    clock.advance(0.2)
+                    loop.team.step_in_watch(loop.state())
+                _hold_on(w, m, pet)                       # it wakes on the pet: its first net 0.3-1.5 s + 1.3 s on
+                w._warm(m, True)
+                for _ in range(20):
+                    clock.advance(0.2)
+                    loop.team.step_in_watch(loop.state())
+        finally:
+            tamer.APART_FAR = was
+            store.close()
+            simclock.uninstall(patched)
+        return nets, w, pet, out.getvalue()
+    nets, w, pet, said = scene(True)
+    check("with it: 'All Stay', a step 2+ off the pets, the net on the pet, none on Logan",
+          pet.serial in nets and w.player.serial not in nets and 'said "All Stay"' in said
+          and "2+ from the pets for the ossuarian hunter's hit" in said,
+          f"nets {nets} Logan {w.player.pos[:2]} pets {[p.pos[:2] for p in w.pets()]}")
+    nets, w, pet, said = scene(False)
+    check("...without it (before): held 1 off the pets, the net on him too", w.player.serial in nets,
+          f"nets {nets} Logan {w.player.pos[:2]} pets {[p.pos[:2] for p in w.pets()]}")
+
+
+def test_embalmer_unseen_steps():
+    print("== an awake embalmer casting at Logan on level 2 (live 2026-12-16 14:38:27-31): the step off its puddle and the "
+          "reposition out of its spell's reach go to a tile its spell reaches neither now nor from 2 steps nearer (a "
+          "meleemage walks at us: tamer.CASTER_CLOSE, POPS_UNSHOT) ==")
+    # live (hunt-20261216-143248-b5b5, run review finding 1): its mixture under Logan on (5640, 1339), "stepping to
+    # (5639, 1340)" into its sight 8 off; "reposition: ... can cast at us here; to (5640, 1336)", 4 steps while it closed
+    # 8 -> 6; its spell at the arrival, -20
+    x, y, z = 5640, 1339, -40
+
+    def world_at(epos):
+        w = ossuary_world((x, y), [{"key": "ossuarian embalmer", "at": [epos[0], epos[1], z]}], seed=7, z=z)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x - 1, y), (x - 1, y)))
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+        _hold_on(w, m, w.pets()[0])
+        m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        w._warm(m, True)
+        return w, m, loop, clock, store, patched
+
+    def pops(on):
+        w, m, loop, clock, store, patched = world_at((5649, 1342))
+        sp = next(s for s in w.sc["specials"]["ossuarian embalmer"] if s["kind"] == "mixture")
+        # its puddles on his tile and the three rows out of its sight north of it: the nearest free tiles are in it
+        tiles = tuple((tx, ty, w.stand_z(tx, ty, z)) for tx, ty in
+                      [(x, y), (x + 1, y)] + [(x + dx, y - dy) for dx in (-1, 0, 1) for dy in (1, 2)])
+        was = tamer.POPS_UNSHOT, tamer.CASTER_CLOSE
+        tamer.POPS_UNSHOT, tamer.CASTER_CLOSE = on, (2 if on else 0)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                w._mixture_land(m.serial, tiles, sp)
+                clock.advance(0.2)
+                moved = loop.team.out_of_pops(loop.state())
+                v = loop.team.view(loop.state())
+                seen = loop.team.casting_at(v, v.pos, 2)
+        finally:
+            tamer.POPS_UNSHOT, tamer.CASTER_CLOSE = was
+            store.close()
+            simclock.uninstall(patched)
+        return moved, w.player.pos[:2], seen
+
+    def repos(close):
+        w, m, loop, clock, store, patched = world_at((5646, 1346))
+        was, tamer.CASTER_CLOSE = tamer.CASTER_CLOSE, close
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.5)
+                moved = loop.team.reposition(loop.state())
+                v = loop.team.view(loop.state())
+                seen = loop.team.casting_at(v, v.pos), loop.team.casting_at(v, v.pos, 2)
+        finally:
+            tamer.CASTER_CLOSE = was
+            store.close()
+            simclock.uninstall(patched)
+        return moved, w.player.pos[:2], seen
+    moved, at, seen = pops(True)
+    check("off the puddles: to a tile out of its spell's reach (3 steps north)", moved and seen == 0, f"to {at} seen {seen}")
+    moved, at, seen = pops(False)
+    check("...without it (before): the nearest free tile, in its spell's reach", moved and seen == 1,
+          f"to {at} seen {seen}")
+    moved, at, seen = repos(2)
+    check("the reposition: out of its reach now and from 2 steps nearer", moved and seen == (0, 0), f"to {at} seen {seen}")
+    moved, at, seen = repos(0)
+    check("...counting it where it stands only (before): (5640, 1336), in its reach from 2 steps nearer",
+          moved and at == (5640, 1336) and seen == (0, 1), f"to {at} seen {seen}")
+
+
 def test_fire_field_mid_channel():
     print("== a pyromancer's fire field (0x398C hue 0x0B17) under Logan mid vet channel: he steps off it at once "
           "(tamer.FIRE_MID_CHANNEL; playbook P3); the same art in hue 0 (a burning ash tree's) is fire too ==")
@@ -14960,7 +15182,8 @@ def main():
               test_beetle_charge_keep,
               test_blightwalker_blight_step,
               test_embalmer_puddle_step,
-              test_ossuary_execution_step, test_deathbringer_rain_step,
+              test_ossuary_execution_step, test_deathbringer_rain_step, test_burrowbug_dig_step, test_retreat_dry,
+              test_hunter_net_apart, test_embalmer_unseen_steps,
               test_spike_trap_world, test_spike_trap_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_recall_rule,

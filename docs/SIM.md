@@ -7489,3 +7489,46 @@ the change. A game hour on the level.
   broke them; live they don't (the scan above). That arm isn't the runner's before.
 - The beetle charges too seldom on level 3's seeds to measure (0-3 an hour on Logan in every arm); test_sim
   `test_beetle_charge_keep` holds its keep at the live tiles.
+
+## The Ossuary: four run-review rules (2026-12-16)
+
+Run reviews hunt-20261216-143248-b5b5 and hunt-20261216-144044-ce82 (docs/NOTES.md "The Ossuary: four rules from the
+2026-12-16 afternoon run reviews", "The Ossuary: the radiant burrowbug's Fiery Dig (2026-12-16)").
+
+- **The world:** `ossuary.json` `specials."radiant burrowbug"` (n=7 live): a `burst` on its target with `telegraph_s`
+  1.75-2.03 (its centre the target's tile at the emote), radius 2, up to 3 targets, `first_s` 0.7-0.8, every 15.65 s,
+  Logan 33-40, the pets 46-55, and `dig` `under_s` 0.50-0.56: `World` sends the bug under (0x1D, unhittable) then and
+  brings it up on the centre with the hit (`Mob.dig_land`, `World._dig_up`).
+- **The runner:** `tamer.DIG_MARK` (on), `RETREAT_DRY`, `APART_FAR`, `POPS_UNSHOT` + `CASTER_CLOSE` (off, below); docs/HUNT_LOOP.md.
+
+**Batches** (`--scenario ossuary [--level 2] --runs 96 --jobs 4 --careers 4 --team "AlaFlambe, Bussin" --prior <the live
+store> -- --vet-range 5`, the new scenario data in both arms; "before" `--set tamer.DIG_MARK=False --set
+tamer.RETREAT_DRY=False --set tamer.APART_FAR=False --set tamer.POPS_UNSHOT=False --set tamer.CASTER_CLOSE=0`, "after"
+all four on, `RETREAT_DRY` below `--retreat-at`):
+
+| level, seeds | runs with a death | on Logan / h | embalmer's spell / h | hunters' melee / h | pet deaths | value banked / h | step-ins with Logan taken |
+|---|---|---|---|---|---|---|---|
+| 3, 17 before | 4 | 1,048 | 22 | 1 | 41 | 151,884 | 342 |
+| 3, 17 after | 6 | 944 | 15 | 3 | 34 | 154,089 | 263 |
+| 3, 113 before | 4 | 1,016 | 22 | 1 | 52 | 149,879 | 362 |
+| 3, 113 after | 5 | 903 | 22 | 2 | 24 | 155,940 | 264 |
+| 2, 17 before | 1 | 355 | 10 | 37 | 1 | 99,586 | 154 |
+| 2, 17 after | 2 | 317 | 8 | 31 | 0 | 103,764 | 148 |
+| 2, 113 before | 0 | 359 | 11 | 40 | 0 | 86,723 | 168 |
+| 2, 113 after | 3 | 404 | 9 | 43 | 1 | 94,118 | 174 |
+
+- Value an hour up in all four blocks (+1.5 to +8.5 %), damage on Logan down on level 3 (-10, -11 %), pet deaths 94 -> 59;
+  but runs with a death 9 -> 16 of 384 (level 3: hierarchs' channels in 8 of the 11 after; level 2 113: two of the
+  three to hunters' and huntresses' melee). By the keep rule (AGENTS.md: no more runs with a Logan death) the three
+  rules that act in every fight ship off: `RETREAT_DRY`, `APART_FAR`, `POPS_UNSHOT` with `CASTER_CLOSE` 0. Untraced which
+  of them costs the deaths [INFERENCE: `APART_FAR`'s 'All Stay' after a hunter's wake, the level 2 melee deaths]; a
+  per-rule ablation is the next step.
+- `RETREAT_DRY` below `--heal-at` as the review asked (level 3, seed 17): runs with a death 4 -> 6, retreats 18 -> 131, 5 of
+  the 6 deaths with a retreat in their last 15 s, three begun at 63-79 hits from a jackal spirit that followed.
+- The burrowbug isn't fought in these batches (met 88-95 times a block, never woken: no kill, no dig), so `DIG_MARK`
+  acts in none of them. **The bug fights** (`sim/fightbug.py`, the live 14:43:07 layout, both bugs woken as live, 90 s,
+  seeds 1-96): before (`--set tamer.DIG_MARK=False` and the others off) 216 digs, 52 on Logan (1,202), 2,827 on him,
+  lowest under 50 in 3 runs (median lowest 78); after 246 digs, 9 on Logan (251), 558 on him, none under 50 (median
+  100); no death either way. `DIG_MARK` ships on.
+- Tests: test_sim `test_burrowbug_dig_step`, `test_retreat_dry`, `test_hunter_net_apart`, `test_embalmer_unseen_steps`
+  (each its rule on and off).

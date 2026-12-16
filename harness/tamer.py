@@ -210,6 +210,9 @@ FALLBACK_S = 4.0              # ...or this long, stopping as soon as every pet i
 PET_MISSING_S = 30.0
 RETREAT_R = 7
 RETREAT_REPEAT_S = 15.0
+RETREAT_DRY = False           # Team.retreat_from with no heal potion ready: farther (off: docs/SIM.md "The Ossuary:
+#                              four run-review rules (2026-12-16)")
+RETREAT_DRY_X = 2             # ...from one in war mode this far past its melee reach (P2: a number from 2-3 off)
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
 FLEE_REPEAT_S = 2.0          # ...looked for again this often while it sees one of us
 POISON_S = 10.0               # "*looks violently ill*" over a pet: poisoned for this long (vet supplies cure)
@@ -433,6 +436,27 @@ CHANNELLERS = {kind: sp["reach"] for sc in aggro.scenarios() for kind, sps in (s
 # zoas' hits on a pet, 163 of it 4 tiles from that pet (the lightning's and the volley's reach, TARGET_AREA's keep).
 DIP = True
 TARGET_AREA_FAR = _target_area(far=True)
+# ...and of those, seconds from its war flag by which its first such hit has landed (`first_s` + the delay or the
+# telegraph + the flight from its reach + TARGET_EMOTE_MARGIN_S): the step-in's apart holds the pets on 'All Stay' that
+# long after the wake (Team.apart, step_in_watch), for a type only TARGET_AREA_FAR has (the hunters' net: 1.5 + 1.3 s)
+
+
+def _first_hit_s() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if not isinstance(sp, dict) or sp.get("kind") != "burst" or sp.get("center") != "target" \
+                        or (sp.get("radius") or 0) < 1 or not sp.get("first_s"):
+                    continue
+                tel = sp.get("telegraph_s") or 0.0
+                lead = sp.get("delay_s") or (max(tel) if isinstance(tel, list) else tel)
+                s = max(sp["first_s"]) + lead + sp.get("flight_tile_s", 0.0) * sp["reach"] + TARGET_EMOTE_MARGIN_S
+                out[kind] = max(out.get(kind, 0.0), s)
+    return out
+
+
+FIRST_HIT_S = _first_hit_s()
 DIP_OUT_STEPS = 4             # out of that reach between a channel's begin and its finish when a clear tile is this near
 DIP_OUT_MARGIN_S = 0.6        # ...and the steps out and back leave this long before the step in is due
 # The dip's clock, from the first live run (docs/NOTES.md "Tidal Tomb level 2: the pets-first rules' first live run",
@@ -497,6 +521,32 @@ def shot_sees(v, m: dict, tile) -> bool:
         return True
     r = shot_r(m)
     return v.sees(m, tile, r) if aggro.shot_sight(m["kind"]) else cheb(m["pos"], tile) <= r
+
+
+def comes_casting(m: dict) -> bool:
+    """A caster (an aggro.View mob) that walks at us as it casts: a meleemage by its creature data, not a shy one."""
+    return not m["shy"] and (aggro.creatures().get(m["kind"]) or {}).get("ai") == "meleemage"
+
+
+def closer(v, m: dict, n: int) -> tuple:
+    """Where monster `m` (an aggro.View mob) stands after `n` steps at us (v.pos) by the walkable tiles: each the step
+    straight at us, else one beside it (pathfind.Walk.can_walk); short of us by a tile. (x, y, z)."""
+    cache = v.__dict__.setdefault("_closer", {})
+    key = (m["serial"], tuple(m["pos"]), n)
+    if key in cache:
+        return cache[key]
+    p, goal = tuple(m["pos"]), v.pos
+    for _ in range(n if v.walk is not None else 0):
+        if cheb(p, goal) <= 1:
+            break
+        d = nav.facing(p[:2], goal[:2])
+        nxt = next((q for dd in (d, (d + 1) % 8, (d + 7) % 8) if (q := v.walk.can_walk(p[0], p[1], p[2], dd))
+                    is not None), None)
+        if nxt is None:
+            break
+        p = nxt
+    cache[key] = p
+    return p
 
 
 def trail(p, t, follow: int = 1) -> tuple:
@@ -765,6 +815,33 @@ DEFAULT_JUMP_S = 3.0
 DEFAULT_JUMP_TILES = 2
 GROUND_MARKS["unknown"] = (None, None, 0, DEFAULT_GROUND_R, DEFAULT_GROUND_S, f"{DEFAULT_GROUND_S:g} s or less",
                            "what no rule knows (a default, P1)")
+# A dig (a scenario `burst` with `dig`): the radiant burrowbug's Fiery Dig (docs/NOTES.md "The Ossuary: the radiant
+# burrowbug's Fiery Dig (2026-12-16)", capture 20261216_084141, n=7): '*digs*', under 0.5 s later, up 1.75-2.03 s after
+# the emote on the tile its target stood on AT THE EMOTE, hitting each of us within 2 of that tile (Logan 33-40, the pets
+# 46-55; none of ours at 3-4). Its target can't be told and is a pet or Logan: at the emote every one of ours within its
+# reach names a ground mark (GROUND_MARKS, mark_tiles) of that radius for the lead: the stand-off steps off them at once
+# (radius + 1 from each, Logan's own tile too: one landing on us is stepped out of, it lands where we stood), no walk
+# goes beside them (spray_wait) and the routes bend round them. Live 2026-12-16 14:43:10-16 (hunt-20261216-144044-ce82,
+# run review finding 1) two digs landed with Logan 1 and 2 off: -40, -34; the runner had no rule for it.
+DIG_MARK = True               # a switch for the simulator
+DIG_MARGIN_S = 0.3
+
+
+def _dig_marks() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if not isinstance(sp, dict) or not sp.get("dig") or not (sp.get("text") or "").startswith("*"):
+                    continue
+                lo, hi = sp["telegraph_s"]
+                out.setdefault(sp["text"], {})[kind] = (sp["reach"], sp["radius"], hi + DIG_MARGIN_S)
+                GROUND_MARKS[f"{kind}'s dig"] = (None, None, 0, sp["radius"], hi + DIG_MARGIN_S, f"{lo:.1f}-{hi:.1f} s",
+                                                 f"the {kind}'s dig")
+    return out
+
+
+DIG_MARKS = _dig_marks()      # {emote: {kind: (reach, radius, seconds the marks last)}}
 
 
 def unknown_ground(kind: str, graphic, hue, seen=None) -> bool:
@@ -925,6 +1002,12 @@ REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle mon
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
 CASTER_STEPS = 4              # ...and a reposition out of its sight goes this far
+CASTER_CLOSE = 0              # (off, 2 tried: docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)") a meleemage
+#                              in war mode (it walks at us as it casts) counts from this many steps nearer us
+#                              too: the reposition's tile and the steps off a puddle or fire (Team.casters_at `close`)
+POPS_UNSHOT = False           # (off: docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)") the steps off a puddle,
+#                              a bubble or fire: the fewest casters' spells there first (a switch
+#                              for the simulator)
 RANGED_R = 13                 # a ranged monster in war mode this close in sight is shooting at us (the purger's barrage: 12)
 #                              Either one farther for a type whose shots were measured landing farther (shot_r,
 #                              aggro.shot_reach: the witch harpy's 14, the volt wisp's 15)
@@ -1072,6 +1155,8 @@ DUCK_REPEAT = 3
 APART = True
 APART_SETTLE_S = 0.6          # 'All Stay' once the pets closed up on us, or this long into the hold
 APART_STEPS = 3               # the tile apart from them within this many steps
+APART_FAR = False             # ...for a type only TARGET_AREA_FAR has too (its first hit, whatever its period: the net;
+#                              off: docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)")
 # bard_others: no skill at a monster on the pets that hasn't been hurt lately (engaged) unless it is on us. Our skill
 # at one no pet has hurt yet puts it on us (user 2026-10-12: an aggressive act of ours puts the mob on us; the first
 # trip: of 14 monsters our act reached after the pets had damaged them none hit Logan, of 7 it reached first, 3 did;
@@ -3588,7 +3673,14 @@ class Team:
             self.count("step_in_timeouts")
             return self.step_in_end()
         if s.get("apart") and (mob.get("flags") or 0) & aggro.WAR and not s.get("guarded"):
-            s["guarded"], self.guard_t = True, -1e9     # awake: the pets told to stay (apart) back on guard
+            # awake: the pets told to stay (apart) back on guard; for a first hit's type (apart's `wake_s`) once its
+            # first hit is due past, or they close up on us under it (the net, 0.3-1.3 s after the wake + 1.1-1.5 s)
+            if now - s.setdefault("woke", now) < s.get("wake_s", 0.0):
+                h.doing("hold", f"Holding apart from the pets: {name}'s first hit on the one it takes", s["tile"],
+                        s["serial"])
+                time.sleep(0.2)
+                return True
+            s["guarded"], self.guard_t = True, -1e9
             return self.guard()
         if APART and not (mob.get("flags") or 0) & aggro.WAR and self.apart(st, s):
             return True
@@ -3610,10 +3702,16 @@ class Team:
         step): 'All Stay', then to the nearest tile within APART_STEPS that far from each of them, out of its sight and
         every idle monster's eyes; 'All Guard Me' when the hold ends (step_in_end). Simulator, Tidal Tomb level 2, 144
         runs: 79 an hour on Logan from the mariners' and soulcatchers' hits on a pet beside him, 15 of it in this hold.
+        Its first hit counts whatever its period (APART_FAR): a type with no hit in TARGET_AREA keeps TARGET_AREA_FAR's
+        (the ossuarian hunters' net, radius 1 every 15.3 s, thrown 0.3-1.3 s after the wake, took Logan 1 off the pets at
+        the front's tile live 2026-12-16 14:37:30.88: hunt-20261216-143248-b5b5, run review finding 3).
         True when it said or stepped."""
-        keep = (TARGET_AREA.get(s["kind"]) or (0, 0))[1]
+        ta = TARGET_AREA.get(s["kind"]) or (TARGET_AREA_FAR.get(s["kind"]) if APART_FAR else None)
+        keep = (ta or (0, 0))[1]
         if keep < 2 or s.get("apart") == "done":
             return False
+        if s["kind"] not in TARGET_AREA:
+            s["wake_s"] = FIRST_HIT_S.get(s["kind"], 0.0)   # the pets kept apart past its first hit (step_in_watch)
         h, now = self.h, time.monotonic()
         pets = [p for p in self.pets(st) if not p["dead"]]
         if s.get("apart") is None:
@@ -4050,8 +4148,12 @@ class Team:
         what = GROUND_POPS[name][3]
         fire, zone = self.fire_tiles(st), self.area_zone(st)
         keep = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range]
-        ok = [(self.zone_depth(zone, t), near is not None and cheb(t, near[0]) > near[1],
-               any(cheb(t, p) > self.a.vet_range for p in keep), k, t)
+        # the fewest casters in war mode whose spell reaches the tile next (CASTER_CLOSE: a meleemage from nearer too):
+        # live 2026-12-16 14:38:27-31 (hunt-20261216-143248-b5b5, run review finding 1) the step off an embalmer's
+        # puddle went into its sight 8 off, the reposition out of it 4 steps while it closed, its spell -20
+        close = CASTER_CLOSE if POPS_UNSHOT else 0
+        ok = [(self.zone_depth(zone, t), self.casting_at(v, t, close) if POPS_UNSHOT else 0,
+               near is not None and cheb(t, near[0]) > near[1], any(cheb(t, p) > self.a.vet_range for p in keep), k, t)
               for t, k in self.tiles_within(v, BUBBLE_STEPS).items()
               if k and t[:2] not in fire and t[:2] not in zone]
         if not ok:
@@ -4060,7 +4162,7 @@ class Team:
             self.bubble_stay = at
             return False
         self.bubble_stay = None
-        best = min(ok)[4]
+        best = min(ok)[5]
         label = f"out of {what}"
         h.doing("reposition", f"Stepping out of {what} to {best[0]},{best[1]}", best[:2])
         self.count(f"{name}_steps")
@@ -4096,13 +4198,15 @@ class Team:
         steps = TRAP_OUT_STEPS if trapped else FIRE_STEPS
         keep = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range]
         zone = self.charge_zone(st)
+        close = CASTER_CLOSE if POPS_UNSHOT else 0
         ok = [(k, any(cheb(t, p) > self.a.vet_range for p in keep), t) if trapped else
-              (any(cheb(t, p) > self.a.vet_range for p in keep), k, t)
+              (any(cheb(t, p) > self.a.vet_range for p in keep), self.casting_at(v, t, close) if POPS_UNSHOT else 0,
+               k, t)
               for t, k in self.tiles_within(v, steps).items()
               if k and t[:2] not in fire and t[:2] not in zone]
         if not ok:
             return False
-        best = min(ok)[2]
+        best = min(ok)[-1]
         label = "out of the trap field" if trapped else "out of the fire"
         h.doing("reposition", f"Stepping {label} to {best[0]},{best[1]}", best[:2])
         self.count("trap_field_steps" if trapped else "fire_steps")
@@ -4144,6 +4248,7 @@ class Team:
         here = v.stand_score(pos)
         hit_by = self.casting_at(v, pos)
         far = self.shy_beyond(v, pos)
+        close = CASTER_CLOSE if casting else 0
         best, best_s, best_c = None, here, None
         for t, k in steps.items():
             if k == 0 or not clear(t) or t[:2] in fire or any(cheb(t, p) > self.a.vet_range for p in keep) \
@@ -4157,10 +4262,15 @@ class Team:
                 # Out of a shy one's reach counts though it still sees us there (stand_score counts its sight to 18;
                 # it doesn't come on): live 2026-10-21 18:20:51-18:21:07 a blightmare 12 off cast at Logan for 16 s,
                 # a step to 13 refused. Not for the others: they come on (sim, 144 runs: 43 with a death against 33)
+                # a meleemage walks at us as it casts: of those, the tiles its spell won't reach from CASTER_CLOSE steps
+                # nearer either first (live 2026-12-16 14:38:28-31, hunt-20261216-143248-b5b5: "reposition: ossuarian
+                # embalmer ... 8 tiles off can cast at us here; to (5640, 1336)", 4 steps while it closed 8 -> 6, its
+                # spell landed at the arrival, -20)
                 c = self.casting_at(v, t)
-                if c < hit_by and v.stand_score(t) - c - self.shy_beyond(v, t) <= here - hit_by - far \
-                        and (best is None or (c, s) < best_c):
-                    best, best_s, best_c = t, s, (c, s)
+                if c < hit_by and v.stand_score(t) - c - self.shy_beyond(v, t) <= here - hit_by - far:
+                    cc = self.casting_at(v, t, close) if close else c
+                    if best is None or (cc, c, s) < best_c:
+                        best, best_s, best_c = t, s, (cc, c, s)
             elif s < best_s:
                 best, best_s = t, s
         if best is None or (not casting and here - best_s < REPOSITION_GAIN):
@@ -4171,7 +4281,9 @@ class Team:
         if casting:
             who = ", ".join(f"{m['kind']} 0x{m['serial']:08X} {cheb(m['pos'], pos)} tiles off"
                             for m in self.casters_at(v, pos))
-            log(f"reposition: {who} can cast at us here; to {best[:2]} ({hit_by} -> {best_c[0]} in reach)")
+            log(f"reposition: {who} can cast at us here; to {best[:2]} ({hit_by} -> {best_c[1]} in reach"
+                + (f", {best_c[0]} with a meleemage {CASTER_CLOSE} steps nearer" if close and best_c[0] > best_c[1] else "")
+                + ")")
         try:
             n = 2 * (CASTER_STEPS if casting else REPOSITION_STEPS)
             h.mover.walk_to(lambda: best[:2], 0, label, urgent=casting, max_moves=n, max_route=n, mobile_wait=0)
@@ -4182,13 +4294,16 @@ class Team:
         return True
 
     @staticmethod
-    def casters_at(v, tile) -> list[dict]:
-        """Casters and ranged monsters in war mode whose shot reaches `tile` (shot_sees): what can hit us there."""
-        return [m for m in v.mobs if m["war"] and (m["caster"] or m["ranged"]) and shot_sees(v, m, tile)]
+    def casters_at(v, tile, close: int = 0) -> list[dict]:
+        """Casters and ranged monsters in war mode whose shot reaches `tile` (shot_sees): what can hit us there. `close`:
+        a meleemage (it walks at us as it casts: aggro's `ai`) from `close` steps nearer us too (closer)."""
+        return [m for m in v.mobs if m["war"] and (m["caster"] or m["ranged"])
+                and (shot_sees(v, m, tile) or (close and comes_casting(m)
+                                               and shot_sees(v, dict(m, pos=closer(v, m, close)), tile)))]
 
     @staticmethod
-    def casting_at(v, tile) -> int:
-        return len(Team.casters_at(v, tile))
+    def casting_at(v, tile, close: int = 0) -> int:
+        return len(Team.casters_at(v, tile, close))
 
     @staticmethod
     def shy_beyond(v, tile) -> int:
@@ -4324,6 +4439,8 @@ class Team:
         kind = type_key((world.get("labels") or {}).get(key) or mob.get("name"))
         if DEFAULT_REACH and (SPECIAL_EMOTES.get(text) or {}).get(kind, (None, None))[0] is not None:
             self.cues[s] = (et, text, kind)
+        if DIG_MARK and kind in DIG_MARKS.get(text, {}):
+            self.dig_mark(st, s, mob, kind, text, now - heard_age(et))
         if TARGET_EMOTE and kind in TARGET_EMOTES.get(text, {}):
             self.target_emotes[s] = (now, text, kind)
             if s not in self.target_emote_seen:
@@ -4344,6 +4461,24 @@ class Team:
         self.default_event(st, f"emote:{kind}:{aggro.emote_key(text)}",
                            {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
                             "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
+
+    def dig_mark(self, st, s: int, mob: dict, kind: str, text: str, at: float):
+        """emote_watch's part at a dig's emote (DIG_MARKS: the radiant burrowbug's '*digs*') heard at monotonic `at`:
+        the tile of each of ours within its reach now (ours and each live pet's) a ground mark of its radius (mark_t,
+        mark_tiles) for its lead: it comes up on one of them with its hit."""
+        reach, r, _lead = DIG_MARKS[text][kind]
+        c = (mob["x"], mob["y"])
+        ours = [tuple(self.h.pos(st)[:2])] + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+        tiles = list(dict.fromkeys(t for t in ours if cheb(t, c) <= reach))
+        if not tiles:
+            return
+        name = f"{kind}'s dig"
+        for t in tiles:
+            self.mark_t[t] = (at, name)
+        self.count("dig_marks")
+        log(f"the {kind} 0x{s:08X} {cheb(c, ours[0])} off digs: it comes up on the tile of the one of us it targets "
+            f"({', '.join(map(str, tiles))}) in {GROUND_MARKS[name][5]}, hitting each of us within {r}; {r + 1}+ off "
+            f"them till then")
 
     def trap_seen(self, st, tile=None):
         """spray_watch's part at a spike trap gone off: `tile` (from the spikes' art), else our own, is a trap's,
@@ -5908,11 +6043,43 @@ class Team:
         (HuntLoop.attackers' `reach`, the frenzyfins' 2). 1 until 2026-12-12: live 16:25:13-16 a greater frenzyfin's
         swings and spin from 2 took Logan 100 -> 35 -> dead with no retreat (STANDOFF_AWAY). The stand-off doesn't hand
         over to it (tried: returning to care below --retreat-at, the heal and the area peace took the ticks and no walk
-        came, test_sim test_tidal_leave_coming); it walks away from the monster itself."""
+        came, test_sim test_tidal_leave_coming); it walks away from the monster itself.
+        With no heal potion ready (dry: RETREAT_DRY) and a hit on us within HIT_ON_US_S, also each monster in war mode
+        within its melee reach + RETREAT_DRY_X of us, and every awake area hitter (zone_hitters) within CASTER_R when we
+        stand in its zone (area_zone): playbook P17, P4, P2 (a hit from 2 is a reach of 2). Live 2026-12-16 14:43:15-25
+        (hunt-20261216-144044-ce82, run review finding 2) Logan stood at 55 then 30 hits, the potion drunk 2 s before, 2
+        off two awake radiant burrowbugs (melee reach 1) and played Provocation twice: -34, -25, no retreat. Below
+        --heal-at instead of --retreat-at, the simulator's Ossuary level 3 (96 runs, seed 17) had runs with a death 4 -> 6,
+        5 of the 6 with a retreat in their last 15 s, three begun at 63-79 hits (a jackal spirit followed)."""
         me = st["world"]["self"]
         if me.get("hits") is None or self.h.frac(me) >= self.a.retreat_at:
             return []
-        return [a for a in self.h.attackers(st) if a["dist"] <= a["reach"]]
+        dry = RETREAT_DRY and not self.potion_ready(st) \
+            and time.monotonic() - self.h.hurt_t.get(self.h.me(st), -1e9) <= HIT_ON_US_S
+        out = [a for a in self.h.attackers(st) if a["dist"] <= a["reach"]]
+        if not dry:
+            return out
+        v, have = self.view(st), {serial_of(a["serial"]) for a in out}
+        zone = self.area_zone(st)
+        hitters = self.zone_hitters(st) if not ClearOf(zone)(v.pos) else set()
+        for m in v.mobs:
+            d = cheb(m["pos"], v.pos)
+            if m["serial"] in have or not m["war"] or m["serial"] in self.h.dead:
+                continue
+            if d <= aggro.melee_reach(m["kind"]) + RETREAT_DRY_X:
+                how = "in war mode within its reach and a step"
+            elif m["serial"] in hitters and d <= CASTER_R:
+                how = "an awake area hitter with us in its zone"
+            else:
+                continue
+            out.append({"serial": f"0x{m['serial']:08X}", "name": m["kind"], "dist": d,
+                        "reach": aggro.melee_reach(m["kind"]), "how": how})
+        return out
+
+    def potion_ready(self, st) -> bool:
+        """A heal potion in the pack whose cooldown (healing.POTION_COOLDOWN_S from the last one drunk) is over."""
+        due = (self.h.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic()
+        return due <= 0 and bool(healing.heal_potions(st["world"], self.h.me(st)))
 
     def retreat(self, st) -> bool:
         h, now = self.h, time.monotonic()
@@ -7051,10 +7218,7 @@ class Team:
         potion 3.6 s later). Not with a hit about to land on our tile (landing): the step out goes first, the potion
         the tick after (live 2026-12-16 08:52:44.39: the potion 0.3 s after a rain of death Logan stood in for 2.3 s)."""
         me = st["world"]["self"]
-        if me.get("hits") is None or self.h.frac(me) >= self.a.heal_at:
-            return False
-        due = (self.h.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic()
-        if due > 0 or not healing.heal_potions(st["world"], self.h.me(st)):
+        if me.get("hits") is None or self.h.frac(me) >= self.a.heal_at or not self.potion_ready(st):
             return False
         self.update(st)                   # an emote just heard counts in this tick
         return not self.landing(st, self.h.pos(st))

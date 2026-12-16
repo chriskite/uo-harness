@@ -13586,6 +13586,67 @@ beetle's charge (2026-12-16)" (on the corrected model, runs with a death 19 -> 1
 test_sim `test_hierarch_channel_two_off`, `test_target_tile`, `test_beetle_charge_keep`, `test_vet_waits_for_us`,
 `test_bard_step_channel`. Store #17232, #17233, #17234.
 
+## The Ossuary: the radiant burrowbug's Fiery Dig (2026-12-16)
+
+Run review hunt-20261216-144044-ce82, finding 1: two digs landed on the pets with Logan 1 and 2 off them (-40, -34), and
+neither the runner nor the scenario knew the ability. The capture session_20261216_084141 holds every dig the runner has
+seen: 7 by 5 bugs on level 3, 14:15-14:45 (`sim/aoe_scan.py --tag 20261216_084141`, and a replay for the bugs' tiles; the
+review's 20261028_165135 and 20261028_182147 have none: their bugs never woke, their '*digs*' are Tidal Tomb's nest
+crabs). Store #17235.
+
+| clock | the bug off Logan | its target's tile at the emote | up after | where it came up | hit (off that tile) |
+|---|---|---|---|---|---|
+| 14:15:54.86 | 6 | the pets (5713, 1056) | 1.98 s | (5713, 1056) | Logan -33 (2), the pets -49 -47 |
+| 14:21:01.22 | 2 | the pets (5714, 1037) | 1.99 s | (5714, 1037) | the pets -55 -48 (2); Logan at 3 none |
+| 14:43:10.80 | 10 | Logan (5684, 1021) | 2.01 s | (5684, 1021) | Logan -40 (1), the pets -49 -47 (1) |
+| 14:43:13.23 | 6 | Logan (5684, 1022) | 1.89 s | (5684, 1022) | Logan -34 (2), the pets -48 -48 (1) |
+| 14:43:26.66 | 2 | the pets (5685, 1021) | 2.03 s | (5685, 1021) | the pets -49 -52 (0); Logan at 4 none |
+| 14:43:42.10 | 2 | the pets (5685, 1021) | 1.75 s | (5685, 1021) | the pets -48 -53 (0); Logan at 3 none |
+| 14:44:36.07 | 8 | the pets (5668, 1032) | 1.75 s | (5668, 1032) | the pets -46 -49 (2, they had moved); Logan at 3 none |
+
+- **The cue:** '*digs*' over it with its action 27 and 25 pieces of dirt art (0x6890-0x6895, hue 2675) on its own tiles.
+  It is gone (0x1D) 0.50-0.56 s later and comes up 1.75-2.03 s after the emote with art 0x6DC3 hue 2929 on its tile and
+  effects in hue 2928 flying 1-5 tiles round it.
+- **The centre:** the tile its target stood on at the emote, 7 of 7, not where the target is when it lands (the pets in
+  the last row had walked 2 off it and were hit at 2; Logan in the 14:43:13 row had stepped 2 off his tile and was hit).
+  Its targets: a pet 5 times, Logan twice.
+- **The radius:** 2. Every one of ours within 2 of the centre was hit (Logan 3 of 3 at 1-2, the pets 14 of 14 at 0-2),
+  none at 3-4 (Logan 4 times). The wiki (#14728): "hitting up to 3 targets within 2 tiles", up to 12 tiles away.
+- **The damage:** Logan 33, 40, 34; the pets 46-55. The wiki's +50 % on the first target doesn't show in these.
+- **The period:** its first dig 0.74 and 0.76 s after its war flag; one bug's three 15.44 and 15.86 s apart.
+- **Not the dig:** a -25 at 14:43:16.30 on Logan 2 off a bug with effect 0xAC09 hue 2928 on a tile beside him (n=1, no cue the
+  pack names), and the -5 and -11 just after landings (the bug's swings from 1).
+- **Changed:** `ossuary.json` `specials."radiant burrowbug"` (a `burst` on its target with `telegraph_s` 1.75-2.03, radius
+  2, `dig` `under_s` 0.50-0.56: the simulator's bug goes under and comes up on the centre), and the runner marks every
+  one of ours' tiles within 12 at the emote as a ground mark of radius 2 (`tamer.DIG_MARKS`; docs/HUNT_LOOP.md "A dig"):
+  the stand-off steps 3+ off them, so one aimed at Logan lands where he stood.
+
+## The Ossuary: four rules from the 2026-12-16 afternoon run reviews
+
+Run reviews hunt-20261216-143248-b5b5 (level 2) and hunt-20261216-144044-ce82 (level 3). Batches and the bug fights in
+docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)": the dig's marks ship on; the other three rules ship off
+(switches), their batches having more runs with a death.
+
+- **The embalmer's spell after the steps off its puddle** (b5b5 finding 1, 14:38:27-31): Logan on its puddle at (5640,
+  1339), out of its sight; `out_of_pops` stepped him 1 tile to (5639, 1340), in the sight of the awake embalmer 8 off;
+  the reposition walked 4 steps to (5640, 1336), out of its sight where it had stood, while it closed 8 -> 6 casting
+  (action 218 at 28.74 and 30.26), and its spell (0x374A on him at 30.78) hit -20 at the arrival. A meleemage comes on as
+  it casts (store #17237). Since: the steps off a puddle, a bubble or fire take the fewest casters' spells first, and
+  a meleemage counts from 2 steps nearer us too (`tamer.POPS_UNSHOT`, `CASTER_CLOSE`, `closer`); the reposition ranks
+  its tiles out of the casters' reach now by the same nearer reach first.
+- **The hunter's first net at the front** (b5b5 finding 3, 14:37:24-31): "front at the ossuarian hunter ...: 4 steps to
+  (5636, 1293), out of its sight, Bussin in it", the pets 1 off him on (5637, 1293); war at 28.88, '*readies net*' 29.19,
+  "You have been entangled in a net!" 30.88 on Logan and both pets. Its net lands on its target and each of us within 1
+  (store #17236); a pet beside Logan is enough. Since: the step-in's hold goes apart from the pets for every type with a
+  hit round its target, the rare ones too (`tamer.APART_FAR`), and keeps them on 'All Stay' past its first such hit
+  (`FIRST_HIT_S`, the net's 3.1 s after the war flag).
+- **The dig** (ce82 finding 1): above.
+- **No retreat at 30 hits 2 off two bugs** (ce82 finding 2, 14:43:15-25): the potion drunk at 13.81, -34 at 15.11 (55),
+  -25 at 16.30 (30); "Provocation ... failed" at 16-17 and 23; no retreat: `retreat_from` counted a monster within its
+  melee reach, the bugs' 1. Since: below `--retreat-at` with the potion not ready and a hit on us within 5 s, also from
+  every monster in war mode within its melee reach + 2 and every area hitter whose zone we stand in (`RETREAT_DRY`).
+  The review asked for it below `--heal-at`; the simulator lost more runs to a death that way (docs/SIM.md).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.
