@@ -4744,6 +4744,15 @@ pets to fight 2 purgers and a bound soul, they can handle it."
   ends). The off-floor legs are `walk_in_fought` legs: no crawl floor graph exists there, and a fought leg is what the
   walk in already uses across a floor that isn't hunted. *Rejected*: leaving a deeper floor's corpse for a run of that
   level (the corpse lasts 15 min; the next run of that level may not come in time).
+- *Decided* (user 2026-12-15 20:32, chat 10935, after the 20:28 Ossuary level 3 death on a one-run shift: the Seer
+  ended the shift at the ghost run home, the next shift was Inferno, and the corpse with 19.7k gold expired: "You're
+  supposed to do a corpse run in this situation, you don't need my word to do so"): the corpse run is the Seer's
+  without asking, whatever the shift: after a death to monsters the next run is the dying dungeon's and level's command
+  even when the run count is reached, the stop time passed or the next shift is for another dungeon; past the corpse
+  run's outcome line a finished shift stops it `--after-trip`. `ctl status` shows the record (`corpse_run`, with
+  `open`) so the Seer and the shift skills check it before every run (docs/OVERSEER.md §5 step 7). *Rejected*: the
+  dying run doing the corpse run itself after its ghost run home: the re-gear, the drop-off and the Seer's report
+  already sit between them, and the next run is where the corpse run is built.
 
 ## The re-gear at home: a death no longer ends the shift (user 2026-12-13)
 

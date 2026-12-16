@@ -804,6 +804,21 @@ def test_status(proxy, unreachable):
           str(out["equipment"]))
     check("last 5 intents", [i["text"] for i in out["intents"]] == ["i2", "i3", "i4", "i5", "i6"])
     check("tasks + open juncture count", out["tasks"] == [] and out["open_junctures"] == 0)
+    check("status.corpse_run: none recorded -> null", out.get("corpse_run", 0) is None, str(out.get("corpse_run")))
+    # the hunt runner's record after a death to monsters (loop_hunt.corpse_record; live 2026-12-15 20:28:05 Ossuary 3):
+    # open for 15 min, then the next run gives it up (docs/OVERSEER.md §5 step 7: the Seer checks it before every run)
+    m = Memory(db)
+    for age, want in ((300, True), (1000, False)):
+        tw.meta_set(m, "corpse_run", json.dumps({"x": 5553, "y": 1093, "z": 0, "facet": 0, "t": time.time() - age,
+                                                 "corpse": "0x429D3D37", "dungeon": "Ossuary", "spot": None,
+                                                 "cause": "mob"}))
+        code, out = c("status")
+        cr = out.get("corpse_run") or {}
+        check(f"status.corpse_run: the death {age} s ago in the Ossuary at (5553, 1093) -> open {want}",
+              cr.get("dungeon") == "Ossuary" and (cr.get("x"), cr.get("y")) == (5553, 1093)
+              and cr.get("open") is want and abs(cr.get("age_s", 0) - age) <= 2, str(cr))
+    tw.meta_set(m, "corpse_run", None)
+    m.close()
     proxy.stats = {"str": 80, "dex": 21, "int": 72, "stats_cap": 225, "luck": 0, "physical_resist": 9,
                    "fire_resist": 1, "damage_min": 17, "damage_max": 32, "followers": 0, "followers_max": 5}
     # live 2026-10-03 22:17:35 (session 20261003_213125): Spell Siphon after a gazer larva's hit,
