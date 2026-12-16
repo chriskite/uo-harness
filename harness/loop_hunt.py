@@ -5135,20 +5135,34 @@ class HuntLoop:
                         "(--no-repair to go without)")
         return True
 
+    def spare_armor(self, st) -> list[int]:
+        """Armor in the pack (any bag depth, not worn) for a layer the suit already wears: the corpse run's pieces
+        (loot_own) once the re-gear dressed us from the shelf (user 2026-12-16: "After a corpse run the runner needs to
+        repair the gear in the backpack and restock it to the supply shelf. Right now the platemail set is sitting in
+        our backpack"). None while a layer of the saved suit (regear.armor_layers) is empty: the re-gear wants that
+        piece; none with no outfit saved."""
+        on = regear_mod.worn(st)
+        suit = regear_mod.armor_layers(regear_mod.load_outfit(self.memory, self.me(st)))
+        if not suit or any(layer not in on for layer in suit):
+            return []
+        return [s for s, it in regear_mod._pack_items(st)
+                if regear_mod.tile_layer(it.get("graphic")) in aspects.ARMOR_LAYERS]
+
     def shelve_spares(self):
-        """After the repair bench repaired everything (repair_gear True): each crook other than the one known active
-        (regear.CROOK_KEY) onto the home's storage shelf by its Restock aimed at the crook itself (shelf.restock_item;
-        user 2026-12-13: "You can just restock that single item as long as it is fully repaired. You'll have to use
-        the repair bench first"). Nothing when no crook is known active (which one is spare is unknown then). A
-        refusal is logged and the crook stays in the pack; the run goes on."""
-        if self.team is None:
-            return
+        """After the repair bench repaired everything (repair_gear True), onto the home's storage shelf, each by its
+        Restock aimed at the item itself (shelf.restock_item; user 2026-12-13: "You can just restock that single item as
+        long as it is fully repaired. You'll have to use the repair bench first"): each crook other than the one known
+        active (regear.CROOK_KEY; none when no crook is known active: which one is spare is unknown then), and the
+        spare armor (spare_armor: the corpse run's suit). A refusal is logged and the item stays in the pack; the run
+        goes on."""
         st = self.state()
-        active = regear_mod.load_crook(self.memory, self.me(st))
-        have = regear_mod.crooks(st)
-        if active is None or regear_mod._id(active) not in have:
-            return
-        spares = [s for s in have if s != regear_mod._id(active)]
+        spares = []
+        if self.team is not None:
+            active = regear_mod.load_crook(self.memory, self.me(st))
+            have = regear_mod.crooks(st)
+            if active is not None and regear_mod._id(active) in have:
+                spares = [(s, "crook") for s in have if s != regear_mod._id(active)]
+        spares += [(s, "armor") for s in self.spare_armor(st)]
         if not spares:
             return
         home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
@@ -5159,14 +5173,14 @@ class HuntLoop:
         landing = tuple(home["landing"][:2])
         if tuple(self.pos(st)[:2]) != landing:
             self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
-        for s in spares:
-            self.doing("store", f"The spare crook 0x{s:08X} onto the shelf")
+        for s, what in spares:
+            self.doing("store", f"The spare {what} 0x{s:08X} onto the shelf")
             try:
                 out = shelf.restock_item(escape_mod.LinkIO(self.link), self.human, serial, s)
             except shelf.ShelfError as e:
-                log(f"spare crook 0x{s:08X}: the shelf: {e}; left in the pack")
+                log(f"spare {what} 0x{s:08X}: the shelf: {e}; left in the pack")
                 continue
-            log(f"spare crook 0x{s:08X} onto the storage shelf: " + ("; ".join(out["restocked"]) or "no line")
+            log(f"spare {what} 0x{s:08X} onto the storage shelf: " + ("; ".join(out["restocked"]) or "no line")
                 + ("" if out["ok"] else "; still in the pack"))
             self.memory.job_event("hunt", "shelve", {"item": f"0x{s:08X}", "ok": out["ok"],
                                                      "lines": out["restocked"]}, **self._where(self.state()))

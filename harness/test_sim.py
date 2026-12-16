@@ -1600,6 +1600,42 @@ def test_loot_bag():
           and packed["gem_in"] == w.backpack and packed["left"] == 0, str(packed))
 
 
+def test_spare_armor():
+    print("== after a corpse run: the platemail taken back from our corpse is spare once the suit is worn again (to be "
+          "repaired and restocked onto the shelf); none while a suit layer is empty ==")
+    import json
+    import charsel
+    import regear
+    import task_wrap
+    import tempfile
+    import types
+    import loop_hunt
+    import memory
+    me, pack, bag = 0x00104A60, 0x445E9F92, 0x429DE7C8
+    worn_chest, spare_chest, spare_gorget = 0x40000001, 0x46CB0001, 0x46CB0002
+    store = memory.Memory(os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db"))
+    outfit = {"worn": {}, "armor": {"0x0D": {"serial": f"0x{worn_chest:08X}", "name": "platemail"}},
+              "armor_hue": None, "spellbook": None, "bag": None, "pets": []}
+    task_wrap.meta_set(store, charsel.meta_key(regear.OUTFIT_KEY, me), json.dumps(outfit))
+    runner = types.SimpleNamespace(memory=store, me=lambda st: me)
+
+    def spares(chest_worn: bool) -> tuple[list, list]:
+        items = {f"0x{pack:08X}": {"graphic": 0x0E75, "layer": 0x15, "container": f"0x{me:08X}"},
+                 f"0x{bag:08X}": {"graphic": 0x0E76, "container": f"0x{pack:08X}"},
+                 # the corpse run's take (live 14:42:15 "took 8 item(s) from our corpse: platemail gloves, ..."):
+                 f"0x{spare_chest:08X}": {"graphic": 0x1415, "container": f"0x{pack:08X}"},
+                 f"0x{spare_gorget:08X}": {"graphic": 0x1413, "container": f"0x{bag:08X}"}}
+        if chest_worn:
+            items[f"0x{worn_chest:08X}"] = {"graphic": 0x1415, "layer": 0x0D, "container": f"0x{me:08X}"}
+        st = {"movement": {"self_serial": me}, "world": {"items": items, "self": {}}}
+        return sorted(loop_hunt.HuntLoop.spare_armor(runner, st)), sorted([spare_chest, spare_gorget])
+    got, want = spares(True)
+    check("the suit worn: the pack's platemail and gorget are spare", got == want, (got, want))
+    got, _ = spares(False)
+    check("the chest layer empty: nothing spare (the re-gear wants a piece)", got == [], got)
+    store.close()
+
+
 def test_loot_bag_popped():
     print("== the loot bag popped mid-run (a Paralyze): the next live trapped pouch takes the loot; the popped one's "
           "loot still counts as carried ==")
@@ -14741,7 +14777,7 @@ def main():
               test_petram_week_spawns, test_petram_recall_rule, test_petram_strips, test_petram_routes, test_petram_on_tile,
               test_petram_patrol_creek, test_petram_idols_strip, test_petram_dash_melee, test_petram_brood_alone,
               test_petram_harpy_reach,
-              test_petram_wisp_shot, test_corpse_run_floors, test_corpse_run_from_outside,
+              test_petram_wisp_shot, test_corpse_run_floors, test_corpse_run_from_outside, test_spare_armor,
               test_petram_hunt,
               test_inferno_recall_rule, test_inferno_teleporters, test_inferno_gateway_blockers, test_inferno_gateway_shut,
               test_inferno_lava_pool, test_inferno_pool_route,
