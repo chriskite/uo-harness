@@ -654,10 +654,26 @@ def _tile_name(graphic, amount=None):
 
 
 # ------------------------------------------------------------------ commands
+def corpse_run_record(mem) -> dict | None:
+    """The hunt runner's open corpse-run record (loop_hunt.CORPSE_RUN_KEY; docs/HUNT_LOOP.md "The corpse run") with its
+    age and whether a run can still take it up (`open`: younger than CORPSE_RUN_S); None when there is none. The Seer
+    reads it before any run: an open one means the next run is the dying dungeon's, whatever the shift (docs/OVERSEER.md
+    §5 step 7)."""
+    from loop_hunt import CORPSE_RUN_KEY, CORPSE_RUN_S
+    raw = tw.meta_get(mem, charsel.meta_key(CORPSE_RUN_KEY, mem.char_serial))
+    if not raw:
+        return None
+    rec = json.loads(raw)
+    age = time.time() - rec["t"]
+    return {"dungeon": rec.get("dungeon"), "x": rec["x"], "y": rec["y"], "facet": rec.get("facet"),
+            "spot": rec.get("spot"), "age_s": round(age), "open": age < CORPSE_RUN_S}
+
+
 def cmd_status(a, mem):
     hb = tw.meta_get(mem, charsel.meta_key(HEARTBEAT_KEY, mem.char_serial))
     out = {"tasks": running_tasks(mem), "open_junctures": open_juncture_count(mem),
            "overseer_heartbeat": None if hb is None else float(hb),
+           "corpse_run": corpse_run_record(mem),
            "sessions": sessions_query(a.state_port)}
     try:
         resp = state_query(a.state_port, char=a.char)

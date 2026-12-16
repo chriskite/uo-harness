@@ -60,7 +60,7 @@ When you dispatch, tell the user the plan in one line: the level, the added flag
 1. Stack up and current: `python harness/stack.py status`. An `external … not ours` service is still old code
    (NOTES "Stack supervisor"); tell the user rather than restarting it.
 2. `./ctl.cmd --char "Logan Wolf" status > /tmp/s.json`, then with `jq.exe … < /tmp/s.json`: `ok`, `pos`, `facet`,
-   `hits`, `gate`, `tasks`, `open_junctures`, `overseer_heartbeat`, Logan's pets in `mobiles` within 3 tiles
+   `hits`, `gate`, `tasks`, `open_junctures`, `corpse_run` (`open`: the first run is the dying dungeon's, its corpse run, before the shift: docs/OVERSEER.md §5 step 7), `overseer_heartbeat`, Logan's pets in `mobiles` within 3 tiles
    (whichever the user brought), `gumps_open`.
 3. **The rune.** Every Ossuary command recalls by the "Ossuary" row of the tome 0x444AB1F3; it lands outside at
    (1213, 2816), 8 tiles east of the entrance. At home with no task running: `./ctl.cmd --char "Logan Wolf" act
@@ -108,7 +108,7 @@ Reporting contract (the parent session fixes code; you never do):
 - §5 step 7: an erroneous stop (task_failed) with Logan alive in the dungeon: get him home at once (the
   runner's own escape, else the go-home run: the command above, of the level he stands on, plus `--go-home`);
   never leave him standing there waiting for an answer (user 2026-10-24). Deaths and pets lost go to the user too
-  (`ctl say "@user …"`); start nothing until they answer.
+  (`ctl say "@user …"`); start nothing until they answer, except the corpse run: after a ghost run home the dying dungeon's run starts at once, whatever the run count or stop time (§5 step 7, user 2026-12-15).
 - Yield your final report (what .omp/agents/overseer.md asks for) only when the shift ends.
 ```
 

@@ -1086,6 +1086,16 @@ Paste this (or point the session at this section) to start an overseer.
 >    planned leave home (the run ends; start the next as usual). A run of another dungeon logs "… isn't in this
 >    dungeon; not now" and leaves the record for 15 min. Never loot a player corpse by hand (`act loot` refuses human
 >    corpses, ours too).
+>    **The corpse run is never skipped for want of a run** (user 2026-12-15, chat 10935, after an Ossuary one-run shift
+>    ended at its ghost run home and the corpse with 19.7k gold expired: "You're supposed to do a corpse run in this
+>    situation, you don't need my word to do so"). After a death to monsters whose ghost run came home, the next run
+>    is the dying dungeon's and level's command, started at once without asking, whatever the shift says: a run count
+>    already reached ("one run"), a stop time passed, the shift ending, a new shift for another dungeon. It doesn't
+>    count against the run count. When the shift was over, `ctl stop --after-trip` that run once its "corpse run: …"
+>    outcome line is in the log, then end the shift as planned. Only the user's word after the death ("no corpse
+>    run", "stop") overrides it. `ctl status` shows the record as `corpse_run` (`dungeon`, `x`, `y`, `age_s`, `open`:
+>    under the runner's 15 min): check it before every run, a new shift's first included; `open` true and another
+>    dungeon than the next run's means the corpse run goes first.
 > 8. **Ending the shift or stopping a run** (the user says so, a server patch coming): **`ctl stop
 >    --after-trip`**: the run finishes the fight on Logan and its loot, goes out by the crimson gate to
 >    Totem and the tome home with the pets, drops off and exits 0 at home. Wait for its `task_done`
