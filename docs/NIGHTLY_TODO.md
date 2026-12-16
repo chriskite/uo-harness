@@ -264,6 +264,59 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     rune step unchanged (same command).
 - **Evidence so far**: 2026-12-15 20:41 (session): `act recall 0x444AB1F3 --check` took 13.0 s for the tome's 26 rows.
 
+### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does
+
+- **Added**: 2026-12-15, the user: "Currently the runner dumps all loot in the main pack. But in the client I would use
+  the 'Set loot bag' button on the grid loot interface and have the loot and gold go into a trapped pouch in my bag.
+  The TODO is to do that and make sure the drop off still functions, probably have to open the trapped pouch to pull
+  out any items that aren't grabbed by the tomes/shelf/stockpile. Make sure the agent checks how the client sends loot
+  directly to a trapped pouch when I use 'Set loot bag' and does the same thing so it looks like a regular client."
+- **Where**: any (the hunt runner's loot, every dungeon); `harness/loop_hunt.py` (`loot`, `grab`, `drop_gold`,
+  `loot_own`), `harness/ctl.py` `act loot`, `harness/dropoff.py`, `harness/hunt_return.py`, `harness/regear.py`.
+- **Question**:
+  1. **The wire.** What does ClassicUO send when "Set loot bag" is set on the grid loot gump and an item is looted:
+     the lift (0x07) and the drop (0x08) with which container serial, x/y (0xFFFF?) and grid index, in what order and
+     at what pace, and does gold go the same way? Our `act loot` and the runner send "the stock GrabItem shape"
+     (`0x07` lift, `0x08` drop into the backpack; docs/OVERSEER.md §2 `act loot`, ClassicUO `GameActions.cs`
+     GrabItem 819-852). Read ClassicUO's source (GridLootGump's "Set loot bag", the profile's grab bag serial,
+     GameActions.GrabItem with a bag). Check it against the user's own looting in the captures: 0x08 drops
+     from a corpse's item into a pouch inside the backpack (`logs/session_*.jsonl`, manual stretches; the
+     nightly digest names them). The runner must send exactly what the client does (ANTICHEAT.md).
+  2. **The trapped pouch.** Double-clicking a trapped pouch sets its trap off (store #17192: "never double-click them
+     to look inside (it sets the trap off, 1 hit each; a shift on 2026-12-12 spent four that way)"; #9808: no damage
+     to the owner since 2019, still breaks Paralyze). Does a drop into a closed pouch need it opened? Does the
+     client learn what's inside without opening it (0x25 per item dropped in)? Does the trap re-arm? Opening it at the
+     drop-off may cost the trap the user keeps it for. Find out from the captures and the store; ask the user in the
+     report before any code opens it.
+  3. **Which pouch.** The client keeps the loot bag in its profile; the runner can't take it from there (Constraint 1:
+     the client's files are the user's). Take the pouch the user's own grid looting dropped into most recently (the
+     captures), or a setting the user gives (a store meta per character, set by a `ctl` command), and say which.
+- **Until then**: every loot lift is dropped into the backpack's root. The drop-off (`dropoff.run`: the user's Razor
+  "New Drop Off", the tomes' "add from backpack" context entries, the shelf, then `to_chest` items into the chest)
+  works on the backpack. `hunt_return` values what the pack carries. `drop_gold` drops "the largest pile's" gold.
+  `regear` looks for a crook in the backpack root.
+- **Look**: the ClassicUO source (wherever it sits locally; the upstream tree is gitignored) for the client's grab bag
+  path, then the captures for the user's looting with a bag set: `jq.exe -c 'select(.dir=="C2S" and (.id=="0x07" or
+  .id=="0x08"))'` over the manual stretches' session files, each drop's container against the pouches in his pack
+  (graphic 0x0E79, under the bag 0x63C3AAB1; #17192). The same captures for what the server sends the client for a
+  drop into a closed pouch (0x25), and for a trapped pouch's open (its trap message, the 0x24/0x3C).
+- **Decide**: report only until the wire and the trap are settled from evidence and the user has answered on
+  opening the pouch. Then one code change (one of the night's three):
+  - The loot (corpse items and gold) goes into the loot bag with the client's exact packets and pacing. The
+    corpse run's own gear (`loot_own`: the crook, the hand items, armor) keeps going where the re-gear looks for it,
+    unless the client sends those to the bag too.
+  - Everything that reads the pack's loot reads the bag at any depth: `hunt_return`'s carried value, the weight and
+    `drop_gold` (its pile is in the bag now), the drop-off. Check whether the tomes', the shelf's and the stockpile's
+    "from backpack" entries take items out of sub-containers. Whatever they leave in the bag goes to the chest by lift
+    and drop from the bag, opening it only as the user agreed.
+  - Tests: harness/test_ctl.py `act loot` (the drop's container is the bag), harness/test_dropoff.py (items in the bag
+    reach the chest), the simulator's loot (sim/world.py: drops into a pouch) with a `test_sim.py` loot test, and the
+    hunt-return value with gold in the bag.
+  - Docs: docs/HUNT_LOOP.md (loot), docs/OVERSEER.md §2 `act loot` and the drop-off, ANTICHEAT.md (the packet shape
+    and its evidence), docs/NOTES.md (the captures' findings), the store (`know add --source observed`).
+- **Evidence so far**: none. 2026-12-15 (session): Logan's pack holds pouches 0x429DE7C9-CC (graphic 0x0E79, not in a
+  container per the world model at the time); the trapped ones of #17192 are 0x63C3AAB2-AAB5 and 0x672FF6F6.
+
 ## Done
 
 (none)
