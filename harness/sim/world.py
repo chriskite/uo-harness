@@ -215,13 +215,14 @@ ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensn
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
          "large_swing", "spray", "rope", "bubbles", "rotation", "mixture"}   # ...used on a cooldown while it fights
 # ("dematerialize" fires from `hurt`: a banshee hit with it ready)
-UNPREVENTABLE = {"oxygen"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen deprivation)
+UNPREVENTABLE = {"oxygen", "spike trap"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen deprivation;
+# the Ossuary's spike traps: 5 a tick live, under Discordance too)
 # a monster's damage kind -> how a pet takes it (sim/pets.taken_factor): physical through its armor, spell through its
 # magic resist, true through neither (the area hits), tick (Tolerance, Immunize), none (oxygen)
 DTYPE = {"melee": "physical", "feed": "physical", "charge": "physical", "transfix": "physical", "spell": "spell",
          "drain": "spell", "wail": "true", "ooze": "true", "burst": "true", "spray": "true", "bubble": "true", "mixture": "true",
          "pinch": "true", "poison": "tick", "bleed": "tick", "disease": "tick", "pressure": "none", "oxygen": "none",
-         "other": "none"}
+         "other": "none", "spike trap": "none"}
 PET_OFFSETS = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1))   # the pets' tiles beside the player at the start, in team order
 TEXT_OXYGEN_REFILLED = "Your oxygen is refilled."   # live, a Recovery Dolphin's refill (20261024_225113 11:30:57)
 GATE_GUMP = 0xE0E675B8    # "Moongate Destinations" (docs/NOTES.md "Moongate gumps")
@@ -364,7 +365,7 @@ class Mob:
     spray: dict | None = None     # an ocean bedrock's spray under way (_spray_step): origin, axis, wave start, hits
     backlash: list = field(default_factory=list)   # astral zoas' Backlash stacks on one of us: [[expiry, fizzle chance]]
     pressure: dict | None = None  # Pressure stacks on one of us: {"due": resolve time, "hits": [damage per stack]}
-    bleed_stacks: list = field(default_factory=list)   # stacked bleeds: [[next tick, ticks left, tick, every_s]]
+    bleed_stacks: list = field(default_factory=list)   # stacked bleeds: [[next tick, ticks left, tick, every_s, kind]]
     festering: list = field(default_factory=list)      # Festering Wound stacks: [[expiry, heal cut]]
     marks: list = field(default_factory=list)          # Glowmark stacks: [[expiry, extra threat share]]
     susceptible: list = field(default_factory=list)    # a combustive zoa's scorch stacks: [[expiry, extra damage share, from]]
@@ -585,6 +586,9 @@ class World:
                                       "container": self.backpack, "kind": "gold"}
         self.items[LOOT_BAG] = {"graphic": 0x0E79, "amount": 1, "container": self.backpack, "kind": "pouch", "hue": 38}
         self.bag_gold = None                  # the gold pile in the loot bag, once gold went in
+        # spike traps (the scenario's `traps`, _spike_trap): (x, y) -> its block; Logan's step onto one sets it off
+        tr = sc.get("traps")
+        self.traps = {tuple(t[:2]): tr for t in tr["tiles"]} if tr else {}
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
         # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
         # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
@@ -1555,7 +1559,7 @@ class World:
         for s, it in list(self.items.items()):
             if it.get("kind") == "corpse" and t - it["t"] > it.get("decay_s", CORPSE_DECAY_S):
                 self._remove_corpse(s)
-            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool", "mixture") and t >= it["until"]:
+            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool", "mixture", "spikes") and t >= it["until"]:
                 del self.items[s]
                 if it["kind"] == "pool" and not any(o.get("kind") == "pool" and (o["x"], o["y"]) == (it["x"], it["y"])
                                                     for o in self.items.values()):
@@ -1810,7 +1814,7 @@ class World:
         for bs in list(m.bleed_stacks):
             # stacked bleeds (the fish's spins, the buccaneer's): 5 ticks 3.0 s apart each, side by side, no refresh
             if t >= bs[0]:
-                self.hurt(m, bs[2], None, "bleed")
+                self.hurt(m, bs[2], None, bs[4])
                 bs[0], bs[1] = bs[0] + bs[3], bs[1] - 1
                 if bs[1] <= 0 and bs in m.bleed_stacks:
                     m.bleed_stacks.remove(bs)
@@ -2488,10 +2492,27 @@ class World:
             return
         tick = self.roll(sp.get("tick_player" if o.kind == "player" else "tick_pet", sp.get("tick")))
         every = sp.get("every_s", 3.0)
-        o.bleed_stacks.append([self.t + every, max(1, int(round(sp.get("seconds", 15.0) / every))), tick, every])
+        o.bleed_stacks.append([self.t + every, max(1, int(round(sp.get("seconds", 15.0) / every))), tick, every,
+                               sp.get("kind", "bleed")])
         if o.kind == "player" and sp.get("text"):
             self._sys(sp["text"])
         self.count("bleed_stacks", o.name)
+
+    def _spike_trap(self, pl: Mob, tr: dict):
+        """Logan stepped onto a spike trap (the scenario's `traps`; live 2026-12-15 and 12-16, Ossuary level 3, 17
+        trap lines): the spikes' art (`art`) for `art_s` at `art_offset` east and south of his tile, `art_dz` up, then
+        `text`, then a stacked bleed (`bleed`: 5 every 3.0 s, 5 ticks). Players only (the pets crossed trap tiles
+        behind him with no line and no number); the living only [INFERENCE: ServUO's traps skip the dead]."""
+        off, z = tr["art_offset"], pl.z + tr["art_dz"]
+        for g in tr["art"]:
+            s = self._item_serial()
+            self.items[s] = {"kind": "spikes", "graphic": g, "x": pl.x + off, "y": pl.y + off, "z": z,
+                             "until": self.t + tr["art_s"]}
+            self.viewing_items.add(s)
+            self.send(P.ground_item(s, g, 1, pl.x + off, pl.y + off, z))
+        self._sys(tr["text"])
+        self._bleed_stack(pl, tr["bleed"])
+        self.count("spike_traps", "set off")
 
     def _start_bleed(self, o: Mob, sp: dict):
         """A bleed: `tick` damage every `every_s` for `seconds` (the trip: 8-10 every 3 s, 5 ticks, then
@@ -3791,6 +3812,8 @@ class World:
             self.send(P.cliloc(SHOVE_HIDDEN_CLILOC if blocker.hidden_until > self.t else SHOVE_CLILOC))
         old = pl.pos
         pl.x, pl.y, pl.z = to
+        if self.traps and not pl.ghost and (tr := self.traps.get((pl.x, pl.y))) is not None:
+            self._spike_trap(pl, tr)     # live the art and the line came before the step's confirm
         self.send(P.confirm_walk(seq))
         self.metrics["steps"] += 1
         self.steps_taken += 1

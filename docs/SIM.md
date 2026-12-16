@@ -4079,6 +4079,36 @@ the live store, seed 1, 30 game minutes from home, `-- --vet-range 5 --crawl-lea
 - **Open:** the live team. The simulator has no Bird of Paradise or lemura species, so live and simulated runs differ by
   team as well as by world.
 
+### The spike-trap field (2026-12-16)
+
+The nightly's open gap ("Spike traps not in the sim: Ossuary L3 'unknown' 697/h live"); the facts are in docs/NOTES.md
+"The Ossuary: the spike-trap field". `ossuary.json` `traps`: 32 tiles at x 5530-5538, y 1100-1103, the 18 seen go off
+and the 14 the captures never stepped on [INFERENCE: every field tile stepped on off the lane x 5535 was one]; the
+lane and the edge columns x 5529 and 5539 are none. `World._spike_trap`: Logan's step onto one (alive; not the pets')
+puts the spikes (0x119B, 0x11A4) 1 east and 1 south, 4 up, for 1.0 s, then the line, before the step's confirm, and a
+stacked bleed of kind "spike trap" (`player_damage_kind`; 5 every 3.0 s from 3 s after, 5 ticks; no song or
+Discordance on it: `UNPREVENTABLE`). The summaries' `stacks.spike_traps` counts them. test_sim `test_spike_trap_world`.
+
+**Batches** (Ossuary level 3, `--team phoenix_incubus` (AlaFlambe and Bussin, the live team) `--prior` the live
+store, `-- --vet-range 5`; both arms with the traps modelled, base 62b5085 against the runner change, docs/HUNT_LOOP.md
+"Spike traps"): seeds 17-112 (`--jobs 4`) and 2001-2096 (`--jobs 2` each, side by side), 192 runs an arm:
+
+| | before (12-15 rule) | after |
+|---|---|---|
+| hunt hours | 76.0 | 73.9 |
+| runs with a death | 14 (5 to the traps: 130-140 of them in the last 15 s, at (5552-5579, 1092-1097)) | 14 (none) |
+| pet deaths | 73 | 65 |
+| traps set off | 170 in 23 runs | 0 |
+| spike-trap damage on Logan an hour | 52 | 0 |
+| damage on Logan an hour | 1,639 | 1,506 |
+| kills an hour | 255.7 | 257.7 |
+| banked an hour | 172,912 | 175,120 |
+
+By block: 17-112 deaths 6 -> 8 (4 of the 6 to the traps), pet deaths 29 -> 32; 2001-2096 deaths 8 -> 6, pet deaths
+44 -> 33. The runs aren't paired: the walls change the A* searches and so the guards' clock reads, and a seed's run
+parts from its twin on level 1. The change is kept. The simulator's runner sets the field off less often than live
+(52 an hour against 697-732 live on level 3) [INFERENCE: its patrols cross the corridor less often than live's].
+
 ## Cavernam (2026-10-31)
 
 User 2026-10-31: "I did a couple of Cavernam dungeon runs today. Add Cavernam to the simulator and create a skill for
@@ -7076,7 +7106,7 @@ and each of us within 1, and `tamer.TARGET_AREA` keeps Logan 2+ off the pets wit
 `TARGET_TILE`). One judged block, Ossuary level 3 seeds 2001-2701 (160 runs, the same options as above), against the
 shipped "after" row: runs with a death 11 -> 10 (the hierarch on top 5 -> 7), damage on Logan 1,125 -> 1,145 an hour,
 pet deaths 47 -> 76 (its ticks now reach both pets on one tile), banked 123,301 -> 122,094 an hour. The simulator got
-harder and the runner kept level. Spike traps aren't in the simulator.
+harder and the runner kept level. Spike traps weren't in the simulator then ("The spike-trap field" above, 2026-12-16).
 
 ### All dungeons: value an hour by creature type and level (nightly 2026-12-16)
 

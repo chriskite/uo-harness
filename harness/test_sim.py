@@ -11602,30 +11602,77 @@ def test_fire_field_mid_channel():
           scene(True, 0) == (True, True, True), str(scene(True, 0)))
 
 
-def test_spike_trap_remembered():
-    print("== 'You trigger a spike trap!': the tile is remembered in the store (job_events hunt/trap) and it and the tiles "
-          "round it are routed round, this run and the next ==")
-    # live 2026-12-15 20:27:52-55 (hunt-20261215-201614-e095): six traps crossed by a patrol, ~110 on Logan after, dead
+def test_spike_trap_world():
+    print("== the Ossuary's spike trap (ossuary.json `traps`): Logan's step onto one puts the spikes 1 east and 1 south "
+          "of it for 1 s, the line, then 5 every 3 s, 5 ticks, from 3 s after ==")
+    # live 2026-12-15 20:27:52-55 and 2026-12-16 08:51:37-08:52:02: 17 trap lines, the art 0x119B / 0x11A4 at +1, +1
+    x, y = 5535, 1099                                        # the lane above the field; (5534, 1100) a trap SW of it
+    w = ossuary_world((x, y))
+    hits0 = w.player.hits
+    w.c2s(bytes([0x02, 5, 0, 0, 0, 0, 0]))                  # face SW
+    w.c2s(bytes([0x02, 5, 1, 0, 0, 0, 0]))                  # onto (5534, 1100)
+    spikes = [(it["graphic"], it["x"], it["y"]) for it in w.items.values() if it.get("kind") == "spikes"]
+    stepped = w.player.pos[:2]
+    w.run_until(w.t + 2.9)
+    early = hits0 - w.player.hits
+    w.run_until(w.t + 0.2)
+    first = hits0 - w.player.hits
+    w.run_until(w.t + 13.0)
+    total = hits0 - w.player.hits
+    gone = not any(it.get("kind") == "spikes" for it in w.items.values())
+    check("on (5534, 1100): the spikes at (5535, 1101), nothing for 3 s, then 5; 25 in all; the spikes gone",
+          stepped == (5534, 1100) and sorted(spikes) == [(0x119B, 5535, 1101), (0x11A4, 5535, 1101)]
+          and early == 0 and first == 5 and total == 25 and gone and w.metrics.get("spike_traps") == {"set off": 1},
+          f"at {stepped} spikes {spikes} early {early} first {first} total {total} gone {gone}")
+
+
+def test_spike_trap_field():
+    print("== spike traps: each remembered at its own tile (the spikes' art, 1 west and 1 north of it), in the store "
+          "for the next run; the traps a wall to the routes, their field never a tile to stand on, left at once ==")
+    # live 2026-12-16 08:51:37-38 (hunt-20261216-084456-552f): four traps at (5532, 1100-1103) on one walk remembered as
+    # (5532, 1101) and (5531, 1099), then "keeping off the tank" chose (5534, 1102) in the field, 5 traps on its way
     x, y = OSS_L3
+    traps = {(x, y + 2), (x, y + 3), (x, y + 4)}
+    was = tamer.TRAPS_KNOWN
+    tamer.TRAPS_KNOWN = set()
     w = ossuary_world(OSS_L3, seed=7)
+    w.traps = {t: w.sc["traps"] for t in traps}
     loop, clock, store, patched = hurt_loop(w, 100)
     try:
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            w._sys(tamer.TEXT_TRAP)
-            clock.advance(0.2)
+            w.player.d = 4
+            for seq in range(6):                            # straight south over the three, as the patrol did
+                w.c2s(bytes([0x02, 4, seq, 0, 0, 0, 0]))
+                clock.advance(0.3)
+                loop.team.spray_watch(loop.state())         # the Mover's guard, each step
             loop.team.update(loop.state())
-            rows = [e for e in store.job_events("hunt") if e["kind"] == "trap"]
-            avoid = set(loop.mover.avoid.get("traps") or ())
-            loop.team.traps, loop.mover.avoid = set(), {}
-            loop.team.traps_load(loop.state())                 # the next run's setup
+            rows = {(e["x"], e["y"]) for e in store.job_events("hunt") if e["kind"] == "trap"}
+            field = set(loop.mover.avoid.get("traps") or ())
+            v = loop.team.view(loop.state())
+            stand = {t[:2] for t, k in loop.team.tiles_within(v, 4).items() if k}
+            w._teleport(w.player, (x + 1, y + 3, w.player.z))  # off the traps, inside their field
+            clock.advance(0.3)
+            set_off = sum((w.metrics.get("spike_traps") or {}).values())
+            left = loop.team.out_of_fire(loop.state())
+            clock.advance(0.5)
+            out_at = w.player.pos[:2]
+            again_off = sum((w.metrics.get("spike_traps") or {}).values()) - set_off
+            loop.team.traps, loop.mover.avoid, loop.mover.traps = set(), {}, set()
+            loop.team.traps_load(loop.state())              # the next run's setup
             again = set(loop.mover.avoid.get("traps") or ())
     finally:
+        tamer.TRAPS_KNOWN = was
         store.close()
         simclock.uninstall(patched)
-    check("one trap row at our tile, its 9 tiles avoided now and after a reload, logged",
-          [(e["x"], e["y"]) for e in rows] == [(x, y)] and (x, y) in avoid and (x + 1, y + 1) in avoid
-          and len(avoid) == 9 and again == avoid and "spike trap at" in out.getvalue(),
-          f"rows {[(e['x'], e['y']) for e in rows]} avoid {sorted(avoid)} again {len(again)}")
+    box = {(x + dx, y + dy) for dx in (-1, 0, 1) for dy in range(1, 6)}
+    check("three traps set off, three rows at their own tiles, logged", set_off == 3 and rows == traps
+          and out.getvalue().count("spike trap at") == 3, f"set off {set_off} rows {sorted(rows)}")
+    check("...their field: the box round them and 1 more", field == box, f"{sorted(field)}")
+    check("...no tile within 4 steps to stand on in it", stand and not stand & field, f"{sorted(stand & field)}")
+    check("...standing in it: out of it at once, onto no trap", left and out_at not in field and again_off == 0,
+          f"left {left} at {out_at} set off {again_off}")
+    check("...the same after a reload (the next run's setup)", again == field and loop.mover.traps == traps,
+          f"{sorted(again)}")
 
 
 def test_shot_seen_cover():
@@ -14297,6 +14344,7 @@ def main():
               test_ossuary_recall_rule,
               test_ossuary_delayed_bursts, test_target_tile, test_blightwalker_blight_step, test_embalmer_puddle_step,
               test_ossuary_execution_step,
+              test_spike_trap_world, test_spike_trap_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_recall_rule,
               test_cavernam_hunt,

@@ -1115,6 +1115,52 @@ FAR_SHOT_R = 10
 # "traps"). docs/NOTES.md "The Ossuary: dead after a spike-trap field and a hierarch's fire (2026-12-15 20:28)".
 TEXT_TRAP = "You trigger a spike trap!"
 TRAP_R = 1
+# The trap's tile is the spikes' (2026-12-16, every one of the 17 trap lines of 12-15 and 12-16 and two of another
+# player's on 10-31): SPIKE_ART (with 0x11A4) put down for 1.0 s SPIKE_OFF east and south of the tile stepped onto,
+# its line before the step's confirm. Our own tile when the line is read is a step or more behind (live 2026-12-16
+# 08:51:37-38: four traps at (5532, 1100-1103) remembered as (5532, 1101) and (5531, 1099)), so the tile comes from
+# the art; our tile only when no art came with the line (TRAP_ART_S).
+SPIKE_ART = 0x119B
+SPIKE_OFF = 1
+TRAP_ART_S = 1.5
+# The traps known from the captures (sim/aoe_scan.py's art, offset back; docs/NOTES.md "The Ossuary: the spike-trap
+# field"): level 3's field across the corridor at x 5530-5538, y 1100-1103 (facet 0), with the store's (traps_load).
+# A known trap's own tile is a wall to the Mover's routes (Mover.traps); its field (trap_field) a cost to them, never a
+# tile to stand on (tiles_within). TRAPS_SAFE: the tiles of the field stepped on with nothing set off, out of it: the
+# user's own lane x 5535 (2026-10-31 20:50:26-28 and 12-14 22:47:55-56 straight across, as Logan at 12-15 20:27:53
+# and 12-16 08:51:52-08:52:00), so the routes across take it.
+TRAPS_KNOWN = {(5530, 1100), (5530, 1101), (5530, 1102), (5531, 1103), (5532, 1100), (5532, 1101), (5532, 1102),
+               (5532, 1103), (5533, 1100), (5533, 1102), (5533, 1103), (5534, 1100), (5534, 1101), (5534, 1102),
+               (5536, 1103), (5537, 1102), (5538, 1100), (5538, 1101)}
+TRAPS_SAFE = {(5531, 1099), (5532, 1098), (5532, 1099), (5532, 1104), (5532, 1105), (5533, 1098), (5534, 1098),
+              (5534, 1099), (5535, 1098), (5535, 1099), (5535, 1100), (5535, 1101), (5535, 1102), (5535, 1103),
+              (5535, 1104), (5535, 1105), (5536, 1098), (5538, 1098), (5538, 1099)}
+# Traps within TRAP_FIELD_R of each other are one field: its bounding box and TRAP_R round it is the avoid set (the
+# review of hunt-20261216-084456-552f, finding 1: "he treats the patch as a minefield"; every tile of the field
+# stepped on off the lane was a trap), less TRAPS_SAFE. No stand tile in it (tiles_within), out of it at once
+# standing in it (out_of_fire, TRAP_OUT_STEPS), no corpse looted from it (loot_tile).
+TRAP_FIELD_R = 3
+TRAP_OUT_STEPS = 5
+
+
+def trap_field(traps) -> set:
+    """The tiles of each field of `traps` (x, y): traps within TRAP_FIELD_R of each other merged, each field's bounding
+    box widened by TRAP_R."""
+    left, out = set(traps), set()
+    while left:
+        group, edge = set(), [left.pop()]
+        while edge:
+            t = edge.pop()
+            group.add(t)
+            near = {u for u in left if cheb(u, t) <= TRAP_FIELD_R}
+            left -= near
+            edge.extend(near)
+        x0, x1 = min(x for x, _ in group) - TRAP_R, max(x for x, _ in group) + TRAP_R
+        y0, y1 = min(y for _, y in group) - TRAP_R, max(y for _, y in group) + TRAP_R
+        out |= {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)}
+    return out
+
+
 # A clearwater grouper's bubbles (Tidal Tomb level 2+; docs/NOTES.md "Tidal Tomb: the clearwater grouper's bubbles"):
 # every 7.5-9.0 s a volley of 8 thrown over 0.6-0.9 s onto tiles up to 5 from it, each a ground item 0xDD8F-0xDDAE
 # (its animation frames) of hue 0x0B40 that pops 1.88-2.04 s after it lands, hitting each of us within BUBBLE_R once a
@@ -1472,7 +1518,8 @@ class Team:
         self.emotes = {}                 # monster serial -> (monotonic time of its unknown emote, the emote): emote_watch
         self.target_emotes = {}          # monster serial -> (monotonic time of its TARGET_EMOTES emote, the emote, type)
         self.target_emote_seen = set()   # serials whose TARGET_EMOTES emote was logged
-        self.traps = set()               # (x, y) of each spike trap that went off on us, this run and before (trap_seen)
+        self.traps = set()               # (x, y) of each spike trap known: went off on us (trap_seen), TRAPS_KNOWN
+        self.trap_art_t = -1e9           # link.event_t of the last SPIKE_ART seen (spray_watch)
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -1698,9 +1745,7 @@ class Team:
                     self.reach_watch(st, ets[i], int(text[1:]))
                 self.far_watch(st)
             if kind == "speech_heard" and s in (None, 0, 0xFFFFFFFF):
-                if text == TEXT_TRAP:
-                    self.trap_seen(st)
-                elif text in (TEXT_VET_FINISH, TEXT_VET_FAR):
+                if text in (TEXT_VET_FINISH, TEXT_VET_FAR):
                     self.vet_busy_until = min(self.vet_busy_until, now)
                     if text == TEXT_VET_FAR:
                         log("vet supplies: too far from every pet at the finish")
@@ -3895,10 +3940,14 @@ class Team:
         """{(x, y, z): walking steps} from where we stand (or `origin`, (x, y, z)), up to `steps`
         (pathfind.Walk.can_walk), never onto a known teleporter tile or one beside it (teleporters come in fields: live
         2026-10-18 21:05:41 the step off the tank 3 tiles from the known one at (5522, 637) went onto (5522, 636), unknown
-        till then, and out to Maus 3); with `through` (a tile predicate) only by tiles it passes, the start exempt."""
+        till then, and out to Maus 3); with `through` (a tile predicate) only by tiles it passes, the start exempt. Never
+        through a known spike trap (Mover.traps) nor onto a tile of a trap field (trap_field: Mover.avoid "traps"): the
+        field's tiles are walked through to leave it, never a place to stand (the review of hunt-20261216-084456-552f,
+        finding 1: "keeping off the tank" chose (5534, 1102) in the field, 5 traps on the way)."""
         start = tuple(origin) if origin is not None else v.pos
         tele = [t for t in v.h.mover.teleporter_tiles(v.st["world"]["self"].get("map")) if cheb(t, start) <= steps + 1]
-        near = {(x + dx, y + dy) for x, y in tele for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        near = {(x + dx, y + dy) for x, y in tele for dx in (-1, 0, 1) for dy in (-1, 0, 1)} | v.h.mover.traps
+        field = v.h.mover.avoid.get("traps")
         out, frontier = {start: 0}, [start]
         for k in range(1, steps + 1):
             nxt = []
@@ -3911,6 +3960,8 @@ class Team:
                         if parents is not None:
                             parents[n] = (x, y, z)
             frontier = nxt
+        if field:
+            out = {t: k for t, k in out.items() if k == 0 or t[:2] not in field}
         return out
 
     def out_of_pops(self, st, near=None) -> bool:
@@ -3969,25 +4020,31 @@ class Team:
             return True
         h = self.h
         fire = self.fire_tiles(st)
-        if not fire or (not FIRE_MID_CHANNEL and time.monotonic() < self.vet_busy_until):
+        field = h.mover.avoid.get("traps") or set()
+        if not (fire or field) or (not FIRE_MID_CHANNEL and time.monotonic() < self.vet_busy_until) \
+                or (p := tuple(h.pos(st)[:2])) not in fire and p not in field:
             return False
         v = self.view(st)
-        if v.walk is None or v.pos[:2] not in fire:
+        if v.walk is None or v.pos[:2] not in fire and v.pos[:2] not in field:
             return False
+        trapped = v.pos[:2] not in fire               # in a spike-trap field (trap_field): out by the fewest steps
+        steps = TRAP_OUT_STEPS if trapped else FIRE_STEPS
         keep = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range]
         zone = self.charge_zone(st)
-        ok = [(any(cheb(t, p) > self.a.vet_range for p in keep), k, t)
-              for t, k in self.tiles_within(v, FIRE_STEPS).items()
+        ok = [(k, any(cheb(t, p) > self.a.vet_range for p in keep), t) if trapped else
+              (any(cheb(t, p) > self.a.vet_range for p in keep), k, t)
+              for t, k in self.tiles_within(v, steps).items()
               if k and t[:2] not in fire and t[:2] not in zone]
         if not ok:
             return False
         best = min(ok)[2]
-        label = "out of the fire"
-        h.doing("reposition", f"Stepping out of the fire to {best[0]},{best[1]}", best[:2])
-        self.count("fire_steps")
-        log(f"standing in fire at {v.pos[:2]}: stepping to {best[:2]}")
+        label = "out of the trap field" if trapped else "out of the fire"
+        h.doing("reposition", f"Stepping {label} to {best[0]},{best[1]}", best[:2])
+        self.count("trap_field_steps" if trapped else "fire_steps")
+        log(f"standing in a spike-trap field at {v.pos[:2]}: stepping out to {best[:2]}" if trapped else
+            f"standing in fire at {v.pos[:2]}: stepping to {best[:2]}")
         try:
-            h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * FIRE_STEPS, max_route=2 * FIRE_STEPS,
+            h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * steps, max_route=2 * steps,
                             mobile_wait=0)
         except Abort as e:
             if not str(e).startswith(label):
@@ -4223,13 +4280,14 @@ class Team:
                            {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
                             "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
 
-    def trap_seen(self, st):
-        """update's part at "You trigger a spike trap!": our tile is a trap's, remembered for this character's runs
-        (the store's job_events `hunt` / `trap`) and routed round (traps_avoid)."""
-        pos = self.h.pos(st)
-        if pos is None:
-            return
-        tile = tuple(pos[:2])
+    def trap_seen(self, st, tile=None):
+        """spray_watch's part at a spike trap gone off: `tile` (from the spikes' art), else our own, is a trap's,
+        remembered for this character's runs (the store's job_events `hunt` / `trap`) and routed round (traps_avoid)."""
+        if tile is None:
+            pos = self.h.pos(st)
+            if pos is None:
+                return
+            tile = tuple(pos[:2])
         if tile not in self.traps:
             self.traps.add(tile)
             self.h.memory.job_event("hunt", "trap", {"x": tile[0], "y": tile[1]}, **self.h._where(st))
@@ -4240,6 +4298,7 @@ class Team:
     def traps_load(self, st):
         """The spike traps this character set off before (trap_seen): routed round from the start. Every facet's (the run
         starts at home; a trap's tile elsewhere only costs a route there a bend)."""
+        self.traps |= TRAPS_KNOWN
         for e in self.h.memory.job_events("hunt", char_serial=self.h.me(st)):
             if e["kind"] == "trap" and e["x"] is not None:
                 self.traps.add((e["x"], e["y"]))
@@ -4248,8 +4307,8 @@ class Team:
             self.traps_avoid()
 
     def traps_avoid(self):
-        self.h.mover.avoid["traps"] = {(x + dx, y + dy) for x, y in self.traps
-                                       for dx in range(-TRAP_R, TRAP_R + 1) for dy in range(-TRAP_R, TRAP_R + 1)}
+        self.h.mover.traps = set(self.traps)
+        self.h.mover.avoid["traps"] = trap_field(self.traps) - TRAPS_SAFE
 
     def target_emote_tiles(self, st) -> dict:
         """{pet tile: tiles to keep from it} for each live pet within the reach of a monster in view whose TARGET_EMOTES
@@ -4591,6 +4650,14 @@ class Team:
         for i in range(self.spray_upto, len(evs)):
             e = evs[i]
             s = serial_of(e["serial"]) if e.get("serial") is not None else None
+            if e.get("ev") == "item_seen" and e.get("graphic") == SPIKE_ART and e.get("container") is None:
+                it = st["world"]["items"].get(f"0x{s:08X}")
+                if it is not None and it.get("x") is not None:
+                    self.trap_art_t = self.h.link.event_t[i]
+                    self.trap_seen(st, (it["x"] - SPIKE_OFF, it["y"] - SPIKE_OFF))
+            elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
+                    and self.h.link.event_t[i] - self.trap_art_t > TRAP_ART_S:
+                self.trap_seen(st)        # no art with it: our tile
             if DEFAULT_GROUND and e.get("ev") in ("item_seen", "delete", "prune", "speech_heard"):
                 self.ground_event(st, e, s, self.h.link.event_t[i], now)
             elif e.get("ev") == "animation" and s is not None and s not in self.roster:
@@ -5601,14 +5668,17 @@ class Team:
         hot = any((spot[0] + dx, spot[1] + dy) in bub for dx in range(-lr, lr + 1) for dy in range(-lr, lr + 1))
         sealed = bool(v.closed) and any(v.stealth_closed((spot[0] + dx, spot[1] + dy))
                                         for dx in range(-lr, lr + 1) for dy in range(-lr, lr + 1))
-        if not zone and not shy and not idle_shy and not close and not hot and not sealed and not mz:
+        field = self.h.mover.avoid.get("traps") or set()
+        trapped = any((spot[0] + dx, spot[1] + dy) in field for dx in range(-lr, lr + 1) for dy in range(-lr, lr + 1))
+        if not zone and not shy and not idle_shy and not close and not hot and not sealed and not mz and not trapped:
             return None, None
         pos = tuple(self.h.pos(st)[:2])
 
         def beside(t) -> list[dict]:
             return [m for m in close if cheb(m["pos"], t) < SPACING_R]
         if cheb(pos, spot) <= lr and not self.zone_depth(zone, pos) and not self.shot_at(v, shy, pos) \
-                and not beside(pos) and pos not in bub and not v.stealth_closed(pos) and mclear(pos):
+                and not beside(pos) and pos not in bub and not v.stealth_closed(pos) and mclear(pos) \
+                and pos not in field:
             return None, None
         if zone and all(self.zone_depth(zone, (spot[0] + dx, spot[1] + dy))
                         for dx in range(-lr, lr + 1) for dy in range(-lr, lr + 1)):
@@ -5621,6 +5691,8 @@ class Team:
                           f"{', '.join(sorted({m['kind'] for m in shy}))}, every tile within {lr} of it too")
         if t is None and hot:
             return None, f"the corpse at {spot} lies in a clearwater grouper's bubbles' reach, every tile within {lr} too"
+        if t is None and trapped:
+            return None, f"the corpse at {spot} lies in a spike-trap field, every tile within {lr} of it we reach too"
         spray = self.spray_tiles(st) if t is None else {}
         if near := sorted({spray[n] for n in ((spot[0] + dx, spot[1] + dy) for dx in range(-lr, lr + 1)
                                               for dy in range(-lr, lr + 1)) if n in spray}):

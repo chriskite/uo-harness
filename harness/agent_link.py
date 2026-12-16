@@ -705,6 +705,7 @@ class Mover:
         self.walks = 0               # walk_to calls under way (a walk inside a walk's stop or guard counts too)
         self.danger_tiles = set()    # (x, y) around remembered monster sightings (travel_guard.remembered)
         self.avoid = {}              # key -> {(x, y)}: tiles to route around, DANGER_COST_X flat (tamer.Team.spray_watch)
+        self.traps = set()           # (x, y) known spike traps: walls but as the goal (tamer.Team.traps_avoid)
         self.replan_requested = False   # set by a guard (new danger): replan after this step
         self.walled = set()          # (x, y) walls for this walk_to only: doors that refused us (walk_to)
         self.held_until = 0.0        # monotonic end of a hold on us (held): HELD_TEXT seen, HELD_END_TEXT not yet
@@ -1318,7 +1319,7 @@ class Mover:
         goal_tile = getattr(goal, "center", None) if getattr(goal, "radius", None) == 0 else None
         # one-way teleporters (Shadowspire's strips) go to the map planner as such: crossed the way they don't fire
         one_way = self.one_way(facet)
-        hard = hard | (self.teleporter_walls(facet) - {goal_tile}) | self.walled
+        hard = hard | (self.teleporter_walls(facet) - {goal_tile}) | self.walled | (self.traps - {goal_tile, cur})
         fields = self.fields(st)
         if not through_fields and items:
             hard |= {(it["x"], it["y"]) for it in fields.values()}

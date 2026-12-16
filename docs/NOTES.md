@@ -12166,7 +12166,9 @@ Task hunt-20261215-201614-e095 (level 3, main 1811ce6), Logan Wolf dead at (5553
 (`sim/aoe_scan.py --tag 20261215_170803 --window 2026-12-15T20:27:40/2026-12-15T20:28:06`):
 
 - 20:27:52.84-55.27 the patrol to (5534, 1110) crossed six spike traps: "You trigger a spike trap!" on (5534, 1101),
-  (5535, 1102), (5537, 1104), (5538, 1103), (5539, 1102), (5539, 1101), spikes (0x119B, 0x11A4) put down on each,
+  (5535, 1102), (5537, 1104), (5538, 1103), (5539, 1102), (5539, 1101), spikes (0x119B, 0x11A4) put down on each
+  (corrected 2026-12-16: those are the spikes' tiles; each trap is 1 west and 1 north of its spikes, "The Ossuary: the
+  spike-trap field" below),
   buff icon 21 on Logan at each. From 20:27:55.92 a 5 on him every 0.25-1.2 s, walking or not, 22 of them (~110) till
   his death; a potion at 20:27:58 (75 -> 100). No Ossuary capture since October had a spike trap (the runner had never
   walked there). Now `tamer.TEXT_TRAP`: the tile is remembered (job_events `hunt` / `trap`, loaded at every run's
@@ -12178,6 +12180,42 @@ Task hunt-20261215-201614-e095 (level 3, main 1811ce6), Logan Wolf dead at (5553
   in the Ossuary captures, of ours 1 off the target 4 of 7 had a number on a tick, 2 off 5 of 10, 3-5 off 7 of 29 (other
   hits there). Now radius 1 (`ossuary.json`), so `TARGET_AREA` keeps Logan 2+ off the pets within 12 of an awake
   hierarch. Simulator: one judged block below (docs/SIM.md). test_sim `test_target_tile`, `test_ossuary_delayed_bursts`.
+
+## The Ossuary: the spike-trap field (2026-12-16)
+
+The nightly report's open gap ("Spike traps not in the sim: Ossuary L3 'unknown' 697/h live") and the farm's run
+hunt-20261216-084456-552f, which set off 11 more at 08:51:37-08:52:02 with the 12-15 rule in place (its review's
+finding 1). Every capture since 2026-10-28 replayed (`sim/aoe_scan.py` with the level 1-3 box, then Logan's tile at
+each change and the spikes' art, a scratch pass): trap lines only in 20261215_170803 (6) and 20261216_084141 (11); the
+art alone in 20261031_170158 (another player, Anshuu's party, two at 20:50:41).
+
+- **Where:** level 3's corridor south of the deathbringers' rooms (walkable x 5529-5539), a field at x 5530-5538,
+  y 1100-1103. Traps seen: (5530, 1100-1102), (5531, 1103), (5532, 1100-1103), (5533, 1100), (5533, 1102-1103),
+  (5534, 1100-1102), (5536, 1103), (5537, 1102), (5538, 1100-1101): 18 tiles, fixed (the 10-31 pair is among the
+  12-16 ones' rows). Every tile of the field stepped on was one, except the column x 5535: **a safe lane**, y
+  1098-1105, the user's own way across (10-31 20:50:26-28 and 12-14 22:47:55-56, straight down and up it) and Logan's
+  (12-15 20:27:53, 12-16 08:51:52-08:52:00). Hidden: no item or effect before one goes off.
+- **The trigger:** Logan's step onto the tile; the art (0x119B and 0x11A4, 4 up) put down **1 east and 1 south** of
+  it, then "You trigger a spike trap!", both before the step's confirm, the art deleted 1.00-1.06 s later (all 19).
+  The pets walked over trap tiles behind him (08:51:37-38 (5532, 1101-1104); 08:51:51 (5534, 1100-1101)): no line,
+  no art, no number. A trap twice: never seen.
+- **The damage:** nothing at the trigger; a bleed per trap (buff icon 21 at each), 5 every 3.0 s from 3.0 s after, 5
+  ticks: 12-16's 11 traps made 55 numbers of 5 till "You are no longer bleeding." at 08:52:20.89; 12-15's first trap
+  ticked at +3.08, +6.07, +9.05, +12.08 s (dead before its fifth). Stacked side by side, 5 a tick under Discordance
+  too: four traps in one walk are 20 every 3 s for 15 s.
+- **Why the 12-15 rule didn't hold:** (1) the tile came from our position when the update read the line, a step or more
+  behind the trap (12-16 08:51:37-38: four traps at (5532, 1100-1103) went into the store as (5532, 1101) and
+  (5531, 1099)); the 12-15 six were written by hand from the spikes' tiles, 1 off each. (2) The avoid set only cost
+  routes: the stand-tile choosers never read it ("keeping off the tank" chose (5534, 1102), 5 traps on its way; the
+  corpse's loot tile (5534, 1100) was one).
+- **Now** (`tamer.SPIKE_ART`, `TRAPS_KNOWN`, `TRAPS_SAFE`, `trap_field`): the trap's tile from the art (1 west, 1 north),
+  our tile only for a line with no art within `TRAP_ART_S`; the 18 tiles known from the start; each known trap a wall
+  to the Mover's routes (`Mover.traps`), its field (traps within `TRAP_FIELD_R` 3 merged, bounding box + 1, less the
+  safe tiles) a route cost and never a tile to stand on (`Team.tiles_within`, which every stand-tile chooser walks);
+  standing in a field: out at once (`out_of_fire`, "standing in a spike-trap field at ...: stepping out to ...");
+  a corpse with its loot tiles in one: waited on, then left (`loot_tile`). The simulator has the field
+  (`ossuary.json` `traps`, docs/SIM.md "The spike-trap field"). Store: knowledge #17223 (the field, the lane), #17224
+  (the trigger and the bleed).
 
 ## Mount Petram: dead to the idols at level 1's strip (live 2026-12-13 20:17:08, hunt-20261213-201609-79f4)
 
