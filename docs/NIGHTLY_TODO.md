@@ -228,6 +228,42 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: the two run starts above (2026-12-15 11:35, 20:42), each 5 essence spent putting Fortune over
   Void.
 
+### tome-main-page: read only the rune tome's main page before a run
+
+- **Added**: 2026-12-15, the user: "The seer and/or runner seem to waste a little bit of time at the start of the run
+  re-reading my whole rune tome page by page which is unnecessary; it should just click the button on the main runebook
+  page for the rune it wants to use."
+- **Where**: any; `harness/ctl.py` `_act_recall` (`--check`), `harness/escape.py` `read_book`/`read_runetome`,
+  `harness/loop_lumber.py` `read_books`.
+- **Question**: none about the cause (below). To settle: which callers need a rune's landing tile, which only the
+  detail pages give.
+- **Until then** (the waste): the recall itself already uses the main page only (`escape.recall`: the row's charge
+  button 100 + row, the detail page only to cast the spell). The page-by-page read is `escape.read_book` ->
+  `read_runetome` (the main page, then 13 detail pages for 26 rows, a human "read" pause before each). Three callers
+  use it:
+  - `ctl act recall <book> --check` with no library rune. The Seer runs it at every shift start and loadout check
+    (docs/OVERSEER.md §5 step 2: "act recall 0x444AB1F3 --check: 2 at least"), and the shift skills' step 1 runs it
+    before every dispatch. 2026-12-15 20:41 it took 13 s for charges and a row name, both of which the main page shows
+    (`parse_runetome_main`, `runetome_rows`).
+  - Outland Dan's lumber runner, at every run start (`read_books`, for `ctl lumber plan`'s landing tiles).
+  - `act read_tomes` (a rune library; it needs the tiles, keep it).
+- **Look**: `grep -rn "read_book\|read_runetome\|known_books\|remember_book" harness/*.py` for the readers of the
+  remembered tiles (`places.known_books`: `ctl runes near`, `ctl lumber plan`, `act recall --rune`'s expected
+  landing). Time a `--check` in the task logs or the Seer chat (`ctl chat --role overseer`, kind `action`, `act recall
+  … --check`) for the before figure.
+- **Decide**: one code change (one of the night's three):
+  - `act recall <book> --check` reads only the main page (`escape.check_ready`'s open, parse, close plus
+    `runetome_rows` for the names): title, charges, default, row names. It keeps the tiles already remembered for rows
+    whose name didn't change; `places.remember_book` gets a merge that never drops a known tile for the same row name.
+  - The full page-by-page read only on request: `act recall <book> --check --tiles`. Use it when a rune is new or its
+    tile is unknown, and in the lumber runner only for a book whose remembered reading lacks a row's tile or whose
+    row names changed (the main page first, then detail pages only as needed).
+  - Tests: harness/test_escape.py (a main-page check opens one gump and presses only 0) and harness/test_ctl.py
+    (`--check` keeps the remembered tiles); the lumber runner's test if it has one for read_books.
+  - Docs: docs/OVERSEER.md §2's `act recall` row and §5 step 2 (the check is the main page now), the shift skills'
+    rune step unchanged (same command).
+- **Evidence so far**: 2026-12-15 20:41 (session): `act recall 0x444AB1F3 --check` took 13.0 s for the tome's 26 rows.
+
 ## Done
 
 (none)
