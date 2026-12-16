@@ -11,12 +11,20 @@ packet: the live round trip), and the clock's advance runs the world (World.run_
 """
 from __future__ import annotations
 
+import random
+
 import agent_link
 from world.runtime import WorldRuntime
 
 READ_COST_S = 0.02          # a state read (live 20-60 ms with a busy screen)
 MOVE_COST_S = 0.005         # a movement-only read
 SEND_COST_S = 0.002
+# The runner's live lag from a monster's emote to its answer, which the simulator's runner, costing no time to think,
+# lacks (0.0-0.2 s here): each emote ('*...*') reaches the runner one of these seconds late, its event time its own.
+# Live hunt-20261215-235554-940b, the step on each of 12 '*charges*' went out 0.33-1.84 s after it (docs/NOTES.md
+# "Inferno: the charge step comes after the landing (2026-12-16)"): `--set "sim.link.EMOTE_LAG_S=(...)"` with those
+# less the simulator's own 0.05. () (the default): none, as every batch before it.
+EMOTE_LAG_S: tuple = ()
 
 
 class SimLink:
@@ -30,6 +38,8 @@ class SimLink:
         self.seq = 0
         self.intents = []           # (time, kind, text): what the runner said it was doing
         self.sent = []              # (time, packet) every C2S packet
+        self.held = []              # (due, event time, event): emotes held back (EMOTE_LAG_S)
+        self.lag = random.Random(world.seed)     # its own draws: the world's stay those of a batch without it
         world.login_packets()
         self._pump()
 
@@ -38,8 +48,17 @@ class SimLink:
         for p in self.world.drain():
             self.rt.feed_packet("s2c", p)
         evs = self.rt.drain_events()
+        t = self.clock.time()
+        if EMOTE_LAG_S and evs:
+            late = [e for e in evs if e.get("ev") == "speech_heard" and (e.get("text") or "").startswith("*")]
+            self.held += [(t + self.lag.choice(EMOTE_LAG_S), t, e) for e in late]
+            evs = [e for e in evs if not any(e is h for h in late)]
+        if any(d <= t for d, _t, _e in self.held):
+            due = [h for h in self.held if h[0] <= t]
+            self.held = [h for h in self.held if h[0] > t]
+            self.events.extend(e for _d, _t, e in due)
+            self.event_t.extend(et for _d, et, _e in due)
         if evs:
-            t = self.clock.time()
             self.events.extend(evs)
             self.event_t.extend([t] * len(evs))
 

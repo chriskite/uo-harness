@@ -5371,6 +5371,12 @@ no target following him: 1 off him again at the landing.
   568); damage on Logan 1,334 -> 1,190 an hour; runs with a death 4 -> 5 (calamity 3 -> 4, an elder vampire 1 -> 0, a
   bound soul 0 -> 1, none to a charge); no pet death either way; banked 157,721 -> 153,981 gp a game hour.
 
+**The runner's lag on a cue** (2026-12-16; docs/NOTES.md "Inferno: the charge step comes after the landing"): live the
+step on a '*charges*' went out 1.0-1.6 s after it, here 0.0-0.2 s. `--set "sim.link.EMOTE_LAG_S=(0.45,0.47,0.48,0.5,0.6,
+0.62,0.64,0.66,0.72,0.82)"` (sim/link.py; off by default) holds each emote back one of those seconds from the runner,
+its event time its own. With it, level 2 (96 runs, seed 17): the charges on Logan 90.4 an hour before the fix, 28.8
+after (the table there). The burning ash tree stands on its tile (`still_observed`, sim/scenario.py `STILL_STEP_S`).
+
 **Runs for a shift**: the pets he had (`--team "AlaFlambe, Bussin"`), `--prior` the live store, 30 game minutes from
 home, `--runs 96 --seed 17 --jobs 8 -- --vet-range 5`, each level's command (docs/OVERSEER.md §5 "Another hunt level by
 the user's word", "Inferno"), the shipped scenario and runner (2026-12-15):

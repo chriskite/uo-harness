@@ -219,7 +219,9 @@ FOUGHT_S = 60.0              # a mob the pets fought that dies within this is ou
 # Monsters with an area Charge (knowledge #14625: it teleports up to 12 tiles next to its target and hits
 # up to 3 within 1 tile; live 21:21:14 a nightstalker's Charge hit the gravebug -37 and Logan -42 at once).
 # More are learnt from a "*charges*" over a creature.
-CHARGERS = {"nightstalker", "reanimated knight"}   # the knight: '*charges*' 3 times live, once -32 on Logan (20261014_173858)
+CHARGERS = {"nightstalker", "reanimated knight",   # the knight: '*charges*' 3 times live, once -32 on Logan (20261014_173858)
+            # Inferno's (data/sim/inferno.json `specials`, from captures 20261214_162905 and 20261215_170803)
+            "bullvore", "searing bullvore", "firestorm", "hellhound", "embear", "infernal knight"}
 TEXT_CHARGES = "*charges*"
 CHARGE_SAFE_R = 3             # tiles from a charger and from a pet beside it: clear of where its Charge lands
 # Other monsters whose hit lands on everyone near them: tiles to keep from them and the pet beside them.
@@ -574,8 +576,21 @@ BLINK_TARGET_R = 2            # its target when no swing names it: the nearest p
 CHARGE_LAND_S = 1.2           # '*charges*' -> its landing: 1.01 s live (above); scenario delay_s 1.01-1.06 (Inferno),
 #                               0.99-1.09 (Petram, n=11); + a margin
 CHARGE_JUMP = 12              # ...from up to this far (knowledge #14625; every scenario's charge `range`)
+CHARGE_KEEP = True            # ...and before any cue, while a charger is in war mode (area_zone): 2+ off each live pet
+#                               within its jump. The step on the cue comes too late live: hunt-20261215-235554-940b's 12
+#                               '*charges*' with a step, the step 0.33-1.84 s after the emote (median 1.15), its landing
+#                               1.00-1.14 s after; 7 on Logan, each with the step's tile 2 off the pets (docs/NOTES.md
+#                               "Inferno: the charge step comes after the landing (2026-12-16)")
 TELEGRAPHED = {"*prepares execution*": ("execution", 1, 2.01, 0),
                TEXT_CHARGES: ("charge", 1, CHARGE_LAND_S, CHARGE_JUMP)}
+
+
+def heard_age(et: float) -> float:
+    """Seconds since an event's arrival at the proxy (its envelope time `et`, wall clock; 0: none): a wind-up's clock
+    runs from there, not from the tick that reads it (live the step on a '*charges*' went out 0.3-1.8 s after it)."""
+    return max(0.0, time.time() - et) if et else 0.0
+
+
 WINDUP_STEP = True            # a switch for the simulator
 WINDUP_STEPS = 3              # the step out goes this far at most (it stands still: one step from beside it does)
 SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swings)
@@ -826,6 +841,16 @@ COVER_NEAR_PETS = True        # ...and only to tiles within --vet-range - 1 of e
 #                               now from one already beyond); none out of the shot: staying by them; not from a corpse
 #                               purger's or blightmare's shot (aggro.SHOOTERS; user 2026-11-06: "Everything but
 #                               purger/blightmare")
+COVER_STILL_X = 0             # ...but up to --vet-range + this from them out of the sight of a still sight-bound area
+#                               hitter (aggro.still_area: the burning ash tree, its volley on each of us in its sight
+#                               within 15) while every live pet is well (still_cover); a pet's vet threshold brings us
+#                               back for the channel, and rejoin leaves us there. 0: off. Live 2026-12-16 01:26:52-01:27:03
+#                               (hunt-20261215-235554-940b) "no tile out of its shot within 4 of the pets; staying by
+#                               them", 11 s in its volleys 8-14 off it with the pets at 84 %+, 100 -> 44 (run review,
+#                               finding 3). Off: with 3, Inferno level 2 (96 runs, seed 17, the live emote lag) the
+#                               tree's volleys on Logan 57.6 -> 62.4 an hour, 43 far covers, pet deaths 16 -> 16; the
+#                               pets are rarely all at --pet-heal-at 95 % in a fight, and each vet channel walks back
+#                               into its sight (docs/NOTES.md "Inferno: the charge step comes after the landing")
 COVER_HURT_FREE = True        # ...nor while the shot is taking our hits (below --heal-at, a hit on us within
 #                               HIT_ON_US_S): any tile out of it, "(under fire at N/M: not held by the pets)". Simulator,
 #                               Ossuary level 3 (160 runs, seed blocks 3001-3701, fight-via level 2, the two-layer room
@@ -1655,9 +1680,9 @@ class Team:
                     if kind and kind not in self.chargers:
                         self.chargers.add(kind)
                         log(f"{kind} charges: standing {CHARGE_SAFE_R} tiles off it and the pet it fights")
-                    self.windups[s] = (now, text)
+                    self.windups[s] = (now - heard_age(ets[i]), text)
                 elif text in TELEGRAPHED and s not in self.roster:
-                    self.windups[s] = (now, text)
+                    self.windups[s] = (now - heard_age(ets[i]), text)
                 elif text == TEXT_BLINK and s not in self.roster:
                     target = self.blink_target(st, s)
                     self.blinks[s] = (now, target)
@@ -2474,7 +2499,8 @@ class Team:
         unheld = COVER_NEAR_PETS and bool(free)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None] \
             if COVER_NEAR_PETS and not unheld and not hurt else []
-        reach = max(self.a.vet_range - 1, 1)
+        still = sorted({m["kind"] for m in self.still_cover(st, v) if shot_sees(v, m, v.pos)}) if pets else []
+        reach = self.a.vet_range + COVER_STILL_X if still else max(self.a.vet_range - 1, 1)
         bound = [(p, max(reach, cheb(v.pos, p))) for p in pets]
         best, best_c, beyond = None, None, False
         for t, k in self.tiles_within(v, COVER_STEPS, through=lambda n: clear(n) and n[:2] not in fire
@@ -2498,11 +2524,15 @@ class Team:
         self.cover_stayed = None
         if self.leg is not None and self.cover_leg_over(v, shy, kills):
             return False
+        far = bool(still) and any(cheb(best, p) > self.a.vet_range - 1 for p in pets)
+        if far:
+            self.count("covers_still")
         self.shuttle_note("cover", frozenset(m["serial"] for m in shy if self.shot_at(v, [m], v.pos)), v.pos)
         label = "cover"
         h.doing("reposition", f"Out of the {kinds}'s shot to {best[0]},{best[1]}", best[:2])
         self.count("covers")
         log(f"cover: the {kinds} shoots us here; to {best[:2]}, {best_c[1]} steps, out of its shot"
+            + (f" ({', '.join(still)} still: up to {reach} off the pets while they are well)" if far else "")
             + ((" (a disease shooter: not held by the pets)" if any(k in aggro.SHOOTERS for k in free)
                 else f" (a burst from {len(free)}: not held by the pets)" if any(k in COVER_UNHELD for k in free)
                 else " (its shot holds us: not held by the pets)") if unheld else
@@ -2516,6 +2546,15 @@ class Team:
                 raise
             log(f"cover: {e}")
         return True
+
+    def still_cover(self, st, v=None) -> list[dict]:
+        """The awake still sight-bound area hitters ours to keep out of (shy_threats, aggro.still_area) that cover and
+        rejoin let us stand up to --vet-range + COVER_STILL_X from the pets for: while every live pet is well (at
+        --pet-heal-at or more, not poisoned) and no vet channel runs; else none (COVER_STILL_X 0: none)."""
+        if not COVER_STILL_X or time.monotonic() < self.vet_busy_until \
+                or any(not p["dead"] and (p["frac"] < self.a.pet_heal_at or p["poisoned"]) for p in self.pets(st)):
+            return []
+        return [m for m in self.shy_threats(st, v or self.view(st)) if aggro.still_area(m["kind"])]
 
     def spacing(self, st) -> bool:
         """In a fight (aggro.View.engaged) with --vet-range SPACING_R + 1 or more: when a pet or a monster in war mode
@@ -4029,6 +4068,12 @@ class Team:
             c = (mob["x"], mob["y"])
             for t in [c] + [(p["x"], p["y"]) for p in pets if cheb((p["x"], p["y"]), c) <= PET_NEAR]:
                 zone[t] = max(zone.get(t, 0), r)
+            if CHARGE_KEEP and kind in self.chargers:
+                # its Charge lands on any pet within its jump, its cue too late for our step (CHARGE_KEEP)
+                for p in pets:
+                    if cheb((p["x"], p["y"]), c) <= CHARGE_JUMP:
+                        t = (p["x"], p["y"])
+                        zone[t] = max(zone.get(t, 0), TELEGRAPHED[TEXT_CHARGES][1] + 1)
             if kind in AREA_FAR and kind not in self.chargers:
                 zone[c] = max(zone[c], AREA_FAR[kind])     # its far ring round itself (the wail's 4 tiles)
         for tile, r in self.blink_tiles(st).items():
@@ -4713,16 +4758,24 @@ class Team:
                 c = (m["x"], m["y"])
                 far = jumps.get(c, (0, 0))
                 jumps[c] = (max(far[0], cheb(tile, c)), max(far[1], d2(tile, c)))
+        # the fewest walk requests before the fewest steps: a request in a new direction only turns us, and live the
+        # move after a turn went out 0.36-0.75 s after it (hunt-20261215-235554-940b, 4 '*charges*': the turn 0.63-0.84 s
+        # after the emote, the move after the landing)
+        mp = st["movement"]["pos"]
+        here, face = (mp[0], mp[1]), (mp[3] & 7 if len(mp) > 3 and mp[3] is not None else None)
+        sign = lambda n: (n > 0) - (n < 0)                          # noqa: E731
+        toward = lambda t: nav.direction(here, (here[0] + sign(t[0] - here[0]), here[1] + sign(t[1] - here[1])))  # noqa: E731
         best, best_c = None, None
         for t, k in self.tiles_within(v, WINDUP_STEPS).items():
             if k == 0 or t[:2] in fire or not clear(t):
                 continue
             c = (any(cheb(t, p) > self.a.vet_range - 1 for p in pets), bool(shy and self.shot_at(v, shy, t)),
-                 any(cheb(t, j) <= far or d2(t, j) <= far2 for j, (far, far2) in jumps.items()), k,
-                 round(v.stand_score(t)))
+                 any(cheb(t, j) <= far or d2(t, j) <= far2 for j, (far, far2) in jumps.items()),
+                 k + (toward(t) != face), k, round(v.stand_score(t)))
             if best_c is None or c < best_c:
                 best, best_c = t, c
         s, tile, reach, left, text = min(hot, key=lambda w: w[3])
+        heard = time.monotonic() - self.windups[s][0]
         mob = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
         kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or mob.get("name")) or f"0x{s:08X}"
         name, jump = TELEGRAPHED[text][0], TELEGRAPHED[text][3]
@@ -4739,10 +4792,22 @@ class Team:
         h.doing("standoff", f"Stepping {'off the pets from' if jump else 'out of'} the {kind}'s {name} to "
                             f"{best[0]},{best[1]}", best[:2])
         log(f"the {kind} 0x{s:08X} " + (
-            f"charges ({left:.1f} s to the landing): {label}" if jump else
-            f"winds up its {name} ({left:.1f} s to the hit) with us within {reach}: {label}'s reach")
-            + f" to {best[:2]}, {best_c[3]} step(s)" + (", beyond the vet supplies' reach of a pet" if best_c[0] else "")
+            f"charges ({left:.1f} s to the landing, heard {heard:.1f} s ago): {label}" if jump else
+            f"winds up its {name} ({left:.1f} s to the hit, heard {heard:.1f} s ago) with us within {reach}: "
+            f"{label}'s reach")
+            + f" to {best[:2]}, {best_c[4]} step(s)" + (", beyond the vet supplies' reach of a pet" if best_c[0] else "")
             + (", in a shooter's shot" if best_c[1] else "") + (", on its side of the pets" if best_c[2] else ""))
+        if best_c[4] == 1:
+            # one step: straight out, no route planned and no state read of our own between a turn and the move
+            mv, d = h.mover, nav.direction(here, best[:2])
+            mv.pace(True, st)
+            out = mv.step(d, True, st)
+            if out == "turned":
+                mv.pace(True, st)
+                out = mv.step(d, True, st)
+            if out != "moved":
+                log(f"{label}: the step to {best[:2]} {out}")
+            return True
         try:
             h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * WINDUP_STEPS,
                             max_route=2 * WINDUP_STEPS, mobile_wait=0)
@@ -6009,6 +6074,9 @@ class Team:
         r = max(SPACING_R, self.a.vet_range - 1)
         if dist <= r:
             return False
+        if serial in seen and dist <= self.a.vet_range + COVER_STILL_X and (still := self.still_cover(st)) \
+                and not self.shot_at(v := self.view(st), still, v.pos):
+            return False                  # out of a still area hitter's sight, the pets well (COVER_STILL_X)
         stood = self.rejoin_at.get(serial)
         self.rejoin_at = {s: ((p["x"], p["y"]), now) for s, p in seen.items() if not p["dead"]}
         if serial in seen and dist <= COMMAND_R and stood is not None and stood[0] == at \

@@ -13056,6 +13056,45 @@ Capture 20261215_170803 (the night's hunts hunt-20261215-235554-940b, -20261216-
   where it stands, then leaves by the gold moongate (the rest at home and back in) instead of the error's escape.
   test_sim `test_inferno_gateway_shut` (the sim's walls as the portcullis: before, "no route from (7590, 2104)").
 
+## Inferno: the charge step comes after the landing (2026-12-16)
+
+Run review hunt-20261215-235554-940b, findings 3 and 4 (capture 20261215_170803, 23:55-01:37).
+- **The tile was right, the step late.** Of the 7 charges on Logan with a step logged (bullvore 01:10:34, 01:15:49,
+  01:18:01; firestorm 00:25:17, 00:38:08, 01:02:09; the hellhound 01:15:10 during a loot), each picked tile was 2 off
+  the pets (e.g. 01:10:33 "off the pets to (7772, 2150)", the pets on (7770, 2149)), and the pets did not move before
+  the landing. The raw packets: the emote, then the agent's first walk request 0.47-0.84 s later (median 0.64, 10
+  steps), which only turned him (a request in a new direction), then the move 0.35-0.79 s after that, against a
+  landing 1.00-1.14 s after the emote. Cue to move 1.0-1.6 s live, 0.0-0.2 s in the simulator (its runner costs no
+  time to think). 00:22:34 was a charge onto Logan himself (no step can help). The 7 charges stepped in time came with
+  no turn or a fast tick.
+- **Fixes** (tamer, agent_link): `Team.windup_step` ranks the tiles by walk requests (a turn counts) before steps and
+  sends a one-step move straight (no route, no state read of its own); `Mover.step` returns a turn at once (no full
+  state read and guard before the move); a wind-up's clock runs from the emote's arrival (`heard_age`), logged as
+  "charges (0.4 s to the landing, heard 0.8 s ago)"; `CHARGE_KEEP`: 2+ off each pet within 12 of a charger in war mode
+  before any cue (area_zone); Inferno's six chargers known from the start (`CHARGERS`).
+- **Simulator** (`sim.link.EMOTE_LAG_S`, off by default): each emote reaches the runner a live lag late. Level 2, 96
+  runs, seed 17, `--team "AlaFlambe, Bussin" -- --vet-range 5`, the lag (0.45-0.82 s), the burning ash tree still:
+
+  | | before | after | after, CHARGE_KEEP off |
+  |---|---|---|---|
+  | charges on Logan a game hour | 90.4 | 28.8 | 55.2 |
+  | ...firestorm / bullvore / hellhound | 49.1 / 30.0 / 10.5 | 5.7 / 15.9 / 6.3 | 26.8 / 19.1 / 8.5 |
+  | runs with a death | 1 | 2 (a bonfire wisp, a boiler) | 3 |
+  | pet deaths (runs) | 11 (11) | 16 (12) | 14 (14) |
+  | damage on Logan a game hour | 762 | 734 | 738 |
+  | banked gp a game hour | 109,800 | 107,049 | 106,898 |
+
+  The pet deaths are the infernal chosen's (10 of 11 before, 12 of 16 after), none at a charge; the deaths are no
+  charge's. [INFERENCE] chance; one seed block.
+- **The ash tree** never moves (17 seen, no step: `still_observed`; knowledge #17205); the simulator walked it at the
+  default step until now. The cover farther from the pets out of a still sight-bound hitter's sight
+  (`tamer.COVER_STILL_X`, `Team.still_cover`) is built and **off**: with 3, the tree's volleys on Logan 57.6 -> 62.4 an
+  hour (43 far covers in 96 runs), pet deaths 16 -> 16; the pets are seldom all at --pet-heal-at 95 % in a fight, and
+  each channel walks him back into its sight. The live layout at (7904, 2336) is no spawn of the scenario's.
+- **damage_review**: '*charges*' is read from a special's kind (`KIND_TEXT`) and `delay_s` as a range, so the charges
+  are no longer "new"; the null sigs were incidents nothing explained (sig "unknown" now), one a bonfire wisp's spell
+  with it 13 off (an animation beyond `CAST_R` now names its cast).
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

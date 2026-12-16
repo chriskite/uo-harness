@@ -1202,7 +1202,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    toward it and was hit more often than standing). Again each tick till the landing: "the firestorm 0x… charges (1.2
    s to the landing): off the pets to (x, y), 1 step(s)" (", on its side of the pets" where no tile behind them is in
    reach). The learnt charger's `CHARGE_SAFE_R` keep ("Out of a Charge's reach" above) stays. test_sim
-   `test_inferno_charge_step`. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
+   `test_inferno_charge_step`. **Faster, and before the cue** (since 2026-12-16; docs/NOTES.md "Inferno: the charge
+   step comes after the landing"): live the step's tile was 2 off the pets but the move went out 1.0-1.6 s after the
+   emote, after the landing (a turn first, 0.35-0.79 s more). The tiles rank by walk requests (a turn counts) before
+   steps, a one-step move goes straight out, and a turn returns at once from `Mover.step`; the wind-up's clock runs
+   from the emote's arrival: "charges (0.4 s to the landing, heard 0.8 s ago)". `tamer.CHARGE_KEEP`: while a charger
+   (Inferno's six are known from the start) is in war mode, each live pet within 12 of it is in the area zone at 2, so
+   the stand-off keeps him 2+ off them before any cue. test_sim `test_inferno_charge_keep`. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
    step off the tile"; docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"): its 0x7B7F hue 1590 effect from (zoa
    +1, +1) to (tile +1, +1) names the tile it lands on 3.0-4.0 s later, on each of us within 3. The world model passes it
    when it ends within 5 of us (`world/runtime.py` `WINDUP_R`); `Team.spray_watch` keeps the tile 4.3 s

@@ -54,6 +54,7 @@ _REACH = None
 _SHOT = None
 _BLIND = None
 _HOLDS = None
+_STILL = None
 _WAKE_FLOOR = None
 
 
@@ -130,6 +131,21 @@ def shot_holds(kind: str) -> bool:
         _HOLDS = {k for sc in scenarios() for k, v in (sc.get("ranged_observed") or {}).items()
                   if isinstance(v, dict) and ((v.get("shock") or {}).get("hold_s") or 0) > 0}
     return kind in _HOLDS
+
+
+def still_area(kind: str) -> bool:
+    """Whether `kind` never moves (a scenario's `still_observed`) and hits each of us in its sight at once (a `specials`
+    burst round itself with `sight`, shot_reach's): out of its sight is out of its reach wherever the pets are, and it
+    never comes after us. The burning ash tree: no step by any of 17 in the captures; its volley put no number on one of
+    us out of its sight (0 of 9; docs/NOTES.md "Inferno: the boiler's cast and the burning ash tree's volley
+    (2026-12-15)")."""
+    global _STILL
+    if _STILL is None:
+        _STILL = {k for sc in scenarios() for k, sps in (sc.get("specials") or {}).items()
+                  if k in (sc.get("still_observed") or {}) and isinstance(sps, list)
+                  and any(isinstance(sp, dict) and sp.get("kind") == "burst" and sp.get("sight")
+                          and sp.get("center") != "target" for sp in sps)}
+    return kind in _STILL
 
 
 def shot_sight(kind: str) -> bool:

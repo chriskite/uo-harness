@@ -22,12 +22,14 @@ swinging and shooting, and how long he had stood on the tile. `classify` gives e
   line or ground incident it follows; a disease's ticks (the server's "*looks violently ill*" over him a period before
   the first) take that of the hit that gave it (a number up to 1 s before), else of the emote before it (a cue), else
   its line; the effect each tick shows on him only when none of these is there;
-- **melee** / **shot**: a monster within 2 swinging, or one's bolt or spell at him, with none of the above;
-- **unknown**.
+- **melee** / **shot**: a monster within 2 swinging, or one's bolt or spell at him, with none of the above; else the
+  monster that last animated within 2.5 s before, from up to 12 off (`cast (by its animation)`), else from up to 18;
+- **unknown** (its `sig` "unknown"): none of these.
 
 `summarize` ranks the signatures by damage and flags what a fix starts from: `telegraphed` (the cue came 1 s or more
 before: time to step out), `stood` (he was on the tile from the cue to the landing), `new` (the scenario's `specials`
-have nothing with that text, or nothing for that monster), `beyond` (it hit him farther from the monster than the
+have nothing with that text, its own or its kind's emote (`KIND_TEXT`: a `charge` says '*charges*'), or nothing for
+that monster), `beyond` (it hit him farther from the monster than the
 `radius` the scenario and the runner's area rule believe). The table is where to look; the dumps under it (`--detail`)
 are what to read: the timeline of the worst incident of each signature, with the runner's own log lines when `--task`
 names the run. Telegraphed damage is the avoidable kind: its sum an hour is the figure a fix must move.
@@ -70,6 +72,8 @@ HIT_S = 1.0             # a number this long before a disease's start is the hit
 HOSTILE = (3, 4, 5, 6)  # notorieties of what may hurt him
 SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
 WAR_FLAG = 0x40
+# the emote the simulator gives a special of these kinds with no `text` of its own (sim/world.py `_specials`)
+KIND_TEXT = {"charge": "*charges*", "transfix": "*attempts to transfix*", "wail": "*wails*"}
 # the server's lines about what Logan himself did: never a mechanic's
 OWN_LINES = ("You drink", "You begin using", "You finish using", "You play", "What do you wish", "You decide against",
              "You or your nearby", "You must wait", "You are no longer", "You have been healed", "Your ", "You feel",
@@ -254,15 +258,16 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
 
 
 def specials_of(scenario: str | None) -> dict:
-    """The scenario's emote specials: text -> {owner, kind, delay_s, radius, center}; its specials with no emote that
-    an animation announces: (owner, action) -> the same and its `id`, `repeat`, `repeat_s`, `reach`; and its types with
-    any special."""
+    """The scenario's emote specials: text -> {owner, kind, delay_s, radius, center} (`text`, else its kind's emote,
+    KIND_TEXT; `delay_s` a number or the [low, high] the simulator draws from), and (owner, text) -> its own where
+    types share an emote; its specials with no emote that an animation announces: (owner, action) -> the same and its
+    `id`, `repeat`, `repeat_s`, `reach`; and its types with any special."""
     path = os.path.join(HERE, "data", "sim", f"{scenario}.json")
     if not scenario or not os.path.exists(path):
-        return {"texts": {}, "actions": {}, "owners": set()}
+        return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set()}
     with open(path, encoding="utf-8") as f:
         sc = json.load(f)
-    texts, actions, owners = {}, {}, set()
+    texts, owner_texts, actions, owners = {}, {}, {}, set()
     for owner, sps in (sc.get("specials") or {}).items():
         for sp in sps if isinstance(sps, list) else ():
             if not isinstance(sp, dict):
@@ -270,12 +275,18 @@ def specials_of(scenario: str | None) -> dict:
             owners.add(owner)
             k = {"owner": owner, "kind": sp.get("kind"), "delay_s": sp.get("delay_s"), "radius": sp.get("radius"),
                  "center": sp.get("center")}
-            if sp.get("text"):
-                texts[sp["text"]] = k
+            if text := sp.get("text") or KIND_TEXT.get(sp.get("kind")):
+                texts[text] = owner_texts[(owner, text)] = k
             elif sp.get("action") is not None and sp.get("delay_s") is not None:
                 actions[(owner, sp["action"])] = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"),
                                                   "repeat": sp.get("repeat", 1), "repeat_s": sp.get("repeat_s", 0.0)}
-    return {"texts": texts, "actions": actions, "owners": owners}
+    return {"texts": texts, "owner_texts": owner_texts, "actions": actions, "owners": owners}
+
+
+def _delays(k: dict) -> tuple[float, float]:
+    """A special's delay_s as (low, high): a number, or the simulator's [low, high]."""
+    d = k["delay_s"]
+    return (float(d[0]), float(d[-1])) if isinstance(d, (list, tuple)) else (float(d), float(d))
 
 
 def _act_match(inc: dict, actions: dict):
@@ -290,8 +301,10 @@ def _act_match(inc: dict, actions: dict):
         r = (k.get("reach") or 0) + (k.get("radius") or 0) if k.get("center") == "target" else (k.get("radius") or 0)
         if a["dist"] > r + 1:
             continue
+        lo, hi = _delays(k)
         for i in range(k["repeat"]):
-            late = a["lead"] - (k["delay_s"] + i * k["repeat_s"])
+            at = a["lead"] - i * k["repeat_s"]
+            late = at - hi if at > hi else at - lo if at < lo else 0.0
             if -KNOWN_EARLY_S <= late <= KNOWN_LATE_S and (best is None or abs(late) < best[0]):
                 best = (abs(late), a, k)
     return None if best is None else best[1:]
@@ -308,9 +321,9 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
                    known=None, firm=bool(inc["lines"]))     # firm: the server's own line names it, or a known delay
         matched = None
         for c in inc["cues"]:                           # the nearest in time first (seen is in time order)
-            k = sp["texts"].get(c["text"])
+            k = (sp.get("owner_texts") or {}).get((c["kind"], c["text"])) or sp["texts"].get(c["text"])
             if k is not None and k.get("delay_s") is not None \
-                    and k["delay_s"] - KNOWN_EARLY_S <= c["lead"] <= k["delay_s"] + KNOWN_LATE_S:
+                    and _delays(k)[0] - KNOWN_EARLY_S <= c["lead"] <= _delays(k)[1] + KNOWN_LATE_S:
                 matched = (c, k)
         act = _act_match(inc, sp.get("actions") or {}) if matched is None else None
         if act is not None:                              # a known special by its animation: the boiler's cast
@@ -340,15 +353,23 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
         elif inc.get("casts"):                           # no bolt at him: the monster that last animated in reach
             inc.update(sig=f"{inc['casts'][-1]['kind']}: cast (by its animation)", cls="shot",
                        owner=inc["casts"][-1]["kind"])
+        elif far := [a for a in inc.get("acts") or () if a["dist"] > CAST_R and a["lead"] <= SHOT_S]:
+            # ...or beyond CAST_R (a caster's spell round a pet by him: live hunt-20261215-235554-940b 00:44:45, -32
+            # with a bonfire wisp 13 off animating every 1.6 s, nothing else in view)
+            inc.update(sig=f"{far[-1]['kind']}: cast (by its animation)", cls="shot", owner=far[-1]["kind"],
+                       dist=far[-1]["dist"])
         if inc["cls"] == "line" and inc["cues"]:        # the line's monster and lead: the latest emote before it
             c = min(inc["cues"], key=lambda c: c["lead"])
             inc.update(lead=c["lead"], owner=c["kind"], dist=c["dist"], sig=f"{c['kind']}: {c['text']}", cls="cue",
-                       known=sp["texts"].get(c["text"]))
+                       known=(sp.get("owner_texts") or {}).get((c["kind"], c["text"])) or sp["texts"].get(c["text"]))
         if inc["cls"] in ("line", "ground") and inc["owner"] and inc["owner"] not in sp["owners"]:
             inc["known"] = None
         elif inc["cls"] in ("line", "ground"):
             inc["known"] = {"owner": inc["owner"]} if inc["owner"] else None
     _ticks(incidents, lambda sc: cache.setdefault(sc, known(sc)))
+    for inc in incidents:
+        if inc["sig"] is None:
+            inc["sig"] = "unknown"                       # nothing before it read (damage.json named it null)
     return incidents
 
 
@@ -357,7 +378,8 @@ def _start(start: dict, first: dict, sp: dict) -> dict | None:
     c = start["cue"]
     if c is not None:
         return {"sig": f"{c['kind']}: {c['text']}", "cls": "cue", "lead": c["lead"], "owner": c["kind"],
-                "dist": c["dist"], "known": sp["texts"].get(c["text"])}
+                "dist": c["dist"], "known": (sp.get("owner_texts") or {}).get((c["kind"], c["text"]))
+                or sp["texts"].get(c["text"])}
     if start["line"]:
         return {"sig": f"line: {start['line']}", "cls": "line", "lead": 0.0, "owner": first["owner"],
                 "dist": first["dist"], "known": {"owner": first["owner"]} if first["owner"] in sp["owners"] else None}

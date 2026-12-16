@@ -835,6 +835,12 @@ class Mover:
         if mv is None:
             raise Abort("walk outcome never arrived")
         after = self.link.pos(mv)
+        if after[:2] == before[:2] and after[3] != before[3]:
+            # a turn: the move goes out at the cadence, no full state read or guard first
+            # (live hunt-20261215-235554-940b, the step off a Charge's landing: the move 0.35-0.79 s after its turn,
+            # the cadence 0.2 s; the guard runs with the move's outcome)
+            self._after = None
+            return "turned"
         if after[:2] == before[:2] and after[3] == before[3]:
             # denied: a teleporter may be about to move us (its position packet follows the deny)
             self.link.wait(lambda s: tuple(self.link.pos(s)[:2]) != tuple(before[:2]),

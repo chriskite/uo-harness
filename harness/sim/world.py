@@ -407,6 +407,7 @@ class Mob:
 class World:
     def __init__(self, scenario: dict, seed: int = 0, walkers: pathfind.Walkers | None = None):
         self.sc = scenario
+        self.seed = seed
         self.rng = random.Random(seed)
         self.t = 0.0
         self.out: list[bytes] = []

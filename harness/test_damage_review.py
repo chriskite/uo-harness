@@ -195,12 +195,43 @@ def test_action_specials():
           incs[2]["sig"] == "boiler: cast (by its animation)", str(incs[2]["sig"]))
 
 
+def test_kind_emotes_and_unknown():
+    print("== a charge the scenario has by its kind (no `text`, delay_s a range) is known, not new; a number nothing "
+          "before explains has the signature 'unknown', not null; an animation from 13 off is a cast's ==")
+    # live hunt-20261215-235554-940b (its review's tools note): the firestorm's, bullvore's and hellhound's '*charges*'
+    # flagged new though inferno.json `specials` has them (kind "charge", delay_s [1.01, 1.04]); 00:40:36 -5 and
+    # 01:37:12 -24 with sig null in damage.json; 00:44:45 -32 with a bonfire wisp 13 off animating
+    sp = dr.specials_of("inferno")
+    incs = [inc(0.0, 38, still=2.2, cues=[cue(1.14, "bullvore", "*charges*", 1)], sc="inferno"),
+            inc(50.0, 17, still=2.0, cues=[cue(1.13, "firestorm", "*charges*", 1)], sc="inferno"),
+            inc(100.0, 5, sc="inferno"),
+            inc(150.0, 32, still=7.0, sc="inferno")]
+    incs[2]["acts"] = [{"lead": 4.1, "kind": "boiler", "action": 4, "dist": 1}]
+    incs[3]["acts"] = [{"lead": 3.03, "kind": "bonfire wisp", "action": 3, "dist": 13},
+                       {"lead": 1.49, "kind": "bonfire wisp", "action": 3, "dist": 13}]
+    dr.classify(incs, lambda _sc: sp)
+    s = dr.summarize(incs, {("inferno", "2"): 3600})
+    bull, fire = row(s, "bullvore: *charges*"), row(s, "firestorm: *charges*")
+    check("'*charges*' in the scenario's specials by its kind, each type its own",
+          sp["owner_texts"].get(("firestorm", "*charges*"), {}).get("owner") == "firestorm"
+          and sp["owner_texts"].get(("bullvore", "*charges*"), {}).get("owner") == "bullvore", str(sp["texts"]))
+    check("the bullvore's and the firestorm's charges: telegraphed, not new",
+          bull is not None and fire is not None and "new" not in bull["flags"] + fire["flags"]
+          and "telegraphed" in bull["flags"], str(s["rows"]))
+    check("the -5 with only an animation 4.1 s before: sig 'unknown', class unknown",
+          (incs[2]["sig"], incs[2]["cls"]) == ("unknown", "unknown"), str(incs[2]))
+    check("the -32 with the wisp animating 13 off 1.49 s before: its cast, 13 off",
+          (incs[3]["sig"], incs[3]["dist"]) == ("bonfire wisp: cast (by its animation)", 13), str(incs[3]))
+    check("no incident with a null sig", all(i["sig"] for i in incs), str([i["sig"] for i in incs]))
+
+
 def main():
     test_cue_and_ticks()
     test_new_and_ground()
     test_unowned_ticks_and_delay()
     test_disease_ticks()
     test_action_specials()
+    test_kind_emotes_and_unknown()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

@@ -13434,11 +13434,11 @@ def test_inferno_charge_step():
         on_pets = [h for h in hurts if h[1] in (ala, bus) and h[2] == "charge"]
         return landed, on_us, on_pets, [ln for ln in out.getvalue().splitlines() if "charges" in ln]
     landed, on_us, on_pets, said = scene(True)
-    check("'the bullvore 0x... charges (1.0 s to the landing): off the pets to (x, y), N step(s)'; 2+ off both pets at "
-          "the landing, it lands on its target's tile (live: 24 of 27); the charge on the pets alone",
+    check("'the bullvore 0x... charges (1.0 s to the landing, heard 0.0 s ago): off the pets to (x, y), N step(s)'; 2+ "
+          "off both pets at the landing, it lands on its target's tile (live: 24 of 27); the charge on the pets alone",
           len(landed) == 1 and min(landed[0][:3]) >= 2 and landed[0][3] and not on_us and on_pets
-          and any(re.search(r"the bullvore 0x[0-9A-F]{8} charges \(1\.\d s to the landing\): off the pets to "
-                            r"\(\d+, \d+\), \d step\(s\)", ln) for ln in said),
+          and any(re.search(r"the bullvore 0x[0-9A-F]{8} charges \(1\.\d s to the landing, heard 0\.\d s ago\): off "
+                            r"the pets to \(\d+, \d+\), \d step\(s\)", ln) for ln in said),
           f"landed {landed} on Logan {on_us} on the pets {len(on_pets)} {said}")
     landed, on_us, _, said = scene(False)
     check("...with tamer.WINDUP_STEP off (before): he stands 1 off the pets and the charge hits him",
@@ -13453,6 +13453,66 @@ def test_inferno_charge_step():
           f"landed {landed} on Logan {on_us} on the pets {len(on_pets)} {said}")
     landed, on_us, _, said = scene(False, at=(x + 8, y - 8), follow=True)
     check("...standing (WINDUP_STEP off): it lands beside him", len(on_us) == 1, f"landed {landed} on Logan {on_us}")
+
+
+def test_inferno_charge_keep():
+    print("== a bullvore 10 off in war mode, the pets on guard 1 off Logan, its '*charges*' read 1.2 s late (live: the "
+          "step went out 0.33-1.84 s after it): with tamer.CHARGE_KEEP he stands 2+ off the pets before the cue, and "
+          "the landing 1.03 s after it hits the pets alone; without (before) it hits him too ==")
+    # live 2026-12-16 01:10:32.92-34.19 (hunt-20261215-235554-940b, run review finding 4): "the bullvore ... charges
+    # (1.2 s to the landing): off the pets to (7772, 2150), 1 step(s)", a tile 2 off them; the step went out 1.27 s
+    # after the emote, the landing at 1.14 s: -29 on him 1 off the pets (6 more such of 12 steps that run)
+    from agent_link import cheb
+    from sim import link as simlink
+    x, y, z = INF_OPEN
+
+    def scene(keep):
+        w = inferno_world(INF_L2, [{"key": "bullvore", "at": [x - 1, y + 10, z]}])
+        w._teleport(w.player, (x, y, w.stand_z(x, y, z)))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        sp = next(s for s in m.spec["specials"] if s["kind"] == "charge")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((x - 1, y), (x, y + 1)))
+        ala, bus = w.pets()
+        for p in (ala, bus):
+            w._place(p, (p.x, p.y, w.stand_z(p.x, p.y, z)), d=0)
+            p.mode, p.next_step = "stay", 1e9      # live: the pets stood on their tile through the wind-up
+        _hold_on(w, m, ala)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        w.player.hits = w.player.hits_max = 100000
+        hurts, landed = _log_hurts(w), []
+        land = w._charge
+
+        def charge(mob, tgt, s):
+            landed.append((cheb(w.player.pos, ala.pos), cheb(w.player.pos, bus.pos)))
+            land(mob, tgt, s)
+        w._charge = charge
+        was = tamer.CHARGE_KEEP, simlink.EMOTE_LAG_S
+        tamer.CHARGE_KEEP, simlink.EMOTE_LAG_S = keep, (1.2,)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for i in range(30):
+                    clock.advance(0.1)
+                    if i == 15:
+                        w._overhead(m, "*charges*")
+                        m.charge_at = (w.t + 1.03, ala.serial, sp)
+                    st = loop.state()
+                    loop.team.windup_step(st) or loop.team.stand_off(st)
+        finally:
+            tamer.CHARGE_KEEP, simlink.EMOTE_LAG_S = was
+            store.close()
+            simclock.uninstall(patched)
+        return landed, [h for h in hurts if h[1] is w.player and h[2] == "charge"], \
+            [h for h in hurts if h[1] in (ala, bus) and h[2] == "charge"], out.getvalue()
+    landed, on_us, on_pets, said = scene(True)
+    check("2+ off both pets at the landing (a stand-off before the cue), the charge on the pets alone",
+          len(landed) == 1 and min(landed[0]) >= 2 and not on_us and on_pets,
+          f"landed {landed} on Logan {on_us} {[ln for ln in said.splitlines() if 'stand-off' in ln or 'charges' in ln]}")
+    landed, on_us, _, said = scene(False)
+    check("...with tamer.CHARGE_KEEP off (before): 1 off the pets at the landing, the charge on him",
+          len(landed) == 1 and min(landed[0]) <= 1 and len(on_us) == 1, f"landed {landed} on Logan {on_us}")
 
 
 def test_inferno_ash_tree_volley():
@@ -13524,6 +13584,67 @@ def test_inferno_ash_tree_volley():
     check("14 off it in its sight: in its shot (reach 15, aggro.shot_reach from its volley's radius), the cover walks "
           "out of it", here and moved and not after and any("burning ash tree (reach 15)" in ln for ln in said),
           f"in its shot {here} moved {moved} after {after} at {w.player.pos} ({sim_cheb(w.player.pos, m.pos)} off) {said}")
+
+
+def test_inferno_ash_tree_cover():
+    print("== by a burning ash tree (still, its volley on each of us in its sight), no tile out of its sight within 4 of "
+          "the pets but one 6 off them: with the pets well cover walks there and rejoin leaves him; a pet below "
+          "--pet-heal-at: by them as before. With tamer.COVER_STILL_X 0 (before): 'staying by them' ==")
+    # (the pets of hurt_loop's team: only Bussin in Team.pets here, so both are hurt for the second case)
+    # live 2026-12-16 01:26:52-01:27:03 (hunt-20261215-235554-940b, run review finding 3): "cover: the burning ash
+    # tree, juvenile fireworm shoots us here; no tile out of its shot within 4 of the pets; staying by them", 11 s in
+    # its volleys with the pets at 84 %+, 100 -> 44; the tree at (7904, 2336), (7906, 2346) out of its sight
+    import aggro
+    from sim import packets as P
+    tree, me = (7904, 2336), (7906, 2344)
+
+    def scene(still_x, hurt=False):
+        w = inferno_world(INF_L2, [{"key": "burning ash tree", "at": [*tree, -61]}])
+        z = w.stand_z(*me, -61)
+        w._teleport(w.player, (*me, z))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",), pets_at=((7904, 2340), (7905, 2341)))
+        ala, bus = w.pets()
+        for p in (ala, bus):
+            p.mode, p.next_step = "stay", 1e9
+        for p in (ala, bus) if hurt else ():
+            p.hits = p.hits_max // 2
+            w.send(P.hits(p.serial, p.pct(), 100))
+        _hold_on(w, m, ala)
+        m.next_step = 1e9
+        m.spec = {**m.spec, "specials": []}
+        w._warm(m, True)
+        out, was = io.StringIO(), tamer.COVER_STILL_X
+        tamer.COVER_STILL_X = still_x
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.5)
+                st = loop.state()
+                t = next(o for o in aggro.View(loop, st).mobs if o["kind"] == "burning ash tree")
+                moved = loop.team.cover(st)
+                st = loop.state()
+                v = aggro.View(loop, st)
+                seen = tamer.shot_sees(v, t, v.pos)
+                back = loop.team.rejoin(st)
+        finally:
+            tamer.COVER_STILL_X = was
+            store.close()
+            simclock.uninstall(patched)
+        far = max(sim_cheb(w.player.pos, p.pos) for p in (ala, bus))
+        return moved, seen, back, far, [ln for ln in out.getvalue().splitlines() if "cover:" in ln or "back to" in ln]
+    moved, seen, back, far, said = scene(3)
+    check("'cover: the burning ash tree (reach 15) shoots us here; to (x, y), N steps, out of its shot (burning ash tree "
+          "still: up to 8 off the pets while they are well)'; out of its sight 5-8 off the pets, no walk back",
+          moved and not seen and not back and 5 <= far <= 8
+          and any("(burning ash tree still: up to 8 off the pets while they are well)" in ln for ln in said),
+          f"moved {moved} in its sight {seen} rejoined {back} {far} off the pets {said}")
+    moved, seen, back, far, said = scene(3, hurt=True)
+    check("...the pets at 50 %: by them, 'no tile out of its shot within 4 of the pets; staying by them'",
+          not moved and far <= 4 and any("within 4 of the pets; staying by them" in ln for ln in said),
+          f"moved {moved} {far} off the pets {said}")
+    moved, seen, back, far, said = scene(0)
+    check("...with tamer.COVER_STILL_X 0 (before): staying by them in its sight",
+          not moved and seen and any("staying by them" in ln for ln in said), f"moved {moved} {said}")
 
 
 def test_inferno_boiler_cast():
@@ -13779,7 +13900,8 @@ def main():
               test_inferno_lava_pool, test_inferno_pool_route,
               test_inferno_fire_rain,
               test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
-              test_inferno_ash_tree_volley, test_inferno_boiler_cast, test_far_shot,
+              test_inferno_charge_keep,
+              test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast, test_far_shot,
               test_inferno_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
