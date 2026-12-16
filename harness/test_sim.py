@@ -1553,6 +1553,53 @@ def test_loot_lift_gap():
           and any("trying again in" in l for l in slow[3]), str(out))
 
 
+def test_loot_bag():
+    print("== the loot goes into the loot bag (the user's trapped pouch in the pack), closed, as his grid loot's 'Set "
+          "loot bag' sends it; --loot-bag pack: the backpack as before ==")
+    import actions
+    import combat
+    import hunt_return
+    from sim import world as simworld
+    out = {}
+    for bag in (None, "pack"):
+        w = world_with([{"key": "shade wolf", "at": [5266, 649, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, extra=["--loot-bag", "pack"] if bag else [])
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                w.die(m, None)
+                corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == m.serial)
+                w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 321, "container": corpse,
+                                             "kind": "gold"}
+                gem = w._item_serial()
+                w.items[gem] = {"graphic": 0x0F15, "amount": 2, "container": corpse}
+                clock.advance(0.5)
+                c = {"mob": m.serial, "name": "a shade wolf", "x": m.x, "y": m.y, "t": tamer.time.monotonic(),
+                     "corpse": corpse}
+                mark = len(loop.link.sent)
+                loop.corpses.append(c)
+                loop.loot(c)
+                st = loop.state()
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        drops = [p for _, p in loop.link.sent[mark:] if p[0] == 0x08]
+        out[bag] = {"drops_into": sorted({int.from_bytes(p[18:22], "big") for p in drops}),
+                    "xy": {p[5:13] for p in drops}, "gem_in": w.items[gem]["container"],
+                    "pouch_clicked": actions.dclick(simworld.LOOT_BAG) in [p for _, p in loop.link.sent[mark:]],
+                    "left": sum(1 for it in w.items.values() if it.get("container") == corpse),
+                    "carried": hunt_return.carried(st, {}, loop.loot_bag(st))["gold"],
+                    "status_gold": st["world"]["self"].get("gold"), "hue": w.items[simworld.LOOT_BAG].get("hue")}
+    bagged, packed = out[None], out["pack"]
+    check("into the pouch: both drops' container the pouch, x and y 0x7FFFFFFF, the pouch never double-clicked (its "
+          "trap kept), the corpse emptied; the pouch's gold counts as carried",
+          bagged["drops_into"] == [simworld.LOOT_BAG] and bagged["xy"] == {b"\x7f\xff\xff\xff" * 2}
+          and bagged["gem_in"] == simworld.LOOT_BAG and not bagged["pouch_clicked"] and bagged["hue"] == 38
+          and bagged["left"] == 0 and bagged["carried"] == packed["carried"], str(out))
+    check("--loot-bag pack: into the backpack, as before", packed["drops_into"] == [w.backpack]
+          and packed["gem_in"] == w.backpack and packed["left"] == 0, str(packed))
+
+
 def test_loot_off_area_hitter():
     print("== a corpse beside a reanimated daemon still fighting the pets: no loot walk into its bone burst; looted "
           "from a clear tile, or once it is dead ==")
@@ -6159,7 +6206,7 @@ def test_corpse_run():
     check("...all six items taken, the crook and the spellbook first, the harp, the platemail, then the rest",
           w.metrics.get("own_corpse_items") == 6 and "shepherd's crook, spellbook, lap harp, platemail" in took,
           took or tail)
-    pile = w.items[w.gold_pile]["amount"] - load()["loadout"]["gold"] - w.metrics["gold_looted"]
+    pile = w._pack_gold() - load()["loadout"]["gold"] - w.metrics["gold_looted"]   # the loot's gold: in the loot bag
     check("...a `corpse_run` job event 'looted', the record cleared; our 300 gold in the pack, not counted as loot",
           [e["data"]["outcome"] for e in evs] == ["looted"] and rec is None and pile == 300,
           f"{[e['data'] for e in evs]} record {rec} gold {pile}")
@@ -14166,6 +14213,7 @@ def main():
               test_ghost_data_gate,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
+              test_loot_bag,
               test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,
               test_theirs_passed_over,
               test_theirs_after_kill_sent,

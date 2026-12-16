@@ -82,15 +82,17 @@ def price(it: dict, prices: dict) -> float | None:
     return None if row is None else float(row["price_gp"])
 
 
-def carried(state: dict, prices: dict) -> dict:
-    """{gold, items_gp, total, unpriced [names]} of what lies in the backpack's top level, where loot lands (our own
-    bags of supplies, tools and books aside)."""
+def carried(state: dict, prices: dict, bag: int | None = None) -> dict:
+    """{gold, items_gp, total, unpriced [names]} of what lies where loot lands: the backpack's top level and the loot
+    bag `bag` at any depth (pouch.loot_into; our own bags of supplies, tools and books aside)."""
+    import pouch
     items = state["world"]["items"]
     pack = combat.backpack(items, state["movement"].get("self_serial"))
     gold = items_gp = 0.0
     unpriced = set()
-    for _, it in items.items():
-        if pack is None or it.get("container") is None or combat._serial(it["container"]) != pack:
+    for k, it in items.items():
+        if pack is None or it.get("container") is None or (combat._serial(it["container"]) != pack and (
+                bag is None or not pouch.in_bag(items, k, bag))):
             continue
         n = it.get("amount") or 1
         if it.get("graphic") == combat.GOLD_GRAPHIC:

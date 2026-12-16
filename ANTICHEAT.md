@@ -485,6 +485,27 @@ The hunt runner's heal potions likewise since 2026-10-15 (`HuntLoop.drink`; the 
 in a satchel I use a Razor hotkey for 'Drink Heal Potion'"); before, it opened the satchel's bags first,
 3 s at 41-54 hits live (20261015_171928).
 
+**The loot bag: drops into a closed trapped pouch, as the client's grid loot sends them (2026-12-16, user request
+2026-12-15).** The user loots through ClassicUO's grid loot gump with "Set loot bag" on a trapped pouch in his bag,
+and that sends the drop into the pouch without its gump ever open. The captures hold 503 of them (the 2026-12-16
+nightly's 10 manual stretches 20261214_103906 .. 20261215_103515; rows in
+logs/nightly/20261216/TodoLooks/loot_bag_drops.json; 214 gold, 5 pouches, about one a session). Each is the client's
+`07 <item> <whole stack>` and its `08 <item> 7fffffff 7fffffff 00000000 00 <pouch>` (22 B) **in the same instant**
+(0-1 ms), 0.55-1.11 s apart (median 0.89 s; in 20261214_103906 the user's 198 drops 0.886 s median, p5 0.687,
+p95 1.722, and the runner's 464 into the backpack 0.852, 0.632, 1.477). A drag by hand drops 0.4 s or more after its
+lift. The server takes the drop into the closed pouch and answers with a 0x25 of the new item in the pouch, or, for a
+stack merged into a pile there, a 0x1D of the dropped serial and a 0x25 of the pile with its new amount (20261214_103906
+lines 22745-22754). **The runner and `ctl act loot` now send exactly this** (`combat.grab_packets` with the bag as
+the container; the human drag pause and `LIFT_GAP_S` before each lift as before, so the pace is the runner's 0.85 s
+median beside the user's 0.89 s). The pouch is the store's setting (`ctl lootbag set`) or the container of the user's
+own latest grid-loot drop in the captures (`pouch.captured_loot_bag`: a client 0x07 and its 0x08 of one serial within
+0.05 s, x and y 0x7FFFFFFF), used only while the world model has it in the pack; else the backpack. The corpse run's
+own gear still goes to the backpack (the re-gear looks there). Taking items back out of the closed pouch is the
+drop-off's: the "from backpack" context entries take from it closed (20261214_103906 8144.4-8144.5); what is left for
+the chest is lifted through the pouch's open gump, as the user does (`pouch.open_container`: its first double-click
+sets the trap off, -1 hit and "You now have 3 trapped pouches remaining.", the second opens it, 0.34-0.42 s apart in
+the user's three).
+
 **Live audit (session 20261001_191355, 2026-10-01, 97 min, lumber runner on Shelter, captcha mode
 `auto`).** Replayed offline through `viz_feed.ReplayDriver`: exact interleave, every jsonl row
 matched its raw packet (20 744 C2S, 83 929 S2C), 0 parse failures, 0 world-model anomalies. The

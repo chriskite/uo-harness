@@ -5298,6 +5298,25 @@ we're wasting XP since Fortune is currently already at its cap".
 - *Rejected*: the saved outfit as the truth over the gear in hand: it was the runner's own earlier choice re-saved, and
   it put Fortune over the user's Void twice on 2026-12-15 (10 essence and the Void levelling).
 
+## The loot into the user's trapped loot pouch (user 2026-12-15, built 2026-12-16)
+
+User: "in the client I would use the 'Set loot bag' button on the grid loot interface and have the loot and gold go
+into a trapped pouch in my bag … make sure the agent checks how the client sends loot directly to a trapped pouch …
+and does the same thing so it looks like a regular client."
+
+- *Decided*: the loot goes into the pouch closed, with the client's drop: the lift and the drop in one instant, x and
+  y 0x7FFFFFFF, the pouch as the container (503 of the user's drops; ANTICHEAT.md "The loot bag"). The pace stays the
+  runner's (0.85 s median between drops beside the user's 0.89). The corpse run's own gear still goes to the backpack,
+  where the re-gear looks.
+- *Decided*: which pouch: the store's setting per character (`ctl lootbag set`), else the container of the user's own
+  latest grid-loot drop in the captures. The user's ClassicUO profile holds the real setting, but its files are the
+  user's (Constraint 1). The pouch is used only while the world model has it in the pack, else the backpack.
+- *Decided*: the pouch is opened only at the drop-off and only for what the drop-off's entries leave in it that
+  `to_chest` names. The entries take everything else out of the closed pouch, so nothing else needs it open. The user
+  opens it then too and spends its trap (-1 hit). A gold drop for weight opens it only when no other pile is in reach.
+- *Rejected*: opening the pouch to learn what's in it (the user's single-click "(N items)" doesn't name the items),
+  and lifting from it closed (no client can do that).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

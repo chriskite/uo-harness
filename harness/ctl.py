@@ -80,6 +80,7 @@ from shelf import SHELF_GUMP_ID, SHELF_REFUSED  # noqa: E402  (storage shelf; `a
 import stockpile as stockpile_mod  # noqa: E402
 import dropoff as dropoff_mod  # noqa: E402
 import mount as mount_mod  # noqa: E402
+import pouch  # noqa: E402
 from humanize import PROFILES, Human  # noqa: E402
 from memory import DEFAULT_DB, Memory  # noqa: E402
 from uo import cliloc as cliloc_mod  # noqa: E402
@@ -1139,7 +1140,7 @@ def _act(a, mem) -> dict:
     if a.name in ("warmode", "attack"):
         return _act_combat(a)
     if a.name == "loot":
-        return _act_loot(a)
+        return _act_loot(a, mem)
     if a.name == "target":
         return _act_target(a)
     if a.name == "cast":
@@ -1534,14 +1535,15 @@ def _act_combat(a) -> dict:
         stc.close()
 
 
-def _act_loot(a) -> dict:
+def _act_loot(a, mem) -> dict:
     """loot <corpse serial>: open a monster's corpse within LOOT_RANGE tiles
-    (0x06 double click) and move what's in it into your backpack, one item
-    at a time (a human pause, then 0x07 lift and 0x08 drop back to back, the
-    stock GrabItem shape, GameActions.cs:819-852), gold first, at most
-    --max-items, stopping at your weight limit. Lifts go combat.LIFT_GAP_S apart; one refused with "You must
-    wait another moment ..." is tried again (combat.LIFT_TRIES in all). Refuses corpses with a human
-    body (players, human NPCs, your own: policy, no corpse runs)."""
+    (0x06 double click) and move what's in it into your loot bag, one item
+    at a time (a human pause, then 0x07 lift and 0x08 drop back to back, x and y 0x7FFFFFFF, the bag as the container:
+    the user's grid loot with "Set loot bag", docs/ANTICHEAT.md "The loot bag"), gold first, at most
+    --max-items, stopping at your weight limit. The loot bag: `ctl lootbag` (the store's setting, else your grid loot's
+    latest drop in the captures) while it is in your pack, else the backpack. Lifts go combat.LIFT_GAP_S apart; one
+    refused with "You must wait another moment ..." is tried again (combat.LIFT_TRIES in all). Refuses corpses with a
+    human body (players, human NPCs, your own: policy, no corpse runs)."""
     if len(a.args) != 1:
         raise CtlError("loot <corpse serial>")
     serial = _parse_serial(a.args[0])
@@ -1566,6 +1568,8 @@ def _act_loot(a) -> dict:
         pack = combat.backpack(world["items"], me_serial)
         if pack is None:
             raise CtlError("backpack not known to the world model")
+        want, why = pouch.loot_bag_setting(mem, me_serial)
+        into = pouch.loot_into(world, pack, want)
         noto_before = world["self"].get("notoriety")
         mark = stc.mark()
         human = Human(a.human, seed=a.seed)
@@ -1599,13 +1603,13 @@ def _act_loot(a) -> dict:
                 if (gap := last_ok + combat.LIFT_GAP_S - time.monotonic()) > 0:
                     time.sleep(gap)
                 m2, sent = stc.mark(), time.monotonic()
-                if any(ctl.send(p) != "OK" for p in combat.grab_packets(s, it.get("amount") or 1, pack)):
+                if any(ctl.send(p) != "OK" for p in combat.grab_packets(s, it.get("amount") or 1, into)):
                     break
                 end, evs = time.monotonic() + EVENT_WAIT_S, []
                 while time.monotonic() < end and not moved:
                     v = stc.state()["world"]["items"].get(k)
                     # a stack dropped onto a pile of the same kind (gold) merges: the lifted serial is deleted
-                    moved = v is None or (v.get("container") is not None and _serial(v["container"]) == pack)
+                    moved = v is None or (v.get("container") is not None and _serial(v["container"]) == into)
                     if not moved:
                         evs = stc.wait_events(m2, lambda e: True, timeout=0.0)   # everything since the lift
                         if any(e.get("ev") == "lift_reject" for e in evs):
@@ -1623,6 +1627,9 @@ def _act_loot(a) -> dict:
         noto_after = stc.state()["world"]["self"].get("notoriety")
         out = {"ok": not failed, "corpse": {"serial": key, "name": name or None,
                                             "body": None if body is None else f"0x{body:04X}", "dist": dist},
+               "into": f"0x{into:08X}",
+               "loot_bag": {"serial": None if want is None else f"0x{want:08X}", "why": why,
+                            "in_pack": into != pack},
                "taken": taken, "failed": failed, "left": max(0, len(inside) - len(taken)),
                "heard": [journal_view(e) for e in got if e.get("ev") in JOURNAL_EVS]}
         if opened:
@@ -2253,7 +2260,11 @@ def _act_dropoff(a, mem) -> dict:
             if not res["ok"]:
                 raise CtlError(f"walking to the home landing {tuple(arrival[:2])}: {res.get('error') or res['reply']}")
         stc.intent("Dropping off the loot at home", "store")
-        out = dropoff_mod.run(io, human, home["dropoff"])
+        st = stc.state()
+        want, _ = pouch.loot_bag_setting(mem, st["movement"].get("self_serial"))
+        pack = combat.backpack(st["world"]["items"], st["movement"].get("self_serial"))
+        bag = pouch.loot_into(st["world"], pack, want) if pack is not None else None
+        out = dropoff_mod.run(io, human, home["dropoff"], bag=None if bag == pack else bag)
         stc.intent(None)
         lines = "; ".join(f"{s['name'].split(' [')[0]}: {' / '.join(s['lines']) or '-'}" for s in out["steps"])
         chest = ", ".join(f"{c['amount']} {c['name']}" for c in out["chest"]) or "nothing"
@@ -3139,6 +3150,48 @@ def _know_at(a) -> tuple[tuple | None, list]:
     return tuple(int(t) for t in toks[:nums]), toks[nums:] + list(a.content or [])
 
 
+def cmd_lootbag(a, mem):
+    """lootbag [show | set <serial>|pack | clear]: the container the hunt runner and `act loot` drop the loot into,
+    per character (the logged-in one, or --char): the store's setting (`set`; `pack`: the backpack itself), else the
+    container of your own grid loot's latest drop in the captures (logs/session_*.jsonl: the client's lift and drop
+    in one instant, x and y 0x7FFFFFFF; docs/ANTICHEAT.md "The loot bag"). Used only while it is in your pack (the
+    world model's), else the backpack."""
+    char, st = mem.char_serial, None
+    try:
+        resp = state_query(a.state_port, char=a.char)
+        if resp.get("ok"):
+            st = resp
+            char = char if char is not None else (resp.get("movement") or {}).get("self_serial")
+    except (OSError, ValueError):
+        pass
+    if char is None:
+        raise CtlError("which character? log in through the proxy or give --char")
+    key = charsel.meta_key(pouch.LOOT_BAG_KEY, char)
+    if a.lootbag_op == "set":
+        val = a.serial.strip().lower()
+        if val != "pack":
+            try:
+                val = f"0x{_parse_serial(a.serial):08X}"
+            except CtlError:
+                raise CtlError(f"lootbag set: a container serial or 'pack', not {a.serial!r}")
+        tw.meta_set(mem, key, val)
+    elif a.lootbag_op == "clear":
+        tw.meta_set(mem, key, None)
+    want, why = pouch.loot_bag_setting(mem, char)
+    out = {"ok": True, "character": f"0x{char:08X}", "setting": tw.meta_get(mem, key),
+           "loot_bag": None if want is None else f"0x{want:08X}", "why": why}
+    if st is not None and want is not None:
+        world = st.get("world") or {}
+        pack = combat.backpack(world.get("items") or {}, (st.get("movement") or {}).get("self_serial"))
+        it = (world.get("items") or {}).get(f"0x{want:08X}") or {}
+        out["in_pack"] = pack is not None and pouch.loot_into(world, pack, want) == want
+        out["trapped"] = it.get("graphic") == pouch.POUCH_GRAPHIC and it.get("hue") == pouch.TRAPPED_HUE
+        if not out["in_pack"]:
+            out["note"] = "not in your pack as far as the world model knows (open the bag holding it): loot goes " \
+                          "into the backpack"
+    return out
+
+
 def cmd_know(a, mem):
     """The overseer's long-term memory (harness/knowledge.py; docs/MEMORY.md).
     Every operation but `stats` posts one chat row of kind `memory` so the viz
@@ -3788,6 +3841,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--crop", type=int, nargs=4, metavar=("X", "Y", "W", "H"),
                    help="only this part of the game view (client pixels), e.g. a gump")
     p.set_defaults(fn=cmd_screenshot)
+    p = sub.add_parser("lootbag", help="the container the hunt's loot goes into: the store's setting, else your own "
+                                       "grid loot's latest drop in the captures")
+    ls = p.add_subparsers(dest="lootbag_op")
+    ls.add_parser("show", help="the loot bag now and why (the default)")
+    q = ls.add_parser("set", help="loot into this container in your pack (e.g. your trapped loot pouch), or 'pack'")
+    q.add_argument("serial")
+    ls.add_parser("clear", help="forget the setting: the captures' latest grid-loot drop again")
+    p.set_defaults(fn=cmd_lootbag, lootbag_op="show")
     _know_parser(sub)
     _lumber_parser(sub)
     _mining_parser(sub)

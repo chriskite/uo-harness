@@ -967,6 +967,26 @@ fixes of 10-21/22, not the model]. Not matched: the simulator meets 55 % of its 
 (live 38 %) and more of them at the gate and the arrival (43 %, live 4 of 24): every red comes onto Maus 3 at the
 arrival, beside the gate.
 
+**The loot bag** (since 2026-12-16; docs/HUNT_LOOP.md "Loot"): the World's pack holds a trapped pouch
+(`world.LOOT_BAG`, the user's 0x45AB0DB0 of 20261214_103906; hue 38), and run.py passes `--loot-bag` with it, so the
+simulator never reads the live captures. A drop into it needs no open, as live: the item goes in (gold onto the pouch's
+own pile, created on its first coin), the 0x25 follows, and the status bar's gold counts both piles (`_pack_gold`). Its
+first double-click sets the trap off (hue 0, "You now have 3 trapped pouches remaining."; live -1 hit, not modelled)
+and the second opens it (gump 0x3C). Ossuary level 3, 30 game minutes, `--prior` the live store, seeds 101-108 and
+201-216, `--loot-bag pack` (before) vs the pouch:
+
+| 24 runs each | backpack | loot bag |
+|---|---|---|
+| runs with a death | 1 | 0 |
+| runs with a pet death | 2 | 1 |
+| aborted (seed 205: the pets not by the teleporter, both) | 2 | 1 |
+| kills / gold looted | 2628 / 2.09M | 2690 / 2.20M |
+| hunting hours | 7.29 | 7.64 |
+| kills / gold an hour on the level | 361 / 287k | 352 / 288k |
+
+Only the drop's container differs. The runs part ways from there (a serial more for the pouch's gold pile), and the
+differences are within the batches' noise.
+
 **Gold banked** (since 2026-10-23, with or without reds): live the drop-off at home takes what we carry; the simulator
 has no house (`--no-drop-off`), so `World._land` on the home rune counts the gold looted so far as banked
 (`gold_banked`), and a death loses only what came after (`gold_lost`). `all:` gives `banked_per_h` (game hours of the

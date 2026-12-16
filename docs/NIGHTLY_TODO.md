@@ -216,7 +216,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     Inferno 2 124,238 / 0 with 1.31 pet deaths (sim 108,564 / 0). Its code change was not made that night; due on
     the next night.
 
-### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does
+## Done
+
+### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does (done 2026-12-16)
 
 - **Added**: 2026-12-15, the user: "Currently the runner dumps all loot in the main pack. But in the client I would use
   the 'Set loot bag' button on the grid loot interface and have the loot and gold go into a trapped pouch in my bag.
@@ -279,8 +281,34 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     times: the first double-click sets the trap off (-1 on Logan, "You now have 3 trapped pouches remaining."), the
     second opens it; a spent pouch reopened 27 min later opened at once (1 case). The ClassicUO source is not local.
     Decide met; not built on 2026-12-16; due on the next night.
-
-## Done
+- **Answer** (2026-12-16, the session; docs/NOTES.md "The loot bag", store #17217-#17219): built as Decide says.
+  1. **The wire**: the runner and `ctl act loot` drop each corpse item and its gold into the loot bag the way the
+     client's 503 drops went. The 0x07 lift of the whole stack and the 0x08 drop go back to back, x and y
+     0x7FFFFFFF, z 0, grid 0, the pouch as the container, and the pouch stays closed. The pace is unchanged: the
+     runner's drops in 20261214_103906 came 0.85 s apart (median), the user's 0.89. Gold goes the same way. The
+     corpse run's own gear (`loot_own`) still goes to the backpack.
+  2. **The trapped pouch**: a drop needs no open, and the server's 0x25 tells the world model what went in. The trap
+     doesn't re-arm. The drop-off's "from backpack" entries (tomes, bank deposit, stockpile Restock) take from the
+     closed pouch: 20261214_103906 8144.4-8144.5, the pouch's aspect cores, gems and gold went with the picks. Only
+     the `to_chest` items stay (the user's three drop-offs left 1, 3 and 1: runes and an ore map). So `dropoff.run`
+     opens the pouch only when the world model knows such an item in it, as the user does: the first double-click
+     sets the trap off (a hit), the second opens it (`pouch.open_container`). Then it lifts them into the chest. A
+     pouch the entries emptied is never double-clicked. `drop_gold` takes a pile it can reach without a live trapped
+     pouch first.
+  3. **Which pouch**: `--loot-bag auto` (default) and `act loot` take the store's per-character setting (`ctl lootbag
+     set <serial>|pack`, `clear`), else the container of the user's latest grid-loot drop in the captures
+     (`pouch.captured_loot_bag`; the captures read once are remembered under meta `loot_bag_scan`). The bag is used
+     only while the world model has it in the pack. Today that is 0x4C302375 (20261215_103515), which Logan's pack
+     no longer shows (the bag 0x429DE7C8 holds the pouches 0x429DE7C9-CC). So the loot goes into the backpack, with
+     the log line "the loot bag 0x4C302375 isn't in the pack …", until the user grid-loots again or runs `ctl
+     lootbag set`.
+  - Everything that reads the loot reads the bag: `hunt_return.carried(…, bag)` (the return rule, the drop-off's
+    "gp carried"), `pack_gold` (any depth already), `drop_gold`, `dropoff.chest_items(…, bag)`.
+  - Tests: test_ctl.py (`lootbag` from the captures, set/pack/clear; `act loot` drops into the pouch), test_dropoff.py
+    (`test_dropoff_loot_bag`), test_hunt_return.py (gold in the bag), test_pouch.py (`test_loot_bag_captures`),
+    test_sim.py (`test_loot_bag`; `test_corpse_run` counts the bag's gold).
+  - Simulator: Ossuary 3, 24 runs each, same seeds. Backpack vs pouch: 1 vs 0 runs with a death, 2 vs 1 with a pet
+    death, 361 vs 352 kills and 287k vs 288k gold an hour on the level (docs/SIM.md "The loot bag"). Kept on.
 
 ### tome-main-page: read only the rune tome's main page before a run (done 2026-12-16)
 

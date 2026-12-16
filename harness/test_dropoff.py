@@ -2,6 +2,7 @@
 (capture 20261015_210709, the user's 'New Drop Off' runs 21:29:49-22:45:44).
 
 Run: python harness/test_dropoff.py"""
+import copy
 import json
 import os
 import sys
@@ -36,6 +37,7 @@ class Room:
         self.sent, self.pending = [], []
         self.names = names or {}      # serial -> the name the server's sub 0x15 gives on an item query (0xFF sub 9)
         self.contents = {}            # container serial -> items the server sends when it opens (0x3C)
+        self.restock_takes = set()    # graphics the stockpile's Restock takes from the pack at any depth (gems)
         self.menus = {int(s["serial"], 16): s["entry"] for s in plan["steps"]}
         self.target_step = next(int(s["serial"], 16) for s in plan["steps"] if s.get("target"))
         items = {f"0x{PACK:08X}": {"graphic": 0x0E75, "layer": 0x15, "container": f"0x{ME:08X}"},
@@ -68,9 +70,17 @@ class Room:
             else:
                 self.say("No undecoded treasure maps found in your backpack.")
         elif pkt[0] == 0x6C:
+            items = self.state["world"]["items"]
+            for k in [k for k, it in items.items() if it.get("graphic") in self.restock_takes]:
+                del items[k]
             self.say("You add 3 items to the Resource Stockpile.")
         elif pkt[0] == 0x06:
             s = int.from_bytes(pkt[1:5], "big")
+            it = self.state["world"]["items"].get(f"0x{s:08X}") or {}
+            if it.get("graphic") == 0x0E79 and it.get("hue") == 38:
+                it["hue"] = 0         # a live trapped pouch: the first double-click sets it off, nothing opens
+                self.say("You now have 3 trapped pouches remaining.")
+                return
             self.state["world"]["containers"].append(f"0x{s:08X}")
             self.state["world"]["items"].update(self.contents.pop(s, {}))
             self.pending.append({"ev": "container_open", "serial": s})
@@ -259,8 +269,47 @@ def test_dropoff():
           and len([p for p in room.sent if p[0] == 0xBF and p[4] == 0x15]) == len(plan["steps"]), out.get("error"))
 
 
+def test_dropoff_loot_bag():
+    print("== the loot bag (the user's trapped pouch): the entries take from it closed; what to_chest names is lifted "
+          "out after opening it, the trap going off first; nothing left for the chest: never opened ==")
+    plan = home.for_character("Logan Wolf")["dropoff"]
+    pouch_s = 0x4C302375
+    bag = {f"0x{pouch_s:08X}": {"graphic": 0x0E79, "hue": 38, "amount": 1, "container": f"0x{BAG:08X}"},
+           # 20261214_103906: the pouch's gems went with the Restock; an aggression rune 0x9BD4 stayed for the chest
+           "0x48D9F8F5": {"graphic": 0x0F15, "amount": 3, "container": f"0x{pouch_s:08X}"},
+           "0x48D9F8F6": {"graphic": 0x9BD4, "amount": 1, "container": f"0x{pouch_s:08X}"},
+           "0x48D9F8F7": {"graphic": 0x5F72, "amount": 1, "container": f"0x{PACK:08X}", "name": "research materials"}}
+    room = Room(plan, copy.deepcopy(bag))
+    room.restock_takes = {0x0F15}
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bag=pouch_s)
+    opens = [i for i, p in enumerate(room.sent) if p == actions.dclick(pouch_s)]
+    lift = room.sent.index(actions.lift(0x48D9F8F6, 1))
+    check("the rune in the pouch and the research materials in the pack into the chest; the citrine taken by the "
+          "Restock, never lifted", out["ok"] and sorted(c["serial"] for c in out["chest"]) == ["0x48D9F8F6",
+                                                                                            "0x48D9F8F7"]
+          and actions.lift(0x48D9F8F5, 3) not in room.sent, f"{out.get('error')} {out['chest']}")
+    check("the pouch double-clicked twice (its trap, then the open) after the steps and before the rune's lift; "
+          "the rune dropped into the chest", len(opens) == 2 and opens[1] < lift
+          and opens[0] > max(i for i, p in enumerate(room.sent) if p[0] == 0xBF and p[4] == 0x15)
+          and out["opened"] == [f"0x{pouch_s:08X}"]
+          and actions.drop(0x48D9F8F6, combat.DROP_AUTO, combat.DROP_AUTO, 0, 0, CHEST) in room.sent,
+          f"{out} {[p.hex() for p in room.sent if p[0] in (0x06, 0x07, 0x08)]}")
+    room = Room(plan, {k: dict(v) for k, v in bag.items() if k != "0x48D9F8F6"})
+    room.restock_takes = {0x0F15}
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bag=pouch_s)
+    check("the entries emptied the pouch of all but nothing for the chest: the pouch never double-clicked",
+          out["ok"] and actions.dclick(pouch_s) not in room.sent and not out["opened"], str(out))
+    room = Room(plan, copy.deepcopy(bag))
+    room.restock_takes = {0x0F15}
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5)
+    check("without the bag (as before): the pouch's rune stays, only the pack's top level moves",
+          out["ok"] and [c["serial"] for c in out["chest"]] == ["0x48D9F8F7"] and actions.dclick(pouch_s)
+          not in room.sent, str(out["chest"]))
+
+
 def main():
     test_dropoff()
+    test_dropoff_loot_bag()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {json.dumps(FAILURES)}"))
     return 1 if FAILURES else 0
 

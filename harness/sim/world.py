@@ -165,6 +165,13 @@ PENALTY_STEPS = 5
 TELEPORT_DIRS = range(8)
 BACKPACK_GUMP = 0x3C
 BAG_GUMP = 0x3D
+POUCH_GUMP = 0x3C         # live 20261214_103906 8597.23: a pouch's 0x24
+# The loot bag (docs/HUNT_LOOP.md "Loot"): a trapped pouch (graphic 0x0E79, hue 38) in the pack, the user's of
+# 20261214_103906; run.py's runner_args points --loot-bag at it. A drop into it needs no open (the client's grid loot
+# drops into it closed; the server answers with the 0x25); its first double-click sets the trap off (the pouch re-sent
+# with hue 0, "You now have N trapped pouches remaining."; live -1 hit on Logan, not modelled), the next opens it.
+LOOT_BAG = 0x45AB0DB0
+TRAPPED_POUCH_LINE = "You now have 3 trapped pouches remaining."
 CORPSE_GUMP = 0x09
 TOME_ROW_BUTTON0 = 100    # the tome's rows: 100 + row index (test_loop_hunt's layout, escape parses it)
 GHOST_BODY = 0x192
@@ -576,6 +583,8 @@ class World:
         self.gold_pile = lo.get("gold_serial", self._item_serial())
         self.items[self.gold_pile] = {"graphic": combat.GOLD_GRAPHIC, "amount": lo.get("gold", 0),
                                       "container": self.backpack, "kind": "gold"}
+        self.items[LOOT_BAG] = {"graphic": 0x0E79, "amount": 1, "container": self.backpack, "kind": "pouch", "hue": 38}
+        self.bag_gold = None                  # the gold pile in the loot bag, once gold went in
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
         # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
         # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
@@ -999,7 +1008,14 @@ class World:
         pl, (base, top) = self.player, PACK_WEIGHT
         w = base + (self.metrics["gold_looted"] - self.metrics["gold_banked"]) // 100 + int(self.pack_stones)
         return [P.status(pl.serial, pl.name, int(pl.hits), int(pl.hits_max), pl.stam, pl.stam_max, pl.mana,
-                         pl.mana_max, self.items[self.gold_pile]["amount"], w, top)]
+                         pl.mana_max, self._pack_gold(), w, top)]
+
+    def _pack_gold(self) -> int:
+        """Gold in the pack at any depth (the status bar's): the pack's pile and the loot bag's while it is in the pack."""
+        bag = self.items.get(LOOT_BAG) or {}
+        return self.items[self.gold_pile]["amount"] + (
+            self.items[self.bag_gold]["amount"] if self.bag_gold in self.items and bag.get("container") == self.backpack
+            else 0)
 
     # ------------------------------------------------------------ helpers
     def send(self, *pkts):
@@ -4142,6 +4158,15 @@ class World:
         if kind == "bag":
             self._open(s, BAG_GUMP)
             return
+        if kind == "pouch":
+            if it.get("hue") == 38:
+                it["hue"] = 0
+                self.count("pouch_pops")
+                self.send(P.contained(s, it["graphic"], 1, it["container"], hue=0))
+                self._sys(TRAPPED_POUCH_LINE)
+            else:
+                self._open(s, POUCH_GUMP)
+            return
         if pl.held_until > self.t:
             self._sys(HELD_NO_USE_TEXT)           # transfixed: potions and vet refused (live, 3 tries)
             return
@@ -4261,7 +4286,7 @@ class World:
         self.send(P.open_container(s, gump))
         for c, it in self.items.items():
             if it.get("container") == s:
-                self.send(P.contained(c, it["graphic"], it["amount"], s))
+                self.send(P.contained(c, it["graphic"], it["amount"], s, hue=it.get("hue", 0)))
 
     def _consume(self, s, n=1):
         it = self.items[s]
@@ -4424,11 +4449,16 @@ class World:
         self.lifted = s
 
     def _drop(self, p):
+        """A lifted corpse item dropped into the backpack or the loot bag in it (closed: the server takes it and sends
+        the 0x25, live 20261214_103906 503 drops)."""
         s = int.from_bytes(p[1:5], "big")
         cont = int.from_bytes(p[18:22], "big") if len(p) >= 22 else None
-        if getattr(self, "lifted", None) != s or cont != self.backpack:
+        bag_ok = cont == LOOT_BAG and (self.items.get(LOOT_BAG) or {}).get("container") == self.backpack
+        if getattr(self, "lifted", None) != s or (cont != self.backpack and not bag_ok):
             return
         self.lifted = None
+        if bag_ok:
+            self.metrics["loot_bag_drops"] = self.metrics.get("loot_bag_drops", 0) + 1
         it = self.items[s]
         own = (self.items.get(it.get("container")) or {}).get("owner") == self.player.serial
         if own:
@@ -4436,15 +4466,23 @@ class World:
             self.metrics["own_corpse_items"] = self.metrics.get("own_corpse_items", 0) + 1
             self.pack_stones += self._stones(s)
         if it.get("kind") == "gold":
-            self.items[self.gold_pile]["amount"] += it["amount"]
+            if cont == self.backpack:
+                pile = self.gold_pile
+            else:
+                if self.bag_gold not in self.items:
+                    self.bag_gold = self._item_serial()
+                    self.items[self.bag_gold] = {"graphic": combat.GOLD_GRAPHIC, "amount": 0, "container": LOOT_BAG,
+                                                 "kind": "gold"}
+                pile = self.bag_gold
+            self.items[pile]["amount"] += it["amount"]
             if not own:
                 self.metrics["gold_looted"] += it["amount"]
             del self.items[s]
-            self.send(P.delete(s), P.contained(self.gold_pile, combat.GOLD_GRAPHIC,
-                                               self.items[self.gold_pile]["amount"], self.backpack), *self._status())
+            self.send(P.delete(s), P.contained(pile, combat.GOLD_GRAPHIC, self.items[pile]["amount"], cont),
+                      *self._status())
         else:
-            it["container"] = self.backpack
-            self.send(P.delete(s), P.contained(s, it["graphic"], it["amount"], self.backpack), *self._status())
+            it["container"] = cont
+            self.send(P.delete(s), P.contained(s, it["graphic"], it["amount"], cont), *self._status())
 
     def _stones(self, s) -> float:
         """Stones of item `s` and what it holds (combat.item_weight each)."""

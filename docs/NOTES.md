@@ -4156,6 +4156,42 @@ The client's names differ from tiledata's (`combat.item_name` falls back to tile
 - Unidentified magic weapons and armour are no longer looted (their tiledata art is Wearable on layer 0; the user:
   "heavy"); instruments still are (an identify may show "supremely melodious").
 
+## The loot bag: the user's grid loot into a trapped pouch (captures 2026-12-14/15; built 2026-12-16)
+
+The user loots with ClassicUO's grid loot gump and "Set loot bag" on a trapped pouch in his bag (2026-12-15). What
+the captures show (the 2026-12-16 nightly's 10 manual stretches, 20261214_103906 .. 20261215_103515; the rows in
+logs/nightly/20261216/TodoLooks/loot_bag_drops.json), read again 2026-12-16:
+- **The wire.** 503 client drops from a corpse into a pouch (0x0E79 in a 0x0E76 bag; 214 gold). Each one is the 0x07
+  lift of the whole stack and the 0x08 drop in the same instant (0-1 ms), 22 B, x and y 0x7FFFFFFF, z 0, grid 0,
+  the pouch as the container, with drops 0.55-1.11 s apart. In 20261214_103906 the user's 198 drops ran at a 0.886 s
+  median (p5 0.687, p95 1.722) and the runner's 464 into the backpack at 0.852 (0.632, 1.477). A drag by hand drops
+  0.4 s or more after its lift (20261214_103906 8268.03 and on, into another pouch).
+- **The pouch stays closed.** The server answers a drop with a 0x25 of the new item in the pouch. A stack merged into a
+  pile there gets a 0x1D of the dropped serial and a 0x25 of the pile with its new amount (lines 22745-22754: gold
+  onto 0x48BF6C52, 7069). Of the 72 drops into 0x45AB0DB0, 50 merged and 20 got a 0x25, so the world model knows what
+  went in. The pouch's contents from before the session (or a proxy restart) are unknown until it is opened.
+- **The drop-off empties it closed.** The Razor "New Drop Off" entries take from sub-containers. In
+  20261214_103906 8144.39-8144.50, right after the tomes' picks and the stockpile's backpack target, the pouch's
+  aspect cores (0x0F91, 8144.39), gems (0x0F10-0x0F25), a 0x0EF3 and its gold pile 0x48CC0874 were deleted. The
+  user's single-click then named it
+  "pouch (1 items)" (8595.9). The three drop-offs left 1, 3 and 1 item(s): runes 0x9BD3/0x9BD4/0x9BD9 and a
+  resource map 0x1120A, all `to_chest`. Each time the user opened the pouch and moved them into the chest 0x4AE0DD2C.
+- **The trap.** The first double-click sets the trap off: -1 hit on Logan (0xA1 100 -> 99), five explosions 0x36BD,
+  "You now have 3 trapped pouches remaining." and the pouch re-sent. The second opens it (0x24 gump 0x3C, 0x3C
+  contents), 0.34-0.42 s after the first in all three. It doesn't re-arm: 0x4BBC05E7, spent at 20261214_215529 506.5,
+  opened at once 27 min later, and the client's reopen of two spent pouches at the next login (20261214_173716
+  rows 258-264) opened both at once. So the store's #9808 (no damage to the owner since 2019) doesn't hold now:
+  Logan lost a hit each time.
+- **Which pouch.** A new one about every session (0x45AB0DB0 and 0x48E3D6C2 on 12-14 morning, 0x49536526,
+  0x4BBC05E7, 0x4C302375). None after 20261215_103515: the 20261215_170803 and 20261216_084141 captures hold no client
+  grid-loot drop. On 2026-12-16 Logan's pack showed the pouches 0x429DE7C9-CC in the bag 0x429DE7C8, and 0x4C302375
+  wasn't in the world model. So `--loot-bag auto` loots into the backpack until the user's next grid loot or a
+  `ctl lootbag set`.
+- **Built** (docs/HUNT_LOOP.md "Loot", "Taking the loot home"; ANTICHEAT.md "The loot bag"): the runner and
+  `act loot` drop into the loot bag with that shape. `ctl lootbag` / `--loot-bag` choose it: the store's setting,
+  else the captures' latest grid-loot drop. The carried value, `drop_gold` and the drop-off read the bag. The pouch
+  is opened only for `to_chest` items the entries left in it, as the user does.
+
 ## Field of Souls: eerie corpses and soul jars (Halloween event 2026-10-17 to 10-24)
 
 Event rules: the 2026-10-17 news post (`ctl know search "Field of Souls" --tag news`); tactics, scoring by damage

@@ -124,8 +124,22 @@ Each tick re-reads the proxy state and decides, in this order:
 6. **Loot** our kills' corpses when nothing is attacking us, like `ctl act loot`: human corpses
    refused (our own is the corpse run's, "The corpse run" below), except the one Outlands' 0xDEAD names as our kill's (a forgotten or tormented soul, a reanimated
    knight: human bodies; 59 such corpses were left on 2026-10-17 before this), walk within 2 tiles, open the backpack (stock dclick) and the corpse, then lift + drop
-   each item into the backpack, gold first, up to the weight limit. See "Loot rights" below:
-   blue corpses are skipped, a refused open stops at once, only items that reach the pack count.
+   each item into the **loot bag**, gold first, up to the weight limit. See "Loot rights" below:
+   blue corpses are skipped, a refused open stops at once, only items that reach the bag count.
+   **The loot bag** (since 2026-12-16, user 2026-12-15: "in the client I would use the 'Set loot bag' button on the
+   grid loot interface and have the loot and gold go into a trapped pouch in my bag"): the client's grid loot drops
+   each item into the pouch closed, the lift and the drop in one instant, x and y 0x7FFFFFFF (ANTICHEAT.md "The loot
+   bag"; 503 such drops in the captures), and so does the runner (`loot_into`, `grab`). `--loot-bag` (default
+   `auto`): the store's setting per character (`ctl lootbag set <serial>|pack`), else the container of the user's own
+   latest grid-loot drop in the captures (`pouch.captured_loot_bag`, the newest 20 sessions of the character); a
+   serial; `pack`: the backpack's root as before. Used only while the world model has it in the pack (the bag holding
+   it opened this session), else the backpack, logged once ("the loot bag 0x… isn't in the pack as far as the world
+   model knows: looting into the backpack"); the run's start logs "loot bag: 0x… (why)". Never opened to loot into: its
+   trap stays for thieves and Paralyze. The corpse run's own gear (`loot_own`) goes to the backpack, where the re-gear
+   looks. What reads the loot reads the bag at any depth: `hunt_return.carried` (the return rule, the drop-off's
+   "gp carried"), `pack_gold`, and `drop_gold` (a pile the client shows without a live trapped pouch on the way goes
+   first; one only in the loot bag is reached by opening it, its trap going off, `pouch.open_container`). The
+   drop-off: "Taking the loot home".
    **Not while chased** (since 2026-11-17): a war-mode monster within `CHASE_R` 3 tiles with a hit on us in the last
    `tamer.HIT_ON_US_S` 5 s holds the loot ("not looting yet: <name> <serial> in war mode N off, a hit on us N s ago"),
    though `attackers()` sees nothing (no swing packet; not beside us after a step away), and the fight takes it up.
@@ -478,7 +492,8 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   - Live 2026-10-17 15:40: 1314 gold/min. 6 player encounters, 2 fatal (P(death) 0.30), and 1 monster death in
     78 min: h 0.026, a death every 38 min. T 4.5 min, all priors so far. **V\* ≈ 24,400**; the deaths-only
     model with T 6 min gave 26,700.
-- **The carried value**: the pack's top level (where loot lands; our bags of supplies aside): its gold plus every item
+- **The carried value**: the pack's top level and the loot bag at any depth (where loot lands, "Loot" above; our bags
+  of supplies aside): its gold plus every item
   priced in the store under `loot:<name>` (the client's name, lower case, no " : N" or article), else a kind's row
   (`loot:aspect core` 10k for an unseen core, `loot:skill scroll`). Priced 2026-10-17: the user's (research materials
   25k, plant chemicals 1k, chromatic core 35k, gold ore map 12k, avarhide skinning map 15k, blood aspect core 14k,
@@ -490,7 +505,14 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   Wolf's house, his tome's default rune; before, the rental room through the house steward): `home.at_home` → the walk
   to the landing tile → `dropoff.run` (the user's Razor drop-off and the chest); the run then rests there and recalls
   back in from the house. The tomes sit in the wooden shelf (homes.json step `in`): back from a trip the client has
-  forgotten its contents, so the drop-off opens it and waits for them. A drop-off that can't run (not at home, an
+  forgotten its contents, so the drop-off opens it and waits for them. **The loot bag** (since 2026-12-16): the
+  script's "from backpack" entries take from it closed, as they take from the pack (the user's drop-offs: the
+  pouch's aspect cores, gems and gold went with the picks, 20261214_103906 8144.4-8144.5). What `to_chest` names and the
+  world model knows in it (runes, maps; the user's three drop-offs left 1, 3 and 1 such item) is lifted into the chest
+  after the bag is opened as the user opens it: its first double-click sets a live trap off (a hit, "You now have N
+  trapped pouches remaining."), the second opens it (`pouch.open_container`; log "; opened the loot bag 0x… for
+  them"). The trap is spent only then: a bag the entries emptied is never double-clicked. A spent pouch stays spent
+  (it opened at once 27 min later). A drop-off that can't run (not at home, an
   item out of reach, a container that won't open) ends the run at home with the load (`Abort`, task_failed; a
   `dropoff` job event with the error): until 2026-10-21 the run went back in with it (live 22:32:36, 25.5k gp back
   to Maus Near 2). A refused step still lets the run go on. The simulator has no home (`--no-drop-off` in run.py's

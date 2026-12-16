@@ -53,6 +53,7 @@ import healing  # noqa: E402
 import humanize  # noqa: E402
 import memory  # noqa: E402
 import nav  # noqa: E402
+import pouch  # noqa: E402
 import room  # noqa: E402
 import shelf  # noqa: E402
 import task_wrap as tw  # noqa: E402
@@ -80,6 +81,7 @@ def _connect_kept_open(path):
 
 
 memory.connect = _connect_kept_open
+pouch.CAPTURE_DIR = tempfile.mkdtemp(prefix="ctl_captures_")   # never the live captures (pouch.captured_loot_bag)
 
 PY = sys.executable
 CTL = os.path.join(HERE, "ctl.py")
@@ -1432,6 +1434,53 @@ def test_combat(proxy):
                                                                          0, 0, pack)]
           and [t["serial"] for t in out["taken"]] == ["0x40000111", "0x40000110"] and out["left"] == 0,
           f"{out} {fr}")
+
+    # the loot bag: the user's grid loot with "Set loot bag" drops into his trapped pouch, closed (pouch.py: 503 drops
+    # in the 2026-12-14/15 captures, lift and drop in one instant, x and y 0x7FFFFFFF, the pouch as the container)
+    bag = 0x40000120
+    with open(os.path.join(pouch.CAPTURE_DIR, "session_20261215_103515.jsonl"), "w") as f:
+        for row in ({"dir": "s2c", "id": "0x1B", "hex": f"1b{proxy.SELF:08x}00000000", "t": 1.0},
+                    {"dir": "c2s", "src": "client", "id": "0x07", "hex": "0740000130000c", "t": 2.000},
+                    {"dir": "c2s", "src": "client", "id": "0x08", "t": 2.001,
+                     "hex": actions.drop(0x40000130, ctl.DROP_AUTO, ctl.DROP_AUTO, 0, 0, bag).hex()},
+                    {"dir": "c2s", "src": "client", "id": "0x07", "hex": "0740000131000c", "t": 3.000},   # a drag
+                    {"dir": "c2s", "src": "client", "id": "0x08", "t": 3.600,
+                     "hex": actions.drop(0x40000131, ctl.DROP_AUTO, ctl.DROP_AUTO, 0, 0, pack).hex()}):
+            f.write(json.dumps(row) + "\n")
+    proxy.ground_items = {
+        f"0x{corpse:08X}": {"graphic": 0x2006, "amount": 0x27, "x": x + 1, "y": y, "name": "a mongbat corpse"},
+        "0x40000110": {"graphic": 0x1F03, "container": f"0x{corpse:08X}"},
+        "0x40000111": {"graphic": 0x0EED, "amount": 12, "container": f"0x{corpse:08X}"},
+        f"0x{bag:08X}": {"graphic": 0x0E79, "hue": 38, "container": f"0x{pack:08X}", "name": "pouch"},
+    }
+    code, out = c("lootbag")
+    check("lootbag: no setting, the captures' latest grid-loot drop (lift and drop in one instant) names the pouch; "
+          "a drag's later drop into the pack doesn't", code == 0 and out["loot_bag"] == f"0x{bag:08X}"
+          and "captures" in out["why"] and out["in_pack"] and out["trapped"], str(out))
+    code, out = c("act", "loot", f"0x{corpse:08X}", "--human", "off")
+    fr = [p for _, p in proxy.take()]
+    check("loot with a loot bag: each item lifted and dropped into the closed pouch (x, y 0x7FFFFFFF), never opened",
+          code == 0 and fr == [actions.dclick(corpse),
+                               actions.lift(0x40000111, 12), actions.drop(0x40000111, ctl.DROP_AUTO, ctl.DROP_AUTO,
+                                                                          0, 0, bag),
+                               actions.lift(0x40000110, 1), actions.drop(0x40000110, ctl.DROP_AUTO, ctl.DROP_AUTO,
+                                                                         0, 0, bag)]
+          and out["into"] == f"0x{bag:08X}" and len(out["taken"]) == 2, f"{out} {fr}")
+    proxy.ground_items.update({"0x40000110": {"graphic": 0x1F03, "container": f"0x{corpse:08X}"}})
+    code, out = c("lootbag", "set", "pack")
+    check("lootbag set pack: the store's setting wins over the captures", code == 0 and out["loot_bag"] is None
+          and out["setting"] == "pack", str(out))
+    code, out = c("act", "loot", f"0x{corpse:08X}", "--human", "off")
+    fr = [p for _, p in proxy.take()]
+    check("loot with `lootbag set pack`: into the backpack", code == 0 and fr[-1] == actions.drop(
+        0x40000110, ctl.DROP_AUTO, ctl.DROP_AUTO, 0, 0, pack), f"{out} {fr}")
+    code, out = c("lootbag", "set", "0x40000140")
+    check("lootbag set <a serial not in the pack>: kept, but loot goes into the backpack",
+          code == 0 and out["setting"] == "0x40000140" and out["in_pack"] is False, str(out))
+    code, out = c("lootbag", "clear")
+    check("lootbag clear: the captures' again", code == 0 and out["setting"] is None
+          and out["loot_bag"] == f"0x{bag:08X}", str(out))
+    os.remove(os.path.join(pouch.CAPTURE_DIR, "session_20261215_103515.jsonl"))
     proxy.ground_items = {}
     proxy.take()
 

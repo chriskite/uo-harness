@@ -164,6 +164,7 @@ import regear as regear_mod  # noqa: E402
 import healer  # noqa: E402
 import moongate  # noqa: E402
 import oxygen  # noqa: E402
+import pouch  # noqa: E402
 import known_pks  # noqa: E402
 import threats  # noqa: E402
 import soul_jar  # noqa: E402
@@ -786,6 +787,9 @@ class HuntLoop:
         self.chase_said = None       # the chaser (chase_hold) the 'not looting yet' line was written for
         self.looted = set()          # corpse serials handled (looted or refused)
         self.lift_ok_t = -1e9        # monotonic time of our last lift the server took (loot: combat.LIFT_GAP_S)
+        # the loot bag (--loot-bag; auto: resolved in setup, the store's, else the captures'), None: the pack
+        self.loot_bag_want = None if (args.loot_bag or "auto").lower() == "auto" else self.loot_bag_setting()[0]
+        self.loot_bag_said = None    # the loot_into line last written (its changes only)
         self.jar_tried = set()       # eerie corpse serials a soul jar was tried at (fill_soul_jar): never again
         self.jar_later = {}          # eerie corpse serial -> (monotonic time before which its walk isn't tried, why)
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
@@ -1964,6 +1968,37 @@ class HuntLoop:
             raise Abort("backpack not known to the world model")
         return pack
 
+    def loot_bag_setting(self) -> tuple[int | None, str]:
+        """--loot-bag: a serial; `pack` (none: the backpack's root, as before 2026-12-16); `auto` (the default): the
+        store's setting (`ctl lootbag set`), else the user's own grid loot's latest drop in the captures
+        (pouch.loot_bag_setting). -> (serial or None, why)."""
+        val = (self.args.loot_bag or "auto").strip().lower()
+        if val == "pack":
+            return None, "--loot-bag pack"
+        if val != "auto":
+            return int(val, 0), "--loot-bag"
+        return pouch.loot_bag_setting(self.memory, self.memory.char_serial)
+
+    def loot_into(self, st) -> int:
+        """Where a loot drop goes now (pouch.loot_into): the loot bag while the world model has it in the pack, else the
+        backpack; a change of it logged once."""
+        pack = self.backpack(st)
+        into = pouch.loot_into(st["world"], pack, self.loot_bag_want)
+        if self.loot_bag_want is not None and into != self.loot_bag_said:
+            self.loot_bag_said = into
+            log(f"looting into the loot bag 0x{into:08X}" if into != pack else
+                f"the loot bag 0x{self.loot_bag_want:08X} isn't in the pack as far as the world model knows: looting "
+                f"into the backpack")
+        return into
+
+    def loot_bag(self, st) -> int | None:
+        """The loot bag in the pack now (loot_into), None when the loot lands in the backpack's root."""
+        pack = combat.backpack(st["world"]["items"], self.me(st))
+        if pack is None or self.loot_bag_want is None:
+            return None
+        into = pouch.loot_into(st["world"], pack, self.loot_bag_want)
+        return None if into == pack else into
+
     def pack_gold(self, st) -> int:
         """Gold in the backpack at any bag depth (piles merge, so serials change)."""
         return self.pack_amount(st, combat.GOLD_GRAPHIC)
@@ -2465,8 +2500,9 @@ class HuntLoop:
         in view: to a tile clear of its reach, routed round it, or the corpse kept queued while every tile within
         LOOT_RANGE of it is in reach: Team.loot_tile, loot_next), open the
         backpack and the corpse (a refusal stops it: open_answer), then lift + drop each item
-        into the backpack, gold first, stopping at the weight limit. An item counts as taken
-        once it lies in the backpack (or merged into a pile there), never on a lift reject.
+        into the loot bag (loot_into: the user's trapped loot pouch, closed, as his grid loot's "Set loot bag" does;
+        else the backpack), gold first, stopping at the weight limit. An item counts as taken
+        once it lies there (or merged into a pile there), never on a lift reject.
         Lifts go combat.LIFT_GAP_S apart at least (after the human drag pause); one the server refuses
         with "You must wait another moment ..." is tried again once the gap is over (combat.LIFT_TRIES
         in all). Before each item and each retry: a heal below --heal-at, and stop when a leave rule
@@ -2614,6 +2650,7 @@ class HuntLoop:
             self.refused(c, answer, st)
             return
         inside = combat.corpse_contents(st["world"], c["corpse"])
+        into = self.loot_into(st)
         # Mastery-chain XP of a kill = the creature's gold value x our damage share
         # (wiki Experience_Gain); solo, the gold the corpse holds is that value [INFERENCE].
         xp = sum(it.get("amount") or 1 for it in inside.values() if it.get("graphic") == combat.GOLD_GRAPHIC)
@@ -2658,7 +2695,7 @@ class HuntLoop:
                         self.gold_no_room = me["weight"]
                     break
                 continue
-            got = self.grab(k, it, pack)
+            got = self.grab(k, it, into)
             if got == "taken":
                 taken.append({"serial": k, "graphic": f"0x{it.get('graphic') or 0:04X}", "amount": it.get("amount")})
             elif got == "rejected":
@@ -2712,9 +2749,11 @@ class HuntLoop:
             return f"this tile no longer clear (one that is: {tuple(tile[:2])})"
         return None
 
-    def grab(self, k, it, pack) -> str:
-        """One item lifted out of an open corpse and dropped into the backpack (loot, loot_own): "taken" once it lies in
-        the pack (or merged into a pile there), never on a lift reject; "unseen" when neither came within
+    def grab(self, k, it, into) -> str:
+        """One item lifted out of an open corpse and dropped into container `into` (loot: the loot bag or the backpack;
+        loot_own: the backpack, where the re-gear looks): the client's lift and drop back to back, x and y 0x7FFFFFFF
+        (combat.grab_packets). "taken" once it lies in `into` (or merged into a pile in the pack), never on a lift
+        reject; "unseen" when neither came within
         CONTAINER_WAIT_S; "rejected"; "stop" when a leave rule fired between tries. Lifts go combat.LIFT_GAP_S apart at
         least (after the human drag pause); one the server refuses with "You must wait another moment ..." is tried
         again once the gap is over (combat.LIFT_TRIES in all), a heal below --heal-at before each retry."""
@@ -2729,13 +2768,13 @@ class HuntLoop:
             def landed(st2):
                 now = st2["world"]["items"].get(k)
                 if now is not None:
-                    return now.get("container") is not None and serial_of(now["container"]) == pack
+                    return now.get("container") is not None and serial_of(now["container"]) == into
                 return self.pack_amount(st2, graphic) > before    # merged into a pile in the pack
 
             def rejected():
                 return any(e.get("ev") == "lift_reject" for e in self.link.events[lift_mark:])
             sent = time.monotonic()
-            for pkt in combat.grab_packets(s, it.get("amount") or 1, pack):
+            for pkt in combat.grab_packets(s, it.get("amount") or 1, into):
                 self.link.act(pkt)
             st2 = self.wait_for(lambda st2: rejected() or landed(st2), CONTAINER_WAIT_S)
             if not rejected():
@@ -2783,10 +2822,20 @@ class HuntLoop:
         """Mover.unload: over the weight limit (Mover.overloaded) every step is denied, so drop gold at our feet, the
         largest pile's, enough to come to weight_max with a stone to spare (combat.GOLD_WEIGHT_PER a coin), as the user
         asked 2026-10-28 after Logan stood at 462/450 on a Tidal Tomb leave with 40k gold on him. True once the pack
-        holds less gold than before (the Mover then plans again and sheds more if the server still refuses)."""
+        holds less gold than before (the Mover then plans again and sheds more if the server still refuses).
+        A pile at any depth: the loot's is in the closed loot bag (loot_into). A pile the client shows without opening a
+        live trapped pouch goes first (largest first); one only behind one (the loot bag's) is lifted through its gump
+        as the user opens it, the trap going off on the first double-click (pouch.open_container: a hit)."""
         me = st["world"]["self"]
         wmax, w = weight_max(me), me.get("weight")
-        piles = sorted(self.pack_items(st, combat.GOLD_GRAPHIC), key=lambda p: -(p[1].get("amount") or 1))
+        items = st["world"]["items"]
+
+        def trapped_on_way(p):
+            return any((items.get(key_of(c)) or {}).get("graphic") == pouch.POUCH_GRAPHIC
+                       and (items.get(key_of(c)) or {}).get("hue") == pouch.TRAPPED_HUE
+                       for c in containers_to_open(st["world"], p[0]))
+        piles = sorted(self.pack_items(st, combat.GOLD_GRAPHIC),
+                       key=lambda p: (trapped_on_way(p), -(p[1].get("amount") or 1)))
         if not piles or not wmax or w is None:
             log(f"overweight ({w}/{wmax}): no gold in the pack to drop")
             return False
@@ -2795,6 +2844,11 @@ class HuntLoop:
         x, y, z = self.pos(st)[:3]
         log(f"overweight ({w}/{wmax}): dropping {n} gold at our feet so we can move")
         self.doing("unload", f"Too heavy to move: dropping {n} gold")
+        for c in containers_to_open(st["world"], s):       # the pile's gump first, as the client shows it
+            if why := pouch.open_container(escape_mod.LinkIO(self.link), self.human, self.link.state()["world"], c,
+                                           log=log):
+                log(f"overweight: {why}; can't reach the gold")
+                return False
         before = self.pack_gold(st)
         self.human.wait("drag")
         if (gap := self.lift_ok_t + combat.LIFT_GAP_S - time.monotonic()) > 0:
@@ -4893,7 +4947,8 @@ class HuntLoop:
         home = home_mod.for_character((st["world"].get("self") or {}).get("name"))
         if not home or not home.get("dropoff"):
             return
-        before, t0 = hunt_return.carried(st, self.prices), time.monotonic()
+        bag = self.loot_bag(st)
+        before, t0 = hunt_return.carried(st, self.prices, bag), time.monotonic()
         self.doing("store", "Dropping off the loot at home")
         try:
             pos = self.pos(st)
@@ -4904,20 +4959,21 @@ class HuntLoop:
             landing = tuple(home["landing"][:2])
             if tuple(self.pos(self.state())[:2]) != landing:
                 self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
-            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, home["dropoff"])
+            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, home["dropoff"], bag=bag)
         except (dropoff.DropoffError, Abort) as e:
             self.memory.job_event("hunt", "dropoff", {"ok": False, "error": str(e), "carried": before,
                                                       "elapsed_s": round(time.monotonic() - t0, 1)},
                                   **self._where(self.state()))
             raise Abort(f"drop-off failed at home with {before['total']} gp carried: {e}") from e
-        after = hunt_return.carried(self.state(), self.prices)
+        after = hunt_return.carried(self.state(), self.prices, bag)
         # gold and the items' priced value apart: an XP-farm visit carries no gold, only items (live 2026-12-12 16:10:00
         # "56280 gp carried" read as gold by the Seer)
         log(f"drop-off: {before['total']} gp carried (gold {before['gold']}, items {before['items_gp']}) -> "
             f"{after['total']} (" + "; ".join(
             f"{s['name'].split(' [')[0]}: {' / '.join(s['lines']) or '-'}" for s in out["steps"]) + ")"
             + (f"; into the chest: {', '.join(f'{c['amount']} {c['name']}' for c in out['chest'])}"
-               if out["chest"] else ""))
+               if out["chest"] else "")
+            + (f"; opened the loot bag {', '.join(out['opened'])} for them" if out.get("opened") else ""))
         self.totals["banked"] += max(0, before["gold"] - after["gold"])   # into the deposit safe (jobs.banked_gold)
         self.memory.job_event("hunt", "dropoff", {"ok": out["ok"], "error": out.get("error"), "carried": before,
                                                   "left": after, "chest": out["chest"],
@@ -5022,7 +5078,7 @@ class HuntLoop:
         if wmax and self.gold_no_room is not None:
             # live 2026-11-12 11:10-11:12 (hunt-20261112-102724-f592): 435/450, every corpse's gold left behind
             return f"taking the loot home: no room for gold ({w}/{wmax} stones)", "return"
-        c = hunt_return.carried(st, self.prices)
+        c = hunt_return.carried(st, self.prices, self.loot_bag(st))
         m = self.return_model or {}
         target = m.get("v_star") if self.args.return_at == "auto" else int(self.args.return_at)
         # what this visit added: a load the drop-off couldn't take (no room, an error, --no-drop-off) would send us
@@ -7264,7 +7320,7 @@ class HuntLoop:
         r = m.get("r")
         if site is None or not r:
             return None
-        added = hunt_return.carried(st, self.prices)["total"] - self.return_floor
+        added = hunt_return.carried(st, self.prices, self.loot_bag(st))["total"] - self.return_floor
         if added <= 0:
             return None
         me = st["world"]["self"]
@@ -7562,7 +7618,7 @@ class HuntLoop:
             self.in_t = None
         if self.args.leave_recall is not None and self.args.return_at != "off":
             self.visit_t0, self.visit_w0 = time.monotonic(), st["world"]["self"].get("weight") or 0
-            self.return_floor = hunt_return.carried(st, self.prices)["total"]
+            self.return_floor = hunt_return.carried(st, self.prices, self.loot_bag(st))["total"]
             since = hunt_return.LIVE_SINCE
             evs = self.memory.job_events("hunt", since, char_serial=self.me(st))
             self.return_model = m = hunt_return.model(self.memory.episodes("hunt", since=since), evs, self.spot,
@@ -8032,6 +8088,8 @@ class HuntLoop:
         if st is None:
             raise Abort("proxy has no player position yet (log in first)")
         self.memory.char_serial = int(st["movement"]["self_serial"])   # tags our rows; scopes our reads
+        self.loot_bag_want, why = self.loot_bag_setting()          # auto: the character is known now
+        log(f"loot bag: {'none' if self.loot_bag_want is None else f'0x{self.loot_bag_want:08X}'} ({why})")
         # a run started as a ghost (the go-home run after a death) dies at the first guarded read (check_guards: died,
         # then on_error's ghost run), and the ghost run's pet resurrection needs the roster: unguarded until it is in
         # (live 2026-12-13 02:21:22 "ghost: no dead pet with us" with both pets dead beside him)
@@ -8344,6 +8402,10 @@ def arg_parser() -> argparse.ArgumentParser:
                          "(applied after 300 s without a step); with nothing on us from 0.8-1x of it")
     ap.add_argument("--loot", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--loot-max", type=int, default=25, help="items taken per corpse")
+    ap.add_argument("--loot-bag", default="auto", metavar="SERIAL|auto|pack",
+                    help="where the loot goes: auto (default): the store's setting (`ctl lootbag set`), else the "
+                         "container of your own grid loot's latest drop in the captures, while it is in the pack; "
+                         "a serial; pack: the backpack's root. Your corpse run's gear always goes to the backpack")
     ap.add_argument("--loot-all", action=argparse.BooleanOptionalAction, default=None,
                     help="take every item (default on; --pets off: all but reagents, spell scrolls and worn items "
                          "other than jewellery, combat.worth_looting; user 2026-10-15)")
