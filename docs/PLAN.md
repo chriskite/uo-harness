@@ -5376,6 +5376,24 @@ change the types' ranking on every level (docs/SIM.md "All dungeons: value an ho
 - *Rejected*: ranking the zones by value (`Crawl.choose`): no zone of a hunted floor with 60+ minutes is at half its
   floor's value an hour.
 
+## The 14:31 death: the hierarch's channel reaches 2 off its target (2026-12-16)
+
+Logan died 2 off the pets a hierarch channelled at (hunt-20261216-134533-0090; run reviews of that run and
+hunt-20261216-144044-ce82). Measured over every capture (docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off
+the pets (2026-12-16 14:31)"): the channel hits each of us within 2 of its target, follows the target and lands where
+our map has no sight, and the beetle's charge hits within 3 of its pet.
+- *Chosen*: the data (radius 2, `target_sight` false; the beetle's radius 3), the runner reading it (`TARGET_AREA` 3+,
+  the emote step, `CHARGE_R` 4+, no step-in or front at either while idle), no vet on a pet at 75 %+ while Logan is
+  being hit (`VET_US_FIRST`), no bard step into a channelling hierarch's sight (`BARD_STEP_CHANNEL`). Judged on the
+  corrected simulator against main's rules there: runs with a death 19 -> 15 of 192, the hierarch on Logan -52 %,
+  value an hour -1.3 % (docs/SIM.md "The Ossuary: the hierarch's channel and the beetle's charge (2026-12-16)").
+- *Rejected*: breaking its sight at the channel (the cover): its ticks land through our map's walls (20 of 257).
+  A heal potion held back near a hierarch: Logan is its target in 1-3 of 41 live channels, and the reserve would
+  cost every other heal. A run-time widening of `TARGET_AREA` on a tick beyond its keep (the run review's idea):
+  the measured radius makes it moot for the hierarch.
+- *Open*: channels aimed at Logan himself (8 and 4 of the simulator's deaths after): nothing but the potion counters
+  them.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

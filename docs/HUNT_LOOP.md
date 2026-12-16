@@ -1003,6 +1003,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    out of the sight of a blightmare, purger or caster the pets fight, so no tile ever counted as good enough: 0 skills
    at 96 shy kills 2026-10-22..25; round a corner from two awake purgers, 23:31, one skill in 50 s with four monsters
    on the pets, the only seeing tile 4 steps off; docs/NOTES.md "No bard skill at a caster or shy monster").
+   **Never into a channelling hierarch's sight** (`tamer.BARD_STEP_CHANNEL`, since 2026-12-16): no bard step or peek
+   onto a tile in the sight of an awake channeller (`tamer.CHANNELLERS`: a target-centred burst that repeats, the
+   hierarch's) within its reach while it channels (its `TARGET_EMOTES` window) or with no pet nearer it in its sight
+   there. Live 14:47:06 and 14:47:12 (hunt-20261216-144044-ce82) two steps into a channelling hierarch's sight for a
+   Discordance and a Peacemaking, -15 x3 to 47/100. "no bard at X: the tiles within N steps that see it are ... in the
+   sight of a channelling hierarch or as its likely target". test_sim `test_bard_step_channel`.
    **Never into an awake shooter's shot** (`tamer.BARD_STEP_UNSHOT`, built 2026-12-16, off: Inferno level 2 runs with a
    death 0 -> 2 in the simulator, and on it ends the peek above at a blightmare or purger on the pets; P10, P20): no step
    or peek onto a
@@ -1076,6 +1082,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    on without bard skills; the user's replacement, a bamboo flute (0x2805), is why names count too.
    A bard skill's cursor is cancelled when Logan is below `--heal-at` with a heal potion ready
    (`Team.potion_first`; live 19:19:30.9-35.2 a Discordance answered at 42 hits, the potion 3.6 s later).
+   **Logan's hits before the pets' comfort** (`tamer.VET_US_FIRST`, since 2026-12-16; P3, P17): while a number landed
+   on him within 1.5 s or a hit announced onto his tile is due (`Team.landing`), no vet channel on a live pet at 75 %
+   or more, so the item-use slot stays free for his potion; a dead pet or one under 75 % still gets it. Live
+   hunt-20261216-134533-0090: a vet on Bussin at 92 % at 14:31:21.80 under a hierarch's channel, "heal potion refused"
+   at 53/100, dead 0.9 s later; at 14:00:37 a vet on Bussin at 87 %, then "You must wait to perform another action." at
+   45/100, down to 9. test_sim `test_vet_waits_for_us`.
    **Area Peacemaking in a jam** (user 2026-10-15: "in a jam you can peace the area around you by
    activating Peacemaking and targeting yourself. It puts a short duration peace on mobs close to you. Good
    if you are walking through a group of mobs or get ganged up on"; wiki: a check per non-tamed creature
@@ -1267,7 +1279,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    steps, a one-step move goes straight out, and a turn returns at once from `Mover.step`; the wind-up's clock runs
    from the emote's arrival: "charges (0.4 s to the landing, heard 0.8 s ago)". `tamer.CHARGE_KEEP`: while a charger
    (Inferno's six are known from the start) is in war mode, each live pet within 12 of it is in the area zone at 2, so
-   the stand-off keeps him 2+ off them before any cue. test_sim `test_inferno_charge_keep`. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
+   the stand-off keeps him 2+ off them before any cue. test_sim `test_inferno_charge_keep`. **A wider Charge**
+   (`tamer.CHARGE_R`, since 2026-12-16): a scenario `charge` with a `radius` hits each of us within it of the pet it
+   jumps at: the Ossuary's colossal blazing beetle, 3 (of ours 2 off that pet 3 of 3 hit, 3 off 4 of 5, 4+ off 0 of 13;
+   docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)"). Such a type is a
+   charger from the start; `CHARGE_KEEP`'s zone round each pet in its jump and the step on its cue (`windup_hits`) are
+   radius + 1, 4, and with a keep past `STEP_IN_AREA_MAX` (`tamer.pet_keep`) no front walk or step-in goes at it while
+   it is idle: the pets go alone. test_sim `test_beetle_charge_keep`. **A combustive zoa's scorch wind-up** (since 2026-11-01; user: "Do the runner rule that uses the warning to
    step off the tile"; docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"): its 0x7B7F hue 1590 effect from (zoa
    +1, +1) to (tile +1, +1) names the tile it lands on 3.0-4.0 s later, on each of us within 3. The world model passes it
    when it ends within 5 of us (`world/runtime.py` `WINDUP_R`); `Team.spray_watch` keeps the tile 4.3 s
@@ -1309,7 +1327,15 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    itself, which stood Logan 6 off it and 1 off the pets it rained on, live 2026-12-16 08:52:42). Not the ossuarian
    firebrand's `*ignites*` (a bomb, radius 2): with the step Ossuary level 3 lost more runs to a death in the
    simulator (20 -> 26 of 320) for 9 % less of its damage on Logan, because the pets on guard follow him off (docs/SIM.md).
-   test_sim `test_firebrand_bomb_step`. **A hierarch's channelled fire** reaches 1 off its target since 2026-12-15 20:40 (`ossuary.json` radius 1; Logan's death at 20:28 1 off the pets): `TARGET_AREA` keeps him 2+ off the pets within 12 of an awake hierarch. **Spike traps** (`tamer.SPIKE_ART`, since 2026-12-16; docs/NOTES.md "The Ossuary: the spike-trap field"): a trap going off puts its spikes (0x119B) 1 east and 1 south of its tile for 1 s; that tile is remembered (the store's job_events `hunt` / `trap`, loaded at every run's setup with `TRAPS_KNOWN`, level 3's 18), our own tile only for a "You trigger a spike trap!" with no spikes (`TRAP_ART_S`); "spike trap at (x, y): its tile and those within 1 kept off by the routes from here on (N known)". A known trap is a wall to every route but one ending on it (`Mover.traps`); its field (traps within `TRAP_FIELD_R` 3 of each other, their bounding box + `TRAP_R` 1, less `TRAPS_SAFE`: the user's lane x 5535 across level 3's field) costs routes `DANGER_COST_X` a tile (`Mover.avoid["traps"]`) and is never a tile to stand on: `Team.tiles_within` gives no field tile and walks through no trap, so the spacing step, the front, the stand-offs, the cover, the vet and loot tiles all keep out; standing in one, `out_of_fire` steps out by the fewest steps (`TRAP_OUT_STEPS` 5; "standing in a spike-trap field at (x, y): stepping out to (x, y)"); a corpse whose loot tiles all lie in one is waited on and left ("the corpse at (x, y) lies in a spike-trap field, ..."). test_sim `test_spike_trap_field`, `test_spike_trap_world`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
+   test_sim `test_firebrand_bomb_step`. **A hierarch's channelled fire** reaches 2 off its target since 2026-12-16
+   (`ossuary.json` radius 2; Logan's death at 14:31 2 off the pets under the 2+ that radius 1 gave; of ours 2 off its
+   target 59 of 62 hit a tick, 3 off 2 of 79; docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets
+   (2026-12-16 14:31)"): `TARGET_AREA` keeps him 3+ off the pets within 12 of an awake hierarch, and its `*channels
+   ancient fire*` is a `TARGET_EMOTES` emote (`emote_step`, its window to the sixth tick: 1.0 + 5 x 0.5 + 0.3 s), so
+   the step 3+ off the pets goes at the emote ahead of the vet and bard skills and a potion. With a keep of 3 past
+   `STEP_IN_AREA_MAX` no step-in or front walk goes at an idle hierarch: the pets go alone ('All Patrol', as at the
+   boiler). Its ticks follow its target and land where our map has it out of the hierarch's sight, so the cover is no
+   way out of them; with Logan its target (no pet in its reach) no step is. **Spike traps** (`tamer.SPIKE_ART`, since 2026-12-16; docs/NOTES.md "The Ossuary: the spike-trap field"): a trap going off puts its spikes (0x119B) 1 east and 1 south of its tile for 1 s; that tile is remembered (the store's job_events `hunt` / `trap`, loaded at every run's setup with `TRAPS_KNOWN`, level 3's 18), our own tile only for a "You trigger a spike trap!" with no spikes (`TRAP_ART_S`); "spike trap at (x, y): its tile and those within 1 kept off by the routes from here on (N known)". A known trap is a wall to every route but one ending on it (`Mover.traps`); its field (traps within `TRAP_FIELD_R` 3 of each other, their bounding box + `TRAP_R` 1, less `TRAPS_SAFE`: the user's lane x 5535 across level 3's field) costs routes `DANGER_COST_X` a tile (`Mover.avoid["traps"]`) and is never a tile to stand on: `Team.tiles_within` gives no field tile and walks through no trap, so the spacing step, the front, the stand-offs, the cover, the vet and loot tiles all keep out; standing in one, `out_of_fire` steps out by the fewest steps (`TRAP_OUT_STEPS` 5; "standing in a spike-trap field at (x, y): stepping out to (x, y)"); a corpse whose loot tiles all lie in one is waited on and left ("the corpse at (x, y) lies in a spike-trap field, ..."). test_sim `test_spike_trap_field`, `test_spike_trap_world`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
    docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)"): three defaults for mechanics no rule names,
    each with its switch, a `default (P..)` log line and a run counter (`default_ground`, `default_emote`,
    `default_reach`), each giving way to a coded rule for the same thing. **Ground that changes under him**

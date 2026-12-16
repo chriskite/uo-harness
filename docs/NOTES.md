@@ -7272,7 +7272,7 @@ the victim):
 |---|---|---|---|
 | phantasm | `*laments*` (28) | 15.17 s | 0.8-2.2 s later (median 1.48) one hit on each of us out to 12 tiles (38 of 53 at 6-12, 0 of 19 at 13+): pets 26-31, Logan 26-33 |
 | spectral terror | `*terrifies*` (8) | 7.86 s | 1.2-1.9 s later one on each of us out to 11 (12 of 14 at 7-11): pets 55-56, Logan 37-46 |
-| hierarch | `*channels ancient fire*` (22) | 7.96 s | from 0.6-1.3 s a hit every 0.50 s on its target, 5-7 of them, 12-20 |
+| hierarch | `*channels ancient fire*` (22) | 7.96 s | from 0.6-1.3 s a hit every 0.50 s on its target, 5-7 of them, 12-20; on each of us within 2 of the target too (2026-12-16: "The Ossuary: dead to a hierarch's channel 2 off the pets") |
 | ossuarian sightless seer | `*plumbs the darkness*` (28) | 8.24 s | 1.01-1.05 s later one on 1-2 of us out to 12 (patch 2020-05-12, #8441: at most 2 targets): pets 31-56, Logan 24-26 |
 | jackal spirit | `*ritual strike*` (17) | 7.78 s | 0.73-0.80 s later on the pet beside it, 29-53 (12 of 17) |
 | ossuarian executioner | `*prepares execution*` (8) | 8.06 s | 2.01-2.04 s later on the pet beside it, 29-48 (5 of 8) |
@@ -11978,7 +11978,8 @@ Maus 3"; the map facts are the client's map files, the monsters the scenario's r
 - **The hierarch's channel on Logan.** '*channels ancient fire*', then six ticks half a second apart from 1.0 s:
   9-16 each on Logan under the Song of Discordance; with its spell before and another caster's beside, 100 hits in
   5-7 s. It lands on its target
-  and on whoever stands on the target's tile (the scenario's `radius` 0): a pet that casts from where it stands
+  and on whoever stands on the target's tile (the scenario's `radius` 0; 1 since 2026-12-15 evening, 2 since
+  2026-12-16: "The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)"): a pet that casts from where it stands
   fights from Logan's tile or one beside it. In the simulator a shy monster takes Logan at its wake in 24 % of the
   wakes, most of them near ties with a pet within a tile of his distance.
 - **The leave.** From the level's far rooms the fought leave doesn't arrive in `GATE_FOUGHT_S` 600 s: the
@@ -13534,6 +13535,56 @@ Run review finding 3, the capture session_20261216_084141 replayed for 08:57:37.
   than 3 to an awake one, and off its route only while the route passes the reds (`ROPE_CLEAR`, docs/HUNT_LOOP.md "The
   rope's landing among monsters"). Keeping the flight's routes off idle monsters (`FLEE_IDLE_R`) was tried and left off
   (docs/SIM.md "The Ossuary: red players").
+
+## The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)
+
+Task hunt-20261216-134533-0090 (level 3), Logan Wolf dead at (5671, 1067) at 14:31:23.92. From the task log and
+`play_review.py --moment 14:31:20`:
+
+- 14:31:12 a pyromancer's shot, potion 77 -> 100. 14:31:17 "step-in on the hierarch 0x00154FC0 at (5662, 1063): ...
+  back to (5669, 1065) in 1 steps, out of its sight, Bussin in it"; 14:31:18 'All Stay', then "step-in: 2+ from the
+  pets for the hierarch's hit on the one it takes: to (5671, 1067)", 2 off the pets on (5670, 1065). Our map has
+  (5671, 1067) out of the hierarch's sight too (a window and wall at z 10 on the dais at (5665-5667, 1065-1066)): the
+  step didn't put him in its sight by the model; it put him 2 off its target.
+- 14:31:19.66 the hierarch to war mode, 20.51 '*channels ancient fire*', ticks at 21.40, 21.90, 22.40, 22.91, 23.42,
+  23.92 on both pets and on him at once: 15, 15, 17, 19, 19, 16, 100 -> 0 standing still. A vet channel on Bussin at
+  92 % began at 21.80; "heal potion refused" at 23.0 (53/100). The run review found 9/100 at 14:00:38 and 25/100 at
+  14:09:20 the same way (2 off the stacked pets each time), and a colossal blazing beetle's charge on him 7 times, 213.
+
+**The channel, every capture since 2026-10-28** (`python harness/sim/channel_scan.py --type hierarch --text
+"*channels ancient fire*" --logs <main checkout>/logs TAG ...`; 76 channels in 9 captures, 41 with ticks on us; a
+scratch pass groups the numbers on the 0.5 s grid from the first and calls the one of ours hit most its target):
+- **Whom:** each tick lands on its target and each of us within 2 (Chebyshev) of the target's tile then: 0 off 83 of
+  84 hit, 1 off 14 of 16, 2 off 59 of 62, 3 off 2 of 79, 4 off 2 of 58, 5+ 1 of 124 (other monsters' hits). The
+  scenario's radius 1 (2026-12-15 evening) read "2 off 5 of 10" as other hits.
+- **Its target:** the one of ours fighting it, a pet 38 of 41 (not the nearest: Logan was nearer in 3 and untouched);
+  Logan when no pet was in its reach (14:11:24 that day: it woke on him 10 off, the pets 15-16 off; six ticks on him,
+  a potion 67 -> 72 between them).
+- **Reach and sight:** targets 1-12 off hit. The ticks follow the target as it walks (AlaFlambe 12 -> 9 off; Logan 9-11
+  at 14:11, a tick each 0.5 s) and the hierarch walks after it. 20 of 257 ticks on the target landed where our map has
+  it out of the hierarch's sight (Logan at 14:11:26.9-27.4 after "reposition ... to (5664, 1055)"), so out of its
+  sight is no way out; 3+ off the one it takes is. With Logan its target nothing but the potion is.
+- **Timing and numbers:** emotes 7.51-8.00 s apart (n=34); the first tick 0.58-1.31 s after it, then every 0.50 s,
+  six in 34 of 41; Logan 12-20 a tick (median 16, n=51), the pets 14-20 (median 18, n=367). Its "cast (by its
+  animation)" rows in damage_review are these ticks.
+
+**The beetle's charge** (`channel_scan.py --type "colossal blazing beetle" --text "*charges*"`, 25 charges in 3
+captures, 21 with numbers): its hit 1.00-1.06 s after the emote (19 of 21), on the pet it fights and each of us within 3
+of that pet: Logan 2 off the pet 3 of 3 hit, 3 off 4 of 5, 4+ off 0 of 13; Logan 18-50 (median 31, n=7), the pets 43-78.
+The wiki's Fiery Charge (#14487: up to 3 targets within 3). Live 14:43:56 (hunt-20261216-144044-ce82) the step on its
+cue went to 2 off the pets: -50.
+
+What changed (docs/HUNT_LOOP.md "A hit announced onto its target", "A wider Charge", the vet and bard paragraphs):
+`ossuary.json` hierarch radius 2, `target_sight` false, `emote_step`; beetle charge radius 3. `TARGET_AREA` keeps 3+ off
+the pets within 12 of an awake hierarch, `TARGET_EMOTES` steps there at its emote (window to the sixth tick), so no
+step-in or front at an idle one (the pets go alone). `tamer.CHARGE_R`: 4+ off the pets in a beetle's jump.
+`tamer.VET_US_FIRST`: no vet on a pet at 75 %+ with a number on Logan in the last 1.5 s or a landing due on his tile.
+`tamer.BARD_STEP_CHANNEL`: no bard step into a channelling hierarch's sight (14:47:06 and 14:47:12 in
+hunt-20261216-144044-ce82, -15 x3). A potion kept back for the channel: not done; Logan is its target in 1-3 of 41
+live channels, and a reserve costs every other heal. Simulator: docs/SIM.md "The Ossuary: the hierarch's channel and the
+beetle's charge (2026-12-16)" (on the corrected model, runs with a death 19 -> 15 of 192, the hierarch on Logan -52 %).
+test_sim `test_hierarch_channel_two_off`, `test_target_tile`, `test_beetle_charge_keep`, `test_vet_waits_for_us`,
+`test_bard_step_channel`. Store #17232, #17233, #17234.
 
 ## Network observations
 

@@ -153,8 +153,11 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
   - the pillared hall north of the arrival (x 5645-5662, y 1078-1093), the way to everything else: two hierarchs,
     phantasms and lich magi. Expected there: "cover: the hierarch shoots us here; to (x, y), N steps, out of its shot
     (under fire at 56/100: not held by the pets)" (below --heal-at the cover leaves the pets' side) and "area hit on
-    its target: the awake hierarch ... keeping 1+ off the pets within 12 of it" (Logan steps off a pet's tile). A
-    hierarch's "*channels ancient fire*" is six ticks of 12-20 on its target half a second apart;
+    its target: the awake hierarch ... hits each of us within 2 of the pet it targets; keeping 3+ off the pets within
+    12 of it" and "the hierarch 0x... says *channels ancient fire*: ... 3+ off the pets within 12 of it till then"
+    (since 2026-12-16; Logan 2 off the pets died to it at 14:31). A hierarch's "*channels ancient fire*" is six ticks
+    of 12-20 on its target and each of us within 2 of it half a second apart; Logan 2 off a pet it channels at is a
+    bug to report;
   - the whole floor outside the two boxes is the crawl's since 2026-12-14 (no "going deeper to zone" lines any more:
     every zone is open). It goes as far as the time or the loot lets it: in the simulator's 30-minute runs the west
     wing, the south-west room, the central halls and the rooms east, in its 60-minute ones the north halls and the

@@ -3824,7 +3824,9 @@ flowchart LR
   lament (out to 12, 1.5 s), the spectral terror's terror (11, 1.65 s), the sightless seer's plumb (12, at most 2 of us,
   1.03 s), the jackal spirit's ritual strike and the executioner's execution (on the one beside it, 0.75 s and 2.02 s),
   the deathbringer's rain of death (4, 2.25 s, a stacked bleed; 5 since 2026-12-15).
-- **`repeat`:** the hierarch's channelled fire, 6 hits 0.5 s apart on its target from 1.0 s.
+- **`repeat`:** the hierarch's channelled fire, 6 hits 0.5 s apart on its target from 1.0 s (on each of us within 2
+  of it since 2026-12-16, its ticks with no sight check, `target_sight` false: "The Ossuary: the hierarch's channel and
+  the beetle's charge (2026-12-16)" below).
 - **`chance`** on a burst: each of us in reach hit with it (the lament's 0.72: 38 of 53 at 6-12 tiles).
 - **`death_brood`** (new): 5 spirit asps at an apophite spirit's death, gone 5-10 s later, no kill and no loot.
 - **Existing kinds:** the khamsin's charge, the rag witch's dematerialize, the brood beetle's pocket beetles and the
@@ -7446,3 +7448,44 @@ docs/NIGHTLY_TODO.md Done "most-gold-an-hour", its Decide.
   155,275 -> 159,408. The potions' part is a few gp a kill (55 hits: 20 gp), nothing beside a kill's 700-2,000.
 - **Zones** (report only): no zone of a hunted floor with 60+ minutes is at half its floor's value an hour or less
   (the nightly scan); `Crawl.choose` keeps its order.
+
+## The Ossuary: the hierarch's channel and the beetle's charge (2026-12-16)
+
+Logan died on level 3 at 14:31:24 (hunt-20261216-134533-0090) to one hierarch's `*channels ancient fire*`, 2 off the
+pets it took, under `TARGET_AREA`'s 2+ from the scenario's radius 1; the run review found 9/100 and 25/100 the same
+way that run and a colossal blazing beetle's charge on him 7 times (docs/NOTES.md "The Ossuary: dead to a hierarch's
+channel 2 off the pets (2026-12-16 14:31)").
+
+- `ossuary.json` `specials.hierarch` channel: `radius` 2 (was 1), `target_sight` false (new in `World._burst_target`:
+  its ticks check reach alone, not the hierarch's sight of its target; live 20 of 257 ticks on targets our map had out
+  of its sight), `"emote_step": true`. `specials."colossal blazing beetle"` charge: `radius` 3 (new in
+  `World._charge`: each of us within 3 of its target's tile, not 1 of the landing), `damage_player` [18, 50, 31].
+- The runner: `TARGET_AREA` keeps 3+ off the pets within 12 of an awake hierarch, `TARGET_EMOTES` steps 3+ off them at
+  its emote (window to the sixth tick), and a keep past `STEP_IN_AREA_MAX` sends the pets alone at an idle one (no
+  step-in or front walk); `CHARGE_R` 4+ off the pets in a beetle's jump; `VET_US_FIRST` (no vet on a pet at 75 %+
+  with a number on Logan within 1.5 s or a landing due on his tile); `BARD_STEP_CHANNEL` (no bard step into a
+  channelling hierarch's sight).
+
+**Batches** (Ossuary level 3, `--runs 96 --jobs 4 --team "AlaFlambe, Bussin" --prior harness/data/harness.db --
+--vet-range 5`, seeds 17 and 2001). "main" is main (3cc7928) with its own scenario; "old runner" is this change's
+scenario and simulator with `--set` main's rules back (`tamer.TARGET_AREA`/`TARGET_AREA_FAR` with the hierarch at
+(12, 2), `TARGET_EMOTES` without its channel, `CHARGE_R={}`, `VET_US_FIRST=False`, `BARD_STEP_CHANNEL=False`); "after"
+the change. A game hour on the level.
+
+| seed, arm | runs with a death | pet deaths | on Logan / h | hierarch on Logan / h | its channel on Logan / h | value banked / h |
+|---|---|---|---|---|---|---|
+| 17, main | 7 | 23 | 866 | 124 | 70 | 143,101 |
+| 17, old runner | 9 | 34 | 1,198 | 474 | 419 | 140,846 |
+| 17, after | 9 | 38 | 977 | 229 | 172 | 137,072 |
+| 2001, main | 10 | 25 | 882 | 136 | 83 | 140,854 |
+| 2001, old runner | 10 | 32 | 1,188 | 429 | 378 | 141,607 |
+| 2001, after | 6 | 19 | 889 | 200 | 147 | 141,673 |
+
+- On the corrected model the change takes runs with a death 19 -> 15 of 192, the hierarch's damage on Logan -52 %
+  (its channel -61 %), all damage on him -21 %; value an hour 141,227 -> 139,373 (-1.3 %, inside a block's spread);
+  pet deaths 66 -> 57. Deaths with hierarch ticks aimed at a pet beside him (`bystander_15s`) 16 -> 5; the hierarch
+  deaths left (8 and 4) are channels aimed at Logan himself, which follow him (live: 1-3 of 41 channels).
+- Against main's runs the hierarch's numbers rise: main's simulator had its ticks reach 1 and need sight, so the cover
+  broke them; live they don't (the scan above). That arm isn't the runner's before.
+- The beetle charges too seldom on level 3's seeds to measure (0-3 an hour on Logan in every arm); test_sim
+  `test_beetle_charge_keep` holds its keep at the live tiles.

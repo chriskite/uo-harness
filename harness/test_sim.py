@@ -3415,6 +3415,34 @@ def test_vet_channel_not_ours():
           f"went {went} took {took:.2f} s uses {w.metrics['vet_uses']} (was {uses})")
 
 
+def test_vet_waits_for_us():
+    print("== a number on Logan just now: no vet channel on a pet at 90 % (the item-use slot kept for his potion); a pet "
+          "under 75 % still gets one, and so does the 90 % pet once he is left alone ==")
+    # live hunt-20261216-134533-0090 14:31:21.80: vet supplies on Bussin at 92 % with Logan 85 -> 70 under a hierarch's
+    # channel; 23.0 "heal potion refused" at 53/100, dead 0.9 s later (run review finding 3)
+    from sim import packets as P
+    out = {}
+    for frac, hurt_ago in ((0.9, 0.5), (0.7, 0.5), (0.9, 5.0)):
+        w = world_with([], seed=7, start=(5253, 653))
+        loop, clock, store, patched = hurt_loop(w, 90)
+        pet = w.pets()[0]
+        pet.hits = round(pet.hits_max * frac)
+        w.send(P.hits(pet.serial, pet.pct(), 100))
+        clock.advance(0.3)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                st = loop.state()
+                loop.hurt_t[loop.me(st)] = tamer.time.monotonic() - hurt_ago
+                uses = w.metrics["vet_uses"]
+                went = loop.team.vet(loop.state())
+                out[(frac, hurt_ago)] = went and w.metrics["vet_uses"] > uses
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+    check("pet at 90 %, Logan hit 0.5 s ago: no channel; at 70 %: a channel; at 90 % with his last hit 5 s ago: a "
+          "channel", out == {(0.9, 0.5): False, (0.7, 0.5): True, (0.9, 5.0): True}, str(out))
+
+
 def test_restart_inside():
     print("== started on Maus 3 far from --spot with the walk-in arguments: hunts from there, no recall ==")
     # live 2026-10-18 21:29:58 (hunt-20261018-212957-c791): from (5209, 689), 48 tiles from --spot 5199 737,
@@ -10618,14 +10646,13 @@ def test_area_hitters():
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
-            "hierarch": (12, 2), "ossuarian deathbringer": (12, 3)}
+            "hierarch": (12, 3), "ossuarian deathbringer": (12, 3)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
           "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), its infernal giant's within 1 of "
-          "its target from 10 (every 2.05 s), the Ossuary's anubite's blight "
-          "and hierarch's channel within 1 of their target (every "
-          "7.6 and 8.0 s), the deathbringer's rain of death within 2 of its target (every 8.4 s); nothing else (not "
+          "its target from 10 (every 2.05 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s), the "
+          "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
           "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
@@ -11598,7 +11625,8 @@ def test_ossuary_recall_rule():
 
 def test_ossuary_delayed_bursts():
     print("== the Ossuary's emote-then-hit specials: a phantasm's lament on each of us within 12 tiles 1.5 s after "
-          "'*laments*', none beyond; a hierarch's channelled fire, 6 ticks 0.5 s apart on its target from 1.0 s ==")
+          "'*laments*', none beyond; a hierarch's channelled fire, 6 ticks 0.5 s apart on its target and each of us "
+          "within 2 of it from 1.0 s ==")
     x, y = OSS_L3
     # Logan and the phoenix (following him) 14 tiles east of the phantasm, GraveRobber on it by "All Kill"
     w = ossuary_world((x + 17, y), [{"key": "phantasm", "at": [x + 3, y, 0]}])
@@ -11627,8 +11655,8 @@ def test_ossuary_delayed_bursts():
     w.run_until(12.0)
     cue = next((t for t, s, text in said if s == m.serial and text == "*channels ancient fire*"), None)
     ticks = [t for t, v, k, _ in hurts if k == "burst" and cue is not None and cue < t <= cue + 4.0]
-    near = {o.serial for o in w.team() if sim_cheb(o.pos, gb.pos) <= 1}
-    check("its channel: 6 hits on GraveRobber and each of us within 1 of it, 1.0 s after the emote and 0.5 s apart",
+    near = {o.serial for o in w.team() if sim_cheb(o.pos, gb.pos) <= 2}
+    check("its channel: 6 hits on GraveRobber and each of us within 2 of it, 1.0 s after the emote and 0.5 s apart",
           cue is not None and len(ticks) == 6 * len(near)
           and all(v.serial in near for t, v, k, _ in hurts if k == "burst")
           and all(abs(t - (cue + 1.0 + 0.5 * i)) < 0.06 for i, t in enumerate(sorted(set(ticks)))),
@@ -11636,8 +11664,8 @@ def test_ossuary_delayed_bursts():
 
 
 def test_target_tile():
-    print("== an awake hierarch's channelled fire at a pet on ours lands on the pet and within 1 of it (radius 1 since "
-          "2026-12-15 evening, tamer.TARGET_AREA: 2+ off the pets); a hit with no radius (tamer.TARGET_TILE) keeps us off "
+    print("== an awake hierarch's channelled fire at a pet on ours lands on the pet and within 2 of it (radius 2 since "
+          "2026-12-16, tamer.TARGET_AREA: 3+ off the pets); a hit with no radius (tamer.TARGET_TILE) keeps us off "
           "its target's own tile; a death's readout names the hits aimed at another of ours ==")
     # live 2026-12-15 20:28:04.44 and 04.94 (hunt-20261215-201614-e095): its ticks on the pets and on Logan 1 off them,
     # in his last 2 s; before, radius 0 kept him only off the pet's own tile
@@ -11646,11 +11674,11 @@ def test_target_tile():
     # spacing needs a pet beside a monster; TARGET_AREA a radius of 1+)
     from agent_link import cheb
     x, y = OSS_L3
-    check("the table: the idols' volley, the earth dragon's breath; not the hierarch's channel (radius 1: TARGET_AREA's, "
-          "reach 12, 2+ off), not a melee one (the jackal spirit's ritual strike, the executioner's execution: reach 1), "
+    check("the table: the idols' volley, the earth dragon's breath; not the hierarch's channel (radius 2: TARGET_AREA's, "
+          "reach 12, 3+ off), not a melee one (the jackal spirit's ritual strike, the executioner's execution: reach 1), "
           "not one with no number on Logan (the lighthouse shellpod's barrage, the lichenid's vines), none of "
           "TARGET_AREA's",
-          "hierarch" not in tamer.TARGET_TILE and tamer.TARGET_AREA.get("hierarch") == (12, 2)
+          "hierarch" not in tamer.TARGET_TILE and tamer.TARGET_AREA.get("hierarch") == (12, 3)
           and tamer.TARGET_TILE.get("watcher idol") == 12
           and tamer.TARGET_TILE.get("earth dragon") == 12
           and not {"jackal spirit", "ossuarian executioner", "lighthouse shellpod", "lichenid"} & set(tamer.TARGET_TILE)
@@ -11672,9 +11700,10 @@ def test_target_tile():
         if hits > 100:
             w.player.hits_max = hits
         hurts = _log_hurts(w)
-        was = tamer.TARGET_AREA
+        was, was_emote = tamer.TARGET_AREA, tamer.TARGET_EMOTE
         if not on:
             tamer.TARGET_AREA = {k: v for k, v in was.items() if k != "hierarch"}
+            tamer.TARGET_EMOTE = False            # nor its emote's step (since 2026-12-16)
         moved, out = 0, io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
@@ -11683,19 +11712,20 @@ def test_target_tile():
                     if not w.player.ghost:
                         moved += bool(loop.team.stand_off(loop.state()))
         finally:
-            tamer.TARGET_AREA = was
+            tamer.TARGET_AREA, tamer.TARGET_EMOTE = was, was_emote
             store.close()
             simclock.uninstall(patched)
         on_us = [h for h in hurts if h[1] is w.player and h[2] == "burst"]
         on_pet = [h for h in hurts if h[1] is pet and h[2] == "burst"]
         return moved, len(on_us), len(on_pet), cheb(w.player.pos, pet.pos), out.getvalue(), w
     moved, on_us, on_pet, d, said, _ = scene(True, 100000)
-    check("on the pet's tile with the hierarch awake 6 off: a stand-off walk 2+ off it, 'keeping 2+ off the pets within "
+    check("on the pet's tile with the hierarch awake 6 off: a stand-off walk 3+ off it, 'keeping 3+ off the pets within "
           "12' said, its channel's ticks on the pet alone",
-          moved >= 1 and d >= 2 and on_us == 0 and on_pet >= 6 and "keeping 2+ off the pets within 12 of it" in said,
+          moved >= 1 and d >= 3 and on_us == 0 and on_pet >= 6 and "keeping 3+ off the pets within 12 of it" in said,
           f"moved {moved} dist {d} ticks on us {on_us} on the pet {on_pet} {said.splitlines()[:3]}")
     moved, on_us, on_pet, d, said, _ = scene(False, 100000)
-    check("...without the hierarch in tamer.TARGET_AREA (before): no walk, every tick of the channel on Logan too",
+    check("...without the hierarch in tamer.TARGET_AREA or TARGET_EMOTES (before): no walk, every tick of the channel on "
+          "Logan too",
           moved == 0 and d == 0 and on_us >= 6 and on_us == on_pet, f"moved {moved} dist {d} ticks {on_us} / {on_pet}")
     *_, w = scene(False, 30)
     dc = (w.metrics.get("death_causes") or [{}])[0]
@@ -11704,6 +11734,157 @@ def test_target_tile():
           w.player.ghost and dc.get("bystander_15s", {}).get("hierarch", 0) == dc.get("last_15s", {}).get("hierarch", -1)
           and all(h[6] is False for h in dc.get("hits", []) if h[1] == "hierarch"), str({k: dc.get(k) for k in
                                                                                          ("last_15s", "bystander_15s")}))
+
+
+def test_hierarch_channel_two_off():
+    print("== the 2026-12-16 14:31 death: a hierarch 9 off channels its ancient fire at the pets with Logan 2 off them; its "
+          "ticks land on each of us within 2 of the pet it takes, so he keeps 3+ off them while it is awake "
+          "(tamer.TARGET_AREA) and steps there at its '*channels ancient fire*' (tamer.TARGET_EMOTES) ==")
+    # live hunt-20261216-134533-0090: the hierarch on (5662, 1063), the pets on (5670, 1065), Logan on (5671, 1067)
+    # (TARGET_AREA's 2+ from radius 1); 14:31:20.51 the emote, ticks 21.40-23.92 on both pets and on him, 15-19 each,
+    # 100 -> 0 (docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)")
+    from agent_link import cheb
+    hx, hy, me, pets_at = 5662, 1063, (5671, 1067), (5670, 1065)
+
+    def scene(area: bool, emote: bool):
+        w = ossuary_world(me, [{"key": "hierarch", "at": [hx, hy, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100000, pets_at=(pets_at, pets_at))
+        w.player.hits_max = 100000
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        hurts, said = _log_hurts(w), _log_overhead(w)
+        was_area, was_emote = tamer.TARGET_AREA, tamer.TARGET_EMOTE
+        if not area:
+            tamer.TARGET_AREA = {k: v for k, v in was_area.items() if k != "hierarch"}
+        tamer.TARGET_EMOTE = emote
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(60):                       # 12 s: its first channel 1-6 s in, 1 s to the first tick
+                    clock.advance(0.2)
+                    loop.team.stand_off(loop.state())
+        finally:
+            tamer.TARGET_AREA, tamer.TARGET_EMOTE = was_area, was_emote
+            store.close()
+            simclock.uninstall(patched)
+        cue = next((t for t, s, text in said if s == m.serial and text == "*channels ancient fire*"), None)
+        first = (lambda t: cue is not None and cue < t <= cue + 4.0)      # its first channel's ticks
+        on_us = [t for t, v, k, _ in hurts if v is w.player and k == "burst" and first(t)]
+        on_pet = [t for t, v, k, _ in hurts if v is pet and k == "burst" and first(t)]
+        return cue, on_us, on_pet, cheb(w.player.pos, pet.pos), out.getvalue()
+    cue, on_us, on_pet, d, said = scene(False, False)
+    check("with neither rule he stays 2 off the pets and takes the channel's six ticks with the pet",
+          cue is not None and d == 2 and len(on_us) == 6 and len(on_pet) == 6,
+          f"cue {cue} dist {d} on us {on_us} on the pet {len(on_pet)}")
+    cue, on_us, on_pet, d, said = scene(False, True)
+    check("...with the emote's step alone he is 3+ off the pets before its first tick, none on him",
+          cue is not None and d >= 3 and not on_us and len(on_pet) == 6
+          and "says *channels ancient fire*" in said and "3+ off the pets within 12 of it till then" in said,
+          f"cue {cue} dist {d} on us {on_us} {[s for s in said.splitlines() if 'hierarch' in s][:2]}")
+    cue, on_us, on_pet, d, said = scene(True, True)
+    check("...as shipped (TARGET_AREA's 3+ while it is awake, the emote's step) none on him",
+          cue is not None and d >= 3 and not on_us and len(on_pet) == 6 and "keeping 3+ off the pets within 12 of it" in said,
+          f"cue {cue} dist {d} on us {on_us}")
+
+
+def test_bard_step_channel():
+    print("== a hierarch channelling its fire at the pets, Logan out of its sight: no bard step into its sight to see it "
+          "(tamer.BARD_STEP_CHANNEL); without the rule he steps in ==")
+    # live 2026-12-16 14:47:06 and 14:47:12 (hunt-20261216-144044-ce82, run review finding 4): "hierarch 0x001589FD out
+    # of our sight: stepping to (5637, 1080)", then "(5638, 1080)" for a Peacemaking while it channelled; -15 x3, 47/100
+    me, hx = (5636, 1079), (5644, 1080)
+
+    def scene(on):
+        w = ossuary_world(me, [{"key": "hierarch", "at": [hx[0], hx[1], 0]}], seed=7)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p, xy in zip(w.pets(), ((5643, 1080), (5640, 1080))):     # live: Bussin on it, AlaFlambe 4 off Logan
+            w._place(p, (xy[0], xy[1], 0), d=0)
+            p.mode, p.next_step = "stay", 1e9
+        _hold_on(w, m, w.pets()[0])
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        was = tamer.BARD_STEP_CHANNEL
+        tamer.BARD_STEP_CHANNEL = on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.5)
+                st = loop.state()
+                loop.team.target_emotes[m.serial] = (tamer.time.monotonic(), "*channels ancient fire*", "hierarch")
+                stepped = loop.team.bard_step(st, m.serial, peek=True)    # it is on the pets: a peek
+                why = loop.team.step_why
+        finally:
+            tamer.BARD_STEP_CHANNEL = was
+            store.close()
+            simclock.uninstall(patched)
+        return stepped, why, w.player.pos[:2]
+    stepped, why, at = scene(True)
+    check("no step: the tiles that see it are in a channelling hierarch's sight", not stepped and why is not None
+          and "channel" in why[0] and at == me, f"stepped {stepped} why {why} at {at}")
+    stepped, why, at = scene(False)
+    check("...without the rule (before) the step into its sight", stepped and at != me, f"stepped {stepped} why {why}")
+
+
+def test_beetle_charge_keep():
+    print("== a colossal blazing beetle 10 off in war mode charging the pets: its Fiery Charge hits each of us within 3 of "
+          "the pet it takes, so Logan keeps 4+ off the pets in its jump (tamer.CHARGE_R) and is not hit; with the old "
+          "keep of 2 he stands 3 off and is ==")
+    # live hunt-20261216-134533-0090 14:20:27.34: Logan on (5711, 1046) 'keeping off the tank: 3+ from the pets', the
+    # beetle's charge onto AlaFlambe 3 off him, -47 (run review finding 4; 7 charges on him that run, 213)
+    from agent_link import cheb
+    me, pets_at, beetle = (5711, 1046), (5708, 1047), (5706, 1057)
+
+    def scene(known):
+        was = tamer.CHARGE_R
+        tamer.CHARGE_R = was if known else {}
+        try:
+            w = ossuary_world(me, [{"key": "colossal blazing beetle", "at": [beetle[0], beetle[1], 0]}], seed=7)
+            m = next(o for o in w.mobs.values() if o.kind == "monster")
+            sp = next(s for s in m.spec["specials"] if s["kind"] == "charge")
+            loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets_at, pets_at))
+            if not known:
+                loop.team.chargers.add("colossal blazing beetle")    # learnt at its first '*charges*' before
+            pet = w.pets()[0]
+            for p in w.pets():
+                p.mode, p.next_step = "stay", 1e9
+                p.hits = p.hits_max = 100000
+            _hold_on(w, m, pet)
+            m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+            m.next_step = 1e9
+            w._warm(m, True)
+            w.player.hits = w.player.hits_max = 100000
+            hurts = _log_hurts(w)
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out):
+                    for i in range(40):
+                        clock.advance(0.1)
+                        if i == 25:
+                            w._overhead(m, "*charges*")
+                            m.charge_at = (w.t + 1.01, pet.serial, sp)
+                        st = loop.state()
+                        loop.team.windup_step(st) or loop.team.stand_off(st)
+            finally:
+                store.close()
+                simclock.uninstall(patched)
+        finally:
+            tamer.CHARGE_R = was
+        return cheb(w.player.pos, pet.pos), [h for h in hurts if h[1] is w.player and h[2] == "charge"], \
+            [h for h in hurts if h[1] is pet and h[2] == "charge"]
+    d, on_us, on_pet = scene(True)
+    check("4+ off the pets at the landing, the charge on the pets alone", d >= 4 and not on_us and on_pet,
+          f"dist {d} on Logan {on_us} on the pet {len(on_pet)}")
+    d, on_us, on_pet = scene(False)
+    check("...without its radius in tamer.CHARGE_R (before): 3 off them, the charge on him too", d == 3 and len(on_us) == 1,
+          f"dist {d} on Logan {on_us}")
 
 
 def test_blightwalker_blight_step():
@@ -11836,11 +12017,15 @@ def test_firebrand_bomb_step():
     # 'An explosion knocks you off your feet!' on Logan (0 off where it burst) and the pets 1 off: -40, -31, -28
     from agent_link import cheb
     x, y = OSS_L3
-    check("the table: the anubite's '*exhales*' and the deathbringer's rain (`emote_step` true; the anubite reach 12, "
-          "2+ off): not the firebrand's, not Petram's or Shadowspire's, not the nets",
-          sorted(k for k in tamer.TARGET_EMOTES if isinstance(k, str)) == ["*begins rain of death*", "*exhales*"]
+    check("the table: the anubite's '*exhales*', the deathbringer's rain and the hierarch's channel (`emote_step` true; "
+          "the anubite reach 12, 2+ off; the hierarch 3+ off till its sixth tick, 1.0 + 5 x 0.5 s): not the firebrand's, "
+          "not Petram's or Shadowspire's, not the nets",
+          sorted(k for k in tamer.TARGET_EMOTES if isinstance(k, str))
+          == ["*begins rain of death*", "*channels ancient fire*", "*exhales*"]
           and list(tamer.TARGET_EMOTES["*exhales*"]) == ["anubite"]
-          and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2),
+          and tamer.TARGET_EMOTES["*exhales*"]["anubite"][:2] == (12, 2)
+          and tamer.TARGET_EMOTES["*channels ancient fire*"]
+          == {"hierarch": (12, 3, 1.0 + 5 * 0.5 + tamer.TARGET_EMOTE_MARGIN_S)},
           str(tamer.TARGET_EMOTES))
     rule = {**tamer.TARGET_EMOTES, "*ignites*": {"ossuarian firebrand": (12, 3, 0.5 + 0.08 * 12 + tamer.TARGET_EMOTE_MARGIN_S)}}
 
@@ -14696,7 +14881,7 @@ def main():
               test_to_pet_not_into_caster_reach, test_blightmare_first_sight,
               test_blightmare_awake_patrol, test_seek_by_kill_value, test_guard_after_dropped_kill,
               test_purger_back_off, test_purger_no_ping_pong, test_caster_room_pets_first, test_patrol_pull, test_patrol_after_back_off,
-              test_patrol_after_pass_over, test_vet_channel_not_ours,
+              test_patrol_after_pass_over, test_vet_channel_not_ours, test_vet_waits_for_us,
               test_restart_inside, test_walk_in_through_neighbour, test_walk_in_shut,
               test_instrument, test_levels, test_recall_charges, test_essence, test_essence_sim, test_vet_supplies,
               test_xp_farm,
@@ -14764,7 +14949,10 @@ def main():
               test_step_in_fallback, test_front_gate_crab, test_duck, test_oxygen_dolphin,
               test_tidal_hunt,
               test_ossuary_recall_rule,
-              test_ossuary_delayed_bursts, test_target_tile, test_blightwalker_blight_step, test_embalmer_puddle_step,
+              test_ossuary_delayed_bursts, test_target_tile, test_hierarch_channel_two_off, test_bard_step_channel,
+              test_beetle_charge_keep,
+              test_blightwalker_blight_step,
+              test_embalmer_puddle_step,
               test_ossuary_execution_step, test_deathbringer_rain_step,
               test_spike_trap_world, test_spike_trap_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,

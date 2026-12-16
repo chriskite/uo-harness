@@ -3168,11 +3168,14 @@ class World:
         """The one of us a `center` "target" burst centres on: its target, within `reach` and its sight; `target`
         "pet": a pet always, its target when that is a pet, else the pet of ours nearest it in reach and sight (live, the
         combustive zoas' scorch, lightning and volley: never centred on Logan, 0 of 174 scorches, even while its single
-        spells were on him; 96 of 146 scorches on the pet nearest it). None: no burst."""
+        spells were on him; 96 of 146 scorches on the pet nearest it). `target_sight` false: its target needn't be in its
+        sight, only in reach (the hierarch's channelled ticks: 20 of 257 on targets our map had out of its sight;
+        docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)"). None: no burst."""
         team = self.team()
+        sight = sp.get("target_sight", True)
 
         def ok(o):
-            return o in team and cheb(m.pos, o.pos) <= sp["reach"] and self.can_see(m, o)
+            return o in team and cheb(m.pos, o.pos) <= sp["reach"] and (not sight or self.can_see(m, o))
         if sp.get("target") == "pet" and (tgt is None or tgt.kind != "pet" or not ok(tgt)):
             pets = [o for o in team if o.kind == "pet" and ok(o)]
             return min(pets, key=lambda o: cheb(m.pos, o.pos)) if pets else None
@@ -3399,7 +3402,8 @@ class World:
         """Charge (knowledge #14625: teleports up to 12 tiles, hits up to 3 targets within 1 tile; live the
         jump onto or beside its target 1.0 s after '*charges*', each of us within a tile hit at once). A rope (no
         `damage`): the jump beside its target only. `onto` (Inferno, live 2026-12-15: 24 of 27 landings on its target's
-        tile): onto its target's tile."""
+        tile): onto its target's tile. `radius` (the colossal blazing beetle's 3): on its target and each of us within
+        that of its target's tile instead of within 1 of the landing."""
         self._ev("ability", by=m.serial, kind="charge_land", v=tgt.serial)
         if sp.get("onto") and m.pos[:2] != tgt.pos[:2]:
             self._teleport(m, (tgt.x, tgt.y, tgt.z))
@@ -3415,9 +3419,10 @@ class World:
             self._moved(m)
         if sp.get("damage") is None:
             return                               # a rope: the landing only
-        hit = [tgt] + [o for o in self.team() if o is not tgt and cheb(o.pos, m.pos) <= 1]
+        c, r = (tgt.pos, sp["radius"]) if sp.get("radius") else (m.pos, 1)
+        hit = [tgt] + [o for o in self.team() if o is not tgt and cheb(o.pos, c) <= r]
         for o in hit[:sp.get("targets", 3)]:
-            if cheb(o.pos, m.pos) <= 1:
+            if o is tgt or cheb(o.pos, c) <= r:
                 dmg = sp.get("damage_player", sp["damage"]) if o.kind == "player" else sp["damage"]
                 self.hurt(o, self.roll(dmg), m, "charge", ref=sp.get("ref"))
 

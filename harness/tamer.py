@@ -368,6 +368,11 @@ TARGET_TILE = _target_tile()   # {kind: reach}: types not in TARGET_AREA whose h
 # (hunt-20261216-084456-552f) Logan held 6 off the deathbringer and 1 off the pets it rained on: -36 and the bleed. The
 # step goes ahead of a potion (potion_first: the landing first), so mid step-in hold and before the vet and bard skills.
 # If Logan is its target the rain follows him: no step gets out of that.
+# The hierarch's '*channels ancient fire*' too (radius 2, its six ticks 0.5 s apart from ~1.0 s: the window to the
+# last; docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)": of ours 2 off its
+# target 59 of 62 hit a tick, 3 off 2 of 79; live 14:31:21-24 Logan 2 off the pets it took, six ticks, 100 -> 0). Its
+# ticks follow its target and land where our map has it out of the hierarch's sight, so out of its sight is no way
+# out: 3+ off the one it takes is. With Logan its target (no pet in its reach) nothing gets out of it.
 # Playbook P1 ("a monster announcing something"), P8 ("don't share the pet's hits"); live 2026-12-15 17:21:34
 # (hunt-20261215-171318-3fd4) Logan 0 and the pets 1 off where the firebrand's bomb burst: -40, -31, -28 (run review,
 # finding 2). A burst with neither number nor disease (the hunters' net) isn't one. Only a special that says
@@ -404,13 +409,19 @@ def _target_emotes() -> dict:
                     or sp.get("disease") or sp.get("bleed")
                 if not lead or not hurts:
                     continue
-                window = lead + sp.get("flight_tile_s", 0.0) * sp["reach"] + TARGET_EMOTE_MARGIN_S
+                # a channel's last tick (`repeat` hits `repeat_s` apart: the hierarch's six) ends its window
+                window = lead + (sp.get("repeat", 1) - 1) * sp.get("repeat_s", 0.0) \
+                    + sp.get("flight_tile_s", 0.0) * sp["reach"] + TARGET_EMOTE_MARGIN_S
                 old = out.setdefault(text, {}).get(kind, (0, 0, 0.0))
                 out[text][kind] = (max(old[0], sp["reach"]), max(old[1], sp["radius"] + 1), max(old[2], window))
     return out
 
 
 TARGET_EMOTES = _target_emotes()   # {emote or ("action", n): {kind: (reach, tiles to keep from each pet in it, seconds)}}
+# The channellers: types with a target-centred burst of `repeat` 2+ (the hierarch's channelled fire), its reach
+CHANNELLERS = {kind: sp["reach"] for sc in aggro.scenarios() for kind, sps in (sc.get("specials") or {}).items()
+               for sp in (sps if isinstance(sps, list) else ()) if sp["kind"] == "burst"
+               and sp.get("center") == "target" and sp.get("repeat", 1) > 1}
 # The dip (Team.dip; user 2026-10-26: "you can walk up to the injured pet right as a vet supply tick is about to land,
 # you don't have to hang out next to a reanimated demon very long"): the vet supplies heal who is within --vet-range of
 # us at the channel's finish, wherever we stood or stepped during it (docs/NOTES.md "Vet channels and steps": 126 of 128
@@ -432,6 +443,15 @@ DIP_OUT_MARGIN_S = 0.6        # ...and the steps out and back leave this long be
 # the reply's read and the walk's plan together. Its 2-step dips, a turn in each, stood on their tile 4.86-4.91 s after
 # the begin line, 0.13 s before the shortest of their channels
 VET_CHANNEL_S = 4.85          # a channel's shortest, on our clock
+# Logan's hits before the pets' comfort (Team.vet; playbook P3, P17; run review hunt-20261216-134533-0090, finding 3):
+# while a number landed on him within VET_US_FIRST_S or a hit announced onto his tile is due (Team.landing: a
+# hierarch's channel, a bomb, a charge), no vet channel on a live pet at VET_US_FIRST_AT or more, so the item-use slot
+# stays free for his heal potion. Live 14:31:21.80 a vet on Bussin at 92 % with Logan 85 -> 70 under a channel, 23.0
+# "heal potion refused" at 53/100, dead 0.9 s later; 14:00:37 a vet on Bussin at 87 %, then "You must wait to perform
+# another action." at 45/100, down to 9. A dead pet, or one under it, still gets the channel.
+VET_US_FIRST = True           # a switch for the simulator
+VET_US_FIRST_S = 1.5
+VET_US_FIRST_AT = 0.75        # P3's "around < 75 %"
 DIP_REQ_S = 0.21              # a walk request of the dip's planned route, a step or a turn (walk_requests)
 DIP_TILE_S = 0.28             # ...a tile moved where the route isn't planned yet (stand_off's steps out and back)
 DIP_START_S = 0.15            # the walk's start: its plan and the first request
@@ -616,6 +636,33 @@ CHARGE_KEEP = True            # ...and before any cue, while a charger is in war
 #                               "Inferno: the charge step comes after the landing (2026-12-16)")
 TELEGRAPHED = {"*prepares execution*": ("execution", 1, 2.01, 0),
                TEXT_CHARGES: ("charge", 1, CHARGE_LAND_S, CHARGE_JUMP)}
+
+
+def _charge_r() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if sp["kind"] == "charge" and sp.get("radius"):
+                    out[kind] = max(out.get(kind, 0), sp["radius"])
+    return out
+
+
+# A Charge whose hit reaches farther round its target than TELEGRAPHED's 1 (a scenario `charge` with a `radius`): the
+# Ossuary's colossal blazing beetle, its Fiery Charge on each of us within 3 of the pet it jumps at (docs/NOTES.md "The
+# Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)": of ours 2 off that pet 3 of 3 hit, 3 off 4
+# of 5, 4+ off 0 of 13; live hunt-20261216-134533-0090 7 charges on Logan, 213, 5 of them 3 off the pets). Such a type
+# is a charger from the start (Team.chargers), and the keep round each pet in its jump (CHARGE_KEEP) and the step on
+# its cue (windup_hits) are its radius + 1.
+CHARGE_R = _charge_r()        # {kind: tiles round its target its Charge hits}
+
+
+def pet_keep(kind: str) -> int:
+    """Tiles to keep from each pet a monster of `kind` may hit round (TARGET_AREA's keep, a CHARGE_R charger's radius
+    + 1), 0 for none: the front walk and the step-in go only at one keeping STEP_IN_AREA_MAX or less (live 2026-12-16
+    14:43:53, hunt-20261216-144044-ce82: "front at the colossal blazing beetle ... 5 steps", Logan 1 off the pets at its
+    wake, its charge 0.6 s later onto them, -50 at 2 off)."""
+    return max((TARGET_AREA.get(kind) or (0, 0))[1], CHARGE_R[kind] + 1 if kind in CHARGE_R else 0)
 
 
 def heard_age(et: float) -> float:
@@ -868,6 +915,12 @@ PEEK_ON_US = False
 # a blightmare or purger on the pets the user asked for on 2026-10-25 (test_sim test_bard_peek, test_bard_peek_corner);
 # docs/NOTES.md "Review findings left by the nightly (2026-12-16)"
 BARD_STEP_UNSHOT = False
+# ...but never into the sight of an awake channeller (a target-centred burst that repeats: the hierarch's six ticks,
+# CHANNELLERS) within its reach while it channels (its emote's window, TARGET_EMOTES) or with no pet nearer it in its
+# sight there (we'd be its likely target). Live 2026-12-16 14:47:06 and 14:47:12 (hunt-20261216-144044-ce82, run review
+# finding 4): "hierarch out of our sight: stepping to (5637, 1080)" for a Discordance, then for a Peacemaking, while it
+# channelled; -15, -15, -16 at 6 off, 47/100, the cover back out each time. Its ticks follow its target wherever it goes.
+BARD_STEP_CHANNEL = True      # a switch for the simulator
 REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle monster's weight
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
@@ -1551,7 +1604,7 @@ class Team:
         self.flee_stuck = None           # why no flight tile was found: Team.leave_reason's leave
         self.counts = {}
         self.fought = {}                 # serial -> (last-seen mob dict, monotonic): mobs the pets fought
-        self.chargers = set(CHARGERS)    # creature types with an area Charge (known + seen this run)
+        self.chargers = set(CHARGERS) | set(CHARGE_R)   # creature types with an area Charge (known + seen this run)
         self.hold_until = {}             # serial -> until when we hold for it to come (pull_check)
         self.never_last = None           # (serials, nearest) of the --never-aggro monsters in sight at the last pull_check
         self.spot_for = frozenset()      # the monsters the last pull spot was chosen for
@@ -2968,7 +3021,7 @@ class Team:
     def step_kind(self, kind: str) -> bool:
         """A shy monster the step-in may wake onto the pets: its hit on a pet reaches no farther round it than
         STEP_IN_AREA_MAX (TARGET_AREA's keep, AREA_R); the others keep the patrol."""
-        return max((TARGET_AREA.get(kind) or (0, 0))[1], self.area_r.get(kind, 0)) <= STEP_IN_AREA_MAX
+        return max(pet_keep(kind), self.area_r.get(kind, 0)) <= STEP_IN_AREA_MAX
 
     def step_ready(self, st, v, m, say_guard: bool = False) -> str | None:
         """Why no step-in at idle shy monster `m` now, else None: its kind (step_kind), something fighting or on us,
@@ -3264,7 +3317,7 @@ class Team:
             d = cheb(m["pos"], nxt)
             # one whose hit on the pet it takes reaches past STEP_IN_AREA_MAX round it (front's `area`) a tile sooner:
             # its 'All Patrol' (patrol_pull) wants us out of its range + 1
-            r = m["r"] + (1 if FRONT_AREA and (TARGET_AREA.get(m["kind"]) or (0, 0))[1] > STEP_IN_AREA_MAX else 0)
+            r = m["r"] + (1 if FRONT_AREA and pet_keep(m["kind"]) > STEP_IN_AREA_MAX else 0)
             if (r == m["r"] and m["serial"] not in near) or m["shy"] or self.front_out(m) or v.sees(m, v.pos, r) \
                     or any(cheb(m["pos"], p) < d and v.sees(m, p, r) for p in pets):
                 continue
@@ -3327,7 +3380,7 @@ class Team:
         # keep): the walk ends with the pets a tile behind us, inside it (live 2026-12-15 21:26:18-24,
         # hunt-20261215-204214-a552: "front at the boiler ... 5 steps to (7917, 2243)", its first cast 1.3 s after it
         # woke on the pets beside him, -41); the pets go alone ('All Patrol', FRONT_PATROL)
-        keep = (TARGET_AREA.get(m["kind"]) or (0, 0))[1]
+        keep = pet_keep(m["kind"])
         area = FRONT_AREA and keep > STEP_IN_AREA_MAX
         plan = None if area else self.pass_plan(st, v, m, at, live, steps=FRONT_WALK, face=face, allow=allow,
                                                 comes=True)
@@ -4188,7 +4241,7 @@ class Team:
                 for p in pets:
                     if cheb((p["x"], p["y"]), c) <= CHARGE_JUMP:
                         t = (p["x"], p["y"])
-                        zone[t] = max(zone.get(t, 0), TELEGRAPHED[TEXT_CHARGES][1] + 1)
+                        zone[t] = max(zone.get(t, 0), CHARGE_R.get(kind, TELEGRAPHED[TEXT_CHARGES][1]) + 1)
             if kind in AREA_FAR and kind not in self.chargers:
                 zone[c] = max(zone[c], AREA_FAR[kind])     # its far ring round itself (the wail's 4 tiles)
         for tile, r in self.blink_tiles(st).items():
@@ -4840,6 +4893,7 @@ class Team:
         if not WINDUP_STEP or not self.windups:
             return []
         now, mobs, out, pets = time.monotonic(), st["world"]["mobiles"], [], None
+        labels = st["world"].get("labels") or {}
         for s, (t, text) in self.windups.items():
             m = mobs.get(f"0x{s:08X}")
             _name, reach, delay, jump = TELEGRAPHED[text]
@@ -4849,6 +4903,7 @@ class Team:
             if not jump:
                 out.append((s, c, reach, left, text))
                 continue
+            reach = CHARGE_R.get(type_key(labels.get(f"0x{s:08X}") or m.get("name")), reach)
             if pets is None:
                 pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
             out += [(s, p, reach, left, text) for p in pets if cheb(p, c) <= jump]
@@ -5949,7 +6004,10 @@ class Team:
         h, now = self.h, time.monotonic()
         if now < self.vet_busy_until or h.sip is not None:
             return False
-        why = self.vet_needed(st, self.pets(st), us_below, calm)
+        pets = self.pets(st)
+        if VET_US_FIRST and self.us_at_risk(st):
+            pets = [p for p in pets if p["dead"] or p["frac"] < VET_US_FIRST_AT]
+        why = self.vet_needed(st, pets, us_below, calm)
         if why is None:
             return False
         stacks = healing.in_pack(st["world"], h.me(st), VET_SUPPLIES_GRAPHIC)
@@ -5979,6 +6037,14 @@ class Team:
         else:
             self.vet_busy_until = now + USE_RETRY_S
         return True
+
+    def us_at_risk(self, st) -> bool:
+        """VET_US_FIRST: a number on us within VET_US_FIRST_S, or a hit announced onto our tile due (landing)."""
+        h = self.h
+        if time.monotonic() - h.hurt_t.get(h.me(st), -1e9) <= VET_US_FIRST_S:
+            return True
+        pos = h.pos(st)
+        return pos is not None and self.landing(st, pos)
 
     @staticmethod
     def _vet_reply(e) -> str | None:
@@ -6817,6 +6883,19 @@ class Team:
         else:                             # the fight's spacing, as before 2026-11-15
             near_r, near = SPACING_R - 1, (fighting + keep if self.a.vet_range >= SPACING_R + 1 else [])
         in_range = keep if not peek or now < self.vet_busy_until else []
+        chan = [(o, CHANNELLERS[o["kind"]], o["serial"] in self.target_emotes
+                 and now - self.target_emotes[o["serial"]][0] <= TARGET_EMOTES[self.target_emotes[o["serial"]][1]]
+                 .get(o["kind"], (0, 0, 0.0))[2])
+                for o in v.mobs if o["war"] and o["kind"] in CHANNELLERS] if BARD_STEP_CHANNEL else []
+        live = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]] if chan else []
+
+        def channel_on(t) -> bool:
+            # in the sight of an awake channeller within its reach, while it channels or with no pet nearer it there
+            for o, reach, busy in chan:
+                if v.sees(o, t, reach) and (busy or not any(
+                        cheb(o["pos"], p) < cheb(o["pos"], t) and v.sees(o, p, reach) for p in live)):
+                    return True
+            return False
 
         def score(t) -> float:
             if not peek:
@@ -6836,7 +6915,8 @@ class Team:
                 else "vet" if any(cheb(t, p) > self.a.vet_range for p in in_range) \
                 else "melee" if any(cheb(t, n) <= near_r for n in near) \
                 else "stealth" if v.stealth_closed(t, pets=[]) \
-                else "shot" if shy and self.shot_at(v, self.on_us_at(shy, pw, t), t) else None
+                else "shot" if shy and self.shot_at(v, self.on_us_at(shy, pw, t), t) \
+                else "channel" if chan and channel_on(t) else None
             if rule is not None:
                 refused.append((t, rule))
                 continue
@@ -6854,7 +6934,8 @@ class Team:
                      "melee": "beside a monster in the fight" if BARD_STEP_MELEE_ONLY
                      else f"within {SPACING_R - 1} of a monster in the fight or a pet (spacing)",
                      "stealth": "by a lurking stealther's spawn spot",
-                     "shot": "in an awake shooter's shot"}
+                     "shot": "in an awake shooter's shot",
+                     "channel": "in the sight of a channelling hierarch or as its likely target"}
             self.step_why = ("+".join(rules), f"the tiles within {steps} steps that see it are "
                                               + " or ".join(texts[r] for r in rules)) if rules \
                 else ("none", f"no tile within {steps} steps sees it")
