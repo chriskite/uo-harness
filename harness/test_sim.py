@@ -10462,12 +10462,13 @@ def test_area_hitters():
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
-            "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "anubite": (12, 2), "hierarch": (12, 2),
-            "ossuarian deathbringer": (12, 3)}
+            "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
+            "hierarch": (12, 2), "ossuarian deathbringer": (12, 3)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
-          "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), the Ossuary's anubite's blight "
+          "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), its infernal giant's within 1 of "
+          "its target from 10 (every 2.05 s), the Ossuary's anubite's blight "
           "and hierarch's channel within 1 of their target (every "
           "7.6 and 8.0 s), the deathbringer's rain of death within 2 of its target (every 8.4 s); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
@@ -14451,6 +14452,57 @@ def test_escape_gate_fight():
           and sim_cheb(recalls0[0][0], gate) == 1, f"after {recalls} before {recalls0}")
 
 
+def test_inferno_area_casts():
+    print("== Inferno level 2's casts on the pets measured at parity (2026-12-16): the infernal giant's every ~2 s and the "
+          "searing earth's once a fight land on their target pet and on each of us within 1 of it, none on Logan 2 off; "
+          "the flame purger's barrage never on Logan ==")
+    # capture 20261215_170803 (the runner's five level 2 runs): the giant's cast hit Logan in 37 of 40 casts he stood
+    # within 1 of its target, 2 of 193 at 2+; the searing earth's in 15 of 15 within 1, 0 of 8 at 2+; the purger's 49
+    # numbers on the pets, none on him (inferno.json ranged_observed, specials; docs/SIM.md "Inferno: level 2 parity")
+    x, y, z = INF_OPEN
+
+    def fight(key, logan_off, secs):
+        w = inferno_world(INF_L2, [{"key": key, "at": [x - 6, y, z]}])
+        hurts = _log_hurts(w)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        bus = next(p for p in w.pets() if p.name == "Bussin")
+        m.hits = m.hits_max = 1e7
+        m.spec = {**m.spec, "step_s": 1e9, "melee": None}
+        m.next_step = 1e9
+        m.target, m.threat = ala.serial, {ala.serial: 1e6}
+        for p, at in ((ala, (x, y)), (bus, (x, y + 1))):
+            p.mode, p.next_step = "stay", 1e9
+            w._teleport(p, (*at, w.stand_z(*at, z)))
+            p.hits = p.hits_max = 100000
+        w._teleport(w.player, (x + logan_off, y, w.stand_z(x + logan_off, y, z)))
+        w.player.hits = w.player.hits_max = 100000
+        w.run_until(secs)
+        return [(t, v) for t, v, k, n in hurts if k in ("spell", "burst") and n > 0], ala, bus, w.player
+
+    lands, ala, bus, me = fight("infernal giant", 1, 40.0)
+    on = collections.Counter(v.serial for _, v in lands)
+    check("the giant, Logan 1 off its target: 15+ casts in 40 s (every ~2 s), each on AlaFlambe, Bussin beside her and him",
+          on[ala.serial] >= 15 and on[bus.serial] == on[ala.serial] and on[me.serial] >= on[ala.serial] - 1,
+          f"casts on AlaFlambe {on[ala.serial]}, Bussin {on[bus.serial]}, Logan {on[me.serial]}")
+    lands, ala, bus, me = fight("infernal giant", 2, 40.0)
+    on = collections.Counter(v.serial for _, v in lands)
+    check("...Logan 2 off: at most one of them on him", on[ala.serial] >= 15 and on[me.serial] <= 1,
+          f"casts on AlaFlambe {on[ala.serial]}, Logan {on[me.serial]}")
+    for off, want in ((1, True), (2, False)):
+        lands, ala, bus, me = fight("searing earth", off, 20.0)
+        on = collections.Counter(v.serial for _, v in lands)
+        check(f"the searing earth's cast, Logan {off} off its target: on AlaFlambe and Bussin"
+              f"{' and him' if want else ', not him'}",
+              on[ala.serial] >= 1 and on[bus.serial] == on[ala.serial] and (on[me.serial] == on[ala.serial]) == want
+              and (on[me.serial] > 0) == want,
+              f"on AlaFlambe {on[ala.serial]}, Bussin {on[bus.serial]}, Logan {on[me.serial]}")
+    lands, ala, bus, me = fight("flame purger", 1, 60.0)
+    on = collections.Counter(v.serial for _, v in lands)
+    check("the flame purger's barrage on AlaFlambe for a minute, none on Logan beside her",
+          on[ala.serial] >= 10 and on[me.serial] == 0, f"on AlaFlambe {on[ala.serial]}, Logan {on[me.serial]}")
+
+
 def test_inferno_hunt():
     print("== Inferno hunts from home: level 2 (the default) by the entrance outside and level 1's gateway, out by a "
           "crimson moongate of its; level 1 out by its golden one; both to Totem and home ==")
@@ -14577,7 +14629,7 @@ def main():
               test_inferno_bonfire_wisp, test_inferno_wisp_wall, test_inferno_fragments, test_inferno_charge_step,
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
-              test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot,
+              test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
               test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
               test_inferno_hunt):
         t()

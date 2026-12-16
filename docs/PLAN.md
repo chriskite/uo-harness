@@ -5139,6 +5139,16 @@ for that nightly job to receive TODOs like that which we come up with during the
     side of an unknown, and the simulator can't judge it (its own spell passes walls either way).
   - *Open*: with one wisp the cover stays held by the pets inside its 7; `tamer.COVER_UNHELD` (the witch harpy's
     rule from two) would free it. Not done: nobody asked, and it trades the pets' vet supplies for Logan's distance.
+- *Decided, level 2 parity on Logan* (2026-12-16; docs/SIM.md "Inferno: level 2 parity on Logan"): the gaps closed in
+  the scenario's data only (the giant's and searing earth's casts on each of us within 1 of their target, the purger
+  never at Logan, the mage's period, the trees' spots and spread, 28 spawn spots of the runner's captures); the
+  boiler's gap was the runner before e713063 and is left. Parity is read against the runs after the night's fixes
+  (1.01 h) and all five runs (4.81 h) apart.
+  - *Kept*: the runner's rules picking the new data up (the giant in `TARGET_AREA`, giant and purger in `AT_PETS`, the
+    searing earth in `TARGET_AREA_FAR`): two blocks, runs with a death 4 -> 2, pet deaths 33 -> 35; existing rules on
+    measured data, no switch of their own.
+  - *Open*: the simulated crawl's time in zone 8 (1-3 % against live 21 %), which holds the lesser molten daemon and
+    the north-west types under; the crawl's zone choice is the runner's.
 
 ## The Ossuary's avoidable area hits: the blightwalker's gore, the embalmer's puddles, the rain's reach (live 2026-12-15)
 

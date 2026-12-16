@@ -13345,6 +13345,47 @@ tiles; knowledge #17216): 40 rains, 36 seen whole.
   a ready potion waits for that step (`Team.potion_first`); before any emote it keeps 3+ off the pets within 12 of an
   awake deathbringer. If Logan is its target the rain lands on him wherever he goes.
 
+## Inferno: level 2 on Logan, live against the simulator by attacker (2026-12-16)
+
+The nightly's open gap ("Inferno L2 sim at half live on Logan: boiler 479 vs 148, ash tree 253 vs 78, giant 144 vs
+42/h"). Live: the runner's five level 2 runs in capture `20261215_170803` (hunt-20261215-204214-a552, -223509-cc5f,
+-235554-940b before 5340732; hunt-20261216-014104-377b with 5340732 only; hunt-20261216-050641-e6a7 with every fix of
+the night), 4.81 h on the level, 1.01 h of it after the fixes, replayed per attacker type and animation with the
+numbers on Logan and both pets. Song of Discordance throughout: the scenario holds the numbers / 0.813. In the memory
+store: #17227-#17230. The simulator's side and the numbers: docs/SIM.md "Inferno: level 2 parity on Logan (2026-12-16)".
+
+- **The boiler was the runner.** Its cast landed on Logan in 53 of 121 casts before the fixes (a552 21 of 47, cc5f 11
+  of 28, 940b 21 of 46), in 1 of 30 in e6a7 after `AREA_KILL` and the action-4 cue (e713063); the live 432 an hour on
+  him before is 41 (1 number) after, the simulator 53-79.
+- **The infernal giant's cast is an area hit.** Action 6, a number 0.5-0.7 s later on its target and on each of us
+  within 1 of it at the same instant, nothing flying: Bussin in 76 of 77 casts he stood within 1 of AlaFlambe, 0 of
+  135 at 2+; Logan in 37 of 40 within 1, 2 of 193 at 2+. Logan 12-23 (median 18, n=41), the pets 24-29 (median 26).
+  The casts with a number come in pairs 1.0 s apart (86 of 193 gaps) with 2.3-5.6 s between pairs: 2.05 s each on
+  average. This is the nightly's "49-54 every 2.01 s": both pets' numbers of one cast summed. A second spot at
+  (7926-7928, 2221-2223), 13 serials first seen there.
+- **The searing earth casts once a fight.** Action 5, 0.38-0.61 s later (median 0.49) its target, a pet 3-13 off it,
+  and each of us within 1 of it at the same instant: the pets 29-39 (median 34, n=44), Logan 24-38 (median 26, n=16) in
+  15 of 15 casts he stood within 1 of a pet, 0 of 8 at 2+. One cast for 35 of 37 serials, most often its first
+  animation; a second 15.6 and 17.6 s after. Its melee besides 15-25 (median 19.5, n=15). It is what dmg_scan filed as
+  "ranged" from it (60 an hour); kb and simulator had a melee type only.
+- **The flame purger never shot Logan**: no number on him in 4.8 h with 31 killed; its barrage (the wiki: melee as
+  ranged attacks up to 12) went at the pets.
+- **The infernal mage**: its animations 230 and 245 alternate every 1.5-1.9 s, a number from it every 3.4 s (47 of 75
+  gaps 3.3-3.7 s), the rest curses or heals; 14 fireballs at Logan (24-31) in 4.8 h.
+- **The burning ash trees stand on seven spots**, three of them no spawn of the scenario's: (7903, 2336) 384, (7960,
+  2172) 147, (7910, 2173) 92 of the trees' 950 on Logan (the fourth fought, (7946, 2290), 327). At (7946, 2290) live
+  Logan stood 12-14 east of it in its sight, (7959-7961, 2284-2289); the simulator's tree, spawned up to 5 off its tile
+  (the default spread 4), stood at (7948-7951, 2289-2293), and 45 of its 79 volleys with Logan within 15 had no sight of
+  him by our map.
+- **Spawn spots the hand trips missed**: firestorm 4 (9-21 serials each), fire crawler 3, raw fire 3, flame purger 2,
+  lesser molten daemon 3, molten hellion 8, a bonfire wisp at (7878-7883, 2268-2274) (13 serials), one each of the
+  bullvore, hellhound and infernal beastmaster.
+- **Zone 8 is where the simulated crawl doesn't go**: live crawl time there 21 % after the fixes (10 % over all five
+  runs), the simulator's 1-3 % (sim/parity.py's crawl time by zone). The lesser molten daemon, molten hellion,
+  beastmaster, hellhound and bullvore, killed live 3.7, 6.4, 3.7, 2.1 and 2.7 an hour against the simulator's 0.3-2.0,
+  have their spawns in the north-west (x 7756-7925, y 2133-2183, z 7-28) [INFERENCE: that zone 8 is that part; the
+  crawl numbers its zones by route steps from the way out].
+
 ## The runner's defaults for the unknown (2026-12-15)
 
 Playbook P1, P2, P23, P24 (`harness/tamer.py` `DEFAULT_GROUND`, `DEFAULT_EMOTE`, `DEFAULT_REACH`; `harness/sim/default_scan.py`; `harness/data/seen_cues.json`).

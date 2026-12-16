@@ -5655,6 +5655,106 @@ pack animals by level 1's gateway" has the evidence.
     - kills an hour on level 2 itself 298 -> 284 (short runs: noise);
     - no deaths either way, a pet death in 1 run of 12 both times.
 
+### Inferno: level 2 parity on Logan (2026-12-16)
+
+The nightly of 2026-12-16 left "Inferno L2 sim at half live on Logan (boiler 479 vs 148, ash tree 253 vs 78, giant 144
+vs 42/h)". Live: the runner's five level 2 runs in capture `20261215_170803` (`sim/dmg_scan.py --scenario inferno
+--tags 20261215_170803 --window <each task's start/end>`), 4.81 h on the level; **after the fixes** (5340732 onward:
+hunt-20261216-014104-377b and -050641-e6a7, the runs that started after 12-16 00:26) 1.01 h of it. Simulated: `--runs
+96 --seed 17 --jobs 4 --team "AlaFlambe, Bussin" --prior <live store> -- --vet-range 5`. Every attacker off by more
+than its interval was replayed per animation, number and position (docs/NOTES.md "Inferno: level 2 on Logan, live
+against the simulator by attacker (2026-12-16)"); the fixes are scenario data, no simulator or runner code:
+
+- **The boiler** (432 live against 53): the pre-fix runner. Its cast landed on Logan in 53 of 121 casts before
+  e713063, 1 of 30 after; live after the fixes 41 an hour (one number), the simulator 70. Nothing changed.
+- **The infernal giant** (147 against 51): its cast lands on its target and on each of us within 1 of it (Logan 37 of
+  40 casts within 1, 2 of 193 at 2+), one every 2.05 s, where the simulator had one target, Logan at the engine's fifth
+  of the shots, every 3.0 s. `ranged_observed."infernal giant"` (`area_r` 1, `at_player_p` 0.01, Logan's own numbers,
+  action 6 and 0.6 s, `range` 10), `melee_observed` `swing_s` 2.05; a second spawn at (7927, 2222) (13 serials).
+- **The burning ash tree** (248 against 88): three of its seven spots were no spawn here, 623 of the trees' 950 live
+  on Logan; and the spawned tree stood up to 5 off its tile (the default spread), out of sight of where Logan stands
+  (45 of 79 volleys with him within 15 had no sight of him). Three spawns, `spread` 1 on all seven.
+- **The searing earth** (96 against 5, the live 96 with its cast read as a special): a cast once a fight on its target
+  and each of us within 1 (Logan 15 of 15 within 1, 0 of 8 at 2+), which the simulator didn't have: a `specials` burst
+  (action 5, 0.49 s, `reach` 12, `radius` 1, every 16.6 s) and its melee alone in `melee_observed` (15-25; the
+  observed swing summed two pets' cast numbers).
+- **The flame purger** (0 against 68): no number on Logan in 4.8 h with 31 killed: `at_player_p` 0.
+- **The infernal mage** (138 against 45): a number every 3.4 s, not the engine's 6.0 (`every_s`).
+- **The firestorm** (160 against 46) and the other types met less often than live (sim/parity.py "monsters met"):
+  28 spawns at clusters of 3+ serials first seen within 5 tiles with no spawn of the type within 5 (firestorm 4, fire
+  crawler 3, raw fire 3, flame purger 2, lesser molten daemon 3, molten hellion 8, bonfire wisp, bullvore, hellhound,
+  infernal beastmaster 1 each, the giant's above). `calibrate.py --scenario inferno` rerun over the same tags (capture
+  20261215_170803 now to its end, 12-16 07:04: the 05:06-05:52 run added; no other Inferno capture since).
+
+Damage on Logan an hour on the level, by attacker (live with its 95 % interval; "data" the giant, tree spread,
+searing earth, purger and mage changes; "spawns" those and the spawns and calibration; both with the runner's
+`TARGET_AREA`, `TARGET_AREA_FAR` and `AT_PETS` held at their values before, `--set`, the runner as it ran live; the
+last column the runner reading the new data, below):
+
+| attacker | live, 4.81 h | live after the fixes, 1.01 h | sim before | data | spawns | spawns, the runner reading them |
+|---|---|---|---|---|---|---|
+| boiler | 432 (341-540) | 41 (1-226) | 53 | 79 | 70 | 71 |
+| burning ash tree | 248 (207-294) | 176 (104-279) | 88 | 92 | 181 | 167 |
+| infernal giant | 147 (106-199) | 170 (82-313) | 51 | 67 | 86 | 10 |
+| firestorm | 160 (116-215) | 159 (73-303) | 46 | 38 | 116 | 121 |
+| infernal mage | 138 (92-200) | 139 (56-286) | 45 | 89 | 71 | 73 |
+| searing earth | 96 (55-156) | 74 (15-217) | 5 | 206 | 158 | 150 |
+| lesser molten daemon | 69 (37-119) | 106 (34-247) | 12 | 9 | 5 | 2 |
+| infernal gargoyle | 89 (57-134) | 24 (1-132) | 83 | 75 | 85 | 84 |
+| lava elemental | 68 (38-112) | 106 (34-247) | 68 | 72 | 69 | 71 |
+| bonfire wisp | 73 (40-123) | 52 (6-190) | 30 | 35 | 52 | 39 |
+| raw fire | 69 (38-115) | 0 (0-73) | 17 | 18 | 24 | 24 |
+| bullvore | 50 (22-98) | 56 (7-204) | 39 | 30 | 11 | 11 |
+| juvenile fireworm | 27 (10-59) | 0 (0-73) | 42 | 61 | 60 | 63 |
+| flame purger | 0 (0-15) | 0 (0-73) | 68 | 28 | 29 | 36 |
+| pool | 7 (2-17) | 0 (0-73) | 38 | 55 | 57 | 29 |
+| all (dmg_scan) | 1,804 | 1,169 | 740 | 1,005 | 1,119 | 1,001 |
+
+sim/parity.py (the live window 2026-12-16 01:40-06:00, 1.12 h; in brackets 12-15 20:40 on, 5.20 h), before ->
+after ("spawns"): damage on us 740 -> 1,119 an hour against 1,056 (945-1,251) [1,668]; hits lost 716 -> 1,070
+against 972 [1,558]; potions 15.1 -> 22.5 against 21.5 [37.7]; kills 142.7 -> 148.6 against 119.8 [122.8];
+Bussin's damage 2,476 -> 4,008 against 2,907 (2,548-3,553) (the giant's and the searing earth's casts on him beside
+AlaFlambe; now over); met an hour, firestorm 8.1 -> 21.2 against 15.2 [17.9], infernal giant 3.3 -> 5.6 against 7.2
+[7.5], burning ash tree 4.7 -> 6.2 against 5.4, bonfire wisp 3.3 -> 5.4 against 7.2, raw fire 8.6 -> 13.5 against
+10.7, fire crawler 7.9 -> 18.5 against 15.2, flame purger 8.4 -> 13.5 against 9.8. Every attacker but the lesser
+molten daemon within live's interval after the fixes; over all five runs the boiler (the pre-fix runner), the mage,
+the giant and the tree still under, the searing earth just over (158 against 55-156: 7.6 kills an hour against 5.2
+live, 21 a kill against 18).
+
+Whole batches (96 runs each; seed 17, and 3017 for the last two):
+
+| | before | data | spawns | spawns, runner reading them | spawns, seed 3017 | ...runner reading them |
+|---|---|---|---|---|---|---|
+| runs with a death | 0 | 0 | 2 (bonfire wisp, both) | 0 | 2 (bonfire wisp) | 2 (bonfire wisp) |
+| pet deaths | 28 | 19 | 19 | 24 | 14 | 11 |
+| kills a game hour | 184.5 | 184.3 | 189.0 | 188.9 | 189.4 | 189.6 |
+| banked gp a game hour | 109,225 | 110,175 | 113,513 | 115,781 | 114,205 | 114,224 |
+| on Logan an hour on the level | 740 | 1,005 | 1,119 | 1,001 | 1,062 | 1,025 |
+| ...the infernal giant | 51 | 67 | 86 | 10 | 65 | 12 |
+
+**The runner reading the new data.** The runner builds its rules from the scenarios' data (`tamer._target_area`,
+`_at_pets`): the giant's `area_r` puts it in `TARGET_AREA` (keep 2 off each pet within 10 of an awake one), the
+searing earth's burst in `TARGET_AREA_FAR` alone (the dip's zone: once in 16.6 s, rarer than `TARGET_AREA_EVERY_S`), the giant
+and the purger in `AT_PETS`. Over both blocks: runs with a death 4 -> 2, pet deaths 33 -> 35 (a block's pet deaths
+ran 6-21 before), the giant on Logan 76 -> 11 an hour, gold the same. Kept: existing rules on measured data (a batch
+holds them off with `--set tamer.TARGET_AREA=...`, `TARGET_AREA_FAR`, `AT_PETS` at their old values).
+
+**Left:**
+- **The lesser molten daemon, molten hellion, beastmaster, hellhound, bullvore**: the simulated crawl spends 1-3 % of
+  its time in zone 8 against live 21 % after the fixes (10 % over all five runs) [INFERENCE: their north-west spawns
+  are there]; three more daemon spawns didn't move it (kills 1.0 -> 0.5 an hour, live 3.7). The crawl's zone choice is
+  the runner's; not touched here.
+- **The flame purger** still 29 an hour: in the simulator its target is Logan himself in 7 % of its casts (traced, 8 of
+  117 before; the engine's wake target), live none of its numbers on him.
+- **The searing earth and the mage** are fought more often than live (other players took some live; the simulator has
+  none here), which the per-kill numbers match.
+- **sim/dmg_scan.py's special rule** now files 5 numbers on a lava pool tile at a searing earth's cast as its (pool
+  37 -> 7 live): read the pool and the searing earth together.
+- The "Runs for a shift" table above is the scenario before this.
+
+Test: `test_sim` `test_inferno_area_casts` (the giant's cast on its target and each of us within 1, none 2 off; the
+searing earth's the same; the purger's never on Logan): fails before the data, passes after.
+
 ## Heal potions on the move (2026-12-14)
 
 User 2026-12-14: "'Potion stop'? You don't have to stop to drink potions." Every walk's guard drinks between steps

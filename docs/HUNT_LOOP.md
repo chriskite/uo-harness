@@ -1185,6 +1185,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    runs: runs with a death 24 -> 33, pet deaths 223 -> 271). **Ablation** (level 2, 432 runs, seeds 1-432, the new
    model): with neither rule 85 runs with a death; this one alone 101, the next one alone 93, both 69; Logan's damage an
    hour 1,512 / 1,584 / 1,321 / 1,328 (docs/SIM.md "Tidal Tomb: the zoas' lightning, ..."). Kept together only.
+   Inferno's infernal giant joins it by its data since 2026-12-16 (`inferno.json` `ranged_observed`: its cast on its
+   target and each of us within 1, every 2.05 s, range 10): keep 2 off the pets within 10 of an awake one; with it and
+   the giant and flame purger in `AT_PETS` (`at_player_p` 0.01 and 0), level 2, two blocks of 96: runs with a death
+   4 -> 2, pet deaths 33 -> 35, the giant on Logan 76 -> 11 an hour (docs/SIM.md "Inferno: level 2 parity on Logan").
    **A target-centred hit with no radius: the pet's own tile** (`tamer.TARGET_TILE`, since 2026-12-14): a scenario
    `burst` with `center` "target", `radius` 0, a number on Logan and a reach of 2 or more (the hierarch's channelled
    fire, the idols' volley, the earth dragons' breath, the gargoyles' sprays, the charoite's crush, the biolumen
