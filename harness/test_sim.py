@@ -1617,6 +1617,11 @@ def test_spare_armor():
     outfit = {"worn": {}, "armor": {"0x0D": {"serial": f"0x{worn_chest:08X}", "name": "platemail"}},
               "armor_hue": None, "spellbook": None, "bag": None, "pets": []}
     task_wrap.meta_set(store, charsel.meta_key(regear.OUTFIT_KEY, me), json.dumps(outfit))
+    store.char_serial = me
+    # what loot_own recorded as taken back from our corpse; the Kasa (the user's kit) is no part of it (live 16:42:27)
+    kasa = 0x4097783F
+    task_wrap.meta_set(store, charsel.meta_key(loop_hunt.CORPSE_SPARES_KEY, me),
+                       json.dumps([spare_chest, spare_gorget]))
     runner = types.SimpleNamespace(memory=store, me=lambda st: me)
 
     def spares(chest_worn: bool) -> tuple[list, list]:
@@ -1624,13 +1629,15 @@ def test_spare_armor():
                  f"0x{bag:08X}": {"graphic": 0x0E76, "container": f"0x{pack:08X}"},
                  # the corpse run's take (live 14:42:15 "took 8 item(s) from our corpse: platemail gloves, ..."):
                  f"0x{spare_chest:08X}": {"graphic": 0x1415, "container": f"0x{pack:08X}"},
-                 f"0x{spare_gorget:08X}": {"graphic": 0x1413, "container": f"0x{bag:08X}"}}
+                 f"0x{spare_gorget:08X}": {"graphic": 0x1413, "container": f"0x{bag:08X}"},
+                 f"0x{kasa:08X}": {"graphic": 0x2798, "container": f"0x{bag:08X}"}}
         if chest_worn:
             items[f"0x{worn_chest:08X}"] = {"graphic": 0x1415, "layer": 0x0D, "container": f"0x{me:08X}"}
         st = {"movement": {"self_serial": me}, "world": {"items": items, "self": {}}}
         return sorted(loop_hunt.HuntLoop.spare_armor(runner, st)), sorted([spare_chest, spare_gorget])
     got, want = spares(True)
-    check("the suit worn: the pack's platemail and gorget are spare", got == want, (got, want))
+    check("the suit worn: the corpse run's platemail and gorget are spare, the Kasa in the bag is not", got == want,
+          (got, want))
     got, _ = spares(False)
     check("the chest layer empty: nothing spare (the re-gear wants a piece)", got == [], got)
     store.close()

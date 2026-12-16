@@ -364,6 +364,7 @@ FIELD_LIFE_S = {0x4D1B: 10.0,  # a field's life by its art [INFERENCE: RunUO's W
 FIELD_LIFE_DEFAULT_S = 30.0   # ... its Energy Field (15 + Magery.Fixed / 5) / 7 s at GM; live 2026-11-30 17.4 s+ in view]
 NO_LOS_CLILOCS = (500446, 500237)   # "That is too far away." / "Target cannot be seen."
 CORPSE_WAIT_S = 4.0           # a dead mob's corpse item shows up within this
+CORPSE_SPARES_KEY = "corpse_spares"   # store meta, per character: serials of the armor a corpse run took back (spare_armor)
 CORPSE_RUN_KEY = "corpse_run"  # store meta, per character (charsel.meta_key): the death a corpse run goes back to
 MOONGATES_KEY = "moongates"    # store meta, per dungeon ("moongates:<name>"): moongates seen there outside the data
 CORPSE_RUN_S = 900.0          # ...given up this long after the death (user 2026-12-13: "more than 15 mins since
@@ -1601,6 +1602,7 @@ class HuntLoop:
         items = corpse_run_order(combat.corpse_contents(world, corpse), world["items"],
                                  lambda x: hunt_return.price(x, self.prices))
         taken, left, rejects, stop = [], [], 0, False
+        armor = []                          # the armor taken back: spare once the re-gear dressed us (spare_armor)
         for n, (k, x) in enumerate(items):
             what = combat.item_name(x) or f"0x{x.get('graphic') or 0:04X}"
             if stop:
@@ -1621,6 +1623,8 @@ class HuntLoop:
             got = self.grab(k, x, pack)
             if got == "taken":
                 taken.append(what + (f" x{x['amount']}" if (x.get("amount") or 1) > 1 else ""))
+                if regear_mod.tile_layer(x.get("graphic")) in aspects.ARMOR_LAYERS:
+                    armor.append(serial_of(k))
             elif got == "rejected":
                 rejects += 1
                 left.append((what, "lift rejected"))
@@ -1628,6 +1632,10 @@ class HuntLoop:
                 stop = True
                 left.append((what, "a leave rule"))
         st = self.state()
+        if armor:
+            key = charsel.meta_key(CORPSE_SPARES_KEY, self.memory.char_serial)
+            had = json.loads(task_wrap.meta_get(self.memory, key) or "[]")
+            task_wrap.meta_set(self.memory, key, json.dumps(sorted(set(had) | set(armor))))
         log(f"corpse run: took {len(taken)} item(s) from {name}: {', '.join(taken) or 'nothing'}")
         if left:
             log(f"corpse run: left {len(left)}: " + ", ".join(f"{w} ({why})" for w, why in left))
@@ -5136,17 +5144,24 @@ class HuntLoop:
         return True
 
     def spare_armor(self, st) -> list[int]:
-        """Armor in the pack (any bag depth, not worn) for a layer the suit already wears: the corpse run's pieces
-        (loot_own) once the re-gear dressed us from the shelf (user 2026-12-16: "After a corpse run the runner needs to
-        repair the gear in the backpack and restock it to the supply shelf. Right now the platemail set is sitting in
-        our backpack"). None while a layer of the saved suit (regear.armor_layers) is empty: the re-gear wants that
-        piece; none with no outfit saved."""
+        """The armor a corpse run took back (loot_own: CORPSE_SPARES_KEY) still in the pack (any bag depth, not worn),
+        once the re-gear dressed us from the shelf (user 2026-12-16: "After a corpse run the runner needs to repair the
+        gear in the backpack and restock it to the supply shelf. Right now the platemail set is sitting in our
+        backpack"). Only those: other armor in the pack is the user's kit (live 16:42:27 the Kasa 0x4097783F was taken
+        for a spare). None while a layer of the saved suit (regear.armor_layers) is empty: the re-gear wants that
+        piece; none with no outfit saved. Serials no longer in the pack drop off the record."""
+        key = charsel.meta_key(CORPSE_SPARES_KEY, self.memory.char_serial)
+        took = set(json.loads(task_wrap.meta_get(self.memory, key) or "[]"))
+        if not took:
+            return []
+        here = {s for s, _ in regear_mod._pack_items(st)}
+        if took - here:
+            task_wrap.meta_set(self.memory, key, json.dumps(sorted(took & here)) if took & here else None)
         on = regear_mod.worn(st)
         suit = regear_mod.armor_layers(regear_mod.load_outfit(self.memory, self.me(st)))
         if not suit or any(layer not in on for layer in suit):
             return []
-        return [s for s, it in regear_mod._pack_items(st)
-                if regear_mod.tile_layer(it.get("graphic")) in aspects.ARMOR_LAYERS]
+        return sorted(took & here)
 
     def shelve_spares(self):
         """After the repair bench repaired everything (repair_gear True), onto the home's storage shelf, each by its
