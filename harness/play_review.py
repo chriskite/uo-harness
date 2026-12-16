@@ -1217,10 +1217,11 @@ def moment_view(rows: dict, incidents: list[dict], log: list, at: float) -> str:
         me = s["at"]
         out = [f"### {hm(s['t'])} ({s['t'] - at:+.0f} s): Logan at ({me[0]}, {me[1]}), {s['hits']}/{s['hits_max']} "
                f"hits, on this tile {s['still_s']:g} s"]
-        near = sorted((dr.cheb(h["at"], me), h) for h in s["hostiles"] if dr.cheb(h["at"], me) <= MOMENT_R)
+        near = sorted(((dr.cheb(h["at"], me), h) for h in s["hostiles"] if dr.cheb(h["at"], me) <= MOMENT_R),
+                      key=lambda x: (x[0], x[1]["s"]))    # never the dicts: two at one distance
         out.append(f"    hostiles within {MOMENT_R}: " + ("; ".join(
             f"{h['kind']} ({h['at'][0]}, {h['at'][1]}) {d} off, {'war' if h['war'] else 'idle'}"
-            for d, h in sorted(near, key=lambda x: x[0])) or "none"))
+            for d, h in near) or "none"))
         out.append("    pets: " + ("; ".join(
             f"{p['name']} ({p['at'][0]}, {p['at'][1]}) {dr.cheb(p['at'], me)} off, "
             + ("dead" if p["dead"] else f"{p['hits']}/{p['hits_max']}") for p in s["pets"]) or "none in view"))

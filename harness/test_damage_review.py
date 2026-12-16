@@ -18,11 +18,16 @@ def check(name, cond, extra=""):
         FAILURES.append(name)
 
 
-def inc(t, n, still=5.0, cues=(), lines=(), ground=None, fx=(), melee=(), shots=(), casts=(), hostiles=(), sc="oss"):
+def inc(t, n, still=5.0, cues=(), lines=(), ground=None, fx=(), melee=(), shots=(), casts=(), hostiles=(), ill=(),
+        sc="oss"):
     return {"t": float(t), "n": n, "at": [10, 10], "hits": 50, "scenario": sc, "level": "3", "still_s": still,
             "hostiles": [list(h) for h in hostiles], "cues": [dict(c) for c in cues], "lines": list(lines),
             "ground": ground, "fx": [list(f) for f in fx], "melee": list(melee), "shots": list(shots),
-            "casts": list(casts), "timeline": []}
+            "casts": list(casts), "ill": [dict(s) for s in ill], "timeline": []}
+
+
+def ill(lead, line, cue=None):
+    return {"lead": lead, "line": line, "cue": cue}
 
 
 def cue(lead, kind, text, dist):
@@ -121,10 +126,45 @@ def test_unowned_ticks_and_delay():
           [i["cls"] for i in incs[4:]] == ["unknown", "unknown", "unknown"], str([(i["cls"], i["sig"]) for i in incs[4:]]))
 
 
+def test_disease_ticks():
+    print("== a disease's ticks are the emote's or the hit's that gave it, not the effect each tick shows ==")
+    # live hunt-20261215-171318-3fd4: 17:22:39.81 an anubite '*exhales*', 17:22:40.93 'You have been struck by an
+    # ancient blight!' with '*looks violently ill*' over Logan, then 24 every 5 s from 17:22:46.02, each with effect
+    # 0x376A hue 2051 on his tile; 17:27:43.18 12 from a mummy's swing, 17:27:43.65 'Your body begins to decay under a
+    # horrific curse!' and '*looks violently ill*', then 7-8 every 5 s from 17:27:48.74
+    fx = [(0x376A, 2051)]
+    blight = "You have been struck by an ancient blight!"
+    exhale = cue(1.12, "anubite", "*exhales*", 2)
+    incs = [inc(0.0, 24, fx=fx, still=8.4, hostiles=[(2, "anubite", True)], ill=[ill(5.1, blight, exhale)],
+                cues=[cue(6.22, "anubite", "*exhales*", 2)]),
+            inc(5.01, 24, fx=fx, cues=[cue(3.43, "anubite", "*exhales*", 2)]), inc(10.04, 24, fx=fx),
+            inc(15.01, 24, fx=fx),
+            inc(294.44, 12, melee=[{"lead": 0.01, "kind": "mummy"}], hostiles=[(0, "mummy", True)]),
+            inc(300.0, 7, fx=fx, hostiles=[(3, "mummy", True)],
+                ill=[ill(5.09, "Your body begins to decay under a horrific curse!")]),
+            inc(305.01, 8, fx=fx), inc(310.03, 8, fx=fx), inc(314.92, 8, fx=fx),
+            inc(600.0, 20, fx=fx, hostiles=[(3, "blightwalker", True)], ill=[ill(5.0, "You have been blighted!")]),
+            inc(605.0, 20, fx=fx), inc(610.0, 20, fx=fx)]
+    dr.classify(incs, known)
+    s = dr.summarize(incs, {("oss", "3"): 3600})
+    anubite, mummy = row(s, "anubite: *exhales*"), row(s, "mummy: melee")
+    check("the blight's four: the anubite's exhale 1.12 s before it landed, 1 hit and 3 ticks, telegraphed and new",
+          anubite is not None and (anubite["hits"], anubite["ticks"], anubite["damage"], anubite["lead_s"])
+          == (1, 3, 96, 1.12) and anubite["owners"] == ["anubite"] and "telegraphed" in anubite["flags"]
+          and "new" in anubite["flags"], str(s["rows"]))
+    check("the curse's ticks: the mummy's swing 0.47 s before its start, 1 hit and 4 ticks",
+          mummy is not None and (mummy["hits"], mummy["ticks"], mummy["damage"]) == (1, 4, 43), str(s["rows"]))
+    check("no hit and no emote before it: the disease's line, the blightwalker's",
+          row(s, "line: You have been blighted!") is not None
+          and row(s, "line: You have been blighted!")["owners"] == ["blightwalker"], str(s["rows"]))
+    check("no row of the tick's effect", row(s, "effect 0x376A hue 2051 on his tile") is None, str(s["rows"]))
+
+
 def main():
     test_cue_and_ticks()
     test_new_and_ground()
     test_unowned_ticks_and_delay()
+    test_disease_ticks()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

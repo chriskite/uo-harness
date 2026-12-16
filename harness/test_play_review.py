@@ -300,6 +300,19 @@ def test_names():
     check("the players' letters: A, Z, AA", [pv.letter(n) for n in (0, 25, 26)] == ["A", "Z", "AA"])
 
 
+def test_moment():
+    print("== the moment view: two hostiles at one distance from Logan ==")
+    # live hunt-20261215-171318-3fd4 --moment 17:23:56: the sort of (distance, hostile) fell through to the dicts
+    snap = frame(1000.0, hostiles=[mob(9, "skeleton", (102, 100)), mob(4, "mummy", (98, 101)),
+                                   mob(5, "ghoul", (101, 101))])
+    try:
+        text = pv.moment_view({"snaps": [snap], "timeline": []}, [], [], 1000.0)
+    except TypeError as e:
+        text = f"TypeError: {e}"
+    check("the nearest first, a tie by serial: ghoul, then mummy before skeleton",
+          "hostiles within" in text and text.index("ghoul") < text.index("mummy") < text.index("skeleton"), text)
+
+
 def main():
     test_positioning()
     test_aggro()
@@ -309,6 +322,7 @@ def main():
     test_scorecard()
     test_hand_column()
     test_names()
+    test_moment()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

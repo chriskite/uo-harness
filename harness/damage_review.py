@@ -17,7 +17,9 @@ swinging and shooting, and how long he had stood on the tile. `classify` gives e
 - **ground**: tinted art put down on three or more tiles within 2 of his 0.5 s or more before, or an effect on his
   tile at the instant;
 - **tick**: one of three or more numbers a steady period apart (a bleed, a blight); it takes the signature of the cue,
-  line or ground incident it follows;
+  line or ground incident it follows; a disease's ticks (the server's "*looks violently ill*" over him a period before
+  the first) take that of the hit that gave it (a number up to 1 s before), else of the emote before it (a cue), else
+  its line; the effect each tick shows on him only when none of these is there;
 - **melee** / **shot**: a monster within 2 swinging, or one's bolt or spell at him, with none of the above;
 - **unknown**.
 
@@ -33,6 +35,7 @@ from __future__ import annotations
 import argparse
 import collections
 import datetime
+import itertools
 import json
 import os
 import statistics
@@ -59,6 +62,8 @@ TELEGRAPH_S = 1.0       # a cue this long before the number left time to step ou
 TICK_GAP_S = (1.5, 10.0)
 TICK_TOL_S = 0.4
 TICK_MIN = 3
+DISEASED = ("*looks violently ill*",)   # the server's emote over Logan when a disease takes him: its ticks' start
+HIT_S = 1.0             # a number this long before a disease's start is the hit that gave it
 HOSTILE = (3, 4, 5, 6)  # notorieties of what may hurt him
 SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
 WAR_FLAG = 0x40
@@ -104,6 +109,7 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
     trail = collections.deque(maxlen=400)       # (t, tile): where Logan stood
     incidents, seconds = [], collections.Counter()
     nxt = since
+    said = (0.0, "")                            # the server's last line to us, his own acts' too
 
     def hostile(m):
         return m is not None and m.x is not None and not m.pet and m.notoriety in HOSTILE
@@ -145,14 +151,27 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                         incidents.append(_incident(t, int(text[1:]), me, st, place, seen, trail, hostile))
                 elif number:
                     pass
+                elif e["serial"] == me.serial and text in DISEASED:   # a disease's start: the emote before it, its line
+                    recent = itertools.takewhile(lambda r: t - r[0] <= CUE_S, reversed(seen))
+                    got = next((r for r in recent if r[1] == "emote" and CUE_MIN_S <= t - r[0]
+                                and cheb(r[3], at) <= CUE_R), None)
+                    cue = None
+                    if got is not None:                  # the monster's distance as it lands, as a number's cue's
+                        o = st.mobiles.get(got[4][0])
+                        cue = {"lead": round(t - got[0], 2), "kind": got[4][1], "text": got[2],
+                               "dist": cheb((o.x, o.y) if o is not None and o.x is not None else got[3], at)}
+                    seen.append((t, "ill", text, None, {"line": said[1] if t - said[0] <= AT_ONCE_S else None,
+                                                        "cue": cue}))
                 elif hostile(m) and creature(m.name) and text.startswith("*") and text.endswith("*") \
                         and text not in STATE_EMOTES:
                     seen.append((t, "emote", text, (m.x, m.y), (e["serial"], key(m.name))))
-                elif e["serial"] in SYSTEM and text and not text.startswith(OWN_LINES):
-                    seen.append((t, "line", text, None, None))
-                    for inc in incidents[-3:]:           # a line just after its number is that number's too
-                        if 0 <= t - inc["t"] <= AT_ONCE_S and text not in inc["lines"]:
-                            inc["lines"].append(text)
+                elif e["serial"] in SYSTEM and text:
+                    said = (t, text)                     # a disease's line may read as his own ("Your body begins")
+                    if not text.startswith(OWN_LINES):
+                        seen.append((t, "line", text, None, None))
+                        for inc in incidents[-3:]:       # a line just after its number is that number's too
+                            if 0 <= t - inc["t"] <= AT_ONCE_S and text not in inc["lines"]:
+                                inc["lines"].append(text)
             elif ev == "item_seen":
                 it = st.items.get(e.get("serial"))
                 if it is not None and getattr(it, "x", None) is not None and getattr(it, "container", None) in (None, 0) \
@@ -170,7 +189,7 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
     still_s = t - trail[-1][0] if trail else 0.0
     near = sorted((cheb((o.x, o.y), at), key(o.name), bool((o.flags or 0) & WAR_FLAG)) for o in st.mobiles.values()
                   if hostile(o) and cheb((o.x, o.y), at) <= CUE_R)
-    cues, lines, art, fx, melee, shots, casts, timeline = [], [], [], [], [], [], [], []
+    cues, lines, art, fx, melee, shots, casts, ill, timeline = [], [], [], [], [], [], [], [], []
     flying = collections.defaultdict(list)      # (what, hue) -> [(lead, tiles off, graphic)]: many effects, one line
     for a, kind, text, pos, extra in seen:
         lead = t - a
@@ -182,6 +201,9 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
             now_d = cheb((m.x, m.y), at) if m is not None and m.x is not None else dist
             cues.append({"lead": round(lead, 2), "kind": extra[1], "text": text, "dist": now_d})
             timeline.append((lead, f"{extra[1]} says {text} {now_d} tiles off"))
+        elif kind == "ill":
+            ill.append({"lead": round(lead, 2), **extra})
+            timeline.append((lead, f"on Logan: {text}" + (f" ({extra['line']})" if extra["line"] else "")))
         elif kind == "line":
             if lead <= AT_ONCE_S:
                 lines.append(text)
@@ -223,7 +245,7 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
     return {"t": t, "n": n, "at": list(at), "hits": me.hits, "scenario": place[0] or place[1], "level": place[2] or "-",
             "still_s": round(still_s, 2), "hostiles": [list(x) for x in near[:6]], "cues": cues, "lines": lines,
             "ground": ground, "fx": [list(x) for x in fx[:1]], "melee": melee, "shots": shots, "casts": casts,
-            "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
+            "ill": ill, "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
 
 
 def specials_of(scenario: str | None) -> dict:
@@ -290,14 +312,27 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
             inc["known"] = None
         elif inc["cls"] in ("line", "ground"):
             inc["known"] = {"owner": inc["owner"]} if inc["owner"] else None
-    _ticks(incidents)
+    _ticks(incidents, lambda sc: cache.setdefault(sc, known(sc)))
     return incidents
 
 
-def _ticks(incidents: list[dict]) -> None:
+def _start(start: dict, first: dict, sp: dict) -> dict | None:
+    """The reading of a disease's ticks no hit gave: the emote before its start (a cue), else its line."""
+    c = start["cue"]
+    if c is not None:
+        return {"sig": f"{c['kind']}: {c['text']}", "cls": "cue", "lead": c["lead"], "owner": c["kind"],
+                "dist": c["dist"], "known": sp["texts"].get(c["text"])}
+    if start["line"]:
+        return {"sig": f"line: {start['line']}", "cls": "line", "lead": 0.0, "owner": first["owner"],
+                "dist": first["dist"], "known": {"owner": first["owner"]} if first["owner"] in sp["owners"] else None}
+    return None
+
+
+def _ticks(incidents: list[dict], sp_of) -> None:
     """Chains of TICK_MIN or more numbers a steady period apart, of like size, none firm (no line of its own, no known
-    delay met): ticks of the cue, line or ground incident just before the first (its signature), else of the
-    signature most of them have."""
+    delay met): a disease's ticks (its start a period before the first) are the hit's that gave it, else the emote's
+    before its start, else its line's; others are ticks of the cue, line or ground incident just before the first
+    (its signature); else of the signature most of them have."""
     loose = [i for i in incidents if not i["firm"]]
     used = set()
     for a in range(len(loose)):
@@ -317,8 +352,18 @@ def _ticks(incidents: list[dict]) -> None:
         if len(chain) < TICK_MIN:
             continue
         first, ids = chain[0], {id(i) for i in chain}
-        owner = next((i for i in reversed(incidents) if i["t"] < first["t"] and first["t"] - i["t"] <= period + 0.6
-                      and id(i) not in ids and i["cls"] in ("cue", "line", "ground")), None)
+        start = min((s for s in first.get("ill") or () if s["lead"] <= period + 0.6), key=lambda s: s["lead"],
+                    default=None)
+        head = None
+        if start is not None:                            # the hit that gave the disease, as a bleed's
+            at = first["t"] - start["lead"]
+            owner = next((i for i in reversed(incidents) if -AT_ONCE_S <= at - i["t"] <= HIT_S and id(i) not in ids
+                          and i["sig"]), None)
+            if owner is None:
+                head = _start(start, first, sp_of(first["scenario"]))
+        else:
+            owner = next((i for i in reversed(incidents) if i["t"] < first["t"] and first["t"] - i["t"] <= period + 0.6
+                          and id(i) not in ids and i["cls"] in ("cue", "line", "ground")), None)
         sigs = collections.Counter(i["sig"] for i in chain if i["sig"])
         own = sigs.most_common(1)[0][0] if sigs else f"a number every {period:.0f} s"
         for n, i in enumerate(chain):
@@ -326,6 +371,8 @@ def _ticks(incidents: list[dict]) -> None:
             if owner is not None:
                 i.update(sig=owner["sig"], cls="tick", lead=owner["lead"], owner=owner["owner"], known=owner["known"],
                          tick_of=owner["t"])
+            elif head is not None:                       # the first is the disease's hit the summary counts
+                i.update(head, cls=head["cls"] if n == 0 else "tick", tick_of=first["t"])
             else:                                        # the first is the hit the summary counts, the rest its ticks
                 i.update(sig=own, cls="ground" if n == 0 and i["cls"] == "ground" else "tick" if n else i["cls"],
                          owner=first["owner"], known=first["known"], lead=first["lead"], tick_of=first["t"])
