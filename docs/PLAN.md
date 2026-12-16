@@ -5279,6 +5279,21 @@ trap. Run far fewer sims and tests".
   - *Open*: the bleed after a trap (5 every 0.25-1.2 s for 10 s+, walking or not) has no rule; a cure or a stop
     isn't known to end it.
 
+## The aspect the gear wore last, never over the user's (user 2026-12-15, nightly 2026-12-16)
+
+User: "The runner seems to be always applying Fortune aspect to the spellbook, but my original instruction was to
+reapply whatever the last aspect was after death. At the start of todays runs I had it set on Void to level it, and now
+we're wasting XP since Fortune is currently already at its cap".
+
+- *Decided*: a death takes both aspects off (12 deaths in the captures: the book to hue 0, the armor to agapite 2425;
+  docs/NOTES.md "A death takes the aspects off"), so only plain gear gets the saved aspect back. A book in hand or a
+  suit in another aspect's hue than the saved one is the user's choice: left on, nothing activated, and saved into the
+  outfit as the one to put back after the next death (the book's aspect named only when the menu shows its hue).
+- *Decided*: plain armor is its material's hue (the RunUO ore and leather hues), the suit's aspect hue the one on more
+  than half its worn pieces (a piece that never takes it is outvoted).
+- *Rejected*: the saved outfit as the truth over the gear in hand: it was the runner's own earlier choice re-saved, and
+  it put Fortune over the user's Void twice on 2026-12-15 (10 essence and the Void levelling).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

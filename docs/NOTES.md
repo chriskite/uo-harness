@@ -11838,6 +11838,35 @@ re-gear at home"); the packets are fixtures in harness/testdata/vault_gumps.json
   spellbook section to that hue before Activate (`aspects.activate(want_hue=)`). The stored outfit was set back to
   hue 2843 by hand (the user's aspect; its name not seen in the menu yet).
 
+## A death takes the aspects off (nightly 2026-12-16)
+
+Logan's spellbook 0x42235568 and worn armor replayed through the world model (`replay.timed_packets`, every change of
+the book's hue and holder and of each armor layer's piece and hue) over the six captures holding his deaths since
+the book wore an aspect: 20261212_124143, 20261212_135714, 20261213_125400, 20261213_201000, 20261214_173716,
+20261215_170803. **12 deaths**, the 8 `death` job events of the window (2026-12-12 13:42:24, 16:25:16; 12-13 02:19:39,
+18:00:05, 20:17:08; 12-14 19:21:15, 21:33:58; 12-15 20:28:05) and 4 of the user's hand play (12-12 14:18:15; 12-13
+13:02:48, 13:09:32, 13:14:11):
+
+- **The book**: at every death, in the same packet burst as the death, it leaves the hand for the backpack 0x445E9F92
+  (blessed, it stays with the ghost) **in hue 0**, whatever it wore (2843, 1060, 2096 before). Re-equipped it is still
+  0 until an aspect is activated. A move to the pack without a death keeps the hue (12-13 01:17:22 in 2843, 20:31:02 in
+  1060): the death, not the unequip, takes the aspect off.
+- **The armor**: at every death all six layers empty at once (the pieces go to the corpse); the suit worn afterwards
+  (the corpse's pieces or the shelf's Resupply, new serials each time) is in **agapite 2425** on every piece, the
+  aspect off. With Command on, five pieces show 1782 and the command aspect helm stays 2425.
+- After each death the aspect went back on within minutes (the runner's re-gear at 12-13 18:03:57, 20:20:38; 12-14
+  19:22:07-14, Artisan over the book, the menu-hue bug of the section above) or by the user's hand (12-14 21:35:44
+  Command, 21:38:12 Void 2599; 12-15 20:34:01 Command, 20:34:29 Void). The user's Void then met the re-gear's saved
+  Fortune: 2026-12-15 11:35:25 "re-gear at home: the spellbook aspect off (hue 2599, not 2843)" and 20:42:23 the same,
+  each followed by "Fortune aspect activated" (5 essence). All re-gears in the task logs (`grep "spellbook aspect\|armor
+  aspect\|outfit saved" logs/tasks/hunt-*.log`): 8 activations in 6 re-gears, Command twice and Madness twice after the
+  12-13 deaths (plain gear, right), Artisan once (12-14 17:54, the menu's hue, fixed the 14th), Fortune three times
+  over a hued book (12-14 21:09:46 over the runner's own Artisan 2096, 12-15 11:35:57 and 20:42:56 over the user's Void
+  2599).
+- So: re-gear has nothing to re-apply after a death but a plain book and a plain suit, and a hued book or suit in
+  another hue than the saved one is the user's. Fixed (`regear.adopt`, docs/HUNT_LOOP.md "The re-gear at home" step
+  3). This fact belongs in the store as an observed fact (the nightly review's store is read-only).
+
 ## The Ossuary: dead to an executioner's executions, level 2 (live 2026-12-13 18:00:05, hunt-20261213-174912-d3df)
 
 Logan Wolf 0x00104A60 with Bussin 0x000EA04F and AlaFlambe 0x0026EF56 (phoenix_incubus), the level 2 command. From the

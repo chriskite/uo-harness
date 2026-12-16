@@ -640,14 +640,22 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
 2. **The hands**: a crook held goes into the bag ("re-gear: the crook out of the hand 0x… into 0x445BD9FB"); the saved
    spellbook (else a spellbook in the pack) is lifted and equipped on layer 0x01 ("re-gear: the spellbook 0x42235568
    in hand (layer 0x01)"). The weapon the runner keeps in hand (`rearm`) becomes the book.
-3. **The aspects**: read when a worn hue says one is off against the saved outfit's (no armor piece in the armor
-   aspect's hue; the book in hand not in the spellbook aspect's hue), or when step 1 or 2 put armor or the book on and
-   no outfit is saved: the menu ("[aspect") and `aspects.armor_check`; armor off: Activate twice ("re-gear: the armor
-   aspect Command: Command aspect armor activated. (2387 -> 2382 essence)"); the book in hand not in the saved
-   outfit's spellbook hue (the book's own last aspect): the spellbook section stepped to that aspect (by name when the
-   outfit has it, else to the one the menu shows in that hue) and Activate ("re-gear: the spellbook aspect …: …
-   activated."). Never the aspect the menu happens to show: live 2026-12-14 17:53:59 that put Artisan on a book the
-   user had aspected by hand (hue 2843; "the spellbook aspect off (hue 2843, not 2096)"). An outfit whose book was
+3. **The aspects**: the aspect to put back is the one the gear wore last (user 2026-12-15: "my original instruction was
+   to reapply whatever the last aspect was after death"). Gear in another aspect's hue than the saved one is the
+   user's choice: kept, nothing activated, and saved into the outfit as the aspect to put back from now on
+   (`regear.adopt`, before `needs`: "re-gear at home: the spellbook in hue 2599, not the saved 2843: the user's aspect,
+   kept"; the book's aspect named only when the menu shows its hue). An aspect is off only on **plain** gear, which is
+   what a death leaves (docs/NOTES.md "A death takes the aspects off"): the book in hand in hue 0, the armor in its
+   material's hue (`regear.PLAIN_ARMOR_HUES`, agapite 2425; `regear.suit_hue`: the aspect hue is a non-material hue on
+   more than half the saved suit's worn pieces, so a piece that never takes an aspect, the command aspect helm, is
+   outvoted). Then, or when step 1 or 2 put armor or the book on and no outfit is saved, the menu ("[aspect"): a plain
+   suit gets the saved armor aspect, the armor section stepped to its hue ("re-gear: the armor aspect Command: Command
+   aspect armor activated. (2387 -> 2382 essence)"; no outfit saved: the menu's when `aspects.armor_check` fails); a
+   plain book gets the saved spellbook aspect, the section stepped to it (by name when the outfit has it, else to the
+   one the menu shows in that hue) and Activate ("re-gear: the spellbook aspect …: … activated."). Never the aspect the
+   menu happens to show: live 2026-12-14 17:53:59 that put Artisan on a book the user had aspected by hand (hue 2843;
+   "the spellbook aspect off (hue 2843, not 2096)"), and never the saved one over the user's: live 2026-12-15 11:35:57
+   and 20:42:56 Fortune went over the user's Void (5 essence each, the Void levelling lost). An outfit whose book was
    plain with no earlier aspect saved: the book stays as it is ("re-gear: no spellbook aspect known …"). No outfit
    saved at all: the menu's spellbook aspect, as before. No Arcane Essence: the run ends (item `arcane essence`).
 4. **The instrument** (the bard skills or songs on): none in the pack (`tamer.pack_instrument`): the magic item vault

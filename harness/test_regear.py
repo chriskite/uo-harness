@@ -248,7 +248,7 @@ class Patches:
             for key, it in s.items.items():
                 if it.get("container") == k(ME) and it.get("layer") in aspects.ARMOR_LAYERS and section == "armor" \
                         and int(key, 16) != HELM:
-                    it["hue"] = COMMAND
+                    it["hue"] = want_hue if want_hue is not None else COMMAND
                 if it.get("container") == k(ME) and it.get("layer") == 0x01 and section == "spellbook":
                     it["hue"] = want_hue if want_hue is not None else MADNESS
             aspect = "Command" if section == "armor" else "Madness"
@@ -505,9 +505,9 @@ def test_outfit_memory():
           named["spellbook"])
     plain = regear.outfit_of(Server(*kit(book_hue=0)).poll()[0], armor_hue=COMMAND, book_hue=2096, pets={})
     check("a plain book: no aspect taken from the menu", plain["spellbook"]["hue"] is None, plain["spellbook"])
-    s = Server(*kit(book_hue=2096))
+    s = Server(*kit(book_hue=0))
     run(s, plan(mine))
-    check("the re-gear steps the menu to the saved hue (2843), not the menu's aspect",
+    check("a plain book: the re-gear steps the menu to the saved hue (2843), not the menu's aspect",
           getattr(s, "aspect_wants", []) == [("spellbook", None, 2843)]
           and s.items[k(BOOK)]["hue"] == 2843, getattr(s, "aspect_wants", None))
     s = Server(*kit(book_hue=2096))
@@ -529,6 +529,59 @@ def test_outfit_memory():
     del s.items[k(PACK)]
     need = regear.needs(s.poll()[0], plan(full_outfit()))
     check("the backpack unknown to the world model (no login burst yet): nothing is a need", need == [], need)
+
+
+def test_aspect_keep_users():
+    print("== the user's aspect kept, the saved one put back only on plain gear (user 2026-12-15) ==")
+    void, fortune, harvest = 2599, 2843, 2086
+    # live 2026-12-15 11:35:25 and 20:42:23: the book in the user's Void (2599), the outfit saved with Fortune (2843),
+    # and the re-gear put Fortune back (5 essence each, the user's Void levelling lost)
+    outfit = {**full_outfit(), "spellbook": {"serial": k(BOOK), "hue": fortune, "aspect": "Fortune"}}
+    s = Server(*kit(book_hue=void))
+    st = s.poll()[0]
+    need = regear.needs(st, plan(outfit))
+    check("a book in Void with Fortune saved: no needs line", need == [], need)
+    p = plan(outfit)
+    out, lines = run(s, p)
+    check("no menu, no activation", [x for x in s.sent if x[0].startswith("aspect")] == [], s.sent)
+    check("the outfit now Void (2599), the aspect unnamed (no menu read)",
+          p["outfit"]["spellbook"] == {"serial": k(BOOK), "hue": void, "aspect": None}, p["outfit"]["spellbook"])
+    check("logged as the user's", any("spellbook in hue 2599, not the saved 2843" in ln for ln in lines), lines)
+    m = aspects.parse(G["aspect"]["layout"], G["aspect"]["lines"])
+    sec = m["sections"]["spellbook"]
+    o2 = {**outfit, "spellbook": dict(outfit["spellbook"])}
+    regear.adopt(Server(*kit(book_hue=sec["hue"])).poll()[0], o2, menu=m)
+    check("named from the menu when it shows the book's hue", o2["spellbook"]["aspect"] == sec["aspect"],
+          (o2["spellbook"], sec))
+    saved_void = {**full_outfit(), "spellbook": {"serial": k(BOOK), "hue": void, "aspect": "Void"}}
+    s = Server(*kit(book_hue=0))
+    need = regear.needs(s.poll()[0], plan(saved_void))
+    check("a plain book (a death's) with Void saved: the aspect off", need == ["the spellbook aspect off (hue 0, not 2599)"],
+          need)
+    run(s, plan(saved_void))
+    check("Void activated, by name", getattr(s, "aspect_wants", []) == [("spellbook", "Void", None)],
+          getattr(s, "aspect_wants", None))
+    # the armor the same: Harvest (2086) worn by the user with Command (1782) saved; a plain (agapite 2425) suit
+    s = Server(*kit(armor_hue=harvest))
+    need = regear.needs(s.poll()[0], plan(full_outfit()))
+    check("armor in Harvest with Command saved: no needs line", need == [], need)
+    p = plan(full_outfit())
+    run(s, p)
+    check("no menu, no activation; the outfit's armor aspect now Harvest",
+          [x for x in s.sent if x[0].startswith("aspect")] == [] and p["outfit"]["armor_hue"] == harvest,
+          (s.sent, p["outfit"]["armor_hue"]))
+    saved_harvest = {**full_outfit(), "armor_hue": harvest}
+    s = Server(*kit(armor_hue=AGAPITE))
+    need = regear.needs(s.poll()[0], plan(saved_harvest))
+    check("a plain suit with Harvest saved: the armor aspect off", need == ["the armor aspect off (no piece in hue 2086)"],
+          need)
+    run(s, plan(saved_harvest))
+    check("Harvest activated, stepped to its hue", getattr(s, "aspect_wants", []) == [("armor", None, harvest)]
+          and s.items[k(0x445BDA06)]["hue"] == harvest, getattr(s, "aspect_wants", None))
+    s = Server(*kit(armor_hue=AGAPITE))
+    s.items[k(HELM)]["hue"] = 1700
+    check("a piece that never takes the aspect (the old ramshead mask's 1700) doesn't make a plain suit the user's",
+          regear.suit_hue(s.poll()[0], full_outfit()) is None)
 
 
 def test_pets():
@@ -577,6 +630,7 @@ if __name__ == "__main__":
     test_crook_activation()
     test_wait_retry()
     test_outfit_memory()
+    test_aspect_keep_users()
     test_pets()
     print(f"\n{len(FAILURES)} failure(s)" + (f": {FAILURES}" if FAILURES else ""))
     sys.exit(1 if FAILURES else 0)

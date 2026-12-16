@@ -7,8 +7,8 @@ re-gear at home"), each step only when something is missing:
     a pack item whose tiledata layer is that layer (the shelf's replacement; one storage shelf Resupply when none is
     there);
 (b) the hands: a crook held goes into the bag; the spellbook is lifted and equipped on layer 0x01;
-(c) aspects: the armor aspect (aspects.armor_check) and the spellbook's (the book in hand not in the menu's spellbook
-    hue) activated when off;
+(c) aspects: the saved armor and spellbook aspects put back on plain gear only (a death's: the book hue 0, the armor
+    its material's hue); gear in another aspect's hue is the user's, adopted into the outfit (adopt);
 (d) the instrument: none in the pack -> one supremely melodious instrument out of the magic item vault (vault.py),
     into the bag and double-clicked once (the default instrument: live, a sound and no text);
 (e) the crook: one in the backpack root (the shelf's replacement) goes into the bag and gets its context menu's
@@ -50,6 +50,11 @@ SPELLBOOK_GRAPHIC = 0x0EFA
 CROOK_GRAPHICS = (0x0E81, 0x0E82)       # the shepherd's crook (live 0x0E81 'exceptional avarwood shepherd's crook')
 BAG_GRAPHIC = 0x0E76                    # Logan's bag 0x445BD9FB in the backpack (live)
 DEATH_ROBES = (0x1F03, 0x204E)          # a death robe on the robe layer blocks the vest (ctl.DEATH_ROBES)
+# armor with no aspect on wears its material's hue (RunUO CraftResource hues: iron 0, dull copper, shadow iron, copper,
+# bronze, gold, agapite, verite, valorite; spined, horned, barbed leather): live every death 2026-12-12..15 left the
+# platemail in agapite 2425, the essence's end 2026-10-25 in verite 2207. Every aspect hue seen is outside it (Command
+# 1782, Harvest 2086; the book's Madness 1060, Artisan 2096, Void 2599, Fortune 2843).
+PLAIN_ARMOR_HUES = frozenset({0, 0x973, 0x966, 0x96D, 0x972, 0x8A5, 0x979, 0x89F, 0x8AB, 0x283, 0x227, 0x1C1})
 ACTIVATE_TEXT, ACTIVATE_CLILOC = "Activate this item", 1011034
 DEACTIVATE_TEXT, DEACTIVATE_CLILOC = "Deactivate this item", 1011035   # an active crook's menu (user 2026-12-13)
 CROOK_KEY = "regear_crook"              # store meta, per character: the crook known active (its menu showed
@@ -254,6 +259,48 @@ def save_outfit(mem, char_serial: int | None, outfit: dict) -> bool:
     return True
 
 
+def suit_hue(st, outfit: dict | None) -> int | None:
+    """The aspect hue the worn armor shows: a hue outside PLAIN_ARMOR_HUES on more than half the worn pieces of the
+    saved suit (every worn armor piece with no outfit); None when the suit is plain or nothing is worn. A piece that never
+    takes the aspect (the command aspect helm stays agapite 2425, Logan's old ramshead mask 1700) is outvoted."""
+    on, items = worn(st), _items(st)
+    hues = [(items.get(_key(on[x])) or {}).get("hue") for x in (armor_layers(outfit) or aspects.ARMOR_LAYERS) if x in on]
+    tally = {}
+    for h in hues:
+        if h is not None and h not in PLAIN_ARMOR_HUES:
+            tally[h] = tally.get(h, 0) + 1
+    best = max(tally, key=tally.get, default=None)
+    return best if best is not None and tally[best] * 2 > len(hues) else None
+
+
+def _held(st) -> dict:
+    on = worn(st)
+    return _items(st).get(_key(on[LAYER_ONE_HANDED])) or {} if LAYER_ONE_HANDED in on else {}
+
+
+def adopt(st, outfit: dict | None, menu: dict | None = None) -> list[str]:
+    """The user's aspects kept (a user instruction, no playbook principle; user 2026-12-15: "my original instruction
+    was to reapply whatever the last aspect was after death"): a hued spellbook in hand (hue not 0/None) whose hue isn't
+    the saved one, or a worn suit in an aspect hue (suit_hue) that isn't the saved armor_hue, is the user's choice,
+    written into `outfit` (mutated) as the aspect to put back after a death. The book's aspect is named by the menu's
+    spellbook section only when that shows the book's hue (as outfit_of). -> one line per aspect adopted."""
+    if not outfit or backpack(st) is None:
+        return []
+    out = []
+    book, held = outfit.get("spellbook"), _held(st)
+    own = held.get("hue") or None
+    if book and own is not None and is_spellbook(held) and own != book.get("hue"):
+        sec = ((menu or {}).get("sections") or {}).get("spellbook") or {}
+        out.append(f"the spellbook in hue {own}, not the saved {book.get('hue')}: the user's aspect, kept")
+        outfit["spellbook"] = {"serial": _key(worn(st)[LAYER_ONE_HANDED]), "hue": own,
+                               "aspect": sec.get("aspect") if sec.get("hue") == own else None}
+    hue = suit_hue(st, outfit)
+    if outfit.get("armor_hue") is not None and hue is not None and hue != outfit["armor_hue"]:
+        out.append(f"the armor in hue {hue}, not the saved {outfit['armor_hue']}: the user's aspect, kept")
+        outfit["armor_hue"] = hue
+    return out
+
+
 def summary(outfit: dict) -> str:
     book = outfit.get("spellbook") or {}
     return (f"{len(outfit['worn'])} worn ({', '.join(w['name'] or w['serial'] for w in outfit['worn'].values())}), "
@@ -291,10 +338,13 @@ def needs(st, plan: dict) -> list[str]:
     held = items.get(_key(on[LAYER_ONE_HANDED])) or {} if LAYER_ONE_HANDED in on else {}
     if book and (not held or not is_spellbook(held)):
         out.append("no spellbook in hand")
+    # an aspect is off only on plain gear (what a death leaves: the book hue 0, the armor its material's hue); gear in
+    # another aspect's hue is the user's choice (adopt), never put back to the saved one
     if outfit.get("armor_hue") is not None and suit and all(layer in on for layer in suit) \
-            and not any((items.get(_key(on[layer])) or {}).get("hue") == outfit["armor_hue"] for layer in suit):
+            and not any((items.get(_key(on[layer])) or {}).get("hue") == outfit["armor_hue"] for layer in suit) \
+            and suit_hue(st, outfit) is None:
         out.append(f"the armor aspect off (no piece in hue {outfit['armor_hue']})")
-    if book and book.get("hue") is not None and held and is_spellbook(held) and held.get("hue") != book["hue"]:
+    if book and book.get("hue") is not None and held and is_spellbook(held) and not held.get("hue"):
         out.append(f"the spellbook aspect off (hue {held.get('hue')}, not {book['hue']})")
     if plan.get("bards") and tamer.pack_instrument(st["world"], _me(st)) is None:
         out.append("no instrument in the pack")
@@ -584,17 +634,22 @@ def _pack_items(st) -> list[tuple[int, dict]]:
 
 
 def step_aspects(f: _Flow, plan: dict, regeared: bool):
-    """(c) The armor aspect and the spellbook's: the menu read when a hue says one is off (the outfit's hues), or when
-    (a)/(b) put armor or the book on with no outfit known; each off one activated (aspects.activate)."""
+    """(c) The armor aspect and the spellbook's: gear in another aspect's hue than the saved one is the user's choice,
+    adopted into the outfit (adopt) and left on; plain gear (a death's: the book hue 0, the armor its material's hue)
+    gets the saved aspect back, stepped to its hue (aspects.activate). The menu is read only for plain gear, or when
+    (a)/(b) put armor or the book on with no outfit known (then the menu's aspect)."""
     outfit = plan.get("outfit") or {}
     st = f.state()
+    for line in adopt(st, outfit):
+        f.log(f"re-gear: {line}")
     on, items = worn(st), _items(st)
     hue = outfit.get("armor_hue")
     armor = [items.get(_key(on[x])) or {} for x in aspects.ARMOR_LAYERS if x in on]
-    held = items.get(_key(on[LAYER_ONE_HANDED])) or {} if LAYER_ONE_HANDED in on else {}
+    plain_suit = bool(armor) and suit_hue(st, outfit) is None
+    held = _held(st)
     book_hue = (outfit.get("spellbook") or {}).get("hue")
-    off = (hue is not None and armor and not any(it.get("hue") == hue for it in armor)) \
-        or (book_hue is not None and is_spellbook(held) and held.get("hue") != book_hue)
+    off = (hue is not None and plain_suit and not any(it.get("hue") == hue for it in armor)) \
+        or (book_hue is not None and is_spellbook(held) and not held.get("hue"))
     if not off and not (regeared and (hue is None or book_hue is None)):
         return
     f.human.wait("read")
@@ -607,20 +662,22 @@ def step_aspects(f: _Flow, plan: dict, regeared: bool):
     if not menu.get("charges"):
         raise RegearError(f"no Arcane Essence ({menu.get('charges')} charges): the aspects stay off",
                           item="arcane essence")
-    if not chk["ok"] and armor:
+    if hue is not None:
+        # the suit's last aspect (the saved hue), the menu stepped to it: only on a plain suit
+        if plain_suit and not any(it.get("hue") == hue for it in armor):
+            _activate(f, "armor", None, hue=hue)
+    elif not chk["ok"] and armor:
         _activate(f, "armor", chk["aspect"])
     sec = (menu.get("sections") or {}).get("spellbook") or {}
-    st = f.state()
-    on, items = worn(st), _items(st)
-    held = items.get(_key(on[LAYER_ONE_HANDED])) or {} if LAYER_ONE_HANDED in on else {}
+    held = _held(f.state())
     if not is_spellbook(held):
         return
     book = outfit.get("spellbook")
     if book is not None:
-        # the book's last aspect (its own hue when saved), the menu stepped to it: not whatever the menu shows
+        # the book's last aspect (its own hue when saved), the menu stepped to it: only on a plain book
         if book.get("hue") is None:
             f.log("re-gear: no spellbook aspect known (the book was plain when the outfit was saved): it stays as is")
-        elif held.get("hue") != book["hue"]:
+        elif not held.get("hue"):
             _activate(f, "spellbook", book.get("aspect"), hue=book["hue"])
     elif sec.get("hue") is not None and held.get("hue") != sec["hue"]:
         # no outfit saved yet: the menu's spellbook aspect

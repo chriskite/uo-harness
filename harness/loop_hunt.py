@@ -5038,6 +5038,13 @@ class HuntLoop:
         if home is None:
             return
         plan = regear_mod.plan_for(st, self.memory, home, bards=self.team.bards(), pets=self.team.roster or None)
+        # the user's aspect on the book or the armor (another hue than the saved one) is the one to put back after a
+        # death from now on: saved, never overwritten (user 2026-12-15, docs/HUNT_LOOP.md "The re-gear at home")
+        kept = regear_mod.adopt(st, plan["outfit"])
+        if kept:
+            log(f"re-gear at home: {'; '.join(kept)}")
+            if regear_mod.save_outfit(self.memory, self.me(st), plan["outfit"]):
+                log(f"re-gear: the outfit saved: {regear_mod.summary(plan['outfit'])}")
         need = regear_mod.needs(st, plan)
         if not need:
             return
