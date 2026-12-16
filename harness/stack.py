@@ -509,10 +509,16 @@ def tail_log(name, n=15):
 
 
 def read_state():
-    if not os.path.exists(state_path()):
+    """The supervisor's last state.json, or None when there is none or it can't be read. A crash or power loss mid-write
+    can leave it zero-filled (2026-12-16 07:04: 849 NUL bytes, and `up` died on the JSON error before starting anything)."""
+    try:
+        with open(state_path(), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
         return None
-    with open(state_path(), encoding="utf-8") as f:
-        return json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"state.json unreadable ({e}); taken as no supervisor running", file=sys.stderr)
+        return None
 
 
 def running_supervisor():

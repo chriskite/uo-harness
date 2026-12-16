@@ -194,6 +194,15 @@ def main():
               and "stopping the stack (the supervisor crashed)" in logged,
               "a crash in a tick: its traceback and the reason in stack.log, then the stack stops")
 
+        # 8: a state.json zero-filled by a crash or power loss mid-write (live 2026-12-16 07:04, 849 NUL bytes): `up`
+        # and `status` read it as no supervisor, not a JSONDecodeError before anything starts
+        with open(stack.state_path(), "wb") as f:
+            f.write(b"\0" * 849)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            seen = (stack.read_state(), stack.running_supervisor())
+        check(seen == (None, None) and "state.json unreadable" in err.getvalue(),
+              f"a NUL-filled state.json: no supervisor, said on stderr: {seen} {err.getvalue()!r}")
+
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILURES: {FAILURES}"))
     return 0 if not FAILURES else 1
 
