@@ -1225,7 +1225,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    1 of that one in 2.0 s or less; 2+ off the pets within 12 of it till then" (once a monster). Not the ossuarian
    firebrand's `*ignites*` (a bomb, radius 2): with the step Ossuary level 3 lost more runs to a death in the
    simulator (20 -> 26 of 320) for 9 % less of its damage on Logan, because the pets on guard follow him off (docs/SIM.md).
-   test_sim `test_firebrand_bomb_step`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
+   test_sim `test_firebrand_bomb_step`. **A hierarch's channelled fire** reaches 1 off its target since 2026-12-15 20:40 (`ossuary.json` radius 1; Logan's death at 20:28 1 off the pets): `TARGET_AREA` keeps him 2+ off the pets within 12 of an awake hierarch. **Spike traps** (`tamer.TEXT_TRAP`, since the same evening): "You trigger a spike trap!" makes our tile a remembered trap (the store's job_events `hunt` / `trap`, loaded at every run's setup); it and the tiles within `TRAP_R` 1 are routed round (`Mover.avoid["traps"]`); "spike trap at (x, y): its tile and those within 1 kept off by the routes from here on (N known)". test_sim `test_spike_trap_remembered`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
    docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)"): three defaults for mechanics no rule names,
    each with its switch, a `default (P..)` log line and a run counter (`default_ground`, `default_emote`,
    `default_reach`), each giving way to a coded rule for the same thing. **Ground that changes under him**

@@ -5253,6 +5253,18 @@ blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)").
   - *Rejected*: fixing the sight model from this one pair. One live case; the learned pair fixes the run, and more
     such lines in the logs would show whether the map's sight is wrong somewhere systematic.
 
+## The 20:28 death: the hierarch's channel and spike traps (user 2026-12-15)
+
+User: "Hierarch fire definitely should already be known in the sim and runner. Prioritize that fix, then the spike
+trap. Run far fewer sims and tests".
+
+- *Decided*: the hierarch's channel radius 1 (measured on the death and 39 channels), so the existing `TARGET_AREA`
+  rule stands Logan 2+ off the pets near an awake hierarch: no new rule, one judged block as the check.
+- *Decided*: spike traps are learned, not mapped: the tile a trap goes off on is remembered for the character and
+  routed round with its neighbours. The six from the death were seeded by hand.
+  - *Open*: the bleed after a trap (5 every 0.25-1.2 s for 10 s+, walking or not) has no rule; a cure or a stop
+    isn't known to end it.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

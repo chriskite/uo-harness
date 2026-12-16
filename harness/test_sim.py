@@ -10215,11 +10215,12 @@ def test_area_hitters():
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
-            "fungaloid": (10, 3), "raw fire": (12, 2), "anubite": (12, 2)}
+            "fungaloid": (10, 3), "raw fire": (12, 2), "anubite": (12, 2), "hierarch": (12, 2)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
-          "target (every 7.9 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s); nothing else (not "
+          "target (every 7.9 s), the Ossuary's anubite's blight and hierarch's channel within 1 of their target (every "
+          "7.6 and 8.0 s); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
           "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
@@ -11221,24 +11222,31 @@ def test_ossuary_delayed_bursts():
     w.run_until(12.0)
     cue = next((t for t, s, text in said if s == m.serial and text == "*channels ancient fire*"), None)
     ticks = [t for t, v, k, _ in hurts if k == "burst" and cue is not None and cue < t <= cue + 4.0]
-    check("its channel: 6 hits on GraveRobber alone, 1.0 s after the emote and 0.5 s apart",
-          cue is not None and len(ticks) == 6 and all(v is gb for t, v, k, _ in hurts if k == "burst")
-          and all(abs(t - (cue + 1.0 + 0.5 * i)) < 0.06 for i, t in enumerate(ticks)), f"cue {cue} ticks {ticks}")
+    near = {o.serial for o in w.team() if sim_cheb(o.pos, gb.pos) <= 1}
+    check("its channel: 6 hits on GraveRobber and each of us within 1 of it, 1.0 s after the emote and 0.5 s apart",
+          cue is not None and len(ticks) == 6 * len(near)
+          and all(v.serial in near for t, v, k, _ in hurts if k == "burst")
+          and all(abs(t - (cue + 1.0 + 0.5 * i)) < 0.06 for i, t in enumerate(sorted(set(ticks)))),
+          f"cue {cue} ticks {ticks} near {len(near)}")
 
 
 def test_target_tile():
-    print("== a hit centred on its target with no radius lands on its target's own tile: an awake hierarch's channelled "
-          "fire at a pet on ours; the stand-off steps off the pet's tile (tamer.TARGET_TILE), and a death's readout names "
-          "the hits aimed at another of ours ==")
+    print("== an awake hierarch's channelled fire at a pet on ours lands on the pet and within 1 of it (radius 1 since "
+          "2026-12-15 evening, tamer.TARGET_AREA: 2+ off the pets); a hit with no radius (tamer.TARGET_TILE) keeps us off "
+          "its target's own tile; a death's readout names the hits aimed at another of ours ==")
+    # live 2026-12-15 20:28:04.44 and 04.94 (hunt-20261215-201614-e095): its ticks on the pets and on Logan 1 off them,
+    # in his last 2 s; before, radius 0 kept him only off the pet's own tile
     # simulator, Ossuary level 3 (seed 3109 of block 3101, 00:10:36.7-38.9): two hierarchs 10 and 11 off channelled at
     # AlaFlambe on Logan's tile, 12 ticks on him in 2.2 s, 100 -> 0. Before: no rule kept us off a pet's own tile (the
     # spacing needs a pet beside a monster; TARGET_AREA a radius of 1+)
     from agent_link import cheb
     x, y = OSS_L3
-    check("the table: the hierarch's channel (reach 12), the idols' volley, the earth dragon's breath; not a melee one "
-          "(the jackal spirit's ritual strike, the executioner's execution: reach 1), not one with no number on Logan "
-          "(the lighthouse shellpod's barrage, the lichenid's vines), none of TARGET_AREA's",
-          tamer.TARGET_TILE.get("hierarch") == 12 and tamer.TARGET_TILE.get("watcher idol") == 12
+    check("the table: the idols' volley, the earth dragon's breath; not the hierarch's channel (radius 1: TARGET_AREA's, "
+          "reach 12, 2+ off), not a melee one (the jackal spirit's ritual strike, the executioner's execution: reach 1), "
+          "not one with no number on Logan (the lighthouse shellpod's barrage, the lichenid's vines), none of "
+          "TARGET_AREA's",
+          "hierarch" not in tamer.TARGET_TILE and tamer.TARGET_AREA.get("hierarch") == (12, 2)
+          and tamer.TARGET_TILE.get("watcher idol") == 12
           and tamer.TARGET_TILE.get("earth dragon") == 12
           and not {"jackal spirit", "ossuarian executioner", "lighthouse shellpod", "lichenid"} & set(tamer.TARGET_TILE)
           and not set(tamer.TARGET_TILE) & set(tamer.TARGET_AREA), str(tamer.TARGET_TILE))
@@ -11259,7 +11267,9 @@ def test_target_tile():
         if hits > 100:
             w.player.hits_max = hits
         hurts = _log_hurts(w)
-        was, tamer.TARGET_TILE_ON = tamer.TARGET_TILE_ON, on
+        was = tamer.TARGET_AREA
+        if not on:
+            tamer.TARGET_AREA = {k: v for k, v in was.items() if k != "hierarch"}
         moved, out = 0, io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
@@ -11268,19 +11278,19 @@ def test_target_tile():
                     if not w.player.ghost:
                         moved += bool(loop.team.stand_off(loop.state()))
         finally:
-            tamer.TARGET_TILE_ON = was
+            tamer.TARGET_AREA = was
             store.close()
             simclock.uninstall(patched)
         on_us = [h for h in hurts if h[1] is w.player and h[2] == "burst"]
         on_pet = [h for h in hurts if h[1] is pet and h[2] == "burst"]
         return moved, len(on_us), len(on_pet), cheb(w.player.pos, pet.pos), out.getvalue(), w
     moved, on_us, on_pet, d, said, _ = scene(True, 100000)
-    check("on the pet's tile with the hierarch awake 6 off: a stand-off walk off it, 'keeping 1+ off the pets within 12' "
-          "said, its channel's ticks on the pet alone",
-          moved >= 1 and d >= 1 and on_us == 0 and on_pet >= 6 and "keeping 1+ off the pets within 12 of it" in said,
+    check("on the pet's tile with the hierarch awake 6 off: a stand-off walk 2+ off it, 'keeping 2+ off the pets within "
+          "12' said, its channel's ticks on the pet alone",
+          moved >= 1 and d >= 2 and on_us == 0 and on_pet >= 6 and "keeping 2+ off the pets within 12 of it" in said,
           f"moved {moved} dist {d} ticks on us {on_us} on the pet {on_pet} {said.splitlines()[:3]}")
     moved, on_us, on_pet, d, said, _ = scene(False, 100000)
-    check("...with tamer.TARGET_TILE_ON off (before): no walk, every tick of the channel on Logan too",
+    check("...without the hierarch in tamer.TARGET_AREA (before): no walk, every tick of the channel on Logan too",
           moved == 0 and d == 0 and on_us >= 6 and on_us == on_pet, f"moved {moved} dist {d} ticks {on_us} / {on_pet}")
     *_, w = scene(False, 30)
     dc = (w.metrics.get("death_causes") or [{}])[0]
@@ -11491,6 +11501,32 @@ def test_fire_field_mid_channel():
     check("...without tamer.FIRE_MID_CHANNEL (before): no step while the channel runs",
           scene(False, 0x0B17)[1:] == (False, False), str(scene(False, 0x0B17)))
     check("in hue 0: no fire, no step", scene(True, 0) == (False, False, False), str(scene(True, 0)))
+
+
+def test_spike_trap_remembered():
+    print("== 'You trigger a spike trap!': the tile is remembered in the store (job_events hunt/trap) and it and the tiles "
+          "round it are routed round, this run and the next ==")
+    # live 2026-12-15 20:27:52-55 (hunt-20261215-201614-e095): six traps crossed by a patrol, ~110 on Logan after, dead
+    x, y = OSS_L3
+    w = ossuary_world(OSS_L3, seed=7)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            w._sys(tamer.TEXT_TRAP)
+            clock.advance(0.2)
+            loop.team.update(loop.state())
+            rows = [e for e in store.job_events("hunt") if e["kind"] == "trap"]
+            avoid = set(loop.mover.avoid.get("traps") or ())
+            loop.team.traps, loop.mover.avoid = set(), {}
+            loop.team.traps_load(loop.state())                 # the next run's setup
+            again = set(loop.mover.avoid.get("traps") or ())
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("one trap row at our tile, its 9 tiles avoided now and after a reload, logged",
+          [(e["x"], e["y"]) for e in rows] == [(x, y)] and (x, y) in avoid and (x + 1, y + 1) in avoid
+          and len(avoid) == 9 and again == avoid and "spike trap at" in out.getvalue(),
+          f"rows {[(e['x'], e['y']) for e in rows]} avoid {sorted(avoid)} again {len(again)}")
 
 
 def test_shot_seen_cover():

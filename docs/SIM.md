@@ -6865,3 +6865,11 @@ tamer.TARGET_EMOTE=False --set tamer.FIRE_MID_CHANNEL=False --set tamer.SHOT_WAT
   Ossuary).
 - Tests: test_sim `test_anubite_blight_spread`, `test_firebrand_bomb_step`, `test_fire_field_mid_channel`,
   `test_shot_seen_cover`, `test_ossuary_net_and_blight` (the anubite's blight on its target and within 1).
+
+**The hierarch's channel at radius 1** (2026-12-15 20:40; Logan's death at 20:28, docs/NOTES.md "The Ossuary: dead
+after a spike-trap field and a hierarch's fire"): `specials.hierarch` `radius` 0 -> 1, so its ticks land on its target
+and each of us within 1, and `tamer.TARGET_AREA` keeps Logan 2+ off the pets within 12 of an awake one (it left
+`TARGET_TILE`). One judged block, Ossuary level 3 seeds 2001-2701 (160 runs, the same options as above), against the
+shipped "after" row: runs with a death 11 -> 10 (the hierarch on top 5 -> 7), damage on Logan 1,125 -> 1,145 an hour,
+pet deaths 47 -> 76 (its ticks now reach both pets on one tile), banked 123,301 -> 122,094 an hour. The simulator got
+harder and the runner kept level. Spike traps aren't in the simulator.

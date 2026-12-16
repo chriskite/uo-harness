@@ -12093,6 +12093,26 @@ Petram's fight1455); judged at the event time (`pos_hist`, `SHOT_SEEN_S` 0.5) 0 
 field and a sight model wrong for a pair aren't in the simulator (docs/NIGHTLY_TODO.md `pyromancer-fire-field-sim`);
 test_sim `test_fire_field_mid_channel` and `test_shot_seen_cover` hold them.
 
+## The Ossuary: dead after a spike-trap field and a hierarch's fire (2026-12-15 20:28)
+
+Task hunt-20261215-201614-e095 (level 3, main 1811ce6), Logan Wolf dead at (5553, 1093) 12 minutes in, 25 kills,
+~19.7k gold on the corpse; the runner's ghost run took him to the Totem healer and home (pets alive). From the capture
+(`sim/aoe_scan.py --tag 20261215_170803 --window 2026-12-15T20:27:40/2026-12-15T20:28:06`):
+
+- 20:27:52.84-55.27 the patrol to (5534, 1110) crossed six spike traps: "You trigger a spike trap!" on (5534, 1101),
+  (5535, 1102), (5537, 1104), (5538, 1103), (5539, 1102), (5539, 1101), spikes (0x119B, 0x11A4) put down on each,
+  buff icon 21 on Logan at each. From 20:27:55.92 a 5 on him every 0.25-1.2 s, walking or not, 22 of them (~110) till
+  his death; a potion at 20:27:58 (75 -> 100). No Ossuary capture since October had a spike trap (the runner had never
+  walked there). Now `tamer.TEXT_TRAP`: the tile is remembered (job_events `hunt` / `trap`, loaded at every run's
+  setup) and it and its neighbours (`TRAP_R` 1) are routed round (`Mover.avoid["traps"]`). The six tiles above were
+  written to the store by hand the same evening.
+- 20:28:00-02 a front 11 off an ossuarian deathbringer, then two step-ins at a firebrand 7 off; 20:28:03.19 a hierarch
+  9 off '*channels ancient fire*' at the pets 1 off Logan: its ticks at 04.44 and 04.94 on both pets and on Logan (15,
+  16). The model had its channel on its target's tile alone (radius 0, `TARGET_TILE`: 1 off the pets). Over 39 channels
+  in the Ossuary captures, of ours 1 off the target 4 of 7 had a number on a tick, 2 off 5 of 10, 3-5 off 7 of 29 (other
+  hits there). Now radius 1 (`ossuary.json`), so `TARGET_AREA` keeps Logan 2+ off the pets within 12 of an awake
+  hierarch. Simulator: one judged block below (docs/SIM.md). test_sim `test_target_tile`, `test_ossuary_delayed_bursts`.
+
 ## Mount Petram: dead to the idols at level 1's strip (live 2026-12-13 20:17:08, hunt-20261213-201609-79f4)
 
 Logan Wolf 0x00104A60 with Bussin 0x000EA04F and AlaFlambe 0x0026EF56 (phoenix_incubus), a level 3 run (`--enter-via

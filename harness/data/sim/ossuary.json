@@ -1857,10 +1857,10 @@
     "repeat_s": 0.5,
     "center": "target",
     "reach": 12,
-    "radius": 0,
+    "radius": 1,
     "damage_pet": [13, 18, 17],
     "damage_player": [12, 20, 17],
-    "note": "'*channels ancient fire*' 22 times, 7.61-8.01 s apart; from 0.6-1.3 s after it a number every 0.50 s on its target, 5-7 of them (to ~3.8 s), 12-20 (mostly 15-18) on GraveRobber, AlaFlambe and Bussin at 2-11 tiles; sometimes a second victim beside the first; Logan's two (13, 12) the same size. Its melee numbers in the capture are these ticks (swing period 0.55 s), so the type keeps the default swing"
+    "note": "radius 1 since 2026-12-15 evening (live 20:28:04.44 and 04.94, hunt-20261215-201614-e095: its ticks on the pets and on Logan 1 off them, 15 and 16, in the last 2 s before his death; over 39 channels in the Ossuary captures, of ours 1 off its target 4 of 7 had a number on a tick, 2 off 5 of 10, 3-5 off 7 of 29 (other hits)). '*channels ancient fire*' 22 times, 7.61-8.01 s apart; from 0.6-1.3 s after it a number every 0.50 s on its target, 5-7 of them (to ~3.8 s), 12-20 (mostly 15-18) on GraveRobber, AlaFlambe and Bussin at 2-11 tiles; sometimes a second victim beside the first; Logan's two (13, 12) the same size. Its melee numbers in the capture are these ticks (swing period 0.55 s), so the type keeps the default swing"
    }
   ],
   "jackal spirit": [

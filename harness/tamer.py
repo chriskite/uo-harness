@@ -1012,6 +1012,14 @@ FIRE_FIELD_HUE = 0x0B17
 FIRE_MID_CHANNEL = True       # out_of_fire mid vet channel too (playbook P3; a switch for the simulator)
 SHOT_SEEN_S = 0.5             # Team.shot_watch: our and its tiles this near the shot's event time count as where it was sent
 SHOT_WATCH = True             # Team.shot_watch on (a switch for the simulator)
+# A spike trap (the Ossuary level 3; live 2026-12-15 20:27:52-55, hunt-20261215-201614-e095): "You trigger a spike
+# trap!" on each of six tiles the patrol crossed at (5534-5539, 1101-1104), spikes (0x119B, 0x11A4) put down on each,
+# then 5 on Logan every 0.25-1.2 s (22 numbers, ~110) till he died 10 s later beside a hierarch. No warning before it;
+# the tiles are fixed. Each tile one went off on is remembered (the store's job_events, `hunt` / `trap`, every run of
+# the character after) and it and the tiles within TRAP_R of it are a danger the routes go round (Mover.avoid
+# "traps"). docs/NOTES.md "The Ossuary: dead after a spike-trap field and a hierarch's fire (2026-12-15 20:28)".
+TEXT_TRAP = "You trigger a spike trap!"
+TRAP_R = 1
 # A clearwater grouper's bubbles (Tidal Tomb level 2+; docs/NOTES.md "Tidal Tomb: the clearwater grouper's bubbles"):
 # every 7.5-9.0 s a volley of 8 thrown over 0.6-0.9 s onto tiles up to 5 from it, each a ground item 0xDD8F-0xDDAE
 # (its animation frames) of hue 0x0B40 that pops 1.88-2.04 s after it lands, hitting each of us within BUBBLE_R once a
@@ -1367,6 +1375,7 @@ class Team:
         self.emotes = {}                 # monster serial -> (monotonic time of its unknown emote, the emote): emote_watch
         self.target_emotes = {}          # monster serial -> (monotonic time of its TARGET_EMOTES emote, the emote, type)
         self.target_emote_seen = set()   # serials whose TARGET_EMOTES emote was logged
+        self.traps = set()               # (x, y) of each spike trap that went off on us, this run and before (trap_seen)
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -1506,6 +1515,7 @@ class Team:
         self.seen_t = {s: now for s in self.roster}
         self.ev_upto = self.spray_upto = len(self.h.link.events)
         self.seed_backspawn(st)
+        self.traps_load(st)
 
     def seed_backspawn(self, st):
         """Spawn spots of the stealthers (aggro.stealthy) and of a corpse purger or blightmare (aggro.respawn_r) from
@@ -1590,7 +1600,9 @@ class Team:
                     and text[1:].isdigit():
                 self.reach_watch(st, ets[i], int(text[1:]))
             if kind == "speech_heard" and s in (None, 0, 0xFFFFFFFF):
-                if text in (TEXT_VET_FINISH, TEXT_VET_FAR):
+                if text == TEXT_TRAP:
+                    self.trap_seen(st)
+                elif text in (TEXT_VET_FINISH, TEXT_VET_FAR):
                     self.vet_busy_until = min(self.vet_busy_until, now)
                     if text == TEXT_VET_FAR:
                         log("vet supplies: too far from every pet at the finish")
@@ -4054,6 +4066,34 @@ class Team:
         self.default_event(st, f"emote:{kind}:{aggro.emote_key(text)}",
                            {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
                             "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
+
+    def trap_seen(self, st):
+        """update's part at "You trigger a spike trap!": our tile is a trap's, remembered for this character's runs
+        (the store's job_events `hunt` / `trap`) and routed round (traps_avoid)."""
+        pos = self.h.pos(st)
+        if pos is None:
+            return
+        tile = tuple(pos[:2])
+        if tile not in self.traps:
+            self.traps.add(tile)
+            self.h.memory.job_event("hunt", "trap", {"x": tile[0], "y": tile[1]}, **self.h._where(st))
+            log(f"spike trap at {tile}: its tile and those within {TRAP_R} kept off by the routes from here on "
+                f"({len(self.traps)} known)")
+        self.traps_avoid()
+
+    def traps_load(self, st):
+        """The spike traps this character set off before (trap_seen): routed round from the start. Every facet's (the run
+        starts at home; a trap's tile elsewhere only costs a route there a bend)."""
+        for e in self.h.memory.job_events("hunt", char_serial=self.h.me(st)):
+            if e["kind"] == "trap" and e["x"] is not None:
+                self.traps.add((e["x"], e["y"]))
+        if self.traps:
+            log(f"spike traps known: {len(self.traps)}; the routes keep off them")
+            self.traps_avoid()
+
+    def traps_avoid(self):
+        self.h.mover.avoid["traps"] = {(x + dx, y + dy) for x, y in self.traps
+                                       for dx in range(-TRAP_R, TRAP_R + 1) for dy in range(-TRAP_R, TRAP_R + 1)}
 
     def target_emote_tiles(self, st) -> dict:
         """{pet tile: tiles to keep from it} for each live pet within the reach of a monster in view whose TARGET_EMOTES
