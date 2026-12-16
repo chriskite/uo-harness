@@ -1866,12 +1866,17 @@ class LumberLoop:
         books = []
         for serial, kind in escape_mod.find_books(st["world"], self.self_serial(st)):
             try:
-                book = escape_mod.read_book(escape_mod.LinkIO(self.link), serial,
-                                            wait=lambda: self.human.wait("read"))
+                # the main page first; the tome's detail pages only for a row whose tile isn't remembered
+                io = escape_mod.LinkIO(self.link)
+                book = escape_mod.read_book(io, serial, wait=lambda: self.human.wait("read"), tiles=False)
+                if kind == "runetome" and places.missing_tiles(self.memory, self.home_name, book):
+                    book = escape_mod.read_book(io, serial, wait=lambda: self.human.wait("read"))
             except escape_mod.RecallError as e:
                 log(f"{kind} 0x{serial:08X} not read: {e}")
                 continue
             places.remember_book(self.memory, self.home_name, book)
+            book = next((b for b in places.known_books(self.memory, self.home_name) if b["serial"] == book["serial"]),
+                        book)
             books.append(book)
             log(f"{kind} 0x{serial:08X} {book.get('title') or ''!r}: {len(book['runes'])} rune(s), "
                 f"{book['charges']} charge(s), default {book.get('default_name')!r}")

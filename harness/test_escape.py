@@ -259,6 +259,20 @@ def test_library_tome_read():
     r = escape.read_runetome(s, 0x4AAA0001, wait=lambda: None)
     check("a detail page naming another rune than the main page's row (order changed meanwhile) leaves the tile unknown",
           [x["x"] for x in r["rows"]] == [None, None, 1002, 1003], r["rows"])
+    # user 2026-12-16: the start-of-run check paged through the whole tome (12-18 s); the main page holds what it needs
+    kind, escape.book_kind = escape.book_kind, lambda world, book: "runetome"
+    try:
+        s = TomeServer(26)
+        b = escape.read_book(s, 0x4AAA0001, wait=lambda: None, tiles=False)
+        check("read_book tiles=False: a tome's main page only (one press: close), names and charges, no tiles",
+              s.pressed == [0] and [r["name"] for r in b["runes"]] == s.names and b["title"] == "Bad Places"
+              and all(r["x"] is None for r in b["runes"]), (s.pressed, b["runes"][:2]))
+        s = TomeServer(4)
+        b = escape.read_book(s, 0x4AAA0001, wait=lambda: None)
+        check("read_book default: the tome page by page, every tile", [r["x"] for r in b["runes"]] == [1000, 1001, 1002, 1003]
+              and s.pressed == [200, escape.DETAIL_NEXT, 0], (s.pressed, b["runes"]))
+    finally:
+        escape.book_kind = kind
 
 
 class TomeServer:

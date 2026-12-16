@@ -216,11 +216,28 @@ def _own_books(mem) -> dict:
 
 def remember_book(mem, character: str, book: dict):
     """Store what escape.read_book read of `character`'s runebook or rune tome
-    (memory-store meta `own_books`, replacing that book's earlier reading)."""
+    (memory-store meta `own_books`, replacing that book's earlier reading). A rune
+    read without its tile (a tome's main page only) keeps the tile the earlier reading
+    had for the same row and name."""
     import task_wrap
     books = _own_books(mem)
-    books.setdefault(character, {})[book["serial"]] = {**book, "t": round(time.time(), 1)}
+    mine = books.setdefault(character, {})
+    old = {(r["i"], r["name"]): r for r in (mine.get(book["serial"]) or {}).get("runes") or []}
+    runes = []
+    for r in book["runes"]:
+        was = old.get((r["i"], r["name"]))
+        runes.append({**r, "x": was["x"], "y": was["y"], "facet": was.get("facet")}
+                     if r.get("x") is None and was is not None and was.get("x") is not None else r)
+    mine[book["serial"]] = {**book, "runes": runes, "t": round(time.time(), 1)}
     task_wrap.meta_set(mem, OWN_BOOKS_KEY, json.dumps(books))
+
+
+def missing_tiles(mem, character: str, book: dict) -> bool:
+    """True when the remembered reading of `book` (a main-page escape.read_book) lacks a
+    tile for one of its named rows: the page-by-page read is worth it then."""
+    known = {(r["i"], r["name"]): r for b in known_books(mem, character) if b["serial"] == book["serial"]
+             for r in b.get("runes") or []}
+    return any(r["name"] and (known.get((r["i"], r["name"])) or {}).get("x") is None for r in book["runes"])
 
 
 def known_books(mem, character: str | None) -> list:

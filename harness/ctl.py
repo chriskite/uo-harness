@@ -1915,9 +1915,12 @@ def _act_recall(a, mem) -> dict:
         try:
             if a.check and want is None:
                 human = Human(a.human, seed=a.seed)
-                info = escape.read_book(io, book, wait=lambda: human.wait("read"))
+                info = escape.read_book(io, book, wait=lambda: human.wait("read"), tiles=a.tiles)
                 if character:
                     places.remember_book(mem, character, info)
+                    # the tiles remembered from an earlier page-by-page read (--tiles), for rows whose name stands
+                    info = next((b for b in places.known_books(mem, character) if b["serial"] == info["serial"]),
+                                info)
                 return {"ok": True, "book": info["serial"], **info, "character": character,
                         "remembered": bool(character),
                         "can_cast": escape.can_cast_recall(st["world"], me, (st["world"].get("self") or {}).get("mana"))}
@@ -3707,8 +3710,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="heal: missing hits from which the spell is Greater Heal, not Heal "
                         "(default: the mana break-even for your Magery, 19 at Magery 60)")
     p.add_argument("--check", action="store_true",
-                   help="recall: only open the book and read it (default rune, charges; your own book: every "
-                        "rune's name and tile, remembered for this character)")
+                   help="recall: only open the book and read it (default rune, charges, every rune's name; a rune "
+                        "tome's main page only, with the tiles remembered from an earlier --tiles read)")
+    p.add_argument("--tiles", action="store_true",
+                   help="recall --check: a rune tome read page by page for every rune's landing tile (slow: a "
+                        "page a pair of runes), remembered for this character")
     p.add_argument("--rune", default=None,
                    help="recall: a rune of your runebook or rune tome by name instead of the default (with "
                         "--library: a library row)")

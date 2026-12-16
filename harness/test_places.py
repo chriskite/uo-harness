@@ -50,6 +50,23 @@ def test_own_books():
     check("one entry per book, the newest reading, the name case-blind",
           len(got) == 1 and got[0]["charges"] == 7 and got[0]["runes"] == b["runes"] and got[0]["t"] > 0, got)
     check("None: every character's books", len(places.known_books(mem, None)) == 2)
+    # a tome's main-page read (escape.read_book tiles=False) keeps the tiles an earlier page-by-page read found, for the
+    # rows whose name stands; a renamed row loses its tile, and missing_tiles says a full read is due
+    tome = {"serial": "0x444AB1F3", "kind": "runetome", "title": "t", "default": 0, "default_name": "Home",
+            "charges": 50, "entries": 2,
+            "runes": [{"i": 0, "name": "Home", "x": 3575, "y": 3251, "facet": None},
+                      {"i": 1, "name": "Volcano", "x": 1997, "y": 3230, "facet": None}]}
+    places.remember_book(mem, "Logan Wolf", tome)
+    glance = {**tome, "charges": 48, "runes": [{**r, "x": None, "y": None} for r in tome["runes"]]}
+    check("a main-page glance: nothing missing", not places.missing_tiles(mem, "Logan Wolf", glance))
+    places.remember_book(mem, "Logan Wolf", glance)
+    kept = places.known_books(mem, "Logan Wolf")[0]
+    check("...keeps both remembered tiles, the new charges", kept["charges"] == 48
+          and [(r["x"], r["y"]) for r in kept["runes"]] == [(3575, 3251), (1997, 3230)], kept)
+    renamed = {**glance, "runes": [glance["runes"][0], {**glance["runes"][1], "name": "Inferno"}]}
+    check("a renamed row: missing_tiles", places.missing_tiles(mem, "Logan Wolf", renamed))
+    places.remember_book(mem, "Logan Wolf", renamed)
+    check("...its tile is not carried over", places.known_books(mem, "Logan Wolf")[0]["runes"][1]["x"] is None)
     check("another character's books stay apart", [x["serial"] for x in places.known_books(mem, "Hackworth")]
           == ["0x40000001"])
 

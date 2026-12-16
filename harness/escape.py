@@ -909,13 +909,16 @@ def check_ready(io, book: int) -> dict:
     return info
 
 
-def read_book(io, book: int, wait=None) -> dict:
+def read_book(io, book: int, wait=None, tiles: bool = True) -> dict:
     """Read an own runebook or rune tome without recalling: {serial "0x…", kind,
     title, default (entry index or None), default_name, charges, entries, runes:
     [{i, name, x, y, facet}]}. A runebook is one gump (opened, parsed, closed as
     check_ready does; tiles from the sextant lines, facet from the name's hue,
-    title = the item's name when the world model has one); a tome is read page by
-    page (read_runetome, `wait` before each page press; its runes' facet is None)."""
+    title = the item's name when the world model has one). A tome with `tiles` is read
+    page by page (read_runetome, `wait` before each page press; its runes' facet is
+    None); without, only its main page (title, default, charges, row names; x/y None),
+    as a player glancing at it before a recall (user 2026-12-16: "it should just click
+    the button on the main runebook page for the rune it wants to use")."""
     st, _ = io.poll()
     me, world = st["movement"]["self_serial"], st["world"]
     kind = book_kind(world, book)
@@ -927,6 +930,13 @@ def read_book(io, book: int, wait=None) -> dict:
         runes = runebook_entries(g.get("layout"), g.get("lines"))
         _press(io, g, 0)
         title = (world["items"].get(f"0x{book:08X}") or {}).get("name")
+    elif not tiles:
+        g = _open(io, book, RUNETOME_GUMP, me)
+        info = parse_runetome_main(g.get("layout"), g.get("lines"))
+        names = runetome_rows(g.get("layout"), g.get("lines"))
+        title = runetome_title(g.get("layout"), g.get("lines"))
+        _press(io, g, 0)
+        runes = [{"i": i, "name": names.get(i), "x": None, "y": None, "facet": None} for i in range(info["entries"])]
     else:
         t = read_runetome(io, book, **({} if wait is None else {"wait": wait}))
         info = {k: t[k] for k in ("default", "charges", "entries")}
