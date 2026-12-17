@@ -12,7 +12,10 @@ so a visit leaves once the carried value reaches V* (docs/HUNT_LOOP.md "Taking t
 
 - `r`: gold a minute from this character's visit rows at this place (episodes, gold / minutes on the level), else
   PRIOR_GOLD_MIN. Gold only: the items' share is lumpy (a research materials, 25k, now and then), so the rule leaves a
-  little early rather than late.
+  little early rather than late. A --xp-farm visit loots no gold (its row's gold 0) but counts the gold its corpses
+  held as its `xp` (loop_hunt): that is its gold here, or its minutes would read as a level worth nothing (live
+  2026-12-17 hunt-20261217-131528-d3a1: 90 min of the night's xp visits on Cavernam 3 put r at 0-200 gold/min, V* at
+  its 5,000 floor, and the visits went home after 3-7 kills).
 - `h`: the death rate a minute on the level, two parts over the same visits (since `since`, the live server's first run;
   the test shard had no player killers), as the lumber runner splits it (lumber_opt `_death_rate`; user 2026-10-17:
   "count red escapes as part of the risk"):
@@ -171,7 +174,7 @@ def model(visits: list[dict], events: list[dict], spot, facet=None) -> dict:
         if not near(s[0], s[1]) or v.get("t_end") is None or v.get("t_start") is None:
             continue
         minutes += max(0.0, v["t_end"] - v["t_start"]) / 60.0
-        gold += v.get("gold") or 0
+        gold += v.get("gold") or v.get("xp") or 0     # an --xp-farm visit: the corpses' gold it left
         n += 1
         if v.get("in_s") is not None:
             ins.append(v["in_s"] / 60.0)

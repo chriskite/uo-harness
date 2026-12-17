@@ -103,6 +103,10 @@ def test_model():
     p = P.model([], [], (5199, 737), 0)
     h0 = P.ENC_PRIOR / P.ENC_PRIOR_MIN * P.P_PK_PRIOR[0] / sum(P.P_PK_PRIOR) + P.MOB_PRIOR / P.ENC_PRIOR_MIN
     check("no data: the priors", p["v_star"] == int(P.PRIOR_GOLD_MIN * math.sqrt(2 * t_min / h0)), str(p))
+    # live 2026-12-17: the night's --xp-farm visits (gold 0, the corpses' gold as xp) put r at 0 and V* at its floor
+    xp_rows = [{"spot": [5199, 737], "t_start": 0.0, "t_end": 60.0 * 90, "gold": 0, "xp": 90_000}]
+    xm = P.model(xp_rows, [], (5199, 737), 0)
+    check("an --xp-farm visit's xp (the corpses' gold) is its gold a minute", xm["r"] == 1000.0, str(xm))
 
 
 def test_trip():
