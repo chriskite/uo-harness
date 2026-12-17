@@ -2989,6 +2989,37 @@ before loot and fight):
 
 The lumber runner does the same before each chop (docs/LUMBER_LOOP.md §2).
 
+## Lag (user 2026-12-16; `harness/lag.py`, `HuntLoop.lag_watch`, `lag_leave`, `lag_hold`)
+
+A player who sees two seconds of lag stops taking fights and gets somewhere safe. Logan died on Ossuary 3 at 20:09:35
+on 2026-12-16 while four simulator batches loaded the CPU to 76 %; the user: "Lag was showing as 2 full seconds in the
+client and his steps were so slow, I'm sure the lag got him killed".
+
+**The measure** (the proxy, `lag.LagMeter`; the state's `movement.lag` = `{ms, n, max_ms}`): the median round trip
+over the last 10 s of the client's keepalive (C2S `0xFF` sub 3, ~1/s, answered by a 15-byte `0xFF` sub 3) and of each
+walk (C2S `0x02` to the server's `0x22`, agent's and client's), a keepalive still out counted with its age so far; no
+median under 5 of them. It is the client's own lag readout: the user saw 2 s, the keepalives peaked at 2.5 s. The
+simulator's link gives the same readout (`SimLink.lag_s`: each walk and keepalive that long; 0 by default).
+
+**The rule** (the numbers and their evidence in `lag.py`'s docstring):
+- **On** at a median of 500 ms or more held 3 s (normal play: 42 ms, p99.9 300; the day's two other windows over 500
+  lasted a second): `lag: step acks and pings N ms (median of n over 10 s, max M ms); holding: no new pull, no patrol,
+  no corpse walk, the pets on guard`. While on: no target that isn't on us or the pets (`pick_target(pull=False)`), no
+  step in, 'All Patrol' or pull spot, the patrol walk stops (`patrol_stop`), no corpse run, no loot walk (a corpse in
+  reach is still looted), and the tick holds where it stands with 'All Guard Me' when the pets need it (`lag_hold`).
+  Fights on us, heals, cures, the pets' care and the steps off area hits go on.
+- **Leave** after 30 s of it with a monster within 12 tiles (`lag_leave`, a survival leave of severity attention by the
+  existing leave path; once it fired it holds till the lag clears, so the walk out isn't called off when the monsters
+  fall behind). Out of the dungeon the runner waits for the lag to clear before it goes back in (`wait_lag`).
+- **Off** once the median is under 300 ms (or no reading) for 10 s (the death's dips to 236-451 lasted 5 s):
+  `lag: cleared (...) after N s, at worst M ms; going on`, and the hunt goes on. The visit counts `lag_holds`.
+
+Live 2026-12-16 (hunt-20261216-195014-f613): the medians were 300-990 ms from 20:08:12, at or over 500 from 20:08:29,
+the runner's steps 1.5-2.2 s apart (0.2 s normally). The guard would have been on at 20:08:32, before the patrol toward
+the radiant burrowbug (20:08:51) and the step in to it (20:09:12), and the leave due at 20:09:02. Test: test_sim
+`test_lag_guard` (1.2 s round trips: the hold, cleared and on again, the leave with a corpse purger 9 off),
+`test_lag.py` (the proxy's readout, the on/off against the day's shapes).
+
 ## Crawl (`--crawl`; `harness/crawl.py`; user request 2026-10-03)
 
 Standing on one spot earns 0.4–0.5 kills/min and the Stationary Penalty comes for it; the user

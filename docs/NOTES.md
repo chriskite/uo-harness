@@ -13648,6 +13648,30 @@ since the per-rule ablation the same evening; `RETREAT_DRY` off (with the others
   every monster in war mode within its melee reach + 2 and every area hitter whose zone we stand in (`RETREAT_DRY`).
   The review asked for it below `--heal-at`; the simulator lost more runs to a death that way (docs/SIM.md).
 
+## Lag from CPU load: dead on Ossuary 3 (live 2026-12-16 20:09:35, hunt-20261216-195014-f613)
+
+Four simulator batches at `--jobs 4` (16 workers, CPU 76 %) ran while Logan hunted Ossuary 3. User: "Lag was showing as
+2 full seconds in the client and his steps were so slow, I'm sure the lag got him killed". From the session
+(`logs/session_20261216_084141.jsonl`, 08:41-20:13):
+- **The client's lag readout passes through the proxy:** its keepalive, C2S `ff 0007 00000003` every ~1.05 s, answered
+  by S2C `ff 000f 00000003 <8 bytes>` (39 671 sent, 39 672 answered over the session, in order). Round trip normally p50
+  42 ms, p90 53-79 a minute; at 20:08 p50 675, p90 1290, max 2548; 20:09 p50 632, p90 1226. A server hitch every
+  ~15 min puts 2-3 of them at 2.9-3.6 s (16:45, 17:00, 17:15) and nothing else.
+- **Walk confirms** (agent `0x02` to `0x22` at the proxy): normally p50 42, max 220 ms; at 20:08 p50 132, p90 1173, max
+  1523.
+- **The runner's own steps went out 1.5-2.2 s apart** at 20:08-20:09 (median a minute; 0.2 s otherwise, 17 steps that
+  minute against 50-200): its patrol of 34 steps at 20:08:19 had walked 10 when it stopped at 20:08:49. The confirms
+  came 60-200 ms after most steps; the 2 s went in the runner and the proxy between them (the proxy logged nothing for
+  0.5-4 s at a time, 51-55 s a minute, against 0-27 s normally, and `play_review --moment 20:09:30` shows the server's
+  packets landing in bursts ~1 s apart: 20:09:21.57, 22.67, 24.52), so the load starved the stack, not the server
+  [INFERENCE: from the gaps].
+- The median of both over 10 s: at or over 500 ms from 20:08:29 to the death with dips to 236-451 ms (20:08:50-55,
+  20:09:25); the rest of the day 42 ms (p99 166, p99.9 300), over 500 for one second twice (18:00:05, 19:13:53).
+
+Since (2026-12-16): the hunt runner's lag guard (docs/HUNT_LOOP.md "Lag", `harness/lag.py`) and the simulator's batch
+guard (`harness/sim/run.py` `batch_guard`: with a live task playing, a batch waits for the batches started before it,
+every 30 s, and runs at most 4 workers; `--force-parallel` waits for no live task instead and runs beside the others).
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

@@ -166,6 +166,7 @@ import moongate  # noqa: E402
 import oxygen  # noqa: E402
 import pouch  # noqa: E402
 import known_pks  # noqa: E402
+import lag as lag_mod  # noqa: E402
 import threats  # noqa: E402
 import soul_jar  # noqa: E402
 import stationary  # noqa: E402
@@ -866,6 +867,8 @@ class HuntLoop:
         self.gates_learned = {}      # dungeon name -> the store's learned moongates there (learned_gates)
         self.gates_checked = set()   # (facet, x, y, ghost) of moongates in view already looked up (learn_gates)
         self.team = tamer.Team(self) if args.pets else None   # --pets: the pet team fights (tamer.py)
+        self.lag = lag_mod.LagGuard()  # the proxy's round trips (movement.lag): hold while lagged (lag_watch)
+        self.lag_leaving = False     # lag_leave fired: it holds, a monster near or not, until the lag clears
 
     # ------------------------------------------------------------ reporting
     def doing(self, kind: str, text: str, target=None, serial=None):
@@ -1150,6 +1153,8 @@ class HuntLoop:
         advance that would pull too much (tamer.Team.pull_check), or the pets fighting or left behind
         (patrol_hold); an eerie corpse to fill a soul jar at."""
         self.scan_events(st)
+        if self.lag_watch(st):
+            return f"lag: {self.lag.describe()}"
         if why := self.crawl.interrupt(st) or (self.team.pull_check(st) or self.patrol_hold(st)
                                                if self.team is not None else None):
             return why
@@ -1164,6 +1169,55 @@ class HuntLoop:
         if self.team is None:
             return None
         return self.pets_busy(st) or self.pets_lagging(st)
+
+    def lag_watch(self, st) -> bool:
+        """The lag guard (lag.LagGuard) on the proxy's round trips (movement.lag: none from a proxy that predates it):
+        True while it is on. A player who sees two seconds of lag takes no new fight and walks nowhere he needn't (user
+        2026-12-16, Logan dead on Ossuary 3 at 20:09:35 under 2 s of lag: docs/HUNT_LOOP.md "Lag")."""
+        flip = self.lag.update(st["movement"].get("lag"), time.monotonic())
+        if flip == "on":
+            log(f"lag: {self.lag.describe()}; holding: no new pull, no patrol, no corpse walk, the pets on guard")
+            self.count("lag_holds")
+        elif flip == "off":
+            self.lag_leaving = False
+            log(f"lag: cleared ({self.lag.describe()}) after {self.lag.lasted:.0f} s, at worst {self.lag.peak} ms; "
+                f"going on")
+        return self.lag.on
+
+    def lag_leave(self, st) -> str | None:
+        """Why to leave for the lag: on for lag.LEAVE_S with a monster within lag.NEAR_R (monster_near); once it fired,
+        until the lag clears, so the walk out isn't called off when the monsters fall behind. None otherwise."""
+        if not self.lag_watch(st) or (held := self.lag.held(time.monotonic())) < lag_mod.LEAVE_S:
+            return None
+        near = self.monster_near(st, lag_mod.NEAR_R)
+        if near is None and not self.lag_leaving:
+            return None
+        self.lag_leaving = True
+        return f"lag: {self.lag.describe()} for {held:.0f} s" + (f" with {near} near" if near else "")
+
+    def monster_near(self, st, r: int) -> str | None:
+        """The nearest monster within r (no pet, attackable, threats.identify's "monster"): "<name> <d> off", or None."""
+        world, me, pos = st["world"], self.me(st), self.pos(st)
+        labels = world.get("labels") or {}
+        near = [(cheb(pos, (m["x"], m["y"])), labels.get(k) or m.get("name") or "a monster")
+                for k, m in world["mobiles"].items()
+                if serial_of(k) != me and serial_of(k) not in self.dead and m.get("x") is not None
+                and not m.get("pet") and m.get("notoriety") in combat.ATTACKABLE_NOTORIETY
+                and cheb(pos, (m["x"], m["y"])) <= r and threats.identify(m, labels.get(k))[0] == "monster"]
+        if not near:
+            return None
+        d, name = min(near)
+        return f"{name} {d} off"
+
+    def lag_hold(self, st) -> bool:
+        """The tick's hold while lagged, nothing to fight: the pets on guard, no walk. True when it held."""
+        if not self.lag.on:
+            return False
+        if self.team is not None and self.team.guard_needed and self.team.guard():
+            return True
+        self.doing("hold", f"Holding for the lag: {self.lag.describe()}")
+        time.sleep(POLL_S)
+        return True
 
     def pets_busy(self, st) -> str | None:
         """A live pet fighting: a monster on a pet (Team.pet_attackers: in war mode beside a pet hurt lately),
@@ -3095,6 +3149,8 @@ class HuntLoop:
             return pk, "urgent"
         if self.team is not None and (why := self.team.leave_reason(st)):
             return why
+        if (why := self.lag_leave(st)) is not None:
+            return why, "attention"
         if me.get("hits") is None:
             return None
         f, att = self.frac(me), self.attackers(st)
@@ -7948,6 +8004,9 @@ class HuntLoop:
             return False
         if (severity == "urgent" and not recall) or self.args.rest_to <= 0 or not self.rest():
             raise Abort(f"left the hunt ({why}); not going back in")
+        if self.wait_lag() and (self.finished() or self.timed_out()):
+            log("the run is over (--kills / --timeout) while the lag lasted: not going back in")
+            return False
         if recall:
             if self.args.enter_recall is None:
                 raise Abort(f"left the hunt by recall ({why}); no --enter-recall to go back in")
@@ -7956,6 +8015,17 @@ class HuntLoop:
             if self.finished() or self.timed_out():
                 log("the run is over (--kills / --timeout): not going back in")
                 return False
+        return True
+
+    def wait_lag(self) -> bool:
+        """Out of the dungeon: while lagged (lag_watch), wait for the lag to clear before going back in; the run's end
+        (--kills, --timeout) ends the wait. True when it waited."""
+        if not self.lag_watch(self.state()):
+            return False
+        log(f"lag: waiting here for it to clear before going back in ({self.lag.describe()})")
+        while self.lag_watch(self.state()) and not (self.finished() or self.timed_out()):
+            self.doing("wait", f"Waiting for the lag to clear: {self.lag.describe()}")
+            time.sleep(lag_mod.WAIT_POLL_S)
         return True
 
     def to_spot(self):
@@ -8121,6 +8191,8 @@ class HuntLoop:
         if (site := self.oxygen_due(st)) is not None:
             self.oxygen_leg(st, site)
             return False
+        if self.lag_hold(st):
+            return False
         if self.corpse_run is not None and self.crawl is not None and self.corpse_step(st):
             return False
         if self.crawl is not None:
@@ -8188,14 +8260,15 @@ class HuntLoop:
             self.fill_soul_jar(*eerie)     # before looting: other players race us to an eerie corpse
             return True
         if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next()) is not None \
-                and not self.chase_hold(st):
-            self.loot(c)
+                and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
+                    self.pos(st), (c["x"], c["y"])) > combat.LOOT_RANGE)):
+            self.loot(c)                  # lagged: only a corpse in reach, no walk to one (lag_watch)
             return True
         if self.team is not None and self.team.patrol_watch(st):
             return True                   # the pets on "All Patrol" at a purger: we stand, then 'All Guard Me'
         if self.team is not None and self.team.step_in_watch(st):
             return True                   # stepped back from an idle shy monster: we hold till its first act lands
-        target = self.pick_target(st, pull=not winding)
+        target = self.pick_target(st, pull=not winding and not self.lag.on)
         if target is not None:
             if target != self.engaged and self.engaged is not None:
                 log(f"switching target to 0x{target:08X}")
@@ -8209,6 +8282,8 @@ class HuntLoop:
             self.human.wait("hotkey")
         if self.team is not None and self.team.back_off(st):
             return True                   # a corpse purger would see us before the pets: back behind them
+        if self.lag.on:
+            return False                  # lagged: no step in, no pull (lag_watch); the tick holds (lag_hold)
         if self.team is not None and self.team.front(st):
             return True                   # one that comes on would take us first: in and back behind the pets
         if self.team is not None and not winding and self.team.patrol_pull(st):

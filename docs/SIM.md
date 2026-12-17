@@ -37,6 +37,7 @@ flowchart LR
 
 ```
 python harness/sim/run.py --runs 24 --minutes 30 --compare -- [loop_hunt arguments]
+python harness/sim/run.py --runs 96 --force-parallel                   # beside other batches: waits for no live task
 python harness/sim/run.py --runs 24 --set tamer.FALLBACK_S=0          # an experiment on a constant
 python harness/sim/run.py --log run.log --seed 7                       # one run, with the runner's log
 python harness/sim/run.py --seed 5 --at-hunt --trace [DIR]             # ... and its trace for the viz Sim page ("Traces")

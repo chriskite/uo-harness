@@ -88,6 +88,7 @@ from memory import MemoryWriter
 import pathfind
 import fos_field
 import hunting_grounds
+import lag
 import soul_jar
 from world.runtime import WorldRuntime, C2S, S2C
 
@@ -602,6 +603,7 @@ class SessionTap:
         self.s2c = None                  # S2CStream once the prelude is parsed
         self.s2c_passthrough = False     # unexpected prelude: relay S2C undecoded
         self.moveauth = MoveAuthority()
+        self.lag = lag.LagMeter()        # keepalive and walk round trips: the state's movement.lag
         self.world = WorldRuntime(clock=lambda: self.wall())   # self.wall may be swapped (viz replay)
         self.walkers = walkers           # pathfind.Walkers: z per confirmed step, or None
         if walkers is not None:
@@ -825,6 +827,7 @@ class SessionTap:
                 "stalled": ma.rejects_in_row >= STALL_REJECTS,
                 "client_stale": ma.client_stale,
                 "server_quiet_s": round(ma.quiet_s(self.mono()), 2),   # a server hitch (agent_link.Deadline)
+                "lag": self.lag.readout(self.mono()),    # round trips: the hunt runner's lag guard (lag.LagGuard)
                 "mounted": self.world.state.mounted(),   # the agent pace and the proxy floor
             },
         }
@@ -905,6 +908,8 @@ class SessionTap:
             self.moveauth.on_c2s_resync(now)
             self._log(ev="c2s_resync_seen", src=src)
             self._proxy_event("c2s_resync_seen", src=src)
+        elif src == "client" and pkt == lag.PING:
+            self.lag.ping_out(now)
         self._log(dir="c2s", src=src, id=f"0x{pkt[0]:02X}", len=len(pkt), hex=hexd(bytes(pkt)))
         if src != "client":
             self._proxy_event("c2s", src=src, id=f"0x{pkt[0]:02X}")
@@ -1028,6 +1033,8 @@ class SessionTap:
         ma = self.moveauth
         if pid == 0x22 and len(pkt) == 3:
             before = tuple(ma.pos) if ma.pos is not None else None
+            if (sent := ma.inflight.get(pkt[1]) or ma.late.get(pkt[1])) is not None:
+                self.lag.sample(now - sent[3], now)
             action, client_seq = ma.on_confirm(pkt[1])
             if before is not None and (ma.pos[0], ma.pos[1]) != before[:2]:
                 self._log(ev="step", **{"from": list(before[:2])}, to=ma.pos[:2], z=ma.pos[2])
@@ -1069,6 +1076,8 @@ class SessionTap:
                 token = int.from_bytes(pkt[5:9], "big")
                 ma.on_push(token)
                 self._log(ev="s2c_fastwalk_push", note=f"token {token}")
+        elif pid == 0xFF and len(pkt) == 15 and pkt[:7] == lag.PONG_HEAD:
+            self.lag.ping_back(now)
         elif pid == 0x6C and len(pkt) >= 7:
             cursor = _u32(pkt, 2)
             if pkt[6] < CURSOR_CANCEL:          # a new cursor: the client shows it

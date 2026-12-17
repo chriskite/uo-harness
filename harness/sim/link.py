@@ -14,6 +14,7 @@ from __future__ import annotations
 import random
 
 import agent_link
+import lag as lagmod
 from world.runtime import WorldRuntime
 
 READ_COST_S = 0.02          # a state read (live 20-60 ms with a busy screen)
@@ -25,6 +26,7 @@ SEND_COST_S = 0.002
 # "Inferno: the charge step comes after the landing (2026-12-16)"): `--set "sim.link.EMOTE_LAG_S=(...)"` with those
 # less the simulator's own 0.05. () (the default): none, as every batch before it.
 EMOTE_LAG_S: tuple = ()
+PING_EVERY_S = 1.05         # the client's keepalive, which the proxy's LagMeter times (live every ~1.05 s)
 
 
 class SimLink:
@@ -40,6 +42,11 @@ class SimLink:
         self.sent = []              # (time, packet) every C2S packet
         self.held = []              # (due, event time, event): emotes held back (EMOTE_LAG_S)
         self.lag = random.Random(world.seed)     # its own draws: the world's stay those of a batch without it
+        # the round trip of each walk and keepalive (s), as the proxy's LagMeter times them into movement.lag: 0 (the
+        # default) none; more, each walk reaches the server this late (a slowed step: test_sim's lag guard)
+        self.lag_s = 0.0
+        self.meter = lagmod.LagMeter()
+        self.ping_t = clock.monotonic()
         world.login_packets()
         self._pump()
 
@@ -67,6 +74,8 @@ class SimLink:
         if pkt[0] == 0x02 and len(pkt) == 7:
             self.seq = self.seq % 255 + 1
             pkt = pkt[:2] + bytes([self.seq]) + pkt[3:]
+            self.clock.advance(self.lag_s)
+            self.meter.sample(self.lag_s + SEND_COST_S, self.clock.monotonic())
         self.sent.append((self.clock.time(), pkt))
         self.rt.feed_packet("c2s", pkt)
         self.world.c2s(pkt)
@@ -80,9 +89,13 @@ class SimLink:
 
     def _movement(self) -> dict:
         pl = self.world.player
+        now = self.clock.monotonic()
+        while self.ping_t + PING_EVERY_S <= now:      # the keepalives since the last read, each lag_s round
+            self.ping_t += PING_EVERY_S
+            self.meter.sample(self.lag_s, self.ping_t)
         return {"pos": [pl.x, pl.y, pl.z, pl.d], "self_serial": pl.serial, "inflight": 0, "next_seq": self.seq,
                 "resync_pending": False, "rejects_in_row": 0, "z_misses": 0, "stalled": False,
-                "client_stale": False, "mounted": False}
+                "client_stale": False, "mounted": False, "lag": self.meter.readout(now)}
 
     def state(self) -> dict:
         self.clock.advance(READ_COST_S)

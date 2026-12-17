@@ -19,12 +19,20 @@ a pool of `--jobs` processes; the table (or `--json` lines) lists one summary pe
 trace (sim/trace.py) to DIR (default logs/sim_traces) for the viz Sim page. `--team` / `--bestiary`: Logan's pets and
 Taming Bestiary loadout instead of the scenario's (sim/pets.py; docs/SIM.md "Pets, teams and perks"); the runner gets
 `--vet-range` as far as his Healer's Codex lets the supplies reach unless given.
+
+While a live task plays (any character's: the store's task list, as `ctl status` reads it) a batch waits for the
+batches started before it and runs at most LIVE_JOBS workers (`batch_guard`, AGENTS.md); `--force-parallel` runs beside
+other batches, once no live task plays.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import pathlib
+import re
+import sqlite3
+import subprocess
 import sys
 import tempfile
 import time as _wall
@@ -43,6 +51,13 @@ EPOCH = 1792558800.0          # 2026-10-21 00:00 local
 RUN_GAP_S = 600.0             # a career's next run starts this long after the last ended (live: median 685 s between
                               # Logan's pets runs, 43 gaps under 3 h, 2026-10-15..20); not under crawl.RESPAWN_S: the
                               # world starts fresh each run, so the runner mustn't think its last kills' areas still rest
+# The batch guard (user 2026-12-16: "There are too many tests running and the CPU was overwhelmed, lag got Logan
+# killed": four batches at --jobs 4, 16 workers, the CPU at 76 %, 0.6-2.5 s round trips in the game, Logan dead on
+# Ossuary 3 at 20:09:35; harness/lag.py). While a live task plays: one batch at a time, at most LIVE_JOBS workers.
+LIVE_JOBS = 4
+GUARD_POLL_S = 30.0           # a waiting batch looks again this often
+_TOKEN = re.compile(r'"([^"]*)"|(\S+)')
+_OPT_ARG = ("-X", "-W", "-Q")  # interpreter options with an argument of their own
 # careers when --careers isn't given: the old --jobs default (CPU count - 1), so a batch's draws (each career one
 # memory store) stay those of the batches in docs/NOTES.md, whatever --jobs is now
 DEFAULT_CAREERS = max(1, (os.cpu_count() or 2) - 1)
@@ -124,6 +139,112 @@ def seed_prior(db: str, prior: str, serial: int) -> int:
         store.con.executemany("INSERT INTO prices(item, price_gp, t, source, note) VALUES(?,?,?,?,?)", prices)
     store.close()
     return len(eps) + len(evs)
+
+
+def live_db() -> str:
+    """The live memory store: $UO_MAIN_DB (the nightly's), else the main checkout's harness/data/harness.db (from a
+    worktree, whose .git is a file naming <main>/.git/worktrees/<name>, the main checkout's, which the live farm uses)."""
+    if env := os.environ.get("UO_MAIN_DB"):
+        return env
+    root = os.path.dirname(os.path.dirname(HERE))
+    git = os.path.join(root, ".git")
+    if os.path.isfile(git):
+        with open(git, encoding="utf-8") as f:
+            gitdir = f.read().split("gitdir:", 1)[1].strip()
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.normpath(os.path.join(root, gitdir)))))
+    return os.path.join(root, "harness", "data", "harness.db")
+
+
+def live_tasks(db: str) -> list[dict]:
+    """The running tasks of every character, as `ctl status` builds its `tasks` list (task_wrap: the store's task
+    entries whose wrapper lives), read-only: no lock, no network, a dead entry left for ctl to report."""
+    import task_wrap as tw
+    if not os.path.exists(db):
+        return []
+    con = sqlite3.connect(f"{pathlib.Path(db).as_uri()}?mode=ro", uri=True, timeout=30)
+    try:
+        row = con.execute("SELECT value FROM meta WHERE key=?", (tw.TASKS_KEY,)).fetchone()
+    finally:
+        con.close()
+    return [e for e in (json.loads(row[0]) if row and row[0] else []) if tw.entry_alive(e)]
+
+
+def is_batch(cmdline: str | None) -> bool:
+    """A command line running this script: `<python> [options] [...]sim/run.py ...` or `<python> -m sim.run ...`."""
+    toks = [a or b for a, b in _TOKEN.findall(cmdline or "")][1:]
+    while toks and toks[0].startswith("-") and toks[0] not in ("-m", "-c"):
+        toks = toks[2:] if toks[0] in _OPT_ARG else toks[1:]
+    if not toks:
+        return False
+    if toks[0] == "-m":
+        return toks[1:2] in (["sim.run"], ["harness.sim.run"])
+    return re.search(r"(^|[\\/])sim[\\/]run\.py$", toks[0]) is not None
+
+
+def count_batches(rows: list[dict], me: int) -> int:
+    """The other batches started before this one, from Win32_Process rows {ProcessId, ParentProcessId, CommandLine,
+    Created}: a python running this script (is_batch) counts once (a match under a match is the same batch: a venv
+    launcher's child), never this process's own; only those created before ours (the same tick: the lower pid), so
+    batches that start together don't wait on each other and they go one after another."""
+    by = {r["ProcessId"]: r for r in rows}
+    runs = {p for p, r in by.items() if is_batch(r.get("CommandLine"))}
+
+    def root(p):
+        seen = {p}
+        while (up := by.get(p, {}).get("ParentProcessId")) in runs and up not in seen:
+            p = up
+            seen.add(p)
+        return p
+
+    mine = root(me)
+    order = lambda p: (by.get(p, {}).get("Created") or 0, p)    # noqa: E731
+    return sum(1 for p in runs if root(p) == p and p != mine and order(p) < order(mine))
+
+
+def other_batches() -> int:
+    """count_batches over the python processes Get-CimInstance Win32_Process lists (psutil isn't installed). Counts,
+    never kills (AGENTS.md)."""
+    ps = ("Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | Select-Object ProcessId,ParentProcessId,"
+          "CommandLine,@{n='Created';e={$PSItem.CreationDate.ToFileTimeUtc()}} | ConvertTo-Json -Compress")
+    out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True,
+                         text=True, timeout=120, check=True).stdout.strip()
+    rows = json.loads(out) if out else []
+    return count_batches([rows] if isinstance(rows, dict) else rows, os.getpid())
+
+
+def batch_gate(live: list[dict], others: int, jobs: int, force_parallel: bool) -> tuple[bool, int, str]:
+    """(wait, jobs, why): what a batch about to start does. No live task: it goes with its --jobs. A live task: it waits
+    while `others` batches started before it run, then goes with at most LIVE_JOBS workers; --force-parallel (the
+    nightly) waits for the live tasks to end instead and then goes beside the other batches with its --jobs."""
+    if not live:
+        return False, jobs, ""
+    names = ", ".join(f"{e.get('task_id') or e.get('task')}" for e in live)
+    if force_parallel:
+        return True, jobs, f"--force-parallel: waiting for the live task(s) {names} to end"
+    if others:
+        return True, jobs, f"{others} other simulator batch(es) running while {names} plays: waiting for them"
+    if jobs > LIVE_JOBS:
+        return False, LIVE_JOBS, f"{names} plays: --jobs {jobs} capped at {LIVE_JOBS}"
+    return False, jobs, ""
+
+
+def batch_guard(jobs: int, force_parallel: bool) -> int:
+    """batch_gate on the live store's tasks and the running batches, every GUARD_POLL_S until it goes; a line on stderr
+    when it waits (again when the reason changes) and when it caps --jobs. -> the workers to use."""
+    db, said = live_db(), None
+    while True:
+        live = live_tasks(db)
+        wait, n, why = batch_gate(live, other_batches() if live and not force_parallel else 0, jobs, force_parallel)
+        if not wait:
+            if why:
+                print(f"batch guard: {why}", file=sys.stderr, flush=True)
+            elif said:
+                print("batch guard: going", file=sys.stderr, flush=True)
+            return n
+        if why != said:
+            print(f"batch guard: {why}; looking again every {GUARD_POLL_S:.0f} s", file=sys.stderr, flush=True)
+            said = why
+        _wall.sleep(GUARD_POLL_S)
 
 
 def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: float = 30.0,
@@ -390,7 +511,11 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=max(1, cpu_budget.workers() - 1),
-                    help="worker processes (default: CPU count - 3: two logical CPUs left to the game, cpu_budget)")
+                    help="worker processes (default: CPU count - 3: two logical CPUs left to the game, cpu_budget); "
+                         f"at most {LIVE_JOBS} while a live task plays (batch_guard)")
+    ap.add_argument("--force-parallel", action="store_true",
+                    help="run beside other simulator batches (the nightly): waits until no live task plays instead "
+                         "of for the batches started before it")
     ap.add_argument("--minutes", type=float, default=30.0, help="the runner's --timeout, in game minutes")
     ap.add_argument("--at-hunt", action="store_true", help="start on the hunting level (no recall in)")
     ap.add_argument("--log", default=None, help="the runner's log (one run), or a directory (several)")
@@ -491,6 +616,7 @@ def main(argv=None):
             pets.select(load(a.scenario), a.team, a.bestiary, a.pet_level)    # refused here, not in every worker
         except (ValueError, OSError) as e:
             ap.error(f"--team/--bestiary/--pet-level: {e}")
+    workers = batch_guard(a.jobs, a.force_parallel)
     if a.runs > 1:
         cpu_budget.limit()
     seeds = list(range(a.seed, a.seed + a.runs))
@@ -506,11 +632,11 @@ def main(argv=None):
             for s in seeds]
     n = len(jobs) if a.fresh else max(1, min(a.careers or DEFAULT_CAREERS, len(jobs)))
     careers = [(None if a.fresh else c, jobs[c::n]) for c in range(n)]
-    if len(careers) == 1 or a.jobs <= 1:
+    if len(careers) == 1 or workers <= 1:
         results = [r for c in careers for r in _pool_run(c)]
     else:
         from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(max_workers=min(a.jobs, len(careers))) as ex:
+        with ProcessPoolExecutor(max_workers=min(workers, len(careers))) as ex:
             results = [r for rs in ex.map(_pool_run, careers) for r in rs]
     results.sort(key=lambda r: r["seed"])
     for w in dict.fromkeys(w for r in results for w in r.get("party_warnings") or ()):

@@ -8985,6 +8985,75 @@ def test_patrol_refused_hold():
           f"{len(lines)} lines, {spent:.1f} s, at {w.player.pos}")
 
 
+def test_lag_guard():
+    print("== lag (the round trips the proxy times, a slowed step here: SimLink.lag_s): the patrol stops and Logan holds "
+          "with the pets on guard, no leave with nothing near; cleared, the patrol goes on; held lag.LEAVE_S with a "
+          "monster near: the leave ==")
+    # live 2026-12-16 20:08-20:09:35 (hunt-20261216-195014-f613, lag.py): 0.6-1 s round trips, steps 2 s apart, a
+    # patrol toward a radiant burrowbug and a step in to it, dead on Ossuary 3; user: "I'm sure the lag got him killed"
+    import crawl
+    import lag
+
+    def ticks(loop, clock, until, most):
+        t0 = clock.monotonic()
+        while not until() and clock.monotonic() - t0 < most:
+            loop.tick()
+        return clock.monotonic() - t0
+
+    w = world_with([], seed=7, start=(5253, 653))
+    loop, clock, store, patched = hurt_loop(w, 100)
+    left, buf = [], io.StringIO()
+    loop.leave = lambda st, why, severity: left.append(why) or "called off"
+    try:
+        with contextlib.redirect_stdout(buf):
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+            c.setup(loop.state())
+            loop.link.lag_s = 1.2
+            on_s = ticks(loop, clock, lambda: loop.lag.on, 30)
+            held_at = tuple(w.player.pos[:2])
+            ticks(loop, clock, lambda: False, lag.LEAVE_S + 5)
+            still, guard = tuple(w.player.pos[:2]) == held_at, sorted({p.mode for p in w.pets()})
+            loop.link.lag_s = 0.0
+            off_s = ticks(loop, clock, lambda: not loop.lag.on, 60)
+            ticks(loop, clock, lambda: tuple(w.player.pos[:2]) != held_at, 120)
+            moved = tuple(w.player.pos[:2]) != held_at
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    out = buf.getvalue()
+    check(f"1.2 s round trips: 'lag: step acks and pings 1200 ms' within {lag.ON_HOLD_S + lag.MIN_SAMPLES * 1.05:.0f} "
+          f"s; then {lag.LEAVE_S + 5:.0f} s where it stood, the pets on guard, no leave (nothing near)",
+          on_s <= lag.ON_HOLD_S + lag.MIN_SAMPLES * 1.05 + 1 and re.search(r"lag: step acks and pings 120\d ms", out)
+          and still and guard == ["guard"] and not left and loop.visit is not None,
+          f"on after {on_s:.1f} s, still {still}, pets {guard}, left {left}")
+    check("cleared: 'lag: cleared ... going on' within the window and lag.OFF_HOLD_S, and the patrol walks again",
+          off_s <= lag.WINDOW_S + lag.OFF_HOLD_S + 2 and "lag: cleared" in out and "going on" in out and moved,
+          f"off after {off_s:.1f} s, moved {moved}")
+
+    w = world_with([{"key": "corpse purger", "at": [5265, 657, 0]}])   # 9 off, behind the wall at (5265, 656)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    left, buf = [], io.StringIO()
+    loop.leave = lambda st, why, severity: left.append((clock.monotonic(), why, severity)) or "called off"
+    try:
+        with contextlib.redirect_stdout(buf):
+            loop.link.lag_s = 1.2                  # lagged before the first tick: no pull of it (the first part's)
+            while not loop.lag_watch(loop.state()):
+                clock.advance(0.5)
+            on_t = clock.monotonic()
+            ticks(loop, clock, lambda: left, lag.LEAVE_S + 15)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    after, out = left[0][0] - on_t if left else None, buf.getvalue()
+    check(f"a corpse purger 9 off: no pull of it ('All Patrol', a target; unlagged the pets woke and killed it), the "
+          f"leave (the existing leave path) {lag.LEAVE_S:.0f} s into the lag, 'lag: ... with corpse purger 9 off near', "
+          "severity attention",
+          left and lag.LEAVE_S <= after <= lag.LEAVE_S + 2 and left[0][1].startswith("lag: step acks and pings")
+          and "corpse purger 9 off near" in left[0][1] and left[0][2] == "attention"
+          and "All Patrol" not in out and "target a corpse purger" not in out,
+          f"{left[:1]} after {after}")
+
+
 def test_zoa_lightning():
     print("== Tidal Tomb: a zoa's lightning on its target and on everyone of us within 4 of it at once, its sight of them "
           "not needed; none at 5; its own cooldown (~43 s for the combustive zoa) ==")
@@ -15205,7 +15274,7 @@ def main():
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_scorch_windup_step,
-              test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold,
+              test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,
               test_loot_tile_zoa_per_tile, test_to_pet_detour, test_rejoin_detour, test_shooter_hits,
               test_shooter_stand_off, test_loose_on_us, test_frenzyfin_reach, test_frenzyfin_on_pet,
