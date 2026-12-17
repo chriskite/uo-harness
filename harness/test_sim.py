@@ -2500,10 +2500,11 @@ def test_levels():
         a = simrun.runner_args(sc, [], 30)
         crawl[name] = (pairs(a, "--fight-via"), [a[i + 1:i + 5] for i, v in enumerate(a) if v == "--crawl-avoid"],
                        pairs(a, "--leave-gate"))
-    l3 = ([["5683", "1363"]], [["5618", "1114", "5640", "1142"], ["5558", "985", "5605", "1046"]],
+    l3 = ([["5683", "1363"]], [["5618", "1114", "5640", "1142"], ["5558", "985", "5605", "1046"],
+                               ["5645", "1078", "5662", "1102"]],
           [["5577", "1095"]])
-    check("the Ossuary's level 3 (the default, named or not): level 2 fought through, the two-layer room's and the "
-          "north-west room's boxes kept out of, out by its crimson gate; levels 2 and 4 neither (a level's own "
+    check("the Ossuary's level 3 (the default, named or not): level 2 fought through, the two-layer room's, the "
+          "north-west room's and the pillared hall's boxes kept out of, out by its crimson gate; levels 2 and 4 neither (a level's own "
           "crawl_avoid over the scenario's)",
           crawl[None] == crawl["3"] == l3 and crawl["2"] == ([], [], [["5672", "1277"]])
           and crawl["4"][:2] == ([], []), str(crawl))

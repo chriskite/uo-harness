@@ -2754,7 +2754,9 @@ moongate, and never near a red one).
   the fight down into the Ossuary's two-layer room). For the Mausoleum, `5170 690 5188 718` is the
   nightstalker room Logan never went into (user 2026-10-13: stay out for now). For the Ossuary's level 3,
   `5618 1114 5640 1142` is the two-layer room west of the arrival and `5558 985 5605 1046` the big north-west
-  room with its two approaches (user 2026-12-14: "super dangerous to human players too"), with
+  room with its two approaches (user 2026-12-14: "super dangerous to human players too"), `5645 1078 5662 1102` the
+  pillared hall north of the arrival with the corridor up to it (two hierarchs, a lich magus, phantasms; three live
+  deaths 2026-12-16, docs/SIM.md "The Ossuary: the pillared hall boxed"), with
   `--fight-via 5683 1363` (level 2 fought through on the way in); the numbers are in docs/SIM.md "The Ossuary:
   level 3 against Maus 3" and "The Ossuary: zones, reach and the way home".
 - **The pets first at every wake** (since 2026-11-12; user 2026-11-11: "position the pets between him and the mob so

@@ -7532,3 +7532,28 @@ all four on, `RETREAT_DRY` below `--retreat-at`):
   100); no death either way. `DIG_MARK` ships on.
 - Tests: test_sim `test_burrowbug_dig_step`, `test_retreat_dry`, `test_hunter_net_apart`, `test_embalmer_unseen_steps`
   (each its rule on and off).
+
+## The Ossuary: the pillared hall boxed (2026-12-16)
+
+Three live deaths to hierarchs on level 3 that day (14:31:24 at (5671, 1067), 17:38:36 at (5653, 1100), 17:47:01 at
+(5659, 1100) on the corpse walk; docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets", run reviews
+hunt-20261216-173348-4685 and hunt-20261216-173934-4085). A third `--crawl-avoid` box, `5645 1078 5662 1102`: the
+pillared hall north of the arrival (x 5645-5662, y 1078-1093: the hierarch spawns (5660, 1085) and (5646, 1081), a
+lich magus and phantasms) and the corridor up to it from the arrival's side to y 1102, the tiles in a hierarch's sight
+there (the two later deaths were on (5653, 1100) and (5659, 1100), 11-13 off the one on (5657-5660, 1086-1089)). No
+waypoint in it, nothing standing in it pulled; routes still cross it where there is no other way (the hall is the way
+north). "crawl: keeping out of 3 box(es), 2212 floor tiles" (2 boxes: 1926); 156 waypoints of 161, the rest of the
+floor reachable.
+
+Level 3 (the default), AlaFlambe and Bussin, `--vet-range 5`, `--prior` the main store, 96 runs a seed block:
+
+| | seeds 17-112 | seeds 2001-2096 | both: runs with a Logan death | value banked a game hour | kills an hour |
+|---|---|---|---|---|---|
+| two boxes (before) | 9 | 6 | 15 of 192 | 139,365 | 171 |
+| the hall boxed too | 5 | 5 | 10 of 192 | 144,351 | 169 |
+
+Before, 6 of the 15 deaths were inside the box (the hall itself, (5645-5655, 1078-1091)), 8 just outside it (the
+rooms north at (5630-5664, 1051-1072), the hall's mouths at (5640, 1081) and (5663, 1085)) and 1 in the two-layer room;
+after, none inside it, 9 in the rooms north and west of it ((5614-5672, 1059-1075): hierarchs, the sightless seer, a
+blightwalker) and 1 in the two-layer room. The box ships in the level's command (docs/OVERSEER.md §5, the
+ossuary-shift skill) and `ossuary.json` `runner.crawl_avoid` (the simulator's level 3 default since).

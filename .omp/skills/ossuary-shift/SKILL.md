@@ -37,7 +37,7 @@ re-dispatch, until the user changes them. None: level 2. Map each one before dis
    |---|---|---|---|
    | level 2, nothing | Oss 2 | `--enter-via 1205 2816 --enter-via 5786 1327 --leave-gate 5672 1277` | The default. 0 of 56 runs with a death, 103k gp a game hour in a normal week (level 2 rebuilt from the runner's capture, docs/SIM.md "Level 2 walked whole by the runner"). 20 of 56 had "not going back in: Bussin is not with us" after a leave (cause untraced; not seen live). **Live 2026-11-06** (Debuffy and LayMore): 4 visits in 97 min, no death, 43k gold an hour in a Sanctuary week (0.65 x gold); LayMore died twice to lich magi and was resurrected by the vet supplies. **Live 2026-11-07** (Borealish and Debuffy): 5 visits in 2 h 15 min, no Logan death, ~51k gold an hour (Sanctuary week); Borealish died once to lich magi, resurrected in 6 s (no `pet_down` juncture fires for that: read the task log for "is dead"). |
    | level 1 | Oss 1 | `--enter-via 1205 2816 --leave-gate 5926 1326 --leave-gate 5870 1310` | 0 of 16 with a death, 55k gp a game hour. **Live 2026-11-15** (a giant black widow, an oozing noughtilus, a poison mephit): one run of 22 min, 57 kills, 16k gold, no death; out by the golden gate 0x40001A04 (5870, 1310) to Totem. The gate beside the arrival (5926, 1326) was never opened live. |
-   | level 3 | Oss 3 | `--enter-via 1205 2816 --enter-via 5786 1327 --enter-via 5683 1363 --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-avoid 5558 985 5605 1046 --leave-gate 5577 1095` | **14 of 160 runs with a death** (2026-12-14, docs/SIM.md "The Ossuary: zones, reach and the way home"; 54 of 160 at the start of that day, Maus 3 on the same seeds 25 of 160): level 2 fought through on the way in, the two-layer room west of the arrival and the big north-west room kept out of, every other part of the floor open to the crawl (no zone cap); 123k gp a game hour. 13 of the 14 deaths are in and around the pillared hall north of the arrival (x 5645-5662, y 1078-1093: two hierarchs, phantasms, lich magi). Never run live. The user hunts here by hand. |
+   | level 3 | Oss 3 | `--enter-via 1205 2816 --enter-via 5786 1327 --enter-via 5683 1363 --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-avoid 5558 985 5605 1046 --crawl-avoid 5645 1078 5662 1102 --leave-gate 5577 1095` | **10 of 192 runs with a death, 144k gp a game hour** (2026-12-16, seeds 17 and 2001; without the third box, the pillared hall north of the arrival and the corridor up to it, 15 of 192 and 139k: docs/SIM.md "The Ossuary: the pillared hall boxed (2026-12-16)"). Live 2026-12-16 three deaths to hierarchs in and below the hall, two of them the patrol and the corpse walk stepping into an idle one's sight (docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets"); the farm resumed with the hall box. Before: **14 of 160 runs with a death** (2026-12-14, docs/SIM.md "The Ossuary: zones, reach and the way home"; 54 of 160 at the start of that day, Maus 3 on the same seeds 25 of 160): level 2 fought through on the way in, the two-layer room west of the arrival and the big north-west room kept out of, every other part of the floor open to the crawl (no zone cap); 123k gp a game hour. 13 of the 14 deaths are in and around the pillared hall north of the arrival (x 5645-5662, y 1078-1093: two hierarchs, phantasms, lich magi). The user hunts here by hand. |
    | level 4 | Oss 4 | none | 16 of 16 dead in the simulator, most on level 3 on the way. Refuse it: runner work first (section 4). |
 
    **Level 3:** before the first run, tell the user in one message what the table says for it and wait for their go;
@@ -145,20 +145,23 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
   on level 3:
   - the room west of the arrival (x 5619-5638, y 1116-1141), floors at z 0 and 20 over each other, where the simulated
     runner died most before 2026-12-14, and the big north-west room (x 5558-5591, y 985-1035; the user: "super
-    dangerous to human players too"): the command keeps the crawl out of both ("crawl: keeping out of 2 box(es), 1926
-    floor tiles") and pulls nothing standing in them. Logan hunting inside either is an issue; a route through the
+    dangerous to human players too"): the command keeps the crawl out of both and the hall below ("crawl: keeping out
+    of 3 box(es), 2212 floor tiles") and pulls nothing standing in them. Logan hunting inside either is an issue; a route through the
     first one's north-east corner (the corridor west from the arrival) is not, nor a fight with a monster that came
     out at him. "no pet on its floor: to <pet> ..., on its floor" is the runner taking Logan onto the pets' floor
     (expected);
   - the pillared hall north of the arrival (x 5645-5662, y 1078-1093), the way to everything else: two hierarchs,
-    phantasms and lich magi. Expected there: "cover: the hierarch shoots us here; to (x, y), N steps, out of its shot
+    phantasms and lich magi. Since 2026-12-16 evening a third box (`5645 1078 5662 1102`, the hall and the corridor up
+    to it in a hierarch's sight) keeps waypoints out and pulls nothing in it; routes still cross it where there is no
+    other way, and a fight with a monster that came out at him there is expected. Hunting inside it (a patrol
+    toward a monster in it, a step-in at a hierarch there) is an issue. Expected there: "cover: the hierarch shoots us here; to (x, y), N steps, out of its shot
     (under fire at 56/100: not held by the pets)" (below --heal-at the cover leaves the pets' side) and "area hit on
     its target: the awake hierarch ... hits each of us within 2 of the pet it targets; keeping 3+ off the pets within
     12 of it" and "the hierarch 0x... says *channels ancient fire*: ... 3+ off the pets within 12 of it till then"
     (since 2026-12-16; Logan 2 off the pets died to it at 14:31). A hierarch's "*channels ancient fire*" is six ticks
     of 12-20 on its target and each of us within 2 of it half a second apart; Logan 2 off a pet it channels at is a
     bug to report;
-  - the whole floor outside the two boxes is the crawl's since 2026-12-14 (no "going deeper to zone" lines any more:
+  - the whole floor outside the three boxes is the crawl's since 2026-12-14 (no "going deeper to zone" lines any more:
     every zone is open). It goes as far as the time or the loot lets it: in the simulator's 30-minute runs the west
     wing, the south-west room, the central halls and the rooms east, in its 60-minute ones the north halls and the
     east wing too. A planned leave due more than 120 route steps from the gate (the loot to take home, a stop

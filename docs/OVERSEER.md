@@ -834,8 +834,11 @@ Paste this (or point the session at this section) to start an overseer.
 >        teleporter back up to level 1: the runner lands on it and walks off it. The patrol may cross the gate's tile:
 >        "closing gump 0xE0E675B8 from the moongate at (5672, 1277) (passing through)" is harmless.
 >      - **Ossuary level 3**: `--enter-rune Ossuary --enter-via 1205 2816 --enter-via 5786 1327 --enter-via 5683 1363
->        --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-avoid 5558 985 5605 1046 --leave-gate 5577
->        1095`. Out by the crimson gate 0x493E7470 (5577, 1095) (Logan's way out 3 of 4 times). Since 2026-12-14
+>        --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-avoid 5558 985 5605 1046 --crawl-avoid 5645
+>        1078 5662 1102 --leave-gate 5577 1095`. Out by the crimson gate 0x493E7470 (5577, 1095) (Logan's way out 3 of 4
+>        times). The third box (since 2026-12-16 evening, docs/SIM.md "The Ossuary: the pillared hall boxed") is the
+>        pillared hall north of the arrival and the corridor up to it: "crawl: keeping out of 3 box(es), 2212 floor
+>        tiles". Since 2026-12-14
 >        (docs/SIM.md "The Ossuary: level 3 against Maus 3", "The Ossuary: zones, reach and the way home") level 2 is
 >        fought through on the way in ("to the teleporter at 5683,1363: fought through"), and the two-layer room west
 >        of the arrival and the big north-west room are kept out of ("crawl: keeping out of 2 box(es), 1926 floor
