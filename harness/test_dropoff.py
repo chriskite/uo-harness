@@ -328,12 +328,9 @@ def test_dropoff_loot_bag():
     room = Room(plan, copy.deepcopy(with_dye), names={dye: "carpet dye"})
     room.restock_takes = {0x0F15}
     out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[pouch_s])
-    check("a nameless item left in the pouch: named once the pouch is open, the carpet dye into the chest with the rune",
+    check("a nameless item left in the pouch: into the chest with the rune, no name needed (the pouch goes whole)",
           out["ok"] and sorted(c["serial"] for c in out["chest"]) == ["0x48D9F8F6", "0x48D9F8F7", f"0x{dye:08X}"]
-          and actions.item_query(dye) in room.sent
-          and room.sent.index(actions.item_query(dye)) > max(i for i, p in enumerate(room.sent)
-                                                           if p == actions.dclick(pouch_s)),
-          f"{out.get('error')} {out['chest']}")
+          and actions.item_query(dye) not in room.sent, f"{out.get('error')} {out['chest']}")
     only_dye = {k: dict(v) for k, v in with_dye.items() if k != "0x48D9F8F6"}
     room = Room(plan, only_dye, names={dye: "carpet dye"})
     room.restock_takes = {0x0F15}
@@ -341,6 +338,30 @@ def test_dropoff_loot_bag():
     check("only a nameless item left: the pouch opened for it all the same, the dye into the chest",
           out["ok"] and f"0x{dye:08X}" in [c["serial"] for c in out["chest"]] and out["opened"] == [f"0x{pouch_s:08X}"],
           f"{out.get('error')} {out['chest']} {out['opened']}")
+    print("== everything in a loot pouch but the kit (user 2026-12-17: 'drop off everything that isn't our own "
+          "instrument or crook'; live 2026-12-17 the pouches 0x40C76FBA and 0x49334689) ==")
+    gorget, drum, gems, gemshorn, crook, spare = 0x40DF9080, 0x40E8D1F8, 0x40E94D1A, 0x489398F0, 0x489375D8, 0x48A35B5A
+    kit_pouch = 0x49334689
+    mixed = {f"0x{pouch_s:08X}": {"graphic": 0x0E79, "hue": 38, "amount": 1, "container": f"0x{BAG:08X}"},
+             f"0x{kit_pouch:08X}": {"graphic": 0x0E79, "hue": 38, "amount": 1, "container": f"0x{BAG:08X}"},
+             f"0x{gorget:08X}": {"graphic": 0x13D6, "amount": 1, "container": f"0x{pouch_s:08X}"},
+             f"0x{drum:08X}": {"graphic": 0x0E9C, "amount": 1, "container": f"0x{pouch_s:08X}"},
+             f"0x{gems:08X}": {"graphic": 0x0F2D, "amount": 2, "container": f"0x{pouch_s:08X}"},
+             f"0x{spare:08X}": {"graphic": 0x0E79, "hue": 38, "amount": 1, "container": f"0x{pouch_s:08X}"},
+             f"0x{gemshorn:08X}": {"graphic": 0x4E26, "hue": 1882, "amount": 1, "container": f"0x{kit_pouch:08X}"},
+             f"0x{crook:08X}": {"graphic": 0x0E81, "hue": 1763, "amount": 1, "container": f"0x{kit_pouch:08X}"}}
+    room = Room(plan, copy.deepcopy(mixed))
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[pouch_s, kit_pouch], looted={gorget, drum, gems})
+    check("the gorget, the looted drum and the gems into the chest, no names asked; the gemshorn, the crook and the "
+          "spare pouch stay, and the kit's pouch is never opened",
+          out["ok"] and sorted(c["serial"] for c in out["chest"]) == sorted(f"0x{s:08X}" for s in (gorget, drum, gems))
+          and actions.dclick(kit_pouch) not in room.sent and not any(p[0] == 0xFF for p in room.sent),
+          f"{out.get('error')} {out['chest']}")
+    room = Room(plan, {k: dict(v) for k, v in mixed.items() if k != f"0x{gemshorn:08X}"})
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5, bags=[pouch_s, kit_pouch], looted={gorget, drum, gems})
+    check("no instrument of ours left in the pack: the looted drum stays to play (the vault may be empty)",
+          out["ok"] and sorted(c["serial"] for c in out["chest"]) == sorted(f"0x{s:08X}" for s in (gorget, gems)),
+          f"{out.get('error')} {out['chest']}")
     room = Room(plan, copy.deepcopy(bag))
     room.restock_takes = {0x0F15}
     out = dropoff.run(room, NoHuman(), plan, timeout=0.5)

@@ -1476,19 +1476,20 @@ SONG_SPOT_R = 3               # song_spot: a floor tile this far off at most (th
 SONG_SPOT_DZ = 10             # ...its surface within this of our z
 
 
-def pack_instrument(world: dict, me: int):
+def pack_instrument(world: dict, me: int, looted=frozenset()):
     """(serial, item) of an instrument in the pack at any bag depth: by graphic (INSTRUMENT_GRAPHICS), else by
     name (INSTRUMENT_NAME; live 2026-10-25 17:28 the bamboo flute 0x2805 the user put in, unknown by graphic,
-    kept the run from recalling in). None when there is none."""
-    found = next((kv for g in INSTRUMENT_GRAPHICS for kv in healing.in_pack(world, me, g)), None)
-    if found is not None:
-        return found
+    kept the run from recalling in). Ours first, one our loots didn't take (`looted`, HuntLoop.loot_items): live
+    2026-12-17 a looted drum 0x0E9C lay in a pouch beside the user's supremely melodious gemshorn 0x4E26, and the
+    graphic order put the drum first. None when there is none."""
+    found = [kv for g in INSTRUMENT_GRAPHICS for kv in healing.in_pack(world, me, g)]
     items = world.get("items") or {}
     pack = combat.backpack(items, me)
-    if pack is None:
-        return None
-    return next(((combat._serial(k), it) for k, it in combat.pack_items(items, pack)
-                 if INSTRUMENT_NAME.search(it.get("name") or "")), None)
+    if pack is not None:
+        have = {s for s, _ in found}
+        found += [(combat._serial(k), it) for k, it in combat.pack_items(items, pack)
+                  if combat._serial(k) not in have and INSTRUMENT_NAME.search(it.get("name") or "")]
+    return next((kv for kv in found if kv[0] not in looted), found[0] if found else None)
 
 
 def irreversible(text: str) -> str | None:
@@ -7292,7 +7293,7 @@ class Team:
 
     def instrument(self, st):
         """(serial, item) of an instrument in the pack (pack_instrument), None when there is none."""
-        return pack_instrument(st["world"], self.h.me(st))
+        return pack_instrument(st["world"], self.h.me(st), self.h.loot_items)
 
     def bards(self) -> bool:
         """A bard skill or song is on (--discord, --peace, --provoke, --songs): they need an instrument."""

@@ -15,8 +15,15 @@ picks in 0.12 s (21:29:49.407-.526, 3-4 ms apart, the backpack 94 ms after the s
 waits only for its menu (one round trip: the entry is chosen by cliloc) and the stockpile's cursor, nothing
 else; a step's line is the system text heard before the next step's menu (the server answers in order).
 
-Then every item in the backpack's top level or in the loot bag (where loot lands; never the user's own bags or
-anything worn) that `to_chest` names goes into the home chest: lift, a drag pause, drop (the stock drag).
+Then every item in the backpack's top level (never the user's own bags or anything worn) that `to_chest` names goes into
+the home chest: lift, a drag pause, drop (the stock drag). A loot bag that is a trapped pouch is emptied into the chest
+whole (user 2026-12-17: "We should really be dropping off ALL the loot gathered ... just drop off everything that isn't
+our own instrument or crook"; bag_loot): only the kit stays, a crook, our instruments and the pouches. An instrument is
+ours unless our loots took it (`looted`, the serials in the hunt's `loot` events): the world model has no names for a
+closed pouch's items (live 2026-12-17 the gemshorn 0x489398F0 beside the crook and a looted drum 0x40E8D1F8 beside the
+gems were both nameless), and instruments don't stack, so a looted one keeps its serial. When no instrument of ours
+would stay in the pack, one looted instrument stays too: a run with none goes to the vault, and the vault can be empty
+(live 2026-12-16 21:36:07 "ABORTED: re-gear: no instrument").
 
 The loot bags (`bags`: the trapped pouches our loot went into, pouch.loot_bags; docs/HUNT_LOOP.md "Loot"): the script's
 "from backpack" entries take what they take out of it closed, as from the pack's top level (the user's drop-offs,
@@ -38,6 +45,8 @@ import time
 import actions
 import combat
 import pouch
+import regear
+import tamer
 
 EVENT_WAIT_S = 3.0
 LINE_WAIT_S = 1.5             # after the last pick: its line (the server's lines come within ~0.1 s live)
@@ -110,6 +119,37 @@ def _graphic_spans(rules: dict) -> list[tuple[int, int]]:
             for g in rules.get("graphics") or []]
 
 
+def _instrument(it: dict) -> bool:
+    return it.get("graphic") in tamer.INSTRUMENT_GRAPHICS or bool(tamer.INSTRUMENT_NAME.search(it.get("name") or ""))
+
+
+def _kit(s: int, it: dict, looted) -> bool:
+    """What stays in a loot pouch: a crook, an instrument our loots didn't take (`looted`) and the pouches."""
+    return it.get("graphic") == pouch.POUCH_GRAPHIC or regear.is_crook(it) or (_instrument(it) and s not in looted)
+
+
+def sweeps(state: dict, bag: int) -> bool:
+    """A loot bag emptied whole (bag_loot): a pouch. Another container the user set as the loot bag keeps `to_chest`."""
+    return (state["world"]["items"].get(f"0x{bag:08X}") or {}).get("graphic") == pouch.POUCH_GRAPHIC
+
+
+def bag_loot(state: dict, bag: int, looted=frozenset()) -> list[tuple[int, dict]]:
+    """(serial, item) directly in loot pouch `bag` that go to the chest: everything but the kit (_kit)."""
+    return [(s, it) for s, it in pouch.contents(state["world"], bag) if not _kit(s, it, looted)]
+
+
+def keep_an_instrument(state: dict, todo: list[tuple[int, dict]]) -> list[tuple[int, dict]]:
+    """`todo` less one instrument when no other instrument stays in the pack: the run has one to play and needs no
+    vault (module docstring)."""
+    items = state["world"]["items"]
+    pack = combat.backpack(items, state["movement"].get("self_serial"))
+    going = {s for s, _ in todo}
+    kept = pack is not None and any(_instrument(it) for k, it in combat.pack_items(items, pack)
+                                    if _serial(k) not in going)
+    spare = None if kept else next((s for s, it in todo if _instrument(it)), None)
+    return [(s, it) for s, it in todo if s != spare]
+
+
 def _in_bags(state: dict, bags):
     """(serial, item) inside the loot bags `bags` at any depth."""
     items = state["world"]["items"]
@@ -166,7 +206,7 @@ def ground_item(items: dict, serial: int) -> dict | None:
     return it if it is not None and it.get("x") is not None else None
 
 
-def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=()) -> dict:
+def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=(), looted=frozenset()) -> dict:
     """The drop-off `plan` (homes.json `dropoff`: steps [{serial, name, entry (cliloc), target?:
     "pack", in?: container serial}], chest {serial}, to_chest {graphics, names}) from where we stand. Each step: its
     context menu, the entry with that cliloc (refused when missing or disabled), the backpack targeted when
@@ -178,9 +218,10 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=()) -> dic
     hunt's drop-off after the recall home: "a treasure map tome … isn't in view within 2 tiles"). So a step whose
     item is unknown is reached through the container its `in` names: that one opened, then its item looked for.
     A step whose item (or `in` container) isn't in view within RANGE stops the drop-off before anything is sent.
-    `bags`: the loot bags in the pack (module docstring): their `to_chest` items go to the chest too, each bag opened
-    first. Returns {ok, steps [{serial, name, lines}], chest [{serial, name, amount}], left [serials not moved], error?,
-    heard, opened [the loot bags that had to be opened]}."""
+    `bags`: the loot bags in the pack (module docstring): a pouch's every item but the kit goes to the chest (bag_loot;
+    `looted`: the serials our loots took, telling a looted instrument from ours), another bag's `to_chest` items, each
+    bag opened first. Returns {ok, steps [{serial, name, lines}], chest [{serial,
+    name, amount}], left [serials not moved], error?, heard, opened [the loot bags that had to be opened]}."""
     from agent_link import Deadline, containers_to_open
     st, _ = io.poll()
     items, pos = st["world"]["items"], st["movement"].get("pos")
@@ -262,10 +303,12 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=()) -> dic
                                what, min(timeout, NAME_WAIT_S))
             return io.poll()[0] if ask else None
         st = ask_names(unnamed(st, plan["to_chest"]), "asking the pack's item names") or st
-        todo = chest_items(st, plan["to_chest"], bags)
+        swept = [b for b in bags if sweeps(st, b)]
+        todo = chest_items(st, plan["to_chest"], [b for b in bags if b not in swept]) \
+            + [kv for b in swept for kv in bag_loot(st, b, looted)]
         for bag in bags:
             inside = [s for s, _ in todo if pouch.in_bag(st["world"]["items"], s, bag)]
-            nameless = unnamed_in(st, plan["to_chest"], bag)
+            nameless = [] if bag in swept else unnamed_in(st, plan["to_chest"], bag)
             if not inside and not nameless:
                 continue
             # what the entries left in a closed loot bag: lifted only through its open gump (the user's way: "open the
@@ -288,6 +331,7 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=()) -> dic
                 st = ask_names(nameless, f"asking the loot bag 0x{bag:08X}'s item names")
                 have = {s for s, _ in todo}
                 todo += [(s, it) for s, it in chest_items(st, plan["to_chest"], (bag,)) if s not in have]
+        todo = keep_an_instrument(st, todo)
         if todo and f"0x{chest:08X}" not in (io.poll()[0]["world"].get("containers") or {}):
             human.wait("use")              # a player opens the chest before dragging into it
             flow.send_wait(actions.dclick(chest), lambda e: e.get("ev") == "container_open"

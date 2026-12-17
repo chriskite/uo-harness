@@ -372,6 +372,8 @@ CORPSE_RUN_S = 900.0          # ...given up this long after the death (user 2026
 #                               death"; a player corpse lasts ~15 min, docs/research/TRAVEL_DEATH.md §3.3)
 CORPSE_HOPS = 4               # a corpse on another floor: at most this many known teleporters to it, or back (floor_route)
 BONES_GRAPHIC = 0x0ECD        # our corpse's serial came back as bones 11.7-18 min after the death (20261014_221341)
+LOOT_ITEMS_S = 14 * 86400.0   # the store's `loot` events read for the items our loots took (loot_items): a drop-off that
+                              # failed leaves loot in the pouch for a later run's
 LOOT_DEFER_S = 1.0            # a corpse in an area hitter's reach (tamer.Team.loot_tile): looked at again this soon
 LOOT_HELD_MAX_S = 120.0       # ...and left after this long held so: the leave rules and a wind-down wait for the queue to
 #                               empty (tick), so a corpse in the shot of a shooter that stays awake held the run there
@@ -807,6 +809,9 @@ class HuntLoop:
             if (args.loot_bag or "auto").lower() == "auto" else self.loot_bag_setting()   # auto: setup reads the store
         self.loot_bag_cur = None     # pouch.AUTO: the pouch in use (loot_bag), kept while it stays live in the pack
         self.loot_bags_noted = []    # the containers our loot went into (pouch.remember_loot_bag), oldest first
+        # serials our loots took (the store's `loot` events of LOOT_ITEMS_S at the run's start, then the run's own): a
+        # looted instrument is loot, the others are ours (dropoff.bag_loot, tamer.pack_instrument)
+        self.loot_items: set[int] = set()
         self.loot_bag_said = None    # the loot_bag line last written (its changes only)
         self.jar_tried = set()       # eerie corpse serials a soul jar was tried at (fill_soul_jar): never again
         self.jar_later = {}          # eerie corpse serial -> (monotonic time before which its walk isn't tried, why)
@@ -2876,6 +2881,7 @@ class HuntLoop:
             log(f"looting {name} stopped after {len(taken)} item(s): {unsafe}; the rest once it is clear")
             return
         self.kill_value(c, gained, spot, taken)
+        self.loot_items |= {serial_of(i["serial"]) for i in taken if i.get("serial")}
         log(f"looted {len(taken)} item(s) from {name}: +{gained} gold, ~{xp} xp"
             + (f" ({rejects} lift(s) rejected)" if rejects else ""))
         self.memory.job_event("hunt", "loot", {"corpse": key_of(c["corpse"]), "mob": key_of(c["mob"]),
@@ -5165,7 +5171,8 @@ class HuntLoop:
             landing = tuple(home["landing"][:2])
             if tuple(self.pos(self.state())[:2]) != landing:
                 self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
-            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, home["dropoff"], bags=bags)
+            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, home["dropoff"], bags=bags,
+                              looted=self.loot_items)
         except (dropoff.DropoffError, Abort) as e:
             self.memory.job_event("hunt", "dropoff", {"ok": False, "error": str(e), "carried": before,
                                                       "elapsed_s": round(time.monotonic() - t0, 1)},
@@ -8376,6 +8383,9 @@ class HuntLoop:
         self.loot_bag_want, self.loot_bag_why = self.loot_bag_setting()    # auto: the character is known now
         self.loot_bags_noted = pouch.noted_loot_bags(self.memory, self.memory.char_serial)
         self.loot_bag_cur = self.loot_bags_noted[-1] if self.loot_bags_noted else None
+        self.loot_items = {serial_of(i["serial"]) for e in self.memory.job_events(
+            "hunt", time.time() - LOOT_ITEMS_S, char_serial=self.memory.char_serial, kinds=("loot",))
+            for i in (e.get("data") or {}).get("items") or [] if i.get("serial")}
         pack, into = combat.backpack(st["world"]["items"], self.me(st)), None
         if pack is not None:
             into = self.loot_bag_said = pouch.loot_into(st["world"], pack, self.loot_bag_want, self.loot_bag_cur)

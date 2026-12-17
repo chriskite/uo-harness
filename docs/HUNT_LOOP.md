@@ -537,14 +537,22 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   back in from the house. The tomes sit in the wooden shelf (homes.json step `in`): back from a trip the client has
   forgotten its contents, so the drop-off opens it and waits for them. **The loot bag** (since 2026-12-16): the
   script's "from backpack" entries take from it closed, as they take from the pack (the user's drop-offs: the
-  pouch's aspect cores, gems and gold went with the picks, 20261214_103906 8144.4-8144.5). What `to_chest` names and the
-  world model knows in it (runes, maps; the user's three drop-offs left 1, 3 and 1 such item) is lifted into the chest
-  after the bag is opened as the user opens it: its first double-click sets a live trap off (a hit, "You now have N
-  trapped pouches remaining."), the second opens it (`pouch.open_container`; log "; opened the loot bag 0x… for
-  them"). Also opened for an item left in it that the world model can't name (no client hovers a closed pouch's
-  items; live 2026-12-16 14:04 a carpet dye stayed in the opened pouch, nameless): once open, the nameless ones are
-  named by the item query a hover sends and go to the chest when `to_chest` names them (`dropoff.unnamed_in`). The
-  trap is spent only then: a bag the entries emptied is never double-clicked. A spent pouch stays spent
+  pouch's aspect cores, gems and gold went with the picks, 20261214_103906 8144.4-8144.5). **Since 2026-12-17 everything
+  the entries leave in a loot pouch goes into the chest** (user: "We should really be dropping off ALL the loot gathered
+  ... just drop off everything that isn't our own instrument or crook"; `dropoff.bag_loot`), named or not: only the kit
+  stays, a crook, the pouches and the instruments our loots didn't take. A looted instrument is told from ours by its
+  serial in the hunt's `loot` events (`HuntLoop.loot_items`: 14 days of them at the run's start, then the run's own),
+  as the world model has no names for a closed pouch's items (live 2026-12-17 a looted drum and the user's gemshorn,
+  both nameless). With no instrument of ours left in the pack one looted instrument stays to play, as the vault can be
+  empty. A loot bag that is not a pouch (one the user set with `ctl lootbag set`) keeps the homes.json `to_chest` rule; so
+  does the pack's top level, which holds the user's own things. The bard skills play ours first too
+  (`tamer.pack_instrument`: the graphic order put the looted drum ahead of the gemshorn). Items left are lifted into
+  the chest after the bag is opened as the user opens it: its first double-click sets a live trap off (a hit, "You now
+  have N trapped pouches remaining."), the second opens it (`pouch.open_container`; log "; opened the loot bag 0x… for
+  them"). A non-pouch loot bag is also opened for an item left in it that the world model can't name (no client hovers
+  a closed pouch's items; live 2026-12-16 14:04 a carpet dye stayed in the opened pouch, nameless): once open, the
+  nameless ones are named by the item query a hover sends and go to the chest when `to_chest` names them
+  (`dropoff.unnamed_in`). The trap is spent only then: a bag the entries emptied is never double-clicked. A spent pouch stays spent
   (it opened at once 27 min later). A drop-off that can't run (not at home, an
   item out of reach, a container that won't open) ends the run at home with the load (`Abort`, task_failed; a
   `dropoff` job event with the error): until 2026-10-21 the run went back in with it (live 22:32:36, 25.5k gp back
