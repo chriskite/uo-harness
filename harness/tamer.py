@@ -210,7 +210,7 @@ FALLBACK_S = 4.0              # ...or this long, stopping as soon as every pet i
 PET_MISSING_S = 30.0
 RETREAT_R = 7
 RETREAT_REPEAT_S = 15.0
-RETREAT_DRY = True            # Team.retreat_from with no heal potion ready: farther (docs/SIM.md "The Ossuary:
+RETREAT_DRY = False           # Team.retreat_from with no heal potion ready: farther (off: docs/SIM.md "The Ossuary:
 #                              four run-review rules (2026-12-16)")
 RETREAT_DRY_X = 2             # ...from one in war mode this far past its melee reach (P2: a number from 2-3 off)
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps

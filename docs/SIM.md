@@ -7601,3 +7601,16 @@ death; value banked a game hour):
 With it, 1,127 stops before a hierarch's sight over the 192 runs (two boxes) and 611 "every way on runs through the
 sight ... going on". Ships on with the hall box. test_sim `test_hierarch_sight_ahead` (the 17:38 and 17:47 tiles: the
 stop a tile before, the hierarch kept off; without it, the stop on a tile in its first sight).
+
+**The three together** (origin/main b9fe10f, with the pillared hall boxed on level 3, e14ac4d; all three on as shipped
+against all three off, the same four blocks, four batches at once at `--jobs 4`):
+
+| arm | L3 s17 deaths | L3 s113 | L2 s17 | L2 s113 | runs with a death | on Logan / h | value banked / h | pet deaths |
+|---|---|---|---|---|---|---|---|---|
+| all three off | 8 | 5 | 1 | 1 | 15 | 621 | 120,686 | 60 |
+| all three on | 6 | 9 | 2 | 0 | 17 | 593 | 121,556 | 80 |
+
+More runs with a death with them on. Of the 17, 7 had a retreat in their last 15 s (seeds 43, 139, 178, 190, 192, 200
+and level 2's 41), against 3 of the 15 off (48, 110, 191, the old rule's): the extra deaths trace to `RETREAT_DRY`, which
+ships off again. `APART_FAR` and `POPS_UNSHOT` + `CASTER_CLOSE` 2 stay on (holds in the last 15 s alike both ways: 4 on,
+3 off). Hierarchs top 12 of the 17 on and 11 of the 15 off.
