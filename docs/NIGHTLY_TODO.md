@@ -207,6 +207,35 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     - Inferno 2: hunt-20261215-204214-a552 20:44:39 -> 20:44:58 (19 s) then the floor (3.0 s map); hunt-20261216-
       050641-e6a7 05:11:25 -> 05:11:39 (14 s) then the floor (2.1 s).
 
+### loot-faster: loot a corpse at the user's own pace
+
+- **Added**: 2026-12-16, the user: "looting should be faster".
+- **Where**: any (every hunt scenario; the runner's corpse loot, `--xp-farm` runs too, where only items are taken).
+- **Question**: how long does the runner spend on each corpse, from arriving beside it to the "looted N item(s)" line,
+  where does that time go (its walk, the corpse's open, each lift and drop, settle waits, the loot bag's drops), and
+  how does it compare with the user looting by hand? Live 2026-12-16 (hunt-20261216-164216-c40f) it took 2-4 s
+  from "to the corpse: arrived" to "looted 1-3 item(s)", e.g. 16:46:27 -> 16:46:31 for 3 items from a lich magus.
+- **Until then**: the runner paces each lift -> drop by humanize's `drag` (median 0.55 s, `harness/humanize.py`
+  `REACTION_MEDIAN`; `loop_hunt.BLIND_PAUSES`), with the corpse open and the waits in `HuntLoop` loot code
+  (`loop_hunt.py` around `self.human.wait("drag")`, `LOOT_DEFER_S`). ANTICHEAT.md §"Fight actions at a Razor
+  hotkey's pace" is the rule for what may go at a macro's pace.
+- **Look**:
+  1. The runner: over the day's hunt task logs (`logs/tasks/hunt-*.log`), the time from each "to the corpse:
+     arrived" (or the loot start when no walk) to its "looted N item(s)" line, by N; the median and p90 per item.
+  2. Where it goes: in the matching capture (`logs/session_*.jsonl`), per corpse the C2S 0x06 open, 0x07 lifts and
+     0x08 drops against the S2C answers (the corpse's 0x3C contents, 0x27 rejects): the gap before the first lift
+     (waiting on the corpse's contents?), each lift -> drop, drop -> next lift, and the last drop -> the runner moving on.
+  3. The user's own looting: manual stretches in the digest (the user playing Logan by hand), the same gaps for his
+     corpse loots (a 0x06 on a corpse, then his 0x07/0x08). Note whether he uses the client's grid loot or Razor.
+- **Decide**: with 30 or more runner corpses and 10 or more of the user's:
+  - Any wait the user doesn't make (a fixed settle, a sleep after the open, a re-read of the corpse between drags,
+    the walk to a corpse already in reach): cut it, with a test on the loot's event order (test_sim's loot tests).
+  - The per-item pace: bring `drag` (or a loot-only pause) to the user's measured median, never faster than his
+    median, and record the numbers in ANTICHEAT.md (pace evidence, n, tags) and docs/HUNT_LOOP.md.
+  - Fewer than that many: report the runner's numbers and what step 2 found, and cut only waits the capture shows
+    the server doesn't need.
+- **Evidence so far**: none.
+
 ## Done
 
 ### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does (done 2026-12-16)
