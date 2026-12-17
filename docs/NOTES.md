@@ -13624,8 +13624,8 @@ crabs). Store #17235.
 ## The Ossuary: four rules from the 2026-12-16 afternoon run reviews
 
 Run reviews hunt-20261216-143248-b5b5 (level 2) and hunt-20261216-144044-ce82 (level 3). Batches and the bug fights in
-docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)": the dig's marks ship on; the other three rules ship off
-(switches), their batches having more runs with a death.
+docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)": the dig's marks ship on, the other three since their
+per-rule ablation the same evening (each alone on: fewer runs with a death than all off).
 
 - **The embalmer's spell after the steps off its puddle** (b5b5 finding 1, 14:38:27-31): Logan on its puddle at (5640,
   1339), out of its sight; `out_of_pops` stepped him 1 tile to (5639, 1340), in the sight of the awake embalmer 8 off;

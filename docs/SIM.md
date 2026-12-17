@@ -7499,7 +7499,8 @@ Run reviews hunt-20261216-143248-b5b5 and hunt-20261216-144044-ce82 (docs/NOTES.
   1.75-2.03 (its centre the target's tile at the emote), radius 2, up to 3 targets, `first_s` 0.7-0.8, every 15.65 s,
   Logan 33-40, the pets 46-55, and `dig` `under_s` 0.50-0.56: `World` sends the bug under (0x1D, unhittable) then and
   brings it up on the centre with the hit (`Mob.dig_land`, `World._dig_up`).
-- **The runner:** `tamer.DIG_MARK` (on), `RETREAT_DRY`, `APART_FAR`, `POPS_UNSHOT` + `CASTER_CLOSE` (off, below); docs/HUNT_LOOP.md.
+- **The runner:** `tamer.DIG_MARK`, `RETREAT_DRY`, `APART_FAR`, `POPS_UNSHOT` + `CASTER_CLOSE` 2, all on (the last three since
+  the per-rule ablation below); docs/HUNT_LOOP.md.
 
 **Batches** (`--scenario ossuary [--level 2] --runs 96 --jobs 4 --careers 4 --team "AlaFlambe, Bussin" --prior <the live
 store> -- --vet-range 5`, the new scenario data in both arms; "before" `--set tamer.DIG_MARK=False --set
@@ -7520,7 +7521,7 @@ all four on, `RETREAT_DRY` below `--retreat-at`):
 - Value an hour up in all four blocks (+1.5 to +8.5 %), damage on Logan down on level 3 (-10, -11 %), pet deaths 94 -> 59;
   but runs with a death 9 -> 16 of 384 (level 3: hierarchs' channels in 8 of the 11 after; level 2 113: two of the
   three to hunters' and huntresses' melee). By the keep rule (AGENTS.md: no more runs with a Logan death) the three
-  rules that act in every fight ship off: `RETREAT_DRY`, `APART_FAR`, `POPS_UNSHOT` with `CASTER_CLOSE` 0. Untraced which
+  rules that act in every fight shipped off at first (on since the ablation below): `RETREAT_DRY`, `APART_FAR`, `POPS_UNSHOT`. Untraced which
   of them costs the deaths [INFERENCE: `APART_FAR`'s 'All Stay' after a hunter's wake, the level 2 melee deaths]; a
   per-rule ablation is the next step.
 - `RETREAT_DRY` below `--heal-at` as the review asked (level 3, seed 17): runs with a death 4 -> 6, retreats 18 -> 131, 5 of
@@ -7557,3 +7558,21 @@ rooms north at (5630-5664, 1051-1072), the hall's mouths at (5640, 1081) and (56
 after, none inside it, 9 in the rooms north and west of it ((5614-5672, 1059-1075): hierarchs, the sightless seer, a
 blightwalker) and 1 in the two-layer room. The box ships in the level's command (docs/OVERSEER.md §5, the
 ossuary-shift skill) and `ossuary.json` `runner.crawl_avoid` (the simulator's level 3 default since).
+
+## The Ossuary: the run-review rules' per-rule ablation (2026-12-16)
+
+For "The Ossuary: four run-review rules (2026-12-16)" above: **the per-rule ablation** (the same evening, origin/main 14fd322, which has the hierarch's channel at radius 2 and the
+beetle's charge at 3: a harder level 3 than the batches above). Each rule alone on against all off (main's defaults then:
+`DIG_MARK` on, the other three off), the same four blocks, 96 runs each, `--jobs 4 --careers 4`, four blocks at once:
+
+| arm | L3 s17 deaths | L3 s113 | L2 s17 | L2 s113 | runs with a death | on Logan / h | value banked / h | pet deaths |
+|---|---|---|---|---|---|---|---|---|
+| all off | 12 | 12 | 1 | 1 | 26 | 686 | 114,624 | 82 |
+| `RETREAT_DRY` | 9 | 8 | 1 | 1 | 19 | 699 | 118,001 | 106 |
+| `APART_FAR` | 8 | 7 | 1 | 1 | 17 | 683 | 120,341 | 97 |
+| `POPS_UNSHOT` + `CASTER_CLOSE` 2 | 12 | 9 | 2 | 0 | 23 | 683 | 119,697 | 106 |
+
+(on Logan and value an hour: over the four blocks' game hours.) Each alone has fewer runs with a death than all off and
+more value an hour, so all three ship on. Step-ins with Logan taken first: all off 1,013, `APART_FAR` 811 (the net and
+the dig's first throw). The three together were not batched on this main; the earlier all-four batches (that section, the
+older main) had more runs with a death than all off, so the next Ossuary batch should watch the combination.

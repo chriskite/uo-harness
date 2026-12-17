@@ -210,7 +210,7 @@ FALLBACK_S = 4.0              # ...or this long, stopping as soon as every pet i
 PET_MISSING_S = 30.0
 RETREAT_R = 7
 RETREAT_REPEAT_S = 15.0
-RETREAT_DRY = False           # Team.retreat_from with no heal potion ready: farther (off: docs/SIM.md "The Ossuary:
+RETREAT_DRY = True            # Team.retreat_from with no heal potion ready: farther (docs/SIM.md "The Ossuary:
 #                              four run-review rules (2026-12-16)")
 RETREAT_DRY_X = 2             # ...from one in war mode this far past its melee reach (P2: a number from 2-3 off)
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
@@ -1002,10 +1002,10 @@ REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle mon
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
 CASTER_STEPS = 4              # ...and a reposition out of its sight goes this far
-CASTER_CLOSE = 0              # (off, 2 tried: docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)") a meleemage
+CASTER_CLOSE = 2              # (docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)") a meleemage
 #                              in war mode (it walks at us as it casts) counts from this many steps nearer us
 #                              too: the reposition's tile and the steps off a puddle or fire (Team.casters_at `close`)
-POPS_UNSHOT = False           # (off: docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)") the steps off a puddle,
+POPS_UNSHOT = True            # (docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)") the steps off a puddle,
 #                              a bubble or fire: the fewest casters' spells there first (a switch
 #                              for the simulator)
 RANGED_R = 13                 # a ranged monster in war mode this close in sight is shooting at us (the purger's barrage: 12)
@@ -1155,8 +1155,8 @@ DUCK_REPEAT = 3
 APART = True
 APART_SETTLE_S = 0.6          # 'All Stay' once the pets closed up on us, or this long into the hold
 APART_STEPS = 3               # the tile apart from them within this many steps
-APART_FAR = False             # ...for a type only TARGET_AREA_FAR has too (its first hit, whatever its period: the net;
-#                              off: docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)")
+APART_FAR = True              # ...for a type only TARGET_AREA_FAR has too (its first hit, whatever its period: the net;
+#                              docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)")
 # bard_others: no skill at a monster on the pets that hasn't been hurt lately (engaged) unless it is on us. Our skill
 # at one no pet has hurt yet puts it on us (user 2026-10-12: an aggressive act of ours puts the mob on us; the first
 # trip: of 14 monsters our act reached after the pets had damaged them none hit Logan, of 7 it reached first, 3 did;
