@@ -400,15 +400,11 @@ def report(live: list[dict], live_fights: list[dict], scan: list[dict], sim: lis
                      key=lambda k: -max(rate(rows, k), world["met"].get(k[4:], 0) / wh))
         for k in met[:24]:
             line(k, rows, world["met"].get(k[4:], 0) / wh)
-        by_l, by_s = {}, world["us_by"]
-        for w in scan:
-            for k, d in w["us_by"].items():
-                by_l[k] = by_l.get(k, 0) + d
-        tl, ts = sum(by_l.values()) or 1e-9, sum(by_s.values()) or 1e-9
-        top = sorted(set(by_l) | set(by_s), key=lambda k: -(by_l.get(k, 0) / tl + by_s.get(k, 0) / ts))
+        sl, ss = source_shares(scan, world)
+        top = sorted(set(sl) | set(ss), key=lambda k: -(sl.get(k, 0) + ss.get(k, 0)))
         out.append("damage on us by source, share (live: overhead numbers, the nearest monster in war mode; "
                    "simulated: the world's accounting; the totals are the 'us' row above):")
-        out += [f"  {k:<22} {by_l.get(k, 0) / tl:>9.2f} {'':>19} {by_s.get(k, 0) / ts:>9.2f}" for k in top[:16]]
+        out += [f"  {k:<22} {sl.get(k, 0):>9.2f} {'':>19} {ss.get(k, 0):>9.2f}" for k in top[:16]]
     kl, ks = kill_times(live_fights), kill_times(sim_fights)
     out.append("time to kill, median s (n): live / sim")
     for k in sorted(set(kl) & set(ks), key=lambda k: -len(kl[k])):
@@ -420,6 +416,17 @@ def report(live: list[dict], live_fights: list[dict], scan: list[dict], sim: lis
         out.append(f"time to kill, sim / live over those types (geometric mean by the live kills, 95 % interval over "
                    f"the live kills resampled): {kr[0]:.2f} ({kr[1]:.2f}-{kr[2]:.2f}), {kr[3]} types")
     return "\n".join(out)
+
+
+def source_shares(scan: list[dict], world: dict) -> tuple[dict, dict]:
+    """({source: share of the damage on us}, the same simulated): live from the capture scan's overhead numbers, the
+    simulator's from its own accounting (`player_damage_by`)."""
+    by_l, by_s = {}, world["us_by"]
+    for w in scan:
+        for k, d in w["us_by"].items():
+            by_l[k] = by_l.get(k, 0) + d
+    tl, ts = sum(by_l.values()) or 1e-9, sum(by_s.values()) or 1e-9
+    return {k: d / tl for k, d in by_l.items()}, {k: d / ts for k, d in by_s.items()}
 
 
 def kill_ratio(kl: dict, ks: dict, rng: random.Random, min_n: int = 5, boot_n: int = 500):
@@ -458,7 +465,12 @@ def main(argv=None) -> int:
                     help="skip the capture scan (damage on the pets and on us by source, monsters met)")
     ap.add_argument("--scenario", default="mausoleum", help="the simulator scenario compared (harness/data/sim)")
     ap.add_argument("--level", default=None, metavar="NAME", help="the scenario's level compared (default its own)")
+    ap.add_argument("--shares", default=None, metavar="OUT",
+                    help="also write the damage on us by source, live and simulated shares, to this JSON file (the "
+                         "nightly driver's Mechanics gate reads $UO_NIGHTLY_OUT/shares_*.json; needs --level)")
     a = ap.parse_args(argv)
+    if a.shares and (a.no_scan or not a.level):
+        ap.error("--shares needs the capture scan and --level")
     sc = load(a.scenario)
     select_level(sc, a.level)
     if a.team:
@@ -484,6 +496,12 @@ def main(argv=None) -> int:
               file=sys.stderr)
     sim, sim_fights, world = sim_visits(results)
     print(report(live, live_fights, scan, sim, sim_fights, world))
+    if a.shares:
+        live_sh, sim_sh = source_shares(scan, world)
+        with open(a.shares, "w", encoding="utf-8") as f:
+            json.dump({"scenario": a.scenario, "level": a.level, "sim_file": os.path.abspath(a.sim),
+                       "live": {k: round(v, 4) for k, v in sorted(live_sh.items())},
+                       "sim": {k: round(v, 4) for k, v in sorted(sim_sh.items())}}, f, indent=1)
     return 0
 
 

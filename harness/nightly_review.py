@@ -12,6 +12,10 @@ Seer chat; Telegram silently); the merge into main and the push once no task run
 review's end (meta `nightly_review_until`, at most 7 days back) to now. The worktree's `logs` is a junction to the
 main checkout's live captures; teardown removes the junction before the worktree and refuses a `logs` that isn't one.
 docs/NIGHTLY_TODO.md carries the day's questions to the agent (the skill's "Day TODOs"); the posts name the open ones.
+The Mechanics gate: before the agent, the damage review over each runner stretch names the mechanics Logan stood in
+(out/mechanics/required.json); after it, each of them and each off parity share (the agent's parity.py --shares files)
+needs one verdict line in the report's "Mechanics:" section, else no merge and the window stays for the next night.
+`--check-mechanics OUT` runs that check alone (the agent's, before it ends).
 """
 from __future__ import annotations
 
@@ -262,6 +266,177 @@ def todo_line(ids: list[str]) -> str:
     return f"TODOs open: {len(ids)} ({TODO_FILE})" + (": " + ", ".join(ids) if ids else "")
 
 
+# ------------------------------------------------------------------ the Mechanics gate
+# Every mechanic Logan stood in gets a verdict (user 2026-12-17, after the crag daemon's wave was noticed two nights and
+# left: docs/NOTES.md "Nightly sim review"). Before the agent, the driver runs the damage review over each runner
+# stretch itself (mechanics_reviews): each (level, signature) flagged MECH_FLAGS at MECH_PER_H or more an hour is
+# required; so is each source of the damage on Logan whose simulated share parity puts off live's by SHARE_RATIO
+# (share_rows, from the agent's `parity.py --shares` files). The report's "Mechanics:" section answers each with one line
+# `- <key> => <verdict>` (VERDICTS); a key without exactly one good line blocks the merge and keeps the window.
+MECH_FLAGS = ("telegraphed", "new", "beyond radius")
+MECH_PER_H = 100              # damage on Logan an hour on that level
+LAG_MAX_PER_H = 50            # a "fixed by" mechanic still this much an hour on Logan under the live lag is still a gap
+SHARE_RATIO = 1.5             # simulated share / live share outside [1 / this, this]
+SHARE_FLOOR = 0.05            # ...of a source with this share or more on either side
+VERDICT_SEP = " => "
+VERDICTS = {
+    "tonight": re.compile(r"fixed tonight (?P<sha>[0-9a-f]{7,40}) (?P<test>\S+)"),
+    "by": re.compile(r"fixed by (?P<sha>[0-9a-f]{7,40}): replayed (?P<n>\d+) moments?, (?P<k>\d+) now avoided; "
+                     r"under lag (?P<x>\d+(?:\.\d+)?)/h"),
+    "unavoidable": re.compile(r"unavoidable: (?P<why>.*\S.*)"),
+}
+VERDICT_FORMS = ("fixed tonight <sha> <test file>", "fixed by <sha>: replayed <n> moments, <k> now avoided; under lag "
+                 "<x>/h", "unavoidable: <why>")
+
+
+def mechanic_rows(reviews: list[dict]) -> dict:
+    """{"<scenario> <level>: <signature>": {"per_hour", "flags"}} from damage_review --json outputs (one a runner
+    stretch): a signature flagged MECH_FLAGS (in any of them) with MECH_PER_H or more an hour on Logan on that level
+    (its numbers there over the seconds there, all stretches together)."""
+    secs, dmg, flags = {}, {}, {}
+    for r in reviews:
+        for place, s in (r.get("by_place") or {}).items():
+            secs[place] = secs.get(place, 0) + s
+        for row in r.get("rows") or ():
+            flags.setdefault(row["sig"], set()).update(f for f in row["flags"] if f.startswith(MECH_FLAGS))
+        for i in r.get("incidents") or ():
+            if i.get("scenario") is None:
+                continue                  # an unmodelled dungeon: nothing to model it in
+            key = (f"{i['scenario']} {i['level']}", i["sig"] or "unknown")
+            dmg[key] = dmg.get(key, 0) + i["n"]
+    out = {}
+    for (place, sig), d in sorted(dmg.items()):
+        per_h = d * 3600.0 / secs[place] if secs.get(place) else 0.0
+        if flags.get(sig) and per_h >= MECH_PER_H:
+            out[f"{place}: {sig}"] = {"per_hour": round(per_h), "flags": sorted(flags[sig])}
+    return out
+
+
+def share_rows(shares: list[dict]) -> dict:
+    """{"<scenario> <level>: share <source>": {"live", "sim"}} from parity.py --shares files: each source with
+    SHARE_FLOOR or more of the damage on Logan on either side whose simulated share is off live's by more than
+    SHARE_RATIO (or is on one side only)."""
+    out = {}
+    for s in shares:
+        for src in sorted(set(s["live"]) | set(s["sim"])):
+            lv, sv = s["live"].get(src, 0.0), s["sim"].get(src, 0.0)
+            if max(lv, sv) >= SHARE_FLOOR and (not lv or not sv or not 1 / SHARE_RATIO <= sv / lv <= SHARE_RATIO):
+                out[f"{s['scenario']} {s['level']}: share {src}"] = {"live": lv, "sim": sv}
+    return out
+
+
+def parse_mechanics(text: str) -> dict:
+    """{key: [verdict, ...]} from the report's "Mechanics:" section: its `- <key> => <verdict>` lines, up to the next
+    section (an unindented line that isn't one); a line without the separator gives its key an empty verdict."""
+    out, inside = {}, False
+    for ln in text.splitlines():
+        if not inside:
+            inside = ln.strip() == "Mechanics:"
+            continue
+        if ln.startswith("- "):
+            key, sep, verdict = ln[2:].partition(VERDICT_SEP)
+            out.setdefault(key.strip(), []).append(verdict.strip() if sep else "")
+        elif ln.strip() and not ln[0].isspace():
+            break
+    return out
+
+
+def check_verdict(verdict: str, tonight, ancestor, has_file) -> str | None:
+    """Why `verdict` doesn't close its mechanic, None when it does. `tonight(sha)`: a commit of the branch's own;
+    `ancestor(sha)`: an ancestor of the branch; `has_file(path)`: on the branch."""
+    if m := VERDICTS["tonight"].fullmatch(verdict):
+        if not tonight(m["sha"]):
+            return f"{m['sha']} is not a commit of tonight's branch"
+        return None if has_file(m["test"]) else f"no {m['test']} on the branch"
+    if m := VERDICTS["by"].fullmatch(verdict):
+        if not ancestor(m["sha"]):
+            return f"{m['sha']} is not on the branch"
+        if not 0 < int(m["n"]) or int(m["k"]) > int(m["n"]):
+            return f"replayed {m['n']} moments, {m['k']} avoided"
+        x = float(m["x"])
+        return f"still {x:g}/h under lag (>= {LAG_MAX_PER_H}): a gap" if x >= LAG_MAX_PER_H else None
+    if VERDICTS["unavoidable"].fullmatch(verdict):
+        return None
+    return "no verdict" if not verdict else f"not a verdict ({' | '.join(VERDICT_FORMS)})"
+
+
+def mechanics_problems(required: dict, report: str, tonight, ancestor, has_file) -> list[str]:
+    """`<key>: <why>` for each required key without exactly one line closing it (check_verdict) in `report`."""
+    got, out = parse_mechanics(report), []
+    for key in sorted(required):
+        lines = got.get(key, [])
+        why = ("no line" if not lines else f"{len(lines)} lines" if len(lines) > 1
+               else check_verdict(lines[0], tonight, ancestor, has_file))
+        if why:
+            out.append(f"{key}: {why}")
+    return out
+
+
+def git_checks(branch: str, base: str, cwd: str = MAIN):
+    """(tonight, ancestor, has_file) for check_verdict on `branch` (its own commits: those not on `base`), in the
+    checkout `cwd`."""
+    def ancestor(sha):
+        return git("merge-base", "--is-ancestor", sha, branch, cwd=cwd).returncode == 0
+
+    def tonight(sha):
+        return ancestor(sha) and git("merge-base", "--is-ancestor", sha, base, cwd=cwd).returncode != 0
+
+    def has_file(path):
+        return git("cat-file", "-e", f"{branch}:{path.replace(os.sep, '/')}", cwd=cwd).returncode == 0
+    return tonight, ancestor, has_file
+
+
+def mechanics_reviews(digest: dict, out: str) -> list[dict]:
+    """damage_review --json over each runner stretch of the digest (out/mechanics/review_<n>.json), before the agent:
+    the driver's own reading, which the agent's edits can't change."""
+    d = os.path.join(out, "mechanics")
+    os.makedirs(d, exist_ok=True)
+    reviews = []
+    for n, s in enumerate((s for s in digest["stretches"] if s["source"] == "runner" and s.get("scenario")), 1):
+        path = os.path.join(d, f"review_{n}.json")
+        cmd = [python_exe(), "harness/damage_review.py", "--window", f"{s['start_local']}/{s['end_local']}",
+               "--detail", "0", "--json", path] + (["--tag", s["tag"]] if s.get("tag") else [])
+        r = run(cmd, cwd=MAIN, timeout=3600)
+        if r.returncode != 0 or not os.path.exists(path):
+            raise RuntimeError(f"damage_review on {s['start_local']}/{s['end_local']}: {last_line(r.stderr)}")
+        with open(path, encoding="utf-8") as f:
+            reviews.append(json.load(f))
+    return reviews
+
+
+def load_shares(out: str) -> list[dict]:
+    """The parity.py --shares files the agent wrote into the night's directory."""
+    shares = []
+    for name in sorted(os.listdir(out)):
+        if name.startswith("shares_") and name.endswith(".json"):
+            with open(os.path.join(out, name), encoding="utf-8") as f:
+                shares.append(json.load(f))
+    return shares
+
+
+def required_mechanics(out: str, rows: dict | None = None) -> dict:
+    """The keys the night's report must answer: the driver's damage review rows (`rows`, else out/mechanics/
+    required.json, written before the agent) and the share rows of the agent's parity files."""
+    if rows is None:
+        with open(os.path.join(out, "mechanics", "required.json"), encoding="utf-8") as f:
+            rows = json.load(f)["rows"]
+    return {**rows, **share_rows(load_shares(out))}
+
+
+def read_report(out: str) -> str:
+    path = os.path.join(out, "report.txt")
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def check_mechanics(out: str, branch: str = "HEAD", base: str = "main", cwd: str = MAIN) -> list[str]:
+    """The gate over a night's directory as the driver runs it after the agent (--check-mechanics: the agent's own
+    check before it ends, in its worktree)."""
+    return mechanics_problems(required_mechanics(out), read_report(out), *git_checks(branch, base, cwd))
+
+
 def out_dir(day: str) -> str:
     path, n = os.path.join(NIGHTLY_DIR, day), 2
     while os.path.exists(path):
@@ -284,7 +459,8 @@ def run_agent(omp: str, day: str, out: str, digest_path: str, since: float, unti
     deadline = local(time.time() + parse_duration(max_time))
     report = os.path.join(out, "report.txt")
     env = {**os.environ, "UO_MAIN": MAIN, "UO_MAIN_DB": DEFAULT_DB, "UO_NIGHTLY_DIGEST": digest_path,
-           "UO_NIGHTLY_REPORT": report, "UO_NIGHTLY_DAY": day,
+           "UO_NIGHTLY_REPORT": report, "UO_NIGHTLY_DAY": day, "UO_NIGHTLY_OUT": out,
+           "UO_NIGHTLY_MECHANICS": os.path.join(out, "mechanics", "required.json"),
            "UO_NIGHTLY_SINCE_DAY": datetime.datetime.fromtimestamp(since).strftime("%Y%m%d"),
            "UO_NIGHTLY_SINCE": local(since), "UO_NIGHTLY_UNTIL": local(until), "UO_NIGHTLY_DEADLINE": deadline}
     cmd = [omp, "-p", "--cwd", WT, "--session-dir", os.path.join(NIGHTLY_DIR, "sessions"), "--session-id", sid,
@@ -375,7 +551,14 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="print the digest's totals; no agent, post or meta change")
     ap.add_argument("--no-merge", action="store_true", help="leave the branch unmerged")
     ap.add_argument("--max-time", default="3h", help="the agent's time limit (omp --max-time: 3h, 90m, 600)")
+    ap.add_argument("--check-mechanics", metavar="OUT", default=None,
+                    help="only the Mechanics gate over a night's directory (its mechanics/required.json, shares_*.json "
+                         "and report.txt) against this checkout's HEAD; exit 1 with the keys left")
     a = ap.parse_args(argv)
+    if a.check_mechanics:
+        problems = check_mechanics(a.check_mechanics, cwd=os.getcwd())
+        print("\n".join(problems) if problems else "Mechanics: every required key has its verdict")
+        return 1 if problems else 0
     parse_duration(a.max_time)
     lock = take_lock()
     if lock is None:
@@ -417,6 +600,10 @@ def review(a) -> int:
     digest_path = os.path.join(out, "digest.json")
     with open(digest_path, "w", encoding="utf-8") as f:
         json.dump(digest, f, indent=1)
+    mech_rows = mechanic_rows(mechanics_reviews(digest, out))
+    with open(os.path.join(out, "mechanics", "required.json"), "w", encoding="utf-8") as f:
+        json.dump({"rows": mech_rows, "per_hour_min": MECH_PER_H, "flags": MECH_FLAGS}, f, indent=1)
+    log(f"mechanics required: {len(mech_rows)}")
 
     omp = os.environ.get("UO_OMP") or shutil.which("omp")
     if not omp:
@@ -442,12 +629,16 @@ def review(a) -> int:
         left = teardown_logged(WT)
     text = report_text(out, day, rc, a.max_time, base, branch)
     todos = todo_line(open_todos(branch))
+    # the report the agent wrote, not report_text's stand-in for a missing one
+    unanswered = mechanics_problems(required_mechanics(out, mech_rows), read_report(out), *git_checks(branch, base))
 
     if not commits:
         git("branch", "-D", branch)
         status = "no changes"
     elif not result["passed"]:
         status = "not merged: tests failed"
+    elif unanswered:
+        status = f"not merged: mechanics without a verdict: {'; '.join(unanswered)}"
     elif a.no_merge:
         status = "not merged: --no-merge"
     elif git("diff", "--name-only", "--diff-filter=D", f"{base}..{branch}", "--", "logs").stdout.strip():
@@ -471,14 +662,17 @@ def review(a) -> int:
              f"Transcript: omp --session-dir \"{os.path.join(NIGHTLY_DIR, 'sessions')}\" --resume {sid}")
     if left:
         text += f"\nTeardown: {left}; the next review can't start while it stays."
+    if unanswered:
+        text += ("\nMechanics without a verdict (the window is kept for the next review):\n"
+                 + "\n".join(f"- {p}" for p in unanswered))
     data = {"nightly": {"day": day, "branch": branch, "base": base, "commits": commits, "session_id": sid,
-                        "gate": result, "merge": shown}}
+                        "gate": result, "merge": shown, "mechanics_unanswered": unanswered}}
     post(text, data)
     if status is None:
         status = merge_when_idle(branch)
         post(f"Nightly sim review {day}: {status}", {"nightly": {**data["nightly"], "merge": status}})
     log(f"merge: {status}")
-    if rc == 0 and os.path.exists(os.path.join(out, "report.txt")):
+    if rc == 0 and os.path.exists(os.path.join(out, "report.txt")) and not unanswered:
         meta(META_UNTIL, repr(until), write=True)
     return 0
 

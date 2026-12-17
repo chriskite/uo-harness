@@ -22,7 +22,10 @@ Environment variables:
   per level, bbox, deaths, damage taken, `week`, monsters met by type, `unknown_types` missing from the scenario's kb,
   `unspawned_types` missing from its spawns), `tasks` (the hunt tasks with their full `args`), `visits` (the runner's
   visits with kills, gold, hits lost and pet names), `totals`, `weeks` (per dungeon, the weekly status seen and when).
-- `UO_NIGHTLY_REPORT`: the report file you write.
+- `UO_NIGHTLY_REPORT`: the report file you write; `UO_NIGHTLY_OUT`: its directory (logs/nightly/<day>).
+- `UO_NIGHTLY_MECHANICS`: the mechanics your report must answer (section 5 "Mechanics"): the orchestrator ran the
+  damage review over every runner stretch before you started (`$UO_NIGHTLY_OUT/mechanics/review_<n>.json`) and wrote
+  each `<scenario> <level>: <signature>` flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more there.
 - `UO_NIGHTLY_DAY`: YYYYMMDD of the window's end; `UO_NIGHTLY_SINCE_DAY`: YYYYMMDD of its start.
 - `UO_NIGHTLY_SINCE` / `UO_NIGHTLY_UNTIL`: the window, local ISO times.
 - `UO_NIGHTLY_DEADLINE`: local ISO time; the orchestrator kills you after it.
@@ -149,8 +152,19 @@ no level, skip it; the week: the stretches' `week`, see "The week's Challenger a
   their values: a task from before it still carries `--crawl-learn-s 180`); keep the rest.
 - The batch:
   `python harness/sim/run.py --scenario S --level L --week W --runs 96 --seed 17 --prior "$UO_MAIN_DB" --team "<team>" --json -- <kept args> > logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl`
-- Then:
-  `python harness/sim/parity.py logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl --scenario S --level L --db "$UO_MAIN_DB" --since $UO_NIGHTLY_SINCE --until $UO_NIGHTLY_UNTIL --team "<team>"`
+- Then (`--shares`: the per-source shares of the damage on Logan, which the orchestrator's gate reads):
+  `python harness/sim/parity.py logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl --scenario S --level L --db "$UO_MAIN_DB" --since $UO_NIGHTLY_SINCE --until $UO_NIGHTLY_UNTIL --team "<team>" --shares "$UO_NIGHTLY_OUT/shares_S_L_W.json"`
+  Each source with 5 % or more of the damage on Logan on either side whose simulated share is off live's by more than
+  1.5 x (or on one side only) is a key `S L: share <source>` your Mechanics section must answer. Rerun with the same
+  `--shares` path after a fix: the gate reads the last one.
+- **Like with like.** When the live window predates a runner commit that touches a mechanic in the batch (its rule
+  for that monster or kind: `git log --since <the window's start> -- harness/tamer.py harness/loop_hunt.py
+  harness/crawl.py harness/aggro.py` and read each), the live numbers are the old runner's and the batch's the new:
+  run the batch a second time with that commit's rules switched off by `--set` (its switch, or its table entries
+  without the monster: docs/SIM.md "Cavernam: the crag daemon's first wave and the live lag" shows one) and
+  `--shares "$UO_NIGHTLY_OUT/old_shares_S_L_W.json"` (the gate reads only `shares_*`), and report both: the old one
+  says whether the simulator reproduces live, the new one what the runner does now. A share gap the old batch closes
+  is a verdict line (`unavoidable: live ran before <sha>; with its rules off the sim has <x> to live's <y>`), not a gap.
 - And:
   `python harness/sim/dmg_scan.py --scenario S --window <start_local>/<end_local> --sim logs/nightly/$UO_NIGHTLY_DAY/S_L_W.jsonl`,
   one `--window` per stretch of that level and week.
@@ -166,7 +180,27 @@ dmg_scan's live side against a batch on that level is the comparison.
 (docs/HUNT_LOOP.md "The damage review"): every number on Logan with what was on screen before it, ranked by
 signature. A row flagged `telegraphed`, `new` or `beyond radius` at 100 an hour or more in a runner stretch is a gap:
 the runner stood in something a player would have left. Read its dump (the timeline and the runner's log lines) before
-deciding what it is; the flags are where to look, not the finding.
+deciding what it is; the flags are where to look, not the finding. The orchestrator's own list of them is
+`$UO_NIGHTLY_MECHANICS` (its keys are what section 5's Mechanics lines answer).
+
+**A flagged row is closed only by a test that reproduces its worst live moment (positions and lag from the dump) and
+passes; a commit that names the mechanic is not a close.** A commit from before the window, or one since that names
+the mechanic, closes nothing by itself: replay the row's moments (the dump's tiles of Logan, the pets and the monster
+at the cue) against today's runner, and run the lag batch below. The simulator's runner answers a cue at once; live it
+answers 0.05-1.94 s late (docs/SIM.md "Cavernam: the crag daemon's first wave and the live lag"), so a fix that works
+only without the lag is no fix. **The lag batch** (at `--jobs 4`: run.py's batch_guard waits for the batches before it;
+never `--force-parallel` for it, never two at once):
+
+```
+LAG="(0.05,0.09,0.19,0.33,0.37,0.45,0.73,0.81,0.86,0.98,1.09,1.14,1.2,1.26,1.31,1.34,1.37,1.37,1.37,1.41,1.47,1.52,1.56,1.61,1.62,1.62,1.74,1.76,1.78,1.91,1.93,1.94)"
+EMO="(0.45,0.47,0.48,0.5,0.6,0.62,0.64,0.66,0.72,0.82)"
+python harness/sim/run.py --scenario S --level L --week W --runs 96 --seed 17 --jobs 4 --prior "$UO_MAIN_DB" --team "<team>" --json --set "sim.link.ANIM_LAG_S=$LAG" --set "sim.link.WAR_LAG_S=$LAG" --set "sim.link.EMOTE_LAG_S=$EMO" -- <kept args> > logs/nightly/$UO_NIGHTLY_DAY/S_L_W_lag.jsonl
+```
+
+The mechanic's damage on Logan an hour under lag: its `player_damage_kind` entries (`"<kind>: <monster>"`, e.g.
+`"spray: crag daemon"`) summed over the runs, over their `hunt_s` in hours:
+`jq.exe -s '(map(.hunt_s)|add/3600) as $h | (map(.player_damage_kind["<kind>: <monster>"] // 0)|add)/$h' < logs/nightly/$UO_NIGHTLY_DAY/S_L_W_lag.jsonl`.
+50 an hour or more is still a gap: the orchestrator refuses a "fixed by" line that says so.
 
 **The day's run reviews**: `logs/reviews/<task_id>/review.md` and `findings.json` for every hunt task of the window
 (harness/run_review.py: a coach's reading of each run against the playbook, written right after it). Each finding
@@ -210,7 +244,21 @@ Runner: each fix, or bugs seen and left
 Parity: the key rates live (interval) against sim
 Damage review: per runner dungeon, damage on Logan an hour, the telegraphed part, the flagged rows left
 TODOs: each docs/NIGHTLY_TODO.md item taken up, one line: nothing new / evidence (counts) / closed (answer)
+Mechanics: one line per required key, its verdict (below)
 Open: gaps not fixed, captures wanted
 ```
+
+**Mechanics** (the orchestrator enforces it): the required keys are every key of `$UO_NIGHTLY_MECHANICS`'s `rows` and
+every `S L: share <source>` your `shares_*.json` files give (section 3). Each gets exactly one line
+`- <key> => <verdict>`, the key copied exactly, the verdict one of:
+- `fixed tonight <sha> <test file>`: a commit of tonight's branch and the test (a path on the branch, e.g.
+  `harness/test_sim.py`) that reproduces the worst live moment and passes;
+- `fixed by <sha>: replayed <n> moments, <k> now avoided; under lag <x>/h`: an earlier commit on the branch, the
+  row's live moments replayed against today's runner (`<k>` of `<n>` no longer hit Logan), and `<x>` the mechanic's
+  damage on Logan an hour in the lag batch, under 50;
+- `unavoidable: <why>`: why no position or timing keeps Logan out of it (the reason, with its numbers).
+A key with no line, two lines or anything else blocks the merge: the post lists it and the next night takes the same
+window again. Check before you end: `python harness/nightly_review.py --check-mechanics "$UO_NIGHTLY_OUT"` (in the
+worktree, after your last commit and the report; exit 0 when every key has its verdict).
 
 The orchestrator appends the test, branch, open-TODO and transcript lines; don't write them.

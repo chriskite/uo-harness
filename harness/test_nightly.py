@@ -154,6 +154,80 @@ def test_todos():
           and nr.todo_line([]) == "TODOs open: 0 (docs/NIGHTLY_TODO.md)", nr.todo_line(["a"]))
 
 
+def test_mechanics_gate():
+    print("== the Mechanics gate: each flagged row at 100+/h and each off parity share needs one verdict line ==")
+    inc = lambda sig, n, lvl="3": {"scenario": "cavernam", "level": lvl, "sig": sig, "n": n}   # noqa: E731
+    reviews = [{"by_place": {"cavernam 3": 1800, "cavernam 2": 3600},
+                "rows": [{"sig": "crag daemon: cast (action 13)", "flags": ["telegraphed", "stood 6/12"]},
+                         {"sig": "silicite: shards (action 12)", "flags": ["telegraphed"]},
+                         {"sig": "lemura: melee", "flags": []},
+                         {"sig": "line: An avalanche carries you off your feet!", "flags": ["new", "beyond radius 3"]}],
+                "incidents": [inc("crag daemon: cast (action 13)", 40), inc("crag daemon: cast (action 13)", 30),
+                              inc("silicite: shards (action 12)", 45), inc("lemura: melee", 400),
+                              inc("line: An avalanche carries you off your feet!", 120, "2"),
+                              {"scenario": None, "level": None, "sig": "unknown", "n": 999}]},
+               {"by_place": {"cavernam 3": 1800}, "rows": [], "incidents": [inc("silicite: shards (action 12)", 60)]}]
+    rows = nr.mechanic_rows(reviews)
+    check("flagged at 100/h or more on its level, over both stretches' seconds (crag 70 in 1 h, shards 105, the "
+          "avalanche 120 in level 2's hour); unflagged melee and an unmodelled dungeon left out",
+          rows == {"cavernam 3: silicite: shards (action 12)": {"per_hour": 105, "flags": ["telegraphed"]},
+                   "cavernam 2: line: An avalanche carries you off your feet!":
+                       {"per_hour": 120, "flags": ["beyond radius 3", "new"]}}, str(rows))
+    shares = nr.share_rows([{"scenario": "cavernam", "level": "3",
+                             "live": {"crag daemon": 0.38, "silicite": 0.06, "lemura": 0.02, "unknown": 0.11},
+                             "sim": {"crag daemon": 0.21, "silicite": 0.08, "bleed": 0.14, "lemura": 0.04}}])
+    check("shares off by more than 1.5 x either way or on one side only, 5 % or more on either side",
+          set(shares) == {"cavernam 3: share crag daemon", "cavernam 3: share bleed", "cavernam 3: share unknown"},
+          str(shares))
+
+    required = {"cavernam 3: crag daemon wave": {}, "cavernam 3: silicite shards": {}, "cavernam 3: share bleed": {},
+                "cavernam 2: avalanche": {}}
+    tonight = lambda sha: sha == "aaa9415"                     # noqa: E731
+    ancestor = lambda sha: sha in ("aaa9415", "f2c85c7")       # noqa: E731
+    has_file = lambda path: path == "harness/test_sim.py"      # noqa: E731
+
+    def report(*lines):
+        return "Runner: x\nMechanics:\n" + "\n".join(lines) + "\nOpen:\n- cavernam 2: avalanche => unavoidable: x\n"
+    good = report("- cavernam 3: crag daemon wave => fixed tonight aaa9415 harness/test_sim.py",
+                  "- cavernam 3: silicite shards => fixed by f2c85c7: replayed 6 moments, 5 now avoided; under lag "
+                  "49.9/h",
+                  "- cavernam 3: share bleed => unavoidable: the simulator's bleed is Logan's own; live counts it "
+                  "under the hitter",
+                  "- cavernam 2: avalanche => unavoidable: it lands on its target's tile from 12 off")
+    check("one good line of each form: no problem", nr.mechanics_problems(required, good, tonight, ancestor, has_file)
+          == [], str(nr.mechanics_problems(required, good, tonight, ancestor, has_file)))
+    missing = good.replace("- cavernam 2: avalanche => unavoidable: it lands on its target's tile from 12 off\n", "")
+    check("a row with no line (the same key under another section doesn't count)",
+          nr.mechanics_problems(required, missing, tonight, ancestor, has_file) == ["cavernam 2: avalanche: no line"],
+          str(nr.mechanics_problems(required, missing, tonight, ancestor, has_file)))
+    p = nr.mechanics_problems(required, good.replace("=> unavoidable: the sim", "=> left: the sim"), tonight, ancestor,
+                              has_file)
+    check("a malformed verdict", len(p) == 1 and p[0].startswith("cavernam 3: share bleed: not a verdict"), str(p))
+    p = nr.mechanics_problems(required, good.replace("tonight aaa9415", "tonight f2c85c7"), tonight, ancestor,
+                              has_file)
+    check("'fixed tonight' with a commit not of tonight's branch",
+          p == ["cavernam 3: crag daemon wave: f2c85c7 is not a commit of tonight's branch"], str(p))
+    p = nr.mechanics_problems(required, good.replace("fixed by f2c85c7", "fixed by 1234567"), tonight, ancestor,
+                              has_file)
+    check("'fixed by' a commit not on the branch", p == ["cavernam 3: silicite shards: 1234567 is not on the branch"],
+          str(p))
+    p = nr.mechanics_problems(required, good.replace("test_sim.py", "test_nope.py", 1), tonight, ancestor, has_file)
+    check("'fixed tonight' naming a test file the branch hasn't", p == ["cavernam 3: crag daemon wave: no "
+                                                                       "harness/test_nope.py on the branch"], str(p))
+    p = nr.mechanics_problems(required, good.replace("under lag 49.9/h", "under lag 50/h"), tonight, ancestor, has_file)
+    check("'fixed by' still 50/h or more under the live lag: a gap",
+          p == ["cavernam 3: silicite shards: still 50/h under lag (>= 50): a gap"], str(p))
+    p = nr.mechanics_problems(required, good.replace("6 moments, 5 now", "3 moments, 5 now"), tonight, ancestor,
+                              has_file)
+    check("'fixed by' with more avoided than replayed", p == ["cavernam 3: silicite shards: replayed 3 moments, 5 "
+                                                              "avoided"], str(p))
+    dup = good.replace("Mechanics:\n", "Mechanics:\n- cavernam 2: avalanche => unavoidable: twice\n")
+    check("two lines for one key", nr.mechanics_problems(required, dup, tonight, ancestor, has_file)
+          == ["cavernam 2: avalanche: 2 lines"])
+    check("no Mechanics section: every key", len(nr.mechanics_problems(required, "Runner: x\n", tonight, ancestor,
+                                                                       has_file)) == 4)
+
+
 def test_teardown_guard():
     print("== teardown refuses a worktree whose logs is a plain directory (never the captures) ==")
     d = tempfile.mkdtemp(prefix="nightly_wt_")
@@ -194,6 +268,7 @@ def main():
     test_window()
     test_gate()
     test_todos()
+    test_mechanics_gate()
     test_teardown_guard()
     test_teardown_empty_leftover()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
