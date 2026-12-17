@@ -54,6 +54,14 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Decide**: three live chills on Logan after a front walk at an archfiend in a week: give the front an exception for
   the archfiend alone (its keep in pet_keep, the silicite's untouched) if its simulator batch has no more runs with a
   Logan death; else report only.
+- **Evidence so far**:
+  - 2026-12-17 (nightly, tasks hunt-20261216-210157-0554, hunt-20261216-213850-725a; damage_review and the task logs):
+    4 chills on Logan after a front walk at an archfiend that ended 1 off the pets ("Bussin nearer by 1.0-1.4"
+    21:59:31, 22:08:08, 22:17:55, 22:44:04; -32, -29, -24, -19), 2 more from no front walk; 0 in 0554. The count met,
+    the batch (Look's command, level 3 with the archfiend spawns added that night, from a snapshot of the tree):
+    `PET_KEEP_FAR` (the archfiend alone on Cavernam since the silicite's `area_keep`) off -> on, runs with a Logan
+    death 1 -> 2 of 96 (both silicite), the archfiend on Logan 143 -> 78 an hour, all 579 -> 536: report only, the
+    front left as it is (docs/NOTES.md "Cavernam: the front walk at a frigid archfiend").
 
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
@@ -132,26 +140,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     unmoved. Firebrand 0 cases of 21 `*ignites*` (20 + 1, all with the 0xABF6 item; 15 within 2 of one of ours, the one
     nearest it unmoved between the emote and the item in each).
 
-### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator
-
-- **Added**: 2026-12-15 evening, the session fixing run review hunt-20261215-171318-3fd4's finding 3.
-- **Where**: `ossuary`, levels 2-3; type `ossuarian pyromancer`.
-- **Question**: its fireball (0x36D4 sent at one of us) leaves a fire field (0x398C or 0x3996 in hue 0x0B17) on the
-  tile of each of us it hits; standing on it burns 1-8 every 1.1 s for ~6 s. How often does a fireball leave one, on
-  whom, and for how long does it stay?
-- **Until then**: the runner treats the field as fire (`tamer.FIRE_FIELD_GRAPHICS`, `FIRE_FIELD_HUE`; `fire_tiles`,
-  `out_of_fire` mid-channel too); the simulator has no field, so the batches can't show what the step saves.
-- **Look**: `aoe_scan.py` (as above) per Ossuary tag: the `item` rows of graphic 0x398C-0x399F hue 2839 and their
-  deletes, the 0x36D4 effects from a pyromancer before each, and the `num` rows on whoever stood on the field tile
-  after. `logs`-local scratch on 2026-12-15 found 13 under Logan in 7 captures, 53 small numbers while on them.
-- **Decide**: 20+ fields with their fireballs: model it (`sim/world.py`: a ranged attack's `field` rider putting a
-  `kind` "fire" item of that graphic and hue on its victim's tile for the measured life, burning whoever stands on it
-  each 1.1 s), with a test; then Ossuary level 3's judged batches with `tamer.FIRE_MID_CHANNEL` on and off. Fewer:
-  record counts.
-- **Evidence so far**:
-  - 2026-12-15 (session): 13 fields of hue 2839 under Logan in captures 20261115_125007 .. 20261215_170803; 12 burned
-    him (1-8 a tick, ~1.1 s apart, 53 ticks while on it, none off it).
-
 ### deathbringer-rain-on-logan: does the deathbringer's rain land on Logan live, now he keeps off its pets?
 
 - **Added**: 2026-12-16, session RainOfDeath (docs/NOTES.md "The Ossuary: the deathbringer's rain of death lands on
@@ -176,69 +164,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     him once: 08:52:42); damage_review over the 10 Ossuary tasks with level 3 time (6,985 s on level 3): the
     deathbringer on Logan once, that 08:52:42 rain (96 with its ticks, hunt-20261216-084456-552f), no melee: 49 a level
     3 hour. 0 of the 3 the Decide needs.
-
-### arrival-stall: Logan stands still for seconds after stepping onto the hunt level
-
-- **Added**: 2026-12-16, the user: "After stepping through to level 3 of a dungeon, Logan stands there for several
-  seconds doing nothing".
-- **Where**: any; every dungeon's hunt level on a run's first visit (`harness/loop_hunt.py` the visit's start, ~line
-  7725; `harness/hunt_return.py` `model`; `crawl.Crawl` floor build).
-- **Question**: none about where the time goes (below); the question is how to remove it without losing what it
-  computes.
-- **Until then**: on arriving on the hunt level the runner computes the return threshold on the spot: it reads every
-  `hunt` job event since `hunt_return.LIVE_SINCE` from the store (`memory.job_events`) and the episodes for
-  `hunt_return.model`, then builds the crawl's floor map. Nothing moves meanwhile; Logan and the pets stand on the
-  teleporter's landing, where monsters and players arrive too.
-- **Look**: the task logs' gap between "the hunt: arrival (x, y)" and the next lines ("return threshold: …",
-  "crawl: dungeon level 1 floor: … (map, N s)") on each run's first visit, and on later visits (`grep -n -A3 "the hunt:
-  arrival\|teleported: stepping onto" logs/tasks/hunt-*.log`). Time `memory.job_events("hunt", LIVE_SINCE, …)` and
-  `hunt_return.model` against the live store (read-only) to see which part is slow and how it grows with the store.
-- **Decide**: make the arrival act at once:
-  - Compute the return threshold (and anything else read from the store) before the run leaves home, or once at the
-    run's start, or in a background thread, and only refresh it per visit from the run's own events; the first
-    visit must not wait on the store. If `job_events` is slow because of the store's size, add the index or a
-    narrower query it needs (docs/MEMORY.md).
-  - Build the crawl's floor map before the recall in, or cache it per level (it is the same floor every visit).
-  - The arrival's first act (the pets' guard, the first patrol or a fight with what is there) within ~1 s of the
-    landing. A test that times the visit's start with a large store (a fixture with tens of thousands of hunt events)
-    and fails while the query is on the arrival path; check every task log of the next night for the gap.
-  Docs: HUNT_LOOP.md (the visit's start), NOTES.md (the numbers).
-- **Evidence so far**:
-  - 2026-12-16 (session): the gap is the first visit's, 13-19 s; later visits ~1 s:
-    - Ossuary 3: hunt-20261216-134533-0090 13:48:12 arrival -> 13:48:25 "return threshold" (13 s), then the floor
-      13:48:26 (0.7 s map); its visits 2 and 3: 14:05:51 -> 14:05:51 and 14:29:16 -> 14:29:17. hunt-20261216-084456-552f
-      08:47:26 -> 08:47:39 (13 s).
-    - Inferno 2: hunt-20261215-204214-a552 20:44:39 -> 20:44:58 (19 s) then the floor (3.0 s map); hunt-20261216-
-      050641-e6a7 05:11:25 -> 05:11:39 (14 s) then the floor (2.1 s).
-
-### loot-faster: loot a corpse at the user's own pace
-
-- **Added**: 2026-12-16, the user: "looting should be faster". PLAYBOOK P0 (efficiency is #1: reduce delays).
-- **Where**: any (every hunt scenario; the runner's corpse loot, `--xp-farm` runs too, where only items are taken).
-- **Question**: how long does the runner spend on each corpse, from arriving beside it to the "looted N item(s)" line,
-  where does that time go (its walk, the corpse's open, each lift and drop, settle waits, the loot bag's drops), and
-  how does it compare with the user looting by hand? Live 2026-12-16 (hunt-20261216-164216-c40f) it took 2-4 s
-  from "to the corpse: arrived" to "looted 1-3 item(s)", e.g. 16:46:27 -> 16:46:31 for 3 items from a lich magus.
-- **Until then**: the runner paces each lift -> drop by humanize's `drag` (median 0.55 s, `harness/humanize.py`
-  `REACTION_MEDIAN`; `loop_hunt.BLIND_PAUSES`), with the corpse open and the waits in `HuntLoop` loot code
-  (`loop_hunt.py` around `self.human.wait("drag")`, `LOOT_DEFER_S`). ANTICHEAT.md §"Fight actions at a Razor
-  hotkey's pace" is the rule for what may go at a macro's pace.
-- **Look**:
-  1. The runner: over the day's hunt task logs (`logs/tasks/hunt-*.log`), the time from each "to the corpse:
-     arrived" (or the loot start when no walk) to its "looted N item(s)" line, by N; the median and p90 per item.
-  2. Where it goes: in the matching capture (`logs/session_*.jsonl`), per corpse the C2S 0x06 open, 0x07 lifts and
-     0x08 drops against the S2C answers (the corpse's 0x3C contents, 0x27 rejects): the gap before the first lift
-     (waiting on the corpse's contents?), each lift -> drop, drop -> next lift, and the last drop -> the runner moving on.
-  3. The user's own looting: manual stretches in the digest (the user playing Logan by hand), the same gaps for his
-     corpse loots (a 0x06 on a corpse, then his 0x07/0x08). Note whether he uses the client's grid loot or Razor.
-- **Decide**: with 30 or more runner corpses and 10 or more of the user's:
-  - Any wait the user doesn't make (a fixed settle, a sleep after the open, a re-read of the corpse between drags,
-    the walk to a corpse already in reach): cut it, with a test on the loot's event order (test_sim's loot tests).
-  - The per-item pace: bring `drag` (or a loot-only pause) to the user's measured median, never faster than his
-    median, and record the numbers in ANTICHEAT.md (pace evidence, n, tags) and docs/HUNT_LOOP.md.
-  - Fewer than that many: report the runner's numbers and what step 2 found, and cut only waits the capture shows
-    the server doesn't need.
-- **Evidence so far**: none.
 
 ### cav-patrol-slow: the Cavernam patrol moves too slowly and apprehensively
 
@@ -274,8 +199,50 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     after: kills an hour and value an hour up, runs with a Logan death not up (AGENTS.md keep rule). docs/HUNT_LOOP.md
     "Crawl" gets the new pacing.
 - **Evidence so far**: 2026-12-16 (session): the log counts above.
+  - 2026-12-17 (nightly, tags 20261216_203857, 20261031_170158; docs/NOTES.md "The patrol's pace: no glance at an
+    empty waypoint"): Look 1-3 run. Stops of 0.6-3 s between C2S moves: runner 8.7 a minute in 0554, 4.4-5.9 in 725a,
+    the user's own Cavernam play 2.0 (12 in 6 min), the same 5.3-5.7 moves a second walking. Legs: 0554 49 of 84 and
+    725a 182 of 651 stopped "looked at it from 7 tiles" (7 / 9 of 13 / 15 route steps walked), then a median 2 s to the
+    next leg (85 s / 318 s): the glance (`--crawl-dwell` 1.5), not the planning (seek, choose ~0.04 s each). Holds
+    ahead: 103, 626 s held (a pet taken 54, on Logan 9, timeout 17, gone 2, no front 28); lemura 9 holds, never on Logan
+    in any play or damage review; white wyrm 13 holds, its breath on Logan 6 times (204). Decide's batches (Cavernam 3,
+    96 runs seed 17, side by side): `--crawl-dwell` 0 kills 127.2 -> 130.0 and 128.3 -> 131.2 an hour, no Logan death,
+    but test_sim `test_petram_wisp_shot` failed with it and Ossuary 3 went 7 -> 8 runs with a Logan death: not
+    shipped. No hold for lemuras: 0 -> 4 runs with a Logan death (silicites behind them): dropped.
 
 ## Done
+
+### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator (done 2026-12-17)
+
+- **Added**: 2026-12-15 evening, the session fixing run review hunt-20261215-171318-3fd4's finding 3.
+- **Where**: `ossuary`, levels 2-3; type `ossuarian pyromancer`.
+- **Question**: its fireball (0x36D4 sent at one of us) leaves a fire field (0x398C or 0x3996 in hue 0x0B17) on the
+  tile of each of us it hits; standing on it burns 1-8 every 1.1 s for ~6 s. How often does a fireball leave one, on
+  whom, and for how long does it stay?
+- **Until then**: the runner treats the field as fire (`tamer.FIRE_FIELD_GRAPHICS`, `FIRE_FIELD_HUE`; `fire_tiles`,
+  `out_of_fire` mid-channel too); the simulator has no field, so the batches can't show what the step saves.
+- **Look**: `aoe_scan.py` (as above) per Ossuary tag: the `item` rows of graphic 0x398C-0x399F hue 2839 and their
+  deletes, the 0x36D4 effects from a pyromancer before each, and the `num` rows on whoever stood on the field tile
+  after. `logs`-local scratch on 2026-12-15 found 13 under Logan in 7 captures, 53 small numbers while on them.
+- **Decide**: 20+ fields with their fireballs: model it (`sim/world.py`: a ranged attack's `field` rider putting a
+  `kind` "fire" item of that graphic and hue on its victim's tile for the measured life, burning whoever stands on it
+  each 1.1 s), with a test; then Ossuary level 3's judged batches with `tamer.FIRE_MID_CHANNEL` on and off. Fewer:
+  record counts.
+- **Evidence so far**:
+  - 2026-12-15 (session): 13 fields of hue 2839 under Logan in captures 20261115_125007 .. 20261215_170803; 12 burned
+    him (1-8 a tick, ~1.1 s apart, 53 ticks while on it, none off it).
+  - 2026-12-17 (nightly; aoe_scan has no deletes nor the 0x36D4 sent at a mobile, so a scratch replay of the same
+    events over 20261216_084141, 20261216_203857 and the 10 older Ossuary tags 20261028_165135 .. 20261215_170803, area
+    4800,900,6000,2100): 40 fields in hue 2839 with an ossuarian pyromancer's 0x36D4 onto their tile 0.49-0.54 s before
+    (15 on 2026-12-16, 25 in the older tags); 37 of its 51 fireballs at one of ours left one; 5.33-5.93 s (median
+    5.56); Logan's ticks 2-6, 1.07-1.15 s apart (n=10).
+- **Answer** (2026-12-17, nightly; 40 fields): modelled as the burst's `pool` rider on a ranged attack (the existing
+  ground-fire mechanism, not a second "field" kind; it burns Logan only, as every pool): `sim/world.py` `_impact`,
+  `ossuary.json` `ranged_observed."ossuarian pyromancer".pool` (chance 0.73, 0x398C hue 2839, 5.33-5.93 s, ticks 1-8
+  every 1.1 s from 0.6 s), test_sim `test_pyromancer_fire_field`. Ossuary level 3, 48 runs seed 17 (`--team
+  phoenix_incubus -- --vet-range 5`; 48, not the judged blocks, for the night's time): `tamer.FIRE_MID_CHANNEL` on ->
+  off, damage on Logan 915 -> 1,063 an hour, runs with a Logan death 2 -> 2, pet deaths 14 -> 20: it stays on
+  (docs/SIM.md "The Ossuary: the pyromancer's fire field (nightly 2026-12-17)").
 
 ### firebrand-ignite: keep off the pets while an ossuarian firebrand is awake? (done 2026-12-17)
 
@@ -318,6 +285,104 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   hour, runs with a Logan death 7 -> 7, pet deaths 57 -> 71, kills 255.5 -> 254.1 an hour, banked 169,181 -> 173,545
   an hour. Damage on Logan didn't drop, so the keep is left out (docs/SIM.md "The Ossuary: the firebrand's keep
   (nightly 2026-12-17)").
+
+### loot-faster: loot a corpse at the user's own pace (done 2026-12-17)
+
+- **Added**: 2026-12-16, the user: "looting should be faster". PLAYBOOK P0 (efficiency is #1: reduce delays).
+- **Where**: any (every hunt scenario; the runner's corpse loot, `--xp-farm` runs too, where only items are taken).
+- **Question**: how long does the runner spend on each corpse, from arriving beside it to the "looted N item(s)" line,
+  where does that time go (its walk, the corpse's open, each lift and drop, settle waits, the loot bag's drops), and
+  how does it compare with the user looting by hand? Live 2026-12-16 (hunt-20261216-164216-c40f) it took 2-4 s
+  from "to the corpse: arrived" to "looted 1-3 item(s)", e.g. 16:46:27 -> 16:46:31 for 3 items from a lich magus.
+- **Until then**: the runner paces each lift -> drop by humanize's `drag` (median 0.55 s, `harness/humanize.py`
+  `REACTION_MEDIAN`; `loop_hunt.BLIND_PAUSES`), with the corpse open and the waits in `HuntLoop` loot code
+  (`loop_hunt.py` around `self.human.wait("drag")`, `LOOT_DEFER_S`). ANTICHEAT.md §"Fight actions at a Razor
+  hotkey's pace" is the rule for what may go at a macro's pace.
+- **Look**:
+  1. The runner: over the day's hunt task logs (`logs/tasks/hunt-*.log`), the time from each "to the corpse:
+     arrived" (or the loot start when no walk) to its "looted N item(s)" line, by N; the median and p90 per item.
+  2. Where it goes: in the matching capture (`logs/session_*.jsonl`), per corpse the C2S 0x06 open, 0x07 lifts and
+     0x08 drops against the S2C answers (the corpse's 0x3C contents, 0x27 rejects): the gap before the first lift
+     (waiting on the corpse's contents?), each lift -> drop, drop -> next lift, and the last drop -> the runner moving on.
+  3. The user's own looting: manual stretches in the digest (the user playing Logan by hand), the same gaps for his
+     corpse loots (a 0x06 on a corpse, then his 0x07/0x08). Note whether he uses the client's grid loot or Razor.
+- **Decide**: with 30 or more runner corpses and 10 or more of the user's:
+  - Any wait the user doesn't make (a fixed settle, a sleep after the open, a re-read of the corpse between drags,
+    the walk to a corpse already in reach): cut it, with a test on the loot's event order (test_sim's loot tests).
+  - The per-item pace: bring `drag` (or a loot-only pause) to the user's measured median, never faster than his
+    median, and record the numbers in ANTICHEAT.md (pace evidence, n, tags) and docs/HUNT_LOOP.md.
+  - Fewer than that many: report the runner's numbers and what step 2 found, and cut only waits the capture shows
+    the server doesn't need.
+- **Evidence so far**: none.
+- 2026-12-17 (nightly, tags 20261216_084141, 20261216_203857, 20261215_170803 from 12-16 04:00; task logs
+  hunt-20261216-050641 .. 213850): the runner's corpses: 415 "arrived" -> "looted N" in the task logs (1 s steps),
+  median 3 s, p90 4 (N=1: 2 s, n 186; N=2: 3 s, n 156; N=3: 4 s, n 27); in the captures 428 loots with a lift
+  (727 lifts), last step -> 0x06 1.27 s (p90 2.49), 0x06 -> 0x24 + 0x3C 0.04 s, -> first lift 0.85 s (p90 1.33), lift
+  -> drop 0 ms, lift -> lift 0.78 s (n 299), last drop -> next step 0.31 s; 38 0x27 rejects. 426 of the 428 corpses
+  were opened first by the client's Auto Open Corpses (range 2), 1.42 s median before the runner's 0x06. The user's:
+  18 loots, 47 lifts (21:10-21:29 and 23:29-23:49 on 12-16, the client's grid loot: lift and drop in one instant,
+  x/y 0x7FFFFFFF): his client's open 0-0.2 s after his step in 14 of 18, open -> first lift 1.27 s (p10 0.70, p90
+  3.26), step -> first lift 1.60 s against the runner's 2.17 s, lift -> lift 0.70 s (n 29; 0.83 s, n 209, in the
+  2026-12-14/15 captures), last drop -> next step 0.63 s.
+- **Answer** (2026-12-17, nightly; counts met: 428 runner corpses, 18 of the user's): the waits he doesn't make were
+  the `use` pause before the corpse's double-click and that double-click itself where his client had opened the
+  corpse already. `HuntLoop.loot` now opens at once on arrival and not at all when the client opened it with its
+  contents seen (`client_opened`); the corpse's first lift waits humanize's `find` (median 1.2 s, his 1.27 s), the next
+  ones `drag` as before: the runner's lift to lift (0.78 s) is at his median already (0.70-0.83 s), so the per-item
+  pace is unchanged. Test: test_sim `test_loot_open_pace`. Ossuary 3, 48 runs seed 17, before -> after: kills 4,527 ->
+  4,815 (169.5 -> 173.4 an hour), value banked 132,162 -> 135,204 an hour, damage on Logan 718 -> 675 an hour, runs
+  with a Logan death 3 -> 3 (pet deaths 11 -> 18). ANTICHEAT.md "The corpse loot's pace", docs/HUNT_LOOP.md "Loot"
+  ("The pace"), docs/NOTES.md "Loot pace".
+
+### arrival-stall: Logan stands still for seconds after stepping onto the hunt level (done 2026-12-17)
+
+- **Added**: 2026-12-16, the user: "After stepping through to level 3 of a dungeon, Logan stands there for several
+  seconds doing nothing".
+- **Where**: any; every dungeon's hunt level on a run's first visit (`harness/loop_hunt.py` the visit's start, ~line
+  7725; `harness/hunt_return.py` `model`; `crawl.Crawl` floor build).
+- **Question**: none about where the time goes (below); the question is how to remove it without losing what it
+  computes.
+- **Until then**: on arriving on the hunt level the runner computes the return threshold on the spot: it reads every
+  `hunt` job event since `hunt_return.LIVE_SINCE` from the store (`memory.job_events`) and the episodes for
+  `hunt_return.model`, then builds the crawl's floor map. Nothing moves meanwhile; Logan and the pets stand on the
+  teleporter's landing, where monsters and players arrive too.
+- **Look**: the task logs' gap between "the hunt: arrival (x, y)" and the next lines ("return threshold: …",
+  "crawl: dungeon level 1 floor: … (map, N s)") on each run's first visit, and on later visits (`grep -n -A3 "the hunt:
+  arrival\|teleported: stepping onto" logs/tasks/hunt-*.log`). Time `memory.job_events("hunt", LIVE_SINCE, …)` and
+  `hunt_return.model` against the live store (read-only) to see which part is slow and how it grows with the store.
+- **Decide**: make the arrival act at once:
+  - Compute the return threshold (and anything else read from the store) before the run leaves home, or once at the
+    run's start, or in a background thread, and only refresh it per visit from the run's own events; the first
+    visit must not wait on the store. If `job_events` is slow because of the store's size, add the index or a
+    narrower query it needs (docs/MEMORY.md).
+  - Build the crawl's floor map before the recall in, or cache it per level (it is the same floor every visit).
+  - The arrival's first act (the pets' guard, the first patrol or a fight with what is there) within ~1 s of the
+    landing. A test that times the visit's start with a large store (a fixture with tens of thousands of hunt events)
+    and fails while the query is on the arrival path; check every task log of the next night for the gap.
+  Docs: HUNT_LOOP.md (the visit's start), NOTES.md (the numbers).
+- **Evidence so far**:
+  - 2026-12-16 (session): the gap is the first visit's, 13-19 s; later visits ~1 s:
+    - Ossuary 3: hunt-20261216-134533-0090 13:48:12 arrival -> 13:48:25 "return threshold" (13 s), then the floor
+      13:48:26 (0.7 s map); its visits 2 and 3: 14:05:51 -> 14:05:51 and 14:29:16 -> 14:29:17. hunt-20261216-084456-552f
+      08:47:26 -> 08:47:39 (13 s).
+    - Inferno 2: hunt-20261215-204214-a552 20:44:39 -> 20:44:58 (19 s) then the floor (3.0 s map); hunt-20261216-
+      050641-e6a7 05:11:25 -> 05:11:39 (14 s) then the floor (2.1 s).
+  - 2026-12-17 (nightly, tags 20261215_170803, 20261216_084141, 20261216_203857; task logs hunt-20261216-*): 12 first
+    visits (Ossuary 3 x 9, Cavernam 3 x 2, Inferno 2 x 1) 13-27 s from the landing to "return threshold" (median
+    14.5), 15-29 s to the first act (median 16.5), the floor's map build 0.7-2.1 s after it; 6 later visits 0-2 s and
+    1-2 s. A copy of the live store (86,642 hunt events since LIVE_SINCE): `job_events` 1.0-1.5 s (0.5 s for the 4
+    kinds the threshold reads, 1,849 rows), the visit rows 0.05 s, `model` 0.1 s; the first visit's other 12-26 s were
+    `crawl.load_prior` rebuilding the older kills from the event log (600k intents, 851k "-N" rows scanned).
+- **Answer** (2026-12-17, nightly): built as Decide says, the store read at home before the recall in
+  (`HuntLoop.read_store`): the threshold's visit rows and events (`memory.job_events(kinds=...)`), each visit adding
+  the run's own since; the crawl's fights (`crawl.prior_fights`), the landing adding the spot's zone stats only; the
+  floor from the last `--enter-via` teleporter's known landing (`crawl.floor_ahead`, taken by `Crawl.setup` when we
+  land there). The floor needs none of the level's items (the Ossuary 3, Cavernam 3, Inferno 2 floors built without
+  them: the live 10,829, 14,752, 27,482 tiles). Test `test_loop_hunt.py arrival` (39,260 hunt events): the visit's
+  start 3k SQLite VM steps, 0.06 s, against 510k for the events (the old path 1,291k, 0.72 s). Simulator Ossuary 3,
+  8 runs seed 17: 170.4 kills/h, 123,804 value/h, 587 on Logan/h, 1 run with a death, before and after alike (its
+  clock never charged the store's time). Next: the next night's task logs, landing to the first act on first visits.
+  docs/HUNT_LOOP.md "Recall in, recall out" (the visit's start), docs/NOTES.md "The arrival stall".
 
 ### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does (done 2026-12-16)
 

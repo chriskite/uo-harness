@@ -1553,6 +1553,59 @@ def test_loot_lift_gap():
           and any("trying again in" in l for l in slow[3]), str(out))
 
 
+def test_loot_open_pace():
+    print("== a corpse looted at the user's pace: our 0x06 at once on arrival (no 'use' pause), none when the client's "
+          "Auto Open Corpses already opened it; the first lift a 'find' pause after, the next ones a 'drag' ==")
+    import actions
+    import combat
+    out = {}
+    for client_open in (False, True):
+        w = world_with([{"key": "shade wolf", "at": [5266, 649, 0]}], seed=7)
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        order, sleep0, act0 = [], loop.human.sleep, loop.link.act
+
+        def sleep(seconds, kind):
+            order.append(kind)
+            sleep0(seconds, kind)
+
+        def act(pkt):
+            order.append(f"0x{pkt[0]:02X}")
+            act0(pkt)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                w.die(m, None)
+                corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == m.serial)
+                w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 321, "container": corpse,
+                                             "kind": "gold"}
+                w.items[w._item_serial()] = {"graphic": 0x0F15, "amount": 2, "container": corpse}
+                clock.advance(0.5)
+                loop.open_for((loop.backpack(loop.state()), True))
+                if client_open:
+                    # live 2026-12-16: 426 of the runner's 428 corpses opened by the client first, on the step in reach
+                    loop.link.send(actions.dclick(corpse))
+                    clock.advance(0.1)
+                c = {"mob": m.serial, "name": "a shade wolf", "x": m.x, "y": m.y, "t": tamer.time.monotonic(),
+                     "corpse": corpse}
+                loop.human.sleep, loop.link.act = sleep, act
+                loop.corpses.append(c)
+                loop.loot(c)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        out[client_open] = (order, sum(1 for it in w.items.values() if it.get("container") == corpse))
+    (ours, left), (theirs, left2) = out[False], out[True]
+
+    def lifts(order):
+        n = order.count("0x07")
+        return ["find", "0x07", "0x08"] + ["drag", "0x07", "0x08"] * (n - 1) if n >= 2 else None
+    check("not opened yet: the corpse's 0x06 first, no pause before it; a 'find' pause, then the lifts, a 'drag' "
+          "between them; every item taken", ours == ["0x06"] + (lifts(ours) or ["2+ lifts"]) and left == 0,
+          str(out[False]))
+    check("opened by the client: no second 0x06; a 'find' pause, then the lifts; every item taken",
+          theirs == (lifts(theirs) or ["2+ lifts"]) and left2 == 0, str(out[True]))
+
+
 def test_loot_bag():
     print("== the loot goes into the loot bag (the user's trapped pouch in the pack), closed, as his grid loot's 'Set "
           "loot bag' sends it; --loot-bag pack: the backpack as before ==")
@@ -12448,6 +12501,37 @@ def test_fire_field_mid_channel():
           scene(True, 0) == (True, True, True), str(scene(True, 0)))
 
 
+def test_pyromancer_fire_field():
+    print("== an ossuarian pyromancer's fireball on Logan: a fire field (0x398C hue 0x0B17) on his tile for 5.3-5.9 s at "
+          "its `pool` chance; standing on it he burns every 1.1 s; the runner reads it as fire ==")
+    # live (nightly 2026-12-17, 12 Ossuary captures 20261028_165135 .. 20261216_203857): 37 of 51 of its fireballs
+    # (0x36D4) at one of ours left a field on that one's tile 0.49-0.54 s later, lasting 5.33-5.93 s (median 5.56);
+    # Logan on one 2-6 every 1.07-1.15 s
+    x, y = OSS_L3
+    w = ossuary_world(OSS_L3, [{"key": "ossuarian pyromancer", "at": [x - 6, y, 0]}], seed=7)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pd = (m.spec.get("ranged") or {}).get("pool") or {}
+    check("the scenario's pyromancer has a `pool` rider on its fireball: hue 0x0B17 field art, 5.3-5.9 s",
+          pd.get("at") == "victim" and pd.get("graphic") in tamer.FIRE_FIELD_GRAPHICS and pd.get("hue") == 0x0B17
+          and pd.get("lifetime_s") == [5.33, 5.93], str(pd))
+    if not pd:
+        return
+    m.spec = {**m.spec, "ranged": {**m.spec["ranged"], "pool": {**pd, "chance": 1.0}}}
+    m.next_swing = m.next_step = 1e9                     # its one fireball the test's own
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    w._impact((w.t, m, w.player.serial))
+    fields = [it for it in w.items.values() if it.get("kind") == "pool" and (it["x"], it["y"]) == (x, y)]
+    t0 = w.t
+    w.run_until(t0 + 3.0)
+    ticks = [t for t, v, k, _ in hurts if k == "pool" and v is w.player]
+    check("a field on his tile at the hit, in the runner's FIRE_FIELD_GRAPHICS and FIRE_FIELD_HUES; 2-3 ticks on him "
+          "in the 3 s he stands on it",
+          len(fields) == 1 and fields[0]["graphic"] in tamer.FIRE_FIELD_GRAPHICS
+          and fields[0]["hue"] in tamer.FIRE_FIELD_HUES and 2 <= len(ticks) <= 3,
+          f"fields {fields} ticks {ticks}")
+
+
 def test_spike_trap_world():
     print("== the Ossuary's spike trap (ossuary.json `traps`): Logan's step onto one puts the spikes 1 east and 1 south "
           "of it for 1 s, the line, then 5 every 3 s, 5 ticks, from 3 s after ==")
@@ -13296,22 +13380,23 @@ CRAG_L3 = (5995, 970)         # Cavernam level 3, live 2026-12-16 22:54:33.97: t
 CRAG_PETS = (5991, 971)       # ...at the pets 4 off it, Logan beside them on (5992, 971), 3 down its line: -40 (100 -> 34)
 
 
-def _crag_world(logan, daemon=CRAG_L3, pets=CRAG_PETS):
-    """Cavernam level 3 as live 22:54:34 (hunt-20261216-213850-725a): a crag daemon at `daemon` in war mode on AlaFlambe
-    for good (no melee or spells, it stands still), both pets on `pets` on stay, Logan on `logan`, everyone tough; no
-    wave until a test sets its cd; the pets fight from their tile (rooted, as live: both cast at it from 4 off)."""
-    w = cavernam_world(logan, [{"key": "crag daemon", "at": [*daemon, 30]}], z=30)
-    m = next(o for o in w.mobs.values() if o.key == "crag daemon")
+def _crag_world(logan, daemon=CRAG_L3, pets=CRAG_PETS, key="crag daemon", z=30):
+    """Cavernam level 3 as live 22:54:34 (hunt-20261216-213850-725a): a crag daemon (or another sprayer `key`) at
+    `daemon` in war mode on AlaFlambe for good (no melee or spells, it stands still), both pets on `pets` on stay, Logan
+    on `logan`, everyone tough; no wave until a test sets its cd; the pets fight from their tile (rooted, as live: both
+    cast at it from 4 off)."""
+    w = cavernam_world(logan, [{"key": key, "at": [*daemon, z]}], z=z)
+    m = next(o for o in w.mobs.values() if o.key == key)
     ala = next(p for p in w.pets() if p.name == "AlaFlambe")
     _hold_on(w, m, ala)
     m.spec = {**m.spec, "step_s": 1e9}
     m.next_step = m.cd["spray"] = 1e9
     for p in w.pets():
         p.mode = "stay"
-        w._teleport(p, (*pets, 30))
+        w._teleport(p, (*pets, z))
         p.hits = p.hits_max = 100000
         p.rooted_until = 1e9
-    w._teleport(w.player, (*logan, 30))
+    w._teleport(w.player, (*logan, z))
     w.player.hits = w.player.hits_max = 100000
     w._warm(m, True)
     w._face(m, ala)
@@ -13384,6 +13469,78 @@ def test_cavernam_crag_wave():
     check("the runner: in 25 s the pets hit by its waves, Logan never; at its first he stands off its line to the pets, "
           "3+ off it", on_pets and not on_us and first is not None
           and not nav.in_band(line, first[0] - x, first[1] - y, 12, (1.0, 0.2)) and sim_cheb(first, m.pos) >= 3,
+          f"pets {on_pets[:6]} Logan {on_us} at the waves {at_waves}")
+
+
+AVALANCHE_L3 = (5963, 993)    # Cavernam level 3, live 2026-12-16 21:45:55.69: a walking avalanche's wave from here
+AVALANCHE_PETS = (5965, 993)  # ...at the pets 2 off it (-55, -60 at 0.69 s), Logan on (5966, 992) 3 down its line (-47)
+
+
+def test_cavernam_avalanche_wave():
+    print("== Cavernam: a walking avalanche's wave (action 6, rings 0.05 s apart from 0.61 s down a band along the line "
+          "to what it fights, 12 tiles): live 21:45:56 the pets 2 and Logan 3 down it hit; behind it or off the line not; "
+          "the runner keeps Logan off the line ==")
+    # live (capture 20261216_203857, cavernam.json `specials`, nightly 2026-12-17): 15 waves with art, ours on an art
+    # tile hit 20 of 21; live 21:45:55.69 Logan on (5966, 992) 1 off the pets, -47 at 0.79 s; 22:10:36.61 Logan 3 behind
+    # it on (5961, 994), the pets 1 down its line hit, he not
+    x, y = AVALANCHE_L3
+
+    def wave(logan):
+        w, m = _crag_world(logan, AVALANCHE_L3, AVALANCHE_PETS, key="walking avalanche", z=0)
+        hurts = _log_hurts(w)
+        sent, orig = [], w.send
+
+        def send(*pkts):
+            sent.extend((w.t, p) for p in pkts)
+            orig(*pkts)
+        w.send = send
+        m.cd["spray"] = w.t + 0.5
+        cue = None
+        while cue is None and w.t < 3.0:
+            w.run_until(w.t + 0.1)
+            cue = next((t for t, p in sent if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                        and int.from_bytes(p[5:7], "big") == 6), None)
+        m.cd["spray"] = 1e9                                  # one wave
+        w.run_until(w.t + 2.0)
+        return w, cue, [(round(t - cue, 2), v.name, n) for t, v, k, n in hurts if k == "spray"] if cue else []
+
+    w, cue, hits = wave((x + 3, y - 1))
+    me = w.player.name
+    at = {name: t for t, name, _ in hits}
+    check("its action 6, then the pets (2 down its line) at ~0.66 s and Logan (3 down it) at ~0.71 s, 35-57 on him",
+          cue is not None and set(at) == {"AlaFlambe", "Bussin", me} and abs(at[me] - 0.71) <= 0.12
+          and all(abs(at[n] - 0.66) <= 0.12 for n in ("AlaFlambe", "Bussin"))
+          and all(35 <= n <= 57 for _, name, n in hits if name == me), f"cue {cue} {hits}")
+    for logan, where in (((x - 2, y + 1), "3 behind it (live 22:10:36)"), ((x + 4, y + 5), "5 off the line 4 out")):
+        w, cue, hits = wave(logan)
+        names = {name for _, name, _ in hits}
+        check(f"...Logan {where}: the pets hit, Logan not", cue is not None and {"AlaFlambe", "Bussin"} <= names
+              and w.player.name not in names, f"cue {cue} {hits}")
+    # the runner: Logan 1 off the pets on its line, as live, the wave 3 s on and every 15-16 s after
+    w, m = _crag_world((x + 3, y - 1), AVALANCHE_L3, AVALANCHE_PETS, key="walking avalanche", z=0)
+    w.player.hits_max = 100
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=(AVALANCHE_PETS, AVALANCHE_PETS))
+    hurts = _log_hurts(w)
+    m.cd["spray"] = w.t + 3.0
+    at_waves = []                                            # Logan's tile as each wave goes off
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 25 and w.player.alive:
+                loop.tick()
+                if m.spray is not None and m.spray["t0"] not in {t for t, _ in at_waves}:
+                    at_waves.append((m.spray["t0"], w.player.pos[:2]))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    import nav
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    on_us = [t for t, v, k, _ in hurts if k == "spray" and v is w.player]
+    line = (AVALANCHE_PETS[0] - x, AVALANCHE_PETS[1] - y)
+    first = at_waves[0][1] if at_waves else None
+    check("the runner: in 25 s the pets hit by its waves, Logan never; at its first he stands off its line to the pets",
+          on_pets and not on_us and first is not None
+          and not nav.in_band(line, first[0] - x, first[1] - y, 12, (1.0, 0.2)),
           f"pets {on_pets[:6]} Logan {on_us} at the waves {at_waves}")
 
 
@@ -15527,6 +15684,7 @@ def main():
               test_ghost_data_gate,
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
+              test_loot_open_pace,
               test_loot_bag, test_loot_bag_popped,
               test_loot_off_area_hitter, test_loot_chased, test_ally_left_alone, test_kill_unseen_once,
               test_theirs_passed_over,
@@ -15592,10 +15750,11 @@ def main():
               test_embalmer_puddle_step,
               test_ossuary_execution_step, test_deathbringer_rain_step, test_burrowbug_dig_step, test_retreat_dry,
               test_hunter_net_apart, test_embalmer_unseen_steps,
-              test_spike_trap_world, test_spike_trap_field,
+              test_spike_trap_world, test_spike_trap_field, test_pyromancer_fire_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_wyrm_breath,
-              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_crag_wave, test_cavernam_theirs_silicite,
+              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_crag_wave, test_cavernam_avalanche_wave,
+              test_cavernam_theirs_silicite,
               test_cavernam_theirs_prowler, test_cavernam_recall_rule,
               test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
