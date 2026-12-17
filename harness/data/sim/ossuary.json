@@ -1846,6 +1846,22 @@
   }
  ],
  "spawn_note": "one spawn per cluster of a type's first sightings in the visits (sim/calibrate.py's Session first sightings of creatures with notoriety 3-5; sightings of a type within 5 tiles merged, the earliest kept): level 1 40, level 2 52, level 3 107, level 4 15 from the 2026-10-28 visits; then 55 from 2026-10-31 (35 on level 3, 20 on level 4), only where the earlier visits couldn't see (a first sighting more than 18 tiles from every tile they stood on: 113 of the 184 sightings weren't), so a spawn already had isn't counted twice. Two days' play, not the Mausoleum's 41-visit check; most first sightings came at 16-18 tiles (the view's edge), so a spawn point is where it stood then. Left out: the summons (spirit asps at an apophite spirit's death, plague frogs, pocket beetles: specials), the ostards (6, each first seen 3-8 tiles from Logan beside ossuarian hunters and huntresses and dead soon after, no gold: dismounted riders' mounts [INFERENCE]), other players' pets (a phoenix, notoriety 1-2), the mummified remains (level 4, no wiki row; a remnant's '*gathers remains*' [INFERENCE]), the zephyrs (level 4, one every 8-12 s beside a fight, no wiki row: a summons [INFERENCE]), a shadowy figure, a horse. Level 2 walked whole by the hunt runner on 2026-11-06 (capture 20261106_221216, 6,151 s there; Logan within 12 tiles of 95 % of its floor, the earlier visits 65 %), Tidal Tomb level 1's rule: 29 spawns added, each an idle first sighting (not war mode) more than 8 tiles from every spawn of its type (310 of the 339 idle ones weren't), new types the black cat (2), sphinx (2), ghoul and temple guardian, all Ossuary rows in the wiki; 6 dropped, 2026-10-28 points with no first sighting of their type within 8 tiles in the 1.7 h though Logan had them within 12 tiles for 321-1,145 s: the dervish, embalmer, huntress, lion warrior and slinger seen together at (5618-5627, 1312-1314) at 17:17:46-17:18:51, beside level 2's stairs where four reds stood at 17:17:52-57 (a pack on them [INFERENCE]), and the slinger at (5634, 1353). 75 on level 2 now. Met on level 2 an hour, the runner 232 (443 first sightings, the ostards and unnamed bodies left out), the simulator 231 before and 264 after (28 runs, --team phoenix_incubus, seeds 1-28); by type within 2x but the huntress (sim 24 / live 12), lion warrior (20 / 8), sand crawler (19 / 7) over and the executioner (6.5 / 16) under. Respawns: the default 120-300 s (the Mausoleum's) stands: 63 monsters first seen within 12 tiles of Logan, 6 tiles from an earlier death of their type, came a median 245 s after the latest such death (16-32 s 11 times: a second of a group [INFERENCE])",
+ "ranged_observed": {
+  "ossuarian pyromancer": {
+   "pool": {
+    "at": "victim",
+    "chance": 0.73,
+    "graphic": 14732,
+    "hue": 2839,
+    "lifetime_s": [5.33, 5.93],
+    "first_s": 0.6,
+    "first_player": [1, 8, 4],
+    "every_s": 1.1,
+    "tick_player": [1, 8, 4]
+   },
+   "note": "its fireball's fire field (nightly 2026-12-17, docs/NIGHTLY_TODO.md pyromancer-fire-field-sim; a replay of 12 Ossuary captures 20261028_165135 .. 20261216_203857 over the area 4800,900,6000,2100): 40 fields 0x398C / 0x3996 in hue 0x0B17 (2839) put down 0.49-0.54 s after an ossuarian pyromancer's 0x36D4 onto that tile; of its 51 fireballs at one of ours 37 left one on the victim's tile (chance 0.73); 37 lasted 5.33-5.93 s (median 5.56); Logan on one: the first tick 0.17-1.16 s after it (n=4), then 1.07-1.15 s apart, 2-6 (n=10; 1-8 in 53 ticks on 2026-12-15, docs/NOTES.md 'The Ossuary: the anubite's blight, the firebrand's bomb, the pyromancer's fire (2026-12-15)'). The pets burn on them too live (not modelled: a pool's ticks are Logan's). Its fireball itself stays the kb's spell (live 17-23 on Logan)"
+  }
+ },
  "specials": {
   "phantasm": [
    {

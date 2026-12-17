@@ -2356,6 +2356,12 @@ class World:
         if ranged.get("hit_chance") is not None and self.rng.random() >= ranged["hit_chance"]:
             return                                   # a miss: no number on anyone (the drowned mariner's 0x7D1 shots)
         self.hurt(victim, self._shot_damage(ranged, victim), m, "spell", ref=ranged.get("ref"))
+        pd = ranged.get("pool")
+        if pd and self.rng.random() < pd.get("chance", 1.0):
+            # `pool`: the burst's rider on a ranged attack, a fire field on its victim's tile (the ossuarian pyromancer's
+            # fireball: a field 0x398C / 0x3996 hue 0x0B17 there 0.5 s after the 0x36D4, 37 of 51 live; docs/SIM.md "The
+            # Ossuary: the pyromancer's fire field (nightly 2026-12-17)")
+            self._pool_drop(m, pd, victim.pos[:2])
         self._specials(m, victim, m.spec, spell=True)
         for sp in m.spec.get("specials", []):
             if sp["kind"] == "fire_mark":
@@ -2657,10 +2663,11 @@ class World:
         self.count("pools", "made")
 
     def _pool_drop(self, m: Mob, pd: dict, c: tuple):
-        """A burst's `pool` rider: for `lifetime_s` the standable tile `c` and, with `count`, `count` - 1 more within
-        `radius` of it become pool tiles, each with a ground item (`graphic`, `hue`) as live; Logan on one takes its ticks
-        (_pool_tick), set down as `m`'s. The boiler's boiling pools (3 round where its cast lands, one on its target's
-        tile) and the burning ash tree's fire (under one of us its volley hit)."""
+        """A burst's or a ranged attack's `pool` rider: for `lifetime_s` the standable tile `c` and, with `count`,
+        `count` - 1 more within `radius` of it become pool tiles, each with a ground item (`graphic`, `hue`) as live;
+        Logan on one takes its ticks (_pool_tick), set down as `m`'s. The boiler's boiling pools (3 round where its cast
+        lands, one on its target's tile), the burning ash tree's fire (under one of us its volley hit) and the ossuarian
+        pyromancer's fire field (under its fireball's victim)."""
         rng, r = self.rng, pd.get("radius", 0)
         z0 = self.stand_z(c[0], c[1], m.z)
         tiles = [(c[0], c[1], z0)]
