@@ -13791,3 +13791,25 @@ server answered "That is not a container." Restock's cursor wants a container (t
 the shelf." `shelf.restock_item` now lifts the piece and drops it with the shelf's serial as the container; ok is the
 item gone from the pack, a 0x27 lift reject or the item still there is a refusal, and the server's lines go into the
 log line.
+
+## Loot pace: the corpse open and the first lift at the user's (nightly 2026-12-17, TODO loot-faster)
+
+The user 2026-12-16: "looting should be faster" (P0). Over the day (captures 20261216_084141, 20261216_203857 and
+20261215_170803 from 12-16 04:00; logs/nightly/20261217/LootFaster/loot_pace.py, rows in loots_*.jsonl), per corpse:
+- **The runner** (428 loots with a lift, 727 lifts): its last step -> its 0x06 1.27 s median, the 0x24 and the 0x3C
+  0.04 s later, the first lift 0.85 s after the open, 2.17 s from the step (p90 3.57). Lift and drop in one instant,
+  lift to lift 0.78 s (n 299), the last drop -> the next step 0.31 s. In the task logs (1 s steps) 415 corpses
+  "arrived" -> "looted N": 2 s for one item, 3 s for two, 4 s for three.
+- **The client opened them first.** Logan's client has Auto Open Corpses on again (range 2; ANTICHEAT.md A14 had it
+  off from 2026-10-03): 1,604 client double-clicks on corpses in the day, and 426 of the runner's 428 corpses were
+  opened by the client on the step that brought them in reach, 1.42 s median before the runner's own 0x06.
+- **The user** (18 loots, 47 lifts, 21:10-21:29 and 23:29-23:49, the client's grid loot): his open is that same
+  auto-open, 0-0.2 s after his step in 14 of 18; first lift 1.27 s after it (p10 0.70, p90 3.26), 1.60 s from the
+  step; lift to lift 0.70 s (n 29; 0.83 s, n 209, in the 2026-12-14/15 captures); last drop -> next step 0.63 s.
+- **Changed** (`HuntLoop.loot`, `client_opened`, `grab(first=)`): no `use` pause before the corpse's double-click,
+  none at all when the client already opened it with its contents seen; the first lift after humanize's `find`
+  (1.2 s), the rest after `drag` as before. test_sim `test_loot_open_pace`. Ossuary 3, 48 runs seed 17, before ->
+  after: 169.5 -> 173.4 kills an hour, 132,162 -> 135,204 value banked an hour, 718 -> 675 on Logan an hour, 3 -> 3
+  runs with a Logan death (pet deaths 11 -> 18; the runs part ways after the first loot [INFERENCE]). Live, the step -> first
+  lift should come to about the find pause plus the arrival's read, ~1.5 s against 2.17 [INFERENCE]; wanted: the
+  next day's captures, the same gaps.

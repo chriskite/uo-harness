@@ -505,6 +505,22 @@ the chest is lifted through the pouch's open gump, as the user does (`pouch.open
 sets the trap off, -1 hit and "You now have 3 trapped pouches remaining.", the second opens it, 0.34-0.42 s apart in
 the user's three).
 
+**The corpse loot's pace: the open on arrival, the first lift at the user's (nightly 2026-12-17, TODO loot-faster;
+the user 2026-12-16: "looting should be faster").** Over the day 2026-12-16 04:00 to 12-17 04:00 (captures
+20261216_084141, 20261216_203857 and the day's part of 20261215_170803; rows in
+logs/nightly/20261217/LootFaster/loots_*.jsonl): the runner's 428 corpse loots with a lift (727 lifts) and the user's
+18 by hand (47 lifts, 21:10-21:29 and 23:29-23:49 on 12-16). His are the client's grid loot: each lift and its drop
+in the same instant, x and y 0x7FFFFFFF. Logan's client has Auto Open Corpses on (range 2): it opened 426 of the
+runner's 428 corpses itself, on the step that brought them in reach, 1.42 s median before the runner's own 0x06; the
+user's open came 0-0.2 s after his step in 14 of his 18. His first lift came 1.27 s median after the open (p10 0.70,
+p90 3.26), 1.60 s after his step. The runner's came 2.17 s after its last step (p90 3.57): 1.27 s to its 0x06 (a
+`use` pause, median 0.9 s, in it), then 0.85 s. Lift to lift in one corpse: the user 0.70 s median (n 29; 0.83 s,
+n 209, in the 2026-12-14/15 captures; 0.82 s pooled, n 238), the runner 0.78 s (n 299). **Since then** the runner
+sends no second double-click to a corpse the client already opened (`HuntLoop.client_opened`), opens one that isn't
+at once on arrival (no `use` pause), paces the corpse's first lift by humanize's `find` (median 1.2 s, his 1.27 s) and
+the next ones by `drag` as before (at his median already). Looting stays at the person pace (not the Razor hotkey
+pace of "Fight actions" above).
+
 **Live audit (session 20261001_191355, 2026-10-01, 97 min, lumber runner on Shelter, captcha mode
 `auto`).** Replayed offline through `viz_feed.ReplayDriver`: exact interleave, every jsonl row
 matched its raw packet (20 744 C2S, 83 929 S2C), 0 parse failures, 0 world-model anomalies. The

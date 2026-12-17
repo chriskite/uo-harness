@@ -2645,7 +2645,8 @@ class HuntLoop:
         player's kill: loot rights go to the most damage), walk within LOOT_RANGE (--pets, an area hitter in war mode
         in view: to a tile clear of its reach, routed round it, or the corpse kept queued while every tile within
         LOOT_RANGE of it is in reach: Team.loot_tile, loot_next), open the
-        backpack and the corpse (a refusal stops it: open_answer), then lift + drop each item
+        backpack and the corpse at once (a refusal stops it: open_answer; not again when the client's Auto Open Corpses
+        opened it: client_opened), then, a "find" pause after, lift + drop each item
         into the loot bag (loot_into: the user's trapped loot pouch, closed, as his grid loot's "Set loot bag" does;
         else the backpack), gold first, stopping at the weight limit. An item counts as taken
         once it lies there (or merged into a pile there), never on a lift reject.
@@ -2782,19 +2783,23 @@ class HuntLoop:
         pack = self.backpack(st)
         gold0, sgold0 = self.pack_gold(st), st["world"]["self"].get("gold")
         self.open_for((pack, True))
-        self.human.wait("use")
-        mark = len(self.link.events)
-        self.link.act(actions.dclick(c["corpse"]))
+        st = self.state()
+        if not self.client_opened(st, c["corpse"]):
+            # at once on arrival, no "use" pause: the user's client opens a corpse on the step that brings it in reach
+            # (Auto Open Corpses, range 2: 14 of his 18 loots 0-0.2 s after the step, live 2026-12-16 20261216_203857;
+            # TODO loot-faster)
+            mark = len(self.link.events)
+            self.link.act(actions.dclick(c["corpse"]))
 
-        def answered(s):    # a refusal, or the 0x24 and its contents (they may lag it: an empty corpse waits)
-            a = self.open_answer(mark, c["corpse"])
-            return a is not None and (a != "open" or bool(combat.corpse_contents(s["world"], c["corpse"])))
-        st = self.wait_for(answered, CONTAINER_WAIT_S) or self.state()
-        answer = self.open_answer(mark, c["corpse"])
-        if answer not in (None, "open"):
-            log(f"opening the corpse of {name} refused ({answer!r}): not looted")
-            self.refused(c, answer, st)
-            return
+            def answered(s):    # a refusal, or the 0x24 and its contents (they may lag it: an empty corpse waits)
+                a = self.open_answer(mark, c["corpse"])
+                return a is not None and (a != "open" or bool(combat.corpse_contents(s["world"], c["corpse"])))
+            st = self.wait_for(answered, CONTAINER_WAIT_S) or self.state()
+            answer = self.open_answer(mark, c["corpse"])
+            if answer not in (None, "open"):
+                log(f"opening the corpse of {name} refused ({answer!r}): not looted")
+                self.refused(c, answer, st)
+                return
         inside = combat.corpse_contents(st["world"], c["corpse"])
         into = self.loot_into(st)
         # Mastery-chain XP of a kill = the creature's gold value x our damage share
@@ -2815,7 +2820,7 @@ class HuntLoop:
             items = [(k, it) for k, it in items if combat.worth_looting(it, self.loot_keep)]
             if skipped:
                 log(f"leaving {len(skipped)} item(s) of no value to us: {', '.join(sorted(set(skipped))[:6])}")
-        stop, unsafe = False, None
+        stop, unsafe, first = False, None, True
         for k, it in items[: self.args.loot_max]:
             if stop:
                 break
@@ -2841,7 +2846,7 @@ class HuntLoop:
                         self.gold_no_room = me["weight"]
                     break
                 continue
-            got = self.grab(k, it, into)
+            got, first = self.grab(k, it, into, first), False
             if got == "taken":
                 taken.append({"serial": k, "graphic": f"0x{it.get('graphic') or 0:04X}", "amount": it.get("amount"),
                               **({"name": it["name"]} if it.get("name") else {})})
@@ -2896,17 +2901,19 @@ class HuntLoop:
             return f"this tile no longer clear (one that is: {tuple(tile[:2])})"
         return None
 
-    def grab(self, k, it, into) -> str:
+    def grab(self, k, it, into, first: bool = False) -> str:
         """One item lifted out of an open corpse and dropped into container `into` (loot: the loot bag or the backpack;
         loot_own: the backpack, where the re-gear looks): the client's lift and drop back to back, x and y 0x7FFFFFFF
         (combat.grab_packets). "taken" once it lies in `into` (or merged into a pile in the pack), never on a lift
         reject; "unseen" when neither came within
         CONTAINER_WAIT_S; "rejected"; "stop" when a leave rule fired between tries. Lifts go combat.LIFT_GAP_S apart at
-        least (after the human drag pause); one the server refuses with "You must wait another moment ..." is tried
-        again once the gap is over (combat.LIFT_TRIES in all), a heal below --heal-at before each retry."""
+        least (after the human drag pause; `first`, the corpse's first item: humanize's "find" instead, the gump read,
+        as the user's first lift comes 1.27 s after his corpse's open, n 18, TODO loot-faster); one the server refuses
+        with "You must wait another moment ..." is tried again once the gap is over (combat.LIFT_TRIES in all), a heal
+        below --heal-at before each retry."""
         s, graphic = serial_of(k), it.get("graphic")
         for attempt in range(1, combat.LIFT_TRIES + 1):
-            self.human.wait("drag")
+            self.human.wait("find" if first and attempt == 1 else "drag")
             if (gap := self.lift_ok_t + combat.LIFT_GAP_S - time.monotonic()) > 0:
                 time.sleep(gap)                  # the server's gap between lifts (combat.LIFT_GAP_S)
             st = self.state()
@@ -2940,6 +2947,16 @@ class HuntLoop:
             if me.get("hits") is not None and self.frac(me) < self.args.heal_at:
                 self.heal(st)
         return "rejected"
+
+    @staticmethod
+    def client_opened(st, corpse: int) -> bool:
+        """Whether the corpse is open already with its contents known, by the client's Auto Open Corpses (Logan's
+        profile, range 2) or our own open of an earlier pass (loot_unsafe): then no second double-click (live
+        2026-12-16: 426 of the runner's 428 loots in the window followed the client's own open of that corpse, 1.42 s
+        median before ours). An open with no contents seen yet is opened again (its answer waits for them)."""
+        world = st["world"]
+        return (corpse in {serial_of(s) for s in world.get("containers") or []}
+                and bool(combat.corpse_contents(world, corpse)))
 
     def open_answer(self, mark, corpse):
         """The server's answer to our corpse double-click, from the events after `mark`:

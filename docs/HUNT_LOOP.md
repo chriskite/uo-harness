@@ -126,6 +126,13 @@ Each tick re-reads the proxy state and decides, in this order:
    knight: human bodies; 59 such corpses were left on 2026-10-17 before this), walk within 2 tiles, open the backpack (stock dclick) and the corpse, then lift + drop
    each item into the **loot bag**, gold first, up to the weight limit. See "Loot rights" below:
    blue corpses are skipped, a refused open stops at once, only items that reach the bag count.
+   **The pace** (nightly 2026-12-17, TODO loot-faster; the user 2026-12-16: "looting should be faster"): the corpse's
+   double-click goes at once on arrival, and none goes when the client's Auto Open Corpses (Logan's profile, range 2)
+   already opened it with its contents seen (`client_opened`: 426 of the runner's 428 loots on 2026-12-16); the first
+   lift comes a humanize `find` pause later (median 1.2 s; the user's first lift 1.27 s after his corpse's open, n 18),
+   the next ones a `drag` pause apart (lift to lift: the runner 0.78 s, the user 0.70-0.83 s). Before, a `use` pause
+   (0.9 s) went before the open and a `drag` before the first lift: 2.17 s median from the last step to the first lift,
+   the user's 1.60 s (ANTICHEAT.md "The corpse loot's pace").
    **The loot bag** (since 2026-12-16, user 2026-12-15: "in the client I would use the 'Set loot bag' button on the
    grid loot interface and have the loot and gold go into a trapped pouch in my bag"): the client's grid loot drops
    each item into the pouch closed, the lift and the drop in one instant, x and y 0x7FFFFFFF (ANTICHEAT.md "The loot
