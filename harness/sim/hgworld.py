@@ -164,6 +164,7 @@ class HGWorld:
     def __init__(self, scenario: dict, seed: int = 0, permits: int = 5, walkers: pathfind.Walkers | None = None,
                  followers: bool = False):
         self.sc = sc = scenario
+        self.seed = seed                               # SimLink's own lag draws read it (sim/link.py)
         self.rng = random.Random(seed)                 # the player's draws: shots, the wind, the instance, ejects
         self.drng = random.Random(seed * 7919 + 11)    # the deer's: placement, moods, moves
         self.t = 0.0
