@@ -7426,6 +7426,35 @@ The keep halves the bomb on Logan, and the rest of his damage grows more than th
 the hierarchs 161 -> 194, the phantasms 135 -> 165 an hour; [INFERENCE] 3 off the pets he stands in other monsters'
 reach); left out.
 
+### The Ossuary: the pyromancer's fire field (nightly 2026-12-17)
+
+docs/NIGHTLY_TODO.md `pyromancer-fire-field-sim`. A replay of 12 Ossuary captures (20261028_165135 .. 20261216_203857,
+area 4800,900,6000,2100; per fire field item 0x398C-0x399F, its delete, the 0xC0 0x36D4 effects and the numbers on
+ours): 40 fields in hue 0x0B17 (2839) put down 0.49-0.54 s after an ossuarian pyromancer's 0x36D4 onto that tile (25
+in the 10 older captures, 15 on 2026-12-16); of its 51 fireballs at one of ours, 37 left a field on the victim's tile;
+they lasted 5.33-5.93 s (median 5.56, n=37); Logan on one took his first tick 0.17-1.16 s after it (n=4), then one
+every 1.07-1.15 s, 2-6 (n=10; 1-8 over 53 ticks on 2026-12-15). Most of the hue-2839 fields (417 of 471) came with no
+0x36D4 onto their tile (the pets' own fire and other casters [INFERENCE]); only the pyromancer's are modelled.
+
+- `sim/world.py` `_impact`: a ranged attack's `pool` rider, the burst's (`_pool_drop`): at its `chance` the victim's
+  tile becomes a pool tile with the field's art for `lifetime_s`, Logan on it ticked `first_s` after he came onto it,
+  then every `every_s` (the pets don't burn on it, as with every pool).
+- `ossuary.json` `ranged_observed."ossuarian pyromancer"` `pool`: `chance` 0.73, `graphic` 14732 (0x398C), `hue`
+  2839, `lifetime_s` [5.33, 5.93], `first_s` 0.6, `every_s` 1.1, `tick_player` [1, 8, 4]. Test: test_sim
+  `test_pyromancer_fire_field`.
+
+The runner reads the field as fire (`tamer.FIRE_FIELD_GRAPHICS`, `FIRE_FIELD_HUES`) and steps off it, mid vet channel
+too (`tamer.FIRE_MID_CHANNEL`). With the field in, level 3, 48 runs seed 17, `--team phoenix_incubus -- --vet-range
+5`, run from a snapshot of the committed tree plus the field:
+
+| level 3, seed 17, 48 runs | runs with a Logan death | dmg on Logan / h | the pyromancer on Logan / h | pet deaths | kills / h | banked / h |
+|---|---|---|---|---|---|---|
+| FIRE_MID_CHANNEL on (shipped) | 2 | 915 | 35.5 | 14 | 293.1 | 192,337 |
+| FIRE_MID_CHANNEL off | 2 | 1,063 | 40.8 | 20 | 286.8 | 194,668 |
+
+The mid-channel step stays on: 14 % less damage on Logan for the same runs with a death (a hierarch on top in all four
+deaths).
+
 ## The Ossuary: the deathbringer's rain of death on its target (2026-12-16)
 
 Live 2026-12-16 08:52:42 (hunt-20261216-084456-552f) a rain of death hit Logan 6 off the deathbringer, 1 off the pets
