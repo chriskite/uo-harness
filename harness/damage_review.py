@@ -261,7 +261,9 @@ def specials_of(scenario: str | None) -> dict:
     """The scenario's emote specials: text -> {owner, kind, delay_s, radius, center} (`text`, else its kind's emote,
     KIND_TEXT; `delay_s` a number or the [low, high] the simulator draws from), and (owner, text) -> its own where
     types share an emote; its specials with no emote that an animation announces: (owner, action) -> the same and its
-    `id`, `repeat`, `repeat_s`, `reach`; and its types with any special."""
+    `id`, `repeat`, `repeat_s`, `reach`; and its types with any special. A `spray` (the ocean bedrock's, the white
+    wyrms' chill breath: its rings `telegraph_s` + `ring_s` a tile after its animation) has as its delay_s the
+    [first ring, last ring] (run review hunt-20261216-210157-0554, tools: its hits read "not telegraphed")."""
     path = os.path.join(HERE, "data", "sim", f"{scenario}.json")
     if not scenario or not os.path.exists(path):
         return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set()}
@@ -273,11 +275,14 @@ def specials_of(scenario: str | None) -> dict:
             if not isinstance(sp, dict):
                 continue
             owners.add(owner)
-            k = {"owner": owner, "kind": sp.get("kind"), "delay_s": sp.get("delay_s"), "radius": sp.get("radius"),
+            delay = sp.get("delay_s")
+            if delay is None and sp.get("kind") == "spray" and sp.get("telegraph_s") is not None:
+                delay = [sp["telegraph_s"], sp["telegraph_s"] + sp.get("ring_s", 0.0) * ((sp.get("radius") or 1) - 1)]
+            k = {"owner": owner, "kind": sp.get("kind"), "delay_s": delay, "radius": sp.get("radius"),
                  "center": sp.get("center")}
             if text := sp.get("text") or KIND_TEXT.get(sp.get("kind")):
                 texts[text] = owner_texts[(owner, text)] = k
-            elif sp.get("action") is not None and sp.get("delay_s") is not None:
+            elif sp.get("action") is not None and delay is not None:
                 actions[(owner, sp["action"])] = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"),
                                                   "repeat": sp.get("repeat", 1), "repeat_s": sp.get("repeat_s", 0.0)}
     return {"texts": texts, "owner_texts": owner_texts, "actions": actions, "owners": owners}

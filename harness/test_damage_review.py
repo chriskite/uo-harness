@@ -225,6 +225,30 @@ def test_kind_emotes_and_unknown():
     check("no incident with a null sig", all(i["sig"] for i in incs), str([i["sig"] for i in incs]))
 
 
+def test_spray_breath():
+    print("== a spray the scenario names by its animation (the white wyrm's chill breath, action 4): its number 1.5-1.6 s "
+          "later is the breath's, telegraphed and known; one 0.3 s after is not ==")
+    # live hunt-20261216-210157-0554 (its review's tools note): 21:07:25.74 -38 on Logan 6 off a white wyrm, its action 4
+    # 1.59 s before, and 21:07:48.57 -31 1.57 s after: both read "cue to number 0 s / not telegraphed"
+    sp = dr.specials_of("cavernam")
+    incs = [inc(0.0, 38, still=6.2, hostiles=[(6, "white wyrm", True)], sc="cavernam"),
+            inc(23.0, 31, still=0.5, hostiles=[(5, "white wyrm", True)], sc="cavernam"),
+            inc(60.0, 20, still=0.5, hostiles=[(5, "white wyrm", True)], sc="cavernam")]
+    incs[0]["acts"] = [{"lead": 1.59, "kind": "white wyrm", "action": 4, "dist": 6}]
+    incs[1]["acts"] = [{"lead": 1.57, "kind": "white wyrm", "action": 4, "dist": 5}]
+    incs[2]["acts"] = [{"lead": 0.3, "kind": "white wyrm", "action": 4, "dist": 5}]
+    dr.classify(incs, lambda _sc: sp)
+    s = dr.summarize(incs, {("cavernam", "3"): 3600})
+    breath = row(s, "white wyrm: spray (action 4)")
+    check("the scenario's breath read by its animation: delay [1.33, 1.58]",
+          sp["actions"].get(("white wyrm", 4), {}).get("delay_s") == [1.33, 1.58], str(sp["actions"]))
+    check("the -38 and -31: the breath, 1.57-1.59 s after its animation, telegraphed, known",
+          breath is not None and (breath["hits"], breath["damage"]) == (2, 69) and "telegraphed" in breath["flags"]
+          and "new" not in breath["flags"], str(s["rows"]))
+    check("the -20 0.3 s after an animation: not the breath", incs[2]["sig"] != "white wyrm: spray (action 4)",
+          str(incs[2]["sig"]))
+
+
 def main():
     test_cue_and_ticks()
     test_new_and_ground()
@@ -232,6 +256,7 @@ def main():
     test_disease_ticks()
     test_action_specials()
     test_kind_emotes_and_unknown()
+    test_spray_breath()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

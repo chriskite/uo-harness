@@ -814,6 +814,8 @@
     "id": "shards",
     "action": 12,
     "frames": 50,
+    "area_keep": true,
+    "action_step": true,
     "first_s": [2.1, 3.4],
     "every_s": 15.9,
     "delay_s": 1.52,
@@ -831,7 +833,7 @@
      "seconds": 15.0,
      "text": "Silica shards crash down and cause you to bleed!"
     },
-    "note": "its Silica Shards (capture 20261031_170158, level 3, 2026-10-31 21:40:52-21:45:10; Logan's death 21:41:19.99): no emote, animation action 12 fifty times over 1.48-1.55 s with the silicite standing still, then three crashes 1.0 s apart, the first 1.51-1.57 s after the first frame (median 1.52, n=6 casts with hits): one number on each of us within 2 of its target (AlaFlambe, the tank) and a stacked bleed on each. Pets hit 36 of 36 at 0-2 from AlaFlambe; Logan 5 of 5 at 1-2 ('Silica shards crash down and cause you to bleed!' each time), spared 13 of 13 at 3-6 (at 4 from the caster too: not round the silicite; hits from 8-11 tiles off). Openers as seen under the Song of Discordance (18.0 % / 17.2 %): pets 27-35 (median 30, n=36; AlaFlambe 28-35, Bussin 27-32), Logan 17-23 (median 21, n=5); song-corrected here. Each hit a 5-tick bleed 3.0 s apart from 3.0 s after it ('You are no longer bleeding.' 15.08 s after Logan's single stack): Logan 10 a tick under the song (n=13, one 9), the pets 9-10 under it and 11 with no song after Logan's death (7 single ticks, 4 coinciding pairs of 22). Casts 15.13-16.50 s apart (median 15.9, n=3 one silicite; 20.16 the other's), the first 2.1-3.4 s after it went to war (n=3); one cast from 19-21 tiles hit nobody (reach 12 [INFERENCE])"
+    "note": "its Silica Shards (capture 20261031_170158, level 3, 2026-10-31 21:40:52-21:45:10; Logan's death 21:41:19.99): no emote, animation action 12 fifty times over 1.48-1.55 s with the silicite standing still, then three crashes 1.0 s apart, the first 1.51-1.57 s after the first frame (median 1.52, n=6 casts with hits): one number on each of us within 2 of its target (AlaFlambe, the tank) and a stacked bleed on each. Pets hit 36 of 36 at 0-2 from AlaFlambe; Logan 5 of 5 at 1-2 ('Silica shards crash down and cause you to bleed!' each time), spared 13 of 13 at 3-6 (at 4 from the caster too: not round the silicite; hits from 8-11 tiles off). Openers as seen under the Song of Discordance (18.0 % / 17.2 %): pets 27-35 (median 30, n=36; AlaFlambe 28-35, Bussin 27-32), Logan 17-23 (median 21, n=5); song-corrected here. Each hit a 5-tick bleed 3.0 s apart from 3.0 s after it ('You are no longer bleeding.' 15.08 s after Logan's single stack): Logan 10 a tick under the song (n=13, one 9), the pets 9-10 under it and 11 with no song after Logan's death (7 single ticks, 4 coinciding pairs of 22). Casts 15.13-16.50 s apart (median 15.9, n=3 one silicite; 20.16 the other's), the first 2.1-3.4 s after it went to war (n=3); one cast from 19-21 tiles hit nobody (reach 12 [INFERENCE]). Capture 20261216_203857 (the user's play on level 3, 22:38-23:16; docs/NOTES.md 'Cavernam: the silicite's shards (2026-12-17)'): 6 casts on ours, the first crash 1.50-1.54 s after the first frame and 1.0 s apart, each on the pets: Logan hit 4 of 4 crashes 1 off the pets, spared 12 of 12 at 3-4 off them (at 22:57:24 he stepped from 1 to 4 off during the cast). Under the song there Logan 11-19, the pets 16-23 (a normal week: not the Challenger numbers above). `area_keep`: the runner keeps 3+ off the pets within its reach while it is awake (tamer.TARGET_AREA though it casts every 15.9 s); `action_step`: on its cast it steps off them at once"
    }
   ],
   "charoite": [

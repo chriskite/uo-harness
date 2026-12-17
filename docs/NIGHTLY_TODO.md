@@ -43,8 +43,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Question**: how to keep the front walk's end tile off the pet a rare target-centred hit lands round without losing
   the front at the silicite: `tamer.PET_KEEP_FAR` (no front walk at any type with such a hit) cost the simulator 3 -> 12
   runs with a Logan death of 96 (seed 113, all to the silicites' shards).
-- **Until then**: `tamer.PET_KEEP_FAR` False: pet_keep reads TARGET_AREA (hits 15 s apart or less), so the archfiend
-  (15.3 s) and the silicite (15.9 s) get the front walk.
+- **Until then**: `tamer.PET_KEEP_FAR` False: pet_keep reads TARGET_AREA (hits 15 s apart or less, and the silicite's
+  by its `area_keep` since 59643dc), so the archfiend (15.3 s) gets the front walk. The PET_KEEP_FAR batch ran before
+  59643dc: run it again first.
 - **Look**: `python harness/damage_review.py --task <each Cavernam 3 task>`: the rows "frigid archfiend: chill" with
   Logan 1 off the pets after a "front at the frigid archfiend" line in logs/tasks/<task>.log; and in the simulator
   `python harness/sim/run.py --scenario cavernam --runs 96 --seed 113 --jobs 4 --team "AlaFlambe, Bussin" --prior

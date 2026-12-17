@@ -4221,6 +4221,26 @@ Every Logan death both ways was the silicite's shards and their bleed (once with
 below), none a wyrm's. Within a batch's spread (~4) the deaths' 6 -> 3 is no finding; the breath's 98 -> 7 an hour on
 Logan is.
 
+**Cavernam: the silicite's shards (2026-12-17;** docs/NOTES.md "Cavernam: the silicite's shards (2026-12-17)"). Every
+Logan death above was the shards. Its special now says `area_keep`: `tamer.TARGET_AREA` takes it whatever its period,
+so the runner keeps 3+ off each pet within 12 of an awake silicite. It also says `action_step`: on its action 12 the
+stand-off steps off the pets at once, until 3.8 s after the cast. The fixed spot's walk back no longer goes into an
+area hit's reach (`HuntLoop` "back to the spot"). test_sim `test_cavernam_shards_keep` (live layout 22:47:15: three
+crashes on Logan before, none after). Level 3, 96 runs each, `--team "AlaFlambe, Bussin" --prior <the live store>
+-- --vet-range 5`; before: e8ec28d (the white wyrms' change), after: this change:
+
+| | seed 17 before | after | seed 113 before | after |
+|---|---|---|---|---|
+| runs with a Logan death | 3 | 2 | 4 | 2 |
+| value banked a game hour | 171,547 | 175,994 | 175,321 | 175,968 |
+| kills a game hour | 95.2 | 97.3 | 97.4 | 97.2 |
+| damage on Logan a game hour | 1,139 | 144 | 1,197 | 200 |
+| ...the silicite's crashes and melee, the bleeds | 341, 741 | 47, 62 | 370, 795 | 57, 76 |
+| runs with a pet death | 1 | 0 | 0 | 0 |
+
+The four deaths left are all a silicite on Logan himself (its melee from 1, then its shards round him): its target's
+area follows him, so no stand-off gets out of it. That is an aggro question, not this rule's.
+
 **The crag daemon's wave, other players' fights (2026-12-17;** run review hunt-20261216-213850-725a, findings 1-3 and
 the Seer's note; docs/NOTES.md "Cavernam: the crag daemon's wave"). The crag daemon wasn't in the scenario: five level 3
 spawns from capture `20261216_203857` and its wave as a `spray` with a `width` (`nav.in_band`: a band along the line
@@ -4245,11 +4265,12 @@ with a death against 3, the silicites' shards and bleed, value 165,183 an hour; 
 | runs with a pet death | 2 | 0 | 0 | 1 |
 
 The deaths are the silicites' shards and bleed (seed 17 after: 5 of 6, one charoite), as before: 7 -> 9 of 192 runs
-is within a batch's spread; the wave's ~250 -> ~10 an hour on Logan is the finding.
+is within a batch's spread; the wave's ~250 -> ~10 an hour on Logan is the finding. These batches ran before the
+silicite's `area_keep` (59643dc, above), whose subject those deaths are.
 
 **Open on Cavernam:**
 
-- The silicite's shards and the runner: no rule keeps Logan 3+ from the tank while a silicite casts at it.
+- A silicite that takes Logan rather than a pet (all four deaths left after 2026-12-17).
 - Other players (21 seen, no reds) are not measured: `--others` and `--reds` are refused here.
 - Level 4 was never visited; the levels' unseen parts have no spawns.
 - The upscale holds for a Challenger week only; its factors on spell damage weren't measured.
