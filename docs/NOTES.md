@@ -7672,26 +7672,49 @@ and the adults spawned. Store entry: `know` "white wyrm: chill breath" (`--entit
 Also seen in that run (finding 3, no change): a frozen dead shot Logan twice in transit on level 1 from 12-15 tiles
 (21:02:28, -15 and -8); the runner noted it ("shot at here") and walked on. The transit's accepted cost.
 
-## Cavernam: the silicite's shards (2026-12-17)
+## Cavernam: the crag daemon's wave (2026-12-17, capture 20261216_203857)
 
-Every Logan death in the simulator's Cavernam level 3 batches of 2026-12-16 (6 and 3 of 96, seed 17) was the
-silicite's Silica Shards and their bleed. The runner kept no distance from them: `tamer.TARGET_AREA` took only
-target-centred hits every `TARGET_AREA_EVERY_S` 15 s or oftener, and the shards come every 15.9 s. Measured again
-from capture 20261216_203857 (the user's own play, level 3, 22:38-23:16; the 2026-10-31 visits in `cavernam.json`):
-- **Cue**: its animation action 12, sent over and over for ~1.5 s while it stands still. 16 casts in view; 6 hit
-  ours, the rest went at other players' pets.
-- **The crashes**: three, 1.0 s apart, the first 1.50-1.54 s after the first frame (n=6), each one number on everyone
-  within 2 of its target (a pet every time) and a 5-tick bleed.
-- **Who is hit**: Logan 4 of 4 crashes at 1 off the pets; spared 12 of 12 at 3-4 off them. At 22:57:24 the user
-  stepped from 1 to 4 off the pets during the cast, and none of its three crashes reached him.
-- **Damage** under the song (19.1 %): Logan 11-19, the pets 16-23. That is well under the 2026-10-31 Challenger week's
-  (Logan 17-23 under the song): a normal week [INFERENCE]. The scenario keeps its Challenger numbers.
+Run review hunt-20261216-213850-725a (Cavernam level 3, 21:38-23:28, no deaths, 1,296 an hour on Logan): the crag
+daemon did about a third of the damage on him and four of the five drops under half, and the scenario had no entry for
+it (none in the 2026-10-31 visits). Measured from the capture's 21:38-23:28 (replay.timed_packets through
+WorldRuntime: the daemons' animations, ground items 0x6890-0x6894, the overhead numbers with every one of ours' tile):
+- **The cue**: its animation action 13 (27 in the window, 15 daemons). Its other animations (12, 10, ...) never had
+  the wave after them.
+- **The wave**: moving effects 0x6890-0x6894 (hue 0) thrown and art 0x6890-0x6894 hue 2675 put down in rings from its
+  own tile outward: ring k at 0.66 + 0.1 k s after the action (0.76 at 1, 1.26 at 6, 1.86 at 12), 20-40 art tiles a
+  wave out to 12. The same art hue the silicite's shards leave: by hue alone the two are one.
+- **The shape**: a band along the line to what it fights, not a cone: 1 tile either side of the line 1-5 out, 2 at
+  6-10, 3 at 11-12 (`nav.in_band`, 1.0 + 0.2 x forward): 651 of 651 art tiles 1+ off it in the band along each wave's
+  best-fitting line (23 waves with art).
+- **Who is hit**: one number on each of us on the band as its ring passes: Logan 12 of 16 in it, 0 of 7 outside it
+  (2 off the line at 4-5 out spared twice); the pets 32 of 34 in it, 0 of 12 outside; a pet in it 17 of 23 waves.
+- **Damage**: Logan 26-53 (median 40, n=12, 2-10 off it), the pets 66-78 (median 72, n=28), under the Song of
+  Discordance; unsung Logan 32-65, the pets 80-95.
+- **How often**: 15.2-16.6 s apart (median 15.9, n=10 pairs), the first 0.6-2.5 s after its war flag (12 of 15).
+- **Not the wave**: lightning on all of ours at once, 17-29 each, also with no daemon in view (21:59:37, 23:18:49):
+  its source is not known. The daemon's bolts ("crag daemon: shot", 130 in 5) and melee are its own.
+- **The type**: a meleemage of 16,000 hits that week (40-45 numbers to 16,001 on each kill, so no Challenger upscale),
+  killed by the pets in 21-29 s; corpses of 0 gold, ~2,000 xp. Five spawn spots on level 3's east side.
 
-The runner (since 2026-12-17): the special says `area_keep` (in `TARGET_AREA` whatever its period: keep 3+ off each
-pet within 12 of an awake silicite) and `action_step` (on its action 12, off the pets at once until 3.8 s after it,
-`TARGET_EMOTES`). The fixed spot's walk back (`HuntLoop` "back to the spot") no longer goes into an area hit's reach.
-Before, the runner shuttled between the stand-off tile and the spot 1 off the pets every 2 s, and the shards landed on
-a return. Results: docs/SIM.md "Cavernam: the silicite's shards".
+The runner (docs/HUNT_LOOP.md "The crag daemon's wave"): a sprayer with a band (`tamer.SPRAY_BAND`), `SPRAY_R` 13,
+`SPRAY_ACTION` 13, `SPRAY_AIM_R` 12, `SPRAY_WARN` 2.0 s, and 3 off the daemon itself. Store entry: `know` "crag daemon:
+wave" (`--entity "crag daemon"`).
+
+The same review's finding 2, the frigid archfiend's chill: the capture's 27 chills (action 5, 14 archfiends) land on
+its target (a pet) and each of us within 1 of it: Logan 6 of 6 at 1 off the pets, 0 of 16 at 2-4; the pets hit from
+10 off it, so its reach is 11 now (was 8); 0.56-0.60 s beside it to 1.0-1.28 s from 8-10. Of the run's '*enraged*'
+row (183, 6 hits) one at 22:19:17 was the crag daemon's wave (its action 13 0.95 s before) and one at 21:59:37.48 the
+lightning (0.25 s after it on all three); the other four not traced. The front walk
+("Bussin nearer by 1.1") ended a tile off the pet because `tamer.pet_keep` reads only TARGET_AREA, which leaves out
+hits more than 15 s apart (the chill's 15.3). Reading TARGET_AREA_FAR instead (`tamer.PET_KEEP_FAR`) stops that walk at
+the archfiend, but also at the silicite, and the simulator (Cavernam 3, seed 113) then had 12 runs of 96 with a Logan
+death against 3, all to the silicites' shards; it is off, and docs/NIGHTLY_TODO.md "archfiend-front-keep" holds the
+question. The scenario's chill reach is 11 (was 8).
+
+Finding 3 and the Seer's note (playbook P16): another player's monster on neither us nor the pets is passed over at
+any hits (no "All Kill" at it: live 22:03:55 "a barbed prowler is fighting Lord WillowH: 'All Kill' at it"), and one
+whose type hits round its target keeps us its radius + 1 off it and off the one it fights (live 22:38:52 a silicite
+Beattleguise fought, Logan 2 off it: -19 and the bleed).
 
 ## Shadowspire Cathedral: seven visits by hand, dead on level 1 to two reds (2026-10-24 to 11-03, four captures)
 

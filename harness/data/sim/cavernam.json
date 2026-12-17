@@ -763,6 +763,31 @@
    "key": "white wyrm",
    "at": [5924, 1071, 0],
    "note": "level 3, capture 20261216_203857: first seen 22:37:57 (5924, 1071) at 10 tiles, 4 first sightings within 5 (23:10:53, 23:13:51, 23:23:12); one more at 23:11:05 (5940, 1068). Only the white wyrms of that evening's west side added: its other creatures there (lemura, wendigo, winterweed, cave gorger) are not"
+  },
+  {
+   "key": "crag daemon",
+   "at": [6032, 929, 0],
+   "note": "level 3, added 2026-12-17 from capture 20261216_203857 (hunt-20261216-213850-725a; the 2026-10-31 visits saw none): first seen 21:28:50 (6032, 929) at 15 tiles, 6 first sightings within 5 (21:48:54, 22:19:02, 22:39:48, 22:54:50, 23:17:28)"
+  },
+  {
+   "key": "crag daemon",
+   "at": [5987, 968, 30],
+   "note": "level 3, capture 20261216_203857: first seen 21:46:49 (5987, 967) at 18 tiles, 4 first sightings within 5 (22:08:11, 22:39:31, 22:53:57)"
+  },
+  {
+   "key": "crag daemon",
+   "at": [5996, 912, 30],
+   "note": "level 3, capture 20261216_203857: first seen 21:50:30 (5997, 915) at 18 tiles; with the next spawn 9 first sightings round (6000, 913), two at once three times (22:20:24-27 (6000, 912) and (5995, 912); 22:42:38-39 (5998, 915) and (6004, 912); 23:18:40 (6009, 917) and 23:19:07 (5996, 910)), so two spawns"
+  },
+  {
+   "key": "crag daemon",
+   "at": [6004, 913, 30],
+   "note": "level 3, capture 20261216_203857: the second spawn round (6000, 913), see the one before"
+  },
+  {
+   "key": "crag daemon",
+   "at": [5961, 933, 31],
+   "note": "level 3, capture 20261216_203857: first seen 22:41:25 (5961, 935) at 18 tiles, 2 first sightings within 5 (23:20:37 (5960, 930))"
   }
  ],
  "spawn_note": "one spawn per cluster of a type's first sightings in the visits (sim/calibrate.py's Session first sightings of creatures with notoriety 3-5 on a level's floor; sightings of a type within 5 tiles merged, the earliest kept): level 1 42, level 2 24, level 3 27. One evening's play: the tiles within 18 of where Logan stood are 52 % of level 1's floor, 90 % of level 2's, 53 % of level 3's, so the rest has none. Left out: the frozen remains a frozen dead raises (13 sightings on level 1; its `brood`)",
@@ -789,8 +814,6 @@
     "id": "shards",
     "action": 12,
     "frames": 50,
-    "area_keep": true,
-    "action_step": true,
     "first_s": [2.1, 3.4],
     "every_s": 15.9,
     "delay_s": 1.52,
@@ -808,7 +831,7 @@
      "seconds": 15.0,
      "text": "Silica shards crash down and cause you to bleed!"
     },
-    "note": "its Silica Shards (capture 20261031_170158, level 3, 2026-10-31 21:40:52-21:45:10; Logan's death 21:41:19.99): no emote, animation action 12 fifty times over 1.48-1.55 s with the silicite standing still, then three crashes 1.0 s apart, the first 1.51-1.57 s after the first frame (median 1.52, n=6 casts with hits): one number on each of us within 2 of its target (AlaFlambe, the tank) and a stacked bleed on each. Pets hit 36 of 36 at 0-2 from AlaFlambe; Logan 5 of 5 at 1-2 ('Silica shards crash down and cause you to bleed!' each time), spared 13 of 13 at 3-6 (at 4 from the caster too: not round the silicite; hits from 8-11 tiles off). Openers as seen under the Song of Discordance (18.0 % / 17.2 %): pets 27-35 (median 30, n=36; AlaFlambe 28-35, Bussin 27-32), Logan 17-23 (median 21, n=5); song-corrected here. Each hit a 5-tick bleed 3.0 s apart from 3.0 s after it ('You are no longer bleeding.' 15.08 s after Logan's single stack): Logan 10 a tick under the song (n=13, one 9), the pets 9-10 under it and 11 with no song after Logan's death (7 single ticks, 4 coinciding pairs of 22). Casts 15.13-16.50 s apart (median 15.9, n=3 one silicite; 20.16 the other's), the first 2.1-3.4 s after it went to war (n=3); one cast from 19-21 tiles hit nobody (reach 12 [INFERENCE]). Capture 20261216_203857 (the user's play on level 3, 22:38-23:16; docs/NOTES.md 'Cavernam: the silicite's shards (2026-12-17)'): 6 casts on ours, the first crash 1.50-1.54 s after the first frame and 1.0 s apart, each on the pets: Logan hit 4 of 4 crashes 1 off the pets, spared 12 of 12 at 3-4 off them (at 22:57:24 he stepped from 1 to 4 off during the cast). Under the song there Logan 11-19, the pets 16-23 (a normal week: not the Challenger numbers above). `area_keep`: the runner keeps 3+ off the pets within its reach while it is awake (tamer.TARGET_AREA though it casts every 15.9 s); `action_step`: on its cast it steps off them at once"
+    "note": "its Silica Shards (capture 20261031_170158, level 3, 2026-10-31 21:40:52-21:45:10; Logan's death 21:41:19.99): no emote, animation action 12 fifty times over 1.48-1.55 s with the silicite standing still, then three crashes 1.0 s apart, the first 1.51-1.57 s after the first frame (median 1.52, n=6 casts with hits): one number on each of us within 2 of its target (AlaFlambe, the tank) and a stacked bleed on each. Pets hit 36 of 36 at 0-2 from AlaFlambe; Logan 5 of 5 at 1-2 ('Silica shards crash down and cause you to bleed!' each time), spared 13 of 13 at 3-6 (at 4 from the caster too: not round the silicite; hits from 8-11 tiles off). Openers as seen under the Song of Discordance (18.0 % / 17.2 %): pets 27-35 (median 30, n=36; AlaFlambe 28-35, Bussin 27-32), Logan 17-23 (median 21, n=5); song-corrected here. Each hit a 5-tick bleed 3.0 s apart from 3.0 s after it ('You are no longer bleeding.' 15.08 s after Logan's single stack): Logan 10 a tick under the song (n=13, one 9), the pets 9-10 under it and 11 with no song after Logan's death (7 single ticks, 4 coinciding pairs of 22). Casts 15.13-16.50 s apart (median 15.9, n=3 one silicite; 20.16 the other's), the first 2.1-3.4 s after it went to war (n=3); one cast from 19-21 tiles hit nobody (reach 12 [INFERENCE])"
    }
   ],
   "charoite": [
@@ -883,6 +906,21 @@
     "note": "its chill breath, the white wyrm's (docs/NOTES.md 'Cavernam: the white wyrms' chill breath'; until 2026-12-16 a burst within 2 of its target): its animation action 5, 1.33-1.37 s later ice art 0x6E05 hue 2875 in rings 0.05 s apart down its 90-degree frontal cone, 6 tiles, at what it fights (4 breaths: capture 20261031_170158 21:20:39.1, 21:35:47.5, 21:36:02.3; 20261216_203857 21:03:05.1); each of us in it hit (Logan 2 of 2 at 2, the pets 6 of 6 at 1-6), Logan at 7 and the pets at 8 spared. As seen under the Song of Discordance pets 44-52 (n=6), Logan 27-28 (n=2); song-corrected here. 14.7 s apart (n=1), the first 0.75-5.9 s after it went to war. The chill (not modelled: its size was never measured; the Chill debuff: Chill debuff (knowledge #3437: 'increases all damage the target takes from you and your followers'), the tamed Chill Touch's 60 s (#14471); [INFERENCE: unmeasured live]). No slow: Logan's steps 0.20 s apart in the 60 s after each of his 3 chills (n=40-168). Its plain chilled bites (2: 21:20:38.3 Ala 30+35, 21:35:50.7 Ala 36+37) not modelled (no on-hit debuff kind)"
    }
   ],
+  "crag daemon": [
+   {
+    "kind": "spray",
+    "action": 13,
+    "first_s": [0.6, 2.5],
+    "every_s": [15.2, 16.6],
+    "telegraph_s": 0.76,
+    "radius": 12,
+    "ring_s": 0.1,
+    "width": [1.0, 0.2],
+    "damage_player": [32, 65, 49],
+    "damage_pet": [80, 95, 88],
+    "note": "its wave (docs/NOTES.md 'Cavernam: the crag daemon's wave'; capture 20261216_203857, 21:38-23:28, 27 waves of 15 daemons; hunt-20261216-213850-725a run review finding 1): its animation action 13, then 0x6890-0x6894 (hue 0) thrown and art 0x6890-0x6894 hue 2675 put down in rings from its own tile outward, ring k at 0.66 + 0.1 k s (0.76 at 1, 1.26 at 6, 1.86 at 12), down a band along the line to what it fights: 1 tile either side of the line 1-5 out, 2 at 6-10, 3 at 11-12 (nav.in_band width 1.0 + 0.2 x forward; 20-40 art tiles a wave, 0-12 off it; 23 waves with art, 651 of 651 tiles 1+ off it in the band along its best-fitting line). One number on each of us on the band as its ring passes: Logan 12 of 16 in it, 0 of 7 outside it (2 off the line at 4-5 out spared twice); the pets 32 of 34 in it, 0 of 12 outside; a pet in it 17 of 23 waves. Logan 26-53 (median 40, n=12, 2-10 off it), the pets 66-78 (median 72, n=28) as seen under the Song of Discordance; song-corrected here. 15.2-16.6 s apart (median 15.9, n=10 pairs; 25.5 and 32.0 twice), the first 0.6-2.5 s after it went to war (12 of 15; 5.6, 13.7 and 23.9 the others). Its lightning on all of us at once (17-29, also with no daemon near) and its bolts are not this. A meleemage of 16,000 hits that week (40-45 numbers to 16,001 on each kill: no Challenger upscale), killed in 21-29 s; its corpse 0 gold, ~2,000 xp"
+   }
+  ],
   "frigid archfiend": [
    {
     "kind": "burst",
@@ -892,7 +930,8 @@
     "every_s": 15.3,
     "delay_s": 0.8,
     "center": "target",
-    "reach": 8,
+    "reach": 11,
+    "reach_note": "11 since 2026-12-17 (capture 20261216_203857, 27 chills of 14 archfiends, hunt-20261216-213850-725a run review finding 2): the pets hit from 10 off it (21:59:35, 23:21:44), Logan hit beside them at 1 off 6 of 6 (11 off it once), at 2-4 off 0 of 16; its delay 0.56-0.60 s beside it to 1.0-1.28 s from 8-10 (a flight). 8 until then (P2: the farthest hit plus a tile)",
     "radius": 2,
     "damage_pet": [90, 107, 99],
     "damage_player": [34, 34],

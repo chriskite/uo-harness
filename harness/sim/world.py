@@ -2954,7 +2954,10 @@ class World:
                 if m.serial in self.viewing:
                     self.send(P.animation(m.serial, sp.get("action", 18), frames=8))
                 only = m.provoke[0] if m.provoke and m.provoke[0] in self.mobs else None
-                m.spray = {"t0": t + sp["telegraph_s"], "c": m.pos, "d": m.d, "sp": sp, "hit": set(), "only": only}
+                # a `width` one (the crag daemon's wave) goes down a band along the line to its target's tile
+                aim = (tgt.x - m.x, tgt.y - m.y) if (tgt.x, tgt.y) != (m.x, m.y) else nav.DIR_DELTA[m.d]
+                m.spray = {"t0": t + sp["telegraph_s"], "c": m.pos, "d": m.d, "aim": aim, "sp": sp, "hit": set(),
+                           "only": only}
                 self.count("spray", "sprays")
                 m.next_swing = max(m.next_swing, t + sp.get("swing_delay_s", 0.0))
             elif kind == "bubbles":
@@ -3096,7 +3099,8 @@ class World:
 
     def _spray_step(self, m: Mob):
         """An ocean bedrock's spray (a white wyrm's chill breath) under way: ring k (Chebyshev k from where it stood)
-        of its 90-degree cone along its facing (nav.in_cone) is reached `ring_s` x (k - 1) after the wave starts;
+        of its 90-degree cone along its facing (nav.in_cone; with a `width`, the crag daemon's wave, of its band along
+        the line to its target's tile, nav.in_band) is reached `ring_s` x (k - 1) after the wave starts;
         whoever of us stands on a reached tile in its sight then (within a tick of it: the wyrm's rings are 0.05 s
         apart, a tick 0.1 s) takes `damage_player` / `damage_pet`. Provoked, it sprays only the monster it was set on
         (`damage_provoked`, as measured, less the provocation's own multiplier `hurt` applies; else `damage_pet`)."""
@@ -3114,7 +3118,8 @@ class World:
                 continue
             dx, dy = o.x - c[0], o.y - c[1]
             at = s["t0"] + ring * (max(abs(dx), abs(dy)) - 1)
-            if not nav.in_cone(d, dx, dy, r) or not at <= t < at + window or not self.can_see(m, o):
+            inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") else nav.in_cone(d, dx, dy, r)
+            if not inside or not at <= t < at + window or not self.can_see(m, o):
                 continue
             s["hit"].add(o.serial)
             if o.kind == "monster":
@@ -3193,12 +3198,15 @@ class World:
         combustive zoas' scorch, lightning and volley: never centred on Logan, 0 of 174 scorches, even while its single
         spells were on him; 96 of 146 scorches on the pet nearest it). `target_sight` false: its target needn't be in its
         sight, only in reach (the hierarch's channelled ticks: 20 of 257 on targets our map had out of its sight;
-        docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)"). None: no burst."""
+        docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets (2026-12-16 14:31)"). Another player or
+        their pet (OTHERS) it fights is a target too: its hit lands on each of us within the radius of that one (live
+        2026-12-16 22:38:52, a silicite another player fought: Logan 2 off it, its shards -19). None: no burst."""
         team = self.team()
         sight = sp.get("target_sight", True)
 
         def ok(o):
-            return o in team and cheb(m.pos, o.pos) <= sp["reach"] and (not sight or self.can_see(m, o))
+            return (o in team or (o.kind in OTHERS and o.alive)) and cheb(m.pos, o.pos) <= sp["reach"] \
+                and (not sight or self.can_see(m, o))
         if sp.get("target") == "pet" and (tgt is None or tgt.kind != "pet" or not ok(tgt)):
             pets = [o for o in team if o.kind == "pet" and ok(o)]
             return min(pets, key=lambda o: cheb(m.pos, o.pos)) if pets else None

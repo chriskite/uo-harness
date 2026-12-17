@@ -1821,49 +1821,12 @@ def test_loot_chased():
           g["loot calls"] == 0 and g["held"] and k["stopped"] and k["queued"] and k["left"] > 0, str(out))
 
 
-def test_on_another_player():
-    print("== a monster fighting another player, our pets in war mode at our side: 'All Kill' at it, no 15 s wait ==")
-    # live 20261019_095934 10:10:57-10:11:28 (hunt-20261019-100618-80b2): a tormented soul in war mode on Lord Phaze at
-    # (5236, 676), Logan at (5242, 683) with both pets beside him in war mode (guarding keeps the flag): the runner read
-    # the pets as on it and waited "for it to come on" 15 s, twice. Seen from (5243, 674), 7 tiles east, "All Kill"
-    # goes at once (4b06515); from Logan's own (5242, 683) a wall stands between (los.Sight), no tile within bard_step's
-    # 2 steps sees it, and 4b06515 still waited: walk round until we see it (walk_to_see)
-    for start, within, what in (((5243, 674), 6.0, "in sight 7 tiles off"),
-                                ((5242, 683), 12.0, "behind the wall, Logan's live tile")):
-        w = world_with([{"key": "tormented soul", "at": [5236, 677, 0]}], seed=7, start=start, others=True)
-        m = next(m for m in w.mobs.values() if m.kind == "monster")
-        m.hits = m.hits_max = 10 ** 6
-        phaze = w.add_other(5236, 676, w.stand_z(5236, 676, w.player.z), name="Lord Phaze", stay=1e6, dps=1.0)
-        m.target, m.threat, phaze.target = phaze.serial, {phaze.serial: 1e9}, m.serial
-        w._warm(m, True)
-        loop, clock, store, patched = hurt_loop(w, 100)
-        took = None
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                mark, t0 = w.metrics["kill_commands"], w.t
-                for _ in range(40):
-                    clock.advance(0.5)
-                    for p in w.pets():
-                        if p.target is None:
-                            w._warm(p, True)    # live: guarding, in war mode at Logan's side between fights
-                    loop.tick()
-                    if w.metrics["kill_commands"] > mark:
-                        took = w.t - t0
-                        break
-        finally:
-            store.close()
-            simclock.uninstall(patched)
-        check(f"{what}: 'All Kill' at the monster on Lord Phaze within {within:.0f} s",
-              took is not None and took <= within and w.metrics["kill_on_others"] >= 1,
-              f"after {took} s from {start} (now {w.player.pos[:2]}), kill commands at it {w.metrics['kill_on_others']}")
-
-
 def test_ally_left_alone():
     print("== a monster an ally (green) is fighting in sight: no 'All Kill' at it, the pets never hit it, its corpse "
           "not opened ==")
     # user 2026-10-28: "detect when a player already killing a mob is an ally (member of DTF or an allied guild, a
-    # 'green' player) and not attack that mob ... we can loot the corpse, but we shouldn't". The scene of
-    # test_on_another_player with Lord Phaze green to us (notoriety 2): before the change, 'All Kill' within 6 s
+    # 'green' player) and not attack that mob ... we can loot the corpse, but we shouldn't". A tormented soul on Lord Phaze
+    # (live 2026-10-19 10:10:57) with him green to us (notoriety 2): before the change, 'All Kill' within 6 s
     w = world_with([{"key": "tormented soul", "at": [5236, 677, 0]}], seed=7, start=(5243, 674), others=True)
     m = next(m for m in w.mobs.values() if m.kind == "monster")
     m.hits = m.hits_max = 3000
@@ -1935,10 +1898,10 @@ def test_kill_unseen_once():
 
 
 def test_theirs_passed_over():
-    print("== a monster on another player: 'All Kill' while it is near full hits; passed over once they have it below "
-          "THEIRS_BELOW (the most damage takes the loot) ==")
-    # simulator 2026-10-24: 63 of 63 kills after "is fighting <player>: 'All Kill' at it" left a blue corpse; live 12 % of
-    # the credited kills were blue (docs/SIM.md "Other players")
+    print("== a monster on another player, on neither us nor the pets: passed over at full hits and at half, no 'All "
+          "Kill' (playbook P16: their fight, their kill) ==")
+    # until 2026-12-17 'All Kill' at it from 96 % of its hits up (simulator 2026-10-24: 63 of 63 such kills left a blue
+    # corpse); live 2026-12-16 22:03:55 the Seer: "a barbed prowler is fighting Lord WillowH: All Kill at it"
     from sim import packets as P
     out = {}
     for frac in (1.0, 0.5):
@@ -1955,37 +1918,7 @@ def test_theirs_passed_over():
         finally:
             store.close()
             simclock.uninstall(patched)
-    check("full hits: 'All Kill' at it; at half: passed over, no 'All Kill'",
-          out[1.0][0] >= 1 and not out[1.0][1] and out[0.5] == (0, True), str(out))
-
-
-def test_theirs_after_kill_sent():
-    print("== a monster on another player sent at near full hits: it falls below THEIRS_BELOW as the pets go; they stay "
-          "on it ==")
-    # live 2026-10-25 16:33:38-43 (hunt-20261025-152542-5ab5): "a nightstalker 0x006A240B is fighting A: 'All Kill' at
-    # it" at 86 % (capture 0xA1), "passing over ... A has it at 52 %" 4 s later, the pets called off; 25 of 34 such
-    # "All Kill"s dropped that way in two runs, 11 of the 21 corpses seen ours all the same
-    from sim import packets as P
-    w, m = daemon_on_elsa((5242, 694))
-    loop, clock, store, patched = hurt_loop(w, 100)
-    try:
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            w.send(P.hits(m.serial, m.pct(), 100))
-            clock.advance(0.5)
-            loop.team.fight(m.serial)
-            sent = w.metrics["kill_on_others"]
-            m.hits = m.hits_max * 0.5                     # Elsa's (and the pets') blows on the way
-            w.send(P.hits(m.serial, m.pct(), 100))
-            for _ in range(6):                            # 3 s, inside KILL_REPEAT_S
-                clock.advance(0.5)
-                loop.team.fight(m.serial)
-            held = loop.skip.get(m.serial, 0) <= tamer.time.monotonic() and "passing over" not in out.getvalue()
-            on_it = all(p.mode == "kill" and p.target == m.serial for p in w.pets() if p.alive)
-    finally:
-        store.close()
-        simclock.uninstall(patched)
-    check("'All Kill' at full hits; at half 3 s later: not passed over, the pets still on it",
-          sent >= 1 and held and on_it, f"sent {sent}, held {held}, pets on it {on_it}")
+    check("full hits and half: passed over, no 'All Kill'", out[1.0] == (0, True) and out[0.5] == (0, True), str(out))
 
 
 def test_patrol_off_passed_over_area_hitter():
@@ -2239,16 +2172,17 @@ def test_others_corpse_not_looted():
     print("== a monster another player did most of the damage to: its corpse is blue, the runner doesn't open it ==")
     # live loot rights (docs/HUNT_LOOP.md "Loot rights"): the most damage takes the corpse; 160 of 164 monsters seen
     # killed by another player on Maus 3 left a blue one (docs/NOTES.md "Other players at the Mausoleum")
+    # the shade wolf fights a pet of ours as Lord Phaze fights it: on the pets, so the pets fight it (another player's
+    # monster on neither us nor the pets is passed over: test_theirs_passed_over)
     w = world_with([{"key": "shade wolf", "at": [5236, 677, 0]}], seed=7, start=(5243, 674), others=True)
     m = next(m for m in w.mobs.values() if m.kind == "monster")
     m.hits = m.hits_max = 6000
-    other = w.add_other(5236, 676, w.stand_z(5236, 676, w.player.z), name="Lord Phaze", stay=1e6, dps=700.0)
-    m.target, m.threat, other.target = other.serial, {other.serial: 1e9}, m.serial
+    other = w.add_other(5236, 676, w.stand_z(5236, 676, w.player.z), name="Lord Phaze", stay=1e6, dps=1500.0)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5237, 677), (5242, 674)))
+    pet = w.pets()[0]
+    m.target, m.threat, other.target = pet.serial, {pet.serial: 1e9}, m.serial
     w._warm(m, True)
-    loop, clock, store, patched = hurt_loop(w, 100)
     gold0 = w.metrics["gold_looted"]
-    keep = tamer.THEIRS_BELOW
-    tamer.THEIRS_BELOW = 0.0       # the pets go at it however hurt (test_theirs_passed_over has the pass-over)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             after = 0
@@ -2259,7 +2193,6 @@ def test_others_corpse_not_looted():
                 if after > 20 and not loop.corpses:      # 10 s after the death: the runner's loot pass is over
                     break
     finally:
-        tamer.THEIRS_BELOW = keep
         store.close()
         simclock.uninstall(patched)
     corpse = next((it for it in w.items.values() if it.get("kind") == "corpse" and it["owner"] == m.serial), None)
@@ -10736,7 +10669,7 @@ def test_area_hitters():
             "gargan stoneshaper": None, "gargan scorcher": None}
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
-            "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2), "silicite": (12, 3),
+            "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
             "hierarch": (12, 3), "ossuarian deathbringer": (12, 3)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
@@ -10744,11 +10677,10 @@ def test_area_hitters():
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
           "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), its infernal giant's within 1 of "
           "its target from 10 (every 2.05 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s), the "
-          "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); Cavernam's "
-          "silicite's shards within 2 of its target (every 15.9 s, `area_keep`); nothing else (not "
+          "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
-          "0; not the zoas' lightning, one every 22-87 s; not the frigid archfiend's hit, every "
-          "15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
+          "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
+          "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
           "not the lichenid's vines, radius 0; not the white wyrmling's chill breath, a cone: SPRAY_R)",
           tamer.TARGET_AREA == want, str(tamer.TARGET_AREA))
 
@@ -13085,13 +13017,16 @@ def test_ossuary_hunt():
 CAV_L3 = (6006, 1140)         # Cavernam: level 3 near its arrival (the hunting level), open to the east
 
 
-def cavernam_world(start, spawns=(), seed=1, z=20, team="phoenix_incubus"):
+def cavernam_world(start, spawns=(), seed=1, z=20, team="phoenix_incubus", others=False):
     from sim import pets
     sc = load("cavernam")
     pets.select(sc, team)
     sc["spawns"] = [{**s, "respawn_s": [9999, 9999]} for s in spawns]
     sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
     sc["player"]["start"] = [start[0], start[1], z]
+    if others:
+        # Cavernam has no `others` block of its own: the Mausoleum's players, only the test's own (add_other)
+        sc["others"] = {**load()["others"], "enabled": True, "arrive_per_h": 0.0, "unseen": {}}
     return World(sc, seed=seed)
 
 
@@ -13192,43 +13127,6 @@ def test_cavernam_silica_shards():
     bleeds = collections.Counter(v.name for _, v, k, _ in hurts if k == "bleed")
     check("...and 5 bleed ticks per crash on each of them (15), none on Bussin",
           bleeds == {"AlaFlambe": 15, w.player.name: 15}, str(dict(bleeds)))
-
-
-def test_cavernam_shards_keep():
-    print("== Cavernam: a silicite casting its Silica Shards at the pets 12 off: the runner keeps Logan 3+ off them, "
-          "its three crashes and bleeds on the pets alone ==")
-    # live 2026-12-16 22:47:15.87 (capture 20261216_203857): the silicite at (6000, 1062), the pets on (6007, 1071), Logan
-    # 1 off them on (6008, 1072): three crashes on each of the three (-16, -11, -17 on him); at 3-4 off them 12 of 12
-    # crashes spared him. Every simulator death on level 3 (2026-12-16, 6 and 3 of 96) was these shards
-    pets = (6007, 1071)
-    w = cavernam_world((6008, 1072), [{"key": "silicite", "at": [6000, 1062, 3]}], z=5)
-    m = next(o for o in w.mobs.values() if o.kind == "monster")
-    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
-    _hold_on(w, m, ala)
-    m.spec = {**m.spec, "step_s": 1e9}
-    m.next_step = 1e9
-    for p in w.pets():
-        p.mode = "stay"
-        p.hits = p.hits_max = 100000
-        p.rooted_until = 1e9                              # they fight from their tile, as live
-    w._warm(m, True)
-    loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, pets))
-    hurts = _log_hurts(w)
-    m.cd["shards"] = w.t + 3.0
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            t0 = tamer.time.monotonic()
-            while tamer.time.monotonic() - t0 < 25 and w.player.alive:
-                loop.tick()
-    finally:
-        store.close()
-        simclock.uninstall(patched)
-    on_pets = [t for t, v, k, _ in hurts if k == "burst" and v is not w.player]
-    on_us = [(t, k) for t, v, k, _ in hurts if k in ("burst", "bleed") and v is w.player]
-    check("in 25 s its shards crashed on the pets, neither a crash nor a bleed on Logan; he ends 3+ off them",
-          len(on_pets) >= 6 and not on_us and min(sim_cheb(w.player.pos, p.pos) for p in w.pets()) >= 3,
-          f"pets {on_pets[:6]} Logan {on_us[:6]} ends {w.player.pos}, "
-          f"{min(sim_cheb(w.player.pos, p.pos) for p in w.pets())} off the pets")
 
 
 WYRM_L3 = (5937, 1032)        # Cavernam level 3, live 2026-12-16 21:07:24: the white wyrm breathed SW from here
@@ -13354,6 +13252,184 @@ def test_cavernam_awake_held():
     check("from its wake till it reaches us or the pets take it: no walk toward it, Logan never 2+ ahead of the "
           "nearest pet", woke is not None and first is not None and not walked and max(ahead) <= 1,
           f"woke {woke} met {first} ahead {max(ahead) if ahead else None} walks {walked[:3]} at {w.player.pos}")
+
+
+CRAG_L3 = (5995, 970)         # Cavernam level 3, live 2026-12-16 22:54:33.97: the crag daemon's wave from here
+CRAG_PETS = (5991, 971)       # ...at the pets 4 off it, Logan beside them on (5992, 971), 3 down its line: -40 (100 -> 34)
+
+
+def _crag_world(logan, daemon=CRAG_L3, pets=CRAG_PETS):
+    """Cavernam level 3 as live 22:54:34 (hunt-20261216-213850-725a): a crag daemon at `daemon` in war mode on AlaFlambe
+    for good (no melee or spells, it stands still), both pets on `pets` on stay, Logan on `logan`, everyone tough; no
+    wave until a test sets its cd; the pets fight from their tile (rooted, as live: both cast at it from 4 off)."""
+    w = cavernam_world(logan, [{"key": "crag daemon", "at": [*daemon, 30]}], z=30)
+    m = next(o for o in w.mobs.values() if o.key == "crag daemon")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9}
+    m.next_step = m.cd["spray"] = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        w._teleport(p, (*pets, 30))
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._teleport(w.player, (*logan, 30))
+    w.player.hits = w.player.hits_max = 100000
+    w._warm(m, True)
+    w._face(m, ala)
+    return w, m
+
+
+def test_cavernam_crag_wave():
+    print("== Cavernam: a crag daemon's wave (action 13, rings 0.1 s apart from 0.76 s down a band along the line to what "
+          "it fights, 12 tiles): live 22:54:34 the pets 4 and Logan 3 down it hit; one off the line or behind it not; "
+          "the runner keeps Logan off the line ==")
+    # live (capture 20261216_203857, cavernam.json `specials`): 23 waves; Logan 12 of 16 in the band hit, 0 of 7 outside;
+    # live 22:54:34 Logan on (5992, 971) 1 off the pets, -40 at 0.97 s
+    x, y = CRAG_L3
+
+    def wave(logan):
+        w, m = _crag_world(logan)
+        hurts = _log_hurts(w)
+        sent, orig = [], w.send
+
+        def send(*pkts):
+            sent.extend((w.t, p) for p in pkts)
+            orig(*pkts)
+        w.send = send
+        m.cd["spray"] = w.t + 0.5
+        cue = None
+        while cue is None and w.t < 3.0:
+            w.run_until(w.t + 0.1)
+            cue = next((t for t, p in sent if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                        and int.from_bytes(p[5:7], "big") == 13), None)
+        m.cd["spray"] = 1e9                                  # one wave
+        w.run_until(w.t + 3.0)
+        return w, cue, [(round(t - cue, 2), v.name, n) for t, v, k, n in hurts if k == "spray"] if cue else []
+
+    w, cue, hits = wave((x - 3, y + 1))
+    me = w.player.name
+    at = {name: t for t, name, _ in hits}
+    check("its action 13, then Logan (3 down its line) at ~0.96 s and the pets (4 down it) at ~1.06 s, 32-65 on him",
+          cue is not None and set(at) == {"AlaFlambe", "Bussin", me} and abs(at[me] - 0.96) <= 0.1
+          and all(abs(at[n] - 1.06) <= 0.1 for n in ("AlaFlambe", "Bussin"))
+          and all(32 <= n <= 65 for _, name, n in hits if name == me), f"cue {cue} {hits}")
+    for logan, where in (((x - 3, y + 4), "3 off the line 3 out"), ((x + 3, y), "3 behind it")):
+        w, cue, hits = wave(logan)
+        names = {name for _, name, _ in hits}
+        check(f"...Logan {where}: the pets hit, Logan not", cue is not None and {"AlaFlambe", "Bussin"} <= names
+              and w.player.name not in names, f"cue {cue} {hits}")
+    # the runner: Logan 1 off the pets on its line, as live, the wave 3 s on and every 15-16 s after
+    w, m = _crag_world((x - 3, y + 1))
+    w.player.hits_max = 100
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=(CRAG_PETS, CRAG_PETS))
+    hurts = _log_hurts(w)
+    m.cd["spray"] = w.t + 3.0
+    at_waves = []                                            # Logan's tile as each wave goes off
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 25 and w.player.alive:
+                loop.tick()
+                if m.spray is not None and m.spray["t0"] not in {t for t, _ in at_waves}:
+                    at_waves.append((m.spray["t0"], w.player.pos[:2]))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    import nav
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    on_us = [t for t, v, k, _ in hurts if k == "spray" and v is w.player]
+    line = (CRAG_PETS[0] - x, CRAG_PETS[1] - y)
+    # (the test's fixed hunting spot is his first tile, on its line: once the pets on stay leave it be, the runner drops
+    # it and walks back there; the stand-off then steps him out again under each later wave)
+    first = at_waves[0][1] if at_waves else None
+    check("the runner: in 25 s the pets hit by its waves, Logan never; at its first he stands off its line to the pets, "
+          "3+ off it", on_pets and not on_us and first is not None
+          and not nav.in_band(line, first[0] - x, first[1] - y, 12, (1.0, 0.2)) and sim_cheb(first, m.pos) >= 3,
+          f"pets {on_pets[:6]} Logan {on_us} at the waves {at_waves}")
+
+
+def test_cavernam_theirs_silicite():
+    print("== Cavernam: a silicite another player fights beside the patrol's way: Logan keeps 3+ off it and the one it "
+          "targets, its shards never on him ==")
+    # live 2026-12-16 22:38:50-53 (hunt-20261216-213850-725a, run review finding 3): "passing over a silicite
+    # 0x001B2000: Beattleguise has it at 15%, its loot is theirs", the patrol to (5990, 1028) from (5984, 1039) and the
+    # step off the tank to (5989, 1026) took Logan 2 off it at (5989, 1030), its shards -19 and the bleed
+    import crawl
+    import time
+    me0, sil, them = (5984, 1039), (5989, 1030), (5988, 1031)
+    w = cavernam_world(me0, [{"key": "silicite", "at": [*sil, 5]}], z=8, others=True)
+    m = next(o for o in w.mobs.values() if o.key == "silicite")
+    m.hits = m.hits_max = 10 ** 6
+    m.spec = {**m.spec, "step_s": 1e9}
+    m.next_step = 1e9
+    other = w.add_other(*them, w.stand_z(*them, 5), name="Beattleguise", stay=1e6, dps=1.0)
+    other.hits = other.hits_max = 10 ** 6
+    m.target, m.threat, other.target = other.serial, {other.serial: 1e9}, m.serial
+    w._warm(m, True)
+    m.cd["shards"] = w.t + 1.0
+    loop, clock, store, patched = hurt_loop(w, 100)
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    casts, orig = [], w.send
+
+    def send(*pkts):
+        casts.extend(w.t for p in pkts if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                     and int.from_bytes(p[5:7], "big") == 12)
+        orig(*pkts)
+    w.send = send
+    near = []
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+            c.setup(loop.state())
+            loop.skip[m.serial] = time.monotonic() + 1e6          # passed over, as live
+            # the patrol's next waypoint (5999, 1027): its route from (5984, 1039) goes by the silicite's north side
+            c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5999, 1027)))
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 30:
+                loop.tick()
+                near.append(min(sim_cheb(w.player.pos, m.pos), sim_cheb(w.player.pos, other.pos)))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    shards = [(round(t, 1), v.name) for t, v, k, _ in hurts if k in ("burst", "bleed") and v.kind != "other"]
+    on_us = [s for s in shards if s[1] == w.player.name]
+    check("30 s: it cast its shards (on Beattleguise), never on Logan; he never within 2 of it or of them",
+          casts and not on_us and min(near) >= 3,
+          f"casts {len(casts)} on Logan {on_us[:6]} nearest {min(near)} shards on ours {shards[:6]}")
+
+
+def test_cavernam_theirs_prowler():
+    print("== Cavernam: a monster fighting another player, on neither us nor the pets: passed over, no 'All Kill' at it, "
+          "the pets never on it ==")
+    # live 2026-12-16 22:03:55 (hunt-20261216-213850-725a, the Seer's note): Logan on (5947, 1091), the pets beside him,
+    # the prowler at full hits on WillowH at (5955, 1098), 8 off: "a barbed prowler 0x001ACB3B is fighting Lord WillowH:
+    # 'All Kill' at it" (playbook P16: other players' fights are theirs). A wendigo, a melee monster of level 3 the
+    # scenario has, stands in for the prowler (none in its spawns)
+    me0, prowler, them = (5947, 1091), (5955, 1098), (5955, 1099)
+    w = cavernam_world(me0, [{"key": "wendigo", "at": [*prowler, 0]}], z=0, others=True)
+    m = next(o for o in w.mobs.values() if o.key == "wendigo")
+    m.hits = m.hits_max = 10 ** 6
+    other = w.add_other(*them, w.stand_z(*them, 0), name="Lord WillowH", stay=1e6, dps=1.0)
+    other.hits = other.hits_max = 10 ** 6
+    m.target, m.threat, other.target = other.serial, {other.serial: 1e9}, m.serial
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 15:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    ours = sum(v for s, v in m.damage_by.items() if s in {p.serial for p in w.pets()} | {w.player.serial})
+    check("15 s: no 'All Kill' at it, no damage of ours on it, passed over",
+          w.metrics["kill_on_others"] == 0 and ours == 0 and m.serial in loop.skip,
+          f"kill commands at it {w.metrics['kill_on_others']} ours {ours} skipped {m.serial in loop.skip} "
+          f"log {[ln for ln in buf.getvalue().splitlines() if 'wendigo' in ln][:3]}")
 
 
 def test_cavernam_recall_rule():
@@ -15414,9 +15490,8 @@ def main():
               test_standoff_sight, test_standoff_ties, test_pet_death_readout,
               test_idle_pet, test_lone_pet_kill, test_pet_shot, test_countess_held_pet, test_countess_reguard, test_loot_lift_gap,
               test_loot_bag, test_loot_bag_popped,
-              test_loot_off_area_hitter, test_loot_chased, test_on_another_player, test_ally_left_alone, test_kill_unseen_once,
+              test_loot_off_area_hitter, test_loot_chased, test_ally_left_alone, test_kill_unseen_once,
               test_theirs_passed_over,
-              test_theirs_after_kill_sent,
               test_patrol_off_passed_over_area_hitter, test_walk_past_purger_on_another, test_pets_stuck_off_fight,
               test_pets_locked_off_floor, test_to_pets_floor, test_passed_over_then_on_us,
               test_others_corpse_not_looted,
@@ -15482,7 +15557,8 @@ def main():
               test_spike_trap_world, test_spike_trap_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_wyrm_breath,
-              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_recall_rule,
+              test_cavernam_awake_held, test_cavernam_crag_wave, test_cavernam_theirs_silicite,
+              test_cavernam_theirs_prowler, test_cavernam_recall_rule,
               test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
               test_ssc_stoneshaper, test_ssc_pontiff_volley, test_ssc_others,

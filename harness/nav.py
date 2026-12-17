@@ -95,6 +95,19 @@ def in_cone(d: int, dx: int, dy: int, r: int) -> bool:
     return (fx * dx + fy * dy) / (math.hypot(fx, fy) * math.hypot(dx, dy)) >= math.cos(math.pi / 4) - 1e-9
 
 
+def in_band(aim: tuple, dx: int, dy: int, r: int, width: tuple) -> bool:
+    """(dx, dy) from a mobile lies in its band along `aim` ((ax, ay): toward what it aims at, any length): ahead of it
+    (forward f > 0 along aim, Euclidean), within Chebyshev `r`, and at most width[0] + width[1] x f tiles (Euclidean)
+    off the line. The crag daemon's wave (docs/NOTES.md "Cavernam: the crag daemon's wave"): 1 to 3 tiles either side
+    of the line to its target, widening a tile every 5, 12 long."""
+    k = max(abs(dx), abs(dy))
+    n = math.hypot(*aim)
+    if k < 1 or k > r or n == 0:
+        return False
+    f = (dx * aim[0] + dy * aim[1]) / n
+    return f > 0 and abs(dx * aim[1] - dy * aim[0]) / n <= width[0] + width[1] * f + 1e-9
+
+
 class WalkMemory:
     """Server-proven walkability: tiles stood on, directed confirmed moves,
     and server-denied (tile, dir) moves."""

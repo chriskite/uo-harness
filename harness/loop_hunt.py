@@ -8211,13 +8211,6 @@ class HuntLoop:
                 self.doing("hold", why)               # the walk back would go into its reach (Team.spray_wait)
                 time.sleep(POLL_S)
                 return False
-            if self.team is not None and any(cheb(self.fight_spot, t) < r for t, r in self.team.area_zone(st).items()):
-                # the spot lies in an area hit's reach (Team.area_zone: the stand-off took us out of it): not back in.
-                # Simulator, test_sim test_cavernam_shards_keep: stand-off, back to the spot 1 off the pets, stand-off,
-                # every 2 s, and the silicite's shards landed on a return
-                self.doing("hold", "The spot lies in an area hit's reach: holding out of it")
-                time.sleep(POLL_S)
-                return False
             self.mover.walk_to(lambda: self.fight_spot, 0, "back to the spot")
         what = self.args.target_name.strip() or "monsters"
         self.doing("wait", f"Hunting for {what} at {self.fight_spot[0]},{self.fight_spot[1]} "

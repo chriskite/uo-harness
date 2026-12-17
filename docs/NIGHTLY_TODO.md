@@ -35,6 +35,25 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### archfiend-front-keep: a front walk at a frigid archfiend ends a tile off the pet its chill lands round
+
+- **Added**: 2026-12-17, run review hunt-20261216-213850-725a finding 2: live 21:59:31 "front at the frigid archfiend
+  ... 5 steps to (6035, 950), Bussin nearer by 1.1", its chill on Bussin 5 s later, Logan 1 off him -32.
+- **Where**: `cavernam`, level 3; types `frigid archfiend`, `silicite`.
+- **Question**: how to keep the front walk's end tile off the pet a rare target-centred hit lands round without losing
+  the front at the silicite: `tamer.PET_KEEP_FAR` (no front walk at any type with such a hit) cost the simulator 3 -> 12
+  runs with a Logan death of 96 (seed 113, all to the silicites' shards).
+- **Until then**: `tamer.PET_KEEP_FAR` False: pet_keep reads TARGET_AREA (hits 15 s apart or less), so the archfiend
+  (15.3 s) and the silicite (15.9 s) get the front walk.
+- **Look**: `python harness/damage_review.py --task <each Cavernam 3 task>`: the rows "frigid archfiend: chill" with
+  Logan 1 off the pets after a "front at the frigid archfiend" line in logs/tasks/<task>.log; and in the simulator
+  `python harness/sim/run.py --scenario cavernam --runs 96 --seed 113 --jobs 4 --team "AlaFlambe, Bussin" --prior
+  <store> --json --set tamer.PET_KEEP_FAR=True -- --vet-range 5` against the same without `--set`, with a per-type
+  variant (the archfiend's keep only) if one is coded.
+- **Decide**: three live chills on Logan after a front walk at an archfiend in a week: give the front an exception for
+  the archfiend alone (its keep in pet_keep, the silicite's untouched) if its simulator batch has no more runs with a
+  Logan death; else report only.
+
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
 - **Added**: 2026-12-15, the user: "For wisp casts and walls, let's assume for now that walls do not block it to be

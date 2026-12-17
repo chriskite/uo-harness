@@ -941,22 +941,20 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    **Someone else's fight**: a target in war mode within `ELSEWHERE_R` 2 of another player or a pet not ours,
    not on us or our pets, with neither pet in war mode beside it (within 2; the guarding pets keep war mode between
    fights: live 2026-10-19 10:10:57-10:11:28 two tormented souls on other players were waited for 15 s each while
-   the pets stood at our side in war mode 7 tiles off, the old "within 12" rule) (`Team.elsewhere`), won't come on: the
-   pets get "All Kill" at it at once when we see it within 10 (a no-riskier step to see it first, `bard_step`;
-   no such step, e.g. behind a wall: a walk toward it until we see it, at most 10 moves, `walk_to_see`, and one
-   still unseen 10 s after that is passed over for 60 s; farther, the approach), every 12 s while they haven't
-   taken it (user 2026-10-17: "We need to just 'all kill' if the mob is already aggro'd on something else"). The
-   simulator found the walk missing: from Logan's live tile (5242, 683) the first soul stood behind a wall
-   (los.Sight), no tile within 2 steps saw it, and the fixed rule still waited 15 s (test_sim
-   `test_on_another_player`). **Only while it is near full hits** (since 2026-10-24; 0.96 since 2026-11-05, was 0.8):
-   one they already have below `tamer.THEIRS_BELOW` 0.96 of its hits is passed over for 60 s instead ("passing over
-   <it>: <who> has it at N %, its loot is theirs"): the most damage takes the corpse (live 12 % of the credited kills
-   were blue; in the simulator 63 of 63 kills after such an "All Kill" were). test_sim `test_theirs_passed_over`. **Not
-   while our "All Kill" at it is
-   under `KILL_REPEAT_S` 12 s old** (since 2026-10-25): it was near full hits then, and the hits it loses while the
-   pets run there are partly theirs; once 12 s pass with no pet beside it, the share counts again (live: 25 of 34 such
-   "All Kill"s were dropped 1-5 s later at 52-79 %, and 11 of the 21 corpses seen were ours all the same).
-   test_sim `test_theirs_after_kill_sent`.
+   the pets stood at our side in war mode 7 tiles off, the old "within 12" rule) (`Team.elsewhere`), won't come on and
+   is theirs: **passed over for 60 s at once, whatever its hits** ("passing over <it>: <who> is fighting it at N %, its
+   fight and loot are theirs"; since 2026-12-17, playbook P16: "Other players' fights are theirs ... Don't take their
+   kills"; the Seer's note on hunt-20261216-213850-725a 22:03:55, "a barbed prowler is fighting Lord WillowH: All Kill
+   at it"). One on us or on the pets is fought as any other. Until then the pets got "All Kill" at it from 96 % of its
+   hits up (user 2026-10-17 and 2026-11-05) and Logan walked round a wall to see it (`walk_to_see`); the lone-pet "All
+   Kill" (`lone_fight`) likewise goes at one another player fights only while it hits that pet. test_sim
+   `test_theirs_passed_over`, `test_cavernam_theirs_prowler` (the live layout).
+   **What their monster throws is kept off** (since 2026-12-17, playbook P16; run review hunt-20261216-213850-725a
+   finding 3): a monster in war mode on another player whose type has a hit round its target (any scenario `burst`
+   with `center` "target", `TARGET_AREA_FAR`, however rare) makes the one it fights and its own tile zones of that
+   radius + 1 (`Team.target_zone`, `THEIRS_KEEP`): the routes bend round them, the stand-off and the step off the
+   tank keep off them. Live 22:38:50-52 the patrol and the step off the tank took Logan 2 off a silicite Beattleguise
+   fought, its shards -19 and the bleed. test_sim `test_cavernam_theirs_silicite`.
    **An ally's fight is left alone** (since 2026-10-28; user: "detect when a player already killing a mob is an ally
    (member of DTF or an allied guild, a 'green' player) and not attack that mob. Goal is to avoid 'kill stealing'
    allies or looting their kills"): a monster in war mode within `ELSEWHERE_R` 2 of an ally (`threats.ally`: notoriety
@@ -1209,12 +1207,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    of the pet it targets; keeping 2+ off the pets within 11 of it". Only a hit coming at least every
    `TARGET_AREA_EVERY_S` 15 s makes a zone: the zoas' lightning (everyone within 4 of its target, one every 22-87 s)
    does not, since keeping 5 off the pets of every awake zoa cost more than the hits it saved (simulator level 2, 144
-   runs: runs with a death 24 -> 33, pet deaths 223 -> 271). A special that says `"area_keep": true` is taken whatever
-   its period: Cavernam's silicite's shards (every 15.9 s, three crashes within 2 of its target, each a bleed; since
-   2026-12-17, docs/NOTES.md "Cavernam: the silicite's shards (2026-12-17)"): keep 3 off the pets within 12 of an
-   awake one, and on its cast (action 12, `action_step`) off them at once. In the simulator (level 3, seeds 17 and 113)
-   runs with a death 7 -> 4 and damage on Logan about 1,170 -> 170 an hour. The fixed spot's walk back ("back to the
-   spot") no longer goes into an area hit's reach. **Ablation** (level 2, 432 runs, seeds 1-432, the new
+   runs: runs with a death 24 -> 33, pet deaths 223 -> 271). **Ablation** (level 2, 432 runs, seeds 1-432, the new
    model): with neither rule 85 runs with a death; this one alone 101, the next one alone 93, both 69; Logan's damage an
    hour 1,512 / 1,584 / 1,321 / 1,328 (docs/SIM.md "Tidal Tomb: the zoas' lightning, ..."). Kept together only.
    Inferno's infernal giant joins it by its data since 2026-12-16 (`inferno.json` `ranged_observed`: its cast on its
@@ -1258,7 +1251,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   action 4, the wyrmling's 5, its rings 1.33 + 0.05·(k−1) s later): out of its cone, the line from it to what it
   fights, or 7+ off it, and out of it at the wind-up. It breathes from range, so its cone points at each live pet
   within `SPRAY_AIM_R` 6 of it as well as along its facing (the bedrock's only at a pet beside it). `SPRAY_WARN_S` is
-  1.7 s for both. test_sim `test_cavernam_wyrm_breath`. **An apparition's blink**
+  1.7 s for both. test_sim `test_cavernam_wyrm_breath`. **The crag daemon's wave** (since 2026-12-17; run review
+  hunt-20261216-213850-725a, finding 1, a third of the damage on Logan that run; docs/NOTES.md "Cavernam: the crag
+  daemon's wave") is the same rule with a band for a cone (`SPRAY_BAND`, `nav.in_band`): its action 13, rings from
+  0.76 s a 0.1 s, 12 tiles down the line to what it fights, 1-3 tiles either side; the runner keeps a tile wider and
+  longer (13), aims it at each live pet within `SPRAY_AIM_R` 12 of it and along its facing, and keeps `SPACING_R` 3 off
+  the daemon itself (the stand-off's nearest tile off the line was the one beside it). Its wave is past 2.0 s after
+  the wind-up (`SPRAY_WARN`). So Logan stands to the side of the line from it through the pets, not beside or behind
+  them on it. test_sim `test_cavernam_crag_wave`. **An apparition's blink**
    (since 2026-10-17; user: "when an apparition vanishes we know its going to pop out on the player/pet it
    was aggro'd on ... right now we just wait there to get hit for like -47"): on its "*phases*" the pet it
    fights (its latest swing's defender, else the nearest pet within 2 of it) is where it lands 1.1-1.6 s
@@ -3554,12 +3554,6 @@ the hit up to 1 s before that start, as a bleed's ticks go under the hit with it
 it (a cue, its lead the time from the emote to the start); else the start's line. The effect each tick shows on him
 names a row only when none of these is there (since 2026-12-15: hunt-20261215-171318-3fd4 had an anubite's blight
 after its "*exhales*" and a mummy's curse after its swing under "effect 0x376A hue 2051 on his tile").
-
-A scenario special with no emote but an `action` is read by that animation: a number its `delay_s` after it is its
-signature, as "boiler: cast (action 4)". A `spray` has no `delay_s`; its delay is from its first ring to its last,
-`telegraph_s` to `telegraph_s` + `ring_s` × (radius − 1). That covers the ocean bedrock's and the white wyrms' breath,
-"white wyrm: spray (action 4)". Before 2026-12-17 the breath's hits read "0 s, not telegraphed"; they read 1.58 s,
-`telegraphed` since (run review hunt-20261216-210157-0554, tools).
 
 The table's first line gives damage on Logan an hour and the telegraphed part of it: the figure a fix must move.
 `--detail N` prints the worst incident's timeline for the top N signatures; read it before deciding what a row is.

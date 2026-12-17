@@ -140,7 +140,6 @@ PET_NEAR = 1                  # a war-mode monster this close to a pet that took
 KILL_AFTER_S = 4.0            # a mob attacking us that the pets haven't hurt for this long: "All Kill"
 KILL_AFTER_BUSY_S = 0.0       # ...while the pets fight another monster: at once (fight; simulator level 2, 2026-10-29)
 ELSEWHERE_R = 2               # a monster in war mode this close to another player or a pet not ours fights them (elsewhere)
-THEIRS_BELOW = 0.96           # a monster on someone else below this share of hits: their kill (user 2026-11-05: >= 96 %)
 KILL_REPEAT_S = 12.0
 KILL_ANSWER_S = 0.6           # an 'All Kill' answered "cannot be seen" within this of its target answer (all_kill)
 IDLE_PET_S = 5.0              # a live pet out of war mode this long near a fight the other pet is in: "All Kill"
@@ -159,7 +158,6 @@ LONE_FIGHT_S = 3.0
 ALONE_R = 3
 PIN_S = 15.0                  # loop_hunt's rule: a target neither fighting the pets nor us this long is dropped...
 SKIP_S = 60.0                 # ...and passed over this long
-SEE_WALK_S = 10.0             # a monster on another player still unseen this soon after a walk to see it: passed over
 GUARD_REPEAT_S = 8.0
 TEXT_TRANSFIXED = "*transfixed*"   # over a countess' hostile copy of a pet, named as the pet, on its tile: the pet held
 PET_HELD_MAX_S = 12.0         # the pet free when its copy is gone (0x1D), at most this long: live copies 9.9-11.1 s (n=31;
@@ -309,10 +307,6 @@ AREA_FAR = _area_far()
 # TARGET_AREA_EVERY_S: the zoas' lightning (on everyone within 4 of its target, one every 22-87 s) widened their zones
 # to 5 in the simulator and cost more than it saved (level 2, 144 runs: runs with a death 24 -> 33, pet deaths 223 ->
 # 271, docs/SIM.md "Tidal Tomb: the zoas' lightning, ...").
-# A special that says `"area_keep": true` is in it whatever its period: Cavernam's silicite's Silica Shards (every 15.9 s,
-# three crashes within 2 of its target, each a 5-tick bleed) killed Logan in every simulator death on level 3 (6 and 3
-# of 96, 2026-12-16), live he was hit 4 of 4 crashes 1 off the pets and spared 12 of 12 at 3-4 (docs/NOTES.md
-# "Cavernam: the silicite's shards (2026-12-17)").
 TARGET_AREA_EVERY_S = 15.0
 
 
@@ -326,7 +320,7 @@ def _target_area(far: bool = False) -> dict:
         for kind, sps in (sc.get("specials") or {}).items():
             for sp in sps if isinstance(sps, list) else ():
                 if sp["kind"] == "burst" and sp.get("center") == "target" and (sp.get("radius") or 0) >= 1 \
-                        and (far or sp.get("every_s", 0.0) <= TARGET_AREA_EVERY_S or sp.get("area_keep")):
+                        and (far or sp.get("every_s", 0.0) <= TARGET_AREA_EVERY_S):
                     add(kind, sp["reach"], sp["radius"])
         for kind, ro in (sc.get("ranged_observed") or {}).items():
             if (ro.get("area_r") or 0) >= 1 and (far or ro.get("every_s", 0.0) <= TARGET_AREA_EVERY_S):
@@ -335,6 +329,9 @@ def _target_area(far: bool = False) -> dict:
 
 
 TARGET_AREA = _target_area()   # {kind: (reach, tiles to keep from each pet within that reach of it)}
+# Another player's monster with a target-centred area hit (TARGET_AREA_FAR, every cadence): the one it fights and its own
+# tile are zones of its radius + 1 while it fights them (Team.target_zone; playbook P16)
+THEIRS_KEEP = True            # a switch for the simulator
 # A hit centred on its target with no radius (a scenario `burst`, `center` "target", `radius` 0, a number on Logan) still
 # lands on everyone on its target's own tile (the simulator's World._burst: within 0 of it), and a pet on guard that
 # casts from where it stands fights from our tile or one beside it. Simulator, Ossuary level 3 (seed 3109 of block
@@ -714,11 +711,23 @@ CHARGE_R = _charge_r()        # {kind: tiles round its target its Charge hits}
 
 
 def pet_keep(kind: str) -> int:
-    """Tiles to keep from each pet a monster of `kind` may hit round (TARGET_AREA's keep, a CHARGE_R charger's radius
-    + 1), 0 for none: the front walk and the step-in go only at one keeping STEP_IN_AREA_MAX or less (live 2026-12-16
-    14:43:53, hunt-20261216-144044-ce82: "front at the colossal blazing beetle ... 5 steps", Logan 1 off the pets at its
-    wake, its charge 0.6 s later onto them, -50 at 2 off)."""
-    return max((TARGET_AREA.get(kind) or (0, 0))[1], CHARGE_R[kind] + 1 if kind in CHARGE_R else 0)
+    """Tiles to keep from each pet a monster of `kind` may hit round (TARGET_AREA's keep, TARGET_AREA_FAR's with
+    PET_KEEP_FAR, a CHARGE_R charger's radius + 1), 0 for none: the front walk and the step-in go only at one
+    keeping STEP_IN_AREA_MAX or less (live 2026-12-16 14:43:53, hunt-20261216-144044-ce82: "front at the colossal
+    blazing beetle ... 5 steps", Logan 1 off the pets at its wake, its charge 0.6 s later onto them, -50 at 2 off).
+    Live 2026-12-16 21:59:31 (hunt-20261216-213850-725a, Cavernam level 3, run review finding 2) "front at the frigid
+    archfiend ... 5 steps to (6035, 950), Bussin nearer by 1.1": its chill (every 15.3 s, past TARGET_AREA_EVERY_S, so
+    not in TARGET_AREA) landed on Bussin 5 s later, Logan 1 off him -32; PET_KEEP_FAR stops that walk but cost more."""
+    area = TARGET_AREA_FAR if PET_KEEP_FAR else TARGET_AREA
+    return max((area.get(kind) or (0, 0))[1], CHARGE_R[kind] + 1 if kind in CHARGE_R else 0)
+
+
+# Off (2026-12-17): on, the front walk went at none of Cavernam's silicites (their shards every 15.9 s) and archfiends,
+# the pets went alone ('All Patrol'), and Logan died more to the silicites' shards: simulator, Cavernam level 3, 96 runs
+# seed 113, runs with a Logan death 3 -> 12 (all silicite), value an hour 176,197 -> 165,183 (seed 17: 4 -> 7); off, 3
+# and 175,989
+# (docs/NIGHTLY_TODO.md "archfiend-front-keep")
+PET_KEEP_FAR = False          # pet_keep reads every target-centred hit (TARGET_AREA_FAR); a switch for the simulator
 
 
 def heard_age(et: float) -> float:
@@ -740,10 +749,19 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # wyrmling's 5), 1.31-1.37 s later ice art in rings 0.05 s apart down its 90-degree cone 6 tiles along its facing, at
 # what it fights; each of us in it hit (Logan 6 of 6, 27-39; 0 of 4 at 7). It breathes from range (the pets 5-6 off it
 # at all 7 breaths that hit them), so its cone also points at each live pet within SPRAY_AIM_R of it, not only beside.
-SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6}
-SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5}   # its wind-up's animation
-SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6}   # pets this close set an axis of its cone (else 1: beside it)
+# The crag daemon's wave (docs/NOTES.md "Cavernam: the crag daemon's wave"; capture 20261216_203857, 23 waves; playbook
+# P1, P2, P8) the same but for its shape: its action 13, rings 0.1 s apart from 0.76 s, 12 tiles down a band along the
+# line to what it fights (nav.in_band, 1 tile either side of the line near it, 3 at 11-12: SPRAY_BAND, here a tile
+# wider and longer, P2), not a cone: Logan 12 of 16 in it hit, 0 of 7 outside. Live 2026-12-16 21:51:11, 22:41:34,
+# 22:54:34 (hunt-20261216-213850-725a, run review finding 1) Logan stood on the line 3-6 off it, 1 off the pets it hit,
+# -53, -33, -40 (100 -> 34): a third of the damage on him that run. It aims from range: at each live pet within
+# SPRAY_AIM_R of it, so standing beside the pets or behind them on its line is in it, and the tiles to the side are not.
+SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13}
+SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13}   # its wind-up's animation
+SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12}   # pets this close set an axis (else 1: beside it)
+SPRAY_BAND = {"crag daemon": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
 SPRAY_WARN_S = 1.7            # after its wind-up: the bedrock's last ring lands 0.71 + 0.7 s later, the wyrm's 1.57-1.62 s
+SPRAY_WARN = {"crag daemon": 2.0}   # ...a kind's own: the crag daemon's ring 12 at 1.86 s
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the
 #                               bedrock walks at its target and turns with it: live 2026-10-28 22:04:40-48 and 22:18:01-05
 #                               two came on 5-7 tiles; the user stood beside it 56 % of the time, in front beyond 8 only 8 %)
@@ -1685,7 +1703,7 @@ class Team:
         self.blinks = {}                 # apparition serial -> (monotonic time of its "*phases*", target serial)
         self.windups = {}                # monster serial -> (monotonic time of its TELEGRAPHED emote, the emote)
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
-        self.spray_t = {}                # sprayer serial -> monotonic time of its action 18 (the spray's wind-up)
+        self.spray_t = {}                # sprayer serial -> monotonic time its wave is past (its wind-up + SPRAY_WARN_S)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
         self.mark_t = {}                 # (x, y) a GROUND_MARKS effect named -> (monotonic time seen, its name)
         self.area_r = dict(AREA_R)       # creature type -> tiles kept from it: AREA_R, wider where its hit reached
@@ -1729,6 +1747,7 @@ class Team:
         self.hops = (0, None, -1e9)      # stand-off walks in a row still in the zone (hop_hold): walks, kills, last time
         self.patrol_far_none = None      # the monster patrol_back last found no tile for (logged once)
         self.target_area_seen = set()   # serials of TARGET_AREA hitters whose zone round the pets was logged
+        self.theirs_seen = set()        # serials of other players' target-area hitters whose zone was logged (THEIRS_KEEP)
         self.melee_seen = set()          # serials of awake melee monsters whose keep (melee_zone) was logged
         self.war_seen = {}               # serial -> monotonic time last seen in war mode (aggro.View, WAR_HOLD_S)
         self.patrol_eyes = {}            # target serial -> the idle monster that would see the pets' fight (patrol_spots)
@@ -1782,7 +1801,6 @@ class Team:
         self.bard_step_t = -1e9           # the last bard_step (a step to see a bard target)
         self.step_why = None              # bard_step's last refusal: (key, text) for no_bard, None for its own timer
         self.bard_said = {}               # serial -> the no_bard reasons logged for it (once each)
-        self.see_walk_t = {}              # serial -> the last walk_to_see at it
         self.spacing_t = -1e9
         self.tank_t = {}                 # pet serial -> the last time it stood next to a monster in war mode
         self.dead_since = {}             # pet serial -> monotonic time its ghost was first seen
@@ -2173,6 +2191,11 @@ class Team:
         within ELSEWHERE_R (user 2026-10-17: "The runner seems not to have a concept of mobs that are fighting
         other players (and their pets). It 'waits for them to come on' but the mob is already aggro'd on something
         else"). The name of the nearest such mobile, else None."""
+        got = self.elsewhere_at(st, mob)
+        return got[0] if got else None
+
+    def elsewhere_at(self, st, mob: dict) -> tuple | None:
+        """elsewhere's (name, (x, y)) of the one `mob` fights, else None."""
         import threats
         if not (mob.get("flags") or 0) & threats.FLAG_WARMODE or mob.get("x") is None:
             return None
@@ -2188,8 +2211,8 @@ class Team:
                 continue
             kind, player, _ = threats.identify(o, labels.get(key))
             if player or o.get("pet"):
-                best = (d, labels.get(key) or o.get("name") or f"0x{s:08X}")
-        return best[1] if best else None
+                best = (d, labels.get(key) or o.get("name") or f"0x{s:08X}", (o["x"], o["y"]))
+        return best[1:] if best else None
 
     def our_fight(self, st, v) -> bool:
         """A fight of ours is on: a monster in war mode on us or the pets, or within reach (aggro.View.engaged) and not
@@ -4431,14 +4454,22 @@ class Team:
         a Charge lands next to it); each live pet within the reach of one whose hit lands on its target and everyone near
         that one (target_zone; `far`: with its rare hits too where their reach is wider than --vet-range, the zone
         stand_off keeps us out of between the dip's steps in); each tile of an awake sprayer's frontal cone
-        (spray_tiles) at 1; each tile a ground mark named (mark_tiles: a scorch's wind-up, a blightwalker's gore, the
-        default's unknown pieces) at its reach + 1; the tile of a monster that made an unknown emote (emote_tiles, the
-        default) at DEFAULT_EMOTE_R + 1. AREA_R's as this run has them (area_r: wider where a hit reached farther)."""
+        (spray_tiles) at 1, a SPRAY_BAND one's own tile at SPACING_R; each tile a ground mark named (mark_tiles: a
+        scorch's wind-up, a blightwalker's gore, the default's unknown pieces) at its reach + 1; the tile of a monster
+        that made an unknown emote (emote_tiles, the default) at DEFAULT_EMOTE_R + 1. AREA_R's as this run has them
+        (area_r: wider where a hit reached farther)."""
         import threats
         world = st["world"]
         labels = world.get("labels") or {}
         pets = [p for p in self.pets(st) if not p["dead"]]
-        zone = dict.fromkeys(self.spray_tiles(st), 1)
+        zone = {}
+        for _s, mob, kind, cone in self.sprayers(st):
+            for t in cone:
+                zone.setdefault(t, 1)
+            if kind in SPRAY_BAND:
+                # its line starts beside it and it turns to whoever it fights: not beside it either (the stand-off's
+                # nearest tile off its line was the one beside it, simulator test_cavernam_crag_wave)
+                zone[(mob["x"], mob["y"])] = max(zone.get((mob["x"], mob["y"]), 0), SPACING_R)
         for t, r in self.target_zone(st, far).items():
             zone[t] = max(zone.get(t, 0), r)
         for key, mob in world["mobiles"].items():
@@ -4871,7 +4902,13 @@ class Team:
         """{(x, y): tiles to keep from it}: each live pet within the reach of a monster in war mode in view whose hit
         lands on its target, one of us, and on everyone within its radius of that one (TARGET_AREA: the zoas' scorch and
         astral spell, always on a pet), at radius + 1. `far`: TARGET_AREA_FAR's for a type whose widest such hit reaches
-        beyond --vet-range (the zoas' volley: 7), the dip's zone. Logged once a monster."""
+        beyond --vet-range (the zoas' volley: 7), the dip's zone. Logged once a monster.
+        Another player's fight (elsewhere_at) with a type that has such a hit at all (TARGET_AREA_FAR): the one it fights
+        and its own tile, at that radius + 1, so the routes bend round it and the stand-off and the steps off the tank
+        keep off it (playbook P16: walking past their fight is fine, standing in what their monster throws isn't). Live
+        2026-12-16 22:38:50-52 (hunt-20261216-213850-725a, run review finding 3): "passing over a silicite ...
+        Beattleguise has it at 15%", the patrol and the step off the tank went on to 2 off it, its shards -19 and the
+        bleed."""
         import threats
         world = st["world"]
         labels = world.get("labels") or {}
@@ -4883,6 +4920,15 @@ class Team:
                     or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
+            c = (mob["x"], mob["y"])
+            if THEIRS_KEEP and (wide := TARGET_AREA_FAR.get(kind)) is not None \
+                    and (theirs := self.elsewhere_at(st, mob)) is not None:
+                if s not in self.theirs_seen:
+                    self.theirs_seen.add(s)
+                    log(f"their fight: the {kind} 0x{s:08X} at {c} fights {theirs[0]} and hits each one within "
+                        f"{wide[1] - 1} of whom it targets; keeping {wide[1]}+ off them both")
+                for t in (c, theirs[1]):
+                    zone[t] = max(zone.get(t, 0), wide[1])
             ta = TARGET_AREA.get(kind)
             if far and (wide := TARGET_AREA_FAR.get(kind)) is not None and wide[1] > self.a.vet_range:
                 ta = wide
@@ -4890,7 +4936,6 @@ class Team:
                 ta = (TARGET_TILE[kind], 1)       # its target's own tile: not on a pet's in its reach
             if ta is None:
                 continue
-            c = (mob["x"], mob["y"])
             near = [p for p in pets if cheb(p, c) <= ta[0]]
             if near and s not in self.target_area_seen:
                 self.target_area_seen.add(s)
@@ -4966,7 +5011,7 @@ class Team:
                 m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
                 kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name"))
                 if kind in SPRAY_ACTION and e.get("action") == SPRAY_ACTION[kind]:
-                    self.spray_t[s] = now
+                    self.spray_t[s] = now + SPRAY_WARN.get(kind, SPRAY_WARN_S)
                 elif TARGET_ACTION and kind in TARGET_EMOTES.get(cue := ("action", e.get("action")), {}):
                     self.target_action(s, cue, kind, now)
             elif e.get("ev") == "effect" and e.get("type") == 0 and not e.get("source") and not e.get("target"):
@@ -5030,9 +5075,10 @@ class Team:
 
     def spray_wait(self, st) -> str | None:
         """No walk while a sprayer's wave is due with us within a step of its cone (spray_due `near` 1): the stand-off
-        took us out of it if we stood in it, any other walk waits up to SPRAY_WARN_S, till the wave is past. The same
-        within a step of a due ground mark's reach (mark_tiles, reach + 1), up to its lead: the walk after the stand-off
-        off a scorch went straight back in (simulator, sim/fight1654.py). -> why (logged once a wind-up), or None."""
+        took us out of it if we stood in it, any other walk waits up to SPRAY_WARN_S (SPRAY_WARN), till the wave is
+        past. The same within a step of a due ground mark's reach (mark_tiles, reach + 1), up to its lead: the walk after
+        the stand-off off a scorch went straight back in (simulator, sim/fight1654.py). -> why (logged once a wind-up),
+        or None."""
         pos = self.h.pos(st)
         kind = self.spray_due(st, pos, near=1)
         if kind is None:
@@ -5053,8 +5099,10 @@ class Team:
     def spray_cone(self, st, s: int, mob: dict, kind: str, pets: list, reach: int | None = None) -> set:
         """The tiles an awake sprayer's (SPRAY_R) next wave would cover: its frontal cone along the way it faces (its
         0x77 direction) and along the way to each live pet beside it, or within SPRAY_AIM_R of a wyrm (it turns to its
-        combatant: live the wave's axis was its combatant's bearing every time). None while it is pacified or provoked
-        onto a monster still alive (effects: it sprays only that one). `reach`: tiles long instead of its SPRAY_R."""
+        combatant: live the wave's axis was its combatant's bearing every time). A SPRAY_BAND kind's (the crag daemon's)
+        a band (nav.in_band) along the line to each such pet and along its facing instead. None while it is pacified or
+        provoked onto a monster still alive (effects: it sprays only that one). `reach`: tiles long instead of its
+        SPRAY_R."""
         fx, now = self.effects.get(s) or {}, time.monotonic()
         if fx.get("calm", 0) > now:
             onto = fx.get("onto")
@@ -5062,17 +5110,24 @@ class Team:
                 return set()
         c, r = (mob["x"], mob["y"]), SPRAY_R[kind] if reach is None else reach
         aim = SPRAY_AIM_R.get(kind, 1)
-        axes = {nav.facing(c, (p["x"], p["y"])) for p in pets if 1 <= cheb((p["x"], p["y"]), c) <= aim}
+        at = [(p["x"], p["y"]) for p in pets if 1 <= cheb((p["x"], p["y"]), c) <= aim]
+        if (band := SPRAY_BAND.get(kind)) is not None:
+            lines = {(x - c[0], y - c[1]) for x, y in at}
+            if mob.get("direction") is not None:
+                lines.add(nav.DIR_DELTA[mob["direction"] & 7])
+            return {(c[0] + dx, c[1] + dy) for a in lines for dx in range(-r, r + 1) for dy in range(-r, r + 1)
+                    if nav.in_band(a, dx, dy, r, band)}
+        axes = {nav.facing(c, p) for p in at}
         if mob.get("direction") is not None:
             axes.add(mob["direction"] & 7)
         return {(c[0] + dx, c[1] + dy) for d in axes for dx in range(-r, r + 1) for dy in range(-r, r + 1)
                 if nav.in_cone(d, dx, dy, r)}
 
     def spray_due(self, st, pos, near: int = 0) -> str | None:
-        """The kind of a sprayer that wound up within SPRAY_WARN_S (its SPRAY_ACTION) with `pos`, or a tile within `near` of
-        it, in its cone (spray_cone), else None."""
+        """The kind of a sprayer that wound up within SPRAY_WARN_S (SPRAY_WARN; its SPRAY_ACTION) with `pos`, or a tile
+        within `near` of it, in its cone (spray_cone), else None."""
         now = time.monotonic()
-        for s in [s for s, t in self.spray_t.items() if now - t > SPRAY_WARN_S]:
+        for s in [s for s, t in self.spray_t.items() if now > t]:
             del self.spray_t[s]
         if not self.spray_t:
             return None
@@ -6467,12 +6522,12 @@ class Team:
         it hurt within ENGAGED_S. Every other live pet out of it: not hurt within ENGAGED_S, not within PET_NEAR + 1 of
         a monster in war mode, beyond PET_REACH of it or out of war mode, and within COMMAND_R of us (it hears the
         command). Nothing on us, no 'All Patrol' or 'All Follow Me' running, and all that for LONE_FIGHT_S. Not one an
-        ally fights (HuntLoop.ally_fight), nor one on another player below THEIRS_BELOW (their loot, as fight);
-        KILL_REPEAT_S and kill_unseen as every 'All Kill'. A speech command: no walk, the area hitters' and shooters'
-        reach stays the stand-off's and cover's. The fight is the pets' (fought: its corpse is ours). Live 2026-11-01
-        11:53:33-11:55:32 (hunt-20261101-114614-f76c): GraveRobber 2 min alone on a drowned mariner up a slope 13 off,
-        AlaFlambe on guard beside Logan; the mariner was no target (HuntLoop.pick_target's floor rule: 19 steps up, the
-        budget 17) and fight's idle_pet only reads the target and a pet out of war mode within PET_REACH of it."""
+        ally fights (HuntLoop.ally_fight), nor one another player fights that isn't hitting that pet (P16: theirs, as
+        fight); KILL_REPEAT_S and kill_unseen as every 'All Kill'. A speech command: no walk, the area hitters' and
+        shooters' reach stays the stand-off's and cover's. The fight is the pets' (fought: its corpse is ours). Live
+        2026-11-01 11:53:33-11:55:32 (hunt-20261101-114614-f76c): GraveRobber 2 min alone on a drowned mariner up a slope
+        13 off, AlaFlambe on guard beside Logan; the mariner was no target (HuntLoop.pick_target's floor rule: 19 steps
+        up, the budget 17) and fight's idle_pet only reads the target and a pet out of war mode within PET_REACH of it."""
         import threats
         h, now = self.h, time.monotonic()
         if now - self.lone_t > LONE_FIGHT_S:
@@ -6512,7 +6567,7 @@ class Team:
             if now - self.lone_since[s] < LONE_FIGHT_S or now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S \
                     or self.kill_unseen(st, s, now) or h.live_target(st, s)[0] is None \
                     or h.ally_fight(st, mob) is not None \
-                    or (self.elsewhere(st, mob) is not None and h.frac(mob) < THEIRS_BELOW):
+                    or (self.elsewhere(st, mob) is not None and not hurt(lone["serial"])):
                 continue
             self.fought[s] = (mob, now)
             self.count("lone_kills")
@@ -6744,36 +6799,17 @@ class Team:
         if not on_us and not on_pets and (who := self.elsewhere(st, mob)) is not None \
                 and not any(p["war"] and not p["dead"] and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= ELSEWHERE_R
                             for p in self.pets(st)):
-            # already fighting someone else and our pets not beside it: it won't come on; the pets go at it (user
-            # 2026-10-17: "We need to just 'all kill' if the mob is already aggro'd on something else"). The pets'
-            # war flag alone isn't a fight: guarding, they keep it between fights (live 2026-10-19 10:10:57-10:11:28 at
-            # our side 7 tiles from a tormented soul on Lord Phaze, read as "on it" within PET_REACH: two 15 s waits)
-            # Not while our "All Kill" at it, sent at THEIRS_BELOW or more, is under KILL_REPEAT_S old: the pets are on
-            # their way and the hits it loses meanwhile are partly theirs (live 2026-10-25 13:02-16:36, two runs: 25 of
-            # 34 such "All Kill"s were dropped 1-5 s later at 52-79 %; of the 21 killed in view 11 corpses were ours
-            # all the same, 10 blue). Past KILL_REPEAT_S with no pet beside it, the race is lost: passed over then.
-            if h.frac(mob) < THEIRS_BELOW and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S:
-                # they have done the most damage already and the loot right goes with it (loop_hunt BLUE, captures):
-                # finishing it is a fight for their corpse (simulator 2026-10-24: 63 of 63 such kills were blue)
-                log(f"passing over {name} 0x{serial:08X}: {who} has it at {h.frac(mob):.0%}, its loot is theirs; "
-                    f"skipping it for {SKIP_S:.0f} s")
-                h.skip[serial] = now + SKIP_S
-                h.disengage("dropped")
-                return
-            if cheb(h.pos(st), (mob["x"], mob["y"])) <= BARD_RANGE and self.bard_sees(st, serial):
-                if now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S \
-                        and not self.kill_unseen(st, serial, now):
-                    log(f"{name} 0x{serial:08X} is fighting {who}: 'All Kill' at it")
-                    self.all_kill(serial)
-                    return
-            elif cheb(h.pos(st), (mob["x"], mob["y"])) <= BARD_RANGE:
-                if self.bard_step(st, serial):        # in range, out of our sight: a step that sees it
-                    return
-                if not engaged and self.walk_to_see(st, serial, mob, who):
-                    return                            # no step sees it (behind a wall): round to where we do
-            elif not engaged:
-                self.approach(serial, mob)
-                return
+            # already fighting someone else, on neither us nor the pets, and our pets not beside it: their fight and
+            # their kill (playbook P16, user 2026-12-15: "Other players' fights are theirs ... Don't take their kills"),
+            # passed over. Until 2026-12-17 the pets were sent at it at 96 %+ of its hits (user 2026-11-05) and walked
+            # round to see it: live 2026-12-16 22:03:55 (hunt-20261216-213850-725a, the Seer) "a barbed prowler
+            # 0x001ACB3B is fighting Lord WillowH: 'All Kill' at it". The pets' war flag alone isn't a fight: guarding,
+            # they keep it between fights (live 2026-10-19 10:10:57-10:11:28).
+            log(f"passing over {name} 0x{serial:08X}: {who} is fighting it at {h.frac(mob):.0%}, its fight and loot are "
+                f"theirs; skipping it for {SKIP_S:.0f} s")
+            h.skip[serial] = now + SKIP_S
+            h.disengage("dropped")
+            return
         if not engaged:
             if not on_us and self.back_off(st):
                 return                    # a purger would see us before the pets: back behind them first
@@ -6889,40 +6925,6 @@ class Team:
         """approach's hold short of a closed tile: the target and its tile, our tile and the live pets' tiles."""
         m = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
         return serial, (m.get("x"), m.get("y")), tuple(self.h.pos(st)[:2]), tuple(sorted(self.view(st).pets))
-
-    def walk_to_see(self, st, serial: int, mob: dict, who: str) -> bool:
-        """A monster fighting another player (`who`) within BARD_RANGE but out of our sight, no step of bard_step
-        seeing it: walk toward it until we see it (then "All Kill" can target it), at most APPROACH_MOVES. Live
-        2026-10-19 10:10:57 (simulator test_on_another_player): a tormented soul on Lord Phaze behind a wall 6 tiles
-        off, no tile within 2 steps saw it, the runner waited 15 s for it to come on. A second walk within
-        SEE_WALK_S that still doesn't see it passes it over (SKIP_S). True when we walked or passed it over."""
-        h, now, label = self.h, time.monotonic(), "to see the target"
-        name = mob.get("name") or f"0x{serial:08X}"
-        if now < self.vet_busy_until:
-            return False
-        if now - self.see_walk_t.get(serial, -1e9) < SEE_WALK_S:
-            log(f"passing over {name} 0x{serial:08X}: fighting {who} out of our sight; skipping it for {SKIP_S:.0f} s")
-            h.skip[serial] = now + SKIP_S
-            h.disengage("dropped")
-            return True
-        self.see_walk_t[serial] = now
-        h.doing("approach", f"Walking to see {name} (fighting {who})", (mob["x"], mob["y"]), serial)
-        log(f"{name} 0x{serial:08X} is fighting {who} out of our sight: walking to see it")
-
-        def where():
-            m = h.link.last["world"]["mobiles"].get(f"0x{serial:08X}") or mob
-            return m["x"], m["y"]
-
-        def stop(s):
-            return self.bard_sees(s, serial) or self.engaged(s, serial) \
-                or serial in {serial_of(a["serial"]) for a in h.attackers(s)} or self.pull_check(s)
-        try:
-            h.mover.walk_to(where, 1, label, max_moves=APPROACH_MOVES, stop=stop)
-        except Abort as e:
-            if not str(e).startswith(label):
-                raise
-            log(f"walk to see: {e}")
-        return True
 
     def bard(self, st, serial: int, mob: dict) -> bool:
         """The next bard skill at a target the pets fight (bard_target); when it gets none this round, at another
