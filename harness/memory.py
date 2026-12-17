@@ -555,11 +555,13 @@ class Memory:
         return cur.lastrowid
 
     def job_events(self, job: str, since: float = 0.0, until: float | None = None,
-                   char_serial: int | None = None, bare_kinds: tuple = ()) -> list[dict]:
+                   char_serial: int | None = None, bare_kinds: tuple = (), kinds: tuple = ()) -> list[dict]:
         """Events of `job` with t in [since, until), oldest first. Every character's,
         unless `char_serial` is given (then that character's plus the untagged ones).
         bare_kinds: kinds whose `data` the caller doesn't read; they come with data {}, their
-        JSON neither fetched nor parsed (the lumber dashboard's 17k stands)."""
+        JSON neither fetched nor parsed (the lumber dashboard's 17k stands).
+        kinds: only these kinds (the hunt's return threshold reads 4 of the store's 20: of 86,642 hunt events live
+        2026-12-16, 1,849)."""
         keys = ("id", "t", "job", "kind", "facet", "x", "y", "data")
         out = []
         bare = ",".join("?" * len(bare_kinds))
@@ -570,6 +572,8 @@ class Memory:
             sql, args = sql + " AND t < ?", args + [until]
         if char_serial is not None:
             sql, args = sql + " AND (char_serial = ? OR char_serial IS NULL)", args + [char_serial]
+        if kinds:
+            sql, args = sql + f" AND kind IN ({','.join('?' * len(kinds))})", args + list(kinds)
         for row in self.con.execute(sql + " ORDER BY t, id", args):
             d = dict(zip(keys, row))
             d["data"] = json.loads(d["data"]) if d["data"] is not None else {}

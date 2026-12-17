@@ -447,6 +447,26 @@ tome "New Player Locations", 0x57C3DEB6; its default rune is Cambria, by the ban
 - **Crawl** works with it: the floor graph builds from the landing (Urukton offline, map0: 4,789
   tiles, 178 route steps deep, 74 waypoints; `crawl.py floor --spot 5248 2821 --start 5248 2821
   --z 33 --memory ''`). Not recommended there (below).
+- **The visit's start** (user 2026-12-16: "After stepping through to level 3 of a dungeon, Logan stands there for
+  several seconds doing nothing"; `HuntLoop.read_store`, `start_visit`, `new_crawl`): what a visit's start takes from
+  the store is read once at the run's start, at home before the recall in ("the store, read before the way in: N
+  visit(s) and M event(s) for the return threshold, K fight(s) for the crawl, the floor from (x, y, z) (s)"):
+  - the return threshold's visit rows and `death` / `leave` / `dropoff` / `oxygen` events since
+    `hunt_return.LIVE_SINCE` (`memory.job_events(..., kinds=...)`: 1,849 of the store's 86,642 hunt events);
+    each visit's start adds only the run's own rows since then, so every visit's threshold is still the whole
+    store's;
+  - the crawl's fights (`crawl.prior_fights`: every `fight` event priced by its loot, and the older kills rebuilt
+    from the event log, the slow part); on the landing `crawl.load_prior` adds only the spot's zone stats from the
+    visit rows;
+  - the crawl's floor from the map, when the last `--enter-via` teleporter's landing is known (the store's or the
+    seeds' teleporters): `crawl.floor_ahead` builds it from there without the level's ground items (none in view
+    yet), and `Crawl.setup` takes it when we land on that tile with the same teleporters known ("crawl: the floor
+    built before the recall in (s)"); else it is built on the landing as before (0.7-3.6 s live).
+
+  Live 2026-12-16 the first visit's start read all of it on the landing: 12 runs, 13-27 s from "the hunt: arrival"
+  to "return threshold" (median 14.5) and 15-29 s to the first act ("All Guard Me", the first patrol), Logan and the
+  pets standing on the teleporter's landing where monsters and players arrive; the later visits 0-2 s
+  (docs/NOTES.md "The arrival stall").
 - **Memory**: `travel` job events per recall leg (`leg` in / home, the escape result: ok, method,
   rune, from, to, elapsed_s, attempts, tries, charges, failure); the `leave` event's `recall`
   (ok, method, from, to, attempts, failure, `refused` = the first try's failure and tile,

@@ -58,6 +58,7 @@ _COUNT = re.compile(r"\s*:\s*\d+$")
 _ARTICLE = re.compile(r"^(a|an|the)\s+")
 ALIASES = {"piece of amber": "amber"}   # tiledata's name -> the client's (prices are keyed by the client's)
 LIVE_SINCE = 1792116429.0     # 2026-10-15 21:07 local: the first live-server run (capture 20261015_210709); before, the test shard
+MODEL_KINDS = ("death", "leave", "dropoff")    # the hunt job events `model` reads
 GENERIC = (("aspect core", "aspect core"), ("skill mastery scroll", "skill scroll"), ("skill scroll", "skill scroll"),
            ("aspect distillation", "aspect distillation"), ("distillation", "aspect distillation"),
            ("phylactery", "phylactery"))

@@ -229,6 +229,23 @@ def floor_from_map(walk, start, exit_tile, teleporters, one_way=None) -> Floor:
     return Floor({t: tuple(sorted(v)) for t, v in adj.items()}, exit_tile)
 
 
+def floor_ahead(mover, landing, exit_tile) -> dict | None:
+    """The floor from the map for a landing known before we stand on it (`landing`: (facet, x, y, z), where the last
+    --enter-via teleporter puts us), built at the run's start, before the recall in (HuntLoop.read_store), with
+    the teleporters known then and none of the level's ground items (none in view yet; live 2026-12-16 the Ossuary 3,
+    Cavernam 3 and Inferno 2 floors held 10,829, 14,752 and 27,482 tiles built either way). Crawl.setup takes it when
+    we land there with the same teleporters known. None without the map. Its own Walk: the mover's keeps its ground
+    items and caches (its sight, los.sight_for, takes them as they are)."""
+    facet, start = landing[0] or 0, tuple(landing[1:4])
+    walk = pathfind.Walkers(no_sinks=mover.walkers.no_sinks).get(facet, (), inside=start) if mover.use_map else None
+    if walk is None:
+        return None
+    tele, one_way, t0 = set(mover.teleporter_tiles(facet)), dict(mover.one_way(facet)), time.monotonic()
+    floor = floor_from_map(walk, start, exit_tile, tele, one_way)
+    return {"facet": facet, "start": start, "exit": tuple(exit_tile), "tele": tele, "one_way": one_way, "floor": floor,
+            "s": time.monotonic() - t0}
+
+
 def floor_from_memory(mem: nav.WalkMemory, start, exit_tile, teleporters) -> Floor:
     """The floor from walk memory (no map): its confirmed moves, both ways, from the
     tiles reachable from `start`, never through a tile in `teleporters` but `exit_tile`."""
@@ -530,12 +547,11 @@ def _loot_fields(v) -> dict:
     return {"gold": None} if v is None else {"gold": v[0], "items_gp": v[1], "big_gp": v[2]}
 
 
-def load_prior(con, spot=None) -> Model:
-    """The model the crawl starts from: every `fight` job event (gold and items joined from the
-    loot events by mob serial: kill_loot), the older kills rebuilt from the event log, and from the
-    earlier crawl visits from `spot` their zone stats (rows from before the rename keep them
-    as 0-based `levels`: level k is zone k + 1) and when each waypoint was last hunted
-    (`hunted`). `con`: the store's sqlite connection."""
+def prior_fights(con) -> list:
+    """load_prior's fights: every `fight` job event (gold and items joined from the loot events by mob serial:
+    kill_loot) and the older kills rebuilt from the event log. The slow part of the crawl's model, the spot's or not
+    (live 2026-12-16: 87k hunt events and the event log's intents and overhead numbers since 2026-10-02, 13-27 s of the
+    first visit's start on the hunt level): read at the run's start, before the recall in (HuntLoop.read_store)."""
     loot = kill_loot(con)
     value = {e["mob"]: v for e, v in loot if e.get("mob")}        # None (refused): no sample
     fights, seen = [], set()
@@ -546,8 +562,17 @@ def load_prior(con, spot=None) -> Model:
                        "hits": e.get("hits_lost") or 0, "outcome": e.get("outcome"),
                        **(_loot_fields(value.get(e.get("serial"), (0, 0.0, 0.0))) if e.get("outcome") == "kill"
                           else {"gold": None})})
+    return fights + fights_from_events(con, _hunt_windows(con), frozenset(seen), loot)
+
+
+def load_prior(con, spot=None, fights=None) -> Model:
+    """The model the crawl starts from: the store's fights (`fights`: prior_fights', read before; None: read now), and
+    from the earlier crawl visits from `spot` their zone stats (rows from before the rename keep them as 0-based
+    `levels`: level k is zone k + 1) and when each waypoint was last hunted (`hunted`). `con`: the store's sqlite
+    connection."""
+    if fights is None:
+        fights = prior_fights(con)
     windows = _hunt_windows(con)
-    fights += fights_from_events(con, windows, frozenset(seen), loot)
     zones, hunted = collections.defaultdict(dict), {}
     for _, _, row in windows:
         c = row.get("crawl") or {}
@@ -616,7 +641,8 @@ class Crawl:
     # ---- setup
     def setup(self, st):
         """Build the floor (map, else walk memory) from where we stand, the waypoints,
-        their areas and zones. Called inside, once per run."""
+        their areas and zones; the map's floor built before the recall in (the hunt's `floor_ahead`, floor_ahead) when
+        we stand on its start. Called inside, once per run."""
         if self.floor is not None:
             return
         m = self.h.mover
@@ -625,7 +651,13 @@ class Crawl:
         pos = self.h.pos(st)
         walk = m.walk_map(st)
         t0 = time.monotonic()
-        if walk is not None:
+        ahead = getattr(self.h, "floor_ahead", None)
+        if walk is not None and ahead is not None and (ahead["facet"], ahead["start"], ahead["exit"]) \
+                == (facet or 0, tuple(pos[:3]), tuple(self.h.spot)) \
+                and (ahead["tele"], ahead["one_way"]) == (tele, m.one_way(facet)):
+            self.floor = ahead["floor"]
+            log(f"crawl: the floor built before the recall in ({ahead['s']:.1f} s)")
+        elif walk is not None:
             self.floor = floor_from_map(walk, pos[:3], self.h.spot, tele, m.one_way(facet))
         else:
             self.floor = floor_from_memory(m.mem_for(facet), self.h.spot, self.h.spot, tele)
@@ -701,8 +733,8 @@ class Crawl:
         now_t, now_m = time.time(), time.monotonic()
         facet = (st["world"].get("self") or {}).get("map")
         n = 0
-        for e in mem.job_events("hunt", since=now_t - RESPAWN_S):
-            if e["kind"] != "kill" or e.get("x") is None or (e.get("facet") or 0) != (facet or 0):
+        for e in mem.job_events("hunt", since=now_t - RESPAWN_S, kinds=("kill",)):
+            if e.get("x") is None or (e.get("facet") or 0) != (facet or 0):
                 continue
             t = self.floor.nearest((e["x"], e["y"]))
             i = self.cell_of.get(t) if t is not None else None

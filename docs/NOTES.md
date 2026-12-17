@@ -13792,6 +13792,37 @@ the shelf." `shelf.restock_item` now lifts the piece and drops it with the shelf
 item gone from the pack, a 0x27 lift reject or the item still there is a refusal, and the server's lines go into the
 log line.
 
+## The arrival stall: the store read on the landing (nightly 2026-12-17, TODO arrival-stall)
+
+The user 2026-12-16: "After stepping through to level 3 of a dungeon, Logan stands there for several seconds doing
+nothing". The task logs of 2026-12-16 04:00 to 12-17 04:00 (`hunt-20261216-*`), from the landing on the hunt level
+("teleported to" / "the hunt: arrival") to "return threshold" (or "XP farming: ..."), and to the first act ("All
+Guard Me", the first patrol, a target):
+
+- first visits, 12 runs (Ossuary 3 x 9, Cavernam 3 x 2, Inferno 2 x 1): 13-27 s to the threshold (median 14.5),
+  15-29 s to the first act (median 16.5); the floor's map build after it 0.7-1.5 s (Inferno 2.1 s). 13-15 s before
+  17:00, 14-27 s after [INFERENCE: the evening's CPU load, above "Lag from CPU load"].
+- later visits, 6: 0-2 s to the threshold, 1-2 s to the first act.
+
+Where the first visit's time went (a copy of the live store, 10.8 GB, 87,701 hunt job events, 86,642 since
+`hunt_return.LIVE_SINCE`, 817 hunt visit rows): `memory.job_events("hunt", LIVE_SINCE, char_serial=...)` 1.0-1.5 s
+(every kind's JSON parsed; the return threshold reads 4 kinds, 1,849 rows: 0.5 s with `kinds=`), the visit rows
+0.05 s, `hunt_return.model` 0.1 s: the ~1 s of every visit. The rest was `crawl.load_prior`, read only on the first
+visit: its rebuild of the older kills from the event log (2,608 of 25,521 kills have no `fight` event, some every
+day) scans the `events` table's `agent_intent` (600k rows with a target serial) and `speech_heard` (851k "-N" rows)
+over every hunt window since 2026-10-02: 159 s and 198 s on the cold copy, the 13-27 s live with the store in the
+cache. The floor needs no ground items: built from the map without any, the Ossuary 3, Cavernam 3 and Inferno 2
+landings give the live floors' 10,829, 14,752 and 27,482 tiles (0.9, 1.4, 2.7 s).
+
+Since then (`HuntLoop.read_store`, docs/HUNT_LOOP.md "The visit's start") all of it is read at home before the recall
+in, each visit adds the run's own rows only, and the floor from a known landing is built there too. The test
+(`test_loop_hunt.py arrival`, a store of 39,260 hunt events): the visit's start on the landing takes 3k SQLite VM
+steps and 0.06 s against 510k for reading those events (the old path 1,291k, 0.72 s). The simulator never charged the
+store's time (its clock moves on sleeps and state reads), so its batches can't show the stall; Ossuary 3, 8 runs seed
+17, before and after alike: 170.4 kills/h, 123,804 value/h, 587 on Logan/h, 1 run with a death, the floor built before
+the recall in taken in every run. Wanted: the next night's task logs, the landing to the first act on first visits
+(about 1 s), and the line "the store, read before the way in" for what the run's start now costs at home.
+
 ## Loot pace: the corpse open and the first lift at the user's (nightly 2026-12-17, TODO loot-faster)
 
 The user 2026-12-16: "looting should be faster" (P0). Over the day (captures 20261216_084141, 20261216_203857 and

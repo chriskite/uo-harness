@@ -506,6 +506,7 @@ OXY_DRY_S = 2.0               # on dry ground after the hop up: this long, then 
 OXY_DOLPHIN_WAIT_S = 12.0     # by a dolphin: its refill line within this (every ~5.25 s), else one step closer, then give up
 OXY_LEG_STEP_S = 2.2          # a leg's pace for its cost in oxygen_return: the store's refilled legs (live 2026-12-08:
 OXY_LEG_PRIOR_STEPS = 100     # 233, 1.3 s a step) with this prior worth this many route steps (simulator median 2.2)
+RETURN_KINDS = hunt_return.MODEL_KINDS + ("oxygen",)    # the hunt job events a visit's start reads (start_visit)
 GOLD_GATE_STEPS = 120        # --enter-via: a hostile player on the walk in: flee to a gold moongate this many route steps
 #                               off at most and recall home (walk_in_threat; user 2026-10-22 after Botan's kill: "Flee to a
 #                               gold gate, recall home"); none that near (past the first teleporter: gold gates are on a
@@ -828,6 +829,10 @@ class HuntLoop:
         self.prev_hits = None
         self.prices = memory.prices()   # loot:<name> rows: the carried value (hunt_return)
         self.return_model = None        # hunt_return.model for this visit (start_visit)
+        self.store_t0 = None            # time.time of read_store (the run's start): the store's rows before it read then
+        self.store_visits, self.store_events = [], []   # read_store's hunt visit rows and RETURN_KINDS events
+        self.prior_fights = None        # read_store's crawl.prior_fights (new_crawl), None: not read
+        self.floor_ahead = None         # read_store's crawl.floor_ahead (Crawl.setup takes it), None: none built
         self.return_floor = 0           # gp carried when the visit started (what a drop-off didn't take: return_reason)
         self.visit_t0, self.visit_w0 = None, 0  # the visit's start (monotonic) and our weight then (oxygen_return)
         self.in_t = None                # monotonic start of the recall in (enter_by_recall): the next visit's in_s
@@ -5684,7 +5689,7 @@ class HuntLoop:
             self.spot, self.fight_spot = arrival, self.fight_spot or arrival
             self.recall_spot = self.recall_spot or arrival
         if self.spot is not None and (self.args.crawl or self.args.crawl_loop):
-            c = crawl.Crawl(self, crawl.load_prior(self.memory.con, self.spot))
+            c = self.new_crawl()
             try:
                 c.setup(st)
             except ValueError as e:
@@ -7841,10 +7846,14 @@ class HuntLoop:
         if self.args.leave_recall is not None and self.args.return_at != "off":
             self.visit_t0, self.visit_w0 = time.monotonic(), st["world"]["self"].get("weight") or 0
             self.return_floor = hunt_return.carried(st, self.prices, self.loot_bags(st))["total"]
-            since = hunt_return.LIVE_SINCE
-            evs = self.memory.job_events("hunt", since, char_serial=self.me(st))
-            self.return_model = m = hunt_return.model(self.memory.episodes("hunt", since=since), evs, self.spot,
-                                                      st["world"]["self"].get("map"))
+            if self.store_t0 is None:           # a visit begun without run() (the simulator's fight scripts)
+                self.read_store(st)
+            # the store's rows from before the run (read_store) and the run's own since: never the whole store here
+            evs = self.store_events + self.memory.job_events("hunt", self.store_t0, char_serial=self.me(st),
+                                                             kinds=RETURN_KINDS)
+            self.return_model = m = hunt_return.model(
+                self.store_visits + self.memory.episodes("hunt", since=self.store_t0), evs, self.spot,
+                st["world"]["self"].get("map"))
             if self.oxy is not None:
                 # live hunt-20261208-235747-b362 00:06:35: at the simulator's 2.2 s a step a 102-step leg was "~3.7 min"
                 # and the visit left at 16k gold; the store's 233 live legs went at 1.3
@@ -7859,6 +7868,34 @@ class HuntLoop:
                 if self.args.return_at == "auto" and not self.args.xp_farm else
                 "XP farming: no gold looted; home for a full pack, low supplies or a leave rule"
                 if self.args.xp_farm else f"return threshold: home once this visit adds {self.args.return_at} gp")
+
+    def read_store(self, st):
+        """The store's reads of the visits' start, made once at the run's start, before the recall in (docs/HUNT_LOOP.md
+        "The visit's start"; live 2026-12-16 the first visit's start read the store for 13-27 s while Logan and the pets
+        stood on the teleporter's landing, unguarded): the return threshold's visit rows and events since
+        hunt_return.LIVE_SINCE (start_visit adds the run's own), the crawl's fights (new_crawl) and, when we know where
+        the last --enter-via teleporter lands us, the floor from there (Crawl.setup)."""
+        self.store_t0, t0 = time.time(), time.monotonic()
+        if self.args.leave_recall is not None and self.args.return_at != "off":
+            since = hunt_return.LIVE_SINCE
+            self.store_visits = self.memory.episodes("hunt", since=since, until=self.store_t0)
+            self.store_events = self.memory.job_events("hunt", since, self.store_t0, char_serial=self.me(st),
+                                                       kinds=RETURN_KINDS)
+        if (self.args.crawl or self.args.crawl_loop) and self.crawl is None:
+            self.prior_fights = crawl.prior_fights(self.memory.con)
+            via = self.args.enter_via
+            landing = self.mover.landings(st["world"]["self"].get("map")).get(tuple(via[-1][:2])) if via else None
+            if landing is not None and not self.at_hunt(st):
+                self.floor_ahead = crawl.floor_ahead(self.mover, landing, self.spot or tuple(landing[1:3]))
+        log(f"the store, read before the way in: {len(self.store_visits)} visit(s) and {len(self.store_events)} event(s) "
+            f"for the return threshold" + (f", {len(self.prior_fights)} fight(s) for the crawl" if self.prior_fights
+                                           is not None else "")
+            + (f", the floor from {self.floor_ahead['start']}" if self.floor_ahead is not None else "")
+            + f" ({time.monotonic() - t0:.1f} s)")
+
+    def new_crawl(self) -> crawl.Crawl:
+        """The crawl from the spot: its model from the store (crawl.load_prior), the fights read at the run's start."""
+        return crawl.Crawl(self, crawl.load_prior(self.memory.con, self.spot, self.prior_fights))
 
     def end_visit(self, why):
         if self.visit is None:
@@ -8389,6 +8426,7 @@ class HuntLoop:
                             f"not going in (a dungeon without its amulet, or no --until-amulet)")
             self.amulet = held
             log(f"--until-amulet: the {held} is ours already: out with the pets, home, then done")
+        self.read_store(st)
         entered = True                          # False: a hostile player on the walk in sent us home, the run is over
         if self.args.enter_recall is not None and not self.at_hunt(st) \
                 and escape_mod.recall_forbidden(self.pos(st), st["world"]["self"].get("map")):
@@ -8416,7 +8454,7 @@ class HuntLoop:
                 raise Abort(f"not near the hunting spot {self.spot} (at {self.pos(st)[:2]}); use --enter"
                             + (" or --enter-recall" if self.args.leave_recall is not None else ""))
             if (self.args.crawl or self.args.crawl_loop) and self.crawl is None:
-                self.crawl = crawl.Crawl(self, crawl.load_prior(self.memory.con, self.spot))
+                self.crawl = self.new_crawl()
             self.hunt()
         t = self.totals
         log(f"hunt complete: {t['kills']} kill(s) ({t['lost_kills']} more lost to others' loot rights), "

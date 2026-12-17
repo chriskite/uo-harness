@@ -55,7 +55,10 @@ Then, in process (no proxy), the loot-rights run: a blue corpse skipped without 
 open with no lift, a rejected lift not counted (docs/HUNT_LOOP.md "Loot rights"). And the pet team run
 (--pets, notes above GRAVEBUG; docs/HUNT_LOOP.md "Pets").
 
-Run: python test_loop_hunt.py [rights|pets|default|staff|fight|crawl|recall|pause]   (about a minute for all:
+Then, in process, the arrival: a store of tens of thousands of hunt events read at the run's start, the visit's start
+on the landing reading none of them (docs/HUNT_LOOP.md "The visit's start").
+
+Run: python test_loop_hunt.py [rights|pets|default|staff|fight|crawl|recall|pause|gates|arrival]   (about a minute for all:
      the proxy runs go in parallel child processes, output in this order; private ports and log
      dirs; safe while the live proxy runs)
 """
@@ -1502,8 +1505,9 @@ GATE_E, GATE_S, GATE_W = (230, 200), (200, 245), (150, 200)        # 30, 45 and 
 GATES_FLOOR = rect(150, 230, 200, 200) | rect(200, 200, 200, 245)
 
 
-def gates_loop(gates):
-    """A HuntLoop (RightsLink, --no-map) at GATES_AT on GATES_FLOOR (its walk memory), with these --leave-gate."""
+def gates_loop(gates, more=()):
+    """A HuntLoop (RightsLink, --no-map) at GATES_AT on GATES_FLOOR (its walk memory), with these --leave-gate and the
+    arguments `more`."""
     import loop_hunt
     from agent_link import Link
     for name in ("wait", "pos", "open_containers"):
@@ -1521,8 +1525,75 @@ def gates_loop(gates):
     argv = ["--human", "off", "--no-map", "--memory", db, "--leave-recall", "0x40000001", "--gate-dest", "Totem"]
     for g in gates:
         argv += ["--leave-gate", str(g[0]), str(g[1])]
-    loop = loop_hunt.HuntLoop(link, store, loop_hunt.arg_parser().parse_args(argv))
+    loop = loop_hunt.HuntLoop(link, store, loop_hunt.arg_parser().parse_args(argv + list(more)))
     return loop, store
+
+
+def vm_steps(con, fn) -> int:
+    """The thousands of SQLite VM steps `fn` makes on `con` (the rows it reads, give or take)."""
+    n = [0]
+
+    def tick():
+        n[0] += 1
+        return 0
+    con.set_progress_handler(tick, 1000)
+    try:
+        fn()
+    finally:
+        con.set_progress_handler(None, 0)
+    return n[0]
+
+
+def arrival_run():
+    print("\n== the arrival (in process): the store read at the run's start, the visit's start at once ==")
+    import hunt_return
+    loop, store = gates_loop([GATE_E], ["--crawl"])
+    # a store of a long career (live 2026-12-16: 86,642 hunt events since LIVE_SINCE, the first visit's start 13-27 s
+    # after the landing, the pets unguarded on the teleporter's landing): 13,000 fights, kills and loots by the spot
+    t0, evs, eps = hunt_return.LIVE_SINCE + 3600, [], []
+    for i in range(13000):
+        t, s = t0 + i * 30.0, f"0x{0x100000 + i:08X}"
+        evs += [(t, "hunt", "fight", 0, 205, 205, json.dumps({"serial": s, "name": "a mongbat", "fight_s": 12.0,
+                                                               "outcome": "kill", "hits_lost": 3})),
+                (t, "hunt", "kill", 0, 205, 205, json.dumps({"serial": s, "name": "a mongbat"})),
+                (t + 2, "hunt", "loot", 0, 205, 205, json.dumps({"mob": s, "corpse": f"0x{0x400000 + i:08X}",
+                                                                  "gold": 40, "items": []}))]
+        if i % 50 == 0:
+            evs.append((t + 5, "hunt", "leave", 0, 205, 205, json.dumps({"why": "a red in view", "out_s": 60.0})))
+            eps.append(("hunt", t - 1400, t + 10, json.dumps({"loop": "hunt", "spot": list(GATES_AT), "t_start": t - 1400,
+                                                               "t_end": t + 10, "gold": 2000, "in_s": 150.0})))
+    store.con.executemany("INSERT INTO job_events(t, job, kind, facet, x, y, data) VALUES(?,?,?,?,?,?,?)", evs)
+    store.con.executemany("INSERT INTO episodes(loop, t_start, t_end, data) VALUES(?,?,?,?)", eps)
+    store.con.commit()
+    whole = vm_steps(store.con, lambda: store.job_events("hunt", hunt_return.LIVE_SINCE))
+    try:
+        loop.read_store(loop.state())                                    # the run's start, at home
+        loop.spot = loop.fight_spot = loop.recall_spot = GATES_AT        # the landing (enter_by_recall)
+
+        def arrive():                                                    # run()'s arrival: the crawl, hunt()'s start
+            loop.crawl = loop.new_crawl()
+            loop.start_visit(loop.state())
+            loop.to_spot()
+        t = time.monotonic()
+        steps = vm_steps(store.con, arrive)
+        took = time.monotonic() - t
+        check(f"the visit's start reads none of the store's {len(evs)} hunt events (the run's start did): "
+              f"{steps}k VM steps against {whole}k for them, {took:.2f} s", steps * 10 < whole and took < 1.0,
+              f"{steps}k vs {whole}k, {took:.2f} s")
+        want = hunt_return.model(store.episodes("hunt", since=hunt_return.LIVE_SINCE),
+                                 store.job_events("hunt", hunt_return.LIVE_SINCE), GATES_AT, 0)
+        check("the return threshold is the whole store's (r, h, T over every visit and leave)",
+              loop.return_model == want and want["visits"] == len(eps), f"{loop.return_model} vs {want}")
+        check("the crawl's model holds every fight of the store",
+              len(loop.crawl.model.fights["mongbat"]) == 13000, len(loop.crawl.model.fights["mongbat"]))
+        loop.end_visit("test")                                           # this run's own visit and death: the next
+        store.job_event("hunt", "death", {"cause": "monster"}, facet=0, x=201, y=201)    # visit's model has them
+        loop.start_visit(loop.state())
+        m = loop.return_model
+        check("the next visit's threshold adds the run's own visit and death",
+              (m["visits"], m["deaths"]) == (want["visits"] + 1, want["deaths"] + 1), m)
+    finally:
+        store.close()
 
 
 def leave_gates():
@@ -2337,6 +2408,8 @@ if __name__ == "__main__":
             roster_run()
         if not only or "gates" in only:
             leave_gates()
+        if not only or "arrival" in only:
+            arrival_run()
     except BaseException:                             # serial: the runs after it never started
         reap(kids, tmp)
         raise
