@@ -721,9 +721,14 @@ def pet_keep(kind: str) -> int:
     blazing beetle ... 5 steps", Logan 1 off the pets at its wake, its charge 0.6 s later onto them, -50 at 2 off).
     Live 2026-12-16 21:59:31 (hunt-20261216-213850-725a, Cavernam level 3, run review finding 2) "front at the frigid
     archfiend ... 5 steps to (6035, 950), Bussin nearer by 1.1": its chill (every 15.3 s, past TARGET_AREA_EVERY_S, so
-    not in TARGET_AREA) landed on Bussin 5 s later, Logan 1 off him -32; PET_KEEP_FAR stops that walk but cost more."""
+    not in TARGET_AREA) landed on Bussin 5 s later, Logan 1 off him -32; PET_KEEP_FAR stops that walk but cost more.
+    A band sprayer's (SPRAY_BAND) wave runs its SPRAY_R down the line through the pet it takes: the front's tile, a tile
+    behind the pets, is on that line at the wake, and its first wave comes 0.6-2.5 s after its war flag, sooner than
+    the live step out (docs/NOTES.md "Cavernam: the crag daemon's first wave"): the pets go alone ('All Patrol'), Logan
+    off its line to them (sprayers)."""
     area = TARGET_AREA_FAR if PET_KEEP_FAR else TARGET_AREA
-    return max((area.get(kind) or (0, 0))[1], CHARGE_R[kind] + 1 if kind in CHARGE_R else 0)
+    return max((area.get(kind) or (0, 0))[1], CHARGE_R[kind] + 1 if kind in CHARGE_R else 0,
+               SPRAY_R[kind] if BAND_KEEP and kind in SPRAY_BAND else 0)
 
 
 # Off (2026-12-17): on, the front walk went at none of Cavernam's silicites (their shards every 15.9 s) and archfiends,
@@ -775,6 +780,8 @@ SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
                "walking avalanche": 12}   # pets this close set an axis (else 1: beside it)
 SPRAY_BAND = {"crag daemon": (2.0, 0.2),
               "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
+BAND_KEEP = True              # no front walk at a SPRAY_BAND one, the pets sent to it, its band before it wakes and while
+#                               pacified (pet_keep, sprayers, spray_cone); a switch for the simulator
 SPRAY_WARN_S = 1.7            # after its wind-up: the bedrock's last ring lands 0.71 + 0.7 s later, the wyrm's 1.57-1.62 s
 SPRAY_WARN = {"crag daemon": 2.0}   # ...a kind's own: the crag daemon's ring 12 at 1.86 s
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the
@@ -3620,7 +3627,8 @@ class Team:
         if plan is None:
             self.count("front_area" if area else "front_none")
             log(f"no front at {name} at {m['pos'][:2]} ({'its clock on us' if live else 'ahead'}): "
-                + (f"its hit lands up to {keep - 1} round the pet it takes" if area else
+                + (f"its wave runs {keep} down its line through the pet it takes" if area and m["kind"] in SPRAY_BAND
+                   else f"its hit lands up to {keep - 1} round the pet it takes" if area else
                    f"no walk within {FRONT_WALK} steps that leaves a pet the nearest in its range and sight"))
             if not FRONT_PATROL:
                 return False
@@ -4962,18 +4970,23 @@ class Team:
 
     def sprayers(self, st) -> list[tuple]:
         """[(serial, mob, kind, its cone)] of each sprayer (SPRAY_R) in war mode in view whose next wave is ours to keep
-        out of: its cone (spray_cone) not empty, so not pacified or provoked onto a live monster."""
+        out of: its cone (spray_cone) not empty, so not provoked onto a live monster. A band sprayer the pets are
+        patrolling at (patrol_pull) or that we pacified (out of war mode) too: it wakes on them, or a Barding Break
+        ends its peace (~3 % a second at its difficulty), and its wave comes 0.6-2.5 s after, sooner than the live step
+        out of it (pet_keep), so Logan stays off its line to them (BAND_KEEP)."""
         import threats
         world = st["world"]
         labels = world.get("labels") or {}
         out, pets = [], None
+        pulled = self.patrol["serial"] if BAND_KEEP and self.patrol is not None else None
+        now = time.monotonic()
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
-            if s in self.roster or s in self.h.dead or mob.get("x") is None \
-                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+            if s in self.roster or s in self.h.dead or mob.get("x") is None:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
-            if kind not in SPRAY_R:
+            if kind not in SPRAY_R or not ((mob.get("flags") or 0) & threats.FLAG_WARMODE or kind in SPRAY_BAND and (
+                    s == pulled or BAND_KEEP and (self.effects.get(s) or {}).get("calm", 0) > now)):
                 continue
             if pets is None:
                 pets = [p for p in self.pets(st) if not p["dead"]]
@@ -5115,19 +5128,22 @@ class Team:
         """The tiles an awake sprayer's (SPRAY_R) next wave would cover: its frontal cone along the way it faces (its
         0x77 direction) and along the way to each live pet beside it, or within SPRAY_AIM_R of a wyrm (it turns to its
         combatant: live the wave's axis was its combatant's bearing every time). A SPRAY_BAND kind's (the crag daemon's)
-        a band (nav.in_band) along the line to each such pet and along its facing instead. None while it is pacified or
-        provoked onto a monster still alive (effects: it sprays only that one). `reach`: tiles long instead of its
-        SPRAY_R."""
+        a band (nav.in_band) along the line to each such pet and along its facing instead. None while it is pacified
+        (but a band one's, BAND_KEEP: sprayers) or provoked onto a monster still alive (effects: it sprays only that
+        one). `reach`: tiles long instead of its SPRAY_R."""
         fx, now = self.effects.get(s) or {}, time.monotonic()
         if fx.get("calm", 0) > now:
             onto = fx.get("onto")
-            if onto is None or (f"0x{onto:08X}" in st["world"]["mobiles"] and onto not in self.h.dead):
+            if (onto is None and not (BAND_KEEP and kind in SPRAY_BAND)) \
+                    or (onto is not None and f"0x{onto:08X}" in st["world"]["mobiles"] and onto not in self.h.dead):
                 return set()
         c, r = (mob["x"], mob["y"]), SPRAY_R[kind] if reach is None else reach
         aim = SPRAY_AIM_R.get(kind, 1)
         at = [(p["x"], p["y"]) for p in pets if 1 <= cheb((p["x"], p["y"]), c) <= aim]
         if (band := SPRAY_BAND.get(kind)) is not None:
-            lines = {(x - c[0], y - c[1]) for x, y in at}
+            if BAND_KEEP and self.patrol is not None and self.patrol["serial"] == s:
+                at.append(self.patrol["spot"])       # the pets on their way to it (sprayers)
+            lines = {(x - c[0], y - c[1]) for x, y in at if (x, y) != c}
             if mob.get("direction") is not None:
                 lines.add(nav.DIR_DELTA[mob["direction"] & 7])
             return {(c[0] + dx, c[1] + dy) for a in lines for dx in range(-r, r + 1) for dy in range(-r, r + 1)

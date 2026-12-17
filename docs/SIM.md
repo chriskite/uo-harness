@@ -4312,6 +4312,47 @@ the gap left. The same batch run on the shared worktree with other agents' then-
   stood in it); the 0xA9FE / 0x6DF1 ground art before 6 numbers on Logan is not attributed.
 - The upscale holds for a Challenger week only; its factors on spell damage weren't measured.
 
+### Cavernam: the crag daemon's first wave and the live lag (2026-12-17)
+
+The night's parity had the crag daemon at 38 % of the live damage on Logan and 18 % in the simulator, left open. Two
+reasons, neither in the scenario's numbers (docs/NOTES.md "Cavernam: the crag daemon's first wave"):
+- The live side ran the runner of 2026-12-16, before f2c85c7's band rule; the batch runs today's.
+- The simulator's runner answers a cue at once. Live it answers late: the step out of the ocean bedrock's cone went out
+  0.05-1.94 s after its action (median 1.37, n=32, captures 20261212_124143, 20261212_135714). So the crag daemon's
+  first wave, 0.6-2.5 s after its war flag and 1.26-1.66 s after its action at 6-10 off, hit Logan live (6 of 12, on
+  its line behind the pets) and never in the simulator, which stepped him out in time.
+
+`sim/link.py` has the live lag as two switches beside `EMOTE_LAG_S`: `ANIM_LAG_S` (each animation reaches the runner
+a draw late) and `WAR_LAG_S` (a monster's war flag shows the runner a draw after it came on), off by default. With the
+32 live values on both:
+`--set "sim.link.ANIM_LAG_S=(0.05,0.09,0.19,0.33,0.37,0.45,0.73,0.81,0.86,0.98,1.09,1.14,1.2,1.26,1.31,1.34,1.37,1.37,1.37,1.41,1.47,1.52,1.56,1.61,1.62,1.62,1.74,1.76,1.78,1.91,1.93,1.94)"`
+and the same for `WAR_LAG_S`.
+
+Level 3, 96 runs seed 17, `--week normal --team "AlaFlambe, Bussin" --prior <the live store> -- --heal-in-place
+--vet-range 5 --xp-farm --until-amulet`, one file snapshot for all five batches. "12-16 runner": the crag daemon taken
+out of `tamer.SPRAY_R`, `SPRAY_ACTION`, `SPRAY_BAND` by `--set` (the live runs' rules); "before": `tamer.BAND_KEEP`
+False (main's runner); "after": on (docs/HUNT_LOOP.md "The crag daemon's wave"). Damage is each run's on Logan over its
+hours on the level; the share is the crag daemon's of all of it (`player_damage_by`):
+
+| | live 12-16 | 12-16 runner, lag | before, lag | after, lag | before, no lag | after, no lag |
+|---|---|---|---|---|---|---|
+| the crag daemon's share on Logan | 38 % | 42 % | 22 % | 19 % | 21 % | 23 % |
+| its wave on Logan an hour | 308 (725a) | 313 | 61 | 41 | 17 | 14 |
+| all the crag daemon on Logan an hour | ~466 | 417 | 155 | 118 | 115 | 111 |
+| damage on Logan an hour | 1,227 (935-1,706) | 1,001 | 717 | 613 | 540 | 482 |
+| runs with a Logan death | 0 | 0 | 1 | 1 | 1 | 0 |
+| kills an hour | 78.5 | 127.8 | 127.6 | 128.7 | 127.1 | 129.2 |
+| xp an hour | | 164,994 | 163,676 | 165,666 | 163,417 | 165,661 |
+
+With the live lag and the live runner's rules the simulator has the crag daemon's share (42 % to live's 38 %) and its
+wave (313 to 308 an hour): the scenario's wave was right, the comparison wasn't. With the lag on, the band rule of
+f2c85c7 still left 61 an hour, 9 of 11 waves on Logan in 24 runs the first, a tile from the pets after the front
+walk; `BAND_KEEP` takes it to 41, all the damage on Logan 717 -> 613, xp 163,676 -> 165,666, no more death runs (before:
+a crag daemon's spells and wave, -45, with a frigid archfiend's; after: a silicite's shards and bleed; no lag: a
+silicite's -> none). Pet deaths: runs with one 0 -> 2. test_sim `test_cavernam_crag_first_wave`
+(fails with `BAND_KEEP` off: the front walk, its first wave on him). Parity against live should run with both lags on;
+the batches before this one ran without.
+
 ### Cavernam level 4 (2026-12-17)
 
 The nightly report of 2026-12-17 had 33 minutes of the user's hand play in an "unmodeled frozen dungeon (bbox x

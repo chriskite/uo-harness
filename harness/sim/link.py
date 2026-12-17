@@ -26,6 +26,16 @@ SEND_COST_S = 0.002
 # "Inferno: the charge step comes after the landing (2026-12-16)"): `--set "sim.link.EMOTE_LAG_S=(...)"` with those
 # less the simulator's own 0.05. () (the default): none, as every batch before it.
 EMOTE_LAG_S: tuple = ()
+# ...and each animation (a wind-up's cue: the crag daemon's action 13, the ocean bedrock's 18): live 2026-12-12
+# (captures 20261212_124143, 20261212_135714, Tidal Tomb), the step out of the ocean bedrock's cone went out 0.05-1.94 s
+# after its action 18 (median 1.37, n=32), here at once: the reactive step out of a crag daemon's wave (ring 3 at 0.96 s)
+# saved Logan in the simulator and not live (docs/SIM.md "Cavernam: the crag daemon's first wave"). `--set
+# "sim.link.ANIM_LAG_S=(...)"` with those 32 (docs/SIM.md); () (the default): none, as every batch before it.
+ANIM_LAG_S: tuple = ()
+# ...and a monster's war flag: the runner's moves on a waking monster (the stand-off out of an awake crag daemon's band,
+# whose first wave comes 0.6-2.5 s after its war flag) start a live lag late too, its think time and busy ticks, which
+# the simulator's runner lacks; with the same draws `--set "sim.link.WAR_LAG_S=(...)"`. () (the default): none.
+WAR_LAG_S: tuple = ()
 PING_EVERY_S = 1.05         # the client's keepalive, which the proxy's LagMeter times (live every ~1.05 s)
 
 
@@ -40,7 +50,8 @@ class SimLink:
         self.seq = 0
         self.intents = []           # (time, kind, text): what the runner said it was doing
         self.sent = []              # (time, packet) every C2S packet
-        self.held = []              # (due, event time, event): emotes held back (EMOTE_LAG_S)
+        self.held = []              # (due, event time, event): emotes and animations held back (EMOTE_LAG_S, ANIM_LAG_S)
+        self.war_seen = {}          # monster serial -> time its war flag shows the runner (WAR_LAG_S)
         self.lag = random.Random(world.seed)     # its own draws: the world's stay those of a batch without it
         # the round trip of each walk and keepalive (s), as the proxy's LagMeter times them into movement.lag: 0 (the
         # default) none; more, each walk reaches the server this late (a slowed step: test_sim's lag guard)
@@ -56,10 +67,13 @@ class SimLink:
             self.rt.feed_packet("s2c", p)
         evs = self.rt.drain_events()
         t = self.clock.time()
-        if EMOTE_LAG_S and evs:
-            late = [e for e in evs if e.get("ev") == "speech_heard" and (e.get("text") or "").startswith("*")]
-            self.held += [(t + self.lag.choice(EMOTE_LAG_S), t, e) for e in late]
-            evs = [e for e in evs if not any(e is h for h in late)]
+        for lags, late in ((EMOTE_LAG_S, lambda e: e.get("ev") == "speech_heard"
+                            and (e.get("text") or "").startswith("*")),
+                           (ANIM_LAG_S, lambda e: e.get("ev") == "animation")):
+            if lags and evs:
+                held = [e for e in evs if late(e)]
+                self.held += [(t + self.lag.choice(lags), t, e) for e in held]
+                evs = [e for e in evs if not any(e is h for h in held)]
         if any(d <= t for d, _t, _e in self.held):
             due = [h for h in self.held if h[0] <= t]
             self.held = [h for h in self.held if h[0] > t]
@@ -100,8 +114,22 @@ class SimLink:
     def state(self) -> dict:
         self.clock.advance(READ_COST_S)
         self._pump()
-        self.last = {"movement": self._movement(), "world": self.rt.state.snapshot(), "events": []}
+        world = self.rt.state.snapshot()
+        if WAR_LAG_S:
+            self._war_lag(world)
+        self.last = {"movement": self._movement(), "world": world, "events": []}
         return self.last
+
+    def _war_lag(self, world: dict):
+        """A monster's war flag off in `world` (a snapshot) till WAR_LAG_S (a draw) after it came on."""
+        now, ours = self.clock.time(), {self.world.player.serial} | {p.serial for p in self.world.pets()}
+        for key, m in world["mobiles"].items():
+            s = int(key, 16)
+            if s in ours or not (m.get("flags") or 0) & 0x40:
+                self.war_seen.pop(s, None)
+                continue
+            if now < self.war_seen.setdefault(s, now + self.lag.choice(WAR_LAG_S)):
+                m["flags"] &= ~0x40
 
     def movement(self) -> dict:
         self.clock.advance(MOVE_COST_S)

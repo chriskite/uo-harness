@@ -7775,6 +7775,39 @@ the crag daemon's), `action` 6, `telegraph_s` 0.61, `ring_s` 0.05, `radius` 12, 
 crag daemon's 0.6-2.5 [INFERENCE: not measured]. The runner: `tamer.SPRAY_R` 13, `SPRAY_ACTION` 6, `SPRAY_AIM_R` 12,
 `SPRAY_BAND` (2.0, 0.2) (P1, P2, P8: off its line to the pets). Test: test_sim `test_cavernam_avalanche_wave`.
 
+## Cavernam: the crag daemon's first wave (2026-12-17, capture 20261216_203857)
+
+The night's report left "the crag daemon wave on Logan (live 38 %, sim 18 %)" open and called the wave fixed by
+f2c85c7 (the band rule). Every action 13 of a crag daemon within 18 of Logan in the capture (28, a throwaway
+WorldRuntime scan: its tile, war flag, ours' tiles, the art, the numbers 0.3-2.4 s after):
+- **Its first wave comes 0.63-2.47 s after its war flag** (12 first waves), at what it woke on, usually the pets.
+  Logan was hit by 6 of the 12, each time on its line behind the pets (1-5 behind them, 6-10 off it), -28 to -53,
+  0.68-1.84 s after the action. Two came after "front at the crag daemon ... Bussin nearer by 1.1" (21:46:54,
+  23:19:10), four in its "letting it come" hold with the pets beside him (21:50:36, 22:09:37, 22:41:34, 23:18:00).
+- Its later waves hit him 8 of 16, standing still on its line: what f2c85c7's band rule keeps him out of.
+- The f2c85c7 rule keeps Logan off an awake (war-mode) daemon's band and steps him out on its action. Neither beats
+  the first wave live: the band appears with the war flag, the wave lands 1.26-1.66 s after the action at 6-10 off,
+  and the live runner's step out of a wind-up's cone went out 0.05-1.94 s after the cue (median 1.37, n=32: the ocean
+  bedrock's action 18 to the step-out's first walk packet, captures 20261212_124143 and 20261212_135714), then 2-4
+  steps out of a band 3-4 tiles wide either side there. With the pets a tile from him no tile is off their line.
+- The simulator hid it: its runner answers a war flag or an animation at once (no think time). With the live lag on
+  both (`sim.link.WAR_LAG_S`, `ANIM_LAG_S`, docs/SIM.md "Cavernam: the crag daemon's first wave and the live lag")
+  9 of 11 daemon waves on Logan in 24 runs were first waves, Logan a tile from the pets after the front walk.
+
+The runner (`tamer.BAND_KEEP`, P1, P2, P5, P8): no front walk or step-in at a band sprayer (`pet_keep` is its
+`SPRAY_R`, so `front` sends the pets alone, 'All Patrol', or ducks out of its eyes); the band of one the pets are
+patrolling at counts before its war flag, aimed at the patrol's spot and the pets, so the stand-off has Logan off
+their line before it wakes; and a pacified one keeps its band (a Barding Break, ~3 % a second at its difficulty 212,
+then its wave, comes sooner than the live step out). Store entry: `know` "crag daemon: its first wave at the wake"
+(#17254). The four live holds came after "no front ... no walk within 8 steps" with no patrol spot; now that path
+ducks out of its eyes (`front`'s area branch). Left: the hold when neither a patrol spot nor a duck tile is found, and
+two daemons at once (the second's band unknown till it wakes). Test: test_sim `test_cavernam_crag_first_wave`.
+
+The sim's crag daemons load with body 400 (no `graphics` observed for the types added by hand: crag daemon, white wyrm,
+air dragon, arctic bullvore, barbed prowler, winter wolf). The runner still takes them for monsters (threats.classify:
+a creature label at notoriety 3 on a human body is a monster; the runs' logs front, target and bard them as such), so
+the body is not why the simulator under-counted the wave.
+
 ## Cavernam: the front walk at a frigid archfiend (nightly 2026-12-17, hunt-20261216-213850-725a)
 
 docs/NIGHTLY_TODO.md `archfiend-front-keep`. Live, level 3, capture 20261216_203857: 11 "front at the frigid

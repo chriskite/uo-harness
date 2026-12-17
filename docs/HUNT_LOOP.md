@@ -1290,7 +1290,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   longer (13), aims it at each live pet within `SPRAY_AIM_R` 12 of it and along its facing, and keeps `SPACING_R` 3 off
   the daemon itself (the stand-off's nearest tile off the line was the one beside it). Its wave is past 2.0 s after
   the wind-up (`SPRAY_WARN`). So Logan stands to the side of the line from it through the pets, not beside or behind
-  them on it. test_sim `test_cavernam_crag_wave`. **An apparition's blink**
+  them on it. test_sim `test_cavernam_crag_wave`. Its first wave comes 0.6-2.5 s after its war flag, sooner than the
+  live step out (median 1.37 s after a cue), at the pets it woke on; so (`BAND_KEEP`, since 2026-12-17, docs/NOTES.md
+  "Cavernam: the crag daemon's first wave") no front walk or step-in at a band sprayer (`pet_keep` is its `SPRAY_R`):
+  the pets go alone ('All Patrol') or Logan ducks out of its eyes, the band of the one the pets patrol at counts before
+  it wakes (aimed at the patrol's spot), and a pacified one keeps its band. test_sim `test_cavernam_crag_first_wave`.
+  **An apparition's blink**
    (since 2026-10-17; user: "when an apparition vanishes we know its going to pop out on the player/pet it
    was aggro'd on ... right now we just wait there to get hit for like -47"): on its "*phases*" the pet it
    fights (its latest swing's defender, else the nearest pet within 2 of it) is where it lands 1.1-1.6 s

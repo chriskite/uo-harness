@@ -13491,6 +13491,56 @@ def test_cavernam_crag_wave():
           f"pets {on_pets[:6]} Logan {on_us} at the waves {at_waves}")
 
 
+def test_cavernam_crag_first_wave():
+    print("== Cavernam: an idle crag daemon 11 off ahead: no front walk (its first wave, 0.6-2.5 s after it wakes on "
+          "the pets beside him, runs on down its line through them), the pets sent alone, Logan off their line; with "
+          "the live lag on its war flag and action the wave misses him ==")
+    # live 2026-12-16 21:50:36.16 (capture 20261216_203857): the daemon on (5997, 915) woke on the pets 9 off on (6007,
+    # 915), Logan beside them on (6006, 915), its first wave 0.68 s after its war flag, -42 at 1.56 s; 6 of the 9 first
+    # waves hit him, every time 1 off the pets (docs/NOTES.md "Cavernam: the crag daemon's first wave")
+    from sim import link as simlink
+    daemon, me0 = (5997, 915), (6009, 915)
+
+    def run(keep):
+        w = cavernam_world(me0, [{"key": "crag daemon", "at": [*daemon, 30]}], z=30)
+        m = next(o for o in w.mobs.values() if o.key == "crag daemon")
+        m.hits = m.hits_max = 10 ** 6
+        m.spec = {**m.spec, "ranged": None}                     # its bolts are not this test's
+        was = tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S
+        tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S = keep, (1.4,), (1.4,)   # the live step's median 1.37
+        try:
+            loop, clock, store, patched = hurt_loop(w, 100)
+            w.player.hits = w.player.hits_max = 10 ** 4
+            for p in w.pets():
+                p.hits = p.hits_max = 10 ** 6
+            hurts, buf = _log_hurts(w), io.StringIO()
+            # the patrol's walk toward it stopped here: "holding here: crag daemon ahead at 11 tiles: the pets first"
+            # (Team.front_stop), so front() takes it next
+            loop.team.front_for = (m.serial, tamer.time.monotonic())
+            try:
+                with contextlib.redirect_stdout(buf):
+                    t0, waved = tamer.time.monotonic(), False
+                    while tamer.time.monotonic() - t0 < 30 and not (waved and m.spray is None):
+                        loop.tick()
+                        waved = waved or m.spray is not None          # its first wave, till its last ring
+            finally:
+                store.close()
+                simclock.uninstall(patched)
+        finally:
+            tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S = was
+        return waved, [n for _t, v, k, n in hurts if k == "spray" and v is w.player], \
+            [n for _t, v, k, n in hurts if k == "spray" and v is not w.player], buf.getvalue()
+
+    woke, on_us, on_pets, out = run(True)
+    check("it wakes on the pets and its first wave hits them; Logan not in it, no front walk",
+          woke and on_pets and not on_us and "'All Patrol'" in out
+          and not any(ln[9:].startswith("front at the crag daemon") for ln in out.splitlines()),
+          f"woke {woke} us {on_us} pets {on_pets} " + " | ".join(ln for ln in out.splitlines() if "crag" in ln)[:600])
+    woke, on_us, _p, out = run(False)
+    check("...without BAND_KEEP the front walk leaves him beside the pets on its line: its first wave on him",
+          woke and on_us, f"woke {woke} us {on_us}")
+
+
 AVALANCHE_L3 = (5963, 993)    # Cavernam level 3, live 2026-12-16 21:45:55.69: a walking avalanche's wave from here
 AVALANCHE_PETS = (5965, 993)  # ...at the pets 2 off it (-55, -60 at 0.69 s), Logan on (5966, 992) 3 down its line (-47)
 
@@ -15773,7 +15823,8 @@ def main():
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_calibrate_tag_boxes, test_cavernam_silica_shards,
               test_cavernam_wyrm_breath,
-              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_crag_wave, test_cavernam_avalanche_wave,
+              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_crag_wave, test_cavernam_crag_first_wave,
+              test_cavernam_avalanche_wave,
               test_cavernam_theirs_silicite,
               test_cavernam_theirs_prowler, test_cavernam_recall_rule,
               test_cavernam_hunt,
