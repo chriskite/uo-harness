@@ -97,36 +97,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     tags): 29 casts new (199 in all); within 7 and in sight 47 new observations, 11 hit (Logan 1 of 7); out of sight 0
     new (4 in all, 0 hit); beyond 7 7 of 40 with a number. Out of sight still 4 of the 10 the Decide needs.
 
-### firebrand-ignite: keep off the pets while an ossuarian firebrand is awake?
-
-- **Added**: 2026-12-15, the session on the user's "Logan taking damage from many avoidable AOE mechanics" (docs/NOTES.md
-  "The Ossuary: area hits on Logan in the 2026-12-15 level 3 run": two ignites on him in 8 minutes, 28 and 26).
-- **Where**: `ossuary`, levels 2-3; type `ossuarian firebrand`.
-- **Question**: its '*ignites*' explodes 0.59-1.37 s later on a tile by one of us (within 1: 16 of 17 hit, 2: 6 of 7,
-  3+: 0 of 39), with no warning a step can beat. Does keeping 3 off the pets within its reach while one is awake
-  (`tamer.TARGET_AREA`, the combustive zoas' scorch rule) cost the Ossuary less than the ignites do?
-- **Until then**: since 2026-12-15 evening (run review hunt-20261215-171318-3fd4, finding 2) the simulator has it
-  (`harness/data/sim/ossuary.json` `specials."ossuarian firebrand"`: `center` "target", `radius` 2, `delay_s` 0.5 +
-  `flight_tile_s` 0.08 a tile, `every_s` 15.5). The runner does nothing for it: the emote step (`tamer.TARGET_EMOTES`)
-  was tried and left out (runs with a death 20 -> 26 of 320 for 9 % less of its damage on Logan: the guarding pets
-  follow him off), and `TARGET_AREA_EVERY_S` 15 keeps a 15.5 s hit out of `TARGET_AREA`. So the question left is the
-  steady keep's worth, or a way to have the pets engage it so they stop following.
-- **Look**: `python harness/sim/aoe_scan.py --tag <tag> --area 5540,980,5700,1370 --json OUT` on each Ossuary tag of
-  the night; per '*ignites*' emote the 0xABF6 hue 2929 `item` 0.5-1.5 s after it and the `num` rows on ours at its
-  instant, by Chebyshev distance from that item; the period between one firebrand's emotes.
-- **Decide**: report the new counts; with 40+ ignites in all (23 on 2026-12-15) model it: a `burst` `center`
-  "target", `radius` 2, `delay_s` 0.6-1.4, `every_s` the median, `damage_player` and `damage_pet` from the numbers.
-  Then two Ossuary level 3 batches (`--runs 96 --team phoenix_incubus --prior harness/data/harness.db -- --vet-range
-  5`), the firebrand in `TARGET_AREA` (a per-special `"keep": true` read by `tamer._target_area`) and not; keep it
-  only if damage on Logan an hour drops and runs with a death don't rise; write both into docs/SIM.md "The Ossuary".
-  This is a code change.
-- **Evidence so far**:
-  - 2026-12-15 (session, 8 Ossuary tags 20261028_165135 .. 20261215_103515): 23 ignites with the explosion's item;
-    Logan 18-28, the pets 30-42; period 14.9-16.6 s.
-  - 2026-12-15 evening (session, those tags and 20261215_170803; `logs`-local scratch over aoe_scan rows): 30
-    ignites, 26 with the 0xABF6 item, 16 with a number on one of ours: within 2 of the item 27 of 32 of ours hit, 3+
-    0 of 16; the item 0.59 s after the emote beside it, 0.89-1.41 s from 3-11; Logan 18-40 (5 hits), the pets 28-50.
-
 ### target-burst-follow: does an anubite's blight or a firebrand's bomb follow its target?
 
 - **Added**: 2026-12-15 evening, the session fixing run review hunt-20261215-171318-3fd4's findings 1 and 2.
@@ -306,6 +276,48 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-16 (session): the log counts above.
 
 ## Done
+
+### firebrand-ignite: keep off the pets while an ossuarian firebrand is awake? (done 2026-12-17)
+
+- **Added**: 2026-12-15, the session on the user's "Logan taking damage from many avoidable AOE mechanics" (docs/NOTES.md
+  "The Ossuary: area hits on Logan in the 2026-12-15 level 3 run": two ignites on him in 8 minutes, 28 and 26).
+- **Where**: `ossuary`, levels 2-3; type `ossuarian firebrand`.
+- **Question**: its '*ignites*' explodes 0.59-1.37 s later on a tile by one of us (within 1: 16 of 17 hit, 2: 6 of 7,
+  3+: 0 of 39), with no warning a step can beat. Does keeping 3 off the pets within its reach while one is awake
+  (`tamer.TARGET_AREA`, the combustive zoas' scorch rule) cost the Ossuary less than the ignites do?
+- **Until then**: since 2026-12-15 evening (run review hunt-20261215-171318-3fd4, finding 2) the simulator has it
+  (`harness/data/sim/ossuary.json` `specials."ossuarian firebrand"`: `center` "target", `radius` 2, `delay_s` 0.5 +
+  `flight_tile_s` 0.08 a tile, `every_s` 15.5). The runner does nothing for it: the emote step (`tamer.TARGET_EMOTES`)
+  was tried and left out (runs with a death 20 -> 26 of 320 for 9 % less of its damage on Logan: the guarding pets
+  follow him off), and `TARGET_AREA_EVERY_S` 15 keeps a 15.5 s hit out of `TARGET_AREA`. So the question left is the
+  steady keep's worth, or a way to have the pets engage it so they stop following.
+- **Look**: `python harness/sim/aoe_scan.py --tag <tag> --area 5540,980,5700,1370 --json OUT` on each Ossuary tag of
+  the night; per '*ignites*' emote the 0xABF6 hue 2929 `item` 0.5-1.5 s after it and the `num` rows on ours at its
+  instant, by Chebyshev distance from that item; the period between one firebrand's emotes.
+- **Decide**: report the new counts; with 40+ ignites in all (23 on 2026-12-15) model it: a `burst` `center`
+  "target", `radius` 2, `delay_s` 0.6-1.4, `every_s` the median, `damage_player` and `damage_pet` from the numbers.
+  Then two Ossuary level 3 batches (`--runs 96 --team phoenix_incubus --prior harness/data/harness.db -- --vet-range
+  5`), the firebrand in `TARGET_AREA` (a per-special `"keep": true` read by `tamer._target_area`) and not; keep it
+  only if damage on Logan an hour drops and runs with a death don't rise; write both into docs/SIM.md "The Ossuary".
+  This is a code change.
+- **Evidence so far**:
+  - 2026-12-15 (session, 8 Ossuary tags 20261028_165135 .. 20261215_103515): 23 ignites with the explosion's item;
+    Logan 18-28, the pets 30-42; period 14.9-16.6 s.
+  - 2026-12-15 evening (session, those tags and 20261215_170803; `logs`-local scratch over aoe_scan rows): 30
+    ignites, 26 with the 0xABF6 item, 16 with a number on one of ours: within 2 of the item 27 of 32 of ours hit, 3+
+    0 of 16; the item 0.59 s after the emote beside it, 0.89-1.41 s from 3-11; Logan 18-40 (5 hits), the pets 28-50.
+  - 2026-12-17 (nightly, tags 20261216_084141, 20261216_203857; aoe_scan `--area 5540,980,5700,1370`): 21 ignites,
+    all 21 with the 0xABF6 item 0.58-1.55 s after the emote, 15 with a number on one of ours: within 2 of the item 31
+    of 32 of ours hit, 3+ off none (two 8s on the pets 4 off at 17:30:24 another attacker's [INFERENCE]); Logan 19-32
+    (8 hits: 19, 19, 19, 20, 23, 23, 29, 32), the pets 28-39 (median 33); period 15.1-16.1 s (4 pairs).
+- **Answer** (2026-12-17, nightly; 51 ignites in all): no keep. The model was in since 2026-12-15 evening and the
+  day's numbers fall inside it (`delay_s` 0.5 + 0.08 s a tile, `every_s` 15.5, Logan [18, 40, 26], the pets [28, 50,
+  33]), so the data stays. Ossuary level 3, 96 runs seed 17 (`--team phoenix_incubus -- --vet-range 5`), the
+  firebrand in `tamer.TARGET_AREA` (keep 3 off the pets within 12, `--set tamer.TARGET_AREA=...`, what `area_keep` on
+  its special would do) against not: its bomb on Logan 121 -> 65 an hour, but all damage on him 994 -> 1,028 an
+  hour, runs with a Logan death 7 -> 7, pet deaths 57 -> 71, kills 255.5 -> 254.1 an hour, banked 169,181 -> 173,545
+  an hour. Damage on Logan didn't drop, so the keep is left out (docs/SIM.md "The Ossuary: the firebrand's keep
+  (nightly 2026-12-17)").
 
 ### loot-bag: loot into the user's trapped pouch, as the client's "Set loot bag" does (done 2026-12-16)
 

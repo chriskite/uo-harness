@@ -7375,6 +7375,25 @@ shipped "after" row: runs with a death 11 -> 10 (the hierarch on top 5 -> 7), da
 pet deaths 47 -> 76 (its ticks now reach both pets on one tile), banked 123,301 -> 122,094 an hour. The simulator got
 harder and the runner kept level. Spike traps weren't in the simulator then ("The spike-trap field" above, 2026-12-16).
 
+### The Ossuary: the firebrand's keep (nightly 2026-12-17)
+
+docs/NIGHTLY_TODO.md `firebrand-ignite`: 51 '*ignites*' over the captures now (21 on 2026-12-16, tags 20261216_084141
+and 20261216_203857: the 0xABF6 item 0.58-1.55 s after the emote, 31 of 32 of ours within 2 of it hit, none 3+ off;
+Logan 19-32 in 8 hits, the pets 28-39; 15.1-16.1 s apart), all inside the bomb as modelled above, so the data stays.
+The question left was the steady keep: the firebrand in `tamer.TARGET_AREA` (3 off each pet within 12 of an awake
+one, as `area_keep` on its special would put it) against the shipped rule (out of it: every 15.5 s is past
+`TARGET_AREA_EVERY_S`). Level 3, 96 runs seed 17, `--team phoenix_incubus -- --vet-range 5`, the keep by `--set
+tamer.TARGET_AREA=...`:
+
+| level 3, seed 17, 96 runs | runs with a Logan death | dmg on Logan / h | the bomb on Logan / h | pet deaths | kills / h | banked / h |
+|---|---|---|---|---|---|---|
+| shipped (no keep) | 7 | 994 | 121 | 57 | 255.5 | 169,181 |
+| the firebrand in TARGET_AREA | 7 | 1,028 | 65 | 71 | 254.1 | 173,545 |
+
+The keep halves the bomb on Logan, and the rest of his damage grows more than that (the sightless seers 211 -> 230,
+the hierarchs 161 -> 194, the phantasms 135 -> 165 an hour; [INFERENCE] 3 off the pets he stands in other monsters'
+reach); left out.
+
 ## The Ossuary: the deathbringer's rain of death on its target (2026-12-16)
 
 Live 2026-12-16 08:52:42 (hunt-20261216-084456-552f) a rain of death hit Logan 6 off the deathbringer, 1 off the pets
