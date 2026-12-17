@@ -7672,6 +7672,27 @@ and the adults spawned. Store entry: `know` "white wyrm: chill breath" (`--entit
 Also seen in that run (finding 3, no change): a frozen dead shot Logan twice in transit on level 1 from 12-15 tiles
 (21:02:28, -15 and -8); the runner noted it ("shot at here") and walked on. The transit's accepted cost.
 
+## Cavernam: the silicite's shards (2026-12-17)
+
+Every Logan death in the simulator's Cavernam level 3 batches of 2026-12-16 (6 and 3 of 96, seed 17) was the
+silicite's Silica Shards and their bleed. The runner kept no distance from them: `tamer.TARGET_AREA` took only
+target-centred hits every `TARGET_AREA_EVERY_S` 15 s or oftener, and the shards come every 15.9 s. Measured again
+from capture 20261216_203857 (the user's own play, level 3, 22:38-23:16; the 2026-10-31 visits in `cavernam.json`):
+- **Cue**: its animation action 12, sent over and over for ~1.5 s while it stands still. 16 casts in view; 6 hit
+  ours, the rest went at other players' pets.
+- **The crashes**: three, 1.0 s apart, the first 1.50-1.54 s after the first frame (n=6), each one number on everyone
+  within 2 of its target (a pet every time) and a 5-tick bleed.
+- **Who is hit**: Logan 4 of 4 crashes at 1 off the pets; spared 12 of 12 at 3-4 off them. At 22:57:24 the user
+  stepped from 1 to 4 off the pets during the cast, and none of its three crashes reached him.
+- **Damage** under the song (19.1 %): Logan 11-19, the pets 16-23. That is well under the 2026-10-31 Challenger week's
+  (Logan 17-23 under the song): a normal week [INFERENCE]. The scenario keeps its Challenger numbers.
+
+The runner (since 2026-12-17): the special says `area_keep` (in `TARGET_AREA` whatever its period: keep 3+ off each
+pet within 12 of an awake silicite) and `action_step` (on its action 12, off the pets at once until 3.8 s after it,
+`TARGET_EMOTES`). The fixed spot's walk back (`HuntLoop` "back to the spot") no longer goes into an area hit's reach.
+Before, the runner shuttled between the stand-off tile and the spot 1 off the pets every 2 s, and the shards landed on
+a return. Results: docs/SIM.md "Cavernam: the silicite's shards".
+
 ## Shadowspire Cathedral: seven visits by hand, dead on level 1 to two reds (2026-10-24 to 11-03, four captures)
 
 The user played Logan Wolf through SSC (Shadowspire Cathedral) seven times; the evidence behind the simulator's `ssc`

@@ -309,6 +309,10 @@ AREA_FAR = _area_far()
 # TARGET_AREA_EVERY_S: the zoas' lightning (on everyone within 4 of its target, one every 22-87 s) widened their zones
 # to 5 in the simulator and cost more than it saved (level 2, 144 runs: runs with a death 24 -> 33, pet deaths 223 ->
 # 271, docs/SIM.md "Tidal Tomb: the zoas' lightning, ...").
+# A special that says `"area_keep": true` is in it whatever its period: Cavernam's silicite's Silica Shards (every 15.9 s,
+# three crashes within 2 of its target, each a 5-tick bleed) killed Logan in every simulator death on level 3 (6 and 3
+# of 96, 2026-12-16), live he was hit 4 of 4 crashes 1 off the pets and spared 12 of 12 at 3-4 (docs/NOTES.md
+# "Cavernam: the silicite's shards (2026-12-17)").
 TARGET_AREA_EVERY_S = 15.0
 
 
@@ -322,7 +326,7 @@ def _target_area(far: bool = False) -> dict:
         for kind, sps in (sc.get("specials") or {}).items():
             for sp in sps if isinstance(sps, list) else ():
                 if sp["kind"] == "burst" and sp.get("center") == "target" and (sp.get("radius") or 0) >= 1 \
-                        and (far or sp.get("every_s", 0.0) <= TARGET_AREA_EVERY_S):
+                        and (far or sp.get("every_s", 0.0) <= TARGET_AREA_EVERY_S or sp.get("area_keep")):
                     add(kind, sp["reach"], sp["radius"])
         for kind, ro in (sc.get("ranged_observed") or {}).items():
             if (ro.get("area_r") or 0) >= 1 and (far or ro.get("every_s", 0.0) <= TARGET_AREA_EVERY_S):

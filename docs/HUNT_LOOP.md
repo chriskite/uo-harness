@@ -1209,7 +1209,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    of the pet it targets; keeping 2+ off the pets within 11 of it". Only a hit coming at least every
    `TARGET_AREA_EVERY_S` 15 s makes a zone: the zoas' lightning (everyone within 4 of its target, one every 22-87 s)
    does not, since keeping 5 off the pets of every awake zoa cost more than the hits it saved (simulator level 2, 144
-   runs: runs with a death 24 -> 33, pet deaths 223 -> 271). **Ablation** (level 2, 432 runs, seeds 1-432, the new
+   runs: runs with a death 24 -> 33, pet deaths 223 -> 271). A special that says `"area_keep": true` is taken whatever
+   its period: Cavernam's silicite's shards (every 15.9 s, three crashes within 2 of its target, each a bleed; since
+   2026-12-17, docs/NOTES.md "Cavernam: the silicite's shards (2026-12-17)"): keep 3 off the pets within 12 of an
+   awake one, and on its cast (action 12, `action_step`) off them at once. In the simulator (level 3, seeds 17 and 113)
+   runs with a death 7 -> 4 and damage on Logan about 1,170 -> 170 an hour. The fixed spot's walk back ("back to the
+   spot") no longer goes into an area hit's reach. **Ablation** (level 2, 432 runs, seeds 1-432, the new
    model): with neither rule 85 runs with a death; this one alone 101, the next one alone 93, both 69; Logan's damage an
    hour 1,512 / 1,584 / 1,321 / 1,328 (docs/SIM.md "Tidal Tomb: the zoas' lightning, ..."). Kept together only.
    Inferno's infernal giant joins it by its data since 2026-12-16 (`inferno.json` `ranged_observed`: its cast on its
@@ -3549,6 +3554,12 @@ the hit up to 1 s before that start, as a bleed's ticks go under the hit with it
 it (a cue, its lead the time from the emote to the start); else the start's line. The effect each tick shows on him
 names a row only when none of these is there (since 2026-12-15: hunt-20261215-171318-3fd4 had an anubite's blight
 after its "*exhales*" and a mummy's curse after its swing under "effect 0x376A hue 2051 on his tile").
+
+A scenario special with no emote but an `action` is read by that animation: a number its `delay_s` after it is its
+signature, as "boiler: cast (action 4)". A `spray` has no `delay_s`; its delay is from its first ring to its last,
+`telegraph_s` to `telegraph_s` + `ring_s` × (radius − 1). That covers the ocean bedrock's and the white wyrms' breath,
+"white wyrm: spray (action 4)". Before 2026-12-17 the breath's hits read "0 s, not telegraphed"; they read 1.58 s,
+`telegraphed` since (run review hunt-20261216-210157-0554, tools).
 
 The table's first line gives damage on Logan an hour and the telegraphed part of it: the figure a fix must move.
 `--detail N` prints the worst incident's timeline for the top N signatures; read it before deciding what a row is.

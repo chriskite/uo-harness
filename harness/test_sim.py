@@ -10736,7 +10736,7 @@ def test_area_hitters():
             "gargan stoneshaper": None, "gargan scorcher": None}
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
-            "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2),
+            "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2), "silicite": (12, 3),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
             "hierarch": (12, 3), "ossuarian deathbringer": (12, 3)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
@@ -10744,10 +10744,11 @@ def test_area_hitters():
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
           "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), its infernal giant's within 1 of "
           "its target from 10 (every 2.05 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s), the "
-          "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); nothing else (not "
+          "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); Cavernam's "
+          "silicite's shards within 2 of its target (every 15.9 s, `area_keep`); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
-          "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
-          "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
+          "0; not the zoas' lightning, one every 22-87 s; not the frigid archfiend's hit, every "
+          "15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
           "not the lichenid's vines, radius 0; not the white wyrmling's chill breath, a cone: SPRAY_R)",
           tamer.TARGET_AREA == want, str(tamer.TARGET_AREA))
 
@@ -13193,6 +13194,43 @@ def test_cavernam_silica_shards():
           bleeds == {"AlaFlambe": 15, w.player.name: 15}, str(dict(bleeds)))
 
 
+def test_cavernam_shards_keep():
+    print("== Cavernam: a silicite casting its Silica Shards at the pets 12 off: the runner keeps Logan 3+ off them, "
+          "its three crashes and bleeds on the pets alone ==")
+    # live 2026-12-16 22:47:15.87 (capture 20261216_203857): the silicite at (6000, 1062), the pets on (6007, 1071), Logan
+    # 1 off them on (6008, 1072): three crashes on each of the three (-16, -11, -17 on him); at 3-4 off them 12 of 12
+    # crashes spared him. Every simulator death on level 3 (2026-12-16, 6 and 3 of 96) was these shards
+    pets = (6007, 1071)
+    w = cavernam_world((6008, 1072), [{"key": "silicite", "at": [6000, 1062, 3]}], z=5)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9                              # they fight from their tile, as live
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, pets))
+    hurts = _log_hurts(w)
+    m.cd["shards"] = w.t + 3.0
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 25 and w.player.alive:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    on_pets = [t for t, v, k, _ in hurts if k == "burst" and v is not w.player]
+    on_us = [(t, k) for t, v, k, _ in hurts if k in ("burst", "bleed") and v is w.player]
+    check("in 25 s its shards crashed on the pets, neither a crash nor a bleed on Logan; he ends 3+ off them",
+          len(on_pets) >= 6 and not on_us and min(sim_cheb(w.player.pos, p.pos) for p in w.pets()) >= 3,
+          f"pets {on_pets[:6]} Logan {on_us[:6]} ends {w.player.pos}, "
+          f"{min(sim_cheb(w.player.pos, p.pos) for p in w.pets())} off the pets")
+
+
 WYRM_L3 = (5937, 1032)        # Cavernam level 3, live 2026-12-16 21:07:24: the white wyrm breathed SW from here
 WYRM_PETS = (5932, 1037)      # ...at the pets 5 off it, Logan beside them on (5931, 1038), 6 down its cone: -38
 
@@ -15444,7 +15482,7 @@ def main():
               test_spike_trap_world, test_spike_trap_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_wyrm_breath,
-              test_cavernam_awake_held, test_cavernam_recall_rule,
+              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_recall_rule,
               test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
               test_ssc_stoneshaper, test_ssc_pontiff_volley, test_ssc_others,
