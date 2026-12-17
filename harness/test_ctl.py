@@ -114,7 +114,8 @@ class FakeProxy:
         self.target = {"active": False, "target_type": None, "cursor_id": None, "cursor_type": None}
         self.gumps = []           # world.gumps rows
         self.fixed_mobiles = {}   # extra mobiles at fixed positions (goto tests)
-        self.last_seen = {}       # world.last_seen: mobiles the client dropped (npcs/goto tests)
+        self.last_seen = {}       # world.last_seen: mobiles the client dropped in the last 30 s (npcs/goto tests)
+        self.npcs = {}            # world.npcs: town NPCs the client dropped this session (npcs/goto tests)
         self.swings = {}          # world.swings: attacker -> {"defender", "t"} (status attackers)
         self.ground_items = {}    # extra ground items (goto/map tests)
         self.item_view = None     # Chebyshev range beyond which ground items aren't sent (the client's view)
@@ -374,7 +375,7 @@ class FakeProxy:
                                                "notoriety": 6, "graphic": 400},
                                 "0x00000003": {"x": self.pos[0] + 50, "y": self.pos[1], "name": "far"},
                                 **self.fixed_mobiles},
-                    "last_seen": dict(self.last_seen), "swings": dict(self.swings),
+                    "last_seen": dict(self.last_seen), "npcs": dict(self.npcs), "swings": dict(self.swings),
                     "items": {p: {"graphic": 0x0E75, "layer": 0x15, "container": "0x00000001"},
                               **({} if "0x40000011" in self.gone else
                                  {"0x40000011": {"graphic": 0x1BDD, "amount": 5, "container": p}}),
@@ -1273,18 +1274,18 @@ def test_overseer_acts(proxy):
           and nav.chebyshev(tuple(out["from"][:2]), (110, 100)) > 2, str(out))
     proxy.fixed_mobiles = {}
     tx = proxy.pos[0] - 6
-    proxy.last_seen = {"0x00000005": {"x": tx, "y": 100, "z": 0, "name": "Limmon",
-                                      "t": time.time() - 60, "facet": 0, "why": "range"},
-                       "0x00000006": {"x": 90, "y": 100, "z": 0, "name": "a mongbat", "t": time.time(),
+    proxy.npcs = {"0x00000005": {"x": tx, "y": 100, "z": 0, "name": "Limmon", "notoriety": 7,
+                                 "t": time.time() - 600, "facet": 0, "why": "range"}}
+    proxy.last_seen = {"0x00000006": {"x": 90, "y": 100, "z": 0, "name": "a mongbat", "t": time.time(),
                                       "facet": 0, "why": "dead"}}
     code, out = c("act", "goto", "0x00000005", "--human", "off", "--no-map", "--no-guard")
-    check("goto a mobile out of view: walks to where the client last had it",
+    check("goto a town NPC out of view 10 min (world npcs): walks to where the client last had it",
           code == 0 and nav.chebyshev(tuple(out["to"][:2]), (tx, 100)) <= 2
           and nav.chebyshev(tuple(out["from"][:2]), (tx, 100)) > 2, str(out))
     proxy.take()
     code, out = c("act", "goto", "0x00000006", "--no-map")
     check("goto a dead mobile refused", code == 1 and proxy.take() == [], str(out))
-    proxy.last_seen = {}
+    proxy.last_seen, proxy.npcs = {}, {}
     code, out = c("act", "goto", "0x00000099", "--no-map")
     check("goto unknown serial refused", code == 1 and proxy.take() == [], str(out))
     gate = "0x40000099"
@@ -1489,13 +1490,14 @@ def test_combat(proxy):
 
 
 def test_npcs(proxy):
-    print("== npcs: mobiles in view plus the ones the client dropped (last_seen) ==")
+    print("== npcs: mobiles in view plus the ones the client dropped (last_seen, npcs) ==")
     tmp = tempfile.mkdtemp()
     c = Ctl(os.path.join(tmp, "harness.db"), os.path.join(tmp, "tasks"), proxy)
     now = time.time()
-    proxy.last_seen = {
+    proxy.npcs = {
         "0x00000020": {"x": proxy.pos[0] - 40, "y": proxy.pos[1], "name": "Sherwin", "notoriety": 7,
-                       "t": now - 30, "facet": 0, "why": "range"},
+                       "t": now - 300, "facet": 0, "why": "range"}}
+    proxy.last_seen = {
         "0x00000021": {"x": proxy.pos[0] - 5, "y": proxy.pos[1], "name": "a mongbat", "notoriety": 3,
                        "t": now - 5, "facet": 0, "why": "dead"}}
     proxy.labels = {"0x00000020": "Sherwin the mage"}
@@ -1508,12 +1510,12 @@ def test_npcs(proxy):
           code == 0 and len(out["npcs"]) == 1
           and (r["serial"], r["label"], r["dist"], r["in_view"], r["why"]) == ("0x00000020", "Sherwin the mage", 40,
                                                                             False, "range")
-          and 29 <= r["age_s"] <= 40, str(out))
+          and 299 <= r["age_s"] <= 310, str(out))
     code, out = c("npcs")
     check("npcs without words: live and last-seen but you and the dead, nearest first",
           [(r["serial"], r["in_view"]) for r in out["npcs"]]
           == [("0x00000002", True), ("0x00000020", False), ("0x00000003", True)], str(out["npcs"]))
-    proxy.last_seen, proxy.labels = {}, {}
+    proxy.last_seen, proxy.npcs, proxy.labels = {}, {}, {}
 
 
 def test_attackers(proxy):

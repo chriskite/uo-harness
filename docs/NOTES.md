@@ -322,7 +322,8 @@ Times are seconds after 1790911000 (22:16:40 local).
     server sets with `0xC8` (18 on Outlands: `c8 12` at login), no dead-mobile rule.
 - **Fixed (2026-10-01):** the world model prunes like the client (docs/WORLDMODEL.md §7
   "Pruning"): range on every self move and sub 5, death (`0xAF`, `0xDEAD`), facet change, with
-  children; dropped mobiles go to `world.last_seen` (for `ctl npcs`/`goto` and the viz only).
+  children; dropped mobiles go to `world.last_seen` (kept 30 s since 2026-12-16; town NPCs also to
+  `world.npcs`, kept for the session; docs/WORLDMODEL.md "Snapshot fields").
   `harness/audit_ghost_targets.py` replays a capture and lists packets at serials the client no
   longer had; on this session it flags exactly the agent's 3 × `05` and 12 × `6C` at the two
   mongbats (ANTICHEAT.md A12) and no client packet except 94 queued queries for mobiles the

@@ -303,8 +303,16 @@ chatter, is skipped for now: every speaker still holds a harvest job.
   - It applies the decompiled `World.ProcessDeletes` range rule (S2C 0xFF sub 5) at the
     server's 0xC8 range (18) on every self move and on sub 5. It also removes mobiles on
     deaths (0xAF/0xDEAD) and facet changes, and takes their children with them.
-  - Dropped mobiles go to `world.last_seen`. Only `npcs`, `goto` and the viz read it, never a
-    guard (user decision 1: keep a last-seen store).
+  - Dropped mobiles go to `world.last_seen` (user decision 1: keep a last-seen store).
+  - *2026-12-16, user decision: `last_seen` keeps 30 s, town NPCs go to `world.npcs` for the
+    session.* The newest-500 cap was ~135 KB of every state-port response once full (session
+    20261216_084141: full all session, 221 of the 500 dead) and still lost the town NPCs that
+    `ctl npcs`/`goto` exist for after a busy stretch. The readers that decide (threats.unseen_attackers
+    30 s, speech_guard's next scan, tamer.blink_target, the viz DPS meter's 15 s) look back at most
+    30 s, so `LAST_SEEN_S` = 30 and `threats.UNSEEN_HIT_S` is it. Town NPCs (notoriety 7 without the
+    player flag; memory store #9003) stand still, so they are kept apart in `npcs` for the session.
+    Quest NPCs at notoriety 1 (Lazric) are not in it: they leave `ctl npcs` 30 s after leaving the
+    view.
   - Chosen over a "stale" flag on live mobiles because every guard that reads `world.mobiles`
     becomes correct with no per-guard change.
   - Vitals-only packets update only mobiles the model already has (ClassicUO `World.Get`), so

@@ -137,8 +137,10 @@ export interface Snapshot {
   protocol_version?: number | null;
   characters: string[];
   mobiles: Record<HexSerial, Mobile>;
-  /** Mobiles pruned from `mobiles` (proxies since 2026-10-01). */
+  /** Mobiles pruned from `mobiles` in the last 30 s (proxies since 2026-10-01; before 2026-12-16 the newest 500). */
   last_seen?: Record<HexSerial, LastSeen>;
+  /** Town NPCs (notoriety 7) pruned from `mobiles`, kept for the session (proxies since 2026-12-16). */
+  npcs?: Record<HexSerial, LastSeen>;
   /** Latest S2C 0x2F swing per attacker. */
   swings?: Record<HexSerial, { defender: HexSerial; t: number | null }>;
   /** The client's view range (S2C 0xC8). */

@@ -1076,8 +1076,8 @@ def _login(x, y):
     return bytes.fromhex("1b" f"{ME:08x}" "00000000" "00000190" f"{x:08x}" f"{y:08x}" "00000000" "00") + b"\x00" * 17
 
 
-def _mob20(serial, x, y, noto=3):
-    return bytes.fromhex("20" f"{serial:08x}" "00000027" f"{noto:02x}" "0000" "00"
+def _mob20(serial, x, y, noto=3, flags=0):
+    return bytes.fromhex("20" f"{serial:08x}" "00000027" f"{noto:02x}" "0000" f"{flags:02x}"
                          f"{x:08x}" f"{y:08x}" "0000" "00" "00000000")
 
 
@@ -1441,6 +1441,23 @@ def test_pruning():
     eq("last_seen remembers the facet it was on", (st.last_seen[C]["why"], st.last_seen[C]["facet"]), ("facet", 0))
     ev = feed(bytes.fromhex("bf0006000801"), t=159.0)
     eq("the same facet again clears nothing", [e["ev"] for e in ev], ["map_change"])
+
+    # last_seen keeps a mobile LAST_SEEN_S after it left; a town NPC (notoriety 7, no player flag) also goes
+    # to npcs, kept for the session; one with the player flag (staff) and a monster don't
+    N, P = 0x00001004, 0x00001005
+    sx, sy = st.self.x, st.self.y
+    feed(_mob20(N, sx + 2, sy, noto=7), _mob20(P, sx + 3, sy, noto=7, flags=0x20), _mob20(A, sx + 4, sy), t=160.0)
+    feed(bytes.fromhex("1d" f"{N:08x}"), bytes.fromhex("1d" f"{P:08x}"), bytes.fromhex("1d" f"{A:08x}"), t=161.0)
+    eq("dropped: all three in last_seen, only the NPC in npcs",
+       ({N, P, A} <= set(st.last_seen), set(st.npcs), st.snapshot()["npcs"][f"0x{N:08X}"]["why"]),
+       (True, {N}, "delete"))
+    feed(bytes.fromhex("a1" f"{ME:08x}" "0064" "0064"), t=191.0)
+    eq("exactly LAST_SEEN_S (30 s) later: still in last_seen", {N, P, A} <= set(st.last_seen), True)
+    feed(bytes.fromhex("a1" f"{ME:08x}" "0064" "0064"), t=191.5)
+    eq("past it: out of last_seen (C, gone at 158, too), the NPC still in npcs",
+       (set(st.last_seen) & {N, P, A, C}, set(st.npcs)), (set(), {N}))
+    feed(_mob20(N, sx + 2, sy, noto=7), t=200.0)
+    eq("the NPC back in view: live again, out of npcs", (N in st.mobiles, set(st.npcs)), (True, set()))
 
 
 TESTS = [test_fixed_s2c, test_fixed_c2s, test_character_status_11,

@@ -1359,7 +1359,7 @@ def not_clickable(world: dict, pos, serial: int) -> str | None:
     item holding it) within the client's view range of the player. The client
     drops objects beyond its view range (World.ProcessDeletes, range from S2C
     0xC8) and the world model prunes the same way, so a serial known only from
-    a last-seen position (`ctl npcs`, world `last_seen`) isn't clickable (live
+    a last-seen position (`ctl npcs`, world `last_seen` / `npcs`) isn't clickable (live
     20260930_091704: a context-menu request to a vendor 33 tiles away)."""
     me = world["self"].get("serial")
     me = _serial(me) if me is not None else None
@@ -2997,7 +2997,7 @@ def _act_goto(a, mem) -> dict:
             world = link.state()["world"]
             mob = world["mobiles"].get(key)
             if mob is None:   # out of view: walk to where the client last had it (`ctl npcs`)
-                gone = (world.get("last_seen") or {}).get(key)
+                gone = (world.get("last_seen") or {}).get(key) or (world.get("npcs") or {}).get(key)
                 if gone and gone.get("why") in ("range", "delete") \
                         and gone.get("facet") == (world.get("self") or {}).get("map"):
                     mob = gone
@@ -3326,11 +3326,12 @@ def cmd_screenshot(a, mem):
 
 def cmd_npcs(a, mem):
     """Mobiles the client has (in_view true, live position) plus the ones it
-    dropped (world `last_seen`: left the view range, deleted by the server or
-    left behind on another facet; in_view false, where they were last seen and
-    `age_s` since): search by name/title words, nearest first. Dead ones are
-    left out. NPCs wander, so `goto <serial>` walks to the last-seen spot and
-    follows the live position once the mobile is back in view."""
+    dropped (world `last_seen`, the last 30 s, and `npcs`, the town NPCs dropped
+    this session: left the view range, deleted by the server or left behind on
+    another facet; in_view false, where they were last seen and `age_s` since):
+    search by name/title words, nearest first. Dead ones are left out. NPCs
+    wander, so `goto <serial>` walks to the last-seen spot and follows the live
+    position once the mobile is back in view."""
     try:
         stc = StateConn(a.state_port, char=a.char)
     except OSError as e:
@@ -3346,7 +3347,8 @@ def cmd_npcs(a, mem):
     words = [w.lower() for w in a.words]
     rows = []
     live = world.get("mobiles") or {}
-    gone = {k: m for k, m in (world.get("last_seen") or {}).items() if m.get("why") != "dead" and k not in live}
+    gone = {k: m for k, m in {**(world.get("npcs") or {}), **(world.get("last_seen") or {})}.items()
+            if m.get("why") != "dead" and k not in live}
     for in_view, src in ((True, live), (False, gone)):
         for key, m in src.items():
             if m.get("x") is None or _serial(key) == me:

@@ -26,8 +26,14 @@ GHOST_BODIES = frozenset([0x192, 0x193, 0x25F, 0x260, 0x2B6, 0x2B7])
 # The client's view range until the server sets one with S2C 0xC8 (ClassicUO
 # World.ClientViewRange = Constants.MAX_VIEW_RANGE). Outlands sends `c8 12` (18) at login.
 DEFAULT_VIEW_RANGE = 24
-# Pruned mobiles kept in `last_seen` (oldest dropped first)
-LAST_SEEN_MAX = 500
+# Seconds a pruned mobile stays in `last_seen`: the longest any reader looks back
+# (threats.UNSEEN_HIT_S is this; speech_guard judges a speaker the client dropped since it spoke
+# at the next scan; the viz DPS meter re-reads the last 15 s). Town NPCs are kept apart in `npcs`.
+LAST_SEEN_S = 30.0
+# Town NPCs: notoriety 7 ("invulnerable" since the 2019-10-16 patch, memory store #9003) without
+# the player flag 0x20 (threats.FLAG_PLAYER_HINT; with it, an invulnerable player is staff)
+NPC_NOTORIETY = 7
+_PLAYER_FLAG = 0x20
 # Closed gumps kept in `gumps` besides the open ones (the oldest-opened dropped first).
 # Keeping them all made every snapshot grow for the whole session: a day of lumber
 # closed ~900 captcha gumps, 1.7 MB of each state-port response (docs/NOTES.md "Viz lag").
@@ -294,9 +300,16 @@ class StateStore:
         # Chebyshev radius beyond which the client drops mobiles and ground items
         # (S2C 0xC8; World.ProcessDeletes, docs/WORLDMODEL.md "Pruning")
         self.view_range = DEFAULT_VIEW_RANGE
-        # mobiles pruned from `mobiles`: serial -> {**to_dict(), t, facet, why}; for
-        # "seen earlier" displays only, never for deciding what the client can act on
+        # mobiles pruned from `mobiles` in the last `last_seen_s` seconds, oldest first:
+        # serial -> {**to_dict(), t, facet, why}. Never for deciding what the client can act on
+        # (it can't); read for who hit us from just out of view (threats.unseen_attackers), a
+        # speaker gone since it spoke (speech_guard), an apparition's blink (tamer)
         self.last_seen: dict[int, dict] = {}
+        # offline tools that want the whole capture's history set this to math.inf
+        self.last_seen_s = LAST_SEEN_S
+        # town NPCs the client dropped (NPC_NOTORIETY, not dead), same records, kept for the
+        # session: they stand still (`ctl npcs` / `ctl goto <serial>`, the viz map)
+        self.npcs: dict[int, dict] = {}
         # latest S2C 0x2F per attacker: serial -> {"defender": serial, "t": float}
         self.swings: dict[int, dict] = {}
         # time of the packet being applied (WorldRuntime sets it); stamps Mobile.seen_t
@@ -340,6 +353,7 @@ class StateStore:
             m = Mobile(serial, name=self.names.get(serial))
             self.mobiles[serial] = m
             self.last_seen.pop(serial, None)
+            self.npcs.pop(serial, None)
         for k, v in fields.items():
             if hasattr(m, k):
                 setattr(m, k, v)
@@ -395,11 +409,25 @@ class StateStore:
         self.status_requested.discard(serial)
         self.swings.pop(serial, None)
         facet = self.self.map if facet is None else facet
-        self.last_seen[serial] = {**m.to_dict(), "t": self.now, "facet": facet, "why": why}
-        if len(self.last_seen) > LAST_SEEN_MAX:
-            oldest = min(self.last_seen, key=lambda s: self.last_seen[s]["t"] or 0)
-            del self.last_seen[oldest]
+        entry = {**m.to_dict(), "t": self.now, "facet": facet, "why": why}
+        self.last_seen.pop(serial, None)     # re-inserted at the end: the dict stays oldest first
+        self.last_seen[serial] = entry
+        if why != "dead" and m.notoriety == NPC_NOTORIETY and not (m.flags or 0) & _PLAYER_FLAG:
+            self.npcs[serial] = entry
         return m
+
+    def expire_last_seen(self):
+        """Drop the `last_seen` entries older than `last_seen_s` (WorldRuntime runs it on each
+        timed S2C packet). Untimed (no clock) entries stay."""
+        if self.now is None:
+            return
+        cutoff = self.now - self.last_seen_s
+        ls = self.last_seen
+        while ls:
+            serial, e = next(iter(ls.items()))
+            if e["t"] is None or e["t"] >= cutoff:
+                return
+            del ls[serial]
 
     def remove_mobile(self, serial, why="delete", facet=None):
         """Remove a mobile with its equipment and record it in last_seen with
@@ -504,6 +532,7 @@ class StateStore:
             "mobiles": {_h(s): m.to_dict()
                         for s, m in sorted(self.mobiles.items())},
             "last_seen": {_h(s): e for s, e in sorted(self.last_seen.items())},
+            "npcs": {_h(s): e for s, e in sorted(self.npcs.items())},
             "swings": {_h(s): {"defender": _h(w["defender"]), "t": w["t"]}
                        for s, w in sorted(self.swings.items())},
             "view_range": self.view_range,

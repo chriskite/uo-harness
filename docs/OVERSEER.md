@@ -165,10 +165,10 @@ while a task runs (no interleaving with a runner), and the gump cases above. Gat
 (role `overseer`, kind `action`) with the result in `data`.
 
 `npcs [WORDS…] [--limit 20]`: the mobiles the client has (`in_view` true, live position) **plus
-the ones it dropped** (world `last_seen`, `in_view` false: where it last had them, `age_s` since,
-`why`: `range` = left the view, `delete` = removed by the server, `facet` = on another facet).
-Dead ones are left out. It keeps NPCs seen earlier, e.g. every mage and scribe in Prevalia after
-walking past. Search by name or title words (`npcs mage`, `npcs the scribe`, `npcs Sherwin`),
+the ones it dropped** (world `last_seen` for 30 s, and every town NPC, notoriety 7, for the session
+in world `npcs`; `in_view` false: where it last had them, `age_s` since, `why`: `range` = left the
+view, `delete` = removed by the server, `facet` = on another facet). Dead ones are left out. It
+keeps the town NPCs seen earlier, e.g. every mage and scribe in Prevalia after walking past. Search by name or title words (`npcs mage`, `npcs the scribe`, `npcs Sherwin`),
 nearest first. NPCs wander, so `goto <serial>` walks to the last-seen spot and follows the live
 position once the mobile is back in view. Out of view, nothing else can use the serial: click,
 menu, attack and target need it in the client again. Use it before searching an area by walking.

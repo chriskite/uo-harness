@@ -954,9 +954,18 @@ the player and every item not carried by the player.
   0x2D/0x2F/0x98/0x16/0x17/0x2E). Time comes from `WorldRuntime(clock=...)`: the proxy passes its
   wall clock, `replay.replay_timed` the capture row's `t`, `replay.replay_session` none (absent).
 - `last_seen`: {serial: {...the mobile's fields..., `t` (left the live table), `facet`, `why`:
-  range | facet | dead | delete, `dead_t` when learned dead after leaving}}, newest 500. Only for
-  "seen earlier" displays (`ctl npcs`, `ctl goto <serial>`, the viz map); nothing that decides
-  what the client can act on reads it. A mobile coming back leaves it.
+  range | facet | dead | delete, `dead_t` when learned dead after leaving}}, the last
+  `LAST_SEEN_S` (30 s; since 2026-12-16, before that the newest 500), dropped on the first timed S2C
+  packet after (`StateStore.expire_last_seen`). Nothing that decides what the client can act on
+  reads it. It is read for a hit from a creature that just left the view
+  (`threats.unseen_attackers`, whose `UNSEEN_HIT_S` is `LAST_SEEN_S`), a speaker the client dropped
+  since it spoke (`speech_guard`), an apparition's blink (`tamer.blink_target`), the viz DPS meter
+  and map, `ctl npcs`/`goto`. A mobile coming back leaves it. Offline tools that want a whole
+  capture's history (`audit_ghost_targets`, `sim/calibrate`) set `state.last_seen_s = math.inf`.
+- `npcs`: the same records for town NPCs the client dropped (notoriety 7 without the player flag
+  0x20; "invulnerable" since the 2019-10-16 patch, memory store #9003), not dead, kept for the
+  session: they stand still. `ctl npcs`, `ctl goto <serial>`, `speech_guard` and the viz map read
+  it besides `last_seen`. A mobile coming back or dying leaves it.
 - `swings`: {attacker: {`defender`, `t`}}, the latest S2C 0x2F per attacker that the model has
   (or self), dropped with the attacker. ctl `status.attackers` reads it.
 - `view_range`: the 0xC8 range.

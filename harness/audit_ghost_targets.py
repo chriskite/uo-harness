@@ -29,6 +29,7 @@ was live.
 import argparse
 import collections
 import json
+import math
 import os
 import sys
 
@@ -59,6 +60,7 @@ def audit(base: str) -> dict:
     now = [None]
     rt = WorldRuntime(clock=lambda: now[0])
     st = rt.state
+    st.last_seen_s = math.inf            # why any serial left, however long before
     totals = collections.Counter()       # (src, kind) -> packets naming a serial
     flagged = []
     for t, d, src, pkt in packets:

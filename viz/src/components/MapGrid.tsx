@@ -150,9 +150,9 @@ function buildScene(
       stale: false,
     });
   }
-  // Mobiles the client dropped (out of view or deleted; not dead, not on another facet):
-  // drawn hollow and dimmed where they were last seen.
-  for (const [serial, m] of Object.entries(world?.last_seen ?? {})) {
+  // Mobiles the client dropped (out of view or deleted; not dead, not on another facet), the last
+  // 30 s of them plus the town NPCs of the session: drawn hollow and dimmed where they were last seen.
+  for (const [serial, m] of Object.entries({ ...world?.npcs, ...world?.last_seen })) {
     if (serial === selfSerial || m.x === undefined || m.y === undefined || world?.mobiles[serial]) continue;
     if (m.why === "dead" || m.why === "facet" || (m.facet ?? null) !== (self?.map ?? null)) continue;
     const noto = m.notoriety !== undefined ? NOTORIETY[m.notoriety] : undefined;

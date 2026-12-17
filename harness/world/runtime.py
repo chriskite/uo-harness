@@ -20,7 +20,8 @@ Pruning (docs/WORLDMODEL.md "Pruning"): `state.mobiles` holds only what the
 stock client still has. Mobiles leave on 0x1D, on a death (0xFF sub 0xDEAD,
 0xAF), beyond the 0xC8 view range from self (World.ProcessDeletes: run on
 0xFF sub 5 and whenever self's position changes) and on a facet change;
-each lands in `state.last_seen` and emits `prune`. Packets without a
+each lands in `state.last_seen` (kept LAST_SEEN_S; a town NPC also in
+`state.npcs`, kept for the session) and emits `prune`. Packets without a
 position update only mobiles the model still has.
 """
 import collections
@@ -111,10 +112,12 @@ class WorldRuntime:
             return
         if self.state.remove_mobile(serial, "dead", self.state.self.map) is not None:
             self._emit("prune", serial=serial, why="dead")
-        elif serial in self.state.last_seen:   # it left the view earlier, then died
-            e = self.state.last_seen[serial]
-            if e["why"] != "dead":
-                e.update(why="dead", dead_t=self.state.now)
+        else:
+            self.state.npcs.pop(serial, None)
+            if serial in self.state.last_seen:   # it left the view earlier, then died
+                e = self.state.last_seen[serial]
+                if e["why"] != "dead":
+                    e.update(why="dead", dead_t=self.state.now)
 
     def mobile_death(self, serial, corpse, name, notoriety=None):
         """Outlands 0xFF sub 0xDEAD: a corpse's data (owner serial, notoriety,
@@ -176,6 +179,7 @@ class WorldRuntime:
             return
         if direction == S2C:
             self.state.now = self.clock()
+            self.state.expire_last_seen()
         handler(self, fields)
 
 

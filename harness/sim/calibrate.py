@@ -25,6 +25,7 @@ import collections
 import datetime
 import glob
 import json
+import math
 import os
 import re
 import statistics
@@ -216,6 +217,7 @@ class Session:
         now = [None]
         rt = WorldRuntime(clock=lambda: now[0])
         st = rt.state
+        st.last_seen_s = math.inf        # the final names below read every mobile that left
         last_pos = None
         next_sample = None
         bard_open = None

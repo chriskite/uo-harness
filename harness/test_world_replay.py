@@ -15,6 +15,7 @@ Run directly (python harness/test_world_replay.py) or via harness/test_world.py.
 import concurrent.futures
 import glob
 import json
+import math
 import os
 import sys
 
@@ -222,6 +223,7 @@ def test_ghosts_20261001_214649():
     now = [None]
     rt = WorldRuntime(clock=lambda: now[0])
     st = rt.state
+    st.last_seen_s = math.inf            # as audit_ghost_targets keeps it: the deaths come minutes after the prunes
     pruned, closes, live_at = {}, {}, {}
     marks = {"G1 first 0xDEAD": (G1, T0 + 491.71), "G1 0xDEAD (attack 3.6 s later)": (G1, T0 + 544.62),
              "G2 after the teleport": (G2, T0 + 906.5), "G2 0xDEAD": (G2, T0 + 1232.41)}

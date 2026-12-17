@@ -236,7 +236,7 @@ import re
 import time
 from dataclasses import asdict, dataclass, field
 
-from world.state import GHOST_BODIES  # ClassicUO Mobile.IsDead
+from world.state import GHOST_BODIES, LAST_SEEN_S  # ClassicUO Mobile.IsDead; how long world last_seen keeps one
 
 NOTORIETY = {0: "unknown", 1: "innocent", 2: "ally", 3: "gray", 4: "criminal",
              5: "enemy", 6: "murderer", 7: "invulnerable"}
@@ -281,7 +281,7 @@ RANGED_BODIES = frozenset({22})  # gazer (live 2026-10-03: hit us from 11-12 til
 # /Antlion); live 2026-11-03 16:41:52-54 (mining-20261103-160706-cc7d, session_20261103_134648) one 10 tiles off at
 # z 59 ("*digs*", gone from view 0.5 s) came up on Dan's tile 1.3 s later: -48 hits in one blow
 BODY_REACH = ((787, 14),)
-UNSEEN_HIT_S = 30.0             # a creature that left the view this recently may still hit us (unseen_attackers)
+UNSEEN_HIT_S = LAST_SEEN_S      # a creature that left the view this recently may still hit us (unseen_attackers)
 UNSEEN_SLACK = 6                # ... from this many tiles past the view range
 # Spells on us (module docstring "Spells on us")
 SPELL_TEXTS = frozenset({"Magic reflect removed.", "You absorb their spell.", "Spell siphon active."})

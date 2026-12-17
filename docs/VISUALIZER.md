@@ -51,14 +51,17 @@ Serial keys are `0x%08X` strings. `None` fields are omitted. Current facts:
 - `mobiles`: now carry **x/y/z/direction** from 0x20/0x77/0x78 (163420: 14 of 15 have a
   position), plus name, graphic, hue, vitals, notoriety, flags, `seen_t`. Only what the client
   still has (pruned like the client since 2026-10-01, docs/WORLDMODEL.md §7).
-- `last_seen` (mobiles the client dropped: fields as then, plus `t`, `facet`, `why` range | facet |
-  dead | delete), `swings` (latest 0x2F per attacker), `view_range` (0xC8).
+- `last_seen` (mobiles the client dropped in the last 30 s: fields as then, plus `t`, `facet`, `why`
+  range | facet | dead | delete), `npcs` (town NPCs, notoriety 7, the client dropped this session,
+  the same records), `swings` (latest 0x2F per attacker), `view_range` (0xC8).
 - `items`: ground items carry x/y/z; contained/equipped items carry `container` (hex parent),
   `layer`, `grid`. The bank box is the self item on layer 0x1D (graphic 0x0E7C).
 - `gumps`, `target`, `census` (serials the client queried), `names`, `buffs`, `containers` (open
   set), `characters`.
 - Size: about 30 KB for a town scene (163420: 15 mobiles, 180 items); ~170 KB in the Shelter
-  Island woods (2026-10-05: 475 items, 206 last_seen). It used to grow all session, because closed
+  Island woods (2026-10-05: 475 items, 206 last_seen). `last_seen` kept the newest 500 until
+  2026-12-16, ~135 KB of each response once full (session 20261216_084141); kept 30 s, it is a
+  median 4 entries, 1.1 KB (at most 28, 7.4 KB) on that capture. It used to grow all session, because closed
   gumps were never dropped: 1.84 MB at 16:25 on 2026-10-05, 1.69 MB of it 1134 gumps. Since
   2026-10-05 the world keeps open gumps plus the 20 newest closed ones (docs/WORLDMODEL.md §7).
   Full-snapshot pushes at ≤4 Hz are fine; a reader that can't keep up skips states (§2.10).
@@ -1522,7 +1525,7 @@ choices persist in `localStorage["uo-viz-left-hidden"]` / `["uo-viz-right-hidden
     `0x431ACD5F` (graphic 0x0154, data_type 2) in the inspector.
   - Overlay: ground items (dots), **mobiles at their positions**, labeled with name plus title
     from type-6 `speech_heard` labels (e.g. "Len the banker"), notoriety colored; mobiles the
-    client dropped out of view (`last_seen`, same facet, not dead) as hollow dimmed rings
+    client dropped out of view (`last_seen` and `npcs`, same facet, not dead) as hollow dimmed rings
     captioned "(last seen)"; self at the true position with a facing arrow, and a hollow ghost
     marker at the world-model position when diverged.
   - Trail: the last N true positions from `step` events.
