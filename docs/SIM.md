@@ -7602,6 +7602,13 @@ With it, 1,127 stops before a hierarch's sight over the 192 runs (two boxes) and
 sight ... going on". Ships on with the hall box. test_sim `test_hierarch_sight_ahead` (the 17:38 and 17:47 tiles: the
 stop a tile before, the hierarch kept off; without it, the stop on a tile in its first sight).
 
+On main after b9fe10f (RETREAT_DRY, APART_FAR, POPS_UNSHOT + CASTER_CLOSE on) with the three boxes, the same seeds:
+`--set tamer.AHEAD_STOP=False` 1 + 5 = 6 of 192 runs with a death, 145,560 an hour; on 4 + 3 = 7, 147,021 (chance
+alone moves a pair of blocks by about 4). Three of the 7 died in and below the hall (the corridor at (5655-5657,
+1094-1099), (5646, 1089)): with both hall hierarchs in view and no way north round them the crawl goes on
+("every way on ... going on"), the back-offs from the second one run out (`BACK_OFF_HOLD_S`) and both wake. Over the
+three comparisons together, 31 runs with a death off and 21 on.
+
 **The three together** (origin/main b9fe10f, with the pillared hall boxed on level 3, e14ac4d; all three on as shipped
 against all three off, the same four blocks, four batches at once at `--jobs 4`):
 
