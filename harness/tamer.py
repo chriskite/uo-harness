@@ -730,7 +730,10 @@ def pet_keep(kind: str) -> int:
 # the pets went alone ('All Patrol'), and Logan died more to the silicites' shards: simulator, Cavernam level 3, 96 runs
 # seed 113, runs with a Logan death 3 -> 12 (all silicite), value an hour 176,197 -> 165,183 (seed 17: 4 -> 7); off, 3
 # and 175,989
-# (docs/NIGHTLY_TODO.md "archfiend-front-keep")
+# (docs/NIGHTLY_TODO.md "archfiend-front-keep"). Again (nightly 2026-12-17), with level 3's archfiend spawns and the
+# silicite's `area_keep`, so on it changes the archfiend alone: 96 runs seed 113, the archfiend on Logan 143 -> 78 an
+# hour, all on him 579 -> 536, value 204,908 -> 202,687 an hour, runs with a Logan death 1 -> 2 (both silicite): still
+# off
 PET_KEEP_FAR = False          # pet_keep reads every target-centred hit (TARGET_AREA_FAR); a switch for the simulator
 
 

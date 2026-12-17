@@ -7763,6 +7763,23 @@ the crag daemon's), `action` 6, `telegraph_s` 0.61, `ring_s` 0.05, `radius` 12, 
 crag daemon's 0.6-2.5 [INFERENCE: not measured]. The runner: `tamer.SPRAY_R` 13, `SPRAY_ACTION` 6, `SPRAY_AIM_R` 12,
 `SPRAY_BAND` (2.0, 0.2) (P1, P2, P8: off its line to the pets). Test: test_sim `test_cavernam_avalanche_wave`.
 
+## Cavernam: the front walk at a frigid archfiend (nightly 2026-12-17, hunt-20261216-213850-725a)
+
+docs/NIGHTLY_TODO.md `archfiend-front-keep`. Live, level 3, capture 20261216_203857: 11 "front at the frigid
+archfiend" lines in the task log; four of them ended with Logan 1 off the pets ("Bussin nearer by 1.0-1.4": 21:59:31,
+22:08:08, 22:17:55, 22:44:04) and the archfiend's chill landed round them 4.7-6.0 s later, Logan -32, -29, -24, -19 on
+the walk's end tile, the pets 38-44 each. Two more chills on him (21:49:32 after a "behind the pets" duck, 23:21:45
+after a corpse walk) came from no front walk. The damage review (`--task hunt-20261216-213850-725a`): the chill 152 on
+Logan (110 an hour), its '*enraged*' 143.
+
+The fix the item names, the front's keep for the archfiend alone (`pet_keep` reading `TARGET_AREA_FAR` for it, the
+silicite's keep untouched), is `tamer.PET_KEEP_FAR` on Cavernam now: with the silicite in `TARGET_AREA` by its
+`area_keep`, the archfiend is the only Cavernam type the two differ on. Simulator, Cavernam level 3 with its archfiend
+spawns (added the same night), 96 runs seed 113, `--team "AlaFlambe, Bussin" -- --vet-range 5`, from a snapshot of the
+committed tree plus those spawns: off -> on, the archfiend on Logan 143 -> 78 an hour, all on him 579 -> 536, value
+204,908 -> 202,687 an hour, runs with a Logan death 1 -> 2 (both to silicites' shards). More runs with a death, so by
+the item's rule the front walk stays as it is (report only; `tamer.PET_KEEP_FAR` off).
+
 ## Shadowspire Cathedral: seven visits by hand, dead on level 1 to two reds (2026-10-24 to 11-03, four captures)
 
 The user played Logan Wolf through SSC (Shadowspire Cathedral) seven times; the evidence behind the simulator's `ssc`
