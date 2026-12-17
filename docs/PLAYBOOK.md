@@ -12,8 +12,28 @@ more like a human to play better"; "Yes a principle justifies a change"):
   after in the simulator, then the next live run's review).
 - The review after every run (docs/HUNT_LOOP.md "The run review") reads the run against these principles and names
   the one each finding breaks. A runner rule's comment and its doc paragraph name its principle (P7, P12).
-- When two principles pull apart, the earlier section wins: staying alive, then keeping the pets fighting, then
-  killing fast, then the gold.
+- **P0 comes first: it is the measure every other principle serves.** When two other principles pull apart, the
+  earlier section wins: staying alive, then keeping the pets fighting, then killing fast, then the gold. A death is
+  the largest efficiency loss there is (the ghost run, the corpse run, the gear), so the safety principles stay; a
+  caution that costs gold an hour and saves no death breaks P0.
+
+## 0. Efficiency
+
+- **P0. Efficiency is #1.** Gold (or XP, on an XP farm) per hour is what a shift is judged by. Every second not
+  killing, looting or walking to the next kill is a cost:
+  - **Reduce delays**: no pause, settle, wait or re-check that the server or the fight doesn't need.
+  - **Kill faster**: the pets on the target at once, songs up before the fight, no idle pets.
+  - **Move fast**: run, take the direct route, don't stop-and-start a patrol, don't hesitate at monsters the team
+    handles.
+  - **Kill the highest-reward monsters the team handles reliably**: rank targets by value an hour, skip the ones that
+    pay little for their time, and box off only what kills Logan whatever he does (P25).
+  - **Reduce downtime**: short drop-offs, no avoidable trips home, and no time at home between runs, including the
+    Seer's and the agents' own: a run starts as soon as the last one ends; a fix ships fast, and a held farm resumes
+    the moment it is safe.
+
+  [user 2026-12-16: "Efficiency is #1. Reduce delays, optimize gold per hour, kill mobs faster, move fast, kill the
+  highest reward mobs we can handle reliably, reduce downtime (including Seer/agent actions that keep us stuck at
+  home between runs)"]
 
 ## Who Logan is
 

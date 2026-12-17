@@ -209,7 +209,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ### loot-faster: loot a corpse at the user's own pace
 
-- **Added**: 2026-12-16, the user: "looting should be faster".
+- **Added**: 2026-12-16, the user: "looting should be faster". PLAYBOOK P0 (efficiency is #1: reduce delays).
 - **Where**: any (every hunt scenario; the runner's corpse loot, `--xp-farm` runs too, where only items are taken).
 - **Question**: how long does the runner spend on each corpse, from arriving beside it to the "looted N item(s)" line,
   where does that time go (its walk, the corpse's open, each lift and drop, settle waits, the loot bag's drops), and
@@ -235,6 +235,41 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   - Fewer than that many: report the runner's numbers and what step 2 found, and cut only waits the capture shows
     the server doesn't need.
 - **Evidence so far**: none.
+
+### cav-patrol-slow: the Cavernam patrol moves too slowly and apprehensively
+
+- **Added**: 2026-12-16, the user: "The runner moves too slowly and apprehensively while patrolling in cav on my last
+  run" (hunt-20261216-210157-0554, Cavernam level 3, 21:01-21:10, `--xp-farm --until-amulet`). PLAYBOOK P0
+  (efficiency is #1: move fast, reduce delays) and P19 (don't wait for nothing).
+- **Where**: `cavernam`, level 3 (and every crawl level: the patrol code is shared); types lemura, white wyrm,
+  winterweed, cave gorger.
+- **Question**: where does the patrol's time go, and which of its stops a player wouldn't make? The session's own look
+  at the log (409 lines, 8 kills in ~6.5 min on the floor): 168 "patrol to" lines, 49 of them "stopped (looked at it
+  from 7 tiles)": the crawl walks ~15 steps to a waypoint ~9 tiles on, stops 7 short of it once it has "looked", then
+  stands 1-2 s before the next route (21:03:45-21:04:04: five waypoints, 19 s). Also 12 "holding here: <kind> ahead"
+  (lemura, white wyrm: "the pets first"), 3 "waiting it out", 2 "waiting here".
+- **Until then**: the crawl's waypoint look radius and its stop on look (`harness/crawl.py`, the patrol in
+  `loop_hunt.py`: "looked at it from N tiles"), the step-in's "ahead at 10 tiles: the pets first" holds
+  (`tamer.AHEAD_STOP`, front_stop), and the gaps between one patrol leg and the next.
+- **Look**:
+  1. `python harness/play_review.py --task hunt-20261216-210157-0554` (tempo section: time standing, walking,
+     fighting, looting) and the same for any Cavernam run of the night; beside it, the user's own Cavernam play in
+     the digest (his walking pace and stops).
+  2. Per patrol leg from the task log: route length, steps walked before "stopped", the gap to the next "patrol to"
+     line, and what the runner waited on in the gap (the capture's C2S: no 0x02 move while it decides).
+  3. Each "holding here: <kind> ahead": did the monster ever wake on Logan in Cavernam runs and captures (damage_review)?
+     A kind that never took Logan first while the pets led doesn't need the hold.
+- **Decide**: cut every stop the evidence shows costs time and saves no hit, and keep moving between waypoints:
+  - The look stop: chain the next waypoint without standing (plan the next leg while walking, or let one route pass
+    several waypoints), and stop only for a monster.
+  - The gap between legs: the planning that takes 1-2 s runs before the leg ends, or is made cheaper; a test on the
+    gap in the simulator's patrol (test_sim's crawl tests).
+  - The holds: drop the hold for kinds the pets take first reliably (lemura, white wyrm on level 3, by the counts).
+  - Prove each change by `python harness/sim/run.py --scenario cavernam --runs 96 --seed 17 --jobs 4 --team
+    "AlaFlambe, Bussin" --prior <main checkout>/harness/data/harness.db --json -- --vet-range 5`, before against
+    after: kills an hour and value an hour up, runs with a Logan death not up (AGENTS.md keep rule). docs/HUNT_LOOP.md
+    "Crawl" gets the new pacing.
+- **Evidence so far**: 2026-12-16 (session): the log counts above.
 
 ## Done
 
