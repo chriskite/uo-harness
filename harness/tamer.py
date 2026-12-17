@@ -731,9 +731,15 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # on Logan whenever he stood in it (6 of 6, 0 of 20 outside). The user (2026-10-26): "I stand behind the ocean bedrock
 # so it doesn't do its spray attack on me": the cone is an area zone (area_zone) while it is awake and neither pacified
 # nor provoked onto a live monster (provoked it sprays only that one: 11 of ours in its waves untouched).
-SPRAY_R = {"ocean bedrock": 8}
-SPRAY_ACTION = 18
-SPRAY_WARN_S = 1.6            # after its action 18: the wave's last ring lands 0.71 + 0.7 s later
+# The white wyrm's and white wyrmling's chill breath (docs/NOTES.md "Cavernam: the white wyrms' chill breath"; 14
+# breaths in captures 20261216_203857 and 20261031_170158) the same: its animation (the wyrm's action 4, the
+# wyrmling's 5), 1.31-1.37 s later ice art in rings 0.05 s apart down its 90-degree cone 6 tiles along its facing, at
+# what it fights; each of us in it hit (Logan 6 of 6, 27-39; 0 of 4 at 7). It breathes from range (the pets 5-6 off it
+# at all 7 breaths that hit them), so its cone also points at each live pet within SPRAY_AIM_R of it, not only beside.
+SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6}
+SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5}   # its wind-up's animation
+SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6}   # pets this close set an axis of its cone (else 1: beside it)
+SPRAY_WARN_S = 1.7            # after its wind-up: the bedrock's last ring lands 0.71 + 0.7 s later, the wyrm's 1.57-1.62 s
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the
 #                               bedrock walks at its target and turns with it: live 2026-10-28 22:04:40-48 and 22:18:01-05
 #                               two came on 5-7 tiles; the user stood beside it 56 % of the time, in front beyond 8 only 8 %)
@@ -1179,6 +1185,15 @@ HOLD_S = 5.0                  # hold this long for an idle monster that sees us 
                               # 10 tiles woke in 0.5-3.5 s; captures: a 10-tile crossing to war mode in 1.4-2.6 s, median
                               # 2.2, n=188, docs/SIM.md; 10 s until 2026-10-24: one that never woke cost the full 10 s)
 HOLD_R = 10                   # ...for one within this many tiles (the 16:12 run: none at 12-13 came)
+# An awake monster that fights no one else (in war mode, not on us or the pets, elsewhere None) is coming at us: no walk
+# toward it (Team.coming): the hold goes on (hold_reason), the fight's approach waits and an approach under way stops,
+# while it has come nearer in the last HOLD_S (its first sight awake counts as nearer), so it walks into the pets on
+# guard (playbook P5, P15). Live 2026-12-16 21:07:45-48 (hunt-20261216-210157-0554, Cavernam level 3, run review
+# finding 2): "holding here: ... letting it come" for an idle white wyrm 10 off ended as it woke (the hold read idle
+# ones only), the patrol and the fight's approach ("toward a target: route 3 steps") walked Logan to 5 off it, 9 ahead
+# of the pets on guard, and its breath took him alone, -31. One that stops coming is approached as before; PIN_S drops
+# one that never fights.
+COMING_HOLD = True            # a switch for the simulator
 AT_ONCE_NEAR = 6              # an "at once" stop within this of one in the last AT_ONCE_S: the way on, go
 AT_ONCE_S = 120.0
 PULL_STEPS = 3                # a pull spot within this many steps
@@ -1700,6 +1715,7 @@ class Team:
         self.fought = {}                 # serial -> (last-seen mob dict, monotonic): mobs the pets fought
         self.chargers = set(CHARGERS) | set(CHARGE_R)   # creature types with an area Charge (known + seen this run)
         self.hold_until = {}             # serial -> until when we hold for it to come (pull_check)
+        self.coming_t = {}               # serial -> (its nearest to us awake, monotonic time it got that near): coming
         self.never_last = None           # (serials, nearest) of the --never-aggro monsters in sight at the last pull_check
         self.spot_for = frozenset()      # the monsters the last pull spot was chosen for
         self.standoff_t = -1e9
@@ -3031,7 +3047,9 @@ class Team:
         that fights no one else holds us the same (spray_tiles: neither pacified nor provoked): it comes on at what it
         fights, facing it, so an advance walks down its cone. Live 2026-10-28 22:04:44-48 (capture 20261028_182147) the
         hold for an ocean bedrock ended as it woke at 9-10 tiles, the patrol walked on into its cone, stopped at the
-        pull range ("a target in reach"), the stand-off stepped back out of it, round again, and its wave came, -42."""
+        pull range ("a target in reach"), the stand-off stepped back out of it, round again, and its wave came, -42.
+        Any awake one coming at us within HOLD_R the same (coming, COMING_HOLD): live 2026-12-16 21:07:45 the hold for
+        an idle white wyrm ended as it woke 10 off and the patrol walked on toward it."""
         v = self.view(st)
         if not self.a.hold_first_sight or v.engaged():
             return None
@@ -3047,9 +3065,37 @@ class Team:
             d = cheb((mob["x"], mob["y"]), v.pos)
             if d <= HOLD_R and self.elsewhere(st, mob) is None and self.hold_until.setdefault(s, now + HOLD_S) > now:
                 seen.append((d, f"an awake {kind} at {d} tiles, out of its spray cone"))
+        if COMING_HOLD:
+            mobiles = st["world"]["mobiles"]
+            for m in v.mobs:
+                d = cheb(m["pos"], v.pos)
+                if m["war"] and d <= HOLD_R and (mob := mobiles.get(f"0x{m['serial']:08X}")) is not None \
+                        and self.coming(st, m["serial"], mob, war=True):
+                    seen.append((d, f"an awake {m['kind'] or 'monster'} coming on at {d} tiles"))
         if not seen:
             return None
         return f"{min(seen)[1]}: letting it come"
+
+    def coming(self, st, serial: int, mob: dict, war: bool | None = None) -> bool:
+        """`mob` (`serial`) is awake and coming at us (COMING_HOLD): in war mode (`war`, else its flag), not a shy one
+        (aggro.shy: it shoots from where it stands), fighting no one else (elsewhere), and it has stepped nearer us
+        within the last HOLD_S (by its own steps: ours toward it don't count; its first sight awake does). Whether it
+        is on us or the pets is the caller's."""
+        if not COMING_HOLD or mob.get("x") is None:
+            return False
+        flags = mob.get("flags") or 0
+        if not (war if war is not None else flags & aggro.WAR):
+            return False
+        if aggro.shy(type_key((st["world"].get("labels") or {}).get(f"0x{serial:08X}") or mob.get("name"))) \
+                or self.elsewhere(st, {**mob, "flags": flags | aggro.WAR}) is not None:
+            return False
+        tile, now, me = (mob["x"], mob["y"]), time.monotonic(), self.h.pos(st)[:2]
+        last = self.coming_t.get(serial)
+        if last is None:
+            self.coming_t[serial] = last = (tile, now)
+        elif last[0] != tile:
+            self.coming_t[serial] = last = (tile, now if cheb(tile, me) < cheb(last[0], me) else last[1])
+        return now - last[1] < HOLD_S
 
     def shy_first(self, v, tile) -> list[dict]:
         """Idle corpse purgers and blightmares (aggro.shy) that would see us on `tile` before a pet (first_on_us), but
@@ -4885,7 +4931,7 @@ class Team:
         return out
 
     def spray_watch(self, st):
-        """A sprayer's wind-up (its action 18: spray_t) from the events since the last look, and every awake sprayer's
+        """A sprayer's wind-up (SPRAY_ACTION: spray_t) from the events since the last look, and every awake sprayer's
         cone (spray_tiles) as the Mover's `avoid` tiles: every walk's route bends round them where it can (a patrol,
         an advance, a loot, a vet or a stand-off step alike; live 2026-10-28 22:18:03 the stand-off walked 5 steps
         down the cone, the wave landed mid-walk, -42). So the tiles within reach of the pets a target-centred area hit
@@ -4915,7 +4961,7 @@ class Team:
             elif e.get("ev") == "animation" and s is not None and s not in self.roster:
                 m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
                 kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name"))
-                if e.get("action") == SPRAY_ACTION and kind in SPRAY_R:
+                if kind in SPRAY_ACTION and e.get("action") == SPRAY_ACTION[kind]:
                     self.spray_t[s] = now
                 elif TARGET_ACTION and kind in TARGET_EMOTES.get(cue := ("action", e.get("action")), {}):
                     self.target_action(s, cue, kind, now)
@@ -5002,23 +5048,24 @@ class Team:
 
     def spray_cone(self, st, s: int, mob: dict, kind: str, pets: list, reach: int | None = None) -> set:
         """The tiles an awake sprayer's (SPRAY_R) next wave would cover: its frontal cone along the way it faces (its
-        0x77 direction) and along the way to each live pet beside it (it turns to its combatant: live the wave's axis
-        was its combatant's bearing every time). None while it is pacified or provoked onto a monster still alive
-        (effects: it sprays only that one). `reach`: tiles long instead of its SPRAY_R."""
+        0x77 direction) and along the way to each live pet beside it, or within SPRAY_AIM_R of a wyrm (it turns to its
+        combatant: live the wave's axis was its combatant's bearing every time). None while it is pacified or provoked
+        onto a monster still alive (effects: it sprays only that one). `reach`: tiles long instead of its SPRAY_R."""
         fx, now = self.effects.get(s) or {}, time.monotonic()
         if fx.get("calm", 0) > now:
             onto = fx.get("onto")
             if onto is None or (f"0x{onto:08X}" in st["world"]["mobiles"] and onto not in self.h.dead):
                 return set()
         c, r = (mob["x"], mob["y"]), SPRAY_R[kind] if reach is None else reach
-        axes = {nav.facing(c, (p["x"], p["y"])) for p in pets if cheb((p["x"], p["y"]), c) == 1}
+        aim = SPRAY_AIM_R.get(kind, 1)
+        axes = {nav.facing(c, (p["x"], p["y"])) for p in pets if 1 <= cheb((p["x"], p["y"]), c) <= aim}
         if mob.get("direction") is not None:
             axes.add(mob["direction"] & 7)
         return {(c[0] + dx, c[1] + dy) for d in axes for dx in range(-r, r + 1) for dy in range(-r, r + 1)
                 if nav.in_cone(d, dx, dy, r)}
 
     def spray_due(self, st, pos, near: int = 0) -> str | None:
-        """The kind of a sprayer that wound up within SPRAY_WARN_S (its action 18) with `pos`, or a tile within `near` of
+        """The kind of a sprayer that wound up within SPRAY_WARN_S (its SPRAY_ACTION) with `pos`, or a tile within `near` of
         it, in its cone (spray_cone), else None."""
         now = time.monotonic()
         for s in [s for s, t in self.spray_t.items() if now - t > SPRAY_WARN_S]:
@@ -6733,8 +6780,9 @@ class Team:
             # Tomb level 2) after 'All Patrol' at an astral zoa the pets fought a biolumen shellpod 5 off it; the zoa,
             # unhurt, wasn't `engaged` and "toward a target: route 57 steps" took Logan 12 off them past an idle
             # lighthouse shellpod and combustive zoa, 87 -> 27
+            # nor toward one awake and coming at us (coming): it walks into the pets on guard here (the wait below)
             if not on_us and not shy_idle and cheb(h.pos(st), (mob["x"], mob["y"])) > APPROACH_R \
-                    and not self.hold_reason(st):
+                    and not self.hold_reason(st) and not (not on_pets and self.coming(st, serial, mob)):
                 if PETS_BUSY_HOLD and (busy := h.pets_busy(st)) is not None:
                     # held here with them (not passed over: the walk back to the spot then went into an idle
                     # grouper's sight, test_sim test_duck); a skill at what they fight meanwhile
@@ -6814,6 +6862,9 @@ class Team:
             if self.closed_step(st, label):
                 self.closed_hold = self.hold_key(st, serial)
                 return True
+            m = st["world"]["mobiles"].get(f"0x{serial:08X}")
+            if m is not None and serial not in self.pet_attackers(st) and self.coming(st, serial, m):
+                return f"{name} woke and comes on: the pets first"   # coming: it walks into them, not us into it
             why = self.pull_check(st)
             if why and why.endswith("would see us"):
                 blocked.append(why)

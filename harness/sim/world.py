@@ -2941,7 +2941,8 @@ class World:
                 m.charge_at = (t + self.rng.uniform(*sp["delay_s"]), tgt.serial, sp)
             elif kind == "spray":
                 # an ocean bedrock (Tidal Tomb scenario note): animation 18, 0.71 s later a wave down its 90-degree
-                # frontal cone, one tile ring a 0.1 s, aimed at what it fights
+                # frontal cone, one tile ring a 0.1 s, aimed at what it fights; a white wyrm's chill breath (Cavernam):
+                # action 4 (the wyrmling's 5), 1.33 s later, 6 tiles, a ring a 0.05 s
                 if kind not in m.cd:
                     m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
                     continue
@@ -3094,13 +3095,15 @@ class World:
                 self.send(P.move(m.serial, m.x, m.y, m.z, m.d))
 
     def _spray_step(self, m: Mob):
-        """An ocean bedrock's spray under way: ring k (Chebyshev k from where it stood) of its 90-degree cone along
-        its facing (nav.in_cone) is reached `ring_s` x (k - 1) after the wave starts; whoever of us stands on a reached
-        tile in its sight then takes `damage_player` / `damage_pet`. Provoked, it sprays only the monster it was set on
-        (`damage_provoked`, as measured: less the provocation's own multiplier `hurt` applies)."""
+        """An ocean bedrock's spray (a white wyrm's chill breath) under way: ring k (Chebyshev k from where it stood)
+        of its 90-degree cone along its facing (nav.in_cone) is reached `ring_s` x (k - 1) after the wave starts;
+        whoever of us stands on a reached tile in its sight then (within a tick of it: the wyrm's rings are 0.05 s
+        apart, a tick 0.1 s) takes `damage_player` / `damage_pet`. Provoked, it sprays only the monster it was set on
+        (`damage_provoked`, as measured, less the provocation's own multiplier `hurt` applies; else `damage_pet`)."""
         s, t = m.spray, self.t
         sp = s["sp"]
         c, d, r, ring = s["c"], s["d"], sp["radius"], sp["ring_s"]
+        window = max(ring, TICK_S)
         if s["only"] is not None:
             o = self.mobs.get(s["only"])
             victims = [o] if o is not None and o.alive else []
@@ -3111,11 +3114,12 @@ class World:
                 continue
             dx, dy = o.x - c[0], o.y - c[1]
             at = s["t0"] + ring * (max(abs(dx), abs(dy)) - 1)
-            if not nav.in_cone(d, dx, dy, r) or not at <= t < at + ring or not self.can_see(m, o):
+            if not nav.in_cone(d, dx, dy, r) or not at <= t < at + window or not self.can_see(m, o):
                 continue
             s["hit"].add(o.serial)
             if o.kind == "monster":
-                dmg = self.roll(sp["damage_provoked"]) / max(1.0, self.sc["bard"].get("provoke_x", 1.0))
+                dmg = self.roll(sp["damage_provoked"]) / max(1.0, self.sc["bard"].get("provoke_x", 1.0)) \
+                    if sp.get("damage_provoked") else self.roll(sp["damage_pet"])
             else:
                 dmg = self.roll(sp["damage_player" if o.kind == "player" else "damage_pet"])
             before = o.hits

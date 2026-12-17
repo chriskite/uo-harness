@@ -748,6 +748,21 @@
    "key": "lemura",
    "at": [5970, 1056, -10],
    "note": "level 3: first seen 21:46:45 (5970, 1056) at 18 tiles"
+  },
+  {
+   "key": "white wyrm",
+   "at": [5947, 1043, 20],
+   "note": "level 3, added 2026-12-16 from capture 20261216_203857 (the 2026-10-31 visits never went west of 5970): first seen 21:07:04 (5947, 1043) at 17 tiles, 3 first sightings within 5 (22:03:01, 22:50:15)"
+  },
+  {
+   "key": "white wyrm",
+   "at": [5941, 1028, 20],
+   "note": "level 3, capture 20261216_203857: first seen 21:07:18 (5941, 1028) at 9 tiles, 3 first sightings within 5 (22:03:17, 22:50:31); one more at 23:12:21 (5934, 1029), 7 off"
+  },
+  {
+   "key": "white wyrm",
+   "at": [5924, 1071, 0],
+   "note": "level 3, capture 20261216_203857: first seen 22:37:57 (5924, 1071) at 10 tiles, 4 first sightings within 5 (23:10:53, 23:13:51, 23:23:12); one more at 23:11:05 (5940, 1068). Only the white wyrms of that evening's west side added: its other creatures there (lemura, wendigo, winterweed, cave gorger) are not"
   }
  ],
  "spawn_note": "one spawn per cluster of a type's first sightings in the visits (sim/calibrate.py's Session first sightings of creatures with notoriety 3-5 on a level's floor; sightings of a type within 5 tiles merged, the earliest kept): level 1 42, level 2 24, level 3 27. One evening's play: the tiles within 18 of where Logan stood are 52 % of level 1's floor, 90 % of level 2's, 53 % of level 3's, so the rest has none. Left out: the frozen remains a frozen dead raises (13 sightings on level 1; its `brood`)",
@@ -838,20 +853,32 @@
     "note": "'*shouts*' 3 times (21:20:05.9, 21:34:46.7, 21:34:56.2; two throatsingers), each 0.39-0.41 s after it went to war with Logan walking by, with its animation 27; 0.54-0.78 s later (median 0.65) a number on each of us at 3-9 tiles from it: 9 of 9 (Logan at 3, 4, 9). As seen under the Song of Discordance: pets 19-22 (n=6), Logan 18-24 (n=3); song-corrected here. No second shout seen (each time we were out of view within 4 s): every_s [INFERENCE: the common ~8 s of the Ossuary's area emotes]; radius 10 [INFERENCE: hits out to 9]. Its 'damage_ranged_sole' (n=10, median 20.5) in observed.json is mostly these"
    }
   ],
+  "white wyrm": [
+   {
+    "kind": "spray",
+    "action": 4,
+    "first_s": [1.0, 4.6],
+    "every_s": [10.2, 11.4],
+    "telegraph_s": 1.33,
+    "radius": 6,
+    "ring_s": 0.05,
+    "damage_player": [33, 48, 43],
+    "damage_pet": [46, 53, 49],
+    "note": "its chill breath (docs/NOTES.md 'Cavernam: the white wyrms' chill breath'; capture 20261216_203857, 11 breaths of 12 wyrms, 21:07-23:24; hunt-20261216-210157-0554 run review finding 1): its animation action 4, 1.31-1.36 s later ice art 0x6E05 hue 2875 in rings from its own tile, one Chebyshev ring a 0.05 s (ring 6 at 1.57-1.62 s), 17-30 random tiles of its 90-degree frontal cone (nav.in_cone, 6 tiles; 0 of 250 art tiles outside it) from where it stood at the first ring along its facing at the animation, which pointed at what it fought: the pets 7 times, Logan 3, once none of ours. One number on each of us in the cone as its ring passes: Logan 6 of 6 (27-39 at 4-6 tiles), the pets 14 of 14 (37-43 at 5-6), none of us outside it (Logan 0 of 4 at 7 tiles). All under the Song of Discordance (19.1 %): song-corrected here (Logan 33-48, median 43; the pets 46-53, median 49); some may have been on a discorded wyrm [INFERENCE]. The first 1.0-4.6 s after its war flag (n=12), the second 10.2-11.4 s after it (n=2: both wyrms died before its ice); most died within 8-10 s of waking, one breath each. Its other animations are not the breath (no ice after any of 47: actions 5, 10, 12, 18). The chill itself (knowledge #14852's 'Massive Ice Breath ... chill') not modelled"
+   }
+  ],
   "white wyrmling": [
    {
-    "kind": "burst",
-    "id": "chill",
+    "kind": "spray",
     "action": 5,
-    "first_s": [2.3, 5.9],
-    "every_s": 14.5,
-    "delay_s": 1.4,
-    "center": "target",
-    "reach": 8,
-    "radius": 2,
+    "first_s": [0.75, 5.9],
+    "every_s": [14.5, 14.8],
+    "telegraph_s": 1.34,
+    "radius": 6,
+    "ring_s": 0.05,
     "damage_pet": [53, 63, 58],
     "damage_player": [33, 34],
-    "note": "its chilling area hit (21:20:40.4, 21:35:49.1, 21:36:03.6; two wyrmlings): its animation 5, 1.32-1.57 s later one number on each of us within 2 of the pets and '*chilled*' over each pet hit / 'You feel chilled!' on Logan in the same packet; Logan hit 2 of 2 at 1-2 from the pets, spared once at 4 (8 from it); pets hit from 1 and 5 tiles. As seen under the Song of Discordance pets 44-52 (n=6), Logan 27-28 (n=2); song-corrected here. 14.5 s apart (n=1), the first 2.3-5.9 s after it went to war. The chill (not modelled: its size was never measured; the Chill debuff: Chill debuff (knowledge #3437: 'increases all damage the target takes from you and your followers'), the tamed Chill Touch's 60 s (#14471); [INFERENCE: unmeasured live]). No slow: Logan's steps 0.20 s apart in the 60 s after each of his 3 chills (n=40-168). Its plain chilled bites (2: 21:20:38.3 Ala 30+35, 21:35:50.7 Ala 36+37) not modelled (no on-hit debuff kind)"
+    "note": "its chill breath, the white wyrm's (docs/NOTES.md 'Cavernam: the white wyrms' chill breath'; until 2026-12-16 a burst within 2 of its target): its animation action 5, 1.33-1.37 s later ice art 0x6E05 hue 2875 in rings 0.05 s apart down its 90-degree frontal cone, 6 tiles, at what it fights (4 breaths: capture 20261031_170158 21:20:39.1, 21:35:47.5, 21:36:02.3; 20261216_203857 21:03:05.1); each of us in it hit (Logan 2 of 2 at 2, the pets 6 of 6 at 1-6), Logan at 7 and the pets at 8 spared. As seen under the Song of Discordance pets 44-52 (n=6), Logan 27-28 (n=2); song-corrected here. 14.7 s apart (n=1), the first 0.75-5.9 s after it went to war. The chill (not modelled: its size was never measured; the Chill debuff: Chill debuff (knowledge #3437: 'increases all damage the target takes from you and your followers'), the tamed Chill Touch's 60 s (#14471); [INFERENCE: unmeasured live]). No slow: Logan's steps 0.20 s apart in the 60 s after each of his 3 chills (n=40-168). Its plain chilled bites (2: 21:20:38.3 Ala 30+35, 21:35:50.7 Ala 36+37) not modelled (no on-hit debuff kind)"
    }
   ],
   "frigid archfiend": [

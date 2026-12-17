@@ -1247,7 +1247,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   an awake ocean bedrock at N tiles, out of its spray cone: letting it come", `HOLD_S` from first sight): it comes on
   facing what it fights. A corpse whose every tile within 2 that we reach lies in a cone waits: "not looting X yet: the
   corpse at (x, y) lies in the ocean bedrock's spray cone, every tile within 2 of it we reach too; …". test_sim
-  `test_spray_windup_fewest_steps`, `test_spray_loot_wait`, `test_spray_hold_awake`. **An apparition's blink**
+  `test_spray_windup_fewest_steps`, `test_spray_loot_wait`, `test_spray_hold_awake`. **The white wyrm's and white
+  wyrmling's chill breath** (since 2026-12-16; run review hunt-20261216-210157-0554, finding 1; docs/NOTES.md
+  "Cavernam: the white wyrms' chill breath") is the same rule (`SPRAY_R` 6, `SPRAY_ACTION` per kind: the wyrm's
+  action 4, the wyrmling's 5, its rings 1.33 + 0.05·(k−1) s later): out of its cone, the line from it to what it
+  fights, or 7+ off it, and out of it at the wind-up. It breathes from range, so its cone points at each live pet
+  within `SPRAY_AIM_R` 6 of it as well as along its facing (the bedrock's only at a pet beside it). `SPRAY_WARN_S` is
+  1.7 s for both. test_sim `test_cavernam_wyrm_breath`. **An apparition's blink**
    (since 2026-10-17; user: "when an apparition vanishes we know its going to pop out on the player/pet it
    was aggro'd on ... right now we just wait there to get hit for like -47"): on its "*phases*" the pet it
    fights (its latest swing's defender, else the nearest pet within 2 of it) is where it lands 1.1-1.6 s
@@ -2020,7 +2026,14 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   to him 5-10 s after first sight, the knight only when he moved on): with nothing fighting, the patrol,
   an approach and the idle tick stop as soon as an idle monster within 10 tiles would see us, for up to `HOLD_S` 5 s
   per monster (10 s until 2026-10-24: wakes take 1.4-2.6 s, median 2.2, n=188, and 11 of 13 holds in the 16:12 run
-  woke within 3.5 s); one that hasn't come by then is passed over. For the hold, a Wall-flagged static blocks its sight too:
+  woke within 3.5 s); one that hasn't come by then is passed over. **An awake one coming at us** (since 2026-12-16,
+  `Team.coming`, `COMING_HOLD`; playbook P5, P15; run review hunt-20261216-210157-0554 finding 2: the hold for an idle
+  white wyrm 10 off ended as it woke, the patrol and the approach walked Logan to 5 off it, 9 ahead of the pets, -31):
+  in war mode, not shy, fighting no one else and a step nearer us by its own steps in the last `HOLD_S` (its first
+  sight awake counts). It holds the patrol within `HOLD_R` ("holding here: an awake X coming on at N tiles: letting
+  it come"), the fight waits for it rather than approaching ("Pets on guard; waiting for X to come on"), and an
+  approach under way stops as it wakes ("X woke and comes on: the pets first"). One that stops coming is approached
+  as before; `PIN_S` drops one that never fights. test_sim `test_cavernam_awake_held`. For the hold, a Wall-flagged static blocks its sight too:
   the Mausoleum's 0x00D1/0x00D9/0x00DA wall pieces carry Wall alone, no NoShoot (user 2026-10-17: "Logan is
   waiting for mobs that can't see him through walls to 'come on'"; NOTES "16:12 run's holds"). Targeting, the
   pull budget and the stand-off keep the server's rule.

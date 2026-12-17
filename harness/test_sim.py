@@ -10736,11 +10736,11 @@ def test_area_hitters():
             "gargan stoneshaper": None, "gargan scorcher": None}
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
-            "drowned mariner": (11, 2), "soulcatcher": (11, 2), "white wyrmling": (8, 3), "gargan stoneshaper": (12, 2),
+            "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
             "hierarch": (12, 3), "ossuarian deathbringer": (12, 3)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
-          "Cavernam's white wyrmling's chilling hit (every 14.5 s), Shadowspire's stoneshaper's ticks round its pet (every "
+          "Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
           "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), its infernal giant's within 1 of "
           "its target from 10 (every 2.05 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s), the "
@@ -10748,7 +10748,8 @@ def test_area_hitters():
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the silicite's shards or the frigid archfiend's hit, every "
           "15.9 and 15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
-          "not the lichenid's vines, radius 0)", tamer.TARGET_AREA == want, str(tamer.TARGET_AREA))
+          "not the lichenid's vines, radius 0; not the white wyrmling's chill breath, a cone: SPRAY_R)",
+          tamer.TARGET_AREA == want, str(tamer.TARGET_AREA))
 
 
 def test_shy_by_ai():
@@ -13192,6 +13193,131 @@ def test_cavernam_silica_shards():
           bleeds == {"AlaFlambe": 15, w.player.name: 15}, str(dict(bleeds)))
 
 
+WYRM_L3 = (5937, 1032)        # Cavernam level 3, live 2026-12-16 21:07:24: the white wyrm breathed SW from here
+WYRM_PETS = (5932, 1037)      # ...at the pets 5 off it, Logan beside them on (5931, 1038), 6 down its cone: -38
+
+
+def _wyrm_world(logan, wyrm=WYRM_L3, pets=WYRM_PETS):
+    """Cavernam level 3 as live 21:07:24 (hunt-20261216-210157-0554): a white wyrm at `wyrm` in war mode on AlaFlambe
+    for good (no melee, it stands still), both pets on `pets` on stay, Logan on `logan`, everyone tough; no breath until
+    a test sets its cd; the pets fight from their tile (rooted, as live: both cast at it from 5 off)."""
+    w = cavernam_world(logan, [{"key": "white wyrm", "at": [*wyrm, 20]}])
+    m = next(o for o in w.mobs.values() if o.key == "white wyrm")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9}
+    m.next_step = m.cd["spray"] = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        w._teleport(p, (*pets, 20))
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._teleport(w.player, (*logan, 20))
+    w.player.hits = w.player.hits_max = 100000
+    w._warm(m, True)
+    w._face(m, ala)
+    return w, m
+
+
+def test_cavernam_wyrm_breath():
+    print("== Cavernam: a white wyrm's chill breath (action 4, 1.33 s later rings 0.05 s apart down its 90-degree cone, "
+          "6 tiles, at what it fights): live 21:07:24 the pets 5 and Logan 6 down it hit, one 7 off or behind it not ==")
+    # live (capture 20261216_203857, cavernam.json `specials`): 11 breaths, ring 1 at 1.31-1.36 s, ring 6 at 1.57-1.62
+    # s; of ours in the cone every one hit (Logan 6 of 6, the pets 14 of 14), outside none (Logan 0 of 4 at 7)
+    x, y = WYRM_L3
+
+    def breathe(logan):
+        w, m = _wyrm_world(logan)
+        hurts = _log_hurts(w)
+        sent, orig = [], w.send
+
+        def send(*pkts):
+            sent.extend((w.t, p) for p in pkts)
+            orig(*pkts)
+        w.send = send
+        m.cd["spray"] = w.t + 0.5
+        cue = None
+        while cue is None and w.t < 3.0:
+            w.run_until(w.t + 0.1)
+            cue = next((t for t, p in sent if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                        and int.from_bytes(p[5:7], "big") == 4), None)
+        m.cd["spray"] = 1e9                                  # one breath
+        w.run_until(w.t + 3.0)
+        return w, cue, [(round(t - cue, 2), v.name, n) for t, v, k, n in hurts if k == "spray"] if cue else []
+
+    w, cue, hits = breathe((x - 6, y + 6))
+    me = w.player.name
+    at = {name: t for t, name, _ in hits}
+    check("its action 4, then AlaFlambe and Bussin (5 down its cone) at ~1.53 s, Logan (6 down it) at ~1.58 s, "
+          "33-48 on him", cue is not None and set(at) == {"AlaFlambe", "Bussin", me}
+          and all(abs(at[n] - 1.53) <= 0.1 for n in ("AlaFlambe", "Bussin")) and abs(at[me] - 1.58) <= 0.1
+          and all(33 <= n <= 48 for _, name, n in hits if name == me), f"cue {cue} {hits}")
+    for logan, where in (((x - 7, y + 7), "7 down its cone"), ((x + 4, y), "4 behind it")):
+        w, cue, hits = breathe(logan)
+        names = {name for _, name, _ in hits}
+        check(f"...Logan {where}: the pets hit, Logan not", cue is not None and {"AlaFlambe", "Bussin"} <= names
+              and w.player.name not in names, f"cue {cue} {hits}")
+    # the runner: Logan 1 off the pets in its cone, as live, the breath 3 s on and every 10-11 s after
+    w, m = _wyrm_world((x - 6, y + 6))
+    w.player.hits_max = 100
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=(WYRM_PETS, WYRM_PETS))
+    hurts = _log_hurts(w)
+    m.cd["spray"] = w.t + 3.0
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 25 and w.player.alive:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    import nav
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    on_us = [t for t, v, k, _ in hurts if k == "spray" and v is w.player]
+    check("the runner: in 25 s the pets breathed on, Logan never; he ends out of its cone",
+          on_pets and not on_us and not nav.in_cone(m.d, w.player.x - m.x, w.player.y - m.y, 6),
+          f"pets {on_pets[:6]} Logan {on_us} ends {w.player.pos} ({sim_cheb(w.player.pos, m.pos)} off it)")
+
+
+def test_cavernam_awake_held():
+    print("== Cavernam: an idle white wyrm 10 off wakes in the hold and comes on: Logan stays behind the pets, no "
+          "patrol or approach toward it ==")
+    # live 2026-12-16 21:07:42-48 (hunt-20261216-210157-0554, run review finding 2): Logan on (5940, 1030), the pets 1
+    # off on guard, "holding here: ... letting it come" for the idle wyrm 10 off; it woke at 45.40, the hold ended, the
+    # patrol and "toward a target: route 3 steps" walked him to (5943, 1034), 5 off it and 9 ahead of the pets, -31
+    me0, wyrm = (5940, 1030), (5949, 1040)
+    w = cavernam_world(me0, [{"key": "white wyrm", "at": [*wyrm, 20]}])
+    m = next(o for o in w.mobs.values() if o.key == "white wyrm")
+    m.hits = m.hits_max = 10 ** 6
+    m.cd["spray"] = 1e9                                       # its breath is test_cavernam_wyrm_breath's
+    loop, clock, store, patched = hurt_loop(w, 100)
+    for p in w.pets():
+        p.hits = p.hits_max = 10 ** 6
+    buf, ahead, first, woke = io.StringIO(), [], None, None
+    try:
+        with contextlib.redirect_stdout(buf):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 20 and first is None:
+                if woke is None and tamer.time.monotonic() - t0 >= 2.0:
+                    woke = w.t                                 # it wakes in the hold, on Logan
+                    m.target, m.threat = w.player.serial, {w.player.serial: 1e6}
+                    w._warm(m, True)
+                loop.tick()
+                if woke is not None:
+                    pets = [sim_cheb(p.pos, m.pos) for p in w.pets() if p.alive]
+                    ahead.append(min(pets) - sim_cheb(w.player.pos, m.pos))
+                    if any(p.target == m.serial for p in w.pets()) or m.target in {p.serial for p in w.pets()} \
+                            or sim_cheb(m.pos, w.player.pos) <= 1:
+                        first = w.t
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    walked = [ln for ln in buf.getvalue().splitlines() if "toward a target" in ln or "patrol to" in ln]
+    check("from its wake till it reaches us or the pets take it: no walk toward it, Logan never 2+ ahead of the "
+          "nearest pet", woke is not None and first is not None and not walked and max(ahead) <= 1,
+          f"woke {woke} met {first} ahead {max(ahead) if ahead else None} walks {walked[:3]} at {w.player.pos}")
+
+
 def test_cavernam_recall_rule():
     print("== Cavernam's recall rule: beside level 1's golden gate only; the tome's landing 4 tiles from it, levels 2 "
           "and 3 refused; outside allowed ==")
@@ -15317,7 +15443,8 @@ def main():
               test_hunter_net_apart, test_embalmer_unseen_steps,
               test_spike_trap_world, test_spike_trap_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
-              test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_recall_rule,
+              test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_wyrm_breath,
+              test_cavernam_awake_held, test_cavernam_recall_rule,
               test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
               test_ssc_stoneshaper, test_ssc_pontiff_volley, test_ssc_others,

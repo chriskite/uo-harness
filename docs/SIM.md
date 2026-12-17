@@ -4164,8 +4164,8 @@ flowchart LR
 - **The silicite's Silica Shards**, what killed Logan: `burst` `center` target, radius 2, `repeat` 3 a second apart
   from 1.52 s, each crash with a `bleed` stack (5 ticks 3 s apart). Every 15.9 s.
 - **The charoite's crush**: 97 on its target's tile alone 0.87 s after its animation, every 15.7 s.
-- **The white wyrmling's and the frigid archfiend's chilling hit**: on everyone within 2 of its target. The chill
-  itself isn't modelled (its size was never measured).
+- **The frigid archfiend's chilling hit**: on everyone within 2 of its target. The chill itself isn't modelled (its
+  size was never measured). The white wyrmling's was modelled the same until 2026-12-16: it is a cone (below).
 - **The ursal throatsinger's shout**: 25-27 on everyone within 10, 0.65 s after `*shouts*`.
 - **The acarid's burrow**: an on-hit stacked bleed, 26 a tick on Logan, chance 0.15 (the wiki's).
 - **`action` on a burst** (new; `World._specials`): the cast animation sent at the cue, for the bursts with no emote
@@ -4192,6 +4192,34 @@ word"; level 1 with `--no-enter-via`):
 - **Level 3 against Logan's visits** (per hour on the level): kills 111 against 77, damage on Logan 364 against 2,167,
   vet supplies 210 against 177, heal potions 11 against 23. As at the Ossuary, the runner keeps out of what the user
   stood in (he stood 1-2 from the tank through the shards).
+
+**The white wyrms' chill breath (2026-12-16;** run review hunt-20261216-210157-0554, finding 1; docs/NOTES.md
+"Cavernam: the white wyrms' chill breath"). Both wyrms' breath is a `spray` special (the ocean bedrock's kind): the
+adult's action 4 (the wyrmling's 5), 1.33 s later a ring a 0.05 s down its 90-degree frontal cone, 6 tiles, at its
+target; each of us in it hit once (Logan 33-48 unsung, the pets 46-53). The adult white wyrm wasn't in the scenario at
+all (the 2026-10-31 visits never went west of 5970): three level 3 spawns from capture `20261216_203857`, its stats
+the wiki's. `World._spray_step` takes a tile's ring within a tick of it (`max(ring_s, TICK_S)`: the wyrm's 0.05 s
+rings fell between the 0.1 s ticks), and a provoked sprayer with no `damage_provoked` sprays `damage_pet`. The runner
+keeps out of the cone and steps out at the wind-up (`tamer.SPRAY_R`, `SPRAY_ACTION` per kind, `SPRAY_AIM_R`), and
+since then an awake monster coming at us is waited for, not walked to (`Team.coming`, finding 2). test_sim
+`test_cavernam_wyrm_breath`, `test_cavernam_awake_held` (both failing on main's runner).
+
+Level 3 (the default), 96 runs, seed 17, `--team "AlaFlambe, Bussin" --prior <the live store> -- --vet-range 5`;
+before: the new scenario and simulator under main's runner (9e61f4f), after: with both rules:
+
+| | before | after |
+|---|---|---|
+| runs with a Logan death | 6 | 3 |
+| value banked a game hour | 169,783 | 171,547 |
+| kills a game hour | 96.7 | 95.2 |
+| damage on Logan a game hour | 1,262 | 1,139 |
+| breaths / on Logan (hits, damage) | 605 / 178, 4,904 | 662 / 11, 330 |
+| breaths on the pets (hits, damage) | 555, 19,932 | 410, 14,112 |
+| runs with a pet death | 0 | 1 |
+
+Every Logan death both ways was the silicite's shards and their bleed (once with a charoite's crush; the open item
+below), none a wyrm's. Within a batch's spread (~4) the deaths' 6 -> 3 is no finding; the breath's 98 -> 7 an hour on
+Logan is.
 
 **Open on Cavernam:**
 

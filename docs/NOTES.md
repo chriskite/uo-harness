@@ -7637,6 +7637,41 @@ Logan with GraveRobber and AlaFlambe (not the simulator's Bussin), the level 2 c
   Fixed: both end at once in recall mode under that request (test_sim `test_after_trip_stop_at_home_waits`, failing
   before: 600 s and 13 s).
 
+## Cavernam: the white wyrms' chill breath (2026-12-16, capture 20261216_203857)
+
+Run review hunt-20261216-210157-0554 (Cavernam level 3, 21:01-21:10, then the user's own play to 23:29): 69 of the
+run's 92 on Logan were two white wyrms' breaths (-38, -31). Measured by replaying the capture (replay.timed_packets
+through WorldRuntime; ice items by graphic, damage as the overhead numbers) and capture 20261031_170158's three
+wyrmling breaths:
+- **The cue**: the white wyrm's animation action 4 (the wyrmling's action 5). Its other animations (actions 5, 10, 12,
+  18: 47 of them) never had ice after them. Two action 4s with no ice: the wyrm died 0.7-1.2 s later.
+- **The breath**: ice art 0x6E05 hue 2875 (item packets, not effects) in Chebyshev rings from its own tile: ring 1 at
+  1.31-1.37 s after the animation, one ring a 0.05 s, ring 6 at 1.57-1.62 s; 17-30 random tiles of the cone get art.
+  Then 0x6DF1-0x6DFE hue 2908 (an icicle animation) and 0x377A on some of those tiles.
+- **The shape**: a 90-degree frontal cone 6 tiles long (`nav.in_cone`, the ocean bedrock's): 0 of 250 adult art tiles
+  outside it, measured from where it stood at the first ring along its facing at the animation. Facing a diagonal it
+  is the whole quadrant, a cardinal way the triangle |lateral| <= forward. It moved one tile before one breath: the
+  cone came from the new tile, along the old facing.
+- **The facing**: what it fights: at the pets 7 times (5-6 tiles off it), at Logan 3 times, once at none of ours.
+- **Who is hit**: each of us in the cone, one number as its ring passes: Logan 6 of 6 (4-6 tiles off), the pets 14 of
+  14 (5-6 off), the wyrmling's Logan 2 of 2 at 2 and the pets 6 of 6 at 1-6. Outside none: Logan 0 of 4 at 7 tiles,
+  the pets at 8-11 never. "You feel chilled!" on Logan, '*chilled*' over a pet.
+- **Damage**: Logan 27-39, the pets 37-43, all under the Song of Discordance (19.1 %): unsung Logan 33-48 (median 43),
+  the pets 46-53 (median 49). Some may have been on a discorded wyrm [INFERENCE].
+- **How often**: the first 1.0-4.6 s after its war flag (n=12 wyrms); the second 10.2-11.4 s after the first (n=2, both
+  died before its ice). The adults died 8-10 s after waking: one breath each, mostly. The wyrmling's 14.7 s (n=1).
+- **Where**: level 3's west side, three spots: (5947, 1043), (5941, 1028), (5924, 1071) (12 wyrms in 2.3 h).
+
+The runner (docs/HUNT_LOOP.md "An ocean bedrock's spray"): both wyrms are sprayers now (`tamer.SPRAY_R` 6,
+`SPRAY_ACTION` 4 and 5, `SPRAY_AIM_R` 6: the cone points at each pet within 6 too, as it breathes from range), so the
+stand-off keeps Logan out of the cone, the wind-up steps him out, and every walk bends round it. Until then the
+wyrmling's breath was modelled as a burst within 2 of its target (keep 3 off the pets), which a tile 3 off the pets
+inside the cone doesn't escape, and the adult had none. The scenario (`cavernam.json`) has both as `spray` specials
+and the adults spawned. Store entry: `know` "white wyrm: chill breath" (`--entity "white wyrm"`, `"white wyrmling"`).
+
+Also seen in that run (finding 3, no change): a frozen dead shot Logan twice in transit on level 1 from 12-15 tiles
+(21:02:28, -15 and -8); the runner noted it ("shot at here") and walked on. The transit's accepted cost.
+
 ## Shadowspire Cathedral: seven visits by hand, dead on level 1 to two reds (2026-10-24 to 11-03, four captures)
 
 The user played Logan Wolf through SSC (Shadowspire Cathedral) seven times; the evidence behind the simulator's `ssc`
