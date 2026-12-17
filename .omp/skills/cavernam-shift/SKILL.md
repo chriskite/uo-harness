@@ -36,10 +36,10 @@ re-dispatch, until the user changes them. None: level 2. Map each one before dis
    | level 2, nothing | Cav 2 | `--enter-via 5895 605 --leave-gate 6011 780 --leave-gate 6039 831` | The default. 0 of 32 runs with a death, 125k gp a game hour. First live run 2026-11-01 (hunt-20261101-103630-fadc): in, crawl, out from a red by 0x400F8E8C (6011, 780), whose menu listed Totem; 0x400F674A's menu never opened live. |
    | level 1 | Cav 1 | `--leave-gate 6049 598` | 0 of 32 with a death, 106k gp a game hour. The most damage on Logan (823 an hour). The golden gate's menu was never opened live. |
    | level 3 | Cav 3 | `--enter-via 5895 605 --enter-via 5979 765 --leave-gate 6059 1020 --leave-gate 5957 1097` | **2 of 48 runs with a death**, both to a silicite's Silica Shards, which killed Logan by hand there on 2026-10-31; 149k gp a game hour. 2 of 48 leaves timed out walking to a gate. The user hunts here by hand. |
-   | level 4 | none | none | Not in the scenario: never visited. Refuse it: runner work first (section 4). |
+   | level 4, the frozen level | Cav 4 | `--enter-via 5895 605 --enter-via 5979 765 --enter-via 6042 913 --leave-via 5434 3257 --leave-gate 6059 1020 --leave-gate 5957 1097` | Simulator 2026-12-17 (normal week, 48 runs): **5 runs with a death**, 1 on level 4 (an icy sedimental's shards), 4 on level 3 on the way; 119k gp a game hour. No moongate for the living on it: the leave goes back up to level 3's gates. The user died there by hand 2026-12-16 to two winter tendrils' pulse (8 tiles round each, every 3.2 s). Never run live by the runner. |
 
-   **Level 3:** before the first run, tell the user in one message what the table says for it and wait for their go;
-   then dispatch with it. Their go stands for the shift.
+   **Levels 3 and 4:** before the first run, tell the user in one message what the table says for it and wait for
+   their go; then dispatch with it. Their go stands for the shift.
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull the silicites"): the flag from
    `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
    `--never-aggro silicite`, `--until-amulet` for "until the (winter) amulet drops": the run ends at home on it, the

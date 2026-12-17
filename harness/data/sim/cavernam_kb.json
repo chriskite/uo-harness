@@ -1677,6 +1677,56 @@
    "unique_scaler": 1.371,
    "wrestling": 55
   },
+  "polterghast": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 10,
+    "graphics": [
+     "0x1a"
+    ],
+    "note": "by hand: the wiki's row has Location '?' (knowledge #12475); called two at a time by the dead of winter on Cavernam level 4 ('*calls polterghasts*', capture 20261216_203857), each killed in view took 6,001, no gold on its corpse",
+    "serials": 10,
+    "tags": [
+     "20261216_203857"
+    ]
+   },
+   "difficulty": 88.6,
+   "gold_value": null,
+   "graphic": 26,
+   "hits": 6000,
+   "knowledge_ids": [
+    12475
+   ],
+   "location": "?",
+   "magery": 125,
+   "magic_resist": 150,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed",
+    "speed",
+    "gold_value"
+   ],
+   "name": "a polterghast",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": null,
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": 120
+  },
   "rhinocerus beetle": {
    "ai": "melee",
    "armor": 100,

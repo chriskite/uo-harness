@@ -69,6 +69,8 @@ python harness/sim/run.py --scenario ossuary --level 2                  # ... it
 python harness/sim/run.py --scenario cavernam --runs 24 --team phoenix_incubus   # Cavernam's level 3 ("Cavernam" below)
 python harness/sim/run.py --scenario cavernam --level 2                 # ... its level 2
 python harness/sim/run.py --scenario cavernam --level 1                 # ... its level 1 (the recall's level: no teleporter)
+python harness/sim/run.py --scenario cavernam --level 4 --week normal --compare   # ... its frozen level 4 (a normal week's
+                                                                       # numbers, "Cavernam level 4" below)
 python harness/sim/run.py --scenario ssc --runs 32 --team phoenix_incubus   # Shadowspire Cathedral's level 1 ("Shadowspire Cathedral" below)
 python harness/sim/run.py --scenario ssc --level 2                      # ... its level 2 (down level 1's strip, out up level 2's)
 python harness/sim/run.py --scenario ssc --level 2 --no-others          # ... without its other players (on by default there)
@@ -227,7 +229,7 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
 | `data/sim/<scenario>_loot.json` | The corpses' loot items from the runner's live kills (`sim/value_scan.py --loot-table`, generated, committed; mausoleum, ossuary, inferno): per level, per type its items and their share of its kills, the level's pool and big drops ("Value a kill: the loot items on the corpses"). |
 | `data/sim/tidal_tomb.json`, `_kb.json`, `_observed.json` | Tidal Tomb: the scenario ("Tidal Tomb" below), the wiki's 41 creatures and 7 patch-note mechanics (kb_scan), the observations of captures 20261024_102346 and 20261024_225113, three levels (calibrate). |
 | `data/sim/ossuary.json`, `_kb.json`, `_observed.json` | The Ossuary ("The Ossuary" below): four levels in two boxes, 292 spawns, specials of 19 types, level 2's own live trip; the wiki's 88 creatures (kb_scan) and 5 by hand; the user's four visits of 2026-10-28 and 10-31 and the runner's level 2 of 2026-11-06 (calibrate). |
-| `data/sim/cavernam.json`, `_kb.json`, `_observed.json` | Cavernam ("Cavernam" below): three levels in three boxes, 93 spawns, 6 specials, the creatures upscaled (`upscale`); the wiki's 69 creatures (kb_scan) and 3 by hand; the user's three visits of 2026-10-31 (calibrate). |
+| `data/sim/cavernam.json`, `_kb.json`, `_observed.json` | Cavernam ("Cavernam" below): four levels in four boxes, 183 spawns, specials of 15 types, the creatures upscaled (`upscale`); the wiki's 69 creatures (kb_scan) and 4 by hand; the user's three visits of 2026-10-31 and his level 4 visits of 2026-12-16 (calibrate; `calibration.tag_boxes`, `weeks`). |
 | `data/sim/inferno.json`, `_kb.json`, `_observed.json` | Inferno after its revamp ("Inferno" below): levels 1-3 in three boxes (levels 4 and a side room boxed, not hunted), 275 spawns, the lava pool, the fire rain, the charges and the burn victim's fragments; the wiki's 38 creatures (kb_scan, the old dungeon's), 18 by hand and 8 rows changed by hand; the user's three trips of 2026-12-14 (calibrate). |
 | `data/sim/tamer/logan_wolf.json`, `_observed.json` | Logan the tamer: skills, species, the 8 pets, 5 team presets, the live anchors, the perk tables (hand-authored, each block with its evidence); the scan's codex, loadouts and Guide values (generated, committed). |
 | `sim/hgworld.py`, `sim/hgscenario.py`, `sim/run_hg.py`, `data/sim/hunting_grounds.json` | The Hunting Grounds deer event (a separate world for `loop_hg.HGLoop`, "Hunting Grounds simulator" below): `HGWorld`, its calibration loader, the batch CLI, the measured numbers and live gump templates. |
@@ -4304,8 +4306,91 @@ the gap left. The same batch run on the shared worktree with other agents' then-
   `first_s` are not measured.
 - A silicite that takes Logan rather than a pet (all four deaths left after 2026-12-17).
 - Other players (21 seen, no reds) are not measured: `--others` and `--reds` are refused here.
-- Level 4 was never visited; the levels' unseen parts have no spawns.
+- Level 4 (below) from one evening by hand: 80 % of its floor lies within 18 of where Logan stood; the rest (most of it
+  x 5400-5458, y 3100-3199, and north of y 3050) has no spawns; the
+  frostbark's and haunter's numbers on Logan are 0.1-0.15 x live (the runner keeps out of a caster's sight, the user
+  stood in it); the 0xA9FE / 0x6DF1 ground art before 6 numbers on Logan is not attributed.
 - The upscale holds for a Challenger week only; its factors on spell damage weren't measured.
+
+### Cavernam level 4 (2026-12-17)
+
+The nightly report of 2026-12-17 had 33 minutes of the user's hand play in an "unmodeled frozen dungeon (bbox x
+5251-5435, y 3071-3257, map 0)" with his death at 21:16:31; the user says it is Cavernam level 4. Built from capture
+`20261216_203857` (docs/NOTES.md "Cavernam level 4: three visits by hand, dead to two winter tendrils" has the facts).
+
+```mermaid
+flowchart LR
+  L3["level 3 (6008, 1152)"] -- "north strip (6040-6043, 913)" --> L4["level 4 (5432-5435, 3257)<br/>death gate (5350, 3177)"]
+  L4 -- "south row (5434, 3257)" --> L3
+  L4 -- "south-west corner (5260, 3255)" --> L3N["level 3's north edge (5960, 900)"]
+  L3 -- "crimson gate: the leave" --> Totem
+```
+
+- **The level** (`runner.levels` "4"): its box (the map flood fill from the arrival, x 5242-5458, y 3006-3261,
+  17,597 tiles; `dungeon.boxes` and `calibration.boxes` padded by 5), the start (5434, 3257, 0), `enter_via` level 1's
+  west end, level 2's strip and level 3's north strip (6042, 913), `leave_via` (5434, 3257): no moongate for the living
+  was seen on it, so the leave goes back up and out by level 3's crimson gates, as the user did. 5 teleporter tiles
+  (also in `teleporters.json`: before them the first level 4 batch lost 2 of 16 runs to "recall home failed (moongate:
+  to the moongate: no route from (5432, 3257))" [INFERENCE: back up on level 3 the leave stepped onto the strip's
+  (6040, 913), which puts one there]; none of 48 since); the death gate (`death_gates`, ghost only).
+- **dungeon_day** reads the boxes and levels: the 12-16 digest (`nightly_review.py --dry-run --since
+  2026-12-16T04:00:02 --until 2026-12-17T04:00:03`) has two manual Cavernam stretches with level "4" 819 s and
+  1,271 s, the death at 21:16:31 and week normal; no unmodeled stretch.
+- **67 spawns** from the capture's first sightings on the level (one per cluster of a type's within 5): 6 each winter
+  tendrils, winterglass, permafrost and boreal faerie wyrm, 5 winterwing, 4 each icy sedimental, haunter, cave
+  elderogre and ice knight, 3 each frostbark, dead of winter, ice lich, frost daevil and cave hunter, 2 each cave
+  explorer, bonechiller and boreal wyrm, a rime jarl. The polterghast is the dead of winter's (a `brood`), not a spawn;
+  its kb row is by hand (the wiki's #12475 says Location "?").
+- **A normal week in a Challenger-week calibration.** The capture is a normal week's; Cavernam's calibration is its
+  Challenger week. `calibrate.py` reads two new keys of a scenario's `calibration`: `tag_boxes` ({tag: boxes}: that
+  capture counts only inside its boxes, here level 4: its level 1-3 time stays out of the Challenger-week numbers) and
+  `weeks` ({tag: week}: a type seen only in such captures says `"week": "normal"` in the observed file).
+  `scenario.creature_spec` rescales such a type's measures (its swing damage, `gold_observed`) by the run's week over
+  its own, so a level 4 type's capture melee is as taken in `--week normal` and 1.7 x it in the scenario's own week.
+  The level 1-3 types' observed entries are unchanged. Tests: test_sim `test_week_status` (the icy
+  sedimental), `test_calibrate_tag_boxes`; test_nightly `test_place_of`.
+- **Specials** (song-corrected, 19.1 %; docs/NOTES.md has the counts):
+  - **The winter tendrils' pulse**, what killed Logan: a `burst` round itself every 3.2 s, its animation 2 and the
+    numbers in the same packet, `radius` 8, `chance` 0.31 (Logan 10 of 37, the pets 40 of 122 within 8; 0 of 69 at
+    9+), Logan 38-61, the pets 64-100 (live two numbers, the second the chill: one here). `melee_observed` null: the
+    pulse is its only attack.
+  - **The haunter's '*haunts*'**: `burst` `text`, action 3, `delay_s` 1.25, `radius` 10, every 15.2 s.
+  - **The dead of winter's polterghasts**: `brood`, two at once (`max`, `total` 2), cue '*calls polterghasts*', 4.5-5.0 s
+    into its fight.
+  - **The icy sedimental's shards**: action 18, `delay_s` 1.72, `center` target, `radius` 1, a `bleed` (5 ticks 3 s
+    apart, "You are lacerated by icy shards and begin to bleed!"), every 7.7 s.
+  - **The winterwing's '*ruffles feathers*'**: `radius` 4, `repeat` 3 0.25 s apart, small (Logan 5-7 a hit).
+  - **The bonechiller's '*chill of the grave*'**: `radius` 2, the pets 79-161, every 10.4 s; on Logan 0.65 x the pets'
+    [INFERENCE: never seen on him].
+  - `tamer.AREA_R` takes the winterwing (5) and the bonechiller (3) on its own; the tendril's 8 and the haunter's 10 are
+    past `AREA_MAX_R`. `TARGET_AREA` takes the icy sedimental (keep 2 off each pet within 8 of it).
+- **The ability audit** (`ability_audit.py --scenario cavernam --level 4`, before these specials): 6 unmodelled (the
+  bonechiller's chill, the haunter's haunt, the winterwing's ruffle, the cave explorer's bandage and two potions: its
+  own), 10 unseen (the wiki's breaths and the kb's spells), 7 types with no ability row (the tendril among them: its
+  pulse has no emote; the damage review finds it by its animation).
+
+Level 4, `--week normal --team "AlaFlambe, Bussin" --prior <the live store> -- --vet-range 5`, 48 runs seed 17, 30 game
+minutes from home (through levels 1-3), against the user's 33.1 minutes there (the level's `trip`, `--compare`):
+
+| per hour on level 4 | sim | live (by hand) |
+|---|---|---|
+| kills | 135.4 | 134.0 |
+| damage on Logan | 1,415 | 3,246 |
+| ...the winter tendrils' pulse | 677 | ~640 (353 in 0.55 h) |
+| ...the frostbarks / haunters | 113 / 57 | ~760 / ~540 |
+| vet supplies | 247 | 214 |
+| heal potions | 53 | 40 |
+| gold | 194,421 | 122,897 (lifted by hand) |
+| discord / peace success | 0.73 / 0.72 | 0.69 / 0.63 |
+
+- 5 of 48 runs with a Logan death: 1 on level 4 (an icy sedimental's shards and their bleed at the arrival row), 4 on
+  level 3 on the way (silicites' shards 3, a crag daemon 1); 25 pet deaths; 43 done, 5 aborted (the deaths). Value
+  banked 119,075 gp a game hour.
+- **Tried and left out: Logan kept 9 off an awake tendril** (`tamer.AREA_R` "winter tendrils" 9 by `--set`, the same
+  48 seeds): the tendril on Logan 677 -> 1,082 an hour, value 119,075 -> 116,675, level 4 deaths 1 -> 2. Its zone
+  covers the pets beside it too (area_zone), so with `--vet-range 5` no tile stays out of it and in reach of the pets.
+- Kills and the tendril's share sit on live; the rest of the damage gap is the casters (the frostbark's spells, the
+  haunter's haunt and shots): the user stood in their sight, the runner keeps out of it, as on level 3.
 
 ## Shadowspire Cathedral (2026-11-08)
 
@@ -6951,6 +7036,9 @@ every other scenario's normal weeks.
   29 types. **Not known:** the reset's hour; the spell factor beyond the harpy's (`spell_x` 1.3 is its).
 - **The nightly review** (docs/NOTES.md "Nightly sim review") reads each stretch's week from these lines and feeds a
   scenario's data only from its calibration week; the other weeks' stretches go to batches run with `--week`.
+- **A level only another week saw** (2026-12-17, Cavernam level 4): its capture joins `calibration.tags` with its own
+  boxes (`calibration.tag_boxes`) and week (`calibration.weeks`); calibrate marks the types seen only there with that
+  `week` and `creature_spec` rescales their measures from it ("Cavernam level 4" above).
 
 ## The Ossuary: the executioner's execution on Logan (2026-12-13)
 

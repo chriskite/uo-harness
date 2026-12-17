@@ -200,6 +200,16 @@
     {"facet": 0, "from": [8244, 2151], "to": [0, 7724, 2357, 5],
      "note": "Inferno level 3 -> its side room (20261214_215529 23:28:18, a step N from (8244, 2152)); a custodian stood in the room; never a way of the hunt runner's"},
     {"facet": 0, "from": [7723, 2357], "to": [0, 8243, 2151, 26],
-     "note": "Inferno's side room -> level 3 (20261214_215529 23:28:35, a step S from (7723, 2356))"}
+     "note": "Inferno's side room -> level 3 (20261214_215529 23:28:35, a step S from (7723, 2356))"},
+    {"facet": 0, "from": [6040, 913], "to": [0, 5432, 3257, 0],
+     "note": "Cavernam level 3's north strip -> level 4 (20261216_203857 21:13:12, a step N from (6040, 914))"},
+    {"facet": 0, "from": [6042, 913], "to": [0, 5434, 3257, 0],
+     "note": "Cavernam level 3's north strip -> level 4 (20261216_203857 21:20:12, a step N from (6042, 914))"},
+    {"facet": 0, "from": [6043, 913], "to": [0, 5435, 3257, 0],
+     "note": "Cavernam level 3's north strip -> level 4 (20261216_203857 23:28:46, a step N from (6043, 914))"},
+    {"facet": 0, "from": [5434, 3257], "to": [0, 6042, 913, 0],
+     "note": "Cavernam level 4's south row -> level 3 (20261216_203857 21:28:50, a step S from (5434, 3256))"},
+    {"facet": 0, "from": [5260, 3255], "to": [0, 5960, 900, 35],
+     "note": "Cavernam level 4's south-west corner -> level 3's north edge (20261216_203857 23:49:57, a step S from (5260, 3254))"}
   ]
 }

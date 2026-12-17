@@ -7792,6 +7792,60 @@ committed tree plus those spawns: off -> on, the archfiend on Logan 143 -> 78 an
 204,908 -> 202,687 an hour, runs with a Logan death 1 -> 2 (both to silicites' shards). More runs with a death, so by
 the item's rule the front walk stays as it is (report only; `tamer.PET_KEEP_FAR` off).
 
+## Cavernam level 4: three visits by hand, dead to two winter tendrils (2026-12-16, capture 20261216_203857)
+
+The nightly report of 2026-12-17 called it an "unmodeled frozen dungeon (bbox x 5251-5435, y 3071-3257, map 0)"; the
+user says it is **Cavernam level 4** (knowledge #17246). Decoded with `replay.timed_packets` -> `WorldRuntime`,
+`calibrate.Session` on its box and `damage_review.py --window 2026-12-16T21:13:00/2026-12-16T23:50:00`; the scratch
+passes are not in the repo. Simulator side: docs/SIM.md "Cavernam level 4".
+
+- **The way** (#17247): level 3's north strip, a step N from (6040-6043, 914) onto (x, 913), lands on level 4's south
+  row at (x - 608, 3257, 0) (21:13:12, 21:20:12, 23:28:46). Back up: a step S onto (5434, 3257) to (6042, 913, 0)
+  (21:28:50); from the south-west corner a step S onto (5260, 3255) to level 3's north edge (5960, 900, 35) (23:49:57).
+  (6041, 913) was never stepped on.
+- **The floor**: a map flood fill from (5434, 3256, 0), 17,597 tiles at x 5242-5458, y 3006-3261; all 1,891 of Logan's
+  tiles there are on it.
+- **Gates**: no moongate for the living was seen. A death gate (hue 2825, 0x401FF702) at (5350, 3177, 0) was sent at
+  his death beside the corpse; the ghost took it at 21:16:41 ('Moongate Destinations', Totem -> (3882, 2893, -40)).
+  Alive, the user left by the strip and level 3's crimson gate (6059, 1020) (21:28:50 -> 21:29:55).
+- **The week**: normal (no 'challenger' or 'sanctuary' line anywhere in the capture). Logan's Song of Discordance was
+  19.1 % through all three visits but 21:14:24-21:15:05 and 23:38:13-23:38:47.
+- **The visits**: 21:13:12-21:16:31.85 (dead), 21:20:12-21:28:50, 23:28:46-23:49:57: 1,988.8 s alive, with AlaFlambe
+  and Bussin. 74 kills (deaths of monsters with a number in our hue), 1,793 on Logan in 83 numbers (3,246 an hour),
+  118 vet supplies, 22 heal potions, 67,894 gp lifted.
+- **The creatures** (first sightings, notoriety 3-4): winter tendrils 14, winterglass 12, polterghast 10 (always two at
+  once: the dead of winter's), haunter 9, frostbark 8, winterwing 7, icy sedimental 7, dead of winter 6, permafrost 6,
+  boreal faerie wyrm 6, bonechiller 5, cave explorer 4, ice lich 4, cave elderogre 4, ice knight 4, frost daevil 3,
+  cave hunter 3, boreal wyrm 2, rime jarl 1 (at (5348, 3055, 30), never fought). All but the polterghast are kb_scan
+  rows ("Cavernam"); the polterghast's wiki row says Location "?" (#12475). Other players hunted there too
+  (their black widows, rime guars and smallshells).
+- **The death, 21:16:31.85 at (5349, 3178)**: a haunter's haunt and shots first (21:15:48-21:16:10: -22, -28, -32); at
+  21:16:20 he walked north to (5349, 3175), 5 off a winter tendril at (5344, 3171) and 8 off another at
+  (5357, 3170), and provoked one onto the other. Their pulses: 21:16:22.48 -13/-36, 21:16:24.11 -14/-20; three more
+  spared him at (5349, 3183), 12-13 off; back at (5349, 3178) to use the vet supplies, 21:16:30.57 -11/-38 and
+  21:16:31.85 -10/-32, dead: 174 in 9.4 s from the two tendrils against +33 (a potion), +26 and +4s (the bandage).
+- **The winter tendrils' pulse** (#17248): its only attack. Its animation action 2 (76 of 76 of its animations), every
+  3.14-4.27 s (median 3.21, n=62) while awake, and in the same packet two numbers on some of us within 8 of it, the
+  second with '*chilled*' over a pet / 'You feel chilled!' on Logan. Logan 10 of 37 within 8 (the pair 29-49), the pets
+  40 of 122 (38-92), nobody at 9-18 (0 of 69). A tendril barely moves (1-10 tiles seen under each).
+- **The haunter's '*haunts*'** (#17249): its animation 3 with the emote, three 0xAA26 bolts at Logan 0.86-0.92 s later,
+  and 0.88-1.73 s after the emote a number on each of us within 10 of it (Logan 7 of 7 at 5-10, 0 of 3 at 11-14; the
+  pets 15 of 15 at 4-10, 2 of 5 at 11-13): pets 31-42, Logan 22-29; 15.2 s apart (n=3).
+- **The dead of winter's '*calls polterghasts*'** (#17250): once a life, 4.5-4.7 s after it came into view fighting (n=2):
+  two polterghasts 1-10 off it 0.06-0.20 s later. '*absorbs essence*' at each polterghast's death (8 of 8, no number on
+  us).
+- **The icy sedimental's shards** (#17251): its animation 18; 0x232F shards (hue 2935) fly from its tile 0.7-1.0 s later;
+  1.70-1.74 s after the animation a number on its target and each of us within 1 of it (both pets 7 of 7 times, 63-69;
+  Logan its target once, 35 and "You are lacerated by icy shards and begin to bleed!"), then a bleed of 23 (pets) / 16
+  (Logan) every 3 s, five ticks; 7.5-7.9 s apart (n=4).
+- **The winterwing's '*ruffles feathers*'** (#17252): its animation 15, three small hits 0.25 s apart from 0.11 s on each
+  of us within 4 (the pets 8 of 8, 8-20 a hit; Logan at 4 once: 5, 4, 6; at 6-8 0 of 3); ~16 s apart (n=3).
+- **The bonechiller's '*chill of the grave*'** (#17253): its animation 6, in the same packet 64-130 on the pets within 2
+  of it (4 of 4; 0 of 2 at 6-7; Logan at 4 spared twice); ~10 s apart (n=2).
+- **Not attributed**: ground art 0xA9FE hue 2812 before 4 numbers on Logan (75 in all, 5.3 s after the art) and 0x6DF1
+  hue 2908 before 2 (34); 4 numbers with no cue (52). The cave explorers bandage and drink potions (themselves).
+- Numbers above are as seen, under the song; the scenario's are song-corrected.
+
 ## Shadowspire Cathedral: seven visits by hand, dead on level 1 to two reds (2026-10-24 to 11-03, four captures)
 
 The user played Logan Wolf through SSC (Shadowspire Cathedral) seven times; the evidence behind the simulator's `ssc`

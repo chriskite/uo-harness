@@ -50,15 +50,24 @@ SCENARIO_DIR = os.path.join(HARNESS, "data", "sim")
 # inclusive (x0, y0, x1, y1) boxes on FACET
 FACET = 0
 BOXES = ((5150, 600, 5650, 760),)
+# A capture's own boxes (`calibration.tag_boxes`: {tag: boxes}): only its time inside them counts, the rest of the
+# region's not (Cavernam's 20261216_203857, a normal week's capture: its level 4 only, its levels 1-3 being the
+# Challenger-week calibration's). `calibration.weeks` ({tag: week}): a capture of another week than the calibration
+# week's; a creature type seen only in such captures says that week (`week`), and scenario.creature_spec rescales its
+# measures from it.
+TAG_BOXES = {}
+TAG_WEEKS = {}
 
 
 def configure(name: str) -> list[str]:
-    """Read scenario `name`'s `calibration` block (facet, boxes, tags): the region in_region tests from now on;
-    its default capture tags."""
-    global FACET, BOXES
+    """Read scenario `name`'s `calibration` block (facet, boxes, tags, tag_boxes, weeks): the region in_region tests
+    from now on; its default capture tags."""
+    global FACET, BOXES, TAG_BOXES, TAG_WEEKS
     with open(os.path.join(SCENARIO_DIR, f"{name}.json"), encoding="utf-8") as f:
         cal = json.load(f)["calibration"]
     FACET, BOXES = cal.get("facet", 0), tuple(tuple(b) for b in cal["boxes"])
+    TAG_BOXES = {t: tuple(tuple(b) for b in bs) for t, bs in (cal.get("tag_boxes") or {}).items()}
+    TAG_WEEKS = dict(cal.get("weeks") or {})
     return list(cal["tags"])
 
 
@@ -100,9 +109,10 @@ CLILOC_LOS = {500237: "refused_cannot_see", 500446: "refused_too_far"}
 SKILLS = tamer.SKILL_NAMES
 
 
-def in_region(x, y, facet):
+def in_region(x, y, facet, tag=None):
+    """(x, y) on `facet` inside the region: capture `tag`'s own boxes where it has some (TAG_BOXES), else BOXES."""
     return (facet == FACET and x is not None and y is not None
-            and any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in BOXES))
+            and any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in TAG_BOXES.get(tag, BOXES)))
 
 
 def cheb(ax, ay, bx, by):
@@ -232,7 +242,7 @@ class Session:
             if pos != last_pos:
                 self.track.append((t,) + pos)
                 last_pos = pos
-            inside = in_region(me.x, me.y, me.map)
+            inside = in_region(me.x, me.y, me.map, self.tag)
             events = rt.drain_events()
             if not inside:
                 self._last_in = None   # the time away until the next visit isn't time in the region
@@ -434,7 +444,7 @@ def levels(sessions):
         cur = None
         prev = None
         for t, x, y, z, f in sess.track:
-            if not in_region(x, y, f):
+            if not in_region(x, y, f, sess.tag):
                 prev = None
                 cur = None
                 continue
@@ -610,6 +620,9 @@ def creatures(sessions):
             "gold": stats(c["gold"], 0),
             "aggro": aggro_summary(c["aggro"]),
         }
+        weeks = {TAG_WEEKS.get(tag) for tag, _ in c["serials"]}
+        if len(weeks) == 1 and None not in weeks:
+            out[k]["week"] = weeks.pop()
     return out
 
 
@@ -936,7 +949,7 @@ def scan(logs, since):
             rt.feed_packet(d, p)
             rt.drain_events()
             me = rt.state.self
-            if in_region(me.x, me.y, me.map):
+            if in_region(me.x, me.y, me.map, tag):
                 n += 1
         out.append({"tag": tag, "packets_in_region": n})
     return out
@@ -960,7 +973,12 @@ def build(tags, logs, scanned=None):
             "generator": "harness/sim/calibrate.py",
         },
         "rules": {"region": f"facet {FACET}, " + "; ".join(f"x {x0}-{x1}, y {y0}-{y1}" for x0, y0, x1, y1 in BOXES)
-                            + "; only packets while our player stood inside count.", **RULES},
+                            + "".join(f"; capture {t} only in " + ", ".join(f"x {x0}-{x1}, y {y0}-{y1}"
+                                                                           for x0, y0, x1, y1 in bs)
+                                      for t, bs in sorted(TAG_BOXES.items()))
+                            + "; only packets while our player stood inside count.",
+                  **({"weeks": f"captures of another week than the calibration week's: {TAG_WEEKS}; a type seen "
+                               "only in them says its `week`"} if TAG_WEEKS else {}), **RULES},
         "damage_number_hues": damage_hues(sessions),
         "levels": levels(sessions),
         "creatures": creatures(sessions),

@@ -8,9 +8,11 @@
  },
  "calibration": {
   "facet": 0,
-  "boxes": [[5890, 495, 6113, 680], [5881, 740, 6060, 842], [5910, 893, 6080, 1157]],
-  "tags": ["20261031_170158"],
-  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 3's west edge overlaps the Ossuary's padded box at x 5910-5940, y 945-1157, where the Ossuary has no floor). Capture: the user's three visits on 2026-10-31 (description)"
+  "boxes": [[5890, 495, 6113, 680], [5881, 740, 6060, 842], [5910, 893, 6080, 1157], [5237, 3001, 5463, 3266]],
+  "tags": ["20261031_170158", "20261216_203857"],
+  "tag_boxes": {"20261216_203857": [[5237, 3001, 5463, 3266]]},
+  "weeks": {"20261216_203857": "normal"},
+  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 3's west edge overlaps the Ossuary's padded box at x 5910-5940, y 945-1157, where the Ossuary has no floor). Captures: the user's three visits on 2026-10-31 (description; the week's Challenger dungeon, the calibration week) and his three level 4 visits on 2026-12-16 (20261216_203857, 21:13:12-21:16:41, 21:20:12-21:28:50, 23:28:46-23:49:57; a normal week: no 'challenger' line on the 20:59 and 21:02 entries). `tag_boxes`: that capture counts only on level 4 (its level 1-3 time is a normal week's, the types there calibrated in the Challenger one); `weeks`: its types say `week` normal in the observed file and scenario.creature_spec scales their measures to the run's week"
  },
  "inherit": {
   "from": "mausoleum",
@@ -61,7 +63,7 @@
  "dungeon": {
   "name": "Cavernam",
   "facet": 0,
-  "boxes": [[5890, 495, 6113, 680], [5881, 740, 6060, 842], [5910, 893, 6080, 1157]],
+  "boxes": [[5890, 495, 6113, 680], [5881, 740, 6060, 842], [5910, 893, 6080, 1157], [5237, 3001, 5463, 3266]],
   "gold_gates": [[6049, 598], [6090, 619]],
   "gold_gates_note": "(6090, 619, 20): the golden moongate 0x400020E8, seen alive in captures 20261030_175703 to 20261113_151733 (harness/data/moongates.json, sim/gate_scan.py 2026-12-14)",
   "recall_r": 2,
@@ -85,9 +87,29 @@
   {
    "from": [5980, 765],
    "to": [6008, 1152, 20]
+  },
+  {
+   "from": [6040, 913],
+   "to": [5432, 3257, 0]
+  },
+  {
+   "from": [6042, 913],
+   "to": [5434, 3257, 0]
+  },
+  {
+   "from": [6043, 913],
+   "to": [5435, 3257, 0]
+  },
+  {
+   "from": [5434, 3257],
+   "to": [6042, 913, 0]
+  },
+  {
+   "from": [5260, 3255],
+   "to": [5960, 900, 35]
   }
  ],
- "teleporters_note": "capture 20261031_170158, each the tile the last step before the jump went for: level 1's west end W from (5896, 605) to level 2 (6042, 787, 56) at 21:20:17, 21:34:58, 21:43:40; level 2's strip north from (5977-5981, 766) to level 3 (6006-6008, 1152, 20): (5980, 765) NW at 21:21:09, (5978, 765) NE at 21:39:03, (5979, 765) NW at 21:44:13 (the strip keeps the column, x + 28). Two more jumps were Logan's own traverse ('Where do you wish to traverse to?'): level 1 (5924, 670) -> (5918, 662) at 21:34:40, level 3 (6034, 1017) -> (6042, 1009) at 21:23:20. No way back up was walked",
+ "teleporters_note": "capture 20261031_170158, each the tile the last step before the jump went for: level 1's west end W from (5896, 605) to level 2 (6042, 787, 56) at 21:20:17, 21:34:58, 21:43:40; level 2's strip north from (5977-5981, 766) to level 3 (6006-6008, 1152, 20): (5980, 765) NW at 21:21:09, (5978, 765) NE at 21:39:03, (5979, 765) NW at 21:44:13 (the strip keeps the column, x + 28). Two more jumps were Logan's own traverse ('Where do you wish to traverse to?'): level 1 (5924, 670) -> (5918, 662) at 21:34:40, level 3 (6034, 1017) -> (6042, 1009) at 21:23:20. No way back up was walked. Level 4 (capture 20261216_203857): level 3's north strip N from (6040-6043, 914) to level 4's south row (x - 608, 3257, 0): (6040, 913) at 21:13:12, (6042, 913) at 21:20:12, (6043, 913) at 23:28:46; back up S from (5434, 3256) onto (5434, 3257) to (6042, 913, 0) at 21:28:50, and from level 4's south-west corner S from (5260, 3254) onto (5260, 3255) to level 3's north edge (5960, 900, 35) at 23:49:57",
  "gates": [
   {
    "name": "golden moongate",
@@ -271,6 +293,21 @@
   }
  ],
  "gates_note": "the moongates seen (captures): golden (hue 2822) 0x400020EC (6049, 598, 0) on level 1; crimson (hue 2820) 0x400F674A (6039, 831, 20) and 0x400F8E8C (6011, 780, 0) on level 2, 0x400FC1EA (6059, 1020, 1) and 0x400FA895 (5957, 1097, 0) on level 3. Logan left by level 3's two: their menu (0xE0E675B8, 21:23:29, 21:47:02) listed the same 'Moongate Destinations' rows as the Ossuary's, and Totem put him at (3846, 2876, -40) and (3859, 2890, -40). The other three gates' menus were never opened (their Totem: the first landing [INFERENCE]). A hue-2825 gate 0x4000210D (5945, 1062, 0) showed only after his death; he took it to Totem as a ghost, its menu with three more rows (Shelter Island, The Arena, Prevalia Meadows) [INFERENCE: the ghosts' gate, as the Mausoleum's hue-2825 ones]: not a gate for the living, so not here",
+ "death_gates": [
+  {
+   "name": "death gate",
+   "serial": 1075836674,
+   "at": [5350, 3177, 0],
+   "graphic": 3948,
+   "hue": 2825,
+   "destinations": [
+    {"name": "Anchor's Rest"}, {"name": "Andaria"}, {"name": "Cambria"}, {"name": "Horseshoe Bay"}, {"name": "Outpost"},
+    {"name": "Prevalia"}, {"name": "Terran"}, {"name": "Totem", "at": [3882, 2893, -40]}, {"name": "Shelter Island"},
+    {"name": "Corpse Creek"}, {"name": "The Arena"}, {"name": "Prevalia Meadows"}
+   ],
+   "note": "level 4 (capture 20261216_203857): the hue-2825 gate 0x401FF702 sent at Logan's death 21:16:31.85 beside his corpse (5349, 3178), never while alive; the ghost stepped NE onto it at 21:16:39, its 'Moongate Destinations' menu (0xE0E675B8) took Totem at 21:16:41 and put him at (3882, 2893, -40). No live moongate was seen on level 4: its leave goes back up to level 3's crimson gates"
+  }
+ ],
  "runner": {
   "enter_via": [[5895, 605], [5979, 765]],
   "leave_gates": [[6059, 1020], [5957, 1097]],
@@ -279,7 +316,8 @@
   "levels": [
    {"name": "1", "area": [5895, 498, 6108, 675], "start": [6049, 602, 0], "enter_via": [], "leave_gates": [[6049, 598]], "note": "the recall's level: no teleporter; out by its golden gate beside the arrival"},
    {"name": "2", "area": [5886, 743, 6055, 837], "start": [6042, 787, 56], "enter_via": [[5895, 605]], "leave_gates": [[6011, 780], [6039, 831]], "note": "by level 1's west end; out by the easier of its crimson gates"},
-   {"name": "3", "default": true, "note": "the scenario's: through level 2 to its strip, the hunt on level 3, out by the easier of its crimson gates"}
+   {"name": "3", "default": true, "note": "the scenario's: through level 2 to its strip, the hunt on level 3, out by the easier of its crimson gates"},
+   {"name": "4", "area": [5242, 3006, 5458, 3261], "start": [5434, 3257, 0], "enter_via": [[5895, 605], [5979, 765], [6042, 913]], "leave_via": [[5434, 3257]], "note": "the frozen level below level 3 (user 2026-12-16: the area at x 5251-5435, y 3071-3257 is Cavernam level 4): by level 3's north strip (6040-6043, 913) to its south row (5432-5435, 3257); no live moongate on it (only a death gate): the leave steps back up through (5434, 3257) to level 3 (6042, 913) and out by level 3's crimson gates, as the user did at 21:28:50. Area: the map flood fill from the arrival (17,597 tiles; all of Logan's 1,891 tiles there walk on the map)", "trip": {"note": "the user's three level 4 visits by hand (capture 20261216_203857, a normal week: compare with run.py --level 4 --week normal --compare), AlaFlambe and Bussin: 1,988.8 s alive there (21:13:12-21:16:31.85, dead; 21:20:12-21:28:50; 23:28:46-23:49:57), the trip block's rules (calibrate.Session on level 4's box): kills, deaths of creatures that took a number in our hue (74: 12 winter tendrils, 8 winterglass, 7 haunters, 6 frostbarks, 5 dead of winter, 3 polterghasts ...); damage, the numbers over Logan (83); vet, 'You finish using veterinary supplies.'; gold, every gold lift there; provoke, Provocations answered ok or failed. One death (the winter tendrils' pulse, 21:16:31)", "hunt_s": 1988.8, "kills": 74, "player_damage": 1793, "vet_uses": 118, "potions": 22, "discord_ok": 50, "discord_fail": 22, "peace_ok": 26, "peace_fail": 15, "provoke": 8, "gold": 67894}}
   ],
   "note": "run.py's defaults: recall to the 'Cavernam' row on level 1, west to its teleporter and through level 2 to its strip (Logan's way, 3 of 3 visits), the hunt on level 3, out by the easier of its crimson gates (6059, 1020) and (5957, 1097) to Totem as Logan left twice, then the recall home. Levels 1 and 2: `levels` (run.py --level)"
  },
@@ -864,6 +902,342 @@
    "at": [6045, 623, -1],
    "note": "level 1, added nightly 2026-12-17 from capture 20261216_203857 (normal week): 4 first sightings within 5"
   }
+,
+  {
+   "key": "winterwing",
+   "at": [5436, 3242, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:13:12 (5436, 3242) at 15 tiles, 2 first sightings within 5"
+  },
+  {
+   "key": "frostbark",
+   "at": [5429, 3229, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:13:34 (5429, 3229) at 18 tiles, 4 first sightings within 5"
+  },
+  {
+   "key": "icy sedimental",
+   "at": [5411, 3236, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:13:50 (5411, 3236) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "cave explorer",
+   "at": [5407, 3220, 5],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:13:51 (5407, 3220) at 18 tiles, 2 first sightings within 5"
+  },
+  {
+   "key": "dead of winter",
+   "at": [5380, 3242, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:14:35 (5380, 3242) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "winterwing",
+   "at": [5365, 3243, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:14:57 (5365, 3243) at 18 tiles"
+  },
+  {
+   "key": "haunter",
+   "at": [5350, 3198, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:15:33 (5350, 3198) at 18 tiles, 4 first sightings within 5"
+  },
+  {
+   "key": "winterglass",
+   "at": [5332, 3176, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:16:17 (5332, 3176) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "winter tendrils",
+   "at": [5344, 3171, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:16:18 (5344, 3171) at 18 tiles, 4 first sightings within 5"
+  },
+  {
+   "key": "winter tendrils",
+   "at": [5358, 3169, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:16:18 (5358, 3169) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "bonechiller",
+   "at": [5349, 3163, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:16:19 (5349, 3163) at 18 tiles, 4 first sightings within 5"
+  },
+  {
+   "key": "haunter",
+   "at": [5340, 3155, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:16:21 (5340, 3155) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "haunter",
+   "at": [5388, 3197, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:21:13 (5388, 3197) at 18 tiles"
+  },
+  {
+   "key": "ice lich",
+   "at": [5375, 3218, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:21:15 (5375, 3218) at 18 tiles"
+  },
+  {
+   "key": "permafrost",
+   "at": [5404, 3186, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:21:15 (5404, 3186) at 18 tiles"
+  },
+  {
+   "key": "dead of winter",
+   "at": [5376, 3185, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:21:16 (5376, 3185) at 18 tiles, 2 first sightings within 5"
+  },
+  {
+   "key": "frostbark",
+   "at": [5348, 3217, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:23:26 (5348, 3217) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "winter tendrils",
+   "at": [5361, 3155, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:25:35 (5361, 3155) at 18 tiles, 4 first sightings within 5"
+  },
+  {
+   "key": "winterglass",
+   "at": [5367, 3160, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 21:26:14 (5367, 3160) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "winterwing",
+   "at": [5358, 3239, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:30:52 (5358, 3239) at 18 tiles"
+  },
+  {
+   "key": "icy sedimental",
+   "at": [5354, 3252, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:30:53 (5354, 3252) at 18 tiles"
+  },
+  {
+   "key": "winterwing",
+   "at": [5326, 3218, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:31:25 (5326, 3218) at 18 tiles"
+  },
+  {
+   "key": "winterglass",
+   "at": [5341, 3175, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:32:31 (5341, 3175) at 18 tiles"
+  },
+  {
+   "key": "winterglass",
+   "at": [5350, 3148, 6],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:34:09 (5350, 3148) at 18 tiles, 3 first sightings within 5"
+  },
+  {
+   "key": "permafrost",
+   "at": [5293, 3182, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:34:51 (5293, 3182) at 18 tiles"
+  },
+  {
+   "key": "icy sedimental",
+   "at": [5293, 3194, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:34:51 (5293, 3194) at 18 tiles"
+  },
+  {
+   "key": "icy sedimental",
+   "at": [5292, 3231, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:34:53 (5292, 3231) at 18 tiles, 2 first sightings within 5"
+  },
+  {
+   "key": "winterwing",
+   "at": [5275, 3216, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:34:54 (5275, 3216) at 18 tiles, 2 first sightings within 5"
+  },
+  {
+   "key": "ice lich",
+   "at": [5310, 3242, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:34:56 (5310, 3242) at 18 tiles, 2 first sightings within 5"
+  },
+  {
+   "key": "cave explorer",
+   "at": [5270, 3232, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:35:16 (5270, 3232) at 18 tiles, 2 first sightings within 5"
+  },
+  {
+   "key": "bonechiller",
+   "at": [5246, 3160, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:35:40 (5246, 3160) at 18 tiles"
+  },
+  {
+   "key": "boreal faerie wyrm",
+   "at": [5278, 3151, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:35:40 (5278, 3151) at 18 tiles"
+  },
+  {
+   "key": "boreal wyrm",
+   "at": [5267, 3144, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:35:45 (5267, 3144) at 18 tiles"
+  },
+  {
+   "key": "boreal faerie wyrm",
+   "at": [5258, 3152, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:36:05 (5258, 3152) at 10 tiles"
+  },
+  {
+   "key": "boreal wyrm",
+   "at": [5263, 3170, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:36:05 (5263, 3170) at 12 tiles"
+  },
+  {
+   "key": "boreal faerie wyrm",
+   "at": [5260, 3169, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:36:05 (5260, 3169) at 9 tiles"
+  },
+  {
+   "key": "boreal faerie wyrm",
+   "at": [5268, 3178, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:36:05 (5268, 3178) at 17 tiles"
+  },
+  {
+   "key": "boreal faerie wyrm",
+   "at": [5269, 3151, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:36:07 (5269, 3151) at 18 tiles"
+  },
+  {
+   "key": "boreal faerie wyrm",
+   "at": [5271, 3171, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:37:11 (5271, 3171) at 18 tiles"
+  },
+  {
+   "key": "permafrost",
+   "at": [5268, 3120, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:37:38 (5268, 3120) at 18 tiles"
+  },
+  {
+   "key": "cave elderogre",
+   "at": [5274, 3096, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:37:58 (5274, 3096) at 18 tiles"
+  },
+  {
+   "key": "cave elderogre",
+   "at": [5288, 3085, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:38:00 (5288, 3085) at 18 tiles"
+  },
+  {
+   "key": "frost daevil",
+   "at": [5271, 3083, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:38:00 (5271, 3083) at 18 tiles"
+  },
+  {
+   "key": "cave hunter",
+   "at": [5311, 3081, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:39:01 (5311, 3081) at 18 tiles"
+  },
+  {
+   "key": "ice knight",
+   "at": [5330, 3080, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:39:23 (5330, 3080) at 18 tiles"
+  },
+  {
+   "key": "frost daevil",
+   "at": [5354, 3079, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:39:47 (5354, 3079) at 18 tiles"
+  },
+  {
+   "key": "rime jarl",
+   "at": [5348, 3055, 30],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:39:49 (5348, 3055) at 18 tiles"
+  },
+  {
+   "key": "ice knight",
+   "at": [5373, 3082, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:40:21 (5373, 3082) at 18 tiles"
+  },
+  {
+   "key": "winterglass",
+   "at": [5403, 3082, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:40:44 (5403, 3082) at 18 tiles"
+  },
+  {
+   "key": "frost daevil",
+   "at": [5413, 3095, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:40:48 (5413, 3095) at 18 tiles"
+  },
+  {
+   "key": "winter tendrils",
+   "at": [5408, 3101, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:40:48 (5408, 3101) at 18 tiles"
+  },
+  {
+   "key": "winter tendrils",
+   "at": [5417, 3084, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:41:03 (5417, 3084) at 18 tiles"
+  },
+  {
+   "key": "winter tendrils",
+   "at": [5425, 3099, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:41:10 (5425, 3099) at 18 tiles"
+  },
+  {
+   "key": "winterglass",
+   "at": [5430, 3082, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:41:45 (5430, 3082) at 18 tiles"
+  },
+  {
+   "key": "permafrost",
+   "at": [5429, 3123, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:42:28 (5429, 3123) at 18 tiles"
+  },
+  {
+   "key": "cave elderogre",
+   "at": [5384, 3127, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:42:37 (5384, 3127) at 18 tiles"
+  },
+  {
+   "key": "cave hunter",
+   "at": [5377, 3105, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:42:38 (5377, 3105) at 18 tiles"
+  },
+  {
+   "key": "ice knight",
+   "at": [5372, 3137, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:42:39 (5372, 3137) at 18 tiles"
+  },
+  {
+   "key": "cave elderogre",
+   "at": [5348, 3105, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:44:40 (5348, 3105) at 18 tiles"
+  },
+  {
+   "key": "ice knight",
+   "at": [5326, 3105, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:44:44 (5326, 3105) at 18 tiles"
+  },
+  {
+   "key": "permafrost",
+   "at": [5305, 3119, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:45:02 (5305, 3119) at 18 tiles"
+  },
+  {
+   "key": "permafrost",
+   "at": [5322, 3135, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:45:20 (5322, 3135) at 18 tiles"
+  },
+  {
+   "key": "cave hunter",
+   "at": [5294, 3136, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:45:23 (5294, 3136) at 18 tiles"
+  },
+  {
+   "key": "ice lich",
+   "at": [5383, 3162, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:45:50 (5383, 3162) at 18 tiles"
+  },
+  {
+   "key": "dead of winter",
+   "at": [5315, 3194, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:47:00 (5315, 3194) at 18 tiles"
+  },
+  {
+   "key": "haunter",
+   "at": [5299, 3211, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:47:39 (5299, 3211) at 18 tiles"
+  },
+  {
+   "key": "frostbark",
+   "at": [5279, 3239, 0],
+   "note": "level 4, capture 20261216_203857 (normal week): first seen 23:48:15 (5279, 3239) at 18 tiles"
+  }
  ],
  "spawn_note": "one spawn per cluster of a type's first sightings in the visits (sim/calibrate.py's Session first sightings of creatures with notoriety 3-5 on a level's floor; sightings of a type within 5 tiles merged, the earliest kept): level 1 42, level 2 24, level 3 27. One evening's play: the tiles within 18 of where Logan stood are 52 % of level 1's floor, 90 % of level 2's, 53 % of level 3's, so the rest has none. Left out: the frozen remains a frozen dead raises (13 sightings on level 1; its `brood`)",
  "melee_observed": {
@@ -880,6 +1254,10 @@
   "hoarfrost": {
    "melee": [42, 51, 47],
    "note": "the wiki's 50-60 x kb_melee_to_pet x upscale.melee_x: its only two capture numbers (77, 85 on the pets) were its '*groans*' (not modelled, n=1)"
+  },
+  "winter tendrils": {
+   "melee": null,
+   "note": "level 4 (capture 20261216_203857): no swing of its own: its only animation is action 2 (76 of 76), its pulse (specials); the observed damage_per_swing (n=4, median 23) is the pulse's first number"
   }
  },
  "specials": {
@@ -1028,6 +1406,96 @@
     "damage_pet": [90, 107, 99],
     "damage_player": [34, 34],
     "note": "its chilling area hit (21:17:46.3, 21:18:01.6, 21:32:22.6; two archfiends): its animation 5, 0.58-0.91 s later one number on each of us near its target and '*chilled*' over each pet hit / 'You feel chilled!' on Logan: both pets 3 of 3 (on one tile, 1-6 from it), Logan hit at 1 from them (once), spared at 4-5 (twice). As seen under the Song of Discordance pets 74-88 (n=6), Logan 28 (n=1); song-corrected here. 15.3 s apart (n=1), the first 1.6-2.0 s after it went to war (n=2); radius 2 [INFERENCE: hit at 1, spared at 4]; the chill's size as the white wyrmling's [INFERENCE]. These numbers are in its 'damage_ranged_sole' (n=7, 30-84) in observed.json. Its '*enraged*' (3) had no number after it: not modelled The chill on its victims is not modelled (its size was never measured)."
+   }
+  ],
+  "winter tendrils": [
+   {
+    "kind": "burst",
+    "id": "pulse",
+    "action": 2,
+    "first_s": [0.5, 3.2],
+    "every_s": 3.2,
+    "radius": 8,
+    "chance": 0.31,
+    "damage_pet": [64, 100, 80],
+    "damage_player": [38, 61, 44],
+    "note": "level 4, what killed Logan at 21:16:31 (capture 20261216_203857; docs/NOTES.md \"Cavernam level 4\"): its animation 2 every 3.14-4.27 s (median 3.21, n=62) while awake, and in the same packet two numbers on some of us within 8 of it, the second with '*chilled*' over a pet / 'You feel chilled!' on Logan: Logan 10 of 37 within 8 (29-49 the pair as seen), the pets 40 of 122 (38-92), none of 69 at 9-18; another tendril 8 off it took the pulse too (provoked). One number here (the pair's sum), song-corrected (19.1 %). Logan died standing 5-8 off two tendrils 13 off each other: 49, 34, 49, 42 in 9.4 s with a haunter's hits before"
+   }
+  ],
+  "haunter": [
+   {
+    "kind": "burst",
+    "id": "haunt",
+    "text": "*haunts*",
+    "action": 3,
+    "first_s": [2.0, 8.0],
+    "every_s": 15.2,
+    "delay_s": 1.25,
+    "radius": 10,
+    "damage_pet": [38, 52, 40],
+    "damage_player": [27, 36, 31],
+    "note": "level 4 (capture 20261216_203857): '*haunts*' with its animation 3 (10, 7 haunters), 0.86-0.92 s later three 0xAA26 bolts at Logan, and 0.88-1.73 s after the emote a number on each of us within 10 of it (Logan 7 of 7 at 5-10, the pets 15 of 15 at 4-10; at 11-14 Logan 0 of 3, the pets 2 of 5): pets 31-42 (median 32), Logan 22-29 (median 25) as seen, song-corrected; 15.2 s apart (n=3). first_s [INFERENCE]"
+   }
+  ],
+  "dead of winter": [
+   {
+    "kind": "brood",
+    "key": "polterghast",
+    "first_s": [4.5, 5.0],
+    "every_s": [0.1, 0.2],
+    "delay_s": 0.1,
+    "max": 2,
+    "total": 2,
+    "cue": "*calls polterghasts*",
+    "note": "level 4 (capture 20261216_203857): '*calls polterghasts*' once in each one's life (3 seen; 5 pairs met), two polterghasts 1-10 tiles off it 0.06-0.20 s later, 4.5-4.7 s after it came into view fighting (n=2); none called again in its 30-40 s fights. Each polterghast killed took 6,001 (the wiki's 6,000) in 10-14 s; at a polterghast's death the dead of winter says '*absorbs essence*' (8 of 8; no number on us, not modelled)"
+   }
+  ],
+  "winterwing": [
+   {
+    "kind": "burst",
+    "id": "ruffle",
+    "text": "*ruffles feathers*",
+    "action": 15,
+    "first_s": [2.0, 8.0],
+    "every_s": 16.3,
+    "delay_s": 0.11,
+    "repeat": 3,
+    "repeat_s": 0.25,
+    "radius": 4,
+    "damage_pet": [10, 15, 12],
+    "damage_player": [5, 7, 6],
+    "note": "level 4 (capture 20261216_203857): '*ruffles feathers*' with its animation 15 (6, 3 winterwings), then three numbers 0.25 s apart from 0.11 s on each of us within 4 of it: the pets at 0-4 8 of 8 (8-20, median 10 a number), Logan at 4 once (5, 4, 6), at 6-8 0 of 3; song-corrected; 16.3 s apart (n=3). first_s [INFERENCE]"
+   }
+  ],
+  "bonechiller": [
+   {
+    "kind": "burst",
+    "id": "chill of the grave",
+    "text": "*chill of the grave*",
+    "action": 6,
+    "first_s": [2.0, 8.0],
+    "every_s": 10.4,
+    "radius": 2,
+    "damage_pet": [79, 161, 129],
+    "damage_player": [51, 105, 79],
+    "note": "level 4 (capture 20261216_203857): '*chill of the grave*' with its animation 6 (5, 3 bonechillers), in the same packet a number on the pets within 2 of it (64-130 as seen, 4 of 4 at 1-2, 0 of 2 at 6-7; Logan at 4 0 of 2), song-corrected; 10.0-10.4 s apart (n=2). Never seen on Logan: damage_player 0.65 x the pets' [INFERENCE: the haunter's 0.78, the tendril's 0.55]"
+   }
+  ],
+  "icy sedimental": [
+   {
+    "kind": "burst",
+    "id": "icy shards",
+    "action": 18,
+    "first_s": [1.0, 4.0],
+    "every_s": 7.7,
+    "delay_s": 1.72,
+    "center": "target",
+    "reach": 8,
+    "radius": 1,
+    "damage_pet": [78, 85, 82],
+    "damage_player": [43, 43],
+    "bleed": {"tick_pet": [28, 28], "tick_player": [20, 20], "every_s": 3.0, "seconds": 15.0, "text": "You are lacerated by icy shards and begin to bleed!"},
+    "note": "level 4 (capture 20261216_203857): its animation 18 (11, 4 sedimentals), 0x232F shards (hue 2935) flying from its tile 0.7-1.0 s later, and 1.70-1.74 s after the animation a number on its target and each of us within 1 of it (both pets on one tile 7 of 7 times, 63-69 as seen; Logan its target 7 off once, 35 and 'You are lacerated by icy shards and begin to bleed!'; Logan 2-4 off it beside a pet target 0 of 4), then a bleed of 23 (pets) / 16 (Logan) every 3 s, five ticks; song-corrected; 7.5-7.9 s apart (n=4). reach [INFERENCE: hits seen 1-7 off]"
    }
   ],
   "note": "measured from Logan Wolf's three Cavernam visits (capture 20261031_170158, 2026-10-31 21:15:20-21:23:30, 21:30:04-21:41:40, 21:43:01-21:47:04; docs/NOTES.md \"Cavernam: three visits by hand, dead on level 3\"): per creature, the numbers on our side after its cue with the victims' and the spared ones' distances. Every number was taken under Logan's Song of Discordance (17.7 % to 21:27:30, 18.0 % 21:30:22 to his death, 17.2 % from 21:43:52) and is divided here by (1 - that share), docs/SIM.md's rule (the World cuts it again). Not modelled (seen; too few, no harm or no mechanic): the frozen dead's '*raises frozen remains*' (4: two frozen remains beside it 0.02-0.25 s later, 0.6-1.4 s after it went to war; harmless, 1 number of 5 on a pet) and '*absorbs essence*' (2: one of its remains dies at that instant); the lemura's '*warded*' (10, 4.9-9.9 s apart: the pets' damage reflected, 8 numbers in our hue 89 on them: 15-28 six times, 282 and 60 together on AlaFlambe 21:44:39.6; no reflect kind); the stalagfright's '*jettisons*' (1: pets 12-13 at +0.78 and +1.35 s, Logan 7, at 3-4 tiles); the icy lurker's '*vomits*' (1: Logan 16, 17, 18 at 10-12 tiles 1.42-1.95 s after, the pets at 10 spared); the hoarfrost's '*groans*' (2: once 77/85 on the pets on one tile beside it 0.75 s after, Logan at 4 spared; the type's only numbers); the cave gorger's '*gorges*' (1: 39-95 on both pets 0.27 s before it, an icy dracolisk beside them); the rhinocerus beetle's '*charges*' (1, from 13-16 tiles, no hit); the rime elemental's '*shield bashed*' (over it, the player xander xavier beside it [INFERENCE: his bash]); the ursal forager's '*applies poison to weapon*' (2, no poison on us after) and '*applies herbal poultice*' (3, its own heal); the frigid archfiend's '*enraged*' (3, no number after); the frost daemon's, rime spirit's and icy dracolisk's chill on single hits (frost daemon spell 101-117 on AlaFlambe with Bussin on the same tile spared, 3; no debuff rider on a ranged or melee hit); the colossal frost scorpion's Deadly poison on Logan (1, 21:36:57.1, '*wracked with extreme pain*', cured 1.1 s later). 'You are no longer hindered.' (7) is Logan's own traversal: each 1.07-1.14 s after 'Where do you wish to traverse to?' Chill on its victims (the wyrmling's and archfiend's area hits, the frost daemon's, rime spirit's and dracolisk's single hits: '*chilled*' / 'You feel chilled!'): not modelled, its size never measured (no slow on Logan's steps). Bursts' `action`: the cast animation World sends at the cue (the silicite's action 12 sent 50 times over 1.5 s, the charoite's 11, the wyrmling's and archfiend's 5, the throatsinger's 27)."

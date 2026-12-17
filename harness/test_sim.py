@@ -13160,6 +13160,13 @@ def test_week_status():
           normal["creatures"]["icy dracolisk"]["hits"] == ckb["icy dracolisk"]["hits"]
           and abs(lem1["melee"][2] - lem0["melee"][2] / own["upscale"]["melee_x"]) < 1e-9,
           f"{normal['creatures']['icy dracolisk']['hits']} {lem0['melee']} -> {lem1['melee']}")
+    sed0, sed1 = own["creatures"]["icy sedimental"], normal["creatures"]["icy sedimental"]
+    sobs = json.load(open(os.path.join(SIM_DATA, "cavernam_observed.json"), encoding="utf-8"))["creatures"]["icy sedimental"]
+    check("Cavernam level 4's icy sedimental, measured in a normal week (calibration.weeks): its captured melee as taken "
+          "in a normal week, 1.7 x it in the scenario's own Challenger week",
+          sobs.get("week") == "normal" and sed1["melee"][2] == sobs["swing"]["damage_per_swing"]["median"]
+          and abs(sed0["melee"][2] - sed1["melee"][2] * own["upscale"]["melee_x"]) < 1e-9,
+          f"{sed1['melee']} -> {sed0['melee']}")
     h0, h1 = (load("petram", week=wk)["creatures"]["witch harpy"]["ranged"]["damage"] for wk in ("normal", "challenger"))
     check("a Mount Petram witch harpy's spell in a Challenger week: 1.3 x a normal week's (spell_x, its numbers "
           "2026-12-14)", all(abs(b - a * 1.3) < 1e-9 for a, b in zip(h0, h1)), f"{h0} -> {h1}")
@@ -13171,6 +13178,18 @@ def test_week_status():
         check("an unknown week is refused", False)
     except ValueError as e:
         check("an unknown week is refused", "paragon" in str(e) and all(w in str(e) for w in WEEKS), str(e))
+
+
+def test_calibrate_tag_boxes():
+    print("== calibrate's region per capture (calibration.tag_boxes): Cavernam's normal-week capture counts on level 4 "
+          "only, the Challenger-week one on every level ==")
+    from sim import calibrate
+    calibrate.configure("cavernam")
+    check("level 3 (6000, 1000): in the region for 20261031_170158, not for 20261216_203857",
+          calibrate.in_region(6000, 1000, 0, "20261031_170158")
+          and not calibrate.in_region(6000, 1000, 0, "20261216_203857"))
+    check("level 4 (5350, 3177): in the region for 20261216_203857",
+          calibrate.in_region(5350, 3177, 0, "20261216_203857"))
 
 
 def test_cavernam_silica_shards():
@@ -15752,7 +15771,8 @@ def main():
               test_hunter_net_apart, test_embalmer_unseen_steps,
               test_spike_trap_world, test_spike_trap_field, test_pyromancer_fire_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
-              test_cavernam_upscale, test_week_status, test_cavernam_silica_shards, test_cavernam_wyrm_breath,
+              test_cavernam_upscale, test_week_status, test_calibrate_tag_boxes, test_cavernam_silica_shards,
+              test_cavernam_wyrm_breath,
               test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_crag_wave, test_cavernam_avalanche_wave,
               test_cavernam_theirs_silicite,
               test_cavernam_theirs_prowler, test_cavernam_recall_rule,

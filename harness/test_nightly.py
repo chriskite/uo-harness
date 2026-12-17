@@ -82,6 +82,8 @@ def test_place_of():
           str(dd.place_of(5600, 2764, 0)))
     check("(5700, 2800) Petram's default level 3", dd.place_of(5700, 2800, 0) == ("petram", "Mount Petram", "3"),
           str(dd.place_of(5700, 2800, 0)))
+    check("(5350, 3177) Cavernam level 4 (the frozen level below level 3)",
+          dd.place_of(5350, 3177, 0) == ("cavernam", "Cavernam", "4"), str(dd.place_of(5350, 3177, 0)))
     check("(5000, 100) an unmodeled dungeon", dd.place_of(5000, 100, 0) == (None, "unmodeled", None))
     check("(1400, 1600) the overworld", dd.place_of(1400, 1600, 0) is None)
     check("(5600, 2764) on another facet: no dungeon", dd.place_of(5600, 2764, 1) is None)

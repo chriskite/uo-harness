@@ -210,6 +210,27 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     but test_sim `test_petram_wisp_shot` failed with it and Ossuary 3 went 7 -> 8 runs with a Logan death: not
     shipped. No hold for lemuras: 0 -> 4 runs with a Logan death (silicites behind them): dropped.
 
+### cav4-tendril-pulse: whom does a winter tendril's pulse hit, and how to stand against it?
+
+- **Added**: 2026-12-17, the session that built Cavernam level 4 (docs/SIM.md "Cavernam level 4"): the user died
+  there by hand at 21:16:31 to two tendrils' pulses; one evening's capture (20261216_203857) gave 62 pulses.
+- **Where**: cavernam, level 4; winter tendrils (also the haunter's '*haunts*' reach, the bonechiller's
+  '*chill of the grave*' on Logan).
+- **Question**: the pulse hit Logan 10 of 37 times and the pets 40 of 122 within 8, nobody at 9+. Is that a chance per
+  victim, or does it hit only those it is fighting / was provoked at (a stand 6-8 off a tendril that fights others
+  being safe)? A second open point: the bonechiller's chill and the haunter's haunt on Logan (n=0 and 7).
+- **Until then**: `cavernam.json` `specials."winter tendrils"` `chance` 0.31 round itself, `radius` 8; no runner rule
+  (a 9-tile keep by `tamer.AREA_R` was batched and left out: Logan's damage from them 677 -> 1,082 an hour).
+- **Look**: on a night with Cavernam level 4 time, replay its capture (`replay.timed_packets` -> `WorldRuntime`); for
+  each winter tendril animation action 2 the numbers on ours in the same packet (within 0.15 s), each victim's and
+  spared one's distance, and the tendril's combatant then (who its 0xAA/war mode and the pets' swings say it fights;
+  Logan's Provocation targets). `python harness/damage_review.py --window <level 4 stretch>` for the rest.
+- **Decide**: 30 more pulses with Logan within 8. If the hit follows its combatant (one fought: 80 %+ hit, the others
+  under 10 %), make the special `center` "target" with `radius` matching the spared ones and let the runner keep off
+  its target's tile (TARGET_AREA by `area_keep`), batch level 4 (`--week` the night's) 48 runs seed 17 before/after;
+  else keep the chance, refit it. Report only for the haunter and bonechiller numbers unless n >= 10 each.
+- **Evidence so far**: none.
+
 ## Done
 
 ### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator (done 2026-12-17)

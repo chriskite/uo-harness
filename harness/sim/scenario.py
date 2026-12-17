@@ -71,6 +71,10 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
     sw = obs.get("swing") or {}
     up = sc.get("upscale") or {}                 # a dungeon's creatures upscaled (Cavernam: the week's Challenger Dungeon)
     wk = sc.get("week_k") or {}                  # load(week=): another week's over the calibration week's, on measures
+    if obs.get("week") in WEEKS:
+        # measured only in captures of another week (calibrate's `calibration.weeks`: Cavernam's level 4, a normal
+        # week's, in a Challenger-week calibration): this week's upscale over that one's
+        wk = {k: up.get(k, 1.0) / WEEKS[obs["week"]].get(k, 1.0) for k in ("melee_x", "gold_x")}
     melee = _stat(sw.get("damage_per_swing")) or _stat(obs.get("damage_to_pets"))
     src = {"melee": "capture" if melee else "wiki x kb_melee_to_pet"}
     if melee is None and kb.get("melee_damage"):

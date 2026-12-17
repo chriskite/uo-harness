@@ -174,7 +174,7 @@ def scan(job) -> tuple[str, list[dict]]:
             rt.feed_packet(d, p)
             events = rt.drain_events()
             me = st.self
-            if not calibrate.in_region(me.x, me.y, me.map):
+            if not calibrate.in_region(me.x, me.y, me.map, tag):
                 continue
             for e in events:
                 if e["ev"] != "speech_heard":
