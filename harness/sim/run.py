@@ -466,6 +466,22 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
     return r
 
 
+def _die_with_parent() -> None:
+    """A pool worker's initializer: exit when the batch's process goes. On Windows a killed batch leaves its workers
+    blocked on the call queue for good (each holds the queue pipe's write end too, so it never breaks): on 2026-12-17
+    eight sat idle for hours with their cwd in the nightly's worktree, which then could not be removed."""
+    import multiprocessing
+    import threading
+    parent = multiprocessing.parent_process()
+    if parent is None:
+        return
+
+    def watch():
+        parent.join()
+        os._exit(1)
+    threading.Thread(target=watch, daemon=True, name="die-with-parent").start()
+
+
 def _pool_run(job):
     """One career in a pool worker: its runs one after another on one memory store (each run's
     log to its `log`, or nowhere), each starting RUN_GAP_S of game time after the last ended, as live (the
@@ -636,7 +652,7 @@ def main(argv=None):
         results = [r for c in careers for r in _pool_run(c)]
     else:
         from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(max_workers=min(workers, len(careers))) as ex:
+        with ProcessPoolExecutor(max_workers=min(workers, len(careers)), initializer=_die_with_parent) as ex:
             results = [r for rs in ex.map(_pool_run, careers) for r in rs]
     results.sort(key=lambda r: r["seed"])
     for w in dict.fromkeys(w for r in results for w in r.get("party_warnings") or ()):

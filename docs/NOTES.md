@@ -2222,6 +2222,17 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   worktree whose `logs` isn't a junction; a branch that deletes anything under `logs/` is never merged.
 - **Gate:** a test file failing on the branch is rerun once, then run on the branch's base in a second detached
   worktree; failing there too is "pre-existing" and doesn't block.
+- **A worktree that won't go doesn't cost the night** (2026-12-17): the agent finished, the gate passed, then
+  `git worktree remove` emptied `../uo-harness-nightly` but could not delete the directory ("Permission denied"):
+  8 orphaned simulator pool workers (two of the agent's `run.py --jobs 4` batches, their parents gone at 05:02 and
+  05:14) held it as their cwd, idle. The script raised, and the merge, the report post and `nightly_review_until`
+  were all skipped (done by hand at 10:51). Now the teardowns after the agent are logged instead of raised
+  (`teardown_logged`: the report gets a `Teardown:` line), and `teardown` removes an empty leftover directory, or
+  says a process holds it. The root cause: on Windows a killed `ProcessPoolExecutor` parent leaves its workers
+  blocked on the call queue forever (reproduced: 2 of 2 workers alive after the parent's kill; `[INFERENCE]` each
+  worker also holds the queue pipe's write end, so the pipe never breaks). `sim/run.py` workers now exit with their parent
+  (`_die_with_parent` initializer: a thread joins `multiprocessing.parent_process()`, then `os._exit`; 0 of 2 alive
+  4 s after the kill). The other `ProcessPoolExecutor` scanners under `harness/sim` don't have it yet.
 - **TODOs from the day** (since 2026-12-15; user: "can you also setup a mechanism for that nightly job to receive
   TODOs like that which we come up with during the day?"): `docs/NIGHTLY_TODO.md`. A session writes an item under its
   "Open" (the file gives the fields: where, the question, what is assumed until then, the look to run, the count

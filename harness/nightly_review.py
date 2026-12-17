@@ -164,7 +164,9 @@ def make_worktree(path: str, add_args: list[str]) -> None:
 
 def teardown(path: str) -> None:
     """Remove worktree `path`: its `logs` junction first (the link only, never the captures behind it), then the
-    worktree. RuntimeError, the worktree left, when `logs` is not a junction or the removal fails."""
+    worktree, then the directory itself when git left it empty (a process held it: 2026-12-17, orphaned simulator pool
+    workers with their cwd there) or an earlier run left it behind. RuntimeError, the worktree left, when `logs` is
+    not a junction or the removal fails."""
     if os.path.lexists(path):
         logs = os.path.join(path, "logs")
         if os.path.lexists(logs):
@@ -174,9 +176,25 @@ def teardown(path: str) -> None:
             if os.path.lexists(logs):
                 raise RuntimeError(f"worktree left at {path}: its logs junction would not go")
         r = git("worktree", "remove", "--force", path)
+        if os.path.isdir(path) and not os.listdir(path):
+            try:
+                os.rmdir(path)
+            except OSError as e:
+                raise RuntimeError(f"worktree left at {path}, empty: a process still holds it ({e.strerror})") from e
         if os.path.lexists(path):
             raise RuntimeError(f"worktree left at {path}: {last_line(r.stderr)}")
     git("worktree", "prune")
+
+
+def teardown_logged(path: str) -> str:
+    """teardown(path) once the agent's work is on its branch: the error logged and returned ('' when the worktree
+    went), never raised, so a held directory costs neither the gate's result nor the report and the merge."""
+    try:
+        teardown(path)
+    except (RuntimeError, OSError) as e:
+        log(f"teardown: {e}")
+        return str(e)
+    return ""
 
 
 # ------------------------------------------------------------------ the store
@@ -299,7 +317,7 @@ def gate(base: str, out: str) -> dict:
         try:
             _, on_base = run_tests(BASE_WT, [os.path.basename(f) for f in again], log_path)
         finally:
-            teardown(BASE_WT)
+            teardown_logged(BASE_WT)
     return {**gate_result(failed, again, on_base), "files": files}
 
 
@@ -421,7 +439,7 @@ def review(a) -> int:
         commits = int(git("rev-list", "--count", f"{base}..{branch}").stdout.strip() or 0)
         result = gate(base, out) if commits else None
     finally:
-        teardown(WT)
+        left = teardown_logged(WT)
     text = report_text(out, day, rc, a.max_time, base, branch)
     todos = todo_line(open_todos(branch))
 
@@ -451,6 +469,8 @@ def review(a) -> int:
     shown = status or f"merging after {', '.join(running)} finish"
     text += (f"\n\n{tests}\nBranch {branch}: {commits} commits — {shown}\n{todos}\n"
              f"Transcript: omp --session-dir \"{os.path.join(NIGHTLY_DIR, 'sessions')}\" --resume {sid}")
+    if left:
+        text += f"\nTeardown: {left}; the next review can't start while it stays."
     data = {"nightly": {"day": day, "branch": branch, "base": base, "commits": commits, "session_id": sid,
                         "gate": result, "merge": shown}}
     post(text, data)

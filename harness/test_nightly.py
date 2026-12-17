@@ -5,6 +5,7 @@ Run: python harness/test_nightly.py"""
 import datetime
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -165,6 +166,23 @@ def test_teardown_guard():
     shutil.rmtree(d)
 
 
+def test_teardown_empty_leftover():
+    print("== teardown removes an empty leftover directory, and names a process that holds it ==")
+    d = tempfile.mkdtemp(prefix="nightly_wt_")
+    holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], cwd=d)
+    try:
+        nr.teardown(d)
+        check("held: raises", False)
+    except RuntimeError as e:
+        check("held: raises naming the holder", "a process still holds it" in str(e), str(e))
+    finally:
+        holder.kill()
+        holder.wait()
+    check("held: the directory stays", os.path.isdir(d))
+    nr.teardown(d)
+    check("released: the directory goes", not os.path.lexists(d))
+
+
 def main():
     test_classify()
     test_stretches()
@@ -175,6 +193,7 @@ def main():
     test_gate()
     test_todos()
     test_teardown_guard()
+    test_teardown_empty_leftover()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 
