@@ -1072,6 +1072,13 @@ TO_PET_HOLD_AT = 0.7          # ...while the pet is at this share or more, and t
 #                               (seed 128)
 BACK_OFF_S = 2.0              # back_off at most this often
 KEEP_OFF_S = 60.0             # ...and the purger it backed off from isn't sought this long (loop_hunt.SKIP_S)
+AHEAD_STOP = True             # pull_check's stop a step before an idle shy monster's first sight (shy_ahead), not on the
+#                              tile in it: live 2026-12-16 17:38:24-28 and 17:46:44-51 (hunt-20261216-173348-4685,
+#                              -173934-4085) the patrol and the corpse walk stopped for "a hierarch would see us" only
+#                              after the step into its sight, back off, the route again, four times; it woke on Logan both
+#                              times, dead
+AHEAD_REPEAT = 3              # ...at most this many stops (one each AHEAD_COUNT_S) before one with no kill between: no
+AHEAD_COUNT_S = 5.0           #    other way on, so the walk goes on into its sight and back_off's rules take it as before
 BACK_OFF_REPEAT = 3           # ...and in a fought leg (HuntLoop.walk_in_fought: it must arrive) from one this many times
 #                              with no kill between, the pass by it (Team.pass_by), else on past it, the pets on guard
 #                              (live 2026-10-29 18:13:23-18:14:28, hunt-20261029-180419-d505: the oxygen leg's route into
@@ -1724,6 +1731,7 @@ class Team:
         self.dip_req = None               # ((our tile, the dip's tile), walk requests there): walk_requests' last plan
         self.back_off_t = -1e9            # the last back_off (out from before a shy ranged monster)
         self.kept_off = {}                # serial -> monotonic: a purger back_off stepped away from, not sought until
+        self.ahead_n = {}                 # serial -> (shy_ahead's stops before its sight, the run's kills then, the last)
         self.patrol = None                # the "All Patrol" out (patrol_pull): serial, kind, spot, t
         self.patrol_failed = {}           # serial -> monotonic: no patrol at it until then (refused, timed out)
         self.leg = None                   # a fought leg's label while one runs (HuntLoop.walk_in_fought), else None
@@ -2928,6 +2936,8 @@ class Team:
         shy = self.shy_first(v, v.pos)
         if not why and shy:
             why = f"a {shy[0]['kind']} would see us"
+        if not why and not shy and (ahead := self.shy_ahead(v)):
+            why = f"a {ahead[0]['kind']} ahead would see us"
         kills = self.kills()
         awake = [m for m in self.shy_threats(st, v) if self.shot_at(v, [m], v.pos)
                  and self.faced.get(m["serial"]) != kills]
@@ -2963,6 +2973,46 @@ class Team:
             log(f"holding here: {why}")
         self.pull_why = why
         return why
+
+    def shy_ahead(self, v) -> list[dict]:
+        """Idle shy monsters (shy_first) the step-in doesn't take (not step_kind: its hit on the pet it takes reaches
+        round that pet, the hierarch's channel) whose first sight the walk's next route tile (Mover.route) steps into,
+        this one out of it (AHEAD_STOP): the walk stops here, and each is kept off (kept_off: the crawl's waypoints and
+        the routes keep out of its sight, Crawl.kept_tiles) for KEEP_OFF_S. The step-in's kinds keep their stop in
+        its sight (back_off steps in and back behind the pets from there; stopped before it, nothing took them up and
+        the walk stood there: the simulator's Ossuary 2026-12-16, ~1,000 stops a run at lich magi, pyromancers and rag
+        witches). Not in a fought leg (`leg`: back_off's pass by it), and not after AHEAD_REPEAT stops for one with no
+        kill between (no other way on: into its sight, back_off as before)."""
+        route = getattr(self.h.mover, "route", None) if AHEAD_STOP and self.leg is None else None
+        if not route or v.walk is None:
+            return []
+        try:
+            nxt = route[route.index(tuple(v.pos[:2])) + 1]
+        except (ValueError, IndexError):
+            return []
+        kills, now = self.kills(), time.monotonic()
+        out = []
+        for m in self.shy_first(v, nxt):
+            if self.step_kind(m["kind"]):
+                continue
+            n, k, t = self.ahead_n.get(m["serial"], (0, kills, -1e9))
+            if k != kills:
+                n, t = 0, -1e9
+            if n >= AHEAD_REPEAT:
+                continue
+            if now - t >= AHEAD_COUNT_S:
+                n, t = n + 1, now
+            self.ahead_n[m["serial"]] = (n, kills, t)
+            self.kept_off[m["serial"]] = now + KEEP_OFF_S
+            out.append(m)
+        return out
+
+    def ahead_through(self, monsters):
+        """No way on round these idle shy monsters' sight [(serial, kind)] (crawl.Crawl.tick): shy_ahead stops no walk
+        before them until our next kill (AHEAD_REPEAT reached)."""
+        kills = self.kills()
+        for s, _ in monsters:
+            self.ahead_n[s] = (AHEAD_REPEAT, kills, time.monotonic())
 
     def hold_reason(self, st) -> str | None:
         """--hold-first-sight, nothing fighting: an idle monster that sees us within its aggro range (AGGRO_R

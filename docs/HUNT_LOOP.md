@@ -1604,7 +1604,22 @@ within 11 of us, so no patrol went out and the crawl walked away (live 15:57:40;
 none); spots 3 off (the demo's) now reach from 14 (docs/NOTES.md "Backed off from a purger, never patrolled at"). One
 backed off from is kept off for 60 s (`Team.kept_off`, `KEEP_OFF_S`): its sight is a crawl danger zone (no waypoint
 near it, routes bend round, not sought; live 2026-10-18 12:05:09-25 the patrol and an approach walked back into a
-purger four times, then its barrage). **A leg that must arrive** (`walk_in_fought`: the walk in with `--fight-via`,
+purger four times, then its barrage). **Before the step** (since 2026-12-16 evening, `tamer.AHEAD_STOP`,
+`Team.shy_ahead`): for a shy kind the step-in doesn't take (`step_kind` false: its hit on the pet it takes reaches
+round that pet, the hierarch's channel; the purger), the stop comes a tile early, when the walk's next route tile is in
+its first sight and ours isn't ("holding here: a hierarch ahead would see us"), outside fought legs, so the patrol,
+the corpse walk and "patrolling elsewhere" never step in; it is kept off from then (`kept_off`). While one is kept
+off, the crawl chooses and seeks only waypoints it reaches without its sight (`Crawl.kept_tiles`, as the awake
+shooters' `shot_tiles`), the Mover's routes cost its sight tiles (`avoid["kept"]`), a waypoint whose way stopped
+before it rests 60 s, and the monster the patrol sought there isn't sought again for 60 s (`Crawl.seek_off`; before,
+seek took it again at once: live 17:38:24-28 three times, the simulator several times a second). No way round
+(no such waypoint, or a second waypoint's way stopped at once from the same tile): "crawl: every way on ... runs
+through the sight of the idle hierarch we keep off; going on", and the walk goes into its sight as before
+(`Team.ahead_through`; also after `AHEAD_REPEAT` 3 stops at one with no kill between). Live 2026-12-16 17:38:24-28
+and 17:46:44-51 (hunt-20261216-173348-4685, -173934-4085) the patrol and the corpse walk stopped only on the tile in
+an idle hierarch's sight, backed off, and went again, three and four times, until it woke on Logan: dead both times.
+Simulator (docs/SIM.md "The Ossuary: the stop before an idle hierarch's sight"): Ossuary level 3 runs with a death
+15 -> 8 of 192; test_sim `test_hierarch_sight_ahead`. **A leg that must arrive** (`walk_in_fought`: the walk in with `--fight-via`,
 the walk to the moongate after `--leave-via`, the oxygen legs) backs off from one idle shy monster 3 times
 (`tamer.BACK_OFF_REPEAT`) with no kill between, then goes on past it (below). **The pass** (built 2026-10-29 evening,
 **off by default since 2026-10-30**, `tamer.PASS = False`: the user's choice after the career batches' death rise

@@ -11744,6 +11744,51 @@ def test_target_tile():
                                                                                          ("last_15s", "bystander_15s")}))
 
 
+def test_hierarch_sight_ahead():
+    print("== a walk north up the corridor into the hall of an idle hierarch and lich magus: it stops a step before the "
+          "hierarch's first sight (tamer.AHEAD_STOP), not on the tile in it, and keeps it off (kept_off); before, "
+          "the stop came only after the step into its sight ==")
+    # live 2026-12-16 17:38:22-28 (hunt-20261216-173348-4685): the hierarch on (5657, 1086), the lich magus on (5657,
+    # 1085), the patrol from (5656, 1103) north: "holding here: a hierarch would see us" on (5656, 1097) 11 off, three
+    # times, then it woke on him; 17:46:44-51 (hunt-20261216-173934-4085) the corpse walk from (5658, 1103) to (5653,
+    # 1100), the hierarch on (5660, 1089), the lich magus on (5654, 1085): on (5655, 1100) four times, then it woke
+    def scene(on: bool, me, goal, hx, lx):
+        w = ossuary_world(me, [{"key": "hierarch", "at": [hx[0], hx[1], 0]},
+                               {"key": "lich magus", "at": [lx[0], lx[1], 0]}], seed=7)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((me[0], me[1] + 1), (me[0] + 1, me[1] + 1)))
+        hier = next(m for m in w.mobs.values() if m.key == "hierarch")
+        was = tamer.AHEAD_STOP
+        tamer.AHEAD_STOP = on
+        seen, out = [], io.StringIO()
+
+        def stop(st):
+            why = loop.team.pull_check(st)
+            v = loop.team.view(st)
+            seen.extend(m["kind"] for m in loop.team.shy_first(v, v.pos))
+            return why
+        try:
+            with contextlib.redirect_stdout(out):
+                why = loop.mover.walk_to(lambda: goal, 0, "the test walk", stop=stop, max_moves=40)
+                st = loop.state()
+                v = loop.team.view(st)
+                first = [m["kind"] for m in loop.team.shy_first(v, v.pos)]
+                kept = loop.team.kept_off.get(hier.serial, 0) > tamer.time.monotonic()
+        finally:
+            tamer.AHEAD_STOP = was
+            store.close()
+            simclock.uninstall(patched)
+        return why, first, sorted(set(seen)), kept, tuple(w.player.pos[:2])
+    for when, me, goal, hx, lx in (("17:38", (5656, 1103), (5656, 1080), (5657, 1086), (5657, 1085)),
+                                   ("17:47", (5658, 1103), (5653, 1100), (5660, 1089), (5654, 1085))):
+        why, first, seen, kept, at = scene(True, me, goal, hx, lx)
+        check(f"{when}: stopped a step before its sight ('a hierarch ahead would see us'), on no tile its first sight "
+              "takes, the hierarch kept off", why is not None and "hierarch ahead would see us" in why and not first
+              and "hierarch" not in seen and kept, f"why {why!r} first {first} seen {seen} kept {kept} at {at}")
+        why, first, seen, kept, at = scene(False, me, goal, hx, lx)
+        check(f"...{when} without it (before): the stop on a tile in the hierarch's first sight",
+              why is not None and "hierarch" in first, f"why {why!r} first {first} at {at}")
+
+
 def test_hierarch_channel_two_off():
     print("== the 2026-12-16 14:31 death: a hierarch 9 off channels its ancient fire at the pets with Logan 2 off them; its "
           "ticks land on each of us within 2 of the pet it takes, so he keeps 3+ off them while it is awake "
@@ -15179,7 +15224,8 @@ def main():
               test_step_in_fallback, test_front_gate_crab, test_duck, test_oxygen_dolphin,
               test_tidal_hunt,
               test_ossuary_recall_rule,
-              test_ossuary_delayed_bursts, test_target_tile, test_hierarch_channel_two_off, test_bard_step_channel,
+              test_ossuary_delayed_bursts, test_target_tile, test_hierarch_sight_ahead, test_hierarch_channel_two_off,
+              test_bard_step_channel,
               test_beetle_charge_keep,
               test_blightwalker_blight_step,
               test_embalmer_puddle_step,

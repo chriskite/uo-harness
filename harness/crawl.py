@@ -595,6 +595,8 @@ class Crawl:
         self.shot_wait = {}          # serial -> (first, last monotonic it held every way on, the run's kills then)
         self.stop_last = None        # (waypoint, why) of the last patrol walk's stop: refused again before a step, a hold
         self.seek_for = None         # serial of the monster in view the patrol is heading for (seek), else None
+        self.seek_off = {}           # serial -> monotonic: not sought (seek) until then: its way ran into a shy one's sight
+        self.ahead_at = None         # ((x, y), monotonic) of the last patrol stop before a kept one's sight (Team.shy_ahead)
         self.looked = None           # the waypoint a patrol leg saw from within SEEN_R and stopped short of (interrupt)
         self.seek_t = -1e9           # the patrol's last look for one (interrupt)
         self.visited = {}            # waypoint -> monotonic time of our last stay
@@ -973,7 +975,8 @@ class Crawl:
                 continue
             tile = (mob["x"], mob["y"])
             d = cheb(pos, tile)
-            if d > SEEK_R or d <= self.a.pull_range or getattr(h, "skip", {}).get(s, 0) > mono:
+            if d > SEEK_R or d <= self.a.pull_range or getattr(h, "skip", {}).get(s, 0) > mono \
+                    or self.seek_off.get(s, 0) > mono:
                 # one passed over (out of our sight from its approach, pinned, another player's) isn't sought: until
                 # 2026-10-24 it was, and the patrol went back to the souls in their cells over and over (simulator:
                 # gold an hour +1.5 %, kills +1.4 % without)
@@ -1090,6 +1093,35 @@ class Crawl:
                        if t in self.floor.adj and team.shot_at(v, [m], t))
         return frozenset(out), sorted({m["kind"] for m in shy}), [m["serial"] for m in shy]
 
+    def kept_tiles(self, st) -> tuple[frozenset, list]:
+        """The floor tiles where an idle monster we keep off (tamer.Team.kept_off: back_off stepped out of its sight, or
+        a walk stopped a step before it, Team.shy_ahead) would see us, out to its range + 1 (first_on_us's margin): the
+        patrol chooses only waypoints it reaches without stepping on one while any is left (live 2026-12-16
+        17:38:24-28, hunt-20261216-173348-4685: after "keeping out of sight of the hierarch for 60 s" the next patrol's
+        route ran into its sight again, three times, until it woke on Logan; dead). The Mover's routes keep out of them
+        where they can (`avoid["kept"]`). -> (the tiles, [(serial, kind)] of the monsters)."""
+        team = getattr(self.h, "team", None)
+        kept = getattr(team, "kept_off", None) or {}
+        now = time.monotonic()
+        out, who = set(), []
+        if any(t > now for t in kept.values()):
+            v = team.view(st)
+            for m in v.mobs:
+                if m["war"] or kept.get(m["serial"], 0) <= now:
+                    continue
+                who.append((m["serial"], m["kind"]))
+                r = m["r"] + 1
+                cx, cy = m["pos"][:2]
+                out.update(t for t in ((x, y) for x in range(cx - r, cx + r + 1) for y in range(cy - r, cy + r + 1))
+                           if t in self.floor.adj and v.sees(m, t, r))
+        mv = getattr(self.h, "mover", None)
+        if mv is not None and hasattr(mv, "avoid"):
+            if out:
+                mv.avoid["kept"] = out
+            else:
+                mv.avoid.pop("kept", None)
+        return frozenset(out), who
+
     def passed_near(self, st, pos, now: float) -> list:
         """[(serial, (x, y), kind)]: the monsters we'd fight within LEFT_R of us passed over (HuntLoop.skip) or kept out
         of sight of (Team.kept_off)."""
@@ -1179,11 +1211,13 @@ class Crawl:
             self.wp, self.arrived_t = None, None
         if self.wp is None:
             shot, kinds, shooters = self.shot_tiles(st)
+            kept, keepers = self.kept_tiles(st)
+            off = shot | kept
             found = None if self.a.crawl_loop else self.seek(st, pos)
-            if found is not None and shot:
+            if found is not None and off:
                 start = self.floor.nearest(pos)
-                if start is None or self.wps[found[0]] not in self.floor.bfs(start, blocked=shot):
-                    found = None                         # its waypoint only through the shot
+                if start is None or self.wps[found[0]] not in self.floor.bfs(start, blocked=off):
+                    found = None                         # its waypoint only through the shot or a kept one's sight
             if found is not None:
                 self.wp, self.seek_for = found[0], found[3]
                 log(f"crawl: {found[1]} 0x{found[3]:08X} in view at {found[2]} tiles: patrolling toward it "
@@ -1193,7 +1227,7 @@ class Crawl:
                 near = self.passed_near(st, pos, now)
                 stay = [(s, at, k) for s, at, k in near if self.stayed.get(s, -1e9) + RESPAWN_S <= now] \
                     if LEFT_STAY else []
-                self.wp = self.choose(pos, shot, near=[at for _, at, _ in stay]) if stay else None
+                self.wp = self.choose(pos, off, near=[at for _, at, _ in stay]) if stay else None
                 if self.wp is not None:
                     for s, _, _ in stay:
                         self.stayed[s] = now
@@ -1202,7 +1236,18 @@ class Crawl:
                         f"({', '.join(f'{k} 0x{s:08X}' for s, _, k in stay[:3])}): patrolling to {self.wps[self.wp]}, "
                         f"within {LEFT_FAR} of them")
                 else:
-                    self.wp = self.choose(pos, shot)
+                    # out of a kept one's sight where a waypoint is left that way, else through it (pull_check's
+                    # stops before it, AHEAD_REPEAT, then back_off's rules)
+                    self.wp = self.choose(pos, off)
+                    if self.wp is None and off != shot:
+                        self.wp = self.choose(pos, shot)
+                        if self.wp is not None and h.team is not None:
+                            # no way on round them: the walk goes on into their sight (Team.shy_ahead lets it) and
+                            # back_off's rules take them, as before; stopped before each, the patrol tried every
+                            # waypoint in turn in one second and rested them all (simulator 2026-12-16)
+                            h.team.ahead_through(keepers)
+                            log(f"crawl: every way on runs through the sight of the idle "
+                                f"{', '.join(sorted({k for _, k in keepers}))} we keep off; going on")
                     if self.wp is not None:
                         self.left_behind(pos, self.wps[self.wp], near)
             if self.wp is None and shot and self.choose(pos) is not None:
@@ -1285,7 +1330,24 @@ class Crawl:
                     # the way to it goes nearer a --never-aggro monster in sight (Team.pull_check): another waypoint
                     # (live 2026-10-17 21:12-21:16 the patrol to the same one stopped thousands of times); past an awake
                     # purger's or blightmare's shot only while it fights there (live 2026-10-24 19:01:21-19:02:07)
-                    self.depleted[self.wp] = now + (AWAKE_SHY_REST_S if why.startswith("an awake ") else RESPAWN_S)
+                    self.depleted[self.wp] = now + (AWAKE_SHY_REST_S if why.startswith("an awake ") or " ahead " in why
+                                                    else RESPAWN_S)
+                    if " ahead " in why and h.team is not None:
+                        # a second waypoint's way stopped before the sight at once from the same tile: no way on round
+                        # it from here that the routes take; into its sight, back_off's rules (Team.ahead_through)
+                        if self.ahead_at is not None and self.ahead_at[0] == start and now - self.ahead_at[1] < 5.0:
+                            keepers = self.kept_tiles(st)[1]
+                            h.team.ahead_through(keepers)
+                            log(f"crawl: every way on from {start} runs through the sight of the idle "
+                                f"{', '.join(sorted({k for _, k in keepers}))} we keep off; going on")
+                            self.ahead_at = None
+                        else:
+                            self.ahead_at = (start, now)
+                    if self.seek_for is not None:
+                        # nor the monster sought there: seek doesn't heed the rest, and its way stopped again at once
+                        # (simulator 2026-12-16, Ossuary 3: "patrolling toward" a blightwalker past an idle hierarch's
+                        # sight and "patrolling elsewhere", several times a second; live 17:38:24-28 three times)
+                        self.seek_off[self.seek_for] = now + AWAKE_SHY_REST_S
                     log(f"crawl: the way to {w} goes nearer {why.split(' ', 1)[1][:-len(' would see us')]}; "
                         f"patrolling elsewhere")
                     self.wp = None

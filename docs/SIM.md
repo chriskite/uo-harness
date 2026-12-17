@@ -7576,3 +7576,28 @@ beetle's charge at 3: a harder level 3 than the batches above). Each rule alone 
 more value an hour, so all three ship on. Step-ins with Logan taken first: all off 1,013, `APART_FAR` 811 (the net and
 the dig's first throw). The three together were not batched on this main; the earlier all-four batches (that section, the
 older main) had more runs with a death than all off, so the next Ossuary batch should watch the combination.
+
+## The Ossuary: the stop before an idle hierarch's sight (2026-12-16)
+
+Run reviews hunt-20261216-173348-4685 (finding 1) and hunt-20261216-173934-4085 (finding 1): the patrol and the corpse
+walk stopped for "a hierarch would see us" only on the tile in its sight, backed off, and walked in again until it
+woke on Logan. `tamer.AHEAD_STOP` (docs/HUNT_LOOP.md "Before the step"): the stop a tile before an idle shy monster's
+first sight for the kinds the step-in doesn't take (the hierarch), the crawl's waypoints and seeks out of a kept one's
+sight while another is left, the seek's repeat guard (`Crawl.seek_off`), and on into its sight when no way round is
+left. A first version stopped before every shy kind's sight (the lich magus, pyromancer, rag witch too): ~1,000 stops a
+run, the walk standing there with nothing to take them up (the step-in starts in their sight); a second spun through
+every waypoint in a second where the Mover's route crossed the sight though a way round existed. Both dropped.
+
+Level 3, AlaFlambe and Bussin, `--vet-range 5`, `--prior` the main store, 96 runs a seed block (runs with a Logan
+death; value banked a game hour):
+
+| | seeds 17-112 | seeds 2001-2096 | both | value an hour | kills an hour |
+|---|---|---|---|---|---|
+| two boxes, before | 9 | 6 | 15 of 192 | 139,365 | 171 |
+| two boxes, `AHEAD_STOP` | 6 | 2 | 8 of 192 | 140,725 | 168 |
+| three boxes (the hall boxed, shipped), before | 5 | 5 | 10 of 192 | 144,351 | 169 |
+| three boxes, `AHEAD_STOP` | 3 | 3 | 6 of 192 | 144,081 | 167 |
+
+With it, 1,127 stops before a hierarch's sight over the 192 runs (two boxes) and 611 "every way on runs through the
+sight ... going on". Ships on with the hall box. test_sim `test_hierarch_sight_ahead` (the 17:38 and 17:47 tiles: the
+stop a tile before, the hierarch kept off; without it, the stop on a tile in its first sight).
