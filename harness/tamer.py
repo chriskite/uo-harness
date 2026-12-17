@@ -760,10 +760,18 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # 22:54:34 (hunt-20261216-213850-725a, run review finding 1) Logan stood on the line 3-6 off it, 1 off the pets it hit,
 # -53, -33, -40 (100 -> 34): a third of the damage on him that run. It aims from range: at each live pet within
 # SPRAY_AIM_R of it, so standing beside the pets or behind them on its line is in it, and the tiles to the side are not.
-SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13}
-SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13}   # its wind-up's animation
-SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12}   # pets this close set an axis (else 1: beside it)
-SPRAY_BAND = {"crag daemon": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
+# The walking avalanche's wave (docs/NOTES.md "Cavernam: the walking avalanche's wave"; capture 20261216_203857 and
+# 20261031_170158, 15 waves; nightly 2026-12-17, the damage review's 'new' "An avalanche carries you off your feet!")
+# the crag daemon's shape again: its action 6, art in rings 0.05 s apart from 0.61 s (ring 12 at 1.18 s) down a band
+# along the line to what it fights, 1.4 tiles either side 1-4 out, 2.2 at 5-8, 2.7 at 9-12; ours on its art hit 20 of
+# 21. Live 21:45:56, 21:46:12, 22:56:09 Logan 1 off the pets 3-4 down its line -47, -34, -40; 22:10:37 3 behind it not.
+SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13}
+SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
+                "walking avalanche": 6}   # its wind-up's animation
+SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
+               "walking avalanche": 12}   # pets this close set an axis (else 1: beside it)
+SPRAY_BAND = {"crag daemon": (2.0, 0.2),
+              "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
 SPRAY_WARN_S = 1.7            # after its wind-up: the bedrock's last ring lands 0.71 + 0.7 s later, the wyrm's 1.57-1.62 s
 SPRAY_WARN = {"crag daemon": 2.0}   # ...a kind's own: the crag daemon's ring 12 at 1.86 s
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the

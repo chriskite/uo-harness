@@ -788,6 +788,81 @@
    "key": "crag daemon",
    "at": [5961, 933, 31],
    "note": "level 3, capture 20261216_203857: first seen 22:41:25 (5961, 935) at 18 tiles, 2 first sightings within 5 (23:20:37 (5960, 930))"
+  },
+  {
+   "key": "frigid archfiend",
+   "at": [6032, 941, 0],
+   "note": "level 3, added nightly 2026-12-17 from capture 20261216_203857 (normal week; the 2026-10-31 Challenger visits saw it on level 1 only): 11 first sightings within 5 of (6032, 941) over the runner's 21:02-23:28 runs. Without level 3 archfiends the simulator met none (0 an hour against live 13.3, 14 % of the live damage on Logan there: parity 2026-12-17)"
+  },
+  {
+   "key": "frigid archfiend",
+   "at": [6016, 922, 30],
+   "note": "level 3, capture 20261216_203857: 6 first sightings within 5"
+  },
+  {
+   "key": "frigid archfiend",
+   "at": [6031, 987, 0],
+   "note": "level 3, capture 20261216_203857: 6 first sightings within 5 (and single ones at (6031, 980), (6055, 993))"
+  },
+  {
+   "key": "frigid archfiend",
+   "at": [5972, 916, 30],
+   "note": "level 3, capture 20261216_203857: 3 first sightings within 5"
+  },
+  {
+   "key": "air dragon",
+   "at": [5932, 1083, 0],
+   "note": "level 3's west side, added nightly 2026-12-17 from capture 20261216_203857 (normal week): 7 first sightings within 5 (and one at (5939, 1076)); live met 8.7 an hour, the simulator none"
+  },
+  {
+   "key": "air dragon",
+   "at": [5932, 1050, 21],
+   "note": "level 3, capture 20261216_203857: 3 first sightings within 5"
+  },
+  {
+   "key": "air dragon",
+   "at": [5945, 1059, 0],
+   "note": "level 3, capture 20261216_203857: 3 first sightings within 5"
+  },
+  {
+   "key": "arctic bullvore",
+   "at": [5938, 1119, 1],
+   "note": "level 3, added nightly 2026-12-17 from capture 20261216_203857 (normal week): 5 first sightings within 5; live met 6.0 an hour, the simulator none"
+  },
+  {
+   "key": "arctic bullvore",
+   "at": [6035, 1094, 20],
+   "note": "level 3, capture 20261216_203857: 4 first sightings within 5"
+  },
+  {
+   "key": "barbed prowler",
+   "at": [5955, 1098, 0],
+   "note": "level 3, added nightly 2026-12-17 from capture 20261216_203857 (normal week): 3 first sightings within 5; live met 4.0 an hour, the simulator none"
+  },
+  {
+   "key": "barbed prowler",
+   "at": [5961, 1015, 0],
+   "note": "level 3, capture 20261216_203857: 2 first sightings within 5 (single ones at (6067, 1018), (6006, 986) not added)"
+  },
+  {
+   "key": "walking avalanche",
+   "at": [5960, 996, 0],
+   "note": "level 3, added nightly 2026-12-17 from capture 20261216_203857 (normal week): 5 first sightings within 5 (its waves on Logan 21:45:56, 21:46:12, 22:56:09 came from here); with the one spawn at (6055, 1008) the simulator met 3.0 an hour against live 8.7"
+  },
+  {
+   "key": "walking avalanche",
+   "at": [6034, 958, 0],
+   "note": "level 3, capture 20261216_203857: 3 first sightings within 5"
+  },
+  {
+   "key": "walking avalanche",
+   "at": [5956, 956, 30],
+   "note": "level 3, capture 20261216_203857: 3 first sightings within 5"
+  },
+  {
+   "key": "winter wolf",
+   "at": [6045, 623, -1],
+   "note": "level 1, added nightly 2026-12-17 from capture 20261216_203857 (normal week): 4 first sightings within 5"
   }
  ],
  "spawn_note": "one spawn per cluster of a type's first sightings in the visits (sim/calibrate.py's Session first sightings of creatures with notoriety 3-5 on a level's floor; sightings of a type within 5 tiles merged, the earliest kept): level 1 42, level 2 24, level 3 27. One evening's play: the tiles within 18 of where Logan stood are 52 % of level 1's floor, 90 % of level 2's, 53 % of level 3's, so the rest has none. Left out: the frozen remains a frozen dead raises (13 sightings on level 1; its `brood`)",
@@ -921,6 +996,21 @@
     "damage_player": [32, 65, 49],
     "damage_pet": [80, 95, 88],
     "note": "its wave (docs/NOTES.md 'Cavernam: the crag daemon's wave'; capture 20261216_203857, 21:38-23:28, 27 waves of 15 daemons; hunt-20261216-213850-725a run review finding 1): its animation action 13, then 0x6890-0x6894 (hue 0) thrown and art 0x6890-0x6894 hue 2675 put down in rings from its own tile outward, ring k at 0.66 + 0.1 k s (0.76 at 1, 1.26 at 6, 1.86 at 12), down a band along the line to what it fights: 1 tile either side of the line 1-5 out, 2 at 6-10, 3 at 11-12 (nav.in_band width 1.0 + 0.2 x forward; 20-40 art tiles a wave, 0-12 off it; 23 waves with art, 651 of 651 tiles 1+ off it in the band along its best-fitting line). One number on each of us on the band as its ring passes: Logan 12 of 16 in it, 0 of 7 outside it (2 off the line at 4-5 out spared twice); the pets 32 of 34 in it, 0 of 12 outside; a pet in it 17 of 23 waves. Logan 26-53 (median 40, n=12, 2-10 off it), the pets 66-78 (median 72, n=28) as seen under the Song of Discordance; song-corrected here. 15.2-16.6 s apart (median 15.9, n=10 pairs; 25.5 and 32.0 twice), the first 0.6-2.5 s after it went to war (12 of 15; 5.6, 13.7 and 23.9 the others). Its lightning on all of us at once (17-29, also with no daemon near) and its bolts are not this. A meleemage of 16,000 hits that week (40-45 numbers to 16,001 on each kill: no Challenger upscale), killed in 21-29 s; its corpse 0 gold, ~2,000 xp"
+   }
+  ],
+  "walking avalanche": [
+   {
+    "kind": "spray",
+    "action": 6,
+    "first_s": [0.6, 2.5],
+    "every_s": [15.4, 16.3],
+    "telegraph_s": 0.61,
+    "radius": 12,
+    "ring_s": 0.05,
+    "width": [1.0, 0.2],
+    "damage_player": [35, 57, 45],
+    "damage_pet": [51, 80, 69],
+    "note": "its wave (nightly 2026-12-17; docs/NOTES.md 'Cavernam: the walking avalanche's wave'; captures 20261216_203857 and 20261031_170158, 15 waves; the damage review's 'new' row 'An avalanche carries you off your feet!', 99 an hour on Logan): its animation action 6 (15 of 15 with the wave), then art 0x54E3/0x54F7/0x54B3 hue 2936 in rings from its own tile, ring 1 at 0.49-0.65 s (median 0.61), 0.05 s a ring after (ring 12 at 1.18 s), down a band along the line to what it fights (1.4 tiles either side 1-4 out, 2.2 at 5-8, 2.7 at 9-12: the crag daemon's nav.in_band width 1.0 + 0.2 x forward). Ours on its art hit 20 of 21. Logan 29-47 (median 37, n=6), the pets 42-66 (median 56.5, n=18) as seen under the Song of Discordance in the normal week; song-corrected here (/ 0.82). 15.5-16.2 s apart (n=4 pairs); first_s the crag daemon's [INFERENCE]"
    }
   ],
   "frigid archfiend": [

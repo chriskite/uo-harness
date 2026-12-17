@@ -4268,8 +4268,40 @@ The deaths are the silicites' shards and bleed (seed 17 after: 5 of 6, one charo
 is within a batch's spread; the wave's ~250 -> ~10 an hour on Logan is the finding. These batches ran before the
 silicite's `area_keep` (59643dc, above), whose subject those deaths are.
 
+### Cavernam: level 3's normal-week spawns and the walking avalanche's wave (nightly 2026-12-17)
+
+The night's parity (Cavernam level 3, normal week, `--team "AlaFlambe, Bussin"`, runner args `--heal-in-place --vet-range
+5 --xp-farm --until-amulet`, live 4 visits 1.50 h of hunt-20261216-210157-0554 and -213850-725a) had the simulator meet
+no frigid archfiend, air dragon, arctic bullvore or barbed prowler on level 3 (live 13.3, 8.7, 6.0, 4.0 an hour; the
+archfiend 14 % of the live damage on Logan) and the walking avalanche at 3.0 against 8.7 with no special: the
+2026-10-31 Challenger visits never went where they live. Added from capture `20261216_203857`'s first sightings (one
+spawn per cluster of 2+ within 5): four archfiends, three air dragons, two arctic bullvores, two barbed prowlers, three
+walking avalanches on level 3, a winter wolf on level 1. The avalanche's wave (docs/NOTES.md "Cavernam: the walking
+avalanche's wave": action 6, rings 0.05 s apart from 0.61 s down the crag daemon's band, 12 tiles; Logan 29-47 as seen)
+is a `spray` with a `width`, and the runner's band sprayer (`tamer.SPRAY_R`/`SPRAY_ACTION`/`SPRAY_AIM_R`/`SPRAY_BAND`).
+test_sim `test_cavernam_avalanche_wave` (the runner's part fails without the tamer entries: Logan hit at 3.9 and 19.9 s).
+
+96 runs, seed 17, before: main at 04:03; after: the branch at 84d8fa2 (the night's loot-pace commit in, no other
+agent's edits) with these changes (a file snapshot):
+
+| | live (95 %) | before | after |
+|---|---|---|---|
+| kills an hour | 78.5 (65.0-98.6) | 118.5 | 122.8 |
+| damage on Logan an hour | 1,227 (935-1,706) | 310 | 500 |
+| potions an hour | 33.3 (24.7-43.9) | 5.2 | 11.6 |
+| met: frigid archfiend / walking avalanche an hour | 13.3 / 8.7 | 0 / 3.0 | 7.8 / 7.6 |
+| the walking avalanche on Logan an hour | ~99 (4 numbers) | 0 | 49 |
+| runs with a Logan death | 0 deaths live | 0 | 0 |
+
+The simulator's kills stay ~1.5 x live and its damage on Logan ~0.4 x: the crag daemon's wave (live 38 % of it, the sim
+18 %) and the lightning on all of ours (docs/NOTES.md "Cavernam: the crag daemon's wave", not modelled) are the bulk of
+the gap left. The same batch run on the shared worktree with other agents' then-uncommitted runner edits had 5 runs of
+96 with a death, all the silicites' shards; the snapshot without them none.
+
 **Open on Cavernam:**
 
+- The lightning on all of ours at once (17-29, also with no daemon near; docs/NOTES.md) and the walking avalanche's
+  `first_s` are not measured.
 - A silicite that takes Logan rather than a pet (all four deaths left after 2026-12-17).
 - Other players (21 seen, no reds) are not measured: `--others` and `--reds` are refused here.
 - Level 4 was never visited; the levels' unseen parts have no spawns.

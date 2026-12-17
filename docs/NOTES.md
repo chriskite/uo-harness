@@ -7737,6 +7737,32 @@ any hits (no "All Kill" at it: live 22:03:55 "a barbed prowler is fighting Lord 
 whose type hits round its target keeps us its radius + 1 off it and off the one it fights (live 22:38:52 a silicite
 Beattleguise fought, Logan 2 off it: -19 and the bleed).
 
+## Cavernam: the walking avalanche's wave (nightly 2026-12-17, captures 20261216_203857, 20261031_170158)
+
+The damage review of the night's Cavernam level 3 runs (hunt-20261216-210157-0554, hunt-20261216-213850-725a) flagged a
+`new` row, "line: An avalanche carries you off your feet!", 99 an hour on Logan (4 numbers in 1.5 h), and the parity
+batch had no damage from the walking avalanche (live 8 % of Logan's damage there). The scenario had no special for it.
+Measured with a throwaway scan of the type's animations (`WorldRuntime` replay, every action-6 animation of a walking
+avalanche within 18 of Logan, the numbers on ours 0.1-2.5 s after it, the system lines) and `sim/aoe_scan.py` over
+3 s from each:
+- **The cue**: its animation action 6 (15 in the two captures). All 15 had the wave's art after them.
+- **The wave**: art 0x54E3 (21731), 0x54F7 and 0x54B3 in hue 2936 put down in rings from its own tile outward, ring 1
+  at 0.49-0.65 s (median 0.61), then 0.05 s a ring (ring 3 0.72, ring 6 0.86, ring 12 1.18; 0.57 + 0.05 k), out to
+  Chebyshev 12. The crag daemon's wave at twice its ring speed.
+- **The shape**: a band along the line to what it fights, as the crag daemon's: art up to 1.4 tiles either side of
+  the line 1-4 out, 2.2 at 5-8, 2.7 at 9-12 (one at 3.9), along each wave's mean art bearing. 22:10:36.61 Logan 3 behind
+  it, the pets 1 down its line: they were hit, he wasn't.
+- **Who is hit**: ours on an art tile 20 of 21; off one 7 of 24 (the art is a sample of the band's tiles). Logan
+  "An avalanche carries you off your feet!" with each number on him.
+- **Damage** as seen under the Song of Discordance: Logan 29-47 (median 37, n=6, 3-12 off it), the pets 42-66 (median
+  56.5, n=18) in the normal week (the 2026-10-31 Challenger week 105-106); unsung Logan 35-57, the pets 51-80.
+- **How often**: 15.5-16.2 s apart (n=4 pairs).
+
+The scenario: `cavernam.json` `specials."walking avalanche"`, a `spray` with `width` [1.0, 0.2] (the World's band, as
+the crag daemon's), `action` 6, `telegraph_s` 0.61, `ring_s` 0.05, `radius` 12, `every_s` 15.4-16.3, `first_s` the
+crag daemon's 0.6-2.5 [INFERENCE: not measured]. The runner: `tamer.SPRAY_R` 13, `SPRAY_ACTION` 6, `SPRAY_AIM_R` 12,
+`SPRAY_BAND` (2.0, 0.2) (P1, P2, P8: off its line to the pets). Test: test_sim `test_cavernam_avalanche_wave`.
+
 ## Shadowspire Cathedral: seven visits by hand, dead on level 1 to two reds (2026-10-24 to 11-03, four captures)
 
 The user played Logan Wolf through SSC (Shadowspire Cathedral) seven times; the evidence behind the simulator's `ssc`
