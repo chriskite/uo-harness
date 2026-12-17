@@ -13887,3 +13887,45 @@ The user 2026-12-16: "looting should be faster" (P0). Over the day (captures 202
   runs with a Logan death (pet deaths 11 -> 18; the runs part ways after the first loot [INFERENCE]). Live, the step -> first
   lift should come to about the find pause plus the arrival's read, ~1.5 s against 2.17 [INFERENCE]; wanted: the
   next day's captures, the same gaps.
+
+## The patrol's pace: no glance at an empty waypoint (nightly 2026-12-17, TODO cav-patrol-slow)
+
+The user 2026-12-16: "The runner moves too slowly and apprehensively while patrolling in cav" (hunt-20261216-210157-0554,
+Cavernam level 3, `--xp-farm`). The tasks' logs, the play reviews and capture 20261216_203857 (scratch scans under
+logs/nightly/20261217/CavPatrol/):
+- **Tempo** (`play_review.py --task`): 0554 walking 63 %, fighting 27 %, idle 8 % of 466 s; 725a walking 52 %, fighting
+  41 %, idle 5 % of 4,987 s. The idle share is small: the time goes in stop-start walking. From the capture's C2S
+  0x02 moves (gaps under 0.6 s one walk): the runner's walks were a median 8 moves (5-6 in 725a's later stretches),
+  with a 0.6-3 s stop 8.7 times a minute in 0554 (127 s of 490), 4.4-5.9 in 725a; the user's own Cavernam play beside it
+  (21:10-21:13, 21:18-21:20, 21:28-21:30) walked a median 16 moves with 12 such stops in 6 minutes (2.0 a minute), at
+  the same 5.3-5.7 moves a second while walking.
+- **Legs** (each "patrol to (x, y): route N steps" to its end): 0554 84 legs, 725a 651. Stopped "looked at it from 7
+  tiles" 49 / 182 (route median 13 / 15 steps, 7 / 9 walked), then a median 2 s to the next leg (85 s / 318 s in all);
+  arrived 9 / 147, 1 s. The gap was the glance (`--crawl-dwell` 1.5 x 0.6-1.4 for the pets style), spent in 0.4 s
+  sleeps of ~0.47 s ticks: the capture at 21:06:05-31 shows 1.41, 1.41, 1.41, 1.54, 1.86, 1.88, 2.27 s with no move.
+  The planning itself is cheap: in the simulator's patrol seek and choose take ~0.04 s of wall time each, the route
+  ~1 ms (14,752-tile floor, 203 waypoints).
+- **Holds ahead** ("holding here: <kind> ahead at N tiles: the pets first", front_stop and the front's walk in and
+  back): 103 in the two runs, 626 s from the hold to the step-in's end: a pet taken 54 (378 s), on Logan 9 (61 s), the
+  10 s timeout 17 (180 s), gone 2, no front 28. Lemura: 9 holds, never on Logan in the play reviews' aggro episodes nor
+  a number from one in the damage reviews (nor in the user's Cavernam play, 2026-10-31 and 2026-12-16). White wyrm: 13
+  holds, its breath on Logan 6 times (204) beside the pet it took, and the 21:07:45 walk on toward one cost -31 (run
+  review): not a kind the pets take first regardless.
+
+Tried, **not shipped** that night:
+- **No glance** (the pets style's `--crawl-dwell` 0, so a waypoint reached or looked at with nothing there chains the
+  next leg in the same tick). In an empty simulated Cavernam level 3, 60 s: no stand of 0.8 s between two steps, 252
+  steps over 23 waypoints, against a 1.35-2.41 s stand after each of 14 and 166 steps with 1.5. Cavernam level 3
+  `--xp-farm --vet-range 5 --heal-in-place`, 96 runs seed 17, two pairs side by side: kills 127.2 -> 130.0 and
+  128.3 -> 131.2 an hour, xp 164,185 -> 167,647 and 164,200 -> 167,830, no Logan death in any; damage on Logan
+  461 -> 518 and 459 -> 466 an hour; one run of the first "after" (seed 39) aborted at the leave's timeout with Bussin
+  standing 9 off through 'All Follow Me' (left out of those rates). The batch passed, but test_sim
+  `test_petram_wisp_shot` failed with it (seed 2: a walk to a hurt pet into the awake volt wisp's shot, -167, Logan
+  to 40 %) and the cause wasn't traced by the night's end, and Ossuary level 3 (96 runs seed 17, `--vet-range 5
+  --heal-in-place`, side by side) had 8 runs with a Logan death against 7 (kills 252.1 -> 254.6 an hour, value banked
+  206,472 -> 209,564, pet deaths 68 -> 82): reverted. The next step: trace the wisp seed (sim/fight1848.py seed 2 with
+  `--crawl-dwell 0`) and the Ossuary deaths, then try it again with a patrol-gap test in test_sim.
+- **No front or hold for a lemura** (`tamer.FRONT_SKIP`): 4 of 96 runs with a Logan death in the same batch (seeds
+  38, 46, 72, 104: the patrol walked on past the lemuras into silicites, the shards and the bleed), seed 46 dying with
+  it and not without on its own. Dropped: the counts say the pets take a lemura first, the simulator's lemura takes the
+  nearest of us, and the hold also keeps the walk out of what stands behind it.
