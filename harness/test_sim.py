@@ -5088,6 +5088,21 @@ def test_until_amulet():
     check("a player saying it: no wind-down; ours without the flag: the juncture, the hunt goes on",
           out[(("--until-amulet",), "player")] == (False, False, False) and out[((), "us")] == (False, False, True),
           str(out))
+    # the proxy's backlog: the line of an earlier run, stamped before this run started (live 20:59:08 e960)
+    w = world_with([], seed=7)
+    loop, clock, store, patched = hurt_loop(w, 100, ("--until-amulet",))
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            loop.link.events.append({"ev": "speech_heard", "serial": f"0x{w.player.serial:08X}", "text": line})
+            loop.link.event_t.append(loop.run_t0 - 600)
+            loop.ev_upto = 0
+            loop.scan_events(loop.state())
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("an earlier run's amulet line in the proxy's backlog: no wind-down", not loop.finished()
+          and "winding down" not in buf.getvalue(), buf.getvalue()[-300:])
 
 
 def test_until_amulet_held():

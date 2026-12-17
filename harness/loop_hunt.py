@@ -784,6 +784,7 @@ class HuntLoop:
         self.watch = threats.Watch(threats.Params(flee_on_attack=False,
                                                   known_pks=known_pks.keys(known_pks.load(memory))))
         self.ev_upto = 0             # kill/death scan cursor into link.events
+        self.run_t0 = time.time()    # the run's start (link.event_t's clock): the first scan skips older events
         self.essence = None          # the last home Arcane Essence reading {have, kills (totals' then)}: check_aspect
         self.essence_drop = [0, 0]   # essence spent and kills between consecutive home readings, pooled (essence_rate)
         self.essence_reverted = False   # the server's revert line heard since that reading (aspects.REVERT_TEXT)
@@ -2172,7 +2173,14 @@ class HuntLoop:
         wolf's stealth mid-fight comes back 3.5-6 s later (docs/NOTES.md, 20261012_210013), so it is
         not a kill (counted as one, the simulator's runner logged 15 % more kills than it made); a
         death of it that follows counts then. A serial in a mobile_death is never targeted again."""
-        new = self.link.events[self.ev_upto:]
+        start = self.ev_upto
+        if start == 0:
+            # the first scan gets the proxy's whole event ring (since=0): older play's lines are not this run's (live
+            # 20:59:08 hunt-20261216-205906-e960: the Ossuary amulet's line of 20:49:38 ended a Cavernam run at once)
+            et = self.link.event_t
+            while start < len(et) and et[start] < self.run_t0:
+                start += 1
+        new = self.link.events[start:]
         died = {serial_of(e["serial"]) for e in new if e.get("ev") == "mobile_death"
                 or (e.get("ev") == "prune" and e.get("why") == "dead")}
         for ev in new:
