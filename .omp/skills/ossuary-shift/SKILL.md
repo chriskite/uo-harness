@@ -40,8 +40,9 @@ re-dispatch, until the user changes them. None: level 2. Map each one before dis
    | level 3 | Oss 3 | `--enter-via 1205 2816 --enter-via 5786 1327 --enter-via 5683 1363 --fight-via 5683 1363 --crawl-avoid 5618 1114 5640 1142 --crawl-avoid 5558 985 5605 1046 --crawl-avoid 5645 1078 5662 1102 --leave-gate 5577 1095` | **10 of 192 runs with a death, 144k gp a game hour** (2026-12-16, seeds 17 and 2001; without the third box, the pillared hall north of the arrival and the corridor up to it, 15 of 192 and 139k: docs/SIM.md "The Ossuary: the pillared hall boxed (2026-12-16)"). Live 2026-12-16 three deaths to hierarchs in and below the hall, two of them the patrol and the corpse walk stepping into an idle one's sight (docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets"); the farm resumed with the hall box. Before: **14 of 160 runs with a death** (2026-12-14, docs/SIM.md "The Ossuary: zones, reach and the way home"; 54 of 160 at the start of that day, Maus 3 on the same seeds 25 of 160): level 2 fought through on the way in, the two-layer room west of the arrival and the big north-west room kept out of, every other part of the floor open to the crawl (no zone cap); 123k gp a game hour. 13 of the 14 deaths are in and around the pillared hall north of the arrival (x 5645-5662, y 1078-1093: two hierarchs, phantasms, lich magi). The user hunts here by hand. |
    | level 4 | Oss 4 | none | 16 of 16 dead in the simulator, most on level 3 on the way. Refuse it: runner work first (section 4). |
 
-   **Level 3:** before the first run, tell the user in one message what the table says for it and wait for their go;
-   then dispatch with it. Their go stands for the shift.
+   **Level 3:** the user's asking for the level is their go (user 2026-12-17: "don't ask for my go again in the
+   future. Me asking for it is the 'go'"). Don't ask; put what the table says for it in the dispatch line to the user
+   and dispatch. The go stands for the shift.
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull the jackal spirits"): the flag
    from `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
    `--never-aggro "jackal spirit"`, `--until-amulet` for "until the (winter) amulet drops": the run ends at home on

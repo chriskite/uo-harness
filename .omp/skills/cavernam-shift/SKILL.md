@@ -14,9 +14,10 @@ drive the game while it runs; it never edits code.
 Read first: AGENTS.md (in context), docs/OVERSEER.md §5 "Mausoleum crawl shifts" and §6, docs/HUNT_LOOP.md "Pets",
 "In and out of a dungeon", "Crawl"; docs/NOTES.md "Cavernam: …" sections; docs/SIM.md "Cavernam".
 
-**The runner has never hunted Cavernam live.** Everything it does there was tried only in the simulator, built from
-the user's three hand-played visits of 2026-10-31 (one ended in Logan's death on level 3). The first live runs are the
-test: watch them closely.
+**The runner has little live Cavernam time:** level 2 once (2026-11-01, hunt-20261101-103630-fadc) and level 3 three
+runs in xp mode on 2026-12-16 (hunt-20261216-205906-e960, -210157-0554, -213850-725a: no death, the user took over
+twice); level 1 and level 4 never. The rest was tried only in the simulator, built from the user's hand-played visits
+(2026-10-31, one ended in Logan's death on level 3; 2026-12-16 on level 4, one death). Watch the runs closely.
 
 ## 0. The user's instructions
 
@@ -38,8 +39,9 @@ re-dispatch, until the user changes them. None: level 2. Map each one before dis
    | level 3 | Cav 3 | `--enter-via 5895 605 --enter-via 5979 765 --leave-gate 6059 1020 --leave-gate 5957 1097` | **2 of 48 runs with a death**, both to a silicite's Silica Shards, which killed Logan by hand there on 2026-10-31; 149k gp a game hour. 2 of 48 leaves timed out walking to a gate. The user hunts here by hand. |
    | level 4, the frozen level | Cav 4 | `--enter-via 5895 605 --enter-via 5979 765 --enter-via 6042 913 --leave-via 5434 3257 --leave-gate 6059 1020 --leave-gate 5957 1097` | Simulator 2026-12-17 (normal week, 48 runs): **5 runs with a death**, 1 on level 4 (an icy sedimental's shards), 4 on level 3 on the way; 119k gp a game hour. No moongate for the living on it: the leave goes back up to level 3's gates. The user died there by hand 2026-12-16 to two winter tendrils' pulse (8 tiles round each, every 3.2 s). Never run live by the runner. |
 
-   **Levels 3 and 4:** before the first run, tell the user in one message what the table says for it and wait for
-   their go; then dispatch with it. Their go stands for the shift.
+   **Levels 3 and 4:** the user's asking for the level is their go (user 2026-12-17: "don't ask for my go again in the
+   future. Me asking for it is the 'go'"). Don't ask; put what the table says for it in the dispatch line to the user
+   and dispatch. The go stands for the shift.
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull the silicites"): the flag from
    `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
    `--never-aggro silicite`, `--until-amulet` for "until the (winter) amulet drops": the run ends at home on it, the
@@ -84,8 +86,8 @@ main checkout's code against the main store (§5 step 0).
 
 ```
 Act as the Seer for Logan Wolf: follow docs/OVERSEER.md §5. Goal: Cavernam crawl shifts (§5 'Mausoleum crawl shifts'
-with its Cavernam commands: 'Another hunt level by the user's word', 'Cavernam') until the user says stop. The runner
-has never hunted Cavernam live: these are its first runs there.
+with its Cavernam commands: 'Another hunt level by the user's word', 'Cavernam') until the user says stop. <The
+level's live history from the skill's intro: its first live runs, or how few it has had.>
 State at dispatch (checked by the parent, <HH:MM>): <hits, pos, facet, at home or where, pets and their hits,
 gold, gate, tasks, open junctures; the tome's charges and its "Cavernam" row>.
 Runner changes since the last shift (commits <shas>): <what each changes and the log lines it writes>.

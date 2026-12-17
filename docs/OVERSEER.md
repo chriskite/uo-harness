@@ -737,7 +737,9 @@ Paste this (or point the session at this section) to start an overseer.
 >    Totem, the tome home. Logan anywhere but level 1 (another teleporter column than these, the exit) is an issue for
 >    the parent, unless the shift's level (below) is another.
 >    **Another hunt level by the user's word** (since 2026-10-27; the parent passes the user's instruction, e.g. "only
->    level 1", with the level's command; the rest of this section holds). Each command is the common part `ctl run hunt
+>    level 1", with the level's command; the rest of this section holds). The user's asking for a level is their go for
+>    it (user 2026-12-17: "don't ask for my go again in the future. Me asking for it is the 'go'"): where a level below
+>    needs "the user's go", the parent's dispatch for it carries it. Each command is the common part `ctl run hunt
 >    --pets --crawl --heal-in-place --vet-range 5 --leave-recall 0x444AB1F3 --enter-recall
 >    0x444AB1F3 --gate-dest Totem` plus the level's arguments:
 >    - **Maus 1** (the first level): `--enter-rune "Maus Near 2" --leave-gate 5626 689`, no `--enter-via`. The crawl's
@@ -874,7 +876,8 @@ Paste this (or point the session at this section) to start an overseer.
 >        winter tendrils' pulse (8 tiles round them, every 3.2 s) killed Logan by hand there 2026-12-16 21:16:31. In
 >        the simulator (normal week, 48 runs): 5 with a death, 1 on level 4 and 4 on level 3 on the way. Start one only
 >        when the parent passes the user's go for it.
->    Cavernam has never been run live by the runner. In the simulator (docs/SIM.md "Cavernam"), with AlaFlambe and
+>    The runner ran Cavernam live on level 2 once (2026-11-01) and on level 3 three times in xp mode (2026-12-16, no
+>    death); levels 1 and 4 never. In the simulator (docs/SIM.md "Cavernam"), with AlaFlambe and
 >    Bussin, runs with a death were 0 of 32 on level 1, 0 of 32 on level 2 and 2 of 48 on level 3, both to a silicite's
 >    Silica Shards, which killed Logan by hand there on 2026-10-31. Start a Cavernam level 3 run only when the parent
 >    passes the user's go for it.

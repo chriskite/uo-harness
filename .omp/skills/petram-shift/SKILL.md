@@ -42,8 +42,9 @@ the user changes them. None: level 2 (below). Map each one before dispatch:
    | level 2, nothing | Petram 2 | `--enter-via 5517 2780 --fight-via 5517 2780 --leave-gate 5639 2888` | **The default** (the safest level). 0 runs with a death or a pet left, 73k gp a game hour, damage on Logan 210 an hour (the user's 262). Out by its crimson gate, never opened live. |
    | level 3, Mt Petram 3 | Petram 3 | `--enter-via 5517 2780 --enter-via 5571 2879 --fight-via 5571 2879 --leave-gate 5690 2885` | Runnable with the user's go. Live: two shifts (2026-11-26 49k gp, no death in the completed run; 2026-11-27 6 visits, 128 kills, ~105k gp, dead to a red standing between Logan and the only gate). Simulator: 0 runs with a death, 2 leaving a pet at its gate of 32, 107k gp a game hour; kills 107 an hour as live (105), damage on Logan a quarter of live (docs/SIM.md "Mount Petram: fixing the gaps"). Specials: the fungaloid's spores, the ankheg's dig, the moss giant's slam, the runesmith's blast and shock, the living earth's earth rise, the lichenid's vines, the battleborne's charge, the earth dragons' breath; reds on 2026-11-26 and 11-27. |
 
-   **Level 3:** before the first run, tell the user in one message what the table says for it and wait for their go;
-   then dispatch with it. Their go stands for the shift.
+   **Level 3:** the user's asking for the level is their go (user 2026-12-17: "don't ask for my go again in the
+   future. Me asking for it is the 'go'"). Don't ask; put what the table says for it in the dispatch line to the user
+   and dispatch. The go stands for the shift.
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull the moss giants"): the flag
    from `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
    `--never-aggro "moss giant"`, `--until-amulet` for "until the (winter) amulet drops": the run ends at home on it,

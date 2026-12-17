@@ -49,8 +49,9 @@ the user changes them. None: level 2 (below). Map each one before dispatch:
    dead or away) and `pet_left_behind` still are.
    **The first live shift on each level:** before the first run ever, tell the user in one message what the table
    says for it (never run live; for level 2 the two hand deaths there and the simulator's lower damage; for level 3
-   its 27 of 480 and the walk in past the bonfire wisp on level 2) and wait for their go. Their go stands for that
-   level from then on.
+   its 27 of 480 and the walk in past the bonfire wisp on level 2) in the dispatch line, and dispatch: the user's asking
+   for the level is their go (user 2026-12-17: "don't ask for my go again in the future. Me asking for it is the
+   'go'"). Their go stands for that level from then on.
 2. **A runner setting** ("no songs", "stop after 50 kills", "don't provoke", "never pull the bonfire wisps"): the flag
    from `python harness/loop_hunt.py --help` added to the level's command (`--no-songs`, `--kills 50`, `--no-provoke`,
    `--never-aggro "bonfire wisp"`, a room to keep out of as `--crawl-avoid X0 Y0 X1 Y1`). The flags the level's
