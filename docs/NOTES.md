@@ -4104,6 +4104,12 @@ the test shard's (the tome 0x444AB1F3, the pets 0x000DDEFE and 0x0026EF56). 28 k
     as the client batches them (capture 20261117_124820 19:15:48), and waits up to 1 s for each answer. `to_chest`
     names gain "(sealed)". The name rule's `\b` became lookarounds, since `\b` can't match before "(". test_dropoff
     `test_dropoff` (fails before).
+  - **Dungeon antiquities go to the chest since 2026-12-17** (the user took over Logan at 13:51 after the drop-off of
+    hunt-20261217-131528-d3a1 left one in the pack). A lemura's corpse on Cavernam 3 (13:44:05) gave 0x40D6EFB9, graphic
+    0xB0B4, which the server names "purger figurine" (the world model's `names`): an antiquity's name is only its kind,
+    with no "antiquity" in it, so no `to_chest` rule took it. `to_chest.names` now has all 43 names of the wiki's Dungeon
+    Antiquities list (know 13771), whole names only ("purger figurine", not "figurine": the pack can hold the user's
+    own figurines). test_dropoff `test_dropoff`.
   - **Hunting permits go to the chest since 2026-11-23** (the Seer's report of that day's Tidal Tomb level 2 shift:
     5 hunting permits 0x4D98186A, graphic 0xF9FF, looted in the Tomb, stayed in the pack after the drop-off; the user:
     "House chest"). Permits stack, so a looted one can't be told from those the user puts in the pack for the

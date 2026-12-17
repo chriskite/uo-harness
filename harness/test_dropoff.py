@@ -205,6 +205,16 @@ def test_dropoff():
           and room.sent.index(queries[0]) < room.sent.index(actions.dclick(CHEST))
           and sorted(c["serial"] for c in out["chest"]) == [f"0x{sealed:08X}", f"0x{dye:08X}"],
           f"{out.get('error')} {out['chest']} queries {[q.hex() for q in queries]}")
+    # live 2026-12-17 (hunt-20261217-131528-d3a1): a lemura's dungeon antiquity, named by its kind alone, stayed in
+    # the pack; the user's 'figurine' kit and an unlisted ring stay
+    fig, kit, ring = 0x40D6EFB9, 0x4C6E0215, 0x4C6E0216
+    loot = {f"0x{s:08X}": {"graphic": g, "amount": 1, "container": f"0x{PACK:08X}", "name": n}
+            for s, g, n in ((fig, 0xB0B4, "purger figurine"), (kit, 0x2D8A, "pet figurine"),
+                            (ring, 0x108A, "gold ring"))}
+    room = Room(plan, loot)
+    out = dropoff.run(room, NoHuman(), plan, timeout=0.5)
+    check("a dungeon antiquity ('purger figurine') goes to the chest; other figurines and rings stay",
+          out["ok"] and [c["serial"] for c in out["chest"]] == [f"0x{fig:08X}"], f"{out.get('error')} {out['chest']}")
     bare = Room(plan, {})
     dropoff.run(bare, NoHuman(), plan, timeout=0.5)
     check("nothing nameless in the pack: no query",
