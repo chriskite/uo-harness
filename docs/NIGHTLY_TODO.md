@@ -93,6 +93,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     (7970, 2209), 7 off the wisp at (7968, 2202), four casts 20261215_103515 10:55:21-26, no number, so nothing for
     dmg_scan); beyond 7 25 of 245 with a number in the landing window (not checked against other attackers).
     Out of sight 4 of the 10 the Decide needs.
+  - 2026-12-17 (nightly, tag 20261215_170803 after 2026-12-16 02:30: level 2 05:22-05:47; sight_scan over all five
+    tags): 29 casts new (199 in all); within 7 and in sight 47 new observations, 11 hit (Logan 1 of 7); out of sight 0
+    new (4 in all, 0 hit); beyond 7 7 of 40 with a number. Out of sight still 4 of the 10 the Decide needs.
 
 ### firebrand-ignite: keep off the pets while an ossuarian firebrand is awake?
 
@@ -152,6 +155,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     every ring centred on the pets' tile, the pets on it at the emote and at the landing. Firebrand 0 cases of 17
     `*ignites*` (14 with the 0xABF6 item, 7 of those within 1 of one of ours, the one nearest it unmoved between the
     emote and the item); 1 undecidable (20261215_170803 17:31:35: AlaFlambe moved 2 tiles, the item 1 off both).
+  - 2026-12-17 (nightly, tags 20261216_084141, 20261216_203857; aoe_scan `--area 4800,900,6000,2100` and a scratch
+    replay for ours' tiles at each item): anubite 1 case of 46 `*exhales*` (all 20261216_084141; 34 rings within 1 of
+    the pets, 12 on none of ours): 14:45:59 the pets walked 3 tiles between the emote and the landing, the ring centred
+    1 off their tile at the landing and 4 off their tile at the emote (round the new tile); the other 33 had the pets
+    unmoved. Firebrand 0 cases of 21 `*ignites*` (20 + 1, all with the 0xABF6 item; 15 within 2 of one of ours, the one
+    nearest it unmoved between the emote and the item in each).
 
 ### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator
 
@@ -191,7 +200,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   (keep 3 off it as well), batch Ossuary level 3 both teams before/after (`--runs 96 --seed 17 --jobs 4`), keep it if
   the rain on Logan drops and runs with a death don't rise past the spread; test_sim `test_area_hitters`. Fewer:
   report only.
-- **Evidence so far**: none.
+- **Evidence so far**:
+  - 2026-12-17 (nightly, tags 20261216_084141, 20261216_203857; aoe_scan `--area 5540,980,5700,1370`): 29 rains, 26
+    with the hue 2432 throws, 22 centred on one of ours (AlaFlambe alone 14, both pets 7, Bussin alone 1), 0 on Logan (1 off
+    him once: 08:52:42); damage_review over the 10 Ossuary tasks with level 3 time (6,985 s on level 3): the
+    deathbringer on Logan once, that 08:52:42 rain (96 with its ticks, hunt-20261216-084456-552f), no melee: 49 a level
+    3 hour. 0 of the 3 the Decide needs.
 
 ### arrival-stall: Logan stands still for seconds after stepping onto the hunt level
 
