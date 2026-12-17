@@ -2230,9 +2230,10 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   (`teardown_logged`: the report gets a `Teardown:` line), and `teardown` removes an empty leftover directory, or
   says a process holds it. The root cause: on Windows a killed `ProcessPoolExecutor` parent leaves its workers
   blocked on the call queue forever (reproduced: 2 of 2 workers alive after the parent's kill; `[INFERENCE]` each
-  worker also holds the queue pipe's write end, so the pipe never breaks). `sim/run.py` workers now exit with their parent
-  (`_die_with_parent` initializer: a thread joins `multiprocessing.parent_process()`, then `os._exit`; 0 of 2 alive
-  4 s after the kill). The other `ProcessPoolExecutor` scanners under `harness/sim` don't have it yet.
+  worker also holds the queue pipe's write end, so the pipe never breaks). Every pool under `harness/sim` (run.py,
+  run_hg.py, parity.py and the scanners) now passes `initializer=cpu_budget.die_with_parent`: a thread joins
+  `multiprocessing.parent_process()`, then `os._exit`; 0 of 2 workers alive 4 s after the kill. A new pool there
+  takes the same initializer.
 - **TODOs from the day** (since 2026-12-15; user: "can you also setup a mechanism for that nightly job to receive
   TODOs like that which we come up with during the day?"): `docs/NIGHTLY_TODO.md`. A session writes an item under its
   "Open" (the file gives the fields: where, the question, what is assumed until then, the look to run, the count

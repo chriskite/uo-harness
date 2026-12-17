@@ -92,7 +92,9 @@ def main(argv=None):
                   for p in glob.glob(os.path.join(a.logs, "session_*.s2c.raw"))
                   if os.path.basename(p)[8:16] >= a.since)
     os.makedirs(a.out, exist_ok=True)
-    with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 4) - 2)) as ex, \
+    import cpu_budget
+    with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 4) - 2),
+                                                initializer=cpu_budget.die_with_parent) as ex, \
             open(os.path.join(a.out, "shoves.jsonl"), "w", encoding="utf-8") as fs, \
             open(os.path.join(a.out, "stamina.jsonl"), "w", encoding="utf-8") as fm:
         for shoves, stamina in ex.map(scan, [(a.logs, t) for t in tags]):

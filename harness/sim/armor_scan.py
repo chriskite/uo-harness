@@ -173,7 +173,8 @@ def main(argv=None):
                              if os.path.basename(p)[len("session_"):] >= a.since})
     jobs = [(t, sc, a.logs, a.character) for t in tags for sc in SCENARIOS]
     rows, armor_s = [], {}
-    with multiprocessing.Pool(a.jobs) as pool:
+    import cpu_budget
+    with multiprocessing.Pool(a.jobs, initializer=cpu_budget.die_with_parent) as pool:
         for tag, sc, r in pool.imap_unordered(scan, jobs):
             if r is None:
                 continue

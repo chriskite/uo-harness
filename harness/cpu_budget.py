@@ -11,6 +11,23 @@ import os
 RESERVED = 2
 
 
+def die_with_parent() -> None:
+    """A pool worker's initializer (ProcessPoolExecutor / multiprocessing.Pool `initializer=`): exit when the process
+    that made the pool goes. On Windows a killed parent leaves its workers blocked on the call queue for good: on
+    2026-12-17 eight of a killed simulator batch's sat idle for hours with their cwd in the nightly's worktree, which
+    then could not be removed (docs/NOTES.md "Nightly sim review")."""
+    import multiprocessing
+    import threading
+    parent = multiprocessing.parent_process()
+    if parent is None:
+        return
+
+    def watch():
+        parent.join()
+        os._exit(1)
+    threading.Thread(target=watch, daemon=True, name="die-with-parent").start()
+
+
 def workers() -> int:
     """Logical CPUs a test run may use."""
     return max(1, (os.cpu_count() or 1) - RESERVED)

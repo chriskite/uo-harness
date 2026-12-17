@@ -531,7 +531,8 @@ def main(argv=None) -> int:
     os.makedirs(a.cache, exist_ok=True)
     tags = sorted(set(a.tag or []) | set(since_tags(a.logs, a.since) if a.since else [])) or default_tags()
     caps = {}
-    with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+    import cpu_budget
+    with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, a.jobs), initializer=cpu_budget.die_with_parent) as ex:
         jobs = {tag: ex.submit(load, a.logs, tag, a.cache) for tag in tags}
         for tag, job in jobs.items():
             try:

@@ -195,7 +195,8 @@ def main(argv=None) -> int:
         jobs.append((seed, a.permits, extra, a.followers, log))
     if a.jobs > 1 and len(jobs) > 1:
         from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(max_workers=min(a.jobs, len(jobs))) as pool:
+        import cpu_budget
+        with ProcessPoolExecutor(max_workers=min(a.jobs, len(jobs)), initializer=cpu_budget.die_with_parent) as pool:
             results = list(pool.map(_pool_run, jobs))
     else:
         results = [_pool_run(j) for j in jobs]

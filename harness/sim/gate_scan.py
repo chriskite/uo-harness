@@ -102,7 +102,8 @@ def main(argv=None):
     gates = {}                           # (dungeon, x, y) -> the record
     survey = collections.Counter()
     spell = set()                        # hue 0: a player's Gate Travel (serials)
-    with ProcessPoolExecutor() as ex:
+    import cpu_budget
+    with ProcessPoolExecutor(initializer=cpu_budget.die_with_parent) as ex:
         for path, (seen, sv) in zip(paths, ex.map(scan, paths, chunksize=1)):
             tag = os.path.basename(path)[len("session_"):-len(".jsonl")]
             for g, hue, x, y, fac in sv:

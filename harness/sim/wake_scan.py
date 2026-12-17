@@ -925,7 +925,8 @@ def main(argv=None):
         tags = sorted(os.path.basename(p)[8:-6] for p in glob.glob(os.path.join(a.logs, "session_*.jsonl")))
         tags = [t for t in tags if t[:8] >= a.since and os.path.exists(os.path.join(a.logs, f"session_{t}.s2c.raw"))]
     rows_all = []
-    with concurrent.futures.ProcessPoolExecutor(a.jobs) as ex:
+    import cpu_budget
+    with concurrent.futures.ProcessPoolExecutor(a.jobs, initializer=cpu_budget.die_with_parent) as ex:
         for tag, rows in ex.map(scan, [(a.logs, t) for t in tags]):
             n = sum(1 for r in rows if "cmd" not in r)
             print(f"{tag}: {n} wakes" + (f" ({rows[0]['error']})" if rows and "error" in rows[0] else ""),
