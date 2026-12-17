@@ -5220,9 +5220,9 @@ class HuntLoop:
         return sorted(took & here)
 
     def shelve_spares(self):
-        """After the repair bench repaired everything (repair_gear True), onto the home's storage shelf, each by its
-        Restock aimed at the item itself (shelf.restock_item; user 2026-12-13: "You can just restock that single item as
-        long as it is fully repaired. You'll have to use the repair bench first"): each crook other than the one known
+        """After the repair bench repaired everything (repair_gear True), onto the home's storage shelf, each dragged
+        and dropped onto it (shelf.restock_item; user 2026-12-16: "Full durability (i.e. it has been repaired) armor
+        single pieces can just be dragged and dropped onto the shelf"; the Restock cursor wants a container): each crook other than the one known
         active (regear.CROOK_KEY; none when no crook is known active: which one is spare is unknown then), and the
         spare armor (spare_armor: the corpse run's suit). A refusal is logged and the item stays in the pack; the run
         goes on."""

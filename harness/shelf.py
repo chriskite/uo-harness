@@ -33,6 +33,7 @@ RESTOCK_ADDED = re.compile(r"^(\d+) items? (?:were|was) added")   # "1 items wer
 NOTHING_TO_ADD = "does not contain any items that may be added"   # "That container does not ..." (live)
 PARTIAL = re.compile(r"^Partial resupply: (.+)$")   # some of the item given, not the loadout's amount (live)
 SHELF_NAME = "storage shelf"          # tiledata name part ("spring storage shelf", "storage shelf")
+DROP_AUTO = 0x7FFFFFFF               # drop-into-container auto position (combat.DROP_AUTO)
 SHELF_RANGE = 2                       # tiles: the DTF shelf opened from 2 (live)
 SECURE_CLILOC = 501647                # "That is secure." (a shelf this character may not use)
 MISSING = re.compile(r"^No resupply: (.+)$")   # one per loadout item the shelf couldn't give (live)
@@ -308,29 +309,36 @@ def retrieve(io, human, shelf: int, graphic: int, amount: int, *, hue: int | Non
 
 
 def restock_item(io, human, shelf: int, item: int, *, timeout: float = EVENT_WAIT_S) -> dict:
-    """One item onto `shelf` (within SHELF_RANGE): the shelf opened, "Restock", its cursor answered with `item`
-    itself (user 2026-12-13: "You can just restock that single item as long as it is fully repaired"; the caller
-    repairs it first), the shelf's answer read and the shelf closed. Returns {ok (the item left the pack), restocked
-    [the shelf's lines], heard}. ShelfError when the shelf doesn't open, is secure or never answers."""
+    """One item onto `shelf` (within SHELF_RANGE) by drag and drop: lifted from the pack and dropped on the shelf
+    (the shelf's serial as the drop container). User 2026-12-16: "Full durability (i.e. it has been repaired) armor
+    single pieces can just be dragged and dropped onto the shelf"; the caller repairs it first. The shelf's Restock
+    cursor wants a container (live 2026-12-16 aimed at the item: "That is not a container."). Returns {ok (the item
+    left the pack), restocked [what the server said], heard}. ShelfError when the shelf is out of reach."""
     flow = _Flow(io, human)
+    st, _ = io.poll()
+    dist = next((d for d, s, _ in find_shelves(st) if s == shelf), None)
+    if dist is not None and dist > SHELF_RANGE:
+        raise ShelfError(f"the shelf 0x{shelf:08X} is {dist} tiles away")
+    key = f"0x{item:08X}"
+    if item not in carried(st):
+        raise ShelfError(f"0x{item:08X} isn't in the pack")
+    it = st["world"]["items"].get(key) or {}
     human.wait("use")
-    got = flow.send_wait(actions.dclick(shelf),
-                         lambda e: is_shelf_gump(e) or e.get("ev") == "cliloc" and e.get("cliloc") == SECURE_CLILOC,
-                         f"double-clicking the shelf 0x{shelf:08X}", timeout)
-    g = next((e for e in reversed(got) if is_shelf_gump(e)), None)
-    if g is None:
-        if any(e.get("ev") == "cliloc" and e.get("cliloc") == SECURE_CLILOC for e in got):
-            raise ShelfError(f"the shelf 0x{shelf:08X} is secured against this character")
-        raise ShelfError(f"the shelf 0x{shelf:08X} didn't open within {timeout:g} s")
-    again, extra = _restock(flow, io, human, g, timeout, target=item)
-    human.wait("read")
-    io.send(flow.reply(again, 0))
-    return {"ok": any(x["serial"] == f"0x{item:08X}" for x in extra["gone"]), "restocked": extra["restocked"],
-            "heard": flow.heard}
+    got = flow.send_wait(actions.lift(item, it.get("amount") or 1), lambda e: e.get("ev") == "lift_reject",
+                         f"lifting 0x{item:08X}", 0.3)
+    rejected = any(e.get("ev") == "lift_reject" for e in got)
+    if not rejected:
+        human.wait("drag")
+        got += flow.send_wait(actions.drop(item, DROP_AUTO, DROP_AUTO, 0, 0, shelf),
+                              lambda e: e.get("ev") == "lift_reject", f"dropping on the shelf 0x{shelf:08X}", SETTLE_S)
+        rejected = any(e.get("ev") == "lift_reject" for e in got)
+    st, _ = io.poll()
+    said = [(e.get("text") or "").strip() for e in got if e.get("ev") in ("speech_heard", "cliloc") and e.get("text")]
+    return {"ok": not rejected and item not in carried(st), "restocked": said, "heard": flow.heard}
 
 
-def _restock(flow: _Flow, io, human, g: dict, timeout: float, target: int | None = None) -> tuple[dict, dict]:
-    """Restock with our backpack (the user's routine, 2026-10-05), or with one item in it (`target`, restock_item): the
+def _restock(flow: _Flow, io, human, g: dict, timeout: float) -> tuple[dict, dict]:
+    """Restock with our backpack (the user's routine, 2026-10-05): the
     button, its cursor answered with it, the shelf's answer read. Returns (the shelf's gump again,
     {restocked: its lines, gone: [{serial, graphic, hue, amount}] that left the pack})."""
     button = labelled_button(g, "Restock")
@@ -352,13 +360,13 @@ def _restock(flow: _Flow, io, human, g: dict, timeout: float, target: int | None
         if again is not None:
             io.send(flow.reply(again, 0))
         raise ShelfError(f"no target cursor after Restock: {[e.get('text') for e in got if e.get('ev') == 'speech_heard']}")
-    aim = pack if target is None else target
+    aim = pack
     it = world["items"].get(f"0x{aim:08X}") or {}
     human.wait("aim")
     got = flow.send_wait(actions.target_object(cur["cursor_id"], aim, it.get("x") or 0, it.get("y") or 0,
                                                it.get("z") or 0, it.get("graphic") or 0x0E75,
                                                cur.get("cursor_type") or 0),
-                         is_shelf_gump, "targeting the backpack" if target is None else f"targeting 0x{aim:08X}",
+                         is_shelf_gump, "targeting the backpack",
                          timeout)
     got += flow.wait(lambda e: False, SETTLE_S)
     again = next((e for e in reversed(got) if is_shelf_gump(e)), None)

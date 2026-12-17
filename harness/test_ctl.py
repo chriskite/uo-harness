@@ -2240,38 +2240,41 @@ def test_shelf_flow():
 
 
 class RestockIO(ShelfIO):
-    """shelf.restock_item's IO: the live shelf gump; Restock (1000) brings a target cursor; the cursor answered with one
-    pack item takes it ("1 items were added.") and shows the shelf again."""
+    """shelf.restock_item's IO: a lift (0x07) then a drop (0x08) of one pack item onto the shelf's serial takes it
+    ("1 items were added."); with `reject` the server answers the lift with 0x27 and the item stays in the pack."""
     CROOK = 0x45A45771
 
-    def __init__(self):
+    def __init__(self, reject: bool = False):
         super().__init__()
+        self.reject, self.dropped_to = reject, None
         self.state["world"]["items"][f"0x{self.CROOK:08X}"] = {"container": f"0x{self.PACK:08X}", "graphic": 0x0E81,
                                                                "amount": 1}
 
     def send(self, pkt: bytes):
         self.sent.append(pkt)
-        if pkt == actions.dclick(self.OPEN):
-            self.pending.append(self.gump(0x601))
-        elif pkt[0] == 0xB1 and int.from_bytes(pkt[11:15], "big") == 1000:
-            self.pending.append({"ev": "target", "cursor_id": 0x77, "cursor_type": 0})
-        elif pkt[0] == 0x6C:
-            aimed = int.from_bytes(pkt[7:11], "big")
-            self.aimed = aimed
-            self.state["world"]["items"].pop(f"0x{aimed:08X}", None)
-            self.pending += [{"ev": "speech_heard", "serial": 0xFFFFFFFF, "text": "1 items were added."},
-                             self.gump(0x602)]
+        if pkt[0] == 0x07 and self.reject:
+            self.pending.append({"ev": "lift_reject", "reason": 0})
+        elif pkt[0] == 0x08:
+            self.dropped_to = int.from_bytes(pkt[18:22], "big")
+            if self.dropped_to == self.OPEN:
+                self.state["world"]["items"].pop(f"0x{int.from_bytes(pkt[1:5], 'big'):08X}", None)
+                self.pending.append({"ev": "speech_heard", "serial": 0xFFFFFFFF, "text": "1 items were added."})
 
 
 def test_shelf_restock_item():
-    print("== shelf.restock_item: one repaired spare crook onto the shelf by Restock's cursor (fake io) ==")
+    print("== shelf.restock_item: one repaired spare crook dragged and dropped onto the shelf (fake io) ==")
     human = humanize.Human("off", seed=1)
     io = RestockIO()
     out = shelf.restock_item(io, human, RestockIO.OPEN, RestockIO.CROOK, timeout=0.3)
-    check("Restock (1000), its cursor on the crook itself (not the backpack), the item gone, the shelf closed (0)",
-          out["ok"] and io.aimed == RestockIO.CROOK and out["restocked"] == ["1 items were added."]
-          and io.replies() == [(0x601, 1000), (0x602, 0)]
+    check("lift then drop onto the shelf's serial, the item gone from the pack: ok, the server's line kept",
+          out["ok"] and [p[0] for p in io.sent] == [0x07, 0x08] and io.dropped_to == RestockIO.OPEN
+          and out["restocked"] == ["1 items were added."]
           and f"0x{RestockIO.CROOK:08X}" not in io.state["world"]["items"], str(out))
+    io = RestockIO(reject=True)
+    out = shelf.restock_item(io, human, RestockIO.OPEN, RestockIO.CROOK, timeout=0.3)
+    check("a rejected lift (0x27): not ok, no drop sent, the item still in the pack",
+          not out["ok"] and [p[0] for p in io.sent] == [0x07]
+          and f"0x{RestockIO.CROOK:08X}" in io.state["world"]["items"], str(out))
 
 
 class RetrieveIO(ShelfIO):

@@ -13682,3 +13682,12 @@ every 30 s, and runs at most 4 workers; `--force-parallel` waits for no live tas
 ## Links
 
 - Captcha: https://wiki.uooutlands.com/Captcha · Razor Scripting: https://wiki.uooutlands.com/Razor_Scripting · Commands (incl. Test Shard): https://wiki.uooutlands.com/Commands · OutlandsID/2FA news: https://uooutlands.com/news/outlandsid-and-infrastructure-updates/ · Upstream: github.com/ClassicUO/ClassicUO, github.com/markdwags/Razor
+
+## A single spare piece onto the shelf: drag and drop, not Restock (live 2026-12-16 16:42:27, hunt-20261216-164216-c40f)
+
+`shelve_spares` pressed the storage shelf's Restock and aimed its cursor at the repaired spare piece itself; the
+server answered "That is not a container." Restock's cursor wants a container (the backpack). The user's rule
+(2026-12-16): "Full durability (i.e. it has been repaired) armor single pieces can just be dragged and dropped onto
+the shelf." `shelf.restock_item` now lifts the piece and drops it with the shelf's serial as the container; ok is the
+item gone from the pack, a 0x27 lift reject or the item still there is a refusal, and the server's lines go into the
+log line.

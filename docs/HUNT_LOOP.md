@@ -706,14 +706,16 @@ it) and the steps, each only when its part is missing, each logged "re-gear: …
    and is kept ("re-gear: the crook 0x… is active (its menu: Deactivate this item)"); none: "Activate this item" on
    the    first. Every other crook is a spare ("re-gear: a spare crook 0x… (not the active one): left in the pack"). After the
    repair bench answered (`repair_gear`: everything worn and in the pack at full), `shelve_spares` puts each spare
-   onto the home's storage shelf: the shelf's Restock with its cursor aimed at the crook itself (`shelf.restock_item`;
-   user 2026-12-13: "You can just restock that single item as long as it is fully repaired. You'll have to use the
-   repair bench first"): "spare crook 0x… onto the storage shelf: 1 items were added." [INFERENCE: the line, as the
-   backpack Restock's]; a refusal is logged and the crook stays. The same for **spare armor** (`spare_armor`, since
+   onto the home's storage shelf by drag and drop: lifted from the pack and dropped on the shelf (the shelf's serial
+   as the drop container; `shelf.restock_item`; user 2026-12-16: "Full durability (i.e. it has been repaired) armor
+   single pieces can just be dragged and dropped onto the shelf"; the shelf's Restock cursor wants a container: live
+   2026-12-16 16:42:27 aimed at the item it said "That is not a container."): "spare crook 0x… onto the storage
+   shelf: <what the server said>"; a rejected lift (0x27) or the item still in the pack is logged ("; still in the
+   pack") and the crook stays. The same for **spare armor** (`spare_armor`, since
    2026-12-16; user: "After a corpse run the runner needs to repair the gear in the backpack and restock it to the
    supply shelf. Right now the platemail set is sitting in our backpack"): the pieces the corpse run took back (armor
    in the pack at any depth, once every layer of the saved suit is worn from the shelf's re-gear) are repaired by the
-   same bench click and restocked one by one: "spare armor 0x… onto the storage shelf: …". Live 2026-12-13 20:20 the
+   same bench click and dropped onto the shelf one by one: "spare armor 0x… onto the storage shelf: …". Live 2026-12-13 20:20 the
    drop-off's Resupply put the new crook straight into the new bag and the re-gear, which activated only a crook loose
    in the root, never activated it.
 6. **The pets**: the run's roster (at a run's start the saved outfit's) not in view: the stable trip ("re-gear: pets
