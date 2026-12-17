@@ -38,10 +38,6 @@ S2 = paths("20260928_164548")
 S3 = paths("20260929_144541")
 PLAYER_SERIAL = 0x00094375
 PLAYER_NAME = "TestWorth"
-# every character we played: TestWorth, Hackworth (fresh Young character from 2026-09-30 22:30),
-# Shackleworth (created 2026-10-03 11:39, session 20261003_113952), Outland Dan (0x0014683F)
-# and Logan Wolf (0x00104A60, session 20261005_191829)
-OUR_SERIALS = {PLAYER_SERIAL, 0x0020F127, 0x003D701F, 0x0014683F, 0x00104A60}
 
 FAILURES = []
 
@@ -185,11 +181,9 @@ def test_all_captures():
                   if os.path.getsize(p) > PRELUDE_LEN)
     check("captures found", len(tags) >= 3, f"(got {tags})")
     for tag, (mismatch, parse_failures, serial, anomalies) in zip(tags, _replay_all(tags)):
-        ok = (mismatch == 0
-              and parse_failures == 0
-              # a capture cut before the login confirm (client closed at the char screen) has none
-              and serial in OUR_SERIALS | {None}
-              and not anomalies)
+        # identity: the serial the runtime adopted is the one 0x1B LoginConfirm names, else
+        # anomalies has login_confirm_mismatch; any character goes (no roster to keep up)
+        ok = mismatch == 0 and parse_failures == 0 and not anomalies
         check(f"{tag} clean", ok,
               f"(mismatch {mismatch}, "
               f"parse_failures {parse_failures}, "
