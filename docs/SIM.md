@@ -4411,6 +4411,31 @@ silicite's -> none). Pet deaths: runs with one 0 -> 2. test_sim `test_cavernam_c
 (fails with `BAND_KEEP` off: the front walk, its first wave on him). Parity against live should run with both lags on;
 the batches before this one ran without.
 
+### Cavernam: the barbed prowler's Barb Swarm and the walk back round a crag daemon's line (2026-12-17)
+
+Run review hunt-20261217-184831-d91d, findings 1 and 2 (docs/NOTES.md "Cavernam: the barbed prowler's Barb Swarm"
+and the walk back, docs/HUNT_LOOP.md `REJOIN_SPRAY`). The commits were 9d8d08d and f2c2e34. Level 3, 96 runs, seeds
+1-96, `--team phoenix_incubus --prior <live store> -- --vet-range 5`. The swarm is in the World on every side; the
+columns switch the runner's rules:
+
+| | prowler rule off, `REJOIN_SPRAY` off | prowler rule on | both on | both on, `PET_KEEP_FAR` on |
+|---|---|---|---|---|
+| runs with a Logan death | 1 | 0 | 0 | 0 |
+| runs with a pet death | 1 | 1 | 1 | 1 |
+| value banked a game hour | 200,815 | 203,024 | 202,466 | 202,515 |
+| damage on Logan a game hour | 550 | 310 | 306 | 248 |
+| the prowler's bleed on Logan an hour | 269 | 7 | 7 | 7 |
+| the crag daemon's wave on Logan an hour | 16 | 13 | 11 | 10 |
+| the frigid archfiend on Logan an hour | 143 | 164 | 170 | 99 |
+| potions | 638 | 434 | 448 | 339 |
+
+The prowler rule and `REJOIN_SPRAY` stay on. The first batch of "both on" (9d8d08d) crashed in 22 of 96 runs in
+`rejoin_spray` ("(5956, 1011) -> (5957, 997) is not a single step": it walked its straight line with `nav.direction`,
+which takes one step only); f2c2e34 steps by bearing (`nav.facing`), and the table's last two columns are its reruns,
+96 of 96 done. `PET_KEEP_FAR` (no front walk at a frigid archfiend) took 58 an hour off Logan with no death here,
+after 1 -> 2 deaths on seed 113 the night before. It is a global switch, every scenario's target-centred hits, so it
+stays off until the nightly item archfiend-front-keep weighs both batches.
+
 ### Cavernam level 4 (2026-12-17)
 
 The nightly report of 2026-12-17 had 33 minutes of the user's hand play in an "unmodeled frozen dungeon (bbox x

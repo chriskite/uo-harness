@@ -85,6 +85,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     frigid archfiend 0x00072303 at (6009, 966) (ahead, 11 off): 5 steps to (5999, 971), Bussin nearer by 1.3", then
     "All Stay"; action 4, then action 5 1.1 s before -22 on Logan, who stood 3.44 s on (5999, 971), 10 off it. The
     review asks for a step back out of reach after the front while the pets take it.
+  - 2026-12-17 evening (main session, after the prowler's swarm and REJOIN_SPRAY, f2c2e34): 96 runs seeds 1-96,
+    `PET_KEEP_FAR` off -> on: runs with a Logan death 0 -> 0, the archfiend on Logan 170 -> 99 an hour, all on him
+    306 -> 248, value 202,466 -> 202,515 (docs/SIM.md "Cavernam: the barbed prowler's Barb Swarm ..."). Left off: it
+    is global; rerun seed 113 and one other scenario with target-centred hits before switching it, or code the
+    archfiend's keep alone.
 
 ### crag-daemon-bolt: the crag daemon's ranged cast at 14-15 tiles is not in the scenario
 
