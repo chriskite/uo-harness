@@ -7974,7 +7974,9 @@ its sight stays the bard's and the fight's. The cover then takes him off that ti
 - 1 of the pets (playbook P24, P2). The simulator's sight is the runner's, so its batches have almost no such shot
 (shot_seen 0-1, shot_seen_far 13-21 in 96 runs): seed 17, `--set tamer.SHOT_SEEN_SHY=False` -> on (FRONT_KEEP on both
 sides, the same tree), 10 covers from such a one (9 "staying by them"), runs with a Logan death 0 -> 0, the archfiend
-on Logan 126 -> 126 an hour, all on him 269 -> 269, banked 157.6k -> 157.6k: no proof either way. test_sim
+on Logan 126 -> 126 an hour, all on him 269 -> 269, banked 157.6k -> 157.6k; under the live lag 12 covers, deaths
+0 -> 0, the archfiend 125 -> 124, all 361 -> 379 (the second batch on a later tree), banked 162.0k -> 160.3k: no proof
+either way. test_sim
 `test_cavernam_archfiend_shot_seen` (20:16:10's tiles; before: 10 s on the tile; now: off within 0.3 s, also at 1.37 s
 lag). The archfiend's bolts at every one of us at once ('*enraged*') are not in the scenario.
 
