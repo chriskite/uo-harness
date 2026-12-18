@@ -8559,7 +8559,6 @@ def test_standoff_war_sight():
 
 SHUTTLE_L2 = (6849, 2014)     # live 2026-12-12 13:42:04 (hunt-20261212-124900-4632, capture 20261212_124143): Logan's cover
 #                               tile out of the astral zoa's shot, 4 off LayMore (6845, 2018), 5 off AlaFlambe (6852, 2019)
-SHUTTLE_SHOT = (6848, 2011)   # ...and the stand-off's tile in it, 7+ off both (out of the zoas' volley reach round them)
 
 
 def _shuttle_1342(rounds: int, unshot: bool = True):
@@ -8616,9 +8615,13 @@ def test_standoff_cover_shuttle():
           not any(s or c for s, c, _ in seen) and "here out of it; staying" in log, f"{seen} {log[-600:]}")
     seen, log = _shuttle_1342(6, unshot=False)
     n = tamer.STANDOFF_COVER_REPEAT
-    check("the tile rule off: (6848, 2011) and the cover back STANDOFF_COVER_REPEAT times, then 'holding here' once and "
-          "no walk (before: every round)",
-          seen == [(True, True, SHUTTLE_SHOT)] * n + [(False, False, SHUTTLE_L2)] * (6 - n)
+    # the tile in the shot, 7+ off both pets (out of the zoas' volley reach round them): (6848, 2011) live; (6852, 2011)
+    # since aggro.AWAKE_FIRST (the zoas, no pet within 1 of them, count as awake with no target: (6848, 2011) is 8 off
+    # the astral zoa, the pets 12 and 13)
+    check("the tile rule off: a tile in the shot and the cover back STANDOFF_COVER_REPEAT times, then 'holding here' "
+          "once and no walk (before: every round)",
+          len({t for _s, _c, t in seen[:n]}) == 1 and seen[0][2] != SHUTTLE_L2
+          and seen == [(True, True, seen[0][2])] * n + [(False, False, SHUTTLE_L2)] * (6 - n)
           and log.count("holding here out of it") == 1, f"{seen} {log[-600:]}")
 
 
@@ -13293,25 +13296,122 @@ def test_cavernam_shards_on_logan():
         loop, clock, store, patched = hurt_loop(w, w.player.hits_max, pets_at=(pets, pets))   # _hold_on's 100000
         hurts = _log_hurts(w)
         m.cd["shards"] = w.t + 3.0
-        was = tamer.CUE_TILE
-        tamer.CUE_TILE = cue_tile
+        was = tamer.CUE_TILE, tamer.DEFAULT_P24
+        tamer.CUE_TILE = tamer.DEFAULT_P24 = cue_tile      # before: neither the cue's step nor the default's after a crash
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 t0 = tamer.time.monotonic()
                 while tamer.time.monotonic() - t0 < 8 and w.player.alive:
                     loop.tick()
         finally:
-            tamer.CUE_TILE = was
+            tamer.CUE_TILE, tamer.DEFAULT_P24 = was
             store.close()
             simclock.uninstall(patched)
         return [round(t, 1) for t, v, k, _ in hurts if k == "burst" and v is w.player], w.player.pos
 
     before, at = cast(False)
-    check("before (the pets' tiles kept as they stand, tamer.CUE_TILE off): he stands 3 off them, three crashes on him",
+    check("before (the pets' tiles kept as they stand, tamer.CUE_TILE and DEFAULT_P24 off): he stands 3 off them, three "
+          "crashes on him",
           len(before) == 3, f"crashes on Logan at {before}, ends {at}")
     after, at = cast(True)
     check("now: off the tile he stood on at its first frame, no crash on him",
           not after and sim_cheb(at, (6007, 1029)) >= 3, f"crashes on Logan at {after}, ends {at}")
+
+
+def test_cavernam_shards_p24():
+    print("== Cavernam: the silicite's first crash on Logan's own tile with its art there, its cue unread: the default "
+          "(P24) steps him off that tile before anything else, the third crash spared ==")
+    # live 2026-12-17 17:12:47.60 (hunt-20261217-170930-113f, run review finding 1 (b)): the first crash on (6005, 1030)
+    # with its art 0x6DFF there, -17; he stood on it 8.6 s through a potion, a Discordance and the vet supplies, two more
+    # crashes and 14 bleed ticks. Here tamer.CUE_TILE off: the cue's own step (17feea3) doesn't come. The second crash
+    # comes 1.0 s after the first, mid-walk (the first step ~0.5 s after the number, 2 off at the second): only the third
+    # is out of reach of a step taken at the first
+
+    def cast(p24):
+        pets = (6004, 1031)
+        w = cavernam_world((6007, 1029), [{"key": "silicite", "at": [6013, 1024, 10]}], z=21)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        _hold_on(w, m, w.player)
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        for p in w.pets():
+            p.mode = "stay"
+            p.hits = p.hits_max = 100000
+            p.rooted_until = 1e9
+        w._warm(m, True)
+        loop, clock, store, patched = hurt_loop(w, w.player.hits_max, pets_at=(pets, pets))
+        hurts = _log_hurts(w)
+        m.cd["shards"] = w.t + 3.0
+        was = tamer.CUE_TILE, tamer.DEFAULT_P24
+        tamer.CUE_TILE, tamer.DEFAULT_P24 = False, p24
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 8 and w.player.alive:
+                    loop.tick()
+        finally:
+            tamer.CUE_TILE, tamer.DEFAULT_P24 = was
+            store.close()
+            simclock.uninstall(patched)
+        said = [ln for ln in out.getvalue().splitlines() if "default (P24)" in ln]
+        return [round(t, 1) for t, v, k, _ in hurts if k == "burst" and v is w.player], w.player.pos, said, \
+            loop.totals.get("default_p24")
+
+    before, at, said, n = cast(False)
+    check("before (tamer.DEFAULT_P24 off): three crashes on him where he stands", len(before) == 3 and not said,
+          f"crashes on Logan at {before}, ends {at}")
+    after, at, said, n = cast(True)
+    check("now: 'default (P24)' at the first crash (counted once), 3+ off that tile before the third, spared",
+          len(after) == 2 and len(said) == 1 and n == 1 and sim_cheb(at, (6007, 1029)) >= 3,
+          f"crashes on Logan at {after}, ends {at}, {n} counted: {said}")
+
+
+def test_cavernam_standoff_awake():
+    print("== Cavernam: the stand-off off the pets from a silicite just gone to war mode, no pet on it: it ends no nearer "
+          "it than the nearest pet ==")
+    # live 2026-12-17 17:12:43 (hunt-20261217-170930-113f, run review finding 1 (c)): the silicite 0x000702BD at
+    # (6015, 1022) in war mode with no pet near it, the pets on (6007, 1033), Logan 1 off them on (6007, 1032); "stand-off
+    # to (6005, 1030): 2 step(s), seen by 0 idle before a pet" left him 10 off it, the pets 11. It cast at him: -168
+
+    def standoff(awake):
+        pets = (6007, 1033)
+        w = cavernam_world((6007, 1032), [{"key": "silicite", "at": [6015, 1022, 10]}], z=21)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        _hold_on(w, m, ala)                  # in war mode on a pet 11 off, not coming: none of ours fights it yet
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        m.cd["shards"] = 1e9
+        for p in w.pets():
+            p.mode = "stay"
+            p.hits = p.hits_max = 100000
+            p.rooted_until = 1e9
+        w._warm(m, True)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, pets))
+        was = aggro.AWAKE_FIRST
+        aggro.AWAKE_FIRST = awake
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 4 and w.player.alive:
+                    loop.tick()
+        finally:
+            aggro.AWAKE_FIRST = was
+            store.close()
+            simclock.uninstall(patched)
+        said = next((ln for ln in out.getvalue().splitlines() if "stand-off to" in ln), None)
+        return sim_cheb(w.player.pos, m.pos), min(sim_cheb(p.pos, m.pos) for p in w.pets()), w.player.pos, said
+
+    import aggro
+    us, pet, at, said = standoff(False)
+    check("before (aggro.AWAKE_FIRST off): the stand-off ends nearer the awake silicite than the pets",
+          said is not None and us < pet, f"Logan {us} off it at {at}, the nearest pet {pet}: {said}")
+    us, pet, at, said = standoff(True)
+    check("now: 3+ off the pets and no nearer it than the nearest pet, the log naming it",
+          said is not None and us >= pet and "the pets nearer than us to the awake silicite" in said
+          and sim_cheb(at, (6007, 1033)) >= 3, f"Logan {us} off it at {at}, the nearest pet {pet}: {said}")
 
 
 WYRM_L3 = (5937, 1032)        # Cavernam level 3, live 2026-12-16 21:07:24: the white wyrm breathed SW from here
@@ -13542,6 +13642,7 @@ def test_cavernam_crag_first_wave():
     # live 2026-12-16 21:50:36.16 (capture 20261216_203857): the daemon on (5997, 915) woke on the pets 9 off on (6007,
     # 915), Logan beside them on (6006, 915), its first wave 0.68 s after its war flag, -42 at 1.56 s; 6 of the 9 first
     # waves hit him, every time 1 off the pets (docs/NOTES.md "Cavernam: the crag daemon's first wave")
+    import aggro
     from sim import link as simlink
     daemon, me0 = (5997, 915), (6009, 915)
 
@@ -13550,8 +13651,11 @@ def test_cavernam_crag_first_wave():
         m = next(o for o in w.mobs.values() if o.key == "crag daemon")
         m.hits = m.hits_max = 10 ** 6
         m.spec = {**m.spec, "ranged": None}                     # its bolts are not this test's
-        was = tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S
+        # the counterfactual is the runner before both rules that keep him off its line: BAND_KEEP and the stand-off's
+        # count of an awake monster with no target (aggro.AWAKE_FIRST; alone it keeps him off it here too)
+        was = tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S, aggro.AWAKE_FIRST
         tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S = keep, (1.4,), (1.4,)   # the live step's median 1.37
+        aggro.AWAKE_FIRST = keep
         try:
             loop, clock, store, patched = hurt_loop(w, 100)
             w.player.hits = w.player.hits_max = 10 ** 4
@@ -13571,7 +13675,7 @@ def test_cavernam_crag_first_wave():
                 store.close()
                 simclock.uninstall(patched)
         finally:
-            tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S = was
+            tamer.BAND_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S, aggro.AWAKE_FIRST = was
         return waved, [n for _t, v, k, n in hurts if k == "spray" and v is w.player], \
             [n for _t, v, k, n in hurts if k == "spray" and v is not w.player], buf.getvalue()
 
@@ -13581,7 +13685,8 @@ def test_cavernam_crag_first_wave():
           and not any(ln[9:].startswith("front at the crag daemon") for ln in out.splitlines()),
           f"woke {woke} us {on_us} pets {on_pets} " + " | ".join(ln for ln in out.splitlines() if "crag" in ln)[:600])
     woke, on_us, _p, out = run(False)
-    check("...without BAND_KEEP the front walk leaves him beside the pets on its line: its first wave on him",
+    check("...without BAND_KEEP and aggro.AWAKE_FIRST the front walk leaves him beside the pets on its line: its first "
+          "wave on him",
           woke and on_us, f"woke {woke} us {on_us}")
 
 
@@ -15867,7 +15972,8 @@ def main():
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_calibrate_tag_boxes, test_cavernam_silica_shards,
               test_cavernam_wyrm_breath,
-              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan, test_cavernam_crag_wave,
+              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan,
+              test_cavernam_shards_p24, test_cavernam_standoff_awake, test_cavernam_crag_wave,
               test_cavernam_crag_first_wave,
               test_cavernam_avalanche_wave,
               test_cavernam_theirs_silicite,

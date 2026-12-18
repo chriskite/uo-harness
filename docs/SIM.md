@@ -4272,6 +4272,35 @@ an hour on Logan against the simulator's ~60 before the rule. Its wake took Loga
 nearest, so the simulator's wake rule (the nearest it sees, a tank's draw) puts the shards on him less often than live
 [INFERENCE: not measured against the simulator's own wakes].
 
+**Cavernam: the stand-off behind the pets from an awake monster (2026-12-17 night;** docs/NOTES.md "Cavernam: the
+stand-off nearer an awake silicite than the pets"; run review hunt-20261217-170930-113f finding 1 (b), (c)). The tile
+pickers' `aggro.View.stand_score` now weighs an awake monster with no pet within 1 of it, not seen fighting us or a pet,
+as an idle one when it would see the tile before a pet (`aggro.AWAKE_FIRST`). In the simulator a monster's target
+comes with its war flag (`World._think`, the nearest of us it sees), so the rule acts through the later switches
+(`RETARGET_P`: a monster on a pet turns to Logan nearer it than its target; `_retarget_near` for the shy ones) and
+the next wake's pick. With it, `tamer.DEFAULT_P24` (on in both sides; it never fired in these batches: the cue's own
+step, `CUE_TILES`, moved him first) and the silicite's art on its crash tile (`art`). Level 3, two blocks of 96,
+`--team phoenix_incubus --prior <the live store> -- --vet-range 5`; before: `--set aggro.AWAKE_FIRST=False`:
+
+| | seeds 1-96 before | after | seeds 1001-1096 before | after |
+|---|---|---|---|---|
+| runs with a Logan death | 1 | 0 | 0 | 0 |
+| runs with a pet death | 2 | 2 | 0 | 1 |
+| value banked a game hour | 202,649 | 201,242 | 202,426 | 201,718 |
+| kills a game hour | 99.1 | 98.9 | 99.4 | 99.0 |
+| damage on Logan a game hour | 314 | 277 | 295 | 288 |
+| ...the silicite's (crashes, melee), the bleeds | 9.3, 7.6 | 4.4, 2.5 | 9.6, 6.9 | 1.9, 1.7 |
+| ...the frigid archfiend's, the crag daemon's | 164, 87 | 146, 72 | 137, 71 | 134, 91 |
+
+The before columns are 17feea3's after columns again (value within 6 of them, damage the same). The one Logan death
+before (seed 11) was the charoite's melee and crush of 17feea3's table; after, none. The pet death after (seed 1001-1096
+block, seed 1002) was AlaFlambe under a silicite's and a charoite's hits, 7 off Logan. The silicite's share on Logan
+fell to a half and a fifth, its bleeds to a third and a quarter; value 0.4-0.7 % lower. The Ossuary (level 3, the
+scenario's default, 32 runs, seeds 1-32, the same arguments), the rule being shared: runs with a Logan death 0 and 0,
+with a pet death 8 and 10 (pet deaths 18 and 11), damage on Logan 556 and 558 an hour, value 141,774 and 138,125 (three
+runs aborted on the teleporter walk with the pets not by him after, one before). Kept: no Logan death more on either
+dungeon, Logan's damage down on Cavernam and flat on the Ossuary.
+
 **The crag daemon's wave, other players' fights (2026-12-17;** run review hunt-20261216-213850-725a, findings 1-3 and
 the Seer's note; docs/NOTES.md "Cavernam: the crag daemon's wave"). The crag daemon wasn't in the scenario: five level 3
 spawns from capture `20261216_203857` and its wave as a `spray` with a `width` (`nav.in_band`: a band along the line

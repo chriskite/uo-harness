@@ -1270,6 +1270,7 @@
     "area_keep": true,
     "action_step": true,
     "cue_tile": true,
+    "art": {"graphic": 28159, "hue": 2450, "s": 0.5},
     "first_s": [2.1, 3.4],
     "every_s": 15.9,
     "delay_s": 1.52,

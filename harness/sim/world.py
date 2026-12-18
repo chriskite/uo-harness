@@ -1579,7 +1579,8 @@ class World:
         for s, it in list(self.items.items()):
             if it.get("kind") == "corpse" and t - it["t"] > it.get("decay_s", CORPSE_DECAY_S):
                 self._remove_corpse(s)
-            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool", "mixture", "spikes") and t >= it["until"]:
+            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool", "mixture", "spikes", "art") \
+                    and t >= it["until"]:
                 del self.items[s]
                 if it["kind"] == "pool" and not any(o.get("kind") == "pool" and (o["x"], o["y"]) == (it["x"], it["y"])
                                                     for o in self.items.values()):
@@ -2534,6 +2535,24 @@ class World:
             self._sys(sp["text"])
         self.count("bleed_stacks", o.name)
 
+    def _burst_art(self, sp: dict, at: tuple):
+        """A burst's ground art (`art`: graphic, hue) on each tile of `at` with its first landing there, kept till its
+        last `repeat` is past (+ `art.s`): the silicite's 0x6DFF hue 2450 put down with its first crash on the tile it
+        lands round (docs/NOTES.md "Cavernam: the silicite's shards land where its target stood"; how long it stays
+        [INFERENCE: not measured])."""
+        art = sp["art"]
+        for x, y in at:
+            if any(it.get("kind") == "art" and (it["x"], it["y"]) == (x, y) and it["graphic"] == art["graphic"]
+                   for it in self.items.values()):
+                continue
+            s = self._item_serial()
+            z = self.stand_z(x, y, self.player.z)
+            self.items[s] = {"kind": "art", "graphic": art["graphic"], "hue": art["hue"], "x": x, "y": y, "z": z,
+                             "until": self.t + (sp.get("repeat", 1) - 1) * sp.get("repeat_s", 0.0) + art.get("s", 0.5)}
+            if cheb((x, y), self.player.pos) <= VIEW:
+                self.viewing_items.add(s)
+                self.send(P.ground_item(s, art["graphic"], 1, x, y, z, hue=art["hue"]))
+
     def _spike_trap(self, pl: Mob, tr: dict):
         """Logan stepped onto a spike trap (the scenario's `traps`; live 2026-12-15 and 12-16, Ossuary level 3, 17
         trap lines): the spikes' art (`art`) for `art_s` at `art_offset` east and south of his tile, `art_dz` up, then
@@ -3248,6 +3267,8 @@ class World:
         each stack's time refreshed by the next, the combustive zoas' scorch)."""
         if at is not None:
             hit = [o for o in self.team() if any(cheb(o.pos, a) <= sp["radius"] for a in at)]
+            if sp.get("art"):
+                self._burst_art(sp, at)
         elif sp.get("center") == "target":
             # `homing` (the idols' volley): its bolts fly at the target it went off at (reach and sight checked then,
             # _abilities) and land on it wherever it is, while it is still in view (not through a teleporter)

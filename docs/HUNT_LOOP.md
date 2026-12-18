@@ -1412,9 +1412,9 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    `STEP_IN_AREA_MAX` no step-in or front walk goes at an idle hierarch: the pets go alone ('All Patrol', as at the
    boiler). Its ticks follow its target and land where our map has it out of the hierarch's sight, so the cover is no
    way out of them; with Logan its target (no pet in its reach) no step is. **Spike traps** (`tamer.SPIKE_ART`, since 2026-12-16; docs/NOTES.md "The Ossuary: the spike-trap field"): a trap going off puts its spikes (0x119B) 1 east and 1 south of its tile for 1 s; that tile is remembered (the store's job_events `hunt` / `trap`, loaded at every run's setup with `TRAPS_KNOWN`, level 3's 18), our own tile only for a "You trigger a spike trap!" with no spikes (`TRAP_ART_S`); "spike trap at (x, y): its tile and those within 1 kept off by the routes from here on (N known)". A known trap is a wall to every route but one ending on it (`Mover.traps`); its field (traps within `TRAP_FIELD_R` 3 of each other, their bounding box + `TRAP_R` 1, less `TRAPS_SAFE`: the user's lane x 5535 across level 3's field) costs routes `DANGER_COST_X` a tile (`Mover.avoid["traps"]`) and is never a tile to stand on: `Team.tiles_within` gives no field tile and walks through no trap, so the spacing step, the front, the stand-offs, the cover, the vet and loot tiles all keep out; standing in one, `out_of_fire` steps out by the fewest steps (`TRAP_OUT_STEPS` 5; "standing in a spike-trap field at (x, y): stepping out to (x, y)"); a corpse whose loot tiles all lie in one is waited on and left ("the corpse at (x, y) lies in a spike-trap field, ..."). test_sim `test_spike_trap_field`, `test_spike_trap_world`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
-   docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)"): three defaults for mechanics no rule names,
+   docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)"): four defaults for mechanics no rule names,
    each with its switch, a `default (P..)` log line and a run counter (`default_ground`, `default_emote`,
-   `default_reach`), each giving way to a coded rule for the same thing. **Ground that changes under him**
+   `default_reach`, `default_p24`), each giving way to a coded rule for the same thing. **Ground that changes under him**
    (`tamer.DEFAULT_GROUND`, P1): tinted ground art put down or moving location effects ending within 4 of us in an
    unseen hue (`harness/data/seen_cues.json`, written by `sim/default_scan.py --write`; not fire, a spell field, a
    corpse, a known mark/pop, or art seen within 3 s of a jump of ours), 4 or more tiles within 2 of us in 0.6 s with
@@ -1430,7 +1430,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    (within `DEFAULT_REACH_MAX` 3, using the minimum distance over `_pos_snap` within 0.35 s of the hit so walking
    away after a hit does not widen it) widens `Team.area_r[kind]` to distance + 1 for the rest of the run, logged
    once and written to `Memory.job_event`
-   (`hunt` / `reach`; `test_default_reach`). **A
+   (`hunt` / `reach`; `test_default_reach`). **A repeating hit on our own tile** (`tamer.DEFAULT_P24`, P24, P4; since
+   2026-12-17, run review hunt-20261217-170930-113f finding 1 (b)): a number over us within 1.0 s after a ground item
+   was put down on our own tile (or 0.3 s before it), with an awake monster within its reach whose hit centred on its
+   target comes again (`tamer.REPEAT_BURSTS`: a scenario `burst`, `center` "target", `repeat` 2+, a radius, not
+   `homing`: the silicite, the fungaloid, the raw fire, the hierarch, the gargan stoneshaper), makes our tile a
+   `GROUND_MARKS["<type>'s repeats"]` mark of its radius for the rest of its repeats; the stand-off steps off it ahead of
+   the potion, the song and the vet supplies. The log: "default (P24): -N on us with ground art 0x.... on our tile (x,
+   y), the awake <type> 0x... D off (its hit comes N times, round its target): our tile a ground mark of reach R for S
+   s, off it before anything else", then "<type>'s repeats on (x, y): stepping off it to ...". For a hit a rule
+   believed on a pet that came down on Logan himself: the fungaloid's spores and the raw fire's fire rain have no cue
+   rule for his own tile, the silicite's shards one (`CUE_TILES`) that a missed cue leaves out. The first step comes
+   about 0.5 s after the number, so of the silicite's crashes 1.0 s apart it spares the third (`test_sim`
+   `test_cavernam_shards_p24`). **A
    clearwater grouper's bubble** within 1 of us (since 2026-10-28; "Fire and
    bubbles on the ground"
    below): out of its reach before anything else in the stand-off, every tick (`Team.out_of_pops`). The stand-off
@@ -1450,8 +1462,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    own sight (`Team.zone_hitters`, `aggro.View.stand_score(ignore=)`): out of their sight is no shelter in their hit's
    reach (since 2026-11-01: live 16:54:52 every clear tile was in the combustive zoa's sight, ours not behind an
    Invisible Wall 2 from it, and Logan stayed 1 from the pets it scorched, 100 -> 21 in 8 s; docs/NOTES.md "Tidal Tomb
-   level 2: standing in the combustive zoa's scorch"). The log: "stand-off to (x, y): N step(s), seen by X idle before
-   a pet[ and K shooter(s) in war mode]". **The cover's shot** (since 2026-12-12, `tamer.STANDOFF_UNSHOT`,
+   level 2: standing in the combustive zoa's scorch"). **An awake monster with no target yet counts as the idle**
+   (since 2026-12-17, `aggro.AWAKE_FIRST`, `aggro.View.awake_first`; playbook P5, the pets the nearest of us to what
+   wakes): one in war mode (or within `WAR_HOLD_S` of it) that isn't seen fighting us or a pet and has no live pet
+   within 1 of it (just woke, or lost its target; its target can't be seen, so a shooter on a pet from afar counts too)
+   takes the nearest of us it sees, so a tile it would see before a pet
+   weighs its weight as an idle one's in `stand_score` (every tile picker that ranks by it: the stand-off, the
+   reposition and the peek, off the tank, the loot and vet tiles, the retreat, the cover, the bard's step), and the
+   stand-off's shallower tile (`shallow_tile`) takes none such. Live 2026-12-17 17:12:43 (hunt-20261217-170930-113f,
+   run review finding 1 (c)) the stand-off walked Logan to (6005, 1030), 10 off a silicite that had just gone to war
+   mode, the pets 11; it cast at him, -168 (docs/NOTES.md "Cavernam: the stand-off nearer an awake silicite than the
+   pets"; `test_sim` `test_cavernam_standoff_awake`). The log: "stand-off to (x, y): N step(s), seen by X idle[ and A
+   awake with no target] before a pet[ and K shooter(s) in war mode][, the pets nearer than us to the awake <kind>
+   0x... (D off it, the nearest pet P; here H)]". **The cover's shot** (since 2026-12-12, `tamer.STANDOFF_UNSHOT`,
    `Team.cover_shot`): no tile the cover would walk us back out of (an awake shy monster's shot, judged as the cover
    would standing there) while a clear one out of it is in reach; none, and here out of it: "stand-off: every clear
    tile is in the awake <kind>'s shot, here out of it; staying" (the shallower tile out of it too). A cover walk off

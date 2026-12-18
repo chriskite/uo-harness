@@ -998,6 +998,42 @@ DEFAULT_REACH = True
 DEFAULT_REACH_EARLY_S = 0.4
 DEFAULT_REACH_LATE_S = 0.5
 DEFAULT_REACH_MAX = 3
+# 4. A repeating hit's number on us with its ground art on our tile (P24, P4): a number over us within
+# DEFAULT_P24_ART_S after a ground item was put down on our own tile (or DEFAULT_P24_LAG_S before it), with an awake
+# monster of a type whose hit centred on its target comes again (REPEAT_BURSTS: a scenario `burst`, `center` "target",
+# `repeat` 2+, a radius, not `homing`) within its reach of us: our tile is a ground mark of that radius for the rest of
+# its repeats (GROUND_MARKS "<type>'s repeats": mark_due, so the stand-off steps off it ahead of the potion, the song and
+# the vet supplies; spray_wait, the routes). For the hits a rule believed on a pet that came down on Logan himself: the
+# fungaloid's spores (its art on its target's tile, three numbers 0.76 s apart on each of us within 2 of it), the raw
+# fire's fire rain (fireballs onto the tiles within 1 of its target, a number with each landing), and the silicite's
+# shards where its cue went unseen (run review hunt-20261217-170930-113f finding 1 (b): live 17:12:47.60 the first crash
+# on Logan's own tile with its art 0x6DFF, then two more and 14 bleed ticks while he stood there drinking and vetting).
+# Not the types whose repeats follow their victim (the idols' homing bolts, the gargoyles' spray, radius 0): no tile to
+# leave. A tile already marked isn't marked again.
+DEFAULT_P24 = True
+DEFAULT_P24_ART_S = 1.0
+DEFAULT_P24_LAG_S = 0.3
+
+
+def _repeat_bursts() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if not isinstance(sp, dict) or sp.get("kind") != "burst" or sp.get("center") != "target" \
+                        or sp.get("repeat", 1) < 2 or (sp.get("radius") or 0) < 1 or sp.get("homing"):
+                    continue
+                rest = (sp["repeat"] - 1) * sp.get("repeat_s", 0.0) + TARGET_EMOTE_MARGIN_S
+                old = out.get(kind, (0, 0, 0.0, 0))
+                out[kind] = (max(old[0], sp["reach"]), max(old[1], sp["radius"]), max(old[2], rest),
+                             max(old[3], sp["repeat"]))
+    for kind, (_reach, radius, rest, n) in out.items():
+        GROUND_MARKS[f"{kind}'s repeats"] = (None, None, 0, radius, rest, f"{n - 1} more within {rest:.1f} s",
+                                             f"the {kind}'s repeating hit")
+    return out
+
+
+REPEAT_BURSTS = _repeat_bursts()   # {kind: (reach, radius, seconds of the repeats left after one, repeats)}
 PROVOKE_FIRST = "pairs"       # bard(): provocation before the discord when two monsters are in the fight ("pairs"; the
 #                               user on Tidal Tomb's level 2: "I'm generally able to keep the mobs provo'd onto each
 #                               other"; simulator 2026-10-26: level 3 runs with a death 12 -> 5 of 24, Maus 3 5 -> 2 of
@@ -1761,6 +1797,8 @@ class Team:
         #                                  hue not yet judged (ground_judge, DEFAULT_GROUND)
         self.ground_hot = {}             # ("art" | "fx", hue) -> monotonic end: each further piece a mark till then
         self.ground_numbers = []         # [(event time, (x, y))] numbers over anyone lately (ground_volley's quiet)
+        self.p24_art = []                # [(event time, (x, y), graphic)] ground items put down on our tile (p24_event)
+        self.p24_hits = []               # [(event time, (x, y), amount)] numbers over us lately (p24_event)
         self.jump = (None, -1e9)         # our tile at the last look, the monotonic time of our last jump (ground_place)
         self.default_said = set()        # the defaults' classes already in the run's events (default_event)
         self.spray_waited = None         # the wind-up spray_wait last logged for
@@ -4867,6 +4905,44 @@ class Team:
             if it is not None and it.get("x") is not None and it.get("container") is None:
                 self.ground_piece(st, "art", it.get("graphic"), it.get("hue"), (it["x"], it["y"]), et, now)
 
+    def p24_event(self, st, e: dict, s: int, et: float, now: float):
+        """DEFAULT_P24 at an item or a number (spray_watch): a ground item put down on our tile or a number over us is
+        kept DEFAULT_P24_ART_S; a pair of them on one tile (the item DEFAULT_P24_ART_S before the number to
+        DEFAULT_P24_LAG_S after it) with an awake REPEAT_BURSTS monster within its reach makes that tile a ground mark of
+        its radius for the rest of its repeats (mark_t: the stand-off steps off it first)."""
+        world, pos = st["world"], tuple(self.h.pos(st)[:2])
+        if e["ev"] == "speech_heard":
+            text = e.get("text") or ""
+            if s != self.h.me(st) or not (text.startswith("-") and text[1:].isdigit()):
+                return
+            self.p24_hits = [h for h in self.p24_hits if et - h[0] <= DEFAULT_P24_ART_S] + [(et, pos, int(text[1:]))]
+        else:
+            it = world["items"].get(f"0x{s:08X}")
+            if e.get("container") is not None or it is None or it.get("x") is None or it.get("container") is not None \
+                    or (it["x"], it["y"]) != pos or it.get("graphic") == combat.CORPSE_GRAPHIC:
+                return
+            self.p24_art = [a for a in self.p24_art if et - a[0] <= DEFAULT_P24_ART_S] + [(et, pos, it.get("graphic"))]
+        hit = next(((h, a) for h in self.p24_hits for a in self.p24_art
+                    if h[1] == a[1] and -DEFAULT_P24_LAG_S <= h[0] - a[0] <= DEFAULT_P24_ART_S), None)
+        if hit is None or hit[0][1] in self.mark_tiles():
+            return
+        (_th, tile, amount), (_ta, _tile, graphic) = hit
+        v = self.view(st)
+        near = min(((cheb(m["pos"], tile), m) for m in v.mobs if m["war"] and m["kind"] in REPEAT_BURSTS
+                    and cheb(m["pos"], tile) <= REPEAT_BURSTS[m["kind"]][0]), key=lambda c: c[0], default=None)
+        if near is None:
+            return
+        d, m = near
+        _reach, radius, rest, n = REPEAT_BURSTS[m["kind"]]
+        self.p24_hits, self.p24_art = [], []
+        self.mark_t[tile] = (now, f"{m['kind']}'s repeats")
+        self.count("default_p24")
+        log(f"default (P24): -{amount} on us with ground art 0x{graphic or 0:04X} on our tile {tile}, the awake "
+            f"{m['kind']} 0x{m['serial']:08X} {d} off (its hit comes {n} times, round its target): our tile a ground "
+            f"mark of reach {radius} for {rest:.1f} s, off it before anything else")
+        self.default_event(st, f"p24:{m['kind']}", {"default": "p24", "type": m["kind"], "graphic": graphic,
+                                                   "amount": amount, "dist": d, "reach": radius, "seconds": rest})
+
     def ground_piece(self, st, kind: str, graphic, hue, tile, et: float, now: float):
         """A piece of tinted art put down or a moving location effect's end (`kind` "art" / "fx") at event time `et`:
         one of an unknown hue (unknown_ground) within DEFAULT_GROUND_LOOK of us, not just after a jump of ours, is kept
@@ -5075,6 +5151,8 @@ class Team:
             elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
                     and self.h.link.event_t[i] - self.trap_art_t > TRAP_ART_S:
                 self.trap_seen(st)        # no art with it: our tile
+            if DEFAULT_P24 and e.get("ev") in ("item_seen", "speech_heard") and s is not None:
+                self.p24_event(st, e, s, self.h.link.event_t[i], now)
             if DEFAULT_GROUND and e.get("ev") in ("item_seen", "delete", "prune", "speech_heard"):
                 self.ground_event(st, e, s, self.h.link.event_t[i], now)
             elif e.get("ev") == "animation" and s is not None and s not in self.roster:
@@ -5678,7 +5756,7 @@ class Team:
         for t, k in self.tiles_within(v, STANDOFF_MOVES, through=through).items():
             d = self.zone_depth(zone, t)
             if k == 0 or d >= here or k > STANDOFF_SHALLOW_STEPS * (here - d) or t[:2] in fire or v.never_near(t) \
-                    or v.first_on_us(t, margin=1) \
+                    or v.first_on_us(t, margin=1) or v.awake_first(t, margin=1) \
                     or any(cheb(t, p) > self.a.vet_range for p in reach or ()) or (fits is not None and not fits(t, k)) \
                     or not self.off_ok(keep, v.pos, t) or (shot is not None and shot(t)):
                 continue
@@ -5982,8 +6060,10 @@ class Team:
         on, shot, exposed = kept[1], kept[3], self.exposed(st, kept[1])
         def closest(t):
             # the nearest idle monster that would see us there first: nearer is likelier to wake (live 21:02:02-07
-            # the knight stayed idle 5 s at 6 tiles and woke 5 s after Logan stood 3 from it)
-            return min((cheb(m["pos"], t) for m in v.first_on_us(t, margin=1)), default=99)
+            # the knight stayed idle 5 s at 6 tiles and woke 5 s after Logan stood 3 from it); an awake one with no
+            # target yet as well (aggro.AWAKE_FIRST)
+            return min((cheb(m["pos"], t) for m in v.first_on_us(t, margin=1) + v.awake_first(t, margin=1)),
+                       default=99)
         # (seen by, -nearest idle eye, in front of a sprayer, steps, out of vet reach, t, no pet between it and a monster
         # on us, in the cover's shot, in an awake melee monster's keep or no farther from one on us): out of that keep,
         # farther from one on us, by a route not past them (standoff_keep); a wave or scorch due on us: off it whatever
@@ -6044,10 +6124,18 @@ class Team:
                 f"{GROUND_MARKS[name][6]} landing in {left:.1f} s"
                 + (", beyond the vet supplies' reach of the pets" if pick[4] else ""))
         else:
-            fresh = round(v.fresh_score(pick[5]))
-            shooters = pick[0] - fresh
-            log(f"stand-off to {pick[5][:2]}: {pick[3]} step(s), seen by {fresh / 10:g} idle before a pet"
+            fresh, awake = round(v.fresh_score(pick[5])), round(v.awake_score(pick[5]))
+            shooters = pick[0] - fresh - awake
+            # the awake ones with no target yet that had us before a pet here and don't there (aggro.AWAKE_FIRST)
+            there = {m["serial"] for m in v.awake_first(pick[5], margin=1)}
+            spared = [m for m in v.awake_first(v.pos, margin=1) if m["serial"] not in there]
+            log(f"stand-off to {pick[5][:2]}: {pick[3]} step(s), seen by {fresh / 10:g} idle"
+                + (f" and {awake / 10:g} awake with no target" if awake else "") + " before a pet"
                 + (f" and {shooters} shooter(s) in war mode" if shooters > 0 else "")
+                + "".join(f", the pets nearer than us to the awake {m['kind']} 0x{m['serial']:08X} ("
+                          f"{cheb(m['pos'], pick[5])} off it, the nearest pet "
+                          f"{min((cheb(m['pos'], p) for p in v.pets), default=99)}; here {cheb(m['pos'], v.pos)})"
+                          for m in spared)
                 + (", beyond the vet supplies' reach of the pets" if pick[4] else "")
                 + (f", {min(cheb(pick[5], c) for c, _ in on)} off the monster on us"
                    + (", no pet between" if pick[6] else ", a pet between") if on else ""))
@@ -7249,10 +7337,7 @@ class Team:
         def score(t) -> float:
             if not peek:
                 return v.stand_score(t)
-            return 100.0 * len(v.never_near(t)) + 10.0 * (
-                sum(o["weight"] for o in v.first_on_us(t, margin=1))
-                + sum(aggro.weight(kind) for _, kind in v.backspawn_exposed(t))) \
-                + (aggro.STEALTH_CLOSED_COST if v.stealth_closed(t) else 0.0)
+            return v.fresh_score(t) + v.awake_score(t)
 
         steps = PEEK_STEPS if peek else REPOSITION_STEPS
         here = score(v.pos)

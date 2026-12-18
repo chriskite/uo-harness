@@ -7769,8 +7769,51 @@ stand-off steps him 3+ off where he stood at once, and no walk takes him back on
 line, once a cast: "the silicite 0x... 6 off winds up (action 12): its hits land round the tile its target stands on now
 and stay there ((6007, 1029), (6004, 1031), ours among them); 3+ off them for 3.8 s". The simulator lands each crash
 round its target's tile at the cast (`World._abilities`, `cue_tile`). Its wake already picks the nearest of us it
-sees. Results: docs/SIM.md "Cavernam: the silicite's shards land where its target stood". Store entry: `know`
+sees (but see "Cavernam: the stand-off nearer an awake silicite than the pets" below). Results: docs/SIM.md
+"Cavernam: the silicite's shards land where its target stood". Store entry: `know`
 "silicite: Silica Shards" (#17256, superseding #17243).
+
+## Cavernam: the stand-off nearer an awake silicite than the pets (2026-12-17)
+
+Run review hunt-20261217-170930-113f (Cavernam level 3), finding 1 (b) and (c). The task log, 17:12:40-17:12:59:
+"holding here: silicite in sight at 10 tiles: letting it come" (Logan on (6007, 1032), the pets on (6007, 1033)); at
+17:12:43 the silicite 0x000702BD at (6015, 1022) went to war mode with no pet near it, and the area rule ("keeping 3+ off
+the pets within 12 of it") sent the stand-off: "stand-off to (6005, 1030): 2 step(s), seen by 0 idle before a pet". That
+tile is 10 off the silicite (Chebyshev), the pets 11, as Logan's tile before it was. Its cast at 17:12:46.07 put its
+three crashes on (6005, 1030) (-17, -17, -14) and 14 bleed ticks: 168 of the run's 230 on Logan, down to 39/100. He
+stood there 8.6 s: a potion, a failed Discordance and the vet supplies, all on the marked tile.
+
+- **(c) The stand-off counted only idle eyes.** `aggro.View.stand_score` weighed idle monsters that would see a tile
+  before a pet (`first_on_us`) and casters in war mode with sight of it; an awake monster that hadn't yet a target
+  weighed nothing, so a tile nearer it than the pets was as good as one behind them. The silicite's target was the
+  nearest of us at its war flag 8 of 13 times live (the section above). Now (`aggro.AWAKE_FIRST`,
+  `View.awake_first`): one in war mode (or within `WAR_HOLD_S` of it) not seen fighting us or a pet, with no live pet
+  within 1 of it, counts as the idle do, by `first_on_us`'s test (its aggro range + 1 and sight, no pet nearer it).
+  The same layout in the simulator (`test_sim` `test_cavernam_standoff_awake`): before, "stand-off to (6005, 1030)",
+  10 off it against the pets' 11, as live; now "stand-off to (6004, 1034): 3 step(s), seen by 0 idle before a pet, the
+  pets nearer than us to the awake silicite 0x... (12 off it, the nearest pet 11; here 10)".
+- **The simulator's side.** Its wake (`World._think`) picks the target when the war flag goes up: the nearest of us it
+  sees (or a guarding tank, `tank_draw`), so a walk after the flag can't change that first pick. What it changes is
+  the later switches: a monster on a pet turns to Logan when he is nearer it than its target (`RETARGET_P`, 0.05 a
+  think), and a shy one to the nearest of us (`_retarget_near`). The war flag and the target come and go together in
+  the simulator, so live's flag held after a lost target (`WAR_HOLD_S`) has no simulated counterpart [INFERENCE: how
+  much of the live effect that leaves out is not measured]. The batches: docs/SIM.md "Cavernam: the stand-off behind
+  the pets from an awake monster".
+- **(b) A crash on Logan's tile, stood through.** With the cue read (17feea3, `CUE_TILES`) the silicite's cast moves
+  him off his tile at its first frame. The other target-centred hits that repeat, by the scenarios' specials: the
+  hierarch's channel follows its target (no tile to leave); the idols' bolts (`homing`) and the gargoyles' mud spray
+  (radius 0) land on their victim wherever he goes; the gargan stoneshaper takes a pet. Two had no rule for a hit on
+  Logan himself: Mount Petram's fungaloid (its art 0x6CCE on its target's tile, three numbers 0.76 s apart on each of
+  us within 2 of it) and the Inferno's raw fire (fireballs onto the tiles within 1 of its target, a number with each
+  landing, Logan 16, 23, 22 in one volley live): `TARGET_AREA` keeps him off the pets, nothing off his own tile. So
+  the default `tamer.DEFAULT_P24` (docs/HUNT_LOOP.md, the defaults for the unknown): a number over him with a ground
+  item put down on his own tile (1.0 s before to 0.3 s after) and an awake monster of such a type within its reach
+  makes his tile a mark of its radius for the rest of its repeats; the stand-off steps off it before the potion, the
+  song and the vet. The simulator puts the silicite's art (`art`: 0x6DFF hue 2450) on the tile its crashes land round
+  with the first crash, kept till the last + 0.5 s [INFERENCE: how long it stays live is not measured]. With the cue's
+  own step off (`tamer.CUE_TILE` False, `test_sim` `test_cavernam_shards_p24`): the first step comes ~0.5 s after the
+  first crash's number, so the second (1.0 s after) still hits him 2 off, the third is spared. The fungaloid's and the
+  raw fire's art isn't drawn by the simulator, nor do their hits stay on a tile there, so no batch shows those.
 
 ## Cavernam: the crag daemon's wave (2026-12-17, capture 20261216_203857)
 

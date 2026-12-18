@@ -200,6 +200,16 @@ WAR = 0x40
 # over 2 s, 161 over 3 s (the long tail: woken again, not a flicker). 2.0 s is Tidal Tomb's shortest wake (wake_floor
 # 1.9 s): a monster idle no longer than that can't have taken a new first target by the wake rule anyway
 WAR_HOLD_S = 2.0
+# An awake monster with no target yet (in war mode or within WAR_HOLD_S of it, not seen fighting us or a pet, no live
+# pet within AWAKE_ENGAGED_R of it: just woke, or lost its target) takes the nearest of us it sees as an idle one does at
+# its wake (P5): View.awake_first counts those that would see us on a tile before a pet, by weight, in stand_score with
+# the idle ones. Its target can't be seen, so a shooter or caster on a pet from afar counts too (no pet in melee on it:
+# Team.pet_attackers takes only those within PET_NEAR of a hurt pet). Run review hunt-20261217-170930-113f finding 1
+# (c): live 2026-12-17 17:12:43 the stand-off walked Logan to 10 off a silicite that had just gone to war mode, the pets
+# 11 off it; it cast at him (docs/NOTES.md "Cavernam: the stand-off nearer an awake silicite than the pets"). False:
+# idle ones only, as before
+AWAKE_FIRST = True
+AWAKE_ENGAGED_R = 1
 # user 2026-10-15 after the eleventh live run (the elder vampire countess froze both pets and killed Logan): "I
 # suppose the runner can avoid the elder vampires for now". The consort, avoided from 2026-10-13, no longer
 # ("we don't need to avoid any mob specifically", 2026-10-15)
@@ -453,6 +463,24 @@ class View:
         """Idle monsters that would wake to us on `tile` (their aggro range and sight, plus `margin`)."""
         return [m for m in self.mobs if not m["war"] and not m["never"] and self.sees(m, tile, m["r"] + margin, strict)]
 
+    def _before_pet(self, m: dict, tile, margin: int, gap: float | None) -> bool:
+        """No live pet nearer monster `m` than `tile` in its sight (first_on_us's test)."""
+        if gap is None:
+            return not any(cheb(m["pos"], p) < cheb(m["pos"], tile) and self.sees(m, p, m["r"] + margin)
+                           for p in self.pets)
+        d = eucl(m["pos"], tile)
+        return not any(d - eucl(m["pos"], p) >= gap and self.sees(m, p, m["r"] + margin) for p in self.pets)
+
+    def awake_first(self, tile, margin: int = 1, ignore=()) -> list[dict]:
+        """Awake monsters with no target yet (AWAKE_FIRST: in war mode, not fighting us or a pet, no live pet within
+        AWAKE_ENGAGED_R of it) that would take us on `tile` rather than a pet: first_on_us's test (its aggro range and
+        sight plus `margin`, no pet nearer) for those (but `ignore`, serials). [] with AWAKE_FIRST off."""
+        if not AWAKE_FIRST:
+            return []
+        return [m for m in self.mobs if m["war"] and not m["never"] and m["serial"] not in self.attacking
+                and m["serial"] not in ignore and not any(cheb(m["pos"], p) <= AWAKE_ENGAGED_R for p in self.pets)
+                and self.sees(m, tile, m["r"] + margin) and self._before_pet(m, tile, margin, FIRST_GAP)]
+
     def first_on_us(self, tile, margin: int = 1, gap: float | None = None) -> list[dict]:
         """Idle monsters that would take us on `tile` rather than a pet: in their aggro range and sight, and no pet
         nearer them in it (user 2026-10-15: "Any mob that 'sees' Logan before it sees a pet is going to aggro on him
@@ -462,17 +490,7 @@ class View:
         nearest of us in its sight at the end of its wake delay, a near tie under a tile Logan 2 in 3 when he is the
         slightly nearer (docs/NOTES.md "Shooters' and casters' first target")."""
         gap = FIRST_GAP if gap is None else gap
-        out = []
-        for m in self.wakes(tile, margin):
-            if gap is None:
-                if not any(cheb(m["pos"], p) < cheb(m["pos"], tile) and self.sees(m, p, m["r"] + margin)
-                           for p in self.pets):
-                    out.append(m)
-                continue
-            d = eucl(m["pos"], tile)
-            if not any(d - eucl(m["pos"], p) >= gap and self.sees(m, p, m["r"] + margin) for p in self.pets):
-                out.append(m)
-        return out
+        return [m for m in self.wakes(tile, margin) if self._before_pet(m, tile, margin, gap)]
 
     def never_near(self, tile, margin: int = NEVER_MARGIN) -> list[dict]:
         """--never-aggro monsters, idle, that would see us on `tile`."""
@@ -480,13 +498,19 @@ class View:
 
     def stand_score(self, tile, ignore=()) -> float:
         """Lower is better: idle monsters that would see us there before a pet (first_on_us, by weight), a
-        --never-aggro one above all, then casters and ranged monsters in war mode with sight of us (but those in
-        `ignore`, serials). A tile the closed area takes (stealth_closed) costs STEALTH_CLOSED_COST, as a --never-aggro
-        one's sight: every tile picker that ranks by this (the reposition, off the tank, the stand-off, the loot and vet
-        tiles, the retreat, the cover, the bard's step) takes it only when no open tile is left."""
+        --never-aggro one above all, and awake ones with no target yet as the idle (awake_score), then casters and
+        ranged monsters in war mode with sight of us (but those in `ignore`, serials). A tile the closed area takes
+        (stealth_closed) costs STEALTH_CLOSED_COST, as a --never-aggro one's sight: every tile picker that ranks by this
+        (the reposition, off the tank, the stand-off, the loot and vet tiles, the retreat, the cover, the bard's step)
+        takes it only when no open tile is left."""
         casters = sum(1 for m in self.mobs if m["war"] and (m["caster"] or m["ranged"]) and m["serial"] not in ignore
                       and self.sees(m, tile, los.MAX_DISTANCE))
-        return self.fresh_score(tile) + 1.0 * casters
+        return self.fresh_score(tile) + self.awake_score(tile, ignore) + 1.0 * casters
+
+    def awake_score(self, tile, ignore=()) -> float:
+        """stand_score's awake monsters with no target yet that would take us on `tile` first (awake_first), weighed
+        as fresh_score weighs the idle."""
+        return 10.0 * sum(m["weight"] for m in self.awake_first(tile, margin=1, ignore=ignore))
 
     def fresh_score(self, tile) -> float:
         """stand_score without the monsters in war mode: what a fresh monster on us there would weigh."""
