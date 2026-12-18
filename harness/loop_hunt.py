@@ -7944,22 +7944,31 @@ class HuntLoop:
         hunt_return.LIVE_SINCE (start_visit adds the run's own), the crawl's fights (new_crawl) and, when we know where
         the last --enter-via teleporter lands us, the floor from there (Crawl.setup)."""
         self.store_t0, t0 = time.time(), time.monotonic()
+        took = []                                    # "what s": the log line's phases
+
+        def phase(what, since):
+            took.append(f"{what} {time.monotonic() - since:.1f}")
+            return time.monotonic()
+        t1 = t0
         if self.args.leave_recall is not None and self.args.return_at != "off":
             since = hunt_return.LIVE_SINCE
             self.store_visits = self.memory.episodes("hunt", since=since, until=self.store_t0)
             self.store_events = self.memory.job_events("hunt", since, self.store_t0, char_serial=self.me(st),
                                                        kinds=RETURN_KINDS)
+            t1 = phase("visits", t1)
         if (self.args.crawl or self.args.crawl_loop) and self.crawl is None:
             self.prior_fights = crawl.prior_fights(self.memory.con)
+            t1 = phase("fights", t1)
             via = self.args.enter_via
             landing = self.mover.landings(st["world"]["self"].get("map")).get(tuple(via[-1][:2])) if via else None
             if landing is not None and not self.at_hunt(st):
                 self.floor_ahead = crawl.floor_ahead(self.mover, landing, self.spot or tuple(landing[1:3]))
+                phase("floor", t1)
         log(f"the store, read before the way in: {len(self.store_visits)} visit(s) and {len(self.store_events)} event(s) "
             f"for the return threshold" + (f", {len(self.prior_fights)} fight(s) for the crawl" if self.prior_fights
                                            is not None else "")
             + (f", the floor from {self.floor_ahead['start']}" if self.floor_ahead is not None else "")
-            + f" ({time.monotonic() - t0:.1f} s)")
+            + f" ({time.monotonic() - t0:.1f} s" + (f": {', '.join(took)}" if took else "") + ")")
 
     def new_crawl(self) -> crawl.Crawl:
         """The crawl from the spot: its model from the store (crawl.load_prior), the fights read at the run's start."""

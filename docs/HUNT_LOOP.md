@@ -450,7 +450,8 @@ tome "New Player Locations", 0x57C3DEB6; its default rune is Cambria, by the ban
 - **The visit's start** (user 2026-12-16: "After stepping through to level 3 of a dungeon, Logan stands there for
   several seconds doing nothing"; `HuntLoop.read_store`, `start_visit`, `new_crawl`): what a visit's start takes from
   the store is read once at the run's start, at home before the recall in ("the store, read before the way in: N
-  visit(s) and M event(s) for the return threshold, K fight(s) for the crawl, the floor from (x, y, z) (s)"):
+  visit(s) and M event(s) for the return threshold, K fight(s) for the crawl, the floor from (x, y, z) (s: visits s,
+  fights s, floor s)"):
   - the return threshold's visit rows and `death` / `leave` / `dropoff` / `oxygen` events since
     `hunt_return.LIVE_SINCE` (`memory.job_events(..., kinds=...)`: 1,849 of the store's 86,642 hunt events);
     each visit's start adds only the run's own rows since then, so every visit's threshold is still the whole

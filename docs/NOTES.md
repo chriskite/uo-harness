@@ -14302,3 +14302,20 @@ each from `frozen dead`). So both dropped those monsters' emotes. Now a monster'
 version 6. `default_scan.py --since 20261012 --write` (184 captures, the file's 178 and six since): 196 emotes, among
 the new ones `*raises frozen remains*`, `*absorbs essence*`, `*gathers remains*` and the winterweed's
 `*plants winter seeds*`; the runner's emote default no longer fires on them.
+
+## The store read at home: the event log read only where the fights look (nightly 2026-12-18, review hunt-20261217-134821-9f15)
+
+`HuntLoop.read_store` ran 14.7-23.8 s at home before every hunt task's recall on 2026-12-17 (8 runs, "the store, read
+before the way in"), Logan standing in the house. On a copy of the live store (10.9 GB, 37,308 prior fights, 26,061
+kills of which 2,616 have no `fight` event) nearly all of it was `crawl.prior_fights`, and of that
+`fights_from_events`: it json-parsed every `agent_intent` with a target serial (616k rows, 12 s) to keep 945 hunt
+attack/cast intents, every "-N" `speech_heard` (868k rows, 19 s) and every `mobile_death` (128k, 1.5 s) over the hunt
+windows since 2026-10-02. Now SQLite picks the hunt attack/cast intents (`json_extract`, 4.5 s, IO-bound), the "-N"
+lines are read only between a rebuilt fight's start and its kill, and the deaths only of the corpses a `loot` event
+names without its mob (23). Same fights out (the copy: all 37,308 equal; `test_crawl.test_fights_from_events`, the old
+code passes it too); `prior_fights` 33.7 s -> 15.9 s warm, 95 s -> 18.8 s cold. The log line now gives the phases
+("(N s: visits s, fights s, floor s)"). What is left of the 16 s: the intents' scan (4.5 s) and the "-N"
+lines of four kills whose serial a monster of 2026-10-02/03 had too (their "fight" starts at that old intent, up to
+53 days long), which is also a model error: one `a pincer crab` kill of 3,230,264 s and 195,393 hits lifts the pool
+from 10.6 to 161.2 s a kill and 3.27 to 8.51 hits a fight, and the crab's own estimate to 9,132 s (always avoided).
+Wanted: the next runs' line, the phases.

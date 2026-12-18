@@ -520,6 +520,63 @@ def test_prior():
     mem.close()
 
 
+def test_fights_from_events():
+    print("== fights rebuilt from the event log ==")
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    mem = Memory(db)
+    t = time.time() - 7200
+    seq = iter(range(1, 1000))
+
+    def ev(at, name, **data):
+        mem.con.execute("INSERT INTO events(session, seq, t, origin, ev, data) VALUES(1, ?, ?, 'proxy', ?, ?)",
+                        (next(seq), at, name, json.dumps({"ev": name, **data})))
+
+    def intent(at, kind, serial, loop="hunt"):
+        ev(at, "agent_intent", intent={"text": "x", "kind": kind, "loop": loop, "target": [1, 2],
+                                       "target_serial": f"0x{serial:08X}"})
+    me, mob_a, mob_b, mob_c, mob_d = 0x1000, 0x2001, 0x2002, 0x2003, 0x2004
+    mem.episode("hunt", {"t_start": t, "t_end": t + 1000})
+    ev(t + 5, "swing", attacker=me, defender=mob_a)
+    intent(t + 10, "fight", mob_a)                   # not an attack/cast: no start
+    intent(t + 20, "attack", mob_a)                  # mob_a's start
+    intent(t + 30, "cast", mob_a)                    # later: the first counts
+    intent(t + 25, "attack", mob_b, loop="mine")     # another loop's
+    intent(t + 40, "cast", mob_b)                    # mob_b's start
+    intent(t + 300, "attack", mob_c)                 # after mob_c's kill: fight_s < 0, no hits
+    ev(t + 15, "speech_heard", serial=me, text="-50")    # before any start
+    ev(t + 20, "speech_heard", serial=me, text="-3")     # at mob_a's start: counted
+    ev(t + 45, "speech_heard", serial=me, text="-4")     # in both fights
+    ev(t + 46, "speech_heard", serial=0x9999, text="-7")  # not on us
+    ev(t + 47, "speech_heard", serial=me, text="-x")     # not a number
+    ev(t + 60, "speech_heard", serial=me, text="-5")     # at mob_a's kill: counted
+    ev(t + 70, "speech_heard", serial=me, text="-6")     # mob_b's only
+    ev(t + 150, "speech_heard", serial=me, text="-100")  # between the fights
+    ev(t + 90, "mobile_death", serial=mob_b, corpse=0x40000010)
+    ev(t + 91, "mobile_death", serial=0x7777, corpse=0x40000011)
+    ev(t + 95, "mobile_death", serial=mob_d, corpse=0x40000011)    # the corpse's newest death names it
+    mem.con.commit()
+    for at, mob in ((t + 60, mob_a), (t + 80, mob_b), (t + 200, mob_c), (t + 210, mob_d)):
+        mem.con.execute("INSERT INTO job_events(t, job, kind, data) VALUES(?, 'hunt', 'kill', ?)",
+                        (at, json.dumps({"serial": f"0x{mob:08X}", "name": f"mob {mob:X}"})))
+    mem.con.commit()
+    mem.job_event("hunt", "loot", {"mob": f"0x{mob_a:08X}", "gold": 40})
+    mem.job_event("hunt", "loot", {"corpse": "0x40000010", "gold": 70})
+    mem.job_event("hunt", "loot", {"corpse": "0x40000011", "gold": 90})
+    got = crawl.fights_from_events(mem.con, crawl._hunt_windows(mem.con))
+    want = [{"name": "mob 2001", "fight_s": 40.0, "hits": 3 + 4 + 5, "outcome": "kill", "gold": 40, "items_gp": 0.0,
+             "big_gp": 0.0},
+            {"name": "mob 2002", "fight_s": 40.0, "hits": 4 + 5 + 6, "outcome": "kill", "gold": 70, "items_gp": 0.0,
+             "big_gp": 0.0},
+            {"name": "mob 2003", "fight_s": -100.0, "hits": 0, "outcome": "kill", "gold": 0, "items_gp": 0.0,
+             "big_gp": 0.0},
+            {"name": "mob 2004", "fight_s": None, "hits": 0, "outcome": "kill", "gold": 90, "items_gp": 0.0,
+             "big_gp": 0.0}]
+    check("a kill's fight from the event log: the first hunt attack/cast at it starts it, the '-N' on us from then "
+          "to the kill its hits, the gold by mob or by the corpse's newest death (the store read only there)",
+          [{**f, "fight_s": None if f["fight_s"] is None else round(f["fight_s"], 3)} for f in got] == want, got)
+    mem.close()
+
+
 if __name__ == "__main__":
     test_geometry()
     test_model()
@@ -531,6 +588,7 @@ if __name__ == "__main__":
     test_hunt_home()
     test_choose()
     test_consort_spot()
+    test_fights_from_events()
     test_loop()
     test_prior()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILURES: {FAILURES}"))

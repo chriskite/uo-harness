@@ -497,7 +497,11 @@ def fights_from_events(con, windows, skip=frozenset(), loot=None) -> list:
     (before the crawl recorded them): the first attack/cast intent at the serial starts
     it, the kill ends it; hits lost = the '-N' overhead numbers on us in between (us: the
     attackers of the 0x2F swings, all our own on Outlands; threats.py); gold and items from the loot
-    event (its `mob`, else the corpse named by the 0xDEAD event; `loot`: kill_loot's, else read)."""
+    event (its `mob`, else the corpse named by the 0xDEAD event; `loot`: kill_loot's, else read).
+    The event log is read only where the result looks (live 2026-12-17 the hunt windows since 2026-10-02 held 1.3M
+    intents and 3.3M speech events, 15-23 s of every run's start at home, HuntLoop.read_store): the hunt's attack/cast
+    intents picked by SQLite, the overhead numbers only between a fight's start and its kill, the deaths only of
+    the corpses a loot event names without its mob."""
     if not windows:
         return []
     lo, hi = windows[0][0] - 60, windows[-1][1] + 60
@@ -507,27 +511,41 @@ def fights_from_events(con, windows, skip=frozenset(), loot=None) -> list:
     if not kills:
         return []
     first = {}
-    for t, d in con.execute("SELECT t, data FROM events WHERE ev='agent_intent' AND t BETWEEN ? AND ? "
-                            "AND data LIKE '%target_serial%' ORDER BY t", (lo, hi)):
-        it = json.loads(d).get("intent") or {}
-        if it.get("loop") == "hunt" and it.get("kind") in ("attack", "cast") and it.get("target_serial"):
-            first.setdefault(int(it["target_serial"], 16), t)
+    for t, s in con.execute("SELECT t, json_extract(data, '$.intent.target_serial') FROM events "
+                            "WHERE ev='agent_intent' AND t BETWEEN ? AND ? AND data LIKE '%target_serial%' "
+                            "AND json_extract(data, '$.intent.loop') = 'hunt' "
+                            "AND json_extract(data, '$.intent.kind') IN ('attack', 'cast') ORDER BY t", (lo, hi)):
+        if s:
+            first.setdefault(int(s, 16), t)
     selfs = {json.loads(d).get("attacker") for (d,) in con.execute(
         "SELECT data FROM events WHERE ev='swing' AND t BETWEEN ? AND ?", (lo, hi))}
+    spans = []                                   # [t0, t] of the fights with a start, merged, within [lo, hi]
+    for a, b in sorted((max(first[s], lo), min(t, hi)) for t, d in kills
+                       if (s := int(d["serial"], 16)) in first and first[s] <= t):
+        if spans and a <= spans[-1][1]:
+            spans[-1][1] = max(spans[-1][1], b)
+        else:
+            spans.append([a, b])
     hurt = []
-    for t, d in con.execute("SELECT t, data FROM events WHERE ev='speech_heard' AND t BETWEEN ? AND ? "
-                            "AND data LIKE '%\"text\": \"-%'", (lo, hi)):
-        e = json.loads(d)
-        if e.get("serial") in selfs and (e.get("text") or "")[1:].isdigit():
-            hurt.append((t, int(e["text"][1:])))
+    for a, b in spans:
+        for t, d in con.execute("SELECT t, data FROM events WHERE ev='speech_heard' AND t BETWEEN ? AND ? "
+                                "AND data LIKE '%\"text\": \"-%' ORDER BY t", (a, b)):
+            e = json.loads(d)
+            if e.get("serial") in selfs and (e.get("text") or "")[1:].isdigit():
+                hurt.append((t, int(e["text"][1:])))
     hurt_t = [t for t, _ in hurt]
+    loot = loot if loot is not None else kill_loot(con)
+    corpses = sorted({int(e.get("corpse") or "0", 16) for e, _ in loot if not e.get("mob")})
     corpse_mob = {}
-    for (d,) in con.execute("SELECT data FROM events WHERE ev='mobile_death' AND t BETWEEN ? AND ?", (lo, hi)):
-        e = json.loads(d)
-        if e.get("corpse") is not None:
-            corpse_mob[e["corpse"]] = e.get("serial")
+    for i in range(0, len(corpses), 500):        # SQLite's bound parameters per statement
+        part = corpses[i:i + 500]
+        for c, s in con.execute(f"SELECT json_extract(data, '$.corpse'), json_extract(data, '$.serial') FROM events "
+                                f"WHERE ev='mobile_death' AND t BETWEEN ? AND ? "
+                                f"AND json_extract(data, '$.corpse') IN ({','.join('?' * len(part))}) ORDER BY t",
+                                (lo, hi, *part)):
+            corpse_mob[c] = s
     value = {}
-    for e, v in loot if loot is not None else kill_loot(con):
+    for e, v in loot:
         mob = int(e["mob"], 16) if e.get("mob") else corpse_mob.get(int(e.get("corpse") or "0", 16))
         if mob is not None:
             value[mob] = v                       # None (refused): not our kill's loot
