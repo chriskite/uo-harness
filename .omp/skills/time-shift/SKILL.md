@@ -32,14 +32,18 @@ changes them. None: level 1's east part (below). Map each one before dispatch:
 
    | The user says | Part | Command | State (simulator, AlaFlambe and Bussin, 48 runs of 30 game minutes from home; never run live) |
    |---|---|---|---|
-   | nothing, level 1, the east, where I hunted | Time 1 east | the command below | See docs/SIM.md "Time Dungeon" "Runs for a shift" for the current numbers: runs with a Logan death, pet deaths an hour, gold banked an hour. **Never run live.** |
+   | nothing, level 1, the east, where I hunted | Time 1 east | the command below | See docs/SIM.md "Time Dungeon" "Runs for a shift" for the current numbers: runs with a Logan death, pet deaths an hour, gold banked an hour. **One live run** (2026-12-18, 3 kills; its slam fix: commit 4ed0c1d). |
    | the west part, the undead, the crypt wraiths | none | none | **Refused**: 4 minutes by hand, a death to a crypt wraith; its creatures are in the simulator, the crawl keeps out. Needs runner work (section 4) and the user's word. |
    | level 2+, the Last Colony | none | none | **Refused**: never visited. A hand visit first. |
 
    The command: `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --leave-recall 0x444AB1F3 --enter-recall
    0x409678B1 --enter-rune "Time Dungeon" --gate-dest Totem --enter-via 3523 1914 --leave-gate 7354 1212 --crawl-box
    7334 1196 7442 1224 --crawl-box 7334 1162 7363 1203 --crawl-box 7381 1174 7396 1203 --crawl-box 7334 1222 7404
-   1259`.
+   1259`. The gate (7354, 1212) is 99 route steps from the arrival (its platform is reached from the north-east only).
+   A second gate, the arrival tile's own `--leave-gate 7338 1220`, cut the simulator's leave walk from 149 to 94 steps
+   but its runs with a Logan death were 18 of 48 against 16 (seed 17): it joins the command once a second seed settles
+   that (AGENTS.md: no more runs with a death). The simulator's scenario (`time.json` `leave_gates`) has both; compare
+   with `-- --leave-gate 7354 1212` for the one-gate command.
 
    **The first live shift:** before the first run ever, tell the user in one message what the table says (never run
    live; the simulator's runs with a death; the earth elementals' slams; the runebook's charges) in the dispatch line,

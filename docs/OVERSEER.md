@@ -955,9 +955,11 @@ Paste this (or point the session at this section) to start an overseer.
 >      - **Time level 1 east**: `--enter-recall 0x409678B1 --enter-rune "Time Dungeon" --enter-via 3523 1914
 >        --leave-gate 7354 1212 --crawl-box 7334 1196 7442 1224 --crawl-box 7334 1162 7363 1203 --crawl-box 7381 1174
 >        7396 1203 --crawl-box 7334 1222 7404 1259`. The crawl stays inside the four boxes (the corridors the user
->        hunted); out by the golden gate 0x46EBEAE7 (7354, 1212), 18 steps from the arrival, which the user took to
->        Totem four times. Its west part (x < 7330: the undead, a crypt wraith killed Logan there by hand) has no
->        command.
+>        hunted); out by the golden gate 0x46EBEAE7 (7354, 1212), which the user took to Totem four times, on a platform
+>        reached only from the north-east round (7388, 1212): 99 route steps from the arrival (the first live run's
+>        leave from (7379, 1229) walked 70 steps east into a fresh earth elemental). A second leave gate, the arrival
+>        tile's own (7338, 1220), is under test in the simulator (docs/SIM.md "Time Dungeon"); not in the command until
+>        the parent says. Its west part (x < 7330: the undead, a crypt wraith killed Logan there by hand) has no command.
 >    The runner has never run Time Dungeon live; the simulator's numbers are in the parent's skill and docs/SIM.md "Time
 >    Dungeon". Expected in its logs: "knocked back from (x, y) to (x, y, z); not a teleporter" with "*The ground slam
 >    knocks you back!*", "*you are knocked off your feet!*" or "*The elemental buffets you with a gust of wind!*" (the
