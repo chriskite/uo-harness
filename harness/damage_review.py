@@ -97,8 +97,9 @@ def key(name):
 
 
 def creature(name) -> bool:
-    """A monster's name, not a player's: it begins with a lowercase article ("an ossuarian deathbringer")."""
-    return (name or "").startswith(("a ", "an ", "the "))
+    """A monster's name, not a player's: it begins lowercase ("an ossuarian deathbringer", and "frozen dead" or
+    "winter tendrils" with no article); a player's begins with a capital."""
+    return (name or "")[:1].islower()
 
 
 def hms(t):

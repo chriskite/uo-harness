@@ -62,7 +62,7 @@ REACT_S = 0.3           # a number sooner than this after a trigger came with it
 CONTROL_S = 4.0         # the reach default's control: the same window this long after the special's delay
 HOSTILE = (3, 4, 5, 6)
 WAR_FLAG = 0x40
-VERSION = 5             # of the cached rows
+VERSION = 6             # of the cached rows
 
 
 def cheb(a, b):
@@ -78,7 +78,9 @@ def key(name):
 
 
 def creature(name) -> bool:
-    return (name or "").startswith(("a ", "an ", "the "))
+    """A monster's name, not a player's: it begins lowercase ("a lemura", and "frozen dead" or "winter tendrils" with
+    no article); a player's begins with a capital."""
+    return (name or "")[:1].islower()
 
 
 def replay(base: str) -> dict:

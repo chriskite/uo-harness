@@ -284,6 +284,20 @@ def test_bleed_line_ticks():
           and s["unknown"] == 0, str([(i["sig"], i["cls"]) for i in incs]))
 
 
+def test_monster_without_article():
+    """Cavernam's frozen dead, frozen remains, winterglass and winter tendrils carry no article; the 20261031_170158 and
+    20261217_130323 captures' '*raises frozen remains*' came from 'frozen dead' (notoriety 3-4), and both scans dropped
+    it as a player's (NIGHTLY_TODO seen-cues-raise-remains). Players' names begin with a capital."""
+    sys.path.insert(0, os.path.join(HERE, "sim"))
+    import default_scan
+    for mod in (dr, default_scan):
+        check(f"{mod.__name__}: monsters with and without an article are creatures",
+              all(mod.creature(n) for n in ("frozen dead", "winter tendrils", "winterglass", "a lemura",
+                                            "an icy dracolisk", "the frozen dead")))
+        check(f"{mod.__name__}: players and the nameless are not",
+              not any(mod.creature(n) for n in ("Sho Nuff", "S H A D Y", "Logan Wolf", "", None)))
+
+
 def main():
     test_cue_and_ticks()
     test_new_and_ground()
@@ -293,6 +307,7 @@ def main():
     test_kind_emotes_and_unknown()
     test_spray_breath()
     test_bleed_line_ticks()
+    test_monster_without_article()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

@@ -14288,3 +14288,17 @@ through `WorldRuntime`; every mechanic below has its knowledge-store entry (#172
 - **Tools.** `harness/sim/kb_scan.py --location "Time Dungeon"` (204 wiki rows; 13 rows' hits changed by hand),
   `harness/sim/calibrate.py --scenario time`, `harness/dungeon_day.py` (it names the stretches `time` from the
   scenario's `dungeon` boxes).
+
+## The scans' monster test: a name with no article (nightly 2026-12-18, TODO seen-cues-raise-remains)
+
+The frozen dead's `*raises frozen remains*` was missing from `harness/data/seen_cues.json` though capture
+20261031_170158 (in its `captures`) has it, so the runner took it for an unknown wind-up (live 2026-12-17 16:31:51,
+hunt-20261217-140603-d0ce: "an emote no rule knows ... radius 3 for 3 s"). `sim/default_scan.py` and
+`damage_review.py` told a monster from a player by a lowercase article ("a ", "an ", "the "), and the server names some
+Cavernam monsters with none: `frozen dead`, `frozen remains`, `winterglass`, `winter tendrils` (replays of 20261031_170158,
+20261216_203857, 20261217_130323: 686 + 565 sightings of `frozen dead` at notoriety 3-4; the emote 4, 1 and 10 times,
+each from `frozen dead`). So both dropped those monsters' emotes. Now a monster's name is one that begins lowercase
+(players' begin with a capital; `test_damage_review.test_monster_without_article`); default_scan's cached rows are
+version 6. `default_scan.py --since 20261012 --write` (184 captures, the file's 178 and six since): 196 emotes, among
+the new ones `*raises frozen remains*`, `*absorbs essence*`, `*gathers remains*` and the winterweed's
+`*plants winter seeds*`; the runner's emote default no longer fires on them.

@@ -35,25 +35,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
-### seen-cues-raise-remains: the frozen dead's '*raises frozen remains*' reads as an unknown wind-up
-
-- **Added**: 2026-12-17, Seer report for hunt-20261217-140603-d0ce. Live log 16:31:51: "default (P1, P23): the frozen
-  dead … says *raises frozen remains*, an emote no rule knows: its tile an area hit's of radius 3 for 3 s".
-- **Where**: `cavernam`, level 1 (the frozen dead), and any scenario whose emotes the scan may have missed.
-- **Question**: why harness/data/seen_cues.json lacks the emote. docs/NOTES.md (line ~7651, "Cavernam: three visits
-  by hand") and cavernam.json's note list it as seen 4 times in capture 20261031_170158 (two frozen remains raised
-  beside it, harmless), and that capture is in seen_cues' `captures`. `sim/default_scan.py` keeps an emote only from a
-  mobile its `hostile()` passes, with `where` set and within EMOTE_LOOK_R. One of those filters dropped it.
-- **Until then**: tamer.unknown_emote takes it for a stranger. The runner keeps off the frozen dead's tile for 3 s
-  (tamer.DEFAULT_EMOTE_R / DEFAULT_EMOTE_S), which costs little.
-- **Look**: `python harness/sim/default_scan.py --tag 20261031_170158 --tag 20261217_130323 --json /tmp/ds.json`,
-  then check whether the frozen dead's emotes are in the capture rows; if not, find which filter in the emote branch of
-  default_scan's capture reader drops them (the frozen dead's notoriety or its `where`).
-- **Decide**: if the scan's filter is wrong (it drops a hostile monster's emote in a dungeon), fix it, add a test, and
-  rerun `default_scan.py --write` over its default tags. If the filter is right, add the emote to the runner as a
-  known summon: a rule in tamer that names it, with the NOTES evidence. Either way, record it in docs/NOTES.md.
-- **Evidence so far**: none.
-
 ### archfiend-front-keep: a front walk at a frigid archfiend ends a tile off the pet its chill lands round
 
 - **Added**: 2026-12-17, run review hunt-20261216-213850-725a finding 2: live 21:59:31 "front at the frigid archfiend
@@ -316,6 +297,35 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none (the runner has not run there).
 
 ## Done
+
+### seen-cues-raise-remains: the frozen dead's '*raises frozen remains*' reads as an unknown wind-up (done 2026-12-18)
+
+- **Added**: 2026-12-17, Seer report for hunt-20261217-140603-d0ce. Live log 16:31:51: "default (P1, P23): the frozen
+  dead … says *raises frozen remains*, an emote no rule knows: its tile an area hit's of radius 3 for 3 s".
+- **Where**: `cavernam`, level 1 (the frozen dead), and any scenario whose emotes the scan may have missed.
+- **Question**: why harness/data/seen_cues.json lacks the emote. docs/NOTES.md (line ~7651, "Cavernam: three visits
+  by hand") and cavernam.json's note list it as seen 4 times in capture 20261031_170158 (two frozen remains raised
+  beside it, harmless), and that capture is in seen_cues' `captures`. `sim/default_scan.py` keeps an emote only from a
+  mobile its `hostile()` passes, with `where` set and within EMOTE_LOOK_R. One of those filters dropped it.
+- **Until then**: tamer.unknown_emote takes it for a stranger. The runner keeps off the frozen dead's tile for 3 s
+  (tamer.DEFAULT_EMOTE_R / DEFAULT_EMOTE_S), which costs little.
+- **Look**: `python harness/sim/default_scan.py --tag 20261031_170158 --tag 20261217_130323 --json /tmp/ds.json`,
+  then check whether the frozen dead's emotes are in the capture rows; if not, find which filter in the emote branch of
+  default_scan's capture reader drops them (the frozen dead's notoriety or its `where`).
+- **Decide**: if the scan's filter is wrong (it drops a hostile monster's emote in a dungeon), fix it, add a test, and
+  rerun `default_scan.py --write` over its default tags. If the filter is right, add the emote to the runner as a
+  known summon: a rule in tamer that names it, with the NOTES evidence. Either way, record it in docs/NOTES.md.
+- **Evidence so far**:
+  - 2026-12-18 (nightly, the Look over 20261031_170158 and 20261217_130323, and a replay of those and 20261216_203857):
+    the emote 4 + 1 + 10 times, every one from a mobile named `frozen dead` (no article) at notoriety 3-4; no row in
+    the scan. Its `hostile()` also asks `creature(name)`, a name beginning "a ", "an " or "the ": that dropped it, and
+    `frozen remains`, `winterglass`, `winter tendrils` with it.
+- **Answer** (2026-12-18, nightly): the filter was wrong. `creature()` in `sim/default_scan.py` (and the same test in
+  `damage_review.py`) now takes any name beginning lowercase for a monster's (players' begin with a capital), cached
+  rows version 6; `test_damage_review.test_monster_without_article`. `default_scan.py --since 20261012 --write` (184
+  captures: the file's 178, which that reproduces, and the six since): 196 emotes, `*raises frozen remains*` among the
+  new ones. docs/NOTES.md "The scans' monster test: a name with no article (nightly 2026-12-18, TODO
+  seen-cues-raise-remains)".
 
 ### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator (done 2026-12-17)
 
