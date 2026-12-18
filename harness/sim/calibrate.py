@@ -40,6 +40,7 @@ if HARNESS not in sys.path:
 import replay  # noqa: E402
 import tamer  # noqa: E402
 import threats  # noqa: E402
+from sim.scenario import WEEKS  # noqa: E402
 from world.runtime import WorldRuntime  # noqa: E402
 
 DEFAULT_SCENARIO = "mausoleum"
@@ -50,25 +51,35 @@ SCENARIO_DIR = os.path.join(HARNESS, "data", "sim")
 # inclusive (x0, y0, x1, y1) boxes on FACET
 FACET = 0
 BOXES = ((5150, 600, 5650, 760),)
-# A capture's own boxes (`calibration.tag_boxes`: {tag: boxes}): only its time inside them counts, the rest of the
-# region's not (Cavernam's 20261216_203857, a normal week's capture: its level 4 only, its levels 1-3 being the
-# Challenger-week calibration's). `calibration.weeks` ({tag: week}): a capture of another week than the calibration
-# week's; a creature type seen only in such captures says that week (`week`), and scenario.creature_spec rescales its
-# measures from it.
-TAG_BOXES = {}
+# Each capture's week (`calibration.weeks` {tag: week}, a key of scenario.WEEKS; a tag not listed is a normal week's):
+# creatures() divides the capture's measured numbers by that week's factors (week_x), so the observed file holds a
+# normal week's numbers whatever week the captures were, and scenario.load(week=) multiplies them back.
 TAG_WEEKS = {}
 
 
 def configure(name: str) -> list[str]:
-    """Read scenario `name`'s `calibration` block (facet, boxes, tags, tag_boxes, weeks): the region in_region tests
-    from now on; its default capture tags."""
-    global FACET, BOXES, TAG_BOXES, TAG_WEEKS
+    """Read scenario `name`'s `calibration` block (facet, boxes, tags, weeks): the region in_region tests from now on
+    and each capture's week; its default capture tags. ValueError for a week not in scenario.WEEKS."""
+    global FACET, BOXES, TAG_WEEKS
     with open(os.path.join(SCENARIO_DIR, f"{name}.json"), encoding="utf-8") as f:
         cal = json.load(f)["calibration"]
     FACET, BOXES = cal.get("facet", 0), tuple(tuple(b) for b in cal["boxes"])
-    TAG_BOXES = {t: tuple(tuple(b) for b in bs) for t, bs in (cal.get("tag_boxes") or {}).items()}
     TAG_WEEKS = dict(cal.get("weeks") or {})
+    for tag, w in TAG_WEEKS.items():
+        if w not in WEEKS:
+            raise ValueError(f"scenario {name}: calibration.weeks {tag}: no week {w!r}")
     return list(cal["tags"])
+
+
+def week_x(weeks: dict, tag: str, key: str) -> float:
+    """Capture `tag`'s week factor `key` (scenario.WEEKS): its numbers over a normal week's (`weeks` {tag: week}, else
+    normal)."""
+    return WEEKS[weeks.get(tag, "normal")].get(key, 1.0)
+
+
+def over(v, x: float):
+    """`v` over week factor `x`; `v` itself (an int stays one) at x 1."""
+    return v if x == 1.0 else v / x
 
 
 def red_player(m) -> bool:
@@ -109,10 +120,10 @@ CLILOC_LOS = {500237: "refused_cannot_see", 500446: "refused_too_far"}
 SKILLS = tamer.SKILL_NAMES
 
 
-def in_region(x, y, facet, tag=None):
-    """(x, y) on `facet` inside the region: capture `tag`'s own boxes where it has some (TAG_BOXES), else BOXES."""
+def in_region(x, y, facet):
+    """(x, y) on `facet` inside the region's BOXES."""
     return (facet == FACET and x is not None and y is not None
-            and any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in TAG_BOXES.get(tag, BOXES)))
+            and any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in BOXES))
 
 
 def cheb(ax, ay, bx, by):
@@ -242,7 +253,7 @@ class Session:
             if pos != last_pos:
                 self.track.append((t,) + pos)
                 last_pos = pos
-            inside = in_region(me.x, me.y, me.map, self.tag)
+            inside = in_region(me.x, me.y, me.map)
             events = rt.drain_events()
             if not inside:
                 self._last_in = None   # the time away until the next visit isn't time in the region
@@ -444,7 +455,7 @@ def levels(sessions):
         cur = None
         prev = None
         for t, x, y, z, f in sess.track:
-            if not in_region(x, y, f, sess.tag):
+            if not in_region(x, y, f):
                 prev = None
                 cur = None
                 continue
@@ -504,7 +515,10 @@ def swings(hits):
     return out
 
 
-def creatures(sessions):
+def creatures(sessions, weeks: dict):
+    """Per creature type, its measures over `sessions`; each capture's numbers over its week's factors (`weeks`
+    {tag: week}, else normal; week_x): the damage it deals / melee_x (spell_x for a sole ranged attacker's), the damage
+    it takes and its kill time / hits_x, its gold / gold_x. Our damage rate, movement and aggro stay as seen."""
     per = collections.defaultdict(lambda: {
         "graphics": set(), "notorieties": set(), "serials": [], "first_seen": [],
         "steps": {"war": [], "peace": []}, "tiles": {"war": [0, 0.0], "peace": [0, 0.0]},
@@ -513,6 +527,7 @@ def creatures(sessions):
         "kill_s": [], "hurt_rate": [], "hurt_total_killed": [], "hurt_other_total": [],
         "gold": [], "aggro": [], "deaths": 0})
     for sess in sessions:
+        hx, gx, mx, sx = (week_x(weeks, sess.tag, k) for k in ("hits_x", "gold_x", "melee_x", "spell_x"))
         pets = set(sess.pets)
         # monsters: any serial ever seen at a monster notoriety
         monsters = [s for s, i in sess.info.items()
@@ -550,9 +565,9 @@ def creatures(sessions):
             if dth is not None:
                 c["deaths"] += 1
                 if hits:
-                    c["kill_s"].append(dth["t"] - hits[0][0])
-                    c["hurt_total_killed"].append(sum(a for _, a, _, _ in hits))
-                    c["hurt_other_total"].append(sum(a for _, a in other))
+                    c["kill_s"].append(over(dth["t"] - hits[0][0], hx))
+                    c["hurt_total_killed"].append(over(sum(a for _, a, _, _ in hits), hx))
+                    c["hurt_other_total"].append(over(sum(a for _, a in other), hx))
             if len(ours) >= 2:
                 end = dth["t"] if dth is not None else ours[-1][0]
                 span = end - ours[0][0]
@@ -562,7 +577,7 @@ def creatures(sessions):
             if dth is not None:
                 g = [lf["amount"] for lf in sess.lifts if lf["graphic"] == GOLD and dth["corpse"] in lf["containers"]]
                 if g:
-                    c["gold"].append(sum(g))
+                    c["gold"].append(over(sum(g), gx))
             # aggro: the first switch to war mode
             ag = aggro(sess, s, obs, hits)
             if ag is not None:
@@ -577,14 +592,15 @@ def creatures(sessions):
             if len(h["melee"]) == 1:
                 a = h["melee"][0]
                 k = creature_type(sess, a)
-                (per[k]["dmg_us"] if h["victim"] == sess.self_serial else per[k]["dmg_pets"]).append(h["amount"])
+                amt = over(h["amount"], mx)
+                (per[k]["dmg_us"] if h["victim"] == sess.self_serial else per[k]["dmg_pets"]).append(amt)
                 if h["victim"] == sess.self_serial and h["ar"]:
-                    per[k]["dmg_us_ar"][h["ar"]].append(h["amount"])
+                    per[k]["dmg_us_ar"][h["ar"]].append(amt)
                 if h["victim"] != sess.self_serial and not nearest_within(ill[h["victim"]], h["t"], tamer.POISON_S, after=False):
-                    per[k]["dmg_pets_clean"].append(h["amount"])
-                by_attacker[a].append((h["t"], h["amount"]))
+                    per[k]["dmg_pets_clean"].append(amt)
+                by_attacker[a].append((h["t"], amt))
             elif not h["melee"] and len(h["ranged"]) == 1:
-                per[creature_type(sess, h["ranged"][0])]["dmg_ranged"].append(h["amount"])
+                per[creature_type(sess, h["ranged"][0])]["dmg_ranged"].append(over(h["amount"], sx))
         for a, hs in by_attacker.items():
             k = creature_type(sess, a)
             sw = swings(hs)
@@ -620,9 +636,6 @@ def creatures(sessions):
             "gold": stats(c["gold"], 0),
             "aggro": aggro_summary(c["aggro"]),
         }
-        weeks = {TAG_WEEKS.get(tag) for tag, _ in c["serials"]}
-        if len(weeks) == 1 and None not in weeks:
-            out[k]["week"] = weeks.pop()
     return out
 
 
@@ -949,18 +962,22 @@ def scan(logs, since):
             rt.feed_packet(d, p)
             rt.drain_events()
             me = rt.state.self
-            if in_region(me.x, me.y, me.map, tag):
+            if in_region(me.x, me.y, me.map):
                 n += 1
         out.append({"tag": tag, "packets_in_region": n})
     return out
 
 
-def build(tags, logs, scanned=None):
+def build(tags, logs, scanned=None, raw=False):
+    """The observed file's dict from captures `tags`: in a normal week's numbers (each capture's over its
+    calibration.weeks factors), or (`raw`) every capture's as seen."""
     sessions = [Session(tag, logs).run() for tag in tags]
     sessions = [s for s in sessions if s.t0 is not None]
+    weeks = {} if raw else TAG_WEEKS
     return {
         "source": {
-            "captures": [{"tag": s.tag, "character": s.self_name, "serial": f"0x{s.self_serial:08X}",
+            "captures": [{"tag": s.tag, "week": weeks.get(s.tag, "normal"), "character": s.self_name,
+                          "serial": f"0x{s.self_serial:08X}",
                           "in_region": [clock(s.t0), clock(s.t1)],
                           "packets_in_region": s.packets_in_region,
                           "seconds_in_region": round(s.seconds_in_region, 1),
@@ -973,15 +990,15 @@ def build(tags, logs, scanned=None):
             "generator": "harness/sim/calibrate.py",
         },
         "rules": {"region": f"facet {FACET}, " + "; ".join(f"x {x0}-{x1}, y {y0}-{y1}" for x0, y0, x1, y1 in BOXES)
-                            + "".join(f"; capture {t} only in " + ", ".join(f"x {x0}-{x1}, y {y0}-{y1}"
-                                                                           for x0, y0, x1, y1 in bs)
-                                      for t, bs in sorted(TAG_BOXES.items()))
                             + "; only packets while our player stood inside count.",
-                  **({"weeks": f"captures of another week than the calibration week's: {TAG_WEEKS}; a type seen "
-                               "only in them says its `week`"} if TAG_WEEKS else {}), **RULES},
+                  "weeks": "each capture's numbers over its week's factors (calibration.weeks, else normal; "
+                           "sim/scenario.WEEKS): monsters' damage on us and the pets (damage_to_*, damage_per_swing) "
+                           "/ melee_x, damage_ranged_sole / spell_x, damage_taken_*_killed and kill_s / hits_x, gold "
+                           "/ gold_x: a normal week's numbers. pets, party_damage_dealt, player: as seen.",
+                  **({"raw": "--raw: every capture's numbers as seen, no week factor"} if raw else {}), **RULES},
         "damage_number_hues": damage_hues(sessions),
         "levels": levels(sessions),
-        "creatures": creatures(sessions),
+        "creatures": creatures(sessions, weeks),
         **dict(zip(("pets", "party_damage_dealt"), pets_section(sessions))),
         "player": player_section(sessions),
         "bard": bard_section(sessions),
@@ -996,7 +1013,11 @@ def main(argv=None):
     ap.add_argument("--logs", default=DEFAULT_LOGS)
     ap.add_argument("--out", help="default harness/data/sim/<scenario>_observed.json")
     ap.add_argument("--scan", metavar="YYYYMMDD", help="also include every session from this date on that visited the region")
+    ap.add_argument("--raw", action="store_true",
+                    help="the numbers as seen, no week factors (measuring a week's factors); needs --out")
     a = ap.parse_args(argv)
+    if a.raw and not a.out:
+        ap.error("--raw needs --out (never the scenario's own observed file)")
     default_tags = configure(a.scenario)
     a.out = a.out or os.path.join(SCENARIO_DIR, f"{a.scenario}_observed.json")
     tags = list(a.tags or default_tags)
@@ -1004,7 +1025,7 @@ def main(argv=None):
     if a.scan:
         scanned = scan(a.logs, a.scan)
         tags += [x["tag"] for x in scanned if x.get("packets_in_region") and x["tag"] not in tags]
-    data = build(tags, a.logs, scanned)
+    data = build(tags, a.logs, scanned, raw=a.raw)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1, sort_keys=False)

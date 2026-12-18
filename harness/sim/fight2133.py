@@ -13,9 +13,8 @@ standing beside it ('All Follow Me' 0.43 s after the hit, the potion 0.66 s late
 idol's volley -15 -15 there, then the three steps to (5517, 2781) and the step onto the strip under two more volleys
 (-15 -17, -7): dead on the strip tile 3.0 s after its swing, carried through to level 2.
 
-Every run is the week's Challenger week (scenario.load(week="challenger")); a special takes no week factor in the
-simulator (its numbers are the normal week's), so the amber elemental's shards here are its Challenger numbers
-(SHARDS_X: the measured Challenger / normal ratio, docs/NOTES.md).
+Every run is the week's Challenger week: scenario.load(week="challenger") gives the amber elemental's shards their
+Challenger numbers (WEEKS special_x, the measured Challenger / normal ratio 1.5, docs/NOTES.md).
 
 Per seed: death, through the strip (on level 2), Logan's lowest hits, the damage on him by source, his hits at the step
 through, the seconds from the amber elemental's first number on him to the teleport, the seconds he stood beside it,
@@ -81,7 +80,6 @@ AMBER_WAKE_R = 2                             # its live war flag with Logan 2 of
 # world hasn't: the broken idol beside it 55.84, the strip's west broken idol 56.51, the east watcher idol 57.29 (the
 # south-west watcher idol never woke); their first volleys 0.60-0.67 s after each flag, all three early ones
 WAKES = [(1, 0.52), (2, 1.19), (0, 1.97)]
-SHARDS_X = 1.5                               # its shards' Challenger numbers over the normal week's (docs/NOTES.md)
 IDOL_KEYS = ("watcher idol", "broken idol")
 
 
@@ -127,10 +125,7 @@ def one(seed):
         m.home = at
         m.hits = m.spec["hits"] * frac
     amber = next(m for m in mobs if m.key == AMBER[0])
-    amber.spec = {**amber.spec, "aggro_range": 0,           # no wake of the world's own: AMBER_WAKE_R's (watch)
-                  "specials": [{**sp, "damage_pet": [v * SHARDS_X for v in sp["damage_pet"]],
-                                "damage_player": [v * SHARDS_X for v in sp["damage_player"]]}
-                               if sp.get("id") == "shards" else sp for sp in amber.spec.get("specials", [])]}
+    amber.spec = {**amber.spec, "aggro_range": 0}           # no wake of the world's own: AMBER_WAKE_R's (watch)
     db = os.path.join(tempfile.mkdtemp(prefix="fight_"), "harness.db")
     args = loop_hunt.arg_parser().parse_args(simrun.runner_args(w.sc, EXTRA, 10) + ["--memory", db, "--seed", str(seed)])
     hits = []                                # (t, source, kind, amount)

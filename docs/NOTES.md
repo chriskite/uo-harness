@@ -2278,8 +2278,9 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
 - **The week's Challenger and Sanctuary dungeons:** the server prints "You are entering a challenger dungeon." /
   "You are entering a sanctuary dungeon." over the player on every entry (live: every Mount Petram entry 2026-12-13/14,
   every Ossuary entry 2026-11-06; no line at the Ossuary, Shadowspire or Cavernam on 2026-12-13), and "Criminal actions
-  are not permitted in the Sanctuary Dungeon." inside. Each stretch carries its `week`; a scenario's data takes only
-  its calibration week's stretches, the rest are simulated with `run.py --week` (docs/SIM.md "Weekly status"). **Mount
+  are not permitted in the Sanctuary Dungeon." inside. Each stretch carries its `week`; since 2026-12-18 a stretch of
+  any known week feeds the scenario's data (calibrate divides each capture by its week's factors, `calibration.weeks`)
+  and its batches run with `run.py --week` (docs/SIM.md "Weekly status"). **Mount
   Petram is the Challenger dungeon for the week from Friday 2026-12-11** (the 2026-12-13 20:17 and 2026-12-14 runs).
 - Tests: `python harness/test_nightly.py`.
 - **First run (by hand, 2026-12-14 11:53-12:50, window 12-13 04:00 to 12-14 04:00):** the agent finished in 35 min,

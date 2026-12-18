@@ -1,6 +1,6 @@
 {
  "name": "cavernam",
- "description": "Cavernam as Logan Wolf went through it, played by the user on 2026-10-31 in capture 20261031_170158: three visits, 21:15:20-21:23:30, 21:30:04-21:41:40 (dead on level 3 at 21:41:19, out as a ghost) and 21:43:01-21:47:04, each by the tome row 'Cavernam' to level 1's arrival (6049, 602, 0) beside its golden moongate, west across level 1 to its teleporter (5895, 605), level 2 to its strip (5978-5980, 765), level 3 and out by one of its crimson gates to Totem; pets AlaFlambe and Bussin. Levels by a map flood fill (pathfind.Walk from each arrival; all of Logan's steps there walk on the map): level 1 x 5895-6108, y 498-675 (14,759 tiles; 495 s there), level 2 x 5886-6055, y 743-837 (8,760; 331 s), level 3 x 5915-6075, y 898-1152 (14,764; 469 s, the hunting level). Level 4 was never reached. The creatures were upscaled (`upscale`: Cavernam the week's Challenger Dungeon, user 2026-10-31).",
+ "description": "Cavernam as Logan Wolf went through it, played by the user on 2026-10-31 in capture 20261031_170158: three visits, 21:15:20-21:23:30, 21:30:04-21:41:40 (dead on level 3 at 21:41:19, out as a ghost) and 21:43:01-21:47:04, each by the tome row 'Cavernam' to level 1's arrival (6049, 602, 0) beside its golden moongate, west across level 1 to its teleporter (5895, 605), level 2 to its strip (5978-5980, 765), level 3 and out by one of its crimson gates to Totem; pets AlaFlambe and Bussin. Levels by a map flood fill (pathfind.Walk from each arrival; all of Logan's steps there walk on the map): level 1 x 5895-6108, y 498-675 (14,759 tiles; 495 s there), level 2 x 5886-6055, y 743-837 (8,760; 331 s), level 3 x 5915-6075, y 898-1152 (14,764; 469 s, the hunting level). Level 4 was never reached. Those visits were the week's Challenger Dungeon (user 2026-10-31; `calibration.weeks`); the scenario's numbers are a normal week's (sim/calibrate.py divides each capture's by its week's factors, run.py --week challenger scales them back).",
  "facet": 0,
  "evidence": {
   "kb": "cavernam_kb.json",
@@ -10,9 +10,8 @@
   "facet": 0,
   "boxes": [[5890, 495, 6113, 680], [5881, 740, 6060, 842], [5910, 893, 6080, 1157], [5237, 3001, 5463, 3266]],
   "tags": ["20261031_170158", "20261216_203857"],
-  "tag_boxes": {"20261216_203857": [[5237, 3001, 5463, 3266]]},
-  "weeks": {"20261216_203857": "normal"},
-  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 3's west edge overlaps the Ossuary's padded box at x 5910-5940, y 945-1157, where the Ossuary has no floor). Captures: the user's three visits on 2026-10-31 (description; the week's Challenger dungeon, the calibration week) and his three level 4 visits on 2026-12-16 (20261216_203857, 21:13:12-21:16:41, 21:20:12-21:28:50, 23:28:46-23:49:57; a normal week: no 'challenger' line on the 20:59 and 21:02 entries). `tag_boxes`: that capture counts only on level 4 (its level 1-3 time is a normal week's, the types there calibrated in the Challenger one); `weeks`: its types say `week` normal in the observed file and scenario.creature_spec scales their measures to the run's week"
+  "weeks": {"20261031_170158": "challenger"},
+  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 3's west edge overlaps the Ossuary's padded box at x 5910-5940, y 945-1157, where the Ossuary has no floor). Captures: the user's three visits on 2026-10-31 (description; the week's Challenger dungeon) and his visits of 2026-12-16 (20261216_203857, all levels; level 4 21:13:12-21:16:41, 21:20:12-21:28:50, 23:28:46-23:49:57; a normal week: no 'challenger' line on the 20:59 and 21:02 entries). Each capture's week is in `weeks` (a tag not there is a normal week's): calibrate divides its numbers by that week's factors (sim/scenario.WEEKS), so the observed file is a normal week's"
  },
  "inherit": {
   "from": "mausoleum",
@@ -26,12 +25,6 @@
  "defaults": {
   "pets_first": [],
   "pets_first_note": "no type here is known to go for the pets first"
- },
- "upscale": {
-  "hits_x": 1.5,
-  "gold_x": 1.6,
-  "note": "every type killed in view took 1.5 x its wiki hits (damage_taken_total_killed medians / cavernam_kb hits: 15 types with a kill, 1.50-1.71, 9001 for 6000), and its corpses held 1.4-3.6 x its wiki gold value (median 1.68; Tidal Tomb's and the Ossuary's 1.0-1.1 by the same rule, so 1.6 against the spec's own 0.9-1.15 draw). The patch notes' Challenger Dungeon (knowledge #12657, #16459: a week's core dungeon upscaled like a Paragon, its gold recalculated): Cavernam was it for the week from Friday 2026-10-30 (user 2026-10-31: \"Cavernam is indeed the Challenger dungeon\"); another week's Cavernam would be 1.0 and 1.0. melee_x 1.7 on the wiki's melee where the capture has none (kb_melee_to_pet 0.5 here; Logan's player_melee_k too [INFERENCE]): the swings measured on the pets were 0.76-0.95 of the wiki's mean damage (lemura 0.92 n=6, rimestone 0.76 n=3, the silicite's real swings 0.76 n=9, a charoite's one 0.95), the Ossuary's 0.59 and Tidal Tomb's 0.41 by the same rule. Spell damage unscaled (unmeasured)",
-  "melee_x": 1.7
  },
  "bard": {
   "capture_d": {
@@ -319,7 +312,7 @@
    {"name": "1", "area": [5895, 498, 6108, 675], "start": [6049, 602, 0], "enter_via": [], "leave_gates": [[6049, 598]], "note": "the recall's level: no teleporter; out by its golden gate beside the arrival"},
    {"name": "2", "area": [5886, 743, 6055, 837], "start": [6042, 787, 56], "enter_via": [[5895, 605]], "leave_gates": [[6011, 780], [6039, 831]], "note": "by level 1's west end; out by the easier of its crimson gates"},
    {"name": "3", "default": true, "note": "the scenario's: through level 2 to its strip, the hunt on level 3, out by the easier of its crimson gates"},
-   {"name": "4", "area": [5242, 3006, 5458, 3261], "start": [5434, 3257, 0], "enter_via": [[5895, 605], [5979, 765], [6042, 913]], "leave_via": [[5434, 3257]], "note": "the frozen level below level 3 (user 2026-12-16: the area at x 5251-5435, y 3071-3257 is Cavernam level 4): by level 3's north strip (6040-6043, 913) to its south row (5432-5435, 3257); no live moongate on it (only a death gate): the leave steps back up through (5434, 3257) to level 3 (6042, 913) and out by level 3's crimson gates, as the user did at 21:28:50. Area: the map flood fill from the arrival (17,597 tiles; all of Logan's 1,891 tiles there walk on the map)", "trip": {"note": "the user's three level 4 visits by hand (capture 20261216_203857, a normal week: compare with run.py --level 4 --week normal --compare), AlaFlambe and Bussin: 1,988.8 s alive there (21:13:12-21:16:31.85, dead; 21:20:12-21:28:50; 23:28:46-23:49:57), the trip block's rules (calibrate.Session on level 4's box): kills, deaths of creatures that took a number in our hue (74: 12 winter tendrils, 8 winterglass, 7 haunters, 6 frostbarks, 5 dead of winter, 3 polterghasts ...); damage, the numbers over Logan (83); vet, 'You finish using veterinary supplies.'; gold, every gold lift there; provoke, Provocations answered ok or failed. One death (the winter tendrils' pulse, 21:16:31)", "hunt_s": 1988.8, "kills": 74, "player_damage": 1793, "vet_uses": 118, "potions": 22, "discord_ok": 50, "discord_fail": 22, "peace_ok": 26, "peace_fail": 15, "provoke": 8, "gold": 67894}}
+   {"name": "4", "area": [5242, 3006, 5458, 3261], "start": [5434, 3257, 0], "enter_via": [[5895, 605], [5979, 765], [6042, 913]], "leave_via": [[5434, 3257]], "note": "the frozen level below level 3 (user 2026-12-16: the area at x 5251-5435, y 3071-3257 is Cavernam level 4): by level 3's north strip (6040-6043, 913) to its south row (5432-5435, 3257); no live moongate on it (only a death gate): the leave steps back up through (5434, 3257) to level 3 (6042, 913) and out by level 3's crimson gates, as the user did at 21:28:50. Area: the map flood fill from the arrival (17,597 tiles; all of Logan's 1,891 tiles there walk on the map)", "trip": {"note": "the user's three level 4 visits by hand (capture 20261216_203857, a normal week: compare with run.py --level 4 --compare), AlaFlambe and Bussin: 1,988.8 s alive there (21:13:12-21:16:31.85, dead; 21:20:12-21:28:50; 23:28:46-23:49:57), the trip block's rules (calibrate.Session on level 4's box): kills, deaths of creatures that took a number in our hue (74: 12 winter tendrils, 8 winterglass, 7 haunters, 6 frostbarks, 5 dead of winter, 3 polterghasts ...); damage, the numbers over Logan (83); vet, 'You finish using veterinary supplies.'; gold, every gold lift there; provoke, Provocations answered ok or failed. One death (the winter tendrils' pulse, 21:16:31)", "hunt_s": 1988.8, "kills": 74, "player_damage": 1793, "vet_uses": 118, "potions": 22, "discord_ok": 50, "discord_fail": 22, "peace_ok": 26, "peace_fail": 15, "provoke": 8, "gold": 67894}}
   ],
   "note": "run.py's defaults: recall to the 'Cavernam' row on level 1, west to its teleporter and through level 2 to its strip (Logan's way, 3 of 3 visits), the hunt on level 3, out by the easier of its crimson gates (6059, 1020) and (5957, 1097) to Totem as Logan left twice, then the recall home. Levels 1 and 2: `levels` (run.py --level)"
  },
@@ -1244,18 +1237,18 @@
  "spawn_note": "one spawn per cluster of a type's first sightings in the visits (sim/calibrate.py's Session first sightings of creatures with notoriety 3-5 on a level's floor; sightings of a type within 5 tiles merged, the earliest kept): level 1 42, level 2 24, level 3 27. One evening's play: the tiles within 18 of where Logan stood are 52 % of level 1's floor, 90 % of level 2's, 53 % of level 3's, so the rest has none. Left out: the frozen remains a frozen dead raises (13 sightings on level 1; its `brood`)",
  "melee_observed": {
   "silicite": {
-   "melee": [32, 46, 41],
+   "melee": [18.8, 27.1, 24.1],
    "swing_s": 3.37,
-   "note": "its swings (action 5/6, a number on AlaFlambe within 0.15 s): 26-38 as seen, median 34 (9 of 15 swings hit), song-corrected here, every 3.34-3.41 s (median 3.37, n=9). The observed swing period 0.63 s is its Silica Shards cast (50 frames of action 12) and its damage_to_pets median 10 the shards' bleed ticks"
+   "note": "its swings (action 5/6, a number on AlaFlambe within 0.15 s): 26-38 as seen, median 34 (9 of 15 swings hit), song-corrected here, every 3.34-3.41 s (median 3.37, n=9). The observed swing period 0.63 s is its Silica Shards cast (50 frames of action 12) and its damage_to_pets median 10 the shards' bleed ticks; 2026-10-31 Challenger numbers / melee_x 1.7"
   },
   "charoite": {
-   "melee": [42, 51, 47],
+   "melee": [24.7, 30.0, 27.6],
    "swing_s": 3.4,
-   "note": "the wiki's 50-60 x kb_melee_to_pet x upscale.melee_x: its one swing seen hitting was 52 as seen (21:40:54.6), its swings (action 4) 3.4-5.6 s apart; the observed damage_per_swing (median 42) mixes in its crush (78-83) and the silicites' bleed ticks (10), its period 1.03 s other animations"
+   "note": "the wiki's 50-60 x kb_melee_to_pet (a normal week's): its one swing seen hitting was 52 as seen (21:40:54.6), its swings (action 4) 3.4-5.6 s apart; the observed damage_per_swing (median 42) mixes in its crush (78-83) and the silicites' bleed ticks (10), its period 1.03 s other animations"
   },
   "hoarfrost": {
-   "melee": [42, 51, 47],
-   "note": "the wiki's 50-60 x kb_melee_to_pet x upscale.melee_x: its only two capture numbers (77, 85 on the pets) were its '*groans*' (not modelled, n=1)"
+   "melee": [24.7, 30.0, 27.6],
+   "note": "the wiki's 50-60 x kb_melee_to_pet (a normal week's): its only two capture numbers (77, 85 on the pets) were its '*groans*' (not modelled, n=1)"
   },
   "winter tendrils": {
    "melee": null,
@@ -1297,16 +1290,16 @@
     "center": "target",
     "reach": 12,
     "radius": 2,
-    "damage_pet": [34, 41, 37],
-    "damage_player": [21, 28, 26],
+    "damage_pet": [22.7, 27.3, 24.7],
+    "damage_player": [14.0, 18.7, 17.3],
     "bleed": {
-     "tick_pet": [11, 12, 11],
-     "tick_player": [12, 12],
+     "tick_pet": [7.3, 8.0, 7.3],
+     "tick_player": [8.0, 8.0],
      "every_s": 3.0,
      "seconds": 15.0,
      "text": "Silica shards crash down and cause you to bleed!"
     },
-    "note": "its Silica Shards (capture 20261031_170158, level 3, 2026-10-31 21:40:52-21:45:10; Logan's death 21:41:19.99): no emote, animation action 12 fifty times over 1.48-1.55 s with the silicite standing still, then three crashes 1.0 s apart, the first 1.51-1.57 s after the first frame (median 1.52, n=6 casts with hits): one number on each of us within 2 of its target (AlaFlambe, the tank) and a stacked bleed on each. Pets hit 36 of 36 at 0-2 from AlaFlambe; Logan 5 of 5 at 1-2 ('Silica shards crash down and cause you to bleed!' each time), spared 13 of 13 at 3-6 (at 4 from the caster too: not round the silicite; hits from 8-11 tiles off). Openers as seen under the Song of Discordance (18.0 % / 17.2 %): pets 27-35 (median 30, n=36; AlaFlambe 28-35, Bussin 27-32), Logan 17-23 (median 21, n=5); song-corrected here. Each hit a 5-tick bleed 3.0 s apart from 3.0 s after it ('You are no longer bleeding.' 15.08 s after Logan's single stack): Logan 10 a tick under the song (n=13, one 9), the pets 9-10 under it and 11 with no song after Logan's death (7 single ticks, 4 coinciding pairs of 22). Casts 15.13-16.50 s apart (median 15.9, n=3 one silicite; 20.16 the other's), the first 2.1-3.4 s after it went to war (n=3); one cast from 19-21 tiles hit nobody (reach 12 [INFERENCE]). Capture 20261216_203857 (the user's play on level 3, 22:38-23:16; docs/NOTES.md 'Cavernam: the silicite's shards (2026-12-17)'): 6 casts on ours, the first crash 1.50-1.54 s after the first frame and 1.0 s apart, each on the pets: Logan hit 4 of 4 crashes 1 off the pets, spared 12 of 12 at 3-4 off them (at 22:57:24 he stepped from 1 to 4 off during the cast). Under the song there Logan 11-19, the pets 16-23 (a normal week: not the Challenger numbers above). `area_keep`: the runner keeps 3+ off the pets within its reach while it is awake (tamer.TARGET_AREA though it casts every 15.9 s); `action_step`: on its cast it steps off them at once. `cue_tile` (capture 20261217_130323, the runner's own run hunt-20261217-140603-d0ce, and the two above; docs/NOTES.md 'Cavernam: the silicite's shards land where its target stood (2026-12-17)'): its three crashes land round the tile its target stood on at the cast's first frame (one art 0x6DFF hue 2450 on that tile with the first crash) and stay there: each of ours at each crash hit if and only if within 2 of that tile, 573 of 576 in three captures (the follow-the-target model 24 wrong of 429); its target walking off was spared crashes two and three (14:28:54). Its target was Logan 8 times (14:08:43, 14:11:51, 15:30:46, 16:17:51, 17:03:40, the user's 13:36:17 and 14:00:18, 2026-10-31 21:40:52), each its first cast after its war flag with Logan nearer it than the pets then (10 against 11 tiles, 8 against 9); a bard skill on it before the cast was no cause (three of those Discordances came 1.7-2.5 s after its war flag, one after the cue; 10 casts with a Discordance 0.1-2.8 s before them went to the pets). So on its cast the runner keeps 3+ off the tiles of each of ours within its reach as they stood then, Logan's own among them (tamer.CUE_TILES), and the simulator lands each crash there"
+    "note": "its Silica Shards (capture 20261031_170158, level 3, 2026-10-31 21:40:52-21:45:10; Logan's death 21:41:19.99): no emote, animation action 12 fifty times over 1.48-1.55 s with the silicite standing still, then three crashes 1.0 s apart, the first 1.51-1.57 s after the first frame (median 1.52, n=6 casts with hits): one number on each of us within 2 of its target (AlaFlambe, the tank) and a stacked bleed on each. Pets hit 36 of 36 at 0-2 from AlaFlambe; Logan 5 of 5 at 1-2 ('Silica shards crash down and cause you to bleed!' each time), spared 13 of 13 at 3-6 (at 4 from the caster too: not round the silicite; hits from 8-11 tiles off). Openers as seen under the Song of Discordance (18.0 % / 17.2 %): pets 27-35 (median 30, n=36; AlaFlambe 28-35, Bussin 27-32), Logan 17-23 (median 21, n=5); song-corrected here. Each hit a 5-tick bleed 3.0 s apart from 3.0 s after it ('You are no longer bleeding.' 15.08 s after Logan's single stack): Logan 10 a tick under the song (n=13, one 9), the pets 9-10 under it and 11 with no song after Logan's death (7 single ticks, 4 coinciding pairs of 22). Casts 15.13-16.50 s apart (median 15.9, n=3 one silicite; 20.16 the other's), the first 2.1-3.4 s after it went to war (n=3); one cast from 19-21 tiles hit nobody (reach 12 [INFERENCE]). Capture 20261216_203857 (the user's play on level 3, 22:38-23:16; docs/NOTES.md 'Cavernam: the silicite's shards (2026-12-17)'): 6 casts on ours, the first crash 1.50-1.54 s after the first frame and 1.0 s apart, each on the pets: Logan hit 4 of 4 crashes 1 off the pets, spared 12 of 12 at 3-4 off them (at 22:57:24 he stepped from 1 to 4 off during the cast). Under the song there Logan 11-19, the pets 16-23 (a normal week: not the Challenger numbers above). `area_keep`: the runner keeps 3+ off the pets within its reach while it is awake (tamer.TARGET_AREA though it casts every 15.9 s); `action_step`: on its cast it steps off them at once. `cue_tile` (capture 20261217_130323, the runner's own run hunt-20261217-140603-d0ce, and the two above; docs/NOTES.md 'Cavernam: the silicite's shards land where its target stood (2026-12-17)'): its three crashes land round the tile its target stood on at the cast's first frame (one art 0x6DFF hue 2450 on that tile with the first crash) and stay there: each of ours at each crash hit if and only if within 2 of that tile, 573 of 576 in three captures (the follow-the-target model 24 wrong of 429); its target walking off was spared crashes two and three (14:28:54). Its target was Logan 8 times (14:08:43, 14:11:51, 15:30:46, 16:17:51, 17:03:40, the user's 13:36:17 and 14:00:18, 2026-10-31 21:40:52), each its first cast after its war flag with Logan nearer it than the pets then (10 against 11 tiles, 8 against 9); a bard skill on it before the cast was no cause (three of those Discordances came 1.7-2.5 s after its war flag, one after the cue; 10 casts with a Discordance 0.1-2.8 s before them went to the pets). So on its cast the runner keeps 3+ off the tiles of each of ours within its reach as they stood then, Logan's own among them (tamer.CUE_TILES), and the simulator lands each crash there; the 2026-10-31 Challenger numbers / special_x 1.5 (a normal week's)"
    }
   ],
   "charoite": [
@@ -1320,9 +1313,9 @@
     "center": "target",
     "reach": 8,
     "radius": 0,
-    "damage_pet": [94, 101, 97],
-    "damage_player": [66, 71, 68],
-    "note": "no emote: animation action 11, then 0.84-0.93 s later (median 0.87, n=5) one number on its target's tile (21:21:58.8, 21:40:49.4, 21:41:05.1, 21:45:47.5, 21:46:03.0): both pets when they stood on one tile (3 of 3), the other pet 2 tiles off spared (2 of 2), Logan at 1-3 spared (3 of 3); targets at 1-8 tiles. As seen under the Song of Discordance 78-83 (n=8, AlaFlambe and Bussin alike), song-corrected here. 9.2-17.8 s apart (15.6, 15.8, 17.8; the 9.2 one at 18 tiles, no hit seen), median 15.7; action 11 at 15-18 tiles twice with nothing on us. Never on Logan: damage_player [INFERENCE: 0.70 of the pets', the silica openers' Logan/pet ratio]. These are the type's 'damage_ranged_sole' 78-83 in observed.json"
+    "damage_pet": [62.7, 67.3, 64.7],
+    "damage_player": [44.0, 47.3, 45.3],
+    "note": "no emote: animation action 11, then 0.84-0.93 s later (median 0.87, n=5) one number on its target's tile (21:21:58.8, 21:40:49.4, 21:41:05.1, 21:45:47.5, 21:46:03.0): both pets when they stood on one tile (3 of 3), the other pet 2 tiles off spared (2 of 2), Logan at 1-3 spared (3 of 3); targets at 1-8 tiles. As seen under the Song of Discordance 78-83 (n=8, AlaFlambe and Bussin alike), song-corrected here. 9.2-17.8 s apart (15.6, 15.8, 17.8; the 9.2 one at 18 tiles, no hit seen), median 15.7; action 11 at 15-18 tiles twice with nothing on us. Never on Logan: damage_player [INFERENCE: 0.70 of the pets', the silica openers' Logan/pet ratio]. These are the type's 'damage_ranged_sole' 78-83 in observed.json; the 2026-10-31 Challenger numbers / special_x 1.5 (a normal week's)"
    }
   ],
   "acarid": [
@@ -1330,12 +1323,12 @@
     "kind": "bleed",
     "stack": true,
     "chance": 0.15,
-    "tick_pet": [17, 17],
-    "tick_player": [26, 26],
+    "tick_pet": [11.3, 11.3],
+    "tick_player": [17.3, 17.3],
     "every_s": 3.0,
     "seconds": 15.0,
     "text": "The creature burrows into you!",
-    "note": "its Burrow: '*burrows*' 4 times (21:16:45.2, 21:30:27.2, 21:30:36.1, 21:30:46.2), each with an attack animation (action 5) and a number at that instant on its victim (Logan 10, AlaFlambe 14-16); Logan 'The creature burrows into you!' (21:30:27.16), then 21 every 3.0 s five times (+3.06..+15.00) and 'You are no longer bleeding.' 15.00 s after; AlaFlambe 14 every 3.0 s five times (21:16:45), two burrows 10 s apart on it ran side by side (stacked). Ticks as seen under the Song of Discordance (17.7 % / 18.0 %), song-corrected here. chance: the wiki's Burrow (knowledge #14479, 15 % a melee hit) [INFERENCE: live 4 burrows in 43 acarid attack animations, 9 %]"
+    "note": "its Burrow: '*burrows*' 4 times (21:16:45.2, 21:30:27.2, 21:30:36.1, 21:30:46.2), each with an attack animation (action 5) and a number at that instant on its victim (Logan 10, AlaFlambe 14-16); Logan 'The creature burrows into you!' (21:30:27.16), then 21 every 3.0 s five times (+3.06..+15.00) and 'You are no longer bleeding.' 15.00 s after; AlaFlambe 14 every 3.0 s five times (21:16:45), two burrows 10 s apart on it ran side by side (stacked). Ticks as seen under the Song of Discordance (17.7 % / 18.0 %), song-corrected here. chance: the wiki's Burrow (knowledge #14479, 15 % a melee hit) [INFERENCE: live 4 burrows in 43 acarid attack animations, 9 %]; the 2026-10-31 Challenger numbers / special_x 1.5 (a normal week's)"
    }
   ],
   "barbed prowler": [
@@ -1376,9 +1369,9 @@
     "every_s": 8.0,
     "delay_s": 0.65,
     "radius": 10,
-    "damage_pet": [23, 27, 25],
-    "damage_player": [22, 29, 27],
-    "note": "'*shouts*' 3 times (21:20:05.9, 21:34:46.7, 21:34:56.2; two throatsingers), each 0.39-0.41 s after it went to war with Logan walking by, with its animation 27; 0.54-0.78 s later (median 0.65) a number on each of us at 3-9 tiles from it: 9 of 9 (Logan at 3, 4, 9). As seen under the Song of Discordance: pets 19-22 (n=6), Logan 18-24 (n=3); song-corrected here. No second shout seen (each time we were out of view within 4 s): every_s [INFERENCE: the common ~8 s of the Ossuary's area emotes]; radius 10 [INFERENCE: hits out to 9]. Its 'damage_ranged_sole' (n=10, median 20.5) in observed.json is mostly these"
+    "damage_pet": [15.3, 18.0, 16.7],
+    "damage_player": [14.7, 19.3, 18.0],
+    "note": "'*shouts*' 3 times (21:20:05.9, 21:34:46.7, 21:34:56.2; two throatsingers), each 0.39-0.41 s after it went to war with Logan walking by, with its animation 27; 0.54-0.78 s later (median 0.65) a number on each of us at 3-9 tiles from it: 9 of 9 (Logan at 3, 4, 9). As seen under the Song of Discordance: pets 19-22 (n=6), Logan 18-24 (n=3); song-corrected here. No second shout seen (each time we were out of view within 4 s): every_s [INFERENCE: the common ~8 s of the Ossuary's area emotes]; radius 10 [INFERENCE: hits out to 9]. Its 'damage_ranged_sole' (n=10, median 20.5) in observed.json is mostly these; the 2026-10-31 Challenger numbers / special_x 1.5 (a normal week's)"
    }
   ],
   "white wyrm": [
@@ -1404,9 +1397,9 @@
     "telegraph_s": 1.34,
     "radius": 6,
     "ring_s": 0.05,
-    "damage_pet": [53, 63, 58],
-    "damage_player": [33, 34],
-    "note": "its chill breath, the white wyrm's (docs/NOTES.md 'Cavernam: the white wyrms' chill breath'; until 2026-12-16 a burst within 2 of its target): its animation action 5, 1.33-1.37 s later ice art 0x6E05 hue 2875 in rings 0.05 s apart down its 90-degree frontal cone, 6 tiles, at what it fights (4 breaths: capture 20261031_170158 21:20:39.1, 21:35:47.5, 21:36:02.3; 20261216_203857 21:03:05.1); each of us in it hit (Logan 2 of 2 at 2, the pets 6 of 6 at 1-6), Logan at 7 and the pets at 8 spared. As seen under the Song of Discordance pets 44-52 (n=6), Logan 27-28 (n=2); song-corrected here. 14.7 s apart (n=1), the first 0.75-5.9 s after it went to war. The chill (not modelled: its size was never measured; the Chill debuff: Chill debuff (knowledge #3437: 'increases all damage the target takes from you and your followers'), the tamed Chill Touch's 60 s (#14471); [INFERENCE: unmeasured live]). No slow: Logan's steps 0.20 s apart in the 60 s after each of his 3 chills (n=40-168). Its plain chilled bites (2: 21:20:38.3 Ala 30+35, 21:35:50.7 Ala 36+37) not modelled (no on-hit debuff kind)"
+    "damage_pet": [35.3, 42.0, 38.7],
+    "damage_player": [22.0, 22.7],
+    "note": "its chill breath, the white wyrm's (docs/NOTES.md 'Cavernam: the white wyrms' chill breath'; until 2026-12-16 a burst within 2 of its target): its animation action 5, 1.33-1.37 s later ice art 0x6E05 hue 2875 in rings 0.05 s apart down its 90-degree frontal cone, 6 tiles, at what it fights (4 breaths: capture 20261031_170158 21:20:39.1, 21:35:47.5, 21:36:02.3; 20261216_203857 21:03:05.1); each of us in it hit (Logan 2 of 2 at 2, the pets 6 of 6 at 1-6), Logan at 7 and the pets at 8 spared. As seen under the Song of Discordance pets 44-52 (n=6), Logan 27-28 (n=2); song-corrected here. 14.7 s apart (n=1), the first 0.75-5.9 s after it went to war. The chill (not modelled: its size was never measured; the Chill debuff: Chill debuff (knowledge #3437: 'increases all damage the target takes from you and your followers'), the tamed Chill Touch's 60 s (#14471); [INFERENCE: unmeasured live]). No slow: Logan's steps 0.20 s apart in the 60 s after each of his 3 chills (n=40-168). Its plain chilled bites (2: 21:20:38.3 Ala 30+35, 21:35:50.7 Ala 36+37) not modelled (no on-hit debuff kind); the 2026-10-31 Challenger numbers / special_x 1.5 (a normal week's)"
    }
   ],
   "crag daemon": [
@@ -1472,9 +1465,9 @@
     "reach": 11,
     "reach_note": "11 since 2026-12-17 (capture 20261216_203857, 27 chills of 14 archfiends, hunt-20261216-213850-725a run review finding 2): the pets hit from 10 off it (21:59:35, 23:21:44), Logan hit beside them at 1 off 6 of 6 (11 off it once), at 2-4 off 0 of 16; its delay 0.56-0.60 s beside it to 1.0-1.28 s from 8-10 (a flight). 8 until then (P2: the farthest hit plus a tile)",
     "radius": 2,
-    "damage_pet": [90, 107, 99],
-    "damage_player": [34, 34],
-    "note": "its chilling area hit (21:17:46.3, 21:18:01.6, 21:32:22.6; two archfiends): its animation 5, 0.58-0.91 s later one number on each of us near its target and '*chilled*' over each pet hit / 'You feel chilled!' on Logan: both pets 3 of 3 (on one tile, 1-6 from it), Logan hit at 1 from them (once), spared at 4-5 (twice). As seen under the Song of Discordance pets 74-88 (n=6), Logan 28 (n=1); song-corrected here. 15.3 s apart (n=1), the first 1.6-2.0 s after it went to war (n=2); radius 2 [INFERENCE: hit at 1, spared at 4]; the chill's size as the white wyrmling's [INFERENCE]. These numbers are in its 'damage_ranged_sole' (n=7, 30-84) in observed.json. Its '*enraged*' (3) had no number after it: not modelled The chill on its victims is not modelled (its size was never measured)."
+    "damage_pet": [60.0, 71.3, 66.0],
+    "damage_player": [22.7, 22.7],
+    "note": "its chilling area hit (21:17:46.3, 21:18:01.6, 21:32:22.6; two archfiends): its animation 5, 0.58-0.91 s later one number on each of us near its target and '*chilled*' over each pet hit / 'You feel chilled!' on Logan: both pets 3 of 3 (on one tile, 1-6 from it), Logan hit at 1 from them (once), spared at 4-5 (twice). As seen under the Song of Discordance pets 74-88 (n=6), Logan 28 (n=1); song-corrected here. 15.3 s apart (n=1), the first 1.6-2.0 s after it went to war (n=2); radius 2 [INFERENCE: hit at 1, spared at 4]; the chill's size as the white wyrmling's [INFERENCE]. These numbers are in its 'damage_ranged_sole' (n=7, 30-84) in observed.json. Its '*enraged*' (3) had no number after it: not modelled The chill on its victims is not modelled (its size was never measured); the 2026-10-31 Challenger numbers / special_x 1.5 (a normal week's)"
    }
   ],
   "winter tendrils": [
@@ -1589,6 +1582,7 @@
  },
  "trip": {
   "note": "Logan Wolf's visits on level 3 (2026-10-31, the user playing): 469 s there, the death included; per hour on the level beside the sim's (run.py --compare). Gold: every gold lift there (corpses others killed included). Levels 1 and 2 by the same rules: level 1 495 s, 20 kills, 423 damage on Logan, 29 vet uses, 4 potions, 28,822 gp; level 2 331 s, 10 kills, 80, 12, 1, 16,148 gp. Discordance 15, Peacemaking 9, Provocation 22 by skill id",
+  "week": "challenger",
   "hunt_s": 468.5,
   "kills": 10,
   "player_damage": 282,

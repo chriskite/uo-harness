@@ -5529,8 +5529,9 @@ week throughout.
   broodguard's `melee_observed` reach 2 (33 of 33 swings with a number at 2; its melee and swing the kb's as before) and
   its wave, a `spray` special (action 5, `telegraph_s` 0.76, `ring_s` 0.1, `radius` 11, the first 0.6-4.0 s after its
   war flag, 15.2-17.7 s apart; Logan 36-51, the pets 50-72, the normal week's song-corrected; `damage_provoked` its pet
-  numbers x 7 [INFERENCE]). A special takes no week factor: in a Challenger batch the wave lands the normal week's
-  numbers (live this week about 1.5 x). `aggro.melee_reach` reads the same entry, so the runner knows the reach too.
+  numbers x 7 [INFERENCE]). A special took no week factor then: in a Challenger batch the wave landed the normal week's
+  numbers (live this week about 1.5 x; since 2026-12-18 `WEEKS` `special_x` 1.5, "Weekly status"). `aggro.melee_reach`
+  reads the same entry, so the runner knows the reach too.
 - **The replay, `sim/fight1318.py`:** the live layout at 13:18:11.2 (Logan at (5726, 2866) on 100; Bussin (5731, 2867)
   and AlaFlambe (5736, 2869) on guard on the wisp at (5740, 2874), awake on AlaFlambe; 'All Guard Me' 0.05 s before),
   the broodguard and the broodwitch spawned 5.7 s in at (5720, 2858) and (5718, 2852) idle, the live command's
@@ -5754,7 +5755,7 @@ stop held him 1.52 s beside it in its shards and a broken idol's volley, dead on
   seeded: the live 0.43 s to 'All Follow Me' and the potion's stand; `--human off` left the stand 0.2 s shorter), the
   four idols and the elemental idle where the capture had them, the elemental at 56 % woken only with Logan 2 off (as
   live), the three idols woken 0.52, 1.19 and 1.97 s after it (live; the world's own wakes came later and took none of
-  the live volleys), its shards at their Challenger numbers (`SHARDS_X` 1.5: a special takes no week factor). Before =
+  the live volleys), its shards at their Challenger numbers (`SHARDS_X` 1.5 then; since 2026-12-18 `WEEKS` `special_x`). Before =
   main 4b3523f's runner (`--harness` snapshot, this simulator and data):
 
   | 200 seeds | before | after |
@@ -7312,26 +7313,33 @@ Each Friday night reset one core dungeon becomes the week's Challenger dungeon a
 (knowledge #12657, #16459). The server says so over the player on every entry: "You are entering a challenger
 dungeon." on all six Mount Petram entries of 2026-12-13/14 (capture 20261213_201000), "You are entering a sanctuary
 dungeon." on all five Ossuary entries of 2026-11-06 (20261106_221216); no line on the same days' Ossuary, Shadowspire
-and Cavernam entries. A scenario's numbers are one week's: Cavernam's calibration was its Challenger week (`upscale`),
-every other scenario's normal weeks.
+and Cavernam entries. **Since 2026-12-18 every scenario's data is a normal week's**, whatever week its captures were
+(before, each scenario was "one kind of week": Cavernam's an `upscale` block of its Challenger calibration, the rest
+normal, and the nightly review dropped every stretch of another week).
 
-- **`load(name, week=...)` / `run.py --week normal|challenger|sanctuary`** (`scenario.WEEKS`): a Challenger week
-  upscales a normal week's scenario by the factors measured at Cavernam (hits x 1.5, gold x 1.6, the wiki melee x 1.7);
-  Cavernam keeps its own. A Sanctuary week: gold x 0.65 (the Ossuary's 2026-11-06 corpses). A normal week takes
-  Cavernam's upscale off. The captures' own melee (`damage_per_swing`, `melee_observed`) and `gold_observed` were taken
-  in the calibration week and are rescaled by the new week's factor over it (Cavernam's lemura 41.5 -> 24.4 a swing in
-  a normal week). Since 2026-12-14 a Challenger week scales the wiki's spell damage x 1.3 (`spell_x`, measured on Mount
-  Petram's witch harpies: the pets' median 16 -> 21-24, Logan 23-26 -> 22-35 median ~30; "Mount Petram: the witch
-  harpy's burst" above); a scenario's own measured spell numbers (`ranged_observed` `damage`) and the specials stay as
-  taken. Test: `test_sim.test_week_status`.
+- **`load(name, week=...)` / `run.py --week normal|challenger|sanctuary`** (`scenario.WEEKS`; default normal): the
+  week's factors over a normal week's. Challenger: hits x 1.5, gold x 1.6 (Cavernam's 2026-10-31 week, Mount Petram's
+  2026-12-14 agreeing), melee x 1.7 (every source: capture, `melee_observed`, the wiki's), spells x 1.3 (`spell_x`: the
+  wiki's spell damage, a `ranged_observed` cast and a shock; measured on Mount Petram's witch harpies: the pets' median
+  16 -> 21-24, Logan 23-26 -> 22-35 median ~30; "Mount Petram: the witch harpy's burst" above), a measured shot of an
+  `ai` "ranged" type x 1.7 (`melee_x`), every special's damage numbers x 1.5 (`special_x`, `scenario.scale_special`:
+  the keys in `SPECIAL_DAMAGE` at any depth; Mount Petram's amber shards, broodguard wave and the 12-14 special each
+  ~1.5 [INFERENCE: every special's]). Sanctuary: gold x 0.65 (the Ossuary's 2026-11-06 corpses). Test:
+  `test_sim.test_week_status`.
+- **`calibrate.py` normalizes each capture by its week** (`calibration.weeks` {tag: week}; a tag not there is a normal
+  week's): the monsters' damage on us and the pets / `melee_x` (`damage_ranged_sole` / `spell_x`), the damage they take
+  to die and the kill time / `hits_x`, corpse gold / `gold_x`; our damage rate, movement, aggro, pets and player as
+  seen. `source.captures[].week` says each capture's week. `--raw --out F` writes the numbers as seen (measuring a week's
+  factors). A value measured by hand for an override block in another week is divided by the factor the same way
+  (Cavernam's 10-31 `melee_observed` / 1.7 and its specials / 1.5). `run.py --compare` rescales a trip's gold from its
+  `week` to the runs'. Test: `test_sim.test_calibrate_week_normalized`.
 - **Mount Petram's Challenger week agrees** (the first nightly review, 2026-12-14, capture 20261213_201000 calibrated
   alone): hits taken to kill over the wiki's, median 1.50 over 32 types; corpse gold over the wiki's, median 1.66 over
   29 types. **Not known:** the reset's hour; the spell factor beyond the harpy's (`spell_x` 1.3 is its).
-- **The nightly review** (docs/NOTES.md "Nightly sim review") reads each stretch's week from these lines and feeds a
-  scenario's data only from its calibration week; the other weeks' stretches go to batches run with `--week`.
-- **A level only another week saw** (2026-12-17, Cavernam level 4): its capture joins `calibration.tags` with its own
-  boxes (`calibration.tag_boxes`) and week (`calibration.weeks`); calibrate marks the types seen only there with that
-  `week` and `creature_spec` rescales their measures from it ("Cavernam level 4" above).
+- **The nightly review** (docs/NOTES.md "Nightly sim review") reads each stretch's week from these lines; a stretch of
+  any known week feeds the scenario's data (its tag in `calibration.tags`, a challenger or sanctuary one also in
+  `calibration.weeks`), and its batches run with `--week` that week. `calibration.tag_boxes` (2026-12-17, Cavernam
+  level 4's normal-week capture) is gone with the normalization.
 
 ## The Ossuary: the executioner's execution on Logan (2026-12-13)
 

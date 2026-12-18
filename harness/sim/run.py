@@ -258,7 +258,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
              trace: str | None = None, area: tuple | None = None, armor: dict | None = None,
              instrument: str | None = None, team: str | None = None, bestiary: str | None = None,
              levels: tuple = (), links: str | None = None, dungeon_level: str | None = None,
-             week: str | None = None) -> dict:
+             week: str = "normal") -> dict:
     """One simulated hunt; the summary dict. The runner starts at home and recalls in, or (at_hunt)
     on the hunting level. `sets`: "module.NAME=value" overrides of runner constants for this run
     (experiments, e.g. "tamer.FALLBACK_S=0"; the value is a Python literal). `db`: the runner's
@@ -278,8 +278,8 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
     scenario's (--team / --bestiary, sim/pets.select); `levels`: "NAME=LEVEL" for pets at another level than their
     Guide's (--pet-level: a past window's). `links`: a Mastery Chain spec instead of Logan's chain (--links,
     sim/chain.py). `dungeon_level`: hunt this level of the dungeon (--level, scenario.select_level) instead of the
-    scenario's; `area` still overrides its box. `week`: the dungeon's weekly status (--week: normal, challenger,
-    sanctuary; scenario.WEEKS) instead of the scenario's own."""
+    scenario's; `area` still overrides its box. `week`: the dungeon's weekly status (--week: normal, the scenario's
+    numbers, or challenger / sanctuary, scaled by scenario.WEEKS)."""
     import ast
     import importlib
     import loop_hunt
@@ -510,9 +510,9 @@ def arg_parser() -> argparse.ArgumentParser:
                     help="hunt this level of the dungeon instead of the scenario's (the runner block's `levels`: its "
                          "area, arrival and ways in and out; e.g. Tidal Tomb's 2)")
     from sim.scenario import WEEKS
-    ap.add_argument("--week", default=None, choices=sorted(WEEKS),
-                    help="the dungeon's weekly status instead of the scenario's own: the week's challenger dungeon "
-                         "(creatures upscaled), its sanctuary dungeon (0.65 x gold) or a normal week (scenario.WEEKS)")
+    ap.add_argument("--week", default="normal", choices=sorted(WEEKS),
+                    help="the dungeon's weekly status: normal (the scenario's numbers), the week's challenger dungeon "
+                         "or its sanctuary dungeon (scenario.WEEKS)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=max(1, cpu_budget.workers() - 1),
@@ -668,7 +668,7 @@ def main(argv=None):
         else (load(a.scenario).get("reds") or {}).get("death_downtime_s", 0.0)
     print("all: " + json.dumps(aggregate(results, downtime)))
     if a.compare:
-        print(compare(results, load_trip(a.scenario, a.level)))
+        print(compare(results, load_trip(a.scenario, a.level), a.week))
     return 0
 
 
@@ -911,8 +911,11 @@ def load_trip(scenario: str, level: str | None = None) -> dict:
     return sc.get("trip") or {}
 
 
-def compare(results: list[dict], trip: dict) -> str:
-    """A table: per hour on the hunting level, the runs' totals beside the live trip's."""
+def compare(results: list[dict], trip: dict, week: str) -> str:
+    """A table: per hour on the hunting level, the runs' totals beside the live trip's. `week`: the runs' week; the
+    trip's (its `week`, else normal) gold is rescaled to it (scenario.WEEKS), its other rates stay as played."""
+    from sim.scenario import WEEKS
+    tw = trip.get("week", "normal")
     ok = [r for r in results if "sim_s" in r]
     h = sum(r["hunt_s"] for r in ok) / 3600 or 1e-9
     if not trip.get("hunt_s"):
@@ -926,8 +929,8 @@ def compare(results: list[dict], trip: dict) -> str:
             ("vet supplies", tot("vet_uses") / h, trip.get("vet_uses", 0) / th),
             ("heal potions", tot("potions") / h, trip.get("potions", 0) / th),
             ("provocations", (tot("bard", "provoke_ok") + tot("bard", "provoke_fail")) / h, trip.get("provoke", 0) / th),
-            # the trip's gold at a normal week's rate, as the simulator's wiki gold (a Sanctuary week's corpses: gold_x 0.65)
-            ("gold", tot("gold_looted") / h, trip.get("gold", 0) / trip.get("gold_x", 1.0) / th)]
+            ("gold", tot("gold_looted") / h,
+             trip.get("gold", 0) * WEEKS[week].get("gold_x", 1.0) / WEEKS[tw].get("gold_x", 1.0) / th)]
     share = [("discord success", tot("bard", "discord_ok"), tot("bard", "discord_fail"),
               trip.get("discord_ok", 0), trip.get("discord_fail", 0)),
              ("peace success", tot("bard", "peace_ok"), tot("bard", "peace_fail"),
@@ -936,6 +939,8 @@ def compare(results: list[dict], trip: dict) -> str:
            f"{'':>16} {'sim':>8} {'trip':>8}"]
     out += [f"{name:>16} {s:>8.1f} {t:>8.1f}" for name, s, t in rows]
     out += [f"{name:>16} {ok_ / max(1, ok_ + f):>8.2f} {tok / max(1, tok + tf):>8.2f}" for name, ok_, f, tok, tf in share]
+    if tw != week:
+        out.append(f"the trip was a {tw} week's, the runs a {week} week's: its gold rescaled, the other rates as played")
     if ok and {"GraveRobber", "AlaFlambe"} <= set(ok[0].get("team") or ()):
         # the trip's pets: their split of the monsters' damage beside the trip's
         gb, ph = tot("pet_damage_taken", "GraveRobber"), tot("pet_damage_taken", "AlaFlambe")

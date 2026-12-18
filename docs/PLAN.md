@@ -4862,8 +4862,8 @@ numbers on it made `Team.engaged` read it as the pets' fight; a Discordance and 
 - *Not changed*: the pass-over's "it can't see us from N tiles" (`Team.unseen` checks sight within `APPROACH_R` 6, not
   the aggro range 10): wrong as a sight verdict, but here the hold kept Logan on the same tiles either way and the
   replay never takes that branch; open.
-- *Open*: specials take no week factor in the simulator (the wave's Challenger numbers are 1.5 x the scenario's); the
-  simulator has no swings of Logan's own outside the replay.
+- *Open*: the simulator has no swings of Logan's own outside the replay. (Specials took no week factor; closed
+  2026-12-18 by `WEEKS` `special_x`, "Week-independent calibration" below.)
 
 ## Ossuary level 3 at Maus 3's deaths (user goal 2026-12-14)
 
@@ -5421,6 +5421,23 @@ our map has no sight, and the beetle's charge hits within 3 of its pet.
 - *Open*: 14 of 48 simulated 30-minute runs end with a Logan death (0.63 an hour; the earth elemental's slam on him
   with the pets low or dead). The user's hand hour had none in the east, which a 0.63 rate leaves a 55 % chance of.
   The first live runs decide whether the simulator is pessimistic here.
+
+## Week-independent calibration (user 2026-12-18)
+
+- *Problem*: each scenario's data was one kind of week (Cavernam's an `upscale` block of its 2026-10-31 Challenger
+  calibration, the rest normal), and calibrate and the nightly review dropped every capture of another week: all of
+  Cavernam's 2026-12-16/17 time and Mount Petram's Challenger runner time of 12-13/14.
+- *Decided (user)*: every scenario's data is a normal week's; Cavernam migrated too, and `run.py` without `--week`
+  simulates a normal week. `calibrate.py` divides each capture's numbers by its week's factors (`calibration.weeks`),
+  `scenario.load(week=)` multiplies them back (melee, spells, measured shots, specials, hits, gold). The skipped
+  captures were backfilled the same day behind a drift check (docs/SIM.md "Weekly status").
+- *Decided, `special_x` 1.5 and the measured shots' factors*: Mount Petram's amber shards, broodguard wave and the 12-14
+  special were each ~1.5 x in its Challenger week, the witch harpies' spells 1.3 x. Every special and every measured
+  cast is assumed to scale so [INFERENCE]; `docs/NIGHTLY_TODO.md` `week-special-x` measures it on the next Challenger
+  night. Rejected: per-special factors (no evidence for most) and leaving specials unscaled (the Challenger replays
+  had to patch them by hand, `fight2133.SHARDS_X`).
+- *Rejected*: `calibration.tag_boxes` (a capture counting only on some levels, to keep a normal week's out of a
+  Challenger calibration): obsolete once every capture is normalized.
 
 ## Risks
 

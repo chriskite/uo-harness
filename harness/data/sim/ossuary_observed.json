@@ -3,6 +3,7 @@
   "captures": [
    {
     "tag": "20261028_165135",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -25,6 +26,7 @@
    },
    {
     "tag": "20261028_182147",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -45,6 +47,7 @@
    },
    {
     "tag": "20261031_170158",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -66,6 +69,7 @@
    },
    {
     "tag": "20261106_221216",
+    "week": "sanctuary",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -89,6 +93,7 @@
    },
    {
     "tag": "20261214_103906",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -110,6 +115,7 @@
    },
    {
     "tag": "20261214_173716",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -132,6 +138,7 @@
    },
    {
     "tag": "20261214_215529",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -152,6 +159,7 @@
    },
    {
     "tag": "20261215_103515",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -172,6 +180,7 @@
    },
    {
     "tag": "20261215_170803",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -194,6 +203,7 @@
    },
    {
     "tag": "20261216_084141",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -223,6 +233,7 @@
    },
    {
     "tag": "20261216_203857",
+    "week": "normal",
     "character": "Logan Wolf",
     "serial": "0x00104A60",
     "in_region": [
@@ -247,6 +258,7 @@
  },
  "rules": {
   "region": "facet 0, x 5520-5909, y 945-1385; x 5910-5940, y 1158-1385; x 4820-5005, y 1740-2078; only packets while our player stood inside count.",
+  "weeks": "each capture's numbers over its week's factors (calibration.weeks, else normal; sim/scenario.WEEKS): monsters' damage on us and the pets (damage_to_*, damage_per_swing) / melee_x, damage_ranged_sole / spell_x, damage_taken_*_killed and kill_s / hits_x, gold / gold_x: a normal week's numbers. pets, party_damage_dealt, player: as seen.",
   "monster": "a mobile seen at notoriety [3, 4, 5, 6] that is not one of our pets (ours: notoriety 2 and tame/bonded) nor a red player (notoriety 6 with flag 0x20 or a human body: source.captures[].red_players_seen).",
   "type_key": "lowercase name without a leading article; mobiles named like our pets but not ours are 'transfixed copy of <pet>' (they appear right after a vampire countess's '*attempts to transfix*' and '*transfixed*' over them: [INFERENCE] a countess ability).",
   "war_mode": "flag 0x40 of the latest 0x20 MobileUpdate (Outlands 0x77 carries no flags).",
@@ -5737,12 +5749,12 @@
    },
    "gold": {
     "n": 28,
-    "median": 362.0,
-    "p10": 231,
+    "median": 364.0,
+    "p10": 348.0,
     "p90": 388,
-    "min": 226,
+    "min": 342,
     "max": 395,
-    "mean": 343.0
+    "mean": 365.0
    },
    "aggro": {
     "n": 45,
@@ -9849,12 +9861,12 @@
    },
    "gold": {
     "n": 6,
-    "median": 182.0,
-    "p10": 178,
+    "median": 185.0,
+    "p10": 182,
     "p90": 194,
-    "min": 122,
+    "min": 178,
     "max": 194,
-    "mean": 174.0
+    "mean": 185.0
    },
    "aggro": {
     "n": 20,
@@ -11075,12 +11087,12 @@
    },
    "gold": {
     "n": 2,
-    "median": 100.0,
-    "p10": 80,
-    "p90": 119,
-    "min": 80,
-    "max": 119,
-    "mean": 100.0
+    "median": 121.0,
+    "p10": 119,
+    "p90": 123.0,
+    "min": 119,
+    "max": 123.0,
+    "mean": 121.0
    },
    "aggro": {
     "n": 8,
@@ -15788,12 +15800,12 @@
    },
    "gold": {
     "n": 19,
-    "median": 410,
-    "p10": 270,
-    "p90": 453,
-    "min": 269,
-    "max": 492,
-    "mean": 367.0
+    "median": 432,
+    "p10": 414.0,
+    "p90": 480.0,
+    "min": 410,
+    "max": 503.0,
+    "mean": 440.0
    },
    "aggro": {
     "n": 49,
@@ -17625,12 +17637,12 @@
    },
    "gold": {
     "n": 43,
-    "median": 610,
-    "p10": 530,
-    "p90": 913,
-    "min": 504,
-    "max": 931,
-    "mean": 705.0
+    "median": 862,
+    "p10": 789.0,
+    "p90": 924,
+    "min": 765,
+    "max": 938.0,
+    "mean": 860.0
    },
    "aggro": {
     "n": 131,
@@ -20054,12 +20066,12 @@
    },
    "gold": {
     "n": 29,
-    "median": 673,
-    "p10": 429,
-    "p90": 737,
-    "min": 423,
-    "max": 768,
-    "mean": 616.0
+    "median": 709,
+    "p10": 652,
+    "p90": 771.0,
+    "min": 644,
+    "max": 897.0,
+    "mean": 713.0
    },
    "aggro": {
     "n": 64,
@@ -21518,12 +21530,12 @@
    },
    "gold": {
     "n": 8,
-    "median": 632.0,
-    "p10": 435,
-    "p90": 694,
-    "min": 421,
-    "max": 734,
-    "mean": 586.0
+    "median": 660.0,
+    "p10": 644,
+    "p90": 734,
+    "min": 620,
+    "max": 752.0,
+    "mean": 676.0
    },
    "aggro": {
     "n": 30,
@@ -23358,12 +23370,12 @@
    },
    "gold": {
     "n": 6,
-    "median": 274.0,
-    "p10": 262,
-    "p90": 380,
-    "min": 260,
-    "max": 380,
-    "mean": 292.0
+    "median": 405.0,
+    "p10": 400.0,
+    "p90": 462.0,
+    "min": 380,
+    "max": 462.0,
+    "mean": 414.0
    },
    "aggro": {
     "n": 11,
@@ -24360,12 +24372,12 @@
    },
    "gold": {
     "n": 38,
-    "median": 652.0,
-    "p10": 465,
-    "p90": 741,
-    "min": 433,
-    "max": 761,
-    "mean": 606.0
+    "median": 720.0,
+    "p10": 663,
+    "p90": 757.0,
+    "min": 638,
+    "max": 769.0,
+    "mean": 713.0
    },
    "aggro": {
     "n": 64,
@@ -25649,12 +25661,12 @@
    },
    "gold": {
     "n": 35,
-    "median": 374,
-    "p10": 341,
-    "p90": 589,
-    "min": 334,
-    "max": 608,
-    "mean": 424.0
+    "median": 566.0,
+    "p10": 523.0,
+    "p90": 600.0,
+    "min": 514.0,
+    "max": 620.0,
+    "mean": 565.0
    },
    "aggro": {
     "n": 52,
@@ -26542,12 +26554,12 @@
    },
    "gold": {
     "n": 2,
-    "median": 814.0,
-    "p10": 618,
+    "median": 981.0,
+    "p10": 951.0,
     "p90": 1011,
-    "min": 618,
+    "min": 951.0,
     "max": 1011,
-    "mean": 814.0
+    "mean": 981.0
    },
    "aggro": {
     "n": 10,
@@ -26931,12 +26943,12 @@
    },
    "gold": {
     "n": 1,
-    "median": 602,
-    "p10": 602,
-    "p90": 602,
-    "min": 602,
-    "max": 602,
-    "mean": 602.0
+    "median": 926.0,
+    "p10": 926.0,
+    "p90": 926.0,
+    "min": 926.0,
+    "max": 926.0,
+    "mean": 926.0
    },
    "aggro": {
     "n": 12,
@@ -28650,12 +28662,12 @@
    },
    "gold": {
     "n": 33,
-    "median": 354,
-    "p10": 317,
+    "median": 524,
+    "p10": 485.0,
     "p90": 548,
-    "min": 307,
+    "min": 468,
     "max": 566,
-    "mean": 414.0
+    "mean": 517.0
    },
    "aggro": {
     "n": 55,
@@ -29920,12 +29932,12 @@
    },
    "gold": {
     "n": 36,
-    "median": 470.0,
-    "p10": 325,
-    "p90": 555,
-    "min": 315,
-    "max": 565,
-    "mean": 433.0
+    "median": 520.0,
+    "p10": 480,
+    "p90": 564,
+    "min": 469,
+    "max": 568.0,
+    "mean": 520.0
    },
    "aggro": {
     "n": 58,
@@ -31028,12 +31040,12 @@
    },
    "gold": {
     "n": 16,
-    "median": 480.0,
-    "p10": 361,
-    "p90": 551,
-    "min": 321,
-    "max": 553,
-    "mean": 460.0
+    "median": 526.0,
+    "p10": 478,
+    "p90": 555.0,
+    "min": 461,
+    "max": 562.0,
+    "mean": 519.0
    },
    "aggro": {
     "n": 38,
@@ -32942,12 +32954,12 @@
    },
    "gold": {
     "n": 39,
-    "median": 914,
-    "p10": 627,
-    "p90": 1055,
-    "min": 592,
-    "max": 1078,
-    "mean": 847.0
+    "median": 988.0,
+    "p10": 914.0,
+    "p90": 1063,
+    "min": 888,
+    "max": 1095.0,
+    "mean": 989.0
    },
    "aggro": {
     "n": 136,
@@ -36037,12 +36049,12 @@
    },
    "gold": {
     "n": 13,
-    "median": 390,
-    "p10": 260,
+    "median": 397,
+    "p10": 380,
     "p90": 427,
-    "min": 257,
+    "min": 377,
     "max": 438,
-    "mean": 367.0
+    "mean": 400.0
    },
    "aggro": {
     "n": 25,
@@ -36888,12 +36900,12 @@
    },
    "gold": {
     "n": 18,
-    "median": 416.0,
-    "p10": 371,
-    "p90": 569,
-    "min": 366,
-    "max": 598,
-    "mean": 439.0
+    "median": 604.0,
+    "p10": 565.0,
+    "p90": 655.0,
+    "min": 558,
+    "max": 682.0,
+    "mean": 607.0
    },
    "aggro": {
     "n": 52,
@@ -42148,12 +42160,12 @@
    },
    "gold": {
     "n": 14,
-    "median": 764.0,
-    "p10": 492,
-    "p90": 814,
-    "min": 477,
+    "median": 783.0,
+    "p10": 730,
+    "p90": 817.0,
+    "min": 713,
     "max": 836,
-    "mean": 700.0
+    "mean": 777.0
    },
    "aggro": {
     "n": 32,
@@ -43159,12 +43171,12 @@
    },
    "gold": {
     "n": 22,
-    "median": 536.0,
-    "p10": 358,
-    "p90": 588,
-    "min": 339,
+    "median": 558.0,
+    "p10": 529.0,
+    "p90": 595,
+    "min": 517,
     "max": 627,
-    "mean": 489.0
+    "mean": 560.0
    },
    "aggro": {
     "n": 42,
@@ -45798,12 +45810,12 @@
    },
    "gold": {
     "n": 15,
-    "median": 145,
-    "p10": 100,
+    "median": 154,
+    "p10": 145,
     "p90": 171,
-    "min": 99,
+    "min": 145,
     "max": 172,
-    "mean": 136.0
+    "mean": 158.0
    },
    "aggro": {
     "n": 47,
@@ -46761,12 +46773,12 @@
    },
    "gold": {
     "n": 2,
-    "median": 271.0,
-    "p10": 218,
-    "p90": 324,
-    "min": 218,
-    "max": 324,
-    "mean": 271.0
+    "median": 330.0,
+    "p10": 324,
+    "p90": 335.0,
+    "min": 324,
+    "max": 335.0,
+    "mean": 330.0
    },
    "aggro": {
     "n": 22,
@@ -47518,12 +47530,12 @@
    },
    "gold": {
     "n": 13,
-    "median": 218,
-    "p10": 199,
-    "p90": 331,
-    "min": 197,
-    "max": 341,
-    "mean": 248.0
+    "median": 326,
+    "p10": 306.0,
+    "p90": 348.0,
+    "min": 303.0,
+    "max": 349.0,
+    "mean": 326.0
    },
    "aggro": {
     "n": 25,
@@ -49486,12 +49498,12 @@
    },
    "gold": {
     "n": 6,
-    "median": 84.0,
-    "p10": 56,
+    "median": 86.0,
+    "p10": 83.0,
     "p90": 93,
-    "min": 54,
+    "min": 83,
     "max": 93,
-    "mean": 77.0
+    "mean": 87.0
    },
    "aggro": {
     "n": 29,
@@ -50457,12 +50469,12 @@
    },
    "gold": {
     "n": 2,
-    "median": 384.0,
-    "p10": 374,
-    "p90": 393,
-    "min": 374,
-    "max": 393,
-    "mean": 384.0
+    "median": 590.0,
+    "p10": 575.0,
+    "p90": 605.0,
+    "min": 575.0,
+    "max": 605.0,
+    "mean": 590.0
    },
    "aggro": {
     "n": 2,

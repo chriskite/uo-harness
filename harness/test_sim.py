@@ -13122,31 +13122,9 @@ def cavernam_world(start, spawns=(), seed=1, z=20, team="phoenix_incubus", other
     return World(sc, seed=seed)
 
 
-def test_cavernam_upscale():
-    print("== Cavernam's upscaled creatures (the week's Challenger Dungeon): 1.5 x the wiki's hits, 1.6 x its gold, 1.7 x "
-          "its melee where the capture has none; a capture's melee and another dungeon's creatures untouched ==")
-    import json
-    from sim.scenario import DATA as SIM_DATA
-    sc, kb = load("cavernam"), json.load(open(os.path.join(SIM_DATA, "cavernam_kb.json"), encoding="utf-8"))["creatures"]
-    d, lem = sc["creatures"]["icy dracolisk"], sc["creatures"]["lemura"]
-    lo, hi = kb["icy dracolisk"]["melee_damage"]
-    check("an icy dracolisk: 12,000 hits of the wiki's 8,000, gold 1.6 x 0.9-1.15 of its value, melee 0.5 x 1.7 of the "
-          "wiki's", d["hits"] == 12000 and d["gold"] == [round(kb["icy dracolisk"]["gold_value"] * 1.6 * 0.9),
-                                                          round(kb["icy dracolisk"]["gold_value"] * 1.6 * 1.15)]
-          and abs(d["melee"][0] - lo * 0.85) < 1e-9 and abs(d["melee"][1] - hi * 0.85) < 1e-9,
-          f"hits {d['hits']} gold {d['gold']} melee {d['melee']}")
-    obs = json.load(open(os.path.join(SIM_DATA, "cavernam_observed.json"), encoding="utf-8"))["creatures"]["lemura"]
-    check("a lemura's melee is its swings on the pets in the capture, not scaled again",
-          lem["source"]["melee"] == "capture" and lem["melee"][2] == obs["swing"]["damage_per_swing"]["median"],
-          f"{lem['melee']} {lem['source']}")
-    oss = load("ossuary")["creatures"]["anubite"]
-    okb = json.load(open(os.path.join(SIM_DATA, "ossuary_kb.json"), encoding="utf-8"))["creatures"]["anubite"]
-    check("the Ossuary's anubite keeps the wiki's hits", oss["hits"] == okb["hits"], f"{oss['hits']} vs {okb['hits']}")
-
-
 def test_week_status():
-    print("== load(week=): the week's Challenger dungeon upscales a normal week's scenario, a normal week takes "
-          "Cavernam's Challenger upscale off (its capture melee rescaled), a Sanctuary week cuts the gold ==")
+    print("== load(week=): scenario data is a normal week's; a Challenger week scales hits, gold, melee, spells, "
+          "measured shots and specials, a Sanctuary week gold ==")
     import json
     from sim.scenario import DATA as SIM_DATA, WEEKS
     kb = json.load(open(os.path.join(SIM_DATA, "ossuary_kb.json"), encoding="utf-8"))["creatures"]["anubite"]
@@ -13160,26 +13138,36 @@ def test_week_status():
           sa["hits"] == kb["hits"] and sa["gold"] == [round(kb["gold_value"] * 0.65 * 0.9),
                                                       round(kb["gold_value"] * 0.65 * 1.15)],
           f"hits {sa['hits']} gold {sa['gold']}")
-    own, normal = load("cavernam"), load("cavernam", week="normal")
+    cav, cch = load("cavernam"), load("cavernam", week="challenger")
     ckb = json.load(open(os.path.join(SIM_DATA, "cavernam_kb.json"), encoding="utf-8"))["creatures"]
-    lem0, lem1 = own["creatures"]["lemura"], normal["creatures"]["lemura"]
-    check("Cavernam in a normal week: the wiki's hits, its captured (Challenger) melee over 1.7",
-          normal["creatures"]["icy dracolisk"]["hits"] == ckb["icy dracolisk"]["hits"]
-          and abs(lem1["melee"][2] - lem0["melee"][2] / own["upscale"]["melee_x"]) < 1e-9,
-          f"{normal['creatures']['icy dracolisk']['hits']} {lem0['melee']} -> {lem1['melee']}")
-    sed0, sed1 = own["creatures"]["icy sedimental"], normal["creatures"]["icy sedimental"]
-    sobs = json.load(open(os.path.join(SIM_DATA, "cavernam_observed.json"), encoding="utf-8"))["creatures"]["icy sedimental"]
-    check("Cavernam level 4's icy sedimental, measured in a normal week (calibration.weeks): its captured melee as taken "
-          "in a normal week, 1.7 x it in the scenario's own Challenger week",
-          sobs.get("week") == "normal" and sed1["melee"][2] == sobs["swing"]["damage_per_swing"]["median"]
-          and abs(sed0["melee"][2] - sed1["melee"][2] * own["upscale"]["melee_x"]) < 1e-9,
-          f"{sed1['melee']} -> {sed0['melee']}")
+    cobs = json.load(open(os.path.join(SIM_DATA, "cavernam_observed.json"), encoding="utf-8"))["creatures"]
+    lem0, lem1 = cav["creatures"]["lemura"], cch["creatures"]["lemura"]
+    check("Cavernam by default is a normal week's: the wiki's hits, a lemura's captured melee as in the observed file",
+          cav["week"] == "normal" and cav["creatures"]["icy dracolisk"]["hits"] == ckb["icy dracolisk"]["hits"]
+          and lem0["source"]["melee"] == "capture"
+          and lem0["melee"][2] == cobs["lemura"]["swing"]["damage_per_swing"]["median"],
+          f"{cav['week']} {cav['creatures']['icy dracolisk']['hits']} {lem0['melee']} {lem0['source']}")
+    check("...in a Challenger week: 1.5 x the wiki's hits, 1.7 x the captured melee",
+          cch["creatures"]["icy dracolisk"]["hits"] == round(ckb["icy dracolisk"]["hits"] * 1.5)
+          and abs(lem1["melee"][2] - lem0["melee"][2] * 1.7) < 1e-9,
+          f"{cch['creatures']['icy dracolisk']['hits']} {lem0['melee']} -> {lem1['melee']}")
+    s0, s1 = cav["creatures"]["silicite"]["specials"][0], cch["creatures"]["silicite"]["specials"][0]
+    check("a silicite's shards in a Challenger week: 1.5 x the damage and the bleed ticks (special_x), the same radius "
+          "and timing",
+          all(abs(b - a * 1.5) < 1e-9 for a, b in zip(s0["damage_pet"], s1["damage_pet"]))
+          and all(abs(b - a * 1.5) < 1e-9 for a, b in zip(s0["bleed"]["tick_pet"], s1["bleed"]["tick_pet"]))
+          and all(s0[k] == s1[k] for k in ("radius", "every_s", "delay_s")),
+          f"{s0['damage_pet']} -> {s1['damage_pet']}, {s0['bleed']['tick_pet']} -> {s1['bleed']['tick_pet']}")
+    r0, r1 = cav["creatures"]["crag daemon"]["ranged"], cch["creatures"]["crag daemon"]["ranged"]
+    check("a crag daemon's (meleemage) measured cast in a Challenger week: 1.3 x (spell_x)",
+          all(abs(b - a * 1.3) < 1e-9 for k in ("damage", "damage_player") for a, b in zip(r0[k], r1[k])),
+          f"{r0['damage']} -> {r1['damage']}, {r0['damage_player']} -> {r1['damage_player']}")
+    f0, f1 = (load("inferno", week=wk)["creatures"]["fyreworm"]["ranged"]["damage_player"] for wk in ("normal", "challenger"))
+    check("an Inferno fyreworm's (ai ranged) measured shot in a Challenger week: 1.7 x (melee_x)",
+          all(abs(b - a * 1.7) < 1e-9 for a, b in zip(f0, f1)), f"{f0} -> {f1}")
     h0, h1 = (load("petram", week=wk)["creatures"]["witch harpy"]["ranged"]["damage"] for wk in ("normal", "challenger"))
     check("a Mount Petram witch harpy's spell in a Challenger week: 1.3 x a normal week's (spell_x, its numbers "
           "2026-12-14)", all(abs(b - a * 1.3) < 1e-9 for a, b in zip(h0, h1)), f"{h0} -> {h1}")
-    check("Cavernam in a Challenger week is its own scenario",
-          load("cavernam", week="challenger")["creatures"]["lemura"]["melee"] == lem0["melee"]
-          and load("cavernam", week="challenger")["creatures"]["icy dracolisk"]["hits"] == 12000)
     try:
         load("ossuary", week="paragon")
         check("an unknown week is refused", False)
@@ -13187,16 +13175,37 @@ def test_week_status():
         check("an unknown week is refused", "paragon" in str(e) and all(w in str(e) for w in WEEKS), str(e))
 
 
-def test_calibrate_tag_boxes():
-    print("== calibrate's region per capture (calibration.tag_boxes): Cavernam's normal-week capture counts on level 4 "
-          "only, the Challenger-week one on every level ==")
+def test_calibrate_week_normalized():
+    print("== calibrate: each capture's numbers over its week's factors (calibration.weeks): a Challenger capture's "
+          "kill, gold and swings land on a normal week's; with no weeks (--raw) as seen ==")
+    import types
     from sim import calibrate
-    calibrate.configure("cavernam")
-    check("level 3 (6000, 1000): in the region for 20261031_170158, not for 20261216_203857",
-          calibrate.in_region(6000, 1000, 0, "20261031_170158")
-          and not calibrate.in_region(6000, 1000, 0, "20261216_203857"))
-    check("level 4 (5350, 3177): in the region for 20261216_203857",
-          calibrate.in_region(5350, 3177, 0, "20261216_203857"))
+    from sim.scenario import WEEKS
+
+    def sess(tag, xh, xg, xm):
+        return types.SimpleNamespace(
+            tag=tag, pets={0x100: "AlaFlambe"}, reds=set(), self_serial=0x1, obs={}, overhead=[],
+            info={0x200: {"name": "a frost troll", "graphics": {0x37}, "notorieties": {3},
+                          "first": {"pos": [0, 0, 0], "d_self": 5}}},
+            mob_hits={0x200: [(1.0, 600 * xh, calibrate.OUR_HUE, None), (2.0, 600 * xh, calibrate.OUR_HUE, None)]},
+            deaths=[{"serial": 0x200, "t": 3.0, "corpse": 0x300}],
+            lifts=[{"graphic": calibrate.GOLD, "amount": 100 * xg, "containers": [0x300]}],
+            victim_hits=[{"t": 0.5, "victim": 0x100, "melee": [0x200], "ranged": [], "amount": 20 * xm, "ar": None}])
+    ch = WEEKS["challenger"]
+    a, b = sess("A", 1, 1, 1), sess("B", ch["hits_x"], ch["gold_x"], ch["melee_x"])
+    t = calibrate.creatures([a, b], {"B": "challenger"})["frost troll"]
+    check("a normal week's capture and a Challenger one: one frost troll's numbers (1200 hits taken, 100 gold, 20 a "
+          "swing on the pets)",
+          t["damage_taken_total_killed"]["min"] == t["damage_taken_total_killed"]["max"] == 1200
+          and t["gold"]["min"] == t["gold"]["max"] == 100
+          and t["damage_to_pets"]["min"] == t["damage_to_pets"]["max"] == 20.0
+          and t["swing"]["damage_per_swing"]["min"] == t["swing"]["damage_per_swing"]["max"] == 20.0,
+          f"{t['damage_taken_total_killed']} {t['gold']} {t['damage_to_pets']} {t['swing']['damage_per_swing']}")
+    r = calibrate.creatures([a, b], {})["frost troll"]
+    check("...with no weeks (raw): the Challenger capture's as seen (1800, 160, 34)",
+          r["damage_taken_total_killed"]["max"] == 1800 and r["gold"]["max"] == 160
+          and r["damage_to_pets"]["max"] == 34.0,
+          f"{r['damage_taken_total_killed']} {r['gold']} {r['damage_to_pets']}")
 
 
 def test_cavernam_silica_shards():
@@ -16970,7 +16979,7 @@ def main():
               test_hunter_net_apart, test_embalmer_unseen_steps,
               test_spike_trap_world, test_spike_trap_field, test_pyromancer_fire_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
-              test_cavernam_upscale, test_week_status, test_calibrate_tag_boxes, test_cavernam_silica_shards,
+              test_week_status, test_calibrate_week_normalized, test_cavernam_silica_shards,
               test_cavernam_winter_seeds, test_cavernam_crag_spells,
               test_cavernam_wyrm_breath,
               test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan,

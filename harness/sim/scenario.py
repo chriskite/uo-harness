@@ -11,7 +11,7 @@ Per creature type, in this order of evidence:
 - swing period: the capture's median when n >= MIN_N and >= MIN_SWING_S (shorter periods there are
   poison/bleed ticks, the calibration notes), else `defaults.swing_s`;
 - chase step: the wiki speed category -> `defaults.speed_step_s`;
-- spells (AI mage/meleemage, or ranged): the wiki spell damage x `ranged_kb_factor` (x the week's `spell_x`) every
+- spells (AI mage/meleemage, or ranged): the wiki spell damage x `ranged_kb_factor` every
   `ranged_every_s` within `ranged_range` [INFERENCE: none attributable on the trip]; each cast stands
   `cast_s` (its 0x6E animation `cast_action` first), flies `flight_s` (the 0xC0 `effect`, or none) and is
   lost when the target is out of range or sight at its release: `ranged_observed.<type>` from
@@ -29,8 +29,12 @@ Per creature type, in this order of evidence:
 Chain in (sim/chain.apply) and builds Logan's pets last (sim/pets.select: the scenario's `tamer` block). The barding
 numbers come from the effective barding skill (`bard_eff`: skill + instrument quality + the chain's Effective Barding;
 docs/SIM.md "Barding from the effective skill"): `bard_chance`, `bard_secs`, `song_share`. `select_level` hunts another of the
-dungeon's levels (the runner block's `levels`, run.py --level). `load(name, week=...)` sets the dungeon's weekly
-status (WEEKS: the week's Challenger or Sanctuary dungeon, or a normal week) over the scenario's own `upscale`.
+dungeon's levels (the runner block's `levels`, run.py --level).
+
+The weekly status: a scenario's data (its `_observed.json` and its override blocks) is a normal week's, whatever week
+its captures were (sim/calibrate.py divides each capture's numbers by its week's factors, `calibration.weeks`).
+`load(name, week=...)` multiplies them back for the week's Challenger or Sanctuary dungeon (WEEKS): melee, spells,
+measured shots, specials, hits and gold.
 """
 from __future__ import annotations
 
@@ -48,15 +52,49 @@ STILL_STEP_S = 1e9            # the step of a type in `still_observed`: never
 # The dungeon's weekly status (run.py --week; docs/NOTES.md "Nightly sim review"): each Friday night reset one core
 # dungeon becomes the Challenger dungeon (knowledge #12657, #16459: creatures upscaled like a Paragon, gold
 # recalculated) and one the Sanctuary dungeon; entering either prints "You are entering a challenger dungeon." /
-# "You are entering a sanctuary dungeon." over the player. The factors are the measured ones: Cavernam's Challenger week
-# (its `upscale` block, docs/NOTES.md "Upscaled creatures") and the Ossuary's Sanctuary week (0.65 x the wiki gold,
-# docs/NOTES.md "The Ossuary was the week's Sanctuary dungeon") [INFERENCE: the same in every dungeon]. "normal": no
-# upscale, even where the scenario's calibration week was a Challenger one. `spell_x`: the wiki's spell damage (a mage's
-# `ranged` from `spell_damage`; a scenario's own measured `ranged_observed` numbers stay as taken), from Mount Petram's
-# witch harpies 2026-12-14 (sim/harpy_scan.py: the pets' median 16 in a normal week, 21-24 in the Challenger one; Logan
-# 23-26 against 29.5-32; docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)") [INFERENCE: every caster's]
-WEEKS = {"normal": {}, "challenger": {"hits_x": 1.5, "gold_x": 1.6, "melee_x": 1.7, "spell_x": 1.3},
+# "You are entering a sanctuary dungeon." over the player. Each factor is the week's number over a normal week's:
+# scenario data is a normal week's (calibrate divides each capture's measured numbers by its week's factors) and
+# load(week=) multiplies it back. The factors are the measured ones: Cavernam's Challenger week (docs/NOTES.md
+# "Upscaled creatures": hits, gold, melee) and the Ossuary's Sanctuary week (0.65 x the wiki gold, docs/NOTES.md "The
+# Ossuary was the week's Sanctuary dungeon") [INFERENCE: the same in every dungeon]. `spell_x`: spell damage (a mage's
+# `ranged` from the wiki's `spell_damage`, a measured `ranged_observed` cast, a shock), from Mount Petram's witch harpies
+# 2026-12-14 (sim/harpy_scan.py: the pets' median 16 in a normal week, 21-24 in the Challenger one; Logan 23-26 against
+# 29.5-32; docs/NOTES.md "Mount Petram: the witch harpy's burst (2026-12-14)") [INFERENCE: every caster's]; a measured
+# shot of an `ai` "ranged" type takes `melee_x`. `special_x`: a special's damage numbers (SPECIAL_DAMAGE), Mount
+# Petram's measured Challenger/normal ratios: the amber elemental's shards 1.5 (sim/fight2133.py), the broodguard's 1.5
+# and the 12-14 special at ~1.5 (petram.json specials notes) [INFERENCE: every special's]
+WEEKS = {"normal": {}, "challenger": {"hits_x": 1.5, "gold_x": 1.6, "melee_x": 1.7, "spell_x": 1.3, "special_x": 1.5},
          "sanctuary": {"gold_x": 0.65}}
+# a special's keys holding damage numbers (at any depth: `bleed.tick_pet`, `moves[].barrels.damage_player`): the week's
+# `special_x` scales them; every other key (count, ticks, radius, every_s, a summon pool's weights) stays
+SPECIAL_DAMAGE = frozenset(("damage", "damage_pet", "damage_player", "damage_provoked", "pet_damage", "tick", "tick_pet",
+                            "tick_player", "strike_pet", "strike_player", "collide_pet", "collide_player",
+                            "first_player"))
+
+
+def _scale_damage(v, x: float):
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return v * x
+    if isinstance(v, list):
+        return [_scale_damage(e, x) for e in v]
+    if isinstance(v, dict):
+        return {k: _scale_damage(e, x) for k, e in v.items()}
+    return v
+
+
+def _scale_nested(v, x: float):
+    if isinstance(v, dict):
+        return {k: _scale_damage(e, x) if k in SPECIAL_DAMAGE else _scale_nested(e, x) for k, e in v.items()}
+    if isinstance(v, list):
+        return [_scale_nested(e, x) for e in v]
+    return v
+
+
+def scale_special(sp: dict, x: float) -> dict:
+    """Special `sp` with every number under a SPECIAL_DAMAGE key (at any depth) times `x`; `sp` itself at x 1."""
+    return sp if x == 1.0 else _scale_nested(sp, x)
 
 
 def _stat(d: dict | None):
@@ -69,17 +107,12 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
     df = sc["defaults"]
     obs = obs or {}
     sw = obs.get("swing") or {}
-    up = sc.get("upscale") or {}                 # a dungeon's creatures upscaled (Cavernam: the week's Challenger Dungeon)
-    wk = sc.get("week_k") or {}                  # load(week=): another week's over the calibration week's, on measures
-    if obs.get("week") in WEEKS:
-        # measured only in captures of another week (calibrate's `calibration.weeks`: Cavernam's level 4, a normal
-        # week's, in a Challenger-week calibration): this week's upscale over that one's
-        wk = {k: up.get(k, 1.0) / WEEKS[obs["week"]].get(k, 1.0) for k in ("melee_x", "gold_x")}
+    up = WEEKS[sc.get("week", "normal")]        # load(week=): the week's factors over the data's normal week
     melee = _stat(sw.get("damage_per_swing")) or _stat(obs.get("damage_to_pets"))
     src = {"melee": "capture" if melee else "wiki x kb_melee_to_pet"}
     if melee is None and kb.get("melee_damage"):
         lo, hi = kb["melee_damage"]
-        f = df["kb_melee_to_pet"] * up.get("melee_x", 1.0)
+        f = df["kb_melee_to_pet"]
         melee = [lo * f, hi * f, (lo + hi) / 2 * f]
     period = (sw.get("period_s") or {})
     swing = period["median"] if (period.get("n") or 0) >= MIN_N and period["median"] >= MIN_SWING_S else df["swing_s"]
@@ -89,8 +122,8 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
         melee, swing = mo.get("melee", melee), mo.get("swing_s", swing)
         if "melee" in mo:
             src["melee"] = "melee_observed"
-    if melee is not None and src["melee"] != "wiki x kb_melee_to_pet" and wk.get("melee_x", 1.0) != 1.0:
-        melee = [v * wk["melee_x"] for v in melee]
+    if melee is not None and up.get("melee_x", 1.0) != 1.0:
+        melee = [v * up["melee_x"] for v in melee]
     ai = kb.get("ai") or "melee"
     ranged = None
     if ai in ("mage", "meleemage") and kb.get("spell_damage"):
@@ -102,8 +135,12 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
     if (seen := sc.get("ranged_observed", {}).get(key)) is not None and seen.get("none"):
         ranged = None     # no shot of its own live: its numbers are a special's (the burning ash tree's volley)
     elif seen is not None:
-        ranged = {**(ranged or {"range": df["ranged_range"], "keep": 1}),
-                  **{k: v for k, v in seen.items() if k not in ("note", "cast_note")}}
+        # a measured shot: a ranged type's arrows follow its melee, a caster's spells the spell damage
+        sx = up.get("melee_x" if ai == "ranged" else "spell_x", 1.0)
+        seen = {k: v for k, v in seen.items() if k not in ("note", "cast_note")}
+        if sx != 1.0:
+            seen.update({k: [v * sx for v in seen[k]] for k in ("damage", "damage_player") if seen.get(k) is not None})
+        ranged = {**(ranged or {"range": df["ranged_range"], "keep": 1}), **seen}
     if ranged is not None and ranged.get("shock") and up.get("spell_x", 1.0) != 1.0:
         # the volt wisp's shock (DamageMax x 1.0, knowledge #14486) follows the week's spell damage: its numbers are a
         # normal week's, the Challenger week's measured over spell_x (docs/NOTES.md "Mount Petram: the volt wisp's
@@ -117,9 +154,9 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
         ranged.setdefault("effect", df["ranged_effect"])
     gold = (kb.get("gold_value") or 0) * up.get("gold_x", 1.0)
     gold_seen = (sc.get("gold_observed", {}).get(key) or {}).get("gold")   # measured live over the kb's (wiki's) value
-    if gold_seen is not None and wk.get("gold_x", 1.0) != 1.0:
-        gold_seen = [round(v * wk["gold_x"]) for v in gold_seen] if isinstance(gold_seen, list) \
-            else round(gold_seen * wk["gold_x"])
+    if gold_seen is not None and up.get("gold_x", 1.0) != 1.0:
+        gold_seen = [round(v * up["gold_x"]) for v in gold_seen] if isinstance(gold_seen, list) \
+            else round(gold_seen * up["gold_x"])
     noto = 3
     graphics = (obs.get("graphics") or [kb.get("graphic")])
     return {"key": key, "name": kb.get("name") or f"a {key}", "body": graphics[0] if graphics and graphics[0] else 400,
@@ -135,7 +172,8 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
             df["speed_step_s"].get(kb.get("speed") or "Medium", df["speed_step_s"]["Medium"]),
             "aggro_range": (sc.get("aggro_observed", {}).get(key) or {}).get("range", df["aggro_range"]),
             "ranged": ranged, "gold": gold_seen if gold_seen is not None else [round(gold * 0.9), round(gold * 1.15)],
-            "specials": sc.get("specials", {}).get(key, []), "source": src,
+            "specials": [scale_special(s, up.get("special_x", 1.0)) for s in sc.get("specials", {}).get(key, [])],
+            "source": src,
             # kb `flags` (the 0x77 flags it shows live: 0x08 the yellow bar, blessed: no hit lands; 0x01 frozen: never
             # steps) and `passive` (a type seen never to act: it never takes a target)
             "flags": kb.get("flags") or 0, "passive": bool(kb.get("passive")),
@@ -161,22 +199,13 @@ def _read(name: str, data_dir: str) -> dict:
     return sc
 
 
-def load(name: str = "mausoleum", data_dir: str = DATA, week: str | None = None) -> dict:
+def load(name: str = "mausoleum", data_dir: str = DATA, week: str = "normal") -> dict:
     """Scenario `name` with its creature specs, Logan's chain and pets. `week`: the dungeon's weekly status (a key of
-    WEEKS) instead of the scenario's own (its `upscale` block, else a normal week); a Challenger week keeps the
-    scenario's own upscale where it has one (measured there). ValueError for another week."""
+    WEEKS); the scenario's numbers are a normal week's, scaled by the week's factors. ValueError for another week."""
+    if week not in WEEKS:
+        raise ValueError(f"no week {week!r} (one of: {', '.join(WEEKS)})")
     sc = _read(name, data_dir)
-    if week is not None:
-        if week not in WEEKS:
-            raise ValueError(f"no week {week!r} (one of: {', '.join(WEEKS)})")
-        own = sc.get("upscale") or {}
-        up = own if week == "challenger" and own else WEEKS[week]
-        sc.pop("upscale", None)
-        if up:
-            sc["upscale"] = dict(up)
-        sc["week"] = week
-        # the captures' own measures (melee, gold) were taken in the calibration week: rescaled to this one
-        sc["week_k"] = {k: up.get(k, 1.0) / own.get(k, 1.0) for k in ("melee_x", "gold_x")}
+    sc["week"] = week
     with open(os.path.join(data_dir, sc["evidence"]["kb"]), encoding="utf-8") as f:
         kb = json.load(f)
     obs_path = os.path.join(data_dir, sc["evidence"]["observed"])
