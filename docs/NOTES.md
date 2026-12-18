@@ -2216,6 +2216,12 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
 - **Outputs:** `logs/nightly/<day>/` (`digest.json`, `omp.log`, `report.txt`, `tests.log`, the agent's batches),
   `logs/nightly/nightly.log`, the omp sessions in `logs/nightly/sessions` (`omp --session-dir ... --resume <id>`; the
   report's last line).
+- **Store copies don't outlive the night** (since 2026-12-18; user request after that night's agent left a 10.9 GB
+  copy of the store in `logs/nightly/20261218/StoreRead/` for the user to delete): the skill tells the agent to delete
+  any database copy it makes as soon as it is done with it, and after the agent the driver deletes every SQLite file
+  (by its `SQLite format 3` header) left under the night's directory, with its `-wal`/`-shm`/`-journal`, never
+  descending into a junction or symlink (`remove_db_copies`). The post's `Scratch:` line says how much went or what
+  would not go. test_nightly `test_remove_db_copies`.
 - **The captures are never at risk:** the worktree's `logs` is a junction (`mklink /J`) to the main checkout's
   `logs/`. The 30 tracked fixture files under `logs/` are marked `skip-worktree` in the worktree first, so nothing
   there records them deleted; teardown removes the junction with `os.rmdir` (the link only) and refuses to remove a

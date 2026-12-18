@@ -49,6 +49,10 @@ runs", and the section of each dungeon the digest names.
   `UO_NIGHTLY_DAY`). Uncommitted work is discarded at the end.
 - Stop starting new work 30 minutes before `UO_NIGHTLY_DEADLINE`.
 - Batch outputs go under `logs/nightly/$UO_NIGHTLY_DAY/` (make the directory).
+- Clean up your own scratch there: the one exception to "never delete under `logs/`" is what you created yourself
+  under `logs/nightly/$UO_NIGHTLY_DAY/`. A copy of the store (or of any database) you make to read from or profile is
+  deleted, with its `-wal`/`-shm`, as soon as you are done with it (2026-12-18 left a 10.9 GB copy); never leave one
+  for the user. The driver deletes every SQLite database still in the night's directory after you end.
 - Never name people other than the user's characters, in the report, commits or docs.
 
 ## 1. Report skeleton first

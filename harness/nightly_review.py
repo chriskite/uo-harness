@@ -16,6 +16,8 @@ The Mechanics gate: before the agent, the damage review over each runner stretch
 (out/mechanics/required.json); after it, each of them and each off parity share (the agent's parity.py --shares files)
 needs one verdict line in the report's "Mechanics:" section, else no merge and the window stays for the next night.
 `--check-mechanics OUT` runs that check alone (the agent's, before it ends).
+After the agent, every SQLite database left in the night's directory (a copy of the store the agent read from: 10.9 GB
+on 2026-12-18) is deleted with its -wal/-shm/-journal; the post says how much went.
 """
 from __future__ import annotations
 
@@ -52,6 +54,8 @@ FETCH_TIMEOUT_S = 120
 TODO_FILE = "docs/NIGHTLY_TODO.md"   # the day's questions for the agent (its "Open" items; the skill's "Day TODOs")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # the task runs under pythonw: no console may pop up
 LOCAL_FMT = "%Y-%m-%dT%H:%M:%S"
+SQLITE_MAGIC = b"SQLite format 3\x00"
+DB_SIDECARS = ("-wal", "-shm", "-journal")
 FAILED_LINE = re.compile(r"^FAILED (\S+) \(rc")
 PASSED_LINE = re.compile(r"^(\d+)/(\d+) files passed")
 PROMPT = ("Nightly simulator review for {day}. Read the skill nightly-sim-review (skill://nightly-sim-review, file "
@@ -199,6 +203,52 @@ def teardown_logged(path: str) -> str:
         log(f"teardown: {e}")
         return str(e)
     return ""
+
+
+def is_sqlite(path: str) -> bool:
+    try:
+        with open(path, "rb") as f:
+            return f.read(len(SQLITE_MAGIC)) == SQLITE_MAGIC
+    except OSError:
+        return False
+
+
+def remove_db_copies(roots: list[str]) -> tuple[int, int, list[str]]:
+    """Delete every SQLite database under `roots` (the night's scratch: copies of the store the agent made, never an
+    output the report cites) with its -wal/-shm/-journal: (files removed, bytes freed, the paths that would not go).
+    Never descends into a junction or symlink (an agent's scratch worktree has `logs` linked to the live captures)."""
+    removed, freed, left = 0, 0, []
+    for root in dict.fromkeys(os.path.normpath(r) for r in roots):
+        if not os.path.isdir(root) or os.path.islink(root) or os.path.isjunction(root):
+            continue
+        for d, dirs, files in os.walk(root):
+            dirs[:] = [x for x in dirs if not (os.path.islink(p := os.path.join(d, x)) or os.path.isjunction(p))]
+            for name in files:
+                db = os.path.join(d, name)
+                if os.path.islink(db) or not is_sqlite(db):
+                    continue
+                for path in (db, *(db + s for s in DB_SIDECARS)):
+                    if not os.path.isfile(path):
+                        continue
+                    size = os.path.getsize(path)
+                    try:
+                        os.remove(path)
+                    except OSError as e:
+                        left.append(f"{path} ({e.strerror})")
+                        continue
+                    removed, freed = removed + 1, freed + size
+    return removed, freed, left
+
+
+def remove_db_copies_logged(roots: list[str]) -> str:
+    """remove_db_copies, logged: the line for the post ('' when there was nothing)."""
+    removed, freed, left = remove_db_copies(roots)
+    line = f"Scratch: removed {removed} store copy files ({freed / 1e9:.1f} GB)" if removed else ""
+    if left:
+        line = (line + "; " if line else "Scratch: ") + f"would not delete {', '.join(left)}"
+    if line:
+        log(line)
+    return line
 
 
 # ------------------------------------------------------------------ the store
@@ -627,6 +677,7 @@ def review(a) -> int:
         result = gate(base, out) if commits else None
     finally:
         left = teardown_logged(WT)
+        scratch = remove_db_copies_logged([out, os.path.join(NIGHTLY_DIR, day)])
     text = report_text(out, day, rc, a.max_time, base, branch)
     todos = todo_line(open_todos(branch))
     # the report the agent wrote, not report_text's stand-in for a missing one
@@ -662,6 +713,8 @@ def review(a) -> int:
              f"Transcript: omp --session-dir \"{os.path.join(NIGHTLY_DIR, 'sessions')}\" --resume {sid}")
     if left:
         text += f"\nTeardown: {left}; the next review can't start while it stays."
+    if scratch:
+        text += f"\n{scratch}"
     if unanswered:
         text += ("\nMechanics without a verdict (the window is kept for the next review):\n"
                  + "\n".join(f"- {p}" for p in unanswered))

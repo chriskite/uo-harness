@@ -259,6 +259,48 @@ def test_teardown_empty_leftover():
     check("released: the directory goes", not os.path.lexists(d))
 
 
+def test_remove_db_copies():
+    print("== the night's store copies go after the agent; its outputs and anything behind a junction stay ==")
+    import sqlite3
+    night, live = tempfile.mkdtemp(prefix="nightly_out_"), tempfile.mkdtemp(prefix="nightly_live_")
+    try:
+        os.makedirs(os.path.join(night, "StoreRead"))
+        copy = os.path.join(night, "StoreRead", "store.db")
+        con = sqlite3.connect(copy)
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("CREATE TABLE t (x)")
+        con.execute("INSERT INTO t VALUES (1)")
+        con.commit()
+        wal = copy + "-wal"
+        check("the copy has its WAL", os.path.exists(wal))
+        con.close()
+        open(wal, "a").close()                 # closing checkpoints it away; an agent killed at the deadline leaves one
+        outputs = [os.path.join(night, "report.txt"), os.path.join(night, "notes.db.txt"),
+                   os.path.join(night, "fake.db")]
+        for p in outputs:
+            with open(p, "w") as f:
+                f.write("not a database")
+        live_db = os.path.join(live, "harness.db")
+        with open(live_db, "wb") as f:         # a SQLite file behind the junction
+            f.write(nr.SQLITE_MAGIC)
+        link = os.path.join(night, "wt", "logs")
+        os.makedirs(os.path.dirname(link))
+        subprocess.run(["cmd", "/c", "mklink", "/J", os.path.normpath(link), os.path.normpath(live)],
+                       capture_output=True, check=True)
+        removed, freed, left = nr.remove_db_copies([night, night, os.path.join(night, "missing")])
+        check("the copy and its WAL go", not os.path.exists(copy) and not os.path.exists(wal), str((removed, left)))
+        check("counted", removed == 2 and freed > 0 and not left, str((removed, freed, left)))
+        check("outputs stay", all(os.path.exists(p) for p in outputs))
+        check("the database behind the junction stays", os.path.exists(live_db))
+        check("nothing left: nothing to say", nr.remove_db_copies_logged([night]) == "")
+    finally:
+        link = os.path.join(night, "wt", "logs")
+        if os.path.lexists(link):
+            os.rmdir(link)
+        shutil.rmtree(night)
+        shutil.rmtree(live)
+
+
 def main():
     test_classify()
     test_stretches()
@@ -271,6 +313,7 @@ def main():
     test_mechanics_gate()
     test_teardown_guard()
     test_teardown_empty_leftover()
+    test_remove_db_copies()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 
