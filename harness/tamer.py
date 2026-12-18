@@ -5264,7 +5264,7 @@ class Team:
         if best is not None:
             t, crosses = here, False      # the straight way to the pet, its tile among them, through a cone?
             while t != tuple(at[:2]) and not crosses:
-                t = nav.step(t, nav.direction(t, tuple(at[:2])))
+                t = nav.step(t, nav.facing(t, tuple(at[:2])))   # not nav.direction: the pet is steps away
                 crosses = t in walls
             return ("to", best[2], kinds) if crosses else None
         clock = self.spray_clock(st)
