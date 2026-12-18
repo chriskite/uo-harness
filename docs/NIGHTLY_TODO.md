@@ -192,6 +192,79 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `SPRAY_IDLE_R` 5 and 9 and a `--never-aggro "greater earth elemental"` run, ship the fewest runs with a death.
 - **Evidence so far**: none (the runner has not run there).
 
+### week-special-x: do every special and every measured shot scale by the Challenger week's factors?
+
+- **Added**: 2026-12-18, the week-independent calibration change (docs/PLAN.md "Week-independent calibration").
+  `special_x` 1.5 and the `ranged_observed` week factors are inferred from Mount Petram's amber shards, broodguard
+  wave and witch harpies.
+- **Where**: any (acted on only on a night whose digest has a `challenger` stretch of 5 minutes or more).
+- **Question**: do every special's numbers and every measured shot scale by 1.5 (specials) and 1.3 (`ranged_observed`;
+  `melee_x` 1.7 for a type whose kb `ai` is `ranged`) in a Challenger week?
+- **Until then**: `harness/sim/scenario.py` `WEEKS["challenger"]` `special_x` 1.5 and `spell_x` 1.3, applied by
+  `scale_special` and `creature_spec`.
+- **Look**: for a scenario S with challenger stretches that night: run
+  `python harness/sim/dmg_scan.py --scenario S --window <start>/<end>` once with every challenger stretch's window
+  (one `--window` each), then again with S's normal-week windows from the captures in `calibration.tags` not in
+  `calibration.weeks` (their stretch windows from earlier digests under `logs/nightly/*/digest.json`). Per attacker
+  whose `by` is all `special` (or all `shot`), compare its damage numbers between the two runs.
+- **Decide**: with 3 or more specials of n >= 10 numbers on Logan in each week: `special_x` = the median of their
+  Challenger/normal ratios if it lies outside +-10 % of 1.5, else keep 1.5. The same rule for shots against `spell_x`
+  (1.3; `melee_x` for an `ai` `ranged` type). For either change, update `test_week_status` in harness/test_sim.py and
+  rerun `python harness/sim/calibrate.py --scenario S2` for every scenario S2 whose `calibration.weeks` has
+  `challenger`, committing them together.
+- **Evidence so far**: none.
+
+### cavernam-week-backfill: Cavernam's normal-week captures the old Challenger calibration dropped
+
+- **Added**: 2026-12-18, the week-independent calibration change (docs/PLAN.md "Week-independent calibration"): the
+  backfill failed its drift check, so it is not in `main`.
+- **Where**: `cavernam`, levels 1-4.
+- **Question**: do the captures 20261213_125400 (the user's visit 2026-12-13 18:23, normal week, digest
+  logs/nightly/20261214) and 20261217_130323 (the runner's runs 2026-12-17 13:15-20:06, normal week, digest
+  logs/nightly/20261218) belong in Cavernam's calibration?
+- **Until then**: `harness/data/sim/cavernam.json` `calibration.tags` is `["20261031_170158", "20261216_203857"]`.
+- **Look**: append both tags to `calibration.tags` (both normal week: nothing in `calibration.weeks`), run
+  `python harness/sim/calibrate.py --scenario cavernam`, then the level 3 batch before (on main's data) and after, same
+  seeds: `python harness/sim/run.py --scenario cavernam --level 3 --week normal --runs 96 --seed 17 --jobs 4 --prior
+  "$UO_MAIN_DB" --team "AlaFlambe, Bussin" --json -- --heal-in-place --vet-range 5 --until-amulet > <out>.jsonl`, and
+  `python harness/sim/parity.py <out>.jsonl --scenario cavernam --level 3 --db "$UO_MAIN_DB" --since
+  2026-12-17T13:00:00 --until 2026-12-17T20:10:00 --team "AlaFlambe, Bussin"` on each. Per hour of `kills`,
+  `hits_lost` and `deaths_mob`, a rate's gap is 0 inside live's 95 % interval, else its distance to the nearer bound.
+- **Decide**: no gap larger after than before: commit the tags and the regenerated `cavernam_observed.json` and move
+  the item to "Done". A gap larger: leave the data, add the night's rates under "Evidence so far". After 3 nights
+  with a larger gap, report it as open in the report's "Open" and stop retrying until the runner or the simulator
+  changes on that level.
+- **Evidence so far**:
+  - 2026-12-18 (main 3a12370, 96 runs seed 17): before kills 112.8 (gap 13.7), hits_lost 219.5 (gap 229.6),
+    deaths_mob 0.0; after kills 118.8 (gap 19.7), hits_lost 241.8 (gap 207.3), deaths_mob 0.0. Live 87.8 (78.4-99.1),
+    605.8 (449.1-789.3), 0.0 (0.0-0.6). Kills farther, hits_lost closer.
+
+### petram-week-backfill: Mount Petram's Challenger-week captures of 2026-12-13/14
+
+- **Added**: 2026-12-18, the week-independent calibration change (docs/PLAN.md "Week-independent calibration"): the
+  backfill failed its drift check, so it is not in `main`.
+- **Where**: `petram`, levels 1-3.
+- **Question**: do the Challenger-week captures 20261213_201000, 20261214_103906, 20261214_173716 and 20261214_215529
+  (digests logs/nightly/20261214 and 20261216: every Petram stretch of them `challenger`) belong in Mount Petram's
+  calibration, normalized by `calibration.weeks`?
+- **Until then**: `harness/data/sim/petram.json` `calibration.tags` is `["20261125_150950", "20261127_111908"]`, no
+  `calibration.weeks`.
+- **Look**: append the four tags to `calibration.tags`, add `"weeks": {"20261213_201000": "challenger",
+  "20261214_103906": "challenger", "20261214_173716": "challenger", "20261214_215529": "challenger"}` to `calibration`,
+  run `python harness/sim/calibrate.py --scenario petram`, then the level 3 batch before (on main's data) and after,
+  same seeds: `python harness/sim/run.py --scenario petram --level 3 --week challenger --runs 96 --seed 17 --jobs 4
+  --prior "$UO_MAIN_DB" --team "AlaFlambe, Bussin" --json -- --heal-in-place --vet-range 5 --until-amulet >
+  <out>.jsonl`, and `python harness/sim/parity.py <out>.jsonl --scenario petram --level 3 --db "$UO_MAIN_DB" --since
+  2026-12-13T20:00:00 --until 2026-12-14T23:00:00 --team "AlaFlambe, Bussin"` on each; the gaps as in
+  `cavernam-week-backfill`. The normalization itself checked out: the median over types killed in view of
+  `damage_taken_total_killed.median` / kb `hits` was 1.00 (45 types) in the normalized file and 1.50 (41 types) with
+  `calibrate.py --raw` of the four tags.
+- **Decide**: as `cavernam-week-backfill`.
+- **Evidence so far**:
+  - 2026-12-18 (main 3a12370, 96 runs seed 17): before kills 79.7 (gap 5.2), hits_lost 1500.0 (inside), deaths_mob
+    0.2 (inside); after kills 76.5 (gap 8.4), hits_lost 1486.0 (inside), deaths_mob 0.3 (inside). Live 91.7
+    (84.9-98.0), 1278.4 (935.7-1652.9), 0.5 (0.0-1.9). Kills farther.
+
 ## Done
 
 ### cav-patrol-slow: the Cavernam patrol moves too slowly and apprehensively (done 2026-12-18)

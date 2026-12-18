@@ -73,24 +73,33 @@ actions, so no reds). The server says so over the player on every entry ("You ar
 `sanctuary`, `normal` (an entry without the line), `unknown` (the capture began inside) or `mixed` (across a reset),
 and `weeks` sums them per dungeon. sim/scenario.py `WEEKS` holds the factors; `run.py --week W` simulates week W.
 
-A scenario's monster data is one kind of week: its **calibration week** is `challenger` if `S.json` has an `upscale`
-block (Cavernam's calibration was its Challenger week), else `normal`. Evidence of another week never changes it:
-- only stretches whose `week` is S's calibration week feed section 2 (calibration tags, kb rows, spawns, override
-  values); a capture tag goes into `calibration.tags` only if every one of its stretches in S has that week;
-- a `challenger` stretch in a normal-week scenario is evidence for the factors in `WEEKS["challenger"]` only (2h);
-  a `sanctuary` one for `WEEKS["sanctuary"]` gold only; `unknown` and `mixed` ones feed nothing (list them under
-  "Open" when they are 5 minutes or more);
+Scenario data is a normal week's, whatever week the captures were. `sim/calibrate.py` divides each capture's numbers
+by its week's factors (`calibration.weeks` {tag: week} in `S.json`; a tag not there is a normal week's), and
+`scenario.load(week=W)` / `run.py --week W` multiplies them back. So a stretch of any known week (`normal`,
+`challenger`, `sanctuary`) feeds section 2:
+- a capture tag goes into `calibration.tags` when all of its stretches in S of 5 minutes or more have one week; a
+  `challenger` or `sanctuary` tag also into `calibration.weeks` (`"<tag>": "<week>"`). A tag whose S stretches show two
+  weeks, and `unknown` and `mixed` stretches, feed nothing (list them under "Open" when they are 5 minutes or more);
+- a value you measure for an override block (section 2c) in a week W other than normal is divided by W's factor
+  before you compare it or write it: `melee_observed` melee / `melee_x`; `ranged_observed` `damage` and
+  `damage_player` / `spell_x` (`melee_x` for a type whose kb `ai` is `ranged`), its `shock` numbers / `spell_x`; a
+  special's damage numbers (the keys in sim/scenario.py `SPECIAL_DAMAGE`: `damage`, `damage_pet`, `damage_player`,
+  `damage_provoked`, `pet_damage`, `tick`, `tick_pet`, `tick_player`, `strike_*`, `collide_*`, `first_player`, nested
+  ones too) / `special_x`; `gold_observed` / `gold_x`. The note says the week: "(nightly YYYY-MM-DD: n=..., tags ...,
+  <week> week, as seen / <factor>)";
+- dmg_scan's and the damage review's live numbers are as seen: compare them with a batch run with `--week <that
+  week>`, never with the scenario file's numbers directly;
 - every batch of section 3 runs with `--week <the stretches' week>` (none for `unknown` / `mixed`: skip those).
 
 Name each dungeon's week in the report's "Dungeon time" lines.
 
 ## 2. Monster data
 
-Per modeled scenario S with runner or manual stretches of Logan Wolf of 5 minutes or more in S's calibration week
-(above):
+Per modeled scenario S with runner or manual stretches of Logan Wolf of 5 minutes or more of a known week (above):
 
 a. Append those stretches' capture tags to `calibration.tags` in `harness/data/sim/S.json` (no duplicates, order
-   kept), then run `python harness/sim/calibrate.py --scenario S` (it rewrites `S_observed.json`).
+   kept) and each `challenger` / `sanctuary` tag to `calibration.weeks`, then run
+   `python harness/sim/calibrate.py --scenario S` (it rewrites `S_observed.json` in normal-week numbers).
 b. If the digest's `unknown_types` for S is non-empty: rerun `harness/sim/kb_scan.py` with the invocation recorded in
    `S_kb.json` `source`, plus `--observed harness/data/sim/S_observed.json --db "$UO_MAIN_DB"`, keeping every
    `--mechanic` the scenario's docs/SIM.md section lists. A type still missing from the wiki: add a kb row by hand in
@@ -103,8 +112,9 @@ c. The override blocks in `S.json` (`melee_observed`, `ranged_observed`, `aggro_
    - `S_observed.json`;
    - `python harness/sim/cast_scan.py --scenario S --since $UO_NIGHTLY_SINCE_DAY --out logs/nightly/$UO_NIGHTLY_DAY/cast`,
      then the same with `--summary`;
-   - `python harness/sim/dmg_scan.py --scenario S --window <start_local>/<end_local>`, one `--window` per stretch in S's
-     calibration week (dmg_scan takes the flag repeatedly).
+   - `python harness/sim/dmg_scan.py --scenario S --window <start_local>/<end_local>`, one run per week, with one
+     `--window` per stretch of that week (dmg_scan takes the flag repeatedly); divide its numbers by the week's factor
+     (above).
 
    Each changed value gets a `note`: "(nightly YYYY-MM-DD: n=..., tags ...)".
 d. If the day had runner stretches: `python harness/sim/bard_scan.py --db "$UO_MAIN_DB"` (refreshes
@@ -116,14 +126,15 @@ f. Drift check: run the level batch (section 3's command) on the data before you
    live by more than live's 95 % interval and you can't explain why, revert that scenario's data change and list it
    under "Open".
 g. `python harness/run_tests.py sim aggro threats crawl` until green, then commit.
-h. The week factors, from S's `challenger` (or `sanctuary`) stretches of 5 minutes or more when S's calibration week
-   is normal: `python harness/sim/calibrate.py --scenario S --out logs/nightly/$UO_NIGHTLY_DAY/S_challenger_observed.json
-   <those tags>` (the tags given replace `calibration.tags`; S.json is not touched), then per type killed in view
-   `creatures.<type>.damage_taken_total_killed.median` over the kb's `hits`, and the corpse gold over the kb's
-   `gold_value`, as calibrate's notes and docs/NOTES.md "Upscaled creatures" measure them. Report the median ratios
-   and their type counts. Change `WEEKS` in harness/sim/scenario.py only with 10 types or more and a median outside
-   +-10 % of the current factor, with the comment citing the dungeon, tags and n, and update `test_week_status` in
-   harness/test_sim.py to match.
+h. The week factors, from S's `challenger` (or `sanctuary`) stretches of 5 minutes or more:
+   `python harness/sim/calibrate.py --scenario S --raw --out logs/nightly/$UO_NIGHTLY_DAY/S_<week>_raw.json <those tags>`
+   (`--raw`: the numbers as seen; the tags given replace `calibration.tags`; S.json is not touched), then per type
+   killed in view `creatures.<type>.damage_taken_total_killed.median` over the kb's `hits`, and the corpse gold over
+   the kb's `gold_value`, as docs/NOTES.md "Upscaled creatures" measures them. Report the median ratios and their type
+   counts. Change `WEEKS` in harness/sim/scenario.py only with 10 types or more and a median outside +-10 % of the
+   current factor, with the comment citing the dungeon, tags and n; update `test_week_status` in harness/test_sim.py
+   to match, and rerun `calibrate.py --scenario S2` for every scenario S2 whose `calibration.weeks` has that week (their
+   observed numbers were divided by the old factor), committing them with it.
 
 ## Day TODOs (docs/NIGHTLY_TODO.md)
 
