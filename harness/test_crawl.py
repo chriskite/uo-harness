@@ -542,7 +542,7 @@ def test_fights_from_events():
     intent(t + 30, "cast", mob_a)                    # later: the first counts
     intent(t + 25, "attack", mob_b, loop="mine")     # another loop's
     intent(t + 40, "cast", mob_b)                    # mob_b's start
-    intent(t + 300, "attack", mob_c)                 # after mob_c's kill: fight_s < 0, no hits
+    intent(t + 300, "attack", mob_c)                 # after mob_c's kill: no start
     ev(t + 15, "speech_heard", serial=me, text="-50")    # before any start
     ev(t + 20, "speech_heard", serial=me, text="-3")     # at mob_a's start: counted
     ev(t + 45, "speech_heard", serial=me, text="-4")     # in both fights
@@ -567,13 +567,50 @@ def test_fights_from_events():
              "big_gp": 0.0},
             {"name": "mob 2002", "fight_s": 40.0, "hits": 4 + 5 + 6, "outcome": "kill", "gold": 70, "items_gp": 0.0,
              "big_gp": 0.0},
-            {"name": "mob 2003", "fight_s": -100.0, "hits": 0, "outcome": "kill", "gold": 0, "items_gp": 0.0,
+            {"name": "mob 2003", "fight_s": None, "hits": 0, "outcome": "kill", "gold": 0, "items_gp": 0.0,
              "big_gp": 0.0},
             {"name": "mob 2004", "fight_s": None, "hits": 0, "outcome": "kill", "gold": 90, "items_gp": 0.0,
              "big_gp": 0.0}]
     check("a kill's fight from the event log: the first hunt attack/cast at it starts it, the '-N' on us from then "
           "to the kill its hits, the gold by mob or by the corpse's newest death (the store read only there)",
           [{**f, "fight_s": None if f["fight_s"] is None else round(f["fight_s"], 3)} for f in got] == want, got)
+    mem.close()
+
+
+def test_fights_reused_serial():
+    print("== a rebuilt fight starts at the intents chained to its kill ==")
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    mem = Memory(db)
+    t = time.time() - 30 * 86400
+    seq = iter(range(1, 1000))
+
+    def ev(at, name, **data):
+        mem.con.execute("INSERT INTO events(session, seq, t, origin, ev, data) VALUES(1, ?, ?, 'proxy', ?, ?)",
+                        (next(seq), at, name, json.dumps({"ev": name, **data})))
+
+    def kill(at, serial):
+        mem.con.execute("INSERT INTO job_events(t, job, kind, data) VALUES(?, 'hunt', 'kill', ?)",
+                        (at, json.dumps({"serial": f"0x{serial:08X}", "name": "a pincer crab"})))
+    me, mob, other, slow = 0x1000, 0x2001, 0x2002, 0x2003
+    day, gap = 86400, crawl.FIGHT_GAP_S
+    mem.episode("hunt", {"t_start": t, "t_end": t + 1000})
+    mem.episode("hunt", {"t_start": t + 20 * day, "t_end": t + 20 * day + 3 * gap})
+    ev(t + 5, "swing", attacker=me, defender=mob)
+    for serial, at in ((mob, t + 100), (other, t + 100), (mob, t + 20 * day + 500), (slow, t + 20 * day + 1000),
+                       (slow, t + 20 * day + 1000 + gap - 1), (slow, t + 20 * day + 1000 + 2 * gap - 2)):
+        ev(at, "agent_intent", intent={"kind": "attack", "loop": "hunt", "target_serial": f"0x{serial:08X}"})
+    for at in (t + 110, t + 10 * day, t + 20 * day + 510):
+        ev(at, "speech_heard", serial=me, text="-10")
+    mem.con.commit()
+    kill(t + 20 * day + 520, mob)          # the serial's earlier monster was attacked 20 days before
+    kill(t + 20 * day + 600, other)        # its only intent 20 days before
+    kill(t + 20 * day + 1000 + 2 * gap, slow)    # intents each less than FIGHT_GAP_S after the one before
+    mem.con.commit()
+    got = [(f["fight_s"] if f["fight_s"] is None else round(f["fight_s"], 3), f["hits"])
+           for f in crawl.fights_from_events(mem.con, crawl._hunt_windows(mem.con))]
+    check("a reused serial's fight starts at the intent before its kill, not the earlier monster's 20 days before "
+          "(none there: no start); a chain of intents under FIGHT_GAP_S apart is one fight",
+          got == [(20.0, 10), (None, 0), (2 * gap, 0)], got)
     mem.close()
 
 
@@ -589,6 +626,7 @@ if __name__ == "__main__":
     test_choose()
     test_consort_spot()
     test_fights_from_events()
+    test_fights_reused_serial()
     test_loop()
     test_prior()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILURES: {FAILURES}"))

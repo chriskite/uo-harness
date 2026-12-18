@@ -131,6 +131,9 @@ POTION_GP = 10.0        # gold a heal potion: the only potion price on record, a
 POTION_HEAL = 27.5      # hits a heal potion heals: 20-35 since the 2025-06-06 patch (store #4909)
 DEATH_AVOID_N = 2       # our monster deaths (not PK) a type took part in at this place before it may be avoided for them
 DEATH_LINK_S = 30.0     # a fight spanning a death or ended this long before it took part in it (sim/value_scan.py)
+FIGHT_GAP_S = 3600.0    # a kill's rebuilt fight starts at the serial's intents chained to it by shorter gaps than this
+                        # (fights_from_events: a reused serial's intent weeks before was another monster's; live the
+                        # longest rebuilt fight otherwise 845 s)
 BIG_GP = 10_000         # an item worth this much a piece is a big drop (aspect and chromatic cores, research materials,
 #                         the dearer maps): live a chance a kill the same for every type of a level (the store to
 #                         2026-12-16: Maus 3 101 in 5,020 kills, chi-square 18.5 on 18 df; Ossuary 2 14 in 1,545, 16.6
@@ -494,8 +497,11 @@ def _hunt_windows(con):
 
 def fights_from_events(con, windows, skip=frozenset(), loot=None) -> list:
     """Fights rebuilt from the event log for `kill` job events without a `fight` event
-    (before the crawl recorded them): the first attack/cast intent at the serial starts
-    it, the kill ends it; hits lost = the '-N' overhead numbers on us in between (us: the
+    (before the crawl recorded them): the attack/cast intents at the serial up to the kill, each less than FIGHT_GAP_S
+    after the one before and the last as near the kill, start it at the first of them; the kill ends it (live
+    2026-12-18 the server had given one pincer crab the serial of a monster attacked 37 days before, and from that
+    intent the fight was 3,230,264 s and 195,393 hits, which took the pool from 10.6 to 161.2 s a kill and from 3.27
+    to 8.51 hits a fight); hits lost = the '-N' overhead numbers on us in between (us: the
     attackers of the 0x2F swings, all our own on Outlands; threats.py); gold and items from the loot
     event (its `mob`, else the corpse named by the 0xDEAD event; `loot`: kill_loot's, else read).
     The event log is read only where the result looks (live 2026-12-17 the hunt windows since 2026-10-02 held 1.3M
@@ -510,18 +516,29 @@ def fights_from_events(con, windows, skip=frozenset(), loot=None) -> list:
     kills = [(t, d) for t, d in kills if d.get("serial") not in skip]
     if not kills:
         return []
-    first = {}
+    intents = collections.defaultdict(list)     # serial -> the times of the hunt's attack/cast intents at it
     for t, s in con.execute("SELECT t, json_extract(data, '$.intent.target_serial') FROM events "
                             "WHERE ev='agent_intent' AND t BETWEEN ? AND ? AND data LIKE '%target_serial%' "
                             "AND json_extract(data, '$.intent.loop') = 'hunt' "
                             "AND json_extract(data, '$.intent.kind') IN ('attack', 'cast') ORDER BY t", (lo, hi)):
         if s:
-            first.setdefault(int(s, 16), t)
+            intents[int(s, 16)].append(t)
+
+    def start(t, s):
+        """The fight's start: the first of the serial's intents chained to the kill by gaps under FIGHT_GAP_S (None:
+        no intent at it in the FIGHT_GAP_S before the kill)."""
+        ts = intents.get(s) or ()
+        k = bisect.bisect_right(ts, t) - 1
+        if k < 0 or t - ts[k] >= FIGHT_GAP_S:
+            return None
+        while k > 0 and ts[k] - ts[k - 1] < FIGHT_GAP_S:
+            k -= 1
+        return ts[k]
+    t0s = [start(t, int(d["serial"], 16)) for t, d in kills]
     selfs = {json.loads(d).get("attacker") for (d,) in con.execute(
         "SELECT data FROM events WHERE ev='swing' AND t BETWEEN ? AND ?", (lo, hi))}
-    spans = []                                   # [t0, t] of the fights with a start, merged, within [lo, hi]
-    for a, b in sorted((max(first[s], lo), min(t, hi)) for t, d in kills
-                       if (s := int(d["serial"], 16)) in first and first[s] <= t):
+    spans = []                                   # [t0, t] of the fights with a start, merged
+    for a, b in sorted((t0, t) for (t, _), t0 in zip(kills, t0s) if t0 is not None):
         if spans and a <= spans[-1][1]:
             spans[-1][1] = max(spans[-1][1], b)
         else:
@@ -550,9 +567,8 @@ def fights_from_events(con, windows, skip=frozenset(), loot=None) -> list:
         if mob is not None:
             value[mob] = v                       # None (refused): not our kill's loot
     out = []
-    for t, d in kills:
+    for (t, d), t0 in zip(kills, t0s):
         s = int(d["serial"], 16)
-        t0 = first.get(s)
         hits = sum(v for _, v in hurt[bisect.bisect_left(hurt_t, t0):bisect.bisect_right(hurt_t, t)]) \
             if t0 is not None else None
         out.append({"name": d.get("name"), "fight_s": (t - t0) if t0 is not None else None,

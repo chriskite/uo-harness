@@ -14319,3 +14319,14 @@ lines of four kills whose serial a monster of 2026-10-02/03 had too (their "figh
 53 days long), which is also a model error: one `a pincer crab` kill of 3,230,264 s and 195,393 hits lifts the pool
 from 10.6 to 161.2 s a kill and 3.27 to 8.51 hits a fight, and the crab's own estimate to 9,132 s (always avoided).
 Wanted: the next runs' line, the phases.
+
+Since then a rebuilt fight starts at the serial's attack/cast intents chained to the kill, each less than
+`crawl.FIGHT_GAP_S` (1 h) after the one before and the last as near the kill; none there, no start (fight_s None, as for
+a kill without an intent). The longest rebuilt fight otherwise is 845 s. On the copy 1 of the 37,308 prior fights
+changes, the pincer crab's (3,230,264 s and 195,393 hits -> no start): the pool goes back to 10.6 s a kill and 3.27
+hits a fight (from 161.2 and 8.51), the crab's estimate to 5.8 s and 1.2 hits (from 9,131.7 s and 93.6, "94 hits lost
+per fight (est.) > 50% of 100": avoided), and `prior_fights` takes 7.2 s (23.0 s before, warm) with the "-N" lines of
+the four weeks-long spans no longer read. The simulator can't measure it: `sim/run.py` seed_prior copies the hunt
+episodes, job events and prices, not the `events` table, so in a batch no rebuilt fight has a start either way (the
+seeded Cavernam and Tidal Tomb stores: the 1,992 prior fights the same before and after).
+`test_crawl.test_fights_reused_serial`.
