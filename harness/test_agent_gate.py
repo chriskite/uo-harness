@@ -153,7 +153,7 @@ def unit_tests(tmp):
                                          datetime.time(0, 0, 1)).timestamp()
     c.t = tomorrow
     st = g.status()
-    # the cap can close while a break is due (the 10 h cap, 2026-10-06): that break then runs after midnight
+    # the cap can close while a break is due (seen with the 10 h cap, 2026-10-06): that break then runs after midnight
     check("budget reopens at local midnight (the day's count back to 0; at most a due break left)",
           st["state"] in ("running", "break") and st["active_today_s"] == 0.0
           and st["daily_remaining_s"] == ag.DAILY_CAP_S, st)
