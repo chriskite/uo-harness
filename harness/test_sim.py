@@ -13270,6 +13270,50 @@ def test_cavernam_shards_keep():
           f"{min(sim_cheb(w.player.pos, p.pos) for p in w.pets())} off the pets")
 
 
+def test_cavernam_shards_on_logan():
+    print("== Cavernam: a silicite casting its Silica Shards at Logan himself, 6 off it and 3 off the pets: its crashes "
+          "land round the tile he stood on at its first frame; the runner steps him 3+ off that tile, spared ==")
+    # live 2026-12-17 14:11:51.22 (hunt-20261217-140603-d0ce, capture 20261217_130323): the silicite at (6013, 1024) on
+    # Logan at (6007, 1029), the pets on (6004, 1031) 3 off him; he stood still, three crashes (-19, -20, -16) and the
+    # bleed. Its target was Logan 8 times in three captures; its crashes stay on the tile its target stood on at the cue
+    # (573 of 576 of ours hit at a crash if and only if within 2 of it)
+
+    def cast(cue_tile):
+        pets = (6004, 1031)
+        w = cavernam_world((6007, 1029), [{"key": "silicite", "at": [6013, 1024, 10]}], z=21)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        _hold_on(w, m, w.player)
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        for p in w.pets():
+            p.mode = "stay"
+            p.hits = p.hits_max = 100000
+            p.rooted_until = 1e9
+        w._warm(m, True)
+        loop, clock, store, patched = hurt_loop(w, w.player.hits_max, pets_at=(pets, pets))   # _hold_on's 100000
+        hurts = _log_hurts(w)
+        m.cd["shards"] = w.t + 3.0
+        was = tamer.CUE_TILE
+        tamer.CUE_TILE = cue_tile
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 8 and w.player.alive:
+                    loop.tick()
+        finally:
+            tamer.CUE_TILE = was
+            store.close()
+            simclock.uninstall(patched)
+        return [round(t, 1) for t, v, k, _ in hurts if k == "burst" and v is w.player], w.player.pos
+
+    before, at = cast(False)
+    check("before (the pets' tiles kept as they stand, tamer.CUE_TILE off): he stands 3 off them, three crashes on him",
+          len(before) == 3, f"crashes on Logan at {before}, ends {at}")
+    after, at = cast(True)
+    check("now: off the tile he stood on at its first frame, no crash on him",
+          not after and sim_cheb(at, (6007, 1029)) >= 3, f"crashes on Logan at {after}, ends {at}")
+
+
 WYRM_L3 = (5937, 1032)        # Cavernam level 3, live 2026-12-16 21:07:24: the white wyrm breathed SW from here
 WYRM_PETS = (5932, 1037)      # ...at the pets 5 off it, Logan beside them on (5931, 1038), 6 down its cone: -38
 
@@ -15823,7 +15867,8 @@ def main():
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_calibrate_tag_boxes, test_cavernam_silica_shards,
               test_cavernam_wyrm_breath,
-              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_crag_wave, test_cavernam_crag_first_wave,
+              test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan, test_cavernam_crag_wave,
+              test_cavernam_crag_first_wave,
               test_cavernam_avalanche_wave,
               test_cavernam_theirs_silicite,
               test_cavernam_theirs_prowler, test_cavernam_recall_rule,

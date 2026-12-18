@@ -428,6 +428,19 @@ def _target_emotes() -> dict:
 
 
 TARGET_EMOTES = _target_emotes()   # {emote or ("action", n): {kind: (reach, tiles to keep from each pet in it, seconds)}}
+# Of those, a hit that lands round the tile its target stood on at the cue and stays there however that one walks (a
+# special that says `"cue_tile": true`): Cavernam's silicite's Silica Shards (docs/NOTES.md "Cavernam: the silicite's
+# shards land where its target stood (2026-12-17)": of ours at each of its three crashes hit if and only if within 2 of
+# that tile 573 of 576 times in three captures; its target 8 times Logan, live 2026-12-17 14:11:51 (hunt-20261217-140603-
+# d0ce) 6 off it and 3 off the pets, standing still: three crashes and their bleeds on him). Its target can't be told at
+# the cue, so at its first frame the tiles of each of ours within its reach, Logan's own and each live pet's, are
+# kept `keep` off till the window ends (cue_tiles; target_emote_tiles), not the pets' tiles as they move: Logan steps
+# 3+ off where he stood, and no walk takes him back onto it while its crashes fall.
+CUE_TILE = True               # a switch for the simulator
+CUE_TILES = {(("action", sp["action"]), kind) for sc in aggro.scenarios()
+             for kind, sps in (sc.get("specials") or {}).items() for sp in (sps if isinstance(sps, list) else ())
+             if sp.get("cue_tile") and sp.get("action") is not None
+             and kind in TARGET_EMOTES.get(("action", sp["action"]), {})}
 # The channellers: types with a target-centred burst of `repeat` 2+ (the hierarch's channelled fire), its reach
 CHANNELLERS = {kind: sp["reach"] for sc in aggro.scenarios() for kind, sps in (sc.get("specials") or {}).items()
                for sp in (sps if isinstance(sps, list) else ()) if sp["kind"] == "burst"
@@ -1737,6 +1750,8 @@ class Team:
         self.emotes = {}                 # monster serial -> (monotonic time of its unknown emote, the emote): emote_watch
         self.target_emotes = {}          # monster serial -> (monotonic time of its TARGET_EMOTES emote, the emote, type)
         self.target_emote_seen = set()   # serials whose TARGET_EMOTES emote was logged
+        self.cue_tiles = {}              # monster serial -> (monotonic time of a CUE_TILES cast's first frame, the cue,
+        #                                  its type, the tiles of ours within its reach then): target_action
         self.traps = set()               # (x, y) of each spike trap known: went off on us (trap_seen), TRAPS_KNOWN
         self.trap_art_t = -1e9           # link.event_t of the last SPIKE_ART seen (spray_watch)
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
@@ -2024,6 +2039,8 @@ class Team:
             del self.emotes[s]
         for s in [s for s, (t, text, k) in self.target_emotes.items() if now - t > TARGET_EMOTES[text][k][2]]:
             del self.target_emotes[s]
+        for s in [s for s, (t, cue, k, _tiles) in self.cue_tiles.items() if now - t > TARGET_EMOTES[cue][k][2]]:
+            del self.cue_tiles[s]
         for p in self.pets(st):
             s = p["serial"]
             if p["dead"] and s not in self.ghosts:
@@ -4570,10 +4587,27 @@ class Team:
                 best = (d, type_key(labels.get(key) or mob.get("name")))
         return best
 
-    def target_action(self, s: int, cue: tuple, kind: str, now: float):
+    def target_action(self, st, s: int, cue: tuple, kind: str, now: float):
         """spray_watch's part at monster `s`'s animation `cue` ("action", n) that TARGET_EMOTES has for its `kind` (the
-        boiler's cast): as a target emote (target_emote_tiles), each live pet within its reach a zone till the hit."""
+        boiler's cast): as a target emote (target_emote_tiles), each live pet within its reach a zone till the hit. One
+        CUE_TILES has (the silicite's shards, its frames sent over and over for 1.5 s): at the cast's first frame the
+        tiles of ours within its reach, Logan's own among them, held as they are (cue_tiles), logged each cast."""
         self.target_emotes[s] = (now, cue, kind)
+        if CUE_TILE and (cue, kind) in CUE_TILES:
+            reach, keep, window = TARGET_EMOTES[cue][kind]
+            old = self.cue_tiles.get(s)
+            m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
+            if (old is None or now - old[0] > window) and m.get("x") is not None:
+                c, me = (m["x"], m["y"]), tuple(self.h.pos(st)[:2])
+                ours = [me] + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+                tiles = tuple(dict.fromkeys(t for t in ours if cheb(t, c) <= reach))
+                self.cue_tiles[s] = (now, cue, kind, tiles)
+                if tiles:
+                    self.count("cue_tiles")
+                    log(f"the {kind} 0x{s:08X} {cheb(me, c)} off winds up (action {cue[1]}): its hits land round the "
+                        f"tile its target stands on now and stay there ({', '.join(map(str, tiles))}"
+                        f"{', ours among them' if me in tiles else ''}); {keep}+ off them for {window:.1f} s")
+            return
         if s in self.target_emote_seen:
             return                        # logged once a monster, as the emotes
         self.target_emote_seen.add(s)
@@ -4669,7 +4703,8 @@ class Team:
 
     def target_emote_tiles(self, st) -> dict:
         """{pet tile: tiles to keep from it} for each live pet within the reach of a monster in view whose TARGET_EMOTES
-        emote came within its window (emote_watch): where its hit may land."""
+        emote came within its window (emote_watch): where its hit may land. A CUE_TILES one's: the tiles of ours in its
+        reach at its first frame, Logan's own among them (cue_tiles)."""
         if not self.target_emotes:
             return {}
         now, mobs, out = time.monotonic(), st["world"]["mobiles"], {}
@@ -4678,6 +4713,12 @@ class Team:
             reach, keep, window = TARGET_EMOTES[text][kind]
             m = mobs.get(f"0x{s:08X}")
             if m is None or m.get("x") is None or s in self.h.dead or now - t > window:
+                continue
+            if CUE_TILE and (text, kind) in CUE_TILES:
+                # where ours stood at its first frame, not where the pets are now; from that frame its window
+                ct = self.cue_tiles.get(s)
+                for p in ct[3] if ct is not None and now - ct[0] <= window else ():
+                    out[p] = max(out.get(p, 0), keep)
                 continue
             for p in pets:
                 if cheb(p, (m["x"], m["y"])) <= reach:
@@ -5042,7 +5083,7 @@ class Team:
                 if kind in SPRAY_ACTION and e.get("action") == SPRAY_ACTION[kind]:
                     self.spray_t[s] = now + SPRAY_WARN.get(kind, SPRAY_WARN_S)
                 elif TARGET_ACTION and kind in TARGET_EMOTES.get(cue := ("action", e.get("action")), {}):
-                    self.target_action(s, cue, kind, now)
+                    self.target_action(st, s, cue, kind, now)
             elif e.get("ev") == "effect" and e.get("type") == 0 and not e.get("source") and not e.get("target"):
                 name = next((n for n, (g, hue, *_) in GROUND_MARKS.items()
                              if e.get("hue") == hue and g in (None, e.get("graphic"))), None)

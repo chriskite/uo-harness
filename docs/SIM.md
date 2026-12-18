@@ -4243,6 +4243,35 @@ crashes on Logan before, none after). Level 3, 96 runs each, `--team "AlaFlambe,
 The four deaths left are all a silicite on Logan himself (its melee from 1, then its shards round him): its target's
 area follows him, so no stand-off gets out of it. That is an aggro question, not this rule's.
 
+**Cavernam: the silicite's shards land where its target stood (2026-12-17 evening;** docs/NOTES.md of that name). Live
+its crashes stay on the tile its target stood on at the cast's first frame (573 of 576 of ours at a crash hit if and
+only if within 2 of it), and its target was Logan in 4 of the 6 casts that hit him in hunt-20261217-140603-d0ce. The
+simulator's crashes followed their target. Now a special with `cue_tile` resolves its target at the cast and lands
+each crash round that tile (`World._abilities`). The runner's `tamer.CUE_TILES` holds the tiles of ours within its 12 at
+the first frame, Logan's own among them, as zones of 3 for its 3.8 s (`Team.cue_tiles`). test_sim
+`test_cavernam_shards_on_logan`: live 14:11:51, the silicite on Logan 6 off, the pets 3 off him; three crashes on him
+with `tamer.CUE_TILE` off, none with it on. Level 3, two blocks of 96 (seeds 1-96 and 1001-1096), `--team
+phoenix_incubus --prior <the live store> -- --vet-range 5`, both on this simulator; before: `--set
+tamer.CUE_TILE=False`, after: the rule:
+
+| | seeds 1-96 before | after | seeds 1001-1096 before | after |
+|---|---|---|---|---|
+| runs with a Logan death | 0 | 1 | 0 | 0 |
+| runs with a pet death | 0 | 2 | 4 | 0 |
+| value banked a game hour | 202,530 | 202,644 | 202,662 | 202,440 |
+| kills a game hour | 98.9 | 99.1 | 100.1 | 99.4 |
+| damage on Logan a game hour | 357 | 314 | 325 | 295 |
+| ...the silicite's crashes, its melee, the bleeds | 15.3, 14.0, 37.2 | 3.0, 6.3, 7.6 | 11.8, 12.6, 27.5 | 3.0, 6.6, 6.9 |
+
+The one Logan death (seed 11, after) was a charoite's melee and crush on him, 56 + 55 from 100 hits in 0.3 s, 57 s
+after the last silicite died. The 16-run batch of seeds 1-16 has the same run (before: none, 209 -> 95 an hour on
+Logan). The pet deaths after were a frigid archfiend's with a crag daemon's and a walking avalanche's; before
+(seeds 1001-1096) two walking avalanches', a rhinocerus beetle's and charoite's, a silicite's with a charoite's. The
+silicite's share on Logan, about 52-67 -> 17 an hour, is the finding; the batches' value is unchanged. Live it was 342
+an hour on Logan against the simulator's ~60 before the rule. Its wake took Logan in 8 of 13 live wakes with him the
+nearest, so the simulator's wake rule (the nearest it sees, a tank's draw) puts the shards on him less often than live
+[INFERENCE: not measured against the simulator's own wakes].
+
 **The crag daemon's wave, other players' fights (2026-12-17;** run review hunt-20261216-213850-725a, findings 1-3 and
 the Seer's note; docs/NOTES.md "Cavernam: the crag daemon's wave"). The crag daemon wasn't in the scenario: five level 3
 spawns from capture `20261216_203857` and its wave as a `spray` with a `width` (`nav.in_band`: a band along the line

@@ -1247,9 +1247,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    2026-12-17, docs/NOTES.md "Cavernam: the silicite's shards (2026-12-17)"): keep 3 off the pets within 12 of an
    awake one, and on its cast (action 12, `action_step`) off them at once. In the simulator (level 3, seeds 17 and 113)
    runs with a death 7 -> 4 and damage on Logan about 1,170 -> 170 an hour. The fixed spot's walk back ("back to the
-   spot") no longer goes into an area hit's reach. **Ablation** (level 2, 432 runs, seeds 1-432, the new
-   model): with neither rule 85 runs with a death; this one alone 101, the next one alone 93, both 69; Logan's damage an
-   hour 1,512 / 1,584 / 1,321 / 1,328 (docs/SIM.md "Tidal Tomb: the zoas' lightning, ..."). Kept together only.
+   spot") no longer goes into an area hit's reach. **Its crashes stay where its target stood** (since 2026-12-17
+   evening; docs/NOTES.md "Cavernam: the silicite's shards land where its target stood"): they land round the tile its
+   target stood on at the cast's first frame and don't follow it, and its target can be Logan (8 casts live, each with
+   him the nearest of us at its wake: 8 of 13 such wakes). Its special says `cue_tile` (`tamer.CUE_TILES`): at that
+   first frame the tiles of ours within its 12, Logan's own among them, are zones of 3 for its 3.8 s window
+   (`Team.cue_tiles`), in place of the pets' tiles as they move, so the stand-off steps him 3+ off where he stood at
+   once and no walk takes him back. Logged once a cast: "the silicite 0x... 6 off winds up (action 12): its hits land
+   round the tile its target stands on now and stay there ((6007, 1029), (6004, 1031), ours among them); 3+ off them
+   for 3.8 s". test_sim `test_cavernam_shards_on_logan` (live 14:11:51: three crashes on him before, none after).
+   Results: docs/SIM.md "Cavernam: the silicite's shards land where its target stood". **Ablation** (level 2, 432
+   runs, seeds 1-432, the new model): with neither rule 85 runs with a death; this one alone 101, the next one alone
+   93, both 69; Logan's damage an hour 1,512 / 1,584 / 1,321 / 1,328 (docs/SIM.md "Tidal Tomb: the zoas' lightning,
+   ..."). Kept together only.
    Inferno's infernal giant joins it by its data since 2026-12-16 (`inferno.json` `ranged_observed`: its cast on its
    target and each of us within 1, every 2.05 s, range 10): keep 2 off the pets within 10 of an awake one; with it and
    the giant and flame purger in `AT_PETS` (`at_player_p` 0.01 and 0), level 2, two blocks of 96: runs with a death

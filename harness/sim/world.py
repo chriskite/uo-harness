@@ -2838,6 +2838,16 @@ class World:
                             else:
                                 for pkt in pkts:
                                     self.send(pkt)
+                elif sp.get("cue_tile"):
+                    # the silicite's shards: each crash round the tile its target stood on at the cast, wherever that one
+                    # walks after (live, 573 of 576 of ours hit at a crash if and only if within 2 of that tile; its
+                    # target walking off spared; docs/NOTES.md "Cavernam: the silicite's shards land where its target
+                    # stood (2026-12-17)"); none once it is dead (the dispatch)
+                    on = self._burst_target(m, sp, tgt)
+                    if on is not None:
+                        for i in range(sp.get("repeat", 1)):
+                            self.delayed.append((t + sp.get("delay_s", 0.0) + i * sp.get("repeat_s", 0.0), m.serial,
+                                                 sp, ((on.x, on.y),)))
                 elif sp.get("delay_s") or sp.get("repeat"):
                     # `repeat` hits `repeat_s` apart (a hierarch's channelled fire): each one checks its reach then;
                     # `flight_tile_s` later by that a tile from its target (the firebrand's bomb)

@@ -7729,6 +7729,49 @@ pet within 12 of an awake silicite) and `action_step` (on its action 12, off the
 Before, the runner shuttled between the stand-off tile and the spot 1 off the pets every 2 s, and the shards landed on
 a return. Results: docs/SIM.md "Cavernam: the silicite's shards".
 
+## Cavernam: the silicite's shards land where its target stood (2026-12-17)
+
+The damage review of hunt-20261217-140603-d0ce (Cavernam level 3, capture 20261217_130323) had the shards top: 23 hits
+and 74 bleed ticks, 905 on Logan, 342 an hour, "telegraphed, stood 20/23", with Logan 4-12 off the silicite and 3+ off
+every pet. Measured by replaying the capture (and 20261216_203857, 20261031_170158) through `WorldRuntime`: each
+silicite's action-12 runs, the ground art 0x6DFF hue 2450 put down with the first crash, the numbers over ours with
+everyone's tile at each crash, the silicites' war flags, and our skill uses (0x12) with the target that followed:
+- **Where the crashes land**: round one tile, the one its target stood on at the first frame. The art is put on it with
+  the first crash. Every one of ours at each crash was hit if and only if within 2 of that tile: 429 of 429 in
+  20261217_130323, 87 of 90 in 20261216_203857, 57 of 57 in 20261031_170158. A model where each crash follows its target
+  gets 24 of 429 wrong. They don't follow: at 14:28:54 the pets it took walked 6 off after the first crash and were
+  spared crashes two and three; at 15:07:17 Bussin walked into the 2 round the tile and took crashes two and three; on
+  2026-10-31 21:40:52 Logan, its target, walked 4 off and was spared. None come once it is dead (16:36:27, 17:04:13).
+- **Its target was Logan** in 4 of the run's 6 casts on him (14:08:43, 14:11:51, 15:30:46, 16:17:51: the tile on his,
+  the pets 3-4 off it and untouched) and at 17:03:40 (on his tile at the first frame; the old step took him 2 off it, 3
+  off the pets: all three crashes). The user's 13:36:17 and 14:00:18 and 2026-10-31 21:40:52 too: 8 casts. Each was
+  its first cast after its war flag, with Logan nearer it than the pets at that flag (10 against 11 tiles; 8 against 9
+  once). Of 13 wakes with Logan nearer, 8 cast at him. The sixth (16:36:27) landed on a tile 2 off Logan with no pet
+  near: someone else's target.
+- **A bard skill is not what made him its target.** In 3 of those 4 runner casts his Discordance came 0.5-1.6 s before
+  the cue, but 1.7-2.5 s after the silicite's war flag. In the fourth (14:08:43) it came 0.5 s after the cue. And 10
+  casts with a Discordance at that silicite 0.1-2.8 s before them went to the pets. So there is no switch to Logan and
+  no length to give one. Its later casts weren't seen on Logan: the silicites he was the target of died before a
+  second cast.
+- **Damage**: crashes on Logan 11-20 (median 18), bleed ticks 7-8 (the song on it).
+
+The next run had another (hunt-20261217-170930-113f, review finding 1): at 17:12:46.07 a silicite 9 off with no pet
+on it wound up, and its crashes fell on Logan's own tile (6005, 1030) at 47.60, 48.63 and 49.62 (-17, -17, -14 and
+14 bleed ticks) while he stood there 8.6 s.
+
+So a tile 3+ off the pets is no shelter when he is its target. The crashes stay where they land, so 3 steps off his
+own tile at the cue get him out of all three, with 1.5 s before the first.
+
+The runner (docs/HUNT_LOOP.md, the target-area rules): the silicite's special says `cue_tile` (`tamer.CUE_TILES`). At
+the first frame of its action 12, the tiles of ours within its 12 (Logan's own and each live pet's) are held as zones
+of 3 for its window, 3.8 s (`Team.cue_tiles`, `target_emote_tiles`). They replace the pets' tiles as they move, so the
+stand-off steps him 3+ off where he stood at once, and no walk takes him back onto it while its crashes fall. Its log
+line, once a cast: "the silicite 0x... 6 off winds up (action 12): its hits land round the tile its target stands on now
+and stay there ((6007, 1029), (6004, 1031), ours among them); 3+ off them for 3.8 s". The simulator lands each crash
+round its target's tile at the cast (`World._abilities`, `cue_tile`). Its wake already picks the nearest of us it
+sees. Results: docs/SIM.md "Cavernam: the silicite's shards land where its target stood". Store entry: `know`
+"silicite: Silica Shards" (#17256, superseding #17243).
+
 ## Cavernam: the crag daemon's wave (2026-12-17, capture 20261216_203857)
 
 Run review hunt-20261216-213850-725a (Cavernam level 3, 21:38-23:28, no deaths, 1,296 an hour on Logan): the crag
