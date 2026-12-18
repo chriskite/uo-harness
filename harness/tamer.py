@@ -323,7 +323,10 @@ def _target_area(far: bool = False) -> dict:
     for sc in aggro.scenarios():
         for kind, sps in (sc.get("specials") or {}).items():
             for sp in sps if isinstance(sps, list) else ():
+                # not one that lands on Logan whatever it fights (`target` "player": the greater air elemental's
+                # spells): no pet's tile names where it lands
                 if sp["kind"] == "burst" and sp.get("center") == "target" and (sp.get("radius") or 0) >= 1 \
+                        and sp.get("target") != "player" \
                         and (far or sp.get("every_s", 0.0) <= TARGET_AREA_EVERY_S or sp.get("area_keep")):
                     add(kind, sp["reach"], sp["radius"])
         for kind, ro in (sc.get("ranged_observed") or {}).items():
@@ -467,7 +470,7 @@ def _first_hit_s() -> dict:
         for kind, sps in (sc.get("specials") or {}).items():
             for sp in sps if isinstance(sps, list) else ():
                 if not isinstance(sp, dict) or sp.get("kind") != "burst" or sp.get("center") != "target" \
-                        or (sp.get("radius") or 0) < 1 or not sp.get("first_s"):
+                        or sp.get("target") == "player" or (sp.get("radius") or 0) < 1 or not sp.get("first_s"):
                     continue
                 tel = sp.get("telegraph_s") or 0.0
                 lead = sp.get("delay_s") or (max(tel) if isinstance(tel, list) else tel)
@@ -704,8 +707,11 @@ CHARGE_KEEP = True            # ...and before any cue, while a charger is in war
 #                               '*charges*' with a step, the step 0.33-1.84 s after the emote (median 1.15), its landing
 #                               1.00-1.14 s after; 7 on Logan, each with the step's tile 2 off the pets (docs/NOTES.md
 #                               "Inferno: the charge step comes after the landing (2026-12-16)")
+# Time Dungeon's skeletal lord: '*prepares heavy attack*', it stands, 1.11-1.21 s later a hit on each of us within 1
+# of it, a 2.6-3.0 s stun and a bleed with it (docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)", 6 casts)
 TELEGRAPHED = {"*prepares execution*": ("execution", 1, 2.01, 0),
-               TEXT_CHARGES: ("charge", 1, CHARGE_LAND_S, CHARGE_JUMP)}
+               TEXT_CHARGES: ("charge", 1, CHARGE_LAND_S, CHARGE_JUMP),
+               "*prepares heavy attack*": ("heavy attack", 1, 1.25, 0)}
 
 
 def _charge_r() -> dict:
@@ -741,7 +747,7 @@ def pet_keep(kind: str) -> int:
     off its line to them (sprayers)."""
     area = TARGET_AREA_FAR if PET_KEEP_FAR else TARGET_AREA
     return max((area.get(kind) or (0, 0))[1], CHARGE_R[kind] + 1 if kind in CHARGE_R else 0,
-               SPRAY_R[kind] if BAND_KEEP and kind in SPRAY_BAND else 0)
+               SPRAY_R[kind] if BAND_KEEP and kind in SPRAY_WAKE else 0)
 
 
 # Off (2026-12-17): on, the front walk went at none of Cavernam's silicites (their shards every 15.9 s) and archfiends,
@@ -786,17 +792,30 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # the crag daemon's shape again: its action 6, art in rings 0.05 s apart from 0.61 s (ring 12 at 1.18 s) down a band
 # along the line to what it fights, 1.4 tiles either side 1-4 out, 2.2 at 5-8, 2.7 at 9-12; ours on its art hit 20 of
 # 21. Live 21:45:56, 21:46:12, 22:56:09 Logan 1 off the pets 3-4 down its line -47, -34, -40; 22:10:37 3 behind it not.
-SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13}
+# Time Dungeon's greater headless and greater earth elemental slam the ground down the same 90-degree cone at what they
+# fight (docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"; playbook P1, P2, P8): the headless 4 tiles,
+# '*slams the ground*' with its action 5 (12 frames), its hit 0.50-0.66 s later (Logan in it 3 of 3 hit, out of it 0 of
+# 23; 4 tiles of knockback and a hold with it); the earth elemental 11 tiles and everyone within 2 of it,
+# '*raises fists for a ground slam*' with its action 6 (10 frames: its crushing fist's is 8, a swing's 7), 0.73-1.09 s
+# later (Logan in it within 11 hit 13 of 15, out of it 2 of 12: half of his damage there, 789 of 1,573, every time
+# 1-6 behind the pets on its line). A wind-up's animation may need its frame count to be told from the type's other
+# moves: (action, frames). The earth elemental's first slam comes 0.30-1.15 s after its war flag at the pets 7-11 off
+# (16 of 19), sooner than a step on the cue: it keeps off its line before it wakes as a band sprayer does (SPRAY_WAKE).
+SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
+           "greater headless": 4, "greater earth elemental": 11}
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
-                "walking avalanche": 6}   # its wind-up's animation
+                "walking avalanche": 6, "greater headless": (5, 12),
+                "greater earth elemental": (6, 10)}   # its wind-up's animation (action, or (action, frames))
 SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
-               "walking avalanche": 12}   # pets this close set an axis (else 1: beside it)
+               "walking avalanche": 12, "greater earth elemental": 11}   # pets this close set an axis (else 1: beside it)
+SPRAY_NEAR = {"greater earth elemental": 3}   # ...and its hit lands round itself too: its own tile a zone of this
 SPRAY_BAND = {"crag daemon": (2.0, 0.2),
               "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
 BAND_KEEP = True              # no front walk at a SPRAY_BAND one, the pets sent to it, its band before it wakes and while
 #                               pacified (pet_keep, sprayers, spray_cone); a switch for the simulator
 SPRAY_WARN_S = 1.7            # after its wind-up: the bedrock's last ring lands 0.71 + 0.7 s later, the wyrm's 1.57-1.62 s
-SPRAY_WARN = {"crag daemon": 2.0}   # ...a kind's own: the crag daemon's ring 12 at 1.86 s
+SPRAY_WARN = {"crag daemon": 2.0,   # ...a kind's own: the crag daemon's ring 12 at 1.86 s
+              "greater headless": 1.0, "greater earth elemental": 1.4}   # the slams' hits and their pushes past
 # A band sprayer's first wave comes 0.63-2.47 s after its war flag (12 first waves, capture 20261216_203857; know
 # #17254 "crag daemon: its first wave at the wake"), down the line to what it woke on, usually the pets. Its clock
 # (spray_clock): from the war flag we see till its wind-up (SPRAY_ACTION, then SPRAY_WARN till the wave is past), at
@@ -807,6 +826,27 @@ SPRAY_WARN = {"crag daemon": 2.0}   # ...a kind's own: the crag daemon's ring 12
 # 12 off, the stand-off put Logan 14 off it on its line, it woke at 33.12, and in that second "back to the pets: route
 # 5 steps" walked him up its line through them; its first wave 1.55 s after its action 13, -44 (100 -> 56)
 SPRAY_FIRST_S = 2.5
+SPRAY_WAKE = set(SPRAY_BAND)  # the kinds whose first wave comes at the wake (above): kept off before it wakes
+# ...and the kinds whose cone is kept only from their cue (SPRAY_ACTION) till the wave is past (SPRAY_WARN), not the
+# whole time they are awake: the earth elemental's 11-tile cone covers every tile within the vet supplies' reach of
+# the pets it fights, so the stand-off out of it left them unhealed. Simulator, Time Dungeon level 1, 24 runs seed 17
+# (docs/SIM.md "Time Dungeon"): its cone kept all fight long (and before its wake, as SPRAY_WAKE) runs with a death
+# 19 (pet deaths 23.2 an hour); 48 runs: not kept 22 (on Logan 2,104 an hour), from its cue only 24 (1,660), from its
+# cue and its first 7 tiles between cues (SPRAY_IDLE_R) 14 (1,405; with the air volley sparing Logan, against 15 and
+# 1,585 for the cue alone)
+SPRAY_CUE_ONLY = {"greater earth elemental"}
+SPRAY_IDLE_R = {"greater earth elemental": 7}   # ...and between its cues its cone this long only (none: no cone)
+
+
+def spray_cue(kind: str, ev: dict) -> bool:
+    """An animation event `ev` is a sprayer's wind-up (SPRAY_ACTION: its action, and its frames where they're given)."""
+    want = SPRAY_ACTION.get(kind)
+    if want is None:
+        return False
+    act, frames = want if isinstance(want, tuple) else (want, None)
+    return ev.get("action") == act and (frames is None or ev.get("frames") == frames)
+
+
 REJOIN_SPRAY = True           # a switch for the simulator
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the
 #                               bedrock walks at its target and turns with it: live 2026-10-28 22:04:40-48 and 22:18:01-05
@@ -1419,6 +1459,18 @@ TRAPS_SAFE = {(5531, 1099), (5532, 1098), (5532, 1099), (5532, 1104), (5532, 110
 # standing in it (out_of_fire, TRAP_OUT_STEPS), no corpse looted from it (loot_tile).
 TRAP_FIELD_R = 3
 TRAP_OUT_STEPS = 5
+# Time Dungeon's apostate scout sets its own spike traps (docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)";
+# 4 casts, 1 set off): '*sets spike traps*', 0.65 s later 1-2 markers (SCOUT_TRAP_ART in hue 1109, then 2406, 1.5 s in
+# all) on tiles 1-2 off the one of us nearest it, then nothing to see; Logan stepping onto one (the pets don't set them
+# off) got 39, a bleed of 5 x 20 and his armor -25 for 60 s, the pets within 1 of it hit too. One use; it lasted 78.5 s
+# at least and outlived its scout. Each marker's tile is a wall to the routes and no stand tile (Mover.traps) for
+# SCOUT_TRAP_S [INFERENCE: the longest it may last, untriggered tiles walked on 880 s and 1,255 s after were spent]; one
+# set off is spent and never remembered as a fixed trap (trap_seen's are, for every run after): the line comes with
+# SCOUT_TRAP_TEXT in the same packet. Hue 0 is ordinary arrows on the floor (47 sightings): not a marker.
+SCOUT_TRAP_ART = 0x0F3F
+SCOUT_TRAP_HUES = (1109, 2406)
+SCOUT_TRAP_S = 900.0
+SCOUT_TRAP_TEXT = "*Your armor is pierced and you are bleeding!*"
 
 
 def trap_field(traps) -> set:
@@ -1803,6 +1855,7 @@ class Team:
         #                                  its type, the tiles of ours within its reach then): target_action
         self.traps = set()               # (x, y) of each spike trap known: went off on us (trap_seen), TRAPS_KNOWN
         self.trap_art_t = -1e9           # link.event_t of the last SPIKE_ART seen (spray_watch)
+        self.scout_traps = {}            # (x, y) -> monotonic time it is forgotten: a scout's trap marker seen there
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -3696,7 +3749,7 @@ class Team:
         if plan is None:
             self.count("front_area" if area else "front_none")
             log(f"no front at {name} at {m['pos'][:2]} ({'its clock on us' if live else 'ahead'}): "
-                + (f"its wave runs {keep} down its line through the pet it takes" if area and m["kind"] in SPRAY_BAND
+                + (f"its wave runs {keep} down its line through the pet it takes" if area and m["kind"] in SPRAY_WAKE
                    else f"its hit lands up to {keep - 1} round the pet it takes" if area else
                    f"no walk within {FRONT_WALK} steps that leaves a pet the nearest in its range and sight"))
             if not FRONT_PATROL:
@@ -4562,6 +4615,9 @@ class Team:
                 # its line starts beside it and it turns to whoever it fights: not beside it either (the stand-off's
                 # nearest tile off its line was the one beside it, simulator test_cavernam_crag_wave)
                 zone[(mob["x"], mob["y"])] = max(zone.get((mob["x"], mob["y"]), 0), SPACING_R)
+            if kind in SPRAY_NEAR:
+                # its hit lands round itself too, whatever it faces (the earth elemental's slam: 27 of 27 within 2)
+                zone[(mob["x"], mob["y"])] = max(zone.get((mob["x"], mob["y"]), 0), SPRAY_NEAR[kind])
         for t, r in self.target_zone(st, far).items():
             zone[t] = max(zone.get(t, 0), r)
         for key, mob in world["mobiles"].items():
@@ -4737,6 +4793,34 @@ class Team:
                 f"({len(self.traps)} known)")
         self.traps_avoid()
 
+    def scout_trap(self, st, tile, now: float):
+        """spray_watch's part at a scout's trap marker (SCOUT_TRAP_ART in SCOUT_TRAP_HUES): its tile kept off by the
+        routes for SCOUT_TRAP_S (scout_traps_avoid)."""
+        if tile not in self.scout_traps:
+            log(f"a scout's spike trap at {tile}: kept off by the routes for {SCOUT_TRAP_S / 60:.0f} min")
+            self.count("scout_traps")
+        self.scout_traps[tile] = now + SCOUT_TRAP_S
+        self.scout_traps_avoid(now)
+
+    def scout_trap_spent(self, st):
+        """A scout's trap set off (TEXT_TRAP with SCOUT_TRAP_TEXT): the one under us or beside us is spent."""
+        pos = self.h.pos(st)
+        if pos is None:
+            return
+        near = [t for t in self.scout_traps if cheb(t, pos) <= 1]
+        for t in near:
+            del self.scout_traps[t]
+        log(f"a scout's spike trap set off at {tuple(pos[:2])}: spent" + (f" (its marker {near[0]})" if near else
+                                                                          " (its marker not seen)"))
+        self.scout_traps_avoid(time.monotonic())
+
+    def scout_traps_avoid(self, now: float):
+        """The scouts' traps not yet forgotten as the fixed ones are (traps_avoid): walls to the routes but as their goal,
+        never a tile to stand on (tiles_within)."""
+        for t in [t for t, until in self.scout_traps.items() if until <= now]:
+            del self.scout_traps[t]
+        self.h.mover.traps = set(self.traps) | set(self.scout_traps)
+
     def traps_load(self, st):
         """The spike traps this character set off before (trap_seen): routed round from the start. Every facet's (the run
         starts at home; a trap's tile elsewhere only costs a route there a bend)."""
@@ -4749,7 +4833,7 @@ class Team:
             self.traps_avoid()
 
     def traps_avoid(self):
-        self.h.mover.traps = set(self.traps)
+        self.h.mover.traps = set(self.traps) | set(self.scout_traps)
         self.h.mover.avoid["traps"] = trap_field(self.traps) - TRAPS_SAFE
 
     def target_emote_tiles(self, st) -> dict:
@@ -5116,12 +5200,17 @@ class Team:
             if s in self.roster or s in self.h.dead or mob.get("x") is None:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
-            if kind not in SPRAY_R or not ((mob.get("flags") or 0) & threats.FLAG_WARMODE or kind in SPRAY_BAND and (
+            if kind not in SPRAY_R or not ((mob.get("flags") or 0) & threats.FLAG_WARMODE or kind in SPRAY_WAKE and (
                     s == pulled or BAND_KEEP and (self.effects.get(s) or {}).get("calm", 0) > now)):
                 continue
+            reach = None
+            if kind in SPRAY_CUE_ONLY and self.spray_t.get(s, 0.0) <= now:
+                reach = SPRAY_IDLE_R.get(kind)   # its whole cone only from its cue till its wave is past
+                if not reach:
+                    continue
             if pets is None:
                 pets = [p for p in self.pets(st) if not p["dead"]]
-            if cone := self.spray_cone(st, s, mob, kind, pets):
+            if cone := self.spray_cone(st, s, mob, kind, pets, reach):
                 out.append((s, mob, kind, cone))
         return out
 
@@ -5151,6 +5240,8 @@ class Team:
         evs, now = self.h.link.events, time.monotonic()
         fresh = {}                        # name -> the tiles newly named in these events, logged once a volley
         self._pos_snap(st)
+        if self.scout_traps:
+            self.scout_traps_avoid(now)
         if DEFAULT_GROUND:
             self.ground_place(st, now)
         for i in range(self.spray_upto, len(evs)):
@@ -5161,6 +5252,13 @@ class Team:
                 if it is not None and it.get("x") is not None:
                     self.trap_art_t = self.h.link.event_t[i]
                     self.trap_seen(st, (it["x"] - SPIKE_OFF, it["y"] - SPIKE_OFF))
+            elif e.get("ev") == "item_seen" and e.get("graphic") == SCOUT_TRAP_ART and e.get("container") is None:
+                it = st["world"]["items"].get(f"0x{s:08X}")
+                if it is not None and it.get("x") is not None and it.get("hue") in SCOUT_TRAP_HUES:
+                    self.scout_trap(st, (it["x"], it["y"]), now)
+            elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
+                    and any(x.get("text") == SCOUT_TRAP_TEXT for x in evs[max(0, i - 3):i + 4]):
+                self.scout_trap_spent(st)    # a scout's: spent, not a fixed trap to remember
             elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
                     and self.h.link.event_t[i] - self.trap_art_t > TRAP_ART_S:
                 self.trap_seen(st)        # no art with it: our tile
@@ -5171,7 +5269,7 @@ class Team:
             elif e.get("ev") == "animation" and s is not None and s not in self.roster:
                 m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
                 kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name"))
-                if kind in SPRAY_ACTION and e.get("action") == SPRAY_ACTION[kind]:
+                if spray_cue(kind, e):
                     self.spray_t[s] = now + SPRAY_WARN.get(kind, SPRAY_WARN_S)
                     if s in self.spray_woke:
                         self.spray_woke[s][1] = True     # its first wave: the wind-up's own clock from here
@@ -5216,7 +5314,7 @@ class Team:
         labels = world.get("labels") or {}
         for key, mob in world["mobiles"].items():
             if mob.get("x") is None or not (mob.get("flags") or 0) & threats.FLAG_WARMODE \
-                    or type_key(labels.get(key) or mob.get("name")) not in SPRAY_BAND:
+                    or type_key(labels.get(key) or mob.get("name")) not in SPRAY_WAKE:
                 continue
             s = serial_of(key)
             awake.add(s)
@@ -5229,7 +5327,7 @@ class Team:
         are patrolling at (patrol_pull: it wakes on them), a band one within SPRAY_FIRST_S + its SPRAY_WARN of its war
         flag with no wind-up seen yet (its first wave, SPRAY_FIRST_S), one wound up whose wave isn't past (spray_t)."""
         now, out = time.monotonic(), {}
-        if self.patrol is not None and self.patrol["kind"] in SPRAY_BAND:
+        if self.patrol is not None and self.patrol["kind"] in SPRAY_WAKE:
             out[self.patrol["serial"]] = "the pets sent at it, its wake on them coming"
         for s, (woke, waved) in self.spray_woke.items():
             mob = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
@@ -5335,15 +5433,16 @@ class Team:
         fx, now = self.effects.get(s) or {}, time.monotonic()
         if fx.get("calm", 0) > now:
             onto = fx.get("onto")
-            if (onto is None and not (BAND_KEEP and kind in SPRAY_BAND)) \
+            if (onto is None and not (BAND_KEEP and kind in SPRAY_WAKE)) \
                     or (onto is not None and f"0x{onto:08X}" in st["world"]["mobiles"] and onto not in self.h.dead):
                 return set()
         c, r = (mob["x"], mob["y"]), SPRAY_R[kind] if reach is None else reach
         aim = SPRAY_AIM_R.get(kind, 1)
         at = [(p["x"], p["y"]) for p in pets if 1 <= cheb((p["x"], p["y"]), c) <= aim]
+        if BAND_KEEP and kind in SPRAY_WAKE and self.patrol is not None and self.patrol["serial"] == s \
+                and tuple(self.patrol["spot"][:2]) != c:
+            at.append(tuple(self.patrol["spot"][:2]))    # the pets on their way to it (sprayers)
         if (band := SPRAY_BAND.get(kind)) is not None:
-            if BAND_KEEP and self.patrol is not None and self.patrol["serial"] == s:
-                at.append(self.patrol["spot"])       # the pets on their way to it (sprayers)
             lines = {(x - c[0], y - c[1]) for x, y in at if (x, y) != c}
             if mob.get("direction") is not None:
                 lines.add(nav.DIR_DELTA[mob["direction"] & 7])

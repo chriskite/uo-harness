@@ -1,0 +1,6981 @@
+{
+ "creatures": {
+  "abyss whisperer": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 995.8,
+   "gold_value": 9959,
+   "hits": 35000,
+   "knowledge_ids": [
+    10627,
+    11834
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 200,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "an abyss whisperer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "66%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 120
+  },
+  "abyssal executioner": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 60,
+   "difficulty": 4828.0,
+   "gold_value": 48277,
+   "hits": 275000,
+   "knowledge_ids": [
+    10629,
+    12155
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    70,
+    90
+   ],
+   "missing": [],
+   "name": "an abyssal executioner",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "90%",
+   "poisoning": 75,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.8,
+   "wrestling": 120
+  },
+  "acid slug": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 50,
+   "difficulty": 387.8,
+   "gold_value": 3879,
+   "hits": 22000,
+   "knowledge_ids": [
+    10543,
+    11835
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "an acid slug",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "99%",
+   "poisoning": 33,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 110
+  },
+  "all seer": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 959.1,
+   "gold_value": 9592,
+   "hits": 42000,
+   "knowledge_ids": [
+    10641,
+    11836
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 275,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "an all seer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 120
+  },
+  "alpha shadowbeast": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 60,
+   "difficulty": 2478.0,
+   "gold_value": 24784,
+   "hits": 180000,
+   "knowledge_ids": [
+    10584,
+    11837
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "an alpha shadowbeast",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.5,
+   "wrestling": 150
+  },
+  "ancient wyrm": {
+   "ai": "meleemage",
+   "armor": 200,
+   "attack_speed": 60,
+   "difficulty": 10646.0,
+   "gold_value": 106463,
+   "hits": 250000,
+   "knowledge_ids": [
+    10581,
+    11838
+   ],
+   "location": "Time Dungeon",
+   "magery": 800,
+   "magic_resist": 600,
+   "melee_damage": [
+    120,
+    150
+   ],
+   "missing": [],
+   "name": "an ancient wyrm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "80%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    160,
+    170
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 120
+  },
+  "apostate apothecary": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 80,
+   "difficulty": 163.4,
+   "gold_value": 1634,
+   "hits": 14000,
+   "knowledge_ids": [
+    10700,
+    12161
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "an apostate apothecary",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 130
+  },
+  "apostate captain": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 60,
+   "difficulty": 156.1,
+   "gold_value": 1561,
+   "hits": 16000,
+   "knowledge_ids": [
+    10687,
+    11839
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    45,
+    55
+   ],
+   "missing": [],
+   "name": "an apostate captain",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 110
+  },
+  "apostate knight": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 80,
+   "difficulty": 264.9,
+   "gold_value": 2650,
+   "hits": 24000,
+   "knowledge_ids": [
+    10699,
+    12162
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    75,
+    85
+   ],
+   "missing": [],
+   "name": "an apostate knight",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 150
+  },
+  "apostate mage": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 182.0,
+   "gold_value": 1821,
+   "hits": 9000,
+   "knowledge_ids": [
+    10710,
+    11840
+   ],
+   "location": "Time Dungeon",
+   "magery": 125,
+   "magic_resist": 200,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an apostate mage",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "apostate major": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": 50,
+   "difficulty": 264.7,
+   "gold_value": 2648,
+   "hits": 30000,
+   "knowledge_ids": [
+    10687,
+    12163
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "an apostate major",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 140
+  },
+  "apostate medic": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": 60,
+   "capture": {
+    "note": "changed by hand 2026-12-17: none killed in view; the wiki's 14,000 x 1.5 [INFERENCE: the nine types measured took x1.46-1.82 their wiki hits, median 1.58]",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 145.3,
+   "gold_value": 1453,
+   "hits": 21000,
+   "knowledge_ids": [
+    10704,
+    11841
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "an apostate medic",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 120
+  },
+  "apostate ranger": {
+   "ai": "ranged",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 249.1,
+   "gold_value": 2491,
+   "hits": 19000,
+   "knowledge_ids": [
+    10679,
+    12164
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "an apostate ranger",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 2.29,
+   "wrestling": 130
+  },
+  "apostate scout": {
+   "ai": "ranged",
+   "armor": 50,
+   "attack_speed": 80,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 8 killed in view took up to 20,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 11,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 140.9,
+   "gold_value": 1409,
+   "hits": 20000,
+   "knowledge_ids": [
+    10683,
+    11842
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "an apostate scout",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "33%",
+   "poisoning": 25,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "apostate soldier": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 60,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 2 killed in view took up to 25,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 15,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 149.3,
+   "gold_value": 1494,
+   "hits": 25000,
+   "knowledge_ids": [
+    10681,
+    11843
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "an apostate soldier",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 120
+  },
+  "apostate wizard": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 283.5,
+   "gold_value": 2835,
+   "hits": 14000,
+   "knowledge_ids": [
+    10722,
+    12165
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 200,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an apostate wizard",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 110
+  },
+  "arannis the researcher of time": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 399.5,
+   "gold_value": 3995,
+   "hits": 16000,
+   "knowledge_ids": [
+    10697,
+    12664
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 125,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [],
+   "name": "an arannis the researcher of time",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.35,
+   "wrestling": 100
+  },
+  "arnold the bodybuilder": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 1002.0,
+   "gold_value": 10019,
+   "hits": 90000,
+   "knowledge_ids": [
+    10678,
+    12166
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 200,
+   "melee_damage": [
+    45,
+    55
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an arnold the bodybuilder",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.8,
+   "wrestling": 100
+  },
+  "assassin of the void": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 90,
+   "difficulty": 571.8,
+   "gold_value": 5719,
+   "hits": 30000,
+   "knowledge_ids": [
+    10725,
+    12167
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "an assassin of the void",
+   "parry": 25,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 75,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 2.35,
+   "wrestling": 120
+  },
+  "balron": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 888.0,
+   "gold_value": 8881,
+   "hits": 45000,
+   "knowledge_ids": [
+    10621,
+    11846
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 300,
+   "melee_damage": [
+    65,
+    75
+   ],
+   "missing": [],
+   "name": "a balron",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "bedlam gazer": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 724.9,
+   "gold_value": 7250,
+   "hits": 26000,
+   "knowledge_ids": [
+    10645,
+    11852
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 225,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a bedlam gazer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 120
+  },
+  "blackrock cultist": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": 50,
+   "difficulty": 546.0,
+   "gold_value": 5461,
+   "hits": 21000,
+   "knowledge_ids": [
+    10701,
+    11854
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 150,
+   "melee_damage": [
+    35,
+    45
+   ],
+   "missing": [],
+   "name": "a blackrock cultist",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.35,
+   "wrestling": 110
+  },
+  "blackrock elemental": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 40,
+   "difficulty": 645.9,
+   "gold_value": 6460,
+   "hits": 40000,
+   "knowledge_ids": [
+    10669,
+    11855
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 600,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a blackrock elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 110
+  },
+  "bob": {
+   "ai": "meleemage",
+   "armor": 125,
+   "attack_speed": 70,
+   "difficulty": 9667.0,
+   "gold_value": 96666,
+   "hits": 500000,
+   "knowledge_ids": [
+    10673,
+    12179
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 350,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a bob",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 120
+  },
+  "brass automaton": {
+   "ai": "melee",
+   "armor": 250,
+   "attack_speed": null,
+   "difficulty": 323.6,
+   "gold_value": 3236,
+   "hits": 20000,
+   "knowledge_ids": [
+    10614,
+    12180
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a brass automaton",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 120
+  },
+  "bronze automaton": {
+   "ai": "melee",
+   "armor": 175,
+   "attack_speed": null,
+   "difficulty": 242.7,
+   "gold_value": 2428,
+   "hits": 16000,
+   "knowledge_ids": [
+    10599,
+    12181
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a bronze automaton",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 110
+  },
+  "burning lich lord": {
+   "ai": "mage",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 2304.0,
+   "gold_value": 23036,
+   "hits": 135000,
+   "knowledge_ids": [
+    10829,
+    11860
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 200,
+   "melee_damage": [
+    45,
+    55
+   ],
+   "missing": [],
+   "name": "a burning lich lord",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 100
+  },
+  "captain of the guard": {
+   "ai": "melee",
+   "armor": 250,
+   "attack_speed": 80,
+   "difficulty": 650.0,
+   "gold_value": 6500,
+   "hits": 75000,
+   "knowledge_ids": [
+    10689,
+    12670
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a captain of the guard",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 150
+  },
+  "captain reginald": {
+   "ai": "melee",
+   "armor": 200,
+   "attack_speed": 90,
+   "difficulty": 838.3,
+   "gold_value": 8383,
+   "hits": 90000,
+   "knowledge_ids": [
+    10724,
+    12182
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    100,
+    120
+   ],
+   "missing": [],
+   "name": "a captain reginald",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 130
+  },
+  "ceaseless hunger": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 763.5,
+   "gold_value": 7636,
+   "hits": 60000,
+   "knowledge_ids": [
+    10820,
+    12671
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a ceaseless hunger",
+   "parry": 33,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 140
+  },
+  "chaos dweller": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 70,
+   "difficulty": 704.8,
+   "gold_value": 7048,
+   "hits": 28000,
+   "knowledge_ids": [
+    10623,
+    11898
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a chaos dweller",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "65%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.65,
+   "wrestling": 110
+  },
+  "chaos spawn": {
+   "ai": "ranged",
+   "armor": 75,
+   "attack_speed": 70,
+   "difficulty": 741.7,
+   "gold_value": 7418,
+   "hits": 32000,
+   "knowledge_ids": [
+    10645,
+    11899
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    75,
+    85
+   ],
+   "missing": [],
+   "name": "a chaos spawn",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 120
+  },
+  "chaotic mass": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 720.7,
+   "gold_value": 7208,
+   "hits": 31000,
+   "knowledge_ids": [
+    10634,
+    11900
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 300,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a chaotic mass",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 100
+  },
+  "cold one": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 170.9,
+   "gold_value": 1710,
+   "hits": 12000,
+   "knowledge_ids": [
+    10732,
+    12183
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    45,
+    55
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a cold one",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.35,
+   "wrestling": 110
+  },
+  "conservator of time": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 40,
+   "difficulty": 245.8,
+   "gold_value": 2458,
+   "hits": 15000,
+   "knowledge_ids": [
+    10673,
+    11901
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 200,
+   "melee_damage": [
+    45,
+    55
+   ],
+   "missing": [],
+   "name": "a conservator of time",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 110
+  },
+  "corpse drinker": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": 60,
+   "difficulty": 545.6,
+   "gold_value": 5457,
+   "hits": 30000,
+   "knowledge_ids": [
+    10817,
+    11902
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a corpse drinker",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 110
+  },
+  "crypt ghast": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 330.8,
+   "gold_value": 3308,
+   "hits": 15000,
+   "knowledge_ids": [
+    10841,
+    12187
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 175,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a crypt ghast",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 140
+  },
+  "crypt wraith": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: none killed in view; the wiki's 11,000 x 1.5 [INFERENCE: the nine types measured took x1.46-1.82 their wiki hits, median 1.58]",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 179.7,
+   "gold_value": 1797,
+   "hits": 16000,
+   "knowledge_ids": [
+    10833,
+    12188
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a crypt wraith",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 90
+  },
+  "cursed prevalian": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 572.8,
+   "gold_value": 5728,
+   "hits": 27000,
+   "knowledge_ids": [
+    10844,
+    11913
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 225,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a cursed prevalian",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 100
+  },
+  "cyclopean tyrant": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": null,
+   "difficulty": 316.1,
+   "gold_value": 3161,
+   "hits": 20000,
+   "knowledge_ids": [
+    10756,
+    12189
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a cyclopean tyrant",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "discordant note": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 90,
+   "difficulty": 7539.0,
+   "gold_value": 75386,
+   "hits": 500000,
+   "knowledge_ids": [
+    10662,
+    12195
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a discordant note",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "75%",
+   "poisoning": 50,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.6,
+   "wrestling": 130
+  },
+  "doomed deckhand": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 70,
+   "difficulty": 278.0,
+   "gold_value": 2781,
+   "hits": 25000,
+   "knowledge_ids": [
+    10830,
+    11915
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a doomed deckhand",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 120
+  },
+  "dread rotlord": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 713.6,
+   "gold_value": 7136,
+   "hits": 100000,
+   "knowledge_ids": [
+    10841,
+    12679
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 175,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a dread rotlord",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 75,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 120
+  },
+  "dread spider": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 40,
+   "difficulty": 318.0,
+   "gold_value": 3180,
+   "hits": 13000,
+   "knowledge_ids": [
+    10566,
+    12196
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 175,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a dread spider",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "95%",
+   "poisoning": 50,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "dreadmere the damned": {
+   "ai": "meleemage",
+   "armor": 150,
+   "attack_speed": 60,
+   "difficulty": 3684.0,
+   "gold_value": 36841,
+   "hits": 170000,
+   "knowledge_ids": [
+    10624,
+    12680
+   ],
+   "location": "Time Dungeon",
+   "magery": 350,
+   "magic_resist": 500,
+   "melee_damage": [
+    100,
+    120
+   ],
+   "missing": [],
+   "name": "a dreadmere the damned",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    70,
+    80
+   ],
+   "stealth": false,
+   "unique_scaler": 1.35,
+   "wrestling": 150
+  },
+  "elder watcher": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 1084.0,
+   "gold_value": 10844,
+   "hits": 75000,
+   "knowledge_ids": [
+    10676,
+    12687
+   ],
+   "location": "Time Dungeon",
+   "magery": 350,
+   "magic_resist": 300,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "an elder watcher",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    70,
+    80
+   ],
+   "stealth": false,
+   "unique_scaler": 1.1,
+   "wrestling": 110
+  },
+  "entropic weaver": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 657.7,
+   "gold_value": 6577,
+   "hits": 22000,
+   "knowledge_ids": [
+    10630,
+    11919
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 250,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "an entropic weaver",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "entropy feaster": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 50,
+   "difficulty": 575.9,
+   "gold_value": 5760,
+   "hits": 24000,
+   "knowledge_ids": [
+    10622,
+    12688
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "an entropy feaster",
+   "parry": 50,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 33,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 110
+  },
+  "epochal lich lord": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 3047.0,
+   "gold_value": 30471,
+   "hits": 300000,
+   "knowledge_ids": [
+    10829,
+    12198
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 300,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an epochal lich lord",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "80%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 100
+  },
+  "errant core of exodus": {
+   "ai": "mage",
+   "armor": 200,
+   "attack_speed": 60,
+   "difficulty": 3963.0,
+   "gold_value": 39634,
+   "hits": 200000,
+   "knowledge_ids": [
+    10614,
+    11920
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 100,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "an errant core of exodus",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": true,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "etinorox wisp": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 502.4,
+   "gold_value": 5025,
+   "hits": 20000,
+   "knowledge_ids": [
+    10651,
+    12199
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 275,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an etinorox wisp",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "80%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 100
+  },
+  "ettin lord": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 60,
+   "difficulty": 434.4,
+   "gold_value": 4345,
+   "hits": 24000,
+   "knowledge_ids": [
+    10746,
+    11921
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "an ettin lord",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 110
+  },
+  "exodus construct mk 1": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": null,
+   "difficulty": 107.0,
+   "gold_value": 1071,
+   "hits": 10000,
+   "knowledge_ids": [
+    10614,
+    11925
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an exodus construct mk 1",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 90
+  },
+  "exodus construct mk 2": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": null,
+   "difficulty": 157.4,
+   "gold_value": 1575,
+   "hits": 15000,
+   "knowledge_ids": [
+    10619,
+    11926
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an exodus construct mk 2",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 100
+  },
+  "exodus construct mk3": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": null,
+   "difficulty": 232.6,
+   "gold_value": 2326,
+   "hits": 20000,
+   "knowledge_ids": [
+    10597,
+    11922
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an exodus construct mk3",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 100
+  },
+  "exodus construct mk4": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": null,
+   "difficulty": 291.3,
+   "gold_value": 2913,
+   "hits": 25000,
+   "knowledge_ids": [
+    10614,
+    11923
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    45,
+    55
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an exodus construct mk4",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 110
+  },
+  "exodus construct mk5": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": null,
+   "difficulty": 401.6,
+   "gold_value": 4017,
+   "hits": 30000,
+   "knowledge_ids": [
+    10612,
+    11924
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an exodus construct mk5",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.8,
+   "wrestling": 110
+  },
+  "exodus project overseer": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 376.6,
+   "gold_value": 3766,
+   "hits": 21000,
+   "knowledge_ids": [
+    10690,
+    11927
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 175,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an exodus project overseer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "40%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "exodus researcher": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 407.6,
+   "gold_value": 4076,
+   "hits": 16000,
+   "knowledge_ids": [
+    10723,
+    11928
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 125,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [],
+   "name": "an exodus researcher",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 100
+  },
+  "exoguard": {
+   "ai": "melee",
+   "armor": 200,
+   "attack_speed": 70,
+   "difficulty": 329.2,
+   "gold_value": 3293,
+   "hits": 25000,
+   "knowledge_ids": [
+    10722,
+    11929
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "an exoguard",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.9,
+   "wrestling": 150
+  },
+  "exothrrug": {
+   "ai": "melee",
+   "armor": 200,
+   "attack_speed": 60,
+   "difficulty": 3702.0,
+   "gold_value": 37020,
+   "hits": 150000,
+   "knowledge_ids": [
+    10739,
+    11930
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "an exothrrug",
+   "parry": 75,
+   "poison": "Lethal",
+   "poison_resist": "95%",
+   "poisoning": 100,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 2.29,
+   "wrestling": 120
+  },
+  "fenpire": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 398.4,
+   "gold_value": 3984,
+   "hits": 21000,
+   "knowledge_ids": [
+    10839,
+    11932
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 200,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a fenpire",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "95%",
+   "poisoning": 50,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 110
+  },
+  "feral mongbat": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 80,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 3 killed in view took up to 8,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 5,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 65.4,
+   "gold_value": 655,
+   "hits": 8000,
+   "knowledge_ids": [
+    10637,
+    12201
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a feral mongbat",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 0.85,
+   "wrestling": 80
+  },
+  "flesh golem": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 50,
+   "difficulty": 436.1,
+   "gold_value": 4362,
+   "hits": 24000,
+   "knowledge_ids": [
+    10613,
+    11933
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a flesh golem",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "flesh wolf": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": 60,
+   "difficulty": 489.0,
+   "gold_value": 4891,
+   "hits": 20000,
+   "knowledge_ids": [
+    10771,
+    12202
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a flesh wolf",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "forgotten golem": {
+   "ai": "melee",
+   "armor": 500,
+   "attack_speed": 50,
+   "difficulty": 2425.0,
+   "gold_value": 24251,
+   "hits": 150000,
+   "knowledge_ids": [
+    10596,
+    11945
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    100,
+    130
+   ],
+   "missing": [],
+   "name": "a forgotten golem",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "125%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 120
+  },
+  "gelatinous ooze": {
+   "ai": "melee",
+   "armor": 300,
+   "attack_speed": null,
+   "difficulty": 303.4,
+   "gold_value": 3035,
+   "hits": 15000,
+   "knowledge_ids": [
+    10663,
+    12204
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a gelatinous ooze",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "100%",
+   "poisoning": 40,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "gpouldvrng of the abyss": {
+   "ai": "mage",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 13051.0,
+   "gold_value": 130512,
+   "hits": 500000,
+   "knowledge_ids": [
+    10672,
+    12206
+   ],
+   "location": "Time Dungeon",
+   "magery": 400,
+   "magic_resist": 400,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "a gpouldvrng of the abyss",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    80,
+    90
+   ],
+   "stealth": true,
+   "unique_scaler": 1.6,
+   "wrestling": 75
+  },
+  "greater air elemental": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 40,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 7 killed in view took up to 18,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 12,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 238.8,
+   "gold_value": 2388,
+   "hits": 18000,
+   "knowledge_ids": [
+    10663,
+    12207
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 75,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a greater air elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 90
+  },
+  "greater blackrock elemental": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 4326.0,
+   "gold_value": 43261,
+   "hits": 200000,
+   "knowledge_ids": [
+    10670,
+    11964
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 800,
+   "melee_damage": [
+    110,
+    120
+   ],
+   "missing": [],
+   "name": "a greater blackrock elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.65,
+   "wrestling": 130
+  },
+  "greater blood elemental": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 50,
+   "difficulty": 497.0,
+   "gold_value": 4970,
+   "hits": 18000,
+   "knowledge_ids": [
+    10675,
+    11965
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 75,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a greater blood elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 100
+  },
+  "greater corpser": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 9 killed in view took up to 19,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 12,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 176.0,
+   "gold_value": 1761,
+   "hits": 19000,
+   "knowledge_ids": [
+    10808,
+    12208
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater corpser",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "75%",
+   "poisoning": 33,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 100
+  },
+  "greater dragon": {
+   "ai": "meleemage",
+   "armor": 150,
+   "attack_speed": 50,
+   "difficulty": 1330.0,
+   "gold_value": 13302,
+   "hits": 60000,
+   "knowledge_ids": [
+    10543,
+    11966
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 300,
+   "melee_damage": [
+    75,
+    100
+   ],
+   "missing": [],
+   "name": "a greater dragon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 130
+  },
+  "greater earth elemental": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 15 killed in view took up to 21,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 14,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 225.3,
+   "gold_value": 2254,
+   "hits": 21000,
+   "knowledge_ids": [
+    10672,
+    12209
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater earth elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 110
+  },
+  "greater fire elemental": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 227.5,
+   "gold_value": 2275,
+   "hits": 12000,
+   "knowledge_ids": [
+    10672,
+    12210
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 150,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater fire elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 100
+  },
+  "greater gazer": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 428.7,
+   "gold_value": 4288,
+   "hits": 20000,
+   "knowledge_ids": [
+    10598,
+    11967
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 225,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a greater gazer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "greater headless": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 25 killed in view took up to 18,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 12,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 167.3,
+   "gold_value": 1674,
+   "hits": 18000,
+   "knowledge_ids": [
+    10597,
+    12211
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater headless",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 110
+  },
+  "greater lich": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": 40,
+   "difficulty": 454.3,
+   "gold_value": 4543,
+   "hits": 16000,
+   "knowledge_ids": [
+    10844,
+    11968
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 125,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a greater lich",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 100
+  },
+  "greater reaper": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 251.0,
+   "gold_value": 2511,
+   "hits": 14000,
+   "knowledge_ids": [
+    10808,
+    12212
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 175,
+   "melee_damage": [
+    10,
+    20
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater reaper",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 80
+  },
+  "greater rotting corpse": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 370.5,
+   "gold_value": 3705,
+   "hits": 21000,
+   "knowledge_ids": [
+    10840,
+    11969
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater rotting corpse",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 130
+  },
+  "greater sea serpent": {
+   "ai": "mage",
+   "armor": 100,
+   "attack_speed": null,
+   "difficulty": 501.1,
+   "gold_value": 5012,
+   "hits": 28000,
+   "knowledge_ids": [
+    10576,
+    11970
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 200,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater sea serpent",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "40%",
+   "poisoning": 33,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 100
+  },
+  "greater smoke dragon": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 1380.0,
+   "gold_value": 13804,
+   "hits": 60000,
+   "knowledge_ids": [
+    10586,
+    11971
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 175,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a greater smoke dragon",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": true,
+   "unique_scaler": 1.9,
+   "wrestling": 130
+  },
+  "greater water elemental": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: none killed in view; the wiki's 13,000 x 1.5 [INFERENCE: the nine types measured took x1.46-1.82 their wiki hits, median 1.58]",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 209.9,
+   "gold_value": 2099,
+   "hits": 20000,
+   "knowledge_ids": [
+    10659,
+    12213
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 125,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a greater water elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 110
+  },
+  "green bloodworm": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 60,
+   "difficulty": 438.0,
+   "gold_value": 4380,
+   "hits": 21000,
+   "knowledge_ids": [
+    10558,
+    11972
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a green bloodworm",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "60%",
+   "poisoning": 25,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "guardian of time": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 126.8,
+   "gold_value": 1268,
+   "hits": 7000,
+   "knowledge_ids": [
+    10666,
+    11997
+   ],
+   "location": "Time Dungeon",
+   "magery": 100,
+   "magic_resist": 150,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a guardian of time",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    20,
+    30
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 110
+  },
+  "gutworm": {
+   "ai": "melee",
+   "armor": 175,
+   "attack_speed": 40,
+   "difficulty": 467.8,
+   "gold_value": 4678,
+   "hits": 22000,
+   "knowledge_ids": [
+    10808,
+    12215
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a gutworm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.75,
+   "wrestling": 110
+  },
+  "gutworm larva": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": null,
+   "difficulty": 51.5,
+   "gold_value": null,
+   "hits": 6000,
+   "knowledge_ids": [
+    10799,
+    12700
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a gutworm larva",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 0.75,
+   "wrestling": 100
+  },
+  "headless fred": {
+   "ai": "melee",
+   "armor": 300,
+   "attack_speed": 70,
+   "difficulty": 1995.0,
+   "gold_value": 19948,
+   "hits": 140000,
+   "knowledge_ids": [
+    10742,
+    11998
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 0,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a headless fred",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "headless fred's head": {
+   "ai": "meleemage",
+   "armor": 0,
+   "attack_speed": 70,
+   "difficulty": 2215.0,
+   "gold_value": 22151,
+   "hits": 150000,
+   "knowledge_ids": [
+    10739,
+    11999
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 300,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "a headless fred's head",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 120
+  },
+  "high priestess of the void": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 1565.0,
+   "gold_value": 15647,
+   "hits": 80000,
+   "knowledge_ids": [
+    10703,
+    12701
+   ],
+   "location": "Time Dungeon",
+   "magery": 325,
+   "magic_resist": 200,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [],
+   "name": "a high priestess of the void",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    65,
+    75
+   ],
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 120
+  },
+  "hungry prevalian": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 70,
+   "difficulty": 620.9,
+   "gold_value": 6210,
+   "hits": 20000,
+   "knowledge_ids": [
+    10741,
+    12002
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 200,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a hungry prevalian",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.65,
+   "wrestling": 120
+  },
+  "indecorous mage": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 277.8,
+   "gold_value": 2779,
+   "hits": 13000,
+   "knowledge_ids": [
+    10725,
+    12003
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 125,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [],
+   "name": "an indecorous mage",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 95
+  },
+  "invisible stalker": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 307.7,
+   "gold_value": 3078,
+   "hits": 12000,
+   "knowledge_ids": [
+    10768,
+    12218
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 225,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an invisible stalker",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "33%",
+   "poisoning": 10,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.6,
+   "wrestling": 140
+  },
+  "iron automaton": {
+   "ai": "melee",
+   "armor": 300,
+   "attack_speed": null,
+   "difficulty": 517.9,
+   "gold_value": 5179,
+   "hits": 30000,
+   "knowledge_ids": [
+    10612,
+    12219
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    85,
+    95
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an iron automaton",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 130
+  },
+  "ixplantoc the builder": {
+   "ai": "melee",
+   "armor": 175,
+   "attack_speed": 70,
+   "difficulty": 8801.0,
+   "gold_value": 88008,
+   "hits": 500000,
+   "knowledge_ids": [
+    10656,
+    12220
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    90,
+    110
+   ],
+   "missing": [],
+   "name": "an ixplantoc the builder",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 130
+  },
+  "khil the arch-daemon": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": null,
+   "difficulty": 332.7,
+   "gold_value": 3327,
+   "hits": 24000,
+   "knowledge_ids": [
+    10644,
+    12704
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 250,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a khil the arch-daemon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "king muck": {
+   "ai": "melee",
+   "armor": 500,
+   "attack_speed": 50,
+   "difficulty": 2879.0,
+   "gold_value": 28786,
+   "hits": 200000,
+   "knowledge_ids": [
+    10657,
+    12004
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a king muck",
+   "parry": 25,
+   "poison": "Lethal",
+   "poison_resist": "100%",
+   "poisoning": 25,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 120
+  },
+  "kith": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 287.5,
+   "gold_value": 2876,
+   "hits": 12000,
+   "knowledge_ids": [
+    10584,
+    12224
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a kith",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "66%",
+   "poisoning": 25,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 100
+  },
+  "kobold thief": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 185.4,
+   "gold_value": 1855,
+   "hits": 16000,
+   "knowledge_ids": [
+    10768,
+    12705
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a kobold thief",
+   "parry": null,
+   "poison": "Lesser",
+   "poison_resist": "50%",
+   "poisoning": 25,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "kobold trapper": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 165.0,
+   "gold_value": 1651,
+   "hits": 14000,
+   "knowledge_ids": [
+    10751,
+    12706
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a kobold trapper",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": 25,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 90
+  },
+  "lesser balron": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 559.8,
+   "gold_value": 5599,
+   "hits": 28000,
+   "knowledge_ids": [
+    10639,
+    12009
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a lesser balron",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 130
+  },
+  "living arsenal": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 60,
+   "difficulty": 2503.0,
+   "gold_value": 25026,
+   "hits": 130000,
+   "knowledge_ids": [
+    10600,
+    12010
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    90,
+    100
+   ],
+   "missing": [],
+   "name": "a living arsenal",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 130
+  },
+  "living waste": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 60,
+   "difficulty": 346.5,
+   "gold_value": 3466,
+   "hits": 15000,
+   "knowledge_ids": [
+    10788,
+    12011
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a living waste",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "95%",
+   "poisoning": 25,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 110
+  },
+  "living weapon": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 60,
+   "difficulty": 385.3,
+   "gold_value": 3853,
+   "hits": 20000,
+   "knowledge_ids": [
+    10596,
+    12012
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    65
+   ],
+   "missing": [],
+   "name": "a living weapon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 110
+  },
+  "maleficarum the voidwalker": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 1833.0,
+   "gold_value": 18332,
+   "hits": 70000,
+   "knowledge_ids": [
+    10635,
+    12712
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 400,
+   "melee_damage": [
+    90,
+    100
+   ],
+   "missing": [],
+   "name": "a maleficarum the voidwalker",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 150
+  },
+  "marble golem": {
+   "ai": "meleemage",
+   "armor": 150,
+   "attack_speed": 50,
+   "difficulty": 420.7,
+   "gold_value": 4208,
+   "hits": 22000,
+   "knowledge_ids": [
+    10600,
+    12016
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a marble golem",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "maw of the abyss": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 6909.0,
+   "gold_value": 69091,
+   "hits": 275000,
+   "knowledge_ids": [
+    10644,
+    12020
+   ],
+   "location": "Time Dungeon",
+   "magery": 350,
+   "magic_resist": 400,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a maw of the abyss",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "90%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    70,
+    80
+   ],
+   "stealth": false,
+   "unique_scaler": 2.2,
+   "wrestling": 110
+  },
+  "meat cur": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 412.3,
+   "gold_value": 4124,
+   "hits": 18000,
+   "knowledge_ids": [
+    10573,
+    12021
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    70
+   ],
+   "missing": [],
+   "name": "a meat cur",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 110
+  },
+  "meat thing": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 70,
+   "difficulty": 3637.0,
+   "gold_value": 36367,
+   "hits": 225000,
+   "knowledge_ids": [
+    10758,
+    12023
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 350,
+   "melee_damage": [
+    80,
+    100
+   ],
+   "missing": [],
+   "name": "a meat thing",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "95%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 130
+  },
+  "mesmer": {
+   "ai": "meleemage",
+   "armor": 125,
+   "attack_speed": 50,
+   "difficulty": 513.8,
+   "gold_value": 5138,
+   "hits": 19000,
+   "knowledge_ids": [
+    10740,
+    12227
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 75,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a mesmer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 120
+  },
+  "mirror of dupre": {
+   "ai": "melee",
+   "armor": 200,
+   "attack_speed": 70,
+   "difficulty": 598.9,
+   "gold_value": 5990,
+   "hits": 90000,
+   "knowledge_ids": [
+    10647,
+    12714
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a mirror of dupre",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "mirror of geoffrey": {
+   "ai": "melee",
+   "armor": 300,
+   "attack_speed": 60,
+   "difficulty": 433.7,
+   "gold_value": 4338,
+   "hits": 60000,
+   "knowledge_ids": [
+    10633,
+    12715
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    70,
+    90
+   ],
+   "missing": [],
+   "name": "a mirror of geoffrey",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "65%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 130
+  },
+  "mirror of iolo": {
+   "ai": "mage",
+   "armor": 100,
+   "attack_speed": 90,
+   "difficulty": 1145.0,
+   "gold_value": 11447,
+   "hits": 50000,
+   "knowledge_ids": [
+    10644,
+    12716
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 150,
+   "melee_damage": [
+    70,
+    85
+   ],
+   "missing": [],
+   "name": "a mirror of iolo",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 120
+  },
+  "mirror of jaana": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 743.1,
+   "gold_value": 7432,
+   "hits": 50000,
+   "knowledge_ids": [
+    10631,
+    12717
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 300,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "a mirror of jaana",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "mirror of julia": {
+   "ai": "ranged",
+   "armor": 125,
+   "attack_speed": 50,
+   "difficulty": 409.0,
+   "gold_value": 4090,
+   "hits": 50000,
+   "knowledge_ids": [
+    10643,
+    12718
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    70,
+    90
+   ],
+   "missing": [],
+   "name": "a mirror of julia",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 140
+  },
+  "mirror of katrina": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 1491.0,
+   "gold_value": 14913,
+   "hits": 60000,
+   "knowledge_ids": [
+    10625,
+    12719
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 200,
+   "melee_damage": [
+    80,
+    100
+   ],
+   "missing": [],
+   "name": "a mirror of katrina",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 2.0,
+   "wrestling": 150
+  },
+  "mirror of mariah": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 1453.0,
+   "gold_value": 14531,
+   "hits": 42000,
+   "knowledge_ids": [
+    10631,
+    12720
+   ],
+   "location": "Time Dungeon",
+   "magery": 400,
+   "magic_resist": 400,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "a mirror of mariah",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    80,
+    90
+   ],
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 100
+  },
+  "mirror of shamino": {
+   "ai": "ranged",
+   "armor": 50,
+   "attack_speed": 70,
+   "difficulty": 613.2,
+   "gold_value": 6132,
+   "hits": 60000,
+   "knowledge_ids": [
+    10684,
+    12721
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a mirror of shamino",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 2.2,
+   "wrestling": 130
+  },
+  "mirror of the avatar": {
+   "ai": "mage",
+   "armor": 175,
+   "attack_speed": 60,
+   "difficulty": 3126.0,
+   "gold_value": 31262,
+   "hits": 100000,
+   "knowledge_ids": [
+    10643,
+    12722
+   ],
+   "location": "Time Dungeon",
+   "magery": 325,
+   "magic_resist": 200,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a mirror of the avatar",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "99%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    65,
+    75
+   ],
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 150
+  },
+  "mooing chaos": {
+   "ai": "melee",
+   "armor": 350,
+   "attack_speed": 80,
+   "difficulty": 10536.0,
+   "gold_value": 105358,
+   "hits": 400000,
+   "knowledge_ids": [
+    10643,
+    12228
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 350,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a mooing chaos",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 2.2,
+   "wrestling": 140
+  },
+  "mountain tribe hunter": {
+   "ai": "ranged",
+   "armor": 100,
+   "attack_speed": 80,
+   "difficulty": 178.4,
+   "gold_value": 1784,
+   "hits": 18000,
+   "knowledge_ids": [
+    10738,
+    12229
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a mountain tribe hunter",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "mountain tribe scout": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 70,
+   "difficulty": 180.2,
+   "gold_value": 1802,
+   "hits": 15000,
+   "knowledge_ids": [
+    10751,
+    12230
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    55,
+    65
+   ],
+   "missing": [],
+   "name": "a mountain tribe scout",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "25%",
+   "poisoning": 20,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "mountain tribe warrior": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 60,
+   "difficulty": 190.9,
+   "gold_value": 1909,
+   "hits": 20000,
+   "knowledge_ids": [
+    10765,
+    12231
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a mountain tribe warrior",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "navrey night-eyes": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 1809.0,
+   "gold_value": 18094,
+   "hits": 125000,
+   "knowledge_ids": [
+    10581,
+    12035
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 250,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a navrey night-eyes",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "90%",
+   "poisoning": 75,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "navreys broodling": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 175.5,
+   "gold_value": 1756,
+   "hits": 12000,
+   "knowledge_ids": [
+    10549,
+    12036
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a navreys broodling",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "70%",
+   "poisoning": 25,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.4,
+   "wrestling": 100
+  },
+  "navreys spawn": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 226.2,
+   "gold_value": 2262,
+   "hits": 15000,
+   "knowledge_ids": [
+    10580,
+    12037
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "a navreys spawn",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "80%",
+   "poisoning": 33,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 120
+  },
+  "navreys spiderling": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 133.1,
+   "gold_value": 1331,
+   "hits": 12000,
+   "knowledge_ids": [
+    10583,
+    12038
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a navreys spiderling",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "60%",
+   "poisoning": 25,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 100
+  },
+  "nexus warden": {
+   "ai": "meleemage",
+   "armor": 175,
+   "attack_speed": 40,
+   "difficulty": 1056.0,
+   "gold_value": 10557,
+   "hits": 60000,
+   "knowledge_ids": [
+    10671,
+    12233
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 300,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a nexus warden",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 130
+  },
+  "non-euclidean space": {
+   "ai": "meleemage",
+   "armor": 150,
+   "attack_speed": 60,
+   "difficulty": 1044.0,
+   "gold_value": 10438,
+   "hits": 42000,
+   "knowledge_ids": [
+    10634,
+    12039
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 75,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a non-euclidean space",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.66,
+   "wrestling": 110
+  },
+  "nox elemental (greater)": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 504.3,
+   "gold_value": 5043,
+   "hits": 22000,
+   "knowledge_ids": [
+    10671,
+    12723
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 175,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a nox elemental (greater)",
+   "parry": 50,
+   "poison": "Lethal",
+   "poison_resist": "100%",
+   "poisoning": 75,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "nox elemental (lesser)": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 430.1,
+   "gold_value": 4302,
+   "hits": 15000,
+   "knowledge_ids": [
+    10650,
+    12724
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 125,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a nox elemental (lesser)",
+   "parry": 50,
+   "poison": "Deadly",
+   "poison_resist": "100%",
+   "poisoning": 33,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "noxweed (time)": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 19.6,
+   "gold_value": null,
+   "hits": 1200,
+   "knowledge_ids": [
+    10797,
+    12725
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    15,
+    25
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a noxweed (time)",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "60%",
+   "poisoning": null,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 90
+  },
+  "ochu": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 443.2,
+   "gold_value": 4432,
+   "hits": 24000,
+   "knowledge_ids": [
+    10549,
+    12043
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "an ochu",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "60%",
+   "poisoning": 50,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "offal eater": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 368.1,
+   "gold_value": 3681,
+   "hits": 18000,
+   "knowledge_ids": [
+    10591,
+    12044
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an offal eater",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "80%",
+   "poisoning": 50,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 120
+  },
+  "ogre bonecrusher": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": null,
+   "difficulty": 319.8,
+   "gold_value": 3199,
+   "hits": 17000,
+   "knowledge_ids": [
+    10737,
+    12234
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an ogre bonecrusher",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "ogre bonecrusher king": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": 50,
+   "difficulty": 1199.0,
+   "gold_value": 11992,
+   "hits": 90000,
+   "knowledge_ids": [
+    10733,
+    12727
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "an ogre bonecrusher king",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "old friend of captain johne": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 40,
+   "difficulty": 431.5,
+   "gold_value": 4316,
+   "hits": 40000,
+   "knowledge_ids": [
+    10845,
+    12045
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 175,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "an old friend of captain johne",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 100
+  },
+  "ozghulrathagr the many": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 70,
+   "difficulty": 8960.0,
+   "gold_value": 89598,
+   "hits": 500000,
+   "knowledge_ids": [
+    10673,
+    12236
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 300,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "an ozghulrathagr the many",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "90%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 110
+  },
+  "pack goblin": {
+   "ai": "ranged",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 17.1,
+   "gold_value": 171,
+   "hits": 80000,
+   "knowledge_ids": [
+    10767,
+    12731
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    5,
+    10
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a pack goblin",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 0.1,
+   "wrestling": 100
+  },
+  "phantom": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 70,
+   "difficulty": 246.0,
+   "gold_value": 2460,
+   "hits": 16000,
+   "knowledge_ids": [
+    10842,
+    12237
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    65,
+    75
+   ],
+   "missing": [],
+   "name": "a phantom",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.9,
+   "wrestling": 130
+  },
+  "plantrilph the screamer": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": 80,
+   "difficulty": 8405.0,
+   "gold_value": 84045,
+   "hits": 500000,
+   "knowledge_ids": [
+    10670,
+    12238
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 200,
+   "melee_damage": [
+    70,
+    90
+   ],
+   "missing": [],
+   "name": "a plantrilph the screamer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 150
+  },
+  "poison finger": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 50,
+   "difficulty": 2706.0,
+   "gold_value": 27055,
+   "hits": 200000,
+   "knowledge_ids": [
+    10664,
+    12049
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 275,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a poison finger",
+   "parry": 25,
+   "poison": "Deadly",
+   "poison_resist": "100%",
+   "poisoning": 75,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "priest of mondain": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "difficulty": 317.3,
+   "gold_value": 3174,
+   "hits": 15000,
+   "knowledge_ids": [
+    10709,
+    12239
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 150,
+   "melee_damage": [
+    10,
+    20
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a priest of mondain",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 120
+  },
+  "priestess of the void": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": 40,
+   "difficulty": 613.4,
+   "gold_value": 6134,
+   "hits": 23000,
+   "knowledge_ids": [
+    10715,
+    12240
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 150,
+   "melee_damage": [
+    10,
+    20
+   ],
+   "missing": [],
+   "name": "a priestess of the void",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "protector of time": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 40,
+   "difficulty": 177.4,
+   "gold_value": 1775,
+   "hits": 10000,
+   "knowledge_ids": [
+    10664,
+    12053
+   ],
+   "location": "Time Dungeon",
+   "magery": 125,
+   "magic_resist": 150,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "a protector of time",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": 1.14,
+   "wrestling": 110
+  },
+  "ratman chief": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 4965.0,
+   "gold_value": 49648,
+   "hits": 250000,
+   "knowledge_ids": [
+    10767,
+    12244
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 225,
+   "melee_damage": [
+    60,
+    80
+   ],
+   "missing": [],
+   "name": "a ratman chief",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 80
+  },
+  "ratman rogue": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": 60,
+   "difficulty": 467.2,
+   "gold_value": 4673,
+   "hits": 15000,
+   "knowledge_ids": [
+    10760,
+    12057
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a ratman rogue",
+   "parry": 75,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 50,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.55,
+   "wrestling": 120
+  },
+  "ratman warrior": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": null,
+   "difficulty": 412.0,
+   "gold_value": 4121,
+   "hits": 24000,
+   "knowledge_ids": [
+    10757,
+    12058
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    75,
+    85
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a ratman warrior",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "40%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "ratman wizard": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": 50,
+   "difficulty": 478.3,
+   "gold_value": 4784,
+   "hits": 15000,
+   "knowledge_ids": [
+    10762,
+    12059
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 150,
+   "melee_damage": [
+    25,
+    35
+   ],
+   "missing": [],
+   "name": "a ratman wizard",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "60%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.25,
+   "wrestling": 90
+  },
+  "reflection": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 462.4,
+   "gold_value": 4624,
+   "hits": 20000,
+   "knowledge_ids": [
+    10643,
+    12062
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 125,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a reflection",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "rgrundrthag the swarm": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": 70,
+   "difficulty": 7534.0,
+   "gold_value": 75338,
+   "hits": 500000,
+   "knowledge_ids": [
+    10673,
+    12253
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    80,
+    100
+   ],
+   "missing": [],
+   "name": "a rgrundrthag the swarm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 120
+  },
+  "river tribe oracle": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": 40,
+   "difficulty": 185.5,
+   "gold_value": 1856,
+   "hits": 11000,
+   "knowledge_ids": [
+    10749,
+    12260
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [],
+   "name": "a river tribe oracle",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 25,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 100
+  },
+  "river tribe priest": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": 40,
+   "difficulty": 214.9,
+   "gold_value": 2149,
+   "hits": 12000,
+   "knowledge_ids": [
+    10749,
+    12261
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 175,
+   "melee_damage": [
+    20,
+    30
+   ],
+   "missing": [],
+   "name": "a river tribe priest",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "75%",
+   "poisoning": 25,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 90
+  },
+  "river tribe shaman": {
+   "ai": "meleemage",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 210.1,
+   "gold_value": 2102,
+   "hits": 12000,
+   "knowledge_ids": [
+    10740,
+    12262
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 200,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a river tribe shaman",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "75%",
+   "poisoning": 20,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "roaming destruction": {
+   "ai": "meleemage",
+   "armor": 200,
+   "attack_speed": 60,
+   "difficulty": 2948.0,
+   "gold_value": 29476,
+   "hits": 150000,
+   "knowledge_ids": [
+    10632,
+    12734
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 100,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a roaming destruction",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "99%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "rotworm": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 344.8,
+   "gold_value": 3449,
+   "hits": 17000,
+   "knowledge_ids": [
+    10582,
+    12063
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a rotworm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "shadow beast": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 60,
+   "difficulty": 371.6,
+   "gold_value": 3716,
+   "hits": 14000,
+   "knowledge_ids": [
+    10552,
+    12269
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a shadow beast",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.65,
+   "wrestling": 120
+  },
+  "sigil of the void": {
+   "ai": "ranged",
+   "armor": 75,
+   "attack_speed": 80,
+   "difficulty": 481.8,
+   "gold_value": 4818,
+   "hits": 30000,
+   "knowledge_ids": [
+    10727,
+    12272
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 225,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a sigil of the void",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 2.4,
+   "wrestling": 130
+  },
+  "silver bear": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 40,
+   "difficulty": 67.4,
+   "gold_value": null,
+   "hits": 2000,
+   "knowledge_ids": [
+    10582,
+    12075
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    70,
+    100
+   ],
+   "missing": [],
+   "name": "a silver bear",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 120
+  },
+  "silver elemental": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": 40,
+   "difficulty": 231.6,
+   "gold_value": null,
+   "hits": 8000,
+   "knowledge_ids": [
+    10672,
+    12273
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    80,
+    100
+   ],
+   "missing": [],
+   "name": "a silver elemental",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 150
+  },
+  "silver serpent": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 70,
+   "difficulty": 119.3,
+   "gold_value": null,
+   "hits": 1300,
+   "knowledge_ids": [
+    10542,
+    12076
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 200,
+   "melee_damage": [
+    120,
+    170
+   ],
+   "missing": [],
+   "name": "a silver serpent",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "100%",
+   "poisoning": 100,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 120
+  },
+  "silver stag": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": 60,
+   "difficulty": 33.2,
+   "gold_value": null,
+   "hits": 600,
+   "knowledge_ids": [
+    10559,
+    12077
+   ],
+   "location": "Time Dungeon",
+   "magery": 200,
+   "magic_resist": 125,
+   "melee_damage": [
+    90,
+    130
+   ],
+   "missing": [],
+   "name": "a silver stag",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    40,
+    50
+   ],
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 110
+  },
+  "silver weapon": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 387.2,
+   "gold_value": null,
+   "hits": 4000,
+   "knowledge_ids": [
+    10612,
+    12078
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    200,
+    250
+   ],
+   "missing": [],
+   "name": "a silver weapon",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 150
+  },
+  "silver wolf": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 90,
+   "difficulty": 36.0,
+   "gold_value": null,
+   "hits": 600,
+   "knowledge_ids": [
+    10564,
+    12079
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    90,
+    100
+   ],
+   "missing": [],
+   "name": "a silver wolf",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 130
+  },
+  "skeletal lord": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 1 killed in view took up to 19,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 12,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 189.7,
+   "gold_value": 1897,
+   "hits": 19000,
+   "knowledge_ids": [
+    10825,
+    12277
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a skeletal lord",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 110
+  },
+  "skeletal wizard": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: none killed in view; the wiki's 11,000 x 1.5 [INFERENCE: the nine types measured took x1.46-1.82 their wiki hits, median 1.58]",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 216.5,
+   "gold_value": 2165,
+   "hits": 16000,
+   "knowledge_ids": [
+    10825,
+    12278
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 125,
+   "melee_damage": [
+    10,
+    20
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a skeletal wizard",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 90
+  },
+  "sneaking spiderling": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": 70,
+   "difficulty": 363.5,
+   "gold_value": 3635,
+   "hits": 14000,
+   "knowledge_ids": [
+    10572,
+    12086
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a sneaking spiderling",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "50%",
+   "poisoning": 50,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "soldier of the void": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 80,
+   "difficulty": 607.4,
+   "gold_value": 6074,
+   "hits": 40000,
+   "knowledge_ids": [
+    10686,
+    12279
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a soldier of the void",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 2.29,
+   "wrestling": 120
+  },
+  "strongarm bill": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 3001.0,
+   "gold_value": 30012,
+   "hits": 120000,
+   "knowledge_ids": [
+    10763,
+    12110
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    100,
+    150
+   ],
+   "missing": [],
+   "name": "a strongarm bill",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 200
+  },
+  "the cataract": {
+   "ai": "mage",
+   "armor": 125,
+   "attack_speed": 70,
+   "difficulty": 3858.0,
+   "gold_value": 38580,
+   "hits": 180000,
+   "knowledge_ids": [
+    10601,
+    12122
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 350,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a the cataract",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "the cursed prevalian constable": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 1353.0,
+   "gold_value": 13525,
+   "hits": 100000,
+   "knowledge_ids": [
+    10841,
+    12745
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 300,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a the cursed prevalian constable",
+   "parry": 75,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 120
+  },
+  "the damsel": {
+   "ai": "mage",
+   "armor": 150,
+   "attack_speed": null,
+   "difficulty": 3009.0,
+   "gold_value": 30090,
+   "hits": 250000,
+   "knowledge_ids": [
+    10622,
+    12123
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 125,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a the damsel",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "80%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 110
+  },
+  "the forgotten one": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 70,
+   "difficulty": 4138.0,
+   "gold_value": 41377,
+   "hits": 250000,
+   "knowledge_ids": [
+    10642,
+    12124
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 275,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a the forgotten one",
+   "parry": null,
+   "poison": "Greater",
+   "poison_resist": "50%",
+   "poisoning": 50,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 140
+  },
+  "the leper": {
+   "ai": "mage",
+   "armor": 125,
+   "attack_speed": 50,
+   "difficulty": 12737.0,
+   "gold_value": 127373,
+   "hits": 500000,
+   "knowledge_ids": [
+    10652,
+    12746
+   ],
+   "location": "Time Dungeon",
+   "magery": 450,
+   "magic_resist": 300,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a the leper",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    90,
+    100
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 140
+  },
+  "the mountain tribe bozz": {
+   "ai": "melee",
+   "armor": 200,
+   "attack_speed": 70,
+   "difficulty": 1155.0,
+   "gold_value": 11547,
+   "hits": 80000,
+   "knowledge_ids": [
+    10743,
+    12292
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a the mountain tribe bozz",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 110
+  },
+  "the one from beyond the stars": {
+   "ai": "mage",
+   "armor": 150,
+   "attack_speed": 80,
+   "difficulty": 29244.0,
+   "gold_value": 292445,
+   "hits": 750000,
+   "knowledge_ids": [
+    10642,
+    12747
+   ],
+   "location": "Time Dungeon",
+   "magery": 450,
+   "magic_resist": 300,
+   "melee_damage": [
+    25,
+    35
+   ],
+   "missing": [],
+   "name": "a the one from beyond the stars",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    90,
+    100
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 140
+  },
+  "the one left behind": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 70,
+   "difficulty": 5095.0,
+   "gold_value": 50954,
+   "hits": 250000,
+   "knowledge_ids": [
+    10634,
+    12127
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 200,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a the one left behind",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.65,
+   "wrestling": 150
+  },
+  "the one who seeks": {
+   "ai": "mage",
+   "armor": 100,
+   "attack_speed": 50,
+   "difficulty": 1773.0,
+   "gold_value": 17729,
+   "hits": 90000,
+   "knowledge_ids": [
+    10670,
+    12128
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 275,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a the one who seeks",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "the one who wanders": {
+   "ai": "meleemage",
+   "armor": 150,
+   "attack_speed": 50,
+   "difficulty": 4963.0,
+   "gold_value": 49627,
+   "hits": 300000,
+   "knowledge_ids": [
+    10642,
+    12129
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 200,
+   "melee_damage": [
+    90,
+    100
+   ],
+   "missing": [],
+   "name": "a the one who wanders",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 130
+  },
+  "the pilgrim": {
+   "ai": "melee",
+   "armor": 150,
+   "attack_speed": 80,
+   "difficulty": 7269.0,
+   "gold_value": 72687,
+   "hits": 400000,
+   "knowledge_ids": [
+    10670,
+    12748
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 200,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a the pilgrim",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "95%",
+   "poisoning": 75,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 1.5,
+   "wrestling": 150
+  },
+  "the ravenous": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 70,
+   "difficulty": 1575.0,
+   "gold_value": 15746,
+   "hits": 100000,
+   "knowledge_ids": [
+    10752,
+    12749
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 250,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a the ravenous",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.35,
+   "wrestling": 130
+  },
+  "the river tribe bozz": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 806.5,
+   "gold_value": 8066,
+   "hits": 65000,
+   "knowledge_ids": [
+    10773,
+    12293
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 250,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a the river tribe bozz",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "75%",
+   "poisoning": 50,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 100
+  },
+  "the sleeper": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 2653.0,
+   "gold_value": 26527,
+   "hits": 225000,
+   "knowledge_ids": [
+    10759,
+    12294
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 275,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a the sleeper",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 33,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 100
+  },
+  "the sovereign": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 8392.0,
+   "gold_value": 83918,
+   "hits": 300000,
+   "knowledge_ids": [
+    10746,
+    12295
+   ],
+   "location": "Time Dungeon",
+   "magery": 375,
+   "magic_resist": 400,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a the sovereign",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "95%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    75,
+    85
+   ],
+   "stealth": false,
+   "unique_scaler": 2.0,
+   "wrestling": 150
+  },
+  "the weaver of fate": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 2566.0,
+   "gold_value": 25660,
+   "hits": 175000,
+   "knowledge_ids": [
+    10621,
+    12750
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 300,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a the weaver of fate",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "90%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.3,
+   "wrestling": 110
+  },
+  "time lurker": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 40,
+   "difficulty": 580.1,
+   "gold_value": 5802,
+   "hits": 26000,
+   "knowledge_ids": [
+    10767,
+    12131
+   ],
+   "location": "Time Dungeon",
+   "magery": 225,
+   "magic_resist": 150,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a time lurker",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    45,
+    55
+   ],
+   "stealth": true,
+   "unique_scaler": 1.7,
+   "wrestling": 110
+  },
+  "timeless cursed": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 40,
+   "difficulty": 587.0,
+   "gold_value": 5871,
+   "hits": 21000,
+   "knowledge_ids": [
+    10646,
+    12132
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 150,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a timeless cursed",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.8,
+   "wrestling": 100
+  },
+  "tox": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 1775.0,
+   "gold_value": 17753,
+   "hits": 110000,
+   "knowledge_ids": [
+    10669,
+    12311
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 250,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a tox",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "100%",
+   "poisoning": 100,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "troll king": {
+   "ai": "meleemage",
+   "armor": 125,
+   "attack_speed": 50,
+   "difficulty": 418.0,
+   "gold_value": 4181,
+   "hits": 26000,
+   "knowledge_ids": [
+    10735,
+    12135
+   ],
+   "location": "Time Dungeon",
+   "magery": 150,
+   "magic_resist": 125,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a troll king",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    30,
+    40
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 90
+  },
+  "troll thrall": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 60,
+   "difficulty": 361.1,
+   "gold_value": 3611,
+   "hits": 20000,
+   "knowledge_ids": [
+    10771,
+    12136
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a troll thrall",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 100
+  },
+  "twisted prevalian": {
+   "ai": "melee",
+   "armor": 125,
+   "attack_speed": 60,
+   "difficulty": 576.6,
+   "gold_value": 5767,
+   "hits": 25000,
+   "knowledge_ids": [
+    10645,
+    12137
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 75,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a twisted prevalian",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.65,
+   "wrestling": 110
+  },
+  "tyball the cursed": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": 60,
+   "difficulty": 4324.0,
+   "gold_value": 43239,
+   "hits": 190000,
+   "knowledge_ids": [
+    10820,
+    12138
+   ],
+   "location": "Time Dungeon",
+   "magery": 325,
+   "magic_resist": 275,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a tyball the cursed",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "80%",
+   "poisoning": null,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    65,
+    75
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "unbound energy vortex": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "difficulty": 322.8,
+   "gold_value": 3229,
+   "hits": 17000,
+   "knowledge_ids": [
+    10654,
+    12313
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an unbound energy vortex",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "60%",
+   "poisoning": 25,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 120
+  },
+  "vesperon the time cultist": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 415.1,
+   "gold_value": 4152,
+   "hits": 16000,
+   "knowledge_ids": [
+    10680,
+    12756
+   ],
+   "location": "Time Dungeon",
+   "magery": 175,
+   "magic_resist": 125,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a vesperon the time cultist",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    35,
+    45
+   ],
+   "stealth": false,
+   "unique_scaler": 1.4,
+   "wrestling": 110
+  },
+  "vgntrikphongue the entropic touch": {
+   "ai": "mage",
+   "armor": 100,
+   "attack_speed": 50,
+   "difficulty": 11990.0,
+   "gold_value": 119904,
+   "hits": 500000,
+   "knowledge_ids": [
+    10652,
+    12317
+   ],
+   "location": "Time Dungeon",
+   "magery": 400,
+   "magic_resist": 300,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [],
+   "name": "a vgntrikphongue the entropic touch",
+   "parry": 100,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    80,
+    90
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 100
+  },
+  "void elemental": {
+   "ai": "meleemage",
+   "armor": 100,
+   "attack_speed": 50,
+   "difficulty": 877.9,
+   "gold_value": 8780,
+   "hits": 32000,
+   "knowledge_ids": [
+    10671,
+    12318
+   ],
+   "location": "Time Dungeon",
+   "magery": 300,
+   "magic_resist": 225,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [],
+   "name": "a void elemental",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    60,
+    70
+   ],
+   "stealth": false,
+   "unique_scaler": 1.65,
+   "wrestling": 110
+  },
+  "void lurker": {
+   "ai": "meleemage",
+   "armor": 75,
+   "attack_speed": 50,
+   "difficulty": 697.0,
+   "gold_value": 6970,
+   "hits": 32000,
+   "knowledge_ids": [
+    10641,
+    12148
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 75,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a void lurker",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.55,
+   "wrestling": 110
+  },
+  "void serpent": {
+   "ai": "mage",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 554.2,
+   "gold_value": 5542,
+   "hits": 25000,
+   "knowledge_ids": [
+    10569,
+    12319
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 150,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a void serpent",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 50,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 100
+  },
+  "void spawn": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 40,
+   "difficulty": 824.3,
+   "gold_value": 8244,
+   "hits": 38000,
+   "knowledge_ids": [
+    10641,
+    12149
+   ],
+   "location": "Time Dungeon",
+   "magery": 275,
+   "magic_resist": 100,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a void spawn",
+   "parry": 25,
+   "poison": null,
+   "poison_resist": "75%",
+   "poisoning": null,
+   "slayer": "Daemonic",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": [
+    55,
+    65
+   ],
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 110
+  },
+  "warped prevalian": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": 50,
+   "difficulty": 593.1,
+   "gold_value": 5931,
+   "hits": 20000,
+   "knowledge_ids": [
+    10754,
+    12150
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 50,
+   "melee_damage": [
+    80,
+    90
+   ],
+   "missing": [],
+   "name": "a warped prevalian",
+   "parry": 50,
+   "poison": null,
+   "poison_resist": "25%",
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.6,
+   "wrestling": 120
+  },
+  "watchman of the void": {
+   "ai": "ranged",
+   "armor": 75,
+   "attack_speed": 90,
+   "difficulty": 575.6,
+   "gold_value": 5757,
+   "hits": 35000,
+   "knowledge_ids": [
+    10722,
+    12321
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 100,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [],
+   "name": "a watchman of the void",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "33%",
+   "poisoning": null,
+   "slayer": "Humanoid",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": true,
+   "unique_scaler": 2.8,
+   "wrestling": 130
+  },
+  "witherbark": {
+   "ai": "mage",
+   "armor": 50,
+   "attack_speed": 50,
+   "difficulty": 969.4,
+   "gold_value": 9695,
+   "hits": 80000,
+   "knowledge_ids": [
+    10806,
+    12758
+   ],
+   "location": "Time Dungeon",
+   "magery": 250,
+   "magic_resist": 200,
+   "melee_damage": [
+    20,
+    40
+   ],
+   "missing": [],
+   "name": "a witherbark",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "50%",
+   "poisoning": null,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "SuperFast",
+   "spell_damage": [
+    50,
+    60
+   ],
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 100
+  },
+  "zombie lord": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "note": "changed by hand 2026-12-17: 1 killed in view took up to 19,001 in numbers (time_observed.json damage_taken_total_killed), against the wiki's 13,000 (its rows are older than the dungeon's current creatures: x1.46-1.82 on all nine types measured)",
+    "tags": [
+     "20261217_130323"
+    ]
+   },
+   "difficulty": 191.5,
+   "gold_value": 1915,
+   "hits": 19000,
+   "knowledge_ids": [
+    10840,
+    12327
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a zombie lord",
+   "parry": null,
+   "poison": "Deadly",
+   "poison_resist": "75%",
+   "poisoning": 50,
+   "slayer": "Undead",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.45,
+   "wrestling": 100
+  },
+  "zorn": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": 60,
+   "difficulty": 454.7,
+   "gold_value": 4548,
+   "hits": 24444,
+   "knowledge_ids": [
+    10806,
+    12154
+   ],
+   "location": "Time Dungeon",
+   "magery": null,
+   "magic_resist": 400,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [],
+   "name": "a zorn",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "100%",
+   "poisoning": null,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.7,
+   "wrestling": 110
+  }
+ },
+ "mechanics": {},
+ "source": "harness/sim/kb_scan.py --location 'Time Dungeon' (wiki rows of the memory store)"
+}

@@ -1,4 +1,4 @@
-# Dungeon simulator (`harness/sim/`): the Mausoleum, Tidal Tomb, the Ossuary, Cavernam, Shadowspire Cathedral, Mount Petram, Inferno
+# Dungeon simulator (`harness/sim/`): the Mausoleum, Tidal Tomb, the Ossuary, Cavernam, Shadowspire Cathedral, Mount Petram, Inferno, Time Dungeon
 
 An offline game world for the hunt runner (user request 2026-10-13: "train our combat runner in the
 emulated game world ... run tests much faster"). It is not an Outlands server: it is the one dungeon
@@ -10,8 +10,9 @@ a 30-minute hunt takes 16-24 s of CPU on a loaded desktop (75-115× real time; "
 Logan's first visit there, since 2026-10-28 a third, **the Ossuary** (`--scenario ossuary`, "The Ossuary" below),
 since 2026-10-31 a fourth, **Cavernam** (`--scenario cavernam`, "Cavernam" below), since 2026-11-08 a fifth,
 **Shadowspire Cathedral** (`--scenario ssc`, "Shadowspire Cathedral" below), since 2026-11-26 a sixth, **Mount
-Petram** (`--scenario petram`, "Mount Petram" below), and since 2026-12-15 a seventh, the revamped **Inferno**
-(`--scenario inferno`, "Inferno" below); everything below that names no dungeon is the Mausoleum's.
+Petram** (`--scenario petram`, "Mount Petram" below), since 2026-12-15 a seventh, the revamped **Inferno**
+(`--scenario inferno`, "Inferno" below), and since 2026-12-18 an eighth, **Time Dungeon**'s level 1 (`--scenario time`,
+"Time Dungeon" below); everything below that names no dungeon is the Mausoleum's.
 
 ```mermaid
 flowchart LR
@@ -78,6 +79,7 @@ python harness/sim/run.py --scenario petram --runs 32 --team phoenix_incubus   #
 python harness/sim/run.py --scenario petram --level 2                   # ... its level 2 (--level 1: level 1, the recall's)
 python harness/sim/run.py --scenario inferno --runs 96 --team "AlaFlambe, Bussin"   # Inferno's level 2 ("Inferno" below)
 python harness/sim/run.py --scenario inferno --level 1                  # ... its level 1 (--level 3: level 3, through level 2)
+python harness/sim/run.py --scenario time --team "AlaFlambe, Bussin" -- --vet-range 5   # Time Dungeon level 1's east part ("Time Dungeon")
 python harness/sim/run.py --runs 98 --links "current, effective_barding=10"   # Mastery Chain links ("Mastery Chain links")
 python harness/sim/bard_scan.py                                        # the live barding against the effective skill
 # live against simulated (docs below, "Parity with the live runs"): a batch as live plays, then the comparison
@@ -231,6 +233,7 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
 | `data/sim/ossuary.json`, `_kb.json`, `_observed.json` | The Ossuary ("The Ossuary" below): four levels in two boxes, 292 spawns, specials of 19 types, level 2's own live trip; the wiki's 88 creatures (kb_scan) and 5 by hand; the user's four visits of 2026-10-28 and 10-31 and the runner's level 2 of 2026-11-06 (calibrate). |
 | `data/sim/cavernam.json`, `_kb.json`, `_observed.json` | Cavernam ("Cavernam" below): four levels in four boxes, 183 spawns, specials of 15 types, the creatures upscaled (`upscale`); the wiki's 69 creatures (kb_scan) and 4 by hand; the user's three visits of 2026-10-31 and his level 4 visits of 2026-12-16 (calibrate; `calibration.tag_boxes`, `weeks`). |
 | `data/sim/inferno.json`, `_kb.json`, `_observed.json` | Inferno after its revamp ("Inferno" below): levels 1-3 in three boxes (levels 4 and a side room boxed, not hunted), 275 spawns, the lava pool, the fire rain, the charges and the burn victim's fragments; the wiki's 38 creatures (kb_scan, the old dungeon's), 18 by hand and 8 rows changed by hand; the user's three trips of 2026-12-14 (calibrate). |
+| `data/sim/time.json`, `_kb.json`, `_observed.json` | Time Dungeon level 1 ("Time Dungeon" below): the level box, the east part's four crawl boxes, 50 spawns, the slams' knockbacks, the corpser's fumes, the scouts' spike traps; the wiki's 204 Time Dungeon rows, 13 rows' hits by hand; the user's seven trips of 2026-12-17 (calibrate). |
 | `data/sim/tamer/logan_wolf.json`, `_observed.json` | Logan the tamer: skills, species, the 8 pets, 5 team presets, the live anchors, the perk tables (hand-authored, each block with its evidence); the scan's codex, loadouts and Guide values (generated, committed). |
 | `sim/hgworld.py`, `sim/hgscenario.py`, `sim/run_hg.py`, `data/sim/hunting_grounds.json` | The Hunting Grounds deer event (a separate world for `loop_hg.HGLoop`, "Hunting Grounds simulator" below): `HGWorld`, its calibration loader, the batch CLI, the measured numbers and live gump templates. |
 
@@ -7989,3 +7992,92 @@ More runs with a death with them on. Of the 17, 7 had a retreat in their last 15
 and level 2's 41), against 3 of the 15 off (48, 110, 191, the old rule's): the extra deaths trace to `RETREAT_DRY`, which
 ships off again. `APART_FAR` and `POPS_UNSHOT` + `CASTER_CLOSE` 2 stay on (holds in the last 15 s alike both ways: 4 on,
 3 off). Hierarchs top 12 of the 17 on and 11 of the 15 off.
+
+## Time Dungeon (2026-12-18)
+
+User 2026-12-17: "Model the Time dungeon I have been in several times today. We only need to model the parts I've
+played live. We need the runner to be able to crawl the part of level 1 I've been playing, and for all the mob
+mechanics to be accounted for, including in the simulator." The eighth scenario, `harness/data/sim/time.json`
+(`--scenario time`), is built from Logan's seven hand trips of 2026-12-17 (capture `20261217_130323`, 21:09-22:31;
+docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shift` runs it live.
+
+- **Map and bounds.** Level 1 by a flood fill from the arrival (7338, 1220): x 7221-7531, y 1061-1426 (the level
+  box). The runner hunts its **east part** only, the corridors the user hunted on trips 3-7 (57 minutes), through
+  the new `--crawl-box X0 Y0 X1 Y1` (repeatable; `loop_hunt`, `crawl.Crawl.keep_in`: a tile outside every box is boxed
+  to the crawl, as a `--crawl-avoid` box is; `scenario.LEVEL_RUNNER_KEYS` `crawl_box`, `run.py --no-crawl-box` hunts
+  the whole level): (7334-7442, 1196-1224), (7334-7363, 1162-1203), (7381-7396, 1174-1203), (7334-7404, 1222-1259).
+  Its `area` (7334-7442, 1162-1259) is where the batch counts the hunt. The west part (the undead) is spawned and
+  modelled but not crawled.
+- **In and out.** `runner.enter_via` [3523, 1914] (the entrance outside, `teleporters.json`), `leave_gates` (7354,
+  1212), `gate_dest` Totem, the recall rule (beside a golden gate only, `test_time_recall_rule`). The simulator stands
+  a tome row "Time Dungeon" (3523, 1915) in for the runebook rune Logan uses live (`--enter-recall 0x409678B1`).
+- **Spawns.** 50 points where the creatures stood when first seen (east: 8 greater headless, 7 earth and 6 air
+  elementals, 6 corpsers, scouts and soldiers, a medic, 2 water elementals; three feral mongbats with `respawn_s`
+  3000-3600, seen once; west: the undead). `defaults.respawn_s` 300-420 (the scouts' re-seen spots).
+- **`time_kb.json`**: `kb_scan.py --location "Time Dungeon"` (204 wiki rows), then 13 rows' `hits` by hand from the
+  capture's kills (1.46-1.82 x the wiki's: `capture.note` on each; crypt wraith, skeletal wizard, apostate medic and
+  greater water elemental x 1.5, never killed in view [INFERENCE]). **A kb_scan rerun drops them**: put them back.
+- **`time_observed.json`**: `calibrate.py --scenario time` (14 types). `pet_ref` is AlaFlambe (Phoenix/Incubus, level
+  15): with the default gravebug the pets took twice the live damage.
+- **The mechanics** (`specials`; each entry's `note` gives its evidence and n; the know entries #17258-#17282). New
+  in `sim/world.py` for them:
+  - **Knockback** (`_knock`, `_knock_step`; a `spray`'s or `burst`'s `knockback`: `{tiles, step_s, hold_s,
+    collide_*}`): each victim pushed straight away from the source a tile a `step_s`, a 0x77 for Logan, held with the
+    Hinder icon (19) for `hold_s`; a wall ends the push with one more number (`collide`). The greater headless's slam
+    (4 tiles, 90-degree cone 4 long), the earth elemental's (2 tiles, cone 11 long and its own ring of 2, `ring_s`
+    0.023), the air elemental's gust (3 tiles, everyone within 3), the apostate soldier's shield bash (2 tiles, its
+    target).
+  - **Riders on a burst**: `stun` (the skeletal lord's heavy attack), `poison` (the corpser's fumes, Greater, no
+    number), `accuracy` (the soldier's bash: its target's hit chance -14 % for 8 s), `self_buff` (the soldier: swing
+    x 0.83 and +25 armor for 8 s), `target: "player"` (the air elemental's storm on Logan), `prefer_unpoisoned`;
+    `while_calm` specials go on while it is pacified (the corpser's fumes, live).
+  - **`traps`** (the apostate scout's spike traps): 0.65 s after its cue 1-2 markers (0x0F3F hue 1109, then 2406, 1.5
+    s) on tiles 1-2 off the one of us nearest it, then hidden; Logan onto one: 39, a bleed of 5 x 20, his armor -25
+    for 60 s (`pierce`), the pets within 1 of it hit too; a pet sets none off; one use; they outlive the scout
+    (lifetime 900 s [INFERENCE]).
+  - A spray's `alt` (the headless's cleave), `frames`, `text`, `near_r` (the earth elemental's own ring); the spray
+    cooldown keyed by its `id` (before, two sprays of one type shared one cooldown by kind: a bug for every scenario
+    with an `id`'d spray).
+  - `ranged.spare_player`: the air elemental's volley puts no number on Logan (0 of 2 aimed at him live, none of its
+    80 numbers his [INFERENCE: n=2]). With it on him its volleys were the first cause of his deaths (13 of 22 runs).
+- **Runner** (docs/HUNT_LOOP.md "Pets", "Time Dungeon's slams, gusts and traps"): the headless's cone (`SPRAY_R` 4,
+  kept as Cavernam's crag daemon's band before it wakes, `SPRAY_WAKE`) and the earth elemental's (`SPRAY_R` 11,
+  `SPRAY_CUE_ONLY`: its whole cone only from its cue until its wave is past, else its first 7 tiles,
+  `SPRAY_IDLE_R`), knockbacks not read as teleporters (`agent_link.KNOCK_TEXTS`), scouts' traps off the routes
+  (`tamer.SCOUT_TRAP_*`), the air elemental's storm not a ground mark (`target: "player"`).
+
+### Runs for a shift
+
+Level 1 east, AlaFlambe and Bussin, 48 runs of 30 game minutes from home, seed 17, `--vet-range 5`, the live
+store as prior, per hour on the level:
+
+| earth elemental's cone | runs with a Logan death | pet deaths an hour | kills an hour | on Logan an hour | gold banked an hour |
+|---|---|---|---|---|---|
+| none (the headless's alone) | 22 | 15.0 | 72 | 2,104 | 116,038 |
+| from its cue only | 24 | 15.3 | 71 | 1,660 | 111,386 |
+| ... and the volley spares Logan | 15 | 16.8 | 71 | 1,585 | 125,492 |
+| ... and its first 7 tiles between cues (shipped) | **14** | 19.8 | 70 | 1,405 | 123,583 |
+
+Its whole cone kept while it is awake (and before, as a band sprayer's): 19 of 24 runs with a death, pet deaths 23.2
+an hour (the stand-off out of an 11-tile cone took Logan beyond the vet supplies' reach of the pets, the pets died and
+the monsters turned on him). Without the headless's cone either: 8 of 24 against the headless's alone 8 of 24, on
+Logan 2,611 against 2,007 an hour: the headless's cone stays. `--pull-budget 1` (from 3): 16 of 48, no change.
+
+The shipped runner against the user's 57 minutes (`run.py` `compare`, the scenario's `trip`): kills 69.5 an hour
+(live 69.3), on Logan 1,405 (1,487), heal potions 22 (26), vet supplies 326 (223). On Logan by attacker: earth
+elemental 883 (live 780), air elemental 223 (156), headless 156 (312, a trap's bleed in it), scout 48 (137 and its
+trap 139). The 14 deaths (seeds 17, 18, 21, 22, 33, 44, 47-50, 52, 54, 58, 62; 0.63 an hour): the earth elemental
+top in the last 15 s of 11, the headless of 3. The user's one hour by hand had none in the east; a rate of 0.63 an
+hour leaves that a 55 % chance, so the hand trips neither confirm nor refute it.
+
+`ability_audit.py --scenario time --level 1`: 23 abilities of 9 creatures, 18 with no gap. Left: the headless's
+'*enraged*' (+25 % damage and swing speed, 30 s, from its first damage: in `melee_observed`, every swing measured was
+an enraged one), its '*prepares to cleave*' (the slam spray's `alt`; the audit doesn't read an `alt`), the soldier's
+'*presses forward!*' (the bash's second line), the air elemental's storm (on Logan's own tile, no ground mark: no
+rule a step can follow; 223 an hour). The medic's '*barding break ended*' is a state emote (`aggro.STATE_EMOTES`).
+
+Not modelled (seen too little): the medic's heal (none seen), what wakes the mongbats (n=1), a soldier's bash on Logan
+(none), the skeletal wizards (never fought), other players.
+
+Tests (`test_sim`): `test_time_recall_rule`, `test_time_slam_knockback`, `test_time_knock_not_teleporter`,
+`test_time_spike_traps`, `test_time_earth_slam_keep`, `test_time_corpser_fumes`, `test_time_hunt`.

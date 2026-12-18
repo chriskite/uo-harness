@@ -281,6 +281,40 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   else keep the chance, refit it. Report only for the haunter and bonechiller numbers unless n >= 10 each.
 - **Evidence so far**: none.
 
+### time-air-volley-logan: does a greater air elemental's volley hurt Logan?
+
+- **Added**: 2026-12-18, the Time Dungeon build (docs/SIM.md "Time Dungeon"): the two volleys aimed at Logan on
+  2026-12-17 put no number on him; with them on him the simulator's air elementals were the first cause of his deaths.
+- **Where**: time, level 1; greater air elemental.
+- **Question**: does its volley (action 18, ten bolts 0x5476 hue 2498 round its target, three numbers on the target)
+  number Logan when he is its target, as it does the pets?
+- **Until then**: `time.json` `ranged_observed."greater air elemental".spare_player` true: no number on him.
+- **Look**: on a night with Time Dungeon time, replay its captures (`replay.timed_packets` -> `WorldRuntime`); each
+  air elemental animation action 18 whose bolts (0x5476 hue 2498) land round Logan's tile, and the '-N' over him
+  within 1.5 s after it. `python harness/damage_review.py --window <the Time stretch>` for the rest of its numbers.
+- **Decide**: 5 volleys aimed at Logan. Any with a number on him: drop `spare_player` (its `damage_player` from those
+  numbers, song-corrected), batch `--scenario time` 48 runs seed 17 before/after and report the runs with a death;
+  none of 5: keep it and record the count in the entry's note.
+- **Evidence so far**: 2026-12-17: 0 of 2 (capture 20261217_130323).
+
+### time-east-deaths: the simulator's death rate in Time Dungeon's east part against live
+
+- **Added**: 2026-12-18, the Time Dungeon build: 14 of 48 simulated 30-minute runs with a Logan death (0.63 an hour,
+  the earth elemental's slam with the pets low), none in the user's hour by hand.
+- **Where**: time, level 1 (east crawl boxes); greater earth elemental, greater headless.
+- **Question**: is the simulator pessimistic there? Live, by the runner: the earth elemental's slams on Logan an hour,
+  the time with two or more awake monsters within 8 of the pets, pet deaths an hour, against the batch's.
+- **Until then**: the runner keeps the earth elemental's whole cone only from its cue (`tamer.SPRAY_CUE_ONLY`) and its
+  first 7 tiles between (`SPRAY_IDLE_R`).
+- **Look**: on a night with runner time in Time Dungeon: `python harness/sim/dmg_scan.py --scenario time --tags <the
+  night's tags> --logs logs` against `python harness/sim/run.py --scenario time --runs 48 --seed 17 --jobs 4 --team
+  "AlaFlambe, Bussin" --json -- --vet-range 5` and `dmg_scan.py --sim` on it; `play_review.py --task <id>` for the
+  concurrency.
+- **Decide**: 2 live hours. Live slam damage on Logan or concurrency under half the simulator's: find the simulator's
+  cause (spawn density, wake reach) and fix it, rerun the batch. Live deaths at the simulator's rate or above: batch
+  `SPRAY_IDLE_R` 5 and 9 and a `--never-aggro "greater earth elemental"` run, ship the fewest runs with a death.
+- **Evidence so far**: none (the runner has not run there).
+
 ## Done
 
 ### pyromancer-fire-field-sim: the pyromancer's fire field in the simulator (done 2026-12-17)

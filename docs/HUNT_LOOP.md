@@ -1324,6 +1324,23 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   "Cavernam: the crag daemon's first wave") no front walk or step-in at a band sprayer (`pet_keep` is its `SPRAY_R`):
   the pets go alone ('All Patrol') or Logan ducks out of its eyes, the band of the one the pets patrol at counts before
   it wakes (aimed at the patrol's spot), and a pacified one keeps its band. test_sim `test_cavernam_crag_first_wave`.
+  **Time Dungeon's slams, gusts and traps** (since 2026-12-18; docs/NOTES.md "Time Dungeon: level 1 by hand
+  (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
+  same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
+  greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has an 11-tile cone and its own 2
+  (`SPRAY_NEAR`), aimed at each pet within 11 (`SPRAY_AIM_R`), but kept whole only from its cue until its wave is past
+  (`SPRAY_CUE_ONLY`, `SPRAY_WARN` 1.4 s) and its first 7 tiles between cues (`SPRAY_IDLE_R`): its whole cone kept all
+  fight long put Logan beyond the vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of
+  48 shipped). Their pushes (2-4 tiles, the air elemental's gust 3) are **knockbacks, not teleporters**: a 0x77 or
+  position correction a step brings with "*The ground slam knocks you back!*", "*you are knocked off your feet!*",
+  "*The elemental buffets you with a gust of wind!*" or the Hinder icon (19) (`agent_link.KNOCK_TEXTS`, `KNOCK_ICON`,
+  `Mover._knocked`) is "knocked back from (x, y) to (x, y, z); not a teleporter" and the route goes on from there;
+  before, such a jump taught the Mover a teleporter on that tile. test_sim `test_time_knock_not_teleporter`. An
+  apostate scout's '*sets spike traps*' puts 1-2 markers (0x0F3F hue 1109, then 2406, `tamer.SCOUT_TRAP_ART`,
+  `SCOUT_TRAP_HUES`) on tiles 1-2 off the one of us nearest it, then they hide: "a scout's spike trap at (x, y): kept
+  off by the routes for 15 min" (`SCOUT_TRAP_S` 900, in `Mover.traps` as a wall but to a route ending on it, no stand
+  tile); one that goes off on Logan ("You trigger a spike trap!") is spent. test_sim `test_time_spike_traps`,
+  `test_time_slam_knockback`, `test_time_earth_slam_keep`.
   **The walk back to the pets round a sprayer's line** (`REJOIN_SPRAY`, since 2026-12-17; run review
   hunt-20261217-184831-d91d, finding 2): `Team.rejoin` (the crawl's "not patrolling yet: Bussin 10 tiles off", the
   fight's, the leave's gather) with an awake sprayer's cone or band in view (`sprayers`: the one the pets patrol at too)

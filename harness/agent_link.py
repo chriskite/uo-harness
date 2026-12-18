@@ -195,6 +195,12 @@ OVERWEIGHT_TEXT = "You are carrying too much weight and are unable to move"
 # icon 20 with the step's confirm, the next step denied 0.2 s later beside a door; read as the door's denial, the door
 # was walled and the walk in aborted ("no route") with Logan on the Mausoleum's second level.
 HOLD_ICONS = (19, 20, 135)
+# A knockback moves us 2-4 tiles in a few 0x77s with no walk of ours (Time Dungeon: the greater headless's and greater
+# earth elemental's slams, the greater air elemental's gust; docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"),
+# with one of these lines or the Hinder buff (KNOCK_ICON): a jump during a step with either is no teleporter.
+KNOCK_TEXTS = frozenset(("*The ground slam knocks you back!*", "*you are knocked off your feet!*",
+                         "*The elemental buffets you with a gust of wind!*"))
+KNOCK_ICON = 19
 SYSTEM_SERIALS = (None, 0, 0xFFFFFFFF, "0xFFFFFFFF")
 LAWLESS_TRAIL_EVERY = 4      # inside a lawless region a tile is recorded every this many tiles walked (Mover.lawless)
 
@@ -868,6 +874,9 @@ class Mover:
                     log(f"moved to {tuple(after[:3])} by {walks - 1} walk(s) from the client (the user steering); "
                         f"not a teleporter")
                     return "steered"
+                if facet_after == facet_before and self._knocked(st):
+                    log(f"knocked back from {tuple(before[:2])} to {tuple(after[:3])}; not a teleporter")
+                    return "steered"
                 # from a one-way strip's tile (Shadowspire's): the move from it fired it (pathfind.fires), not the tile
                 # it went for, which is floor (level 2's landing, level 1's pocket)
                 here = tuple(before[:2])
@@ -878,6 +887,19 @@ class Mover:
         if after[3] != before[3]:
             return "turned"
         return "blocked"
+
+    def _knocked(self, st) -> bool:
+        """A knockback since this step went out: a KNOCK_TEXTS line or the Hinder buff on us (KNOCK_ICON)."""
+        me = (st["world"].get("self") or {}).get("serial")
+        me = int(me, 16) if isinstance(me, str) else me
+        for e in self.link.events[self.step_mark:]:
+            if e.get("ev") == "speech_heard" and e.get("text") in KNOCK_TEXTS:
+                return True
+            if e.get("ev") == "buff_update" and e.get("icon_id") == KNOCK_ICON:
+                s = e.get("serial")
+                if (int(s, 16) if isinstance(s, str) else s) == me:
+                    return True
+        return False
 
     def _guard_entries(self, facet, before, after):
         """A one-tile step: remember the tile if the server said since it went out

@@ -8533,6 +8533,11 @@ def arg_parser() -> argparse.ArgumentParser:
                     help="crawl: never patrol into this box (repeat), nor pull a monster standing in it; routes keep "
                          "out of it where they can (the Mausoleum's nightstalker room: 5170 690 5188 718, user "
                          "2026-10-13)")
+    ap.add_argument("--crawl-box", type=int, nargs=4, action="append", default=None,
+                    metavar=("X0", "Y0", "X1", "Y1"),
+                    help="crawl: patrol only inside these boxes (repeat): every floor tile outside all of them is "
+                         "as a --crawl-avoid box's (no waypoint, no pull, routes keep out where they can; Time "
+                         "Dungeon's level 1: the part the user played, docs/HUNT_LOOP.md 'Crawl')")
     ap.add_argument("--crawl-dwell", type=float, default=None,
                     help="crawl: seconds a waypoint is looked over when nothing shows up (x 0.6-1.4; default 6, --pets 1.5)")
     ap.add_argument("--crawl-depleted-s", type=float, default=None,

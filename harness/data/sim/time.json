@@ -1,0 +1,786 @@
+{
+  "name": "time",
+  "description": "Time Dungeon's level 1, the part Logan Wolf played by hand on 2026-12-17 (capture 20261217_130323 21:09-22:19, seven trips; docs/NOTES.md 'Time Dungeon: level 1 by hand (2026-12-17)'): the runebook 0x409678B1's 'Time Dungeon' rune lands outside at (3523, 1915, -5); a step N onto (3523, 1914) puts him on level 1 at (7338, 1220, -55), beside a golden moongate. Level 1 by a map flood fill (x 7226-7526, y 1066-1421, 29,015 tiles); hunted: its east part (trips 3-7, 57 min: greater headless, greater earth and air elementals, greater corpsers, apostates), out by the golden gate (7354, 1212) to Totem. Its west part (the undead: crypt wraiths, skeletal lords and wizards, zombie lords) Logan crossed for 4 minutes on the first two trips and died there (21:11:09, a crypt wraith's gravephase burst): spawned here, never crawled into (runner crawl_box)",
+  "facet": 0,
+  "evidence": {"kb": "time_kb.json", "observed": "time_observed.json"},
+  "calibration": {
+    "facet": 0,
+    "boxes": [[7221, 1061, 7531, 1426]],
+    "tags": ["20261217_130323"],
+    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it)"
+  },
+  "inherit": {
+    "from": "mausoleum",
+    "keys": ["player", "tamer", "loadout", "bard", "vet", "potions", "defaults"],
+    "note": "Logan Wolf's own blocks and the engine defaults: the Mausoleum's, as the other scenarios' (run.py --team 'AlaFlambe, Bussin': the pets beside him on all seven trips); a dict here updates the base's (player.start, defaults)"
+  },
+  "player": {
+    "start": [7338, 1220, -55],
+    "start_note": "level 1's arrival from the entrance teleporter (3523, 1914) (seven times, 21:09:09-22:06:55): --at-hunt starts here"
+  },
+  "defaults": {
+    "pets_first": [],
+    "pets_first_note": "no type here is known to go for the pets first",
+    "pet_ref": {"pet": "AlaFlambe", "bestiary": "Phoenix/Incubus", "level": 15},
+    "pet_ref_note": "the pet the numbers here stand for: every number on the pets in capture 20261217_130323 was on AlaFlambe or Bussin (AR 52.6 and 51.3 in the simulator, against the Mausoleum's gravebug's 111.6), so the measured melee, specials and calibrate's damage_to_pets are AlaFlambe's; her loadout then [INFERENCE: the scenario team's, Phoenix/Incubus]. With the gravebug as the reference the simulator's pets took 2x the live damage an hour (91-118k against 50k, the first 4 runs)",
+    "respawn_s": [300, 420],
+    "respawn_note": "an apostate scout came back at (7386-7390, 1192-1198) 5-7 min after each kill there (capture 20261217_130323, n=8: know #17272); calibrate's respawn candidates (a death, then one of the type first seen within view at its spot) 201-3,555 s, median 905 (n=8: upper bounds, Logan away between); one 201 s at 2 tiles [INFERENCE: 300-420 s for every type, the scouts' measure]. With the Mausoleum's 120-300 s the simulator killed 90-100 an hour against 69 live and its pets took 60-90k an hour against 50k"
+  },
+  "bard": {
+    "note": "no capture_d: the trips' answers (Discordance 64 ok / 26 failed, Peacemaking 55 / 29, Provocation 6 / 5) are a handful a type; the live fit's median and provoke_d stand"
+  },
+  "recall": {
+    "tome": 1145745907,
+    "rows": [{"name": "Home", "at": [4134, 1429, 6]}, {"name": "Time Dungeon", "at": [3523, 1915, -5]}],
+    "pet_range": 3,
+    "note": "live the way in is the runebook 0x409678B1's 'Time Dungeon' rune (its 4th, button 20; gump 0x5C7DB029 21:09:02, 10 charges then): it lands outside every dungeon box at (3523, 1915, -5) ('25° 34'S, 154° 41'E'), so the gold-gate rule doesn't bind it; Logan's rune tome 0x444AB1F3 has no such row. The simulator has one book, the tome, so its second row stands for the runebook's rune (the runner's --enter-recall takes either kind: escape.recall). Home: the tome's default row, as in every scenario"
+  },
+  "dungeon": {
+    "name": "Time Dungeon",
+    "facet": 0,
+    "boxes": [[7221, 1061, 7531, 1426]],
+    "gold_gates": [[7338, 1220], [7354, 1212], [7333, 1201], [7310, 1233]],
+    "recall_r": 2,
+    "note": "the user's dungeon rule (2026-10-13): recall only near a gold moongate. Level 1 has four golden ones (hue 2822, graphic 0xF6C), all in view from the arrival's corridors: 0x46EAFD2F (7338, 1220, -55) on the arrival tile, 0x46EBEAE7 (7354, 1212, -30), 0x46EBCB4F (7333, 1201, 0), 0x40DEC8DC (7310, 1233, 0). Logan never recalled from inside (seven leaves: a death, six golden gates). A hue-801 gate 0x52D64B31 (7336, 1217, -55) beside the arrival was never opened [INFERENCE: the way back out]. Box: level 1's flood fill padded by 5"
+  },
+  "area": [7334, 1162, 7442, 1259],
+  "area_note": "level 1's east part as Logan hunted it (trips 3-7: his tiles x 7329-7439, y 1164-1257), the scenario's one level",
+  "teleporters": [{"from": [3523, 1914], "to": [7338, 1220, -55]}],
+  "teleporters_note": "the entrance outside: Logan landed by the rune at (3523, 1915, -5) and stepped N, the step denied with the teleport to (7338, 1220, -55) on level 1, 1-2 s after the landing (n=7, 21:09:09-22:06:55; harness/data/teleporters.json). No other teleporter was stepped on",
+  "gates": [
+    {
+      "name": "golden moongate",
+      "serial": 1189805359,
+      "at": [7338, 1220, -55],
+      "hue": 2822,
+      "destinations": [
+        {"name": "Anchor's Rest"},
+        {"name": "Andaria"},
+        {"name": "Cambria"},
+        {"name": "Horseshoe Bay"},
+        {"name": "Outpost"},
+        {"name": "Prevalia"},
+        {"name": "Terran"},
+        {"name": "Totem", "at": [3880, 2884, -40]},
+        {"name": "Corpse Creek"}
+      ]
+    },
+    {
+      "name": "golden moongate",
+      "serial": 1189866215,
+      "at": [7354, 1212, -30],
+      "hue": 2822,
+      "destinations": [
+        {"name": "Anchor's Rest"},
+        {"name": "Andaria"},
+        {"name": "Cambria"},
+        {"name": "Horseshoe Bay"},
+        {"name": "Outpost"},
+        {"name": "Prevalia"},
+        {"name": "Terran"},
+        {"name": "Totem", "at": [3880, 2884, -40]},
+        {"name": "Corpse Creek"}
+      ]
+    },
+    {
+      "name": "golden moongate",
+      "serial": 1189858127,
+      "at": [7333, 1201, 0],
+      "hue": 2822,
+      "destinations": [
+        {"name": "Anchor's Rest"},
+        {"name": "Andaria"},
+        {"name": "Cambria"},
+        {"name": "Horseshoe Bay"},
+        {"name": "Outpost"},
+        {"name": "Prevalia"},
+        {"name": "Terran"},
+        {"name": "Totem", "at": [3880, 2884, -40]},
+        {"name": "Corpse Creek"}
+      ]
+    },
+    {
+      "name": "golden moongate",
+      "serial": 1088342236,
+      "at": [7310, 1233, 0],
+      "hue": 2822,
+      "destinations": [
+        {"name": "Anchor's Rest"},
+        {"name": "Andaria"},
+        {"name": "Cambria"},
+        {"name": "Horseshoe Bay"},
+        {"name": "Outpost"},
+        {"name": "Prevalia"},
+        {"name": "Terran"},
+        {"name": "Totem", "at": [3880, 2884, -40]},
+        {"name": "Corpse Creek"}
+      ]
+    }
+  ],
+  "gates_note": "the four golden moongates of level 1 (dungeon.note). Logan left by 0x46EBEAE7 (7354, 1212) at 21:20:40, 21:31:26, 21:48:36 and 22:03:11 and by 0x40DEC8DC (7310, 1233) at 21:14:44 (menu 0xE0E675B8 'Moongate Destinations', its 'Travel to Destination' with Totem the remembered row): Totem put him at (3884, 2901, -40), (3855, 2901, -40), (3880, 2884, -40), (3867, 2900, -40), and from (7310, 1233) at (3839, 2901, -19)",
+  "death_gates": [
+    {
+      "name": "death gate",
+      "serial": 1572842408,
+      "at": [7306, 1198, 5],
+      "graphic": 3948,
+      "hue": 2825,
+      "destinations": [
+        {"name": "Anchor's Rest"},
+        {"name": "Andaria"},
+        {"name": "Cambria"},
+        {"name": "Horseshoe Bay"},
+        {"name": "Outpost"},
+        {"name": "Prevalia"},
+        {"name": "Terran"},
+        {"name": "Totem", "at": [3880, 2884, -40]},
+        {"name": "Shelter Island"},
+        {"name": "Corpse Creek"},
+        {"name": "The Arena"},
+        {"name": "Prevalia Meadows"}
+      ]
+    }
+  ],
+  "death_gates_note": "the hue-2825 gate sent only to the ghost: 0x5DBFABA8 (7306, 1198, 5), in view from the death at (7296, 1191) (21:11:09) and taken 8 s later (21:11:17, 12 tiles), to Totem (3848, 2867, -19); the healer's resurrection there",
+  "healers": [
+    {
+      "name": "Jacinda",
+      "title": "the healer",
+      "at": [3862, 2883, -35],
+      "body": 400,
+      "noto": 7,
+      "range": 4,
+      "pet_range": 12
+    }
+  ],
+  "healers_note": "Totem's healer as in tidal_tomb.json (its healers_note); the ghost of 21:11:17 had her in view at Totem (21:11:18)",
+  "runner": {
+    "enter_via": [[3523, 1914]],
+    "fight_via": [],
+    "leave_gates": [[7354, 1212]],
+    "gate_dest": "Totem",
+    "heal_in_place": true,
+    "crawl_box": [[7334, 1196, 7442, 1224], [7334, 1162, 7363, 1203], [7381, 1174, 7396, 1203], [7334, 1222, 7404, 1259]],
+    "levels": [
+      {
+        "name": "1",
+        "default": true,
+        "note": "the scenario's: the rune outside, the entrance teleporter to the arrival (7338, 1220), the crawl inside the east part's boxes (crawl_box), out by the golden gate (7354, 1212), 18 steps from the arrival, as Logan left four times"
+      }
+    ],
+    "note": "run.py's defaults: recall to the 'Time Dungeon' row outside, its teleporter, the hunt on level 1's east part (crawl_box: the corridors Logan hunted on trips 3-7, so the crawl never patrols the level's unplayed rooms nor its west part), out by the golden gate (7354, 1212) to Totem, then the recall home"
+  },
+  "spawns": [
+    {
+      "key": "apostate medic",
+      "at": [7388, 1190, 0],
+      "note": "first seen 12-17 22:13:13 (7388, 1190) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "apostate scout",
+      "at": [7386, 1196, 0],
+      "note": "first seen 12-17 21:20:25 (7386, 1196) at 1 tiles, 9 first sightings within 5"
+    },
+    {
+      "key": "apostate soldier",
+      "at": [7295, 1233, 0],
+      "note": "first seen 12-17 21:14:40 (7295, 1233) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "apostate soldier",
+      "at": [7386, 1183, 0],
+      "note": "first seen 12-17 21:19:17 (7386, 1183) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "apostate soldier",
+      "at": [7387, 1195, 0],
+      "note": "first seen 12-17 22:14:08 (7387, 1195) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "crypt wraith",
+      "at": [7298, 1178, 5],
+      "note": "first seen 12-17 21:11:00 (7298, 1178) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "crypt wraith",
+      "at": [7323, 1164, 0],
+      "note": "first seen 12-17 21:16:05 (7323, 1164) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "crypt wraith",
+      "at": [7329, 1160, 0],
+      "note": "first seen 12-17 21:16:06 (7329, 1160) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "crypt wraith",
+      "at": [7343, 1151, 0],
+      "note": "first seen 12-17 21:16:08 (7343, 1151) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater air elemental",
+      "at": [7451, 1203, 0],
+      "note": "first seen 12-17 21:17:56 (7451, 1203) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater air elemental",
+      "at": [7452, 1216, -20],
+      "note": "first seen 12-17 21:18:15 (7452, 1216) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater air elemental",
+      "at": [7391, 1232, 0],
+      "note": "first seen 12-17 21:21:31 (7391, 1232) at 18 tiles, 7 first sightings within 5"
+    },
+    {
+      "key": "greater air elemental",
+      "at": [7373, 1234, 0],
+      "note": "first seen 12-17 21:23:13 (7373, 1234) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "greater air elemental",
+      "at": [7375, 1241, 0],
+      "note": "first seen 12-17 21:32:58 (7375, 1241) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater corpser",
+      "at": [7398, 1209, -3],
+      "note": "first seen 12-17 21:20:25 (7398, 1209) at 13 tiles, 7 first sightings within 5"
+    },
+    {
+      "key": "greater corpser",
+      "at": [7411, 1207, 0],
+      "note": "first seen 12-17 21:28:25 (7411, 1207) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "greater corpser",
+      "at": [7405, 1206, 0],
+      "note": "first seen 12-17 22:19:15 (7405, 1206) at 42 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7446, 1210, -1],
+      "note": "first seen 12-17 21:17:46 (7446, 1210) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7399, 1223, -1],
+      "note": "first seen 12-17 21:22:50 (7399, 1223) at 18 tiles, 7 first sightings within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7398, 1249, 1],
+      "note": "first seen 12-17 21:25:16 (7398, 1249) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7360, 1250, 0],
+      "note": "first seen 12-17 21:26:04 (7360, 1250) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7377, 1256, 0],
+      "note": "first seen 12-17 21:26:06 (7377, 1256) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7368, 1267, 0],
+      "note": "first seen 12-17 21:28:00 (7368, 1267) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7392, 1243, 0],
+      "note": "first seen 12-17 21:34:28 (7392, 1243) at 13 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7378, 1250, 0],
+      "note": "first seen 12-17 21:39:06 (7378, 1250) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater earth elemental",
+      "at": [7376, 1237, 1],
+      "note": "first seen 12-17 21:45:00 (7376, 1237) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater headless",
+      "at": [7346, 1196, -30],
+      "note": "first seen 12-17 21:15:51 (7346, 1196) at 18 tiles, 6 first sightings within 5"
+    },
+    {
+      "key": "greater headless",
+      "at": [7372, 1208, -31],
+      "note": "first seen 12-17 21:16:21 (7372, 1208) at 18 tiles, 15 first sightings within 5"
+    },
+    {
+      "key": "greater headless",
+      "at": [7359, 1188, -30],
+      "note": "first seen 12-17 21:29:51 (7359, 1188) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "greater headless",
+      "at": [7346, 1189, -30],
+      "note": "first seen 12-17 21:29:52 (7346, 1189) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "greater headless",
+      "at": [7378, 1207, -28],
+      "note": "first seen 12-17 21:37:43 (7378, 1207) at 15 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "greater headless",
+      "at": [7354, 1197, -30],
+      "note": "first seen 12-17 22:08:37 (7354, 1197) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "greater water elemental",
+      "at": [7385, 1264, 0],
+      "note": "first seen 12-17 21:27:00 (7385, 1264) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "skeletal lord",
+      "at": [7249, 1231, -22],
+      "note": "first seen 12-17 21:10:18 (7249, 1231) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skeletal lord",
+      "at": [7261, 1204, 0],
+      "note": "first seen 12-17 21:10:22 (7261, 1204) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skeletal lord",
+      "at": [7300, 1200, 7],
+      "note": "first seen 12-17 21:13:11 (7300, 1200) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skeletal lord",
+      "at": [7283, 1201, 5],
+      "note": "first seen 12-17 21:14:20 (7283, 1201) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skeletal lord",
+      "at": [7328, 1166, 0],
+      "note": "first seen 12-17 21:16:05 (7328, 1166) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "skeletal wizard",
+      "at": [7309, 1200, 5],
+      "note": "first seen 12-17 21:09:16 (7309, 1200) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skeletal wizard",
+      "at": [7257, 1228, -25],
+      "note": "first seen 12-17 21:10:16 (7257, 1228) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skeletal wizard",
+      "at": [7321, 1166, 0],
+      "note": "first seen 12-17 21:16:05 (7321, 1166) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "zombie lord",
+      "at": [7274, 1226, -25],
+      "note": "first seen 12-17 21:09:28 (7274, 1226) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "zombie lord",
+      "at": [7264, 1212, 0],
+      "note": "first seen 12-17 21:10:15 (7264, 1212) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "zombie lord",
+      "at": [7252, 1237, -21],
+      "note": "first seen 12-17 21:10:18 (7252, 1237) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "zombie lord",
+      "at": [7324, 1181, 0],
+      "note": "first seen 12-17 21:10:55 (7324, 1181) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "zombie lord",
+      "at": [7278, 1191, 0],
+      "note": "first seen 12-17 21:10:59 (7278, 1191) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "zombie lord",
+      "at": [7337, 1199, 0],
+      "note": "first seen 12-17 21:50:03 (7337, 1199) at 17 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "feral mongbat",
+      "at": [7387, 1209, -18],
+      "note": "the three '*crawls out of a small hole in the ground*' at 21:50:46.90 (n=1: what sets them off is unknown), one spawn each; respawn [INFERENCE: once in the 57 minutes of the east part, n=1; with the defaults' 5-7 min the simulator killed 21 an hour against 3]",
+      "respawn_s": [3000, 3600]
+    },
+    {
+      "key": "feral mongbat",
+      "at": [7390, 1206, -11],
+      "note": "the three '*crawls out of a small hole in the ground*' at 21:50:46.90 (n=1: what sets them off is unknown), one spawn each; respawn [INFERENCE: once in the 57 minutes of the east part, n=1; with the defaults' 5-7 min the simulator killed 21 an hour against 3]",
+      "respawn_s": [3000, 3600]
+    },
+    {
+      "key": "feral mongbat",
+      "at": [7388, 1210, -18],
+      "note": "the three '*crawls out of a small hole in the ground*' at 21:50:46.90 (n=1: what sets them off is unknown), one spawn each; respawn [INFERENCE: once in the 57 minutes of the east part, n=1; with the defaults' 5-7 min the simulator killed 21 an hour against 3]",
+      "respawn_s": [3000, 3600]
+    }
+  ],
+  "spawn_note": "one spawn per cluster of a type's first sightings over the seven trips (sightings of a type within 5 tiles merged, the earliest kept; creatures of notoriety 3-4 with a kb row, in level 1's box): 48. Other players hunted the level beside Logan (their pets and Time Rune summons in view), so some first sightings are of creatures already pulled off their spot; the feral mongbats are the three that crawled out at once (21:50:46.90), one spawn each: 50 spawns",
+  "specials": {
+    "greater headless": [
+      {
+        "kind": "spray",
+        "id": "slam",
+        "text": "*slams the ground*",
+        "action": 5,
+        "frames": 12,
+        "still": true,
+        "still_s": 1.0,
+        "first_s": [0.7, 5.7],
+        "every_s": [15.0, 16.2],
+        "telegraph_s": 0.59,
+        "radius": 4,
+        "ring_s": 0.0,
+        "damage_pet": [135, 159, 145],
+        "damage_player": [52, 56, 53],
+        "knockback": {
+          "tiles": 4,
+          "step_s": 0.1,
+          "hold_s": [0.46, 0.56],
+          "hold_tile_s": 0.16,
+          "text": "*you are knocked off your feet!*",
+          "collide_pet": [52, 66, 57],
+          "collide_player": [7, 9, 8]
+        },
+        "alt": {
+          "p": 0.07,
+          "text": "*prepares to cleave*",
+          "action": 13,
+          "frames": 8,
+          "telegraph_s": 0.5,
+          "radius": 2,
+          "damage_pet": [66, 72, 68],
+          "damage_player": [66, 72, 68],
+          "knockback": null
+        },
+        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17266): '*slams the ground*' with its animation action 5 and a 1.0 s Hinder on itself, mostly 0.27-0.4 s after a swing; 0.50-0.66 s later (median 0.59, n=65) one number on each of us in its 90-degree frontal cone 4 tiles long along its facing (nav.in_cone, at what it fights): pets in it 65 of 66, Logan in it 3 of 3 (21:16:33.65 at 4, 21:42:53.70 at 4, 22:18:02.53 at 1), out of it 0 of 10 at 3-4 and 0 of 13 on its line at 5-6. Pets 109-129 (median 117, n=65), Logan 45, 42, 43, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 4 tiles straight away from it, a tile a 0.1 s from the hit (48 of 48 along the octant), 'Unable to Move or Take Actions' (icon 19) till 0.46-0.56 s after the hit plus 0.16 s a tile pushed, '*you are knocked off your feet!*' to Logan; a wall that stops the push: one more number (pets 42-53, n=30; Logan 7, 6). Every 15.0-16.2 s (median 15.85, n=14), the first 0.0-1.0 s after it reaches one of us (20 of 23; first_s from its war flag: 0.7-5.7 s, 21 of 26); none while pacified (11 of 11). `alt`: its cleave on that turn 3 of 43 times ('*prepares to cleave*', action 13, 0.48-0.56 s later on the pets in front within 2: 53, 53, 55, 58 as seen, know #17263; never on Logan, damage_player the pets' [INFERENCE])"
+      }
+    ],
+    "greater earth elemental": [
+      {
+        "kind": "spray",
+        "id": "slam",
+        "text": "*raises fists for a ground slam*",
+        "action": 6,
+        "frames": 10,
+        "still": true,
+        "first_s": [0.3, 1.2],
+        "every_s": [15.0, 17.3],
+        "telegraph_s": 0.81,
+        "radius": 11,
+        "ring_s": 0.023,
+        "near_r": 2,
+        "damage_pet": [177, 239, 198],
+        "damage_player": [44, 80, 59],
+        "knockback": {
+          "tiles": 2,
+          "step_s": [0.07, 0.17],
+          "hold_s": [0.61, 1.07, 0.96],
+          "collide_min": 1,
+          "text": "*The ground slam knocks you back!*",
+          "collide_pet": [68, 91, 83],
+          "collide_player": [14, 25, 19]
+        },
+        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31) 21:17-22:16, 42 slams of 19 elementals; know #17280, #17276): '*raises fists for a ground slam*' with its animation action 6 (10 frames; the fist's 8, a swing's 7) and sound 0x10C, no step of its own till its hit (42 of 42); 0.73-1.09 s later (0.785 + 0.023 s a tile, n=77) one number on each of us in its 90-degree frontal cone along its facing (nav.in_cone), 11 tiles, and on anyone within 2 of it: 120 of 126 of ours as that model says. It aims at what it fights; the first 0.30-1.15 s after its war flag (16 of 19), at the pets 7-11 off. Logan in its cone within 11: 13 of 15 hit, out of it 2 of 12. Pets 143-193 (median 160, n=61), Logan 36-65 (median 48, n=16; 50 % of his damage there), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 2 tiles straight away from it (69 of 70 along the octant), a tile every 0.03-0.17 s, '*The ground slam knocks you back!*' to Logan, 'Unable to Move or Take Actions' (icon 19) 0.61-1.07 s (median 0.96); a push stopped by a wall after a tile: one more number 0.05-0.11 s later (pets 55-74, n=6; Logan 11-20, n=2). Every 15.0-29.1 s (15 of 22 gaps 15.0-17.3 s)"
+      },
+      {
+        "kind": "burst",
+        "id": "fist",
+        "text": "*draws stone into a crushing fist*",
+        "action": 6,
+        "frames": 8,
+        "first_s": [3.9, 7.8],
+        "every_s": 11.5,
+        "delay_s": 0.3,
+        "center": "target",
+        "reach": 1,
+        "radius": 0,
+        "damage_pet": [190, 316, 285],
+        "damage_player": [70, 100, 86],
+        "debuff": {"kind": "susceptible", "per_stack": 0.09, "duration_s": 12.0, "from": ["greater earth elemental"]},
+        "note": "its crushing fist (capture 20261217_130323 (Logan by hand, 21:09-22:31), 40 fists of 17 elementals; know #17281): '*draws stone into a crushing fist*' with its action 6 (8 frames) and sounds 0x10C + 0x11D; 0.22-0.36 s later (median 0.30, n=38) one number on its melee target alone (38 of 38): pets 154-256 (median 231, n=31), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); never on Logan (damage_player [INFERENCE]: the slam's Logan/pet ratio x the pets'). 10.3-23.4 s apart (median 12.3, n=21), the first 3.9-7.8 s after its war flag. Its 'Armor Rating Reduction' 25 for 12 s on the victim (30 of 31) as `susceptible` to its own hits: its next hits on that pet 7-11 % higher"
+      }
+    ],
+    "greater corpser": [
+      {
+        "kind": "burst",
+        "id": "fumes",
+        "text": "*inhales toxic fumes!*",
+        "first_s": [0.5, 4.6],
+        "every_s": 9.05,
+        "delay_s": 0.71,
+        "center": "target",
+        "target": "pet",
+        "prefer_unpoisoned": true,
+        "while_calm": true,
+        "reach": 12,
+        "radius": 0,
+        "damage_pet": null,
+        "damage_player": null,
+        "poison": {"seconds": 30.0, "every_s": 5.0, "damage_pet": 38.3, "damage_player": 38.3},
+        "note": "its toxic fumes (capture 20261217_130323 (Logan by hand, 21:09-22:31) 21:29-22:19, 26 casts of 9 corpsers; know #17265): '*inhales toxic fumes!*', 0x113A hue 63 and sound 561 on the victim's tile at once, 0.61-0.76 s later (median 0.71) Greater Poison on ONE pet, no number: 26 of 26 on a pet, Logan 0 of 26 (4-13 off), the unpoisoned pet 5 of 5, pets 11-12 off 4 times. Ticks 31 every 5.0 s (n=35), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); 4+ ticks uncured [INFERENCE: seconds 30]; the vet cured 25 of 26. Every 8.0-11.0 s (median 9.05, n=17), first 0.5-4.6 s after its war flag; 8 casts while pacified (while_calm). damage_player [INFERENCE: never on Logan]"
+      },
+      {
+        "kind": "poison",
+        "chance": 0.19,
+        "seconds": 30.0,
+        "every_s": 5.0,
+        "damage_pet": 38.3,
+        "damage_player": 38.3,
+        "note": "its melee (reach 2, know #17267): 3 of 16 hits on unpoisoned victims poisoned (Greater; Logan 21:54:34.98 '-20' with '*stumbles around in confusion and pain*'); ticks as the fumes' [INFERENCE: the same level]"
+      }
+    ],
+    "greater air elemental": [
+      {
+        "kind": "burst",
+        "id": "gust",
+        "first_s": [3.0, 8.3],
+        "every_s": 5.3,
+        "radius": 3,
+        "damage_pet": null,
+        "damage_player": [7.4, 12.4, 9.9],
+        "chance_player": 0.67,
+        "knockback": {
+          "tiles": 3,
+          "step_s": [0.07, 0.1],
+          "hold_s": [0.5, 0.6],
+          "text": "*The elemental buffets you with a gust of wind!*"
+        },
+        "note": "its gust (capture 20261217_130323 (Logan by hand, 21:09-22:31): 11 gusts of 6 elementals, Logan 3, pets 8; know #17279): everyone of ours within 3 of it pushed 3 tiles straight away from it (14 of 14 pet pushes 2-3 tiles; Logan 3, 2, and 0 where blocked; 0 of 4 at 4-5), a tile every 0.07-0.1 s (0x77 on his own serial); '*The elemental buffets you with a gust of wind!*' to Logan, his numbers 10, 6 and none (as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809)); the pets no number on a full push (0 of 14) and knocked down 0.55 s (hold_s [INFERENCE: the pets' animation 2 0.54-0.61 s after]). Every 5.15-5.33 s (n=4) while one of ours stays within 3"
+      },
+      {
+        "kind": "burst",
+        "id": "storm",
+        "target": "player",
+        "center": "target",
+        "first_s": [5.0, 26.0],
+        "every_s": 26.5,
+        "delay_s": 0.47,
+        "reach": 12,
+        "radius": 4,
+        "damage_player": [26.0, 29.7, 27.8],
+        "damage_pet": [37.1, 49.4, 45.7],
+        "note": "its spells on Logan (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17269): 4 fireballs (0x36D4 from it to him, landing 0.45-0.50 s) and 2 lightnings (0.24-0.26 s), each with a number on him (21-24) and at the same instant on every pet within 4 of him (30-40, 11 of 11; one 8 off spared), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the elemental 4-9 off him. About one in 5 of its casts while he stood within 12 (6 in ~30 cycles) [INFERENCE: every_s from that]"
+      }
+    ],
+    "crypt wraith": [
+      {
+        "kind": "burst",
+        "id": "phase",
+        "text": "*begins phasing*",
+        "first_s": [0.5, 0.6],
+        "every_s": 10.0,
+        "telegraph_s": [2.05, 2.15],
+        "dig": {"under_s": [0.48, 0.52]},
+        "center": "target",
+        "reach": 12,
+        "radius": 3,
+        "numbers": 2,
+        "damage_pet": [98, 137],
+        "damage_player": [57, 68],
+        "debuff": {
+          "kind": "susceptible",
+          "per_stack": 0.2,
+          "duration_s": 15.0,
+          "from": ["crypt wraith"],
+          "text": "*The gravephase burst chills you!*"
+        },
+        "note": "its gravephase (capture 20261217_130323 (Logan by hand, 21:09-22:31), n=1: what killed Logan at 21:11:09; know #17258): 0.54 s after its war flag, 11 off Logan and 10 off the pets, '*begins phasing*' (action 6), gone (0x1D) 0.50 s later, up 2.09 s after the emote on the tile its target (the pets) stood on at the emote, '*tears open a gravephase wound*' and two waves 0.31 s apart on each of ours within 3 of it (3 of 3: Logan 3 off, the pets 2 off; none of ours farther, the shards' art reaches 6 [INFERENCE: radius 3 the least]): Logan 55 + 46 (dead from 100), the pets 79 + 111 and 79 + 109, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809) (numbers 2: one range for both waves). A chill on each victim 15 s ('Damage Taken Increased' 0.1, then 0.3; '*The gravephase burst chills you!*' with his second number) as `susceptible` to its hits [INFERENCE: 0.2]. every_s 10 [INFERENCE: its self-hold again 9.97 s later, n=1]"
+      }
+    ],
+    "skeletal lord": [
+      {
+        "kind": "burst",
+        "id": "heavy",
+        "text": "*prepares heavy attack*",
+        "first_s": [0.3, 0.4],
+        "every_s": 8.2,
+        "delay_s": 1.15,
+        "still": true,
+        "radius": 1,
+        "damage_pet": [100, 112, 104],
+        "damage_player": [60, 67, 62],
+        "bleed": {"tick_pet": [36, 36], "tick_player": [36, 36], "every_s": 3.0, "seconds": 15.0},
+        "stun": {"hold_s": [2.6, 3.05]},
+        "note": "its heavy attack (capture 20261217_130323 (Logan by hand, 21:09-22:31), one lord 21:13:23-21:14:18, 6 casts; know #17259): '*prepares heavy attack*' and a 1.6 s hold on itself (still), action 17 then 12, the hit 1.11-1.21 s after the emote (median 1.15, n=5) on each of ours within 1 of it (9 of 9 at 1, 0 of 3 at 2-4, Logan 0 of 6 at 4-6): pets 81-91 (median 84.5, n=8), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); Logan never hit (damage_player [INFERENCE: 0.6 of the pets']). Each victim stunned ('Unable to Move or Take Actions' 2.6-3.0 s; the pets' next attack 2.7-3.2 s later; a hit didn't end it) and bleeding 5 ticks of 29 3.0 s apart (36 song-corrected; 37 of 37). Every 7.9-9.0 s (median 8.2, n=4), the first 0.35 s after its war flag; none while pacified"
+      }
+    ],
+    "zombie lord": [
+      {
+        "kind": "poison",
+        "chance": 1.0,
+        "seconds": 50.0,
+        "every_s": 5.0,
+        "damage_pet": 37,
+        "damage_player": 37,
+        "note": "capture 20261217_130323 (Logan by hand, 21:09-22:31), n=1 (know #17260): its melee hit (-40 on AlaFlambe 21:09:35.32) came with Deadly Poison (ten 5 s timers: 50 s); one tick 30 (37 song-corrected), then cured; chance [INFERENCE: 1 of 1]; Logan's tick the pets' [INFERENCE]"
+      },
+      {
+        "kind": "burst",
+        "id": "afflict",
+        "first_s": [3.5, 4.0],
+        "every_s": 15.0,
+        "radius": 1,
+        "damage_pet": null,
+        "damage_player": null,
+        "disease": {"tick_pet": [112, 113], "tick_player": [112, 113], "every_s": 5.0, "ticks": 6},
+        "note": "capture 20261217_130323 (Logan by hand, 21:09-22:31), n=1: 0.38 s after its first hit (3.75 s after its war flag) '*afflicted*' and '*looks violently ill*' over both pets 1 off it; Logan 5-6 off not. A disease of 6 ticks 5.0 s apart, 91 each (12 of 12; 112 song-corrected), running on after its death. every_s [INFERENCE: pacified 2.8 s later, no second]"
+      }
+    ],
+    "apostate soldier": [
+      {
+        "kind": "burst",
+        "id": "shield_bash",
+        "text": "*shield bash*",
+        "action": 30,
+        "first_s": [0.3, 0.5],
+        "every_s": 17.0,
+        "delay_s": 0.7,
+        "still": true,
+        "center": "target",
+        "reach": 1,
+        "radius": 0,
+        "damage_pet": [79, 84, 83],
+        "damage_player": [44, 46, 46],
+        "knockback": {"tiles": 2, "step_s": [0.1, 0.21], "hold_s": [1.0, 1.0]},
+        "accuracy": {"per_stack": 0.14, "duration_s": 8.0},
+        "self_buff": {"swing_x": 0.833, "armor": 25, "duration_s": 8.0},
+        "note": "its shield bash (capture 20261217_130323 (Logan by hand, 21:09-22:31): 6 by 3 soldiers; know #17270): '*shield bash*', it stands 1.0 s, action 30, and 0.64-0.74 s after the emote (median 0.71, n=5) '*presses forward!*' with one number on its melee target only (the other pet 1 off never hit): 64-68, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809), against its swings 47-58. The victim knocked back 2 tiles straight away from it (5 of 5), held ~1.0 s, its Accuracy Reduction 13-15 % 8 s; the soldier +20 % attack speed and +25 armor 8 s. First 0.34-0.42 s after its first swing [first_s from the war flag], then every 15-21 s (n=3). Never on Logan (damage_player [INFERENCE: the pets' x 0.55])"
+      }
+    ],
+    "apostate scout": [
+      {
+        "kind": "poison",
+        "chance": 0.28,
+        "seconds": 50.0,
+        "every_s": 5.0,
+        "damage_pet": 38,
+        "damage_player": 38,
+        "note": "capture 20261217_130323 (Logan by hand, 21:09-22:31) (know #17272): a bolt hit on a pet not under it gave Deadly Poison (ten 5 s timers) 7 of 25 times; ticks 31 every 5.0 s, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); damage_player [INFERENCE: Logan never poisoned by one, 0 of 5 hits]"
+      },
+      {
+        "kind": "traps",
+        "text": "*sets spike traps*",
+        "action": 9,
+        "first_s": [4.5, 21.0],
+        "every_s": [12.0, 50.0],
+        "still_s": 0.9,
+        "delay_s": 0.65,
+        "reach": 12,
+        "count": [1, 2],
+        "scatter": [1, 2],
+        "marker": [{"graphic": 3903, "hue": 1109, "s": 1.05}, {"graphic": 3903, "hue": 2406, "s": 0.47}],
+        "lifetime_s": [80, 300],
+        "hit": {
+          "radius": 1,
+          "texts": ["You trigger a spike trap!", "*Your armor is pierced and you are bleeding!*"],
+          "art": {"graphics": [7577, 7578, 7579, 7580, 7581, 7582], "s": 1.6},
+          "damage_player": [39, 39],
+          "damage_pet": [53, 75, 64],
+          "bleed": {"tick": [20, 20], "every_s": 3.0, "seconds": 15.0},
+          "pierce": {"armor": 25, "seconds": 60.0, "pet_x": 0.09}
+        },
+        "note": "its spike traps (capture 20261217_130323 (Logan by hand, 21:09-22:31): 4 casts by 3 scouts; know #17273, #17271): '*sets spike traps*' (it stands 0.9 s, action 9), 0.64-0.65 s later sound 0x242 on the tile of the one of ours nearest it and 1-2 markers 0x0F3F hue 1109 1-2 tiles off that tile (never on it), hue 2406 1.02-1.08 s later for 0.44-0.50 s, then nothing: hidden. Casts 4.7-20.3 s after its first shot, once 12.3 s apart, none in 5 of 8 fights [INFERENCE: first_s, every_s]. Logan stepped onto one 78.5 s after (21:21:54.77, n=1, its scout dead): 'You trigger a spike trap!' and '*Your armor is pierced and you are bleeding!*', spikes on the tile, on each of ours within 1: Logan 39, the pets ~53 and ~75 (no numbers shown), a bleed 20 every 3.0 s x 5 on all three, Armor Rating Reduction 25 for 60 s (pets: `pet_x` more damage taken [INFERENCE]). Only Logan sets one off (both pets crossed it 7 s before); one use; lifetime 78.5 s at least, 880 s at most [INFERENCE: 80-300]"
+      }
+    ],
+    "note": "measured specials only (capture 20261217_130323; docs/NOTES.md 'Time Dungeon: level 1 by hand (2026-12-17)'). Song-corrected by / 0.809 (Logan's 19.1 % Song of Discordance; his own Discordance on a monster not corrected for, as in the other scenarios). Not modelled: the headless's enrage as a timed buff (folded into its measured swing, melee_observed), the scout's poison level, the medic's heals (none seen), the skeletal wizard's spells (never fought: its wiki row), the greater water elemental (never fought), the feral mongbats' trigger (three '*crawl out of a small hole*' at once, n=1: three spawns), the knockback's pet-on-pet stacking, the air elemental's bolts' art and the 'Time distorts around you...' event (harmless, n=1)"
+  },
+  "upscale_note": "no upscale block: a normal week (no challenger or sanctuary line on any entry; Time Dungeon has no weekly bonus, knowledge #11272)",
+  "reds_note": "no `reds` and no `others` block. No red player attacked Logan on the seven trips; other players and their pets were in view on every trip",
+  "melee_observed": {
+    "greater headless": {
+      "melee": [72, 84, 79],
+      "swing_s": 2.54,
+      "note": "its swings beside a pet, enraged (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17262): 54-71 (median 64, n=58), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809), every 2.52-2.56 s (median 2.54, n=81). It enrages ('*enraged*': +25 % melee damage and attack speed, 30 s, again once it lapses) at its first damage taken (0.0-0.3 s, 15 of 23) and its kills take 18-31 s, so the enraged swing is its swing (unenraged 3.35-3.41 s, n=4). The observed damage_per_swing and period mix in its slam (specials)"
+    },
+    "greater earth elemental": {
+      "melee": [85, 114, 100],
+      "swing_s": 3.38,
+      "note": "its plain swings (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17282): 69-92 on the pets (median 81), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809), every 3.38 s (n=77); the observed numbers mix in its slam and fist (specials)"
+    },
+    "greater corpser": {
+      "melee": [65.5, 96.4, 79.1],
+      "reach": 2,
+      "note": "its swings (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17267): 53-78 on the pets (median 64, n=20), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); from 2 tiles (Logan hit and poisoned 2 off); its swings (actions 4-6, 7 frames) 3.36 s apart (median of 42 gaps): calibrate's 1.5 s mixes in its fumes' cue and the poison ticks",
+      "swing_s": 3.36
+    },
+    "skeletal lord": {
+      "melee": [63, 79, 70],
+      "swing_s": 3.35,
+      "note": "its plain swings (capture 20261217_130323 (Logan by hand, 21:09-22:31), one lord): 51-64 on AlaFlambe (n=7 of 11 swings), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809), every 3.34-3.37 s; the observed rows are its bleed ticks and heavy hits (specials)"
+    },
+    "apostate soldier": {
+      "melee": [58, 72, 68],
+      "note": "its swings (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17270): 47-58 (median 55, n=27), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the observed ones mix in its bash"
+    },
+    "feral mongbat": {
+      "melee": [49, 68, 59],
+      "note": "capture 20261217_130323 (Logan by hand, 21:09-22:31) (know #17277): 40-55 on the pets (~30 numbers), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); its swings (actions 4-6) 1.28 s apart (median of 73 gaps)",
+      "swing_s": 1.28
+    }
+  },
+  "ranged_observed": {
+    "apostate scout": {
+      "range": 8,
+      "every_s": 1.47,
+      "cast_action": 19,
+      "cast_s": [0.0, 0.0],
+      "flight_s": [0.0, 0.0],
+      "damage": [53, 69, 61],
+      "damage_player": [31, 37, 33],
+      "hit_chance": 0.61,
+      "at_player_p": 0.0,
+      "effect": {"graphic": 7166, "speed": 18, "duration": 1, "hue": 0, "render": 0, "explode": 0},
+      "note": "capture 20261217_130323 (Logan by hand, 21:09-22:31), 101 shots by 9 scouts (know #17272): a bolt 0x1BFE with its animation 19 and the number in the same packet, every 1.47 s (1.36-2.46, n=86), from 8 tiles; hits 51 of 83 (pets 46 of 78, Logan 5 of 5): pets 43-56 (median 49), Logan 25-30, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Its first target the nearest of us at its wake, then the pet on it: 0 of 29 shots at a pet with Logan within 8 went to him"
+    },
+    "greater air elemental": {
+      "range": 10,
+      "every_s": 1.76,
+      "cast_action": 6,
+      "damage": [42.0, 49.4, 43.3],
+      "at_player_p": 0.0,
+      "note": "its wind volley (capture 20261217_130323 (Logan by hand, 21:09-22:31), 32 volleys of 10 elementals; know #17269) as a plain shot of the same rate: action 18 every 5.29 s (n=34), 0.35 s later up to 10 bolts 0x5476 hue 2498 round its target and 3 numbers (2-4) of 34-40 (median 35, n=80) on the target alone 0.39-1.68 s after; so one number every 1.76 s here. Bystanders 0 of 19; Logan never numbered by it; none while pacified. as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). spare_player: the two volleys aimed at Logan's tile put no number on him and none of its 80 numbers was his (his 152 from it were its fireballs, lightnings and gusts) [INFERENCE: n=2]; with its volley on him the simulator's air elementals were the first cause of his deaths (13 of 22 runs with one, 48 runs)",
+      "spare_player": true
+    }
+  },
+  "gold_observed": {
+    "greater headless": {
+      "gold": [1821, 2120],
+      "note": "the corpses' gold (capture 20261217_130323 (Logan by hand, 21:09-22:31), time_observed.json gold p10-p90, n=23) over the wiki's gold value"
+    },
+    "greater earth elemental": {
+      "gold": [2376, 2689],
+      "note": "the corpses' gold (capture 20261217_130323 (Logan by hand, 21:09-22:31), time_observed.json gold p10-p90, n=16) over the wiki's gold value"
+    },
+    "greater air elemental": {
+      "gold": [2753, 3184],
+      "note": "the corpses' gold (capture 20261217_130323 (Logan by hand, 21:09-22:31), time_observed.json gold p10-p90, n=7) over the wiki's gold value"
+    },
+    "greater corpser": {
+      "gold": [2176, 2363],
+      "note": "the corpses' gold (capture 20261217_130323 (Logan by hand, 21:09-22:31), time_observed.json gold p10-p90, n=7) over the wiki's gold value"
+    },
+    "apostate scout": {
+      "gold": [1731, 1863],
+      "note": "the corpses' gold (capture 20261217_130323 (Logan by hand, 21:09-22:31), time_observed.json gold p10-p90, n=8) over the wiki's gold value"
+    }
+  },
+  "trip": {
+    "note": "Logan Wolf in level 1's east part over the user's trips 3-7 of 2026-12-17 (21:15:47-22:31, AlaFlambe and Bussin, songs 19.1 %, capture 20261217_130323): time alive inside the crawl boxes' corridors, 3,429 s; kills: creatures killed in view that took our numbers; player_damage: every '-N' on Logan there (no death in the east); vet_uses; potions. The bard counts and the corpses' gold were not tallied for this trip (the compare's shares and gold rows read 0 for it). Other players hunted beside him, so the kills are a share of the part's",
+    "hunt_s": 3429.0,
+    "kills": 66,
+    "player_damage": 1416,
+    "vet_uses": 212,
+    "potions": 25
+  }
+}

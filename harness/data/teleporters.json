@@ -210,6 +210,8 @@
     {"facet": 0, "from": [5434, 3257], "to": [0, 6042, 913, 0],
      "note": "Cavernam level 4's south row -> level 3 (20261216_203857 21:28:50, a step S from (5434, 3256))"},
     {"facet": 0, "from": [5260, 3255], "to": [0, 5960, 900, 35],
-     "note": "Cavernam level 4's south-west corner -> level 3's north edge (20261216_203857 23:49:57, a step S from (5260, 3254))"}
+     "note": "Cavernam level 4's south-west corner -> level 3's north edge (20261216_203857 23:49:57, a step S from (5260, 3254))"},
+    {"facet": 0, "from": [3523, 1914], "to": [0, 7338, 1220, -55],
+     "note": "Time Dungeon's entrance outside -> level 1 beside its golden moongate (20261217_130323 21:09:09, then six times more to 22:06:55, each a step N from (3523, 1915), where the runebook 0x409678B1's 'Time Dungeon' rune lands)"}
   ]
 }

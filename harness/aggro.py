@@ -244,7 +244,7 @@ def type_key(name: str | None) -> str:
 # the server's emotes for a monster's state, not for something coming: never a number's cue (damage_review), never the
 # runner's warning (tamer.unknown_emote)
 STATE_EMOTES = ("*looks calmed*", "*looks furious*", "*potion stuck*", "*parries spell*", "*regens*", "*entangled*",
-                "*looks confused*", "*staggers*")
+                "*looks confused*", "*staggers*", "*barding break ended*")
 _EMOTE_NAME = re.compile(r"\s[A-Z].*(?=\*$)")
 
 

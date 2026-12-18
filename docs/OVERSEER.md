@@ -947,6 +947,23 @@ Paste this (or point the session at this section) to start an overseer.
 >    route within 12 steps ...; leaving it" at a lava elemental's corpse inside its pool. Start the first Inferno run
 >    of any level only when the parent passes the user's go for it. Logan on level 4 (x 8336-8586, y 2008-2323) or in
 >    level 3's side room (x 7706-7747, y 2304-2357): tell the parent, no command.
+>    - **Time Dungeon** (since 2026-12-18; the parent's `time-shift` skill; the user's seven hand trips of 2026-12-17):
+>      only level 1's east part is built. `--enter-recall 0x409678B1 --enter-rune "Time Dungeon"`: the way in is the
+>      **runebook** 0x409678B1's "Time Dungeon" rune (the tome has no such row), one charge a run; it lands **outside**
+>      at (3523, 1915), and the entrance teleporter a step north (3523, 1914) puts Logan on level 1 at (7338, 1220),
+>      on a golden moongate's tile. The way home stays `--leave-recall 0x444AB1F3`.
+>      - **Time level 1 east**: `--enter-recall 0x409678B1 --enter-rune "Time Dungeon" --enter-via 3523 1914
+>        --leave-gate 7354 1212 --crawl-box 7334 1196 7442 1224 --crawl-box 7334 1162 7363 1203 --crawl-box 7381 1174
+>        7396 1203 --crawl-box 7334 1222 7404 1259`. The crawl stays inside the four boxes (the corridors the user
+>        hunted); out by the golden gate 0x46EBEAE7 (7354, 1212), 18 steps from the arrival, which the user took to
+>        Totem four times. Its west part (x < 7330: the undead, a crypt wraith killed Logan there by hand) has no
+>        command.
+>    The runner has never run Time Dungeon live; the simulator's numbers are in the parent's skill and docs/SIM.md "Time
+>    Dungeon". Expected in its logs: "knocked back from (x, y) to (x, y, z); not a teleporter" with "*The ground slam
+>    knocks you back!*", "*you are knocked off your feet!*" or "*The elemental buffets you with a gust of wind!*" (the
+>    slams and gusts push Logan 2-4 tiles); "a scout's spike trap at (x, y): kept off by the routes for 15 min" (an
+>    apostate scout's markers). A "teleported: stepping onto (x, y) …" on level 1 at any tile but the entrance is an
+>    issue for the parent. Before the first run of a shift the runebook must hold the rune and a charge a run.
 >    The level's command replaces the step 3 command everywhere this shift: every run, a restart with Logan already
 >    inside on that level, and the go-home run (step 7: the level's command plus `--go-home`). "Only level N" means
 >    every run of the shift is on that level. Logan inside on another level (`status.pos` against the levels' boxes:
@@ -959,7 +976,8 @@ Paste this (or point the session at this section) to start an overseer.
 >    y 3006-3261; Shadowspire's level 1
 >    x 5097-5195, y 2462-2660, level 2 x 5241-5359, y 2416-2644; Mount Petram's level 1 x 5502-5643, y 2750-2830, level 2
 >    x 5549-5639, y 2840-2950, level 3 x 5681-5830, y 2755-2936; Inferno's level 1 x 7516-7669, y 2018-2219, level 2
->    x 7752-8024, y 2034-2387, level 3 x 8074-8285, y 2021-2302): the go-home run with the command of the level he is on
+>    x 7752-8024, y 2034-2387, level 3 x 8074-8285, y 2021-2302; Time Dungeon's level 1 x 7226-7526, y 1066-1421, its
+>    west part too): the go-home run with the command of the level he is on
 >    (Ossuary level 4, Shadowspire's east wing x 5400-5540, y 2400-2540, or its grounds: tell the parent, no command),
 >    then the shift's command from home.
 >    The runner never changes level on its own during a hunt: the crawl's

@@ -5402,6 +5402,26 @@ our map has no sight, and the beetle's charge hits within 3 of its pet.
 - *Open*: channels aimed at Logan himself (8 and 4 of the simulator's deaths after): nothing but the potion counters
   them.
 
+## Time Dungeon: level 1's east part only (user 2026-12-17, built 2026-12-18)
+
+- *Decided, the part*: the user asked for the parts he played live. Only level 1's east part (trips 3-7, 57 minutes)
+  is hunted, through the new `--crawl-box` (the crawl stays inside its boxes); the west part's undead (4 minutes by
+  hand, a death to a crypt wraith) are spawned and modelled, not crawled. Rejected: the whole level (no evidence for
+  most of it) and `--crawl-avoid` boxes for the rest (the level is large and irregular: four boxes in are fewer and
+  can't leak).
+- *Decided, the way in*: the runebook 0x409678B1's "Time Dungeon" rune (the tome has no row; the runner takes a
+  runebook by rune name), the entrance teleporter (3523, 1914), out by the golden gate (7354, 1212) to Totem as the
+  user left. The charges are the user's to keep up; `check_charges` stops a run without one.
+- *Decided, the earth elemental's cone*: kept whole only from its cue, its first 7 tiles between cues (docs/SIM.md
+  "Time Dungeon: Runs for a shift"). Kept whole all fight long (as the Cavernam crag daemon's band) the stand-off took
+  Logan out of the vet supplies' reach of the pets: 19 of 24 runs with a death. Not kept at all: more damage on him.
+- *Decided, the air elemental's volley spares Logan* (`ranged.spare_player`): 0 of 2 aimed at him numbered him live;
+  an inference from n=2, kept because its volleys on him were the simulator's first cause of death, which the live
+  hour never showed. Overturn it on the first live volley number on him.
+- *Open*: 14 of 48 simulated 30-minute runs end with a Logan death (0.63 an hour; the earth elemental's slam on him
+  with the pets low or dead). The user's hand hour had none in the east, which a 0.63 rate leaves a 55 % chance of.
+  The first live runs decide whether the simulator is pessimistic here.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

@@ -606,6 +606,7 @@ class Crawl:
         self.floor = None
         self.wps, self.cell_of, self.zone = [], {}, []    # waypoints, tile -> waypoint, waypoint -> zone
         self.boxes = []              # --crawl-avoid: (x0, y0, x1, y1) never patrolled into, nothing in them pulled
+        self.keep_in = []            # --crawl-box: (x0, y0, x1, y1) the crawl's bounds; a tile outside all is as boxed
         self.closed = set()          # zones closed this run (--crawl-max-leaves survival leaves from them)
         self.leaves = collections.Counter()   # zone -> survival leaves from it this run
         self.bound = None            # reach: the most route steps from the way out a waypoint may be (None: any)
@@ -664,11 +665,14 @@ class Crawl:
         if self.h.spot not in self.floor.dist_exit or len(self.floor) < 2:
             raise ValueError(f"no floor around the exit spot {self.h.spot} ({len(self.floor)} tiles)")
         self.boxes = [tuple(b) for b in (self.a.crawl_avoid or [])]
+        self.keep_in = [tuple(b) for b in (getattr(self.a, "crawl_box", None) or [])]
         self.wps = [w for w in waypoints(self.floor, self.a.pull_range, tele) if not self.boxed(w)]
         keep_out = {t for t in self.floor.adj if self.boxed(t)}
         if keep_out:
             m.danger_tiles |= keep_out                    # routes keep out where they can (Mover.danger_cost)
-            log(f"crawl: keeping out of {len(self.boxes)} box(es), {len(keep_out)} floor tiles")
+            log(f"crawl: keeping out of {len(self.boxes)} box(es)"
+                + (f" and outside {len(self.keep_in)} crawl box(es)" if self.keep_in else "")
+                + f", {len(keep_out)} floor tiles")
         self.cell_of = cells(self.floor, self.wps)
         self.zone = [self.floor.dist_exit[w] // ZONE_BAND + 1 for w in self.wps]
         log(f"crawl: dungeon level {FLOOR} floor: {len(self.floor)} tiles "
@@ -720,8 +724,10 @@ class Crawl:
                 self.visited[i] = now_m - (now_w - t)
 
     def boxed(self, t) -> bool:
-        """`t` (x, y) lies in a --crawl-avoid box."""
-        return any(b[0] <= t[0] <= b[2] and b[1] <= t[1] <= b[3] for b in self.boxes)
+        """`t` (x, y) lies in a --crawl-avoid box, or outside every --crawl-box when there are any."""
+        def inside(boxes):
+            return any(b[0] <= t[0] <= b[2] and b[1] <= t[1] <= b[3] for b in boxes)
+        return inside(self.boxes) or bool(self.keep_in) and not inside(self.keep_in)
 
     def recent_kills(self, st):
         """Areas where the store has kills from the last RESPAWN_S rest the rest of it (the user 2026-10-15:
@@ -913,9 +919,9 @@ class Crawl:
             mv.replan_requested = True
 
     def avoid(self, st, key, mob) -> bool:
-        """Don't pull this one: it stands in a --crawl-avoid box (fought only once it attacks: simulator 2026-12-14,
-        Ossuary level 3 seed 2014, a cryptwing pulled from the walkway took the fight down into the two-layer room
-        and Logan died there), or its type is too strong or too slow for us."""
+        """Don't pull this one: it stands in a --crawl-avoid box or outside the --crawl-boxes (fought only once it
+        attacks: simulator 2026-12-14, Ossuary level 3 seed 2014, a cryptwing pulled from the walkway took the fight
+        down into the two-layer room and Logan died there), or its type is too strong or too slow for us."""
         if mob.get("x") is not None and self.boxed((mob["x"], mob["y"])):
             return True
         name = (st["world"].get("labels") or {}).get(key) or mob.get("name")

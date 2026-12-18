@@ -221,7 +221,7 @@ ROW_HUES = (63, 2655)     # the default row's text hue, other rows'
 ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensnare"}   # scenario specials rolled on a
 # monster's hit ("ensnare" on its spell's only)
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
-         "large_swing", "spray", "rope", "bubbles", "rotation", "mixture"}   # ...used on a cooldown while it fights
+         "large_swing", "spray", "rope", "bubbles", "rotation", "mixture", "traps"}   # ...used on a cooldown while it fights
 # ("dematerialize" fires from `hurt`: a banshee hit with it ready)
 UNPREVENTABLE = {"oxygen", "spike trap"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen deprivation;
 # the Ossuary's spike traps: 5 a tick live, under Discordance too)
@@ -285,6 +285,8 @@ FROZEN_CLILOC = 500111    # "You are frozen and cannot move." on a step while pa
 # A giant pincer crab's pinch (`pinch` in its pressure special; docs/NOTES.md "Tidal Tomb: level 2 death 2026-10-30
 # 18:29"): Entangle, buff 20 'Unable to Move' (cliloc 1110024) for 6 s, every step refused; items and skills go on
 ENTANGLE_ICON, ENTANGLE_GUMP = 20, 4544   # live f1 4544, its cliloc 1110024 (the sim's buff carries the text instead)
+HINDER_ICON, HINDER_GUMP = 19, 4543       # 'Unable to Move or Take Actions' (cliloc 1110023): live on each victim of a
+#                                           knockback or a stun in Time Dungeon (docs/NOTES.md "Time Dungeon: level 1 by hand")
 DISTURB_CLILOC = 500641   # our cast disturbed by damage (docs/research/SPELL_INTERRUPTS.md: every player hit breaks it)
 TEXT_NOT_YOURS = "You may not loot this corpse."   # live answer to opening another's kill (docs/HUNT_LOOP.md)
 HELD_NO_USE_TEXT = "You cannot use items while in this state."   # live 2026-10-20 19:23:27.13, transfixed
@@ -412,6 +414,13 @@ class Mob:
     hinder_until: float = 0.0     # a monster hindered (no step, swing or cast) until then
     hindered: dict = field(default_factory=dict)  # a pet: target serial -> its last hinder on it (Opportunity)
     rooted_until: float = 0.0     # one of us entangled (a giant pincer crab's pinch, `pinch`): no step until then
+    root_icon: int = ENTANGLE_ICON  # ...the buff icon of that hold on Logan (a knockback's or stun's: HINDER_ICON)
+    stun_until: float = 0.0       # a pet stunned (a skeletal lord's heavy attack, a knockback's hold): no swing or cast
+    knock: dict | None = None     # a knockback under way (_knock_step): direction, tiles left, next step time, rider
+    accuracy: list = field(default_factory=list)   # accuracy-cut stacks on a pet (a soldier's bash): [[expiry, cut]]
+    buff_until: float = 0.0       # a monster's self-buff after a special (an apostate soldier's bash) until then ...
+    buff: dict = field(default_factory=dict)     # ... {swing_x, armor}
+    pierce: tuple = (0.0, 0)      # Logan's armor cut by a spike trap's pierce: (until, AR off)
     sized: set = field(default_factory=set)   # a boss: the players whose damage grew it (its `size` special)
 
     @property
@@ -420,6 +429,21 @@ class Mob:
 
     def pct(self) -> int:
         return max(0, min(100, int(round(100 * self.hits / self.hits_max)))) if self.hits_max else 0
+
+
+def _octant(src, dst, facing: int) -> int:
+    """The direction 0..7 from `src` to `dst` as ServUO's Utility.GetDirection reads it (|dx| >= 3|dy|: east or west,
+    |dy| >= 3|dx|: north or south, else the diagonal); `facing` on the same tile. A knockback's way (World._knock: live
+    69 of 70 pushes along it, docs/NOTES.md "Time Dungeon: level 1 by hand")."""
+    dx, dy = dst[0] - src[0], dst[1] - src[1]
+    if not dx and not dy:
+        return facing
+    sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
+    if abs(dx) >= 3 * abs(dy):
+        sy = 0
+    elif abs(dy) >= 3 * abs(dx):
+        sx = 0
+    return nav.DIR_DELTA.index((sx, sy))
 
 
 class World:
@@ -605,6 +629,7 @@ class World:
         # spike traps (the scenario's `traps`, _spike_trap): (x, y) -> its block; Logan's step onto one sets it off
         tr = sc.get("traps")
         self.traps = {tuple(t[:2]): tr for t in tr["tiles"]} if tr else {}
+        self.trap_due = []                    # a scout's traps on their way: (time, "set" | "mark", ...) (_trap_due)
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
         # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
         # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
@@ -1185,7 +1210,7 @@ class World:
             # zoas do to it, every stack's time refreshed by the next scorch (docs/NOTES.md "Tidal Tomb: the zoas'
             # lightning, the scorch's susceptibility, the shooters' hits")
             victim.susceptible = [s for s in victim.susceptible if s[0] > self.t]
-            amount *= 1 + sum(v for _, v, keys in victim.susceptible if by.key in keys)
+            amount *= 1 + sum(v for _, v, keys in victim.susceptible if by.key in keys or "*" in keys)
         if victim.kind == "monster" and by is not None and by.kind in ("player", "pet") and self.links["damage_to_barded"] \
                 and (victim.discord_until > self.t or victim.calm_until > self.t or victim.provoke):
             amount *= 1 + self.links["damage_to_barded"]   # the chain's Damage to Barded Creatures
@@ -1597,6 +1622,8 @@ class World:
                     self._bubble_pop(it)
                 elif it["kind"] == "wall":
                     self._wall_ground()
+        if self.trap_due:
+            self._trap_due()
         if self.bubble_throws:
             for b in [b for b in self.bubble_throws if b[0] <= t]:
                 self.bubble_throws.remove(b)
@@ -1610,9 +1637,12 @@ class World:
         if self.player.held_until and t >= self.player.held_until:
             self.player.held_until = 0.0
             self._sys(HELD_END_TEXT)
-        if self.player.rooted_until and t >= self.player.rooted_until:
+        if self.player.rooted_until and t >= self.player.rooted_until and self.player.knock is None:
             self.player.rooted_until = 0.0
-            self.send(P.buff_remove(self.player.serial, ENTANGLE_ICON))
+            self.send(P.buff_remove(self.player.serial, self.player.root_icon))
+            self.player.root_icon = ENTANGLE_ICON
+        for o in [o for o in self.team() if o.knock is not None and t >= o.knock["next"] - 1e-6]:
+            self._knock_step(o)
         if self.hamstrung_until and t >= self.hamstrung_until:
             self.hamstrung_until = 0.0
             pl = self.player
@@ -1640,7 +1670,7 @@ class World:
                     m = self.mobs.get(ms)
                     if m is not None and m.alive and sp.get("dig") and m.dig_land is not None:
                         self._dig_up(m)                                   # up on its landing tile, the hit with it
-                    if m is not None and m.alive and not m.hidden_until and m.calm_until <= t:
+                    if m is not None and m.alive and not m.hidden_until and (m.calm_until <= t or sp.get("while_calm")):
                         if isinstance(ts, tuple):
                             self._burst(m, sp, at=ts)                     # a telegraphed one: on its named tiles
                         else:
@@ -1947,6 +1977,11 @@ class World:
         if m.calm_until > t:
             self._cancel_cast(m, "peace")
             self._warm(m, False)
+            calm = [sp for sp in m.spec.get("specials", []) if sp.get("while_calm")]
+            if calm and m.aggro_t is not None:
+                # the greater corpser's fumes go on while it is pacified (live 8 casts in its calm windows): on a pet in
+                # reach whatever its target
+                self._abilities(m, None, {"specials": calm})
             return
         if t >= m.next_think:
             m.next_think = t + THINK_S
@@ -2234,7 +2269,8 @@ class World:
             # again, the monster unmoved, 258 of 282 times for the crab, 26 of 29 for the frenzyfin (30 captures)
             self._face(m, tgt)
             if t >= m.next_swing and spec.get("melee"):
-                m.next_swing = self._due(m.next_swing, spec["swing_s"] * self.rng.uniform(0.9, 1.1))
+                buff_x = m.buff.get("swing_x", 1.0) if m.buff_until > t else 1.0    # a soldier's after its bash
+                m.next_swing = self._due(m.next_swing, spec["swing_s"] * buff_x * self.rng.uniform(0.9, 1.1))
                 hit = self.rng.random() < spec.get("hit_chance", 0.8) - (tgt.spec.get("defense", 0.0) if tgt.kind == "pet" else 0.0)
                 self._ev("swing", by=m.serial, v=tgt.serial, hit=hit)
                 if m.wake_rec is not None:
@@ -2262,7 +2298,8 @@ class World:
         less his armor, a uniform share of AR/300 to AR/150 (sim/armor.py; docs/SIM.md "Player armor"). On a pet the
         type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor)."""
         if tgt.kind == "player":
-            return self.rng.uniform(*spec["melee_player"]) * armor.taken(tgt.ar, self.rng)
+            ar = tgt.ar - (tgt.pierce[1] if tgt.pierce[0] > self.t else 0)   # a spike trap's pierce (_set_trap_hit)
+            return self.rng.uniform(*spec["melee_player"]) * armor.taken(ar, self.rng)
         return self.roll(spec["melee"])
 
     def _taken_x(self, tgt: Mob, kind: str) -> float:
@@ -2359,6 +2396,8 @@ class World:
             return
         if ranged.get("hit_chance") is not None and self.rng.random() >= ranged["hit_chance"]:
             return                                   # a miss: no number on anyone (the drowned mariner's 0x7D1 shots)
+        if victim.kind == "player" and ranged.get("spare_player"):
+            return                                   # no number on Logan (the greater air elemental's volley: 0 of 2)
         self.hurt(victim, self._shot_damage(ranged, victim), m, "spell", ref=ranged.get("ref"))
         pd = ranged.get("pool")
         if pd and self.rng.random() < pd.get("chance", 1.0):
@@ -2447,12 +2486,8 @@ class World:
                             self._sys("They begin to draw blood from you!")
                         self.hurt(o, self.roll(sp["opener"]), m, "bleed")
                         self._start_bleed(o, sp)
-            elif kind == "poison" and tgt.poison_until <= self.t:
-                every = sp.get("every_s", 2.0)
-                tgt.poison_until, tgt.poison_next = self.t + sp.get("seconds", 12), self.t + every
-                dmg = sp.get("damage_player" if tgt.kind == "player" else "damage_pet", sp.get("damage", 4))
-                tgt.spec = {**tgt.spec, "_poison_dmg": dmg, "_poison_every": every}
-                self._overhead(tgt, tamer.TEXT_POISONED)
+            elif kind == "poison":
+                self._poison(tgt, sp)
             elif kind == "pressure":
                 self._pressure(tgt, sp)
                 if sp.get("pinch"):
@@ -2499,19 +2534,114 @@ class World:
         self._root(o, sp["hold_s"], sp["text"])
         self.count("pinches", o.name)
 
-    def _root(self, o: Mob, hold_s: float, text: str | None, emote: str | None = None):
+    def _root(self, o: Mob, hold_s: float, text: str | None, emote: str | None = None, icon: int = ENTANGLE_ICON):
         """Entangle on one of us: no step for `hold_s` (`rooted_until`). On Logan `text`, the buff with its end (a
         TimeSync first: the runner's Mover.held reads the end, as live); `emote` over the victim (the net's
-        '*entangled*')."""
+        '*entangled*'). `icon` HINDER_ICON: Time Dungeon's knockbacks and stuns ('Unable to Move or Take Actions')."""
         o.rooted_until = max(o.rooted_until, self.t + hold_s)
         if emote:
             self._overhead(o, emote)
         if o.kind == "player":
             if text:
                 self._sys(text)
+            if o.root_icon != icon:
+                self.send(P.buff_remove(o.serial, o.root_icon))
+            o.root_icon = icon
+            title = "Unable to Move or Take Actions" if icon == HINDER_ICON else "Unable to Move"
             ms = int(self.t * 1000)
-            self.send(P.time_sync(ms), P.buff(o.serial, ENTANGLE_ICON, ENTANGLE_GUMP, "Unable to Move", "Unable to Move",
-                                              1.0, end_ms=int(o.rooted_until * 1000)))
+            self.send(P.time_sync(ms), P.buff(o.serial, icon, HINDER_GUMP if icon == HINDER_ICON else ENTANGLE_GUMP,
+                                              title, title, 1.0, end_ms=int(o.rooted_until * 1000)))
+
+    def _val(self, v) -> float:
+        """A number as it is, a range rolled (`roll`)."""
+        return self.roll(v) if isinstance(v, (list, tuple)) else float(v)
+
+    def _knock(self, o: Mob, m: Mob, kb: dict):
+        """A knockback rider (Time Dungeon: the greater headless's and the greater earth elemental's slams, the greater
+        air elemental's gust, the apostate soldier's bash; docs/NOTES.md "Time Dungeon: level 1 by hand"): `o` pushed
+        `tiles` (Logan `player_tiles` when given) straight away from `m` (ServUO's octant from its tile to o's; on its
+        tile, its facing), the first tile with the hit and one every `step_s` after. Mobiles don't block (live both
+        pets pushed onto Logan's tile); a tile it can't stand on ends the push, with `collide_pet` / `collide_player`
+        once it moved `collide_min` tiles or more. `o` is held from the hit for `hold_s` plus `hold_tile_s` a tile
+        pushed, never less than the push (Hinder, icon 19: Logan's steps denied; a pet neither steps nor fights); `text`
+        to Logan with the hit. One push at a time (patch 2025-04-28, knowledge #4946)."""
+        if o.knock is not None or not o.alive or o.ghost or o.kind not in ("player", "pet"):
+            return
+        n = kb.get("player_tiles", kb["tiles"]) if o.kind == "player" else kb["tiles"]
+        if o.kind == "player" and kb.get("text"):
+            self._sys(kb["text"])
+        o.knock = {"d": _octant(m.pos, o.pos, m.d), "left": n, "moved": 0, "next": self.t, "t0": self.t, "kb": kb,
+                   "by": m.serial}
+        self.count("knockback", "us" if o.kind == "player" else "pets")
+        self._knock_step(o)
+
+    def _knock_step(self, o: Mob):
+        """One tile of a knockback under way (`_knock`); its end sets the hold."""
+        k = o.knock
+        kb = k["kb"]
+        if not o.alive or o.ghost:
+            o.knock = None
+            return
+        to = self.walk.can_walk(o.x, o.y, o.z, k["d"]) if k["left"] > 0 else None
+        if not to:
+            o.knock = None
+            dmg = kb.get("collide_player" if o.kind == "player" else "collide_pet")
+            if k["left"] > 0 and dmg and k["moved"] >= kb.get("collide_min", 0):
+                self.hurt(o, self._val(dmg), self.mobs.get(k["by"]), "knockback")
+                self.count("knockback", "walls")
+        else:
+            o.x, o.y, o.z = to
+            o.path = []
+            k["moved"] += 1
+            k["left"] -= 1
+            self.count("knockback", "tiles")
+            if o.kind == "player":
+                self.send(P.move(o.serial, o.x, o.y, o.z, o.d))     # live a 0x77 on his own serial a tile
+                self._view()
+            else:
+                self._moved(o)
+            if k["left"] > 0:
+                k["next"] = self.t + self._val(kb.get("step_s", 0.1))
+                hold = self.t + 0.2
+            else:
+                o.knock = None
+        if o.knock is None:
+            hold = max(self.t, k["t0"] + self._val(kb.get("hold_s", 0.5)) + kb.get("hold_tile_s", 0.0) * k["moved"])
+        if o.kind == "pet":
+            o.stun_until = max(o.stun_until, hold)
+            o.rooted_until = max(o.rooted_until, hold)
+        elif o.alive and not o.ghost:
+            o.rooted_until = 0.0 if o.knock is None else o.rooted_until   # the hold's end set anew at the push's end
+            self._root(o, hold - self.t, None, icon=HINDER_ICON)
+
+    def _stun(self, o: Mob, sp: dict):
+        """A stun rider (the skeletal lord's heavy attack: live 'Unable to Move or Take Actions' 2.6-3.0 s on each pet it
+        hit, their next attack 2.7-3.2 s later, a hit meanwhile didn't end it): a pet neither steps nor fights for
+        `hold_s`; Logan can't step (Hinder, icon 19) [INFERENCE: never seen on him]."""
+        if not o.alive or o.ghost or o.kind not in ("player", "pet"):
+            return
+        secs = self._val(sp["hold_s"])
+        if o.kind == "pet":
+            o.stun_until = max(o.stun_until, self.t + secs)
+            o.rooted_until = max(o.rooted_until, self.t + secs)
+            self._cancel_cast(o, "held")
+        else:
+            self._root(o, secs, sp.get("text"), icon=HINDER_ICON)
+        self.count("stuns", o.name)
+
+    def _poison(self, o: Mob, sp: dict, emote: bool = True):
+        """A poison on `o` (on-hit `poison`, a burst's `poison` rider: the greater corpser's fumes): `damage_player` /
+        `damage_pet` (else `damage`, 4) every `every_s` for `seconds`, not over one running; TEXT_POISONED over it, the
+        cue the runner's cure reads."""
+        if not o.alive or o.ghost or o.poison_until > self.t:
+            return
+        every = sp.get("every_s", 2.0)
+        o.poison_until, o.poison_next = self.t + sp.get("seconds", 12), self.t + every
+        dmg = sp.get("damage_player" if o.kind == "player" else "damage_pet", sp.get("damage", 4))
+        o.spec = {**o.spec, "_poison_dmg": dmg, "_poison_every": every}
+        if emote:
+            self._overhead(o, tamer.TEXT_POISONED)
+        self.count("poisoned", o.name)
 
     def _disease(self, o: Mob, sp: dict):
         """A disease on `o` from a burst: `ticks` of `tick_pet` / `tick_player` every `every_s`, beside any running
@@ -2571,6 +2701,76 @@ class World:
         self._sys(tr["text"])
         self._bleed_stack(pl, tr["bleed"])
         self.count("spike_traps", "set off")
+
+    def _trap_due(self):
+        """The scouts' traps on their way (`trap_due`, the `traps` kind; docs/NOTES.md "Time Dungeon: level 1 by hand",
+        live 4 casts): at `delay_s` after the emote `count` traps on standable tiles `scatter` (Chebyshev) from the tile
+        of the one of us nearest it at the cast, never that tile; each shows its `marker`s in turn (0x0F3F hue 1109 for
+        1.05 s, then hue 2406 for 0.47 s), then nothing: hidden till Logan steps onto it or `lifetime_s` is up."""
+        t = self.t
+        for e in [e for e in self.trap_due if e[0] <= t + 1e-6]:
+            self.trap_due.remove(e)
+            if e[1] == "mark":
+                _, _, tile, marks = e
+                g = marks[0]
+                s = self._item_serial()
+                self.items[s] = {"kind": "art", "graphic": g["graphic"], "hue": g["hue"], "x": tile[0], "y": tile[1],
+                                 "z": tile[2], "until": t + g["s"]}
+                if cheb(tile, self.player.pos) <= VIEW:
+                    self.viewing_items.add(s)
+                    self.send(P.ground_item(s, g["graphic"], 1, tile[0], tile[1], tile[2], hue=g["hue"]))
+                if len(marks) > 1:
+                    self.trap_due.append((t + g["s"], "mark", tile, marks[1:]))
+                continue
+            _, _, key, (ax, ay, az), sp = e
+            lo, hi = sp.get("scatter", (1, 2))
+            ring = [(ax + dx, ay + dy) for dx in range(-hi, hi + 1) for dy in range(-hi, hi + 1)
+                    if lo <= max(abs(dx), abs(dy)) <= hi and (ax + dx, ay + dy) not in self.traps]
+            self.rng.shuffle(ring)
+            n, put = self.rng.randint(*sp.get("count", (1, 1))), 0
+            for x, y in ring:
+                if put >= n:
+                    break
+                z = self.stand_z(x, y, az)
+                if abs(z - az) > 10 or not any(self.walk.can_walk(x, y, z, d) for d in range(8)):
+                    continue
+                self.traps[(x, y)] = {"set": sp["hit"], "until": t + self.rng.uniform(*sp["lifetime_s"]), "by": key}
+                self.trap_due.append((t, "mark", (x, y, z), sp.get("marker") or []))
+                put += 1
+            self.count("trap_sets", "traps", put)
+
+    def _set_trap_hit(self, pl: Mob, tile: tuple, tr: dict):
+        """Logan stepped onto a scout's trap (`traps` kind; live 2026-12-17 21:21:54.77, n=1): spent; its `texts` to him,
+        the spikes' art on its tile, and on each of us within `radius` of it the opener (`damage_player` /
+        `damage_pet`, no song: kind "spike trap"), a stacked `bleed` and the `pierce` (his armor rating less `armor`
+        for `seconds`; on a pet `pet_x` more damage taken for that long [INFERENCE: the pets' armor cut as the
+        crushing fist's, +9 %]). The pets set none off (live both crossed one first with nothing)."""
+        del self.traps[tile]
+        if self.t >= tr["until"]:
+            return                                                  # its time was up: nothing (live one stepped on later)
+        h = tr["set"]
+        for text in h.get("texts", []):
+            self._sys(text)
+        art = h.get("art")
+        if art:
+            s = self._item_serial()
+            self.items[s] = {"kind": "spikes", "graphic": art["graphics"][0], "x": tile[0], "y": tile[1], "z": pl.z,
+                             "until": self.t + art["s"]}
+            self.viewing_items.add(s)
+            self.send(P.ground_item(s, art["graphics"][0], 1, tile[0], tile[1], pl.z))
+        pc = h.get("pierce") or {}
+        for o in [o for o in self.team() if cheb(o.pos, tile) <= h.get("radius", 0)]:
+            self.hurt(o, self._val(h["damage_player" if o.kind == "player" else "damage_pet"]), None, "spike trap")
+            if not o.alive or o.ghost:
+                continue
+            if h.get("bleed"):
+                self._bleed_stack(o, {**h["bleed"], "kind": "spike trap"}, tr.get("by"))
+            if pc and o.kind == "player":
+                o.pierce = (self.t + pc["seconds"], pc["armor"])
+            elif pc:
+                o.susceptible = [s for s in o.susceptible if s[0] > self.t] + [[self.t + pc["seconds"], pc["pet_x"],
+                                                                               ("*",)]]
+        self.count("spike_traps", "scout's set off")
 
     def _start_bleed(self, o: Mob, sp: dict):
         """A bleed: `tick` damage every `every_s` for `seconds` (the trip: 8-10 every 3 s, 5 ticks, then
@@ -2801,6 +3001,22 @@ class World:
                     if p and self.rng.random() < p:
                         dmg = sp.get("damage_player" if o.kind == "player" else "damage_pet", sp.get("damage"))
                         self.hurt(o, self.roll(dmg), m, "wail", ref=sp.get("ref"))
+            elif kind == "traps":
+                # an apostate scout's '*sets spike traps*' (_trap_set): hidden traps round the one of us nearest it
+                if kind not in m.cd:
+                    m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
+                    continue
+                near = [o for o in self.team() if cheb(o.pos, m.pos) <= sp.get("reach", 12)]
+                if not near:
+                    continue
+                m.cd[kind] = t + self.rng.uniform(*sp["every_s"])
+                on = min(near, key=lambda o: (cheb(o.pos, m.pos), o.kind != "pet"))
+                self._ev("ability", by=m.serial, kind=kind, v=on.serial)
+                self._overhead(m, sp["text"])
+                m.rooted_until = max(m.rooted_until, t + sp.get("still_s", 0.0))
+                if sp.get("action") is not None and m.serial in self.viewing:
+                    self.send(P.animation(m.serial, sp["action"]))
+                self.trap_due.append((t + sp.get("delay_s", 0.0), "set", m.key, on.pos, sp))
             elif kind == "burst":
                 if sp.get("on_blink") or sp.get("on_hit"):
                     continue                             # the apparition's: only where its blink lands; the orb: on a hit
@@ -2814,6 +3030,13 @@ class World:
                     continue
                 if sp.get("homing") and self._burst_target(m, sp, tgt) is None:
                     continue                             # a homing one goes off once its target is in reach and sight
+                picks = sp.get("target") == "player" or sp.get("prefer_unpoisoned")
+                if picks:
+                    # one that picks its own victim at the cue (the corpser's fumes, the air elemental's spell on
+                    # Logan) goes off once there is one in its reach
+                    aim = self._burst_target(m, sp, None if sp.get("prefer_unpoisoned") else tgt)
+                    if aim is None:
+                        continue
                 m.cd[key] = t + sp["every_s"] * self.rng.uniform(0.9, 1.1)
                 if sp.get("text"):
                     self._overhead(m, sp["text"])        # the Ossuary's: its emote, the hit `delay_s` later
@@ -2872,11 +3095,13 @@ class World:
                                                  sp, ((on.x, on.y),)))
                 elif sp.get("delay_s") or sp.get("repeat"):
                     # `repeat` hits `repeat_s` apart (a hierarch's channelled fire): each one checks its reach then;
-                    # `flight_tile_s` later by that a tile from its target (the firebrand's bomb)
-                    fly = sp.get("flight_tile_s", 0.0) * cheb(m.pos, tgt.pos)
+                    # `flight_tile_s` later by that a tile from its target (the firebrand's bomb). One that picks its
+                    # own victim (`target` "player", `prefer_unpoisoned`) picks it at the cue
+                    aim = aim if picks else tgt
+                    fly = sp.get("flight_tile_s", 0.0) * cheb(m.pos, aim.pos)
                     for i in range(sp.get("repeat", 1)):
                         self.delayed.append((t + sp.get("delay_s", 0.0) + fly + i * sp.get("repeat_s", 0.0), m.serial,
-                                             sp, tgt.serial))
+                                             sp, aim.serial))
                 else:
                     self._burst(m, sp, tgt)
                 dive = next((d for d in spec.get("specials", []) if d["kind"] == "dive" and d.get("after") == key), None)
@@ -2982,16 +3207,25 @@ class World:
                 # an ocean bedrock (Tidal Tomb scenario note): animation 18, 0.71 s later a wave down its 90-degree
                 # frontal cone, one tile ring a 0.1 s, aimed at what it fights; a white wyrm's chill breath (Cavernam):
                 # action 4 (the wyrmling's 5), 1.33 s later, 6 tiles, a ring a 0.05 s
-                if kind not in m.cd:
-                    m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
+                if key not in m.cd:
+                    m.cd[key] = t + self.rng.uniform(*sp["first_s"])
                     continue
                 if m.spray is not None:
                     continue
-                m.cd[kind] = t + self.rng.uniform(*sp["every_s"])
+                m.cd[key] = t + self.rng.uniform(*sp["every_s"])
+                if sp.get("alt") and self.rng.random() < sp["alt"]["p"]:
+                    # the greater headless's cleave: on its slam's turn now and then (live 3 of 43), its own shape
+                    sp = {**sp, **{k: v for k, v in sp["alt"].items() if k != "p"}, "alt": None}
                 self._face(m, tgt)
                 self._ev("ability", by=m.serial, kind=kind, v=tgt.serial)
                 if m.serial in self.viewing:
-                    self.send(P.animation(m.serial, sp.get("action", 18), frames=8))
+                    self.send(P.animation(m.serial, sp.get("action", 18), frames=sp.get("frames", 8)))
+                if sp.get("text"):
+                    self._overhead(m, sp["text"])        # Time Dungeon's: its emote with the animation (live)
+                if sp.get("still"):
+                    # no step of its own till its last ring (live the earth elemental's 42 of 42, the headless's 1.0 s)
+                    m.rooted_until = max(m.rooted_until, t + sp.get("still_s", sp["telegraph_s"]
+                                                                    + sp["ring_s"] * (sp["radius"] - 1)))
                 only = m.provoke[0] if m.provoke and m.provoke[0] in self.mobs else None
                 # a `width` one (the crag daemon's wave) goes down a band along the line to its target's tile
                 aim = (tgt.x - m.x, tgt.y - m.y) if (tgt.x, tgt.y) != (m.x, m.y) else nav.DIR_DELTA[m.d]
@@ -3158,6 +3392,8 @@ class World:
             dx, dy = o.x - c[0], o.y - c[1]
             at = s["t0"] + ring * (max(abs(dx), abs(dy)) - 1)
             inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") else nav.in_cone(d, dx, dy, r)
+            # `near_r`: the earth elemental's slam also lands round itself, whatever its facing (live 27 of 27 within 2)
+            inside = inside or max(abs(dx), abs(dy)) <= sp.get("near_r", -1)
             if not inside or not at <= t < at + window or not self.can_see(m, o):
                 continue
             s["hit"].add(o.serial)
@@ -3172,6 +3408,8 @@ class World:
                 who = "us" if o.kind == "player" else "pets"
                 self.count("spray", f"hits_{who}")
                 self.count("spray", f"damage_{who}", round(before - max(o.hits, 0)))
+                if sp.get("knockback") and o.alive and not o.ghost:
+                    self._knock(o, m, sp["knockback"])
         if t >= s["t0"] + ring * (r - 1):
             m.spray = None
 
@@ -3246,6 +3484,17 @@ class World:
         def ok(o):
             return (o in team or (o.kind in OTHERS and o.alive)) and cheb(m.pos, o.pos) <= sp["reach"] \
                 and (not sight or self.can_see(m, o))
+        if sp.get("target") == "player":
+            # the greater air elemental's fireball and lightning: on Logan whatever it fights (6 of 6 live)
+            return self.player if self.player in team and ok(self.player) else None
+        if sp.get("prefer_unpoisoned"):
+            # the greater corpser's fumes: a pet of ours in reach, an unpoisoned one first (live 5 of 5), whatever it
+            # fights (ours 11-12 off while it fought another player's), never Logan (0 of 26)
+            if tgt is not None and tgt.kind == "pet" and ok(tgt):
+                return tgt                       # at its landing: the pet picked at the cue
+            pets = [o for o in team if o.kind == "pet" and ok(o)]
+            clean = [o for o in pets if o.poison_until <= self.t]
+            return self.rng.choice(clean or pets) if pets else None
         if sp.get("target") == "pet" and (tgt is None or tgt.kind != "pet" or not ok(tgt)):
             pets = [o for o in team if o.kind == "pet" and ok(o)]
             return min(pets, key=lambda o: cheb(m.pos, o.pos)) if pets else None
@@ -3296,6 +3545,9 @@ class World:
                                                            if o.kind == "player" else sp.get("chance", 1.0))]
         db = sp.get("debuff") or {}
         pd = sp.get("pool")
+        if sp.get("self_buff") and hit:
+            # the apostate soldier after its bash: faster swings and more armor for a while (its own buffs, live)
+            m.buff_until, m.buff = self.t + sp["self_buff"]["duration_s"], sp["self_buff"]
         if pd and pd.get("at") == "center":
             # the boiler's boiling pools: put down where its cast lands whoever it hits, one on its centre's tile
             c = at[0] if at is not None else (tgt.x, tgt.y) if sp.get("center") == "target" else m.pos[:2]
@@ -3324,6 +3576,15 @@ class World:
                 self._root(o, sp["root"]["hold_s"], sp["root"].get("text"), sp["root"].get("emote"))
             if sp.get("mud"):
                 self._mud_drop(o, sp["mud"])
+            if sp.get("poison"):
+                self._poison(o, sp["poison"])
+            if sp.get("stun"):
+                self._stun(o, sp["stun"])
+            if sp.get("knockback"):
+                self._knock(o, m, sp["knockback"])
+            if sp.get("accuracy"):
+                ac = sp["accuracy"]
+                o.accuracy = [a for a in o.accuracy if a[0] > self.t] + [[self.t + ac["duration_s"], ac["per_stack"]]]
             if pd and pd.get("at") == "victim" and self.rng.random() < pd.get("chance", 1.0):
                 self._pool_drop(m, pd, o.pos[:2])
             if db:
@@ -3555,6 +3816,9 @@ class World:
             m.target = None                      # transfixed: live, no step and no attack animation
             self._cancel_cast(m, "held")
             return
+        if m.stun_until > t:
+            self._cancel_cast(m, "held")         # stunned or knocked back (Time Dungeon): its target kept
+            return
         dv = next((a for a in m.spec.get("abilities", []) if a["name"] == "Devour"), None)
         if dv and m.hits < m.hits_max and t >= m.cd.get("Devour", 0.0):
             # live (3 captures): '*devours corpse*' every 15.0-15.2 s while a corpse is near, 60 of 67 times
@@ -3672,7 +3936,9 @@ class World:
             if spec.get("melee") and t >= m.next_swing:
                 m.next_swing = self._due(m.next_swing, spec["swing_s"] * self.rng.uniform(0.9, 1.1))
                 ctx = self._pet_ctx(m, tgt)
-                hit = self.rng.random() < pet_rules.hit_chance(spec, ctx, tgt.target == m.serial)
+                m.accuracy = [a for a in m.accuracy if a[0] > t]       # a soldier's bash: its Accuracy Reduction
+                hit = self.rng.random() < pet_rules.hit_chance(spec, ctx, tgt.target == m.serial) \
+                    * (1.0 - sum(a[1] for a in m.accuracy))
                 self._ev("swing", by=m.serial, v=tgt.serial, hit=hit)
                 if hit:
                     self._pet_melee(m, tgt, ctx)
@@ -3714,7 +3980,10 @@ class World:
     def _pet_melee(self, m: Mob, tgt: Mob, ctx: pet_rules.HitCtx):
         """A pet's melee hit landed: its numbers (sim/pets.melee_numbers) and their effects; Swoop spent, Dominance
         counted."""
-        nums, eff = pet_rules.melee_numbers(m.spec, tgt.spec, ctx, self.rng)
+        tspec = tgt.spec
+        if tgt.buff_until > self.t and tgt.buff.get("armor"):
+            tspec = {**tspec, "armor": (tspec.get("armor") or 0) + tgt.buff["armor"]}   # a soldier's after its bash
+        nums, eff = pet_rules.melee_numbers(m.spec, tspec, ctx, self.rng)
         m.swoop_until = 0.0
         if "Dominance" in m.spec["pv"]:
             e = m.dom.get(tgt.serial)
@@ -3917,7 +4186,10 @@ class World:
         old = pl.pos
         pl.x, pl.y, pl.z = to
         if self.traps and not pl.ghost and (tr := self.traps.get((pl.x, pl.y))) is not None:
-            self._spike_trap(pl, tr)     # live the art and the line came before the step's confirm
+            if tr.get("set"):
+                self._set_trap_hit(pl, (pl.x, pl.y), tr)     # a scout's: one use, till its time is up
+            else:
+                self._spike_trap(pl, tr)     # live the art and the line came before the step's confirm
         self.send(P.confirm_walk(seq))
         self.metrics["steps"] += 1
         self.steps_taken += 1

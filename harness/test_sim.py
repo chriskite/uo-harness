@@ -16071,6 +16071,254 @@ def test_inferno_hunt():
               f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} hunt {r['hunt_s']} gates {gates}")
 
 
+TIME_OUT = (3523, 1915)       # Time Dungeon: the runebook's 'Time Dungeon' rune lands outside, a step S of its entrance
+TIME_L1 = (7338, 1220)        # ...level 1's arrival, on a golden moongate's tile
+TIME_TEAM = "AlaFlambe, Bussin"
+
+
+def time_world(start, spawns=(), seed=1, z=-20):
+    from sim import pets
+    sc = load("time")
+    pets.select(sc, TIME_TEAM)
+    sc["spawns"] = [{**s, "respawn_s": [9999, 9999]} for s in spawns]
+    sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+    sc["player"]["start"] = [start[0], start[1], z]
+    return World(sc, seed=seed)
+
+
+def test_time_recall_rule():
+    print("== Time Dungeon's recall rule: beside level 1's golden moongates only (the arrival's among them); its hunted "
+          "part away from them refused; the rune's landing outside allowed; the entrance's step N puts us on level 1 ==")
+    import escape
+    check("a recall on the arrival's golden gate (7338, 1220) and beside the leave's (7354, 1212) is allowed",
+          escape.recall_forbidden((*TIME_L1, -55), 0) is None and escape.recall_forbidden((7354, 1211, -30), 0) is None)
+    why = escape.recall_forbidden((7390, 1207, -12), 0)
+    check("...in the east hall (7390, 1207) refused", why is not None and "Time Dungeon" in why, str(why))
+    check("...at the rune's landing outside (3523, 1915) allowed", escape.recall_forbidden((*TIME_OUT, -5), 0) is None)
+    w = time_world(TIME_OUT, z=-5)
+    _step(w, 0)
+    check("a step N from the landing onto (3523, 1914): level 1's arrival (7338, 1220)", w.player.pos[:2] == TIME_L1,
+          str(w.player.pos))
+
+
+def _time_slam(w, m, facing_to, delay=0.5):
+    """`m` (a greater headless) slams at once at `facing_to`'s side: its other specials off, its slam due in `delay`."""
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+    m.spec["specials"] = [{**sp, "alt": None} for sp in m.spec["specials"]]
+    m.next_step = 1e9
+    m.cd["slam"] = w.t + delay
+    w._face(m, facing_to)
+
+
+def test_time_slam_knockback():
+    print("== Time Dungeon's knockback: a greater headless's slam on Logan in its cone pushes him 4 tiles straight away "
+          "from it, a tile a 0.1 s, held (Hinder) and his steps refused meanwhile; a wall cuts the push short with one "
+          "more number ==")
+    # live (capture 20261217_130323, docs/NOTES.md "Time Dungeon: level 1 by hand"): 22:18:02.53 Logan 1 off a headless
+    # in its cone, -43, pushed 4 tiles east by four 0x77 0.1 s apart, his steps denied; 21:16:33.65 pushed into the
+    # corridor wall, 0 tiles and a second number (-7)
+    w = time_world((7386, 1207), [{"key": "greater headless", "at": [7384, 1207, -22]}])
+    hurts = _log_hurts(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    _hold_on(w, m, w.player)
+    for p in w.pets():
+        p.mode = "stay"
+        w._teleport(p, (7372, 1206, -28))
+    _time_slam(w, m, w.player)
+    moved, denied = [], []
+    while w.t < 3.0:
+        w.run_until(w.t + 0.1)
+        moved.append((round(w.t, 1), w.player.pos[:2]))
+        if w.player.pos[:2] != (7386, 1207) and not denied:
+            before = w.player.pos
+            _step(w, 6)
+            denied.append(w.player.pos == before)
+    slam = [(t, n) for t, v, k, n in hurts if v is w.player and k == "spray"]
+    check("one slam number on Logan, then pushed east 4 tiles to (7390, 1207), no wall number",
+          len(slam) == 1 and w.player.pos[:2] == (7390, 1207)
+          and not any(k == "knockback" for _, v, k, _ in hurts if v is w.player),
+          f"slam {slam} ends {w.player.pos} path {[p for _, p in moved][:12]}")
+    tiles = [t for t, p in moved if p[0] > 7386]
+    check("...a tile about every 0.1 s (the last ~0.3 s after the first) and his step during the hold refused",
+          tiles and tiles[0] <= slam[0][0] + 0.15 and denied == [True], f"tiles at {tiles[:6]} denied {denied}")
+    check("...held with the Hinder icon (19) on him", w.player.root_icon == 19 or w.player.rooted_until == 0.0,
+          str(w.player.root_icon))
+    # into the wall: Logan 2 north of it, (7380, 1204) a wall a tile behind him
+    w = time_world((7380, 1206), [{"key": "greater headless", "at": [7380, 1208, -24]}])
+    hurts = _log_hurts(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    _hold_on(w, m, w.player)
+    for p in w.pets():
+        p.mode = "stay"
+        w._teleport(p, (7372, 1206, -28))
+    _time_slam(w, m, w.player)
+    w.run_until(3.0)
+    wall = [n for _, v, k, n in hurts if v is w.player and k == "knockback"]
+    check("pushed north into a wall after a tile: one wall number (7-9 song-corrected, as live -7)",
+          w.player.pos[:2] == (7380, 1205) and len(wall) == 1, f"ends {w.player.pos} wall {wall}")
+
+
+def test_time_knock_not_teleporter():
+    print("== a knockback during a step is no teleporter: the Mover replans from where it put us and remembers no "
+          "teleporter tile ==")
+    w = time_world((7390, 1207), [{"key": "greater headless", "at": [7392, 1207, -11]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    _hold_on(w, m, w.player)
+    m.spec = {**m.spec, "specials": [], "step_s": 1e9}
+    m.next_step = 1e9
+    kb = load("time")["specials"]["greater headless"][0]["knockback"]
+    loop, clock, store, patched = hurt_loop(w, 100)
+    orig, fired = w._walk, []
+
+    def walk(p):
+        orig(p)
+        if not fired and w.steps_taken:
+            fired.append(w.player.pos)
+            w._knock(w.player, m, kb)            # the push lands with the step, as a slam timed with it would
+    w._walk = walk
+    out = io.StringIO()
+    try:
+        before = set(loop.mover.teleporter_tiles(0))
+        with contextlib.redirect_stdout(out):
+            loop.mover.walk_to(lambda: (7382, 1207), 0, "test walk")
+        after = set(loop.mover.teleporter_tiles(0))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    log_text = out.getvalue()
+    check("the push came mid-walk, the walk still got there, no teleporter learnt, 'knocked back' logged",
+          fired and tuple(w.player.pos[:2]) == (7382, 1207) and after == before and "knocked back from" in log_text,
+          f"fired {fired} ends {w.player.pos} new tiles {after - before} "
+          f"{[l for l in log_text.splitlines() if 'knock' in l or 'teleport' in l][:4]}")
+
+
+def test_time_spike_traps():
+    print("== an apostate scout's spike traps: markers (0x0F3F hue 1109, then 2406) 1-2 off the one of us nearest it; "
+          "the runner keeps their tiles off its routes and stands; Logan onto one: 39, a 5 x 20 bleed and -25 AR, the "
+          "pets within 1 hit too; a pet sets none off; one use ==")
+    w = time_world((7390, 1207), [{"key": "apostate scout", "at": [7398, 1207, -3]}], z=-12)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    sp = next(s for s in m.spec["specials"] if s["kind"] == "traps")
+    m.spec = {**m.spec, "specials": [], "ranged": None, "melee": None, "step_s": 1e9}   # its traps the test's alone
+    m.next_step = 1e9
+    hurts = _log_hurts(w)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    try:
+        w.trap_due.append((w.t, "set", m.key, w.player.pos, {**sp, "count": [2, 2]}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 2.0:
+                w.run_until(w.t + 0.1)
+                loop.team.spray_watch(loop.state())
+        traps = set(w.traps)
+        kept = set(loop.team.scout_traps)
+        stands = loop.team.tiles_within(loop.team.view(loop.state()), 4)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("two traps put down 1-2 off Logan; the runner read both markers: walls to its routes, no stand tile",
+          len(traps) == 2 and all(1 <= sim_cheb(t, w.player.pos) <= 2 for t in traps) and kept == traps
+          and traps <= loop.mover.traps and not any(t[:2] in traps for t in stands),
+          f"traps {traps} kept {kept} mover {loop.mover.traps}")
+    tile = sorted(traps)[0]
+    pet = w.pets()[0]
+    w._teleport(pet, (*tile, w.stand_z(tile[0], tile[1], w.player.z)))
+    w.run_until(w.t + 0.5)
+    check("a pet on a trap's tile sets nothing off", tile in w.traps and not any(k == "spike trap" for *_, k, _ in hurts))
+    w._teleport(w.player, (tile[0] + (1 if tile[0] < 7400 else -1), tile[1], w.player.z))
+    w._teleport(pet, (w.player.x, w.player.y, w.player.z))          # beside the trap with Logan
+    w.player.hits = w.player.hits_max = 1000
+    d = next(d for d in range(8) if (w.player.x + _DIRS[d][0], w.player.y + _DIRS[d][1]) == tile)
+    _step(w, d)
+    w.run_until(w.t + 16.0)
+    on_us = [n for _, v, k, n in hurts if v is w.player and k == "spike trap"]
+    on_pet = [n for _, v, k, n in hurts if v is pet and k == "spike trap"]
+    check("Logan onto it: 39, then 5 bleed ticks of 20, his AR -25 for 60 s; the pet beside him hit too; spent",
+          on_us == [39, 20, 20, 20, 20, 20] and on_pet and w.player.pierce[1] == 25 and tile not in w.traps,
+          f"on Logan {on_us} on the pet {on_pet[:3]} pierce {w.player.pierce} left {tile in w.traps}")
+
+
+_DIRS = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
+
+
+def test_time_earth_slam_keep():
+    print("== Time Dungeon: a greater earth elemental fighting the pets, Logan behind them on its line: the runner keeps "
+          "him out of its 11-tile cone and off its tile's 2; its slams on the pets alone ==")
+    # live (capture 20261217_130323): 16 slams on Logan, 789 of his 1,573 there, every one with him 1-6 behind the pets
+    # on its line; out of its cone 2 of 12 hit
+    w = time_world((7395, 1207), [{"key": "greater earth elemental", "at": [7386, 1207, -18]}], z=-6)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._warm(m, True)
+    for p in w.pets():
+        w._teleport(p, (7389, 1207, -14))
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7389, 1207), (7389, 1207)))
+    w._face(m, ala)
+    hurts = _log_hurts(w)
+    m.cd["slam"] = w.t + 4.0
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 40 and w.player.alive:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    on_us = [t for t, v, k, _ in hurts if k in ("spray", "knockback") and v is w.player]
+    check("its slams in 40 s landed on the pets (2+), none on Logan",
+          len(on_pets) >= 2 and not on_us, f"pets {on_pets[:6]} Logan {on_us} ends {w.player.pos}")
+
+
+def test_time_corpser_fumes():
+    print("== a greater corpser's fumes: Greater Poison on a pet with no number, the unpoisoned one first, never Logan, "
+          "on while it is pacified ==")
+    w = time_world((7390, 1207), [{"key": "greater corpser", "at": [7396, 1207, -6]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    bus = next(p for p in w.pets() if p.name == "Bussin")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "fumes"]}
+    m.next_step = 1e9
+    m.aggro_t = 0.0
+    for p, at in ((ala, (7393, 1207)), (bus, (7391, 1208))):
+        p.mode = "stay"
+        w._teleport(p, (*at, -9))
+        p.hits = p.hits_max = 100000
+    w.player.hits = w.player.hits_max = 100000
+    ala.poison_until, ala.poison_next = 1e9, 1e9          # AlaFlambe poisoned already
+    m.cd["fumes"] = w.t + 0.5
+    w.run_until(1.5)
+    first = bus.poison_until > w.t
+    m.calm_until = w.t + 30.0                              # pacified: its fumes go on
+    m.target = None
+    bus.poison_until = 0.0
+    m.cd["fumes"] = w.t + 0.5
+    w.run_until(w.t + 1.5)
+    check("its first fumes on Bussin (AlaFlambe poisoned), again while pacified; never Logan",
+          first and bus.poison_until > w.t and w.player.poison_until <= w.t,
+          f"first {first} bus {bus.poison_until:.1f} logan {w.player.poison_until:.1f} t {w.t:.1f}")
+
+
+def test_time_hunt():
+    print("== Time Dungeon hunts from home: the rune outside, the entrance teleporter, the crawl inside level 1's east "
+          "boxes only, out by the golden gate (7354, 1212) to Totem and home ==")
+    from sim import run as simrun
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        r = simrun.run_once(2, [], scenario="time", minutes=20, team=TIME_TEAM)
+    gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
+    check("done or a supplies leave, kills there, the gold banked at home, out by the moongate",
+          r["outcome"] in ("done", "aborted") and r["kills"] > 0 and r["gold_banked"] > 0 and gates,
+          f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} gates {gates}")
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -16200,7 +16448,9 @@ def main():
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
               test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
-              test_inferno_hunt):
+              test_inferno_hunt,
+              test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
+              test_time_earth_slam_keep, test_time_corpser_fumes, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
