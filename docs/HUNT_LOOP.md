@@ -505,7 +505,14 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   pets following and waited for, the crawl doesn't mark the place) and the run goes back in.
 - **The inputs**, from the store at each visit's start, this character's within 120 tiles of the spot since the first
   live-server run (2026-10-15 21:07; the test shard had no player killers):
-  - `r`: gold a minute from the visit rows, gold only.
+  - `r`: the loot's value a minute from the visit rows: their gold plus the priced items of the `loot` events inside
+    them (priced as the carried value is). Until 2026-12-18 gold only, which left early: the carried value counts the
+    items, and live since 2026-10-15 they were 9.28M against 19.03M gold (user 2026-12-18 chose this). The log line
+    says it: "return threshold: home once this visit adds N gp (V* = r sqrt(2T/h): R gp/min, I of G in items; ...)".
+  - V\* lies within 40,000-250,000 (the floor 5,000 until 2026-12-18; user: "raise the floor to 40k", after the first
+    live Time Dungeon run went home 2.5 min in at V\* 25,646 from the priors). From the live store that day, gold-only
+    V\* → this rule: Maus 3 40,912 → 58,690, Petram 3 58,225 → 81,712, Cavernam 3 72,718 → 101,100, Tidal Tomb 2
+    81,768 → 122,080, Inferno 2 116,337 → 132,661; Time 1, Shadowspire 1, Maus 2, Ossuary 2 and 3 at the floor.
   - `h` (user 2026-10-17: "count red escapes as part of the risk"), split as the lumber runner splits it: player
     encounters a minute × P(death | encounter), plus monster deaths a minute. An encounter is a `leave` for a player
     (red in view, hostile grey, "… is attacking you!"), or a PK death with no such leave. The encounter rate is
@@ -527,7 +534,7 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   of supplies aside): its gold plus every item
   priced in the store under `loot:<name>` (the client's name, lower case, no " : N" or article), else a kind's row
   (`loot:aspect core` 10k for an unseen core, `loot:skill scroll`). Priced 2026-10-17: the user's (research materials
-  25k, plant chemicals 1k, chromatic core 35k, gold ore map 12k, avarhide skinning map 15k, blood aspect core 14k,
+  25k, 23k since 2026-12-18, plant chemicals 1k, chromatic core 35k, gold ore map 12k, avarhide skinning map 15k, blood aspect core 14k,
   arcane scroll 1k, other cores 10k), the wiki's gem prices (citrine 20 ... diamond 100), the Discord #buy ladders
   for the other ore, skinning and lumber maps (2026-10-04), distillations 1k, phylacteries 1.5k, skill scrolls 5k.
   Aspect cores by kind from the Discord posts since September (NOTES "Loot prices for the return rule").

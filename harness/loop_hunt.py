@@ -7921,7 +7921,7 @@ class HuntLoop:
                                                              kinds=RETURN_KINDS)
             self.return_model = m = hunt_return.model(
                 self.store_visits + self.memory.episodes("hunt", since=self.store_t0), evs, self.spot,
-                st["world"]["self"].get("map"))
+                st["world"]["self"].get("map"), prices=self.prices)
             if self.oxy is not None:
                 # live hunt-20261208-235747-b362 00:06:35: at the simulator's 2.2 s a step a 102-step leg was "~3.7 min"
                 # and the visit left at 16k gold; the store's 233 live legs went at 1.3
@@ -7929,7 +7929,8 @@ class HuntLoop:
                         and e["data"].get("steps")]
                 self.oxy_leg_pace = (sum(d["s"] for d in legs) + OXY_LEG_STEP_S * OXY_LEG_PRIOR_STEPS) \
                     / (sum(d["steps"] for d in legs) + OXY_LEG_PRIOR_STEPS)
-            log(f"return threshold: home once this visit adds {m['v_star']} gp (V* = r sqrt(2T/h): {m['r']:.0f} gold/min; "
+            log(f"return threshold: home once this visit adds {m['v_star']} gp (V* = r sqrt(2T/h): {m['r']:.0f} gp/min, "
+                f"{m['items']} of {m['r'] * m['minutes']:.0f} in items; "
                 f"a death every {1 / m['h']:.0f} min here: {m['encounters']} player encounter(s), {m['pk_deaths']} fatal, "
                 f"{m['deaths'] - m['pk_deaths']} monster death(s) in {m['minutes']:.0f} min; trip {m['trip_min']:.1f} min: "
                 f"out {m['trip']['out']:.1f}, drop-off {m['trip']['dropoff']:.1f}, in {m['trip']['in']:.1f})"

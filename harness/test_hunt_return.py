@@ -78,7 +78,7 @@ def leave(t, why, out_s=None, x=5199, y=700):
 def test_model():
     print("== V* = r sqrt(2T/h): h = encounters x P(death | encounter) + monster deaths; T measured ==")
     P = hunt_return
-    visits = [{"spot": [5199, 737], "t_start": 0.0, "t_end": 60.0 * 70, "gold": 93_000},
+    visits = [{"spot": [5199, 737], "t_start": 0.0, "t_end": 60.0 * 70, "gold": 193_000},
               {"spot": [1912, 2557], "t_start": 0.0, "t_end": 60.0 * 600, "gold": 1}]          # another place
     events = [death(1000.0, cause="unknown"), leave(1000.4, "red player Tugarin zmey in view at 18 tiles"),
               death(2000.0, cause="pk"),                                     # a PK death with no leave: an encounter
@@ -93,7 +93,7 @@ def test_model():
     h_pk = (P.ENC_PRIOR + enc) / (P.ENC_PRIOR_MIN + 70) * (P.P_PK_PRIOR[0] + pk) / (sum(P.P_PK_PRIOR) + enc)
     h_mob = (P.MOB_PRIOR + 1) / (P.ENC_PRIOR_MIN + 70)
     t_min = P.OUT_PRIOR_MIN + P.DROPOFF_PRIOR_MIN + P.IN_PRIOR_MIN
-    want = int(93_000 / 70 * math.sqrt(2 * t_min / (h_pk + h_mob)))
+    want = int(193_000 / 70 * math.sqrt(2 * t_min / (h_pk + h_mob)))
     check("4 player leaves + 1 PK death unseen = 5 encounters; the death 0.4 s before a red's leave is a PK death",
           (m["encounters"], m["pk_deaths"], m["deaths"]) == (enc, pk, 3), str(m))
     check(f"V* {want} from the split hazard", m["v_star"] == want, str(m))
@@ -102,11 +102,35 @@ def test_model():
     check("five more escapes: P(death | encounter) falls", more["p_pk"] < m["p_pk"], f"{more['p_pk']} vs {m['p_pk']}")
     p = P.model([], [], (5199, 737), 0)
     h0 = P.ENC_PRIOR / P.ENC_PRIOR_MIN * P.P_PK_PRIOR[0] / sum(P.P_PK_PRIOR) + P.MOB_PRIOR / P.ENC_PRIOR_MIN
-    check("no data: the priors", p["v_star"] == int(P.PRIOR_GOLD_MIN * math.sqrt(2 * t_min / h0)), str(p))
+    check("no data: the priors, under the floor", p["v_star"] == max(P.V_MIN, int(P.PRIOR_GOLD_MIN * math.sqrt(
+        2 * t_min / h0))) == P.V_MIN, str(p))
     # live 2026-12-17: the night's --xp-farm visits (gold 0, the corpses' gold as xp) put r at 0 and V* at its floor
     xp_rows = [{"spot": [5199, 737], "t_start": 0.0, "t_end": 60.0 * 90, "gold": 0, "xp": 90_000}]
     xm = P.model(xp_rows, [], (5199, 737), 0)
     check("an --xp-farm visit's xp (the corpses' gold) is its gold a minute", xm["r"] == 1000.0, str(xm))
+
+
+def loot(t, items, x=5199, y=700):
+    return {"kind": "loot", "t": t, "x": x, "y": y, "facet": 0, "data": {"items": items}}
+
+
+def test_items_rate():
+    print("== r: the visits' gold plus the priced items they looted (the carried value counts them too) ==")
+    P = hunt_return
+    visits = [{"spot": [5199, 737], "t_start": 0.0, "t_end": 60.0 * 100, "gold": 100_000},
+              {"spot": [5199, 737], "t_start": 9000.0, "t_end": 9000.0 + 60.0 * 100, "gold": 100_000}]
+    events = [loot(100.0, [{"serial": "0x1", "graphic": "0x0EED", "amount": 2000},
+                           {"serial": "0x2", "graphic": "0x5F72", "amount": 1, "name": "research materials"}]),
+              loot(9100.0, [{"serial": "0x3", "graphic": "0x0F15", "amount": 5, "name": "citrine"}]),
+              loot(7000.0, [{"serial": "0x4", "graphic": "0x5F72", "amount": 1, "name": "research materials"}]),
+              loot(200.0, [{"serial": "0x5", "graphic": "0x5F72", "amount": 1, "name": "research materials"}],
+                   x=1500, y=1600)]
+    m = P.model(visits, events, (5199, 737), 0, prices=PRICES)
+    check("the research materials and the citrine inside the visits count, not one between them nor elsewhere, "
+          "the gold not twice", m["items"] == 25_100 and m["r"] == round((200_000 + 25_100) / 200, 1), str(m))
+    g = P.model(visits, events, (5199, 737), 0)
+    check("no prices: gold only", g["items"] == 0 and g["r"] == 1000.0, str(g))
+    check("V* rises with the items", m["v_star"] > g["v_star"] or m["v_star"] == P.V_MAX, f"{m['v_star']} {g['v_star']}")
 
 
 def test_trip():
@@ -131,6 +155,7 @@ def main():
     test_price()
     test_carried()
     test_model()
+    test_items_rate()
     test_trip()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

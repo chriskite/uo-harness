@@ -10,9 +10,11 @@ trip home and back costs `T` minutes. The cost per gold banked is c(V) = rT/V + 
 
 so a visit leaves once the carried value reaches V* (docs/HUNT_LOOP.md "Taking the loot home").
 
-- `r`: gold a minute from this character's visit rows at this place (episodes, gold / minutes on the level), else
-  PRIOR_GOLD_MIN. Gold only: the items' share is lumpy (a research materials, 25k, now and then), so the rule leaves a
-  little early rather than late. A --xp-farm visit loots no gold (its row's gold 0) but counts the gold its corpses
+- `r`: the loot's value a minute from this character's visit rows at this place (episodes, minutes on the level): their
+  gold plus the priced items of the `loot` job events inside those visits (loot_item_gp, as the carried value prices
+  them), else PRIOR_GOLD_MIN. Items since 2026-12-18 (user: "Do 1"): the carried value counts them, so a rate of gold
+  alone left early; live since 2026-10-15 the priced items were 9.28M against 19.03M gold (+49 %), and r and V* rise
+  with them. A --xp-farm visit loots no gold (its row's gold 0) but counts the gold its corpses
   held as its `xp` (loop_hunt): that is its gold here, or its minutes would read as a level worth nothing (live
   2026-12-17 hunt-20261217-131528-d3a1: 90 min of the night's xp visits on Cavernam 3 put r at 0-200 gold/min, V* at
   its 5,000 floor, and the visits went home after 3-7 kills).
@@ -37,6 +39,7 @@ for any "... aspect core", `loot:skill scroll` for any skill scroll). Unpriced i
 
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import re
@@ -54,14 +57,16 @@ PRIOR_GOLD_MIN = 1000.0       # gold a minute without visit rows (live 2026-10-1
 # (a planned one walks to the gate, up to 194 steps), the steward and the drop-off 29 s, the recall in and the
 # walk-in 3.5 and 2.2 min
 OUT_PRIOR_MIN, DROPOFF_PRIOR_MIN, IN_PRIOR_MIN = 1.0, 0.5, 3.0
-V_MIN, V_MAX = 5_000, 250_000
+# V*'s bounds. The floor 5,000 until 2026-12-18, then 40,000 (user: "raise the floor to 40k", after the first live Time
+# Dungeon run went home 2.5 min in on V* 25,646 from the priors, a 25k research materials over it)
+V_MIN, V_MAX = 40_000, 250_000
 TILE_CONTAINER = 0x00200000   # tiledata flag (UO TileFlag.Container)
 PLACE_R = 120                 # visit rows and deaths within this many tiles of the spot count as this place
 _COUNT = re.compile(r"\s*:\s*\d+$")
 _ARTICLE = re.compile(r"^(a|an|the)\s+")
 ALIASES = {"piece of amber": "amber"}   # tiledata's name -> the client's (prices are keyed by the client's)
 LIVE_SINCE = 1792116429.0     # 2026-10-15 21:07 local: the first live-server run (capture 20261015_210709); before, the test shard
-MODEL_KINDS = ("death", "leave", "dropoff")    # the hunt job events `model` reads
+MODEL_KINDS = ("death", "leave", "dropoff", "loot")    # the hunt job events `model` reads
 GENERIC = (("aspect core", "aspect core"), ("skill mastery scroll", "skill scroll"), ("skill scroll", "skill scroll"),
            ("aspect distillation", "aspect distillation"), ("distillation", "aspect distillation"),
            ("phylactery", "phylactery"))
@@ -160,15 +165,27 @@ def _mean(prior: float, samples: list[float]) -> float:
     return (prior + sum(samples)) / (1 + len(samples))
 
 
-def model(visits: list[dict], events: list[dict], spot, facet=None) -> dict:
-    """{r, h, h_pk, h_mob, trip_min, trip, v_star, minutes, deaths, pk_deaths, encounters, visits}: the rule's inputs
-    from visit rows (episodes of loop hunt) and hunt job events (death, leave, dropoff), the place's within PLACE_R of
-    `spot` (a drop-off is at home: all count)."""
+def items_gp(event: dict, prices: dict) -> float:
+    """The priced items (no gold) of one `loot` job event, by loot_item_gp; kept on the event (`_items_gp`), so the
+    store's events read once at the run's start are priced once."""
+    gp = event.get("_items_gp")
+    if gp is None:
+        gold_g = f"0x{combat.GOLD_GRAPHIC:04X}"
+        gp = event["_items_gp"] = sum(loot_item_gp(it, {}, prices)[0] for it in (event.get("data") or {}).get("items")
+                                      or () if it.get("graphic") not in (gold_g, combat.GOLD_GRAPHIC))
+    return gp
+
+
+def model(visits: list[dict], events: list[dict], spot, facet=None, prices: dict | None = None) -> dict:
+    """{r, h, h_pk, h_mob, trip_min, trip, v_star, minutes, deaths, pk_deaths, encounters, visits, items}: the rule's
+    inputs from visit rows (episodes of loop hunt) and hunt job events (death, leave, dropoff, loot), the place's within
+    PLACE_R of `spot` (a drop-off is at home: all count). `prices` (Memory.prices): the loot events' items inside the
+    place's visits count in r with the gold (`items`, their gp); None: gold only."""
     def near(x, y, f=None) -> bool:
         return x is not None and y is not None and max(abs(x - spot[0]), abs(y - spot[1])) <= PLACE_R \
             and (facet is None or f is None or f == facet)
     minutes = gold = 0.0
-    n, ins = 0, []
+    n, ins, spans = 0, [], []
     for v in visits:
         s = v.get("spot") or [None, None]
         if not near(s[0], s[1]) or v.get("t_end") is None or v.get("t_start") is None:
@@ -176,9 +193,19 @@ def model(visits: list[dict], events: list[dict], spot, facet=None) -> dict:
         minutes += max(0.0, v["t_end"] - v["t_start"]) / 60.0
         gold += v.get("gold") or v.get("xp") or 0     # an --xp-farm visit: the corpses' gold it left
         n += 1
+        spans.append((v["t_start"], v["t_end"]))
         if v.get("in_s") is not None:
             ins.append(v["in_s"] / 60.0)
     here = [e for e in events if near(e.get("x"), e.get("y"), e.get("facet"))]
+    items = 0.0
+    if prices is not None and spans:
+        spans.sort()
+        starts = [a for a, _ in spans]
+        for e in here:
+            if e.get("kind") == "loot" and e.get("t") is not None:
+                k = bisect.bisect_right(starts, e["t"]) - 1
+                if k >= 0 and e["t"] <= spans[k][1]:
+                    items += items_gp(e, prices)
     deaths = [e for e in here if e.get("kind") == "death"]
     leaves = [e for e in here if e.get("kind") == "leave"]
     met = [e["t"] for e in leaves if PLAYER_WHY.search(str((e.get("data") or {}).get("why") or ""))]
@@ -194,10 +221,11 @@ def model(visits: list[dict], events: list[dict], spot, facet=None) -> dict:
              if e.get("kind") == "dropoff" and (e.get("data") or {}).get("elapsed_s") is not None]
     trip = {"out": _mean(OUT_PRIOR_MIN, outs), "dropoff": _mean(DROPOFF_PRIOR_MIN, drops), "in": _mean(IN_PRIOR_MIN, ins)}
     t_min = sum(trip.values())
-    r = gold / minutes if minutes >= 5 else PRIOR_GOLD_MIN
+    r = (gold + items) / minutes if minutes >= 5 else PRIOR_GOLD_MIN
     v = r * math.sqrt(2 * t_min / h)
     return {"r": round(r, 1), "h": round(h, 5), "h_pk": round(h_pk, 5), "h_mob": round(h_mob, 5), "p_pk": round(p_pk, 3),
             "trip_min": round(t_min, 2), "trip": {k: round(x, 2) for k, x in trip.items()},
             "trip_samples": {"out": len(outs), "dropoff": len(drops), "in": len(ins)},
-            "v_star": int(min(V_MAX, max(V_MIN, v))), "minutes": round(minutes, 1), "deaths": len(deaths),
+            "v_star": int(min(V_MAX, max(V_MIN, v))), "minutes": round(minutes, 1), "items": int(items),
+            "deaths": len(deaths),
             "pk_deaths": len(pk), "encounters": enc, "visits": n}
