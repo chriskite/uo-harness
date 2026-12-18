@@ -1260,6 +1260,22 @@
    "note": "level 4 (capture 20261216_203857): no swing of its own: its only animation is action 2 (76 of 76), its pulse (specials); the observed damage_per_swing (n=4, median 23) is the pulse's first number"
   }
  },
+ "ranged_observed": {
+  "crag daemon": {
+   "cast_action": 12,
+   "cast_s": [2.69, 2.77, 2.74],
+   "flight_s": [0.23, 0.53, 0.5],
+   "range": 15,
+   "area_r": 4,
+   "every_s": 3.5,
+   "land_p": 0.12,
+   "at_player_p": 0.05,
+   "damage": [16, 36, 26],
+   "damage_player": [25, 38, 30],
+   "effect": {"graphic": 14036, "speed": 7, "duration": 0, "hue": 2909, "render": 0, "explode": 0},
+   "note": "its spells (nightly 2026-12-18, TODO crag-daemon-bolt; captures 20261216_203857 and 20261217_130323, level 3; sim/shot_scan.py --type 'crag daemon' --action 12 and a scratch replay; docs/SIM.md 'Cavernam: the crag daemon's spells (nightly 2026-12-18)'): two animations 12 about 1.55 s apart, then 1.15-1.25 s after the second (2.69-2.77 s after the first) a fireball (0x36D4 hue 2909, a number 0.50-0.53 s later; 12) or a lightning (0xC0 type 1, 0.23-0.26 s; 11) on each of ours within ~4 of the one it targets (bolts hit at 5 twice, lightnings spared at 5 three times, everyone at 7+ spared): 23 shots at us, all three of us 14 times, Logan in 16 (alone once, 6 off it, the pets 11). Logan hit 12-15 off it (14:44:20 at 15, 17:21:52 at 13, 18:03:03 at 12), out of its sight by our map 3 of 16. Its numbers: Logan 20-31 (median 24.5, n=16), the pets 13-29 (median 21, n=42), song-corrected by 18.7 % (the Song of Discordance the runner kept up). A spell every 3.47 s while it fights (227 pairs, quartiles 3.37-5.27), 26 of 213 within 15 of ours with an effect on us (land_p; the rest at others and the daemons it was provoked on). range 15 also makes aggro.shot_reach 15 for it (tamer.CASTER_R 12 before)."
+  }
+ },
  "specials": {
   "silicite": [
    {
@@ -1547,6 +1563,24 @@
     "damage_player": [43, 43],
     "bleed": {"tick_pet": [28, 28], "tick_player": [20, 20], "every_s": 3.0, "seconds": 15.0, "text": "You are lacerated by icy shards and begin to bleed!"},
     "note": "level 4 (capture 20261216_203857): its animation 18 (11, 4 sedimentals), 0x232F shards (hue 2935) flying from its tile 0.7-1.0 s later, and 1.70-1.74 s after the animation a number on its target and each of us within 1 of it (both pets on one tile 7 of 7 times, 63-69 as seen; Logan its target 7 off once, 35 and 'You are lacerated by icy shards and begin to bleed!'; Logan 2-4 off it beside a pet target 0 of 4), then a bleed of 23 (pets) / 16 (Logan) every 3 s, five ticks; song-corrected; 7.5-7.9 s apart (n=4). reach [INFERENCE: hits seen 1-7 off]"
+   }
+  ],
+  "winterweed": [
+   {
+    "kind": "burst",
+    "id": "winter seeds",
+    "text": "*plants winter seeds*",
+    "first_s": [0.0, 3.0],
+    "every_s": 8.1,
+    "center": "target",
+    "cue_tile": true,
+    "delay_s": 1.04,
+    "reach": 10,
+    "radius": 0,
+    "damage_pet": null,
+    "damage_player": null,
+    "bleed": {"tick_pet": [11, 12, 11], "tick_player": [14, 16, 16], "every_s": 3.0, "seconds": 15.0, "text": "You have been cut by winterthorn and begin to bleed!"},
+    "note": "its Winter Seeds (nightly 2026-12-18; captures 20261216_203857 and 20261217_130323, level 3: 118 '*plants winter seeds*' from 90 winterweeds; docs/SIM.md 'Cavernam: the winterweed's winter seeds (nightly 2026-12-18)'): its animation 2 and the emote, 0.5 s later art 0x6C6F hue 2905 on its target's tile and 7 pieces (0x6826-0x682A, 0x6BBC) hue 2903 0-2 round it, 1-10 tiles from the weed (106 measured). About 1.04 s after the emote 'You have been cut by winterthorn and begin to bleed!' on each of us on that tile (its target's at the emote), then a tick 4.2 s after the emote and every 3.0 s, five: Logan 11, 13, 13, 13, 13 (63-65 a time, 2 of 2 on the tile, the second with him 2 off it at the landing: it follows him), the pets 9-10 (song-corrected by 18.7 %, the Song of Discordance the runner kept up: Logan 14-16, the pets 11-12). Of ours on the tile with the weed alive at the landing 114 of 116 bled, 1 off 1 of 52 (Logan 0 of 46), 2-3 off 0 of 13. First 0.0-3.0 s after its war flag (median 0.6, n=90), then 7.8-9.6 s apart (median 8.1, n=26)."
    }
   ],
   "note": "measured from Logan Wolf's three Cavernam visits (capture 20261031_170158, 2026-10-31 21:15:20-21:23:30, 21:30:04-21:41:40, 21:43:01-21:47:04; docs/NOTES.md \"Cavernam: three visits by hand, dead on level 3\"): per creature, the numbers on our side after its cue with the victims' and the spared ones' distances. Every number was taken under Logan's Song of Discordance (17.7 % to 21:27:30, 18.0 % 21:30:22 to his death, 17.2 % from 21:43:52) and is divided here by (1 - that share), docs/SIM.md's rule (the World cuts it again). Not modelled (seen; too few, no harm or no mechanic): the frozen dead's '*raises frozen remains*' (4: two frozen remains beside it 0.02-0.25 s later, 0.6-1.4 s after it went to war; harmless, 1 number of 5 on a pet) and '*absorbs essence*' (2: one of its remains dies at that instant); the lemura's '*warded*' (10, 4.9-9.9 s apart: the pets' damage reflected, 8 numbers in our hue 89 on them: 15-28 six times, 282 and 60 together on AlaFlambe 21:44:39.6; no reflect kind); the stalagfright's '*jettisons*' (1: pets 12-13 at +0.78 and +1.35 s, Logan 7, at 3-4 tiles); the icy lurker's '*vomits*' (1: Logan 16, 17, 18 at 10-12 tiles 1.42-1.95 s after, the pets at 10 spared); the hoarfrost's '*groans*' (2: once 77/85 on the pets on one tile beside it 0.75 s after, Logan at 4 spared; the type's only numbers); the cave gorger's '*gorges*' (1: 39-95 on both pets 0.27 s before it, an icy dracolisk beside them); the rhinocerus beetle's '*charges*' (1, from 13-16 tiles, no hit); the rime elemental's '*shield bashed*' (over it, the player xander xavier beside it [INFERENCE: his bash]); the ursal forager's '*applies poison to weapon*' (2, no poison on us after) and '*applies herbal poultice*' (3, its own heal); the frigid archfiend's '*enraged*' (3, no number after); the frost daemon's, rime spirit's and icy dracolisk's chill on single hits (frost daemon spell 101-117 on AlaFlambe with Bussin on the same tile spared, 3; no debuff rider on a ranged or melee hit); the colossal frost scorpion's Deadly poison on Logan (1, 21:36:57.1, '*wracked with extreme pain*', cured 1.1 s later). 'You are no longer hindered.' (7) is Logan's own traversal: each 1.07-1.14 s after 'Where do you wish to traverse to?' Chill on its victims (the wyrmling's and archfiend's area hits, the frost daemon's, rime spirit's and dracolisk's single hits: '*chilled*' / 'You feel chilled!'): not modelled, its size never measured (no slow on Logan's steps). Bursts' `action`: the cast animation World sends at the cue (the silicite's action 12 sent 50 times over 1.5 s, the charoite's 11, the wyrmling's and archfiend's 5, the throatsinger's 27)."

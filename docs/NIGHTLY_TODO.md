@@ -72,28 +72,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     is global; rerun seed 113 and one other scenario with target-centred hits before switching it, or code the
     archfiend's keep alone.
 
-### crag-daemon-bolt: the crag daemon's ranged cast at 14-15 tiles is not in the scenario
-
-- **Added**: 2026-12-17, run review hunt-20261217-170930-113f finding 3: at 17:21:52.63 Logan took -25 on (6005, 929)
-  during "stand-off to (6003, 931): 6 step(s)", after "holding here: an awake crag daemon at 10 tiles, out of its spray
-  cone: letting it come". The daemon was 14-15 off, and the damage review saw no cue (cast by its animation, 0 s lead).
-  The d0ce damage review also has "crag daemon: cast (by its animation)" 2 hits for 44 and "crag daemon: shot" for 31 at 14.
-- **Where**: `cavernam`, level 3; type `crag daemon`.
-- **Question**: what the bolt is: its reach (14-15 is beyond aggro.caster's 12), its cue and lead, how often it comes,
-  and whether a wall or the pets' bodies stop it. cavernam.json `specials["crag daemon"]` holds only its spray, so the
-  simulator never casts the bolt.
-- **Until then**: the runner takes an awake crag daemon as a sprayer (tamer.SPRAY_*) and a caster within 12
-  (aggro.caster, tamer.shot_r); the stand-off walk does not keep out of its sight beyond 12.
-- **Look**: `python harness/damage_review.py --task <each Cavernam 3 task of 2026-12-16..>` rows "crag daemon: cast" /
-  "crag daemon: shot" with their distances and the timelines before them (animations, 0xC0 effects from the daemon),
-  in hunt-20261217-140603-d0ce, hunt-20261217-170930-113f and later ones; `python harness/sim/ability_audit.py
-  --scenario cavernam --level 3` for what the kb row says (magery 150, meleemage).
-- **Decide**: with 5 or more bolts measured, add the bolt to cavernam.json `specials["crag daemon"]` (its reach,
-  lead, period, damage) and set the caster reach it needs (aggro/tamer), if a 96-run batch (`python harness/sim/run.py
-  --scenario cavernam --runs 96 --jobs 4 --team "AlaFlambe, Bussin" --prior <store> -- --vet-range 5`, before and
-  after) has no more runs with a Logan death. With fewer, report the count.
-- **Evidence so far**: none.
-
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
 - **Added**: 2026-12-15, the user: "For wisp casts and walls, let's assume for now that walls do not block it to be
@@ -240,6 +218,16 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     96 runs seed 17, side by side): `--crawl-dwell` 0 kills 127.2 -> 130.0 and 128.3 -> 131.2 an hour, no Logan death,
     but test_sim `test_petram_wisp_shot` failed with it and Ossuary 3 went 7 -> 8 runs with a Logan death: not
     shipped. No hold for lemuras: 0 -> 4 runs with a Logan death (silicites behind them): dropped.
+  - 2026-12-18 (nightly, the nine Cavernam tasks of 2026-12-17, tag 20261217_130323; the run reviews' play.md tempo,
+    the task logs): Look 1-3 run. Tempo per task: idle 1-7 % (the user by hand 9 %), walking 47-82 % (his 50 %), fighting
+    14-41 % (his 39 %). Legs: 2,307 'patrol to' routes, 537 stopped "looked at it", a median 2.0 s to the next leg
+    (1,029 s in all, ~5 % of ~5.9 runner hours): the glance again. Holds ahead: lemura 50 (a pet taken 27, war mode
+    with no act 11, gone 3; never on Logan, 0 in the damage reviews), white wyrm 16 (a pet taken 14, gone 2; its spray
+    on Logan once, 37), on Logan first only the frigid archfiend (11 of 20) and the barbed prowler (6 of 8). Batch
+    (Cavernam 3, 96 runs seed 17, `-- --heal-in-place --vet-range 5 --until-amulet`, HEAD cee2378): `--crawl-dwell` 1.5
+    -> 0 kills 125.1 -> 128.1 an hour, banked 159.8k -> 163.8k, runs with a Logan death 0 -> 0, pet deaths 0 -> 1. No
+    change made: the Cavernam case was already shown on 2026-12-17; what kept it out (Ossuary 3's 7 -> 8,
+    `test_petram_wisp_shot`) was not rerun tonight.
 
 ### cav4-tendril-pulse: whom does a winter tendril's pulse hit, and how to stand against it?
 
@@ -297,6 +285,41 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none (the runner has not run there).
 
 ## Done
+
+### crag-daemon-bolt: the crag daemon's ranged cast at 14-15 tiles is not in the scenario (done 2026-12-18)
+
+- **Added**: 2026-12-17, run review hunt-20261217-170930-113f finding 3: at 17:21:52.63 Logan took -25 on (6005, 929)
+  during "stand-off to (6003, 931): 6 step(s)", after "holding here: an awake crag daemon at 10 tiles, out of its spray
+  cone: letting it come". The daemon was 14-15 off, and the damage review saw no cue (cast by its animation, 0 s lead).
+  The d0ce damage review also has "crag daemon: cast (by its animation)" 2 hits for 44 and "crag daemon: shot" for 31 at 14.
+- **Where**: `cavernam`, level 3; type `crag daemon`.
+- **Question**: what the bolt is: its reach (14-15 is beyond aggro.caster's 12), its cue and lead, how often it comes,
+  and whether a wall or the pets' bodies stop it. cavernam.json `specials["crag daemon"]` holds only its spray, so the
+  simulator never casts the bolt.
+- **Until then**: the runner takes an awake crag daemon as a sprayer (tamer.SPRAY_*) and a caster within 12
+  (aggro.caster, tamer.shot_r); the stand-off walk does not keep out of its sight beyond 12.
+- **Look**: `python harness/damage_review.py --task <each Cavernam 3 task of 2026-12-16..>` rows "crag daemon: cast" /
+  "crag daemon: shot" with their distances and the timelines before them (animations, 0xC0 effects from the daemon),
+  in hunt-20261217-140603-d0ce, hunt-20261217-170930-113f and later ones; `python harness/sim/ability_audit.py
+  --scenario cavernam --level 3` for what the kb row says (magery 150, meleemage).
+- **Decide**: with 5 or more bolts measured, add the bolt to cavernam.json `specials["crag daemon"]` (its reach,
+  lead, period, damage) and set the caster reach it needs (aggro/tamer), if a 96-run batch (`python harness/sim/run.py
+  --scenario cavernam --runs 96 --jobs 4 --team "AlaFlambe, Bussin" --prior <store> -- --vet-range 5`, before and
+  after) has no more runs with a Logan death. With fewer, report the count.
+- **Evidence so far**:
+  - 2026-12-18 (nightly; the orchestrator's damage reviews of the nine 2026-12-17 tasks, `sim/shot_scan.py --type
+    "crag daemon" --action 12` over 20261216_203857 and 20261217_130323, a scratch replay; ability_audit: kb magery 150,
+    meleemage, wiki spell 30-40): damage review rows cast/shot on Logan 6 (151, at 3-15 tiles, 0 s lead: the review
+    reads no cue). Measured: 23 shots at us (12 fireballs 0x36D4 hue 2909, 11 lightnings), each after two animations
+    12, 2.69-2.77 s from the first; on everyone of ours within ~4 of its target; Logan in 16 (20-31), hit 12-15 off it.
+- **Answer** (2026-12-18, nightly; 23 shots): a target-centred area spell with a 2.7 s cast cue, reach 15. Put in as
+  `cavernam.json` `ranged_observed."crag daemon"` (the scenario's place for a caster's measured spell, which the
+  simulator casts; `specials` holds timed abilities) with its reach 15, lead (cast_s 2.74), period (every_s 3.5,
+  land_p 0.12) and damage (song-corrected); reach 15 sets `aggro.shot_reach` (tamer.shot_r) 15. `tamer._target_area`
+  reads its period on us as every_s / land_p, so no TARGET_AREA keep. Batch (Cavernam 3, 96 runs seed 17, `--jobs 8
+  -- --heal-in-place --vet-range 5 --until-amulet`): runs with a Logan death 0 -> 0, its spells on Logan 71 -> 44 an
+  hour (live ~27), pet deaths 0 -> 2, kills 126.0 -> 125.8, banked 159.8k -> 160.0k. test_sim
+  `test_cavernam_crag_spells`; docs/SIM.md "Cavernam: the crag daemon's spells (nightly 2026-12-18)".
 
 ### seen-cues-raise-remains: the frozen dead's '*raises frozen remains*' reads as an unknown wind-up (done 2026-12-18)
 

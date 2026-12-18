@@ -330,7 +330,10 @@ def _target_area(far: bool = False) -> dict:
                         and (far or sp.get("every_s", 0.0) <= TARGET_AREA_EVERY_S or sp.get("area_keep")):
                     add(kind, sp["reach"], sp["radius"])
         for kind, ro in (sc.get("ranged_observed") or {}).items():
-            if (ro.get("area_r") or 0) >= 1 and (far or ro.get("every_s", 0.0) <= TARGET_AREA_EVERY_S):
+            # its period on us: a cast lands on us `land_p` of the time (the crag daemon's spells every 3.5 s, 0.12 of
+            # them at us: one every ~29 s, not a TARGET_AREA hit; cavernam.json `ranged_observed."crag daemon"`)
+            if (ro.get("area_r") or 0) >= 1 \
+                    and (far or ro.get("every_s", 0.0) / (ro.get("land_p") or 1.0) <= TARGET_AREA_EVERY_S):
                 add(kind, ro["range"], ro["area_r"])
     return out
 
@@ -350,6 +353,11 @@ THEIRS_KEEP = True            # a switch for the simulator
 # tank, which the spacing keeps us SPACING_R off already. Batches of 160 (docs/SIM.md "The Ossuary: level 3 against
 # Maus 3"): seed blocks 2001-2701 22 runs with a death without it, 14 with; blocks 3001-3701 (under GATE_FOUGHT_S 1800)
 # 15 and 17: a batch's spread is ~4. test_sim `test_target_tile`.
+# A bleed with no number of its own counts (2026-12-18): Cavernam's winterweed's '*plants winter seeds*', a 5-tick
+# bleed on each of ours on its target's tile at the emote that follows them off it (live 2026-12-17 16:30:59, Logan on
+# the pets' tile 4 off it: 63; 114 of 116 of ours on that tile bled, Logan 0 of 46 1 off it). Off the pets' tile while
+# an awake one has them in its reach 10 (docs/SIM.md "Cavernam: the winterweed's winter seeds (nightly 2026-12-18)";
+# test_sim `test_cavernam_winter_seeds`).
 TARGET_TILE_ON = True         # a switch for the simulator
 TARGET_TILE_MIN_REACH = 2
 
@@ -360,7 +368,8 @@ def _target_tile() -> dict:
         for kind, sps in (sc.get("specials") or {}).items():
             for sp in sps if isinstance(sps, list) else ():
                 if sp["kind"] == "burst" and sp.get("center") == "target" and not sp.get("radius") \
-                        and sp.get("damage_player") is not None and sp.get("reach", 0) >= TARGET_TILE_MIN_REACH:
+                        and (sp.get("damage_player") is not None or sp.get("bleed")) \
+                        and sp.get("reach", 0) >= TARGET_TILE_MIN_REACH:
                     out[kind] = max(out.get(kind, 0), sp["reach"])
     return out
 

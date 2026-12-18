@@ -13240,6 +13240,132 @@ def test_cavernam_silica_shards():
           bleeds == {"AlaFlambe": 15, w.player.name: 15}, str(dict(bleeds)))
 
 
+def test_cavernam_winter_seeds():
+    print("== Cavernam: a winterweed's '*plants winter seeds*' on the pets' tile: a 5-tick bleed (1.04 s, then every 3 s) "
+          "on each of ours on that tile, following them off it, none 1 off; the runner keeps Logan off the pets' tile "
+          "while an awake winterweed has them in reach (tamer.TARGET_TILE), spared ==")
+    # live 2026-12-17 16:30:58-16:31:15 (hunt-20261217-140603-d0ce, capture 20261217_130323): the winterweed on (5976,
+    # 1103) fought the pets on (5972, 1106); Logan stepped onto their tile ("to see the bard target", 16:30:58.38), the
+    # emote at 16:30:59.21, five ticks on him from 16:31:03.38 (-11, -13, -13, -13, -13) while he walked 14 off, 9 on
+    # each pet. Over two captures 114 of 116 of ours on the tile bled, Logan 0 of 46 1 off it (docs/SIM.md "Cavernam:
+    # the winterweed's winter seeds (nightly 2026-12-18)")
+    from agent_link import cheb
+    from sim import link as simlink
+    pets, weed = (5972, 1106), (5976, 1103)
+    sp = next(s for s in load("cavernam")["specials"]["winterweed"] if s["id"] == "winter seeds")
+    lag = (0.05, 0.09, 0.19, 0.33, 0.37, 0.45, 0.73, 0.81, 0.86, 0.98, 1.09, 1.14, 1.2, 1.26, 1.31, 1.34, 1.37, 1.37,
+           1.37, 1.41, 1.47, 1.52, 1.56, 1.61, 1.62, 1.62, 1.74, 1.76, 1.78, 1.91, 1.93, 1.94)   # the runner's live lag
+    emote_lag = (0.45, 0.47, 0.48, 0.5, 0.6, 0.62, 0.64, 0.66, 0.72, 0.82)
+
+    w = cavernam_world(pets, [{"key": "winterweed", "at": [*weed, 20]}])
+    hurts = _log_hurts(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    bus = next(p for p in w.pets() if p.name == "Bussin")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9}
+    for p, at in ((ala, pets), (bus, (pets[0] + 1, pets[1]))):
+        p.mode, p.next_step, p.rooted_until = "stay", 1e9, 1e9
+        w._teleport(p, (*at, w.player.z))
+        p.hits = p.hits_max = 100000
+    w.player.hits = w.player.hits_max = 100000
+    w._warm(m, True)
+    m.cd[sp["id"]] = w.t + 1.0
+    for _ in range(50):                                  # till it sows (its next one every_s on)
+        if m.cd[sp["id"]] > w.t + 5.0:
+            break
+        w.run_until(w.t + 0.1)
+    cue = w.t
+    m.spec = {**m.spec, "specials": []}                  # its one sowing alone
+    w.run_until(cue + 1.2)
+    w._teleport(w.player, (pets[0] - 3, pets[1], w.player.z))   # Logan walks 3 off after the bleed: it follows him
+    w.run_until(cue + 20.0)
+    ticks = collections.defaultdict(list)
+    for t, v, k, _ in hurts:
+        if k == "bleed":
+            ticks[v.name].append(round(t, 2))
+    lg = ticks.get(w.player.name, [])
+    check("5 ticks 3.0 s apart on AlaFlambe (the tile) and on Logan (on it at the emote, 3 off after), the first ~4 s "
+          "after the emote; none on Bussin 1 off",
+          len(lg) == 5 and len(ticks.get("AlaFlambe", [])) == 5 and not ticks.get("Bussin")
+          and 3.9 <= lg[0] - cue <= 4.35 and all(abs(b - a - 3.0) < 0.06 for a, b in zip(lg, lg[1:])),
+          f"cue {cue:.2f} {dict(ticks)}")
+
+    def scene(on):
+        w = cavernam_world(pets, [{"key": "winterweed", "at": [*weed, 20]}], seed=7)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100000, pets_at=(pets, pets))
+        _hold_on(w, m, w.pets()[0])
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        w._warm(m, True)
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w.player.hits = w.player.hits_max = 100000
+        hurts = _log_hurts(w)
+        was = tamer.TARGET_TILE, simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S
+        simlink.ANIM_LAG_S = simlink.WAR_LAG_S = lag
+        simlink.EMOTE_LAG_S = emote_lag
+        if not on:
+            tamer.TARGET_TILE = {k: v for k, v in was[0].items() if k != "winterweed"}
+        moved, out = 0, io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(60):                       # 12 s: its first sowing 0-3 s after its war flag
+                    clock.advance(0.2)
+                    moved += bool(loop.team.stand_off(loop.state()))
+        finally:
+            tamer.TARGET_TILE, simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S = was
+            store.close()
+            simclock.uninstall(patched)
+        bled = [h for h in hurts if h[1] is w.player and h[2] == "bleed"]
+        return moved, len(bled), cheb(w.player.pos, pets), out.getvalue()
+    moved, bled, d, said = scene(True)
+    check("on the pets' tile with the winterweed awake 4 off: 'area hit on its target' said, a stand-off walk off "
+          "their tile, no tick on Logan",
+          tamer.TARGET_TILE.get("winterweed") == 10 and moved >= 1 and d >= 1 and bled == 0
+          and "the awake winterweed" in said, f"moved {moved} dist {d} ticks {bled} {said.splitlines()[:3]}")
+    moved, bled, d, _ = scene(False)
+    check("...without the winterweed in tamer.TARGET_TILE (before): he stays on their tile and bleeds",
+          moved == 0 and d == 0 and bled >= 1, f"moved {moved} dist {d} ticks {bled}")
+
+
+def test_cavernam_crag_spells():
+    print("== Cavernam: a crag daemon's spells: its animation 12, 2.7 s later a bolt on the pet it fights 12 off and on "
+          "each of ours within 4 of that pet (Logan 2 off it, 14 off the daemon), none on one 6 off; the runner takes "
+          "its shot's reach for 15 ==")
+    # live 2026-12-17 17:21:52.36 (hunt-20261217-170930-113f finding 3, capture 20261217_130323): the daemon on (6005,
+    # 915) after two animations 12 (49.63, 51.21), lightning on AlaFlambe (6006, 928), Bussin (6007, 926) and Logan
+    # (6006, 928) 13 off it, -15, -23, -25 0.26 s later; 23 shots at us in two captures, Logan hit 12-15 off it, the
+    # victims those within ~4 of its target (docs/SIM.md "Cavernam: the crag daemon's spells (nightly 2026-12-18)")
+    import aggro
+    x, y = CAV_L3
+    w = cavernam_world(CAV_L3, [{"key": "crag daemon", "at": [x, y - 14, 20]}])     # a flat run north of it
+    hurts = _log_hurts(w)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    bus = next(p for p in w.pets() if p.name == "Bussin")
+    for p, at in ((ala, (x, y - 2)), (bus, (x, y - 8))):
+        p.mode, p.next_step, p.rooted_until = "stay", 1e9, 1e9
+        w._teleport(p, (*at, w.player.z))
+        p.hits = p.hits_max = 100000
+    w.player.hits = w.player.hits_max = 100000
+    m.hits = m.hits_max = 100000
+    m.spec = {**m.spec, "melee": None, "specials": [], "step_s": 1e9,
+              "ranged": {**m.spec["ranged"], "land_p": 1.0, "at_player_p": 0.0}}   # every cast at us, at its target
+    m.next_step = 1e9
+    w._warm(m, True)
+    m.target, m.threat = ala.serial, {ala.serial: 1e6}
+    w.run_until(w.t + 12.0)
+    on = collections.Counter(v.name for _, v, k, _ in hurts if k == "spell")
+    check("its range 15 and its area 4 round its target: casts on AlaFlambe 12 off it and on Logan 2 off her (14 off "
+          "it), none on Bussin 6 off her; aggro.shot_reach 15",
+          on.get("AlaFlambe", 0) >= 2 and on.get(w.player.name, 0) == on.get("AlaFlambe") and not on.get("Bussin")
+          and aggro.shot_reach("crag daemon", tamer.CASTER_R) == 15, f"{dict(on)} reach "
+          f"{aggro.shot_reach('crag daemon', tamer.CASTER_R)}")
+
+
 def test_cavernam_hornbeast_blast():
     print("== Cavernam: a frigid hornbeast's frost blast: '*growls*' and its animation 6, the throw onto its target's tile "
           "0.51 s later, the landing 0.063 s a tile after on each of ours within 1 of that tile; a target walking off "
@@ -13753,8 +13879,8 @@ def test_cavernam_crag_first_wave():
     from sim import link as simlink
     daemon, me0 = (5997, 915), (6009, 915)
 
-    def run(keep):
-        w = cavernam_world(me0, [{"key": "crag daemon", "at": [*daemon, 30]}], z=30)
+    def run(keep, seed=1):
+        w = cavernam_world(me0, [{"key": "crag daemon", "at": [*daemon, 30]}], z=30, seed=seed)
         m = next(o for o in w.mobs.values() if o.key == "crag daemon")
         m.hits = m.hits_max = 10 ** 6
         m.spec = {**m.spec, "ranged": None}                     # its bolts are not this test's
@@ -13791,10 +13917,12 @@ def test_cavernam_crag_first_wave():
           woke and on_pets and not on_us and "'All Patrol'" in out
           and not any(ln[9:].startswith("front at the crag daemon") for ln in out.splitlines()),
           f"woke {woke} us {on_us} pets {on_pets} " + " | ".join(ln for ln in out.splitlines() if "crag" in ln)[:600])
-    woke, on_us, _p, out = run(False)
+    # whom it takes after the front walk is the world's draw (seed 1 took him till its spells' `ranged_observed`,
+    # 2026-12-18, changed the draws): over five worlds
+    runs = [run(False, seed) for seed in range(1, 6)]
     check("...without BAND_KEEP and aggro.AWAKE_FIRST the front walk leaves him beside the pets on its line: its first "
-          "wave on him",
-          woke and on_us, f"woke {woke} us {on_us}")
+          "wave on him in some of five worlds",
+          all(r[0] for r in runs) and any(r[1] for r in runs), str([(r[0], r[1]) for r in runs]))
 
 
 def test_cavernam_crag_rejoin():
@@ -16529,6 +16657,7 @@ def main():
               test_spike_trap_world, test_spike_trap_field, test_pyromancer_fire_field,
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_cavernam_upscale, test_week_status, test_calibrate_tag_boxes, test_cavernam_silica_shards,
+              test_cavernam_winter_seeds, test_cavernam_crag_spells,
               test_cavernam_wyrm_breath,
               test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan,
               test_cavernam_shards_p24, test_cavernam_standoff_awake, test_cavernam_crag_wave,

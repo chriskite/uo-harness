@@ -4480,6 +4480,52 @@ teleporter into an idle hornbeast beside it, P5/P6).
   (the runner before `LEAD_TELE`) / after: runs with a Logan death 0 / 0, pet deaths 0 / 0, damage on Logan an hour 257 /
   252, kills an hour 126.4 / 125.4, banked an hour 161k / 160k.
 
+### Cavernam: the winterweed's winter seeds (nightly 2026-12-18)
+
+The damage review's rows 'winterweed: *plants winter seeds*' (63 at 16:31:03, hunt-20261217-140603-d0ce; 65 at
+18:43:26, hunt-20261217-174543-e47b, run review finding 3): measured over captures 20261216_203857 and 20261217_130323
+(118 emotes from 90 weeds; the 2026-10-31 capture has none). Its animation 2 and the emote; 0.5 s later art 0x6C6F hue
+2905 on its target's tile and pieces hue 2903 0-2 round it, 1-10 tiles from the weed. About 1.04 s after the emote
+"You have been cut by winterthorn and begin to bleed!" on each of ours on that tile, then 5 ticks 3.0 s apart from 4.2 s,
+which follow the victim off it: of ours on the tile 114 of 116 bled, 1 off 1 of 52 (Logan 0 of 46), 2-3 off 0 of 13.
+Logan 11-13 a tick (2 of 2 on the tile: on the pets' tile "to see the bard target" at 16:30:58, and as its own target
+on a corpse at 18:43:22, walking 2 off before the bleed line and still bleeding), the pets 9-10. First 0-3 s after its
+war flag, then every 7.8-9.6 s (median 8.1). The step off after the emote can't help (the bleed comes at 1.04 s and
+follows); standing off the pets' tile does.
+
+- `cavernam.json` `specials.winterweed` "winter seeds": a `burst`, `center` "target", `cue_tile`, `delay_s` 1.04,
+  `radius` 0, reach 10, no number of its own, a `bleed` rider (song-corrected by 18.7 %: Logan 14-16, the pets 11-12).
+- Runner: `tamer._target_tile` takes a radius-0 target burst with a bleed and no number too, so the winterweed is in
+  `TARGET_TILE` (reach 10): the stand-off keeps Logan off a pet's tile in an awake one's reach.
+  `test_sim.test_cavernam_winter_seeds` (the 16:30:59 layout, the live lag).
+- Batches (level 3, 96 runs, seed 17, `--team "AlaFlambe, Bussin" -- --heal-in-place --vet-range 5 --until-amulet`, from
+  a snapshot of HEAD cee2378): without the seeds / with them, the runner rule off / on: runs with a Logan death 0 / 0 /
+  0, the seeds on Logan 0 / 0 / 0 an hour (the simulated runner never stood on the pets' tile by a weed: the two runs
+  are identical), the pets' bleeds 3,902 -> 4,439 an hour, kills 125.1 / 126.0 / 126.0, banked 159.8k / 159.8k / 159.8k.
+  Live: 128 on Logan in ~6 level 3 hours (~21 an hour).
+
+### Cavernam: the crag daemon's spells (nightly 2026-12-18)
+
+NIGHTLY_TODO crag-daemon-bolt (run review hunt-20261217-170930-113f finding 3: -25 at 17:21:52.63 13 off it). Over
+captures 20261216_203857 and 20261217_130323 (`sim/shot_scan.py --type "crag daemon" --action 12` and a scratch
+replay): two animations 12 ~1.55 s apart, then 2.69-2.77 s after the first a fireball 0x36D4 hue 2909 (number 0.50 s
+later; 12 shots) or a lightning (0.25 s; 11) on each of ours within ~4 of its target (bolts hit at 5 twice; lightnings
+spared at 5 three times; none at 7+). 23 shots at us, Logan in 16, alone once; Logan hit 12-15 off it (15 at 14:44:20,
+13 at 17:21:52), 3 of 16 out of its sight by our map. Logan 20-31 (median 24.5), the pets 13-29 (median 21). It casts
+every 3.47 s while it fights; 26 of 213 within 15 of ours put an effect on us. Live on Logan: ~27 an hour of level 3
+(6 hits for 151 in the damage reviews' 5.95 h, 7 in shot_scan).
+
+- `cavernam.json` `ranged_observed."crag daemon"` (new; the kb default before: range 12, one target, 15-20 every 6 s,
+  action 10): cast_action 12, cast_s 2.74, flight 0.23-0.53, range 15, `area_r` 4, every_s 3.5, `land_p` 0.12,
+  at_player_p 0.05, numbers song-corrected (Logan 25-38, pets 16-36). range 15 makes `aggro.shot_reach` 15 for it.
+- `tamer._target_area` reads a ranged attack's period on us as every_s / land_p (29 s here): the daemon is not a
+  `TARGET_AREA` hit (no 5-tile keep off the pets), only `TARGET_AREA_FAR`'s (another player's fight).
+- `test_sim.test_cavernam_crag_spells`; `test_cavernam_crag_first_wave`'s counterfactual (who it takes after the
+  front walk is the world's draw: HEAD hit him in 2 of seeds 1-5, now 1) runs over five worlds.
+- Batch (as above, with the seeds and their rule): before / after: runs with a Logan death 0 / 0, pet deaths 0 / 2, its
+  spells on Logan 71 / 44 an hour (live ~27), all damage on Logan 293 / 279, kills 126.0 / 125.8, banked 159.8k /
+  160.0k.
+
 ### Cavernam level 4 (2026-12-17)
 
 The nightly report of 2026-12-17 had 33 minutes of the user's hand play in an "unmodeled frozen dungeon (bbox x
