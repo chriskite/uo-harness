@@ -8183,7 +8183,7 @@ docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shi
   Its `area` (7334-7442, 1162-1259) is where the batch counts the hunt. The west part (the undead) is spawned and
   modelled but not crawled.
 - **In and out.** `runner.enter_via` [3523, 1914] (the entrance outside, `teleporters.json`), `leave_gates` (7354,
-  1212) and, since 2026-12-18, the arrival's own (7338, 1220) ("The earth elemental's reach" below), `gate_dest`
+  1212) (the arrival's own (7338, 1220) as a second: tried and dropped, "The earth elemental's reach" below), `gate_dest`
   Totem, the recall rule (beside a golden gate only, `test_time_recall_rule`). The simulator stands
   a tome row "Time Dungeon" (3523, 1915) in for the runebook rune Logan uses live (`--enter-recall 0x409678B1`).
 - **Spawns.** 50 points where the creatures stood when first seen (east: 8 greater headless, 7 earth and 6 air
@@ -8279,5 +8279,8 @@ hit's push woke it). Same 48 runs, seed 17, `--vet-range 5`, per game hour:
 
 (`SPRAY_IDLE_R` 9 with the knock rule's first cut, before the ring timing: 22.) The second leave gate: the leave's walk
 median 94 steps and 77 s (24 of 65 leaves by the arrival's gate) against 149 steps and 265 s by (7354, 1212) alone
-(`leave_events`), deaths on the leave 7 against 8 of the leaves. The old runner's 20 against 14 in "Runs for a shift"
+(`leave_events`), deaths on the leave 7 against 8 of the leaves. Seed 117 (48 runs, the return rule of 895c0e2 in
+both): one gate 16 runs with a death, 120,808 gold banked an hour; both gates 24 and 106,607. Over the two seeds 32
+against 42 of 96: **dropped**, the live command keeps (7354, 1212) alone [INFERENCE: the shorter walk back west
+through the corridors already cleared meets the respawns there]. The old runner's 20 against 14 in "Runs for a shift"
 above on the same seeds: [INFERENCE] the working tree's other changes since then.

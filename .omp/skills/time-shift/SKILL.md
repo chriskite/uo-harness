@@ -40,10 +40,8 @@ changes them. None: level 1's east part (below). Map each one before dispatch:
    0x409678B1 --enter-rune "Time Dungeon" --gate-dest Totem --enter-via 3523 1914 --leave-gate 7354 1212 --crawl-box
    7334 1196 7442 1224 --crawl-box 7334 1162 7363 1203 --crawl-box 7381 1174 7396 1203 --crawl-box 7334 1222 7404
    1259`. The gate (7354, 1212) is 99 route steps from the arrival (its platform is reached from the north-east only).
-   A second gate, the arrival tile's own `--leave-gate 7338 1220`, cut the simulator's leave walk from 149 to 94 steps
-   but its runs with a Logan death were 18 of 48 against 16 (seed 17): it joins the command once a second seed settles
-   that (AGENTS.md: no more runs with a death). The simulator's scenario (`time.json` `leave_gates`) has both; compare
-   with `-- --leave-gate 7354 1212` for the one-gate command.
+   A second gate, the arrival tile's own `--leave-gate 7338 1220`, was dropped: it cut the simulator's leave walk from
+   149 to 94 steps, but runs with a Logan death went 32 to 42 of 96 over two seeds (docs/SIM.md "Time Dungeon").
 
    **The first live shift:** before the first run ever, tell the user in one message what the table says (never run
    live; the simulator's runs with a death; the earth elementals' slams; the runebook's charges) in the dispatch line,

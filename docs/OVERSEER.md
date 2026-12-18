@@ -959,10 +959,10 @@ Paste this (or point the session at this section) to start an overseer.
 >        7396 1203 --crawl-box 7334 1222 7404 1259`. The crawl stays inside the four boxes (the corridors the user
 >        hunted); out by the golden gate 0x46EBEAE7 (7354, 1212), which the user took to Totem four times, on a platform
 >        reached only from the north-east round (7388, 1212): 99 route steps from the arrival (the first live run's
->        leave from (7379, 1229) walked 70 steps east into a fresh earth elemental). A second leave gate, the arrival
->        tile's own (7338, 1220), is under test in the simulator (docs/SIM.md "Time Dungeon"); not in the command until
->        the parent says. Its west part (x < 7330: the undead, a crypt wraith killed Logan there by hand) has no command.
->    The runner has never run Time Dungeon live; the simulator's numbers are in the parent's skill and docs/SIM.md "Time
+>        leave from (7379, 1229) walked 70 steps east into a fresh earth elemental). The arrival tile's own gate (7338,
+>        1220) as a second leave gate was tried in the simulator and dropped (more runs with a death; docs/SIM.md "Time
+>        Dungeon"). Its west part (x < 7330: the undead, a crypt wraith killed Logan there by hand) has no command.
+>    The runner has run Time Dungeon live once (2026-12-18); the simulator's numbers are in the parent's skill and docs/SIM.md "Time
 >    Dungeon". Expected in its logs: "knocked back from (x, y) to (x, y, z); not a teleporter" with "*The ground slam
 >    knocks you back!*", "*you are knocked off your feet!*" or "*The elemental buffets you with a gust of wind!*" (the
 >    slams and gusts push Logan 2-4 tiles); "a scout's spike trap at (x, y): kept off by the routes for 15 min" (an
