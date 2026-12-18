@@ -13600,6 +13600,112 @@ def test_cavernam_shards_p24():
           f"crashes on Logan at {after}, ends {at}, {n} counted: {said}")
 
 
+def _cav_shards_on_logan(logan, caster, pets, awake_s, lag, off=(), bard_gaps=None):
+    """A live cast of the silicite's shards on Logan rebuilt from capture 20261217_130323 (the nightly 2026-12-18
+    replay): Logan, the pets (rooted) and the silicite (held on Logan, still) on their (x, y, z), its war flag
+    `awake_s` before its first frame as live, the --crawl runner from the war flag, one live lag draw `lag` for its
+    animations and war flag (sim.link.ANIM_LAG_S, WAR_LAG_S), the tamer switches in `off` off. `bard_gaps`: the live
+    hotkey waits {kind: s} and a Discordance at it sent 0.02 s after its first frame (its cue unread then), as live
+    19:13:39.72. -> (seconds after its first frame of each crash on Logan, his tile at the end)."""
+    import crawl
+    from sim import link as simlink
+    w = cavernam_world(logan[:2], [{"key": "silicite", "at": list(caster)}], z=logan[2])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    hits = w.player.hits_max
+    _hold_on(w, m, w.player)
+    m.spec = {**m.spec, "step_s": 1e9}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w.player.hits = w.player.hits_max = hits
+    was = {k: getattr(tamer, k) for k in off}, simlink.ANIM_LAG_S, simlink.WAR_LAG_S
+    for k in off:
+        setattr(tamer, k, False)
+    simlink.ANIM_LAG_S = simlink.WAR_LAG_S = (lag,)
+    try:
+        loop, clock, store, patched = hurt_loop(w, hits)          # the team's setup wants the pets within 3
+        for p in w.pets():
+            w._teleport(p, pets)
+        hurts = _log_hurts(w)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], caster[:2]))
+                w._warm(m, True)
+                cue = w.t + awake_s
+                m.cd["shards"] = cue
+                if bard_gaps is not None:
+                    loop.human.wait = lambda kind: tamer.time.sleep(bard_gaps.get(kind, 0.0))
+                    tamer.time.sleep(cue + 0.02 - bard_gaps.get("hotkey", 0.0) - w.t)    # the clock drives the world
+                    loop.team.use(tamer.SKILL_DISCORD, m.serial)
+                t0 = tamer.time.monotonic()
+                while w.t < cue + 4.0 and tamer.time.monotonic() - t0 < 10 and w.player.alive:
+                    loop.tick()
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+    finally:
+        for k, v in was[0].items():
+            setattr(tamer, k, v)
+        simlink.ANIM_LAG_S, simlink.WAR_LAG_S = was[1], was[2]
+    return [round(t - cue, 1) for t, v, k, _ in hurts if k == "burst" and v is w.player], w.player.pos
+
+
+def test_cavernam_shards_cue_then():
+    print("== Cavernam: the silicite's shards cast at Logan mid-walk, its first frame read 0.86 s late: the tiles held "
+          "are where he stood when it came (tamer.CUE_TILE_THEN), not where the walk has taken him; no crash on him ==")
+    # live 2026-12-17 13:36:17.98 (hunt-20261217-131528-d3a1, capture 20261217_130323): the silicite at (5990, 1030),
+    # its war flag 0.85 s before its first frame, Logan walking on (5982, 1036), the pets on (5984, 1037); the shards'
+    # art on (5983, 1037), the tile he had just left, three crashes on him (-17, -19, -18). The runner reads an animation
+    # 0.05-1.94 s late (sim.link.ANIM_LAG_S; here one draw, 0.86, and the same for its war flag): read late, the cue's
+    # tiles were the ones its stand-off had walked him onto since, and the next stand-off took him 3 off those, 2 off
+    # the tile the crashes fell round
+    at = ((5982, 1036, 8), (5990, 1030, 5), (5984, 1037, 8), 0.85, 0.86)
+    before, end = _cav_shards_on_logan(*at, off=("CUE_TILE_THEN",))
+    check("before (tamer.CUE_TILE_THEN off): the tiles as read, three crashes on him", len(before) == 3,
+          f"crashes on Logan at {before}, ends {end}")
+    after, end = _cav_shards_on_logan(*at)
+    check("now: the tiles of his walk up to its first frame held, no crash on him", not after,
+          f"crashes on Logan at {after}, ends {end}")
+
+
+def test_cavernam_shards_cue_wait():
+    print("== Cavernam: the silicite's shards on Logan, the stand-off 3 off the tile he stood on: no patrol step back "
+          "within 2 of it while its crashes fall (tamer.CUE_WAIT); the first crash only ==")
+    # live 2026-12-17 15:30:46.07 (hunt-20261217-140603-d0ce, capture 20261217_130323): the silicite at (6025, 1039) on
+    # Logan at (6019, 1039), the pets on (6016, 1041), its war flag 3.41 s before its first frame; three crashes on him
+    # (-18, -19, -12). Rebuilt with a lag draw of 0.05: the stand-off took him 3 off his tile after the first crash
+    # (a Song of Discordance in hand at the cue), then the crawl's patrol toward the silicite stepped back within 2 and
+    # the stand-off out again, every 0.8 s: the second and third crashes on him at the patrol's end tile
+    at = ((6019, 1039, 42), (6025, 1039, 19), (6016, 1041, 43), 3.41, 0.05)
+    before, end = _cav_shards_on_logan(*at, off=("CUE_WAIT",))
+    check("before (tamer.CUE_WAIT off): the patrol back in, three crashes on him", len(before) == 3,
+          f"crashes on Logan at {before}, ends {end}")
+    after, end = _cav_shards_on_logan(*at)
+    check("now: no walk within 3 of the tiles it holds till its crashes are past; the first crash only",
+          len(after) <= 1 and all(t < 2.0 for t in after), f"crashes on Logan at {after}, ends {end}")
+
+
+def test_cavernam_shards_bard_cursor():
+    print("== Cavernam: the silicite's shards on Logan with a Discordance's cursor up: the cursor not answered once its "
+          "cue is read (tamer.BARD_LANDING), the stand-off's step at once; no crash on him ==")
+    # live 2026-12-17 19:13:39.700 (hunt-20261217-184831-d91d, capture 20261217_130323): the silicite at (5991, 1031) on
+    # Logan at (5997, 1037), the pets on (5999, 1040); its first frame at 39.700, his Discordance (0x12) at 39.721, its
+    # cue read ("winds up ... ours among them" at :39), the cursor up at 39.805 and answered at 40.299 all the same, the
+    # answer at 40.343, his first step at 41.109; the first crash at 41.246 on his tile (-14, the bleed). Here the cue
+    # read 0.25 s late, the live gaps: 0.49 s from the cursor to its answer (hotkey_aim), 0.75 s each hotkey wait
+    at = ((5997, 1037, 30), (5991, 1031, 7), (5999, 1040, 31), 2.14, 0.25)
+    gaps = {"hotkey": 0.75, "hotkey_aim": 0.49}
+    before, end = _cav_shards_on_logan(*at, off=("BARD_LANDING",), bard_gaps=gaps)
+    check("before (tamer.BARD_LANDING off): the cursor answered, the step after the answer's wait, the first crash on "
+          "him", len(before) >= 1 and before[0] < 2.0, f"crashes on Logan at {before}, ends {end}")
+    after, end = _cav_shards_on_logan(*at, bard_gaps=gaps)
+    check("now: the cursor cancelled at the cue, no crash on him", not after, f"crashes on Logan at {after}, ends {end}")
+
+
 def test_cavernam_standoff_awake():
     print("== Cavernam: the stand-off off the pets from a silicite just gone to war mode, no pet on it: it ends no nearer "
           "it than the nearest pet ==")
@@ -16661,6 +16767,8 @@ def main():
               test_cavernam_wyrm_breath,
               test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan,
               test_cavernam_shards_p24, test_cavernam_standoff_awake, test_cavernam_crag_wave,
+              test_cavernam_shards_cue_then, test_cavernam_shards_cue_wait, test_cavernam_shards_bard_cursor,
+              test_cavernam_shards_p24, test_cavernam_hornbeast_blast, test_cavernam_hornbeast_lead,
               test_cavernam_crag_first_wave,
               test_cavernam_avalanche_wave,
               test_cavernam_theirs_silicite,

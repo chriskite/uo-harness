@@ -453,6 +453,28 @@ CUE_TILES = {(("action", sp["action"]), kind) for sc in aggro.scenarios()
              for kind, sps in (sc.get("specials") or {}).items() for sp in (sps if isinstance(sps, list) else ())
              if sp.get("cue_tile") and sp.get("action") is not None
              and kind in TARGET_EMOTES.get(("action", sp["action"]), {})}
+# ...those tiles as ours stood at its first frame's event time and up to CUE_TILE_BACK_S before it (Team.pos_hist), not
+# where we stand when the tick reads the cue: the runner reads an animation 0.05-1.94 s after it came (median 1.37,
+# sim.link.ANIM_LAG_S), and a walk under way goes on meanwhile; the stand-off then kept 3 off the tile we had walked to
+# and stood 2 off the one the crashes fell round. And the server takes its target's tile before its frame reaches us:
+# live 2026-12-17 the shards' art lay 1-2 tiles back along Logan's walk from his tile at the first frame at 13:36:17.98,
+# 14:00:18.52 and 16:36:27.50 (capture 20261217_130323). Nightly 2026-12-18 replay of the day's 10 casts on Logan under
+# the live lag (docs/SIM.md "Cavernam: the day's shards and barb swarms replayed (nightly 2026-12-18)"). A switch for
+# the simulator (False: the tiles as the cue is read).
+CUE_TILE_THEN = True
+CUE_TILE_BACK_S = 0.6
+# ...and no walk but the stand-off's while its window runs with us within `keep` of a tile it holds (Team.cue_wait, in
+# spray_wait): the stand-off took us 3 off it and the crawl's patrol toward the silicite stepped back within 2 between
+# its crashes, the stand-off out again, every 0.8 s (the same replay: 47 of its 321 hits on Logan were a later crash
+# after a walk back in). A switch for the simulator.
+CUE_WAIT = True
+# A bard skill's cursor (Team._aim) or a song's isn't answered with a hit due on our tile (Team.landing: a CUE_TILES
+# cast's held tiles, a target emote's, an unknown emote's, a blink's, a wave's): Esc, and the stand-off's step the same
+# tick. Live 2026-12-17 19:13:39.700 (hunt-20261217-184831-d91d, capture 20261217_130323): the silicite's first frame
+# 6 off on Logan, its Discordance (0x12) out 21 ms after it, the cue read ('winds up ... ours among them' at :39), the
+# cursor answered at 40.299 all the same, its answer at 40.343, the first step at 41.109: the first crash at 41.246 on
+# his tile, -14 and its bleed. A switch for the simulator.
+BARD_LANDING = True
 # The channellers: types with a target-centred burst of `repeat` 2+ (the hierarch's channelled fire), its reach
 CHANNELLERS = {kind: sp["reach"] for sc in aggro.scenarios() for kind, sps in (sc.get("specials") or {}).items()
                for sp in (sps if isinstance(sps, list) else ()) if sp["kind"] == "burst"
@@ -4703,11 +4725,12 @@ class Team:
                 best = (d, type_key(labels.get(key) or mob.get("name")))
         return best
 
-    def target_action(self, st, s: int, cue: tuple, kind: str, now: float):
-        """spray_watch's part at monster `s`'s animation `cue` ("action", n) that TARGET_EMOTES has for its `kind` (the
-        boiler's cast): as a target emote (target_emote_tiles), each live pet within its reach a zone till the hit. One
-        CUE_TILES has (the silicite's shards, its frames sent over and over for 1.5 s): at the cast's first frame the
-        tiles of ours within its reach, Logan's own among them, held as they are (cue_tiles), logged each cast."""
+    def target_action(self, st, s: int, cue: tuple, kind: str, now: float, et: float):
+        """spray_watch's part at monster `s`'s animation `cue` ("action", n) at event time `et` that TARGET_EMOTES has
+        for its `kind` (the boiler's cast): as a target emote (target_emote_tiles), each live pet within its reach a zone
+        till the hit. One CUE_TILES has (the silicite's shards, its frames sent over and over for 1.5 s): at the cast's
+        first frame the tiles of ours within its reach, Logan's own among them, held as they are (cue_tiles), logged
+        each cast; with CUE_TILE_THEN those we stood on from CUE_TILE_BACK_S before `et` up to it too."""
         self.target_emotes[s] = (now, cue, kind)
         if CUE_TILE and (cue, kind) in CUE_TILES:
             reach, keep, window = TARGET_EMOTES[cue][kind]
@@ -4715,7 +4738,15 @@ class Team:
             m = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
             if (old is None or now - old[0] > window) and m.get("x") is not None:
                 c, me = (m["x"], m["y"]), tuple(self.h.pos(st)[:2])
-                ours = [me] + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+                pets = [p for p in self.pets(st) if not p["dead"]]
+                ours = [me] + [(p["x"], p["y"]) for p in pets]
+                if CUE_TILE_THEN:
+                    # where we and the pets stood when it came, not where the tick reads it: the snapshots from
+                    # CUE_TILE_BACK_S before its event time up to it, and the last one before those (our tile then)
+                    snaps = [h for h in self.pos_hist if h[0] <= et]
+                    then = [h for h in snaps if h[0] >= et - CUE_TILE_BACK_S] + snaps[-1:]
+                    ours = [h[1] for h in then] + [h[2][p["serial"]] for h in then for p in pets
+                                                   if p["serial"] in h[2]] + ours
                 tiles = tuple(dict.fromkeys(t for t in ours if cheb(t, c) <= reach))
                 self.cue_tiles[s] = (now, cue, kind, tiles)
                 if tiles:
@@ -5283,7 +5314,7 @@ class Team:
                     if s in self.spray_woke:
                         self.spray_woke[s][1] = True     # its first wave: the wind-up's own clock from here
                 elif TARGET_ACTION and kind in TARGET_EMOTES.get(cue := ("action", e.get("action")), {}):
-                    self.target_action(st, s, cue, kind, now)
+                    self.target_action(st, s, cue, kind, now, self.h.link.event_t[i])
             elif e.get("ev") == "effect" and e.get("type") == 0 and not e.get("source") and not e.get("target"):
                 name = next((n for n, (g, hue, *_) in GROUND_MARKS.items()
                              if e.get("hue") == hue and g in (None, e.get("graphic"))), None)
@@ -5421,7 +5452,7 @@ class Team:
             tile, name = next(((t, n) for t, (r, n, _l) in self.mark_tiles().items() if cheb(t, pos) <= r + 1),
                               (None, None))
             if tile is None:
-                return None
+                return self.cue_wait(pos)
             if self.mark_t[tile] != self.spray_waited:
                 self.spray_waited = self.mark_t[tile]
                 log(f"{name} on {tile}: no walk beside its reach till it has landed")
@@ -5431,6 +5462,23 @@ class Team:
             self.spray_waited = t
             log(f"{kind}'s spray: no walk beside its cone till its wave is past")
         return f"Waiting out the {kind}'s spray beside its cone"
+
+    def cue_wait(self, pos) -> str | None:
+        """spray_wait's part for a CUE_TILES cast (the silicite's shards; CUE_WAIT): no walk while its window runs with
+        us within its keep of a tile it holds (cue_tiles), out of its crashes' reach by the stand-off. -> why (logged
+        once a cast), or None."""
+        if not CUE_WAIT:
+            return None
+        now = time.monotonic()
+        for s, (t, cue, kind, tiles) in self.cue_tiles.items():
+            _reach, keep, window = TARGET_EMOTES[cue][kind]
+            if now - t <= window and any(cheb(tile, pos) <= keep for tile in tiles):
+                if t != self.spray_waited:
+                    self.spray_waited = t
+                    log(f"the {kind} 0x{s:08X}'s hits round the tiles it holds: no walk within {keep} of them till "
+                        f"they are past")
+                return f"Waiting out the {kind}'s hits beside the tiles it holds"
+        return None
 
     def spray_cone(self, st, s: int, mob: dict, kind: str, pets: list, reach: int | None = None) -> set:
         """The tiles an awake sprayer's (SPRAY_R) next wave would cover: its frontal cone along the way it faces (its
@@ -7676,9 +7724,10 @@ class Team:
         if bard:
             self.update(st)               # a wind-up heard while the cursor came up
         if mob is None or (not player and h.leave_reason(st)) or (bard and self.potion_first(st)) \
-                or (bard and self.windup_on_us(st)):
+                or (bard and self.windup_on_us(st)) or (bard and BARD_LANDING and self.landing(st, h.pos(st))):
             log(f"not answering the cursor with 0x{serial:08X}: "
-                f"{why or 'a leave rule fired, a potion is due or a wind-up is on us'}; cancelling")
+                f"{why or 'a leave rule fired, a potion is due, a wind-up is on us or a hit is due on our tile'}; "
+                f"cancelling")
             h.cancel(cur)
             return False
         h.link.act(combat.target_mobile(cur, serial, mob))
@@ -7866,7 +7915,9 @@ class Team:
         if not h.cursor_still(st, cur):
             log(f"{what}: the cursor went away")
             return True
-        if h.leave_reason(st) or self.potion_first(st):
+        if BARD_LANDING:
+            self.update(st)               # a cue heard while the cursor came up
+        if h.leave_reason(st) or self.potion_first(st) or (BARD_LANDING and self.landing(st, h.pos(st))):
             h.cancel(cur)
             return True
         spot = self.song_spot(st)

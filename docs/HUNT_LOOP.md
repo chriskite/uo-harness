@@ -1257,6 +1257,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    once and no walk takes him back. Logged once a cast: "the silicite 0x... 6 off winds up (action 12): its hits land
    round the tile its target stands on now and stay there ((6007, 1029), (6004, 1031), ours among them); 3+ off them
    for 3.8 s". test_sim `test_cavernam_shards_on_logan` (live 14:11:51: three crashes on him before, none after).
+   Since the nightly 2026-12-18 (docs/SIM.md "Cavernam: the day's shards and barb swarms replayed"): those tiles are
+   ours from 0.6 s before the first frame's event time up to it (`CUE_TILE_THEN`, `Team.pos_hist`), not where we stand
+   when the tick reads it 0.05-1.94 s later, so a walk under way at the cast doesn't leave the real tile out; while
+   the window runs no walk but the stand-off's starts within 3 of a held tile (`CUE_WAIT`, in `spray_wait`: "the
+   silicite 0x...'s hits round the tiles it holds: no walk within 3 of them till they are past"), the crawl's patrol
+   toward it included; and a bard skill's or a song's cursor isn't answered with a hit due on our tile
+   (`BARD_LANDING`, `Team.landing`): "not answering the cursor with 0x...: ... a hit is due on our tile; cancelling".
+   test_sim `test_cavernam_shards_cue_then`, `test_cavernam_shards_cue_wait`, `test_cavernam_shards_bard_cursor`.
    Results: docs/SIM.md "Cavernam: the silicite's shards land where its target stood". **The barbed prowler's Barb
    Swarm** (since 2026-12-17; run review hunt-20261217-184831-d91d, finding 1, half the damage on Logan that run;
    docs/NOTES.md "Cavernam: the barbed prowler's Barb Swarm") is the same `area_keep`: its action 2, 2.0 s later a bleed

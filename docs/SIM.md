@@ -4439,6 +4439,81 @@ which takes one step only); f2c2e34 steps by bearing (`nav.facing`), and the tab
 after 1 -> 2 deaths on seed 113 the night before. It is a global switch, every scenario's target-centred hits, so it
 stays off until the nightly item archfiend-front-keep weighs both batches.
 
+### Cavernam: the day's shards and barb swarms replayed (nightly 2026-12-18)
+
+Every live cast of the silicite's Silica Shards (action 12) and the barbed prowler's Barb Swarm (action 2) that hit
+Logan on 2026-12-17 (the damage reviews' incidents, one moment a cast: 10 shards casts, 27 crashes on him; 8 swarms, a
+bleed stack each) rebuilt from capture `20261217_130323`: Logan, the pets (rooted on their tiles) and the caster on
+their tiles at its first frame, its war flag as long before as live (0.85-4.52 s for the silicite, 0.38-1.90 s for
+the prowler), the --crawl runner from the war flag, its target the one of ours nearest the shards' art tile (Logan in
+all 10) or the prowler's nearest pet; each moment under each of the 32 live lag draws (one draw for its animations
+and its war flag, `sim.link.ANIM_LAG_S` / `WAR_LAG_S`). The throwaway script is
+`logs/nightly/20261218/ShardSwarmReplay/replay_moments.py`. Hits on Logan a run (crashes, or bleed stacks), and the
+draws of 32 with none:
+
+| shards cast | live | the runner of the day (59643dc) | HEAD (17feea3, 9b6e66e) | now |
+|---|---|---|---|---|
+| 13:36:17.98 | 3 | 3.00, 0 | 1.12, 6 | 0.72, 9 |
+| 14:00:18.52 | 3 | 1.53, 5 | 0.97, 4 | 0.88, 4 |
+| 14:08:43.30 | 3 | 3.00, 0 | 0.34, 22 | 0.31, 22 |
+| 14:11:51.22 | 3 | 1.81, 5 | 0.81, 8 | 0.75, 10 |
+| 15:30:46.07 | 3 | 2.25, 0 | 1.53, 0 | 1.03, 0 |
+| 16:17:51.80 | 3 | 0.94, 22 | 0.34, 23 | 0.12, 28 |
+| 16:36:27.50 | 2 | 2.72, 0 | 1.31, 5 | 1.31, 5 |
+| 17:03:40.34 | 3 | 3.00, 0 | 1.41, 2 | 0.88, 9 |
+| 17:12:46.07 | 3 | 2.97, 0 | 1.03, 4 | 1.03, 4 |
+| 19:13:39.70 | 1 | 3.00, 0 | 1.16, 5 | 0.97, 7 |
+| all 320 runs | 2.7 a cast | 2.42 | 1.00 | 0.80 |
+
+No moment is clean at every draw. Of HEAD's 321 crashes on him 228 were the first: the silicite casts at Logan
+himself (its art on his tile, or 1-2 tiles back along his walk, all 10 times) and the first crash comes 1.52 s after
+the first frame; a step 3 off his tile needs the frame read and 2-3 steps, so a lag draw past about 0.7 s (26 of the
+32) leaves the first crash on him whatever the rule. The rest were later crashes, and three runner gaps behind them,
+each now a rule (docs/HUNT_LOOP.md, the target-area rules): the tiles held were where he stood when the tick read the
+cue, not when it came (`CUE_TILE_THEN`: 192 of the 320 runs held the wrong tile, 22 now; 13:36:17.98 at 0.81-0.86 s,
+3 crashes -> 0); the crawl's patrol toward the silicite walked him back within 2 between its crashes, the stand-off
+out again every 0.8 s (`CUE_WAIT`: 47 of HEAD's crashes came after such a walk back, none now; 15:30:46.07 at 0.05 s,
+3 -> 1); and live at 19:13:39.70 the cursor of a Discordance
+sent 21 ms after the first frame was answered at 40.299 with the cue read, the step at 41.109 and the first crash on
+his tile at 41.246 (`BARD_LANDING`; the simulator's skills answer at once, so the replay doesn't show it: the test
+sets the live gaps, 1 crash -> 0). With the pets free to fight (not rooted): 1.95 / 0.89 / 0.77 a run.
+
+| barb swarm | live | the runner of the day | HEAD (9d8d08d, f2c2e34) | now |
+|---|---|---|---|---|
+| 14:01:45.16 | 1 | 0.00, 32 | 0.00, 32 | 0.00, 32 |
+| 15:28:52.76 | 1 | 1.00, 0 | 0.19, 26 | 0.19, 26 |
+| 16:22:03.78 | 1 | 1.00, 0 | 0.19, 26 | 0.19, 26 |
+| 16:25:52.87 | 1 | 0.16, 27 | 0.00, 32 | 0.00, 32 |
+| 18:26:50.77 | 1 | 1.00, 0 | 0.00, 32 | 0.00, 32 |
+| 18:58:00.32 | 1 | 1.00, 0 | 0.00, 32 | 0.00, 32 |
+| 19:05:00.42 | 1 | 1.00, 0 | 0.19, 26 | 0.19, 26 |
+| 19:21:05.50 | 1 | 0.16, 27 | 0.00, 32 | 0.00, 32 |
+| all 256 runs | 1 a cast | 0.66 | 0.07 | 0.07 |
+
+5 of 8 swarms clean at every draw; 15:28:52.76, 16:22:03.78 and 19:05:00.42 hit at the 6 draws of 1.74 s and more
+only: each started 1 off the pets where the old front walk had left him, its landing 2.4-2.8 s after its war flag,
+and seen that late the 2 steps out end after it. Since 9d8d08d there is no front walk to such a tile
+(`test_cavernam_prowler_front`). 14:01:45.16 is clean in all three: live the old runner walked him onto the pets after
+the cue, which the replay (from the cue's layout) doesn't start. With the pets free to fight, 1.00 / 0.19 / 0.19.
+
+Batches (level 3, normal week, `--team "AlaFlambe, Bussin" --prior <live store> -- --heal-in-place --vet-range 5
+--until-amulet`, the live lag on: `ANIM_LAG_S`, `WAR_LAG_S` from the 32 draws, `EMOTE_LAG_S` from the 10; HEAD and
+the three rules 192 runs each, seeds 17-208, `CUE_TILE_THEN` alone 96, seeds 17-112):
+
+| | HEAD | `CUE_TILE_THEN` only (17-112) | the three rules |
+|---|---|---|---|
+| runs with a Logan death | 0 | 0 | 0 |
+| pet deaths | 0 | 1 | 1 |
+| value banked a game hour | 159,002 | 155,607 (HEAD 157,487) | 159,962 |
+| damage on Logan a game hour | 362 | 408 (HEAD 388) | 334 |
+| the shards' crashes / bleed on Logan an hour | 10 / 23 | 11 / 27 (HEAD 15 / 34) | 9 / 22 |
+| the barb swarm's bleed on Logan an hour | 39 | 58 (HEAD 44) | 37 |
+
+The three rules are kept (more value, less on Logan, no run with a death either way). The shards are 33 an hour on
+Logan in the batches against 274 live (the damage reviews; all the day's casts but 19:13:39 before 17feea3) and the
+swarm 39 against 168: live the silicite's target was Logan in all 10 casts that hit him, its wake on him as the
+nearest of us; how often the simulator's casts take him is the gap left, not the runner's step.
+
 ### Cavernam: the frigid hornbeast's frost blast (nightly 2026-12-18)
 
 The damage review's `new` row `cavernam 2: frigid hornbeast: *growls*` (live 2026-12-17: 13:26:08 -19 at 1 tile, lead
