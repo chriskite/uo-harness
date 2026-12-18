@@ -1421,6 +1421,27 @@
     "note": "its wave (nightly 2026-12-17; docs/NOTES.md 'Cavernam: the walking avalanche's wave'; captures 20261216_203857 and 20261031_170158, 15 waves; the damage review's 'new' row 'An avalanche carries you off your feet!', 99 an hour on Logan): its animation action 6 (15 of 15 with the wave), then art 0x54E3/0x54F7/0x54B3 hue 2936 in rings from its own tile, ring 1 at 0.49-0.65 s (median 0.61), 0.05 s a ring after (ring 12 at 1.18 s), down a band along the line to what it fights (1.4 tiles either side 1-4 out, 2.2 at 5-8, 2.7 at 9-12: the crag daemon's nav.in_band width 1.0 + 0.2 x forward). Ours on its art hit 20 of 21. Logan 29-47 (median 37, n=6), the pets 42-66 (median 56.5, n=18) as seen under the Song of Discordance in the normal week; song-corrected here (/ 0.82). 15.5-16.2 s apart (n=4 pairs); first_s the crag daemon's [INFERENCE]"
    }
   ],
+  "frigid hornbeast": [
+   {
+    "kind": "burst",
+    "id": "frost blast",
+    "text": "*growls*",
+    "action": 6,
+    "frames": 8,
+    "first_s": [0.4, 2.7],
+    "every_s": 31.0,
+    "center": "target",
+    "cue_tile": true,
+    "aim_s": 0.51,
+    "flight_tile_s": 0.063,
+    "delay_s": 0.51,
+    "reach": 6,
+    "radius": 1,
+    "damage_pet": [14, 18, 16],
+    "damage_player": [16, 19, 18],
+    "note": "its Frigid Blast (nightly 2026-12-18: n=20 growls of 20 hornbeasts, tags 20261217_130323 (17), 20261216_203857 (3); none in 20261031_170158; docs/SIM.md 'Cavernam: the frigid hornbeast's frost blast (nightly 2026-12-18)'): '*growls*' with its animation 6 (8 frames), 0.45-0.54 s later (median 0.51) a projectile 0x54AD hue 2935 from its tile to the tile its target stands on then, 0-6 off it, and the landing there 0.57-0.99 s after the emote (0.53 + 0.063 s a tile, n=19): art 0x6D57 hue 2936 put down a tile east of it, shards 0x377A/0x232F hue 2935 thrown out from it, and one number on each of ours within 1 of that tile with 'You feel chilled!' / '*chilled*' (a chill buff, icon 9; not modelled): within 1 hit 12 of 12 (Logan 2 of 2 on it, the pets 10 of 10 at 0-1), at 2-5 0 of 22 (Logan at 2-3 6 times). The tile stays where it was thrown: 7 landings near ours hit none (ours 2-7 off it by then, most walking on). Logan 19, 16 (n=2, both times its target: it woke on him on the walk to level 2's teleporter), the pets 14-18 (median 16, n=10), none under the Song of Discordance. One a hornbeast in each of 20 fights that showed one, 0.43-2.65 s after its war flag (18 of 20; the other two had war flags from before), none again in up to 30 s in view after: every_s 31 is that floor [INFERENCE]. Of 32 fights in view 12 with no growl (most 0-3 s long)"
+   }
+  ],
   "frigid archfiend": [
    {
     "kind": "burst",

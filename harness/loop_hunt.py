@@ -452,6 +452,15 @@ LEAD_MARGIN = 1
 LEAD_MIN_REACH = 1            # monsters whose reach is this or more (aggro.melee_reach)
 LEAD_IN = False               # on the walk in's legs too (walk_in_stop): off, the walk in has no stand for what wakes
 #                               (docs/SIM.md "Tidal Tomb: the pets first by an idle melee monster")
+# ...but on a walk in's leg within TELE_DASH_R route steps of its teleporter (walk_in_stop; P5, P6): live 2026-12-17
+# 13:26:05-08 (hunt-20261217-131528-d3a1, run review finding 3) the walk to Cavernam level 2's teleporter (5979, 765) went
+# on into an idle frigid hornbeast 4 tiles from it, Logan in front, and shoved at it: it woke on him, -19 and its frost
+# blast on his tile -19 (the pets -16 each). And at a monster whose hit lands round the one it takes (tamer.
+# TARGET_AREA_FAR's keep of 2+: the hornbeast's blast within 1 of its target, one 0.4-2.7 s after its wake) the pets are
+# told to stay and Logan steps that far from them before its wake, then holds till its first hit is past (tamer.
+# FIRST_HIT_S), 'All Follow Me' and on (lead_apart; the step-in's apart). docs/SIM.md "Cavernam: the frigid hornbeast's
+# frost blast (nightly 2026-12-18)"
+LEAD_TELE = True
 LEAD_STEPS = 4                # tamer.STEP_IN_WALK
 LEAD_CLOSE_S = 2.0            # no step-back tile with a pet more than a tile off: this long for them to close up (a tile
 #                               each 0.21 s on follow), then planned again
@@ -6635,7 +6644,7 @@ class HuntLoop:
                                 f"{blocker}")
                         self.walk_in_fight(label)
                     elif why.startswith(IDLE_AHEAD):
-                        self.lead_pets(label)
+                        self.lead_pets(label, apart=kind == "enter")
                     else:
                         self.wait_pets(label, None)
                 if not dash and self.team is not None and not self.team.together(self.link.state(), at=tile[:2]):
@@ -6807,7 +6816,9 @@ class HuntLoop:
         if tile is not None and self.team is not None and self.team.shot_here(st) \
                 and (n := self.steps_to(st, tile)) is not None and n <= TELE_DASH_R:
             return SHOT_AT
-        return self.pets_lagging(st) or (self.idle_ahead(st) if LEAD_IN else None)
+        lead = LEAD_IN or (LEAD_TELE and tile is not None and (n := self.steps_to(st, tile)) is not None
+                           and n <= TELE_DASH_R)
+        return self.pets_lagging(st) or (self.idle_ahead(st) if lead else None)
 
     def guard_shooters(self, st) -> list[dict]:
         """walk_in_guarded's case: the awake shy shooters (aggro.shy: aggro.SHY_EXTRA, the ranged and caster shy kinds)
@@ -7150,14 +7161,15 @@ class HuntLoop:
         self.ahead = {"m": m, "k": k, "reach": reach}
         return f"{IDLE_AHEAD}: the {m['kind']} 0x{m['serial']:08X} at {m['pos'][:2]}, step {k + 1}"
 
-    def lead_pets(self, label):
+    def lead_pets(self, label, apart: bool = False):
         """idle_ahead's stop: let the pets go first. The step-back tile (tamer.Team.step_plan, up to LEAD_STEPS steps and
         turns: a pet the nearest of us in its range and sight there, by STEP_IN_GAP, Logan out of its reach plus
         LEAD_MARGIN; not into another idle monster's range and sight that doesn't see us here). None with a pet more than
         a tile off: held up to LEAD_CLOSE_S for them to close up on follow, then planned again. Stepped to
         (Team.step_tiles), then held up to LEAD_HOLD_S for its wake (war mode), its leaving the view, an attack on us or a
         hit; the walk then goes on and its stops take what's awake (coming, attackers: walk_in_fight). Still no tile (the
-        pets lagging or dead, other idle monsters' sight): today's walk past it."""
+        pets lagging or dead, other idle monsters' sight): today's walk past it. `apart` (the walk in's): apart from the
+        pets for its first hit where that lands round the one it takes (lead_apart)."""
         a, self.ahead = self.ahead, None
         if a is None:
             return
@@ -7213,9 +7225,58 @@ class HuntLoop:
         self.doing("hold", f"Letting the pets go first by the {m['kind']}", tile[:2], serial)
         if path:
             self.team.step_tiles(path, None)
+        apart = self.lead_apart(label, m, serial) if apart else None
         t0 = time.monotonic()
         st = self.link.wait(done, LEAD_HOLD_S)
         self.lead_end(label, m["kind"], st, key, time.monotonic() - t0, pet)
+        if apart is not None:
+            mob = None if st is None else st["world"]["mobiles"].get(key)
+            if mob is not None and (mob.get("flags") or 0) & aggro.WAR and not self.attackers(st):
+                hits1 = st["world"]["self"].get("hits")
+                wake_s = tamer.FIRST_HIT_S.get(m["kind"], 0.0)
+                log(f"{label}: holding {wake_s:.1f} s apart from the pets for the {m['kind']}'s first hit on the one "
+                    f"it takes")
+                self.link.wait(lambda s: bool(self.attackers(s)) or (s["world"]["self"].get("hits") or 0) < (hits1 or 0),
+                               wake_s)
+            self.team.follow("info", wait=False)
+
+    def lead_apart(self, label, m, serial) -> dict | None:
+        """lead_pets at a monster whose hit lands on everyone within a tile or more of the one it takes (tamer.
+        TARGET_AREA_FAR's keep of 2+; the pets on follow keep within a tile of us, so its first hit on the pet it wakes
+        on lands on us too): 'All Stay', then Logan that far from each of them out of its sight (tamer.Team.apart, the
+        step-in's). -> the apart's state when he stepped; None otherwise (no such hit, no tile: the pets back on
+        follow)."""
+        keep = (tamer.TARGET_AREA_FAR.get(m["kind"]) or (0, 0))[1]
+        if self.team is None or keep < 2:
+            return None
+        st = self.link.state()
+        v = self.team.view(st)
+        pets = [(p["x"], p["y"]) for p in self.team.pets(st) if not p["dead"]]
+        if v.walk is None or not pets:
+            return None
+        near = min(cheb(m["pos"], p) for p in pets)
+        zone, fire = self.team.charge_zone(st), self.team.fire_tiles(st)
+        best = None
+        for t, k in self.team.tiles_within(v, tamer.APART_STEPS).items():
+            # `keep` from each pet, a pet still the nearest of us to it, into no idle one's eyes
+            if any(cheb(t, p) < keep for p in pets) or cheb(t, m["pos"]) <= near or t[:2] in zone or t[:2] in fire \
+                    or v.never_near(t) or v.first_on_us(t, margin=1):
+                continue
+            if best is None or k < best[1]:
+                best = (t, k)
+        if best is None or best[1] == 0:
+            log(f"{label}: no tile {keep}+ from the pets within {tamer.APART_STEPS} steps for the {m['kind']}'s hit on "
+                f"the one it takes")
+            return None
+        tile = best[0][:2]
+        self.team.say("all stay")
+        log(f"{label}: {keep}+ from the pets for the {m['kind']}'s hit on the one it takes: to {tile}, {best[1]} step(s)")
+        try:
+            self.mover.walk_to(lambda: tile, 0, f"{label}: apart from the pets", urgent=True,
+                               max_moves=2 * tamer.APART_STEPS, max_route=2 * tamer.APART_STEPS, mobile_wait=0)
+        except Abort as e:
+            log(f"{label}: {e}")
+        return {"tile": tile, "keep": keep}
 
     @staticmethod
     def lead_end(label, kind, st, key, dt, pet):

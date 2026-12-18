@@ -5621,6 +5621,9 @@ def test_tele_dash_blocked():
                 w._warm(m, True)
     clock.on_advance = wake
     buf = io.StringIO()
+    # the dash's own decision: since 2026-12-18 the pets lead first at the idle lowtide scavenger by the way within
+    # TELE_DASH_R (loop_hunt.LEAD_TELE), and the attack comes 16 steps off, a guard with no dash decision to read
+    was, loop_hunt.LEAD_TELE = loop_hunt.LEAD_TELE, False
     try:
         with contextlib.redirect_stdout(buf):
             loop = loop_hunt.HuntLoop(link, store, args)
@@ -5630,6 +5633,7 @@ def test_tele_dash_blocked():
             except Exception:  # noqa: BLE001
                 pass
     finally:
+        loop_hunt.LEAD_TELE = was
         clock.on_advance = world_tick
         store.close()
         simclock.uninstall(patched)
@@ -13234,6 +13238,109 @@ def test_cavernam_silica_shards():
     bleeds = collections.Counter(v.name for _, v, k, _ in hurts if k == "bleed")
     check("...and 5 bleed ticks per crash on each of them (15), none on Bussin",
           bleeds == {"AlaFlambe": 15, w.player.name: 15}, str(dict(bleeds)))
+
+
+def test_cavernam_hornbeast_blast():
+    print("== Cavernam: a frigid hornbeast's frost blast: '*growls*' and its animation 6, the throw onto its target's tile "
+          "0.51 s later, the landing 0.063 s a tile after on each of ours within 1 of that tile; a target walking off "
+          "after the throw spared ==")
+    # live 2026-12-17 13:26:08.11 (capture 20261217_130323, hunt-20261217-131528-d3a1): the hornbeast at (5983, 766) on
+    # Logan at (5984, 766), the pets on (5985, 766): '*growls*', the throw onto Logan's tile at 0.51 s, at 0.58 s -19 on
+    # him and -16 on each pet. Of ours within 1 of the tile 12 of 12 hit, at 2-5 0 of 22 (cavernam.json's note)
+
+    def growl(logan, ala, bus, walk_to=None):
+        w = cavernam_world(logan, [{"key": "frigid hornbeast", "at": [5983, 766, 1]}], z=0)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        hurts, says = _log_hurts(w), _log_overhead(w)
+        _hold_on(w, m, w.player)
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        for p, at in zip(sorted(w.pets(), key=lambda p: p.name), (ala, bus)):
+            p.mode = "stay"
+            w._teleport(p, (*at, 0))
+            p.hits = p.hits_max = 100000
+            p.rooted_until = 1e9
+        w.player.rooted_until = 1e9
+        m.cd["frost blast"] = w.t + 0.5
+        cue = None
+        while cue is None and w.t < 4.0:
+            w.run_until(w.t + 0.1)
+            cue = next((t for t, s, text in says if s == m.serial and text == "*growls*"), None)
+        m.spec = {**m.spec, "specials": []}               # one blast
+        if walk_to is not None:
+            w.run_until(cue + 0.6)                        # after its throw (0.51 s), before the landing
+            w._teleport(w.player, (*walk_to, 0))
+        w.run_until(cue + 3.0)
+        return cue, [(round(t - cue, 2), v.name) for t, v, k, _ in hurts if k == "burst"], w
+
+    cue, hits, w = growl((5984, 766), (5985, 766), (5986, 766))
+    check("the live layout: one landing ~0.57 s after the growl on Logan and AlaFlambe (1 off him), not Bussin 2 off",
+          cue is not None and sorted(n for _, n in hits) == sorted([w.player.name, "AlaFlambe"])
+          and all(0.5 <= t <= 0.65 for t, _ in hits), f"cue {cue} hits {hits}")
+    cue, hits, w = growl((5988, 766), (5990, 768), (5991, 768))
+    check("Logan its target 5 off, standing: hit ~0.83 s after the growl", cue is not None
+          and [n for _, n in hits] == [w.player.name] and 0.75 <= hits[0][0] <= 0.9, f"cue {cue} hits {hits}")
+    cue, hits, w = growl((5988, 766), (5990, 768), (5991, 768), walk_to=(5990, 766))
+    check("...walked 2 off his tile after the throw: spared (the tile stays where it was thrown)",
+          cue is not None and not hits, f"cue {cue} hits {hits}")
+
+
+def test_cavernam_hornbeast_lead():
+    print("== Cavernam level 2 (live 2026-12-17 13:26:05-08): the walk to the teleporter (5979, 765) by an idle frigid "
+          "hornbeast 4 tiles from it: the pets lead, Logan 2+ off them till its first blast is past; it wakes on a pet, "
+          "neither its blast nor a swing on Logan, through, seeds 1-8 ==")
+    # live (hunt-20261217-131528-d3a1, capture 20261217_130323, run review finding 3): Logan at (5993, 766), the pets 1
+    # behind on (5994, 766), the hornbeast idle at (5983, 766) 10 off, in view; the walk went on in front of the pets,
+    # "shove into (5983, 766) denied (stamina 24/25)", a potion; it woke on him at 13:26:07.54 (-19), '*growls*' at
+    # 08.11 and its frost blast on his tile at 08.69 (-19, the pets -16 each). Before (loop_hunt.LEAD_TELE off, the
+    # walk in's legs without the pets first): it woke on Logan in 9 of 12 seeds, its blast on him in 3
+    import tempfile
+    import loop_hunt
+    import memory
+    from sim import run as simrun
+
+    def walk(seed, lead):
+        w = cavernam_world((5993, 766), [{"key": "frigid hornbeast", "at": [5983, 766, 1]}], seed=seed, z=0)
+        for p in w.pets():
+            w._teleport(p, (5994, 766, 0))
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        link, clock = link_for(w)
+        db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+        args = loop_hunt.arg_parser().parse_args(
+            simrun.runner_args(w.sc, ["--vet-range", "5", "--heal-in-place"], 10, at_hunt=True)
+            + ["--memory", db, "--seed", str(seed), "--human", "off"])
+        patched = simclock.install(clock)
+        store = memory.Memory(db)
+        hurts, first, tick0 = _log_hurts(w), [], clock.on_advance
+
+        def tick(now):
+            tick0(now)
+            if m.target is not None and not first:
+                first.append(m.target == w.player.serial)
+        clock.on_advance = tick
+        was, loop_hunt.LEAD_TELE = loop_hunt.LEAD_TELE, lead
+        err = None
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop = loop_hunt.HuntLoop(link, store, args)
+                loop.team.setup(loop.state())
+                try:
+                    loop.walk_in_legs([(5979, 765)])
+                except Exception as e:  # noqa: BLE001
+                    err = e
+        finally:
+            loop_hunt.LEAD_TELE = was
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [k for _, v, k, _ in hurts if v is w.player]
+        return bool(first and first[0]), "burst" in on_us, len(on_us), err is None and w.player.y > 1000
+
+    before = [walk(s, False) for s in range(1, 9)]
+    check("before (LEAD_TELE off): it woke on Logan in most seeds, its blast on him in some",
+          sum(r[0] for r in before) >= 5 and sum(r[1] for r in before) >= 2, str(before))
+    after = [walk(s, True) for s in range(1, 9)]
+    check("now: it woke on a pet in each, no blast and no hit on Logan, through in each",
+          not any(r[0] or r[1] or r[2] for r in after) and all(r[3] for r in after), str(after))
 
 
 def test_cavernam_shards_keep():

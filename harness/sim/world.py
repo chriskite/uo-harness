@@ -1671,7 +1671,16 @@ class World:
                     if m is not None and m.alive and sp.get("dig") and m.dig_land is not None:
                         self._dig_up(m)                                   # up on its landing tile, the hit with it
                     if m is not None and m.alive and not m.hidden_until and (m.calm_until <= t or sp.get("while_calm")):
-                        if isinstance(ts, tuple):
+                        if isinstance(ts, tuple) and ts[0] == "aim":
+                            # an `aim_s` one's throw: onto the tile its target stands on now, if still in its reach
+                            # (landing within this tick: at once)
+                            on = self._burst_target(m, sp, self.mobs.get(ts[1]))
+                            land = None if on is None else _due + sp.get("flight_tile_s", 0.0) * cheb(m.pos, on.pos)
+                            if land is not None and land <= t + 1e-6:
+                                self._burst(m, sp, at=((on.x, on.y),))
+                            elif land is not None:
+                                self.delayed.append((land, ms, sp, ((on.x, on.y),)))
+                        elif isinstance(ts, tuple):
                             self._burst(m, sp, at=ts)                     # a telegraphed one: on its named tiles
                         else:
                             self._burst(m, sp, self.mobs.get(ts))
@@ -3089,7 +3098,12 @@ class World:
                     # target walking off spared; docs/NOTES.md "Cavernam: the silicite's shards land where its target
                     # stood (2026-12-17)"); none once it is dead (the dispatch)
                     on = self._burst_target(m, sp, tgt)
-                    if on is not None:
+                    if on is not None and sp.get("aim_s"):
+                        # `aim_s`: the tile is its target's that long after the cue, the landing `flight_tile_s` a
+                        # tile from it later (the frigid hornbeast's frost: thrown at 0.45-0.54 s, docs/SIM.md
+                        # "Cavernam: the frigid hornbeast's frost blast"); the delayed list's ("aim", serial)
+                        self.delayed.append((t + sp["aim_s"], m.serial, sp, ("aim", on.serial)))
+                    elif on is not None:
                         for i in range(sp.get("repeat", 1)):
                             self.delayed.append((t + sp.get("delay_s", 0.0) + i * sp.get("repeat_s", 0.0), m.serial,
                                                  sp, ((on.x, on.y),)))

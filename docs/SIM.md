@@ -4439,6 +4439,47 @@ which takes one step only); f2c2e34 steps by bearing (`nav.facing`), and the tab
 after 1 -> 2 deaths on seed 113 the night before. It is a global switch, every scenario's target-centred hits, so it
 stays off until the nightly item archfiend-front-keep weighs both batches.
 
+### Cavernam: the frigid hornbeast's frost blast (nightly 2026-12-18)
+
+The damage review's `new` row `cavernam 2: frigid hornbeast: *growls*` (live 2026-12-17: 13:26:08 -19 at 1 tile, lead
+0.58 s; 18:14:29 -16 at 3 tiles, lead 0.73 s) and run review hunt-20261217-131528-d3a1 finding 3 (the walk to level 2's
+teleporter into an idle hornbeast beside it, P5/P6).
+
+- **Live** (every '*growls*' in captures 20261217_130323 (17) and 20261216_203857 (3); none in 20261031_170158; 20
+  hornbeasts, one each): the emote with its animation 6 (8 frames); 0.45-0.54 s later (median 0.51) a projectile 0x54AD
+  hue 2935 from its tile onto the tile its target stands on then, 0-6 off it; the landing 0.57-0.99 s after the emote,
+  0.53 + 0.063 s a tile (n=19): art 0x6D57 hue 2936 a tile east of it, shards hue 2935 thrown out of it, and one number
+  on each of ours within 1 of that tile ('You feel chilled!', '*chilled*', buff icon 9). Within 1: 12 of 12 hit (Logan 2
+  of 2 on it, the pets 10 of 10 at 0-1); at 2-5: 0 of 22 (Logan at 2-3 six times). The tile stays where it was thrown: 7
+  landings near ours hit none of them (2-7 off by then, most walking on). Logan 19 and 16, the pets 14-18 (median 16), no
+  Song on it. One a fight, 0.43-2.65 s after its war flag (18 of 20), none again in up to 30 s after.
+- **Both hits on Logan had him its target**: it woke on him on the walk to the teleporter (5979, 765) (13:26:07.54 at 1
+  off after "shove into (5983, 766) denied"; 18:14:27 "attacked on the way in", it in war mode already, 21 route steps
+  from the teleporter). Then its throw follows him until 0.45-0.54 s and lands 0.06-0.2 s later at 1-3 off: a step on
+  the cue under the live emote lag (0.45-0.82 s) plus two steps (0.4 s) comes after the landing. The way out of it is
+  not to be the one it takes.
+- **Simulator** (`cavernam.json` `specials["frigid hornbeast"]`: `burst`, `center` target, reach 6, radius 1, its tile
+  fixed `aim_s` 0.51 s after the cue and landing `flight_tile_s` 0.063 s a tile later: `World` 'aim' entries; every_s 31
+  [INFERENCE: a floor]; level 2's three hornbeast spawns already there). `test_sim` `test_cavernam_hornbeast_blast`: the
+  13:26:08 layout, the landing 0.6 s after the emote on Logan and AlaFlambe 1 off him, not Bussin 2 off; Logan its target
+  5 off hit at 0.9 s standing, spared walking 2 off after the throw. The runner's tables take it as a rare target-centred
+  hit (`tamer.TARGET_AREA_FAR` keep 2, `FIRST_HIT_S` 3.9 s: the step-in's apart and the dip), not `TARGET_AREA` (one a
+  fight, not every 15 s).
+- **Runner** (`loop_hunt.LEAD_TELE`, `lead_apart`): on a walk in's leg within `TELE_DASH_R` route steps of its
+  teleporter the pets go first at an idle melee monster by the route (`idle_ahead`, `lead_pets`: the walk out's rule,
+  until now off on the walk in), and at one whose hit lands round the one it takes (`TARGET_AREA_FAR` keep 2+) 'All Stay'
+  and Logan that far from the pets (a pet still the nearest to it), held through its wake and `FIRST_HIT_S`, then 'All
+  Follow Me' and on. `test_sim` `test_cavernam_hornbeast_lead` (the 13:26:05 layout: Logan (5993, 766), the pets 1
+  behind, the hornbeast idle at (5983, 766)), seeds 1-12 in the replay: before it woke on Logan in 9, its blast on him
+  in 3 (42) and its swings 201 in all; with the lead and no apart it woke on a pet in 12 but its blast caught Logan
+  beside the pets in 6; with the apart on a pet in 12, nothing on Logan, through in 9.3-12.1 s (3.6-3.8 s before).
+  `test_tele_dash_blocked` (Tidal Tomb's crowd at its teleporter) now leads at the idle scavenger first and guards when
+  attacked 16 steps off (no dash either way); its dash decision is read with `LEAD_TELE` off.
+- **Batches** (level 3, 96 runs, seed 17, `-- --heal-in-place --vet-range 5 --until-amulet`): the walk through level 2
+  isn't counted in a run's damage (`World._on_level`: the hunting level only), so they show deaths and the hunt: before
+  (the runner before `LEAD_TELE`) / after: runs with a Logan death 0 / 0, pet deaths 0 / 0, damage on Logan an hour 257 /
+  252, kills an hour 126.4 / 125.4, banked an hour 161k / 160k.
+
 ### Cavernam level 4 (2026-12-17)
 
 The nightly report of 2026-12-17 had 33 minutes of the user's hand play in an "unmodeled frozen dungeon (bbox x
