@@ -1343,11 +1343,23 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   **Time Dungeon's slams, gusts and traps** (since 2026-12-18; docs/NOTES.md "Time Dungeon: level 1 by hand
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
-  greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has an 11-tile cone and its own 2
-  (`SPRAY_NEAR`), aimed at each pet within 11 (`SPRAY_AIM_R`), but kept whole only from its cue until its wave is past
-  (`SPRAY_CUE_ONLY`, `SPRAY_WARN` 1.4 s) and its first 7 tiles between cues (`SPRAY_IDLE_R`): its whole cone kept all
-  fight long put Logan beyond the vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of
-  48 shipped). Their pushes (2-4 tiles, the air elemental's gust 3) are **knockbacks, not teleporters**: a 0x77 or
+  greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has a 12-tile cone (11 before
+  2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`), aimed at each
+  pet within 12 (`SPRAY_AIM_R`), but kept whole only from its cue until its wave is past (`SPRAY_CUE_ONLY`,
+  `SPRAY_WARN` 1.4 s) and its first 7 tiles between cues (`SPRAY_IDLE_R`): its whole cone kept all fight long put Logan
+  beyond the vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48 shipped; between
+  cues only, 7 tiles against 12 again on 2026-12-18: 16 of 48 runs with a death against 25). **The step out on a
+  slam's cue judges where its hit would leave us** (`SPRAY_KNOCK`, `SPRAY_HIT_S`, `SPRAY_LAG`, `SLAM_STEP_S`,
+  `Team.slam_landings`, `knock_tile`): from 9 off on its line no tile out of its 12 is in time (4 steps; its hit
+  reaches 12 off 1.06 s after the cue), so each tile's route is walked against the hit's ring (0.785 s + 0.023 s a
+  tile, a step 0.3 s): the tile we would stand on when it lands, in its cone a tile longer, pushed `SPRAY_KNOCK` tiles
+  straight away from it (ServUO's octant), counts with the tile itself in the idle monsters' eyes, and a tile out of
+  it in time ranks first: "greater earth elemental's spray: stepping out of its cone to (x, y), n step(s), its hit on
+  the way knocking us to (x, y)". **A heavy idle monster** (weight 3.0, a whole `--pull-budget`: the earth
+  elementals) counts in every stand-off out to its aggro range + 3 (`STANDOFF_HEAVY`), after the idle eyes at + 1, and
+  on a slam's cue before the fewest steps: live 10:36:26 the step-out stood Logan 12 off a second, idle earth
+  elemental, the hit's push took him to 10 and it woke. test_sim `test_time_earth_slam_reach`. Their pushes (2-4
+  tiles, the air elemental's gust 3) are **knockbacks, not teleporters**: a 0x77 or
   position correction a step brings with "*The ground slam knocks you back!*", "*you are knocked off your feet!*",
   "*The elemental buffets you with a gust of wind!*" or the Hinder icon (19) (`agent_link.KNOCK_TEXTS`, `KNOCK_ICON`,
   `Mover._knocked`) is "knocked back from (x, y) to (x, y, z); not a teleporter" and the route goes on from there;

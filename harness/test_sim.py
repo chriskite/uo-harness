@@ -16711,7 +16711,7 @@ _DIRS = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
 
 def test_time_earth_slam_keep():
     print("== Time Dungeon: a greater earth elemental fighting the pets, Logan behind them on its line: the runner keeps "
-          "him out of its 11-tile cone and off its tile's 2; its slams on the pets alone ==")
+          "him out of its 12-tile cone and off its tile's 2; its slams on the pets alone ==")
     # live (capture 20261217_130323): 16 slams on Logan, 789 of his 1,573 there, every one with him 1-6 behind the pets
     # on its line; out of its cone 2 of 12 hit
     w = time_world((7395, 1207), [{"key": "greater earth elemental", "at": [7386, 1207, -18]}], z=-6)
@@ -16743,6 +16743,52 @@ def test_time_earth_slam_keep():
     on_us = [t for t, v, k, _ in hurts if k in ("spray", "knockback") and v is w.player]
     check("its slams in 40 s landed on the pets (2+), none on Logan",
           len(on_pets) >= 2 and not on_us, f"pets {on_pets[:6]} Logan {on_us} ends {w.player.pos}")
+
+
+def test_time_earth_slam_reach():
+    print("== Time Dungeon: a greater earth elemental's slam reaches 12 down its cone; on its cue 9 off on its line no "
+          "tile out of it is in time, so the step-out judges where its knockback leaves Logan: never into a second, "
+          "idle one's range ==")
+    # live 2026-12-18 10:36:26 (hunt-20261218-103324-4782, capture 20261218_103034): 0x0012BC4C at (7400, 1221) facing
+    # SW slammed at the pets 1 off Logan at (7391, 1230); the step-out to (7393, 1233) (12 off it, out of the 11-tile
+    # cone then) took -72 there, the knockback put him at (7391, 1235), 10 off the idle 0x00128558 at (7390, 1245): it
+    # woke and the pets died under two
+    w = time_world((7391, 1230), [{"key": "greater earth elemental", "at": [7400, 1221, -1]},
+                                  {"key": "greater earth elemental", "at": [7390, 1245, 0]}], z=0)
+    m, idle = sorted((o for o in w.mobs.values() if o.kind == "monster"), key=lambda o: o.y)
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+    m.next_step = idle.next_step = 1e9
+    idle.spec = {**idle.spec, "step_s": 1e9}
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7392, 1229), (7392, 1229)))
+    w._face(m, ala)
+    hurts = _log_hurts(w)
+    m.cd["slam"] = w.t + 0.5
+    eyes = []                            # (tiles off the idle one, Logan's tile) while it sees him
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 4 and w.player.alive:
+                loop.tick()
+                if w.can_see(idle, w.player):
+                    eyes.append((cheb_(w.player, idle), w.player.pos[:2]))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    on_us = [(t, n) for t, v, k, n in hurts if k in ("spray", "knockback") and v is w.player]
+    check("its slam landed on the pets and once on Logan (no tile out of its 12 in time)",
+          on_pets and len([1 for _t, v, k, _n in hurts if k == "spray" and v is w.player]) == 1,
+          f"pets {on_pets[:4]} Logan {on_us} ends {w.player.pos}")
+    near = [e for e in eyes if e[0] <= 10 + tamer.STANDOFF_HEAVY[1]]
+    check("...the second elemental still idle, Logan never within its range + 3 (13) in its sight (STANDOFF_HEAVY)",
+          not idle.warmode and idle.target is None and not near, f"in its sight {sorted(set(eyes))[:6]}")
 
 
 def test_time_corpser_fumes():
@@ -16922,7 +16968,7 @@ def main():
               test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
-              test_time_earth_slam_keep, test_time_corpser_fumes, test_time_hunt):
+              test_time_earth_slam_keep, test_time_earth_slam_reach, test_time_corpser_fumes, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

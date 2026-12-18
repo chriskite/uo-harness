@@ -839,19 +839,23 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # Time Dungeon's greater headless and greater earth elemental slam the ground down the same 90-degree cone at what they
 # fight (docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"; playbook P1, P2, P8): the headless 4 tiles,
 # '*slams the ground*' with its action 5 (12 frames), its hit 0.50-0.66 s later (Logan in it 3 of 3 hit, out of it 0 of
-# 23; 4 tiles of knockback and a hold with it); the earth elemental 11 tiles and everyone within 2 of it,
+# 23; 4 tiles of knockback and a hold with it); the earth elemental 12 tiles and everyone within 2 of it,
 # '*raises fists for a ground slam*' with its action 6 (10 frames: its crushing fist's is 8, a swing's 7), 0.73-1.09 s
 # later (Logan in it within 11 hit 13 of 15, out of it 2 of 12: half of his damage there, 789 of 1,573, every time
 # 1-6 behind the pets on its line). A wind-up's animation may need its frame count to be told from the type's other
 # moves: (action, frames). The earth elemental's first slam comes 0.30-1.15 s after its war flag at the pets 7-11 off
 # (16 of 19), sooner than a step on the cue: it keeps off its line before it wakes as a band sprayer does (SPRAY_WAKE).
+# The earth elemental's reach is 12, not 11 (docs/NOTES.md "Time Dungeon: first live run (2026-12-18)"; know "greater
+# earth elemental: ground slam reach"): both captures, 56 slams, in its facing cone 12 off 6 of 7 of ours hit (live
+# 2026-12-18 10:36:27 -72 on the tile the step-out out of its 11 chose, 12 off), 13 off 1 of 6 and 14 off 1 of 3,
+# those two walking away from it; a cone along its facing, not a circle (out of it 3-12 off the pets 2 of 15).
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
-           "greater headless": 4, "greater earth elemental": 11}
+           "greater headless": 4, "greater earth elemental": 12}
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
                 "walking avalanche": 6, "greater headless": (5, 12),
                 "greater earth elemental": (6, 10)}   # its wind-up's animation (action, or (action, frames))
 SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
-               "walking avalanche": 12, "greater earth elemental": 11}   # pets this close set an axis (else 1: beside it)
+               "walking avalanche": 12, "greater earth elemental": 12}   # pets this close set an axis (else 1: beside it)
 SPRAY_NEAR = {"greater earth elemental": 3}   # ...and its hit lands round itself too: its own tile a zone of this
 SPRAY_BAND = {"crag daemon": (2.0, 0.2),
               "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
@@ -872,7 +876,7 @@ SPRAY_WARN = {"crag daemon": 2.0,   # ...a kind's own: the crag daemon's ring 12
 SPRAY_FIRST_S = 2.5
 SPRAY_WAKE = set(SPRAY_BAND)  # the kinds whose first wave comes at the wake (above): kept off before it wakes
 # ...and the kinds whose cone is kept only from their cue (SPRAY_ACTION) till the wave is past (SPRAY_WARN), not the
-# whole time they are awake: the earth elemental's 11-tile cone covers every tile within the vet supplies' reach of
+# whole time they are awake: the earth elemental's cone (11, now 12) covers every tile within the vet supplies' reach of
 # the pets it fights, so the stand-off out of it left them unhealed. Simulator, Time Dungeon level 1, 24 runs seed 17
 # (docs/SIM.md "Time Dungeon"): its cone kept all fight long (and before its wake, as SPRAY_WAKE) runs with a death
 # 19 (pet deaths 23.2 an hour); 48 runs: not kept 22 (on Logan 2,104 an hour), from its cue only 24 (1,660), from its
@@ -880,6 +884,49 @@ SPRAY_WAKE = set(SPRAY_BAND)  # the kinds whose first wave comes at the wake (ab
 # 1,585 for the cue alone)
 SPRAY_CUE_ONLY = {"greater earth elemental"}
 SPRAY_IDLE_R = {"greater earth elemental": 7}   # ...and between its cues its cone this long only (none: no cone)
+# The slams' knockbacks (docs/NOTES.md "Time Dungeon: first live run (2026-12-18)"): the hit pushes each of us this many
+# tiles straight away from the slammer (ServUO's octant: knock_tile). A step out of a slam's cone on its cue
+# (standoff_tile `spray`) judges where the hit would leave us, not only the tile it walks to: the tile of its route we
+# stand on when the hit reaches it (SPRAY_HIT_S: its first numbers after the cue and the time a tile farther, the
+# earth elemental's 0.785 + 0.023 s a tile, n=77; a step a SLAM_STEP_S), when that one is in the cone
+# SPRAY_LAG tiles longer (the server's tile a step behind ours walking away: 13-14 off hit 2 of 9), pushed on by the
+# knockback, by the idle monsters' eyes there (stand_score, first_on_us), no worse than here's; a tile out of the cone
+# in time before every one the hit lands on. Live 2026-12-18 10:36:26 (hunt-20261218-103324-4782):
+# from 9 off the slammer the step-out walked 3 steps to (7393, 1233), 12 off it, hit there -72 and pushed to
+# (7391, 1235), 10 off a second, idle earth elemental at (7390, 1245); it woke and the pets died under the two
+SPRAY_KNOCK = {"greater headless": 4, "greater earth elemental": 2}
+SPRAY_HIT_S = {"greater headless": (0.5, 0.0), "greater earth elemental": (0.785, 0.023)}   # (after the cue, a tile)
+SPRAY_LAG = 1
+SLAM_STEP_S = 0.3             # a step of a step-out from a cue: live 10:36:26 the runner's 3 at 0.34, 0.52 and 0.93 s
+KNOCK_LANDING = True          # a switch for the simulator
+# A monster of a whole --pull-budget's weight (aggro.weight 3.0: the earth elementals, difficulty 225) idle beside the
+# fight: the stand-offs keep it this much farther than the others (its aggro range + 1 + 2 before a pet: first_on_us
+# `margin`), a tie-break after the idle eyes at the margin of 1, and on a slam's cue before the fewest steps. A player
+# keeps well clear of a second earth elemental while the pets fight the first (user 2026-12-18: "it really must only
+# pull 1 at a time"); live 10:36:26 the step-out stood Logan 12 off one, its range 10 + 1 counting nothing
+STANDOFF_HEAVY = (3.0, 3)
+
+
+def knock_tile(walk, src, tile, n: int, facing: int = 0):
+    """Where a knockback of `n` tiles from `src` leaves a mobile on `tile` ((x, y, z)): pushed straight away from
+    `src` by ServUO's Utility.GetDirection (|dx| >= 3|dy|: east or west, |dy| >= 3|dx|: north or south, else the
+    diagonal; `facing` on its tile; sim.world._octant) a tile at a time while `walk` (pathfind.Walk) lets it."""
+    dx, dy = tile[0] - src[0], tile[1] - src[1]
+    if not dx and not dy:
+        d = facing & 7
+    else:
+        sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
+        if abs(dx) >= 3 * abs(dy):
+            sy = 0
+        elif abs(dy) >= 3 * abs(dx):
+            sx = 0
+        d = nav.DIR_DELTA.index((sx, sy))
+    for _ in range(n):
+        nxt = walk.can_walk(tile[0], tile[1], tile[2], d)
+        if nxt is None:
+            break
+        tile = nxt
+    return tile
 
 
 def spray_cue(kind: str, ev: dict) -> bool:
@@ -5534,6 +5581,30 @@ class Team:
         return {(c[0] + dx, c[1] + dy) for d in axes for dx in range(-r, r + 1) for dy in range(-r, r + 1)
                 if nav.in_cone(d, dx, dy, r)}
 
+    def slam_landings(self, st) -> list[tuple]:
+        """[(its (x, y), its cone SPRAY_LAG longer with its own ring (SPRAY_NEAR), knockback tiles, the monotonic time
+        its hit lands on its own tile, then a tile farther each `per` s, its facing)] of each knockback sprayer
+        (SPRAY_KNOCK) wound up and not landed yet (spray_t): standoff_tile judges where its hit leaves us on the way
+        out (SPRAY_KNOCK's note)."""
+        now, world, out, pets = time.monotonic(), st["world"], [], None
+        for s, past in self.spray_t.items():
+            mob = world["mobiles"].get(f"0x{s:08X}")
+            if past <= now or mob is None or mob.get("x") is None:
+                continue
+            kind = type_key((world.get("labels") or {}).get(f"0x{s:08X}") or mob.get("name"))
+            if kind not in SPRAY_KNOCK:
+                continue
+            if pets is None:
+                pets = [p for p in self.pets(st) if not p["dead"]]
+            c = (mob["x"], mob["y"])
+            cone = self.spray_cone(st, s, mob, kind, pets, SPRAY_R[kind] + SPRAY_LAG)
+            near = SPRAY_NEAR.get(kind, 0) - 1
+            cone |= {(c[0] + dx, c[1] + dy) for dx in range(-near, near + 1) for dy in range(-near, near + 1)}
+            first, per = SPRAY_HIT_S[kind]
+            out.append((c, cone, SPRAY_KNOCK[kind], past - SPRAY_WARN.get(kind, SPRAY_WARN_S) + first, per,
+                        mob.get("direction") or 0))
+        return out
+
     def spray_due(self, st, pos, near: int = 0) -> str | None:
         """The kind of a sprayer that wound up within SPRAY_WARN_S (SPRAY_WARN; its SPRAY_ACTION) with `pos`, or a tile
         within `near` of it, in its cone (spray_cone), else None."""
@@ -6324,22 +6395,55 @@ class Team:
             # target yet as well (aggro.AWAKE_FIRST)
             return min((cheb(m["pos"], t) for m in v.first_on_us(t, margin=1) + v.awake_first(t, margin=1)),
                        default=99)
+
+        heavies = any(not m["war"] and m["weight"] >= STANDOFF_HEAVY[0] for m in v.mobs)
+
+        def heavy(t):
+            # the idle monsters of a whole pull budget that would see us there before a pet, kept STANDOFF_HEAVY wider
+            return sum(m["weight"] for m in v.first_on_us(t, margin=STANDOFF_HEAVY[1])
+                       if m["weight"] >= STANDOFF_HEAVY[0]) if heavies else 0
+
+        par, slams = {}, self.slam_landings(st) if spray and KNOCK_LANDING else []
+
+        def struck(t):
+            # where a due slam's hit leaves us walking to `t`: the first tile of the route in its cone (SPRAY_LAG longer)
+            # that we stand on when its hit reaches that far (the last one from our arrival on), pushed on -> that
+            # tile, or None (out of every such cone in time)
+            route = [t]
+            while route[-1] in par:
+                route.append(par[route[-1]])
+            route.reverse()
+            now = time.monotonic()
+            for c, cone, n, lands, per, facing in slams:
+                for i, at in enumerate(route):
+                    if at[:2] in cone and (i == len(route) - 1
+                                           or lands + per * cheb(at, c) < now + (i + 1) * SLAM_STEP_S):
+                        return knock_tile(v.walk, c, at, n, facing)
+            return None
+
+        def judged(t):
+            # (stand_score, -closest, heavy, where the hit leaves us) for `t`, the worse of it and the hit's landing
+            hit = struck(t) if slams else None
+            on = (t,) if hit is None else (t, hit)
+            return (max(round(v.stand_score(x)) for x in on), -min(closest(x) for x in on), max(heavy(x) for x in on),
+                    hit)
         # (seen by, -nearest idle eye, in front of a sprayer, steps, out of vet reach, t, no pet between it and a monster
         # on us, in the cover's shot, in an awake melee monster's keep or no farther from one on us): out of that keep,
         # farther from one on us, by a route not past them (standoff_keep); a wave or scorch due on us: off it whatever
         # the route, those tiles last
         cands, melee_cut, landing = [], False, bool(spray or scorch)
-        for t, k in self.tiles_within(v, STANDOFF_MOVES, through=None if landing else kept[2]).items():
+        for t, k in self.tiles_within(v, STANDOFF_MOVES, through=None if landing else kept[2], parents=par).items():
             if not clear(t) or t[:2] in fire:
                 continue
             cut = not self.off_ok(kept, v.pos, t)
             if cut and not landing:
                 melee_cut = True
                 continue
-            cands.append((round(v.stand_score(t)), -closest(t), t[:2] in ahead, k,
-                          any(cheb(t, p) > self.a.vet_range for p in keep), t, exposed(t), shot is not None and shot(t),
-                          cut))
-        here = (round(v.stand_score(v.pos)), -closest(v.pos))
+            score, near, weight, hit = judged(t)
+            cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
+                          exposed(t), shot is not None and shot(t), cut, weight, hit))
+        here_hit = judged(v.pos)
+        here = here_hit[:2]
         if not cands:
             if melee_cut or kept[0] or kept[1]:
                 return None, (f"every clear tile within {STANDOFF_MOVES} steps is in an awake melee monster's reach, "
@@ -6353,14 +6457,16 @@ class Team:
             elif not shot(v.pos):
                 return None, f"every clear tile is in the awake {kept[4]}'s shot, here out of it; staying"
         if spray or scorch:
-            pool = [c for c in cands if c[:2] <= here] or cands
-            pick = min(pool, key=lambda c: (c[8], c[3], c[0], c[4], c[2], c[1]))
+            # by the eyes on the tile and where a slam's hit would leave us no worse than here's; out of every slam in
+            # time first, then off the heavy ones' wider eyes, then the fewest steps
+            pool = [c for c in cands if (c[0], c[9], c[1]) <= (here[0], here_hit[2], here[1])] or cands
+            pick = min(pool, key=lambda c: (c[8], c[10] is not None, c[9], c[3], c[0], c[4], c[2], c[1]))
         else:
             def best(cs):
                 # tiles alike: the lowest (x, y, z), as before 2026-10-28 (tiles_within's walk order, north first, cost
                 # the pets: docs/SIM.md "Tidal Tomb: Logan in the bedrock's spray"); a pet between us and a monster on us
-                # before the rest but the eyes
-                return min(cs, key=lambda c: (c[0], c[6], c[2], c[1], c[3], c[5]), default=None)
+                # before the rest but the eyes, and off a heavy idle one's wider eyes (STANDOFF_HEAVY)
+                return min(cs, key=lambda c: (c[0], c[9], c[6], c[2], c[1], c[3], c[5]), default=None)
             near, far = best([c for c in cands if not c[4]]), best(cands)
             pick = near if near is not None and near[0] == 0 else far if far[0] == 0 else \
                 best([c for c in (near, far) if c is not None])
@@ -6377,6 +6483,7 @@ class Team:
                           f"{-stay_here[1]}); staying")
         if spray:
             log(f"{spray}'s spray: stepping out of its cone to {pick[5][:2]}, {pick[3]} step(s)"
+                + (f", its hit on the way knocking us to {pick[10][:2]}" if pick[10] is not None else "")
                 + (", beyond the vet supplies' reach of the pets" if pick[4] else ""))
         elif scorch:
             tile, name, left = scorch

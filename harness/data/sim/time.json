@@ -6,8 +6,8 @@
   "calibration": {
     "facet": 0,
     "boxes": [[7221, 1061, 7531, 1426]],
-    "tags": ["20261217_130323"],
-    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it)"
+    "tags": ["20261217_130323", "20261218_103034"],
+    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18, the observed file not yet recalibrated with it"
   },
   "inherit": {
     "from": "mausoleum",
@@ -157,7 +157,7 @@
   "runner": {
     "enter_via": [[3523, 1914]],
     "fight_via": [],
-    "leave_gates": [[7354, 1212]],
+    "leave_gates": [[7354, 1212], [7338, 1220]],
     "gate_dest": "Totem",
     "heal_in_place": true,
     "crawl_box": [[7334, 1196, 7442, 1224], [7334, 1162, 7363, 1203], [7381, 1174, 7396, 1203], [7334, 1222, 7404, 1259]],
@@ -165,10 +165,10 @@
       {
         "name": "1",
         "default": true,
-        "note": "the scenario's: the rune outside, the entrance teleporter to the arrival (7338, 1220), the crawl inside the east part's boxes (crawl_box), out by the golden gate (7354, 1212), 18 steps from the arrival, as Logan left four times"
+        "note": "the scenario's: the rune outside, the entrance teleporter to the arrival (7338, 1220), the crawl inside the east part's boxes (crawl_box), out by the golden gate (7354, 1212), as Logan left four times (99 route steps from the arrival by the map: its platform at z -30 is reached only from the north-east round (7388, 1212)), or the arrival's own (7338, 1220) (39 from (7343, 1245)), whichever is the easier (pick_gate)"
       }
     ],
-    "note": "run.py's defaults: recall to the 'Time Dungeon' row outside, its teleporter, the hunt on level 1's east part (crawl_box: the corridors Logan hunted on trips 3-7, so the crawl never patrols the level's unplayed rooms nor its west part), out by the golden gate (7354, 1212) to Totem, then the recall home"
+    "note": "run.py's defaults: recall to the 'Time Dungeon' row outside, its teleporter, the hunt on level 1's east part (crawl_box: the corridors Logan hunted on trips 3-7, so the crawl never patrols the level's unplayed rooms nor its west part), out by the easier of the golden gates (7354, 1212) and (7338, 1220) on the arrival tile (its menu the usual 'Moongate Destinations') to Totem, then the recall home"
   },
   "spawns": [
     {
@@ -477,7 +477,7 @@
         "first_s": [0.3, 1.2],
         "every_s": [15.0, 17.3],
         "telegraph_s": 0.81,
-        "radius": 11,
+        "radius": 12,
         "ring_s": 0.023,
         "near_r": 2,
         "damage_pet": [177, 239, 198],
@@ -491,7 +491,7 @@
           "collide_pet": [68, 91, 83],
           "collide_player": [14, 25, 19]
         },
-        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31) 21:17-22:16, 42 slams of 19 elementals; know #17280, #17276): '*raises fists for a ground slam*' with its animation action 6 (10 frames; the fist's 8, a swing's 7) and sound 0x10C, no step of its own till its hit (42 of 42); 0.73-1.09 s later (0.785 + 0.023 s a tile, n=77) one number on each of us in its 90-degree frontal cone along its facing (nav.in_cone), 11 tiles, and on anyone within 2 of it: 120 of 126 of ours as that model says. It aims at what it fights; the first 0.30-1.15 s after its war flag (16 of 19), at the pets 7-11 off. Logan in its cone within 11: 13 of 15 hit, out of it 2 of 12. Pets 143-193 (median 160, n=61), Logan 36-65 (median 48, n=16; 50 % of his damage there), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 2 tiles straight away from it (69 of 70 along the octant), a tile every 0.03-0.17 s, '*The ground slam knocks you back!*' to Logan, 'Unable to Move or Take Actions' (icon 19) 0.61-1.07 s (median 0.96); a push stopped by a wall after a tile: one more number 0.05-0.11 s later (pets 55-74, n=6; Logan 11-20, n=2). Every 15.0-29.1 s (15 of 22 gaps 15.0-17.3 s)"
+        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31) 21:17-22:16, 42 slams of 19 elementals; know #17280, #17276): '*raises fists for a ground slam*' with its animation action 6 (10 frames; the fist's 8, a swing's 7) and sound 0x10C, no step of its own till its hit (42 of 42); 0.73-1.09 s later (0.785 + 0.023 s a tile, n=77) one number on each of us in its 90-degree frontal cone along its facing (nav.in_cone), 12 tiles, and on anyone within 2 of it: 120 of 126 of ours as that model says (11 tiles then). Its reach 12, not 11 (both captures, 20261217_130323 and 20261218_103034, 56 slams with Logan within 16; know 'greater earth elemental: ground slam reach'): in its facing cone at the number's moment 12 tiles off 6 of 7 of ours hit (Logan 4 of 5, live -41, -72, -61 on the runner's first run), 13 off 1 of 6 and 14 off 1 of 3, those two both walking away from it (the server's tile a step behind ours); a circle of 12 fits worse than the cone (30 errors in 142 against 17): out of its facing cone 3-12 off the pets 2 of 15. It aims at what it fights; the first 0.30-1.15 s after its war flag (16 of 19), at the pets 7-11 off. Logan in its cone within 11: 13 of 15 hit, out of it 2 of 12. Pets 143-193 (median 160, n=61), Logan 36-65 (median 48, n=16; 50 % of his damage there), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 2 tiles straight away from it (69 of 70 along the octant), a tile every 0.03-0.17 s, '*The ground slam knocks you back!*' to Logan, 'Unable to Move or Take Actions' (icon 19) 0.61-1.07 s (median 0.96); a push stopped by a wall after a tile: one more number 0.05-0.11 s later (pets 55-74, n=6; Logan 11-20, n=2). Every 15.0-29.1 s (15 of 22 gaps 15.0-17.3 s)"
       },
       {
         "kind": "burst",

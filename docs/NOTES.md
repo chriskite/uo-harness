@@ -14299,7 +14299,8 @@ through `WorldRuntime`; every mechanic below has its knowledge-store entry (#172
     apart). '*prepares to cleave*' (3 of 43 turns): its foes in front within 2, 53-58 on the pets. '*potion stuck*'
     over one is another player's sticky explosion potion.
   - **greater earth elemental**: '*raises fists for a ground slam*' (action 6, 10 frames), 0.73-1.09 s later (0.785 +
-    0.023 s a tile) a number on each of us in its 90-degree cone 11 tiles long and within 2 of it (pets 143-193,
+    0.023 s a tile) a number on each of us in its 90-degree cone 12 tiles long (read 11 then: "Time Dungeon:
+    first live run (2026-12-18)") and within 2 of it (pets 143-193,
     Logan 36-65: 789 of Logan's 1,573 there, every time 1-6 behind the pets on its line), each pushed 2 tiles away
     ('*The ground slam knocks you back!*') and held 0.6-1.1 s; its first slam 0.3-1.15 s after its war flag at the pets
     7-11 off. '*draws stone into a crushing fist*' (action 6, 8 frames): 0.22-0.36 s later 154-256 on its melee target
@@ -14339,6 +14340,48 @@ through `WorldRuntime`; every mechanic below has its knowledge-store entry (#172
 - **Tools.** `harness/sim/kb_scan.py --location "Time Dungeon"` (204 wiki rows; 13 rows' hits changed by hand),
   `harness/sim/calibrate.py --scenario time`, `harness/dungeon_day.py` (it names the stretches `time` from the
   scenario's `dungeon` boxes).
+
+## Time Dungeon: first live run (2026-12-18)
+
+Logan Wolf's first runner run in Time Dungeon (task hunt-20261218-103324-4782, capture `20261218_103034`, 10:33-10:39)
+took 4 greater earth elemental slams 12 off ('*raises fists for a ground slam*'; one 13 off after its knockback), up to
+-72, beyond the runner's 11-tile cone: `damage_review.py --task hunt-20261218-103324-4782` flagged the slam
+'telegraphed, beyond radius 11', 4,865 an hour. At 10:36:26 the runner logged "greater earth elemental's spray:
+stepping out of its cone to (7393, 1233)" and was hit for 72 there at 10:36:27.47; the pets then died under two, later
+three, elementals.
+
+- **The slam's reach and shape** (both captures replayed through `WorldRuntime`, the by-hand `20261217_130323` and
+  this one: 56 slams with Logan within 16, 142 of ours at the number's moment; know "greater earth elemental: ground
+  slam reach", #17284). Its cone along its 0x77 facing (`nav.in_cone`), plus anyone within 2: 1-9 off 65 of 66 of ours
+  hit, 10-11 off 17 of 26, **12 off 6 of 7** (Logan 4 of 5: 10:34:14 -41, 10:36:27 -72, 10:36:32 -61 today), 13 off 1 of
+  6 and 14 off 1 of 3, both of those with Logan walking away from it (the server's tile a step behind the capture's).
+  **A cone, not a circle**: out of its facing cone 3-12 off the pets 2 of 15 and Logan 3 of 10 (2-7 off); the facing
+  cone of 12 fits 125 of 142, a circle of 12-13.5 only 112. Only the slammer hits: at 10:36:26 two elementals stood 12
+  off Logan, the slammer `0x0012BC4C` (7400, 1221) facing SW and the idle `0x00128558` (7390, 1245), not in war mode, no
+  cue. Its hit lands 0.785 s + 0.023 s a tile after the cue (the 12th tile 1.06 s), each of us pushed 2 tiles
+  straight away.
+- **Why the step-out could not work.** The front walk had put Logan at (7391, 1230), 9 off it on its line to the
+  pets, as it woke (its first slam 0.3-1.15 s after its war flag): the nearest tile out of a 12-tile cone was 4 steps
+  off, and the runner's 3 steps took 0.34, 0.52 and 0.93 s. The step-out (to 12 off, out of its 11 then) was hit on
+  arrival, the push took Logan to (7391, 1235), 10 off the idle `0x00128558`, the runner logged at 10:36:29 "duck: the
+  idle greater earth elemental 0x00128558 at (7390, 1245) has us in its range and sight, 10 off" and it was awake by
+  10:36:31 (play_review `--moment 10:36:30`). The step-out had counted no idle eye: 12 off it is beyond its range 10 +
+  the stand-off's margin of 1.
+- **The fix** (`tamer.py`; docs/HUNT_LOOP.md "Time Dungeon's slams, gusts and traps"): `SPRAY_R` and `SPRAY_AIM_R` 12;
+  the step-out on a slam's cue walks each candidate's route against the hit's ring (`SPRAY_HIT_S`, a step
+  `SLAM_STEP_S` 0.3 s) and judges where the hit would leave us (`SPRAY_KNOCK`, `knock_tile`, the cone `SPRAY_LAG` 1
+  longer) in the idle monsters' eyes as well as the tile, a tile out of it in time first; and a heavy idle monster
+  (weight 3.0, the earth elementals) counts in every stand-off out to its range + 3 (`STANDOFF_HEAVY`). The cue-only
+  cone stays (its whole cone between cues again cost deaths, below). The simulator's slam `radius` 12
+  (`time.json`), the capture in `calibration.tags`. test_sim `test_time_earth_slam_reach` (fails on the old runner:
+  its step-out stands Logan 12 off the idle one).
+- **Simulator** (docs/SIM.md "Time Dungeon"), 48 runs, seed 17, `--vet-range 5`: the old runner against the 12-tile
+  slam 20 runs with a Logan death, 1,748 on Logan an hour (the slam 1,075); the new 16, 1,300 (659), gold 117,612 ->
+  123,046 an hour. Without the heavy idle margin 21; the whole cone between cues 25.
+- **The way out.** (7354, 1212), the leave gate, is 99 route steps from the arrival by the map (its platform at z -30
+  only from the north-east round (7388, 1212)), not 18; today's leave from (7379, 1229) walked 70 steps east into a
+  fresh earth elemental. The arrival's own golden gate (7338, 1220) is the second leave gate (39 steps from (7343,
+  1245); `pick_gate` takes the easier).
 
 ## The scans' monster test: a name with no article (nightly 2026-12-18, TODO seen-cues-raise-remains)
 

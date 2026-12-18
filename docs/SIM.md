@@ -8175,7 +8175,8 @@ docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shi
   Its `area` (7334-7442, 1162-1259) is where the batch counts the hunt. The west part (the undead) is spawned and
   modelled but not crawled.
 - **In and out.** `runner.enter_via` [3523, 1914] (the entrance outside, `teleporters.json`), `leave_gates` (7354,
-  1212), `gate_dest` Totem, the recall rule (beside a golden gate only, `test_time_recall_rule`). The simulator stands
+  1212) and, since 2026-12-18, the arrival's own (7338, 1220) ("The earth elemental's reach" below), `gate_dest`
+  Totem, the recall rule (beside a golden gate only, `test_time_recall_rule`). The simulator stands
   a tome row "Time Dungeon" (3523, 1915) in for the runebook rune Logan uses live (`--enter-recall 0x409678B1`).
 - **Spawns.** 50 points where the creatures stood when first seen (east: 8 greater headless, 7 earth and 6 air
   elementals, 6 corpsers, scouts and soldiers, a medic, 2 water elementals; three feral mongbats with `respawn_s`
@@ -8190,7 +8191,7 @@ docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shi
   - **Knockback** (`_knock`, `_knock_step`; a `spray`'s or `burst`'s `knockback`: `{tiles, step_s, hold_s,
     collide_*}`): each victim pushed straight away from the source a tile a `step_s`, a 0x77 for Logan, held with the
     Hinder icon (19) for `hold_s`; a wall ends the push with one more number (`collide`). The greater headless's slam
-    (4 tiles, 90-degree cone 4 long), the earth elemental's (2 tiles, cone 11 long and its own ring of 2, `ring_s`
+    (4 tiles, 90-degree cone 4 long), the earth elemental's (2 tiles, cone 12 long and its own ring of 2, `ring_s`
     0.023), the air elemental's gust (3 tiles, everyone within 3), the apostate soldier's shield bash (2 tiles, its
     target).
   - **Riders on a burst**: `stun` (the skeletal lord's heavy attack), `poison` (the corpser's fumes, Greater, no
@@ -8207,7 +8208,7 @@ docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shi
   - `ranged.spare_player`: the air elemental's volley puts no number on Logan (0 of 2 aimed at him live, none of its
     80 numbers his [INFERENCE: n=2]). With it on him its volleys were the first cause of his deaths (13 of 22 runs).
 - **Runner** (docs/HUNT_LOOP.md "Pets", "Time Dungeon's slams, gusts and traps"): the headless's cone (`SPRAY_R` 4,
-  kept as Cavernam's crag daemon's band before it wakes, `SPRAY_WAKE`) and the earth elemental's (`SPRAY_R` 11,
+  kept as Cavernam's crag daemon's band before it wakes, `SPRAY_WAKE`) and the earth elemental's (`SPRAY_R` 12,
   `SPRAY_CUE_ONLY`: its whole cone only from its cue until its wave is past, else its first 7 tiles,
   `SPRAY_IDLE_R`), knockbacks not read as teleporters (`agent_link.KNOCK_TEXTS`), scouts' traps off the routes
   (`tamer.SCOUT_TRAP_*`), the air elemental's storm not a ground mark (`target: "player"`).
@@ -8246,4 +8247,29 @@ Not modelled (seen too little): the medic's heal (none seen), what wakes the mon
 (none), the skeletal wizards (never fought), other players.
 
 Tests (`test_sim`): `test_time_recall_rule`, `test_time_slam_knockback`, `test_time_knock_not_teleporter`,
-`test_time_spike_traps`, `test_time_earth_slam_keep`, `test_time_corpser_fumes`, `test_time_hunt`.
+`test_time_spike_traps`, `test_time_earth_slam_keep`, `test_time_earth_slam_reach`, `test_time_corpser_fumes`,
+`test_time_hunt`.
+
+### The earth elemental's reach (2026-12-18)
+
+The first live run (docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") showed the earth elemental's slam
+reaching 12 down its facing cone, not 11 (both captures: in the cone 12 off 6 of 7 of ours hit; a circle fits worse):
+the slam's `radius` 12, `SPRAY_R` and `SPRAY_AIM_R` 12. From 9 off on its line no tile out of its 12 is in time, so the
+step-out on its cue walks each route against the hit's ring and judges where its knockback would leave Logan in the
+idle monsters' eyes (`SPRAY_KNOCK`, `KNOCK_LANDING`), and a heavy idle monster (weight 3.0) counts in every stand-off
+out to its aggro range + 3 (`STANDOFF_HEAVY`; live the step-out stood Logan 12 off a second, idle earth elemental and the
+hit's push woke it). Same 48 runs, seed 17, `--vet-range 5`, per game hour:
+
+| runner, simulator | runs with a Logan death | pet deaths an hour | kills an hour | on Logan an hour (the slam) | gold banked an hour |
+|---|---|---|---|---|---|
+| old runner, old slam (radius 11) | 20 | 17.1 | 70 | 1,242 (596) | 117,631 |
+| old runner, the slam's 12 | 20 | 19.5 | 69 | 1,748 (1,075) | 117,612 |
+| reach 12, the knock landing, the heavy margin (shipped) | **16** | 17.2 | 71 | **1,300** (659) | **123,046** |
+| ... without the heavy margin (`STANDOFF_HEAVY` off) | 21 | 15.7 | 72 | 1,303 (668) | 116,238 |
+| ... and its whole cone between cues (`SPRAY_IDLE_R` 12) | 25 | 13.2 | 69 | 1,202 (523) | 100,971 |
+| shipped, with the arrival's gate as a second leave gate | 18 | 17.2 | 70 | 1,386 (750) | 123,285 |
+
+(`SPRAY_IDLE_R` 9 with the knock rule's first cut, before the ring timing: 22.) The second leave gate: the leave's walk
+median 94 steps and 77 s (24 of 65 leaves by the arrival's gate) against 149 steps and 265 s by (7354, 1212) alone
+(`leave_events`), deaths on the leave 7 against 8 of the leaves. The old runner's 20 against 14 in "Runs for a shift"
+above on the same seeds: [INFERENCE] the working tree's other changes since then.
