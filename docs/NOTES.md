@@ -14330,3 +14330,35 @@ the four weeks-long spans no longer read. The simulator can't measure it: `sim/r
 episodes, job events and prices, not the `events` table, so in a batch no rebuilt fight has a start either way (the
 seeded Cavernam and Tidal Tomb stores: the 1,992 prior fights the same before and after).
 `test_crawl.test_fights_reused_serial`.
+
+## The front's hold for a wake that is not coming (nightly 2026-12-18, run review hunt-20261217-195505-1d63 finding 2)
+
+Live 2026-12-17 19:58:39 (Cavernam level 3, capture 20261217_130323): "front at the rime spirit skirmisher ... (ahead,
+6 off): 4 steps to (6008, 1102), out of its sight, Bussin in it". The walk went north to (6008, 1100) and back, the
+pets stopped on (6008, 1101) beside Logan, it shifted to (6010, 1109): the pets 8 off it (inside the runner's range 10
+for it), Logan 7 off, and no war flag in the 7 s until a red came (it woke 15.8 s after the front, on Logan walking out
+past it). The run review asked for 'All Patrol' at it once no wake has come by the wake's p90.
+
+Measured over the day's nine Cavernam tasks (hunt-20261217-*, 399 "front at" lines; the war flag from the captures by
+play_review.scan; scratch under logs/nightly/20261218/FrontHold/): 390 of 399 fronted monsters went into war mode
+within 12 s of the front's line, p10 2.1 s, p50 2.9 s, p90 4.4 s, p95 5.0 s (the log line's whole second: about 0.5 s
+more); 9 did not. The hold (step_in_watch) ended: a pet taken 295 (8.8 s at 19:58:08's cave gorger; p50 6.4 s, p90
+9.1 s from the front, the wake to that hit p50 3.4 s), STEP_IN_WAIT_S with it in war mode and no act 55, still idle 7,
+gone 22, on Logan 17, a leave 3. So the hold waits on a monster that never wakes in about 2 % of fronts (16 % end at
+the 10 s timeout, most of those awake).
+
+Tried, **not shipped**: `Team.front_idle` in step_in_watch, the front's hold at a monster still idle, 'All Patrol' at
+it (patrol_pull) once no pet is in its range and sight 1 s after the walk or no war flag 4.4 s after the front; the
+patrol refused with Logan the nearer in its eyes (as at 19:58): duck out of them first (a tile's margin), the patrol
+again a second on. A test_sim case of the 19:58 tiles (it kept idle, the pets moved to Logan's far side after the walk)
+failed before (nothing took a pet in 20 s, the hold to 10 s then a second front) and passed after (duck 1 step, 'All
+Patrol' at 6 s, a pet taken at 8.9 s, nothing on Logan). Cavernam level 3, 96 runs seed 17, `--heal-in-place
+--vet-range 5 --until-amulet`, off and on side by side, the two variants side by side 20 min later: off: kills 125.0 an hour, damage on
+Logan 250.4, no run with a Logan death, no abort; on: 124.8, 268.8, 0, 1 abort (seed 107: the leave walk 273 steps in
+720 s, "time is up"); on without the duck: 124.8, 278.1, 0, 1 (seed 107); the wake reason only: 124.2, 256.5, 0, 1
+(seed 107). 170-180 such holds a batch (3.7 an hour), ~120-137 patrols sent. The added damage is the frigid archfiend's
+(115 -> 123-133 an hour) and the crag daemon's in every variant. Kills not up, damage up: reverted. The simulator's
+wake (`defaults.wake_s`, p90 3.19 s) leaves a pet in its range nothing like live's 2 % no-wake, so the case it fires
+on there is likely a range mismatch (the runner's range for it over the simulator's) [INFERENCE], not the live one; the live gain is
+small (9 holds in the day). The patch is logs/nightly/20261218/FrontHold/front_idle.patch. Wanted: why the patrol's
+pets away raise the archfiend's share, and seed 107's leave stall with it on.
