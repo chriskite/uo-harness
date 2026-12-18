@@ -4553,7 +4553,11 @@ teleporter into an idle hornbeast beside it, P5/P6).
 - **Batches** (level 3, 96 runs, seed 17, `-- --heal-in-place --vet-range 5 --until-amulet`): the walk through level 2
   isn't counted in a run's damage (`World._on_level`: the hunting level only), so they show deaths and the hunt: before
   (the runner before `LEAD_TELE`) / after: runs with a Logan death 0 / 0, pet deaths 0 / 0, damage on Logan an hour 257 /
-  252, kills an hour 126.4 / 125.4, banked an hour 161k / 160k.
+  252, kills an hour 126.4 / 125.4, banked an hour 161k / 160k. Under the live lag (`ANIM_LAG_S`, `WAR_LAG_S`,
+  `EMOTE_LAG_S`) after: runs with a Logan death 0, with a pet death 1, damage on Logan an hour 413, kills 122.2, banked
+  156k. Level 2 itself as the hunting level (`--level 2`, the same args, 96 runs under the lag: 1,074 hornbeasts killed
+  in 46.3 h): the blast 48.5 an hour on Logan (in 80 of 96 runs), its swings 6.2, damage on Logan 125 an hour, no run
+  with a death of Logan or a pet.
 
 ### Cavernam: the winterweed's winter seeds (nightly 2026-12-18)
 
