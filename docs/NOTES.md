@@ -7935,6 +7935,49 @@ committed tree plus those spawns: off -> on, the archfiend on Logan 143 -> 78 an
 204,908 -> 202,687 an hour, runs with a Logan death 1 -> 2 (both to silicites' shards). More runs with a death, so by
 the item's rule the front walk stays as it is (report only; `tamer.PET_KEEP_FAR` off).
 
+## Cavernam: no front walk at a frigid archfiend; a meleemage's shot at here acted on (nightly 2026-12-18)
+
+docs/NIGHTLY_TODO.md `archfiend-front-keep` (closed), run review hunt-20261217-200527-1a2a findings 1 and 2. Live,
+2026-12-17, Cavernam level 3, the nine runner tasks (capture 20261217_130323), the item's Look: 21 "front at the frigid
+archfiend" lines (13 ending with "Bussin nearer by 1.0-1.4", 8 "out of its sight, Bussin in it"); the orchestrator's
+damage reviews have 12 chills ("frigid archfiend: chill (action 5)") on Logan on a front walk's end tile, 1-2 off the
+pets, after 10 of those walks (9 of the 13 "nearer by", 1 of the 8 out of its sight: 20:16:05), 303 hits (18-32 each;
+16:44 and 20:16 twice on the same tile, 15 s apart). 3 more chills came from no front walk (16:09:23, 17:05:10,
+19:33:05; 79). Its other numbers on him: '*enraged*' 5 (144: bolts at every one of us in one frame, 5-11 off), cast
+(by its animation) 4 (122), shot 1 (26). Four of the walks were the same, from (5998, 970) to (5999, 971) at one on
+(6009, 966) (16:23:20, 16:44:08, 17:19:50, 18:01:01).
+
+**The front** (`tamer.FRONT_KEEP`, the item's Decide): pet_keep reads `TARGET_AREA_FAR` for the frigid archfiend alone
+(its chill's keep 3, past STEP_IN_AREA_MAX), so no front walk and no step-in at it: "no front ... its hit lands up to 2
+round the pet it takes", 'All Patrol' (or the duck when its clock is on us); the silicite keeps its `area_keep`, the
+other types `TARGET_AREA` as before. Simulator, Cavernam level 3, normal week, 96 runs, `--team "AlaFlambe, Bussin" --
+--heal-in-place --vet-range 5 --until-amulet`, `--set "tamer.FRONT_KEEP=()"` for before (the same tree):
+- seed 17: runs with a Logan death 0 -> 0, the chill on Logan 103 -> 34 an hour, the archfiend's all 174 -> 126, all on
+  him 304 -> 269, pet deaths 0 -> 1, kills 125.7 -> 124.4 an hour, banked 159.4k -> 157.6k an hour;
+- seed 113: deaths 0 -> 0, the chill 113 -> 29, the archfiend 190 -> 125, all 323 -> 250, pet deaths 1 -> 2, banked
+  159.5k -> 160.0k;
+- under the live lag (seed 17, `--jobs 4`; before on the tree of 04:30, after on 05:20's, with others' front changes):
+  deaths 0 -> 0, the chill 106 -> 33 an hour, the archfiend 176 -> 125, all on him 395 -> 361, pet deaths 1 -> 2.
+Left: from 17:19:50's tiles the simulator answers the 'All Patrol' "cannot be seen" ((5998, 970) on the slope below it,
+the ground point out of sight), and the hold lets it come onto the pets beside him (test_sim `test_cavernam_archfiend_front`
+takes 19:38:01's tiles, where the patrol goes). And seed 17's run 107 aborted with it on (after and both, not before):
+the leave walk from (6022, 918) to the moongate timed out after 720 s ("recall home failed ... after: time is up"), no
+death; run alone (`--runs 1 --seed 107`) it finishes: not reproduced.
+
+**The shot at here** (`tamer.SHOT_SEEN_SHY`, finding 1): at 20:16:11 and :16 the runner logged "shot at here: the frigid
+archfiend ... hit us on (6031, 951), a tile our sight model had out of its shot; in its shot from here on" and Logan
+stood there till :28, four more numbers from it (a lightning from 5 off, its bolts at all three of us), 100 -> 43:
+shot_seen was read only by the cover through shy_threats, and aggro.shy() is False for a meleemage. Now an awake
+caster or ranged monster not shy with a shot_seen pair is one of shy_threats, its shot (shot_sees `seen_only`) on the
+tiles it hit us on and as far round it as it hit us from, sight or not (our model of its sight was wrong); the rest of
+its sight stays the bard's and the fight's. The cover then takes him off that tile, farther from it, within --vet-range
+- 1 of the pets (playbook P24, P2). The simulator's sight is the runner's, so its batches have almost no such shot
+(shot_seen 0-1, shot_seen_far 13-21 in 96 runs): seed 17, `--set tamer.SHOT_SEEN_SHY=False` -> on (FRONT_KEEP on both
+sides, the same tree), 10 covers from such a one (9 "staying by them"), runs with a Logan death 0 -> 0, the archfiend
+on Logan 126 -> 126 an hour, all on him 269 -> 269, banked 157.6k -> 157.6k: no proof either way. test_sim
+`test_cavernam_archfiend_shot_seen` (20:16:10's tiles; before: 10 s on the tile; now: off within 0.3 s, also at 1.37 s
+lag). The archfiend's bolts at every one of us at once ('*enraged*') are not in the scenario.
+
 ## Cavernam: the barbed prowler's Barb Swarm (2026-12-17)
 
 Run review hunt-20261217-184831-d91d (Cavernam level 3, no deaths), finding 1: half the damage on Logan (337 of 681,

@@ -571,6 +571,9 @@ def shot_sees(v, m: dict, tile) -> bool:
     """Whether the shot of `m` (an aggro.View mob) reaches `tile`: within shot_r and in its sight, or within shot_r
     alone for a type our map's sight doesn't keep off us (aggro.shot_sight: the witch harpy); or where a shot of its
     from its tile hit us there (View.shot_seen, Team.shot_watch)."""
+    if m.get("seen_only"):        # SHOT_SEEN_SHY's not-shy one: as far as it hit us from, its sight or not (ours is wrong)
+        return any(p[0] == m["serial"] and (p[2] == tuple(tile[:2]) or cheb(m["pos"], tile) <= cheb(p[1], p[2]))
+                   for p in v.shot_seen)
     if (m["serial"], tuple(m["pos"][:2]), tuple(tile[:2])) in v.shot_seen:
         return True
     r = shot_r(m)
@@ -771,12 +774,13 @@ def pet_keep(kind: str) -> int:
     blazing beetle ... 5 steps", Logan 1 off the pets at its wake, its charge 0.6 s later onto them, -50 at 2 off).
     Live 2026-12-16 21:59:31 (hunt-20261216-213850-725a, Cavernam level 3, run review finding 2) "front at the frigid
     archfiend ... 5 steps to (6035, 950), Bussin nearer by 1.1": its chill (every 15.3 s, past TARGET_AREA_EVERY_S, so
-    not in TARGET_AREA) landed on Bussin 5 s later, Logan 1 off him -32; PET_KEEP_FAR stops that walk but cost more.
+    not in TARGET_AREA) landed on Bussin 5 s later, Logan 1 off him -32; PET_KEEP_FAR stops that walk but cost more,
+    FRONT_KEEP (TARGET_AREA_FAR's keep for the archfiend alone) stops it since the nightly of 2026-12-18.
     A band sprayer's (SPRAY_BAND) wave runs its SPRAY_R down the line through the pet it takes: the front's tile, a tile
     behind the pets, is on that line at the wake, and its first wave comes 0.6-2.5 s after its war flag, sooner than
     the live step out (docs/NOTES.md "Cavernam: the crag daemon's first wave"): the pets go alone ('All Patrol'), Logan
     off its line to them (sprayers)."""
-    area = TARGET_AREA_FAR if PET_KEEP_FAR else TARGET_AREA
+    area = TARGET_AREA_FAR if PET_KEEP_FAR or kind in FRONT_KEEP else TARGET_AREA
     return max((area.get(kind) or (0, 0))[1], CHARGE_R[kind] + 1 if kind in CHARGE_R else 0,
                SPRAY_R[kind] if BAND_KEEP and kind in SPRAY_WAKE else 0)
 
@@ -790,6 +794,15 @@ def pet_keep(kind: str) -> int:
 # hour, all on him 579 -> 536, value 204,908 -> 202,687 an hour, runs with a Logan death 1 -> 2 (both silicite): still
 # off
 PET_KEEP_FAR = False          # pet_keep reads every target-centred hit (TARGET_AREA_FAR); a switch for the simulator
+# The types PET_KEEP_FAR's off spares that pet_keep still reads TARGET_AREA_FAR for (nightly 2026-12-18,
+# docs/NIGHTLY_TODO.md "archfiend-front-keep" Decide): Cavernam's frigid archfiend, its chill (radius 2 round the pet it
+# takes, every 15.3 s): live 2026-12-17 12 chills on Logan (303 hits) on a front walk's end tile 1-2 off the pets, after
+# 10 of the 21 walks at it (9 of the 13 with a pet "nearer by 1.0-1.4"), 4 the night before; the silicite's shards stay
+# in TARGET_AREA by their `area_keep`. Simulator, Cavernam level 3, 96 runs, () -> this: seed 17 runs with a Logan death
+# 0 -> 0, the chill on him 103 -> 34 an hour, all on him 304 -> 269; seed 113 0 -> 0, 113 -> 29, 323 -> 250; under the
+# live lag 0 -> 0, 106 -> 33 (docs/NOTES.md "Cavernam: no front walk at a frigid archfiend ..."). A switch for the
+# simulator: () is the runner before.
+FRONT_KEEP = ("frigid archfiend",)
 
 
 def heard_age(et: float) -> float:
@@ -1447,6 +1460,16 @@ BOILING_POOL_HUE = 1185
 FIRE_MID_CHANNEL = True       # out_of_fire mid vet channel too (playbook P3; a switch for the simulator)
 SHOT_SEEN_S = 0.5             # Team.shot_watch: our and its tiles this near the shot's event time count as where it was sent
 SHOT_WATCH = True             # Team.shot_watch on (a switch for the simulator)
+# A caster or ranged monster not shy (aggro.shy: a meleemage) whose shot hit us where our model had it out (shot_seen,
+# by shot_watch or far_watch) is one of shy_threats from then on, its shot reaching as far as it hit us from round where
+# it stands, in its sight or not (shot_sees' `seen_only`: our model of its sight was wrong), and the tiles it hit us on:
+# the cover takes us off such a tile, farther from it by the pets (playbook P24 "move, then find out", P2; the run
+# review: "step out of its sight, or 3+ off the pets and farther from it"). Live 2026-12-17 20:16:10-28
+# (hunt-20261217-200527-1a2a, run review finding 1): a frigid archfiend (a meleemage) 5-8 off at the pets, "shot at
+# here ... (6031, 951) ... in its shot from here on" at 20:16:11 and :16, and Logan stood on (6031, 951) 17 s more, four
+# more numbers from it there (-29, -28, -29, -22: a lightning from 5 off, its bolts at all three of us), 100 -> 43:
+# shot_seen was read by the cover only through shy_threats, from shy ones alone. A switch for the simulator.
+SHOT_SEEN_SHY = True
 # A number on us with no monster nearer than FAR_SHOT_R and no caster or ranged monster whose shot our model has
 # reaching us (shot_sees), with one such monster awake in view FAR_SHOT_R or more off: that one's shot reaches us here
 # (Team.far_watch; playbook P2, P24): our tile and its count as in its shot from here on (shot_seen), as a bolt of its
@@ -6514,8 +6537,13 @@ class Team:
         one is fighting someone else"); and less one the crawl waited out of for crawl.SHOT_WAIT_S (`waited`, until the
         next kill) while it isn't on us or a pet: on past it with the pets on guard. The cover, an advance's stop
         (pull_check) and the patrol's waypoints (crawl.Crawl.shot_tiles) go by these. `every`: from shy_awake, the
-        pets-side exemption (on_us_at) left to the caller to judge per tile (cover_shot)."""
+        pets-side exemption (on_us_at) left to the caller to judge per tile (cover_shot). With SHOT_SEEN_SHY also each
+        awake one not shy that has shot us where our model had it out (shot_seen), its shot as far as it hit us from,
+        sight or not (`seen_only`, shot_sees)."""
         shy = self.shy_awake(v) if every else self.shy_on_us(st, v)
+        if SHOT_SEEN_SHY and self.shot_seen:
+            shot = {pair[0] for pair in self.shot_seen}
+            shy = shy + [{**m, "seen_only": True} for m in v.mobs if m["war"] and not m["shy"] and m["serial"] in shot]
         if not shy:
             return shy
         mobiles = st["world"]["mobiles"]

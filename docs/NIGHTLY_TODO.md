@@ -35,43 +35,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
-### archfiend-front-keep: a front walk at a frigid archfiend ends a tile off the pet its chill lands round
-
-- **Added**: 2026-12-17, run review hunt-20261216-213850-725a finding 2: live 21:59:31 "front at the frigid archfiend
-  ... 5 steps to (6035, 950), Bussin nearer by 1.1", its chill on Bussin 5 s later, Logan 1 off him -32.
-- **Where**: `cavernam`, level 3; types `frigid archfiend`, `silicite`.
-- **Question**: how to keep the front walk's end tile off the pet a rare target-centred hit lands round without losing
-  the front at the silicite: `tamer.PET_KEEP_FAR` (no front walk at any type with such a hit) cost the simulator 3 -> 12
-  runs with a Logan death of 96 (seed 113, all to the silicites' shards).
-- **Until then**: `tamer.PET_KEEP_FAR` False: pet_keep reads TARGET_AREA (hits 15 s apart or less, and the silicite's
-  by its `area_keep` since 59643dc), so the archfiend (15.3 s) gets the front walk. The PET_KEEP_FAR batch ran before
-  59643dc: run it again first.
-- **Look**: `python harness/damage_review.py --task <each Cavernam 3 task>`: the rows "frigid archfiend: chill" with
-  Logan 1 off the pets after a "front at the frigid archfiend" line in logs/tasks/<task>.log; and in the simulator
-  `python harness/sim/run.py --scenario cavernam --runs 96 --seed 113 --jobs 4 --team "AlaFlambe, Bussin" --prior
-  <store> --json --set tamer.PET_KEEP_FAR=True -- --vet-range 5` against the same without `--set`, with a per-type
-  variant (the archfiend's keep only) if one is coded.
-- **Decide**: three live chills on Logan after a front walk at an archfiend in a week: give the front an exception for
-  the archfiend alone (its keep in pet_keep, the silicite's untouched) if its simulator batch has no more runs with a
-  Logan death; else report only.
-- **Evidence so far**:
-  - 2026-12-17 (nightly, tasks hunt-20261216-210157-0554, hunt-20261216-213850-725a; damage_review and the task logs):
-    4 chills on Logan after a front walk at an archfiend that ended 1 off the pets ("Bussin nearer by 1.0-1.4"
-    21:59:31, 22:08:08, 22:17:55, 22:44:04; -32, -29, -24, -19), 2 more from no front walk; 0 in 0554. The count met,
-    the batch (Look's command, level 3 with the archfiend spawns added that night, from a snapshot of the tree):
-    `PET_KEEP_FAR` (the archfiend alone on Cavernam since the silicite's `area_keep`) off -> on, runs with a Logan
-    death 1 -> 2 of 96 (both silicite), the archfiend on Logan 143 -> 78 an hour, all 579 -> 536: report only, the
-    front left as it is (docs/NOTES.md "Cavernam: the front walk at a frigid archfiend").
-  - 2026-12-17 (main session, from run review hunt-20261217-170930-113f finding 2): one more. At 17:19:50 "front at the
-    frigid archfiend 0x00072303 at (6009, 966) (ahead, 11 off): 5 steps to (5999, 971), Bussin nearer by 1.3", then
-    "All Stay"; action 4, then action 5 1.1 s before -22 on Logan, who stood 3.44 s on (5999, 971), 10 off it. The
-    review asks for a step back out of reach after the front while the pets take it.
-  - 2026-12-17 evening (main session, after the prowler's swarm and REJOIN_SPRAY, f2c2e34): 96 runs seeds 1-96,
-    `PET_KEEP_FAR` off -> on: runs with a Logan death 0 -> 0, the archfiend on Logan 170 -> 99 an hour, all on him
-    306 -> 248, value 202,466 -> 202,515 (docs/SIM.md "Cavernam: the barbed prowler's Barb Swarm ..."). Left off: it
-    is global; rerun seed 113 and one other scenario with target-centred hits before switching it, or code the
-    archfiend's keep alone.
-
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
 - **Added**: 2026-12-15, the user: "For wisp casts and walls, let's assume for now that walls do not block it to be
@@ -285,6 +248,57 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none (the runner has not run there).
 
 ## Done
+
+### archfiend-front-keep: a front walk at a frigid archfiend ends a tile off the pet its chill lands round (done 2026-12-18)
+
+- **Added**: 2026-12-17, run review hunt-20261216-213850-725a finding 2: live 21:59:31 "front at the frigid archfiend
+  ... 5 steps to (6035, 950), Bussin nearer by 1.1", its chill on Bussin 5 s later, Logan 1 off him -32.
+- **Where**: `cavernam`, level 3; types `frigid archfiend`, `silicite`.
+- **Question**: how to keep the front walk's end tile off the pet a rare target-centred hit lands round without losing
+  the front at the silicite: `tamer.PET_KEEP_FAR` (no front walk at any type with such a hit) cost the simulator 3 -> 12
+  runs with a Logan death of 96 (seed 113, all to the silicites' shards).
+- **Until then**: `tamer.PET_KEEP_FAR` False: pet_keep reads TARGET_AREA (hits 15 s apart or less, and the silicite's
+  by its `area_keep` since 59643dc), so the archfiend (15.3 s) gets the front walk. The PET_KEEP_FAR batch ran before
+  59643dc: run it again first.
+- **Look**: `python harness/damage_review.py --task <each Cavernam 3 task>`: the rows "frigid archfiend: chill" with
+  Logan 1 off the pets after a "front at the frigid archfiend" line in logs/tasks/<task>.log; and in the simulator
+  `python harness/sim/run.py --scenario cavernam --runs 96 --seed 113 --jobs 4 --team "AlaFlambe, Bussin" --prior
+  <store> --json --set tamer.PET_KEEP_FAR=True -- --vet-range 5` against the same without `--set`, with a per-type
+  variant (the archfiend's keep only) if one is coded.
+- **Decide**: three live chills on Logan after a front walk at an archfiend in a week: give the front an exception for
+  the archfiend alone (its keep in pet_keep, the silicite's untouched) if its simulator batch has no more runs with a
+  Logan death; else report only.
+- **Evidence so far**:
+  - 2026-12-17 (nightly, tasks hunt-20261216-210157-0554, hunt-20261216-213850-725a; damage_review and the task logs):
+    4 chills on Logan after a front walk at an archfiend that ended 1 off the pets ("Bussin nearer by 1.0-1.4"
+    21:59:31, 22:08:08, 22:17:55, 22:44:04; -32, -29, -24, -19), 2 more from no front walk; 0 in 0554. The count met,
+    the batch (Look's command, level 3 with the archfiend spawns added that night, from a snapshot of the tree):
+    `PET_KEEP_FAR` (the archfiend alone on Cavernam since the silicite's `area_keep`) off -> on, runs with a Logan
+    death 1 -> 2 of 96 (both silicite), the archfiend on Logan 143 -> 78 an hour, all 579 -> 536: report only, the
+    front left as it is (docs/NOTES.md "Cavernam: the front walk at a frigid archfiend").
+  - 2026-12-17 (main session, from run review hunt-20261217-170930-113f finding 2): one more. At 17:19:50 "front at the
+    frigid archfiend 0x00072303 at (6009, 966) (ahead, 11 off): 5 steps to (5999, 971), Bussin nearer by 1.3", then
+    "All Stay"; action 4, then action 5 1.1 s before -22 on Logan, who stood 3.44 s on (5999, 971), 10 off it. The
+    review asks for a step back out of reach after the front while the pets take it.
+  - 2026-12-17 evening (main session, after the prowler's swarm and REJOIN_SPRAY, f2c2e34): 96 runs seeds 1-96,
+    `PET_KEEP_FAR` off -> on: runs with a Logan death 0 -> 0, the archfiend on Logan 170 -> 99 an hour, all on him
+    306 -> 248, value 202,466 -> 202,515 (docs/SIM.md "Cavernam: the barbed prowler's Barb Swarm ..."). Left off: it
+    is global; rerun seed 113 and one other scenario with target-centred hits before switching it, or code the
+    archfiend's keep alone.
+  - 2026-12-18 (nightly; the orchestrator's damage reviews of the nine 2026-12-17 Cavernam tasks and their logs,
+    capture 20261217_130323): 21 "front at the frigid archfiend" lines (13 "Bussin nearer by 1.0-1.4", 8 "out of its
+    sight"); 12 chills on Logan on a walk's end tile 1-2 off the pets after 10 of them (303 hits; 14:14:30, 16:08:09,
+    16:23:25, 16:44:13 and :28, 17:19:55, 18:01:05, 18:03:26, 19:33:32, 19:38:07, 20:16:10 and :27), 3 from no walk
+    (79); its '*enraged*' bolts 5 (144), casts 4 (122), shot 1 (26) besides.
+- **Answer** (2026-12-18, nightly; 12 chills after 10 front walks in a day, 16 in two): the archfiend alone gets
+  TARGET_AREA_FAR's keep in pet_keep (`tamer.FRONT_KEEP = ("frigid archfiend",)`; the silicite's `area_keep` and
+  PET_KEEP_FAR untouched), so no front walk or step-in at it: 'All Patrol', or the duck. Simulator, Cavernam level 3,
+  normal week, 96 runs `--team "AlaFlambe, Bussin" -- --heal-in-place --vet-range 5 --until-amulet`, `--set
+  "tamer.FRONT_KEEP=()"` before: seed 17 runs with a Logan death 0 -> 0, the chill on him 103 -> 34 an hour, the
+  archfiend 174 -> 126, all on him 304 -> 269, banked 159.4k -> 157.6k; seed 113 0 -> 0, 113 -> 29, 190 -> 125,
+  323 -> 250, 159.5k -> 160.0k; the live lag (seed 17) 0 -> 0, the chill 106 -> 33. test_sim
+  `test_cavernam_archfiend_front`; docs/NOTES.md "Cavernam: no front walk at a frigid archfiend; a meleemage's shot at
+  here acted on (nightly 2026-12-18)".
 
 ### crag-daemon-bolt: the crag daemon's ranged cast at 14-15 tiles is not in the scenario (done 2026-12-18)
 

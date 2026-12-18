@@ -14389,6 +14389,133 @@ def test_cavernam_prowler_front():
           + " | ".join(ln for ln in out.splitlines() if "prowler" in ln)[:600])
 
 
+def test_cavernam_archfiend_front():
+    print("== Cavernam: an idle frigid archfiend 11 off ahead (live 19:38:01): no front walk 1 off the pets (its chill "
+          "lands within 2 of the pet it takes, every 15.3 s); 'All Patrol', its chill on the pets alone ==")
+    # live 2026-12-17 19:38:01-07 (hunt-20261217-184831-d91d; capture 20261217_130323): Logan on (6034, 951), the pets 2
+    # behind on (6034, 953), the archfiend idle on (6032, 940); "front at the frigid archfiend ... (ahead, 11 off): 5
+    # steps to (6035, 950), Bussin nearer by 1.2", 'All Stay', its chill on the pets beside him -18 on him at 19:38:07;
+    # the same at 16:08:05 and 20:16:05 a few tiles off, 12 chills on Logan after 10 front walks at one that day
+    # (docs/NIGHTLY_TODO.md "archfiend-front-keep"). (From 17:19:50's tiles, (5998, 970) below it on the slope, the
+    # simulator answers the 'All Patrol' "cannot be seen" and the hold lets it come onto the pets beside him.)
+    from sim import link as simlink
+    fiend, me0, pets0 = (6032, 940), (6034, 951), (6034, 953)
+
+    def run(keep, lag=None):
+        import crawl
+        w = cavernam_world(me0, [{"key": "frigid archfiend", "at": [*fiend, 0]}], z=0)
+        m = next(o for o in w.mobs.values() if o.key == "frigid archfiend")
+        m.hits = m.hits_max = 10 ** 6
+        was = tamer.FRONT_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S
+        if not keep:                                          # before: pet_keep read TARGET_AREA alone for it
+            tamer.FRONT_KEEP = ()
+        if lag is not None:                                   # the runner's read of its war flag and animations late
+            simlink.WAR_LAG_S = simlink.ANIM_LAG_S = (lag,)
+        try:
+            loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets0, pets0))
+            w.player.hits = w.player.hits_max = 10 ** 4
+            for p in w.pets():
+                p.hits = p.hits_max = 10 ** 6
+            hurts, buf = _log_hurts(w), io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    # the crawl's patrol toward it ("patrolling toward it ((6033, 940))"), stopped here: "holding here:
+                    # frigid archfiend ahead at 10 tiles: the pets first" (Team.front_stop), so front() takes it next
+                    loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                    c.setup(loop.state())
+                    c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (6033, 940)))
+                    loop.team.front_for = (m.serial, tamer.time.monotonic())
+                    t0 = tamer.time.monotonic()
+                    while tamer.time.monotonic() - t0 < 40:
+                        loop.tick()
+            finally:
+                store.close()
+                simclock.uninstall(patched)
+        finally:
+            tamer.FRONT_KEEP, simlink.WAR_LAG_S, simlink.ANIM_LAG_S = was
+        chill = collections.Counter(v.name for _t, v, k, _n in hurts if k == "burst")
+        return chill, buf.getvalue()
+
+    chill, out = run(False)
+    check("before (pet_keep 0 for it): the front walk, its chill on Logan with the pets",
+          any(ln[9:].startswith("front at the frigid archfiend") for ln in out.splitlines())
+          and chill.get("Logan Wolf", 0) >= 1,
+          f"chill {dict(chill)} " + " | ".join(ln for ln in out.splitlines() if "archfiend" in ln)[:600])
+    for lag in (None, 1.37):                                  # and with the live lag's median
+        chill, out = run(True, lag)
+        check(f"now{' (lag 1.37 s)' if lag else ''}: no front walk ('its hit lands up to 2 round the pet it takes'), "
+              "its chill on the pets, never on Logan",
+              not any(ln[9:].startswith("front at the frigid archfiend") for ln in out.splitlines())
+              and "its hit lands up to 2 round the pet it takes" in out
+              and sum(chill.values()) >= 2 and chill.get("Logan Wolf", 0) == 0,
+              f"chill {dict(chill)} " + " | ".join(ln for ln in out.splitlines() if "archfiend" in ln)[:600])
+
+
+def test_cavernam_archfiend_shot_seen():
+    print("== Cavernam: a frigid archfiend (a meleemage, not shy) at the pets shoots Logan on a tile our model had out of "
+          "its shot (live 20:16:11): 'shot at here', then the cover walks him out of its shot by the pets ==")
+    # live 2026-12-17 20:16:10-28 (hunt-20261217-200527-1a2a, run review finding 1; capture 20261217_130323): Logan on
+    # (6031, 951), the pets on (6032, 952), the archfiend awake on (6032, 943) at them; "shot at here: the frigid
+    # archfiend ... hit us on (6031, 951), a tile our sight model had out of its shot; in its shot from here on" at
+    # 20:16:11, again at :16; he stood there till :28, four more numbers from it (-29, -28, -29, -22), 100 -> 43
+    from sim import link as simlink
+    fiend, me0, pets0 = (6032, 943), (6031, 951), (6032, 952)
+
+    def run(on, lag=None):
+        w = cavernam_world(me0, [{"key": "frigid archfiend", "at": [*fiend, 0]}], z=0)
+        m = next(o for o in w.mobs.values() if o.key == "frigid archfiend")
+        m.hits = m.hits_max = 10 ** 6
+        m.spec = {**m.spec, "step_s": 1e9, "melee": None, "specials": []}   # it stands at the pets: the scene's tiles
+        m.next_step = 1e9
+        was = tamer.SHOT_SEEN_SHY, simlink.WAR_LAG_S, simlink.ANIM_LAG_S
+        tamer.SHOT_SEEN_SHY = on
+        if lag is not None:
+            simlink.WAR_LAG_S = simlink.ANIM_LAG_S = (lag,)
+        try:
+            # no songs: live the bard found no tile seeing it better ("no bard at frigid archfiend: no tile within 2
+            # steps sees it better than here"); the simulator's step to see it is not this test's
+            loop, clock, store, patched = hurt_loop(w, 100, extra=("--no-discord", "--no-peace", "--no-provoke"),
+                                                    pets_at=(pets0, pets0))
+            w.player.hits = w.player.hits_max = 10 ** 4
+            for p in w.pets():
+                p.hits = p.hits_max = 10 ** 6
+            pet = next(iter(w.pets()))
+            m.target, m.threat = pet.serial, {pet.serial: 1e9}
+            w._warm(m, True)
+            buf, at = io.StringIO(), []
+            try:
+                with contextlib.redirect_stdout(buf):
+                    for _ in range(5):
+                        loop.tick()
+                    # its bolt onto us here, as at 20:16:11.76 (Team.update's part for an effect sent at us)
+                    loop.team.shot_watch(loop.state(), m.serial, tamer.time.time())
+                    t0 = tamer.time.monotonic()
+                    while tamer.time.monotonic() - t0 < 10:
+                        loop.tick()
+                        at.append((round(tamer.time.monotonic() - t0, 1), w.player.pos[:2]))
+            finally:
+                store.close()
+                simclock.uninstall(patched)
+        finally:
+            tamer.SHOT_SEEN_SHY, simlink.WAR_LAG_S, simlink.ANIM_LAG_S = was
+        return at, buf.getvalue(), [(p.x, p.y) for p in w.pets()]
+
+    at, out, _ = run(False)
+    check("before (shot_seen read for shy ones only): 'shot at here' logged, Logan still on (6031, 951) 10 s on",
+          "shot at here: the frigid archfiend" in out and at and all(xy == me0 for _t, xy in at),
+          f"at {at[-1:]} " + " | ".join(ln for ln in out.splitlines() if "shot" in ln or "cover" in ln)[:500])
+    for lag in (None, 1.37):
+        at, out, pets = run(True, lag)
+        off = next((t for t, xy in at if xy != me0), None)
+        end = at[-1][1] if at else None
+        check(f"now{' (lag 1.37 s)' if lag else ''}: the cover off (6031, 951) within 2 s, to a tile farther from it "
+              f"than the 8 it hit us from, within --vet-range of the pets",
+              "cover: the frigid archfiend shoots us here" in out and off is not None and off <= 2.0
+              and end is not None and sim_cheb(end, fiend) > 8 and all(sim_cheb(end, p) <= 5 for p in pets),
+              f"off at {off} end {end} pets {pets} "
+              + " | ".join(ln for ln in out.splitlines() if "shot" in ln or "cover" in ln)[:500])
+
+
 def test_cavernam_recall_rule():
     print("== Cavernam's recall rule: beside level 1's golden gate only; the tome's landing 4 tiles from it, levels 2 "
           "and 3 refused; outside allowed ==")
@@ -16773,6 +16900,7 @@ def main():
               test_cavernam_avalanche_wave,
               test_cavernam_theirs_silicite,
               test_cavernam_theirs_prowler, test_cavernam_barb_swarm, test_cavernam_prowler_front,
+              test_cavernam_archfiend_front, test_cavernam_archfiend_shot_seen,
               test_cavernam_recall_rule,
               test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
