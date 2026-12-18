@@ -137,61 +137,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
     deathbringer on Logan once, that 08:52:42 rain (96 with its ticks, hunt-20261216-084456-552f), no melee: 49 a level
     3 hour. 0 of the 3 the Decide needs.
 
-### cav-patrol-slow: the Cavernam patrol moves too slowly and apprehensively
-
-- **Added**: 2026-12-16, the user: "The runner moves too slowly and apprehensively while patrolling in cav on my last
-  run" (hunt-20261216-210157-0554, Cavernam level 3, 21:01-21:10, `--xp-farm --until-amulet`). PLAYBOOK P0
-  (efficiency is #1: move fast, reduce delays) and P19 (don't wait for nothing).
-- **Where**: `cavernam`, level 3 (and every crawl level: the patrol code is shared); types lemura, white wyrm,
-  winterweed, cave gorger.
-- **Question**: where does the patrol's time go, and which of its stops a player wouldn't make? The session's own look
-  at the log (409 lines, 8 kills in ~6.5 min on the floor): 168 "patrol to" lines, 49 of them "stopped (looked at it
-  from 7 tiles)": the crawl walks ~15 steps to a waypoint ~9 tiles on, stops 7 short of it once it has "looked", then
-  stands 1-2 s before the next route (21:03:45-21:04:04: five waypoints, 19 s). Also 12 "holding here: <kind> ahead"
-  (lemura, white wyrm: "the pets first"), 3 "waiting it out", 2 "waiting here".
-- **Until then**: the crawl's waypoint look radius and its stop on look (`harness/crawl.py`, the patrol in
-  `loop_hunt.py`: "looked at it from N tiles"), the step-in's "ahead at 10 tiles: the pets first" holds
-  (`tamer.AHEAD_STOP`, front_stop), and the gaps between one patrol leg and the next.
-- **Look**:
-  1. `python harness/play_review.py --task hunt-20261216-210157-0554` (tempo section: time standing, walking,
-     fighting, looting) and the same for any Cavernam run of the night; beside it, the user's own Cavernam play in
-     the digest (his walking pace and stops).
-  2. Per patrol leg from the task log: route length, steps walked before "stopped", the gap to the next "patrol to"
-     line, and what the runner waited on in the gap (the capture's C2S: no 0x02 move while it decides).
-  3. Each "holding here: <kind> ahead": did the monster ever wake on Logan in Cavernam runs and captures (damage_review)?
-     A kind that never took Logan first while the pets led doesn't need the hold.
-- **Decide**: cut every stop the evidence shows costs time and saves no hit, and keep moving between waypoints:
-  - The look stop: chain the next waypoint without standing (plan the next leg while walking, or let one route pass
-    several waypoints), and stop only for a monster.
-  - The gap between legs: the planning that takes 1-2 s runs before the leg ends, or is made cheaper; a test on the
-    gap in the simulator's patrol (test_sim's crawl tests).
-  - The holds: drop the hold for kinds the pets take first reliably (lemura, white wyrm on level 3, by the counts).
-  - Prove each change by `python harness/sim/run.py --scenario cavernam --runs 96 --seed 17 --jobs 4 --team
-    "AlaFlambe, Bussin" --prior <main checkout>/harness/data/harness.db --json -- --vet-range 5`, before against
-    after: kills an hour and value an hour up, runs with a Logan death not up (AGENTS.md keep rule). docs/HUNT_LOOP.md
-    "Crawl" gets the new pacing.
-- **Evidence so far**: 2026-12-16 (session): the log counts above.
-  - 2026-12-17 (nightly, tags 20261216_203857, 20261031_170158; docs/NOTES.md "The patrol's pace: no glance at an
-    empty waypoint"): Look 1-3 run. Stops of 0.6-3 s between C2S moves: runner 8.7 a minute in 0554, 4.4-5.9 in 725a,
-    the user's own Cavernam play 2.0 (12 in 6 min), the same 5.3-5.7 moves a second walking. Legs: 0554 49 of 84 and
-    725a 182 of 651 stopped "looked at it from 7 tiles" (7 / 9 of 13 / 15 route steps walked), then a median 2 s to the
-    next leg (85 s / 318 s): the glance (`--crawl-dwell` 1.5), not the planning (seek, choose ~0.04 s each). Holds
-    ahead: 103, 626 s held (a pet taken 54, on Logan 9, timeout 17, gone 2, no front 28); lemura 9 holds, never on Logan
-    in any play or damage review; white wyrm 13 holds, its breath on Logan 6 times (204). Decide's batches (Cavernam 3,
-    96 runs seed 17, side by side): `--crawl-dwell` 0 kills 127.2 -> 130.0 and 128.3 -> 131.2 an hour, no Logan death,
-    but test_sim `test_petram_wisp_shot` failed with it and Ossuary 3 went 7 -> 8 runs with a Logan death: not
-    shipped. No hold for lemuras: 0 -> 4 runs with a Logan death (silicites behind them): dropped.
-  - 2026-12-18 (nightly, the nine Cavernam tasks of 2026-12-17, tag 20261217_130323; the run reviews' play.md tempo,
-    the task logs): Look 1-3 run. Tempo per task: idle 1-7 % (the user by hand 9 %), walking 47-82 % (his 50 %), fighting
-    14-41 % (his 39 %). Legs: 2,307 'patrol to' routes, 537 stopped "looked at it", a median 2.0 s to the next leg
-    (1,029 s in all, ~5 % of ~5.9 runner hours): the glance again. Holds ahead: lemura 50 (a pet taken 27, war mode
-    with no act 11, gone 3; never on Logan, 0 in the damage reviews), white wyrm 16 (a pet taken 14, gone 2; its spray
-    on Logan once, 37), on Logan first only the frigid archfiend (11 of 20) and the barbed prowler (6 of 8). Batch
-    (Cavernam 3, 96 runs seed 17, `-- --heal-in-place --vet-range 5 --until-amulet`, HEAD cee2378): `--crawl-dwell` 1.5
-    -> 0 kills 125.1 -> 128.1 an hour, banked 159.8k -> 163.8k, runs with a Logan death 0 -> 0, pet deaths 0 -> 1. No
-    change made: the Cavernam case was already shown on 2026-12-17; what kept it out (Ossuary 3's 7 -> 8,
-    `test_petram_wisp_shot`) was not rerun tonight.
-
 ### cav4-tendril-pulse: whom does a winter tendril's pulse hit, and how to stand against it?
 
 - **Added**: 2026-12-17, the session that built Cavernam level 4 (docs/SIM.md "Cavernam level 4"): the user died
@@ -248,6 +193,73 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: none (the runner has not run there).
 
 ## Done
+
+### cav-patrol-slow: the Cavernam patrol moves too slowly and apprehensively (done 2026-12-18)
+
+- **Added**: 2026-12-16, the user: "The runner moves too slowly and apprehensively while patrolling in cav on my last
+  run" (hunt-20261216-210157-0554, Cavernam level 3, 21:01-21:10, `--xp-farm --until-amulet`). PLAYBOOK P0
+  (efficiency is #1: move fast, reduce delays) and P19 (don't wait for nothing).
+- **Where**: `cavernam`, level 3 (and every crawl level: the patrol code is shared); types lemura, white wyrm,
+  winterweed, cave gorger.
+- **Question**: where does the patrol's time go, and which of its stops a player wouldn't make? The session's own look
+  at the log (409 lines, 8 kills in ~6.5 min on the floor): 168 "patrol to" lines, 49 of them "stopped (looked at it
+  from 7 tiles)": the crawl walks ~15 steps to a waypoint ~9 tiles on, stops 7 short of it once it has "looked", then
+  stands 1-2 s before the next route (21:03:45-21:04:04: five waypoints, 19 s). Also 12 "holding here: <kind> ahead"
+  (lemura, white wyrm: "the pets first"), 3 "waiting it out", 2 "waiting here".
+- **Until then**: the crawl's waypoint look radius and its stop on look (`harness/crawl.py`, the patrol in
+  `loop_hunt.py`: "looked at it from N tiles"), the step-in's "ahead at 10 tiles: the pets first" holds
+  (`tamer.AHEAD_STOP`, front_stop), and the gaps between one patrol leg and the next.
+- **Look**:
+  1. `python harness/play_review.py --task hunt-20261216-210157-0554` (tempo section: time standing, walking,
+     fighting, looting) and the same for any Cavernam run of the night; beside it, the user's own Cavernam play in
+     the digest (his walking pace and stops).
+  2. Per patrol leg from the task log: route length, steps walked before "stopped", the gap to the next "patrol to"
+     line, and what the runner waited on in the gap (the capture's C2S: no 0x02 move while it decides).
+  3. Each "holding here: <kind> ahead": did the monster ever wake on Logan in Cavernam runs and captures (damage_review)?
+     A kind that never took Logan first while the pets led doesn't need the hold.
+- **Decide**: cut every stop the evidence shows costs time and saves no hit, and keep moving between waypoints:
+  - The look stop: chain the next waypoint without standing (plan the next leg while walking, or let one route pass
+    several waypoints), and stop only for a monster.
+  - The gap between legs: the planning that takes 1-2 s runs before the leg ends, or is made cheaper; a test on the
+    gap in the simulator's patrol (test_sim's crawl tests).
+  - The holds: drop the hold for kinds the pets take first reliably (lemura, white wyrm on level 3, by the counts).
+  - Prove each change by `python harness/sim/run.py --scenario cavernam --runs 96 --seed 17 --jobs 4 --team
+    "AlaFlambe, Bussin" --prior <main checkout>/harness/data/harness.db --json -- --vet-range 5`, before against
+    after: kills an hour and value an hour up, runs with a Logan death not up (AGENTS.md keep rule). docs/HUNT_LOOP.md
+    "Crawl" gets the new pacing.
+- **Evidence so far**: 2026-12-16 (session): the log counts above.
+  - 2026-12-17 (nightly, tags 20261216_203857, 20261031_170158; docs/NOTES.md "The patrol's pace: no glance at an
+    empty waypoint"): Look 1-3 run. Stops of 0.6-3 s between C2S moves: runner 8.7 a minute in 0554, 4.4-5.9 in 725a,
+    the user's own Cavernam play 2.0 (12 in 6 min), the same 5.3-5.7 moves a second walking. Legs: 0554 49 of 84 and
+    725a 182 of 651 stopped "looked at it from 7 tiles" (7 / 9 of 13 / 15 route steps walked), then a median 2 s to the
+    next leg (85 s / 318 s): the glance (`--crawl-dwell` 1.5), not the planning (seek, choose ~0.04 s each). Holds
+    ahead: 103, 626 s held (a pet taken 54, on Logan 9, timeout 17, gone 2, no front 28); lemura 9 holds, never on Logan
+    in any play or damage review; white wyrm 13 holds, its breath on Logan 6 times (204). Decide's batches (Cavernam 3,
+    96 runs seed 17, side by side): `--crawl-dwell` 0 kills 127.2 -> 130.0 and 128.3 -> 131.2 an hour, no Logan death,
+    but test_sim `test_petram_wisp_shot` failed with it and Ossuary 3 went 7 -> 8 runs with a Logan death: not
+    shipped. No hold for lemuras: 0 -> 4 runs with a Logan death (silicites behind them): dropped.
+  - 2026-12-18 (nightly, the nine Cavernam tasks of 2026-12-17, tag 20261217_130323; the run reviews' play.md tempo,
+    the task logs): Look 1-3 run. Tempo per task: idle 1-7 % (the user by hand 9 %), walking 47-82 % (his 50 %), fighting
+    14-41 % (his 39 %). Legs: 2,307 'patrol to' routes, 537 stopped "looked at it", a median 2.0 s to the next leg
+    (1,029 s in all, ~5 % of ~5.9 runner hours): the glance again. Holds ahead: lemura 50 (a pet taken 27, war mode
+    with no act 11, gone 3; never on Logan, 0 in the damage reviews), white wyrm 16 (a pet taken 14, gone 2; its spray
+    on Logan once, 37), on Logan first only the frigid archfiend (11 of 20) and the barbed prowler (6 of 8). Batch
+    (Cavernam 3, 96 runs seed 17, `-- --heal-in-place --vet-range 5 --until-amulet`, HEAD cee2378): `--crawl-dwell` 1.5
+    -> 0 kills 125.1 -> 128.1 an hour, banked 159.8k -> 163.8k, runs with a Logan death 0 -> 0, pet deaths 0 -> 1. No
+    change made: the Cavernam case was already shown on 2026-12-17; what kept it out (Ossuary 3's 7 -> 8,
+    `test_petram_wisp_shot`) was not rerun tonight.
+  - 2026-12-18 (main session, clean worktree of 895c0e2, the user's go on the blockers): `test_petram_wisp_shot` seed 2
+    traced: the walk in was for Bussin at 67 %, below `tamer.TO_PET_HOLD_AT` 0.7, the rule's own release, after the
+    faster patrol came back and sent 'All Patrol' at the wisp a second time; no runner bug. Ossuary 3 (`-- --vet-range 5
+    --heal-in-place`, 96 runs each) 1.5 -> 0: seed 17 runs with a Logan death 3 -> 4, seed 1017 1 -> 5 (4 -> 9 of 192;
+    kills +2.6 % / +3.3 %, value banked +1.3 % / -0.4 %). Cavernam 3 seed 17: kills 102.0 -> 103.2, banked 207.3k ->
+    209.5k, on Logan 237 -> 229, Logan deaths 0 -> 0.
+- **Answer** (2026-12-18, main session): the look stop's glance goes for Cavernam only: `--crawl-dwell 0` in the
+  Cavernam shifts' command (docs/OVERSEER.md §5 "Cavernam", `.omp/skills/cavernam-shift`) and the scenario's runner
+  `crawl_dwell` 0 (harness/data/sim/cavernam.json, read by sim/run.py `runner_args`); the pets style's default stays
+  1.5, the Ossuary's death runs 4 -> 9 of 192 without it. The gap between legs was the glance (planning ~0.04 s). The
+  holds stay: the lemura's cost 0 -> 4 death runs without it, the white wyrm's breath reached Logan. test_sim
+  `test_cavernam_patrol_pace`; docs/NOTES.md "The patrol's pace".
 
 ### archfiend-front-keep: a front walk at a frigid archfiend ends a tile off the pet its chill lands round (done 2026-12-18)
 

@@ -29,8 +29,9 @@ re-dispatch, until the user changes them. None: level 2. Map each one before dis
    by the user's word" ("Cavernam"); "only" means every run of the shift on it. Each run hunts one level: the crawl
    stays on the floor it reached, and its "zones" are depth bands of that floor, not levels.
 
-   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --leave-recall
-   0x444AB1F3 --enter-recall 0x444AB1F3 --gate-dest Totem --enter-rune Cavernam` plus:
+   All commands are `ctl run hunt --pets --crawl --heal-in-place --vet-range 5 --crawl-dwell 0 --leave-recall
+   0x444AB1F3 --enter-recall 0x444AB1F3 --gate-dest Totem --enter-rune Cavernam` plus (`--crawl-dwell 0`: no glance
+   at an empty waypoint, Cavernam's only, since 2026-12-18; docs/NOTES.md "The patrol's pace"):
 
    | The user says | Level | Arguments | State (simulator 2026-10-31, AlaFlambe and Bussin, 30 min from home) |
    |---|---|---|---|

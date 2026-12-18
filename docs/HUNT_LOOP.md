@@ -25,7 +25,7 @@ python harness/loop_hunt.py --enter-recall 0x57C3DEB6 --enter-rune "Urukton Bluf
 | `--fight-spot X Y` | `--spot` | The tile to fight on. Each visit walks there; the pull range, the corpse range and the idle return are measured from it. Candidates below ("Fight spots"). |
 | `--crawl` | off | Patrol the floor instead of one fight spot ("Crawl"); not with `--fight-spot`. The pull range, the corpse range and Stationary Penalty walks are measured from where we stand. |
 | `--crawl-avoid X0 Y0 X1 Y1` | none | A box (repeat) the crawl never patrols into; nothing standing in it is pulled; routes keep out where they can ("Crawl"). |
-| `--crawl-dwell` / `--crawl-depleted-s` | `6` / `90` (`--pets` 1.5 / 5) | A waypoint where nothing showed up is looked over for about this long (× 0.6–1.4); an area where targets came is left as depleted after this long without one. |
+| `--crawl-dwell` / `--crawl-depleted-s` | `6` / `90` (`--pets` 1.5 / 5) | A waypoint where nothing showed up is looked over for about this long (× 0.6–1.4; 0: on to the next at once, the Cavernam shifts' since 2026-12-18); an area where targets came is left as depleted after this long without one. |
 | `--crawl-max-leaves` | `2` | Survival leaves from a zone in one run that close it until the run ends (never the arrival's). Every zone is open from the start: the flags that opened them one at a time (`--crawl-learn-s`, `--crawl-dry-s`, `--crawl-max-dmg`, `--crawl-depth-risk`, `--crawl-deep-x`, `--crawl-band`, `--crawl-zones`) are gone since 2026-12-14 ("Crawl": "Zones", "Reach and the way home"). |
 | `--crawl-max-hits` / `--crawl-max-fight-s` | `0.5` / `180` | Avoid a creature type costing more than this share of our max hits per fight, or taking longer than this per kill (estimated). |
 | `--exit-dir D` | `4` (south) | The step from the spot onto the exit teleporter. |
@@ -3278,7 +3278,8 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
   seen in the last 5 min (they take the kills) only when no other is left. Gone with the zone
   rules: the value of kills there this run, the zone's gold rate and `--crawl-deep-x`. A waypoint
   must be in reach of the way out ("Reach and the way home").
-- **At a waypoint.** Nothing showed up: a glance of about `--crawl-dwell` s, then on. Targets
+- **At a waypoint.** Nothing showed up: a glance of about `--crawl-dwell` s, then on (Cavernam: none, the next leg
+  in the same tick, since 2026-12-18; not the default, the Ossuary's deaths: docs/NOTES.md "The patrol's pace"). Targets
   came (met on the way there or at it): stay while they keep coming; `--crawl-depleted-s` without
   one and the area is depleted, skipped for 10 min.
   - **Looked at counts** (`Crawl.glimpse`, `SEEN_R` 7; user 2026-10-24: "patrolling to the ends of hallways when

@@ -313,6 +313,8 @@
   "leave_gates": [[6059, 1020], [5957, 1097]],
   "gate_dest": "Totem",
   "heal_in_place": true,
+  "crawl_dwell": 0,
+  "crawl_dwell_note": "--crawl-dwell 0, the Cavernam shifts' since 2026-12-18 (docs/OVERSEER.md §5 'Cavernam'): no glance at an empty waypoint (user 2026-12-16: 'moves too slowly and apprehensively while patrolling in cav'). Cavernam 3, 96 runs seed 17, 1.5 -> 0: kills 102.0 -> 103.2 an hour, value banked 207,257 -> 209,471, on Logan 237 -> 229, runs with a Logan death 0 -> 0 (docs/NOTES.md 'The patrol's pace'). Not the pets style's default: Ossuary 3 went 4 -> 9 runs with a Logan death of 192",
   "levels": [
    {"name": "1", "area": [5895, 498, 6108, 675], "start": [6049, 602, 0], "enter_via": [], "leave_gates": [[6049, 598]], "note": "the recall's level: no teleporter; out by its golden gate beside the arrival"},
    {"name": "2", "area": [5886, 743, 6055, 837], "start": [6042, 787, 56], "enter_via": [[5895, 605]], "leave_gates": [[6011, 780], [6039, 831]], "note": "by level 1's west end; out by the easier of its crimson gates"},

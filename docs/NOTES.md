@@ -14262,6 +14262,34 @@ Tried, **not shipped** that night:
   it and not without on its own. Dropped: the counts say the pets take a lemura first, the simulator's lemura takes the
   nearest of us, and the hold also keeps the walk out of what stands behind it.
 
+Shipped **for Cavernam only** (main session 2026-12-18, the user's go to clear the two blockers). Batches in a clean
+worktree of 895c0e2 (other sessions were editing the main checkout's scenario data; a first pair run there gave
+Cavernam 113.6 -> 122.2 kills an hour and isn't comparable), 96 runs each, `--team "AlaFlambe, Bussin"`, the live
+store as `--prior`, `--crawl-dwell` 1.5 against 0 on the same code:
+- **`test_petram_wisp_shot`'s seed 2** (`sim/fight1848.py 2 --land-p 1.0 --log`): identical to 1.5 for the first 10 s;
+  then the patrol with no glance went east, back toward the wisp (now idle, the pets having followed), 'All Patrol' at
+  it again at 23.9 s, and at 32 s "to a hurt pet: Bussin (67%) in reach from the volt wisp's shot, not a disease
+  shooter: going in", held 2.5 s by its shock, 167 on Logan, lowest 40. With 1.5 the patrol went west and never met it
+  again. The walk in is `to_pet`'s rule as built: the wisp's hold (`TO_PET_HOLDERS`) applies while the pet is at
+  `TO_PET_HOLD_AT` 0.7 or more (held lower, the simulator lost pets unvetted). No runner bug. With the glance off only
+  in Cavernam, the test (Petram, the pets default 1.5) runs as before and passes.
+- **Ossuary 3** (`-- --vet-range 5 --heal-in-place`): seed 17 runs with a Logan death 3 -> 4, kills 241.9 -> 248.1 an
+  hour, value banked 206.9k -> 209.6k, on Logan 1,038 -> 1,093, pet deaths 52 -> 76; seed 1017 1 -> 5, 239.8 -> 247.7,
+  207.1k -> 206.2k, 1,093 -> 1,068, 75 -> 68. With 2026-12-17's 7 -> 8, three of three pairs up, 4 -> 9 of the 192
+  clean runs: the new deaths are multi-monster bursts from full hits (jackal spirit, blightwalker, sightless seer,
+  hierarch) [INFERENCE: the faster patrol meets the next pack while the last fight's are still about].
+- **Cavernam 3** (`-- --heal-in-place --vet-range 5 --until-amulet`, seed 17): kills 102.0 -> 103.2 an hour, value
+  banked 207,257 -> 209,471, on Logan 237 -> 229, runs with a Logan death 0 -> 0, pet deaths 2 -> 2. With the
+  earlier nights' pairs (+2.2 %, +2.3 %, +2.4 % kills), four of four up, no Logan death.
+- **Changed**: `--crawl-dwell 0` in the Cavernam shifts' command (docs/OVERSEER.md §5 "Cavernam",
+  `.omp/skills/cavernam-shift`), the scenario's `runner.crawl_dwell` 0 (harness/data/sim/cavernam.json; sim/run.py
+  `runner_args` passes it) so the simulator runs what the shifts run. The pets style's default stays 1.5. test_sim
+  `test_cavernam_patrol_pace` (60 s of an empty level 3: no stand of 0.8 s or more between steps; 252 steps over 22
+  waypoints, against 166 over 14 with a 1.35-2.41 s stand after each of 13 at 1.5). test_sim's other failures
+  (area hitters' table, the execution step, the burrowbug table, `test_petram_dash_melee`'s StopIteration) and
+  test_loop_hunt's are the same with and without the change at 895c0e2. Wanted: the next Cavernam runs' legs, the
+  stands after "looked at it" gone.
+
 ## Time Dungeon: level 1 by hand (2026-12-17, capture 20261217_130323)
 
 The user took Logan Wolf into Time Dungeon seven times on 2026-12-17 (21:09-22:31; AlaFlambe `0x0026EF56` and Bussin

@@ -858,9 +858,11 @@ Paste this (or point the session at this section) to start an overseer.
 >    The week from Friday 2026-11-06 the Ossuary is the Sanctuary dungeon ("Criminal actions are not permitted in the
 >    Sanctuary Dungeon."): about 0.65 x the usual gold; not a fault.
 >    Start an Ossuary level 3 run only when the parent passes the user's go for it.
->    - **Cavernam** (since 2026-10-31; the parent's `cavernam-shift` skill): `--enter-rune Cavernam` with the level's
->      teleporters and gates below. The tome's "Cavernam" row lands inside on level 1 at (6049, 602), 4 tiles south of
->      its golden gate; level 1's west end (5895, 605) goes down to level 2, level 2's strip (5978-5980, 765) to level 3.
+>    - **Cavernam** (since 2026-10-31; the parent's `cavernam-shift` skill): `--enter-rune Cavernam --crawl-dwell 0`
+>      with the level's teleporters and gates below (`--crawl-dwell 0` since 2026-12-18: the patrol goes on from an
+>      empty waypoint without standing; Cavernam's only, docs/NOTES.md "The patrol's pace"). The tome's "Cavernam"
+>      row lands inside on level 1 at (6049, 602), 4 tiles south of its golden gate; level 1's west end (5895, 605)
+>      goes down to level 2, level 2's strip (5978-5980, 765) to level 3.
 >      - **Cavernam level 1**: `--enter-rune Cavernam --leave-gate 6049 598`, no `--enter-via`. Out by the golden gate
 >        0x400020EC beside the arrival; its menu was never opened live [INFERENCE: Totem on it as on every gate seen].
 >      - **Cavernam level 2** (the default): `--enter-rune Cavernam --enter-via 5895 605 --leave-gate 6011 780

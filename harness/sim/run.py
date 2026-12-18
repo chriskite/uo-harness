@@ -93,6 +93,8 @@ def runner_args(sc: dict, extra: list[str], minutes: float, at_hunt: bool = Fals
                 out += ["--fight-via", str(x), str(y)]
     if rn.get("heal_in_place") and "--heal-in-place" not in have and "--no-heal-in-place" not in have:
         out.append("--heal-in-place")
+    if rn.get("crawl_dwell") is not None and "--crawl-dwell" not in have:
+        out += ["--crawl-dwell", str(rn["crawl_dwell"])]
     if "--crawl-avoid" not in have and "--no-crawl-avoid" not in have:
         for box in rn.get("crawl_avoid") or []:
             out += ["--crawl-avoid", *map(str, box)]

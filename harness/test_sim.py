@@ -14528,6 +14528,41 @@ def test_cavernam_recall_rule():
     check("...outside the boxes allowed (Cavernam Outside, 2733, 373)", escape.recall_forbidden((2733, 373, 0), 0) is None)
 
 
+def test_cavernam_patrol_pace():
+    print("== an empty Cavernam level 3, 60 s of the patrol with the scenario's runner arguments (its `crawl_dwell` 0, "
+          "the Cavernam shifts' --crawl-dwell 0): on from one waypoint to the next with no stand of 0.8 s or more "
+          "between two steps ==")
+    # live 2026-12-16/17 (user: "moves too slowly and apprehensively while patrolling in cav"): 537 of 2,307 legs stopped
+    # "looked at it from 7 tiles", then a median 2.0 s standing to the next leg, the glance (--crawl-dwell 1.5 x 0.6-1.4).
+    # With it here: 166 steps, 14 waypoints, a 1.35-2.41 s stand after each of 13; without: 252 steps, 22 waypoints
+    import crawl
+    w = cavernam_world((6020, 1089))
+    loop, clock, store, patched = hurt_loop(w, 100, ("--crawl", "--xp-farm"))
+    moves, tick, last = [], clock.on_advance, [w.player.pos[:2]]
+
+    def watch(now):
+        tick(now)
+        if w.player.pos[:2] != last[0]:
+            last[0] = w.player.pos[:2]
+            moves.append(now)
+    clock.on_advance = watch
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+            c.setup(loop.state())
+            t0 = clock.elapsed
+            while clock.elapsed - t0 <= 60:
+                loop.tick()
+    finally:
+        clock.on_advance = tick
+        store.close()
+        simclock.uninstall(patched)
+    stands = [round(b - a, 2) for a, b in zip(moves, moves[1:]) if b - a >= 0.8]
+    check("no stand of 0.8 s+ between steps, 18+ waypoints reached or looked at",
+          not stands and c.counts["waypoints"] >= 18,
+          f"steps {len(moves)}, waypoints {c.counts['waypoints']}, stands {stands}")
+
+
 def test_cavernam_hunt():
     print("== a Cavernam hunt from home: recall to level 1, its teleporter and level 2's strip, kills on level 3, out by "
           "a crimson moongate to Totem, home ==")
@@ -16947,7 +16982,7 @@ def main():
               test_cavernam_theirs_silicite,
               test_cavernam_theirs_prowler, test_cavernam_barb_swarm, test_cavernam_prowler_front,
               test_cavernam_archfiend_front, test_cavernam_archfiend_shot_seen,
-              test_cavernam_recall_rule,
+              test_cavernam_recall_rule, test_cavernam_patrol_pace,
               test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
               test_ssc_stoneshaper, test_ssc_pontiff_volley, test_ssc_others,
