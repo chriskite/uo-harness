@@ -14210,3 +14210,81 @@ Tried, **not shipped** that night:
   38, 46, 72, 104: the patrol walked on past the lemuras into silicites, the shards and the bleed), seed 46 dying with
   it and not without on its own. Dropped: the counts say the pets take a lemura first, the simulator's lemura takes the
   nearest of us, and the hold also keeps the walk out of what stands behind it.
+
+## Time Dungeon: level 1 by hand (2026-12-17, capture 20261217_130323)
+
+The user took Logan Wolf into Time Dungeon seven times on 2026-12-17 (21:09-22:31; AlaFlambe `0x0026EF56` and Bussin
+`0x000EA04F`, his Song of Discordance at 19.1 %) and asked for it modelled in the simulator and crawled by the runner,
+the part he played only (docs/SIM.md "Time Dungeon", `.omp/skills/time-shift`). The facts are from the capture replayed
+through `WorldRuntime`; every mechanic below has its knowledge-store entry (#17258-#17282) and its numbers in
+`harness/data/sim/time.json` `specials`.
+
+- **The rune.** Logan's rune tome `0x444AB1F3` has no Time Dungeon row (its gump at 21:08:58). He went in by the
+  runebook `0x409678B1`'s "Time Dungeon" rune (its 4th, button 20; "Charges: 10" at 21:09:02): it lands **outside** at
+  (3523, 1915, -5), "25° 34'S, 154° 41'E". The runner's `--enter-recall` takes a runebook by its rune's name
+  (`escape.recall`), and `check_charges` refuses to go in on fewer charges than the trip needs.
+- **The way in.** A step N from the landing onto (3523, 1914), the step denied with the teleport, puts him on level 1 at
+  (7338, 1220, -55), on a golden moongate's tile (7 of 7, 1-2 s after each landing).
+- **Level 1** by a map flood fill from the arrival: x 7226-7526, y 1066-1421, 29,015 tiles. Four golden moongates
+  (hue 2822): `0x46EAFD2F` (7338, 1220) on the arrival tile, `0x46EBEAE7` (7354, 1212), `0x46EBCB4F` (7333, 1201),
+  `0x40DEC8DC` (7310, 1233); a hue-801 gate `0x52D64B31` (7336, 1217) beside the arrival, never opened [INFERENCE: the
+  way back out]. Out: by (7354, 1212) four times and (7310, 1233) once, "Moongate Destinations" with Totem remembered
+  (button 2), to Totem (3855-3884, 2884-2901, -40). His death (21:11:09 at (7296, 1191)): a death gate `0x5DBFABA8`
+  (hue 2825) at (7306, 1198), taken by the ghost 8 s later to Totem.
+- **Two parts.** The **east** (trips 3-7, 57 min: x 7329-7439, y 1164-1257, the corridors round (7340-7440,
+  1195-1257)): greater headless, greater earth elementals, greater air elementals, greater corpsers, apostate soldiers,
+  scouts and a medic, feral mongbats, two greater water elementals never fought. The **west** (trips 1-2, 4 min, x
+  7265-7338): the undead, zombie lords, skeletal lords and wizards, crypt wraiths; Logan died there at 21:11:09.
+- **Hits, by hand from the kills**: every type killed in view took 1.46-1.82 times its wiki hits (greater headless
+  18,000, earth elemental 21,000, air elemental 18,000, corpser 19,000, apostate scout 20,000, soldier 25,000, feral
+  mongbat 8,000, skeletal lord and zombie lord 19,000; `time_kb.json` `capture.note`). The corpses' gold is 1.1-1.3 x
+  the wiki's value (headless 1,821-2,120, earth 2,376-2,689, air 2,753-3,184, corpser 2,176-2,363, scout 1,731-1,863).
+- **What they do** (numbers as seen; song-corrected in the scenario):
+  - **greater headless**: '*slams the ground*' (action 5, 12 frames), 0.50-0.66 s later a number on each of us in its
+    90-degree frontal cone 4 tiles long (pets 109-129, Logan 42-45; in it 68 of 69, out of it 0 of 23), each pushed 4
+    tiles straight away from it and held ('Unable to Move or Take Actions', icon 19; '*you are knocked off your
+    feet!*' to Logan), a wall that stops the push one more number (pets 42-53, Logan 6-7); every 15.0-16.2 s, none
+    while pacified. '*enraged*' at its first damage: +25 % melee damage and attack speed for 30 s (its swings 2.54 s
+    apart). '*prepares to cleave*' (3 of 43 turns): its foes in front within 2, 53-58 on the pets. '*potion stuck*'
+    over one is another player's sticky explosion potion.
+  - **greater earth elemental**: '*raises fists for a ground slam*' (action 6, 10 frames), 0.73-1.09 s later (0.785 +
+    0.023 s a tile) a number on each of us in its 90-degree cone 11 tiles long and within 2 of it (pets 143-193,
+    Logan 36-65: 789 of Logan's 1,573 there, every time 1-6 behind the pets on its line), each pushed 2 tiles away
+    ('*The ground slam knocks you back!*') and held 0.6-1.1 s; its first slam 0.3-1.15 s after its war flag at the pets
+    7-11 off. '*draws stone into a crushing fist*' (action 6, 8 frames): 0.22-0.36 s later 154-256 on its melee target
+    alone and its armor -25 for 12 s; every 10-23 s.
+  - **greater air elemental**: a volley every 5.3 s (action 18, ten bolts 0x5476 hue 2498 round its target, three
+    numbers of 34-40 on the target alone; Logan never numbered by one, 0 of 2 aimed at him); a fireball or lightning
+    on Logan with a number on each pet within 4 of him (Logan 21-24, pets 30-40; about one in five of its casts while
+    he stood within 12); a gust on everyone within 3 of it, pushed 3 tiles ('*The elemental buffets you with a gust of
+    wind!*', Logan 6-10).
+  - **greater corpser**: '*inhales toxic fumes!*' every 8-11 s, 0.71 s later Greater Poison on one pet (31 every 5 s),
+    the unpoisoned one first, never Logan, on while pacified; its swing reaches 2 (Logan poisoned once 2 off).
+  - **apostate soldier**: '*shield bash*', 0.71 s later '*presses forward!*' and 64-68 on its melee target, pushed 2
+    tiles, held 1 s, its accuracy -14 % for 8 s; the soldier +20 % attack speed and +25 armor for 8 s.
+  - **apostate scout**: a crossbow bolt every 1.47 s from 8 (pets 43-56, Logan 25-30), Deadly Poison on 28 % of its
+    hits on a pet; '*sets spike traps*': 0.65 s later 1-2 markers (0x0F3F hue 1109, then 2406, 1.5 s) on tiles 1-2 off
+    the one of us nearest it, then hidden; Logan stepping onto one ('You trigger a spike trap!' and '*Your armor is
+    pierced and you are bleeding!*' in one packet) took 39, a bleed of 5 x 20 and his armor -25 for 60 s, the pets
+    within 1 of it ~53 and ~75 with no number shown. Pets set none off; one use; it outlived its scout.
+  - **feral mongbat**: three '*crawl out of a small hole in the ground*' at once (21:50:46.90, n=1; the trigger not
+    seen), then plain melee. **apostate medic**: one seen, killed by another player in 7 s; no heal seen.
+  - **crypt wraith** (what killed Logan): 0.54 s after its war flag, 11 off him, '*begins phasing*', gone 0.50 s
+    later, up 2.09 s after the emote on the tile the pets stood on at the emote, '*tears open a gravephase wound*' and
+    two waves 0.31 s apart on each of us within 3: Logan 55 + 46 from 100, a chill (icon 9) 15 s.
+  - **skeletal lord**: '*prepares heavy attack*', 1.11-1.21 s later 81-91 on each of us within 1 of it, a 2.6-3.0 s
+    stun and a bleed of 5 x 29; every ~8.2 s. **zombie lord**: Deadly Poison on its hit and '*afflicted*' (a disease of
+    6 x 91 on each of us within 1). The skeletal wizards were never fought.
+- **No dungeon hazard** on level 1 hurt or held anyone in the 55 minutes: every number on Logan has a monster's cause
+  (#17275). No Time Vortex, Rift, Miasma or buff tile seen; '*Time distorts around you and you find yourself facing...
+  yourself!*' over him once (21:47:32) and nothing after. 0x3735 is the pets' spell art here, not Inferno's lava pool.
+- **Damage on Logan** (sim/dmg_scan.py, 0.98 h on the level): 1,611 an hour; earth elemental 780, headless 312 (with a
+  trap's bleed in it), scout 137 (and its trap 139), air elemental 156. Pets: about 50,000 an hour, earth elemental
+  22,300, headless 16,900, air 5,100; they died 8 times in the east's 57 minutes (bonded, the vet supplies raised them).
+- **Pace by hand** (east, 57 min): 66 kills that took our numbers (89 deaths in view, other players' among them), 212
+  vet uses, 25 heal potions. Two or more awake monsters within 8 of the pets 4 % of the time (160 of 3,976 s).
+- **Other players** hunted the same corridors (28 seen in view: their pets, Time Rune summons such as silver serpents
+  and stags); no red attacked.
+- **Tools.** `harness/sim/kb_scan.py --location "Time Dungeon"` (204 wiki rows; 13 rows' hits changed by hand),
+  `harness/sim/calibrate.py --scenario time`, `harness/dungeon_day.py` (it names the stretches `time` from the
+  scenario's `dungeon` boxes).
