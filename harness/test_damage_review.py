@@ -249,6 +249,41 @@ def test_spray_breath():
           str(incs[2]["sig"]))
 
 
+def test_bleed_line_ticks():
+    print("== a bleed with no number of its own (the barbed prowler's swarm): its ticks start from its line and read as "
+          "its special, cued by its 6-frame action 2 the delay before the line; a 2-frame one is no cue ==")
+    # live hunt-20261217-184831-d91d (its review's tools note): 19:05:00.42 the prowler 9 off animated (action 2, 6
+    # frames), 19:05:02.39 'Barbs rain down, causing you to bleed!', then -24 every ~3 s from 05.45: all five read
+    # "barbed prowler: cast (by its animation)", 0 s, unknown
+    sp = dr.specials_of("cavernam")
+    line = "Barbs rain down, causing you to bleed!"
+
+    def act(lead, frames, dist=9):
+        return {"lead": lead, "kind": "barbed prowler", "action": 2, "frames": frames, "dist": dist}
+    swing = {"lead": 0.3, "kind": "barbed prowler"}
+    incs = [inc(-3.5, 9, melee=[swing], hostiles=[(1, "barbed prowler", True)], sc="cavernam"),   # 0.44 s before its line
+            inc(0.0, 24, still=7.2, casts=[{"lead": 0.34, "kind": "barbed prowler"}],
+                hostiles=[(9, "barbed prowler", True)], sc="cavernam"),
+            inc(2.95, 24, casts=[{"lead": 0.5, "kind": "barbed prowler"}], sc="cavernam"),
+            inc(6.08, 20, sc="cavernam"), inc(9.08, 20, sc="cavernam"), inc(12.06, 24, sc="cavernam")]
+    incs[0]["said"] = []
+    incs[1]["said"] = [{"lead": 3.06, "text": line}]
+    incs[1]["acts"] = [act(5.03, 6), act(0.34, 6, 3)]
+    incs[2]["acts"] = [act(2.0, 2)]                       # its 2-frame action 2 the delay before a tick
+    dr.classify(incs, lambda _sc: sp)
+    s = dr.summarize(incs, {("cavernam", "3"): 3600})
+    r = row(s, "barbed prowler: barb swarm (action 2)")
+    check("the scenario's swarm by its bleed line: its action 2 of 6 frames, delay 2.0, no number of its own",
+          sp["bleeds"].get(line, {}).get("action") == 2 and sp["bleeds"][line]["frames"] == 6
+          and sp["bleeds"][line]["number"] is False, str(sp["bleeds"].get(line)))
+    check("the five: 1 hit and 4 ticks, 112, its action 2 1.97 s before its line, telegraphed, stood, known",
+          r is not None and (r["hits"], r["ticks"], r["damage"], r["lead_s"], r["dist"]) == (1, 4, 112, 1.97, [9, 9])
+          and r["flags"] == ["telegraphed", "stood 1/1"], str(s["rows"]))
+    check("the swing before the line owns none of them; the 2-frame action 2 is no cue",
+          incs[0]["sig"] == "barbed prowler: melee" and incs[2]["sig"] == "barbed prowler: barb swarm (action 2)"
+          and s["unknown"] == 0, str([(i["sig"], i["cls"]) for i in incs]))
+
+
 def main():
     test_cue_and_ticks()
     test_new_and_ground()
@@ -257,6 +292,7 @@ def main():
     test_action_specials()
     test_kind_emotes_and_unknown()
     test_spray_breath()
+    test_bleed_line_ticks()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

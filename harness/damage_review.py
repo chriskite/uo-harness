@@ -21,7 +21,9 @@ swinging and shooting, and how long he had stood on the tile. `classify` gives e
 - **tick**: one of three or more numbers a steady period apart (a bleed, a blight); it takes the signature of the cue,
   line or ground incident it follows; a disease's ticks (the server's "*looks violently ill*" over him a period before
   the first) take that of the hit that gave it (a number up to 1 s before), else of the emote before it (a cue), else
-  its line; the effect each tick shows on him only when none of these is there;
+  its line; so do a bleed's whose line the scenario's `specials` have (its `bleed` `text`, the server's line to him a
+  period before the first: the barbed prowler's swarm, no number of its own), its cue then the special's animation its
+  delay before that line; the effect each tick shows on him only when none of these is there;
 - **melee** / **shot**: a monster within 2 swinging, or one's bolt or spell at him, with none of the above; else the
   monster that last animated within 2.5 s before, from up to 12 off (`cast (by its animation)`), else from up to 18;
 - **unknown** (its `sig` "unknown"): none of these.
@@ -187,7 +189,7 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
             elif ev == "animation" and e["serial"] != me.serial:
                 m = st.mobiles.get(e["serial"])
                 if hostile(m):
-                    seen.append((t, "anim", key(m.name), (m.x, m.y), e["action"]))
+                    seen.append((t, "anim", key(m.name), (m.x, m.y), (e["action"], e.get("frames"))))
     return incidents, dict(seconds)
 
 
@@ -196,7 +198,7 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
     still_s = t - trail[-1][0] if trail else 0.0
     near = sorted((cheb((o.x, o.y), at), key(o.name), bool((o.flags or 0) & WAR_FLAG)) for o in st.mobiles.values()
                   if hostile(o) and cheb((o.x, o.y), at) <= CUE_R)
-    cues, lines, art, fx, melee, shots, casts, acts, ill, timeline = [], [], [], [], [], [], [], [], [], []
+    cues, lines, art, fx, melee, shots, casts, acts, ill, said, timeline = [], [], [], [], [], [], [], [], [], [], []
     flying = collections.defaultdict(list)      # (what, hue) -> [(lead, tiles off, graphic)]: many effects, one line
     for a, kind, text, pos, extra in seen:
         lead = t - a
@@ -214,6 +216,7 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
         elif kind == "line":
             if lead <= AT_ONCE_S:
                 lines.append(text)
+            said.append({"lead": round(lead, 2), "text": text})
             timeline.append((lead, f"line: {text[:90]}"))
         elif kind == "art" and dist is not None and dist <= GROUND_R:
             art.append((round(lead, 2), extra, pos))
@@ -227,13 +230,13 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
             shots.append({"lead": round(lead, 2), "kind": text})
             timeline.append((lead, f"{text} sends 0x{extra[0]:04X} at Logan from {dist} tiles"))
         if kind == "anim" and dist is not None and dist <= ACT_R:
-            acts.append({"lead": round(lead, 2), "kind": text, "action": extra, "dist": dist})
+            acts.append({"lead": round(lead, 2), "kind": text, "action": extra[0], "frames": extra[1], "dist": dist})
         if kind == "anim" and dist is not None and dist <= MELEE_R and lead <= MELEE_S:
             melee.append({"lead": round(lead, 2), "kind": text})
-            timeline.append((lead, f"{text} animates (action {extra}) {dist} off"))
+            timeline.append((lead, f"{text} animates (action {extra[0]}) {dist} off"))
         elif kind == "anim" and dist is not None and MELEE_R < dist <= CAST_R and lead <= SHOT_S:
             casts.append({"lead": round(lead, 2), "kind": text})
-            timeline.append((lead, f"{text} animates (action {extra}) {dist} off"))
+            timeline.append((lead, f"{text} animates (action {extra[0]}) {dist} off"))
     for (what, hue, _), rows in flying.items():
         gs = "/".join(f"0x{g:04X}" for g in sorted({g for _, _, g in rows})[:3])
         ds = sorted(d for _, d, _ in rows)
@@ -254,22 +257,26 @@ def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
     return {"t": t, "n": n, "at": list(at), "hits": me.hits, "scenario": place[0] or place[1], "level": place[2] or "-",
             "still_s": round(still_s, 2), "hostiles": [list(x) for x in near[:6]], "cues": cues, "lines": lines,
             "ground": ground, "fx": [list(x) for x in fx[:1]], "melee": melee, "shots": shots, "casts": casts,
-            "acts": acts, "ill": ill, "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
+            "acts": acts, "ill": ill, "said": said,
+            "timeline": [[round(a, 2), s] for a, s in sorted(timeline, reverse=True)][-40:]}
 
 
 def specials_of(scenario: str | None) -> dict:
     """The scenario's emote specials: text -> {owner, kind, delay_s, radius, center} (`text`, else its kind's emote,
     KIND_TEXT; `delay_s` a number or the [low, high] the simulator draws from), and (owner, text) -> its own where
     types share an emote; its specials with no emote that an animation announces: (owner, action) -> the same and its
-    `id`, `repeat`, `repeat_s`, `reach`; and its types with any special. A `spray` (the ocean bedrock's, the white
-    wyrms' chill breath: its rings `telegraph_s` + `ring_s` a tile after its animation) has as its delay_s the
-    [first ring, last ring] (run review hunt-20261216-210157-0554, tools: its hits read "not telegraphed")."""
+    `id`, `repeat`, `repeat_s`, `reach`, and `frames` where only an animation of that many frames is the cue
+    (`frames_only`: the barbed prowler's action 2 of 6, not its 2-frame ones); its types with any special; and the
+    server's line of each special's `bleed` (`text`) -> the special, `action`, `id` and `frames` too (bleeds: the line a
+    bleed's ticks start from, _ticks). A `spray` (the ocean bedrock's, the white wyrms' chill breath: its rings
+    `telegraph_s` + `ring_s` a tile after its animation) has as its delay_s the [first ring, last ring] (run review
+    hunt-20261216-210157-0554, tools: its hits read "not telegraphed")."""
     path = os.path.join(HERE, "data", "sim", f"{scenario}.json")
     if not scenario or not os.path.exists(path):
-        return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set()}
+        return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set(), "bleeds": {}}
     with open(path, encoding="utf-8") as f:
         sc = json.load(f)
-    texts, owner_texts, actions, owners = {}, {}, {}, set()
+    texts, owner_texts, actions, owners, bleeds = {}, {}, {}, set(), {}
     for owner, sps in (sc.get("specials") or {}).items():
         for sp in sps if isinstance(sps, list) else ():
             if not isinstance(sp, dict):
@@ -280,12 +287,16 @@ def specials_of(scenario: str | None) -> dict:
                 delay = [sp["telegraph_s"], sp["telegraph_s"] + sp.get("ring_s", 0.0) * ((sp.get("radius") or 1) - 1)]
             k = {"owner": owner, "kind": sp.get("kind"), "delay_s": delay, "radius": sp.get("radius"),
                  "center": sp.get("center")}
+            act = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"), "repeat": sp.get("repeat", 1),
+                   "repeat_s": sp.get("repeat_s", 0.0), "frames": sp.get("frames") if sp.get("frames_only") else None}
             if text := sp.get("text") or KIND_TEXT.get(sp.get("kind")):
                 texts[text] = owner_texts[(owner, text)] = k
             elif sp.get("action") is not None and delay is not None:
-                actions[(owner, sp["action"])] = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"),
-                                                  "repeat": sp.get("repeat", 1), "repeat_s": sp.get("repeat_s", 0.0)}
-    return {"texts": texts, "owner_texts": owner_texts, "actions": actions, "owners": owners}
+                actions[(owner, sp["action"])] = act
+            if isinstance(sp.get("bleed"), dict) and sp["bleed"].get("text"):
+                bleeds[sp["bleed"]["text"]] = {**act, "action": sp.get("action"),
+                                               "number": sp.get("damage_player") is not None}
+    return {"texts": texts, "owner_texts": owner_texts, "actions": actions, "owners": owners, "bleeds": bleeds}
 
 
 def _delays(k: dict) -> tuple[float, float]:
@@ -301,7 +312,7 @@ def _act_match(inc: dict, actions: dict):
     best = None
     for a in inc.get("acts") or ():
         k = actions.get((a["kind"], a["action"]))
-        if k is None:
+        if k is None or k.get("frames") is not None and a.get("frames") != k["frames"]:
             continue
         r = (k.get("reach") or 0) + (k.get("radius") or 0) if k.get("center") == "target" else (k.get("radius") or 0)
         if a["dist"] > r + 1:
@@ -379,7 +390,20 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
 
 
 def _start(start: dict, first: dict, sp: dict) -> dict | None:
-    """The reading of a disease's ticks no hit gave: the emote before its start (a cue), else its line."""
+    """The reading of a disease's ticks no hit gave: the emote before its start (a cue), else its line. A bleed's (its
+    line a special's `bleed` text, `start["bleed"]`): that special's animation its delay before the line (KNOWN_EARLY_S
+    / KNOWN_LATE_S either side, its `frames` if it names them), the lead from it to the line, else the line."""
+    if (k := start.get("bleed")) is not None:
+        lo, hi = _delays(k) if k.get("delay_s") is not None else (0.0, 0.0)
+        acts = [a for a in first.get("acts") or () if a["kind"] == k["owner"] and a["action"] == k.get("action")
+                and (k.get("frames") is None or a.get("frames") == k["frames"])
+                and lo - KNOWN_EARLY_S <= a["lead"] - start["lead"] <= hi + KNOWN_LATE_S]
+        if acts:
+            a = min(acts, key=lambda a: abs(a["lead"] - start["lead"] - (lo + hi) / 2))
+            return {"sig": f"{k['owner']}: {k['id']} (action {a['action']})", "cls": "cue",
+                    "lead": round(a["lead"] - start["lead"], 2), "owner": k["owner"], "dist": a["dist"], "known": k}
+        return {"sig": f"line: {start['line']}", "cls": "line", "lead": 0.0, "owner": k["owner"], "dist": first["dist"],
+                "known": k}
     c = start["cue"]
     if c is not None:
         return {"sig": f"{c['kind']}: {c['text']}", "cls": "cue", "lead": c["lead"], "owner": c["kind"],
@@ -417,11 +441,19 @@ def _ticks(incidents: list[dict], sp_of) -> None:
         first, ids = chain[0], {id(i) for i in chain}
         start = min((s for s in first.get("ill") or () if s["lead"] <= period + 0.6), key=lambda s: s["lead"],
                     default=None)
+        if start is None:                                # a bleed's start: its line, the special's `bleed` text
+            bleeds = sp_of(first["scenario"]).get("bleeds") or {}
+            line = min((s for s in first.get("said") or () if s["text"] in bleeds and s["lead"] <= period + 0.6),
+                       key=lambda s: s["lead"], default=None)
+            if line is not None:
+                start = {"lead": line["lead"], "line": line["text"], "cue": None, "bleed": bleeds[line["text"]]}
         head = None
         if start is not None:                            # the hit that gave the disease, as a bleed's
             at = first["t"] - start["lead"]
-            owner = next((i for i in reversed(incidents) if -AT_ONCE_S <= at - i["t"] <= HIT_S and id(i) not in ids
-                          and i["sig"]), None)
+            # a bleed whose special puts no number on him (the prowler's swarm): no hit gave it, whatever came just before
+            numberless = start.get("bleed") is not None and not start["bleed"].get("number")
+            owner = None if numberless else next((i for i in reversed(incidents) if -AT_ONCE_S <= at - i["t"] <= HIT_S
+                                                  and id(i) not in ids and i["sig"]), None)
             if owner is None:
                 head = _start(start, first, sp_of(first["scenario"]))
         else:

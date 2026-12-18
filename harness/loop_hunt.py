@@ -6986,12 +6986,12 @@ class HuntLoop:
             if p is None:
                 return f"{name} out of view"
             if p["dist"] > WALK_IN_LAG_R:
-                return f"{name} at {p['dist']}"
+                return f"{name} {p['dist']} tiles off"
         return None
 
     def pets_apart(self, st) -> list[tuple]:
         """The live pets of the roster out of view or farther than WALK_IN_LAG_R -> [(serial, "Bussin out of view" /
-        "AlaFlambe at 12")]; a ghost in view, or one out of view since its death (Team.dead_since), isn't one."""
+        "AlaFlambe 12 tiles off")]; a ghost in view, or one out of view since its death (Team.dead_since), isn't one."""
         if self.team is None:
             return []
         pets, out = {p["serial"]: p for p in self.team.pets(st)}, []
@@ -7001,7 +7001,7 @@ class HuntLoop:
                 if s not in self.team.dead_since:
                     out.append((s, f"{name} out of view"))
             elif not p["dead"] and p["dist"] > WALK_IN_LAG_R:
-                out.append((s, f"{name} at {p['dist']}"))
+                out.append((s, f"{name} {p['dist']} tiles off"))
         return out
 
     def gathers(self, st, severity) -> bool:

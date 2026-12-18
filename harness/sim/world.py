@@ -1169,9 +1169,11 @@ class World:
             d[sub] = d.get(sub, 0) + n
 
     # ------------------------------------------------------------ damage
-    def hurt(self, victim: Mob, amount: float, by: Mob | None, kind="melee", song_pets=True, dtype=None, ref=None):
+    def hurt(self, victim: Mob, amount: float, by: Mob | None, kind="melee", song_pets=True, dtype=None, ref=None,
+             src=None):
         """`amount` of `kind` on `victim` from `by`. A pet takes a monster's number (measured on the reference pet
-        `ref`, default the scenario's) through its own mitigation (DTYPE, or `dtype`; sim/pets.taken_factor)."""
+        `ref`, default the scenario's) through its own mitigation (DTYPE, or `dtype`; sim/pets.taken_factor). `src`: the
+        type a tick with no `by` came from (a stacked bleed's caster), for player_damage_kind ('bleed: barbed prowler')."""
         if not victim.alive or victim.ghost or amount <= 0 or victim.spec.get("flags", 0) & FLAG_BLESSED:
             return                           # a blessed one: no hit lands (live: the pets on it 15 s, no fight)
         if by is not None and by.kind in ("player", "pet") and self.penalty:
@@ -1238,7 +1240,8 @@ class World:
         if victim.kind == "player" and self._on_level():
             self.metrics["player_damage_taken"] += n
             self.count("player_damage_by", by.key if by is not None else kind, n)
-            self.count("player_damage_kind", f"{kind}: {by.key}" if by is not None else kind, n)   # 'charge: bullvore'
+            self.count("player_damage_kind", f"{kind}: {by.key}" if by is not None   # 'charge: bullvore'
+                       else f"{kind}: {src}" if src else kind, n)
             self.level_hits.append((self.t, by.key if by is not None else kind, n))
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
@@ -1837,7 +1840,7 @@ class World:
         for bs in list(m.bleed_stacks):
             # stacked bleeds (the fish's spins, the buccaneer's): 5 ticks 3.0 s apart each, side by side, no refresh
             if t >= bs[0]:
-                self.hurt(m, bs[2], None, bs[4])
+                self.hurt(m, bs[2], None, bs[4], src=bs[5])
                 bs[0], bs[1] = bs[0] + bs[3], bs[1] - 1
                 if bs[1] <= 0 and bs in m.bleed_stacks:
                     m.bleed_stacks.remove(bs)
@@ -2430,7 +2433,7 @@ class World:
             if kind not in ON_HIT or (kind == "ensnare" and not spell) or self.rng.random() >= chance:
                 continue
             if kind == "bleed" and sp.get("stack"):
-                self._bleed_stack(tgt, sp)
+                self._bleed_stack(tgt, sp, m.key)
             elif kind == "bleed" and not tgt.bleed_until:
                 self._start_bleed(tgt, sp)
                 if tgt.kind == "player":
@@ -2521,16 +2524,16 @@ class World:
             self._sys(sp["text"])
         self.count("diseases", o.name)
 
-    def _bleed_stack(self, o: Mob, sp: dict):
+    def _bleed_stack(self, o: Mob, sp: dict, src: str | None = None):
         """A stacked bleed on `o`: `tick_pet` / `tick_player` (else `tick`) every `every_s` for `seconds`, beside any
         running one (live the fins' and the buccaneer's: each application its own 5 ticks 3.0 s apart, 15 s, no
-        refresh; docs/NOTES.md "Five more Tidal Tomb specials"); `text` on Logan."""
+        refresh; docs/NOTES.md "Five more Tidal Tomb specials"); `text` on Logan. `src`: its caster's type (hurt)."""
         if not o.alive or o.ghost or o.kind not in ("player", "pet"):
             return
         tick = self.roll(sp.get("tick_player" if o.kind == "player" else "tick_pet", sp.get("tick")))
         every = sp.get("every_s", 3.0)
         o.bleed_stacks.append([self.t + every, max(1, int(round(sp.get("seconds", 15.0) / every))), tick, every,
-                               sp.get("kind", "bleed")])
+                               sp.get("kind", "bleed"), src])
         if o.kind == "player" and sp.get("text"):
             self._sys(sp["text"])
         self.count("bleed_stacks", o.name)
@@ -3314,7 +3317,7 @@ class World:
             if sp.get("pressure"):
                 self._pressure(o, sp["pressure"])
             if sp.get("bleed") and self.rng.random() < sp["bleed"].get("chance", 1.0):
-                self._bleed_stack(o, sp["bleed"])
+                self._bleed_stack(o, sp["bleed"], m.key)
             if sp.get("disease"):
                 self._disease(o, sp["disease"])
             if sp.get("root"):

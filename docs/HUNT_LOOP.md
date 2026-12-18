@@ -1256,7 +1256,18 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    once and no walk takes him back. Logged once a cast: "the silicite 0x... 6 off winds up (action 12): its hits land
    round the tile its target stands on now and stay there ((6007, 1029), (6004, 1031), ours among them); 3+ off them
    for 3.8 s". test_sim `test_cavernam_shards_on_logan` (live 14:11:51: three crashes on him before, none after).
-   Results: docs/SIM.md "Cavernam: the silicite's shards land where its target stood". **Ablation** (level 2, 432
+   Results: docs/SIM.md "Cavernam: the silicite's shards land where its target stood". **The barbed prowler's Barb
+   Swarm** (since 2026-12-17; run review hunt-20261217-184831-d91d, finding 1, half the damage on Logan that run;
+   docs/NOTES.md "Cavernam: the barbed prowler's Barb Swarm") is the same `area_keep`: its action 2, 2.0 s later a bleed
+   on each of us within 2 of its target's tile then (it follows its target till it lands), once a fight mostly, so
+   `TARGET_AREA` keeps 3 off the pets within 12 of an awake one ("area hit on its target: the awake barbed prowler
+   0x... at (x, y) hits each of us within 2 of the pet it targets; keeping 3+ off the pets within 12 of it"), and its
+   keep 3 is past `STEP_IN_AREA_MAX` 2, so no front walk at an idle one: "no front at the barbed prowler 0x... at
+   (x, y) (ahead): its hit lands up to 2 round the pet it takes", the pets sent alone ('All Patrol') or a duck out of
+   its eyes. Live the front walk had ended 1 off the pets in all three prowler fights, 5 ticks of 20-24 each time.
+   No `cue_tile` (it follows) and no `action_step` (the keep is on whenever it is awake). test_sim
+   `test_cavernam_barb_swarm` (the World), `test_cavernam_prowler_front` (live 19:04:55: the front walk and 5 ticks on
+   him before, none after). **Ablation** (level 2, 432
    runs, seeds 1-432, the new model): with neither rule 85 runs with a death; this one alone 101, the next one alone
    93, both 69; Logan's damage an hour 1,512 / 1,584 / 1,321 / 1,328 (docs/SIM.md "Tidal Tomb: the zoas' lightning,
    ..."). Kept together only.
@@ -1313,6 +1324,22 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   "Cavernam: the crag daemon's first wave") no front walk or step-in at a band sprayer (`pet_keep` is its `SPRAY_R`):
   the pets go alone ('All Patrol') or Logan ducks out of its eyes, the band of the one the pets patrol at counts before
   it wakes (aimed at the patrol's spot), and a pacified one keeps its band. test_sim `test_cavernam_crag_first_wave`.
+  **The walk back to the pets round a sprayer's line** (`REJOIN_SPRAY`, since 2026-12-17; run review
+  hunt-20261217-184831-d91d, finding 2): `Team.rejoin` (the crawl's "not patrolling yet: Bussin 10 tiles off", the
+  fight's, the leave's gather) with an awake sprayer's cone or band in view (`sprayers`: the one the pets patrol at too)
+  and the straight way to the pet crossing it goes to the nearest tile within `--vet-range` - 1 of the pet reached
+  without a step into any (`tiles_within` through the tiles out of them, at most 2 x the distance + 10 steps): "back to
+  AlaFlambe at (x, y) (9 tiles); to (x, y), round the crag daemon's line". No such way and one of them on its clock
+  (`spray_clock`: the pets sent at it and it not yet awake; a band sprayer within `SPRAY_FIRST_S` 2.5 + its `SPRAY_WARN`
+  of the war flag we saw with no wind-up yet, its first wave, know #17254; a wind-up whose wave isn't past): it holds
+  its tile, logged once a hold, "back to AlaFlambe at (x, y) (9 tiles): held on (x, y), every way within 28 steps runs
+  into the crag daemon's line (awake 0.3 s, its first wave due)". Off its clock with no way round, the walk goes as
+  before (the cones costed in its route). Live 2026-12-17 19:38:33 the stand-off had put him 14 off the daemon, 9 off
+  the pets running at it; it woke, and the walk back went 5 steps up its line into its first wave, -44. That stand-off
+  and the walk back pulled against each other: the stand-off keeps out of the band, which runs through the pets once
+  they are on it, and the walk back went to 4 off a pet on it; now the walk back's tile is out of the band where one is
+  within reach, and it waits on the stand-off's tile while the first wave is due. test_sim `test_cavernam_crag_rejoin`
+  (that layout: the walk and -57 before, the hold after).
   **An apparition's blink**
    (since 2026-10-17; user: "when an apparition vanishes we know its going to pop out on the player/pet it
    was aggro'd on ... right now we just wait there to get hit for like -47"): on its "*phases*" the pet it
@@ -3631,7 +3658,13 @@ A disease's ticks (the server's "*looks violently ill*" over Logan a period befo
 the hit up to 1 s before that start, as a bleed's ticks go under the hit with its line; else the emote 0.3-6 s before
 it (a cue, its lead the time from the emote to the start); else the start's line. The effect each tick shows on him
 names a row only when none of these is there (since 2026-12-15: hunt-20261215-171318-3fd4 had an anubite's blight
-after its "*exhales*" and a mummy's curse after its swing under "effect 0x376A hue 2051 on his tile").
+after its "*exhales*" and a mummy's curse after its swing under "effect 0x376A hue 2051 on his tile"). A bleed's ticks
+the same way from the server's line a period before the first when a scenario special's `bleed` has that `text`:
+under that special, cued by its `action` animation its `delay_s` before the line (a special with `frames_only`: only an
+animation of its `frames`), its lead the time from the animation to the line; no hit owns them when the special puts
+no number of its own (since 2026-12-17: the barbed prowler's swarm, "Barbs rain down, causing you to bleed!" 3 s before
+its first tick, read "barbed prowler: cast (by its animation)", 0 s, 337 unknown in hunt-20261217-184831-d91d; now
+"barbed prowler: barb swarm (action 2)", 1.94 s, `telegraphed`).
 
 A scenario special with no emote but an `action` is read by that animation: a number its `delay_s` after it is its
 signature, as "boiler: cast (action 4)". A `spray` has no `delay_s`; its delay is from its first ring to its last,

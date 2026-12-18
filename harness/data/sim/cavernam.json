@@ -1320,6 +1320,34 @@
     "note": "its Burrow: '*burrows*' 4 times (21:16:45.2, 21:30:27.2, 21:30:36.1, 21:30:46.2), each with an attack animation (action 5) and a number at that instant on its victim (Logan 10, AlaFlambe 14-16); Logan 'The creature burrows into you!' (21:30:27.16), then 21 every 3.0 s five times (+3.06..+15.00) and 'You are no longer bleeding.' 15.00 s after; AlaFlambe 14 every 3.0 s five times (21:16:45), two burrows 10 s apart on it ran side by side (stacked). Ticks as seen under the Song of Discordance (17.7 % / 18.0 %), song-corrected here. chance: the wiki's Burrow (knowledge #14479, 15 % a melee hit) [INFERENCE: live 4 burrows in 43 acarid attack animations, 9 %]"
    }
   ],
+  "barbed prowler": [
+   {
+    "kind": "burst",
+    "id": "barb swarm",
+    "action": 2,
+    "frames": 6,
+    "frames_only": true,
+    "still": true,
+    "area_keep": true,
+    "first_s": [0.36, 1.9],
+    "every_s": 16.2,
+    "delay_s": 2.0,
+    "center": "target",
+    "reach": 12,
+    "radius": 2,
+    "targets": 4,
+    "damage_pet": null,
+    "damage_player": null,
+    "bleed": {
+     "tick_pet": [21, 22],
+     "tick_player": [20, 24],
+     "every_s": 3.0,
+     "seconds": 15.0,
+     "text": "Barbs rain down, causing you to bleed!"
+    },
+    "note": "its Barb Swarm (docs/NOTES.md 'Cavernam: the barbed prowler's Barb Swarm (2026-12-17)'; captures 20261217_130323 and 20261216_203857, 18 casts in view, 13 prowlers; hunt-20261217-184831-d91d run review finding 1): no emote; animation action 2 of 6 frames (18 of 18 casts; its 39 action-2 animations of 2 frames never had one after them: `frames_only`), 0.12-0.33 s later 100 moving effects 0x2804 hue 2878 thrown up from its tile over 1.3 s, then 1.87-2.06 s after the action (median 2.02, n=17) 200 falling onto the tiles within 2 of one tile over 2.6 s, with the line 'Barbs rain down, causing you to bleed!' to Logan at the first when he is in it. That tile is its target's at the landing, not at the cue: a pet's 10 of the 12 casts that hit one of ours, Logan's once (22:37:30, 3-4 off where he stood at the cue: it followed him), once a tile the running pets had just crossed (13:19:33). Each of ours within 2 of it then bleeds (31 of 31, Logan 10 of 10), at 3-6 off none (7 of 7: Logan 13:19:33 3 off). No number at the landing: a 5-tick bleed, the first 3.01-3.21 s after it (median 3.08), the rest 2.82-3.14 s apart: Logan 17-24 a tick (24 x30, 20 x19, 17 x1; 100-120 a swarm, n=10 swarms), the pets 21-22 (n=92). It stands still from the action to the landing (its first step 2.04-3.21 s after the action, n=13). Its first 0.36-1.90 s after its war flag (n=13, median 0.41); one second cast seen, 16.2 s after the first (13:36:55); the runner's 9 prowlers died 11-16 s after their war flag, so mostly one a fight (`area_keep`: TARGET_AREA whatever its period). The wiki's (knowledge #5811, #14849) is the tamed one's: 'up to 4 targets within 2 tiles', (DamageMax x 1.0) over 15 s"
+   }
+  ],
   "ursal throatsinger": [
    {
     "kind": "burst",

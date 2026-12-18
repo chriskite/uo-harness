@@ -7935,6 +7935,78 @@ committed tree plus those spawns: off -> on, the archfiend on Logan 143 -> 78 an
 204,908 -> 202,687 an hour, runs with a Logan death 1 -> 2 (both to silicites' shards). More runs with a death, so by
 the item's rule the front walk stays as it is (report only; `tamer.PET_KEEP_FAR` off).
 
+## Cavernam: the barbed prowler's Barb Swarm (2026-12-17)
+
+Run review hunt-20261217-184831-d91d (Cavernam level 3, no deaths), finding 1: half the damage on Logan (337 of 681,
+366 an hour) was the barbed prowler's bleed, 3 of 3 prowler fights, each after "front at the barbed prowler ... 5 steps
+to (x, y), Bussin nearer by 1.3" left him 1 off the pets. The scenario had no special for it. Measured with a throwaway
+`WorldRuntime` replay of captures 20261217_130323 (13:03-20:21, the user's play and six runner tasks) and
+20261216_203857 (the user's play): every barbed prowler's war flag and animations within 20 of Logan, every 0xC0 of
+graphic 0x2804 or hue 2878, the numbers over ours with each one's tile, the server's lines. 18 casts in view, 13
+prowlers:
+- **The cue**: its animation action 2 with 6 frames, 18 of 18 casts. Its 39 action-2 animations with 2 frames never had
+  one after them. 0.12-0.33 s later (median 0.24) 100 moving effects 0x2804 hue 2878 go up from its tile (+1, +1) over
+  1.3 s. It stands still from the action to the landing (its first step 2.04-3.21 s after the action, n=13).
+- **The landing**: 1.87-2.06 s after the action (median 2.02, n=17), 200 effects 0x2804 hue 2878 fall (75 over the
+  tile) onto the tiles within 2 of one tile over 2.6 s; with Logan in it the line "Barbs rain down, causing you to
+  bleed!" at the first one (0.00-0.01 s).
+- **Where**: its target's tile at the landing, not at the cue. A pet's tile in 10 of the 12 casts that hit one of ours;
+  Logan's own once (2026-12-16 22:37:30: he walked from 3-4 off it at the cue onto the tile it landed on: it followed
+  him); once a tile the running pets had just crossed (13:19:33). At 14:01:47 Logan walked from 4 off onto the pets'
+  tile during the cast and was hit.
+- **Whom**: each of ours within 2 of that tile at the landing bleeds: 31 of 31 (Logan 10 of 10, at 0-1 off it);
+  at 3-6 off none (7 of 7: Logan 13:19:33 at 3, the pets 13:36:57 at 3-4, Bussin 22:21:52 at 4, the pets 22:37:30 at
+  6). The kb's "up to 4 targets within 2 tiles" (know #5811, #14849, the tamed one's) never limited it: 3 of ours at most.
+- **Damage**: no number at the landing. A 5-tick bleed: the first tick 3.01-3.21 s after it (median 3.08), then 2.82-3.14
+  s apart (median 3.01), "You are no longer bleeding." with the fifth. Logan 17-24 a tick (24 thirty times, 20 nineteen,
+  17 once; 100-120 a swarm, n=10 swarms, 50 ticks), the pets 21-22 (n=92).
+- **When**: the first 0.36-1.90 s after its war flag (n=13, median 0.41). One second cast, 16.2 s after the first
+  (13:36:39 and 13:36:55, the same prowler); the runner's nine prowlers died 11-16 s after their war flag, each with one.
+
+The scenario: `cavernam.json` `specials."barbed prowler"`, a `burst` with `center` target, `radius` 2, `reach` 12,
+`targets` 4, `delay_s` 2.0, `first_s` 0.36-1.9, `every_s` 16.2, `still`, `action` 2 with `frames` 6 (`frames_only`: the
+damage review takes only a 6-frame action 2 for its cue), no number (`damage_player`/`damage_pet` null), and its
+`bleed` (`tick_player` 20-24, `tick_pet` 21-22, 3.0 s, 15 s, the line). No `cue_tile`: it lands round its target
+wherever that one is when it lands, which is what the simulator's delayed burst does. The runner: `area_keep`
+(docs/HUNT_LOOP.md, the target-area rules): 3+ off the pets within 12 of an awake prowler, and no front walk at one.
+The simulator's bleed ticks now carry their caster for `player_damage_kind` ("bleed: barbed prowler", "bleed:
+silicite"). The damage review read the 15 ticks of the run as "barbed prowler: cast (by its animation)", 0 s, 337
+unknown (no number at the landing, so nothing owned them); it now starts a bleed's ticks from the special's line a
+period before the first, cued by its animation: "barbed prowler: barb swarm (action 2)", 3 hits 12 ticks 337, 1.94 s,
+`telegraphed, stood 3/3` on the same run. Store entry: `know` "barbed prowler: Barb Swarm" (#17257). Batches:
+docs/SIM.md "Cavernam: the barbed prowler's Barb Swarm and the walk back round a crag daemon's line".
+
+## Cavernam: the walk back to the pets down a crag daemon's line (2026-12-17)
+
+The same review's finding 2. Task log and capture 20261217_130323, 19:38:28-35: "no front at the crag daemon
+0x000946FC at (6032, 933) (ahead): its wave runs 13 down its line", 'All Patrol' to (6031, 934) at 19:38:32, "stand-off
+to (6033, 947): 2 step(s)" (14 off the daemon, off the band aimed at the patrol's spot and the pets). The pets were on
+(6032, 938) and (6032, 937) by 33.41; its war flag came at 33.12 (action 12 at 33.18, action 13 at 33.79). In that
+second the runner logged "patrol at the crag daemon: the pets are on it; 'All Guard Me'", "crawl: not patrolling yet:
+Bussin at 10", "back to AlaFlambe at (6032, 938) (9 tiles)", "back to the pets: route 5 steps"; Logan walked (6033,
+946) at 34.45, (6033, 942) at 35.52, up the line through the pets, and its rings reached him there at 35.33 (1.55 s
+after action 13), -44. Only then "crag daemon's spray: stepping out of its cone to (6035, 937)". Know #17254 has this
+first wave (0.63-2.47 s after the war flag, down the line to what it woke on).
+
+Why: `Team.rejoin` built its zone from `area_zone` and `melee_zone` only under `REJOIN_CLEAR`, which is off, and walked
+to within `--vet-range` - 1 of the pet; the band was only a route cost in the Mover (`avoid`), and with the pets on the
+line no tile within 4 of them off the band can be reached there without crossing it (the walk map of that spot: the new
+rule's search below finds none within 28 steps). The stand-off had chosen a tile 9 off the pets, out of the band
+[INFERENCE: the nearest one out of it]; the walk back, to 4, undid it the moment the patrol ended. The live runner saw
+the action 1.55 s or more late (the step out came after the walk's end), so no wind-up rule could stop that walk.
+
+The runner (`tamer.REJOIN_SPRAY`, docs/HUNT_LOOP.md "The walk back to the pets round a sprayer's line"): the walk back
+goes to a tile within reach of the pet out of every awake sprayer's cone or band, by a way that never enters one, when
+the straight way crosses one; with no such way it holds while one of them is on its clock (the pets sent at it; a band
+sprayer's first `SPRAY_FIRST_S` 2.5 s + its `SPRAY_WARN` after the war flag we saw, until its wind-up; a wind-up's
+`SPRAY_WARN`). test_sim `test_cavernam_crag_rejoin`, the 19:38:33 layout with the live lags (war flag 0.3 s, animations
+1.6 s, the walk 0.4 s a step as live): before "back to the pets: route 5 steps from (6033, 947)", "arrived at (6033,
+942)", -57, "stepping out of its cone to (6035, 937)" (the live lines); after "held on (6033, 947), every way within 28
+steps runs into the crag daemon's line (awake 0.0 s, its first wave due)", no wave on him.
+
+The runner's line "crawl: not patrolling yet: Bussin at 10" (`HuntLoop.pets_lagging`, `pets_apart`) read as 10 %
+hits; it says "Bussin 10 tiles off" now.
+
 ## Cavernam level 4: three visits by hand, dead to two winter tendrils (2026-12-16, capture 20261216_203857)
 
 The nightly report of 2026-12-17 called it an "unmodeled frozen dungeon (bbox x 5251-5435, y 3071-3257, map 0)"; the

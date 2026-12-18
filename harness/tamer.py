@@ -797,6 +797,17 @@ BAND_KEEP = True              # no front walk at a SPRAY_BAND one, the pets sent
 #                               pacified (pet_keep, sprayers, spray_cone); a switch for the simulator
 SPRAY_WARN_S = 1.7            # after its wind-up: the bedrock's last ring lands 0.71 + 0.7 s later, the wyrm's 1.57-1.62 s
 SPRAY_WARN = {"crag daemon": 2.0}   # ...a kind's own: the crag daemon's ring 12 at 1.86 s
+# A band sprayer's first wave comes 0.63-2.47 s after its war flag (12 first waves, capture 20261216_203857; know
+# #17254 "crag daemon: its first wave at the wake"), down the line to what it woke on, usually the pets. Its clock
+# (spray_clock): from the war flag we see till its wind-up (SPRAY_ACTION, then SPRAY_WARN till the wave is past), at
+# most SPRAY_FIRST_S + its SPRAY_WARN; one the pets are patrolling at before it wakes. The walk back to the pets
+# (rejoin) goes round every awake sprayer's cone (sprayers) to a tile within its reach of the pet out of them; with no
+# such way it holds its tile while one of them is on its clock (P1: a monster winding up, leave first; P8). Live
+# 2026-12-17 19:38:33 (hunt-20261217-184831-d91d, run review finding 2): 'All Patrol' sent the pets at a crag daemon
+# 12 off, the stand-off put Logan 14 off it on its line, it woke at 33.12, and in that second "back to the pets: route
+# 5 steps" walked him up its line through them; its first wave 1.55 s after its action 13, -44 (100 -> 56)
+SPRAY_FIRST_S = 2.5
+REJOIN_SPRAY = True           # a switch for the simulator
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the
 #                               bedrock walks at its target and turns with it: live 2026-10-28 22:04:40-48 and 22:18:01-05
 #                               two came on 5-7 tiles; the user stood beside it 56 % of the time, in front beyond 8 only 8 %)
@@ -1776,6 +1787,8 @@ class Team:
         self.windups = {}                # monster serial -> (monotonic time of its TELEGRAPHED emote, the emote)
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
         self.spray_t = {}                # sprayer serial -> monotonic time its wave is past (its wind-up + SPRAY_WARN_S)
+        self.spray_woke = {}             # band sprayer serial -> [monotonic time its war flag was seen, wound up since]
+        self.spray_held = None           # the sprayer the rejoin holds for (logged once a hold)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
         self.mark_t = {}                 # (x, y) a GROUND_MARKS effect named -> (monotonic time seen, its name)
         self.area_r = dict(AREA_R)       # creature type -> tiles kept from it: AREA_R, wider where its hit reached
@@ -5160,6 +5173,8 @@ class Team:
                 kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name"))
                 if kind in SPRAY_ACTION and e.get("action") == SPRAY_ACTION[kind]:
                     self.spray_t[s] = now + SPRAY_WARN.get(kind, SPRAY_WARN_S)
+                    if s in self.spray_woke:
+                        self.spray_woke[s][1] = True     # its first wave: the wind-up's own clock from here
                 elif TARGET_ACTION and kind in TARGET_EMOTES.get(cue := ("action", e.get("action")), {}):
                     self.target_action(st, s, cue, kind, now)
             elif e.get("ev") == "effect" and e.get("type") == 0 and not e.get("source") and not e.get("target"):
@@ -5176,6 +5191,7 @@ class Team:
                     fresh.setdefault(name, []).append(tile)
                 self.mark_t[tile] = (now, name)
         self.spray_upto = len(evs)
+        self.spray_wake_watch(st, now)
         if DEFAULT_GROUND:
             self.ground_judge(st, now)
         for name, tiles in fresh.items():
@@ -5191,6 +5207,71 @@ class Team:
                 self.h.mover.avoid[key] = tiles
             else:
                 self.h.mover.avoid.pop(key, None)
+
+    def spray_wake_watch(self, st, now: float):
+        """spray_watch's part: each band sprayer (SPRAY_BAND) in view, the time we first saw its war flag (spray_woke),
+        dropped once it is out of war mode or out of view."""
+        import threats
+        world, awake = st["world"], set()
+        labels = world.get("labels") or {}
+        for key, mob in world["mobiles"].items():
+            if mob.get("x") is None or not (mob.get("flags") or 0) & threats.FLAG_WARMODE \
+                    or type_key(labels.get(key) or mob.get("name")) not in SPRAY_BAND:
+                continue
+            s = serial_of(key)
+            awake.add(s)
+            self.spray_woke.setdefault(s, [now, False])
+        for s in [s for s in self.spray_woke if s not in awake]:
+            del self.spray_woke[s]
+
+    def spray_clock(self, st) -> dict:
+        """{sprayer serial: why} for each sprayer whose wave may come before a walk across its cone is done: one the pets
+        are patrolling at (patrol_pull: it wakes on them), a band one within SPRAY_FIRST_S + its SPRAY_WARN of its war
+        flag with no wind-up seen yet (its first wave, SPRAY_FIRST_S), one wound up whose wave isn't past (spray_t)."""
+        now, out = time.monotonic(), {}
+        if self.patrol is not None and self.patrol["kind"] in SPRAY_BAND:
+            out[self.patrol["serial"]] = "the pets sent at it, its wake on them coming"
+        for s, (woke, waved) in self.spray_woke.items():
+            mob = st["world"]["mobiles"].get(f"0x{s:08X}") or {}
+            kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or mob.get("name"))
+            if not waved and now - woke < SPRAY_FIRST_S + SPRAY_WARN.get(kind, SPRAY_WARN_S):
+                out[s] = f"awake {now - woke:.1f} s, its first wave due"
+        for s, t in self.spray_t.items():
+            if t > now:
+                out[s] = f"wound up, its wave past in {t - now:.1f} s"
+        return out
+
+    def rejoin_spray(self, st, pos, at, dist: int, r: int):
+        """rejoin's way round the awake sprayers' cones (sprayers; REJOIN_SPRAY), with us out of every one: None when the
+        straight way to the pet at `at` crosses none; ("to", tile, kinds): the nearest tile within `r` of `at` reached in
+        at most 2 x `dist` + REJOIN_DETOUR_STEPS steps without a step into one; ("hold", kind, why, serial): none, and
+        one of them on its clock (spray_clock); None too when none is (the walk as before, the cones costed in its
+        route)."""
+        cones = self.sprayers(st)
+        if not cones:
+            return None
+        walls = set().union(*(cone for *_, cone in cones))
+        here = tuple(pos[:2])
+        if here in walls:
+            return None                   # in one already: the stand-off's to step out of
+        v = self.view(st)
+        if v.walk is None:
+            return None
+        reach = self.tiles_within(v, 2 * dist + REJOIN_DETOUR_STEPS, through=lambda n: n[:2] not in walls)
+        best = min(((k, cheb(t, at), t) for t, k in reach.items() if cheb(t, at) <= r and t[:2] not in walls),
+                   default=None)
+        kinds = sorted({kind for *_, kind, _ in cones})
+        if best is not None:
+            t, crosses = here, False      # the straight way to the pet, its tile among them, through a cone?
+            while t != tuple(at[:2]) and not crosses:
+                t = nav.step(t, nav.direction(t, tuple(at[:2])))
+                crosses = t in walls
+            return ("to", best[2], kinds) if crosses else None
+        clock = self.spray_clock(st)
+        held = next(((s, kind) for s, _m, kind, _c in cones if s in clock), None)
+        if held is None:
+            return None
+        return "hold", held[1], clock[held[0]], held[0]   # its kind, why, serial
 
     def mark_tiles(self) -> dict:
         """{tile: (reach, name, seconds left of its lead)} for each tile a GROUND_MARKS effect named within its lead
@@ -6851,6 +6932,17 @@ class Team:
             self.say("all follow me")
             self.follow_until, self.follow_called = now + STUCK_FOLLOW_S, True
             return True
+        way = self.rejoin_spray(st, pos, at, dist, r) if REJOIN_SPRAY and serial in seen else None
+        if way is not None and way[0] == "hold":
+            if self.spray_held != way[3]:
+                self.spray_held = way[3]
+                self.count("rejoin_spray_holds")
+                log(f"back to {name} at {at} ({dist} tiles): held on {tuple(pos[:2])}, every way within "
+                    f"{2 * dist + REJOIN_DETOUR_STEPS} steps runs into the {way[1]}'s line ({way[2]})")
+            h.doing("hold", f"Holding off the {way[1]}'s line before going back to {name}", tuple(pos[:2]))
+            time.sleep(0.2)
+            return True
+        self.spray_held = None
         self.count("rejoins")
         label = "back to the pets"
         h.doing("vet", f"Back to {name}", at)
@@ -6863,8 +6955,13 @@ class Team:
             if REJOIN_CLEAR and zone and self.a.vet_range >= SPACING_R + 1 else None
         if to is not None and self.zone_depth(zone, to):
             to = None
+        round_ = None
+        if to is None and way is not None:
+            to, round_ = way[1], way[2]
+            self.count("rejoin_spray_rounds")
         log(f"back to {name} at {at} ({dist} tiles{'' if serial in seen else ', last seen there'})"
-            + (f"; to {to[:2]}, out of the area hits' reach" if to is not None else ""))
+            + (f"; to {to[:2]}, round the {' and '.join(round_)}'s line" if round_ is not None
+               else f"; to {to[:2]}, out of the area hits' reach" if to is not None else ""))
 
         def where():
             m = h.link.last["world"]["mobiles"].get(f"0x{serial:08X}")

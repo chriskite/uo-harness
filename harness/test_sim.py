@@ -13690,6 +13690,75 @@ def test_cavernam_crag_first_wave():
           woke and on_us, f"woke {woke} us {on_us}")
 
 
+def test_cavernam_crag_rejoin():
+    print("== Cavernam: 'All Patrol' at an idle crag daemon 12 off, the stand-off off its line (live 19:38:32): the walk "
+          "back to the pets once it wakes goes round its line or waits out its first wave; that wave not on Logan ==")
+    # live 2026-12-17 19:38:30-35 (hunt-20261217-184831-d91d, run review finding 2; capture 20261217_130323): the daemon
+    # idle on (6032, 933), Logan on (6035, 945) beside the pets; 'All Patrol' to (6031, 934), "stand-off to (6033, 947)",
+    # its war flag 33.12, "patrol at the crag daemon: the pets are on it", "crawl: not patrolling yet: Bussin at 10",
+    # "back to the pets: route 5 steps" up its line through the pets; action 13 at 33.79, the wave on him on (6033, 942)
+    # at 35.33, -44. Know #17254: its first wave 0.63-2.47 s after its war flag, down the line to what it woke on
+    from sim import link as simlink
+    daemon, me0 = (6032, 933), (6033, 947)
+    ala0, bus0 = (6032, 938), (6032, 937)
+
+    def run(on):
+        w = cavernam_world((6033, 939), [{"key": "crag daemon", "at": [*daemon, 0]}], z=0)
+        m = next(o for o in w.mobs.values() if o.key == "crag daemon")
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        _hold_on(w, m, ala)                                     # its wave alone, on the pet it woke on
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        was = tamer.REJOIN_SPRAY, simlink.WAR_LAG_S, simlink.ANIM_LAG_S
+        tamer.REJOIN_SPRAY = on
+        # the live runner saw its war flag within 0.3 s (the patrol's end, "the pets are on it", at 33) and its action 13
+        # 1.55 s or more late (no step out of its cone till the walk's end with the wave, 35.33; the live lags 0.05-1.94 s)
+        simlink.WAR_LAG_S, simlink.ANIM_LAG_S = (0.3,), (1.6,)
+        try:
+            loop, clock, store, patched = hurt_loop(w, 100, pets_at=(ala0, bus0))   # 'All Patrol' took them there
+            w.player.hits = w.player.hits_max = 10 ** 4
+            for p in w.pets():
+                p.mode = "stay"
+                p.hits = p.hits_max = 10 ** 6
+                p.rooted_until = 1e9                            # they fight from their tiles, as live
+            w._teleport(w.player, (*me0, 0))                   # the stand-off's tile ("out of charge reach", 33)
+            loop.spot = loop.fight_spot = me0
+            loop.link.lag_s = 0.2                               # live the 5 steps took 2 s (33.41 -> 35.33)
+            w._warm(m, True)
+            m.cd["spray"] = w.t + 0.67                          # live: its war flag 33.12, action 13 at 33.79
+            loop.state()                                        # its flag reaches the runner WAR_LAG_S after this
+            clock.advance(0.35)                                 # the runner's look at 33.4
+            hurts, buf = _log_hurts(w), io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf):
+                    st = loop.state()
+                    loop.team.spray_watch(st)                  # its war flag seen
+                    # live 19:38:33: "crawl: not patrolling yet: Bussin at 10" -> the walk back (Team.rejoin)
+                    loop.team.rejoin(st)
+                    t0, waved = tamer.time.monotonic(), False
+                    while tamer.time.monotonic() - t0 < 8 and not (waved and m.spray is None):
+                        loop.tick()
+                        waved = waved or m.spray is not None          # its first wave, till its last ring
+            finally:
+                store.close()
+                simclock.uninstall(patched)
+        finally:
+            tamer.REJOIN_SPRAY, simlink.WAR_LAG_S, simlink.ANIM_LAG_S = was
+        return waved, [n for _t, v, k, n in hurts if k == "spray" and v is w.player], \
+            [n for _t, v, k, n in hurts if k == "spray" and v is not w.player], buf.getvalue()
+
+    woke, on_us, on_pets, out = run(False)
+    lines = [ln for ln in out.splitlines() if "crag" in ln or "back to" in ln]
+    check("before (tamer.REJOIN_SPRAY off): the walk back goes up its line through the pets, its first wave on Logan",
+          on_pets and on_us, f"us {on_us} pets {on_pets} " + " | ".join(lines)[:900])
+    woke, on_us, on_pets, out = run(True)
+    lines = [ln for ln in out.splitlines() if "crag" in ln or "back to" in ln]
+    check("now: the walk back holds off its line or goes round it ('runs into the crag daemon's line' / 'round the "
+          "crag daemon's line'); its first wave on the pets, not on Logan",
+          on_pets and not on_us and ("round the crag daemon's line" in out or "runs into the crag daemon's line" in out),
+          f"us {on_us} pets {on_pets} " + " | ".join(lines)[:900])
+
+
 AVALANCHE_L3 = (5963, 993)    # Cavernam level 3, live 2026-12-16 21:45:55.69: a walking avalanche's wave from here
 AVALANCHE_PETS = (5965, 993)  # ...at the pets 2 off it (-55, -60 at 0.69 s), Logan on (5966, 992) 3 down its line (-47)
 
@@ -13843,6 +13912,140 @@ def test_cavernam_theirs_prowler():
           w.metrics["kill_on_others"] == 0 and ours == 0 and m.serial in loop.skip,
           f"kill commands at it {w.metrics['kill_on_others']} ours {ours} skipped {m.serial in loop.skip} "
           f"log {[ln for ln in buf.getvalue().splitlines() if 'wendigo' in ln][:3]}")
+
+
+def test_cavernam_barb_swarm():
+    print("== a barbed prowler's Barb Swarm: its action 2 (6 frames), 2.0 s later a 5-tick bleed on each of us within 2 of "
+          "its target's tile then (no number), the line to Logan; one 3 off spared; it follows its target till it lands ==")
+    # live (captures 20261217_130323, 20261216_203857; cavernam.json `specials`): 18 casts, the landing 1.87-2.06 s after
+    # the action, ours within 2 of the tile 31 of 31 bled, 3-6 off 0 of 7; the first tick 3.01-3.21 s after it, 5 ticks
+    # ~3.0 s apart, Logan 17-24; 22:37:30 its target Logan walked 3-4 tiles between the cue and the landing: it followed
+    x, y = CAV_L3
+
+    def cast(logan, walk=None):
+        w = cavernam_world(CAV_L3, [{"key": "barbed prowler", "at": [x + 4, y, 20]}])
+        hurts, sent, orig, lines, sys0 = _log_hurts(w), [], w.send, [], w._sys
+
+        def send(*pkts):
+            sent.extend((w.t, p) for p in pkts)
+            orig(*pkts)
+        w.send = send
+
+        def sys_text(text):
+            lines.append((w.t, text))
+            sys0(text)
+        w._sys = sys_text
+        m = next(o for o in w.mobs.values() if o.key == "barbed prowler")
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        bus = next(p for p in w.pets() if p.name == "Bussin")
+        _hold_on(w, m, w.player if walk else ala)
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        for p, at in ((ala, (x, y)), (bus, (x, y + 3))):
+            p.mode = "stay"
+            w._teleport(p, (*at, 20))
+            p.hits = p.hits_max = 100000
+            p.rooted_until = 1e9
+        w._teleport(w.player, (*logan, 20))
+        w.player.hits = w.player.hits_max = 100000
+        w._warm(m, True)
+        m.cd["barb swarm"] = w.t + 0.5
+        cue = None
+        while cue is None and w.t < 4.0:
+            w.run_until(w.t + 0.1)
+            cue = next((t for t, p in sent if p[0] == 0x6E and int.from_bytes(p[1:5], "big") == m.serial
+                        and int.from_bytes(p[5:7], "big") == 2), None)
+        m.spec = {**m.spec, "specials": []}                  # one cast: its bleed alone
+        if walk:
+            w._teleport(w.player, (*walk, 20))               # its target walks off before the landing
+        w.run_until((cue or 0.0) + 20.0)
+        frames = next((int.from_bytes(p[7:9], "big") for t, p in sent if p[0] == 0x6E and t == cue
+                       and int.from_bytes(p[1:5], "big") == m.serial), None)
+        ticks = collections.defaultdict(list)
+        for t, v, k, n in hurts:
+            if v.kind in ("player", "pet"):
+                ticks[v.name].append((round(t - cue, 1), k, n))
+        return w, cue, frames, ticks, [round(t - cue, 1) for t, s in lines if s.startswith("Barbs rain down")]
+
+    w, cue, frames, ticks, said = cast((x + 1, y + 1))
+    me = w.player.name
+    on = {name: [d for d, k, _ in v if k == "bleed"] for name, v in ticks.items()}
+    check("its action 2 of 6 frames, then 5 bleed ticks 3.0 s apart from ~5.0 s (2.0 s to the landing, 3.0 to the "
+          "first) on AlaFlambe (its target) and Logan 1 off her, none on Bussin 3 off; no number but the ticks",
+          cue is not None and frames == 6
+          and all(len(on.get(n, [])) == 5 and abs(on[n][0] - 5.0) <= 0.15 for n in ("AlaFlambe", me))
+          and "Bussin" not in on and all(k == "bleed" for v in ticks.values() for _d, k, _n in v),
+          f"cue {cue} frames {frames} {dict(ticks)}")
+    check("...the line 'Barbs rain down, causing you to bleed!' at the landing; Logan's ticks 20-24",
+          said == [2.0] and all(20 <= n <= 24 for _d, _k, n in ticks.get(me, [])), f"{said} {ticks.get(me)}")
+    w, cue, frames, ticks, said = cast((x + 2, y + 1), walk=(x + 1, y - 3))
+    check("on Logan himself, who walks 4 tiles off before the landing: it follows him, his ticks; AlaFlambe 4 off "
+          "where he lands spared",
+          cue is not None and len([1 for _d, k, _n in ticks.get(w.player.name, []) if k == "bleed"]) == 5
+          and "AlaFlambe" not in ticks, f"cue {cue} {dict(ticks)}")
+
+
+def test_cavernam_prowler_front():
+    print("== Cavernam: an idle barbed prowler 14 off ahead (live 19:04:55): no front walk 1 off the pets (its Barb "
+          "Swarm lands within 2 of the pet it takes); Logan kept 3+ off them, its bleed on the pets alone ==")
+    # live 2026-12-17 19:04:54-19:05:17 (hunt-20261217-184831-d91d, run review finding 1; capture 20261217_130323): Logan
+    # on (5958, 999), the pets on (5959, 999), the prowler idle on (5964, 1013); "front at the barbed prowler ... 5 steps
+    # to (5959, 1003), Bussin nearer by 1.3"; it woke on the pets (5960, 1004) at 19:05:00.01, its action 2 at 00.42, the
+    # barbs on their tile at 02.39 with Logan 1 off: 5 ticks on him, -112 (the same at 18:57:56 and 19:21:01)
+    prowler, me0, pets0 = (5964, 1013), (5961, 1002), (5961, 1001)
+    blind = ({k: v for k, v in tamer.TARGET_AREA.items() if k != "barbed prowler"},
+             {k: v for k, v in tamer.TARGET_AREA_FAR.items() if k != "barbed prowler"})
+
+    def run(keep):
+        import crawl
+        w = cavernam_world(me0, [{"key": "barbed prowler", "at": [*prowler, 0]}], z=0)
+        m = next(o for o in w.mobs.values() if o.key == "barbed prowler")
+        m.hits = m.hits_max = 10 ** 6
+        m.spec = {**m.spec, "melee": None}                    # its swings are not this test's
+        was = tamer.TARGET_AREA, tamer.TARGET_AREA_FAR
+        if not keep:                                          # before: the runner had no special for it
+            tamer.TARGET_AREA, tamer.TARGET_AREA_FAR = blind
+        try:
+            loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets0, pets0))
+            w.player.hits = w.player.hits_max = 10 ** 4
+            for p in w.pets():
+                p.hits = p.hits_max = 10 ** 6
+            hurts, buf = _log_hurts(w), io.StringIO()
+            near = []
+            try:
+                with contextlib.redirect_stdout(buf):
+                    # the crawl's patrol toward it ("patrolling toward it ((5965, 1014))"), stopped here: "holding here:
+                    # barbed prowler ahead at 10 tiles: the pets first" (Team.front_stop), so front() takes it next
+                    loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                    c.setup(loop.state())
+                    c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5965, 1014)))
+                    loop.team.front_for = (m.serial, tamer.time.monotonic())
+                    t0 = tamer.time.monotonic()
+                    while tamer.time.monotonic() - t0 < 30:
+                        loop.tick()
+                        if m.target is not None:
+                            near.append(min(sim_cheb(w.player.pos, p.pos) for p in w.pets()))
+            finally:
+                store.close()
+                simclock.uninstall(patched)
+        finally:
+            tamer.TARGET_AREA, tamer.TARGET_AREA_FAR = was
+        bled = collections.Counter(v.name for _t, v, k, _n in hurts if k == "bleed")
+        return m, bled, near, buf.getvalue()
+
+    m, bled, near, out = run(False)
+    check("before (the runner without its special): the front walk, the swarm's bleed on Logan with the pets",
+          any(ln[9:].startswith("front at the barbed prowler") for ln in out.splitlines())
+          and bled.get(next(iter(bled), None)) and bled.get("Logan Wolf", 0) >= 5,
+          f"bled {dict(bled)} " + " | ".join(ln for ln in out.splitlines() if "prowler" in ln)[:600])
+    m, bled, near, out = run(True)
+    check("now: no front walk ('its hit lands up to 2 round the pet it takes'), the pets bled, Logan never; 3+ off "
+          "them from its wake on",
+          not any(ln[9:].startswith("front at the barbed prowler") for ln in out.splitlines())
+          and "its hit lands up to 2 round the pet it takes" in out
+          and sum(bled.values()) >= 5 and bled.get("Logan Wolf", 0) == 0 and near and min(near) >= 3,
+          f"bled {dict(bled)} nearest pet at the wake on {min(near) if near else None} "
+          + " | ".join(ln for ln in out.splitlines() if "prowler" in ln)[:600])
 
 
 def test_cavernam_recall_rule():
@@ -15977,7 +16180,8 @@ def main():
               test_cavernam_crag_first_wave,
               test_cavernam_avalanche_wave,
               test_cavernam_theirs_silicite,
-              test_cavernam_theirs_prowler, test_cavernam_recall_rule,
+              test_cavernam_theirs_prowler, test_cavernam_barb_swarm, test_cavernam_prowler_front,
+              test_cavernam_recall_rule,
               test_cavernam_hunt,
               test_ssc_recall_rule, test_ssc_strips, test_ssc_strip_routes, test_ssc_mud_spray, test_ssc_pontiff_orb,
               test_ssc_stoneshaper, test_ssc_pontiff_volley, test_ssc_others,
