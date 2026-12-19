@@ -641,6 +641,14 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   numbers, song-corrected), batch `--scenario time` 48 runs seed 17 before/after and report the runs with a death;
   none of 5: keep it and record the count in the entry's note.
 - **Evidence so far**: 2026-12-17: 0 of 2 (capture 20261217_130323).
+  2026-12-19 (nightly, tags 20261217_130323, 20261218_103034, 20261218_190918; a scratch replay of every 0xC0 0x5476
+  hue 2498, source 0, grouped per 0.5 s and given to the nearest air elemental; the volley's centre the bolts' mean
+  tile): 10 volleys centred within 1 of Logan and nearer him than either pet, 4 with numbers on him within 1.5 s; the
+  two with both pets 2+ off its centre both numbered him three times, as the volley numbers a pet: 2026-12-18 11:08:25
+  (Logan (7403, 1221) on its centre, the pets 4 off; -19 -17 -18) and 23:16:15.9 (Logan (7398, 1218) 1 off it, the pets
+  2 off; -20 -19 -14, the "three ticks" of the time-rift death in docs/NOTES.md). The 8 with a pet 1 off its centre:
+  10:59:14 -20 -22, 12-17 21:33:47 -21, the other six none. Aimed at Logan alone: 2 more (4 with 2026-12-17's, both
+  0) of the 5; both with numbers.
 
 ### time-east-deaths: the simulator's death rate in Time Dungeon's east part against live
 
