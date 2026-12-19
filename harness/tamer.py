@@ -896,9 +896,20 @@ SPRAY_WAKE = set(SPRAY_BAND)  # the kinds whose first wave comes at the wake (ab
 # (docs/SIM.md "Time Dungeon"): its cone kept all fight long (and before its wake, as SPRAY_WAKE) runs with a death
 # 19 (pet deaths 23.2 an hour); 48 runs: not kept 22 (on Logan 2,104 an hour), from its cue only 24 (1,660), from its
 # cue and its first 7 tiles between cues (SPRAY_IDLE_R) 14 (1,405; with the air volley sparing Logan, against 15 and
-# 1,585 for the cue alone)
+# 1,585 for the cue alone). Its whole 12 between cues along its facing alone (2026-12-18 evening, with SLAM_WAKE and the
+# slam's apart, the slam through walls; docs/SIM.md "Time Dungeon: the slam still found Logan"): 56 of 144 runs with a
+# death against 61 with the first 7 on 41f51fe, but 65 against 51 with no slam rule once the storm's PLAYER_AREA came
+# (8f63e40): kept at 7
 SPRAY_CUE_ONLY = {"greater earth elemental"}
 SPRAY_IDLE_R = {"greater earth elemental": 7}   # ...and between its cues its cone this long only (none: no cone)
+# Its wake is its cue (docs/NOTES.md "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)"): its
+# first slam comes SLAM_WAKE s after its war flag (16 of 19), at the pets coming on 7-11 off, and the front leaves Logan a
+# tile behind them on its line. Live 19:34:23, 19:35:47 and 19:36:21 the step-out on that first slam's cue walked 4 steps
+# and its hit (1.0 s after the cue at 12) found him on the way, -45, -58, -74; out of its sight was no shelter (through
+# walls: the slam's `sight` false). From the war flag we see its whole cone is due (spray_t, spray_due), the step-out
+# goes then (standoff_tile `spray`), its hit judged from the soonest cue (spray_cue, slam_landings)
+SLAM_WAKE = {"greater earth elemental": (0.3, 1.15)}
+SLAM_WAKE_CUE = True          # a switch for the simulator
 # The slams' knockbacks (docs/NOTES.md "Time Dungeon: first live run (2026-12-18)"): the hit pushes each of us this many
 # tiles straight away from the slammer (ServUO's octant: knock_tile). A step out of a slam's cone on its cue
 # (standoff_tile `spray`) judges where the hit would leave us, not only the tile it walks to: the tile of its route we
@@ -942,6 +953,16 @@ def knock_tile(walk, src, tile, n: int, facing: int = 0):
             break
         tile = nxt
     return tile
+
+
+def slam_shape(c, kind: str, aims, t) -> bool:
+    """Tile `t` in the slam of a `kind` sprayer at `c` aimed at any of `aims` (tiles): its 90-degree cone toward each,
+    SPRAY_LAG longer than its SPRAY_R (the server's tile a step behind ours), or within its own ring (SPRAY_NEAR)."""
+    dx, dy = t[0] - c[0], t[1] - c[1]
+    if max(abs(dx), abs(dy)) < SPRAY_NEAR.get(kind, 0):
+        return True
+    r = SPRAY_R[kind] + SPRAY_LAG
+    return any(nav.in_cone(nav.facing(tuple(c[:2]), tuple(a[:2])), dx, dy, r) for a in aims if tuple(a[:2]) != tuple(c[:2]))
 
 
 def spray_cue(kind: str, ev: dict) -> bool:
@@ -1422,6 +1443,11 @@ APART_SETTLE_S = 0.6          # 'All Stay' once the pets closed up on us, or thi
 APART_STEPS = 3               # the tile apart from them within this many steps
 APART_FAR = True              # ...for a type only TARGET_AREA_FAR has too (its first hit, whatever its period: the net;
 #                              docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)")
+# ...and at a SLAM_WAKE sprayer (the earth elemental) out of its first slam's reach toward the pets it wakes on (slam_shape:
+# its cone toward each, SPRAY_LAG longer, and its own ring) within this many steps: the front leaves Logan a tile behind
+# the pets on its line, 9-11 off it, and its first slam comes 0.3-1.15 s after its war flag, 1.0 s more at 12 (docs/NOTES.md
+# "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)")
+SLAM_APART_STEPS = 6
 # bard_others: no skill at a monster on the pets that hasn't been hurt lately (engaged) unless it is on us. Our skill
 # at one no pet has hurt yet puts it on us (user 2026-10-12: an aggressive act of ours puts the mob on us; the first
 # trip: of 14 monsters our act reached after the pets had damaged them none hit Logan, of 7 it reached first, 3 did;
@@ -1955,6 +1981,8 @@ class Team:
         self.windups = {}                # monster serial -> (monotonic time of its TELEGRAPHED emote, the emote)
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
         self.spray_t = {}                # sprayer serial -> monotonic time its wave is past (its wind-up + SPRAY_WARN_S)
+        self.spray_cue = {}              # knockback sprayer serial -> monotonic time of its cue (SLAM_WAKE: the soonest)
+        self.slam_woke = set()           # SLAM_WAKE sprayers seen in war mode, till out of it or out of view
         self.spray_woke = {}             # band sprayer serial -> [monotonic time its war flag was seen, wound up since]
         self.spray_held = None           # the sprayer the rejoin holds for (logged once a hold)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
@@ -4094,9 +4122,14 @@ class Team:
         True when it said or stepped."""
         ta = TARGET_AREA.get(s["kind"]) or (TARGET_AREA_FAR.get(s["kind"]) if APART_FAR else None)
         keep = (ta or (0, 0))[1]
-        if keep < 2 or s.get("apart") == "done":
+        slam = s["kind"] in SLAM_WAKE and SLAM_APART_STEPS > 0
+        if (keep < 2 and not slam) or s.get("apart") == "done":
             return False
-        if s["kind"] not in TARGET_AREA:
+        if slam:
+            # its first slam past: its latest after the war flag and its hit 12 down its cone
+            first, per = SPRAY_HIT_S[s["kind"]]
+            s["wake_s"] = SLAM_WAKE[s["kind"]][1] + first + per * SPRAY_R[s["kind"]]
+        elif s["kind"] not in TARGET_AREA:
             s["wake_s"] = FIRST_HIT_S.get(s["kind"], 0.0)   # the pets kept apart past its first hit (step_in_watch)
         h, now = self.h, time.monotonic()
         pets = [p for p in self.pets(st) if not p["dead"]]
@@ -4114,16 +4147,24 @@ class Team:
         zone, fire = self.charge_zone(st), self.fire_tiles(st)
         at = [(p["x"], p["y"]) for p in pets]
         best = None
-        for t, k in self.tiles_within(v, APART_STEPS).items():
-            if any(cheb(t, p) < keep for p in at) or t[:2] in zone or t[:2] in fire or v.never_near(t) \
+        for t, k in self.tiles_within(v, SLAM_APART_STEPS if slam else APART_STEPS).items():
+            if any(cheb(t, p) < keep for p in at) or (slam and slam_shape(m["pos"], s["kind"], at, t)) \
+                    or t[:2] in zone or t[:2] in fire or v.never_near(t) \
                     or v.sees(m, t, STEP_IN_SIGHT) or v.first_on_us(t, margin=1):
                 continue
             if best is None or k < best[1]:
                 best = (t, k)
         if best is None or best[1] == 0:
+            if slam and best is None:
+                log(f"step-in: no tile within {SLAM_APART_STEPS} steps out of the {s['kind']}'s slam toward the pets")
             return False
         tile, k = best
-        log(f"step-in: {keep}+ from the pets for the {s['kind']}'s hit on the one it takes: to {tile[:2]}, {k} step(s)")
+        if slam:
+            log(f"step-in: out of the {s['kind']}'s first slam toward the pets (its cone {SPRAY_R[s['kind']] + SPRAY_LAG} "
+                f"long, its own {SPRAY_NEAR.get(s['kind'], 1) - 1}): to {tile[:2]}, {k} step(s), "
+                f"{cheb(tile, m['pos'])} off it, the pets on 'All Stay'")
+        else:
+            log(f"step-in: {keep}+ from the pets for the {s['kind']}'s hit on the one it takes: to {tile[:2]}, {k} step(s)")
         label = "apart from the pets"
         try:
             h.mover.walk_to(lambda: tile[:2], 0, label, urgent=True, max_moves=2 * APART_STEPS, max_route=2 * APART_STEPS,
@@ -5403,6 +5444,7 @@ class Team:
                 kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name"))
                 if spray_cue(kind, e):
                     self.spray_t[s] = now + SPRAY_WARN.get(kind, SPRAY_WARN_S)
+                    self.spray_cue[s] = now
                     if s in self.spray_woke:
                         self.spray_woke[s][1] = True     # its first wave: the wind-up's own clock from here
                 elif TARGET_ACTION and kind in TARGET_EMOTES.get(cue := ("action", e.get("action")), {}):
@@ -5440,19 +5482,31 @@ class Team:
 
     def spray_wake_watch(self, st, now: float):
         """spray_watch's part: each band sprayer (SPRAY_BAND) in view, the time we first saw its war flag (spray_woke),
-        dropped once it is out of war mode or out of view."""
+        dropped once it is out of war mode or out of view. A SLAM_WAKE one's war flag first seen: its first slam due as
+        at a cue (spray_t till its latest first slam's wave is past, spray_cue its soonest)."""
         import threats
-        world, awake = st["world"], set()
+        world, awake, slams = st["world"], set(), set()
         labels = world.get("labels") or {}
         for key, mob in world["mobiles"].items():
-            if mob.get("x") is None or not (mob.get("flags") or 0) & threats.FLAG_WARMODE \
-                    or type_key(labels.get(key) or mob.get("name")) not in SPRAY_WAKE:
+            if mob.get("x") is None or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
                 continue
+            kind = type_key(labels.get(key) or mob.get("name"))
             s = serial_of(key)
+            if SLAM_WAKE_CUE and kind in SLAM_WAKE and s not in self.roster and s not in self.h.dead:
+                slams.add(s)
+                if s not in self.slam_woke:
+                    soon, late = SLAM_WAKE[kind]
+                    self.spray_cue[s] = now + soon
+                    self.spray_t[s] = max(self.spray_t.get(s, 0.0), now + late + SPRAY_WARN.get(kind, SPRAY_WARN_S))
+                    log(f"the {kind} 0x{s:08X} at {(mob['x'], mob['y'])} awake: its first slam due in {soon:g}-{late:g} "
+                        f"s, its whole cone kept from now")
+            if kind not in SPRAY_WAKE:
+                continue
             awake.add(s)
             self.spray_woke.setdefault(s, [now, False])
         for s in [s for s in self.spray_woke if s not in awake]:
             del self.spray_woke[s]
+        self.slam_woke = slams
 
     def spray_clock(self, st) -> dict:
         """{sprayer serial: why} for each sprayer whose wave may come before a walk across its cone is done: one the pets
@@ -5623,8 +5677,8 @@ class Team:
             near = SPRAY_NEAR.get(kind, 0) - 1
             cone |= {(c[0] + dx, c[1] + dy) for dx in range(-near, near + 1) for dy in range(-near, near + 1)}
             first, per = SPRAY_HIT_S[kind]
-            out.append((c, cone, SPRAY_KNOCK[kind], past - SPRAY_WARN.get(kind, SPRAY_WARN_S) + first, per,
-                        mob.get("direction") or 0))
+            cue = self.spray_cue.get(s, past - SPRAY_WARN.get(kind, SPRAY_WARN_S))
+            out.append((c, cone, SPRAY_KNOCK[kind], cue + first, per, mob.get("direction") or 0))
         return out
 
     def spray_due(self, st, pos, near: int = 0) -> str | None:
@@ -5633,6 +5687,7 @@ class Team:
         now = time.monotonic()
         for s in [s for s, t in self.spray_t.items() if now > t]:
             del self.spray_t[s]
+            self.spray_cue.pop(s, None)
         if not self.spray_t:
             return None
         world, pets = st["world"], [p for p in self.pets(st) if not p["dead"]]

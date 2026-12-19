@@ -8257,7 +8257,7 @@ Not modelled (seen too little): the medic's heal (none seen), what wakes the mon
 (none), the skeletal wizards (never fought), other players.
 
 Tests (`test_sim`): `test_time_recall_rule`, `test_time_slam_knockback`, `test_time_knock_not_teleporter`,
-`test_time_spike_traps`, `test_time_earth_slam_keep`, `test_time_earth_slam_reach`, `test_time_corpser_fumes`,
+`test_time_spike_traps`, `test_time_earth_slam_reach`, `test_time_earth_slam_front`, `test_time_corpser_fumes`,
 `test_time_leave_gate_switch`, `test_time_hunt`.
 
 ### The earth elemental's reach (2026-12-18)
@@ -8359,3 +8359,34 @@ pick (8f63e40: 12 and 26, 38 of 96). Tidal Tomb level 1 (three gates, seed 17, 4
 Logan 390 -> 398, value 100,264 -> 100,322 an hour. The earlier test of the second gate ("The earth elemental's reach"
 above) had the pick alone and in-view danger at 10 an idle monster. test_sim `test_time_leave_gate_switch` (the 19:37
 layout; fails before: out by (7354, 1212), the junction's elemental awake with Logan 10 off it in its sight).
+
+### The slam still found Logan (2026-12-18 evening)
+
+Live 19:34-19:36 (docs/NOTES.md "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)") the front
+left Logan a tile behind the pets 9-11 off an idle earth elemental on its line; its first slam came about 1 s after it
+woke and the 4-step step-out on its cue was hit on the way (-45, -58, -74). Two changes:
+
+- **The slam goes through walls** (`time.json` slam `sight` false, `world._spray_step`): the three captures replayed,
+  of ours in its shape with the map's sight from its tile blocked 7 of 7 hit (in its sight 146 of 184); before, the
+  simulator spared Logan out of its sight. The HEAD runner against it (41f51fe, seed 17): runs with a Logan death
+  16 -> 17, the slam on Logan 819 -> 983 an hour, on Logan 1,356 -> 1,598.
+- **The runner** (docs/HUNT_LOOP.md "Time Dungeon's slams, gusts and traps"): its wake is its cue (`SLAM_WAKE`), and
+  the front's hold steps out of its first slam toward the pets before it wakes (`Team.apart`, `SLAM_APART_STEPS`).
+
+48 runs a seed, `--vet-range 5`, the live store as prior, the slam through walls in both, per game hour:
+
+| base | seeds | runner | runs with a Logan death | pet deaths an hour | the slam on Logan | on Logan | value banked |
+|---|---|---|---|---|---|---|---|
+| 41f51fe | 17, 117, 217 | no slam rule | 63 of 144 | 20.1 | 1,040 | 1,696 | 110,672 |
+| 41f51fe | 17, 117, 217 | wake and apart (shipped) | 61 of 144 | 18.7 | 483 | 1,191 | 115,945 |
+| 41f51fe | 17, 117, 217 | ... and its 12 along its facing between cues | 56 of 144 | 19.5 | 474 | 1,128 | 120,094 |
+| 41f51fe | 17 | ... and its 12 toward the pets beside it too | 27 of 48 | 20.0 | 516 | 1,190 | 106,464 |
+| 8f63e40 | 17, 117, 217 | no slam rule | 51 of 144 | 18.2 | 994 | 1,594 | 118,536 |
+| 8f63e40 | 17, 117, 217 | wake, apart, its 12 along its facing | 65 of 144 | 19.7 | 495 | 1,219 | 114,322 |
+
+The facing cone between cues won on 41f51fe and lost on 8f63e40 (the storm's `PLAYER_AREA` keeps Logan 5+ off the
+pets too; pet deaths with him beyond the vet supplies' reach went up): not shipped, `SPRAY_IDLE_R` stays 7. The wake and
+apart rule was shipped on a37b10c before its own confirm batch (the user's call); its numbers there: docs/NOTES.md.
+test_sim `test_time_earth_slam_front` (the 19:35:44 layout at the live step-out's pace: fails on the old runner, -58 on
+(7376, 1240), as live). `test_time_earth_slam_keep` is gone: it passed only because the simulator's slam stopped at the
+wall between Logan and the elemental.

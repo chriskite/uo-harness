@@ -3408,7 +3408,9 @@ class World:
             inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") else nav.in_cone(d, dx, dy, r)
             # `near_r`: the earth elemental's slam also lands round itself, whatever its facing (live 27 of 27 within 2)
             inside = inside or max(abs(dx), abs(dy)) <= sp.get("near_r", -1)
-            if not inside or not at <= t < at + window or not self.can_see(m, o):
+            # `sight` false: through walls too (the earth elemental's slam: live 7 of 7 of ours in its shape out of its
+            # sight by the map hit)
+            if not inside or not at <= t < at + window or (sp.get("sight", True) and not self.can_see(m, o)):
                 continue
             s["hit"].add(o.serial)
             if o.kind == "monster":

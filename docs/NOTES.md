@@ -14471,6 +14471,33 @@ arrival's gate on the command: `--leave-gate 7354 1212 --leave-gate 7338 1220`. 
 gate"), 96 runs on two seeds: runs with a Logan death 33 -> 32, on Logan 1,438 -> 1,341 an hour, value 118,640 ->
 125,349 an hour, the walk out 234 -> 52 s, on Logan 88 -> 46 a leave.
 
+## Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)
+
+Task hunt-20261218-193328-f9ed (capture `20261218_190918`): by 19:36 five earth elemental slams on Logan, 250 (damage
+review 'stood 2/5', 6-12 off). Three came the same way: "front at the greater earth elemental ... (ahead, 9-11 off): n
+steps to (x, y), out of its sight, Bussin in it" (19:34:20, 19:35:44, 19:36:19), it woke on the pets 2-3 s later, its
+first slam about 1 s after that, and "stepping out of its cone to ..., 4 step(s), its hit on the way knocking us to ..."
+was hit on the way: -45 on (7349, 1246), -58 on (7376, 1240) 12 off (1.07 s after the cue, on that tile 0.19 s), -74
+on (7380, 1253) 12 off; Logan 27 % and 26 % after two of them.
+
+- **Out of its sight is no shelter.** The three captures replayed (every action 6, 10 frames cue of an earth
+  elemental): of ours in its shape (its facing cone 12, or within 2) at the number's moment, those the map's sight from
+  its tile blocks were hit 7 of 7 (all Logan, 5-12 off; 19:36:22 behind the wall from (7392, 1246)); in its sight 146
+  of 184. The simulator's slam now goes through walls (`sight` false; know #17295). Before, at 19:35:47 the step-out
+  had walked Logan from (7376, 1243), out of its sight, into it.
+- **A 4-step step-out can't beat it from the front's tile.** At the wake the pets are 9-10 off and Logan a tile behind
+  them on its line: the cone toward the pet it takes always holds him, and its hit is 1.06 s after the cue at 12.
+- **The fix** (docs/HUNT_LOOP.md "Time Dungeon's slams, gusts and traps"): the front's hold, once the pets have closed
+  up, says 'All Stay' and walks Logan out of its first slam's reach toward them before it wakes (`Team.apart`,
+  `slam_shape`, `SLAM_APART_STEPS` 6): "step-in: out of the greater earth elemental's first slam toward the pets (its
+  cone 13 long, its own 2): to (x, y), n step(s), d off it, the pets on 'All Stay'", 'All Guard Me' once that slam is
+  past; and its war flag is its cue (`SLAM_WAKE`): "the greater earth elemental 0x... at (x, y) awake: its first slam
+  due in 0.3-1.15 s, its whole cone kept from now", the step-out from then. test_sim `test_time_earth_slam_front` (the
+  19:35:44 layout at the live step-out's pace: the old runner -58 on (7376, 1240), as live).
+- **Simulator** (docs/SIM.md "Time Dungeon: the slam still found Logan"), 144 runs at 41f51fe: the slam on Logan
+  1,040 -> 483 an hour, on Logan 1,696 -> 1,191, value 110,672 -> 115,945, runs with a Logan death 63 -> 61. Shipped on
+  a37b10c before its own confirm batch (the user's call); that batch's numbers are for the report.
+
 ## The scans' monster test: a name with no article (nightly 2026-12-18, TODO seen-cues-raise-remains)
 
 The frozen dead's `*raises frozen remains*` was missing from `harness/data/seen_cues.json` though capture

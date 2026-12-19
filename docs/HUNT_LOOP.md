@@ -1345,10 +1345,21 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
   greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has a 12-tile cone (11 before
   2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`), aimed at each
-  pet within 12 (`SPRAY_AIM_R`), but kept whole only from its cue until its wave is past (`SPRAY_CUE_ONLY`,
-  `SPRAY_WARN` 1.4 s) and its first 7 tiles between cues (`SPRAY_IDLE_R`): its whole cone kept all fight long put Logan
-  beyond the vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48 shipped; between
-  cues only, 7 tiles against 12 again on 2026-12-18: 16 of 48 runs with a death against 25). **The step out on a
+  pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`, `SPRAY_WARN`
+  1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
+  vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48; between cues, 25 of 48 against
+  16 on 2026-12-18; its 12 along its facing alone won on 41f51fe but lost once the storm's `PLAYER_AREA` came: docs/SIM.md
+  "Time Dungeon: the slam still found Logan"). **Its wake is
+  its cue** (`SLAM_WAKE`): its first slam comes 0.3-1.15 s after its war flag, so from the war flag the runner sees its
+  whole cone is due, "the greater earth elemental 0x... at (x, y) awake: its first slam due in 0.3-1.15 s, its whole cone
+  kept from now", and the step-out goes then, its hit judged from the soonest cue (`spray_cue`). **The front's hold
+  steps out of its first slam before it wakes** (`Team.apart`, `SLAM_APART_STEPS` 6, `slam_shape`): the front leaves
+  Logan a tile behind the pets on its line 9-11 off it; once they have closed up, 'All Stay' and to the nearest tile out
+  of its cone toward each pet (13 long: `SPRAY_LAG`) and its own 2, out of its sight and every idle monster's eyes,
+  "step-in: out of the greater earth elemental's first slam toward the pets (its cone 13 long, its own 2): to (x, y), n
+  step(s), d off it, the pets on 'All Stay'", and 'All Guard Me' once its first slam is past (its latest 1.15 s after the
+  war flag and its hit 12 off). Out of its sight is no shelter: the slam goes through walls (the simulator's `sight`
+  false). test_sim `test_time_earth_slam_front`. **The step out on a
   slam's cue judges where its hit would leave us** (`SPRAY_KNOCK`, `SPRAY_HIT_S`, `SPRAY_LAG`, `SLAM_STEP_S`,
   `Team.slam_landings`, `knock_tile`): from 9 off on its line no tile out of its 12 is in time (4 steps; its hit
   reaches 12 off 1.06 s after the cue), so each tile's route is walked against the hit's ring (0.785 s + 0.023 s a
@@ -1368,7 +1379,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   `SCOUT_TRAP_HUES`) on tiles 1-2 off the one of us nearest it, then they hide: "a scout's spike trap at (x, y): kept
   off by the routes for 15 min" (`SCOUT_TRAP_S` 900, in `Mover.traps` as a wall but to a route ending on it, no stand
   tile); one that goes off on Logan ("You trigger a spike trap!") is spent. test_sim `test_time_spike_traps`,
-  `test_time_slam_knockback`, `test_time_earth_slam_keep`. The greater air elemental's storm, a fireball at Logan and
+  `test_time_slam_knockback`. The greater air elemental's storm, a fireball at Logan and
   one at each of ours within 4 of him at once with no cue of its own, is answered by where he stands (`PLAYER_AREA`,
   `PLAYER_AREA_ON`, in `Team.target_zone`): while an awake one has him within its 12, each live pet is an area zone of
   5, "area hit on us: the awake greater air elemental 0x... at (x, y) hits us and each one within 4 of us; keeping 5+
