@@ -16952,6 +16952,52 @@ def test_time_corpser_fumes():
           f"first {first} bus {bus.poison_until:.1f} logan {w.player.poison_until:.1f} t {w.t:.1f}")
 
 
+def test_time_scout_uphill_fight():
+    print("== Time Dungeon: the pets cast at an apostate scout up a land slope, 7 off and 21 z above them; Logan 9 off "
+          "the pets: the pets are fighting (their hits on it), no stuck pet's 'All Follow Me' off it; with no hit on it "
+          "the floors still rule ==")
+    # live 2026-12-18 21:09:41-59 (hunt-20261218-210505-c482, capture 20261218_190918): the scout at (7384, 1199, -5) in
+    # war mode, a number on it about every second (100 -> 55), Bussin and AlaFlambe in war mode at (7380, 1206, -26),
+    # Logan at (7371, 1206, -30); "Bussin at (7380, 1206) (9 tiles) stands where it stood at our walk back 11 s ago, no
+    # fight of ours there: 'All Follow Me' instead of another walk back"
+    import threats
+    w = time_world((7371, 1206), [{"key": "apostate scout", "at": [7384, 1199, -5]}], z=-30)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "specials": [], "step_s": 1e9}
+    m.next_step = 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    for p in w.pets():                            # the roster set beside us, then where they stood live
+        p.mode = "stay"
+        w._teleport(p, (7380, 1206, -26))
+        w._moved(p)
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            clock.advance(0.5)
+            st = loop.state()
+            for p in w.pets():                    # guarding, in war mode on it (f64 live)
+                st["world"]["mobiles"][f"0x{p.serial:08X}"]["flags"] |= threats.FLAG_WARMODE
+            now = tamer.time.monotonic()
+            loop.hurt_t[m.serial] = now           # the pets' number on it this second
+            busy = loop.pets_busy(st)
+            loop.team.rejoin_at = {p.serial: ((7380, 1206), now - 11.0) for p in w.pets()}
+            f0 = w.metrics["follow_commands"]
+            loop.team.rejoin(st, stop=lambda s: "test")
+            follows = w.metrics["follow_commands"] - f0
+            loop.hurt_t[m.serial] = now - 2 * tamer.ENGAGED_S
+            idle = loop.pets_busy(st)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("the pets with their hits on it are fighting it", busy is not None and "apostate scout" in busy, str(busy))
+    check("...no stuck pet's 'All Follow Me' at the walk back 11 s on", follows == 0
+          and "no fight of ours there" not in out.getvalue(), f"'All Follow Me' {follows}")
+    check("...no hit on it within ENGAGED_S: not their fight (the floors rule)", idle is None, str(idle))
+
+
 def test_time_leave_gate_switch():
     print("== Time Dungeon: the planned walk out from the south part toward (7354, 1212) meets idle elementals on the "
           "way up to the platform's only approach; with the arrival's gate (7338, 1220) as a second, it turns to that "
@@ -17139,7 +17185,7 @@ def main():
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_earth_slam_reach, test_time_earth_slam_front, test_time_earth_slam_front_far,
               test_time_storm_keep,
-              test_time_corpser_fumes, test_time_leave_gate_switch, test_time_hunt):
+              test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_leave_gate_switch, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

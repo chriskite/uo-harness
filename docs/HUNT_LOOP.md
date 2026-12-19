@@ -1899,6 +1899,18 @@ one on us or beside a hurt pet). Live 2026-12-13 00:08:48-54 (Maus 3) the pets c
 from 4 off, 'All Follow Me' called them off it and the crawl patrolled 73 steps away (docs/NOTES.md "Maus 3: the pets
 called off a master reanimator they fought"); test_sim `test_pets_fight_from_range`.
 
+**The pets' hits on it count on any floor** (`HuntLoop.pets_busy`, `pet_on`, `war_foes`, `pets_locked`, since
+2026-12-18): a monster in war mode with the pets' own hits on it (`Team.pets_hurt`: a number on it within 10 s, a live
+pet within 12, in no provoked pair of ours) and a pet in war mode within 12 is their fight whatever the floor checks
+say: neither Logan's floor (`on_our_floor`, from his tile) nor the pet's (`pet_reaches`, the map surfaces within 10)
+drops it, and a pet beside it isn't locked off it (`pets_locked`, `Team.unlock`). So the patrol holds and the stuck
+pet's 'All Follow Me' (`Team.rejoin`) never calls them off a monster they are hitting. One on another player's side
+(`Team.elsewhere`) still isn't ours unless a pet swings at it, and with no hit on it the floors rule as before (the
+black cat under the wall top, the insane reanimator over GraveRobber). Live 2026-12-18 21:09:41-59 (Time Dungeon level
+1) the pets cast at an apostate scout up a land slope 7 off and 21 z above them, its hits 100 -> 55, Logan 9 off them
+and 18 steps from it: both floor checks dropped it and 'All Follow Me' called them off it (docs/NOTES.md "Time Dungeon:
+the pets called off the apostate scout"); test_sim `test_time_scout_uphill_fight`.
+
 **Out of a shy monster's shot first** (`Team.cover`, since 2026-10-22; user 2026-10-21: "All you really have to do for
 disease casters like corpse purgers and blightmares is stay out of their aggro range and patrol the pets into them. If
 the pets are busy fighting something else just stay out of their aggro range or keep the pets between us and the
@@ -2225,11 +2237,13 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   for 10 s (`STUCK_FOLLOW_S`), so the crawl waits for them. "All Guard Me" comes once they're within 3, after the 10 s,
   or at once if something attacks us ("after 'All Follow Me': the pets with us; 'All Guard Me' due"). Live
   21:40:56-21:41:30 the patrol, the reposition out of the daemon's reach and the walk back went round seven times in 45 s.
-  Simulator (120 runs): repeat walks back 618 -> 175, no deaths added.
+  Simulator (120 runs): repeat walks back 618 -> 175, no deaths added. A monster with the pets' hits on it is a fight of
+  ours on any floor ("The pets' hits on it count on any floor", since 2026-12-18): the rule never fires on one.
   **Pets locked on a monster a floor above or below them** (since 2026-11-15, docs/NOTES.md "The Ossuary: the third
   live shift"). A pet in war mode within 2 of a war-mode monster is fighting it only on its floor (`HuntLoop.pet_reaches`:
-  the map surfaces under the pet and the monster within `FLOOR_Z_TOL` 10). On a wall top 20 above a black cat, the
-  pets struck nothing for 6.5 min while "SlipAndSlide is fighting" held the patrol. `Team.unlock`, in the care step
+  the map surfaces under the pet and the monster within `FLOOR_Z_TOL` 10) or with the pets' hits on it (since
+  2026-12-18, `Team.pets_hurt`). On a wall top 20 above a black cat, the pets struck nothing for 6.5 min while
+  "SlipAndSlide is fighting" held the patrol. `Team.unlock`, in the care step
   after the guard: a pet locked on such monsters only, on one tile for 8 s (`LOCKED_S`), gets "All Follow Me" ("<pet> at
   (x, y, z) stands locked on <monster> at (x, y, z), a floor below it, for N s: 'All Follow Me'"). "All Guard Me"
   after any "All Follow Me" now waits until the pets are within 3 **and on our floor** (`Team.on_our_floor`), or 10 s.

@@ -1262,7 +1262,12 @@ class HuntLoop:
         pet in war mode on its floor: the casters fight from where they stand, up to 12 off. Live 2026-12-13 00:08:48-54
         (hunt-20261212-235847-e6e2, Maus 3) Bussin and AlaFlambe cast at a master reanimator from 4 off (its hits 100 ->
         73), none of this held, and the stuck pet's 'All Follow Me' (Team.rejoin) called them off it for a 73-step
-        patrol."""
+        patrol. Their own hits on it (Team.pets_hurt) show they reach it whatever the floors look like: neither our floor
+        (war_foes: on_our_floor) nor the pet's (pet_reaches) drops it then. Live 2026-12-18 21:09:41-59
+        (hunt-20261218-210505-c482, Time Dungeon level 1) the pets cast at an apostate scout up a land slope at (7384,
+        1199, -5) from (7380, 1206, -26), 7 off, 21 z below and 9 steps' walk from it, a number on it every second (100 ->
+        55); Logan 9 off them at (7371, 1206, -30), 18 steps from it: both floor checks dropped it and the stuck pet's
+        'All Follow Me' called them off it."""
         if self.team is None:
             return None
 
@@ -1285,16 +1290,19 @@ class HuntLoop:
     def pet_on(self, st, serial: int, mob: dict) -> dict | None:
         """The live pet in war mode on `mob`'s floor within PET_REACH of it while the pets are on it (Team.engaged: hurt
         within ENGAGED_S, a pet within PET_REACH), else None; `mob` in war mode (war_foes). A ranged fight
-        Team.pet_attackers (a monster beside a hurt pet) misses: the casting pets stand up to 12 off (pets_busy)."""
-        if not self.team.engaged(st, serial):
+        Team.pet_attackers (a monster beside a hurt pet) misses: the casting pets stand up to 12 off (pets_busy). With the
+        pets' hits on it (Team.pets_hurt) any floor: they reach it."""
+        hit = self.team.pets_hurt(st, serial)
+        if not hit and not self.team.engaged(st, serial):
             return None
         return next((p for p in self.team.pets(st) if not p["dead"] and p["war"]
                      and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= tamer.PET_REACH
-                     and self.pet_reaches(st, p, mob)), None)
+                     and (hit or self.pet_reaches(st, p, mob))), None)
 
     def war_foes(self, st) -> list[tuple[int, dict]]:
-        """[(serial, mobile)]: the monsters in war mode in reach of us (on_our_floor) that may be fighting our pets: not
-        one on another player or his pets (Team.elsewhere) that no pet of ours swings at (pets_busy)."""
+        """[(serial, mobile)]: the monsters in war mode in reach of us (on_our_floor) or with the pets' hits on them
+        (Team.pets_hurt) that may be fighting our pets: not one on another player or his pets (Team.elsewhere) that no
+        pet of ours swings at (pets_busy)."""
         world = st["world"]
         now = time.time()
         ours = {serial_of(sw["defender"]) for a, sw in (world.get("swings") or {}).items()
@@ -1303,7 +1311,8 @@ class HuntLoop:
         return [(serial_of(k), m) for k, m in world["mobiles"].items()
                 if m.get("x") is not None and not m.get("pet") and serial_of(k) not in self.team.roster
                 and serial_of(k) not in self.dead and (m.get("flags") or 0) & threats.FLAG_WARMODE
-                and m.get("notoriety") in combat.ATTACKABLE_NOTORIETY and self.on_our_floor(st, serial_of(k), m)
+                and m.get("notoriety") in combat.ATTACKABLE_NOTORIETY
+                and (self.on_our_floor(st, serial_of(k), m) or self.team.pets_hurt(st, serial_of(k)))
                 and (serial_of(k) in ours or self.team.elsewhere(st, m) is None)]
 
     def pet_reaches(self, st, pet: dict, mob: dict) -> bool:
@@ -1317,15 +1326,17 @@ class HuntLoop:
 
     def pets_locked(self, st) -> list[tuple[dict, dict]]:
         """[(pet, monster)]: a live pet in war mode within PET_BUSY_R of monsters in war mode (war_foes), all of them a
-        floor above or below it (pet_reaches): locked on one it can't reach (pets_busy; Team.unlock calls it off)."""
+        floor above or below it (pet_reaches) and none with the pets' hits on it (Team.pets_hurt): locked on one it can't
+        reach (pets_busy; Team.unlock calls it off)."""
         if self.team is None:
             return []
         foes = self.war_foes(st)
         out = []
         for p in self.team.pets(st):
-            near = [m for _, m in foes if cheb((p["x"], p["y"]), (m["x"], m["y"])) <= PET_BUSY_R]
-            if not p["dead"] and p["war"] and near and not any(self.pet_reaches(st, p, m) for m in near):
-                out.append((p, near[0]))
+            near = [(s, m) for s, m in foes if cheb((p["x"], p["y"]), (m["x"], m["y"])) <= PET_BUSY_R]
+            if not p["dead"] and p["war"] and near \
+                    and not any(self.pet_reaches(st, p, m) or self.team.pets_hurt(st, s) for s, m in near):
+                out.append((p, near[0][1]))
         return out
 
     def track(self, st):

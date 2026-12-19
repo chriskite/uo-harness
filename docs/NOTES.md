@@ -14506,6 +14506,34 @@ on (7380, 1253) 12 off; Logan 27 % and 26 % after two of them.
   with it (they were the 3-step apart's 6), and its facing an aim too (its cone at the wake). test_sim
   `test_time_earth_slam_front_far` (that layout, its soonest first slam: the 6-step runner -53).
 
+## Time Dungeon: the pets called off the apostate scout (live 2026-12-18 21:09:59)
+
+Task hunt-20261218-210505-c482 (capture `20261218_190918`); the user at 21:10: "The runner just pulled the pets off an
+apostate scout it was fighting." 21:09:45 "target an apostate scout 0x001A9F54 at 8 tiles", the Discordance failed, off
+the tank, patrol legs stopped by "Bussin 9 tiles off", a walk back, a vet; 21:09:59 "Bussin at (7380, 1206) (9 tiles)
+stands where it stood at our walk back 11 s ago, no fight of ours there: 'All Follow Me' instead of another walk back".
+The pets left it at 53/100 and it stayed awake ("keeping out of the reach of the awake apostate scout" 21:10:05, 21:10:38).
+
+- **They were fighting it.** The capture replayed: the scout at (7384, 1199, -5) in war mode throughout, up the land
+  slope north-east of the pets; Bussin and AlaFlambe in war mode at (7380, 1206, -26), 7 off, 21 z below it and 9 steps'
+  walk up the slope. A number of theirs (hue 89) on it about every second from 21:09:41 to 21:09:59.9, three in the last
+  half second, its hits 100 -> 55; its arrows on AlaFlambe (-31 to -53). No other player in view; no swing in the table
+  but Logan's 110 s old.
+- **Both floor checks dropped it.** `pet_on` (the pets' range fight) wants a war-mode pet on the monster's floor
+  (`pet_reaches`: the map surfaces under them within `FLOOR_Z_TOL` 10): -26 and -5. `war_foes` keeps only monsters on
+  Logan's floor (`on_our_floor`: within 10 of his z, else a walk to beside it of at most its distance - 1 +
+  `FLOOR_DETOUR` 4): from (7371, 1206, -30) 18 steps for 16. `Team.engaged` held. So `pets_busy` was None, the crawl
+  patrolled, and `Team.rejoin`'s stuck-pet rule, meant for pets locked on a fight they can't reach (2026-10-24), took
+  the pets standing on their tile while they cast. From (7377, 1205), off the tank, the same check (12 steps for 10)
+  made it no target of Logan's (`pick_target`), unchanged here.
+- **The fix** (docs/HUNT_LOOP.md "The pets' hits on it count on any floor"): with the pets' own hits on it
+  (`Team.pets_hurt`: a number within 10 s, a pet within 12, in no provoked pair of ours) a war-mode monster is their
+  fight on any floor: `war_foes` keeps it off Logan's floor, `pet_on` takes a war-mode pet within 12 on any floor, and
+  `pets_locked` never has a pet locked on it. Another player's (`Team.elsewhere`) still needs a pet's swing; with no hit
+  on it the floors rule as before. test_sim `test_time_scout_uphill_fight` (this layout; before: `pets_busy` None and
+  the live line with 'All Follow Me'; now "Bussin is fighting the apostate scout 7 off", no 'All Follow Me'; its hit
+  20 s old: None).
+
 ## The scans' monster test: a name with no article (nightly 2026-12-18, TODO seen-cues-raise-remains)
 
 The frozen dead's `*raises frozen remains*` was missing from `harness/data/seen_cues.json` though capture
