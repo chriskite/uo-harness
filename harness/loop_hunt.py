@@ -265,7 +265,16 @@ GATE_DASH_R = 8              # attacked on a planned walk out this close to the 
 GATE_DASH_HIT_S = 2.0        # ...on the fought leave a hit this recent counts as attacked (leave_fought)
 GATE_IDLE_COST = 10          # several --leave-gate: an idle monster whose aggro range and sight take in a tile of a gate's
 #                              way adds this many steps to it (way_danger; the leave picks the easiest gate, pick_gate)...
+GATE_IDLE_WEIGHTED = True    # ...for each unit of its pull weight (aggro.weight: Time Dungeon's elementals 3.0, 30 steps;
+#                              a fought walk out fights each one it passes); False: GATE_IDLE_COST whatever it is
 GATE_AWAKE_COST = 20         # ...an awake one this many (it comes on: the pets' fight on the way, or ours)
+GATE_SWITCH = True           # a planned (fought) leave with several --leave-gate: an idle monster that comes into view on
+#                              the way ahead prices the gates again, and the walk turns to another one GATE_SWITCH_STEPS
+#                              cheaper (gate_switch; live 2026-12-18 10:36 and 19:37, Time Dungeon level 1: the walk
+#                              from the south part to (7354, 1212) met the earth elemental by the platform's only
+#                              approach, out of view at the leave's start)...
+GATE_SWITCH_STEPS = 10       # ...cheaper by this many steps (route steps plus way_danger) than the rest of this one's way
+GATE_SWITCH_MAX = 2          # ...at most this many turns a leave
 # A planned leave fights its way to the gate (user 2026-11-03, after the 23:33 death on Maus 3's walk out: "If we're not
 # fleeing a red it sure seems like we should just fight as normal to the gate. We die so often when the runner 'walks
 # out'."; docs/NOTES.md "Ensnared on the walk out"): the whole walk to the tile beside the gate is a fought leg
@@ -4252,7 +4261,7 @@ class HuntLoop:
                else ""))
         return landed
 
-    def gate_ways(self, st, spots: dict | None = None, skip=()) -> list[dict]:
+    def gate_ways(self, st, spots: dict | None = None, skip=(), seen=()) -> list[dict]:
         """Each --leave-gate's way from where we stand (none `skip`ped, none whose menu lacked --gate-dest), in the order
         given: {gate, path (None: no route), near (the tile beside it the walk goes to; None standing on it), steps,
         danger (way_danger, in steps), cost (steps + danger), field (a route only through a spell field), passes (a
@@ -4261,7 +4270,8 @@ class HuntLoop:
         with --leave-via and this leave still on the hunt level: its way runs onto the --leave-via teleporter still
         ahead (teleporter_route): `path` to that tile, `via` its index, `near` None, its steps plus the gate level's
         (off_level_steps); the danger, passes and exposed of the leg on this level only (Maus 2: its own crimson gate
-        in the west complex, or on down through (5522, 637) to Maus 3's)."""
+        in the west complex, or on down through (5522, 637) to Maus 3's). `seen`: idle monsters (aggro.View's) out of
+        view now, priced where they were last seen as those in view are (gate_switch)."""
         here = tuple(self.pos(st)[:2])
         view, out, via = None, [], None
         for g in self.leave_gates:
@@ -4282,7 +4292,7 @@ class HuntLoop:
                 continue
             if view is None:
                 view = self.team.view(st) if self.team is not None else aggro.View(self, st)
-            danger = self.way_danger(path, view)
+            danger = self.way_danger(path, view, seen)
             way = path[:-1] if len(path) >= 2 and k is None else path   # to beside it: the step onto it takes us through
             steps = len(path) - 1 + off
             out.append({"gate": g, "path": path, "near": tuple(path[-2]) if len(path) >= 2 and k is None else None,
@@ -4309,21 +4319,26 @@ class HuntLoop:
         self.off_steps[gate] = n
         return n
 
-    def way_danger(self, path, view) -> float:
+    def way_danger(self, path, view, seen=()) -> float:
         """The walk's danger on the route `path` in steps (gate_ways): what the Mover's soft zones add to its tiles
         (Mover.danger_cost, the planner's own weights: a red's zone, an awake shooter's reach and an avoided monster's
         from the crawl, a spray's tiles, --crawl-avoid boxes), and for each monster in view (aggro.View, not
         --never-aggro, none the crawl's zones price already) whose aggro range takes in a tile of it in its sight,
-        GATE_AWAKE_COST when awake, GATE_IDLE_COST when idle."""
+        GATE_AWAKE_COST when awake, GATE_IDLE_COST (a unit of its weight) when idle; so is each of `seen`, out of view."""
         mv, tiles = self.mover, path[1:]
         cost = sum(mv.danger_cost(t) - 1.0 for t in tiles) if mv.danger or mv.danger_tiles or mv.avoid else 0.0
-        for m in view.mobs:
+        for m in (*view.mobs, *seen):
             if m["never"] or f"crawl:{m['serial']:08X}" in mv.danger:
                 continue
-            r = m["r"]
-            if any(cheb(m["pos"], t) <= r and view.sees(m, t, r) for t in tiles):
-                cost += GATE_AWAKE_COST if m["war"] else GATE_IDLE_COST
+            if self.on_way(m, tiles, view):
+                cost += GATE_AWAKE_COST if m["war"] else GATE_IDLE_COST * (m["weight"] if GATE_IDLE_WEIGHTED else 1.0)
         return round(cost, 1)
+
+    @staticmethod
+    def on_way(m, tiles, view) -> bool:
+        """Whether monster `m` (aggro.View's) takes in a tile of `tiles` in its aggro range and sight."""
+        r = m["r"]
+        return any(cheb(m["pos"], t) <= r and view.sees(m, t, r) for t in tiles)
 
     def pick_gate(self, st, spots: dict | None = None, skip=()) -> tuple[dict | None, str]:
         """The easiest of several --leave-gate from where we stand (gate_ways; user 2026-10-31: "if its time to leave it
@@ -4332,7 +4347,10 @@ class HuntLoop:
         chases is on the long way before the end, live 12:57 on Shadowspire level 1), then one not only through a spell
         field, then the least cost (route steps plus the walk's danger). -> (its way, or None when none has a route; the
         choice for the log, 'the easiest of 3 (34 steps; (6652, 2095) 96, (6642, 2062) 71 cut off 40 before it)')."""
-        ways = self.gate_ways(st, spots, skip)
+        return self.gate_pick(self.gate_ways(st, spots, skip))
+
+    def gate_pick(self, ways: list[dict]) -> tuple[dict | None, str]:
+        """pick_gate's choice from gate_ways' `ways`."""
         go = [w for w in ways if w["path"]]
 
         def said(w, unit=""):
@@ -4347,6 +4365,46 @@ class HuntLoop:
         best = min(go, key=lambda w: (w["exposed"], w["passes"] is not None, w["field"], w["cost"]))
         others = ", ".join(f"{w['gate']} {said(w)}" for w in ways if w is not best)
         return best, f"the easiest of {len(ways)} ({said(best, ' steps')}" + (f"; {others})" if others else ")")
+
+    def gate_switch(self, st, cur: dict, known: dict) -> str | None:
+        """leave_fought's turn to another --leave-gate (GATE_SWITCH): an idle monster in view not in `known` (serial ->
+        aggro.View's monster: the ones seen idle since the leave's pick, where last seen; each new one added, one seen
+        awake dropped) whose aggro range and sight take in a tile of the walk's route ahead (Mover.route) prices the
+        gates again from here (gate_ways, the ones of `known` out of view now where they were last seen), and when
+        another one's way costs GATE_SWITCH_STEPS less than the rest of this one's, `cur` (gate, near, switches) turns
+        to it. -> the walk's stop ('to the moongate at (x, y) instead'), else None. Live 2026-12-18 19:37:00-07
+        (hunt-20261218-193328-f9ed, Time Dungeon level 1): from (7379, 1253) the 81-step walk to (7354, 1212) went up the
+        corridor past the idle earth elemental at (7393, 1221) by the platform's only approach, out of view at the
+        leave's start; it woke on Logan with an air elemental awake beside it, 40/100 when the user took over."""
+        if cur["switches"] >= GATE_SWITCH_MAX:
+            return None
+        v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+        for m in v.mobs:
+            if m["war"]:
+                known.pop(m["serial"], None)
+        new = [m for m in v.mobs if not m["war"] and not m["never"] and m["serial"] not in known]
+        if not new:
+            return None
+        known.update((m["serial"], m) for m in new)
+        route, here = self.mover.route or [], tuple(self.pos(st)[:2])
+        ahead = route[route.index(here) + 1:] if here in route else route
+        seen = next((m for m in new if self.on_way(m, ahead, v)), None)
+        if seen is None:
+            return None
+        inview = {m["serial"] for m in v.mobs}
+        ways = self.gate_ways(st, seen=[m for s, m in known.items() if s not in inview and s not in self.dead])
+        now = next((w for w in ways if w["gate"] == cur["gate"]), None)
+        best, pick = self.gate_pick(ways)
+        if best is None or best["gate"] == cur["gate"] or best["near"] is None or best["field"] \
+                or (now is not None and now["path"] and best["cost"] > now["cost"] - GATE_SWITCH_STEPS):
+            return None
+        old = cur["gate"]
+        cur.update(gate=best["gate"], near=best["near"], switches=cur["switches"] + 1)
+        self.leave_gate = best["gate"]
+        self.count("leave_gate_switches")
+        log(f"to the moongate at {old}: the idle {seen['kind'] or 'monster'} 0x{seen['serial']:08X} at "
+            f"{seen['pos'][:2]} on its way ahead; to the one at {best['gate']} instead, {pick}")
+        return f"to the moongate at {best['gate']} instead"
 
     def gate_choice(self, st):
         """flee_out's `choose` with several --leave-gate: (gate, the tile beside it, its way clear of the hostile
@@ -4467,7 +4525,7 @@ class HuntLoop:
                 near = tuple(path[-2]) if path and len(path) >= 2 else None
                 if severity in PLANNED and near is not None and GATE_FOUGHT_S > 0:
                     # the hunt's fighting to beside the gate; its end says 'All Follow Me' (walk_in_fought)
-                    severity, dash = self.leave_fought(gate, near, severity, through)
+                    severity, dash, gate, near = self.leave_fought(gate, near, severity, through)
                     urgent, flee = severity not in PLANNED, severity == "urgent"
                     self.pk_flight, self.walk_out_fought = flee, severity in PLANNED
                     if dash:
@@ -4648,7 +4706,7 @@ class HuntLoop:
                 gate, near = reflee(gate, near)
         raise AssertionError("unreachable: the last heat-of-battle try re-raises")
 
-    def leave_fought(self, gate, near, severity: str, through) -> tuple[str, bool]:
+    def leave_fought(self, gate, near, severity: str, through) -> tuple[str, bool, tuple, tuple]:
         """A planned leave's way to `near` (beside the gate) fought as the hunt fights (walk_in_fought: the pets on guard,
         what's in reach pulled and killed, the back-off from a shy one's first sight, 'All Patrol' at one, the pets healed
         and with us before each advance, the loot). User 2026-11-03, after the 23:33 death on Maus 3's walk out (the plain
@@ -4659,23 +4717,30 @@ class HuntLoop:
         player, our hits, a pet): the walk on is that leave's. Attacked or hit within GATE_DASH_R of the gate: through it
         now (live 2026-10-17 19:04:15, user: "We were at the gate and Logan just stood there dying instead of going
         through"). `through(st)`: leave_by_one_gate's jump watch, read on every step (a gate gone through on the way ends
-        the leg; its last tile kept current). -> (the severity the rest of the walk goes on with, the dash through the
-        gate)."""
+        the leg; its last tile kept current). Several --leave-gate: an idle monster that comes into view on the way
+        ahead may turn the walk to another (gate_switch, GATE_SWITCH). -> (the severity the rest of the walk goes on
+        with, the dash through the gate, the gate walked to and the tile beside it)."""
         t_end = time.monotonic() + GATE_FOUGHT_S
         self.leave_air_plan = (-1e9, None)
         out = {"to": None, "dash": False}
+        cur = {"gate": gate, "near": near, "switches": 0}
+        known = None              # several gates: the monsters seen idle since the pick, by serial (gate_switch)
+        if GATE_SWITCH and len([g for g in self.leave_gates if g not in self.gate_no_dest]) > 1:
+            st = self.link.state()
+            v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+            known = {m["serial"]: m for m in v.mobs if not m["war"] and not m["never"]}
 
         def bail(s):
             if through(s):
                 return "through the gate"
-            if (why := self.leave_air(s, near)) is not None:
+            if (why := self.leave_air(s, cur["near"])) is not None:
                 return why
             if time.monotonic() > t_end:
                 return f"{GATE_FOUGHT_S:.0f} s of fighting"
             if (reason := self.leave_reason(s)) is not None and reason[1] not in PLANNED:
                 out["to"] = reason
                 return f"a leave rule fired ({reason[0]})"
-            if (d := cheb(self.pos(s), gate)) <= GATE_DASH_R \
+            if (d := cheb(self.pos(s), cur["gate"])) <= GATE_DASH_R \
                     and (self.attackers(s) or time.monotonic() - self.walk_hurt_t <= GATE_DASH_HIT_S):
                 out["dash"] = True
                 return f"attacked {d} tiles from it; through it now"
@@ -4687,15 +4752,18 @@ class HuntLoop:
             if through(s):
                 return "through the gate"
             reason = self.leave_reason(s)
-            return f"a leave rule ({reason[0]})" if reason is not None and reason[1] not in PLANNED else None
+            if reason is not None and reason[1] not in PLANNED:
+                return f"a leave rule ({reason[0]})"
+            return self.gate_switch(s, cur, known) if known is not None else None
         self.walk_in_fought("to the moongate", near, kind="leave", bail=bail, walk_stop=step_stop,
-                            follow_wait=lambda s: not out["dash"] and self.leave_reason(s) is None)
+                            follow_wait=lambda s: not out["dash"] and self.leave_reason(s) is None,
+                            goal=lambda: cur["near"])
         if out["to"] is None:
-            return severity, out["dash"]
+            return severity, out["dash"], cur["gate"], cur["near"]
         why, severity = out["to"]
         self.count("leaves_fought_switched")
         log(f"to the moongate: {why}; the rest of the way as {'a flight' if severity == 'urgent' else 'that leave'}")
-        return severity, False
+        return severity, False, cur["gate"], cur["near"]
 
     def leave_air(self, st, near) -> str | None:
         """leave_fought's reason to stop short for the air under water (user 2026-11-10, live 10:44-10:49 on Tidal Tomb's
@@ -7462,7 +7530,7 @@ class HuntLoop:
         return self.team.pull_check(st) or self.patrol_hold(st) if self.team is not None else None
 
     def walk_in_fought(self, label, near, kind: str | None = None, bail=None, follow_wait=None, walk_stop=None,
-                       shut_out: bool = False) -> bool:
+                       shut_out: bool = False, goal=None) -> bool:
         """--fight-via: the leg to this teleporter fought through as on the hunt level, not walked (user 2026-10-26:
         "in TT we'll always have to fight in 2 in order to get to 3"; simulator 2026-10-26: all 8 level 3 runs died on
         the walk across level 2, at its arrival among the drowned mariners and soulcatchers). The pets on 'All Guard
@@ -7477,7 +7545,9 @@ class HuntLoop:
         an awake one covered from tamer.COVER_LEG_REPEAT times is gone on past the same way (Team.cover_leg_over).
         At the end 'All Follow Me', waiting for the pets when `follow_wait(st)` (default: no leave rule fires).
         A way ground items shut (WalkShut): shut_wait between the rounds (`shut_out`: the walk in's leave by the gold
-        moongate once it stays shut)."""
+        moongate once it stays shut). `goal()`: the tile to go to now instead of `near` (leave_fought's turn to another
+        gate)."""
+        goal = goal or (lambda: near)
         log(f"{label}: fought through")
         if self.team is not None:
             self.team.leg, self.team.backed, self.team.faced, self.team.passing = label, {}, {}, None
@@ -7509,14 +7579,14 @@ class HuntLoop:
                     self.doing("hold", f"Waiting for the pets ({why})")
                     time.sleep(POLL_S)
                     continue
-                if cheb(self.pos(st), near) == 0:
+                if cheb(self.pos(st), goal()) == 0:
                     self.shut_open(label)
                     return True
                 self.doing(kind or ("enter" if label.startswith("to the teleporter") else "leave"),
-                           f"Fighting through, {label}", near)
+                           f"Fighting through, {label}", goal())
                 stop = lambda s: (walk_stop is not None and walk_stop(s)) or self.fought_stop(s)  # noqa: E731
                 try:
-                    self.mover.walk_to(lambda: near, 0, label, stop=stop)
+                    self.mover.walk_to(goal, 0, label, stop=stop)
                 except WalkShut as e:
                     self.shut_wait(label, e, shut_out, stop)       # the round's fighting again on its stop
                     continue

@@ -14434,6 +14434,43 @@ three, elementals.
   fresh earth elemental. The arrival's own golden gate (7338, 1220) is the second leave gate (39 steps from (7343,
   1245); `pick_gate` takes the easier).
 
+## Time Dungeon: the leave walk into the gate approach's earth elemental (live 2026-12-18)
+
+Twice that day the planned walk out to level 1's golden gate (7354, 1212) walked Logan into an idle greater earth
+elemental by the platform's only approach from the north-east, round (7388, 1212):
+
+- **10:36** (hunt-20261218-103324-4782): "LEAVING by the moongate: taking the loot home", the fought walk "route 69
+  steps from (7379, 1229)", then at 10:36:23 "front at the greater earth elemental 0x0012BC4C at (7401, 1220)": a fresh
+  one (respawned), out of view (22 off) when the leave began. Its first slam caught Logan behind the pets on its line,
+  100 -> 28, and its knockback put him in a second one's eyes; three earth elementals ended awake and the user took over
+  (the slam's side: "Time Dungeon: first live run (2026-12-18)" above).
+- **19:37** (hunt-20261218-193328-f9ed): 19:36:41 "LEAVING by the moongate: done", 19:37:00 "to the moongate: route 81
+  steps from (7379, 1253)", a greater air elemental (spawn (7391, 1232)) awake by 19:37:05 and a stand-off to (7395,
+  1227), 19:37:06 "duck: the idle greater earth elemental 0x00196AD7 at (7393, 1221) has us in its range and sight, 6
+  off, no pet nearer; no tile behind the pets within 4 steps", awake and swinging at 19:37:07, the spray step-out
+  knocked to (7402, 1222); Logan 40/100 at (7393, 1231) when the user took over. The elemental was 32 off at the start.
+
+**Why.** From the south part (y 1225 and on) every way to (7354, 1212) goes up the corridor (7393-7400, 1221-1232)
+past the junction's earth elemental spawn (7399, 1223), then along to the neck (7385-7393, 1212-1216) and past the
+platform's two headless; the corridor is too narrow to stand out of a 12-tile slam cone. The walk out is a fought walk
+(docs/HUNT_LOOP.md "Out"): it fronts each idle monster it meets (pets first), but the leave's one gate left no other
+way, and the junction's monster is out of view (18) where the walk begins. The arrival's own golden gate (7338, 1220)
+is as near from the south part (84 route steps from (7379, 1253) against 82) through the west side's few monsters. In
+the simulator the south part's leaves carried 93 % of the damage on the leave (119 a leave, median 331 s) and 3 of its
+4 deaths.
+
+**The fix** (`loop_hunt.py`; docs/HUNT_LOOP.md "Several gates"): with several `--leave-gate`, the gates' danger prices
+an idle monster by its pull weight (`GATE_IDLE_WEIGHTED`, 30 steps for an elemental, was 10), and the fought walk out
+prices them again when an idle monster comes into view on the way ahead (`gate_switch`, `GATE_SWITCH`): the idle ones
+seen since the leave's pick and out of view now where last seen; another gate 10 steps cheaper takes the walk, at most
+2 turns a leave. Log: "to the moongate at (7354, 1212): the idle greater air elemental 0x… at (7391, 1232) on its way
+ahead; to the one at (7338, 1220) instead, the easiest of 2 (84 steps; (7354, 1212) 79 +30 danger)". It needs the
+arrival's gate on the command: `--leave-gate 7354 1212 --leave-gate 7338 1220`. test_sim
+`test_time_leave_gate_switch` (this 19:37 layout: before, out by (7354, 1212) with the junction's elemental awake, Logan
+10 off it in its sight; now out by (7338, 1220), it still idle). Simulator (docs/SIM.md "The walk out by the arrival's
+gate"), 96 runs on two seeds: runs with a Logan death 33 -> 32, on Logan 1,438 -> 1,341 an hour, value 118,640 ->
+125,349 an hour, the walk out 234 -> 52 s, on Logan 88 -> 46 a leave.
+
 ## The scans' monster test: a name with no article (nightly 2026-12-18, TODO seen-cues-raise-remains)
 
 The frozen dead's `*raises frozen remains*` was missing from `harness/data/seen_cues.json` though capture

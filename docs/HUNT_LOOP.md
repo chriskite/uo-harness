@@ -2597,13 +2597,30 @@ moongate, and never near a red one).
     flight first one whose way passes none of them (`passes_hostile`), then one not only through a spell field, then
     the least cost, the route steps plus the walk's danger (`way_danger`: what the Mover's soft zones add to its tiles,
     `Mover.danger_cost`, the planner's own weights; 20 steps, `GATE_AWAKE_COST`, for each awake monster and 10,
-    `GATE_IDLE_COST`, for each idle one whose aggro range takes in a tile of it in its sight). A planned leave names it
+    `GATE_IDLE_COST`, for each unit of pull weight of each idle one whose aggro range takes in a tile of it in its sight,
+    `GATE_IDLE_WEIGHTED`: since 2026-12-18 an idle Time Dungeon elemental (`aggro.weight` 3.0) 30 steps, before 10
+    whatever it was; a fought walk out fights each one it passes). A planned leave names it
     in its first line: "LEAVING by the moongate at (6685, 2064): time is up; the easiest of 3 (34 steps; (6652, 2095)
     96, (6642, 2062) 71)" (after a gate's steps "+N danger", "past them", "through a field"; "no route"). A hurt leave
     or a red's chooses after its first acts (three routes take ~0.2 s on Tidal Tomb level 1): "to the moongate at
     (x, y): the easiest of 3 (…)". Chosen again on the way: when the walk fails ("to the moongate at (x, y): <why>; to
     the one at (x, y) instead, …"), and when a hostile player we didn't know of comes onto the way of a planned or hurt
-    walk ("a hostile player on the way: <name> at (x, y)": to a gate whose way passes none, else on). The red's flight
+    walk ("a hostile player on the way: <name> at (x, y)": to a gate whose way passes none, else on), and **on a planned
+    (fought) walk when an idle monster comes into view on the way ahead** (since 2026-12-18; `gate_switch`,
+    `GATE_SWITCH`; live 10:36 and 19:37 that day, Time Dungeon level 1: the walk from the south part to (7354, 1212),
+    whose platform is reached only from the north-east round (7388, 1212), met an idle greater earth elemental by that
+    approach, out of view at the leave's start, and it woke on Logan, the second time with an air elemental awake
+    beside it: docs/NOTES.md "Time Dungeon: the leave walk into the gate approach's earth elemental (live 2026-12-18)").
+    An idle monster not seen since the leave's pick whose aggro range and sight take in a tile of the route ahead prices
+    the gates again from where Logan stands, the idle ones seen since then and out of view now where they were last
+    seen; another gate whose way costs `GATE_SWITCH_STEPS` 10 less than the rest of this one's takes the walk, at most
+    `GATE_SWITCH_MAX` 2 turns a leave: "to the moongate at (7354, 1212): the idle greater air elemental 0x… at (7391,
+    1232) on its way ahead; to the one at (7338, 1220) instead, the easiest of 2 (84 steps; (7354, 1212) 79 +30
+    danger)". The fought leg goes on to the new gate's tile (`walk_in_fought`'s `goal`), no 'All Follow Me' between.
+    Only with several `--leave-gate`: Time Dungeon's command needs the arrival's own gate (7338, 1220) beside (7354,
+    1212). Simulator (docs/SIM.md "Time Dungeon", "The walk out by the arrival's gate"): the walk out 234 -> 52 s
+    (median), on Logan on it 88 -> 46 a leave, gold banked an hour +5.7 %, on Logan an hour -6.7 %, runs with a death
+    33 -> 32 of 96. test_sim `test_time_leave_gate_switch`. The red's flight
     looks at every leg as the walk in's gold gates do (`flee_out`'s `choose`, `gate_choice`), and it is a dead end only
     when the way to every gate passes them (`dead_end`'s `others`). A menu without `--gate-dest` is closed again
     (`moongate.NoDestination`) and the leave walks to the next easiest ("the moongate at (x, y): no 'Totem' on its

@@ -16905,9 +16905,45 @@ def test_time_corpser_fumes():
           f"first {first} bus {bus.poison_until:.1f} logan {w.player.poison_until:.1f} t {w.t:.1f}")
 
 
+def test_time_leave_gate_switch():
+    print("== Time Dungeon: the planned walk out from the south part toward (7354, 1212) meets idle elementals on the "
+          "way up to the platform's only approach; with the arrival's gate (7338, 1220) as a second, it turns to that "
+          "one (gate_switch) and the earth elemental by the approach never has Logan in its range and sight ==")
+    # live 2026-12-18 19:37:00-07 (hunt-20261218-193328-f9ed): "to the moongate: route 81 steps from (7379, 1253)", a
+    # greater air elemental (its spawn (7391, 1232)) awake by :05, then "duck: the idle greater earth elemental 0x00196AD7
+    # at (7393, 1221) has us in its range and sight, 6 off, no pet nearer", awake at :07; 40/100 when the user took over.
+    # Neither in view (18) from where the leave started
+    earth, air = (7393, 1221), (7391, 1232)
+    w = time_world((7379, 1253), [{"key": "greater earth elemental", "at": [*earth, 0]},
+                                  {"key": "greater air elemental", "at": [*air, 0]}], z=0)
+    w.sc["runner"]["leave_gates"] = [[7354, 1212], list(TIME_L1)]
+    elem = next(o for o in w.mobs.values() if o.kind == "monster" and (o.x, o.y) == earth)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    world_tick, eyes = clock.on_advance, []
+
+    def watch(now):
+        world_tick(now)
+        if not elem.warmode and cheb_(w.player, elem) <= 10 and w.can_see(elem, w.player):
+            eyes.append(w.player.pos[:2])
+    clock.on_advance = watch
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            res = loop.leave_by_gate("info")
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    turned = [l for l in out.getvalue().splitlines() if "on its way ahead; to the one at (7338, 1220) instead" in l]
+    check("out by the arrival's gate (7338, 1220), the turn logged",
+          res.get("ok") and res.get("gate") == list(TIME_L1) and turned,
+          f"ok {res.get('ok')} {res.get('error')} gate {res.get('gate')} turned {turned[:1]} at {w.player.pos}")
+    check("...the earth elemental by the approach still idle, Logan never in its range (10) and sight",
+          not elem.warmode and not eyes, f"awake {elem.warmode} in its eyes at {eyes[:4]}")
+
+
 def test_time_hunt():
     print("== Time Dungeon hunts from home: the rune outside, the entrance teleporter, the crawl inside level 1's east "
-          "boxes only, out by the golden gate (7354, 1212) to Totem and home ==")
+          "boxes only, out by a golden gate ((7354, 1212) or the arrival's (7338, 1220)) to Totem and home ==")
     from sim import run as simrun
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         # a fixed return threshold: the test is the way in, the crawl and the way out by the gate, not V* (its floor
@@ -17055,7 +17091,7 @@ def main():
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_earth_slam_keep, test_time_earth_slam_reach, test_time_storm_keep, test_time_corpser_fumes,
-              test_time_hunt):
+              test_time_leave_gate_switch, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

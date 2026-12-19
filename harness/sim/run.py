@@ -233,6 +233,16 @@ def batch_gate(live: list[dict], others: int, jobs: int, force_parallel: bool) -
     return False, jobs, ""
 
 
+def leave_hurt(world, clock, rec: dict) -> int | None:
+    """The damage on Logan over a leave's walk (run_once's `leave_events`): the level's numbers on him (World.level_hits)
+    from the walk's start (the event's time less its walk_s) to the event. None without a walk_s."""
+    walk_s = (rec.get("gate") or {}).get("walk_s")
+    if walk_s is None or rec.get("ev_t") is None:
+        return None
+    t1 = rec["ev_t"] - clock.epoch0
+    return round(sum(n for t, _by, n in world.level_hits if t1 - walk_s - 1.0 <= t <= t1 + 1.0))
+
+
 def batch_guard(jobs: int, force_parallel: bool) -> int:
     """batch_gate on the live store's tasks and the running batches, every GUARD_POLL_S until it goes; a line on stderr
     when it waits (again when the reason changes) and when it caps --jobs. -> the workers to use."""
@@ -374,8 +384,8 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
     episodes = store.episodes("hunt")
     visits = [json.loads(d) for (d,) in store.con.execute(
         "SELECT data FROM episodes WHERE loop='hunt' AND id>? ORDER BY id", (first_ep,))]
-    records = [{"kind": k, "x": x, "y": y, **json.loads(d)} for k, x, y, d in store.con.execute(
-        "SELECT kind, x, y, data FROM job_events WHERE job='hunt' AND kind IN ('fight', 'death', 'leave', 'oxygen') "
+    records = [{"kind": k, "x": x, "y": y, **json.loads(d), "ev_t": t} for k, x, y, t, d in store.con.execute(
+        "SELECT kind, x, y, t, data FROM job_events WHERE job='hunt' AND kind IN ('fight', 'death', 'leave', 'oxygen') "
         "AND id>? ORDER BY id", (first_ev,))]
     store.close()
     m = world.metrics
@@ -460,9 +470,11 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "visits": visits, "fights": [{k: r.get(k) for k in ("name", "fight_s", "hits_lost", "outcome")}
                                          for r in records if r["kind"] == "fight"],
             "death_events": [{k: r.get(k) for k in ("x", "y", "cause")} for r in records if r["kind"] == "death"],
-            # the leave gate's walk (loop_hunt leave_by_gate): the gate walked to, its steps and seconds, through or not
+            # the leave gate's walk (loop_hunt leave_by_gate): the gate walked to, its steps and seconds, through or not,
+            # and the damage on Logan over the walk (`hurt`: the level's numbers on him in its last walk_s before the event)
             "leave_events": [{k: r.get(k) for k in ("x", "y", "why", "hits")} | {"died": "died" in str(r.get("gate"))}
                              | {k: (r.get("gate") or {}).get(k) for k in ("gate", "walk_steps", "walk_s", "ok")}
+                             | {"hurt": leave_hurt(world, clock, r)}
                              for r in records if r["kind"] == "leave"]}
     if tracer is not None:
         tracer.close({k: r[k] for k in ("outcome", "kills", "deaths", "player_damage_taken")}

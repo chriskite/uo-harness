@@ -157,7 +157,7 @@
   "runner": {
     "enter_via": [[3523, 1914]],
     "fight_via": [],
-    "leave_gates": [[7354, 1212]],
+    "leave_gates": [[7354, 1212], [7338, 1220]],
     "gate_dest": "Totem",
     "heal_in_place": true,
     "crawl_box": [[7334, 1196, 7442, 1224], [7334, 1162, 7363, 1203], [7381, 1174, 7396, 1203], [7334, 1222, 7404, 1259]],
@@ -165,10 +165,10 @@
       {
         "name": "1",
         "default": true,
-        "note": "the scenario's: the rune outside, the entrance teleporter to the arrival (7338, 1220), the crawl inside the east part's boxes (crawl_box), out by the golden gate (7354, 1212), as Logan left four times (99 route steps from the arrival by the map: its platform at z -30 is reached only from the north-east round (7388, 1212)); the arrival's own gate (7338, 1220) as a second was tried 2026-12-18 and dropped (docs/SIM.md 'The earth elemental's reach')"
+        "note": "the scenario's: the rune outside, the entrance teleporter to the arrival (7338, 1220), the crawl inside the east part's boxes (crawl_box), out by the golden gate (7354, 1212), as Logan left four times (99 route steps from the arrival by the map: its platform at z -30 is reached only from the north-east round (7388, 1212)), and the arrival's own gate (7338, 1220) as a second since 2026-12-18 (the planned walk out turns to it when an idle monster comes onto the way to the other: docs/SIM.md 'The walk out by the arrival's gate')"
       }
     ],
-    "note": "run.py's defaults: recall to the 'Time Dungeon' row outside, its teleporter, the hunt on level 1's east part (crawl_box: the corridors Logan hunted on trips 3-7, so the crawl never patrols the level's unplayed rooms nor its west part), out by the golden gate (7354, 1212) to Totem, then the recall home"
+    "note": "run.py's defaults: recall to the 'Time Dungeon' row outside, its teleporter, the hunt on level 1's east part (crawl_box: the corridors Logan hunted on trips 3-7, so the crawl never patrols the level's unplayed rooms nor its west part), out by the easier of the golden gates (7354, 1212) and (7338, 1220) to Totem, then the recall home"
   },
   "spawns": [
     {

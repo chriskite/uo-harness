@@ -8183,7 +8183,8 @@ docs/NOTES.md "Time Dungeon: level 1 by hand (2026-12-17)"). The skill `time-shi
   Its `area` (7334-7442, 1162-1259) is where the batch counts the hunt. The west part (the undead) is spawned and
   modelled but not crawled.
 - **In and out.** `runner.enter_via` [3523, 1914] (the entrance outside, `teleporters.json`), `leave_gates` (7354,
-  1212) (the arrival's own (7338, 1220) as a second: tried and dropped, "The earth elemental's reach" below), `gate_dest`
+  1212) and the arrival's own (7338, 1220) (dropped once, "The earth elemental's reach" below; a second again since the
+  walk out turns to it, "The walk out by the arrival's gate" below), `gate_dest`
   Totem, the recall rule (beside a golden gate only, `test_time_recall_rule`). The simulator stands
   a tome row "Time Dungeon" (3523, 1915) in for the runebook rune Logan uses live (`--enter-recall 0x409678B1`).
 - **Spawns.** 50 points where the creatures stood when first seen (east: 8 greater headless, 7 earth and 6 air
@@ -8257,7 +8258,7 @@ Not modelled (seen too little): the medic's heal (none seen), what wakes the mon
 
 Tests (`test_sim`): `test_time_recall_rule`, `test_time_slam_knockback`, `test_time_knock_not_teleporter`,
 `test_time_spike_traps`, `test_time_earth_slam_keep`, `test_time_earth_slam_reach`, `test_time_corpser_fumes`,
-`test_time_hunt`.
+`test_time_leave_gate_switch`, `test_time_hunt`.
 
 ### The earth elemental's reach (2026-12-18)
 
@@ -8315,3 +8316,46 @@ The pets' damage from the air elementals a kill of one stayed 389-416 in every b
 target), so the gain is in where Logan stands, not in the storm's own numbers on the pets [INFERENCE]; each seed's
 difference is within a batch's spread (~4 runs), both in the same direction. In the same batches the headless's cleave
 on Logan is its measured 9 (11.1 song-corrected, n=1; was the pets' 66-72).
+
+### The walk out by the arrival's gate (2026-12-18)
+
+Live twice that day the planned walk out from the south part to (7354, 1212) walked Logan into the idle earth elemental
+by the platform's only approach (docs/NOTES.md "Time Dungeon: the leave walk into the gate approach's earth elemental
+(live 2026-12-18)"). In the simulator (seed 17, 48 runs, the runner of 41f51fe) the leaves from the south part (y 1225
+and on) carried 93 % of the damage on the leave (`run.py`'s `leave_events` `hurt` since then: the numbers on Logan over
+the walk's `walk_s`): 36 leaves, 4,273 (119 a leave), median 331 s, 3 of the 4 deaths on the leave; from the corridors
+north 22 leaves, 341. That walk (82 route steps from (7379, 1253)) crosses the middle's elementals, the junction's at
+(7399, 1223) and the platform's two headless; the arrival's gate (7338, 1220) is as near from there (84) through the
+west side's few. With both gates and the leave's pick alone (in-view danger, 10 an idle monster) 22 of 38 south leaves
+still took (7354, 1212): the junction's elemental is out of view (18) from the south part. So the runner now prices
+an idle monster by its pull weight (`GATE_IDLE_WEIGHTED`: 30 steps for an elemental) and the fought walk out turns to
+the other gate when one comes into view on the way ahead (`gate_switch`, docs/HUNT_LOOP.md "Several gates"), the idle
+ones seen since the pick priced where last seen. The scenario's `runner.leave_gates` is both gates again. 48 runs,
+`--vet-range 5`, the live store as prior, per game hour (on the leave: the walk's median, on Logan a leave, deaths on
+the leave and of them planned ones):
+
+| base | seed | runner | runs with a Logan death | pet deaths an hour | on Logan an hour | value banked an hour | walk out | on Logan a leave | deaths on the leave |
+|---|---|---|---|---|---|---|---|---|---|
+| 8f63e40 | 17 | (7354, 1212) alone | 12 | 19.1 | 1,414 | 120,696 | 245 s | 101 | 5 (3) |
+| 8f63e40 | 17 | both, the turn (shipped) | 15 | 17.8 | **1,293** | **123,887** | 54 s | 48 | 6 (4) |
+| 8f63e40 | 117 | (7354, 1212) alone | 21 | 18.4 | 1,468 | 116,165 | 192 s | 72 | 4 (1) |
+| 8f63e40 | 117 | both, the turn (shipped) | **17** | 19.2 | **1,394** | **126,987** | 35 s | 44 | 8 (2) |
+| 41f51fe | 17 | (7354, 1212) alone | 16 | 16.3 | 1,356 | 119,498 | 250 s | 80 | 4 (2) |
+| 41f51fe | 17 | both, the leave's pick alone | 17 | 14.4 | 1,398 | 114,663 | 101 s | 46 | 5 |
+| 41f51fe | 17 | both, the turn (shipped) | 16 | 15.5 | 1,454 | **123,410** | 70 s | 59 | 4 (1) |
+| 41f51fe | 117 | (7354, 1212) alone | 22 | 19.3 | 1,577 | 105,564 | 241 s | 102 | 9 (4) |
+| 41f51fe | 117 | both, the turn (shipped) | 22 | 18.3 | **1,459** | **113,919** | 56 s | 36 | 5 (1) |
+
+At the shipping base (8f63e40, the storm rule in) over the two seeds: runs with a Logan death 33 -> 32 of 96, on
+Logan 1,438 -> 1,341 an hour, value 118,640 -> 125,349 an hour, the walk out 234 -> 52 s (median; 150 -> 81 steps),
+on Logan 88 -> 46 a leave; 91 of 142 leaves by the arrival's gate, 49 turns. Deaths on the leave 9 -> 14 of 120 -> 142
+leaves (planned ones 4 -> 6); 8 of the 14 were hurt leaves (3-14 hits at the leave: a fight's end, not the walk), and
+the one planned one read (seed 152) began with an awake elemental 3 tiles off at the leave's first step [the other five
+not read]. At 41f51fe: 38 -> 38, 1,465 -> 1,456, 112,648
+-> 119,035, deaths on the leave 13 -> 9 (planned 6 -> 2). Seed 17 at 8f63e40 alone has 3 more runs with a death and
+seed 117 4 fewer: within a batch's spread (~4); value is up in all four comparisons, on Logan in three. Tried and
+dropped: the turn without the out-of-view ones (41f51fe: 17 and 22, 39 of 96), and the visit's idle sightings in every
+pick (8f63e40: 12 and 26, 38 of 96). Tidal Tomb level 1 (three gates, seed 17, 48 runs): 0 -> 0 runs with a death, on
+Logan 390 -> 398, value 100,264 -> 100,322 an hour. The earlier test of the second gate ("The earth elemental's reach"
+above) had the pick alone and in-view danger at 10 an idle monster. test_sim `test_time_leave_gate_switch` (the 19:37
+layout; fails before: out by (7354, 1212), the junction's elemental awake with Logan 10 off it in its sight).
