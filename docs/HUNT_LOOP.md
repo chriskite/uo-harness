@@ -991,7 +991,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` is opened while
    our hits are at least `GIFT_MIN_HITS`, mid-fight too (`gift_near`, `open_gift`, a `gift` job event). A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
-   Hard: hoary wyrms are never pulled (`--never-aggro`).
+   Hard: hoary wyrms are never pulled (`--never-aggro`). Not riding, a reindeer mount (a killed boreal outrider's,
+   `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
+   `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. The Mover paces mounted
+   steps by itself (`movement.mounted`).
 4. No leave but the session's end (`winterlands_over`, from `survival_reason`; `supplies_leave`, `return_reason` and
    the hostile-player look are off in a visit): the server's end line or our position off the island
    (`winterlands.WinterLog`) gives the "return" leave, the recall home from where the ejection put us (1607,1532,

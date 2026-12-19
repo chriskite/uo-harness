@@ -5507,8 +5507,9 @@ gold value; everything carried is blessed inside; ejected to town at the end.
   runner is the time between fights: Hard needs a third fewer kills for the same score, so fewer walks, holds and
   loots between them. One runner session of each settles it (the user's order: Normal first, then Hard), compared by
   points per ticket and Logan's deaths.
-  - Reindeer: a killed outrider leaves "a reindeer mount" for 2-5 s; riding needs a double-click within that, so it
-    would be a step right after the kill. Nothing built until we know what riding gains.
+  - Reindeer (`ctl know get 17369`): the user rode one from 14:02:13 to the session's end; twice the pace (0.1 s a
+    tile), the pets kept up. *Decided*: the runner mounts any reindeer mount within 6 tiles when not riding
+    (`reindeer_near`, `ride_reindeer`), mid-fight too: one left alone was gone 3-6 s after its outrider died.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 

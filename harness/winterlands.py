@@ -22,6 +22,11 @@ Measured on the user's first run (Hard, capture 20261219_115610, 13:19:39-13:34:
   back with the two instances and their player counts, button 1 Normal, 2 Hard. Our own mount is stabled on entry
   ("Your mount finds a quiet place to rest safely.") and back on exit ("Your mount returns."); pets come along.
   Corpse Creek's conductor: the DTF library's "8. Corpse Creek Bank" (874, 711), his tile unseen.
+- **Reindeer** (the user's Normal run, 14:02:13): a killed boreal outrider leaves "a reindeer mount" (body 0x512,
+  notoriety 7) on its tile (the user rode one 2 s after the kill; another, left alone, was gone 3-6 s after its
+  outrider died); double-clicked, we ride it (mount layer, item graphic 0x2362) until the session
+  ends: runs take 0.1 s a tile against 0.2 on foot, the pets kept up (median 4 tiles off against 3), and the score
+  came 50 a second after against 42 before (n=1, other things changed too).
 - **Couriers** (body 0x165, notoriety 7: yellow, scenery by threats.identify; threats.UNHARMABLE by name too) say
   "*delivers mysterious gift*". A **gift** lies on the ground (graphics GIFT_GRAPHICS, labelled "mysterious gift")
   with a countdown 10..1 over it, a second a number; double-clicked it gave "The gift is a trap!" 4 times of 4
@@ -81,6 +86,27 @@ def gifts(world: dict, pos, tried=(), radius: int = GIFT_R) -> list:
         if d <= radius:
             out.append((d, k, it))
     return sorted(out, key=lambda g: g[0])
+
+
+REINDEER = re.compile(r"\breindeer mount\b", re.IGNORECASE)
+REINDEER_BODY = 0x512
+REINDEER_R = 6        # a reindeer left alone was gone 3-6 s after its outrider died (n=1): only one this close is reached
+
+
+def reindeers(world: dict, pos, tried=(), radius: int = REINDEER_R) -> list:
+    """[(dist, serial key, mobile)] of the reindeer mounts a boreal outrider left (by label or body) within `radius` of
+    `pos` (x, y), nearest first, `tried` (serial keys) left out (`ctl know get 17367`)."""
+    labels = world.get("labels") or {}
+    out = []
+    for k, m in world["mobiles"].items():
+        if k in tried or m.get("x") is None:
+            continue
+        if m.get("graphic") != REINDEER_BODY and not REINDEER.search(labels.get(k) or m.get("name") or ""):
+            continue
+        d = max(abs(m["x"] - pos[0]), abs(m["y"] - pos[1]))
+        if d <= radius:
+            out.append((d, k, m))
+    return sorted(out, key=lambda r: r[0])
 
 
 def to_frame(x, y, facet=FACET):

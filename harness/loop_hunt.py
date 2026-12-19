@@ -175,6 +175,7 @@ import lag as lag_mod  # noqa: E402
 import threats  # noqa: E402
 import soul_jar  # noqa: E402
 import winterlands  # noqa: E402
+import mount as mount_mod  # noqa: E402
 import stationary  # noqa: E402
 import tamer  # noqa: E402
 import task_wrap  # noqa: E402
@@ -869,6 +870,7 @@ class HuntLoop:
         self.wl_last = None          # its last WinterLog.status
         self.wl_played = 0           # sessions played to their end (--tickets)
         self.gift_tried = set()      # mysterious gift serial keys double-clicked or given up (open_gift): never again
+        self.reindeer_tried = set()  # reindeer mount serial keys tried (ride_reindeer): never again
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
         self.walk_trouble = None     # why the hunt goes home: walks kept failing (walk_failed)
         self.engaged = None          # serial we last sent 0x05 for
@@ -3402,6 +3404,36 @@ class HuntLoop:
             return None
         got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried)
         return got[0][1:] if got else None
+
+    def reindeer_near(self, st):
+        """--winterlands, not riding: (serial key, mobile) of the reindeer mount a boreal outrider left within
+        winterlands.REINDEER_R, not tried yet, the nearest; else None. Riding doubles the pace between fights for the
+        rest of the session, and the pets keep up (the user's Normal run, `ctl know get 17367`)."""
+        if not self.args.winterlands or mount_mod.mounted(st):
+            return None
+        got = winterlands.reindeers(st["world"], self.pos(st), self.reindeer_tried)
+        return got[0][1:] if got else None
+
+    def ride_reindeer(self, k: str, m: dict) -> None:
+        """Beside the reindeer `k` (it stands 2-5 s: the walk stops once it's gone) and the stock double-click on it,
+        as on our own mount (mount.try_mount). One try each (reindeer_tried). A `reindeer` job event."""
+        spot = (m["x"], m["y"])
+        self.reindeer_tried.add(k)
+        self.doing("mount", f"Mounting a reindeer at {spot[0]},{spot[1]}", spot, serial_of(k))
+        st = self.state()
+        if cheb(self.pos(st), spot) > 1:
+            why = self.mover.walk_to(lambda: spot, 1, "to the reindeer",
+                                     stop=lambda s: None if k in s["world"]["mobiles"] else "the reindeer is gone",
+                                     max_route=2 * cheb(self.pos(st), spot) + LOOT_DETOUR_STEPS)
+            if why:
+                log(f"walk to the reindeer at {spot} stopped: {why}")
+                return
+        out = mount_mod.try_mount(escape_mod.LinkIO(self.link), self.human, serial_of(k), 2.0)
+        if out == "riding":
+            self.count("reindeer_rides")
+        log(f"reindeer at {spot}: {out}")
+        self.memory.job_event("hunt", "reindeer", {"reindeer": k, "at": list(spot), "result": out},
+                              **self._where(self.state()))
 
     def open_gift(self, k: str, it: dict) -> None:
         """Walk beside the gift `k` (stopped when it goes or a leave rule fires), double-click it and log what the
@@ -8837,6 +8869,9 @@ class HuntLoop:
             return True
         if not attackers and (eerie := self.soul_corpse(st, walk=self.engaged is None)) is not None:
             self.fill_soul_jar(*eerie)     # before looting: other players race us to an eerie corpse
+            return True
+        if (deer := self.reindeer_near(st)) is not None:
+            self.ride_reindeer(*deer)      # mid-fight too: it stands 2-5 s
             return True
         if (gift := self.gift_near(st)) is not None:
             self.open_gift(*gift)          # mid-fight too: other players take a gift left 3 s

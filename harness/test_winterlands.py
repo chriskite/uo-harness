@@ -108,6 +108,14 @@ def test_box_and_gifts():
     check("the labelled one 2 off, then the 0x46A2 4 off; none farther, in a bag or in town", got
           == ["0x41000003", "0x41000001"], str(got))
     check("a tried one is left out", [k for _, k, _ in wl.gifts(world, me, {"0x41000003"})] == ["0x41000001"])
+    mobs = {"mobiles": {"0x00065001": {"graphic": 0x512, "x": 6798, "y": 279},                  # 2 off, by body
+                        "0x00065002": {"graphic": 0x0C8, "x": 6799, "y": 280},                  # labelled, 1 off
+                        "0x00065003": {"graphic": 0x512, "x": 6810, "y": 279},                  # 12 off
+                        "0x00065004": {"graphic": 0x191, "x": 6800, "y": 281}},                 # an outrider
+            "labels": {"0x00065002": "a reindeer mount", "0x00065004": "a boreal outrider"}}
+    got = [k for _, k, _ in wl.reindeers(mobs, (6800, 280))]
+    check("reindeer: the labelled one 1 off, the 0x512 body 2 off; not one 12 off, nor the outrider", got
+          == ["0x00065002", "0x00065001"], str(got))
 
 
 def main():

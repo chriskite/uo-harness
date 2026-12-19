@@ -4423,8 +4423,10 @@ Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harnes
 - **The user's Normal run** (2026-12-19 13:56:32-14:11:22, same capture): the west copy (Normal) confirmed, 5 players
   inside against Hard's 7. 46 kills, 41,885 points (Hard: 31, 41,564), no pet death, 691 on Logan. Hard pays ~1.42x
   a kill for 1.5x the hits: 103.7 points per 1,000 damage on Normal, 94.4 on Hard (`ctl know get 17366`). Boreal
-  outriders were in the island's north and south; each left "a reindeer mount" (body 0x512, notoriety 7) for 2-5 s
-  (#17367). One gift of seven so far gave something: "The gift contains a temporary damage bonus!" (#17368).
+  outriders were in the island's north and south; each left "a reindeer mount" (body 0x512, notoriety 7) (#17367).
+  The user rode one from 14:02:13 to the end: 0.1 s a tile against 0.2, the pets kept up (#17369; the mount item and
+  its end read from the raw 0x2E/0x1D for serial 0x41B7D601). One gift of seven so far gave something: "The gift
+  contains a temporary damage bonus!" (#17368).
 
 Found before the event (2026-12-18), confirmed by the first run where it says so:
 
@@ -4439,7 +4441,7 @@ Found before the event (2026-12-18), confirmed by the first run where it says so
   the same tile, and its "8. Corpse Creek Bank" (874, 711) serves the other conductor.
 - **The courier**: `threats.UNHARMABLE` ("winterlands courier" in the label): kind "npc", never attackable. The
   first run saw couriers yellow (body 0x165, notoriety 7), so `threats.identify` already made them scenery.
-- **Still unseen**: death inside, snowballs, a score gift, riding a reindeer, the Corpse Creek conductor.
+- **Still unseen**: death inside, snowballs, a score gift, the Corpse Creek conductor.
 
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
