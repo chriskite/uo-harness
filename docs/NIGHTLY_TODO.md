@@ -35,6 +35,48 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### walk-in-pets-first: does the walk in's damage justify the pets-first walk-in rules the simulator rejects?
+
+- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 2: live 13:36:46-49 and 13:37:21-31 the walk to
+  Tidal Tomb level 1's teleporter (6609, 2060) walked Logan into monsters before the pets (a pincer crab awake 1 off,
+  an idle bottomfeeder's grip and feeds), about 115 on him, a third of the run's damage.
+- **Where**: tidal_tomb level 1 (the walk in to (6609, 2060)); any scenario with `--enter-via` walks.
+- **Question**: how much damage does the walk in put on Logan live, per crossing, and does the simulator's level 1
+  crossing show as much? The pets-first rules (`loop_hunt.WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`) cut the live
+  layout's damage 155 -> 86 (test_sim `test_tidal_transit_pets_first`) but added 6-7 runs with a Logan death in 144
+  of level 3's batches (docs/SIM.md "Tidal Tomb: the transit walks"), the deaths in the crawl after it.
+- **Until then**: all three off (harness/loop_hunt.py), the walk in as before (docs/HUNT_LOOP.md "The transit walks:
+  the pets first (built, off)").
+- **Look**: `python harness/damage_review.py --task <task_id>` for each of the day's Tidal Tomb hunt tasks; sum the
+  numbers on Logan on tidal_tomb 1 between the recall's landing and "the teleporter at 6609,2060: teleported", per
+  crossing (the task log's "to the teleporter at 6609,2060: route" lines start one).
+- **Decide**: at 10+ live crossings: more than 30 on Logan a crossing on average -> rerun the docs' level 3 batches
+  (seeds 17-160) with `--set loop_hunt.WALK_IN_COMING=True` and with the leads too; if either arm is then no worse in
+  runs with a death, switch it on with the counts in docs/SIM.md. 30 or under -> close it, the switches stay off.
+  Report only otherwise.
+- **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan.
+
+### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
+
+- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 1: live 13:51:08-27 a red at Tidal Tomb level
+  3's teleporter; through it the red stayed up, the flight across level 2 roped 4 off an awake ironscale grouper
+  ("281 -> 282 tiles from the nearest hostile player") and walked on into it and an ocean bedrock with the pets on
+  follow: 103 on Logan in 15 s, his low 48/100.
+- **Where**: tidal_tomb levels 2-3 (the red leave across level 2); any `--leave-via` flight.
+- **Question**: on a red leave through a teleporter, how often does the red stay behind and monsters take Logan on
+  the far level? The simulator's reds mostly follow or meet us there, so its batches can't judge `loop_hunt.
+  FLIGHT_GUARD`, `FLEE_FORGET` and `ROPE_AWAKE_CLOSE_R` (red-flight deaths 8 -> 8 of 64 runs); on the live layout
+  they cut the grouper's and the bedrock's damage 602 -> 425 over 8 seeds, the pets through with him in each
+  (test_sim `test_tidal_flight_guard`).
+- **Until then**: all off (harness/loop_hunt.py; docs/HUNT_LOOP.md "The transit walks: the pets first (built, off)").
+- **Look**: in the day's Tidal Tomb task logs, each "LEAVING by the moongate: red player" whose leave went through
+  "the teleporter at 7161,2221: teleported"; from then to "moongate to Totem", the numbers on Logan from
+  `python harness/damage_review.py --task <task_id>` and whether a red player shows on level 2 (the capture's mobiles
+  with a red notoriety within 18 of Logan after the teleport).
+- **Decide**: at 5+ such leaves: 3 or more with 40+ on Logan from monsters and no red on level 2 -> switch the three
+  on, with the counts in docs/SIM.md "Tidal Tomb: the transit walks"; fewer -> close it, they stay off.
+- **Evidence so far**: 2026-12-19: 1 leave (hunt-20261219-133617-976d), 103 on Logan, no red on level 2.
+
 ### dip-edge-lost: do live dips to a tile at exactly --vet-range lose the channel to a pet's step?
 
 - **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 3 ("the first dip ended out of vet range and paid

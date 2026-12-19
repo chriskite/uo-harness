@@ -3901,6 +3901,58 @@ took Logan from 13 off an awake combustive zoa, out of its shot, to (6853, 2059)
   tile a step deeper in the zoas' far reach, and more dips). Whether live pets step off in the dip's last second
   more often than the simulator's is for docs/NIGHTLY_TODO.md `dip-edge-lost`.
 
+### Tidal Tomb: the transit walks (2026-12-19)
+
+Run review hunt-20261219-133617-976d findings 1 and 2: 63 % of the run's damage on Logan came on the walks between
+levels, not in its fights. Live 13:37:21-31 the walk to level 1's teleporter (6609, 2060) went on past a pincer crab
+awake 1 off Logan onto an idle bottomfeeder in the corridor north of (6646, 2026) that gripped and fed on him (the pets
+on follow behind); 13:51:08-27 the flight from a red at level 3's teleporter, the red left a level up, roped 4 off an
+awake ironscale grouper closing in ("281 -> 282 tiles from the nearest hostile player") and walked on into it and an
+ocean bedrock, the pets on follow: 103 on Logan in 15 s. The rules (docs/HUNT_LOOP.md "The transit walks: the pets
+first (built, off)") are built behind switches, **all off**: the batches below don't support them.
+
+- **Tests on the live tiles** (capture 20261219_115610), each setting its switches on: `test_tidal_transit_pets_first`
+  (`WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`; seeds 1-4): the pincer crab took a pet first in 4 of 4 (Logan in 4 of 4
+  with them off), the bottomfeeder a pet in 4 of 4 (Logan in 3), 0 of their hits on Logan (60). The bottomfeeder's
+  lead found no step-back tile (the pets on follow trail Logan, out of its range while he is in it) and walked on
+  into it until `LEAD_KILL` sent the pets from where the walk stopped. Over seeds 1-8 all of the layout's damage on
+  Logan 155 -> 86. `test_tidal_flight_guard` (`FLIGHT_GUARD`, `FLEE_FORGET`, `ROPE_AWAKE_CLOSE_R` 12; seeds 1-8): the
+  grouper and the bedrock 602 -> 425 on Logan, both pets through the gate with him in each. Two first builds lost the
+  pets: on guard they stayed on their fight while a rope jumped Logan 9 tiles on, 'All Follow Me' from 17 tiles unheard
+  (tamer.COMMAND_R 12), through the gate without them 8 of 8; hence no rope while guarding, the follow before a pet is
+  10 off (`FLIGHT_GUARD_LEASH`) and the wait for them beside the gate (`FLIGHT_REGROUP_S`). A pause before guarding
+  again after a follow raised Logan's damage (437 -> 531): kept without.
+- **Level 3 batches** (`--scenario tidal_tomb --area 7047 1906 7257 2223 --minutes 60 --others --prior
+  harness/data/harness.db --compare -- --enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929 --leave-gate
+  6897 1992 --leave-via 7161 2221 --vet-range 5`; "before" the switches off, the arms on with `--set`):
+
+  | seeds | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | 17-32 | before | 6 | 134,051 | 450 | 21 |
+  | 17-32 | the coming stop (+ flight) | 3 | 149,042 | 330 | 21 |
+  | 17-32 | all (coming, leads, the leads' 'All Kill', flight) | 2 | 140,942 | 388 | 16 |
+  | 33-96 | before | 15 | 140,731 | 371 | 77 |
+  | 33-96 | the coming stop (+ flight) | 20 | 130,292 | 358 | 100 |
+  | 33-96 | all | 21 | 140,033 | 388 | 104 |
+  | 97-160 | before | 14 | 139,197 | 372 | 88 |
+  | 97-160 | the coming stop (+ flight) | 19 | 128,607 | 383 | 85 |
+  | 97-160 | all | 18 | 141,005 | 371 | 102 |
+  | the 144 | before | 35 | 139,307 | 380 | 186 |
+  | the 144 | the coming stop (+ flight) | 42 | 131,627 | 366 | 206 |
+  | the 144 | all | 41 | 140,566 | 380 | 222 |
+
+  (the 144-run rows weighted by runs; without reds the flight rules never act.) Both arms add 6-7 runs with a death,
+  more than the ~5 between two blocks; not kept. The first build also had the leads and the coming stop on a planned
+  leave's `--leave-via` legs (level 3 to its teleporter): 9 of the 64 runs of seeds 33-96 died on a supplies leave
+  (1 before), 25 runs with a death; those legs keep today's walk since. Level 2 (`--level 2 --runs 48 --seed 17
+  --others --prior harness/data/harness.db -- --vet-range 5`, that first build): 2 -> 2 runs with a death, value
+  143,277 -> 143,215 an hour, damage 331 -> 336, pet deaths 3 -> 4.
+- **Red batches** (the level 3 command with `--reds 1.2 --runs 32`, the flight rules only): seeds 17-48 11 -> 17 runs
+  with a death, value 152,294 -> 98,075 an hour; seeds 49-80 20 -> 18, 116,926 -> 114,375. The deaths in a red
+  flight are 8 -> 8 over the 64; the rest is the crawl's spread. The simulator's reds mostly follow through the
+  teleporter or meet us on level 2, so the case of the live run (the red left a level up) is rare in it and the
+  batch can't judge the rules: docs/NIGHTLY_TODO.md `flight-guard-a-level-down`.
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there

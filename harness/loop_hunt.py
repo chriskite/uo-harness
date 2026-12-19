@@ -349,6 +349,27 @@ ROPE_CLEAR = True             # a flight's rope lands where no idle monster sees
 ROPE_AWAKE_R = 3              # ...than this to an awake one, and off its route only while the route passes them
 #                               (rope_jump; the same review: a landing 2 off an idle fiery leaper, 9 tiles farther from
 #                               the gate)
+ROPE_AWAKE_CLOSE_R = 0        # ...nor nearer than we stand to an awake melee monster within this of the landing (12): it
+#                               closes on it within the rope's cooldown (run review hunt-20261219-133617-976d finding 1:
+#                               live 2026-12-19 13:51:10 the rope landed 4 off an ironscale grouper awake 12 off us and
+#                               walking in, -17 two steps on; 0 to keep only the ROPE_AWAKE_R rule)
+# A flight with no hostile player tracked (hostile_spots: the reds a level away after the leave's teleporter, FLEE_FORGET
+# below) and a monster on us or coming (HuntLoop.coming): 'All Guard Me' and on, no stop (flight_guard; P5, P7); 'All
+# Follow Me' once a hostile player is tracked again, and beside the gate so they come through (the same review's finding
+# 1: 13:51:11-24 the flight across Tidal Tomb level 2 walked into an awake ironscale grouper and an ocean bedrock with
+# the pets on follow, 17 + 35 + 19 + 32 on Logan, his low 48/100). Off with FLEE_FORGET and ROPE_AWAKE_CLOSE_R: the
+# simulator's red batches can't judge them (its reds rarely leave us alone a level down; red-flight deaths 8 -> 8 of 64
+# runs), docs/NIGHTLY_TODO.md `flight-guard-a-level-down`; test_sim `test_tidal_flight_guard` sets them on
+FLIGHT_GUARD = False
+FLIGHT_GUARD_CALM_S = 3.0     # ...'All Follow Me' again this long after the last monster on us or coming (WALK_IN_CALM_S)
+FLIGHT_FOLLOW_R = 8           # ...and this close to the gate, none from there on (the pets with us through it; GATE_DASH_R)
+FLIGHT_GUARD_LEASH = 10       # ...and with a live pet this far off, while it still hears the command (tamer.COMMAND_R 12)
+FLIGHT_REGROUP_S = 8.0        # ...beside the gate after a guard, still no hostile player tracked and nothing on us: up to
+#                               this long for the pets within tamer.FOLLOW_R of it before the gate (flight_regroup)
+# ...the spots of hostile players out of view dropped at each teleporter a flight goes through (walk_in_rush): they are
+# on the level behind (live 13:51:11 "281 -> 282 tiles from the nearest hostile player"); one who follows through comes
+# into view and counts again
+FLEE_FORGET = False
 RED_PASS_R = SPELL_RANGE      # a route to the gate that comes this close to one, nearer than we stand, passes it...
 RED_RUN_TPS = 5               # ...and as many more tiles a second it has been out of view (running: a step every 0.2 s)
 # ...when he can also cut it off: be within RED_REACH_R of one of its tiles before we step there (cut_step). His pace
@@ -474,6 +495,17 @@ COMING_R = 10                 # a planned walk out stops (and its stand goes on)
 #                               at us (HuntLoop.coming): tamer.HOLD_R, the hunt's "letting it come" (live 2026-10-28
 #                               22:53:04.5: the lowtide scavenger went to war mode 10 tiles off; the walk met it 3 steps on)
 COMING_S = 5.0                # ...while it came nearer within this long (tamer.HOLD_S: one that stops coming is passed over)
+# The walk in's legs stop for such a monster coming at us too (walk_in_stop; P5, P15): the pets guard and take it
+# (walk_in_fight's stand, `coming`), or the dash within TELE_DASH_R of the teleporter when nothing awake stands by the
+# way ahead (dash_blocker). Not while deprived of oxygen (no stand under water then), and not a planned leave's
+# --leave-via legs: on Tidal Tomb level 3's supplies leaves that stand cost lives (docs/SIM.md "Tidal Tomb: the transit
+# walks"). Run review hunt-20261219-133617-976d finding 2: live 2026-12-19
+# 13:37:24.6-29 the walk to Tidal Tomb level 1's teleporter (6609, 2060) went on past a pincer crab awake 1 off Logan
+# onto an idle bottomfeeder that woke and gripped him, the pets on follow behind: 'attacked on the way in' only after
+# the first number, 100 -> 63. Off with LEAD_IN and LEAD_KILL: Tidal Tomb level 3's batches (144 runs) went 35 -> 42
+# runs with a Logan death with it (41 with the leads too), docs/SIM.md "Tidal Tomb: the transit walks",
+# docs/NIGHTLY_TODO.md `walk-in-pets-first`; test_sim `test_tidal_transit_pets_first` sets them on
+WALK_IN_COMING = False
 # The pets first by an idle melee monster (HuntLoop.idle_ahead, lead_pets; live 2026-10-30 18:29:25.9-34.9: the planned
 # walk to level 2's gate took Logan, the pets on follow 1-3 behind, 2 tiles past an idle giant pincer crab; it struck
 # from 2, pinched him in place 6 s, and a drowned mariner and a voidfin killed him in the hold. docs/NOTES.md "Tidal
@@ -485,8 +517,10 @@ LEAD = True
 LEAD_LOOK = 6
 LEAD_MARGIN = 1
 LEAD_MIN_REACH = 1            # monsters whose reach is this or more (aggro.melee_reach)
-LEAD_IN = False               # on the walk in's legs too (walk_in_stop): off, the walk in has no stand for what wakes
-#                               (docs/SIM.md "Tidal Tomb: the pets first by an idle melee monster")
+LEAD_IN = False               # on the walk in's legs too (walk_in_stop): off, the walk in had no stand for what wakes
+#                               (docs/SIM.md "Tidal Tomb: the pets first by an idle melee monster"); WALK_IN_COMING is
+#                               that stand (run review hunt-20261219-133617-976d finding 2: the walk went onto an idle
+#                               bottomfeeder, Logan in front; docs/SIM.md "Tidal Tomb: the transit walks")
 # ...but on a walk in's leg within TELE_DASH_R route steps of its teleporter (walk_in_stop; P5, P6): live 2026-12-17
 # 13:26:05-08 (hunt-20261217-131528-d3a1, run review finding 3) the walk to Cavernam level 2's teleporter (5979, 765) went
 # on into an idle frigid hornbeast 4 tiles from it, Logan in front, and shoved at it: it woke on him, -19 and its frost
@@ -500,6 +534,11 @@ LEAD_STEPS = 4                # tamer.STEP_IN_WALK
 LEAD_CLOSE_S = 2.0            # no step-back tile with a pet more than a tile off: this long for them to close up (a tile
 #                               each 0.21 s on follow), then planned again
 LEAD_HOLD_S = 6.0             # the wake's 1.9-2.55 s in the simulator (live p90 3.2 s for the shy ones), a margin
+# No step-back tile (the pets on follow trail us, out of its range while we are in it): 'All Kill' at it from where we
+# stopped, short of its reach, and held up to LEAD_HOLD_S for the pets on it (Team.engaged), instead of walking on into
+# it (P5: "patrol the pets into them"). Run review hunt-20261219-133617-976d finding 2: live 13:37:28 the walk went on
+# onto an idle bottomfeeder in the corridor north of (6646, 2026), its grip and feeds on Logan (41 in 5 numbers, held)
+LEAD_KILL = False
 IDLE_AHEAD = "idle ahead"     # idle_ahead's stop reason
 RED_ON_WAY = "a hostile player on the way"   # several --leave-gate: a planned walk's stop (red_on_way), the gate again
 COMMAND_R_GO = 8              # wait_pets/fetch_pet: a pet out of a command's reach is walked to this close first
@@ -798,6 +837,9 @@ class HuntLoop:
         self.walk_fighting = False               # in walk_in_fight: its own order, no drink_on_the_run
         self.walk_hits, self.walk_hurt_t = None, -1e9    # walk_hurt's (walk_in_fight); a walk in or out sets them again
         self.coming_seen = {}                    # serial -> (monotonic time it was last nearer, its least distance)
+        self.flight_guarded = False              # flight_guard's 'All Guard Me' went out on this flight
+        self.flight_guard_t = -1e9               # ...the last time something was on us or coming while it held
+        self.flight_guard_used = False           # ...it went out on this leave's flight (flight_regroup)
         self.led = {}                            # serial -> "led" / "passed": idle_ahead's monsters done on this walk
         self.ahead = None                        # idle_ahead's find for lead_pets
         self.lead_label = "the walk"             # the planned walk idle_ahead looks along (its log's words)
@@ -4484,6 +4526,93 @@ class HuntLoop:
             self.hob_mark(st)
         return True
 
+    def flight_guard(self, st, spots: dict, gate):
+        """A flight's every step (flee_out's stop; FLIGHT_GUARD): no hostile player tracked (`spots`, hostile_spots: the
+        reds a level away after the leave's teleporter, forget_behind) and a monster on us (attackers) or coming at us
+        (coming): 'All Guard Me' once and on at the flight's pace, no stop: the guarding pets meet what closes on us
+        (P5, P7; walk_in_guarded's way for shooters on the walk in). Not while the pets are on an 'All Kill' (the
+        blocked flight's pets_on_attacker). A hostile player tracked again: 'All Follow Me' (flight_guard_end; a guard
+        would put the pets on him, the heat of battle locks the gates). Run review hunt-20261219-133617-976d finding
+        1: live 2026-12-19 13:51:11-24 across Tidal Tomb level 2 from a red a level up, the pets on follow 1-3 behind
+        Logan, an ironscale grouper and an ocean bedrock took him first: 17, 35, 19, 32. The guard ends ('All Follow Me',
+        so they come along and through the gate) FLIGHT_GUARD_CALM_S after the last monster on us or coming, and within
+        FLIGHT_FOLLOW_R of the `gate`, and before a live pet is out of a command's reach (FLIGHT_GUARD_LEASH): on guard
+        they stayed on their fight while Logan went through, 'All Follow Me' from 17 tiles unheard (simulator). No rope
+        while it holds (flee_out): a jump leaves the pets behind; flight_regroup waits for them beside the gate."""
+        if not FLIGHT_GUARD or self.team is None:
+            return
+        if spots:
+            self.flight_guard_end("a hostile player tracked again")
+            return
+        if self.team.kill_order is not None:
+            return
+        near_gate = cheb(self.pos(st), gate) <= FLIGHT_FOLLOW_R
+        on = self.attackers(st)
+        who = f"{on[0]['name'] or 'a monster'} on us" if on else self.coming(st)
+        now = time.monotonic()
+        if self.flight_guarded:
+            far = [p for p in self.team.pets(st) if not p["dead"] and p["dist"] > FLIGHT_GUARD_LEASH]
+            if who is not None:
+                self.flight_guard_t = now
+            elif now - self.flight_guard_t > FLIGHT_GUARD_CALM_S:
+                self.flight_guard_end(f"nothing on us or coming for {FLIGHT_GUARD_CALM_S:.0f} s")
+            if self.flight_guarded and far:
+                self.flight_guard_end(f"{far[0]['name']} {far[0]['dist']} tiles off")
+            if self.flight_guarded and near_gate:
+                self.flight_guard_end(f"{FLIGHT_FOLLOW_R} or fewer tiles from the gate")
+            return
+        if who is None or near_gate:
+            return
+        self.flight_guarded, self.flight_guard_t, self.flight_guard_used = True, now, True
+        log(f"to the moongate: {who}, no hostile player tracked; the pets guard, walking on")
+        self.doing("leave", "Something on us on the way out: the pets guard, walking on")
+        self.count("flight_guards")
+        self.team.guard_t = -1e9
+        self.team.guard()
+
+    def flight_guard_end(self, why: str):
+        """flight_guard's guard over (`why`): 'All Follow Me' so the pets come along (and through the gate)."""
+        if not self.flight_guarded:
+            return
+        self.flight_guarded = False
+        if self.team is not None and not self.team.on_follow:
+            log(f"to the moongate: {why}; 'All Follow Me'")
+            self.team.follow("urgent", wait=False)
+
+    def flight_regroup(self, gate):
+        """Beside the gate after a flight that guarded on the way (flight_guard_used): up to FLIGHT_REGROUP_S for every
+        pet within tamer.FOLLOW_R of it (Team.together), on 'All Follow Me' (said again to one now within its reach),
+        while no hostile player is tracked and nothing is on us; then the gate, the pets in view coming through."""
+        if not self.flight_guard_used or self.team is None:
+            return
+        self.flight_guard_used = False
+        st = self.link.state()
+        if self.team.together(st, at=gate[:2]):
+            return
+        log(f"to the moongate: the pets guarded on the way and no hostile player is tracked; up to "
+            f"{FLIGHT_REGROUP_S:.0f} s for them beside it ({self.pets_lagging(st) or 'not all beside it'})")
+        self.doing("leave", "Waiting a moment for the pets at the gate")
+        end, said = time.monotonic() + FLIGHT_REGROUP_S, False
+        why = f"not all beside it after {FLIGHT_REGROUP_S:.0f} s"
+        while time.monotonic() < end:
+            st = self.state()
+            if self.team.together(st, at=gate[:2]):
+                why = None
+                break
+            if self.hostile_spots(st) or not self.player_calm(st):
+                why = "a hostile player"
+                break
+            if self.attackers(st):
+                why = "something on us"
+                break
+            if not said and not self.team.on_follow and all(
+                    p["dist"] <= tamer.COMMAND_R for p in self.team.pets(st) if not p["dead"]):
+                said = True
+                self.team.follow("urgent", wait=False)
+            time.sleep(POLL_S)
+        log("to the moongate: the pets beside it" if why is None else f"to the moongate: {why}; through, the pets in "
+                                                                       f"view follow")
+
     def flee_hold(self, seconds: float):
         """A flight's stand of `seconds` (flee_out's looks again) that reads the state every 0.1 s, so the guards run
         meanwhile (check_guards: drink_on_the_move's potion, drink_on_the_run's vet supplies), not a blind sleep."""
@@ -4532,9 +4661,15 @@ class HuntLoop:
         v = self.team.view(st) if self.team is not None else aggro.View(self, st)
         idle = [m for m in v.mobs if not m["war"]]
         awake = [m["pos"] for m in v.mobs if m["war"]]
+        # the awake ones that close on a landing within the rope's cooldown: melee (not shy), no fight elsewhere
+        closing = [m["pos"] for m in v.mobs if m["war"] and not m["shy"] and ROPE_AWAKE_CLOSE_R > 0
+                   and (self.team is None or not self.team.elsewhere(st, st["world"]["mobiles"].get(
+                       key_of(m["serial"])) or {}))]
 
         def quiet(t) -> bool:
             return not ROPE_CLEAR or (not any(cheb(xy, t) <= ROPE_AWAKE_R for xy in awake)
+                                      and not any(cheb(xy, t) <= ROPE_AWAKE_CLOSE_R and cheb(xy, t) < cheb(pos, xy)
+                                                  for xy in closing)
                                       and not any(v.sees(m, t, m["r"]) for m in idle))
 
         def ok(t) -> bool:
@@ -4952,9 +5087,12 @@ class HuntLoop:
                     return self.idle_ahead(s)
                 if flee:
                     if near is not None:
+                        self.flight_guard_used = False
                         gate, near = self.flee_out(gate, near, through, choose=self.gate_choice if several else None,
                                                    gates=self.leave_gates if several else ())
                         self.leave_gate = gate
+                        if not through(self.link.state()):
+                            self.flight_regroup(gate)
                 else:
                     for _ in range(GATE_LEGS_MAX):
                         if near is None or cheb(self.pos(self.link.state()), gate) <= 1:
@@ -5279,7 +5417,8 @@ class HuntLoop:
                 return "through the gate"
             spots = self.hostile_spots(s)
             self.hostile_zones(spots, s)
-            if (not leg["past"] or self.ranged_fight(s)) and self.rope_worth(s):
+            self.flight_guard(s, spots, gate)
+            if not self.flight_guarded and (not leg["past"] or self.ranged_fight(s)) and self.rope_worth(s):
                 return "a rope is worth it"
             if spots.keys() - leg["known"]:
                 return "a hostile player in view"
@@ -5434,7 +5573,7 @@ class HuntLoop:
                                 f"far as the way allows")
                     elif shelter is not None and path is None:
                         goal, label = shelter
-                if (not leg["past"] or self.ranged_fight(st)) and self.rope_worth(st) \
+                if not self.flight_guarded and (not leg["past"] or self.ranged_fight(st)) and self.rope_worth(st) \
                         and self.rope_jump(goal, spots, off_route=off_route):
                     continue
                 leg["start"], leg["known"] = self.mover.steps, set(spots)
@@ -5519,6 +5658,7 @@ class HuntLoop:
             return gate, near
         finally:
             self.hostile_zones({})
+            self.flight_guard_end("at the gate")
 
     def through_gate(self, gate, t_walk: float, through) -> dict | None:
         """The walk to the leave gate went through it (`through`: a jump from beside it to more than
@@ -6460,9 +6600,22 @@ class HuntLoop:
                 self.onto(tile, label)
                 if self.team is not None:
                     self.team.landed(self.state(), "in")
+                if FLEE_FORGET:
+                    self.forget_behind(label)
                 i += 1
         finally:
             self.fleeing = self.walking_out = self.pk_flight = False
+
+    def forget_behind(self, label):
+        """Through a teleporter in a flight (walk_in_rush; FLEE_FORGET): the hostile players out of view dropped from
+        hostile_seen, they are on the level behind; one in view now (he came through with us) stays."""
+        st = self.link.state()
+        mobs = st["world"]["mobiles"]
+        gone = [s for s in self.hostile_seen if key_of(s) not in mobs]
+        for s in gone:
+            log(f"{label}: {self.hostile_seen[s][2]} last seen at {self.hostile_seen[s][0]}, on the level behind: "
+                f"not fled from here")
+            del self.hostile_seen[s]
 
     # ------------------------------------------------------------ the escape home (an error inside, --go-home)
     def no_escape(self) -> str | None:
@@ -7106,7 +7259,7 @@ class HuntLoop:
     def walk_in_legs(self, tiles, kind: str = "enter"):
         """walk_in's legs, one --enter-via teleporter each; `kind` "leave": the --leave-via ones up to the leave gate
         (leave_up), no song on the way."""
-        self.walk_hits, self.walk_hurt_t = None, -1e9
+        self.walk_hits, self.walk_hurt_t, self.coming_seen = None, -1e9, {}
         if self.team is not None:
             self.team.follow()
         i, tries = 0, 0                         # tries: the leg's plans again after no route (walk_in_no_route)
@@ -7156,21 +7309,23 @@ class HuntLoop:
                             continue
                     if why == SHOT_AT:
                         continue             # its shot no longer reaches us: walk on
-                    if why == "under attack":
+                    coming = why[len("coming: "):] if why.startswith("coming: ") else None
+                    if why == "under attack" or coming:
                         st = self.link.state()
                         path, _ = self.mover.plan(st, nav.within(tile, 0), mobiles=False)
+                        what = f"{coming} coming" if coming else "attacked"
                         if path and len(path) - 1 <= TELE_DASH_R:
                             if (blocker := self.dash_blocker(st, path)) is None:
-                                log(f"{label}: attacked {len(path) - 1} steps from it; through it now")
+                                log(f"{label}: {what} {len(path) - 1} steps from it; through it now")
                                 if self.walk_in_dash(label, near):
                                     dash = True
                                     break
                                 continue             # held on the way: the pets fought it (walk_in_dash); walk on
-                            log(f"{label}: attacked {len(path) - 1} steps from it; no dash: the way there passes "
+                            log(f"{label}: {what} {len(path) - 1} steps from it; no dash: the way there passes "
                                 f"{blocker}")
-                        self.walk_in_fight(label)
+                        self.walk_in_fight(label, coming=coming)
                     elif why.startswith(IDLE_AHEAD):
-                        self.lead_pets(label, apart=kind == "enter")
+                        self.lead_pets(label, apart=kind == "enter", kill=kind == "enter")
                     else:
                         self.wait_pets(label, None)
                 if not dash and self.team is not None and not self.team.together(self.link.state(), at=tile[:2]):
@@ -7334,16 +7489,19 @@ class HuntLoop:
         """walk_in's stop: something attacking us or our hits falling (a calamity casts from 13 tiles,
         beyond CASTER_REACH: simulator seeds 15 and 16 died to one walking on), else (the walk in's legs: the teleporter
         `tile`) an awake shy shooter's shot reaching us (Team.shot_here) within TELE_DASH_R route steps of it (SHOT_AT),
-        else a lagging pet, else an idle melee monster by the way ahead with us in front (idle_ahead). The run's end
-        asked for: walk_in_over."""
+        else (the walk in's legs) a monster in war mode coming at us (coming; WALK_IN_COMING, not deprived of oxygen) ->
+        "coming: <kind> in war mode N tiles off", else a lagging pet, else (the walk in's legs: LEAD_IN, LEAD_TELE) an
+        idle melee monster by the way ahead with us in front (idle_ahead). The run's end asked for: walk_in_over."""
         self.walk_in_over(st)
         if self.team is not None and (self.walk_hurt(st) or self.attackers(st)):
             return "under attack"
         if tile is not None and self.team is not None and self.team.shot_here(st) \
                 and (n := self.steps_to(st, tile)) is not None and n <= TELE_DASH_R:
             return SHOT_AT
-        lead = LEAD_IN or (LEAD_TELE and tile is not None and (n := self.steps_to(st, tile)) is not None
-                           and n <= TELE_DASH_R)
+        if WALK_IN_COMING and tile is not None and self.oxygen_floor() is None and (who := self.coming(st)):
+            return f"coming: {who}"
+        lead = tile is not None and (LEAD_IN or LEAD_TELE and (n := self.steps_to(st, tile)) is not None
+                                     and n <= TELE_DASH_R)
         return self.pets_lagging(st) or (self.idle_ahead(st) if lead else None)
 
     def guard_shooters(self, st) -> list[dict]:
@@ -7689,15 +7847,16 @@ class HuntLoop:
         self.ahead = {"m": m, "k": k, "reach": reach}
         return f"{IDLE_AHEAD}: the {m['kind']} 0x{m['serial']:08X} at {m['pos'][:2]}, step {k + 1}"
 
-    def lead_pets(self, label, apart: bool = False):
+    def lead_pets(self, label, apart: bool = False, kill: bool = False):
         """idle_ahead's stop: let the pets go first. The step-back tile (tamer.Team.step_plan, up to LEAD_STEPS steps and
         turns: a pet the nearest of us in its range and sight there, by STEP_IN_GAP, Logan out of its reach plus
         LEAD_MARGIN; not into another idle monster's range and sight that doesn't see us here). None with a pet more than
         a tile off: held up to LEAD_CLOSE_S for them to close up on follow, then planned again. Stepped to
         (Team.step_tiles), then held up to LEAD_HOLD_S for its wake (war mode), its leaving the view, an attack on us or a
         hit; the walk then goes on and its stops take what's awake (coming, attackers: walk_in_fight). Still no tile (the
-        pets lagging or dead, other idle monsters' sight): today's walk past it. `apart` (the walk in's): apart from the
-        pets for its first hit where that lands round the one it takes (lead_apart)."""
+        pets lagging or dead, other idle monsters' sight): today's walk past it, but `kill` (the walk in's, LEAD_KILL): the
+        pets at it from where we stopped. `apart` (the walk in's): apart from the pets for its first hit where that lands
+        round the one it takes (lead_apart)."""
         a, self.ahead = self.ahead, None
         if a is None:
             return
@@ -7742,9 +7901,27 @@ class HuntLoop:
                 return
         if plan is None:
             self.count("lead_none")
-            log(f"{head}; no tile within {LEAD_STEPS} steps where a pet is the nearest of us to it "
-                f"({'no pet alive in view' if not pets else 'pets ' + ', '.join(f'{n} {p}' for n, p in pets)}); "
-                f"walking on")
+            why = f"no tile within {LEAD_STEPS} steps where a pet is the nearest of us to it " \
+                  f"({'no pet alive in view' if not pets else 'pets ' + ', '.join(f'{n} {p}' for n, p in pets)})"
+            if not (kill and LEAD_KILL and pets and self.team.kill_order is None):
+                log(f"{head}; {why}; walking on")
+                return
+            # its wake on us is going on (idle_ahead's trigger) and on follow the pets trail us: they go at it first
+            # from here while we hold short of its reach (LEAD_KILL)
+            log(f"{head}; {why}; the pets at it from here ('All Kill'), holding short of it")
+            self.doing("hold", f"Sending the pets at the {m['kind']} ahead", tuple(v.pos[:2]), serial)
+            self.count("lead_kills")
+            self.team.all_kill(serial)
+            t0 = time.monotonic()
+            st = self.link.wait(lambda s: bool(self.attackers(s)) or self.team.engaged(s, serial)
+                                or key not in s["world"]["mobiles"], LEAD_HOLD_S)
+            took = time.monotonic() - t0
+            if st is not None and key in st["world"]["mobiles"] and self.team.engaged(st, serial):
+                log(f"{label}: the pets on the {m['kind']} after {took:.1f} s")
+            else:
+                log(f"{label}: the {m['kind']} " + ("on us" if st is not None and self.attackers(st) else
+                                                    "gone" if st is not None else
+                                                    f"not engaged by the pets after {LEAD_HOLD_S:.0f} s"))
             return
         tile, path, pet, gap = plan
         self.count("leads")
@@ -7965,7 +8142,7 @@ class HuntLoop:
             if target is not None:
                 self.fight(target)
                 continue
-            if way == "out" and self.coming(st):
+            if (way == "out" or coming) and self.coming(st):
                 coming_t = time.monotonic()
             if clear is None and not attackers and time.monotonic() - self.walk_hurt_t > WALK_IN_CALM_S \
                     and time.monotonic() - coming_t > WALK_IN_CALM_S:

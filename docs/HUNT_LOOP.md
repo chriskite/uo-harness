@@ -2663,6 +2663,35 @@ moongate, and never near a red one).
     in's, with no change in level 2's deaths, but with it on test_ossuary_hunt (one seed) went another way and timed out
     on its leave (a 2-min stand at a sand muck on the walk out) (docs/SIM.md "Tidal Tomb: the pets first by an idle
     melee monster").
+  - **The transit walks: the pets first (built, off)** (2026-12-19; P5, P6, P7, P15; run review
+    hunt-20261219-133617-976d findings 1 and 2: 63 % of that run's damage on Logan came on the walks between levels).
+    Every switch below is off: on Tidal Tomb level 3's batches the walk-in rules added 6-7 runs with a Logan death in
+    144, and the simulator can't judge the flight rules (docs/SIM.md "Tidal Tomb: the transit walks";
+    docs/NIGHTLY_TODO.md `walk-in-pets-first`, `flight-guard-a-level-down`). With them on:
+    - `WALK_IN_COMING`: the walk in's legs (not a planned leave's `--leave-via` legs) stop for a monster coming at us
+      (`HuntLoop.coming`, the plain walk out's stop): "<label>: pincer crab in war mode 9 tiles off coming on the way
+      in; the pets guard", the stand (`walk_in_fight`, on while one still comes); within `TELE_DASH_R` the dash unless
+      a war-mode monster stands by the way ahead ("<label>: <kind> … coming N steps from it; through it now" / "…; no
+      dash: the way there passes the <kind> at (x, y)"). Never while deprived of oxygen.
+    - `LEAD_IN`: the lead above on the walk in's legs; `LEAD_KILL`: when the lead finds no step-back tile (the pets on
+      follow trail Logan, out of its range while he is in it), 'All Kill' at it from where the walk stopped, short of
+      its reach, and a hold up to `LEAD_HOLD_S` for the pets on it: "<label>: the idle bottomfeeder 0x… at (6646,
+      2024) reaches step 6 of the route (reach 1) with us in front; no tile within 4 steps where a pet is the nearest
+      of us to it (pets …); the pets at it from here ('All Kill'), holding short of it", then "<label>: the pets on the
+      bottomfeeder after N s" (or "… gone", "… on us", "… not engaged by the pets after 6 s"). Live 13:37:21-31 the
+      walk went past a pincer crab awake 1 off Logan onto that bottomfeeder: its grip, five feeds, 100 -> 63.
+    - `FLEE_FORGET`: through each teleporter of a flight (`walk_in_rush`) the hostile players out of view are dropped,
+      they are on the level behind: "<label>: <name> last seen at (x, y), on the level behind: not fled from here".
+      Live 13:51:11 the flight across level 2 still roped "281 -> 282 tiles from the nearest hostile player".
+    - `FLIGHT_GUARD`: a flight with no hostile player tracked and a monster on us or coming: 'All Guard Me' and on at
+      the flight's pace, no stop ("to the moongate: ironscale grouper in war mode 10 tiles off, no hostile player
+      tracked; the pets guard, walking on"); no rope while it holds; 'All Follow Me' `FLIGHT_GUARD_CALM_S` 3 s after
+      the last one on us or coming, with a pet `FLIGHT_GUARD_LEASH` 10 off (while it still hears it), `FLIGHT_FOLLOW_R`
+      8 from the gate, or a hostile player tracked again ("to the moongate: <why>; 'All Follow Me'"); beside the gate
+      up to `FLIGHT_REGROUP_S` 8 s for the pets while no hostile player is tracked and nothing is on us ("to the
+      moongate: the pets guarded on the way and no hostile player is tracked; up to 8 s for them beside it (…)").
+      `ROPE_AWAKE_CLOSE_R` 12 (0 off): no rope landing nearer than we stand to an awake melee monster within 12 of it
+      (it closes on the landing within the cooldown). Live 13:51:10 the rope landed 4 off a grouper awake 12 off him.
   - **Attacked near the teleporter** (`walk_in_dash`, since 2026-10-20; live 22:57:15-31 Logan stood fighting 13
     steps from 5522,637 until the user walked him through to Maus 3): attacked within `TELE_DASH_R` 15 route steps
     of the teleporter walked to, no stand: "<label>: attacked N steps from it; through it now", "All Follow Me"

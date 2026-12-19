@@ -8189,6 +8189,149 @@ def test_tidal_leave_crab():
           f"led {led} on a pet {on_pet} wakes {wakes} pinched in seeds {pinched} on Logan {round(dmg)} fails {fails}")
 
 
+def _hurts_by(w):
+    """Wrap w.hurt to record (time, victim name, attacker's key, kind, hits lost)."""
+    log, orig = [], w.hurt
+
+    def hurt(victim, amount, by, kind="melee", song_pets=True, **kw):
+        before = victim.hits
+        orig(victim, amount, by, kind, song_pets, **kw)
+        log.append((round(w.t, 2), victim.name, getattr(by, "key", None), kind, before - victim.hits))
+    w.hurt = hurt
+    return log
+
+
+def test_tidal_transit_pets_first():
+    print("== Tidal Tomb level 1 (live 2026-12-19 13:37:21-31): the walk to the teleporter at 6609,2060 past an idle "
+          "pincer crab and onto an idle bottomfeeder in the corridor: the pets take each first, seeds 1-4 ==")
+    # run review hunt-20261219-133617-976d finding 2: the walk went on past a pincer crab awake 1 off Logan onto an idle
+    # bottomfeeder at (6646, 2024) that gripped him, the pets on follow behind; 'attacked on the way in' only after the
+    # first number. The live tiles (capture 20261219_115610): Logan and the pets at (6644, 2051)/(6644, 2050), the pincer
+    # crab idle at (6644, 2034), the bottomfeeder at (6646, 2024), a dungeon-nest crab (Ardesco's fight live), an
+    # aquamarine smallshell and an oozing noughtilus by the way. Before (loop_hunt.WALK_IN_COMING, LEAD_IN and LEAD_KILL
+    # off): the pincer crab took Logan first in 4 of 4, the bottomfeeder in 3, 60 on Logan from them
+    import loop_hunt
+    spawns = [("dungeon-nest crab", (6644, 2036, -18)), ("pincer crab", (6644, 2034, -18)),
+              ("bottomfeeder", (6646, 2024, 19)), ("aquamarine smallshell", (6633, 2023, 19)),
+              ("oozing noughtilus", (6651, 2017, 19))]
+    firsts, by_them, fails, lines = [], 0, [], set()
+    was = loop_hunt.WALK_IN_COMING, loop_hunt.LEAD_IN, loop_hunt.LEAD_KILL
+    for seed in range(1, 5):
+        w = tidal_world((6644, 2051), [{"key": k, "at": list(at)} for k, at in spawns], seed=seed, z=-18,
+                        team="phoenix_incubus")
+        pl = w.player
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6644, 2050), (6644, 2050)))
+        hurts, first, tick0 = _hurts_by(w), {}, clock.on_advance
+
+        def tick(now, w=w, pl=pl, first=first, tick0=tick0):
+            tick0(now)
+            for m in w.mobs.values():
+                if m.kind == "monster" and m.target is not None and m.key not in first:
+                    first[m.key] = m.target == pl.serial
+        clock.on_advance = tick
+        buf = io.StringIO()
+        loop_hunt.WALK_IN_COMING = loop_hunt.LEAD_IN = loop_hunt.LEAD_KILL = True
+        try:
+            with contextlib.redirect_stdout(buf):
+                loop.team.follow(wait=False)
+                loop.walk_in_legs([(6609, 2060)])
+        except Exception as e:  # noqa: BLE001
+            fails.append((seed, repr(e)))
+        finally:
+            loop_hunt.WALK_IN_COMING, loop_hunt.LEAD_IN, loop_hunt.LEAD_KILL = was
+            clock.on_advance = tick0
+            store.close()
+            simclock.uninstall(patched)
+        firsts.append({k: first.get(k) for k in ("pincer crab", "bottomfeeder")})
+        by_them += sum(n for _, v, k, _, n in hurts if v == pl.name and k in ("pincer crab", "bottomfeeder"))
+        out = buf.getvalue()
+        lines |= {s for s in ("for the pets to lead", "the pets at it from here ('All Kill')") if s in out}
+        if not (pl.alive and sim_cheb(pl.pos, (6834, 2079)) <= 3):
+            fails.append((seed, pl.pos, round(pl.hits)))
+    check("the pincer crab and the bottomfeeder took a pet first in every seed, none of their hits on Logan, through "
+          "the teleporter alive (before: the crab on Logan 4 of 4, the bottomfeeder 3, 60 on him)",
+          all(f == {"pincer crab": False, "bottomfeeder": False} for f in firsts) and by_them == 0 and not fails,
+          f"on Logan first {firsts} their hits on him {round(by_them)} fails {fails}")
+    check("...'for the pets to lead' and 'the pets at it from here ('All Kill')' logged", len(lines) == 2, str(lines))
+
+
+def test_tidal_flight_guard():
+    print("== Tidal Tomb (live 2026-12-19 13:51:08-27): from a red at level 3's teleporter, across level 2 to the "
+          "crimson gate past an awake ironscale grouper and ocean bedrock: the pets guard on the way and come through "
+          "with us, seeds 1-8 ==")
+    # run review hunt-20261219-133617-976d finding 1: through (7161, 2221) the red stayed a level up; the flight roped
+    # 4 off the grouper closing in ("281 -> 282 tiles from the nearest hostile player") and walked on with the pets on
+    # follow behind: the grouper -17, the bedrock's spray -35 and melee -19, -32 on Logan, his low 48/100. The live
+    # tiles (capture 20261219_115610): the grouper at (6885, 1941) and the bedrock at (6884, 1948) awake as he arrived at
+    # (6883, 1929), an idle clearwater grouper at (6882, 1953), an idle bedrock at (6884, 1984) and ironscale grouper at
+    # (6880, 1986) by the gate's way. Before (loop_hunt.FLIGHT_GUARD, FLEE_FORGET off, ROPE_AWAKE_CLOSE_R 0): 602 on Logan
+    # from them over the 8 seeds, the first rope beside the grouper in each
+    import tempfile
+    import loop_hunt
+    import memory
+    from sim import run as simrun
+    spawns = [("ironscale grouper", (6885, 1941, -126)), ("ocean bedrock", (6884, 1948, -126)),
+              ("clearwater grouper", (6882, 1953, -126)), ("ocean bedrock", (6884, 1984, -126)),
+              ("ironscale grouper", (6880, 1986, -126))]
+    total, fails, guarded, forgot = 0, [], 0, 0
+    was = loop_hunt.FLIGHT_GUARD, loop_hunt.FLEE_FORGET, loop_hunt.ROPE_AWAKE_CLOSE_R
+    for seed in range(1, 9):
+        w = tidal_world((7162, 2220), [{"key": k, "at": list(at)} for k, at in spawns], seed=seed, z=-50,
+                        team="phoenix_incubus")
+        pl = w.player
+        for p in w.pets():
+            p.x, p.y = 7162, 2219
+        red = w.add_red(7166, 2213, kit="melee", spec={"stealth_p": 0.0, "open_r": 1, "jump": {}})
+        link, clock = link_for(w)
+        db = os.path.join(tempfile.mkdtemp(prefix="sim_test_"), "harness.db")
+        args = loop_hunt.arg_parser().parse_args(simrun.runner_args(
+            w.sc, ["--leave-gate", "6897", "1992", "--leave-via", "7161", "2221", "--vet-range", "5",
+                   "--heal-in-place"], 10, at_hunt=True) + ["--memory", db, "--seed", "1", "--human", "off"])
+        patched = simclock.install(clock)
+        store = memory.Memory(db)
+        hurts = _hurts_by(w)
+        awake = [m for m in w.mobs.values() if m.kind == "monster" and sim_cheb(m.pos, (6884, 1945)) <= 4]
+        woke, tick0 = [False], clock.on_advance
+
+        def tick(now, w=w, pl=pl, red=red, awake=awake, woke=woke, tick0=tick0):
+            tick0(now)
+            if not woke[0] and pl.y < 2100:          # through to level 2: the red stays up, the two awake on Logan
+                woke[0] = True
+                if red.alive:
+                    w.reds._gone(red)
+                for m in awake:
+                    m.target, m.threat = pl.serial, {pl.serial: 50}
+                    w._warm(m, True)
+        clock.on_advance = tick
+        buf, res = io.StringIO(), {}
+        loop_hunt.FLIGHT_GUARD, loop_hunt.FLEE_FORGET, loop_hunt.ROPE_AWAKE_CLOSE_R = True, True, 12
+        try:
+            with contextlib.redirect_stdout(buf):
+                loop = loop_hunt.HuntLoop(link, store, args)
+                loop.team.setup(loop.link.state())
+                loop.spot = loop.fight_spot = tuple(pl.pos[:2])
+                loop.start_visit(loop.link.state())
+                loop.fleeing = True                  # as leave() does: the threat checks off
+                clock.advance(0.5)
+                loop.hostile_spots(loop.link.state())     # the red noted, as the leave rule's look did
+                res = loop.leave_by_gate("urgent")
+        finally:
+            loop_hunt.FLIGHT_GUARD, loop_hunt.FLEE_FORGET, loop_hunt.ROPE_AWAKE_CLOSE_R = was
+            clock.on_advance = tick0
+            store.close()
+            simclock.uninstall(patched)
+        out = buf.getvalue()
+        total += sum(n for _, v, k, _, n in hurts if v == pl.name and k in ("ironscale grouper", "ocean bedrock"))
+        guarded += "no hostile player tracked; the pets guard, walking on" in out
+        forgot += "on the level behind: not fled from here" in out
+        if not (res.get("ok") and pl.alive and all(p.alive and sim_cheb(p.pos, pl.pos) <= 3 for p in w.pets())):
+            fails.append((seed, res.get("error"), round(pl.hits), [(p.name, p.pos) for p in w.pets()]))
+    check("'... no hostile player tracked; the pets guard, walking on' and the red 'on the level behind' in every seed; "
+          "the grouper and the bedrock under 500 on Logan over the 8 (before: 602; after: 425)",
+          guarded == 8 and forgot == 8 and total < 500, f"guarded {guarded} forgot {forgot} on Logan {round(total)}")
+    check("...through the gate alive in each, both pets with us at Totem", not fails, str(fails))
+
+
 def test_tidal_leave_pocket():
     print("== Tidal Tomb level 2 (live 2026-10-31 15:06:53, the gate pocket): the planned walk out fights its way to "
           "the gate; Logan under 50 hits in at most 1 of seeds 1-6 (the plain walk: 3), alive and through the gate ==")
@@ -17836,7 +17979,8 @@ def main():
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_leave_coming, test_tidal_pinch,
-              test_tidal_leave_crab, test_tidal_leave_pocket, test_leave_fought_shadowguard, test_leave_fought_red_ahead,
+              test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_flight_guard, test_tidal_leave_pocket,
+              test_leave_fought_shadowguard, test_leave_fought_red_ahead,
               test_leave_short_of_air,
               test_tidal_voidfin_dive,
               test_tidal_large_swing,
