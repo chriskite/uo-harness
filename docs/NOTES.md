@@ -12173,6 +12173,27 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   549 / 394 an hour (`PETS_BUSY_HOLD` alone 419, `REJOIN_CLEAR` alone 572: the walk back's tile costs there);
   Ossuary (`--minutes 10`) seeds 1-16 4 / 1 runs with a death, seeds 17-32 2 / 2.
 
+## Tidal Tomb level 3: the first shift, the widows (live 2026-12-18 23:48 - 12-19 02:02, hunt-20261218-234847-ee7b)
+
+- **The run** (the level 3 command of docs/OVERSEER.md §5, pets ScarletUOhansson and FlUOrencePugh, giant black widows):
+  10 visits, 261 kills, 353,788 gp banked, no death; Logan's lowest 39/100; review: 728 an hour on Logan (the user's
+  own play there 3,027). Every visit's three teleports landed as known: (6609, 2060) -> (6834, 2079, -10), (6884, 1929)
+  -> (7162, 2221, -50), (7161, 2221) -> (6883, 1929, -126); out by 0x4003D7B9 (6897, 1992) every time. Two oxygen legs
+  (refilled after 208 and 144 s), one leave for air at 447 s.
+- **Weight ends the visits**: 8 of 10 left on "no room for gold" at 416-439 of 450, each load ~36-38k gold (~0.01 stone a
+  coin: ~380 stones after Logan's 61 of kit) before V* (~50k). The user asked for gold left earlier for item room:
+  `--gold-reserve` (docs/HUNT_LOOP.md "Gold kept off the pack for items"), off: the simulator's value an hour fell.
+- **The re-gear at the start** fetched the saved roster (Bussin, AlaFlambe) from the DTF stable with the widows beside
+  him and recalled home without them, leaving them loose there: fixed 4a43d9f (pets beside him outside the saved roster
+  are the run's; docs/HUNT_LOOP.md "At the run's start").
+- **Run review findings**: (1) a scorch's step-off thrown away mid-dip (01:08:52-56, 01:09:17-21: "stepping off it to
+  ..." 9 and 7 times, no walk, -55 and -46): Team.stand_off's dip branch swapped in the vet tile and refused; a due
+  spray or ground mark now goes before the channel (test_scorch_mid_dip). (2) Re-raising FlUOrencePugh into a greater
+  frenzyfin + giant combustive zoa pair that killed her again (4 deaths in 30 s at 00:52, 4 at 01:08-09, 2 at 01:51;
+  ~140 on Logan): taken up separately. (3) "A watery strike lowers your defense!" on level 1: the aquamarine
+  smallshell's Water Claw (knowledge #17301; NIGHTLY_TODO aquamarine-water-claw). (4) damage_review took "*looks
+  violently ill*" (our widows' poison on a monster, tamer.TEXT_POISONED) for a cue: now in aggro.STATE_EMOTES.
+
 ## Maus 3: dead to SoulHak, the ghost walled in (live 2026-12-13 02:19:40, hunt-20261213-010924-c3c0)
 
 - **The run** (c26e349, `--xp-farm`, Bussin and AlaFlambe): reds ended three visits in an hour (RatPhace 01:17, SoulHak

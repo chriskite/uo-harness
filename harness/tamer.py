@@ -6103,9 +6103,12 @@ class Team:
                 log(f"stand-off: {stay}")
             self.standoff_stay = stay
             return False
-        if out is not None and not shallow and (to is None or tuple(to[:2]) not in out):
+        if out is not None and not shallow and not (sprayed or scorched) and (to is None or tuple(to[:2]) not in out):
             # none that near: through the channel in the supplies' reach, on its least deep tile (vet_tile: 5 off a
-            # zoa's target is out of its astral spell and lightning)
+            # zoa's target is out of its astral spell and lightning). Not with a spray or a ground mark landing on us:
+            # its step-off goes before the channel (run review hunt-20261218-234847-ee7b finding 1: live 01:08:52-56
+            # and 01:09:17-21 on Tidal Tomb level 3 "stepping off it to ..." logged 9 and 7 times with no walk, the vet
+            # tile swapped in here and refused, then the scorch's -55 and -46 on Logan)
             near = [(p["x"], p["y"]) for p in heal if p["dist"] <= self.a.vet_range]
             vt = self.vet_tile(st, near, DIP_OUT_STEPS) if near else None
             # one in an awake melee monster's keep or no farther from one on us (vet_tile keeps melee_zone, not one on us):

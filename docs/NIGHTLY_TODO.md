@@ -35,6 +35,26 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1
+
+- **Added**: 2026-12-19, run review hunt-20261218-234847-ee7b's unknowns ("A watery strike lowers your defense!" on
+  level 1; Logan walked into a ruby + aquamarine smallshell pair 3 times). Knowledge #17301.
+- **Where**: tidal_tomb, level 1; aquamarine smallshell (with the ruby smallshell beside it).
+- **Question**: how often the wild one's Water Claw comes, whom it hits (up to 3 of us within 1 of it, the wiki's tamed
+  one), its numbers on Logan and on the pets, and the defense debuff's size and duration (no end line seen yet).
+- **Until then**: not in harness/data/sim/tidal_tomb.json `specials`; the runner keeps off it only as a melee monster
+  (aggro.melee: the pets take it, Logan stands off).
+- **Look**: the store's `speech_heard` rows "A watery strike lowers your defense!" (2 on 2026-12-19, 00:44:45.06 and
+  01:54:03.97) and every other one since; for each, the numbers in the same frame and their serials (the session
+  capture: `jq.exe -c 'select(.text=="A watery strike lowers your defense!")' logs/session_*.jsonl`, then the 0x0B/0xA1
+  damage packets at that time), the nearest aquamarine smallshell's position and its 0x6E animation action; a buff
+  0xDF on Logan with its duration if one comes with the line.
+- **Decide**: 8 strikes with their serials and positions: add a `burst` special to the aquamarine smallshell (radius 1,
+  `targets` 3, its period and numbers; `text` the line if it names its victim only), test_sim `test_tidal_*` for it,
+  docs/SIM.md "Tidal Tomb"; if its reach is 1 and no telegraph is found, the melee stand-off already answers it: record
+  that and close.
+- **Evidence so far**: 2026-12-19: 2 lines (hunt-20261218-234847-ee7b), -22/-18/-17 in the first frame.
+
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
 - **Added**: 2026-12-15, the user: "For wisp casts and walls, let's assume for now that walls do not block it to be

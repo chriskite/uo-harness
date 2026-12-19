@@ -8627,6 +8627,39 @@ def test_standoff_war_sight():
           f"walked {walked} at {w.player.pos} {[ln for ln in out.getvalue().splitlines() if 'stand-off' in ln]}")
 
 
+def test_scorch_mid_dip():
+    print("== a scorch due on Logan's tile while a dip's vet channel runs: the stand-off steps off it, not the vet tile "
+          "swapped in and refused ==")
+    # run review hunt-20261218-234847-ee7b finding 1: live 2026-12-19 01:08:52-56 and 01:09:17-21 (Tidal Tomb level 3)
+    # "stepping off it to ..." logged 9 and 7 times with no walk mid-channel, then -55 and -46. stand_off's dip branch put
+    # the vet tile in for the step-off (not among the tiles the channel's timing allows) and gave up. Before: no walk
+    from agent_link import cheb
+    pets = (6910, 2022)                                     # test_zoa_dip's open floor on level 2
+    w, loop, clock, store, patched = _zoa_1654((6908, 2021), pets, (6909, 2025), "stay")
+    team = loop.team
+    here = tuple(w.player.pos[:2])
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            clock.advance(0.3)
+            now = tamer.time.monotonic()
+            team.mark_t[here] = (now - 0.5, "scorch")       # its wind-up on our tile 0.5 s ago: lands 2.5-3.5 s on
+            for p in w.pets():
+                p.hits = p.hits_max // 2                    # hurt: the channel's patients, in the supplies' reach
+            # a channel of ours for them, begun by an earlier tick's dip, its finish 1.5 s off (a landing due skips
+            # dip() itself: its state is the earlier tick's)
+            team.dipping, team.dip_reach, team.dip_finish = True, [pets], now + 1.5
+            team.vet_busy_until = now + 3.0
+            walked = team.stand_off(loop.state())
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    at = tuple(w.player.pos[:2])
+    check("a walk off the scorch's reach (before: no walk, the scorch on him)",
+          walked and cheb(at, here) > tamer.SCORCH_R,
+          f"walked {walked} {here} -> {at} {[ln for ln in out.getvalue().splitlines() if 'stand-off' in ln or 'step' in ln][:4]}")
+
+
 SHUTTLE_L2 = (6849, 2014)     # live 2026-12-12 13:42:04 (hunt-20261212-124900-4632, capture 20261212_124143): Logan's cover
 #                               tile out of the astral zoa's shot, 4 off LayMore (6845, 2018), 5 off AlaFlambe (6852, 2019)
 
@@ -17351,6 +17384,7 @@ def main():
               test_tidal_voidfin_dive,
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
+              test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_scorch_windup_step,
