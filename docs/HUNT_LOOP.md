@@ -2357,7 +2357,14 @@ had cast at Logan from 12 two seconds before, 12 -> 10 tiles, dead). The same fo
 (`tamer.AREA_R`: a reanimated daemon 6, an apparition 3) while it is awake and skipped: its reach is a crawl danger zone
 ("crawl: keeping out of the reach of the passed-over reanimated daemon at …"; live 2026-10-23 23:29:34-23:30:19 the
 patrol went on to a waypoint 3 tiles from a dropped daemon, its bone burst came and the stand-off took Logan back out,
-six rounds; test_sim `test_patrol_off_passed_over_area_hitter`). An approach stopped by such a monster ("would
+six rounds; test_sim `test_patrol_off_passed_over_area_hitter`). Since 2026-12-19 **any awake monster passed over**
+(`crawl.PASSED_KEEP`): one with no area hit is a danger zone of `PASSED_KEEP_R` 3, a patrol toward it drops its goal
+at its tile ("crawl: the monster 0x… we patrolled toward is passed over; not on to (x, y)", that waypoint rested as long
+as the skip), and no monster within `PASSED_NEAR_R` 10 of it is sought (the room round another player's fight is
+theirs, and the walk to it passes that fight). Live 2026-12-18 22:55:42 the patrol went on to the tile of an apostate
+captain another player's widow fought, 2 off it, and the steps off the tank from there woke the room behind it; dead
+22:57:08 (docs/NOTES.md "Time Dungeon: the apostate room pulled at once"; test_sim `test_time_passed_over_patrol`). An
+approach stopped by such a monster ("would
 see us": a shy one before the pets, a never-aggro one) passes its target over for 60 s (`Team.approach`; the
 simulator's runner backed off, approached the same way and held again within 1-3 s, 7 times an hour); one that comes
 on is fought. Never an approach to an idle shy monster, no bard skill on one the pets haven't hurt and that isn't on

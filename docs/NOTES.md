@@ -15093,6 +15093,30 @@ The runner had no rule for this case outside Winterlands. A monster hitting Loga
 elsewhere got no 'All Guard Me' (user: "Logan was just walking around while being killed by a GEE and didn't say
 'All Guard Me'"). Fix: `tamer.Team.on_us_guard` (docs/HUNT_LOOP.md "Pets"). The simulator has no pet rows for
 Clicquot or Borealish, so the batches ran with AlaFlambe and Bussin.
+=======
+## Time Dungeon: the apostate room pulled at once (live 2026-12-18 22:55-22:57)
+
+Task hunt-20261218-225140-f594 (capture `20261218_190918`; docs/NIGHTLY_TODO.md `time-apostate-room`). The log
+22:55:39-22:57:08 with `play_review.py --moment 22:55:44`:
+
+- **How the room woke.** "crawl: apostate captain 0x001BB88A in view at 18 tiles: patrolling toward it ((7388,
+  1185))"; at 8 tiles the fight passed it over ("a giant black widow is fighting it at 44%, its fight and loot are
+  theirs"; the other player 2-7 off Logan), but the patrol kept its goal: "patrol to (7388, 1185): route 8 steps" to
+  (7387, 1186), 2 off the captain in war mode. From there "keeping off the tank" (the pets beside the captain counted as
+  tanks) stepped Logan north five times, (7386, 1185) to (7391, 1176), past "holding here: would wake 2.4 more onto 2.7
+  (budget 3)"; the medic at (7382, 1172) woke at 22:55:50 ("its clock on us"), the soldiers at 22:56:10 and 22:56:56,
+  the walk to a hurt pet at 22:56:48 stopped 3 off an awake soldier; 76 -> 0 at 22:57:08 at (7389, 1177). 22:36:12 the
+  same walk on to the tile of another player's greater headless that the fight had passed over.
+- **The fix** (nightly 2026-12-19; docs/HUNT_LOOP.md, the crawl's danger zones; `crawl.PASSED_KEEP`): a patrol toward a
+  monster that is then passed over drops that goal and rests its waypoint as long as the skip; an awake one passed over
+  is a danger zone of `PASSED_KEEP_R` 3 for the routes; no monster within `PASSED_NEAR_R` 10 of it is sought (the room
+  round another player's fight is theirs, and the walk to it passes that fight). test_sim
+  `test_time_passed_over_patrol` (the 22:55:39 layout, a soldier standing in for the captain, which has no spawn: old,
+  Logan 1 off it and on to (7395, 1172), the medic on us; new, 8 off at the nearest, the medic and soldier never on
+  us). The batch: docs/SIM.md "Time Dungeon: the patrol past another player's fight (nightly 2026-12-19)".
+- **Not fixed by it:** the corpse run of hunt-20261218-225759-c278 walked back into the same room (the second death,
+  ~23:04, the apostate mage's shot and a soldier's '*presses forward!*'); the off-tank step's own choice of a tile
+  nearer idle monsters than its start, which a fight that does start in the room still makes.
 
 ## Aegis Keep: levels 1-4 by hand (2026-12-18/19)
 

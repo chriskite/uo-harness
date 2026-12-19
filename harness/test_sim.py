@@ -11995,14 +11995,15 @@ def test_area_hitters():
             "drowned buccaneer": (11, 2),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2), "silicite": (12, 3),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
-            "hierarch": (12, 3), "ossuarian deathbringer": (12, 3)}
+            "hierarch": (12, 3), "ossuarian deathbringer": (12, 3), "greater water elemental": (12, 4)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
           "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), its infernal giant's within 1 of "
           "its target from 10 (every 2.05 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s), the "
           "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); Cavernam's "
-          "silicite's shards within 2 of its target (every 15.9 s, `area_keep`); nothing else (not "
+          "silicite's shards within 2 of its target (every 15.9 s, `area_keep`); Time Dungeon's greater water "
+          "elemental's surging tide within 3 of its target (every 15.6 s, `area_keep`); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the frigid archfiend's hit, every "
           "15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
@@ -18098,10 +18099,12 @@ TIME_L1 = (7338, 1220)        # ...level 1's arrival, on a golden moongate's til
 TIME_TEAM = "AlaFlambe, Bussin"
 
 
-def time_world(start, spawns=(), seed=1, z=-20):
+def time_world(start, spawns=(), seed=1, z=-20, others=False):
     from sim import pets
     sc = load("time")
     pets.select(sc, TIME_TEAM)
+    if others:                           # time.json has no others block: the Mausoleum's, the test places its own
+        sc["others"] = {**load()["others"], "enabled": True, "arrive_per_h": 0.0, "unseen": {}}
     sc["spawns"] = [{**s, "respawn_s": [9999, 9999]} for s in spawns]
     sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
     sc["player"]["start"] = [start[0], start[1], z]
@@ -18705,6 +18708,102 @@ def test_time_rift_flee():
     check("...no tear line (10:36): the emerge line names the spawn, 'a time rift spawned an iron automaton 0x...'",
           "LEAVING by the moongate: a time rift spawned" in leave and "an iron automaton 0x" in leave and not dead
           and out_of_level, str(out[False]))
+
+
+def test_time_surging_tide():
+    print("== Time Dungeon: a greater water elemental's surging tide lands round the pets it fights (radius 3, two hits "
+          "2.0 s after '*draws in a surging tide*'): Logan, left 1 off them by a front walk, is off them before it lands, "
+          "under the live emote lag; the pets take it ==")
+    # live 2026-12-18 21:12:00-07 (hunt-20261218-210505-c482, run review finding 1): "front at the greater water elemental
+    # 0x001A916A at (7415, 1199) (ahead, 11 off): 5 steps to (7405, 1209)", the pets on (7406, 1208); its '*draws in a
+    # surging tide*' at 21:12:03.86, -32 and -20 on Logan at 2.95 and 3.67 s, the pets -41 to -44 three times each
+    from sim import link as simlink
+    w = time_world((7405, 1209), [{"key": "greater water elemental", "at": [7415, 1199, 0]}], z=0)
+    w.player.z = w.stand_z(7405, 1209, 0)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    m.z = w.stand_z(m.x, m.y, 0)
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9,
+              "specials": [{**sp, "first_s": [1.0, 1.0]} for sp in m.spec["specials"] if sp.get("id") == "tide"]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7406, 1208), (7406, 1208)))
+    for p in w.pets():
+        p.z = w.stand_z(p.x, p.y, 0)
+    hurts = _log_hurts(w)
+    was = simlink.EMOTE_LAG_S
+    simlink.EMOTE_LAG_S = (0.82,)        # the live emote lag's longest (docs/SIM.md "Cavernam: the crag daemon's ...")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 12 and w.player.alive:
+                loop.tick()
+    finally:
+        simlink.EMOTE_LAG_S = was
+        store.close()
+        simclock.uninstall(patched)
+    on_us = [(t, n) for t, v, k, n in hurts if k == "burst" and v is w.player]
+    on_pets = [t for t, v, k, _ in hurts if k == "burst" and v is not w.player]
+    check("its tide on the pets, none of it on Logan", on_pets and not on_us,
+          f"Logan {on_us} pets {on_pets[:4]} ends {w.player.pos} ({sim_cheb(w.player.pos, (7406, 1208))} off the pets)")
+
+
+def test_time_passed_over_patrol():
+    print("== Time Dungeon: the patrol toward an apostate captain that another player's pet fights: once it is passed "
+          "over (their fight), the patrol drops its goal at the captain's tile and keeps out of its reach; Logan never "
+          "within 3 of it, the room's idle medic and soldier stay asleep ==")
+    # live 2026-12-18 22:55:39-22:56:10 (hunt-20261218-225140-f594, capture 20261218_190918): "crawl: apostate captain
+    # 0x001BB88A in view at 18 tiles: patrolling toward it ((7388, 1185))", at 8 tiles "passing over an apostate captain:
+    # a giant black widow is fighting it at 44%, its fight and loot are theirs", then "patrol to (7388, 1185): route 8
+    # steps" on to (7387, 1186), 2 off the captain; the off-the-tank steps north from there woke the medic (7382, 1172)
+    # and the soldiers; dead 22:57:08 at (7389, 1177) (22:36:12 the same walk on to another player's greater headless)
+    import crawl
+    cap_at, medic_at, soldier_at = (7389, 1186), (7382, 1172), (7387, 1178)
+    w = time_world((7390, 1199), [{"key": "apostate soldier", "at": [*cap_at, 0]},     # the captain (no spawn of its own)
+                                  {"key": "apostate soldier", "at": [*soldier_at, 0]},
+                                  {"key": "apostate medic", "at": [*medic_at, 0]}], z=0, others=True)
+    w.player.z = w.stand_z(7390, 1199, 0)
+    idle = [o for o in w.mobs.values() if o.kind == "monster" and (o.x, o.y) in (medic_at, soldier_at)]
+    for o in w.mobs.values():
+        if o.kind == "monster":
+            o.z = w.stand_z(o.x, o.y, 0)
+    cap = next(o for o in w.mobs.values() if o.kind == "monster" and (o.x, o.y) == cap_at)
+    cap.hits = cap.hits_max = 10 ** 6
+    cap.spec = {**cap.spec, "melee": None, "ranged": None, "specials": [], "step_s": 1e9}
+    cap.next_step = 1e9
+    other = w.add_other(7390, 1185, w.stand_z(7390, 1185, 0), name="Gix of Phyrexia", stay=1e6, dps=1.0)
+    cap.target, cap.threat, other.target = other.serial, {other.serial: 1e9}, cap.serial
+    w._warm(cap, True)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7389, 1200), (7390, 1200)))
+    world_tick, near, ours, on_us = clock.on_advance, [99], {w.player.serial} | {p.serial for p in w.pets()}, set()
+
+    def watch(now):
+        world_tick(now)
+        near[0] = min(near[0], cheb_(w.player, cap))
+        on_us.update((o.key, o.serial) for o in idle if o.target in ours)
+    clock.on_advance = watch
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+            c.setup(loop.state())
+            c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (7388, 1185)))
+            c.seek_for = cap.serial                       # "patrolling toward it", as live
+            t0 = w.t
+            while w.t - t0 < 25 and w.player.alive:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    passed = "passing over an apostate" in out.getvalue()
+    check("passed over (another player's fight), then Logan never within 3 of the captain",
+          passed and near[0] >= 4, f"passed {passed}, nearest {near[0]}, ends {w.player.pos}")
+    check("...the room's idle medic and soldier never on Logan or a pet (the other player may wake them)", not on_us,
+          f"on us {sorted(on_us)}, awake {[(o.key, o.pos[:2]) for o in idle if o.warmode]}")
 
 
 def test_time_hunt():
@@ -19590,7 +19689,8 @@ def main():
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,
-              test_time_leave_reroute, test_time_rift_flee, test_time_hunt,
+              test_time_leave_reroute, test_time_rift_flee, test_time_surging_tide, test_time_passed_over_patrol,
+              test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,

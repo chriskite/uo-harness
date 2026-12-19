@@ -9149,6 +9149,32 @@ fires one by itself: two seen in a day (10:36, 23:16), no rate yet, so the batch
 automaton's one measured swing on a pet (207) is its `melee_observed`; its hits are the wiki's 30,000 (none measured).
 test_sim `test_time_rift_flee` (fails on the old runner: no leave in 90 s).
 
+### Time Dungeon: the greater water elemental's surging tide (nightly 2026-12-19)
+
+Run review hunt-20261218-210505-c482 finding 1 and the damage review's `new`, `telegraphed` row (136 an hour on
+Logan over the day's runner time): live 21:12:00 the front walk ended Logan 1 off the pets 10 off a greater water
+elemental, '*draws in a surging tide*' at 21:12:03.86, -32 and -20 on him 2.95 and 3.67 s later, the pets 41-44 three
+times each; 21:20:58 the same. It had no special in `time.json`, so `pet_keep` read 0 for it and no step went on its cue.
+
+- **Measured** (a scratch replay of the 7 cues heard in captures 20261217_130323 and 20261218_190918): 0x36D4 bolts fly
+  from it from ~1.5 s, 0x3709 bursts and art 0x547F-0x5482 hue 2814 where they land, over the ground round the pets it
+  fights 9 off; numbers on ours 1.94-3.67 s after the cue, two or three each: the pets 31-53 (median 44, n=19), Logan
+  20-32 (median 21, n=6), as seen under the 19.1 % song. Logan hit 0-1 off the pets 3 of 3, 3 off 1 of 2, 2 off 0 of 1,
+  4 off 0 of 1. 15.1-21.4 s apart (median 15.6, n=4).
+- **The scenario**: `specials."greater water elemental"` `tide`, a `burst` centred on its target, reach 12, radius 3
+  (the widest that hit, P2), `delay_s` 2.0, `repeat` 2 0.6 s apart, `every_s` 15.6, the numbers song-corrected
+  (pets 51-66, Logan 25-40), `emote_step` (tamer.TARGET_EMOTES: on the cue each live pet in its reach a zone of 4 for
+  2.9 s) and `area_keep` (tamer.TARGET_AREA: 4 off the pets near an awake one, so `pet_keep` 4 and no front walk at it,
+  as Cavernam's silicite).
+- **Test**: test_sim `test_time_surging_tide`, the 21:12:00 layout under the live emote lag's longest (0.82 s): with
+  the rule its two hits on the pets alone, Logan 5 off them; without it (TARGET_EMOTES and TARGET_AREA without the
+  water elemental) -21 -21 on him 1 off them, as live.
+- **Batch** (level 1, 96 runs seed 17, `--heal-in-place --vet-range 5 --until-amulet`, the east boxes, the live store
+  as prior): with and without the runner's rule the same to the run (62 runs with a Logan death of 96, 1,294 on Logan
+  an hour): the simulated crawl meets a water elemental 2.0 an hour (live 5.2) and its tide never reached Logan in
+  either. The rule ships on the principle (P1, P8) and the replayed moment; the simulator's water elementals are an
+  open gap (their spawns and why the crawl rarely fights them).
+
 ## Aegis Keep (2026-12-19)
 
 User 2026-12-19: "I've crawled the Aegis Keep dungeon a few times yesterday and today. Use that data to build it in the

@@ -6,7 +6,7 @@
   "calibration": {
     "facet": 0,
     "boxes": [[7221, 1061, 7531, 1426]],
-    "tags": ["20261217_130323", "20261218_103034"],
+    "tags": ["20261217_130323", "20261218_103034", "20261218_190918"],
     "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18, the observed file not yet recalibrated with it"
   },
   "inherit": {
@@ -217,6 +217,26 @@
       "key": "apostate soldier",
       "at": [7387, 1195, 0],
       "note": "first seen 12-17 22:14:08 (7387, 1195) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "apostate captain",
+      "at": [7389, 1171, 0],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tags 20261218_103034, 20261218_190918): 3 of its 4 first sightings at (7389-7390, 1170-1172), the 4th (7389, 1186) one walked down to another player's fight (live 22:55:42); the apostate room north of crawl box 3"
+    },
+    {
+      "key": "apostate mage",
+      "at": [7390, 1166, 0],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tags 20261218_103034, 20261218_190918): 5 of its 7 first sightings at (7388-7395, 1159-1170), the room's north end; one shot Logan from (7387, 1173) on the corpse run, 23:03:57"
+    },
+    {
+      "key": "apostate mage",
+      "at": [7319, 1256, 0],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tags 20261218_103034, 20261218_190918): 2 of its 7 first sightings at (7319, 1256-1257), the west side"
+    },
+    {
+      "key": "greater fire elemental",
+      "at": [7408, 1176, -11],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tag 20261218_190918, the digest's unspawned type): its 3 first sightings at (7408, 1171-1177), z -15 to -10, 18 off each time, never fought"
     },
     {
       "key": "crypt wraith",
@@ -533,6 +553,26 @@
         "damage_player": [70, 100, 86],
         "debuff": {"kind": "susceptible", "per_stack": 0.09, "duration_s": 12.0, "from": ["greater earth elemental"]},
         "note": "its crushing fist (capture 20261217_130323 (Logan by hand, 21:09-22:31), 40 fists of 17 elementals; know #17281): '*draws stone into a crushing fist*' with its action 6 (8 frames) and sounds 0x10C + 0x11D; 0.22-0.36 s later (median 0.30, n=38) one number on its melee target alone (38 of 38): pets 154-256 (median 231, n=31), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); never on Logan (damage_player [INFERENCE]: the slam's Logan/pet ratio x the pets'). 10.3-23.4 s apart (median 12.3, n=21), the first 3.9-7.8 s after its war flag. Its 'Armor Rating Reduction' 25 for 12 s on the victim (30 of 31) as `susceptible` to its own hits: its next hits on that pet 7-11 % higher"
+      }
+    ],
+    "greater water elemental": [
+      {
+        "kind": "burst",
+        "id": "tide",
+        "text": "*draws in a surging tide*",
+        "first_s": [2.0, 8.0],
+        "every_s": 15.6,
+        "delay_s": 2.0,
+        "repeat": 2,
+        "repeat_s": 0.6,
+        "center": "target",
+        "reach": 12,
+        "radius": 3,
+        "emote_step": true,
+        "area_keep": true,
+        "damage_pet": [51, 66, 54],
+        "damage_player": [25, 40, 26],
+        "note": "nightly 2026-12-19, its surging tide (tags 20261217_130323, 20261218_190918; a scratch replay of the 7 '*draws in a surging tide*' heard, run review hunt-20261218-210505-c482 finding 1): the cue over it, 0x36D4 bolts flying from it from ~1.5 s and 0x3709 bursts and art 0x547F-0x5482 hue 2814 where they land, scattered over the ground round the pets it fights 9 off; '*You are blasted by the water barrage!*', '*The blast leaves your magic resistance weakened!*'. Numbers on ours 1.94-3.67 s after the cue, two or three each 0.4-1.2 s apart: pets 31-53 (median 44, n=19), Logan 20-32 (median 21, n=6), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Logan hit 0-1 off the pets 3 of 3 barrages, 3 off 1 of 2, 2 off 0 of 1, 4 off 0 of 1 (radius 3: the widest that hit, P2); repeat 2 (his own numbers per barrage). 15.1-21.4 s apart (median 15.6, n=4). `area_keep`: past TARGET_AREA_EVERY_S, kept off the pets all fight as Cavernam's silicite"
       }
     ],
     "greater corpser": [
