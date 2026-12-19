@@ -13,8 +13,9 @@ swinging and shooting, and how long he had stood on the tile. `classify` gives e
 
 - **DoT tick** first: a number a damage-over-time buff on him ticked with (`DOT_ICONS`: buff 21 'Damage Every 3
   Seconds'; the update dropping a timer within AT_ONCE_S of it) is that DoT's, named by what put the stack on 0.5 s
-  before its timers came (the blood trap's pulse 0x5683 on him or its art 0x7C69 hue 2227 by him, the spike trap's line,
-  a scenario special's `bleed` line, a number on him up to 1 s before): "blood trap: bleed tick", whatever cue or
+  before its timers came (a scenario special's `bleed` line first, the blood trap's pulse 0x5683 on him or its art
+  0x7C69 hue 2227 by him only in Time Dungeon (Tidal Tomb's drowned buccaneer's hook sends 0x5683 too), the spike
+  trap's line, a number on him up to 1 s before): "blood trap: bleed tick", whatever cue or
   animation came near it (live 2026-12-18 21:33: four such ticks read as an earth elemental's);
 - **cue**: a monster's emote ("*begins rain of death*") the number follows: by the scenario's `specials` delay where it
   knows the text; else a monster's animation the scenario's `specials` name (`action`) its delay before (each `repeat`
@@ -84,8 +85,10 @@ DOT_TEXT = "Damage Every"   # ...or any buff whose description begins so
 DOT_END_TOL_MS = 50     # one timer's end as two updates give it (they differ by a millisecond)
 DOT_SRC_S = 0.5         # what came this long before a stack went on put it on
 # what puts a bleed on him with no monster: the effect on him or the art put down 1 off as the stack goes on, the line
-DOT_FX = {0x5683: "blood trap"}               # the blood trap's pulse (docs/NOTES.md "dead to a blood trap")
-DOT_ART = {(0x7C69, 2227): "blood trap"}      # ...and its mark one tile south-east of each it hits
+# (what, the scenario it is there in): elsewhere the same effect is a monster's (Tidal Tomb's drowned buccaneer's hook
+# and giant combustive zoa send 0x5683 too, live 2026-12-19 15:09:55-15:10:05, hunt-20261219-144506-d5fc)
+DOT_FX = {0x5683: ("blood trap", "time")}     # the blood trap's pulse (docs/NOTES.md "dead to a blood trap")
+DOT_ART = {(0x7C69, 2227): ("blood trap", "time")}  # ...and its mark one tile south-east of each it hits
 DOT_LINES = {"You trigger a spike trap!": "spike trap"}
 HOSTILE = (3, 4, 5, 6)  # notorieties of what may hurt him
 SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
@@ -269,16 +272,18 @@ def _dot_source(t, at, seen, incidents) -> dict:
     the server's line (DOT_LINES `name`, else its `line` for the scenario's `bleeds`), else a number on him up to HIT_S
     before that is no tick itself (`hit`: its time, classify reads its signature), else nothing."""
     recent = list(itertools.takewhile(lambda r: t - r[0] <= DOT_SRC_S, reversed(seen)))
-    for a, kind, text, pos, extra in recent:
-        if kind in ("fx", "fx_me") and extra[0] in DOT_FX and cheb(pos, at) <= 1:
-            return {"name": DOT_FX[extra[0]], "t": a}
-        if kind == "art" and tuple(extra) in DOT_ART and cheb(pos, at) <= 1:
-            return {"name": DOT_ART[tuple(extra)], "t": a}
-    for a, kind, text, pos, extra in recent:
+    trap = next(({"trap": tab[k], "t": a} for a, kind, text, pos, extra in recent
+                 for tab, k in ((DOT_FX, extra[0] if kind in ("fx", "fx_me") else None),
+                                (DOT_ART, tuple(extra) if kind == "art" else None))
+                 if k in tab and cheb(pos, at) <= 1), None)
+    for a, kind, text, pos, extra in recent:     # the line too: a scenario special's bleed beats a trap's (_dot_reading)
         if kind == "line":
-            return {"name": DOT_LINES[text], "t": a} if text in DOT_LINES else {"line": text, "t": a}
+            if text in DOT_LINES:
+                return {"name": DOT_LINES[text], "t": a}
+            return {**(trap or {}), "line": text, "t": a}
     hit = next((i for i in reversed(incidents) if 0 <= t - i["t"] <= HIT_S and "dot" not in i), None)
-    return {"hit": hit["t"], "t": hit["t"]} if hit is not None else {}
+    hit = {"hit": hit["t"], "t": hit["t"]} if hit is not None else {}
+    return {**trap, **hit} if trap is not None else hit
 
 
 def _dot_on(inc: dict, tick: dict) -> None:
@@ -497,11 +502,13 @@ def _dot_reading(inc: dict, incidents: list[dict], sp: dict) -> dict:
     d = inc["dot"]
     src, what = d["src"], d["what"]
     tick_of = src.get("t")
-    if src.get("name"):
-        return {"sig": f"{src['name']}: {what} tick", "owner": src["name"], "dist": None, "known": None,
-                "tick_of": tick_of}
     if (k := (sp.get("bleeds") or {}).get(src.get("line"))) is not None:
         return {"sig": f"{k['owner']}: {k['id']} {what} tick", "owner": k["owner"], "known": k, "tick_of": tick_of}
+    name = src.get("name")
+    if name is None and src.get("trap") and src["trap"][1] == inc["scenario"]:
+        name = src["trap"][0]                    # a trap's effect only where its scenario has that trap
+    if name:
+        return {"sig": f"{name}: {what} tick", "owner": name, "dist": None, "known": None, "tick_of": tick_of}
     if src.get("line"):
         return {"sig": f"line: {src['line']}: {what} tick", "known": None, "tick_of": tick_of}
     hit = next((i for i in incidents if i["t"] == src.get("hit") and i.get("sig")), None)

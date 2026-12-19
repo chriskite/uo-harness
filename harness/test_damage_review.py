@@ -304,7 +304,8 @@ def test_dot_ticks():
         if dot:
             for i, put in zip(incs, (997.94, 997.94, 997.94, 1006.0)):
                 i["dot"] = {"icon": 21, "what": "bleed", "text": "Damage Every 3 Seconds", "value": 40.0,
-                            "src": {"name": "blood trap", "t": put}}
+                            "src": dr._dot_source(put + 0.1, (10, 10), [(put, "fx_me", None, (10, 10), (0x5683, 0))],
+                                                  [])}
         dr.classify(incs, lambda _sc: sp)
         return incs, dr.summarize(incs, {("time", "1"): 392})
     old, _ = window(False)
@@ -325,6 +326,28 @@ def test_dot_ticks():
     check("a hit's bleed: '<the hit's signature> bleed tick', its monster the owner",
           tick["sig"] == "barbed prowler: melee bleed tick" and tick["owner"] == "barbed prowler"
           and tick["cls"] == "tick", str((tick["sig"], tick["owner"], tick["cls"])))
+
+
+def test_trap_effect_elsewhere():
+    print("== the blood trap's pulse 0x5683 is a trap's only in Time Dungeon: in Tidal Tomb the drowned buccaneer's hook "
+          "sends it with its line, and a zoa's with none is no blood trap ==")
+    # live 2026-12-19 15:10:05.44 (hunt-20261219-144506-d5fc, its review's tools note): 'They strike out with their
+    # hook, causing you to bleed!' and 0x5683 on Logan, buff 21 value 24, four ticks 67: read 'blood trap: bleed tick'
+    sp = dr.specials_of("tidal_tomb")
+    line = "They strike out with their hook, causing you to bleed!"
+    put = 1000.0
+    hook = dr._dot_source(put + 0.05, (10, 10), [(put, "fx_me", None, (10, 10), (0x5683, 0)),
+                                                 (put, "line", line, None, None)], [])
+    zoa = dr._dot_source(put + 0.05, (10, 10), [(put, "fx_me", None, (10, 10), (0x5683, 0))], [])
+    incs = [inc(put + 3.0 * k, 16, sc="tidal_tomb") for k in range(1, 5)] + [inc(put + 20.0, 9, sc="tidal_tomb")]
+    for i in incs[:4]:
+        i["dot"] = {"icon": 21, "what": "bleed", "text": "Damage Every 3 Seconds", "value": 24.0, "src": hook}
+    incs[4]["dot"] = {"icon": 21, "what": "bleed", "text": "Damage Every 3 Seconds", "value": 24.0, "src": zoa}
+    dr.classify(incs, lambda _sc: sp)
+    check("the hook's four: the buccaneer's bleed, not the blood trap",
+          all(i["sig"] == "drowned buccaneer: bleed bleed tick" and i["owner"] == "drowned buccaneer"
+              for i in incs[:4]), str([i["sig"] for i in incs]))
+    check("a 0x5683 with no line in Tidal Tomb: no blood trap", "blood trap" not in incs[4]["sig"], incs[4]["sig"])
 
 
 def test_monster_without_article():
@@ -351,6 +374,7 @@ def main():
     test_spray_breath()
     test_bleed_line_ticks()
     test_dot_ticks()
+    test_trap_effect_elsewhere()
     test_monster_without_article()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
