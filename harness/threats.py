@@ -251,6 +251,11 @@ LAYER_MOUNT = 0x19               # ClassicUO Game/Data/Layers.cs:32
 FLAG_PLAYER_HINT = 0x20          # EntityFlags.Movable; players only in captures
 FLAG_WARMODE = 0x40              # EntityFlags.WarMode (EntityFlags.cs:18)
 FLAG_YELLOW_BAR = 0x08           # ClassicUO Flags.YellowBar: blessed, invulnerable (module docstring)
+# Event mobiles nothing can hurt, by name, whatever their notoriety, flags or war mode: the Winterlands Courier (the
+# 2026 post: "Winterlands Couriers are invulnerable and cannot be harmed"; user 2026-12-18). Kind "npc", so never a
+# target, hold, front or attacker (combat.attackable). Its label and flags are unseen: should it be yellow (notoriety 7
+# or the yellow bar out of war mode) the rules below already make it one; in war mode, or gray, they wouldn't
+UNHARMABLE = re.compile(r"\bwinterlands courier\b", re.IGNORECASE)
 # Staff marks (docs/NOTES.md "What staff look like to the client"; seen on Owyn 2026-12-13, on no other mobile in
 # any capture). A staff member is never a threat, a thief or a player to leave from (identify's kind "staff"):
 # the staff alarm handles him (speech_guard.staff_marks; user 2026-12-14). Owyn came grey (notoriety 3), which
@@ -558,6 +563,8 @@ def identify(mob: dict, label: str | None, monster_before: bool = False,
         ev.append("label (Young)")
     if player_flag or young:
         return KIND_BY_NOTORIETY.get(noto, "unknown"), True, ev
+    if text and UNHARMABLE.search(text):
+        return "npc", False, [f"label {text!r}: invulnerable by name (UNHARMABLE)"]
     if flags & FLAG_YELLOW_BAR and not flags & FLAG_WARMODE:
         # P19 (don't wait for nothing; the suggested principle: what can't be hurt is scenery): the yellow bar, not
         # fighting, is no monster to hold, front, duck or target (module docstring)

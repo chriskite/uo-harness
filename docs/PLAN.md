@@ -5471,9 +5471,13 @@ gold value; everything carried is blessed inside; ejected to town at the end.
   monster is ours to fight (playbook P16's exception). The pass-over to drop there is `tamer.Team` fight's
   "passing over ...: {who} is fighting it" (`Team.elsewhere`). `elsewhere`'s other uses stay: they read whether a monster
   is coming at us (war_foes, our_fight, coming, holds), which another player's fight still says it isn't.
-  - *Open*: who scores a kill several players hit (the most damage, as loot rights, or all of them). If only the top
-    damager scores, joining a monster another player has worn down is wasted; the user's runs or `[EventScore` settle it.
-- *Decided*: the Winterlands Courier is never a target (invulnerable).
+  - *Open*: who scores a kill several players hit. The Field of Souls paid each kill by our share of its damage
+    (`ctl know get 17118`: shared reapers paid 17-24 of 30), so joining another player's monster still pays for the
+    damage we put in [INFERENCE until the user's runs show the per-kill lines].
+- *Decided*: the Winterlands Courier is never a target (invulnerable): `threats.UNHARMABLE` makes it kind "npc" by its
+  name whatever its notoriety, flags or war mode, as the yellow bar does out of war mode.
+- *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
+  `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 
 ## Risks
 

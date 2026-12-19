@@ -619,9 +619,26 @@ def test_yellow_bar():
        ("red", True))
 
 
+def test_unharmable():
+    print("== the Winterlands Courier (invulnerable by the 2026 post): never a monster, whatever its notoriety or war "
+          "mode ==")
+    import combat
+    labels = {0x310: "a winterlands courier", 0x311: "Winterlands Courier", 0x312: "a kobold engineer"}
+    mobs = [mob(0x310, 5, 0, body=0x190, noto=3, flags=0x40),     # gray, human body, war mode, no yellow bar
+            mob(0x311, 6, 0, body=0x190, noto=3, flags=0x48),     # the yellow bar in war mode
+            mob(0x312, 7, 0, body=0x2F0, noto=3, flags=0x40)]
+    st = state(mobs, labels=labels)
+    a = assess(st, recall_s=4.0, margin_s=1.0, now=NOW)
+    eq("both couriers: npc, not players, not attackable",
+       [(one(a, s).kind, one(a, s).player, combat.attackable(st["world"], f"0x{s:08X}")[0]) for s in (0x310, 0x311)],
+       [("npc", False, False)] * 2)
+    eq("a Winterlands monster beside them: still a monster, attackable",
+       (one(a, 0x312).kind, combat.attackable(st["world"], "0x00000312")[0]), ("monster", True))
+
+
 TESTS = [test_reds, test_npcs_and_players, test_monsters, test_pets, test_damage, test_label_grace,
          test_fighting_others, test_acknowledge, test_steal_guard, test_hit_attackers, test_spells,
-         test_own_pets, test_unseen_attackers, test_known_pks, test_staff, test_yellow_bar]
+         test_own_pets, test_unseen_attackers, test_known_pks, test_staff, test_yellow_bar, test_unharmable]
 
 
 def main():

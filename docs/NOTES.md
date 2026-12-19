@@ -4401,6 +4401,28 @@ Code: `harness/fos_field.py`. The viz overlay: docs/VISUALIZER.md §2.17. User: 
   items and mobiles need a world replay (`replay.timed_packets` through a `proxy.SessionTap`, as
   `fos_field.replay_events` does; ~3 s per session), because `item_seen` rows carry no position.
 
+## Winterlands: holiday event (2026-12-19 to 12-26)
+
+Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harness/winterlands.py`. Found before the
+event (2026-12-18), so [INFERENCE] until the user's first runs:
+
+- **Where the instances are** (map0.uoo + radarcol.mul via `facet.MapRadar`, a 1/4-scale picture of x >= 5120): two
+  copies of one snow island with railway track (1,019 "track" statics), west (6616, 64)-(6976, 360) and east at
+  (+704, +436). Every land tile of (6700, 120)-(6900, 300) is equal at that shift and about 24 % at the shifts beside
+  it; the west box's last 36 rows (y 324-359) are open water the east lacks. Both are in facet00.mul already (the
+  event has run since 2019), unlike the Hunting Grounds; the search that found them was the picture, not the black
+  pixels. Which is Normal and which Hard: the first run (the Field of Souls' Hard copy was the one farther east).
+- **The way to the Train Conductor**: Logan's own rune tome 0x444AB1F3 has "Prev Bank", landing (1606, 1524), 6 tiles
+  from the Hunting Official's tile by the Prevalia bank (`places.landings`); the DTF library's "Prev North" lands on
+  the same tile, and its "8. Corpse Creek Bank" (874, 711) serves the other conductor.
+- **The courier**: `threats.UNHARMABLE` ("winterlands courier" in the label): kind "npc", never attackable. Its label,
+  body, notoriety and flags are unseen; a yellow one would have been scenery already, a gray or war-mode one not.
+- **What the first runs must show**: the conductor's tile and gumps (instance choice, player counts), the arrival,
+  the ejection's landing (the Hunting Grounds: the last town we used a moongate from), pets in and out, the
+  session's start and end lines, the per-kill score line (the Field of Souls': "You increase your [EventScore by N.
+  Current score is M"), death inside, the graphics of tickets, train items, snowballs and gifts, gift outcomes and
+  trap damage, each creature's abilities.
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:
