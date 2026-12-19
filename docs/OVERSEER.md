@@ -1229,6 +1229,16 @@ Paste this (or point the session at this section) to start an overseer.
    ("DTF Loot Chest", "Logan's House") and `ctl lumber plan` before dispatch, maps the user's shift instructions
    (exploit, keep off a spot, runner flags, a stop time) into the Seer's task, and the parent never runs `ctl
    lumber plan` while the Seer does (the plan posts an `action` chat row). `/skill:mining-shift` is its mining twin.
+   **The parent makes no rules for the Seer** (user 2026-12-18, after the parent's "Logan under 30 % hits is an
+   issue" turned into the Seer's `stop --after-trip` at 19:36:41 on Time 1, and the walk out woke a third earth
+   elemental). The Seer's procedure is §5, the shift skill's contract and the user's own words, nothing else. A
+   dispatch or a message to the Seer carries only these: the §5 procedure, the user's instructions verbatim and as
+   the skill maps them, the state the parent checked, the runner's changes, and what to *report* as it happens.
+   The parent never adds a stop, a leave, a hold or a new run of its own: no hits line, monster count or damage
+   figure as a trigger, no "report and stop" for what §5 doesn't stop for. The runner's heal, step-out and leave
+   rules handle Logan's hits, and a runner that does it badly is fixed in the runner (the skill's section 4), not
+   patched by the Seer. When the parent thinks the Seer needs a new rule, it asks the user first. If the user agrees,
+   the rule goes into §5 in a commit, and the Seer gets it from there.
 3. Talk to it through the viz chat (or directly in omp), or from your phone once the Telegram
    bridge runs (§8). Pause/kill in the viz still stop the agent at the proxy regardless of the
    overseer.
