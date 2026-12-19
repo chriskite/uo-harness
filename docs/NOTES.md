@@ -14608,3 +14608,20 @@ wake (`defaults.wake_s`, p90 3.19 s) leaves a pet in its range nothing like live
 on there is likely a range mismatch (the runner's range for it over the simulator's) [INFERENCE], not the live one; the live gain is
 small (9 holds in the day). The patch is logs/nightly/20261218/FrontHold/front_idle.patch. Wanted: why the patrol's
 pets away raise the archfiend's share, and seed 107's leave stall with it on.
+
+## Time Dungeon: a waypoint in a locked cell (live 2026-12-18 21:29)
+
+The user at 21:30: "The runner is trying to go through locked doors, looks like a patrol point is badly placed in a
+locked cell." Task hunt-20261218-212553-f4fb, level 1 (crawl box 7334 1162 7363 1203): 21:28:59 "patrol to (7338,
+1164): route 34 steps", 21:29:06 "facing the door at (7338, 1166); opening it", 21:29:08 "still denies the step after
+opening it; a wall for this walk", 21:29:12 "no route from (7338, 1167); skipping it for 600 s". The run before it
+(hunt-20261218-210505-c482) did the same at 21:06 and 21:19. It also tried the double door (7346-7347, 1182) on the
+patrol to (7345, 1179), at 21:08, 21:20 and 21:30.
+
+- **Why.** The map floor walks through every door. A denied door was a wall for that one walk only, a rule made for
+  house doors, whose access is per player (2026-10-11). So every 10 min (the skip's rest) the patrol walked to the
+  cell again and spent the open requests and denials at its door.
+- **The fix** (docs/HUNT_LOOP.md "A locked door is learnt once"): inside a known dungeon, the door is a wall for
+  every walk from then on. The crawl drops the waypoints behind it and rebuilds the areas and zones, logging it once.
+  Nothing persists it across tasks: no scenario or store field holds static dungeon blockers, and the simulator's
+  map has no doors.

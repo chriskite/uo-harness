@@ -913,6 +913,26 @@ def test_locked_door():
     check("the door's wall ends with the walk (nothing remembered)", mv.walled == set() and
           not any(m[:2] == (2, 0) for m in mv.denied), f"{mv.walled} {mv.denied}")
 
+    print("== the same door inside a dungeon (a locked cell): a wall for every walk from then on ==")
+    # live 2026-12-18 21:06-21:29 Time Dungeon 1: the cell door (7338, 1166) tried on every patrol behind it
+    import escape
+    old = escape.dungeon_at
+    escape.dungeon_at = lambda pos, facet: {"name": "a dungeon"}
+    try:
+        link = FakeLink((0, 0), facing=2, doors=[(3, 0)], locked=[(3, 0)])
+        mv = map_mover(link, HALLWAY | LOOP)
+        mv.doors = True
+        mv.walk_to(lambda: (6, 0), 0, "t", urgent=True)
+        first = list(link.door_reqs)
+        link.here = [0, 0]
+        mv.walk_to(lambda: (6, 0), 0, "t", urgent=True)
+    finally:
+        escape.dungeon_at = old
+    check("remembered past the walk: the second walk goes round without an open request or a step into it",
+          mv.locked_walls == {(3, 0)} and [t for t, _ in mv.locked_doors] == [(3, 0)]
+          and link.door_reqs == first and link.denies.count((3, 0)) <= 1 and tuple(link.here) == (6, 0),
+          f"{mv.locked_doors} {link.door_reqs} {link.denies} {link.here}")
+
 
 class HeldLink(FakeLink):
     """FakeLink with an Entangle sprung on stepping onto `trap`: for `polls` state polls every walk is denied with the

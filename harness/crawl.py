@@ -232,6 +232,15 @@ def floor_from_map(walk, start, exit_tile, teleporters, one_way=None) -> Floor:
     return Floor({t: tuple(sorted(v)) for t, v in adj.items()}, exit_tile)
 
 
+def cut_floor(floor: Floor, walls) -> Floor:
+    """`floor` less the `walls` tiles (a locked door's leaves) and every tile reached only through them."""
+    walls = set(walls)
+    cut = Floor({t: tuple(n for n in ns if n not in walls) for t, ns in floor.adj.items() if t not in walls},
+                floor.exit)
+    cut.adj = {t: ns for t, ns in cut.adj.items() if t in cut.dist_exit}
+    return cut
+
+
 def floor_ahead(mover, landing, exit_tile) -> dict | None:
     """The floor from the map for a landing known before we stand on it (`landing`: (facet, x, y, z), where the last
     --enter-via teleporter puts us), built at the run's start, before the recall in (HuntLoop.read_store), with
@@ -672,6 +681,7 @@ class Crawl:
         self.stayed = {}            # serial -> monotonic of the last patrol kept by it after its pass-over (LEFT_STAY)
         self.order, self.tour_at = [], -1    # --crawl-loop: the tour (waypoint indices), our place in it
         self.goal = None            # (x, y) walked to ahead of the waypoints (to_goal: the hunt's corpse run)
+        self.locked = 0             # the mover's locked_doors the floor is cut at (lock_doors)
 
     # ---- setup
     def setup(self, st):
@@ -696,6 +706,11 @@ class Crawl:
             self.floor = floor_from_map(walk, pos[:3], self.h.spot, tele, m.one_way(facet))
         else:
             self.floor = floor_from_memory(m.mem_for(facet), self.h.spot, self.h.spot, tele)
+        self.locked = len(m.locked_doors)
+        if m.locked_walls & self.floor.adj.keys():       # an earlier run's locked doors (Mover._wall_door)
+            self.floor = cut_floor(self.floor, m.locked_walls)
+            log(f"crawl: the floor walled off at the locked door(s) "
+                f"{', '.join(str(t) for t, _ in m.locked_doors)} ({len(self.floor)} tiles left)")
         if self.h.spot not in self.floor.dist_exit or len(self.floor) < 2:
             raise ValueError(f"no floor around the exit spot {self.h.spot} ({len(self.floor)} tiles)")
         self.boxes = [tuple(b) for b in (self.a.crawl_avoid or [])]
@@ -747,6 +762,46 @@ class Crawl:
                 f"{', '.join(str(g) for g in gates)}" + (f" ({where}: {how})" if off else ""))
         self.recent_kills(st)
         self.seed_hunted()
+
+    def lock_doors(self):
+        """A dungeon door that still denied the step after opening it (Mover._wall_door: locked_doors) is a wall for
+        the rest of the run, as a player learns a locked cell once: its leaves and every floor tile reached only through
+        them leave the floor, the waypoints there are dropped, the areas and zones rebuilt (live 2026-12-18 21:06-21:29
+        Time Dungeon 1: the patrol tried the cell door (7338, 1166) to the waypoint (7338, 1164) every 10 min)."""
+        m = self.h.mover
+        if len(m.locked_doors) <= self.locked:
+            return
+        new, self.locked = m.locked_doors[self.locked:], len(m.locked_doors)
+        walls = set().union(*(leaves for _, leaves in new))
+        self.floor = cut_floor(self.floor, walls)
+        keep = [i for i, w in enumerate(self.wps) if w in self.floor.dist_exit]
+        gone = [w for i, w in enumerate(self.wps) if w not in self.floor.dist_exit]
+        log(f"crawl: the door{'s' if len(new) > 1 else ''} at {', '.join(str(t) for t, _ in new)} "
+            f"{'are' if len(new) > 1 else 'is'} locked: {len(gone)} waypoint(s) behind "
+            f"{'them' if len(new) > 1 else 'it'} dropped{f' ({gone})' if gone else ''}, "
+            f"{len(self.floor)} floor tiles left")
+        if not gone:
+            return
+        at = {o: n for n, o in enumerate(keep)}
+        self.wps = [self.wps[i] for i in keep]
+        for d in (self.visited, self.depleted, self.target_t, self.crowd_t):
+            moved = {at[i]: v for i, v in d.items() if i in at}
+            d.clear()
+            d.update(moved)
+        self.kills_at = collections.Counter({at[i]: v for i, v in self.kills_at.items() if i in at})
+        self.seen = {at[i] for i in self.seen if i in at}
+        if self.order:
+            here = self.order[self.tour_at] if 0 <= self.tour_at < len(self.order) else None
+            self.order = [at[i] for i in self.order if i in at]
+            self.tour_at = self.order.index(at[here]) if here in at else -1
+        self.wp = at.get(self.wp)
+        if self.wp is None:
+            self.arrived_t = None
+        self.looked = at.get(self.looked)
+        self.stop_last = None
+        self.cell_of = cells(self.floor, self.wps)
+        self.zone = [self.floor.dist_exit[w] // ZONE_BAND + 1 for w in self.wps]
+        self.dist_out = {t: n for t, n in self.dist_out.items() if t in self.floor.adj}
 
     def seed_hunted(self):
         """The waypoints' last visits of earlier runs (the model's `hunted`, time.time) as ours (`visited`,
@@ -1241,6 +1296,7 @@ class Crawl:
         coming), else walk to the next one; the walk stops when something comes up.
         --crawl-loop: no hold; on at once (respawns run on a timer, nothing comes back within
         seconds: user 2026-10-13)."""
+        self.lock_doors()
         h, now = self.h, time.monotonic()
         pos = h.pos(st)
         if self.wp is not None and (cheb(pos, self.wps[self.wp]) <= 1 or (
