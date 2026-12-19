@@ -4417,7 +4417,8 @@ Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harnes
     numbers is a lower bound (a wolfrider paid full with 47 % of its hits in numbers).
   - The train items came to the backpack's top level ("You have received a Train item! It has been placed in your
     backpack.": train coal 0x0913 hue 0x09C4, train track 0xBCE1), the ticket too ("winterlands 2026 ticket"
-    0xB0CB). The hoary wyrm's kill gave "You have received a winter amulet!" as well.
+    0xB0CB). The hoary wyrm's kill gave "You have received a winter amulet!" as well: the Netherzone's one, given
+    once (user 2026-12-19, `ctl know get 17364`); winter amulets stay in the pack, never `to_chest`.
 
 Found before the event (2026-12-18), confirmed by the first run where it says so:
 
