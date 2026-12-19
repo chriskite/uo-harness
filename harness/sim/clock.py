@@ -17,6 +17,8 @@ import sys
 import time as _real
 
 MONO_BASE = 10_000.0     # monotonic() starts here (like a machine up for a while; never 0)
+GATE = None              # f(): called on every advance (sim/governor.py's gate: a batch worker paused under lag)
+PAUSED_S = 0.0           # wall seconds the gate held this process (sim/run.py takes them off a run's wall time)
 
 
 class SimClock:
@@ -35,6 +37,8 @@ class SimClock:
     def advance(self, dt: float):
         if dt <= 0:
             return
+        if GATE is not None:
+            GATE()
         self.elapsed += dt
         if self.on_advance is not None:
             self.on_advance(self.elapsed)

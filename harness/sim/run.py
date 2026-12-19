@@ -20,9 +20,10 @@ trace (sim/trace.py) to DIR (default logs/sim_traces) for the viz Sim page. `--t
 Taming Bestiary loadout instead of the scenario's (sim/pets.py; docs/SIM.md "Pets, teams and perks"); the runner gets
 `--vet-range` as far as his Healer's Codex lets the supplies reach unless given.
 
-While a live task plays (any character's: the store's task list, as `ctl status` reads it) a batch waits for the
-batches started before it and runs at most LIVE_JOBS workers (`batch_guard`, AGENTS.md); `--force-parallel` runs beside
-other batches, once no live task plays.
+While a live task plays (any character's: the store's task list, as `ctl status` reads it) a batch of more than
+SMALL_RUNS runs waits for the batches started before it (`batch_guard`, AGENTS.md), and every batch runs at most
+`cpu_budget.live_workers()` workers, one per core on the upper half of the cores, fewer under lag (sim/governor.py);
+`--force-parallel` runs beside other batches, once no live task plays. Batches run at idle priority.
 """
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import cpu_budget  # noqa: E402
 from sim import dmg_scan  # noqa: E402
+from sim import governor  # noqa: E402
 from sim import trace as simtrace  # noqa: E402
 
 # game time: after the live-server cut (hunt_return.LIVE_SINCE), so the return rule reads a career's own visits as it
@@ -53,8 +55,11 @@ RUN_GAP_S = 600.0             # a career's next run starts this long after the l
                               # world starts fresh each run, so the runner mustn't think its last kills' areas still rest
 # The batch guard (user 2026-12-16: "There are too many tests running and the CPU was overwhelmed, lag got Logan
 # killed": four batches at --jobs 4, 16 workers, the CPU at 76 %, 0.6-2.5 s round trips in the game, Logan dead on
-# Ossuary 3 at 20:09:35; harness/lag.py). While a live task plays: one batch at a time, at most LIVE_JOBS workers.
-LIVE_JOBS = 4
+# Ossuary 3 at 20:09:35; harness/lag.py). While a live task plays: one batch of more than SMALL_RUNS runs at a time, at
+# most LIVE_JOBS workers (one per core on the upper half of the cores, user 2026-12-18; the lag governor, sim/governor.py,
+# runs fewer under lag).
+LIVE_JOBS = cpu_budget.live_workers()
+SMALL_RUNS = 2                # a job of this many runs or fewer doesn't wait behind a batch (it shares its CPUs)
 GUARD_POLL_S = 30.0           # a waiting batch looks again this often
 _TOKEN = re.compile(r'"([^"]*)"|(\S+)')
 _OPT_ARG = ("-X", "-W", "-Q")  # interpreter options with an argument of their own
@@ -217,16 +222,18 @@ def other_batches() -> int:
     return count_batches([rows] if isinstance(rows, dict) else rows, os.getpid())
 
 
-def batch_gate(live: list[dict], others: int, jobs: int, force_parallel: bool) -> tuple[bool, int, str]:
-    """(wait, jobs, why): what a batch about to start does. No live task: it goes with its --jobs. A live task: it waits
-    while `others` batches started before it run, then goes with at most LIVE_JOBS workers; --force-parallel (the
-    nightly) waits for the live tasks to end instead and then goes beside the other batches with its --jobs."""
+def batch_gate(live: list[dict], others: int, jobs: int, force_parallel: bool,
+               runs: int = SMALL_RUNS + 1) -> tuple[bool, int, str]:
+    """(wait, jobs, why): what a batch about to start does. No live task: it goes with its --jobs. A live task: a batch
+    of more than SMALL_RUNS `runs` waits while `others` batches started before it run, then goes with at most LIVE_JOBS
+    workers; --force-parallel (the nightly) waits for the live tasks to end instead and then goes beside the other
+    batches with its --jobs."""
     if not live:
         return False, jobs, ""
     names = ", ".join(f"{e.get('task_id') or e.get('task')}" for e in live)
     if force_parallel:
         return True, jobs, f"--force-parallel: waiting for the live task(s) {names} to end"
-    if others:
+    if others and runs > SMALL_RUNS:
         return True, jobs, f"{others} other simulator batch(es) running while {names} plays: waiting for them"
     if jobs > LIVE_JOBS:
         return False, LIVE_JOBS, f"{names} plays: --jobs {jobs} capped at {LIVE_JOBS}"
@@ -243,13 +250,14 @@ def leave_hurt(world, clock, rec: dict) -> int | None:
     return round(sum(n for t, _by, n in world.level_hits if t1 - walk_s - 1.0 <= t <= t1 + 1.0))
 
 
-def batch_guard(jobs: int, force_parallel: bool) -> int:
+def batch_guard(jobs: int, force_parallel: bool, runs: int = SMALL_RUNS + 1) -> int:
     """batch_gate on the live store's tasks and the running batches, every GUARD_POLL_S until it goes; a line on stderr
     when it waits (again when the reason changes) and when it caps --jobs. -> the workers to use."""
     db, said = live_db(), None
     while True:
         live = live_tasks(db)
-        wait, n, why = batch_gate(live, other_batches() if live and not force_parallel else 0, jobs, force_parallel)
+        others = other_batches() if live and not force_parallel and runs > SMALL_RUNS else 0
+        wait, n, why = batch_gate(live, others, jobs, force_parallel, runs)
         if not wait:
             if why:
                 print(f"batch guard: {why}", file=sys.stderr, flush=True)
@@ -358,7 +366,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
     # pet left behind in a career's run counted again in each later run of it, the batch's `runs_with_pet_left_behind`)
     first_ep, first_ev, first_j = (store.con.execute(f"SELECT COALESCE(MAX(id), 0) FROM {t}").fetchone()[0]
                                    for t in ("episodes", "job_events", "junctures"))
-    wall0 = _wall.perf_counter()
+    wall0, paused0 = _wall.perf_counter(), simclock.PAUSED_S
     outcome, error = "done", None
     loop = None
     try:
@@ -378,7 +386,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
                 pass
         simclock.uninstall(patched)
         sys.stdout = stdout
-    wall = _wall.perf_counter() - wall0
+    wall = _wall.perf_counter() - wall0 - (simclock.PAUSED_S - paused0)   # less the lag governor's pauses
     juncs = [{"kind": j["kind"], "severity": j["severity"], "summary": j["summary"][:160]}
              for j in store.junctures(after_id=first_j, limit=200)]
     episodes = store.episodes("hunt")
@@ -487,7 +495,16 @@ def _pool_run(job):
     """One career in a pool worker: its runs one after another on one memory store (each run's
     log to its `log`, or nowhere), each starting RUN_GAP_S of game time after the last ended, as live (the
     store's times read like the live one's: recent kills, the return rule's visits); their summaries, with
-    `career` and `career_run`. With a `prior` store the career's store starts with its hunt history."""
+    `career` and `career_run`. With a `prior` store the career's store starts with its hunt history. The career holds
+    one of the lag governor's slots while it runs (governor.enter)."""
+    governor.enter()
+    try:
+        return _career(job)
+    finally:
+        governor.leave()
+
+
+def _career(job):
     career, runs = job
     db = os.path.join(tempfile.mkdtemp(prefix="sim_career_"), "harness.db")
     out_all = []
@@ -529,7 +546,8 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=max(1, cpu_budget.workers() - 1),
                     help="worker processes (default: CPU count - 3: two logical CPUs left to the game, cpu_budget); "
-                         f"at most {LIVE_JOBS} while a live task plays (batch_guard)")
+                         f"at most {LIVE_JOBS} while a live task plays, one per core on the upper half of the cores, "
+                         "fewer under lag (sim/governor.py)")
     ap.add_argument("--force-parallel", action="store_true",
                     help="run beside other simulator batches (the nightly): waits until no live task plays instead "
                          "of for the batches started before it")
@@ -633,9 +651,8 @@ def main(argv=None):
             pets.select(load(a.scenario), a.team, a.bestiary, a.pet_level)    # refused here, not in every worker
         except (ValueError, OSError) as e:
             ap.error(f"--team/--bestiary/--pet-level: {e}")
-    workers = batch_guard(a.jobs, a.force_parallel)
-    if a.runs > 1:
-        cpu_budget.limit()
+    batch_guard(a.jobs, a.force_parallel, a.runs)
+    cpu_budget.background()
     seeds = list(range(a.seed, a.seed + a.runs))
     logdir = a.log if a.runs > 1 else None
     if logdir:
@@ -649,12 +666,24 @@ def main(argv=None):
             for s in seeds]
     n = len(jobs) if a.fresh else max(1, min(a.careers or DEFAULT_CAREERS, len(jobs)))
     careers = [(None if a.fresh else c, jobs[c::n]) for c in range(n)]
-    if len(careers) == 1 or workers <= 1:
-        results = [r for c in careers for r in _pool_run(c)]
-    else:
-        from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(max_workers=min(workers, len(careers)), initializer=cpu_budget.die_with_parent) as ex:
-            results = [r for rs in ex.map(_pool_run, careers) for r in rs]
+    # the pool is --jobs big, live task or not: the governor's `allowed` caps the workers that run, both ways, as a live
+    # task starts or ends during the batch
+    n_workers = max(1, min(a.jobs, len(careers)))
+    db = live_db()
+    gov = governor.Governor(n_workers, lambda: live_tasks(db))
+    gov.start()
+    try:
+        if len(careers) == 1 or n_workers <= 1:
+            governor.attach(*gov.initargs())
+            results = [r for c in careers for r in _pool_run(c)]
+        else:
+            from concurrent.futures import ProcessPoolExecutor
+            with ProcessPoolExecutor(max_workers=n_workers, initializer=governor.worker_init,
+                                     initargs=gov.initargs()) as ex:
+                results = [r for rs in ex.map(_pool_run, careers) for r in rs]
+    finally:
+        governor.detach()
+        gov.stop()
     results.sort(key=lambda r: r["seed"])
     for w in dict.fromkeys(w for r in results for w in r.get("party_warnings") or ()):
         print(f"warning: {w}", file=sys.stderr)

@@ -8,8 +8,8 @@ The page's choices come from the code itself, so it never needs updating by hand
 top of loop_hunt.py and the harness modules it imports, with their comments) and each fight script's usage line. The
 arguments the page sends are checked by those same parsers.
 
-Offline only: the child is the simulator and the runner against it (docs/SIM.md); nothing reaches the game. A batch
-(run.py --runs > 1) keeps itself off the game's CPUs (cpu_budget.limit); a single run or a fight script is one process.
+Offline only: the child is the simulator and the runner against it (docs/SIM.md); nothing reaches the game. run.py
+keeps itself off the game's CPUs at idle priority (sim/governor.py); a single run or a fight script is one process.
 Jobs live in memory (the newest MAX_JOBS); their traces stay in the trace dir.
 """
 from __future__ import annotations

@@ -5,10 +5,16 @@ to reduce the number of cores used when testing by 2, it's lagging the game pret
 (run_tests' test files, process pools, subprocess scenarios) inherit it on Windows and Linux, so the whole tree
 stays off those cores whatever its pool sizes. `workers()` is the pool size to match: os.cpu_count() minus
 RESERVED. Call `limit()` at the top of a test or batch entry point, never from runner code that plays live.
+
+The simulator's batches place their workers by physical core (sim/governor.py): `cores()` lists each core's logical
+CPUs (on the 7950X, core k = CPUs 2k and 2k+1); two workers on one core's two threads run 41 % slower each than on two
+cores (2026-12-18, docs/NOTES.md "Simulator speed"). `live_cpus()`: one thread each of the upper half of the cores,
+where a batch runs while a live task plays; `background()`: idle priority, below the game's.
 """
 import os
 
 RESERVED = 2
+_cores = None             # cores(), once read
 
 
 def die_with_parent() -> None:
@@ -33,19 +39,106 @@ def workers() -> int:
     return max(1, (os.cpu_count() or 1) - RESERVED)
 
 
-def limit() -> bool:
-    """Keep this process (and its children) off the first RESERVED logical CPUs. True when the mask was set."""
-    n = os.cpu_count() or 1
-    if n <= RESERVED:
+def _win_cores() -> list[list[int]] | None:
+    """GetLogicalProcessorInformation's RelationProcessorCore entries: each core's logical CPUs (this processor
+    group's); None when the call fails."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Info(ctypes.Structure):           # SYSTEM_LOGICAL_PROCESSOR_INFORMATION
+        _fields_ = [("ProcessorMask", ctypes.c_size_t), ("Relationship", ctypes.c_int),
+                    ("Reserved", ctypes.c_ulonglong * 2)]
+    try:
+        fn = ctypes.WinDLL("kernel32", use_last_error=True).GetLogicalProcessorInformation
+    except (OSError, AttributeError):
+        return None
+    fn.argtypes = (ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD))
+    fn.restype = wintypes.BOOL
+    size = wintypes.DWORD(0)
+    fn(None, ctypes.byref(size))
+    count = size.value // ctypes.sizeof(Info)
+    if not count:
+        return None
+    buf = (Info * count)()
+    if not fn(buf, ctypes.byref(size)):
+        return None
+    out = []
+    for e in buf[:size.value // ctypes.sizeof(Info)]:
+        if e.Relationship == 0:             # RelationProcessorCore
+            out.append([i for i in range(e.ProcessorMask.bit_length()) if e.ProcessorMask >> i & 1])
+    return sorted(out) or None
+
+
+def cores() -> list[list[int]]:
+    """The logical CPUs of each physical core, sorted. Without the Windows call: pairs (2k, 2k+1) for an even CPU
+    count, else one CPU a core."""
+    global _cores
+    if _cores is None:
+        found = _win_cores() if os.name == "nt" else None
+        if not found:
+            n = os.cpu_count() or 1
+            found = [[2 * k, 2 * k + 1] for k in range(n // 2)] if n % 2 == 0 else [[k] for k in range(n)]
+        _cores = found
+    return _cores
+
+
+def cpus_smt() -> list[int]:
+    """Every logical CPU but the first RESERVED (limit()'s)."""
+    return list(range(RESERVED, os.cpu_count() or 1))
+
+
+def cpus_per_core() -> list[int]:
+    """The first logical CPU of every core but the first (the game's)."""
+    cs = cores()
+    return [c[0] for c in cs[1:]] if len(cs) > 1 else [cs[0][0]]
+
+
+def live_cpus() -> list[int]:
+    """The first logical CPU of each core in the upper half of the cores: a batch's while a live task plays (user
+    2026-12-18)."""
+    cs = cores()
+    return [c[0] for c in cs[len(cs) - max(1, len(cs) // 2):]]
+
+
+def live_workers() -> int:
+    return len(live_cpus())
+
+
+def set_affinity(cpus) -> bool:
+    """Confine this process to the logical CPUs `cpus` (its children inherit it). True when the mask was set."""
+    cpus = sorted(set(cpus))
+    if not cpus:
         return False
     if hasattr(os, "sched_setaffinity"):
-        os.sched_setaffinity(0, set(range(RESERVED, n)))
+        os.sched_setaffinity(0, cpus)
         return True
-    if os.name == "nt" and n <= 64:          # one processor group: SetProcessAffinityMask covers it
+    if os.name == "nt" and cpus[-1] < 64:     # one processor group: SetProcessAffinityMask covers it
         import ctypes
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.GetCurrentProcess.restype = ctypes.c_void_p
         kernel32.SetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
-        mask = ((1 << n) - 1) & ~((1 << RESERVED) - 1)
-        return bool(kernel32.SetProcessAffinityMask(kernel32.GetCurrentProcess(), mask))
+        return bool(kernel32.SetProcessAffinityMask(kernel32.GetCurrentProcess(), sum(1 << c for c in cpus)))
     return False
+
+
+def background() -> bool:
+    """Run this process (and the children it starts) at idle priority, below the game's. Never Windows' background
+    mode (PROCESS_MODE_BACKGROUND_BEGIN), which cuts the I/O and memory priority too."""
+    if os.name == "nt":
+        import ctypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel32.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+        return bool(kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), 0x00000040))    # IDLE_PRIORITY_CLASS
+    try:
+        os.nice(19)
+        return True
+    except OSError:
+        return False
+
+
+def limit() -> bool:
+    """Keep this process (and its children) off the first RESERVED logical CPUs. True when the mask was set."""
+    if (os.cpu_count() or 1) <= RESERVED:
+        return False
+    return set_affinity(cpus_smt())
