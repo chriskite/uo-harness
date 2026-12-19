@@ -5500,6 +5500,15 @@ gold value; everything carried is blessed inside; ejected to town at the end.
     a monster at full health comes before another player's half-dead one (the allies rule only says we may).
   - *Tempo*: 290 of 889 s without a fight, 1,339 tiles walked. The crawl between monsters is where a run gains most.
   - *Outriders*: two died in view near the middle; no reindeer seen. Nothing to build for riding until one is.
+- *Normal or Hard* (the user's two runs, 2026-12-19, `ctl know get 17366`): the same score a ticket (41,885 Normal,
+  41,564 Hard). Hard's ~1.42x a kill comes with 1.5x the hits; its pets dealt more a second, so points per fighting
+  second came out equal. Normal cost no pet and a third less damage on Logan. With hoary wyrms skipped, Hard's run
+  projects to ~42,500 (their 82 s at its other kills' 48 points a second) [INFERENCE]: a wash. What tips it for the
+  runner is the time between fights: Hard needs a third fewer kills for the same score, so fewer walks, holds and
+  loots between them. One runner session of each settles it (the user's order: Normal first, then Hard), compared by
+  points per ticket and Logan's deaths.
+  - Reindeer: a killed outrider leaves "a reindeer mount" for 2-5 s; riding needs a double-click within that, so it
+    would be a step right after the kill. Nothing built until we know what riding gains.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 
