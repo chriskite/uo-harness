@@ -4446,6 +4446,12 @@ Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harnes
   user stood in front of the pets 16 % of his fighting (pulling the next ones), the runner 2 %. The runner took more
   (4,214 an hour against 2,990, lowest 21/100: packed snow's "*packs snow*" 35 with him 1 off, the shardling's ice
   shard bleed 52).
+- **Dead 13 s after the run-out** (Normal, 2026-12-19 17:31:06-19, hunt-20261219-173007-1e60): the walk off the
+  station ended by an awake tundra shaman and tree spirit with the pets still on the recall's 'All Follow Me'. Guard
+  was due, but `Team.care` put spacing's "keeping off the tank" first every tick, so the pets followed him about and
+  nothing fought; resurrected at Kineta in 5.5 s, the same 11 s more. Now 'All Guard Me' comes first in care when
+  something is on us and guard is due, and the run-out ends with it (d43d398). The same minute the patrol walked the
+  station's empty track (waypoints 6787-6807, 106-141): now a `--crawl-avoid` box (`winterlands.STATION_BOX`).
 
 Found before the event (2026-12-18), confirmed by the first run where it says so:
 
