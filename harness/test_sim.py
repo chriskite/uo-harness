@@ -8924,6 +8924,75 @@ def test_standoff_melee_on_us():
           f"{walked} {path} {[ln for ln in log.splitlines() if 'retreat' in ln]}")
 
 
+def test_regroup_after_two_wipes():
+    print("== two pet deaths at the greater frenzyfin + giant combustive zoa pair (Tidal Tomb level 3): the regroup falls "
+          "back 12+ off it with the pets on follow, no dip, no 'All Guard Me' on the raise, and sends them in again only "
+          "once they are healed ==")
+    # run review hunt-20261218-234847-ee7b finding 2: live 2026-12-19 00:52, 01:08-01:09 and 01:51 at that pair each
+    # raised pet got 'All Guard Me' at once and died again, Logan dipping into the zoa's reach for every channel
+    import copy
+    from agent_link import Abort, cheb
+    z = -50
+    w = tidal_world((7164, 2146), [{"key": "greater frenzyfin", "at": [7155, 2143, z]},
+                                   {"key": "giant combustive zoa", "at": [7151, 2144, z]}], z=z, team="widows")
+    mons = [o for o in w.mobs.values() if o.kind == "monster"]
+    for o in mons:
+        o.spec = copy.deepcopy(o.spec)
+        o.spec.setdefault("specials", []).append({"kind": "hold"})
+        o.hits = o.hits_max = 10 ** 6
+    flo, sca = w.pets()
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+    w._place(flo, (7156, 2145, z), d=0)
+    w._place(sca, (7153, 2142, z), d=0)
+    sca_max = sca.hits_max
+    sca.hits = sca.hits_max = 10 ** 6         # the pair's target: they stay in war mode on her till her death
+    for o in mons:
+        o.target, o.threat = sca.serial, {sca.serial: 1e9}
+        w._warm(o, True)
+    far, guards, fracs, died = [], None, None, None
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            for k in range(140):
+                if k == 4:
+                    w.die(flo, mons[1])
+                if k == 24:
+                    sca.hits_max = sca_max
+                    w.die(sca, mons[0])
+                clock.advance(0.5)
+                st = loop.state()
+                try:
+                    loop.combat_step(st, loop.attackers(st), False)
+                except Abort as e:
+                    died = str(e)
+                    break
+                if k == 24:
+                    guards = w.metrics["guard_commands"]
+                    for o in mons:
+                        o.calm_until = 1e9  # pacified from the second death on: no hit ends the regroup early
+                if k >= 24:
+                    far.append(min(cheb(w.player.pos, o.pos) for o in mons))
+                    if w.metrics["guard_commands"] > guards:
+                        fracs = [p.hits / p.hits_max for p in w.pets() if not p.ghost]
+                        break               # the first 'All Guard Me' since the second death
+        lines = buf.getvalue().splitlines()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    start = next((n for n, ln in enumerate(lines) if "pets wiped twice" in ln), len(lines))
+    dips = sum(1 for ln in lines[start:] if " dip: (" in ln)
+    over = next((ln for ln in lines if "regroup over" in ln), "")
+    check("the second death started the regroup ('pets wiped twice at the giant combustive zoa, greater frenzyfin')",
+          died is None and start < len(lines)
+          and "pets wiped twice at the giant combustive zoa, greater frenzyfin" in lines[start],
+          f"{died} {lines[start] if start < len(lines) else None!r}")
+    check(f"Logan fell back {tamer.REGROUP_R}+ off the pair, no dip back into its reach meanwhile",
+          bool(far) and max(far) >= tamer.REGROUP_R and dips == 0, f"farthest {max(far, default=None)} dips {dips}")
+    check(f"the first 'All Guard Me' after it only with both pets raised and healed ({tamer.CALM_HEAL_AT:.0%}+ with "
+          f"nothing fighting): the regroup's end",
+          fracs is not None and len(fracs) == 2 and min(fracs) >= tamer.CALM_HEAL_AT and "the pets healed" in over,
+          f"{over!r} pets at {fracs}")
+
+
 def test_scorch_windup_step():
     print("== a scorch's wind-up onto the pets' tile 2 from Logan, no other zone: the stand-off steps him 4+ off it at "
           "once (inside its repeat gap), its tile out of the routes; it lands on the pets only ==")
@@ -17385,7 +17454,8 @@ def main():
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
-              test_standoff_cover_shuttle, test_standoff_melee_on_us, test_standoff_follow_hops,
+              test_standoff_cover_shuttle, test_standoff_melee_on_us, test_regroup_after_two_wipes,
+              test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,

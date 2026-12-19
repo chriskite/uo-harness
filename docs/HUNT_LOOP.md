@@ -1743,6 +1743,24 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      (hunt-20261113-164941-3212, Tidal Tomb level 2) the guard waited in care behind six such acts, the pets 1 off
      Logan, an astral zoa's volley and backlash and a razorfin's bleed on all three: dead with both pets (docs/NOTES.md
      "Tidal Tomb level 2: dead with the pets on follow after a resurrection"). test_sim `test_unfollow_after_res`.
+   - **Pets wiped twice at one group: the regroup** (`Team.wiped`, `regroup_step`; `REGROUP`, run review
+     hunt-20261218-234847-ee7b finding 2; playbook P9, P26). A pet's group at its death is every monster in war mode
+     within `WIPE_GROUP_R` (10) of it. A second pet death (either pet) at a group sharing a monster with one within
+     `WIPE_WINDOW_S` (60 s) means the pets are losing that fight, and it is reset instead of fed: "pets wiped twice at
+     the <types> in N s (<pet>, <pet>): falling back 12+ off it with the pets on 'All Follow Me', no dip; back in once
+     they are healed (--pet-heal-at 95%) or after 45 s" (a `hunt` / `regroup` job event). The pets stay on the ghost's
+     'All Follow Me' (no 'All Guard Me' on the raise: `unfollow` and `guard` wait), one walk takes Logan `REGROUP_R`
+     (12) from each live monster of the group (`retreat_tile`: out of area hits and fire, the fewest idle eyes), and
+     the vet supplies raise and heal them there, with no dip and no channel begun in the group's reach. Nothing else
+     is taken up meanwhile (no target, loot walk or patrol). It ends with 'All Guard Me', "regroup over after N s:
+     <why>; 'All Guard Me'": every live pet at its heal threshold (`heal_at`; 80 % with nothing fighting), the group
+     dead or out of view, `REGROUP_MAX_S` (45 s) up, a monster on us, or after the walk a hit on us or on a pet with a
+     monster in war mode within 12 of it (it came after us: fought there, apart from the rest). Live 2026-12-19 at a
+     greater frenzyfin + giant combustive zoa pair on Tidal Tomb level 3, FlUOrencePugh died 4 times in 30 s at 00:52,
+     4 times at 01:08-01:09 and twice at 01:51: each raise got 'All Guard Me' at once, she was back on the pair in a
+     second at 21-38 % and died again, and Logan walked into the zoa's reach for every channel's finish (about 140 on
+     him in those three minutes). Simulator: docs/SIM.md "Tidal Tomb level 3: the regroup after two pet deaths";
+     test_sim `test_regroup_after_two_wipes`. `REGROUP_FALLBACK` False keeps only the no-dip part, the pets on guard.
 8. **Kills**: the engaged target, and any mob the pets fought (in war mode next to a pet that was
    hurt, or engaged) that dies within 60 s; their corpses are looted like the mage's. A target that
    leaves the view alive (0x1D without the 0xAF of a death) is no kill: a shade wolf's stealth

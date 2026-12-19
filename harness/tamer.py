@@ -213,6 +213,19 @@ RETREAT_REPEAT_S = 15.0
 RETREAT_DRY = False           # Team.retreat_from with no heal potion ready: farther (off: docs/SIM.md "The Ossuary:
 #                              four run-review rules (2026-12-16)")
 RETREAT_DRY_X = 2             # ...from one in war mode this far past its melee reach (P2: a number from 2-3 off)
+# The regroup: pets wiped twice at one group, the fight reset instead of fed (playbook P9, P26; run review
+# hunt-20261218-234847-ee7b finding 2). Live 2026-12-19 on Tidal Tomb level 3 at a greater frenzyfin + giant combustive
+# zoa pair FlUOrencePugh died 4 times in 30 s at 00:52, 4 times at 01:08-01:09 (ScarletUOhansson twice with her) and 2
+# at 01:51: each time raised at 21-38 %, 'All Guard Me' at once (unfollow) and back on the pair within a second, dead
+# again, while Logan dipped into the zoa's reach ("2 into an area hit's reach") for every channel's finish: about 140
+# on him in those three minutes, and the res channels' supplies. A player pulls back with 'All Follow Me', raises and
+# heals the pets out of the group's reach, then sends them in again (Team.wiped, regroup_step).
+REGROUP = True                # the rule (a switch for the simulator)
+WIPE_WINDOW_S = 60.0          # a second pet death at the same group this soon after the first starts it...
+WIPE_GROUP_R = 10             # ...the group: the monsters in war mode this close to the dead pet (the zoas cast from range)
+REGROUP_R = 12                # the fall back: to a tile this far from each of them (the zoas' scorch reaches 12)
+REGROUP_MAX_S = 45.0          # back in on guard after this long whatever the pets' hits
+REGROUP_FALLBACK = True       # ...the walk out with the pets on follow (off: only no dip till they are healed)
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
 FLEE_REPEAT_S = 2.0          # ...looked for again this often while it sees one of us
 POISON_S = 10.0               # "*looks violently ill*" over a pet: poisoned for this long (vet supplies cure)
@@ -2125,6 +2138,8 @@ class Team:
         self.follow_said_t = -1e9        # when that "All Follow Me" was said (follow: no repeat while fresh)
         self.said_t = -1e9               # when the last command was said (say: SAY_GAP_S)
         self.ghost_followed = False      # ...said for a ghost (ghost_follow): unfollow once none is left
+        self.wipes = []                  # [(monotonic, {serial: type}, pet name)]: pet deaths and their groups (wiped)
+        self.regroup = None              # the regroup under way (wiped): {"group", "what", "t0", "walked"}
         self.backspawn = {}              # (x, y) -> stealther type: its spawn spot (seed_backspawn, sightings)
         self.backspawn_pending = []      # [(spot, kind, facet)] collected, not yet within BACKSPAWN_SEED_R
         self.spot_dead = {}              # (x, y) of a STEALTH_CLOSED spawn spot -> monotonic end of its respawn (spot_live)
@@ -2325,6 +2340,7 @@ class Team:
                 self.dead_since.setdefault(s, now)
                 self.follow_needed = True
                 log(f"{p['name']} is dead: its ghost follows us to be resurrected by the vet supplies")
+                self.wiped(st, p, now)
             elif not p["dead"] and s in self.dead_since:
                 self.ghosts.discard(s)
                 del self.dead_since[s]
@@ -2636,11 +2652,14 @@ class Team:
         (--crawl-depleted-s 5) otherwise left with a hurt gravebug and broke channels mid-way. A pet only a few hits
         short doesn't hold the patrol, nor its channel (until 2026-10-24 any pet below --pet-heal-at 0.95 did; user:
         "waiting to heal before moving on when a pet is just missing a few HP")."""
-        return (self.vet_needed(st, self.pets(st), calm=True) is not None or bool(self.dead_since)) \
-            and bool(healing.in_pack(st["world"], self.h.me(st), VET_SUPPLIES_GRAPHIC))
+        return self.held_back() or (
+            (self.vet_needed(st, self.pets(st), calm=True) is not None or bool(self.dead_since))
+            and bool(healing.in_pack(st["world"], self.h.me(st), VET_SUPPLIES_GRAPHIC)))
 
     def guard(self) -> bool:
-        if time.monotonic() - self.guard_t < GUARD_REPEAT_S:
+        """'All Guard Me' (not within GUARD_REPEAT_S of the last; never while a regroup holds the pets on follow:
+        regroup_step ends it first)."""
+        if self.held_back() or time.monotonic() - self.guard_t < GUARD_REPEAT_S:
             return False
         self.h.doing("pets", "Telling the pets to guard me")
         self.say("all guard me")
@@ -2801,12 +2820,13 @@ class Team:
         # fight, no walk to a hurt pet in its sight) until none of us is in its sight
         calm_pets = not self.flee_seers(st)
         return (self.follow_needed and self.ghost_follow()) or self.out_of_fire(st) or self.flee(st) \
+            or self.regroup_step(st) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
             or (low and self.vet(st, calm=calm)) \
             or self.spacing(st) or self.vet(st, calm=calm) or (calm_pets and self.guard_needed and self.guard()) \
             or self.unlock(st) or (calm_pets and self.lone_fight(st)) or (calm_pets and self.to_pet(st, calm)) \
-            or self.reposition(st) or self.song(st)
+            or self.reposition(st) or self.song(st) or self.regroup_hold()
 
     def flee_seers(self, st) -> list:
         """The awake aggro.FLEE monsters (the spectral pontiff) that see us or a live pet within aggro.FLEE_R."""
@@ -3243,8 +3263,8 @@ class Team:
         behind them in care; the pets glued 1 off Logan the whole 10 s, an astral zoa's volley and backlash and a
         razorfin's bleed on all three at once, 100 -> 0 and both pets dead (docs/NOTES.md "Tidal Tomb level 2: dead with
         the pets on follow after a resurrection")."""
-        if not self.ghost_followed:
-            return False
+        if not self.ghost_followed or self.held_back():
+            return False                  # a regroup keeps them on follow till it ends (regroup_step)
         self.update(st)
         if not self.on_follow:
             self.ghost_followed = False   # another command came since (guard, kill, patrol)
@@ -3255,6 +3275,111 @@ class Team:
         log("no pet's ghost left to follow us: 'All Guard Me' before anything else")
         self.guard_t = -1e9
         return self.guard()
+
+    def wiped(self, st, pet: dict, now: float):
+        """`pet` just died (update): its group is every monster in war mode within WIPE_GROUP_R of it. A second death at
+        a group sharing a monster with one within WIPE_WINDOW_S starts the regroup (REGROUP; run review
+        hunt-20261218-234847-ee7b finding 2): the pets lose that fight, so it is reset, not fed with raises and dips.
+        Logged "pets wiped twice at <kinds> in N s ..."; a `hunt` / `regroup` job event."""
+        if not REGROUP or pet.get("x") is None:
+            return
+        tile = (pet["x"], pet["y"])
+        group = {m["serial"]: m["kind"] for m in self.view(st).mobs
+                 if m["war"] and cheb(m["pos"], tile) <= WIPE_GROUP_R}
+        self.wipes = [w for w in self.wipes if now - w[0] <= WIPE_WINDOW_S]
+        prev = next((w for w in self.wipes if w[1].keys() & group.keys()), None)
+        self.wipes.append((now, group, pet["name"]))
+        if prev is None or self.regroup is not None:
+            return
+        group = {**prev[1], **group}
+        what = ", ".join(sorted(set(group.values())))
+        gap = now - prev[0]
+        self.regroup = {"group": set(group), "what": what, "t0": now, "walked": None}
+        self.count("regroups")
+        log(f"pets wiped twice at the {what} in {gap:.0f} s ({prev[2]}, {pet['name']}): falling back {REGROUP_R}+ off "
+            f"it with the pets on 'All Follow Me', no dip; back in once they are healed (--pet-heal-at "
+            f"{self.a.pet_heal_at:.0%}) or after {REGROUP_MAX_S:.0f} s")
+        self.h.memory.job_event("hunt", "regroup", {"group": sorted(set(group.values())), "pets": [prev[2], pet["name"]],
+                                                    "gap_s": round(gap, 1)}, **self.h._where(st))
+
+    def held_back(self) -> bool:
+        """A regroup holds the pets on follow, out of the fight (REGROUP_FALLBACK)."""
+        return self.regroup is not None and REGROUP_FALLBACK
+
+    def regroup_step(self, st) -> bool:
+        """The regroup under way (wiped): the pets on 'All Follow Me' (a ghost's death said it), one walk to a tile
+        REGROUP_R from each live monster of the group (retreat_tile: out of area hits and fire, the fewest idle eyes),
+        then the vet supplies there (care's vet; no dip, no 'All Guard Me' on a raise: unfollow, guard). It ends with
+        'All Guard Me': every live pet healed (heal_at), the group dead or out of view, REGROUP_MAX_S up, a monster on us,
+        or after the walk a hit on us or on a pet with a monster in war mode within REGROUP_R of it (it came after us:
+        fought here, apart from the rest). True when it did something."""
+        rg = self.regroup
+        if rg is None:
+            return False
+        h, now = self.h, time.monotonic()
+        v = self.view(st)
+        live = [m for m in v.mobs if m["serial"] in rg["group"]]
+        pets = self.pets(st)
+        calm = not v.engaged()
+        walked = rg["walked"]
+        why = None
+        if not live:
+            why = f"the {rg['what']} dead or gone"
+        elif now - rg["t0"] >= REGROUP_MAX_S:
+            why = f"{REGROUP_MAX_S:.0f} s up"
+        elif not REGROUP_FALLBACK:
+            if not self.dead_since and all(p["frac"] >= self.heal_at(p, (), calm) for p in pets if not p["dead"]):
+                why = "the pets healed"
+        elif on := h.attackers(st):
+            why = f"{on[0]['name'] or on[0]['serial']} on us"
+        elif walked is not None and h.hurt_t.get(h.me(st), -1e9) > walked:
+            why = "a hit on us"
+        elif walked is not None and (hit := next(
+                (p for p in pets if not p["dead"] and h.hurt_t.get(p["serial"], -1e9) > walked
+                 and any(m["war"] and cheb(m["pos"], (p["x"], p["y"])) <= REGROUP_R for m in v.mobs)), None)):
+            why = f"{hit['name']} hit, a monster after it"
+        elif not self.dead_since and all(p["frac"] >= self.heal_at(p, (), calm) for p in pets if not p["dead"]):
+            why = "the pets healed (" + ", ".join(f"{p['name']} {p['frac']:.0%}" for p in pets if not p["dead"]) + ")"
+        if why is not None:
+            self.regroup = None
+            if not REGROUP_FALLBACK:
+                log(f"regroup over after {now - rg['t0']:.0f} s: {why}")
+                return False
+            self.ghost_followed = False
+            log(f"regroup over after {now - rg['t0']:.0f} s: {why}; 'All Guard Me'")
+            self.guard_t = -1e9
+            return self.guard()
+        if walked is not None or not REGROUP_FALLBACK:
+            return False
+        if not self.on_follow:
+            return self.say("all follow me")
+        tiles = [m["pos"][:2] for m in live]
+        to = self.retreat_tile(st, tiles, REGROUP_R)
+        label = "regroup"
+        h.doing("retreat", f"Falling back from the {rg['what']} with the pets", to[:2] if to is not None else None)
+        log(f"regroup: to {to[:2]}, {REGROUP_R}+ off the {rg['what']}, the pets on 'All Follow Me'" if to is not None
+            else f"regroup: no tile within {2 * REGROUP_R} steps {REGROUP_R}+ off the {rg['what']}; away from it")
+        try:
+            if to is not None:
+                h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * REGROUP_R,
+                                max_route=3 * REGROUP_R, mobile_wait=0)
+            else:
+                h.mover.walk_to(None, 0, label, goal_fn=nav.beyond(tiles, REGROUP_R), urgent=True,
+                                max_moves=2 * REGROUP_R, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"regroup: {e}")
+        rg["walked"] = time.monotonic()
+        return True
+
+    def regroup_hold(self) -> bool:
+        """The regroup under way: the tick ends in care (no target, no loot walk, no patrol back into the group)."""
+        if not self.held_back():
+            return False
+        self.h.doing("vet", f"Healing the pets back up away from the {self.regroup['what']}")
+        time.sleep(0.3)
+        return True
 
     # ------------------------------------------------------------ aggro (aggro.py)
     def view(self, st) -> aggro.View:
@@ -6001,7 +6126,7 @@ class Team:
         landing = self.landing(st, pos, sprayed, scorched)
         if DIP and not landing and self.dip(st):
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
-        if not landing and self.area_kill(st, pos):
+        if not landing and self.regroup is None and self.area_kill(st, pos):
             return True                   # the pets guarding by us bring a target-area hit's zone along: 'All Kill' first
         if now - self.standoff_t < STANDOFF_REPEAT_S and not landing:
             return False
@@ -6058,7 +6183,7 @@ class Team:
                     raise
                 log(f"{label}: {e}")
             return True
-        if DIP and not landing and not self.dipping and now >= self.vet_busy_until \
+        if DIP and not landing and not self.dipping and now >= self.vet_busy_until and self.regroup is None \
                 and any(self.wide((p["x"], p["y"]), dz) and p["dist"] <= self.a.vet_range for p in heal) \
                 and self.vet(st):
             return True                   # one to heal in the supplies' reach, deep in an area hit's: its channel begun
@@ -6438,8 +6563,8 @@ class Team:
         runs (HuntLoop.combat_step loots after it); `dip_reach`: the pets it is for."""
         h, now = self.h, time.monotonic()
         self.dipping, self.dip_reach = False, []
-        if now >= self.vet_busy_until or now - self.vet_t > VET_BUSY_S:
-            return False                  # no channel of ours running
+        if now >= self.vet_busy_until or now - self.vet_t > VET_BUSY_S or self.regroup is not None:
+            return False                  # no channel of ours running, or a regroup: no step into the group's reach
         dz = self.dip_zone(st)
         # those the channel is for: dead, poisoned, or below their threshold (heal_at) with DIP_OVER to spare for what
         # healed them meanwhile (a channel for us, or for a pet out of the reach, takes no step in; nor one begun for a
@@ -6970,8 +7095,8 @@ class Team:
             log(f"retreat cut short: {e}")
         return True
 
-    def retreat_tile(self, st, attackers: list):
-        """Where to back off to: a tile RETREAT_R from every attacker within 2 x RETREAT_R steps that the
+    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R):
+        """Where to back off to: a tile `r` (RETREAT_R) from every attacker within 2 x `r` steps that the
         fewest idle monsters would see (aggro.View.stand_score, a --never-aggro one above all), out of area
         hits and fire, then one within --vet-range - 1 of a live pet (RETREAT_PET_R, the pets' cover), the nearest of
         those; None without the map. Live 20261015_090607: backing off 7 tiles west from an apparition put Logan 10
@@ -6986,8 +7111,8 @@ class Team:
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         cover = self.a.vet_range - 1
         best, best_c = None, None
-        for t, k in self.tiles_within(v, 2 * RETREAT_R).items():
-            if min(cheb(t, a) for a in attackers) < RETREAT_R or t[:2] in zone or t[:2] in fire:
+        for t, k in self.tiles_within(v, 2 * r).items():
+            if min(cheb(t, a) for a in attackers) < r or t[:2] in zone or t[:2] in fire:
                 continue
             c = (round(v.stand_score(t)), 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
             if best_c is None or c < best_c:

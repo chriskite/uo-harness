@@ -87,7 +87,9 @@ other way round.
 - **P9. One fight at a time, of a size the team wins.** Pull what the pets can kill; don't wake a second group
   mid-fight. When extra mobs join anyway, fight on if the pets can handle them; if they are being overwhelmed, fall
   back to a safe area (cleared ground toward the way out) rather than deeper. [user: "It's fine for our pets to fight
-  2 purgers and a bound soul, they can handle it"; Q2 2026-12-15]
+  2 purgers and a bound soul, they can handle it"; Q2 2026-12-15] Pets that die again as soon as they are raised
+  are losing that fight: don't feed it with raises and walks into its reach; pull back with them, raise and heal them
+  out of its reach, then send them in again. [genre]
 
 ## C. Where to stand
 

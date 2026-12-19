@@ -3693,6 +3693,49 @@ Live 00:07-00:17 an idle soulcatcher on the stairs south of level 2's arrival no
   Noise both ways: the simulator's monsters seldom hold the patrol 10 s. Live they did, 110 min of 57.5 h.
 
 
+### Tidal Tomb level 3: the regroup after two pet deaths at one group (2026-12-19)
+
+Run review hunt-20261218-234847-ee7b finding 2: live 2026-12-19 on level 3 the pets died again and again at a greater
+frenzyfin + giant combustive zoa pair (FlUOrencePugh 4 times in 30 s at 00:52, 4 at 01:08-01:09, 2 at 01:51), each
+raised pet sent back at once, Logan dipping into the zoa's reach for every channel (the rule: docs/HUNT_LOOP.md "Pets
+wiped twice at one group: the regroup").
+
+- **Test:** `test_regroup_after_two_wipes`. The 01:08 layout (the pair held at (7155, 2143) and (7151, 2144), awake on
+  ScarletUOhansson; Logan at (7164, 2146)): FlUOrencePugh dies, ScarletUOhansson 10 s later, the pair pacified from
+  there. After: "pets wiped twice at the giant combustive zoa, greater frenzyfin in 18 s", Logan 12 off the pair, no
+  dip, the first 'All Guard Me' 14 s later with the pets at 92 % and 100 % ("regroup over ...: the pets healed").
+  Before (`--set tamer.REGROUP=False`, the runner of HEAD): no fall back (6 off the pair at most), and 'All Guard Me'
+  on the raise with both pets at 35 %.
+- **Runs** (`--scenario tidal_tomb --runs 16 --minutes 60 --seed 17 --jobs 4 --others --prior harness/data/harness.db
+  --compare --area 7047 1906 7257 2223 -- --enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929
+  --leave-gate 6897 1992 --leave-via 7161 2221 --vet-range 5`, then `--runs 64` from seeds 17 and 81; before:
+  `--set tamer.REGROUP=False`, identical to HEAD's runner, run for run; "no dip only": `--set
+  tamer.REGROUP_FALLBACK=False`, the pets left on guard):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | `--runs 16`, seeds 17-32 | before | 4 | 139,305 | 429 | 20 |
+  | same | **regroup** | 4 | 136,265 | 406 | 21 |
+  | same | no dip only | 3 | 151,850 | 425 | 20 |
+  | `--runs 64`, seeds 17-80 | before | 19 | 135,853 | 391 | 80 |
+  | same | **regroup** | 19 | 135,050 | 393 | 91 |
+  | same | no dip only | 19 | 138,987 | 403 | 93 |
+  | `--runs 64`, seeds 81-144 | before | 23 | 129,616 | 462 | 106 |
+  | same | **regroup** | 21 | 133,069 | 456 | 105 |
+  | same | no dip only | 22 | 132,072 | 453 | 122 |
+  | the 128 runs, seeds 17-144 | before | 42 | 132,703 | 427 | 186 |
+  | same | **regroup** | 40 | 134,053 | 425 | 196 |
+  | same | no dip only | 41 | 135,480 | 428 | 215 |
+
+  Kept on, with the walk (`REGROUP_FALLBACK`): over the 128 runs 2 runs fewer with a death, value an hour +1.0 %,
+  damage on Logan the same; on the 16 runs 23 an hour less on Logan, value -2.2 %, deaths the same. All of it is
+  within the batches' noise (a 64-run batch moves a few deaths either way with any change downstream of it). The rule
+  fired 48 times in 33 of the 128 runs; most ended within seconds (median 5 s): a monster on us 24, a pet hit with a
+  monster after it 14 (the simulator's monsters chase the pet they want, so the walk mostly moves the fight 12 tiles
+  and splits it), the group dead or out of view 6, the pets healed 4. The no-dip-only variant passes too (more value,
+  1 run fewer with a death over 128) with 29 more pet deaths; the walk is the player's reset and kept Logan's damage
+  lower on the first batch, so it stays the default.
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there
