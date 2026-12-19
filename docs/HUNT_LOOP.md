@@ -575,6 +575,34 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   defaults); it counts what we carried at each landing home as banked (docs/SIM.md "Red players", "Gold banked").
 - `--return-at auto` (default) | `off` | `GOLD` (a fixed value).
 
+### Gold kept off the pack for items (`--gold-reserve`; user request 2026-12-19, off by default)
+
+The user (2026-12-19): "it should probably stop looting gold earlier to leave more carrying weight available for loot
+and so it can stay longer in the deeper level and waste less time going home" (a check can't be made in a dungeon: the
+gold is carried). `--gold-reserve N` keeps N stones for items: a gold pile that would eat into them stays on its corpse
+("weight W/450: keeping N stones for items (--gold-reserve): gold stays on the corpses from here"), the items are still
+looted, and no "no room for gold" leave follows. The visit then leaves by the marginal value theorem: once the items
+alone, since the gold stopped (`GOLD_CUT_MIN_S` 120 s of them first), bring less a minute than the load has since the
+recall in (the walk in's gold too) with the way out and the drop-off still to come: "taking the loot home: the items
+alone R gp/min since the gold stopped (M min), under the visit's A gp/min with the trip". A full pack and V* still
+send it home.
+
+**Why it's off** (simulator, Tidal Tomb level 3, `--runs 16 --minutes 60 --seed 17 --jobs 4 --others --prior
+harness/data/harness.db --team "AlaFlambe, Bussin" --set "sim.world.PACK_WEIGHT=(61,450)"`, the level 3 arguments,
+code of 2026-12-19):
+
+| | banked an hour | gold looted an hour | kills an hour | deaths an hour |
+|---|---|---|---|---|
+| off (the default) | 72.9k | 106.5k | 174 | 0.98 |
+| `--gold-reserve 60` | 50.1k | 63.4k | 137 | 0.75 |
+
+The simulator prices no items (its loot is gold), which favours the default. Live, the items are a small share:
+hunt-20261218-234847-ee7b's first two loads were 37.9k gold + 5.9k items, then 35.9k + 4.6k, about 0.9k gp a minute
+from the items against ~3.6k a minute for the whole trip with its 4-minute run home. While the items earn less a
+minute than the trip average, staying for them loses value, and leaving gold on the corpses loses it too. The pack is
+full of gold (~0.01 stone a coin: ~380 of Logan's 450 stones after his 61 of kit) before V* (~50k), so the weight
+decides when a visit ends. Only more room changes that, not a reserve.
+
 ### XP farming (`--xp-farm`; user request 2026-12-12)
 
 User: "a new 'XP Farming' mode to the hunt runner where it doesn't loot gold, only items until it is getting close to

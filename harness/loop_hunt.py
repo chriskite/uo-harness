@@ -302,6 +302,9 @@ LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's 
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
 FLOOR_DETOUR = 4              # a target in reach: a walk to beside it at most this many steps longer than the beeline...
 FLOOR_Z_TOL = 10              # ...ending within this of its surface z (live: a vampire on a ledge 20 above, 11 steps round)
+GOLD_RESERVE = 0              # --gold-reserve's default (stones kept for items; 0 off): docs/HUNT_LOOP.md "Gold kept off
+#                               the pack for items" (off: the simulator's banked an hour 72.9k -> 50.1k with 60)
+GOLD_CUT_MIN_S = 120.0        # --gold-reserve: the items' minutes before their rate may send us home
 LOOT_WEIGHT_MARGIN = 10       # stones kept free below the weight limit: overloaded, we can't run (live 475/450), and
 #                              at it plus one we can't move at all ("You are carrying too much weight and are unable to
 #                              move (462/450)", live 2026-10-28 20:09-20:11)
@@ -832,6 +835,8 @@ class HuntLoop:
         self.overweight = False      # the last loot stopped at the weight limit: no more looting until it drops
         self.potion_posted = False   # this visit's heal-potion low_supplies juncture is posted
         self.gold_no_room = None     # our weight when a gold pile had no room in the pack: full for the loot (return_reason)
+        self.gold_cut = None         # (monotonic, gp carried) when --gold-reserve first left gold this visit
+        self.cycle = None            # (monotonic, gp carried) at the recall in: the load's start (--gold-reserve)
         self.loot_keep = tuple(w.lower() for w in (args.loot_keep or ()))
         self.corpses = []            # [{mob, name, x, y, t}] kills to loot
         self.chase_said = None       # the chaser (chase_hold) the 'not looting yet' line was written for
@@ -2916,6 +2921,15 @@ class HuntLoop:
             if me.get("hits") is not None and self.frac(me) < self.heal_at_now() and self.heal(st):
                 me = self.state()["world"]["self"]
             wmax = weight_max(me)
+            if self.args.gold_reserve and it.get("graphic") == combat.GOLD_GRAPHIC and not self.args.xp_farm \
+                    and me.get("weight") is not None and wmax and self.args.leave_recall is not None \
+                    and me["weight"] + combat.item_weight(it) > wmax - LOOT_WEIGHT_MARGIN - self.args.gold_reserve:
+                if self.gold_cut is None:
+                    self.gold_cut = (time.monotonic(),
+                                     hunt_return.carried(st, self.prices, self.loot_bags(st))["total"])
+                    log(f"weight {me['weight']}/{wmax}: keeping {self.args.gold_reserve} stones for items "
+                        f"(--gold-reserve): gold stays on the corpses from here")
+                continue
             if me.get("weight") is not None and wmax \
                     and me["weight"] + combat.item_weight(it) > wmax - LOOT_WEIGHT_MARGIN:
                 log(f"weight {me['weight']}/{wmax}: no room for {combat.item_name(it)} "
@@ -5478,6 +5492,21 @@ class HuntLoop:
             return f"taking the loot home: no room for gold ({w}/{wmax} stones)", "return"
         c = hunt_return.carried(st, self.prices, self.loot_bags(st))
         m = self.return_model or {}
+        if self.gold_cut is not None and self.visit_t0 is not None:
+            # the marginal value theorem: stay while the items alone bring more a minute than this load has since the
+            # recall in (the walk in's gold too) with the way home and the drop-off still to come; GOLD_CUT_MIN_S of
+            # items first, so one corpse's luck doesn't decide it
+            now = time.monotonic()
+            since = (now - self.gold_cut[0]) / 60.0
+            if since * 60.0 >= GOLD_CUT_MIN_S:
+                rate = (c["total"] - self.gold_cut[1]) / since
+                trip = m.get("trip") or {}
+                t0, floor, rest = (*self.cycle, trip.get("out", 0) + trip.get("dropoff", 0)) if self.cycle \
+                    else (self.visit_t0, self.return_floor, m.get("trip_min") or 0)
+                avg = (c["total"] - floor) / ((now - t0) / 60.0 + rest)
+                if rate < avg:
+                    return (f"taking the loot home: the items alone {rate:.0f} gp/min since the gold stopped "
+                            f"({since:.1f} min), under the visit's {avg:.0f} gp/min with the trip", "return")
         target = m.get("v_star") if self.args.return_at == "auto" else int(self.args.return_at)
         # what this visit added: a load the drop-off couldn't take (no room, an error, --no-drop-off) would send us
         # home again at once, every visit (simulator: the 16k the scenario starts with)
@@ -5519,6 +5548,8 @@ class HuntLoop:
             self.team.follow()
         self.doing("enter", f"Recalling to {rune or 'the default rune'}")
         self.in_t = time.monotonic()        # the way in: the return's T (hunt_return), the visit row's in_s
+        self.cycle = (self.in_t, hunt_return.carried(self.link.state(), self.prices,
+                                                     self.loot_bags(self.link.state()))["total"])
         self.human.wait("use")
         res = self.recall(book, rune, False, "in")
         if not res["ok"]:
@@ -8087,6 +8118,7 @@ class HuntLoop:
         if self.args.leave_recall is not None and self.args.return_at != "off":
             self.visit_t0, self.visit_w0 = time.monotonic(), st["world"]["self"].get("weight") or 0
             self.return_floor = hunt_return.carried(st, self.prices, self.loot_bags(st))["total"]
+            self.gold_cut = None
             if self.store_t0 is None:           # a visit begun without run() (the simulator's fight scripts)
                 self.read_store(st)
             # the store's rows from before the run (read_store) and the run's own since: never the whole store here
@@ -8843,6 +8875,11 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--return-at", default="auto", metavar="auto|off|GOLD",
                     help="recall mode: take the loot home once the carried value (gold + loot:<name> prices) reaches "
                          "V* = r sqrt(2T/h) (auto; hunt_return), a fixed gold value, or never (off); a full pack always")
+    ap.add_argument("--gold-reserve", type=int, default=GOLD_RESERVE, metavar="STONES",
+                    help="stones of the pack kept for items (user 2026-12-19: 'stop looting gold earlier to leave more "
+                         "carrying weight available for loot ... stay longer'): gold that would eat into them stays on "
+                         "the corpses, the visit goes on for the items and leaves once their gold a minute since the "
+                         "gold stopped is under the visit's own with the trip (or a full pack, V*); 0: off")
     ap.add_argument("--xp-farm", action="store_true",
                     help="XP farming (user 2026-12-12): no gold looted (the kill's XP comes either way), only items; "
                          "home for a full pack, low supplies (vet supplies, heal potions, essence) or a leave rule, "
