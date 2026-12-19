@@ -16766,6 +16766,62 @@ def test_rejoin_shot_zoa():
           f"moved {moved} in its shot {shot} at {at} {d} off it, follow {called} {said}")
 
 
+def test_dip_margin_zoa():
+    print("== the live 13:44:41 layout (Tidal Tomb level 3): a vet channel on ScarletUOhansson (56 %) the giant combustive "
+          "zoa targets, the pets in its far reach: the dip's tile within 4 of both (tamer.DIP_MARGIN), so a step of "
+          "theirs before the finish keeps them in reach; without it the tile 5 off, out of reach after the step ==")
+    # run review hunt-20261219-133617-976d finding 3: "dip: (7155, 2137), 4 step(s), ..., 5 from ScarletUOhansson,
+    # FlUOrencePugh", a second dip as they moved, "vet supplies: too far from every pet at the finish" (13:44:43). The
+    # pets' live tiles aren't logged: two 5 off that dip tile on the zoa's north side
+    from sim import packets as P
+    zoa_at, me, pets_at = (7151, 2145), (7151, 2133), ((7152, 2142), (7156, 2142))
+
+    def scene(on):
+        w = tidal_world(me, [{"key": "giant combustive zoa", "at": [zoa_at[0], zoa_at[1], -50]}], seed=7, z=-50,
+                        team="phoenix_incubus")
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        pets = w.pets()
+        for p, xy in zip(pets, pets_at):
+            w._teleport(p, (xy[0], xy[1], w.stand_z(xy[0], xy[1], -50)))
+            w._moved(p)
+            p.mode, p.next_step = "stay", 1e9
+        _hold_on(w, m, pets[0])
+        pets[0].hits = int(pets[0].hits_max * 0.56)
+        w.send(P.hits(pets[0].serial, pets[0].pct(), 100))
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        was = tamer.DIP_MARGIN
+        tamer.DIP_MARGIN = on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.5)
+                now = tamer.time.monotonic()
+                team = loop.team
+                team.vet_t, team.vet_busy_until = now - (tamer.VET_CHANNEL_S - 1.5), now + 2.0
+                stepped = team.dip(loop.state())
+                at = w.player.pos
+                off = [sim_cheb(at, p.pos) for p in pets]
+                for p in pets:                        # a step each away from us before the finish
+                    w._teleport(p, (p.x, p.y + 1, w.stand_z(p.x, p.y + 1, -50)))
+                    w._moved(p)
+                after = [sim_cheb(at, p.pos) for p in pets]
+        finally:
+            tamer.DIP_MARGIN = was
+            store.close()
+            simclock.uninstall(patched)
+        said = [ln.split(" ", 1)[-1] for ln in out.getvalue().splitlines() if "dip:" in ln]
+        return stepped, tuple(at[:2]), off, after, said
+    stepped, at, off, after, said = scene(True)
+    check("with DIP_MARGIN: the dip's tile within 4 of both pets; after their step both still within --vet-range 5",
+          stepped and max(off) <= 4 and max(after) <= 5, f"{stepped} at {at} off {off} after {after} {said}")
+    stepped, at, off, after, said = scene(False)
+    check("...without it (before) the tile 5 off a pet, as live, and out of reach after its step",
+          stepped and max(off) == 5 and max(after) > 5, f"{stepped} at {at} off {off} after {after} {said}")
+
+
 def test_escape_gate_fight():
     print("== the escape home from beside Inferno level 1's gold moongate, a flamehound coming at Logan already angry "
           "(live 02:25:38): the pets take it before the recall; the walk ends in the recall's reach (2 off the gate) ==")
@@ -17796,7 +17852,7 @@ def main():
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
-              test_loot_awake_stop, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa,
+              test_loot_awake_stop, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa, test_dip_margin_zoa,
               test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,

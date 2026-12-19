@@ -3249,6 +3249,14 @@ moongate, and never near a red one).
       of reach: stepping in for those too was tried (2026-11-12) and cost Logan 41 an hour more in the simulator with
       as many pet deaths.
     - Log: "dip: (x, y), K step(s), a walk of W s, N from <pet> (T s before the channel's finish)".
+    - **Within `--vet-range` - 1 of the pets first** (`DIP_MARGIN`, built 2026-12-19, **off**; run review
+      hunt-20261219-133617-976d finding 3, P3): the dip's tile ranked by its margin before its depth, so a step of a
+      pet's before the finish keeps it in reach. Live 13:44:41-43 "dip: (7155, 2137), 4 step(s), a walk of 1.2 s, 5
+      from ScarletUOhansson, FlUOrencePugh", a second dip as they moved, "vet supplies: too far from every pet at the
+      finish": a channel for nothing and two walks into the giant combustive zoa's reach. Off: the simulator lost a few
+      fewer channels after a dip (28 of 457 -> 25 of 510) but had 4 more runs with a death over level 3 and level 2
+      (docs/SIM.md "Tidal Tomb: the walk back to the pets out of a zoa's shot (2026-12-19)"; docs/NIGHTLY_TODO.md
+      `dip-edge-lost`). test_sim `test_dip_margin_zoa`.
   - Not built, each tried in the simulator and dropped: keeping off a melee monster that is on him (the pets never
     get it off him as he runs), 'All Kill' at a monster that woke on him before its first swing, standing behind the
     pets from every monster in war mode.

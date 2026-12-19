@@ -3861,6 +3861,24 @@ took Logan from 13 off an awake combustive zoa, out of its shot, to (6853, 2059)
 
   Kept. It fires about once an hour (level 3, 76 h: 33 walks to a tile out of the shot, 35 holds; level 2, 50 h: 10
   walks, 33 holds, 4 calls after a hold), so much of the spread is the batches' noise; every row goes the same way.
+- **The dip's margin** (`tamer.DIP_MARGIN`, the same finding's 13:44:41-43: "dip: (7155, 2137), ..., 5 from
+  ScarletUOhansson, FlUOrencePugh", the pets moved, "vet supplies: too far from every pet at the finish").
+  `test_dip_margin_zoa` replays the live dip to the tile (7155, 2137), 4 steps, 1.2 s, 5 off; with the margin
+  (7156, 2138), 5 steps, 4 off, still in reach after a step of theirs. The same batches, REJOIN_SHOT on, "before"
+  `--set tamer.DIP_MARGIN=False`:
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths | channels lost after a dip |
+  |---|---|---|---|---|---|---|
+  | level 3, the 80 runs | before | 25 | 132,210 | 382 | 123 | 21 of 384 (seeds 33-96) |
+  | same | margin | 23 | 140,112 | 409 | 121 | 20 of 426 |
+  | level 2, seeds 1-48 | before | 0 | 154,987 | 408 | 5 | 7 of 73 |
+  | same | margin | 6 | 141,884 | 458 | 14 | 5 of 84 |
+
+  ("channels lost after a dip": the channel outcome after each "dip:" line, "too far from every pet at the finish"
+  against a "vet supplies (" line, read from the runs' logs.) Built, off: a few fewer channels lost after a dip
+  (28 of 457 -> 25 of 510), but 4 more runs with a death over the two levels and more damage on Logan on both (the
+  tile a step deeper in the zoas' far reach, and more dips). Whether live pets step off in the dip's last second
+  more often than the simulator's is for docs/NIGHTLY_TODO.md `dip-edge-lost`.
 
 ### The ghost run home (2026-11-29)
 

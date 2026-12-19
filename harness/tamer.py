@@ -597,6 +597,16 @@ DIP_WAIT_S = 1.5              # ...and nothing else begun this long before the s
 DIP_STEPS = 8                 # the dip's tile within this many steps
 DIP_BACK_S = 10.0             # after the finish back to the tile we stepped in from, when it is still clear, this long after
 DIP_OVER = 0.1                # the dip steps in for a pet this far above its vet threshold too (healed since the begin)
+DIP_MARGIN = False            # the dip's tile within --vet-range - 1 of the pets first, then the least deep (as vet_tile's
+#                               margin: a step of a pet's before the finish keeps it in reach). Live 2026-12-19 13:44:41-43
+#                               (hunt-20261219-133617-976d, run review finding 3) "dip: (7155, 2137), ..., 5 from
+#                               ScarletUOhansson, FlUOrencePugh", a second dip as they moved, then "vet supplies: too far
+#                               from every pet at the finish": a channel paid for nothing, two walks into the giant
+#                               combustive zoa's reach. Off: in the simulator the channels lost after a dip went 28 of 457
+#                               -> 25 of 510, but runs with a death 25 -> 29 (Tidal Tomb level 3 80 runs 25 -> 23, level 2
+#                               48 runs 0 -> 6) and damage on Logan up on both (docs/SIM.md "Tidal Tomb: the walk back to
+#                               the pets out of a zoa's shot (2026-12-19)"; docs/NIGHTLY_TODO.md dip-edge-lost). A switch
+#                               for the simulator
 # A shy monster fighting the pets whose shots go at us this rarely or less (a scenario `ranged_observed` `at_player_p`,
 # measured) doesn't shoot us: the shot rules (shy_on_us: the cover, to_pet's hold, the spacing's and the vet tile's
 # shot) leave it out while a live pet of ours in war mode stands nearer it than we do. Live 2026-10-31 18:04:36-18:05:03
@@ -6749,11 +6759,12 @@ class Team:
                 if not off(t):
                     kept = True
                     continue
-                c = (self.zone_depth(often, t), k)
+                c = (DIP_MARGIN and any(cheb(t, (p["x"], p["y"])) > self.a.vet_range - 1 for p in pets),
+                     self.zone_depth(often, t), k)
                 if best is None or c < best[0]:
                     best = (c, t, k)
             if best is not None and not any(best[1] == c[0] for c in cands):
-                (depth, k), tile = best[0], best[1]
+                (_, depth, k), tile = best[0], best[1]
                 req = self.walk_requests(st, tile)
                 cands.append((tile, k, depth, pets, DIP_START_S + (req if req is not None else 2 * k) * DIP_REQ_S))
         if not cands:

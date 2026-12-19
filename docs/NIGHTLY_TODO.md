@@ -35,6 +35,28 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### dip-edge-lost: do live dips to a tile at exactly --vet-range lose the channel to a pet's step?
+
+- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 3 ("the first dip ended out of vet range and paid
+  a channel for nothing"): live 13:44:41-43 "dip: (7155, 2137), 4 step(s), a walk of 1.2 s, 5 from ScarletUOhansson,
+  FlUOrencePugh", a second dip as they moved, then "vet supplies: too far from every pet at the finish".
+- **Where**: tidal_tomb levels 2-3 (the zoas' far reach, the dip's zone); any scenario where "dip:" lines show.
+- **Question**: how often does a live channel end "too far from every pet at the finish" after a dip to a tile 5 off
+  the pets (exactly `--vet-range` 5) against one 4 or fewer off? The simulator lost 6 % after dips (21 of 384 at 5 off
+  on level 3, 7 of 73 on level 2); the margin (`tamer.DIP_MARGIN`) cut that to 5 % but cost runs with a death.
+- **Until then**: `tamer.DIP_MARGIN = False`: the dip's tile is the least deep in the zoas' far reach, which is the
+  edge of `--vet-range` (docs/HUNT_LOOP.md "Within `--vet-range` - 1 of the pets first"; docs/SIM.md "Tidal Tomb: the
+  walk back to the pets out of a zoa's shot (2026-12-19)").
+- **Look**: over the day's hunt task logs, the outcome after each dip by its distance: `cat logs/tasks/hunt-*.log |
+  tr -d '\r' | perl -ne 'if (/ dip: \(.*?, (\d+) from /) {$p=$1; next} if (defined $p && /too far from every pet at
+  the finish/) {$l{$p}++; undef $p; next} if (defined $p && /vet supplies \(/) {$o{$p}++; undef $p} END {%k = (%o,
+  %l); printf "%s off: ok %d lost %d\n", $_, $o{$_}||0, $l{$_}||0 for sort keys %k}'` (only the logs of the day's
+  tasks).
+- **Decide**: at 20+ live dips 5 off: lost above 15 % (the simulator's 6 % 2.5 times over) -> `tamer.DIP_MARGIN = True`,
+  the docs' "off" turned to "on" with the counts, `test_dip_margin_zoa` unchanged (it sets the switch both ways). 15 %
+  or under -> close it, the switch stays off.
+- **Evidence so far**: 2026-12-19: 9 channels after a dip 5 off, 2 lost, one of them 13:44:41-43 (hunt-20261219-133617-976d).
+
 ### aegis-l4-parity: Aegis Keep level 4, the simulator against the user's hand play
 
 - **Added**: 2026-12-19, the Aegis Keep build (docs/SIM.md "Aegis Keep"): the simulator's level 4 is far harsher than
