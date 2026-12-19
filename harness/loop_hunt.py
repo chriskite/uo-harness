@@ -5623,7 +5623,13 @@ class HuntLoop:
         """--regear at a run's start at home (setup, before the roster is claimed): the saved roster's pets not in
         view are retrieved from the stablemaster first (regear.fetch_pets), so the team claims them. A failure is
         logged (a pet_left_behind juncture) and the run goes on with the pets in view (the roster may be another
-        one now). True when the trip was tried (the caller reads the state again)."""
+        one now). True when the trip was tried (the caller reads the state again).
+        A pet beside us that isn't the saved roster's (tamed, or a not-yet-tagged one tamer.untagged_near would look
+        at) means the user brought another team for this run (user 2026-12-18: "it's supposed to go with whatever pets
+        I have with Logan"): no trip then, the saved roster's stay where they are (live hunt-20261218-234847-ee7b
+        fetched Bussin and AlaFlambe from the stable with ScarletUOhansson and FlUOrencePugh beside him, and left them
+        loose at the guild house). Part of the saved roster beside us and none else (one pet back after a death): the
+        rest is fetched."""
         if self.args.go_home or self.args.enter_recall is None or self.is_dead(st):
             return False
         home = self.regear_home(st)
@@ -5632,6 +5638,14 @@ class HuntLoop:
         plan = regear_mod.plan_for(st, self.memory, home, bards=False)
         gone = regear_mod.missing_pets(st, plan["pets"]) if regear_mod.backpack(st) is not None else []
         if not gone:
+            return False
+        pos = self.pos(st)
+        saved = {serial_of(p["serial"]) for p in plan["pets"]}
+        other = [s for s in [*tamer.resolve(st["world"], pos, [], ())[0], *tamer.untagged_near(st["world"], pos)]
+                 if s not in saved]
+        if other:
+            log("re-gear at the start: the pets beside us are this run's; not fetching the saved roster's "
+                + ", ".join(p.get("name") or p["serial"] for p in gone) + " from the stable")
             return False
         need = ["pets not here: " + ", ".join(p.get("name") or p["serial"] for p in gone)]
         log(f"re-gear at the start: {need[0]}")

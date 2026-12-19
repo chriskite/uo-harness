@@ -784,7 +784,12 @@ is only logged.
 
 **At the run's start** (`setup`, before the team claims its pets): the saved outfit's pets not in view are fetched first
 (`regear.fetch_pets`, the same step 6; "re-gear at the start: pets not here: …"); a failure there is a
-`pet_left_behind` juncture (attention) and the run goes on with the pets in view.
+`pet_left_behind` juncture (attention) and the run goes on with the pets in view. **Not when another pet stands beside
+him** (one not in the saved roster: tamed within 3 tiles, or an untagged one the claim would look at; since 2026-12-18,
+user: "it's supposed to go with whatever pets I have with Logan"): the user brought another team, the saved roster's
+stay where they are: "re-gear at the start: the pets beside us are this run's; not fetching the saved roster's …". Part
+of the saved roster beside him and none else (one pet back after a death): the rest is fetched. Live hunt-20261218-234847-ee7b fetched
+Bussin and AlaFlambe with ScarletUOhansson and FlUOrencePugh beside him and left the two loose at the DTF stable.
 
 **The outfit** (`HuntLoop.save_outfit`, `regear.outfit_of`): saved per character in the store's meta
 (`regear_outfit:0x<serial>`) after the checks pass at home with the kit whole (the armor aspect on, an instrument when
