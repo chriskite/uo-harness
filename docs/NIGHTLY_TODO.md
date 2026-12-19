@@ -253,7 +253,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   one at a time). Docs: docs/HUNT_LOOP.md for the rule, docs/SIM.md "Time Dungeon" for the numbers, docs/NOTES.md
   "Time Dungeon: the apostate room pulled at once (live 2026-12-18 22:55-22:57)".
 - **Evidence so far**: 2026-12-18: one live case, the death at 22:57:08 (capture 20261218_190918, task
-  hunt-20261218-225140-f594).
+  hunt-20261218-225140-f594). 2026-12-18: a second death there at ~23:04:00 on the corpse run (task
+  hunt-20261218-225759-c278, same capture): an awake apostate mage at (7387, 1173) shot Logan on (7390, 1186), "a tile
+  our sight model had out of its shot", -38 at 23:03:57.21, a soldier's '*presses forward!*' -35 at 23:03:57.47, dead
+  about 2 s later; the captain 0x001BF182 at (7390, 1173) awake. Check the mage's sight there (los vs live) too. Until
+  the fix the live command carries `--crawl-avoid 7381 1170 7396 1190` (the user's word); the corpse run goes into
+  the room anyway (a corpse inside an avoid box): say in the report whether it should.
 
 ### cavernam-week-backfill: Cavernam's normal-week captures the old Challenger calibration dropped
 
