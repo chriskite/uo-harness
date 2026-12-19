@@ -1804,6 +1804,21 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      19:48:30-34 (hunt-20261212-192913-259c) the walk ended at (6850, 2029) with Bussin coming to 1 off it, in the astral
      zoa's reach round him, 87 -> 27 (test_sim `test_pets_fighting_hold`; the end tile is still fixed at the walk's start,
      a pet walking onto us after it isn't followed).
+   - **Back to the pets out of a shooter's shot** (`Team.rejoin_shot`, `REJOIN_SHOT`, since 2026-12-19; run review
+     hunt-20261219-133617-976d finding 3; P8, P10, P5): from out of the shot of an awake shy monster (a caster or
+     shooter in war mode, `shy_threats` with every one: the zoas, the drowned mariner, the soulcatcher, the purger)
+     whose shot reaches the pet, the walk back goes to a tile within `--vet-range` - 1 of the pet out of every such shot,
+     clear of every area hit's reach (`area_zone`) and melee keep, reached by tiles out of the shots: "back to Bussin at
+     (x, y) (12 tiles); to (x, y), out of the combustive zoa's shot". No such tile: no walk, "back to Bussin at (x, y)
+     (14 tiles): it stands in the combustive zoa's shot, no tile within 4 of it out of that shot and the area hits;
+     holding out of it" (once a hold; the vet walks stay `to_pet`'s and the dip's); after `REJOIN_SHOT_HOLD_S` 10 s
+     held with no fight of theirs (`pets_busy`), or at once when it is the gather before a leave, "...; 'All Follow
+     Me' instead (held 10 s, no fight of theirs)" / "(leaving)". A live pet below `--pet-leave-at`: the walk as
+     before. Live 2026-12-19 13:40:28 "back to ScarletUOhansson at (6852, 2059) (10 tiles)" from 13 off an awake
+     combustive zoa, out of its shot, ended at (6853, 2059), 5 off it and 1 off her: its scorch -34. Simulator, Tidal
+     Tomb level 3, 80 runs: runs with a death 33 -> 25, value an hour +20 %, damage on Logan 419 -> 396 an hour
+     (docs/SIM.md "Tidal Tomb: the walk back to the pets out of a zoa's shot (2026-12-19)"). test_sim
+     `test_rejoin_shot_zoa`.
    - **No approach while the pets fight** (`Team.fight`, `HuntLoop.pets_busy`, `PETS_BUSY_HOLD`, since 2026-12-12): a
      target they haven't engaged isn't walked to ("toward a target"), nor passed over, while they fight another; we hold
      with them (a skill at what they fight meanwhile). Live 2026-12-12 19:48:16 (hunt-20261212-192913-259c) after 'All

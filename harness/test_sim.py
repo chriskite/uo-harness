@@ -10182,10 +10182,12 @@ def test_pets_fighting_hold():
     check("no approach walk while the pets fight; never farther from them than the 7 we start at",
           walks == 0 and far <= 7, f"walks {walks} farthest {far} | {out.getvalue().splitlines()[-2:]}")
     # tamer.REJOIN_CLEAR is off by default (the 16-run level 2 batch: damage on Logan 419 -> 572 an hour with it); on here
-    # to keep the mechanism checked, as test_walk_in_fought does with tamer.PASS
+    # to keep the mechanism checked, as test_walk_in_fought does with tamer.PASS; tamer.REJOIN_SHOT off for it (on, the
+    # awake zoa's shot over every such tile holds the walk: test_rejoin_shot_zoa)
     w, loop, clock, store, patched, zoa = setup((6860, 2025))
     out = io.StringIO()
     rejoin_clear, tamer.REJOIN_CLEAR = tamer.REJOIN_CLEAR, True
+    rejoin_shot, tamer.REJOIN_SHOT = tamer.REJOIN_SHOT, False
     try:
         with contextlib.redirect_stdout(out):
             loop.team.rejoin(loop.state())
@@ -10194,7 +10196,7 @@ def test_pets_fighting_hold():
             near = tamer.Team.zone_depth(loop.team.area_zone(st), pos)
             wide = tamer.Team.zone_depth(loop.team.area_zone(st, far=True), pos)
     finally:
-        tamer.REJOIN_CLEAR = rejoin_clear
+        tamer.REJOIN_CLEAR, tamer.REJOIN_SHOT = rejoin_clear, rejoin_shot
         store.close()
         simclock.uninstall(patched)
     check("(tamer.REJOIN_CLEAR on) the walk back: within --vet-range of them, out of the zoa's reach round them, less "
@@ -16683,6 +16685,87 @@ def test_bard_step_held_zoa():
           moved and d < 10, f"{at} {d} off {said}")
 
 
+def test_rejoin_shot_zoa():
+    print("== the live 13:40:28 layout (Tidal Tomb level 2): an awake combustive zoa no pet fights yet, ScarletUOhansson 5 "
+          "off it, Logan 13 off it out of its shot: the walk back to the pets keeps out of its shot (tamer.REJOIN_SHOT); "
+          "no tile within 4 of her out of it: held there, 'All Follow Me' after 10 s with no fight of theirs or at once "
+          "for a leave; without the rule the walk ends in its shot as live ==")
+    # run review hunt-20261219-133617-976d finding 3: "back to ScarletUOhansson at (6852, 2059) (10 tiles)" from (6862,
+    # 2066) to (6853, 2059), 5 off the zoa at (6849, 2054); its scorch -34 there at 13:40:32. The walk keeps within 4 of
+    # the pet as it moves, so she stood 4 on from there, by the zoa: (6850, 2057). Our map has Logan's start at the end
+    # of the zoa's line of sight through the gap (13 off, out of its reach)
+    import aggro
+    from sim import packets as P
+    zoa_at, me = (6849, 2054), (6862, 2066)
+
+    def scene(on, frac=0.9, pets_at=((6850, 2057), (6849, 2057)), only=None, again=False, idle=False):
+        w = tidal_world(me, [{"key": "combustive zoa", "at": [zoa_at[0], zoa_at[1], -38]}], seed=7)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p, xy in zip(w.pets(), pets_at):
+            w._teleport(p, (xy[0], xy[1], w.stand_z(xy[0], xy[1], -38)))
+            w._moved(p)
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = int(p.hits_max * frac)
+            w.send(P.hits(p.serial, p.pct(), 100))
+        m.spec = {**m.spec, "step_s": 1e9, "specials": [], "melee": None, "ranged": None}
+        m.next_step = 1e9
+        m.target, m.threat = w.player.serial, {w.player.serial: 1e6}      # awake on us, no pet on it yet
+        w._warm(m, True)
+        was = tamer.REJOIN_SHOT
+        tamer.REJOIN_SHOT = on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.5)
+                st = loop.state()
+                moved = loop.team.rejoin(st, only={p.serial for p in w.pets()} if only else None)
+                if again:
+                    clock.advance(tamer.REJOIN_SHOT_HOLD_S + 0.5)
+                    if idle:
+                        loop.pets_busy = lambda s: None     # no fight of theirs (the sim's pets on guard take it on)
+                    moved = (moved, loop.team.rejoin(loop.state()))
+                clock.advance(1.0)
+                st = loop.state()
+                v = aggro.View(loop, st)
+                zoa = next(o for o in v.mobs if o["kind"] == "combustive zoa")
+                shot = tamer.shot_sees(v, zoa, v.pos)
+        finally:
+            tamer.REJOIN_SHOT = was
+            store.close()
+            simclock.uninstall(patched)
+        said = [ln.split(" ", 1)[-1] for ln in out.getvalue().splitlines() if "back to" in ln]
+        return moved, shot, tuple(w.player.pos[:2]), sim_cheb(w.player.pos, m.pos), loop.team.follow_called, said
+    moved, shot, at, d, called, said = scene(True)
+    check("with REJOIN_SHOT: 'back to ... ; to (x, y), out of the combustive zoa's shot', a tile within 4 of her out of "
+          "its sight, walked round its line",
+          moved and not shot and not called and "out of the combustive zoa's shot" in " ".join(said),
+          f"moved {moved} in its shot {shot} at {at} {d} off it, follow {called} {said}")
+    moved, shot, at, d, called, said = scene(False)
+    check("...without it (before) the walk back ends in its shot near it, as live (5 off)", moved and shot and d <= 8,
+          f"moved {moved} in its shot {shot} at {at} {d} off it {said}")
+    deep = ((6847, 2053), (6848, 2053))
+    moved, shot, at, d, called, said = scene(True, pets_at=deep)
+    check("...the pets 2 off it, no tile within 4 of them out of its shot and the area hits: 'holding out of it', no "
+          "walk, no call", not moved and not shot and not called and at == me
+          and any(ln.endswith("holding out of it") for ln in said),
+          f"moved {moved} in its shot {shot} at {at} {d} off it, follow {called} {said}")
+    moved, shot, at, d, called, said = scene(True, pets_at=deep, again=True)
+    check("...10 s on with the pets fighting it: still held, no call", moved == (False, False) and not called
+          and at == me, f"moved {moved} at {at}, follow {called} {said}")
+    moved, shot, at, d, called, said = scene(True, pets_at=deep, again=True, idle=True)
+    check("...held 10 s with no fight of theirs: 'All Follow Me' instead (held 10 s, no fight of theirs)', Logan where "
+          "he stood", moved == (False, True) and called and at == me and "no fight of theirs)" in " ".join(said),
+          f"moved {moved} at {at}, follow {called} {said}")
+    moved, shot, at, d, called, said = scene(True, pets_at=deep, only=True)
+    check("...back for the pets before a leave (gather_pets): 'All Follow Me' at once '(leaving)'",
+          moved and called and at == me and "'All Follow Me' instead (leaving)" in " ".join(said),
+          f"moved {moved} at {at}, follow {called} {said}")
+    moved, shot, at, d, called, said = scene(True, frac=0.15)
+    check("...with a pet below --pet-leave-at: the shortest walk, as before", moved and shot and not called,
+          f"moved {moved} in its shot {shot} at {at} {d} off it, follow {called} {said}")
+
+
 def test_escape_gate_fight():
     print("== the escape home from beside Inferno level 1's gold moongate, a flamehound coming at Logan already angry "
           "(live 02:25:38): the pets take it before the recall; the walk ends in the recall's reach (2 off the gate) ==")
@@ -17713,7 +17796,8 @@ def main():
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
-              test_loot_awake_stop, test_bard_step_shot, test_bard_step_held_zoa, test_escape_gate_fight,
+              test_loot_awake_stop, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa,
+              test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,

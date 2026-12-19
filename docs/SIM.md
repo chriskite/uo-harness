@@ -3824,6 +3824,44 @@ shooter the pets stand on").
   runs had 9 with a death (4 before). Now it only replaces a cover tile by the pets that is nearer a shooter the pets
   stand on.
 
+### Tidal Tomb: the walk back to the pets out of a zoa's shot (2026-12-19)
+
+Run review hunt-20261219-133617-976d finding 3: live 13:40:28 "back to ScarletUOhansson at (6852, 2059) (10 tiles)"
+took Logan from 13 off an awake combustive zoa, out of its shot, to (6853, 2059), 5 off it and 1 off her: its scorch
+-34 (knowledge #17375). The rule: docs/HUNT_LOOP.md "Back to the pets out of a shooter's shot" (`tamer.REJOIN_SHOT`).
+
+- **Test:** `test_rejoin_shot_zoa`, the live tiles (the zoa at (6849, 2054), Logan at (6862, 2066), the pet 4 on
+  from Logan's live end tile, (6850, 2057), where the walk that keeps within 4 of a moving pet had her). Our map has
+  Logan's start at the end of the zoa's line of sight through the gap. Without the rule the walk ends at (6854,
+  2061), in its shot; with it at (6853, 2061), out of its sight and the area hits, by a 9-step route round its line.
+  The pets 2 off the zoa (no tile within 4 out of it): held where he stands, 'All Follow Me' after 10 s with no fight
+  of theirs or at once for a leave; a pet below `--pet-leave-at`: the old walk.
+- **First build, not kept:** 'All Follow Me' at once whenever no tile was out of the shot. Level 3 16 runs: runs with
+  a death 4 -> 5, damage on Logan 314 -> 426 an hour. The logs showed it calling the pets off a zoa they had just been
+  patrolled onto or were fighting (a colossal pincer crab on Logan meanwhile), the zoa's area hits coming along with
+  them. Now it holds while they fight and calls only after 10 s with no fight of theirs, or for a leave.
+- **Noise:** the same runner and seeds gave value 116,963 and 135,724 an hour in two 16-run batches (the threads'
+  timing), so only the 80-run totals below mean much.
+- **Runs** (level 3: `--scenario tidal_tomb --area 7047 1906 7257 2223 --minutes 60 --others --prior
+  harness/data/harness.db --compare -- --enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929 --leave-gate
+  6897 1992 --leave-via 7161 2221 --vet-range 5`, `--runs 16 --seed 17` and `--runs 64 --seed 33`; level 2:
+  `--scenario tidal_tomb --level 2 --runs 48 --seed 1 --minutes 60 --others --prior harness/data/harness.db --compare
+  -- --vet-range 5`; "before" `--set tamer.REJOIN_SHOT=False`; per hour weighted by game hours):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | level 3, seeds 17-32 | before | 5 | 126,991 | 489 | 30 |
+  | same | after | 4 | 135,681 | 440 | 29 |
+  | level 3, seeds 33-96 | before | 28 | 107,117 | 403 | 104 |
+  | same | after | 21 | 132,927 | 386 | 104 |
+  | **level 3, the 80 runs** | before | 33 | 111,003 | 419 | 134 |
+  | same | **after** | 25 | 133,467 | 396 | 133 |
+  | level 2, seeds 1-48 | before | 3 | 150,874 | 435 | 10 |
+  | same | after | 0 | 154,172 | 428 | 5 |
+
+  Kept. It fires about once an hour (level 3, 76 h: 33 walks to a tile out of the shot, 35 holds; level 2, 50 h: 10
+  walks, 33 holds, 4 calls after a hold), so much of the spread is the batches' noise; every row goes the same way.
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there

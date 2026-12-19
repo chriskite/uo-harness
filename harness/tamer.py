@@ -1286,6 +1286,16 @@ PETS_BUSY_HOLD = True
 REJOIN_CLEAR = False          # off (2026-12-12): level 2 XP, 16 runs, damage on Logan 419 -> 572 an hour with it on top of
 #                               PETS_BUSY_HOLD, and test_ossuary_hunt seed 1 died with both on; the live end tile (6850, 2029)
 #                               moved only 3 -> 2 into the zoa's reach in the replay
+REJOIN_SHOT = True            # ...and from out of the shot of an awake shy monster (a caster or shooter, aggro.shy) that
+#                               reaches the pet: to the tile within --vet-range - 1 of it out of every such shot and area
+#                               hit's reach, by tiles out of the shots (rejoin_shot); none: no walk, held out of it while
+#                               the pets fight (the vet walks are to_pet's and the dip's), 'All Follow Me' after
+#                               REJOIN_SHOT_HOLD_S with no fight of theirs or at once for a leave (gather_pets). Not while a
+#                               pet is below --pet-leave-at (the shortest walk). Playbook P8, P10, P5. Live 2026-12-19
+#                               13:40:28 (hunt-20261219-133617-976d, run review finding 3) "back to ScarletUOhansson at
+#                               (6852, 2059) (10 tiles)" from 13 off an awake combustive zoa, out of its shot, to (6853,
+#                               2059), 5 off it and 1 off her: its scorch -34. A switch for the simulator
+REJOIN_SHOT_HOLD_S = 10.0
 MELEE_MARGIN = 2
 FIGHT_LINGER_S = 8.0          # a fight counts this long after its last monster left the view (one blinking back)
 
@@ -2081,6 +2091,7 @@ class Team:
         self.slam_woke = set()           # SLAM_WAKE sprayers seen in war mode, till out of it or out of view
         self.spray_woke = {}             # band sprayer serial -> [monotonic time its war flag was seen, wound up since]
         self.spray_held = None           # the sprayer the rejoin holds for (logged once a hold)
+        self.shot_hold = None            # (kinds, since): the shooters the rejoin holds out of (REJOIN_SHOT)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
         self.mark_t = {}                 # (x, y) a GROUND_MARKS effect named -> (monotonic time seen, its name)
         self.area_r = dict(AREA_R)       # creature type -> tiles kept from it: AREA_R, wider where its hit reached
@@ -7672,6 +7683,28 @@ class Team:
             self.say("all follow me")
             self.follow_until, self.follow_called = now + STUCK_FOLLOW_S, True
             return True
+        shot = self.rejoin_shot(st, seen[serial], dist, r) if REJOIN_SHOT and serial in seen else None
+        if shot is None or shot[0] is not None:
+            self.shot_hold = None
+        else:
+            held = self.shot_hold[1] if self.shot_hold is not None and self.shot_hold[0] == shot[1] else now
+            if only is not None or (now - held >= REJOIN_SHOT_HOLD_S and h.pets_busy(st) is None):
+                self.shot_hold = None
+                self.count("rejoin_shot_follows")
+                log(f"back to {name} at {at} ({dist} tiles): it stands in the {shot[1]}'s shot, no tile within {r} "
+                    f"of it out of that shot and the area hits; 'All Follow Me' instead"
+                    + (" (leaving)" if only is not None else f" (held {now - held:.0f} s, no fight of theirs)"))
+                h.doing("pets", f"Calling {name} out of the {shot[1]}'s shot")
+                self.say("all follow me")
+                self.follow_until, self.follow_called = now + STUCK_FOLLOW_S, True
+                return True
+            if self.shot_hold is None:
+                self.count("rejoin_shot_holds")
+                log(f"back to {name} at {at} ({dist} tiles): it stands in the {shot[1]}'s shot, no tile within {r} "
+                    f"of it out of that shot and the area hits; holding out of it")
+            self.shot_hold = (shot[1], held)
+            h.doing("hold", f"Out of the {shot[1]}'s shot, {name} in it", tuple(pos[:2]))
+            return False
         way = self.rejoin_spray(st, pos, at, dist, r) if REJOIN_SPRAY and serial in seen else None
         if way is not None and way[0] == "hold":
             if self.spray_held != way[3]:
@@ -7692,15 +7725,19 @@ class Team:
         # ("keeping 4+ off the pets within 11 of it"), 87 -> 27 by 19:48:39
         zone = merge_zones(self.area_zone(st), self.melee_zone(st)) if serial in seen else {}
         to = self.vet_tile(st, [at], min(combat.VIEW_RANGE, dist + SPACING_R)) \
-            if REJOIN_CLEAR and zone and self.a.vet_range >= SPACING_R + 1 else None
+            if REJOIN_CLEAR and zone and self.a.vet_range >= SPACING_R + 1 and shot is None else None
         if to is not None and self.zone_depth(zone, to):
             to = None
         round_ = None
-        if to is None and way is not None:
+        if shot is not None:
+            to = shot[0]
+            self.count("rejoin_shot_tiles")
+        elif to is None and way is not None:
             to, round_ = way[1], way[2]
             self.count("rejoin_spray_rounds")
         log(f"back to {name} at {at} ({dist} tiles{'' if serial in seen else ', last seen there'})"
-            + (f"; to {to[:2]}, round the {' and '.join(round_)}'s line" if round_ is not None
+            + (f"; to {to[:2]}, out of the {shot[1]}'s shot" if shot is not None
+               else f"; to {to[:2]}, round the {' and '.join(round_)}'s line" if round_ is not None
                else f"; to {to[:2]}, out of the area hits' reach" if to is not None else ""))
 
         def where():
@@ -7722,6 +7759,37 @@ class Team:
                 self.say("all follow me")
                 self.follow_until, self.follow_called = time.monotonic() + STUCK_FOLLOW_S, True
         return True
+
+    def rejoin_shot(self, st, pet: dict, dist: int, r: int):
+        """REJOIN_SHOT: rejoin's walk to `pet` (a pets() entry `dist` off; the walk ends within `r` of it) from out of
+        the shot of an awake shy monster ours to keep out of (shy_threats, every: a caster or shooter in war mode, not on
+        another player) whose shot reaches the pet's tile (shot_sees). -> None: the walk as before (no such monster, we
+        stand in its shot already, or a live pet is below
+        --pet-leave-at: the shortest walk); (tile, kinds): the tile within `r` of the pet reached by tiles out of every
+        such shot and fire (tiles_within within dist + SPACING_R steps), clear of every area hit's reach (area_zone) and
+        awake melee monster's keep, the fewest idle eyes (stand_score), the fewest steps; (None, kinds): no such tile."""
+        if any(not p["dead"] and p["frac"] < self.a.pet_leave_at for p in self.pets(st)):
+            return None
+        v = self.view(st)
+        if v.walk is None:
+            return None
+        shy = self.shy_threats(st, v, every=True)
+        at = (pet["x"], pet["y"]) if pet.get("z") is None else (pet["x"], pet["y"], pet["z"])
+        reach = [m for m in shy if shot_sees(v, m, at)]
+        if not reach or self.shot_at(v, shy, v.pos):
+            return None
+        kinds = ", ".join(sorted({m["kind"] for m in reach}))
+        fire, zone, mclear = self.fire_tiles(st), self.area_zone(st), ClearOf(self.melee_zone(st))
+        tiles = self.tiles_within(v, min(combat.VIEW_RANGE, dist + SPACING_R),
+                                  through=lambda n: n[:2] not in fire and not self.shot_at(v, shy, n))
+        best, best_c = None, None
+        for t, k in tiles.items():
+            if k == 0 or cheb(t, at) > r or not mclear(t) or self.zone_depth(zone, t):
+                continue
+            c = (round(v.stand_score(t)), k)
+            if best_c is None or c < best_c:
+                best, best_c = t, c
+        return best, kinds
 
     # ------------------------------------------------------------ the fight
     def fight(self, serial: int):
