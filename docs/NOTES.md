@@ -14583,6 +14583,13 @@ without `wall_s` and `speed_x`, before and after, `logs/sim_speed/`):
   43 ms, max 3580 ms (single readings of 202), never shed, no lag hold in the task's log. While a hunt played, the
   9-config gold batches (4 workers) had lag medians of 43-46 ms, max 66-120 ms; one of them saw the task start partway
   through and moved its workers to the live CPUs.
+- The live layout since 2026-12-19 (user): 16 workers on both threads of cores 8-15. The 7950X's two chiplets each have
+  their own 32 MB L3 (CPUs 0-15 and 16-31, `GetLogicalProcessorInformation`), so the batch stays out of the game's.
+  The same 96-run batch beside the same hunt (00:09:42-00:15:00): 5.3 min against 6.8, 43.0 s a run against 29.1
+  (1.48x slower each, 1.35x the throughput), 15.95 cores busy on CPUs 16-31, the lag median 43 ms, max 3481 ms
+  (single readings of 158), never shed, no lag hold in the task's log, the summaries identical to the 8-worker batch's.
+  CPUs 0-15 ran 6-68 % meanwhile (the game, the proxy, the runner, other sessions). 12 workers on cores 4-15 was not
+  tried: about the same throughput, with 4 workers in the game's chiplet.
 - The result cache (`sim/cache.py`): a batch's key hashes every file under `harness/` (but `test_*.py`, stores,
   bytecode, logs: 265 files, 14 MB, 0.04 s), the packet table, the install's `.uoo`/`.mul` stamps, the `--prior` rows,
   the arguments that change a run and the Python version. A hit answers in about 1 s (the prior read included);

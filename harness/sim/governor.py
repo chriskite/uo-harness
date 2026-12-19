@@ -1,5 +1,5 @@
 """The lag governor: how many of a simulator batch's workers run, and on which CPUs, while a live task plays (AGENTS.md;
-user 2026-12-18: 8 workers, one per physical core on the upper half of the cores, at idle priority, down to 4 when the
+user 2026-12-18/19: 16 workers on both threads of the upper half of the cores, at idle priority, down to 4 when the
 proxy's lag median passes 150 ms).
 
 The batch process (sim/run.py) runs a `Governor`: every POLL_S while a live task plays (the store's task list, every

@@ -167,8 +167,9 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
 - **Parallel runs**: one process per career (`--jobs` workers, default CPU threads - 3), so the
   careers bound the parallelism. A batch keeps off the game's first core and runs at idle priority; up to 15 workers
   get one core each (`cpu_budget.cpus_per_core`), more share the cores' two threads. While a live task plays the lag
-  governor (`sim/governor.py`) runs at most 8, one thread each of the upper half of the cores (CPUs 16-30 even), 4
-  once the proxy's lag median reaches 150 ms, none at 500 ms (user 2026-12-18; docs/NOTES.md "Simulator speed").
+  governor (`sim/governor.py`) runs at most 16, on both threads of the upper half of the cores (CPUs 16-31, the second
+  chiplet), 4 once the proxy's lag median reaches 150 ms, none at 500 ms (user 2026-12-19; docs/NOTES.md "Simulator
+  speed").
   The desktop has 16 cores / 32 threads (user 2026-10-13).
 - **Result cache**: a batch whose code (every file under `harness/` but tests and stores), install map files,
   `--prior` rows and arguments were simulated before prints the stored summaries at once (`sim/cache.py`, the main

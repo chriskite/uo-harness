@@ -31,8 +31,9 @@ def test_gate():
     check("no live task: goes with its --jobs, whatever else runs", run.batch_gate([], 3, 13, False) == (False, 13, ""))
     wait, jobs, why = run.batch_gate(LIVE, 1, 13, False)
     check("a live task and another batch: waits, the task named", wait and "hunt-20261216-195014-f613" in why, why)
-    wait, jobs, why = run.batch_gate(LIVE, 0, 13, False)
-    check(f"a live task, alone: goes with --jobs 13 capped at {run.LIVE_JOBS}", not wait and jobs == run.LIVE_JOBS
+    many = run.LIVE_JOBS + 5
+    wait, jobs, why = run.batch_gate(LIVE, 0, many, False)
+    check(f"a live task, alone: goes with --jobs {many} capped at {run.LIVE_JOBS}", not wait and jobs == run.LIVE_JOBS
           and "capped" in why, f"{wait} {jobs} {why}")
     check("a live task, alone, --jobs 2: goes with 2", run.batch_gate(LIVE, 0, 2, False) == (False, 2, ""))
     wait, jobs, why = run.batch_gate(LIVE, 0, 13, True)
@@ -75,21 +76,27 @@ def with_cores(cores):
 
 
 def test_allowed_cpus():
-    print("== allowed / live_cpus: 8 workers one per core on the upper half, 4 under lag, none at 500 ms ==")
+    print("== allowed / live_cpus: 16 workers on both threads of the upper half's cores, 4 under lag, none at 500 ms ==")
     old = with_cores([[2 * k, 2 * k + 1] for k in range(16)])
     try:
         check("no live task: all 29", gv.allowed(29, False, "full") == 29)
-        check("live: live_workers()", gv.allowed(29, True, "full") == cpu_budget.live_workers() == 8)
+        check("live: live_workers()", gv.allowed(29, True, "full") == cpu_budget.live_workers() == 16)
         check("live under lag: 4", gv.allowed(29, True, "floor") == 4)
         check("live, 2 workers: 2", gv.allowed(2, True, "full") == 2)
         check("live, stopped: 0", gv.allowed(29, True, "stop") == 0)
-        check("16 cores: the live CPUs are 16, 18, .., 30", cpu_budget.live_cpus() == list(range(16, 31, 2)),
+        check("16 cores: the live CPUs are 16-31", cpu_budget.live_cpus() == list(range(16, 32)),
               str(cpu_budget.live_cpus()))
+        cpu_budget.LIVE_SMT = False
+        try:
+            check("LIVE_SMT off: 16, 18, .., 30", cpu_budget.live_cpus() == list(range(16, 31, 2)),
+                  str(cpu_budget.live_cpus()))
+        finally:
+            cpu_budget.LIVE_SMT = True
         check("16 cores: one CPU a core but the first's", cpu_budget.cpus_per_core() == list(range(2, 31, 2)))
         check("mode: 15 workers one a core, 16 on every thread", gv.mode(15, False) == gv.MODE_CORES
               and gv.mode(16, False) == gv.MODE_SMT and gv.mode(2, True) == gv.MODE_LIVE)
         cpu_budget._cores = [[0, 1]]
-        check("one core: the live CPU is 0", cpu_budget.live_cpus() == [0] and cpu_budget.cpus_per_core() == [0])
+        check("one core: its two threads", cpu_budget.live_cpus() == [0, 1] and cpu_budget.cpus_per_core() == [0])
     finally:
         cpu_budget._cores = old
 
@@ -110,7 +117,7 @@ def test_governor():
             seen.append((g.state[0], g.state[1]))
         allowed = [a for i, (a, _) in enumerate(seen) if i == 0 or a != seen[i - 1][0]]
         check("live: 8, 4, 0, then 8 after 20 s calm", allowed == [8, 4, 0, 8], str(seen))
-        check("live: on the live CPUs", all(m == gv.MODE_LIVE for _, m in seen) and set_to[0] == list(range(16, 31, 2)))
+        check("live: on the live CPUs", all(m == gv.MODE_LIVE for _, m in seen) and set_to[0] == list(range(16, 32)))
         check("time at 4 and stopped counted", g.floor_s == 2.0 and g.stop_s == 22.0, f"{g.floor_s} {g.stop_s}")
         tasks[0] = []
         g.step(36.0)

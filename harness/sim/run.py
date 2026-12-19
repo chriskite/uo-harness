@@ -22,7 +22,7 @@ Taming Bestiary loadout instead of the scenario's (sim/pets.py; docs/SIM.md "Pet
 
 While a live task plays (any character's: the store's task list, as `ctl status` reads it) a batch of more than
 SMALL_RUNS runs waits for the batches started before it (`batch_guard`, AGENTS.md), and every batch runs at most
-`cpu_budget.live_workers()` workers, one per core on the upper half of the cores, fewer under lag (sim/governor.py);
+`cpu_budget.live_workers()` workers, on the upper half of the cores, fewer under lag (sim/governor.py);
 `--force-parallel` runs beside other batches, once no live task plays. Batches run at idle priority. A batch simulated
 before on the same code, data, prior rows and arguments gives the stored summaries at once (sim/cache.py, the main
 checkout's logs/sim_cache, 7 days); `--no-cache` simulates it again, `--log` and `--trace` always do.
@@ -59,7 +59,7 @@ RUN_GAP_S = 600.0             # a career's next run starts this long after the l
 # The batch guard (user 2026-12-16: "There are too many tests running and the CPU was overwhelmed, lag got Logan
 # killed": four batches at --jobs 4, 16 workers, the CPU at 76 %, 0.6-2.5 s round trips in the game, Logan dead on
 # Ossuary 3 at 20:09:35; harness/lag.py). While a live task plays: one batch of more than SMALL_RUNS runs at a time, at
-# most LIVE_JOBS workers (one per core on the upper half of the cores, user 2026-12-18; the lag governor, sim/governor.py,
+# most LIVE_JOBS workers (both threads of the upper half of the cores, user 2026-12-19; the lag governor, sim/governor.py,
 # runs fewer under lag).
 LIVE_JOBS = cpu_budget.live_workers()
 SMALL_RUNS = 2                # a job of this many runs or fewer doesn't wait behind a batch (it shares its CPUs)
@@ -547,7 +547,7 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=max(1, cpu_budget.workers() - 1),
                     help="worker processes (default: CPU count - 3: two logical CPUs left to the game, cpu_budget); "
-                         f"at most {LIVE_JOBS} while a live task plays, one per core on the upper half of the cores, "
+                         f"at most {LIVE_JOBS} while a live task plays, on the upper half of the cores, "
                          "fewer under lag (sim/governor.py)")
     ap.add_argument("--force-parallel", action="store_true",
                     help="run beside other simulator batches (the nightly): waits until no live task plays instead "

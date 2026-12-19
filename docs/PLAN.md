@@ -5484,16 +5484,19 @@ gold value; everything carried is blessed inside; ejected to town at the end.
 - *Problem*: agents wait hours on `harness/sim/run.py` batches (a 96-run batch 16.7 min median under a live task, the
   median subagent 63 min a session, p90 4 h; docs/NOTES.md "Simulator speed").
 - *Decided*: three changes that keep every seed's summary: a cheaper world tick (`World.mobs` by kind, idle far
-  monsters skipped); worker placement by physical core with a lag governor (user 2026-12-18: 8 workers while a live task
-  plays, one per core on the upper half of the cores, at idle priority, 4 from a 150 ms lag median; `sim/governor.py`);
+  monsters skipped); worker placement by physical core with a lag governor (while a live task plays, 16 workers on both
+  threads of the 7950X's second chiplet, cores 8-15, at idle priority, 4 from a 150 ms lag median; `sim/governor.py`);
   a result cache keyed on the code, data, prior rows and arguments (`sim/cache.py`). AGENTS.md now says not to pass
-  `--jobs`. Measured: a 96-run batch beside a real hunt 6.8 min (16.7 median before), 29.1 s a run against 48.5, the
-  lag median 43 ms, no lag hold.
+  `--jobs`. Measured beside a real hunt, 96 runs: 5.3 min (16.7 median before), the lag median 43 ms, no lag hold.
+- *Decided (user 2026-12-19), the live layout*: the user chose 8 workers one per core on cores 8-15 (2026-12-18), then
+  asked for 16 on that chiplet's both threads: 5.3 min against 6.8 beside the same hunt, the same lag, the game's
+  chiplet (cores 0-7, its own 32 MB L3) untouched either way. Rejected: 12 workers on cores 4-15 (about the same
+  throughput, 4 of them in the game's chiplet and L3). `cpu_budget.LIVE_SMT = False` goes back to the 8.
 - *Rejected*: PyPy (1.05-1.4x, needs a second interpreter, a sqlite cursor shim and a numpy stub); a Rust port of the
   simulator (about 7,000 lines changing daily, a run 15 s at best because the runner, its snapshot and pathfinding stay
   Python); Rust kernels for pathfinding, BFS and line of sight (about 9 s of a 44 s run, and they would have to mirror
   `pathfind.Walk`'s cache invalidation in code the live runner shares).
-- *Open*: the 8-worker setting rests on one batch beside a real hunt; `docs/NIGHTLY_TODO.md` `sim-governor-live`
+- *Open*: the 16-worker setting rests on one batch beside a real hunt; `docs/NIGHTLY_TODO.md` `sim-governor-live`
   counts lag holds inside and outside batch spans over the next days.
 
 ## Risks

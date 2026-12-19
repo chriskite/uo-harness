@@ -8,12 +8,14 @@ RESERVED. Call `limit()` at the top of a test or batch entry point, never from r
 
 The simulator's batches place their workers by physical core (sim/governor.py): `cores()` lists each core's logical
 CPUs (on the 7950X, core k = CPUs 2k and 2k+1); two workers on one core's two threads run 41 % slower each than on two
-cores (2026-12-18, docs/NOTES.md "Simulator speed"). `live_cpus()`: one thread each of the upper half of the cores,
-where a batch runs while a live task plays; `background()`: idle priority, below the game's.
+cores (2026-12-18, docs/NOTES.md "Simulator speed"). `live_cpus()`: both threads of the upper half of the cores (the
+7950X's second chiplet, its own L3), where a batch runs while a live task plays; `background()`: idle priority, below
+the game's.
 """
 import os
 
 RESERVED = 2
+LIVE_SMT = True           # live_cpus: both threads of each upper-half core (16 workers here), else the first (8)
 _cores = None             # cores(), once read
 
 
@@ -94,10 +96,12 @@ def cpus_per_core() -> list[int]:
 
 
 def live_cpus() -> list[int]:
-    """The first logical CPU of each core in the upper half of the cores: a batch's while a live task plays (user
-    2026-12-18)."""
+    """The logical CPUs of the upper half of the cores (both threads, or the first with LIVE_SMT off): a batch's while a
+    live task plays. 16 threads of the second chiplet ran a 96-run batch beside a hunt in 5.3 min against 6.8 for its 8
+    first threads, the lag the same (user 2026-12-19; docs/NOTES.md "Simulator speed")."""
     cs = cores()
-    return [c[0] for c in cs[len(cs) - max(1, len(cs) // 2):]]
+    upper = cs[len(cs) - max(1, len(cs) // 2):]
+    return [t for c in upper for t in (c if LIVE_SMT else c[:1])]
 
 
 def live_workers() -> int:
