@@ -3476,6 +3476,9 @@ class HuntLoop:
             self.mover.walk_to(lambda: spot, WL_OPEN_R, "out of the station")
         except WalkFailed as e:
             log(f"out of the station: {e}; hunting from here")
+        if self.team is not None:
+            self.team.arrived()           # the pets came on 'All Follow Me' and guard no more: 'All Guard Me' now
+            self.team.guard()
 
     def gift_near(self, st):
         """--winterlands: (serial key, item) of the mysterious gift to open now, the nearest within winterlands.GIFT_R
@@ -9400,6 +9403,8 @@ def winterlands_args(args):
     args.crawl = True
     if not args.crawl_box:
         args.crawl_box = [list(winterlands.crawl_box(args.winterlands))]
+    # never patrol the station (user 2026-12-19: "there are no mobs in there, it should not patrol in there")
+    args.crawl_avoid = (args.crawl_avoid or []) + [list(winterlands.station_box(args.winterlands))]
     # play fast (user 2026-12-19: "Play more aggressively we gotta go fast"; the first session scored 23.5 points a
     # second against the user's 47): no hold for a monster to come on, targets from farther, bigger pulls, no corpse
     # walks (the score is the kill's, the train items come to the pack by themselves); tamer.Team.fight sends the pets

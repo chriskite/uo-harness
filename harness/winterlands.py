@@ -115,6 +115,18 @@ HEALER_FRAME = (6789, 142)   # the wandering healer (Kineta in Normal, Baxter at
 # Out of the station first (user 2026-12-19): where the user's own sessions ran off the platform (6806, 124-134) in
 # their first 45 s, west (Normal 13:56) and south (Hard 13:19), both tiles he stood on (capture 20261219_115610)
 OPEN_SPOTS = ((6764, 144), (6786, 200))
+# The station: the platform we land on (6806, 134) and the track north of it, inclusive (user 2026-12-19 17:32: "he's
+# going back into the train area for no reason... there are no mobs in there, it should not patrol in there"; the
+# runner's waypoints there that minute: (6791, 120), (6800, 124), (6787, 109), (6806, 119), (6807, 130), (6806, 141),
+# (6806, 106)). The wandering healer (HEALER_FRAME) stands just south of it.
+STATION_BOX = (6783, 95, 6812, 141)
+
+
+def station_box(instance: str) -> tuple:
+    """The station's box (x0, y0, x1, y1, inclusive: a --crawl-avoid box) in `instance`."""
+    x0, y0 = in_instance(STATION_BOX[:2], instance)
+    x1, y1 = in_instance(STATION_BOX[2:], instance)
+    return x0, y0, x1, y1
 
 
 def in_instance(frame_xy, instance: str) -> tuple:

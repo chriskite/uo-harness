@@ -2419,6 +2419,40 @@ def winterlands_split_run():
           and all(_refused(t) for t in (("Bob kill", ("AlaFlambe",)), ("AlaFlambe release", ("AlaFlambe",)))))
 
 
+def guard_first_run():
+    print("\n== pets on 'All Follow Me', guard due, a monster swinging on us: 'All Guard Me' before any step ==")
+    # live 2026-12-19 17:31:06-19 (hunt-20261219-173007-1e60): the Winterlands run-out ended beside a tundra shaman and
+    # a tree spirit, the pets on follow; "keeping off the tank" every tick, no guard, Logan dead in 13 s
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    W4 = 0x00061E01
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    link = TamerLink()
+    link.phase = "after"
+    link.feed(login_pkt(), hits_pkt(SELF, 80, 100), equip(BACKPACK, 0x0E75, 0x15),
+              contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
+              mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+              mobile20(PHOENIX, SPOT[0], SPOT[1] + 1, 832, noto=2), name_pkt(PHOENIX, "AlaFlambe"),
+              mobile20(W4, SPOT[0] - 1, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(W4, "a shade wolf"))
+    args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
+                                              "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                              str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    try:
+        loop.team.setup(loop.state())
+        loop.team.on_follow = True
+        loop.team.arrived()
+        link.feed(swing(W4, SELF), hits_pkt(SELF, 72, 100))
+        loop.team.care(loop.state())
+    finally:
+        store.close()
+    said = [x[2] for x in link.log if x[1] == "say"]
+    check("the care's first act is 'All Guard Me'", said[:1] == ["All Guard Me"], str(said))
+
+
 def _refused(case) -> bool:
     try:
         tamer.command(case[0], pets=case[1])
@@ -2612,6 +2646,7 @@ if __name__ == "__main__":
             elsewhere_run()
             winterlands_death_run()
             winterlands_split_run()
+            guard_first_run()
             roster_run()
         if not only or "gates" in only:
             leave_gates()

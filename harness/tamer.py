@@ -2919,8 +2919,13 @@ class Team:
         # an awake pontiff sees one of us (flee): the pets stay on 'All Follow Me' (no guard, no 'All Kill' at a lone
         # fight, no walk to a hurt pet in its sight) until none of us is in its sight
         calm_pets = not self.flee_seers(st)
+        # something on us with the pets off guard (after a recall, the Winterlands run-out or the ghost's walk: 'All
+        # Follow Me'): 'All Guard Me' before any step. Live 2026-12-19 17:31:06-19 (hunt-20261219-173007-1e60): the
+        # run-out ended by a tundra shaman and a tree spirit, guard due, and spacing's "keeping off the tank" took every
+        # tick ahead of it; the pets followed him about and he died in 13 s, then again 11 s after the resurrection
+        urgent = calm_pets and self.guard_needed and not self.follow_called and bool(self.h.attackers(st))
         return (self.follow_needed and self.ghost_follow()) or self.out_of_fire(st) or self.flee(st) \
-            or self.regroup_step(st) \
+            or (urgent and self.guard()) or self.regroup_step(st) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
             or (low and self.vet(st, calm=calm)) \
