@@ -1157,7 +1157,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    one an ally fights, nor one on another player below 80 % (their loot); 12 s between sends and the "cannot be seen"
    memory as for every 'All Kill'; a fight both pets are in never qualifies. Live 2026-11-01 11:53:33-11:55:32
    (hunt-20261101-114614-f76c, docs/NOTES.md "Tidal Tomb: GraveRobber alone on a drowned mariner") the gravebug fought
-   one 2 min alone 13 off while the phoenix guarded Logan; test_sim `test_lone_pet_kill`.
+   one 2 min alone 13 off while the phoenix guarded Logan; test_sim `test_lone_pet_kill`. **A ranged fight**
+   (since 2026-12-18): with no pet within 1 of it, a monster with the pets' hits on it (`Team.pets_hurt`) and exactly
+   one live pet hurt within 10 s within 12 of it counts as that pet's lone fight; the other pet's war mode near it
+   doesn't rule it out (guarding pets keep war mode on). Live 2026-12-18 21:30:22-21:31:33 (hunt-20261218-212553-f4fb,
+   Time 1) an apostate scout shot Bussin from up to 8 off for over a minute, vet supplies on him every 6-14 s, AlaFlambe
+   on guard by Logan, no 'All Kill' until the user sent it by hand ("It needs to 'All Kill' in this case as only 1 pet
+   is fighting the mob"); test_sim `test_time_scout_lone_kill`.
 4. **Vet supplies** (graphic `0x6496`, one double-click, no target): every pet within range and us
    at 25 % (patch 2023-08-14); a 5.0–5.3 s channel (43 on the trip) with the range checked at the
    finish, so no step during it. Used for a hurt or poisoned pet in range, or for us below

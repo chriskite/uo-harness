@@ -7163,10 +7163,18 @@ class Team:
         for s, (key, mob) in war.items():
             at = (mob["x"], mob["y"])
             on = [p for p in pets if cheb((p["x"], p["y"]), at) <= PET_NEAR and (hurt(p["serial"]) or hurt(s))]
+            # a ranged fight: the pets' hits on it (pets_hurt) and the one pet it hurts lately within PET_REACH. Live
+            # 2026-12-18 21:30:22-21:31:33 (hunt-20261218-212553-f4fb, Time 1) an apostate scout shot Bussin from up to
+            # 8 off for over a minute (vet supplies on him every 6-14 s, poisoned), AlaFlambe on guard by Logan: no
+            # pet within PET_NEAR of it, no 'All Kill' (user: "It needs to 'All Kill' in this case as only 1 pet is
+            # fighting the mob")
+            ranged = not on and self.pets_hurt(st, s)
+            if ranged:
+                on = [p for p in pets if hurt(p["serial"]) and cheb((p["x"], p["y"]), at) <= PET_REACH]
             if len(on) != 1:
                 continue
             if any(hurt(p["serial"]) or p["dist"] > COMMAND_R
-                   or (p["war"] and cheb((p["x"], p["y"]), at) <= PET_REACH)
+                   or (not ranged and p["war"] and cheb((p["x"], p["y"]), at) <= PET_REACH)
                    or any(cheb((p["x"], p["y"]), (o["x"], o["y"])) <= PET_NEAR + 1 for _, o in war.values())
                    for p in pets if p is not on[0]):
                 continue

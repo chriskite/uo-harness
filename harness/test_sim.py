@@ -16959,6 +16959,49 @@ def test_time_scout_uphill_fight():
     check("...no hit on it within ENGAGED_S: not their fight (the floors rule)", idle is None, str(idle))
 
 
+def test_time_scout_lone_kill():
+    print("== Time Dungeon: an apostate scout shoots Bussin from 6 off, AlaFlambe on guard by Logan out of it: 'All "
+          "Kill' at it (lone_fight's ranged fight), not the minute of vet supplies on Bussin alone ==")
+    # live 2026-12-18 21:30:22-21:31:33 (hunt-20261218-212553-f4fb): 'All Patrol' woke the scout at (7390, 1197),
+    # "Bussin is fighting the apostate scout 8 off", vet supplies on Bussin every 6-14 s (poisoned), no 'All Kill'; the
+    # user: "It needs to 'All Kill' in this case as only 1 pet is fighting the mob" (and sent it by hand)
+    import threats
+    w = time_world((7377, 1207), [{"key": "apostate scout", "at": [7388, 1199, -5]}], z=-30)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    bus = next(p for p in w.pets() if p.name == "Bussin")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    m.spec = {**m.spec, "specials": [], "step_s": 1e9}
+    m.next_step = 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    for p, at in ((bus, (7384, 1204, -26)), (ala, (7378, 1208, -30))):
+        p.mode = "stay"
+        w._teleport(p, at)
+        w._moved(p)
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            k0, went = w.metrics["kill_commands"], False
+            for _ in range(25):                    # 5 s
+                clock.advance(0.2)
+                st = loop.state()
+                for p in w.pets():                 # guarding, war mode on (as live)
+                    st["world"]["mobiles"][f"0x{p.serial:08X}"]["flags"] |= threats.FLAG_WARMODE
+                now = tamer.time.monotonic()
+                loop.hurt_t[m.serial] = loop.hurt_t[bus.serial] = now   # the pets' hits on it, its shots on Bussin
+                loop.team.pet_hurt.add(m.serial)
+                if loop.team.lone_fight(st):
+                    went = True
+                    break
+            kills = w.metrics["kill_commands"] - k0
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    lone = [l for l in out.getvalue().splitlines() if "alone" in l]
+    check("'All Kill' at the scout within 5 s: 'Bussin fights the apostate scout ... alone'",
+          went and kills == 1 and lone and "Bussin" in lone[0], f"went {went} kills {kills} {lone[:1]}")
+
+
 def test_time_leave_gate_switch():
     print("== Time Dungeon: the planned walk out from the south part toward (7354, 1212) meets idle elementals on the "
           "way up to the platform's only approach; with the arrival's gate (7338, 1220) as a second, it turns to that "
@@ -17190,7 +17233,8 @@ def main():
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_storm_keep,
-              test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_leave_gate_switch,
+              test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
+              test_time_leave_gate_switch,
               test_time_leave_reroute, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
