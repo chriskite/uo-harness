@@ -7647,9 +7647,13 @@ class Team:
             log(f"{name} 0x{serial:08X} hits a pet the pets leave alone: 'All Kill' at it")
             self.all_kill(serial)
             return
-        if not on_us and not on_pets and (who := self.elsewhere(st, mob)) is not None \
+        if not on_us and not on_pets and not getattr(h.args, "winterlands", None) \
+                and (who := self.elsewhere(st, mob)) is not None \
                 and not any(p["war"] and not p["dead"] and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= ELSEWHERE_R
                             for p in self.pets(st)):
+            # --winterlands: kills are scored, not looted, and only allies' fights are theirs (user 2026-12-18: "for
+            # this event we should only not attack mobs our allies (green players) are already attacking, all others
+            # are fair game"; HuntLoop.ally_fight keeps those out of pick_target)
             # already fighting someone else, on neither us nor the pets, and our pets not beside it: their fight and
             # their kill (playbook P16, user 2026-12-15: "Other players' fights are theirs ... Don't take their kills"),
             # passed over. Until 2026-12-17 the pets were sent at it at 96 %+ of its hits (user 2026-11-05) and walked
@@ -7660,6 +7664,16 @@ class Team:
                 f"theirs; skipping it for {SKIP_S:.0f} s")
             h.skip[serial] = now + SKIP_S
             h.disengage("dropped")
+            return
+        if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
+                and cheb(h.pos(st), (mob["x"], mob["y"])) <= APPROACH_R \
+                and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S and not self.kill_unseen(st, serial, now) \
+                and (who := self.elsewhere(st, mob)) is not None:
+            # --winterlands: busy with another player it never comes on to the pets on guard (the wait below would
+            # hold until the fight's PIN_S dropped it): the pets are sent at it, as before 2026-12-17 everywhere
+            log(f"{name} 0x{serial:08X} is fighting {who}: 'All Kill' at it (Winterlands: only allies' fights are "
+                f"theirs)")
+            self.all_kill(serial)
             return
         if not engaged:
             if not on_us and self.back_off(st):

@@ -2320,7 +2320,7 @@ def elsewhere_run():
         setattr(TamerLink, name, getattr(Link, name))
     W4, OTHER = 0x00061E01, 0x00099001
     out = {}
-    for case in ("busy", "busy, pets in war mode", "idle"):
+    for case in ("busy", "busy, pets in war mode", "idle", "busy, winterlands"):
         busy, pets_war = case != "idle", 0x40 if "pets in war" in case else 0
         db = os.path.join(tempfile.mkdtemp(), "harness.db")
         store = memory.Memory(db)
@@ -2337,7 +2337,8 @@ def elsewhere_run():
                   human_pkt(OTHER, SPOT[0] + 6, SPOT[1], 1, player=True), name_pkt(OTHER, "Someone Else"))
         args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
                                                   "--no-songs", "--human", "off", "--no-map",
-                                                  "--spot", str(SPOT[0]), str(SPOT[1]), "--memory", db])
+                                                  "--spot", str(SPOT[0]), str(SPOT[1]), "--memory", db]
+                                                 + (["--winterlands", "normal"] if "winterlands" in case else []))
         loop = loop_hunt.HuntLoop(link, store, args)
         try:
             loop.team.setup(loop.state())
@@ -2349,6 +2350,9 @@ def elsewhere_run():
     check("in war mode beside another player: 'All Kill' answered with it (the pets in war mode at our side too); "
           "idle beside him: no 'All Kill'",
           out["busy"] == [W4] and out["busy, pets in war mode"] == [W4] and out["idle"] == [], str(out))
+    # user 2026-12-18: in Winterlands only allies' fights are theirs; "Someone Else" is no ally (no guild, notoriety 1)
+    check("--winterlands: a monster fighting another (non-allied) player is ours: 'All Kill' at it",
+          out["busy, winterlands"] == [W4], str(out))
 
 
 class RosterLink(RightsLink):

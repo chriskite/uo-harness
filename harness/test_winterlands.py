@@ -79,8 +79,39 @@ def test_missed_lines():
     check("past its end even while inside: over", log.session is None)
 
 
+def test_speaker():
+    print("== the session lines count only from the system or over our own head ==")
+    log = wl.WinterLog()
+    other = {"ev": "speech_heard", "serial": 0x00055555, "type": 0, "text": wl.START}
+    log.feed([other], 10.0, TOWN, me=ME)
+    check("another's '15 minutes' line over his head: no session", log.session is None)
+    log.feed([{**say(wl.START), "serial": ME}], 11.0, HARD, me=ME)
+    check("ours: the session", (log.status(11.0) or {}).get("instance") == "hard")
+    log.feed([{**say("You increase your [EventScore by 967. Current score is 967"), "serial": "0xFFFFFFFF"}], 12.0,
+             HARD, me=ME)
+    check("a system line with a hex serial: paid", (log.status(12.0) or {}).get("gained") == 967)
+
+
+def test_box_and_gifts():
+    print("== the crawl box of each instance; gifts by graphic or label, in an instance, nearest first ==")
+    check("hard's box is the normal one shifted", wl.crawl_box("hard") == (6616 + HX, 64 + HY, 6975 + HX, 323 + HY))
+    me = (7526, 564)
+    world = {"items": {
+        "0x41000001": {"graphic": 0x46A2, "x": 7530, "y": 564, "container": None},     # 4 off
+        "0x41000002": {"graphic": 0x0EED, "x": 7527, "y": 565, "container": None},     # gold, 1 off
+        "0x41000003": {"graphic": 0x9999, "x": 7528, "y": 564, "container": None},     # labelled, 2 off
+        "0x41000004": {"graphic": 0x46A7, "x": 7540, "y": 564, "container": None},     # 14 off
+        "0x41000005": {"graphic": 0x232A, "x": 7527, "y": 564, "container": "0x40000001"},   # in a bag
+        "0x41000006": {"graphic": 0x232A, "x": 1607, "y": 1532, "container": None}},   # in town
+        "labels": {"0x41000003": "mysterious gift"}}
+    got = [k for _, k, _ in wl.gifts(world, me)]
+    check("the labelled one 2 off, then the 0x46A2 4 off; none farther, in a bag or in town", got
+          == ["0x41000003", "0x41000001"], str(got))
+    check("a tried one is left out", [k for _, k, _ in wl.gifts(world, me, {"0x41000003"})] == ["0x41000001"])
+
+
 def main():
-    for t in (test_frame, test_tickets, test_session, test_missed_lines):
+    for t in (test_frame, test_tickets, test_session, test_missed_lines, test_speaker, test_box_and_gifts):
         t()
     print("\nALL PASS" if not FAILURES else f"\n{len(FAILURES)} FAILED: {FAILURES}")
     return 1 if FAILURES else 0

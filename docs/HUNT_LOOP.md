@@ -977,6 +977,30 @@ in the Mausoleum area and he used 2 (the store's `item_seen`). The user:
   The simulator spawns eerie corpses with `run.py --eerie`, and `harness/sim/fight1822.py` replays the minute
   (docs/SIM.md).
 
+## Winterlands (`--winterlands normal|hard`, `--tickets N`; `harness/winterlands.py`; user 2026-12-18)
+
+The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.md "Winterlands"). One visit is one
+15-minute session bought with a ticket:
+
+1. At home, before the recall (`winterlands_ticket`): a ticket in the pack, else one lifted out of the house chest
+   (homes.json `chest`; the drop-off puts tickets there). None: Abort, the run ends at home.
+2. The recall to `--enter-rune` (default "Prev Bank", 1606,1524), the walk to Gaston the train conductor (1610,1528),
+   his menu's "Enter Winterlands" (button 3), the instance's button (1 Normal, 2 Hard), in once our position is on
+   that copy of the island (`winterlands_enter`; three tries, then Abort). The pets come along.
+3. Inside: the crawl over the island (`--crawl`, `--crawl-box` its land: `winterlands_args`; the floor is ~26,400
+   tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` is opened while
+   our hits are at least `GIFT_MIN_HITS`, mid-fight too (`gift_near`, `open_gift`, a `gift` job event). A monster
+   another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
+   Hard: hoary wyrms are never pulled (`--never-aggro`).
+4. No leave but the session's end (`winterlands_over`, from `survival_reason`; `supplies_leave`, `return_reason` and
+   the hostile-player look are off in a visit): the server's end line or our position off the island
+   (`winterlands.WinterLog`) gives the "return" leave, the recall home from where the ejection put us (1607,1532,
+   the pets on our tile), the drop-off, then step 1 again until `--tickets` sessions are played (0: until the
+   tickets run out). A `winterlands_session` job event per session.
+
+Not yet: death inside (unseen), the order of targets by points a second (docs/PLAN.md), fresh monsters before
+another player's worn-down one, the hoary wyrm's storm in the simulator.
+
 ## Pets (`--pets`; `harness/tamer.py`; user request 2026-10-12)
 
 The user's tamer, **Logan Wolf**, fights with pets; this style is learned from his Mausoleum trip of

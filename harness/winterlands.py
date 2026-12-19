@@ -54,6 +54,33 @@ TOWNS = {"prevalia": {"rune": "Prev Bank", "landing": (1606, 1524)},            
 GIFT = re.compile(r"\bmysterious gift\b", re.IGNORECASE)
 GIFT_GRAPHICS = frozenset((0x46A2, 0x46A7, 0x232A))
 GIFT_TRAP = "The gift is a trap!"
+GIFT_R = 8                                     # a gift this close is worth the walk (docs/PLAN.md "Winterlands")
+GIFT_MIN_HITS = 60                             # a trap's worst seen was 56: below this Logan doesn't open one
+SYSTEM = (None, 0, 0xFFFFFFFF)                 # the system's speech serials (agent_link.SYSTEM_SERIALS)
+ISLAND_BOX = (6616, 64, 6975, 323)             # the land (inclusive, --crawl-box): NORMAL_BOX less the open water south
+
+
+def crawl_box(instance: str) -> tuple:
+    """The --crawl-box (x0, y0, x1, y1 inclusive) of `instance` ("normal" or "hard")."""
+    dx, dy = dict(INSTANCES)[instance]
+    x0, y0, x1, y1 = ISLAND_BOX
+    return x0 + dx, y0 + dy, x1 + dx, y1 + dy
+
+
+def gifts(world: dict, pos, tried=(), radius: int = GIFT_R) -> list:
+    """[(dist, serial key, item)] of the mysterious gifts on the ground within `radius` of `pos` (x, y) inside an
+    instance, nearest first, `tried` (serial keys) left out: by graphic or by label."""
+    labels = world.get("labels") or {}
+    out = []
+    for k, it in world["items"].items():
+        if k in tried or it.get("container") is not None or it.get("x") is None or to_frame(it["x"], it["y"]) is None:
+            continue
+        if it.get("graphic") not in GIFT_GRAPHICS and not GIFT.search(labels.get(k) or it.get("name") or ""):
+            continue
+        d = max(abs(it["x"] - pos[0]), abs(it["y"] - pos[1]))
+        if d <= radius:
+            out.append((d, k, it))
+    return sorted(out, key=lambda g: g[0])
 
 
 def to_frame(x, y, facet=FACET):
@@ -98,11 +125,16 @@ class WinterLog:
     def _close(self, now: float) -> None:
         self.session, self.ended = None, now
 
-    def feed(self, events, now: float, pos) -> None:
-        """`pos`: our (x, y[, facet]) or None; `events`: the link's new events."""
+    def feed(self, events, now: float, pos, me: int | None = None) -> None:
+        """`pos`: our (x, y[, facet]) or None; `events`: the link's new events; `me`: our serial (the lines count only
+        from the system or over our own head), None for any speaker."""
         where = to_frame(pos[0], pos[1], pos[2] if len(pos) > 2 else FACET) if pos else None
         for e in events:
             if e.get("ev") != "speech_heard":
+                continue
+            who = e.get("serial")
+            who = int(who, 16) if isinstance(who, str) else who
+            if me is not None and who not in (*SYSTEM, me):
                 continue
             text = e.get("text") or ""
             if text == START:

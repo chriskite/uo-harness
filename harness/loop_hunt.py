@@ -124,6 +124,11 @@ within 2 tiles and double-click the jar (its bags opened first); mid-fight only 
 pets the walk waits and stops as a patrol does (the pets fighting or lagging, the hold and the pull budget). One
 try per corpse; a `soul_jar` job event.
 
+Winterlands (--winterlands normal|hard, --tickets N; winterlands.py; docs/HUNT_LOOP.md "Winterlands"; user
+2026-12-18): a ticket from the pack or the house chest, the recall to the Prevalia bank, the train conductor's menu into
+the instance, the crawl over its island; every mysterious gift within 8 opened; another player's monster ours unless
+an ally fights it; no leave but the session's end, then home, the drop-off, the next ticket. Hard: no hoary wyrm pulled.
+
 Run:  python harness/loop_hunt.py [--kills 5] [--enter] [--fight-spot X Y | --crawl] [--spell lightning]
       python harness/loop_hunt.py --enter-recall BOOK --enter-rune NAME --leave-recall BOOK --bank-gold 1
       python harness/loop_hunt.py --pets --leave-recall BOOK --crawl      # standing in the hunting area
@@ -169,6 +174,7 @@ import known_pks  # noqa: E402
 import lag as lag_mod  # noqa: E402
 import threats  # noqa: E402
 import soul_jar  # noqa: E402
+import winterlands  # noqa: E402
 import stationary  # noqa: E402
 import tamer  # noqa: E402
 import task_wrap  # noqa: E402
@@ -578,6 +584,9 @@ GHOST_RES_WAIT_S = 8.0        # Accept -> the body a living one (live 0.04 s; ct
 GHOST_PET_RES_WAIT_S = 5.0    # the pets' Accept -> them alive (live 0.04 s)
 GHOST_MANA_WAIT_S = 300.0     # after the resurrection (mana 10, ~0.4 a second live) for escape.RECALL_MANA
 PET_BUSY_R = 2                # a pet in war mode this close to a monster in war mode is fighting it (patrol_hold)
+WL_CONDUCTOR_R = 2            # --winterlands: within this of the train conductor for his menu
+WL_GUMP_WAIT_S = 4.0          # ... for each of his two menus
+WL_ENTER_WAIT_S = 10.0        # ... for the teleport into the instance after the instance's button
 JAR_DEFER_S = tamer.AT_ONCE_S  # --pets: an eerie corpse whose walk stopped on the pull budget waits this long (past the
 #                               "no other way on" memory, so the retry stops at the same place again); a hold ("letting
 #                               it come") only until our next kill, and one within soul_jar.FILL_WALK_R not at all
@@ -853,6 +862,13 @@ class HuntLoop:
         self.loot_bag_said = None    # the loot_bag line last written (its changes only)
         self.jar_tried = set()       # eerie corpse serials a soul jar was tried at (fill_soul_jar): never again
         self.jar_later = {}          # eerie corpse serial -> (monotonic time before which its walk isn't tried, why)
+        self.wl = winterlands.WinterLog()   # --winterlands: the session clock and score (winterlands_over)
+        self.wl_fed = 0              # link.events fed to it
+        self.wl_on = False           # this visit is a Winterlands session (in, or just ejected)
+        self.wl_over = None          # its leave once it ended, kept until the visit ends (end_visit)
+        self.wl_last = None          # its last WinterLog.status
+        self.wl_played = 0           # sessions played to their end (--tickets)
+        self.gift_tried = set()      # mysterious gift serial keys double-clicked or given up (open_gift): never again
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
         self.walk_trouble = None     # why the hunt goes home: walks kept failing (walk_failed)
         self.engaged = None          # serial we last sent 0x05 for
@@ -1109,8 +1125,8 @@ class HuntLoop:
         (hunt-20261022-185159-c0c5): the red Botan in view on the walk in's first level 44 s before "Botan is
         attacking you!", no check until Maus 3; the pets guarded, Area Peace twice, the vet in place: dead."""
         if self.args.leave_recall is None or self._looking or self.fleeing \
-                or (self.visit is None and not self.walking_in):
-            return None
+                or (self.visit is None and not self.walking_in) or (self.args.winterlands and self.visit is not None):
+            return None                  # --winterlands: no player can harm us there (ctl know get 17286)
         self._looking = True
         try:
             self._looked_t = time.monotonic()
@@ -3248,6 +3264,176 @@ class HuntLoop:
         self.memory.job_event("hunt", "soul_jar", {**data, "filled": True, "filled_jar": key_of(new)},
                               **self._where(st2))
 
+    # ------------------------------------------------------------ Winterlands (event 2026-12-19 to 12-26)
+    def wl_feed(self, st) -> None:
+        """winterlands.WinterLog fed the link's events since the last feed and our position."""
+        events = self.link.events
+        new, self.wl_fed = events[self.wl_fed:], len(events)
+        pos = self.pos(st)
+        self.wl.feed(new, time.monotonic(), (pos[0], pos[1], st["world"]["self"].get("map") or 0), me=self.me(st))
+
+    def winterlands_over(self, st):
+        """--winterlands, in a visit: its one leave, ("the Winterlands session is over ...", "return") once the session
+        has ended (the server's end line, or out of the island: winterlands.WinterLog; the ejection put us and the pets
+        by the Prevalia bank), else None, kept until the visit ends. Nothing else sends us out (survival_reason,
+        supplies_leave, return_reason): everything we carry is blessed inside, no player can harm us, and the ticket
+        buys the 15 minutes whatever we do (docs/PLAN.md "Winterlands")."""
+        if self.wl_over is not None:
+            return self.wl_over
+        self.wl_feed(st)
+        s = self.wl.status(time.monotonic())
+        if s is not None:
+            self.wl_on, self.wl_last = True, s
+            return None
+        if not self.wl_on:
+            return None
+        self.wl_played += 1
+        last = self.wl_last or {}
+        data = {"instance": last.get("instance"), "gained": last.get("gained"), "paid": last.get("paid"),
+                "score": self.wl.score, "kills": self.totals["kills"], "session": self.wl_played}
+        log(f"Winterlands session {self.wl_played} over ({last.get('instance')}): {last.get('gained', 0)} points from "
+            f"{last.get('paid', 0)} paid kills, event score {self.wl.score}")
+        self.memory.job_event("hunt", "winterlands_session", data, **self._where(st))
+        self.wl_over = (f"the Winterlands session is over: {last.get('gained', 0)} points", "return")
+        return self.wl_over
+
+    def winterlands_ticket(self) -> None:
+        """--winterlands, at home before the recall to the conductor: a ticket in the pack, or one taken out of the
+        house chest (homes.json `chest`, where the drop-off puts them). None in either: Abort, the run ends at home."""
+        st = self.state()
+        if winterlands.tickets(st["world"], self.me(st)) or self.pack_amount(st, winterlands.TICKET_GRAPHIC):
+            return
+        me_name = (st["world"].get("self") or {}).get("name")
+        home = home_mod.for_character(me_name)
+        facet = (st["world"].get("self") or {}).get("map")
+        if not home or not home.get("chest") or not home_mod.at_home(self.pos(st), facet, home):
+            raise Abort("--winterlands: no Winterlands ticket in the pack, and not at home by the chest")
+        chest = int(home["chest"]["serial"], 16)
+        landing = tuple(home["landing"][:2])
+        if tuple(self.pos(st)[:2]) != landing:
+            self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
+        self.doing("store", "Taking a Winterlands ticket out of the chest")
+        pack = combat.backpack(st["world"]["items"], self.me(st))
+
+        def ticket(s):
+            return next(((k, it) for k, it in s["world"]["items"].items()
+                         if it.get("container") is not None and serial_of(it["container"]) == chest
+                         and (it.get("graphic") == winterlands.TICKET_GRAPHIC
+                              or winterlands.TICKET.search(it.get("name") or ""))), None)
+        self.human.wait("use")
+        self.link.act(actions.dclick(chest))
+        st = self.wait_for(lambda s: ticket(s) is not None, CONTAINER_WAIT_S)
+        if st is None:
+            raise Abort("--winterlands: no Winterlands ticket in the pack or the house chest")
+        k, it = ticket(st)
+        if self.grab(k, {**it, "amount": 1}, pack, first=True) != "taken":
+            raise Abort(f"--winterlands: the ticket {k} wouldn't come out of the chest")
+        log(f"took a Winterlands ticket out of the chest ({int(it.get('amount') or 1) - 1} left there)")
+
+    def conductor(self, st) -> int:
+        """Serial of the train conductor by the Prevalia bank: the mobile there whose label or name says so, else the
+        serial he had (winterlands.CONDUCTOR)."""
+        c = winterlands.CONDUCTOR
+        labels = st["world"].get("labels") or {}
+        for key, m in st["world"]["mobiles"].items():
+            text = (labels.get(key) or m.get("name") or "").lower()
+            if c["name"] in text and m.get("x") is not None and cheb(c["pos"], (m["x"], m["y"])) <= combat.VIEW_RANGE:
+                return serial_of(key)
+        if key_of(c["serial"]) in st["world"]["mobiles"]:
+            return c["serial"]
+        raise Abort(f"--winterlands: no train conductor by {c['pos']}")
+
+    def wait_gump(self, mark: int, gump_id: int):
+        """The gump `gump_id` opened since link.events[mark] (the last), else None after WL_GUMP_WAIT_S."""
+        def opened():
+            return [e for e in self.link.events[mark:] if e.get("ev") == "gump_open"
+                    and serial_of(e.get("gump_id")) == gump_id]
+        self.wait_for(lambda s: bool(opened()), WL_GUMP_WAIT_S)
+        got = opened()
+        return got[-1] if got else None
+
+    def winterlands_enter(self) -> None:
+        """From the Prevalia bank into --winterlands' instance (user's first run, capture 20261219_115610): walk to the
+        train conductor, double-click him, his menu's 'Enter Winterlands' (button 3), then the instance's (1 Normal,
+        2 Hard); in once our position is on that copy of the island (the server takes the ticket, the pets come with
+        us). Three tries; then Abort."""
+        c, want = winterlands.CONDUCTOR, self.args.winterlands
+        self.doing("enter", f"To the train conductor for the {want} Winterlands", c["pos"])
+        self.mover.walk_to(lambda: c["pos"], WL_CONDUCTOR_R, "to the train conductor")
+        serial = self.conductor(self.state())
+        said = []
+        for attempt in range(1, 4):
+            self.human.wait("use")
+            mark = len(self.link.events)
+            self.link.act(actions.dclick(serial))
+            menu = self.wait_gump(mark, c["gump_id"])
+            if menu is not None:
+                self.human.wait("menu")
+                mark = len(self.link.events)
+                self.link.act(actions.gump_reply(serial_of(menu["serial"]), c["gump_id"], c["enter_button"],
+                                                 menu.get("layout") or "", menu.get("lines") or []))
+                pick = self.wait_gump(mark, c["gump_id"])
+                if pick is not None:
+                    counts = [ln for ln in pick.get("lines") or [] if "Players Inside" in ln]
+                    self.human.wait("menu")
+                    mark = len(self.link.events)
+                    self.link.act(actions.gump_reply(serial_of(pick["serial"]), c["gump_id"],
+                                                     c["instance_button"][want], pick.get("layout") or "",
+                                                     pick.get("lines") or []))
+                    st = self.wait_for(lambda s: (winterlands.to_frame(*self.pos(s)[:2]) or (None,))[0] == want,
+                                       WL_ENTER_WAIT_S)
+                    if st is not None:
+                        self.wl_feed(st)
+                        self.wl_on, self.wl_over = True, None
+                        log(f"in the {want} Winterlands at {tuple(self.pos(st)[:2])} (players inside, normal/hard: "
+                            f"{', '.join(counts) or '?'})")
+                        return
+            said = [e.get("text") for e in self.link.events[mark:] if e.get("ev") == "speech_heard"
+                    and e.get("serial") in (None, 0, 0xFFFFFFFF, self.me(self.state()))][-3:]
+            log(f"the train conductor: no way in (try {attempt})" + (f"; the server: {' | '.join(said)}" if said else ""))
+        raise Abort("--winterlands: the train conductor didn't let us in" + (f" ({' | '.join(said)})" if said else ""))
+
+    def gift_near(self, st):
+        """--winterlands: (serial key, item) of the mysterious gift to open now, the nearest within winterlands.GIFT_R
+        not tried yet, while our hits are at least winterlands.GIFT_MIN_HITS; else None. Every gift is opened: four of
+        four were traps for 16-56 against 1,500-3,000+ points for a score gift, and other players take a gift left
+        3 s (docs/PLAN.md "Winterlands")."""
+        if not self.args.winterlands or (st["world"]["self"].get("hits") or 0) < winterlands.GIFT_MIN_HITS:
+            return None
+        got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried)
+        return got[0][1:] if got else None
+
+    def open_gift(self, k: str, it: dict) -> None:
+        """Walk beside the gift `k` (stopped when it goes or a leave rule fires), double-click it and log what the
+        server says in the next 2 s; one try per gift (gift_tried). A `gift` job event."""
+        spot = (it["x"], it["y"])
+        self.gift_tried.add(k)
+        self.doing("gift", f"Opening a mysterious gift at {spot[0]},{spot[1]}", spot, serial_of(k))
+        st = self.state()
+        if cheb(self.pos(st), spot) > 1:
+            def stop(s):
+                if k not in s["world"]["items"]:
+                    return "the gift is gone"
+                return "a leave rule" if self.leave_reason(s) else None
+            why = self.mover.walk_to(lambda: spot, 1, "to the mysterious gift", stop=stop,
+                                     max_route=2 * cheb(self.pos(st), spot) + LOOT_DETOUR_STEPS)
+            if why:
+                log(f"walk to the mysterious gift at {spot} stopped: {why}")
+                return
+        self.human.wait("use")
+        mark = len(self.link.events)
+        self.link.act(actions.dclick(serial_of(k)))
+        me = self.me(self.state())
+        self.wait_for(lambda s: k not in s["world"]["items"], 2.0)
+        time.sleep(0.5)
+        heard = [e.get("text") for e in self.link.events[mark:] if e.get("ev") == "speech_heard"
+                 and e.get("serial") in (None, 0, 0xFFFFFFFF, me) and not re.fullmatch(r"[-+]\d+", e.get("text") or "")]
+        self.count("gifts")
+        log(f"mysterious gift at {spot}: {' | '.join(heard[:3]) or 'nothing said'}")
+        self.memory.job_event("hunt", "gift", {"gift": k, "at": list(spot), "graphic": it.get("graphic"),
+                                               "heard": heard[:5], "trap": winterlands.GIFT_TRAP in heard},
+                              **self._where(self.state()))
+
     # ------------------------------------------------------------ leaving / entering
     def leave_reason(self, st):
         """(why, severity) when the rules say leave now, else None: the survival rules (survival_reason), then the
@@ -3258,6 +3444,8 @@ class HuntLoop:
     def supplies_leave(self, st):
         """(why, "return") when the Arcane Essence, the vet supplies or the heal potions run out (essence_leave,
         vet_leave, potion_leave: planned, the loot taken home), else None."""
+        if self.args.winterlands:
+            return None                  # a session is 15 minutes whatever we carry (winterlands_over)
         return self.essence_leave() or self.vet_leave(st) or self.potion_leave(st)
 
     def survival_reason(self, st):
@@ -3266,7 +3454,10 @@ class HuntLoop:
         attackers below --leave-multi-at, below --leave-at plus the fight spot's route
         margin (leave_margin); --pets: a pet dead, too hurt or gone (tamer.Team.leave_reason).
         --heal-in-place (a long way out, user 2026-10-13: leave less, heal in place): the
-        two-attacker rule only below --leave-at too, and no route margin."""
+        two-attacker rule only below --leave-at too, and no route margin.
+        --winterlands, in a visit: only the session's end (winterlands_over)."""
+        if self.args.winterlands and self.visit is not None:
+            return self.winterlands_over(st)
         me = st["world"]["self"]
         pk = self.player_threat(st)
         if pk:
@@ -5477,7 +5668,7 @@ class HuntLoop:
         --return-at auto) or --return-at N gold, or the pack is within LOOT_WEIGHT_MARGIN of full, or a gold pile had no
         room in it (gold_no_room, until we are lighter), or the room left is under one kill's gold here (gold_room); else
         None. Only between fights (tick)."""
-        if self.args.leave_recall is None or self.args.return_at == "off":
+        if self.args.leave_recall is None or self.args.return_at == "off" or self.args.winterlands:
             return None
         me = st["world"]["self"]
         wmax, w = weight_max(me), me.get("weight") or 0
@@ -5542,6 +5733,8 @@ class HuntLoop:
         """Recall to --enter-recall's rune --enter-rune (its default without one), then the walk in (--enter-via).
         The first arrival is the hunt: --spot, --fight-spot and --recall-spot default to it."""
         book, rune = self.args.enter_recall, self.args.enter_rune
+        if self.args.winterlands:
+            self.winterlands_ticket()
         self.regear()
         repaired = self.repair_gear()
         if repaired:
@@ -5568,6 +5761,8 @@ class HuntLoop:
         self.attack_scan = len(self.link.events)     # "... is attacking you!" from before the recall is old news
         if self.args.enter_via:
             self.walk_in([tuple(t) for t in self.args.enter_via])
+        if self.args.winterlands:
+            self.winterlands_enter()
         arrival = tuple(self.pos(self.link.state())[:2])
         if self.spot is None:
             self.spot = arrival
@@ -8221,6 +8416,7 @@ class HuntLoop:
         self.memory.episode("hunt", row)
         log(f"visit {self.visit_n} done: {row}")
         self.visit = None
+        self.wl_on, self.wl_over = False, None
 
     def finished(self) -> bool:
         """--kills reached, or `ctl stop --after-trip` (task_wrap.finish_requested for our UO_TASK_ID, read every
@@ -8230,6 +8426,8 @@ class HuntLoop:
         if self.args.kills and self.totals["kills"] >= self.args.kills:
             return True
         if self.args.until_amulet and self.amulet is not None:
+            return True
+        if self.args.winterlands and self.args.tickets and self.wl_played >= self.args.tickets:
             return True
         if self.finish_requested:
             return True
@@ -8640,6 +8838,9 @@ class HuntLoop:
         if not attackers and (eerie := self.soul_corpse(st, walk=self.engaged is None)) is not None:
             self.fill_soul_jar(*eerie)     # before looting: other players race us to an eerie corpse
             return True
+        if (gift := self.gift_near(st)) is not None:
+            self.open_gift(*gift)          # mid-fight too: other players take a gift left 3 s
+            return True
         if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next()) is not None \
                 and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
                     self.pos(st), (c["x"], c["y"])) > combat.LOOT_RANGE)):
@@ -8805,6 +9006,20 @@ STYLE_DEFAULTS = {
     "pets": {"heal_at": 0.80, "leave_at": 0.50, "leave_multi_at": 0.55, "pull_range": 8, "target_name": "",
              "crawl_dwell": 1.5, "crawl_depleted_s": 5.0, "crawl_avoid_types": False, "loot_all": False},
 }
+
+
+def winterlands_args(args):
+    """--winterlands' implied arguments: the crawl over its island's land (--crawl-box unless given), the Prevalia
+    bank's rune unless --enter-rune names another, and on hard the hoary wyrm never pulled (user 2026-12-19: "Let's
+    skip the hoary wyrms on the hard instance"; its winter storm killed both pets 7 times, `ctl know get 17355`)."""
+    args.crawl = True
+    if not args.crawl_box:
+        args.crawl_box = [list(winterlands.crawl_box(args.winterlands))]
+    if args.enter_rune is None:
+        args.enter_rune = winterlands.TOWNS["prevalia"]["rune"]
+    if args.winterlands == "hard":
+        never = tuple(args.never_aggro or aggro.NEVER_AGGRO)
+        args.never_aggro = never + tuple(k for k in ("hoary wyrm",) if k not in never)
 
 
 def style_defaults(args):
@@ -9052,6 +9267,15 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--soul-jars", action=argparse.BooleanOptionalAction, default=True,
                     help="Field of Souls: with an empty soul jar in the pack, walk to an eerie corpse in view and "
                          "fill the jar there (soul_jar.py; user 2026-10-17)")
+    ap.add_argument("--winterlands", choices=("normal", "hard"), default=None,
+                    help="the Winterlands event (docs/PLAN.md 'Winterlands'): --enter-recall's rune is the Prevalia "
+                         "bank ('Prev Bank'); a ticket from the pack or the house chest, the train conductor's menu "
+                         "into this instance, the crawl over its island (--crawl, --crawl-box its land), every gift "
+                         "in reach opened, other players' monsters fought (allies' not), no leave but the session's "
+                         "end; then home, the drop-off, the next ticket. hard: hoary wyrms never pulled (user "
+                         "2026-12-19)")
+    ap.add_argument("--tickets", type=int, default=0,
+                    help="--winterlands: sessions to play (0: every ticket we have)")
     ap.add_argument("--human", choices=sorted(PROFILES), default="normal",
                     help="human-texture profile (humanize.py); 'off' for deterministic tests")
     ap.add_argument("--seed", type=int, default=None)
@@ -9108,6 +9332,11 @@ def main():
         ap.error("--fight-via names --enter-via teleporters: give each as --enter-via too")
     if args.go_home and args.leave_recall is None:
         ap.error("--go-home recalls home with --leave-recall: give it")
+    if args.winterlands:
+        if args.enter_recall is None or not args.pets:
+            ap.error("--winterlands recalls to the Prevalia bank with --enter-recall (and --leave-recall) and fights "
+                     "with --pets")
+        winterlands_args(args)
 
     memory = Memory(args.memory)
     link = Link(args.control_port, args.state_port, char=args.char)
