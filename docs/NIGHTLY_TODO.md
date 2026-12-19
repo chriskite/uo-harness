@@ -214,6 +214,26 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `challenger`, committing them together.
 - **Evidence so far**: none.
 
+### sim-governor-live: does an 8-worker simulator batch beside a live hunt keep the game's lag down?
+
+- **Added**: 2026-12-18, the simulator speed-up (docs/PLAN.md "Simulator speed-up"; user 2026-12-18: 8 workers while a
+  live task plays, one per core on the upper half of the cores, 4 from a 150 ms lag median). One 96-run batch beside
+  a hunt was checked: hunt-20261218-234847-ee7b, lag median 43 ms, max 3580 ms (single readings), no lag hold.
+- **Where**: any.
+- **Question**: beside a real hunt, does a batch at 8 workers on CPUs 16-30 even raise the round trips: lag holds
+  (`HuntLoop.lag_watch`) or a governor drop to 4 that the hunt alone doesn't show?
+- **Until then**: `sim/governor.py` (FLOOR 4, PAUSE_MS 150, RESUME_MS 100, RESUME_HOLD_S 20, STOP_MS = lag.ON_MS) and
+  `cpu_budget.live_cpus` (the upper half of the cores).
+- **Look**: the day's hunt task logs in the main checkout (`logs/tasks/hunt-*.log`): the runner's `lag: ... holding` and
+  `lag: cleared` lines with their times. The batches that ran then: `logs/sim_cache/*.json.gz` (each `created` is a
+  batch's end; `argv` its arguments; a 96-run batch beside a task takes about 7 min), e.g.
+  `for f in logs/sim_cache/*.json.gz; do gzip -dc "$f" | jq.exe -c '{created, runs: (.results | length)}'; done`.
+  A hold inside a batch's span counts against it; a hold with no batch running counts for the game alone.
+- **Decide**: report only, with the counts (holds during batches, holds without, batches beside a task) for 5 days of
+  hunts. Two or more holds inside batch spans with none outside them: say so in the report as the evidence to lower
+  `live_cpus` to a quarter of the cores.
+- **Evidence so far**: 2026-12-18: one batch beside hunt-20261218-234847-ee7b (23:53-23:59), no hold inside it.
+
 ### cavernam-week-backfill: Cavernam's normal-week captures the old Challenger calibration dropped
 
 - **Added**: 2026-12-18, the week-independent calibration change (docs/PLAN.md "Week-independent calibration"): the

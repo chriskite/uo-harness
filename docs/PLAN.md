@@ -5479,6 +5479,23 @@ gold value; everything carried is blessed inside; ejected to town at the end.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 
+## Simulator speed-up (2026-12-18)
+
+- *Problem*: agents wait hours on `harness/sim/run.py` batches (a 96-run batch 16.7 min median under a live task, the
+  median subagent 63 min a session, p90 4 h; docs/NOTES.md "Simulator speed").
+- *Decided*: three changes that keep every seed's summary: a cheaper world tick (`World.mobs` by kind, idle far
+  monsters skipped); worker placement by physical core with a lag governor (user 2026-12-18: 8 workers while a live task
+  plays, one per core on the upper half of the cores, at idle priority, 4 from a 150 ms lag median; `sim/governor.py`);
+  a result cache keyed on the code, data, prior rows and arguments (`sim/cache.py`). AGENTS.md now says not to pass
+  `--jobs`. Measured: a 96-run batch beside a real hunt 6.8 min (16.7 median before), 29.1 s a run against 48.5, the
+  lag median 43 ms, no lag hold.
+- *Rejected*: PyPy (1.05-1.4x, needs a second interpreter, a sqlite cursor shim and a numpy stub); a Rust port of the
+  simulator (about 7,000 lines changing daily, a run 15 s at best because the runner, its snapshot and pathfinding stay
+  Python); Rust kernels for pathfinding, BFS and line of sight (about 9 s of a 44 s run, and they would have to mirror
+  `pathfind.Walk`'s cache invalidation in code the live runner shares).
+- *Open*: the 8-worker setting rests on one batch beside a real hunt; `docs/NIGHTLY_TODO.md` `sim-governor-live`
+  counts lag holds inside and outside batch spans over the next days.
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

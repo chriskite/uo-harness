@@ -174,7 +174,7 @@ User reports are ground truth; don't re-verify them in game.
 3. **Reproduce offline, then fix** in the main checkout: the module's own `harness/test_*.py`, root `test_loop_hunt.py`
    for the hunt runner, and for fight, crawl, leave or pet behaviour the Time Dungeon simulator (docs/SIM.md "Running"
    and "Time Dungeon"), with the live team and store: `python harness/sim/run.py --scenario time --runs 48 --seed 17
-   --jobs 4 --team "AlaFlambe, Bussin" --prior <main checkout>/harness/data/harness.db --json -- --vet-range 5`. The
+   --team "AlaFlambe, Bussin" --prior <main checkout>/harness/data/harness.db --json -- --vet-range 5`. The
    same seeds before and after a change are the comparison; `python harness/sim/dmg_scan.py --scenario time --sim
    <batch.jsonl>` gives the simulator's damage on Logan by attacker, and with `--tags` and `--logs` the live side.
    `python harness/test_sim.py` has its tests (`test_time_*`). The scenario is one evening deep: each live run is new

@@ -203,13 +203,13 @@ passes; a commit that names the mechanic is not a close.** A commit from before 
 the mechanic, closes nothing by itself: replay the row's moments (the dump's tiles of Logan, the pets and the monster
 at the cue) against today's runner, and run the lag batch below. The simulator's runner answers a cue at once; live it
 answers 0.05-1.94 s late (docs/SIM.md "Cavernam: the crag daemon's first wave and the live lag"), so a fix that works
-only without the lag is no fix. **The lag batch** (at `--jobs 4`: run.py's batch_guard waits for the batches before it;
-never `--force-parallel` for it, never two at once):
+only without the lag is no fix. **The lag batch** (no `--jobs`: run.py's batch_guard waits for the batches before it
+and its lag governor sets the workers; never `--force-parallel` for it, never two at once):
 
 ```
 LAG="(0.05,0.09,0.19,0.33,0.37,0.45,0.73,0.81,0.86,0.98,1.09,1.14,1.2,1.26,1.31,1.34,1.37,1.37,1.37,1.41,1.47,1.52,1.56,1.61,1.62,1.62,1.74,1.76,1.78,1.91,1.93,1.94)"
 EMO="(0.45,0.47,0.48,0.5,0.6,0.62,0.64,0.66,0.72,0.82)"
-python harness/sim/run.py --scenario S --level L --week W --runs 96 --seed 17 --jobs 4 --prior "$UO_MAIN_DB" --team "<team>" --json --set "sim.link.ANIM_LAG_S=$LAG" --set "sim.link.WAR_LAG_S=$LAG" --set "sim.link.EMOTE_LAG_S=$EMO" -- <kept args> > logs/nightly/$UO_NIGHTLY_DAY/S_L_W_lag.jsonl
+python harness/sim/run.py --scenario S --level L --week W --runs 96 --seed 17 --prior "$UO_MAIN_DB" --team "<team>" --json --set "sim.link.ANIM_LAG_S=$LAG" --set "sim.link.WAR_LAG_S=$LAG" --set "sim.link.EMOTE_LAG_S=$EMO" -- <kept args> > logs/nightly/$UO_NIGHTLY_DAY/S_L_W_lag.jsonl
 ```
 
 The mechanic's damage on Logan an hour under lag: its `player_damage_kind` entries (`"<kind>: <monster>"`, e.g.

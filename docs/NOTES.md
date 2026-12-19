@@ -14544,3 +14544,52 @@ wake (`defaults.wake_s`, p90 3.19 s) leaves a pet in its range nothing like live
 on there is likely a range mismatch (the runner's range for it over the simulator's) [INFERENCE], not the live one; the live gain is
 small (9 holds in the day). The patch is logs/nightly/20261218/FrontHold/front_idle.patch. Wanted: why the patrol's
 pets away raise the archfiend's share, and seed 107's leave stall with it on.
+
+## Simulator speed: what the batches cost, and what made them faster (2026-12-18)
+
+**What agents run** (14 days of sessions and subagents to 2026-12-18): 515 `run.py` invocations by 54 agents, 21,519
+runs, 11,500 game-hours. `--runs` 96 (138x), 1 (103x), 48 (94x), 16 (58x), 20 (48x); `--minutes 30` in 464; `--jobs 4`
+in 203, unset in 124, 8 in 86; `--prior` in 403. Scenarios: ossuary 145, tidal_tomb 76, inferno 73, mausoleum 71, time
+68, cavernam 40, petram 31. 46 % of the batches of 20+ runs use `--seed 17`. In the main checkout's `logs/`, 15,912
+runs: one run 43 s median (p10 18, p90 94), 45x real time; a 96-run batch 89 CPU-minutes, 16.7 min elapsed median, 34
+min p90 (104 batches). Per subagent: median 8 batches / 291 runs (about 63 min of waiting at 4 workers), p75 576 runs,
+p90 1,104 runs (4 h).
+
+**Where one run's time goes** (ossuary `--level 3 --seed 17`, 39.5 game-min, 43.75 s): world tick 18.5 s (286 mobs
+scanned about five times every tick, 18 of them active), runner pathfinding 4.75, `crawl.Floor.bfs` 4.5, client state
+snapshot 2.6, line of sight 2.2, setup 2.6, the hunt runner's own logic about 10.
+
+**The machine**: Ryzen 9 7950X, 16 cores / 32 threads, core k = logical CPUs 2k and 2k+1
+(`GetLogicalProcessorInformation`, `cpu_budget.cores`). Two workers on one core's two threads each run 41 % slower:
+ossuary 3, seeds 17-24, 4 workers on every CPU but 0-1 (the old `cpu_budget.limit` mask) 48.5 s a run against 36.9 s on
+CPUs 16, 18, ..., 30 (one a core) and 34.3 s for one worker alone. Results never depend on scheduling (`--jobs 1`
+against `--jobs 4`, `--careers 4`: the same summaries).
+
+**What changed** (every change gave the same per-seed summaries: 9 configs x 8 seeds, the sha256 of each run's JSON
+without `wall_s` and `speed_x`, before and after, `logs/sim_speed/`):
+
+- The world tick (`sim/world.py`): `World.mobs` is a `MobTable` (the mobs of each kind beside the serial table) and
+  `_tick` skips a monster with no target, no effect and no one near enough for `_monster`. 3 runs at `--jobs 1`,
+  interleaved head/new on a loaded machine (the live client running): 104.2 -> 92.8 s and 128.0 -> 83.9 s (the plan's
+  monkeypatch measured 92.7 -> 78.5 s, 1.18x). A new effect field on `Mob` must join `_tick`'s skip test.
+- Placement (`sim/governor.py`, `cpu_budget`): a batch runs at idle priority; up to 15 workers one per core
+  (`cpus_per_core`); while a live task plays at most 8, on CPUs 16-30 even (`live_cpus`, mask 0x55550000), 4 once the
+  proxy's lag median (`movement.lag` on the state port) reaches 150 ms, none at 500 ms, all again after 20 s under
+  100 ms. A worker holds a slot a career; a paused one's simulated time stands still and its pause is off `wall_s`.
+  96 runs of ossuary 3 with the task list forced live (no hunt playing, the client connected): 8 workers, 7.99 cores
+  busy on exactly those CPUs, 7.2 min for the batch, 27.5 s a run (36.9 s at 4 one a core, 48.5 s at 4 the old way),
+  the lag median 43 ms, max 3209 ms (one reading of 185), never shed. The same batch beside a real hunt
+  (hunt-20261218-234847-ee7b, Tidal Tomb, 23:53-23:59, fighting throughout): 6.8 min, 29.1 s a run, the lag median
+  43 ms, max 3580 ms (single readings of 202), never shed, no lag hold in the task's log. While a hunt played, the
+  9-config gold batches (4 workers) had lag medians of 43-46 ms, max 66-120 ms; one of them saw the task start partway
+  through and moved its workers to the live CPUs.
+- The result cache (`sim/cache.py`): a batch's key hashes every file under `harness/` (but `test_*.py`, stores,
+  bytecode, logs: 265 files, 14 MB, 0.04 s), the packet table, the install's `.uoo`/`.mul` stamps, the `--prior` rows,
+  the arguments that change a run and the Python version. A hit answers in about 1 s (the prior read included);
+  files in the main checkout's `logs/sim_cache`, 7 days.
+
+**Tried, not taken**: PyPy 3.12 v8.1.1, 8 runs in one process, 227 s against CPython's 323 s (98 against 93-98 on 3
+runs): 1.05-1.4x with identical results, at the cost of a second interpreter, an eager-cursor shim for sqlite
+(`memory.connect` commits with a statement open) and a numpy stub (`ore_nodes`). A Rust port of `sim/world.py`,
+`reds.py` and `pets.py` (about 7,000 lines, 39 commits to world.py in 14 days) would bring a run to about 15 s at best:
+the runner's logic, the client snapshot and its pathfinding stay Python. docs/PLAN.md "Simulator speed-up".

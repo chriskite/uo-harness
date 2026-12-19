@@ -206,7 +206,7 @@ User reports are ground truth; don't re-verify them in game.
 3. **Reproduce offline, then fix** in the main checkout (or a git worktree when another session edits it): the
    module's own `harness/test_*.py`, root `test_loop_hunt.py` for the hunt runner, and for fight, crawl, leave or pet
    behaviour the Inferno simulator (docs/SIM.md "Running" and "Inferno"), with the live team and store:
-   `python harness/sim/run.py --scenario inferno --runs 96 --seed 17 --jobs 8 --team "AlaFlambe, Bussin" --prior <main checkout>/harness/data/harness.db --json`
+   `python harness/sim/run.py --scenario inferno --runs 96 --seed 17 --team "AlaFlambe, Bussin" --prior <main checkout>/harness/data/harness.db --json`
    plus the level's:
    - level 2, the scenario's default: `-- --vet-range 5`;
    - level 1 `--level 1 -- --vet-range 5`; level 3 `--level 3 -- --vet-range 5` (each level's block gives its
