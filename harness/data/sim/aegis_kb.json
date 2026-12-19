@@ -1,0 +1,2805 @@
+{
+  "creatures": {
+    "aegis asp": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 24.5,
+      "gold_value": 245,
+      "hits": 2000,
+      "knowledge_ids": [
+        10480,
+        10592,
+        14476,
+        15005
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        15,
+        25
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis asp",
+      "parry": null,
+      "poison": "Deadly",
+      "poison_resist": "60%",
+      "poisoning": 50,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 90
+    },
+    "aegis bloodrider": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 148.7,
+      "gold_value": 1487,
+      "hits": 18000,
+      "knowledge_ids": [
+        10692,
+        12156
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        80,
+        90
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis bloodrider",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Humanoid",
+      "specials": [],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 140
+    },
+    "aegis cultist": {
+      "ai": "mage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 39.4,
+      "gold_value": 395,
+      "hits": 3500,
+      "knowledge_ids": [
+        10695,
+        15036
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 75,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis cultist",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Humanoid",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 85
+    },
+    "aegis deep miner": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 141.1,
+      "gold_value": 1411,
+      "hits": 14000,
+      "knowledge_ids": [
+        10679,
+        12157
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis deep miner",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Humanoid",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 2.0,
+      "wrestling": 120
+    },
+    "aegis high priest": {
+      "ai": "meleemage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 1438.0,
+      "gold_value": 100000,
+      "hits": 200000,
+      "knowledge_ids": [
+        10687,
+        16247
+      ],
+      "location": "Aegis Keep",
+      "magery": 150,
+      "magic_resist": 175,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis high priest",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Humanoid",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": [
+        30,
+        40
+      ],
+      "stealth": true,
+      "unique_scaler": 2.0,
+      "wrestling": 110
+    },
+    "aegis imp": {
+      "ai": "mage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 22.3,
+      "gold_value": 223,
+      "hits": 1500,
+      "knowledge_ids": [
+        10480,
+        10632,
+        14476,
+        14817
+      ],
+      "location": "Aegis Keep",
+      "magery": 50,
+      "magic_resist": 75,
+      "melee_damage": [
+        10,
+        20
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis imp",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "Medium",
+      "spell_damage": [
+        10,
+        20
+      ],
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 80
+    },
+    "aegis knight": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 60.9,
+      "gold_value": 610,
+      "hits": 6000,
+      "knowledge_ids": [
+        10708,
+        15037
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis knight",
+      "parry": 50,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Humanoid",
+      "specials": [],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.25,
+      "wrestling": 110
+    },
+    "aegis leech": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 39.7,
+      "gold_value": 397,
+      "hits": 3000,
+      "knowledge_ids": [
+        10480,
+        10811,
+        14476,
+        14479,
+        14748
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis leech",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Nature",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14479; that the wild creature uses it is [INFERENCE]] Burrow (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 2.0) bleed damage over 15 seconds. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds.",
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 75
+    },
+    "aegis lich": {
+      "ai": "mage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 67.9,
+      "gold_value": 679,
+      "hits": 4000,
+      "knowledge_ids": [
+        10819,
+        15038
+      ],
+      "location": "Aegis Keep",
+      "magery": 100,
+      "magic_resist": 125,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis lich",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Undead",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": [
+        20,
+        30
+      ],
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 85
+    },
+    "aegis minion": {
+      "ai": "mage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 22.2,
+      "gold_value": 223,
+      "hits": 1500,
+      "knowledge_ids": [
+        10480,
+        10648,
+        14476,
+        14841
+      ],
+      "location": "Aegis Keep",
+      "magery": 50,
+      "magic_resist": 75,
+      "melee_damage": [
+        10,
+        20
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis minion",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "Slow",
+      "spell_damage": [
+        10,
+        20
+      ],
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 65
+    },
+    "aegis mongbat": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 25.6,
+      "gold_value": 257,
+      "hits": 2500,
+      "knowledge_ids": [
+        10481,
+        10629,
+        14476,
+        14968
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        15,
+        25
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis mongbat",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 80
+    },
+    "aegis noble": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 35.0,
+      "gold_value": 350,
+      "hits": 4000,
+      "knowledge_ids": [
+        10701,
+        15039
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        35,
+        45
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis noble",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Humanoid",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 100
+    },
+    "aegis rat": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 16.9,
+      "gold_value": 169,
+      "hits": 1500,
+      "knowledge_ids": [
+        10481,
+        10560,
+        14471,
+        14476,
+        14757
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        10,
+        20
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis rat",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14471; that the wild creature uses it is [INFERENCE]] Disease (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 0.5) disease damage every 5 seconds for 20 seconds.",
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 70
+    },
+    "aegis scorpion": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 31.4,
+      "gold_value": 314,
+      "hits": 2500,
+      "knowledge_ids": [
+        10481,
+        10575,
+        14476,
+        14940
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis scorpion",
+      "parry": null,
+      "poison": "Deadly",
+      "poison_resist": "60%",
+      "poisoning": 50,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 90
+    },
+    "aegis slime": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 17.8,
+      "gold_value": 178,
+      "hits": 1500,
+      "knowledge_ids": [
+        10481,
+        10662,
+        14470,
+        14476,
+        14963
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        15,
+        25
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis slime",
+      "parry": 25,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Elemental",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds",
+        "[tamed-version follower ability, knowledge #14470; that the wild creature uses it is [INFERENCE]] Regeneration (Passive): If below 66% hit points, will restore 5% of maximum health (has 15 second cooldown).",
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Elusive Form (Innate): Creature has an innate 25 parry skill against melee attacks."
+      ],
+      "speed": "VerySlow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 75
+    },
+    "aegis whelp": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 34.6,
+      "gold_value": 346,
+      "hits": 2500,
+      "knowledge_ids": [
+        10482,
+        10594,
+        14476,
+        14482,
+        14576
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an aegis whelp",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14482; that the wild creature uses it is [INFERENCE]] Frenzy (Passive): Has a 15% chance on melee attack to increase attack speed by 10% for 30 seconds (cannot stack).",
+        "[tamed-version follower ability, knowledge #14476; that the wild creature uses it is [INFERENCE]] Mirror (Passive): Spells cast onto the creature have a 15% chance to be reflected back onto the caster. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds"
+      ],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 90
+    },
+    "blood ape": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 33.9,
+      "gold_value": 340,
+      "hits": 2500,
+      "knowledge_ids": [
+        10482,
+        10564,
+        14464,
+        14480,
+        14593
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood ape",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14464; that the wild creature uses it is [INFERENCE]] Blood Frenzy (Cooldown): Consumes up to 10 blood within 6 tiles to increase melee attack speed by (7.5% + (Blood Consumed * 0.5%)) for 30 seconds (cannot stack).",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Fast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.25,
+      "wrestling": 80
+    },
+    "blood courser": {
+      "ai": "mage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 65.0,
+      "gold_value": 650,
+      "hits": 4000,
+      "knowledge_ids": [
+        10482,
+        10545,
+        14486,
+        14642
+      ],
+      "location": "Aegis Keep",
+      "magery": 75,
+      "magic_resist": 100,
+      "melee_damage": [
+        30,
+        40
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood courser",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14486; that the wild creature uses it is [INFERENCE]] Spellflaying (Passive): Has a 15% chance on spellcast to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "VeryFast",
+      "spell_damage": [
+        15,
+        25
+      ],
+      "stealth": false,
+      "unique_scaler": 1.14,
+      "wrestling": 90
+    },
+    "blood curdler": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 314.9,
+      "gold_value": 3150,
+      "hits": 20000,
+      "knowledge_ids": [
+        10638,
+        12169
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        60,
+        70
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood curdler",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.5,
+      "wrestling": 130
+    },
+    "blood cyclops": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 111.7,
+      "gold_value": 1118,
+      "hits": 8000,
+      "knowledge_ids": [
+        10745,
+        15043
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        50,
+        60
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood cyclops",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 80
+    },
+    "blood daemon": {
+      "ai": "meleemage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 217.5,
+      "gold_value": 2175,
+      "hits": 16000,
+      "knowledge_ids": [
+        10630,
+        13348
+      ],
+      "location": "Aegis Keep",
+      "magery": 175,
+      "magic_resist": 200,
+      "melee_damage": [
+        60,
+        70
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood daemon",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": [
+        35,
+        45
+      ],
+      "stealth": false,
+      "unique_scaler": 1.14,
+      "wrestling": 130
+    },
+    "blood dragon": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 143.8,
+      "gold_value": 1438,
+      "hits": 10000,
+      "knowledge_ids": [
+        10482,
+        10544,
+        14480,
+        14485,
+        14861
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        50,
+        60
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood dragon",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14485; that the wild creature uses it is [INFERENCE]] Massive Blood Breath (Cooldown): Fires projectiles in a cone, hitting against up to 3 targets. Inflicts (DamageMax * 1.0) bleed damage over for 15 seconds, with the first target hit taking +50% damage.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 110
+    },
+    "blood drake": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 89.3,
+      "gold_value": 893,
+      "hits": 6000,
+      "knowledge_ids": [
+        10483,
+        10593,
+        14480,
+        14485,
+        14858
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood drake",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14485; that the wild creature uses it is [INFERENCE]] Massive Blood Breath (Cooldown): Fires projectiles in a cone, hitting against up to 3 targets. Inflicts (DamageMax * 1.0) bleed damage over for 15 seconds, with the first target hit taking +50% damage.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 90
+    },
+    "blood elemental": {
+      "ai": "meleemage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 118.2,
+      "gold_value": 1182,
+      "hits": 8000,
+      "knowledge_ids": [
+        10650,
+        15044
+      ],
+      "location": "Aegis Keep",
+      "magery": 125,
+      "magic_resist": 150,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood elemental",
+      "parry": 25,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Elemental",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": [
+        25,
+        35
+      ],
+      "stealth": false,
+      "unique_scaler": 1.1,
+      "wrestling": 120
+    },
+    "blood feaster": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 109.8,
+      "gold_value": 1099,
+      "hits": 8000,
+      "knowledge_ids": [
+        10630,
+        15045
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood feaster",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 100
+    },
+    "blood fiend": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 116.8,
+      "gold_value": 1169,
+      "hits": 8000,
+      "knowledge_ids": [
+        10625,
+        15047
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        45,
+        55
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood fiend",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 110
+    },
+    "blood golem": {
+      "ai": "melee",
+      "armor": 100,
+      "attack_speed": null,
+      "difficulty": 251.1,
+      "gold_value": 2511,
+      "hits": 20000,
+      "knowledge_ids": [
+        10660,
+        12170
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        70,
+        80
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood golem",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Elemental",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 110
+    },
+    "blood gorger": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 253.7,
+      "gold_value": 2538,
+      "hits": 20000,
+      "knowledge_ids": [
+        10483,
+        10615,
+        11077,
+        14472,
+        14480,
+        14486
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        60,
+        70
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood gorger",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14486; that the wild creature uses it is [INFERENCE]] Gorge (Cooldown): Inflicts (DamageMax * 2.0) damage against an entangled, hindered, or hamstrung target up to 1 tile away and restores 5% of maximum hit points.",
+        "[tamed-version follower ability, knowledge #14472; that the wild creature uses it is [INFERENCE]] Grasp (Passive): Has a (5% + (Control Slots * 5%)) chance on melee hit to entangle creatures for 6 seconds or hamstring players for 2 seconds.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 140
+    },
+    "blood harpy": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 48.6,
+      "gold_value": 486,
+      "hits": 3500,
+      "knowledge_ids": [
+        10743,
+        15048
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood harpy",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.4,
+      "wrestling": 80
+    },
+    "blood hellion": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 49.5,
+      "gold_value": 496,
+      "hits": 3500,
+      "knowledge_ids": [
+        10628,
+        15049
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood hellion",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.25,
+      "wrestling": 80
+    },
+    "blood hunter": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 76.4,
+      "gold_value": 764,
+      "hits": 5000,
+      "knowledge_ids": [
+        10483,
+        10588,
+        14464,
+        14480,
+        14598
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        30,
+        40
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood hunter",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14464; that the wild creature uses it is [INFERENCE]] Blood Frenzy (Cooldown): Consumes up to 10 blood within 6 tiles to increase melee attack speed by (7.5% + (Blood Consumed * 0.5%)) for 30 seconds (cannot stack).",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 120
+    },
+    "blood ogre mage": {
+      "ai": "meleemage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 64.1,
+      "gold_value": 641,
+      "hits": 4500,
+      "knowledge_ids": [
+        10733,
+        15050
+      ],
+      "location": "Aegis Keep",
+      "magery": 75,
+      "magic_resist": 100,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood ogre mage",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": [
+        15,
+        25
+      ],
+      "stealth": false,
+      "unique_scaler": 1.1,
+      "wrestling": 80
+    },
+    "blood orc": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 42.3,
+      "gold_value": 423,
+      "hits": 3000,
+      "knowledge_ids": [
+        10772,
+        15479
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        30,
+        40
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood orc",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 80
+    },
+    "blood purger": {
+      "ai": "ranged",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 201.0,
+      "gold_value": 2010,
+      "hits": 16000,
+      "knowledge_ids": [
+        10483,
+        10565,
+        11083,
+        14479,
+        14480,
+        14485
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        60,
+        70
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood purger",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14479; that the wild creature uses it is [INFERENCE]] Giant Blood Barrage (Cooldown): Deals 2 melee hits on a target up to 12 tiles away with each hit having a 7.5% chance to inflict Bleed ability on target.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds.",
+        "[tamed-version follower ability, knowledge #14485; that the wild creature uses it is [INFERENCE]] Blood Barrage (Innate): Create makes its normal melee attacks as ranged attacks up to 12 tiles away. Hits have a 15% chance to inflict Bleed ability on target."
+      ],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 120
+    },
+    "blood ravager": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 113.6,
+      "gold_value": 1136,
+      "hits": 8000,
+      "knowledge_ids": [
+        10636,
+        15051
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        50,
+        60
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood ravager",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.14,
+      "wrestling": 110
+    },
+    "blood scorpion": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 83.9,
+      "gold_value": 839,
+      "hits": 6000,
+      "knowledge_ids": [
+        10484,
+        10586,
+        14480,
+        14482,
+        14937
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        30,
+        40
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood scorpion",
+      "parry": null,
+      "poison": "Deadly",
+      "poison_resist": "60%",
+      "poisoning": 50,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14482; that the wild creature uses it is [INFERENCE]] Blood Shield (Cooldown): Consumes up to 10 blood within 6 tiles to increase magic resist by (60 + (Blood Consumed * 4)) for 30 seconds (cannot stack).",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.25,
+      "wrestling": 100
+    },
+    "blood serpent": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 82.6,
+      "gold_value": 827,
+      "hits": 6000,
+      "knowledge_ids": [
+        10484,
+        10590,
+        14474,
+        14480,
+        15007
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood serpent",
+      "parry": null,
+      "poison": "Lethal",
+      "poison_resist": "60%",
+      "poisoning": 50,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14474; that the wild creature uses it is [INFERENCE]] Blood Expertise (Cooldown): Consumes up to 10 blood within 6 tiles to increase accuracy by (10% + (Blood Consumed * 0.75%)) for 30 seconds (cannot stack).",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Fast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 95
+    },
+    "blood sorcerer": {
+      "ai": "mage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 110.0,
+      "gold_value": 1101,
+      "hits": 6000,
+      "knowledge_ids": [
+        10742,
+        15052
+      ],
+      "location": "Aegis Keep",
+      "magery": 125,
+      "magic_resist": 150,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood sorcerer",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": [
+        25,
+        35
+      ],
+      "stealth": false,
+      "unique_scaler": 1.14,
+      "wrestling": 90
+    },
+    "blood troll": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 79.6,
+      "gold_value": 797,
+      "hits": 5000,
+      "knowledge_ids": [
+        10775,
+        15053
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a blood troll",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.4,
+      "wrestling": 85
+    },
+    "bloodrat": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 39.2,
+      "gold_value": 392,
+      "hits": 3000,
+      "knowledge_ids": [
+        10753,
+        16262
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a bloodrat",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.14,
+      "wrestling": 90
+    },
+    "bloodshard": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 242.3,
+      "gold_value": 2424,
+      "hits": 14000,
+      "knowledge_ids": [
+        10655,
+        12176
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 150,
+      "melee_damage": [
+        60,
+        70
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a bloodshard",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Elemental",
+      "specials": [],
+      "speed": "VerySlow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.8,
+      "wrestling": 110
+    },
+    "bloodskipper": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 183.6,
+      "gold_value": 1836,
+      "hits": 12000,
+      "knowledge_ids": [
+        10484,
+        10544,
+        11080,
+        14477,
+        14480
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        50,
+        60
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a bloodskipper",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14477; that the wild creature uses it is [INFERENCE]] Blood Breath (Cooldown): Fires a projectile at a target up to 12 tiles away, inflicting (DamageMax * 1.0) bleed damage over 15 seconds.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.4,
+      "wrestling": 110
+    },
+    "bloodstone elemental": {
+      "ai": "melee",
+      "armor": 100,
+      "attack_speed": null,
+      "difficulty": 225.5,
+      "gold_value": 2255,
+      "hits": 16000,
+      "knowledge_ids": [
+        10658,
+        12177
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        75,
+        85
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a bloodstone elemental",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Elemental",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 110
+    },
+    "bloodwolf": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 81.8,
+      "gold_value": 819,
+      "hits": 5000,
+      "knowledge_ids": [
+        10484,
+        10567,
+        14462,
+        14466,
+        14480,
+        14919
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a bloodwolf",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14462; that the wild creature uses it is [INFERENCE]] Charge (Cooldown): Teleports to a location up to 12 tiles away, hitting up to 3 targets within 1 tile. Inflicts (DamageMax * 0.8) damage, with the first target hit taking +75% damage",
+        "[tamed-version follower ability, knowledge #14466; that the wild creature uses it is [INFERENCE]] Blood Rage (Cooldown): Consumes up to 10 blood within 6 tiles to increase melee damage by (15% + (Blood Consumed * 1%)) for 30 seconds (cannot stack).",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Fast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 90
+    },
+    "bloodworm": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 104.0,
+      "gold_value": 1041,
+      "hits": 8000,
+      "knowledge_ids": [
+        10485,
+        10793,
+        14463,
+        14479,
+        14480,
+        14751
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a bloodworm",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Nature",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14463; that the wild creature uses it is [INFERENCE]] Blood Healing (Cooldown): If below 66% hit points, will consume up to 10 blood within 6 tiles to restore (5% + (Blood Consumed * 0.5%)) of maximum health.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds.",
+        "[tamed-version follower ability, knowledge #14479; that the wild creature uses it is [INFERENCE]] Burrow (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 2.0) bleed damage over 15 seconds. Chance is reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds."
+      ],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 90
+    },
+    "bloody dracolisk": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 298.8,
+      "gold_value": 2988,
+      "hits": 20000,
+      "knowledge_ids": [
+        10747,
+        12178
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        80,
+        90
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a bloody dracolisk",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 130
+    },
+    "chaos footman": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 38.8,
+      "gold_value": 388,
+      "hits": 3000,
+      "knowledge_ids": [
+        10646,
+        15060
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a chaos footman",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.1,
+      "wrestling": 95
+    },
+    "chaos knight": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 108.3,
+      "gold_value": 1084,
+      "hits": 8000,
+      "knowledge_ids": [
+        10624,
+        15061
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        30,
+        40
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a chaos knight",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.4,
+      "wrestling": 110
+    },
+    "chaos warrior": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 97.3,
+      "gold_value": 974,
+      "hits": 6000,
+      "knowledge_ids": [
+        10638,
+        15062
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a chaos warrior",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 110
+    },
+    "clay man": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 45.8,
+      "gold_value": 458,
+      "hits": 4000,
+      "knowledge_ids": [
+        10783,
+        15063
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a clay man",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Nature",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.1,
+      "wrestling": 80
+    },
+    "coagulator": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 54.2,
+      "gold_value": 542,
+      "hits": 4000,
+      "knowledge_ids": [
+        10594,
+        15064
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a coagulator",
+      "parry": 25,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 80
+    },
+    "corpus": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 393.8,
+      "gold_value": 3939,
+      "hits": 16000,
+      "knowledge_ids": [
+        10596,
+        12184
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        70,
+        80
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a corpus",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 2.25,
+      "wrestling": 130
+    },
+    "daemonic infantry": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 250.5,
+      "gold_value": 2506,
+      "hits": 16000,
+      "knowledge_ids": [
+        10620,
+        12190
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        70,
+        80
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a daemonic infantry",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 140
+    },
+    "decaying dragon": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 376.9,
+      "gold_value": 3769,
+      "hits": 24000,
+      "knowledge_ids": [
+        10485,
+        10825,
+        11088,
+        14480,
+        14483
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        80,
+        90
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a decaying dragon",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Undead",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14483; that the wild creature uses it is [INFERENCE]] Flesheater (Cooldown): Hits up to 3 targets within 3 tiles, inflicting (DamageMax * 0.75) bleed damage over 15 seconds, with the first target hit taking +50% bleed damage. Will restore (Targets Hit * 2%) of maximum health.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds."
+      ],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.5,
+      "wrestling": 130
+    },
+    "doppelganger": {
+      "ai": "meleemage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 96.5,
+      "gold_value": 965,
+      "hits": 6000,
+      "knowledge_ids": [
+        10792,
+        15065
+      ],
+      "location": "Aegis Keep",
+      "magery": 125,
+      "magic_resist": 150,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a doppelganger",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Nature",
+      "specials": [],
+      "speed": "Fast",
+      "spell_damage": [
+        25,
+        35
+      ],
+      "stealth": false,
+      "unique_scaler": 1.05,
+      "wrestling": 130
+    },
+    "effigy": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 20.1,
+      "gold_value": 201,
+      "hits": 2000,
+      "knowledge_ids": [
+        10595,
+        15066
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        15,
+        25
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an effigy",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.0,
+      "wrestling": 75
+    },
+    "entombed": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 55.5,
+      "gold_value": 555,
+      "hits": 5000,
+      "knowledge_ids": [
+        10815,
+        15067
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        25,
+        35
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an entombed",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Undead",
+      "specials": [],
+      "speed": "VerySlow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.25,
+      "wrestling": 75
+    },
+    "entrails": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 218.4,
+      "gold_value": 2184,
+      "hits": 14000,
+      "knowledge_ids": [
+        10599,
+        12197
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        60,
+        70
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an entrails",
+      "parry": 25,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 150
+    },
+    "giant blood purger": {
+      "ai": "ranged",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 267.3,
+      "gold_value": 2673,
+      "hits": 18000,
+      "knowledge_ids": [
+        10485,
+        10550,
+        11086,
+        14479,
+        14480,
+        14485
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        80,
+        90
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a giant blood purger",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14479; that the wild creature uses it is [INFERENCE]] Giant Blood Barrage (Cooldown): Deals 2 melee hits on a target up to 12 tiles away with each hit having a 7.5% chance to inflict Bleed ability on target.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds.",
+        "[tamed-version follower ability, knowledge #14485; that the wild creature uses it is [INFERENCE]] Blood Barrage (Innate): Create makes its normal melee attacks as ranged attacks up to 12 tiles away. Hits have a 15% chance to inflict Bleed ability on target."
+      ],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 130
+    },
+    "goblin": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 16.9,
+      "gold_value": 169,
+      "hits": 1500,
+      "knowledge_ids": [
+        10743,
+        15068
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        10,
+        20
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a goblin",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 70
+    },
+    "goretusk": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 329.9,
+      "gold_value": 3299,
+      "hits": 24000,
+      "knowledge_ids": [
+        10485,
+        10580,
+        11091,
+        14475,
+        14486
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        75,
+        85
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a goretusk",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14475; that the wild creature uses it is [INFERENCE]] Enrage (Passive): Has a 15% chance on melee attack to increase melee damage by 20% for 30 seconds (cannot stack).",
+        "[tamed-version follower ability, knowledge #14486; that the wild creature uses it is [INFERENCE]] Gore (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds and apply a pierce effect of (15 * Control Slots) for 5 seconds."
+      ],
+      "speed": "Fast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 130
+    },
+    "gremlin": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 15.4,
+      "gold_value": 155,
+      "hits": 1500,
+      "knowledge_ids": [
+        10746,
+        15069
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        10,
+        20
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a gremlin",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.1,
+      "wrestling": 70
+    },
+    "killer dress": {
+      "ai": "mage",
+      "armor": 0,
+      "attack_speed": null,
+      "difficulty": 253.2,
+      "gold_value": 2533,
+      "hits": 14000,
+      "knowledge_ids": [
+        10821,
+        12223
+      ],
+      "location": "Aegis Keep",
+      "magery": 175,
+      "magic_resist": 200,
+      "melee_damage": [
+        50,
+        60
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a killer dress",
+      "parry": 100,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Undead",
+      "specials": [],
+      "speed": "Fast",
+      "spell_damage": [
+        35,
+        45
+      ],
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 150
+    },
+    "kobold": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 26.2,
+      "gold_value": 263,
+      "hits": 2000,
+      "knowledge_ids": [
+        10742,
+        15070
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        15,
+        25
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a kobold",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.3,
+      "wrestling": 80
+    },
+    "lesser blood daemon": {
+      "ai": "meleemage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 133.9,
+      "gold_value": 1339,
+      "hits": 8000,
+      "knowledge_ids": [
+        10623,
+        15071
+      ],
+      "location": "Aegis Keep",
+      "magery": 150,
+      "magic_resist": 175,
+      "melee_damage": [
+        45,
+        55
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a lesser blood daemon",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": [
+        30,
+        40
+      ],
+      "stealth": false,
+      "unique_scaler": 1.14,
+      "wrestling": 120
+    },
+    "malform": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 95.6,
+      "gold_value": 957,
+      "hits": 8000,
+      "knowledge_ids": [
+        10831,
+        15072
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        40,
+        50
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a malform",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Undead",
+      "specials": [],
+      "speed": "VerySlow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.25,
+      "wrestling": 100
+    },
+    "organgrinder": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 280.0,
+      "gold_value": 2800,
+      "hits": 20000,
+      "knowledge_ids": [
+        10732,
+        12235
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        70,
+        80
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "an organgrinder",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Monstrous",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 130
+    },
+    "rage daemon": {
+      "ai": "meleemage",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 421.3,
+      "gold_value": 4214,
+      "hits": 30000,
+      "knowledge_ids": [
+        10626,
+        12241
+      ],
+      "location": "Aegis Keep",
+      "magery": 200,
+      "magic_resist": 225,
+      "melee_damage": [
+        75,
+        85
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a rage daemon",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Daemonic",
+      "specials": [],
+      "speed": "Fast",
+      "spell_damage": [
+        40,
+        50
+      ],
+      "stealth": false,
+      "unique_scaler": 1.4,
+      "wrestling": 140
+    },
+    "redcell": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 276.0,
+      "gold_value": 2761,
+      "hits": 20000,
+      "knowledge_ids": [
+        10602,
+        12250
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        70,
+        80
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a redcell",
+      "parry": 50,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [],
+      "speed": "Medium",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.35,
+      "wrestling": 120
+    },
+    "sanguine effigy": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 275.0,
+      "gold_value": 2750,
+      "hits": 16000,
+      "knowledge_ids": [
+        10601,
+        12266
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        60,
+        70
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a sanguine effigy",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.8,
+      "wrestling": 120
+    },
+    "sanguineous": {
+      "ai": "melee",
+      "armor": 75,
+      "attack_speed": null,
+      "difficulty": 390.9,
+      "gold_value": 50000,
+      "hits": 100000,
+      "knowledge_ids": [
+        10721,
+        12064
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        30,
+        40
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a sanguineous",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Humanoid",
+      "specials": [],
+      "speed": "VeryFast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.8,
+      "wrestling": 100
+    },
+    "sinewseeker": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 283.9,
+      "gold_value": 2839,
+      "hits": 14000,
+      "knowledge_ids": [
+        10486,
+        10565,
+        11094,
+        14468,
+        14475,
+        14480
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        55,
+        65
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a sinewseeker",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14475; that the wild creature uses it is [INFERENCE]] Vanish (Cooldown): Creature immediately enters stealth.",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Devour (Cooldown): Can consume nearby corpses to heal 10% of maximum health",
+        "[tamed-version follower ability, knowledge #14480; that the wild creature uses it is [INFERENCE]] Bleed (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 1.0) bleed damage over 15 seconds.",
+        "[tamed-version follower ability, knowledge #14468; that the wild creature uses it is [INFERENCE]] Backstab (Innate): If stealthed, creature's next melee attack gains +25% accuracy and deals +150% damage."
+      ],
+      "speed": "Fast",
+      "spell_damage": null,
+      "stealth": true,
+      "unique_scaler": 1.8,
+      "wrestling": 130
+    },
+    "skulker": {
+      "ai": "melee",
+      "armor": 50,
+      "attack_speed": null,
+      "difficulty": 49.3,
+      "gold_value": 494,
+      "hits": 3000,
+      "knowledge_ids": [
+        10486,
+        10540,
+        14468,
+        14471,
+        14475,
+        14770
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a skulker",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14475; that the wild creature uses it is [INFERENCE]] Vanish (Cooldown): Creature immediately enters stealth.",
+        "[tamed-version follower ability, knowledge #14471; that the wild creature uses it is [INFERENCE]] Disease (Passive): Has a 15% chance on melee attack to inflict (DamageMax * 0.5) disease damage every 5 seconds for 20 seconds.",
+        "[tamed-version follower ability, knowledge #14468; that the wild creature uses it is [INFERENCE]] Backstab (Innate): If stealthed, creature's next melee attack gains +25% accuracy and deals +150% damage."
+      ],
+      "speed": "Fast",
+      "spell_damage": null,
+      "stealth": true,
+      "unique_scaler": 1.5,
+      "wrestling": 90
+    },
+    "twilight guardian": {
+      "ai": "meleemage",
+      "armor": 0,
+      "attack_speed": null,
+      "difficulty": 85.2,
+      "gold_value": 853,
+      "hits": 5000,
+      "knowledge_ids": [
+        10660,
+        15073
+      ],
+      "location": "Aegis Keep",
+      "magery": 100,
+      "magic_resist": 125,
+      "melee_damage": [
+        30,
+        40
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a twilight guardian",
+      "parry": 50,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Elemental",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": [
+        20,
+        30
+      ],
+      "stealth": false,
+      "unique_scaler": 1.25,
+      "wrestling": 100
+    },
+    "wolfhound": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": 32.6,
+      "gold_value": 326,
+      "hits": 2500,
+      "knowledge_ids": [
+        10486,
+        10565,
+        14462,
+        14482,
+        14600
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        30
+      ],
+      "missing": [
+        "attack_speed"
+      ],
+      "name": "a wolfhound",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Beastial",
+      "specials": [
+        "[tamed-version follower ability, knowledge #14462; that the wild creature uses it is [INFERENCE]] Charge (Cooldown): Teleports to a location up to 12 tiles away, hitting up to 3 targets within 1 tile. Inflicts (DamageMax * 0.8) damage, with the first target hit taking +75% damage",
+        "[tamed-version follower ability, knowledge #14482; that the wild creature uses it is [INFERENCE]] Frenzy (Passive): Has a 15% chance on melee attack to increase attack speed by 10% for 30 seconds (cannot stack)."
+      ],
+      "speed": "Fast",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": 1.2,
+      "wrestling": 80
+    },
+    "corpus parts": {
+      "ai": "melee",
+      "armor": 25,
+      "attack_speed": null,
+      "difficulty": null,
+      "gold_value": 0,
+      "hits": 1000,
+      "knowledge_ids": [
+        17327
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": 25,
+      "melee_damage": [
+        20,
+        26
+      ],
+      "missing": [
+        "attack_speed",
+        "difficulty",
+        "hits"
+      ],
+      "name": "corpus parts",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": "Construct",
+      "specials": [],
+      "speed": "Slow",
+      "spell_damage": null,
+      "stealth": false,
+      "unique_scaler": null,
+      "wrestling": null,
+      "capture": {
+        "note": "added by hand 2026-12-19: no wiki row; a corpus sheds them in its fight and they die with it (know #17327). Melee: 20-21 on the pets (n=3, as seen; song-corrected here); hits [INFERENCE: 1,000, none killed on its own]; no gold [INFERENCE]. A kb_scan rerun drops this row: put it back",
+        "tags": [
+          "20261218_190918"
+        ]
+      }
+    }
+  },
+  "mechanics": {},
+  "source": "harness/sim/kb_scan.py --location 'Aegis Keep' (wiki rows of the memory store)"
+}

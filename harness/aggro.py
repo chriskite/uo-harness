@@ -247,7 +247,12 @@ def type_key(name: str | None) -> str:
 # each its slams' and swings', none at the emote; its swings in time.json `melee_observed` are enraged ones)
 STATE_EMOTES = ("*looks calmed*", "*looks furious*", "*potion stuck*", "*parries spell*", "*regens*", "*entangled*",
                 "*looks confused*", "*staggers*", "*barding break ended*", "*enraged*",
-                "*looks violently ill*")   # poisoned (the widows' lethal poison; 1,426 in the store since 2026-12-11)
+                "*looks violently ill*",   # poisoned (the widows' lethal poison; 1,426 in the store since 2026-12-11)
+                # Aegis Keep (docs/NOTES.md "Aegis Keep: levels 1-4 by hand"; know #17305, #17307-#17310, #17313,
+                # #17325, #17334): the blood creatures' self-buffs eating the floor blood (0 numbers on ours in 17), the
+                # aegis knight's states, the sinewseeker's devour (0 of 7), the rider's dismount (its mount, no hit)
+                "*blood frenzy*", "*blood rage*", "*blood potency*", "*blood healing*", "*blood expertise*",
+                "*readies sword and shield*", "*deflects*", "*dismounted*", "*devours corpse*")
 _EMOTE_NAME = re.compile(r"\s[A-Z].*(?=\*$)")
 
 

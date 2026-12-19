@@ -17436,6 +17436,148 @@ def test_time_hunt():
           f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} gates {gates}")
 
 
+AEGIS_TEAM = "FlUOrencePugh, ScarletUOhansson"
+
+
+def aegis_world(start, spawns=(), seed=1, z=0):
+    from sim import pets
+    sc = load("aegis")
+    pets.select(sc, AEGIS_TEAM)
+    sc["spawns"] = [{**s, "respawn_s": [9999, 9999]} for s in spawns]
+    sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+    sc["player"]["start"] = [start[0], start[1], z]
+    return World(sc, seed=seed)
+
+
+def test_aegis_recall_rule():
+    print("== Aegis Keep's recall rule: the tome's 'Aegis Keep' landing on level 1 beside its golden moongate allowed; "
+          "level 4 and level 3's crimson moongate refused; level 1's teleporter S puts us on level 2 ==")
+    import escape
+    check("a recall at the landing (5952, 84), 2 off the golden gate (5954, 84), is allowed",
+          escape.recall_forbidden((5952, 84, 0), 0) is None)
+    why4, why3 = escape.recall_forbidden((5961, 442, 21), 0), escape.recall_forbidden((5958, 249, 0), 0)
+    check("...on level 4's arrival and beside level 3's crimson gate refused",
+          why4 is not None and "Aegis Keep" in why4 and why3 is not None, f"{why4} / {why3}")
+    w = aegis_world((5989, 162), z=-3)
+    _step(w, 4)
+    check("a step S from (5989, 162) onto (5989, 163): level 2's arrival (5884, 339)", w.player.pos[:2] == (5884, 339),
+          str(w.player.pos))
+
+
+def test_aegis_flesheater():
+    print("== Aegis Keep: a decaying dragon's Flesheater bleeds each of ours within 3 of it, a stack of its own each "
+          "cast, none at 4 ==")
+    # live (capture 20261219_115610 12:18:07-49, know #17318): Logan 0 of 23 casts at 4+, 3 of 3 at 3; his death: two
+    # casts 7.5 s apart with him 3 off, two stacks side by side, 254 in 10 ticks
+    w = aegis_world((5979, 425), [{"key": "decaying dragon", "at": [5979, 421, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    _hold_on(w, m, pet)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "flesheater"]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        w._teleport(p, (5979, 422, 0))
+    w.player.hits = w.player.hits_max = 100000
+    m.cd["flesheater"] = w.t + 0.5
+    w.run_until(w.t + 1.0)
+    at4 = len(w.player.bleed_stacks)
+    w._teleport(w.player, (5979, 424, 0))
+    m.cd["flesheater"] = w.t + 0.5
+    w.run_until(w.t + 1.0)
+    m.cd["flesheater"] = w.t + 0.5
+    w.run_until(w.t + 1.0)
+    check("none on Logan at 4; at 3 two casts, two stacks; each pet bled every cast",
+          at4 == 0 and len(w.player.bleed_stacks) == 2 and all(len(p.bleed_stacks) == 3 for p in w.pets()),
+          f"at 4 {at4}, at 3 {len(w.player.bleed_stacks)}, pets {[len(p.bleed_stacks) for p in w.pets()]}")
+
+
+def test_aegis_rage_grows():
+    print("== Aegis Keep: a rage daemon hurt says '*rage grows*' and 0.25 s later bleeds each of ours within 3 of it, "
+          "4 ticks 1.02 s apart; each use's ticks 4 % more, to the 7th; never sooner than 1.1 s after the last ==")
+    # live (know #17349): 43 a tick at its first emote, 44 at the 2nd-3rd, 48 at the 4th, 49-52 from the 6th, on the pets
+    # within 3 (28 of 29), none at 4+ (0 of 118); set off by its damage taken, on while pacified
+    w = aegis_world((5979, 428), [{"key": "rage daemon", "at": [5979, 421, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    _hold_on(w, m, pet)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [{**sp, "on_hurt": {**sp["on_hurt"], "chance": 1.0},
+                                                      "bleed": {**sp["bleed"], "tick_pet": [40, 40]}}
+                                                     for sp in m.spec["specials"] if sp.get("id") == "rage"]}
+    m.next_step = 1e9
+    pet.mode, pet.rooted_until = "stay", 1e9
+    w._teleport(pet, (5979, 422, 0))
+    m.calm_until = w.t + 60.0                              # pacified: on all the same
+    w.hurt(m, 50, pet)
+    w.hurt(m, 50, pet)                                     # within 1.1 s: no second use
+    w.run_until(w.t + 0.4)
+    first = [bs[2] for bs in pet.bleed_stacks]
+    w.run_until(w.t + 1.0)
+    w.hurt(m, 50, pet)
+    w.run_until(w.t + 0.4)
+    ticks = sorted(bs[2] for bs in pet.bleed_stacks)
+    check("one use for two hits 0 s apart (40 a tick), a second 1.4 s on at 41.6; Logan 7 off untouched",
+          first == [40] and len(ticks) == 2 and abs(ticks[1] - 41.6) < 0.01 and not w.player.bleed_stacks,
+          f"first {first} then {ticks} logan {w.player.bleed_stacks}")
+
+
+def test_aegis_curdler_keep():
+    print("== Aegis Keep: an awake blood curdler screams on each of ours within 12 every 7.6 s, its cue at the hit; with "
+          "tamer.CLOCK_KEEP (off by default) the runner keeps Logan 13+ off it (CLOCK_AREA), no walk in to the hurt pets "
+          "in its reach ==")
+    # live (know #17347): 12 of Logan's 12 hits from it at 3-12, 0 of 9 at 13-18; a third of his damage on level 4
+    w = aegis_world((5979, 424), [{"key": "blood curdler", "at": [5979, 418, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    _hold_on(w, m, pet)
+    m.spec = {**m.spec, "step_s": 1e9,
+              "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "bloodcurdle"]}
+    m.next_step = 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    for p, at in zip(w.pets(), ((5979, 419), (5980, 419))):
+        p.mode = "stay"
+        p.rooted_until = 1e9
+        w._teleport(p, (*at, 0))
+        p.hits_max = 100000
+        p.hits = 30000                                      # 30 %: the vet's to give
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    m.cd["bloodcurdle"] = w.t + 5.0
+    out = io.StringIO()
+    keep, tamer.CLOCK_KEEP = tamer.CLOCK_KEEP, True
+    try:
+        with contextlib.redirect_stdout(out):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 45 and w.player.alive:
+                loop.tick()
+    finally:
+        tamer.CLOCK_KEEP = keep
+        store.close()
+        simclock.uninstall(patched)
+    on_us = [t for t, v, k, _ in hurts if k == "burst" and v is w.player]
+    screams = [t for t, v, k, _ in hurts if k == "burst" and v is pet]
+    check("5+ screams in 45 s, at most the first on Logan (the walk out of its 12)",
+          len(screams) >= 5 and len(on_us) <= 1, f"screams {screams} on Logan {on_us} ends {w.player.pos}")
+    check("...no walk in to the pets at 30 % in its reach", "to a hurt pet" not in out.getvalue(),
+          next((ln for ln in out.getvalue().splitlines() if "to a hurt pet" in ln), ""))
+
+
+def test_aegis_hunt():
+    print("== Aegis Keep hunts level 3 from home (the skill's default): the tome's rune onto level 1, its teleporters down "
+          "levels 1 and 2, the crawl on level 3, out by its crimson moongate to Totem and home ==")
+    from sim import run as simrun
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        # level 3: 0 of 32 runs with a death (docs/SIM.md "Aegis Keep"); level 4's leave up its teleporter is the same
+        # --leave-via walk as Tidal Tomb level 3's (its tests)
+        r = simrun.run_once(3, ["--return-at", "25000"], scenario="aegis", minutes=20, team=AEGIS_TEAM,
+                            dungeon_level="3")
+    gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
+    check("kills there, the gold banked at home, out by the moongate",
+          r["kills"] > 0 and r["gold_banked"] > 0 and gates,
+          f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} gates {gates}")
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -17579,7 +17721,9 @@ def main():
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,
-              test_time_leave_reroute, test_time_rift_flee, test_time_hunt):
+              test_time_leave_reroute, test_time_rift_flee, test_time_hunt,
+              test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
+              test_aegis_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

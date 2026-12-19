@@ -14783,3 +14783,75 @@ happens and the iron automaton spawns the runner should just run away to the gat
   of the visit, so a heal on the way never calls it off. Logged "LEAVING by the moongate: a time rift tears open around
   us" (the tear line) or "... a time rift spawned an iron automaton 0x001C1229 2 off, a skeletal lord 0x001C122A 3 off"
   (the emerge line). Only Time Dungeon says these lines. The simulator: docs/SIM.md "The time rift".
+
+## Aegis Keep: levels 1-4 by hand (2026-12-18/19)
+
+The user took Logan Wolf into Aegis Keep four times (capture `20261218_190918` 21:48-22:14 with AlaFlambe and Bussin;
+`20261219_115610` 12:14-12:23, a death and the corpse run, and 12:25-12:50 with the widows FlUOrencePugh and
+ScarletUOhansson) and asked for it built in the runner and the simulator, levels 1-4, with a shift skill (docs/SIM.md
+"Aegis Keep", `.omp/skills/aegis-shift`). The facts are from the captures replayed through `WorldRuntime`
+(`dungeon_day.py` named the stretches "unmodeled" until the scenario existed); every mechanic below has its knowledge
+entry (#17304-#17352, the layout #17365) and its numbers in `harness/data/sim/aegis.json`.
+
+- **The rune and the way down.** Logan's rune tome `0x444AB1F3` row "Aegis Keep" (button 118) lands **inside level 1**
+  at (5952, 84, 0), 2 tiles from its golden moongate `0x400011A6` (5954, 84) (a second, `0x400011A7`, at (5987, 84)).
+  Teleporters fire on the step onto them (the step denied, then the move): level 1 S onto (5989-5990, 163) to level 2
+  (5884, 339, 17); level 2 S onto (5874-5875, 246) to level 3 (5976, 337, 17); level 3 E onto (6051, 375-376) to
+  level 4 (5961, 441-442, 21). Their reverse tiles, level 3's west passage (to the crimson gate) and the boss room's
+  pair are in `harness/data/teleporters.json`. The level numbers are ours (the four floors in the order walked; the
+  server names none; the 2023 patch split the old level 3 into 3 and "3.5", know #6028) [INFERENCE: this level 4 is
+  the patch's level 4].
+- **Levels** (flood fill from each arrival): 1 x 5880-6000, y 56-203 (8,008 tiles); 2 x 5849-5913, y 222-344 (4,810);
+  3 x 5943-6056, y 207-378 (8,088; its south-east strip x 6023-6056, y 349-378 sits inside level 4's box at other
+  heights); 4 x 5904-6038, y 349-458 (5,931). The boss room x 5841-5906, y 404-448 (a custodian) and level 3's west
+  passage x 5780-5850, y 76-150 hang off level 3 by teleporters only.
+- **Out.** Each time by level 3's crimson moongate `0x40103511` (5957, 249) to Totem (button 2), from level 4 up its
+  north teleporter (5962, 363) to (6056, 302) and through the west passage (143 route steps; 162 straight). Level 2's
+  crimson gate `0x4004A43F` (5912, 273) was seen, never taken; none on level 4. His death (12:18:49 at (5920, 401)):
+  a death gate `0x4ACF8BD4` (hue 2825) beside him, taken 4 s later to Totem.
+- **Time and damage by level** (dmg_scan, the agents' attribution): level 1 87 s, 12 on Logan (an imp's lightning);
+  level 2 139 s, 99 (a skulker's disease 7 + 4 x 12, an entombed, a twilight guardian's lightning, clay men); level 3
+  386 s, 110 walking (a chaos knight) and 81 on the hunted way out (a blood daemon's area lightning, a blood
+  elemental's fireball and mind blast); **level 4 2,615 s, 1,640 (2,258 an hour)**: blood curdler 550 (a third), the
+  decaying dragon's bleeds 392, redcell 84, rage daemon spells 143, bloodskipper, sinewseeker, dracolisk. Crossings
+  take level 1 ~21 s, level 2 ~32 s, level 3 ~31 s at his pace.
+- **Level 4 pace by hand**: 66 kills of our hue in 2,586 s alive (92 an hour; other players hunted beside him all the
+  time and took many), 144 vet uses, 21 heal potions, one death, ~20 pet resurrections. 49 monsters reached the party:
+  19 pulled by the pets, 6 by Logan's barding, 20 walked up to, 2 wandered in, 1 dragged by another player. Respawns
+  3-6 minutes [INFERENCE: no spot watched through].
+- **What they do** (numbers as seen under Logan's 19.1 % Song of Discordance; song-corrected in the scenario):
+  - **blood curdler**: '*bloodcurdle*' with action 11, its numbers **in the same packet** (no telegraph) on every one of
+    ours within **12** of it (Logan 12 of 12 at 3-12, 0 of 9 at 13-18; pets 31 of 31), every 7.53-7.79 s on a fixed
+    clock, the first 2.5-6.7 s into its fight; pets 78-83 (no song cut), Logan 42-51; none while pacified; provoked,
+    on its provoke target alone. A 'Defense Reduction' stack on Logan each scream (unmeasured).
+  - **decaying dragon**: Flesheater, action 19, 0.08 s later a bleed on each of ours within **3** of it whoever it
+    fights (Logan 3 of 3 at 3, 0 of 23 at 4+), 5 ticks 3.0 s apart (pets 51, Logan 23-29), **each cast a stack of its
+    own**, every 7.5-16.7 s (median 8.1). What killed Logan: he stepped to 3 off it to get the pets into vet range,
+    two casts 7.5 s apart, 254 in 10 ticks on 100 hits, 116 of them after the dragon died. One stack is survivable,
+    two are not with a 10 s potion timer.
+  - **rage daemon**: '*rage grows*' (action 6) set off by damage it takes (at most one a 1.1 s, on while pacified):
+    0.25 s later each mobile within 3 marked, 4 ticks 1.02 s apart, 43 a tick growing ~4 % an emote to ~52. Killed
+    both widows in 15 s once; never reached Logan (0 of 118 at 4+). Its spells (action 5, hue 1184) 32-39 on Logan.
+  - **redcell**: action 13, 0.7-1.0 s later a hit on 1-3 of ours up to 11 off (Logan 38-46, pets 90-97).
+  - **bloodskipper**: Blood Breath, a bleed (19 a tick on Logan) on any one of ours in 12, Logan once while it fought a
+    pet. **sinewseeker**: vanishes 3-8 s, back with a 2-2.5 x swing and a bleed (Logan -52 from one never seen).
+    **blood gorger**: '*gorges*' 217-232 on the pet beside it. **corpus**: sheds corpus parts that die with it.
+    **sanguine effigy**: a bleed stack on each pet within 1 every 2.1 s, on while pacified. Melee bleeds: dragon,
+    dracolisk, skipper, sinewseeker, gorger, redcell.
+  - **aegis deep miner**: '*lights fuse*', a bomb onto a pet's tile, 2.44-2.61 s later 58-63 on each of ours within 3
+    of it (Logan 5-6 off, 0 of 5). **aegis bloodrider**: '*charges*' onto its target's tile 0.5 s later (73-74 on the
+    pets); '*dismounted*' at ~46 % hits puts a blood courser on its tile and ends its charges. **daemonic infantry**:
+    on 2 of 8 hits eight more numbers of 18-19 0.25 s apart. **blood purgers**: shots every 3.7 s at the pets only (0
+    of 35 at Logan), a two-hit Blood Barrage opening each fight and every ~17 s, stacking bleeds.
+  - Levels 1-3: the blood daemon's area lightning on all within 5 (n=1), the blood elemental's spells from up to ~16, the
+    chaos knight's triple swing, a skulker's disease, a malform's vomit (no hit seen). The blood creatures' '*blood
+    frenzy*', '*blood rage*', '*blood potency*', '*blood healing*', '*blood expertise*' are self-buffs eating the floor
+    blood (0 numbers on ours in 17), the aegis knight's emotes states (`aggro.STATE_EMOTES`).
+  - **Level 2's mud**: hue-2415 splats (0x122A-0x122F) on x 5891-5897, y 300-313 where clay men were killed held Logan
+    1.07-1.08 s twice ("Your feet sink in mud!"); the 12:26:02 jump of 10 tiles was his own Adventurer's Rope out of it,
+    not a teleporter. Nothing in the runner reads that mud (docs/NIGHTLY_TODO.md `aegis-mud`).
+- **Pets**: two teams, so the scenario's `pet_ref` is FlUOrencePugh (Widows) with the 12-18 numbers mixed in.
+- **Tools**: `harness/sim/kb_scan.py --location "Aegis Keep"` (75 wiki rows; "corpus parts" added by hand: a rerun drops
+  it), `harness/sim/calibrate.py --scenario aegis`, `harness/sim/ability_audit.py --scenario aegis --level N`.
+  `WorldRuntime._h_effect` drops effects on the pets (only Logan's and located ones near him are emitted): the spells on
+  the pets were read from the raw 0xC0 packets.

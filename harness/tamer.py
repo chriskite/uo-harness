@@ -238,7 +238,9 @@ FOUGHT_S = 60.0              # a mob the pets fought that dies within this is ou
 # More are learnt from a "*charges*" over a creature.
 CHARGERS = {"nightstalker", "reanimated knight",   # the knight: '*charges*' 3 times live, once -32 on Logan (20261014_173858)
             # Inferno's (data/sim/inferno.json `specials`, from captures 20261214_162905 and 20261215_170803)
-            "bullvore", "searing bullvore", "firestorm", "hellhound", "embear", "infernal knight"}
+            "bullvore", "searing bullvore", "firestorm", "hellhound", "embear", "infernal knight",
+            # Aegis Keep's (data/sim/aegis.json: onto its target's tile 0.50 s after '*charges*', know #17333)
+            "aegis bloodrider"}
 TEXT_CHARGES = "*charges*"
 CHARGE_SAFE_R = 3             # tiles from a charger and from a pet beside it: clear of where its Charge lands
 # Other monsters whose hit lands on everyone near them: tiles to keep from them and the pet beside them.
@@ -352,6 +354,34 @@ def _target_area(far: bool = False) -> dict:
 
 
 TARGET_AREA = _target_area()   # {kind: (reach, tiles to keep from each pet within that reach of it)}
+# A hit round itself too wide to stand out of and vet from (beyond AREA_MAX_R and --vet-range) that comes on a clock with
+# its cue at the hit (a special with `"clock_keep": true`): Aegis Keep's blood curdler, '*bloodcurdle*' and its numbers in
+# one packet on every one of ours within 12 of it, every 7.53-7.79 s (docs/NOTES.md "Aegis Keep: levels 1-4 by hand";
+# know #17347): 12 of Logan's 12 hits from it at 3-12, a third of his damage on level 4. Playbook P2, P8, P17: stand where
+# it can't reach and play its clock. While one is awake its tile is a zone of radius + 1 (target_zone: the stand-off, the
+# bard step and the reposition keep out of it; the dip's zone, dip_zone), no walk to a hurt pet in it (to_pet), and the vet
+# channel for a pet in it is begun only within CLOCK_BEGIN_S after a scream, from out of its reach too (vet_needed,
+# clock_hold), so the dip's step in for the finish and the walk back out fall in the 7.5 s before the next (dip). A switch
+# for the simulator, **off**: Aegis Keep level 4, 32 runs seed 17, `--vet-range 5` (docs/SIM.md "Aegis Keep: the
+# curdler's clock"): on, 17 runs with a Logan death, 212k banked an hour, the scream on Logan 2,413 an hour; off, 15,
+# 249k, 2,386. In the level's corridors no tile 13 off is within the stand-off's reach most of the time, so it walks him
+# about without keeping him out, and the vet holds cost the pets. test_sim `test_aegis_curdler_keep` (the rule on: in
+# open floor it does keep him out).
+CLOCK_KEEP = False
+CLOCK_BEGIN_S = 0.5
+
+
+def _clock_area() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                if sp.get("clock_keep") and sp["kind"] == "burst" and sp.get("center") != "target":
+                    out[kind] = (sp["radius"] + 1, sp.get("text"), sp["every_s"])
+    return out
+
+
+CLOCK_AREA = _clock_area()     # {kind: (tiles to keep from it, its cue emote, its period)}
 # A hit on Logan whatever it fights and on each of ours within `radius` of him (a scenario `burst`, `center` "target",
 # `target` "player", a radius): Time Dungeon's greater air elemental's storm, a fireball at Logan and one at each of ours
 # within 4 of him at once (7 of 7 live, Bussin 8 off him and 3 off it spared: know "greater air elemental: storm").
@@ -2056,6 +2086,8 @@ class Team:
         #                                  farther in this run (reach_watch, DEFAULT_REACH)
         self.reach = {}                  # creature type -> the radius believed since a hit from beyond it (reach_watch)
         self.cues = {}                   # monster serial -> (event time of its SPECIAL_EMOTES emote, the emote, its type)
+        self.clock_t = {}                # CLOCK_AREA monster serial -> monotonic time its cue (the hit) was heard
+        self.clock_held = None           # the clock hitter the last vet hold was logged for
         self.pos_hist = collections.deque(maxlen=120)  # (wall time matching link.event_t, our pos, {serial: mob pos})
         self.emotes = {}                 # monster serial -> (monotonic time of its unknown emote, the emote): emote_watch
         self.target_emotes = {}          # monster serial -> (monotonic time of its TARGET_EMOTES emote, the emote, type)
@@ -5102,6 +5134,8 @@ class Team:
         kind = type_key((world.get("labels") or {}).get(key) or mob.get("name"))
         if DEFAULT_REACH and (SPECIAL_EMOTES.get(text) or {}).get(kind, (None, None))[0] is not None:
             self.cues[s] = (et, text, kind)
+        if kind in CLOCK_AREA and text == CLOCK_AREA[kind][1]:
+            self.clock_t[s] = now - heard_age(et)
         if DIG_MARK and kind in DIG_MARKS.get(text, {}):
             self.dig_mark(st, s, mob, kind, text, now - heard_age(et))
         if TARGET_EMOTE and kind in TARGET_EMOTES.get(text, {}):
@@ -5559,6 +5593,8 @@ class Team:
         labels = world.get("labels") or {}
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         zone = {}
+        for c, r in self.clock_zone(st).items():
+            zone[c] = max(zone.get(c, 0), r)
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
             if s in self.roster or s in self.h.dead or mob.get("x") is None \
@@ -6565,6 +6601,60 @@ class Team:
             log(f"stand-off: {why}")
         return True
 
+    def clock_hitters(self, st) -> dict:
+        """{serial: ((x, y), tiles to keep, kind)}: each CLOCK_AREA monster in war mode in view (CLOCK_KEEP)."""
+        import threats
+        if not CLOCK_KEEP or not CLOCK_AREA:
+            return {}
+        world = st["world"]
+        labels = world.get("labels") or {}
+        out = {}
+        for key, mob in world["mobiles"].items():
+            s = serial_of(key)
+            if s in self.roster or s in self.h.dead or mob.get("x") is None \
+                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+                continue
+            kind = type_key(labels.get(key) or mob.get("name"))
+            if kind in CLOCK_AREA:
+                out[s] = ((mob["x"], mob["y"]), CLOCK_AREA[kind][0], kind)
+        return out
+
+    def clock_zone(self, st) -> dict:
+        """{(x, y): tiles to keep}: each awake CLOCK_AREA monster's tile (clock_hitters)."""
+        zone = {}
+        for c, r, _kind in self.clock_hitters(st).values():
+            zone[c] = max(zone.get(c, 0), r)
+        return zone
+
+    def clock_ready(self, st, p: dict) -> bool:
+        """Pet `p` is in an awake CLOCK_AREA monster's reach that screamed within CLOCK_BEGIN_S, near enough for the dip's
+        step in (--vet-range + DIP_STEPS): a vet channel for it may begin now, from out of its reach (vet_needed)."""
+        if p.get("x") is None or p["dist"] > self.a.vet_range + DIP_STEPS:
+            return False
+        now = time.monotonic()
+        return any(cheb((p["x"], p["y"]), c) < r and (heard := self.clock_t.get(s)) is not None
+                   and 0.0 <= now - heard <= CLOCK_BEGIN_S for s, (c, r, _kind) in self.clock_hitters(st).items())
+
+    def clock_hold(self, st, begun: float | None = None) -> str | None:
+        """Why a vet channel begun at monotonic `begun` (default now) would put us in an awake CLOCK_AREA monster's reach
+        at a bad time, else None: a live pet in its reach with us out of it (the heal would take the dip in) and no cue of
+        its heard within CLOCK_BEGIN_S before `begun` (its next hit is due before the dip's way back out)."""
+        hitters = self.clock_hitters(st)
+        if not hitters:
+            return None
+        at = time.monotonic() if begun is None else begun
+        pos = tuple(self.h.pos(st)[:2])
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if p.get("x") is not None]
+        for s, (c, r, kind) in hitters.items():
+            heard = self.clock_t.get(s)
+            if heard is not None and 0.0 <= at - heard <= CLOCK_BEGIN_S:
+                continue
+            if cheb(pos, c) >= r and any(cheb(p, c) < r for p in pets):
+                return (f"the {kind} 0x{s:08X}'s scream reaches {r - 1} round it and the pets are in it; "
+                        + (f"its last {at - heard:.1f} s ago" if heard is not None else "none heard yet")
+                        + f", the channel waits for the next (begun within {CLOCK_BEGIN_S:g} s of one)")
+        return None
+
     def dip_zone(self, st) -> dict:
         """{(x, y): tiles to keep from it}: target_zone's far entries wider than --vet-range (a zoa's target and the pets
         within its reach, its volley's 7): the zone the dip is for. {} with DIP off."""
@@ -6610,6 +6700,8 @@ class Team:
         self.dipping, self.dip_reach = False, []
         if now >= self.vet_busy_until or now - self.vet_t > VET_BUSY_S or self.regroup is not None:
             return False                  # no channel of ours running, or a regroup: no step into the group's reach
+        if self.clock_hold(st, self.vet_t) is not None:
+            return False                  # begun off a clock hitter's beat: its finish taken out of its reach
         dz = self.dip_zone(st)
         # those the channel is for: dead, poisoned, or below their threshold (heal_at) with DIP_OVER to spare for what
         # healed them meanwhile (a channel for us, or for a pet out of the reach, takes no step in; nor one begun for a
@@ -7167,10 +7259,11 @@ class Team:
     def vet_needed(self, st, pets, us_below: float | None = None, calm: bool = False) -> str | None:
         me = st["world"]["self"]
         zone, dz = self.charge_zone(st), self.dip_zone(st)
-        ghosts = [p for p in pets if p["dead"] and p["dist"] <= self.a.vet_range]
+        # in reach, or in a clock hitter's reach just after its hit (clock_ready: the dip steps in for the finish)
+        ghosts = [p for p in pets if p["dead"] and (p["dist"] <= self.a.vet_range or self.clock_ready(st, p))]
         if ghosts:
             return f"{ghosts[0]['name']} is dead (a channel resurrects it)"
-        hurt = [p for p in pets if not p["dead"] and p["dist"] <= self.a.vet_range
+        hurt = [p for p in pets if not p["dead"] and (p["dist"] <= self.a.vet_range or self.clock_ready(st, p))
                 and (p["frac"] < self.heal_at(p, zone, calm, dz) or p["poisoned"])]
         if hurt:
             p = min(hurt, key=lambda p: p["frac"])
@@ -7198,6 +7291,12 @@ class Team:
             pets = [p for p in pets if p["dead"] or p["frac"] < VET_US_FIRST_AT]
         why = self.vet_needed(st, pets, us_below, calm)
         if why is None:
+            return False
+        if not why.startswith("us ") and (hold := self.clock_hold(st)) is not None:
+            if self.clock_held != hold.split("'s")[0]:
+                self.clock_held = hold.split("'s")[0]
+                self.count("clock_holds")
+                log(f"vet supplies: {hold}")
             return False
         stacks = healing.in_pack(st["world"], h.me(st), VET_SUPPLIES_GRAPHIC)
         if not stacks:
@@ -7255,9 +7354,11 @@ class Team:
         if now < self.vet_busy_until or now - self.walk_pet_t < WALK_TO_PET_S \
                 or not healing.in_pack(st["world"], h.me(st), VET_SUPPLIES_GRAPHIC):
             return False
-        zone, dz = self.charge_zone(st), self.dip_zone(st)
+        zone, dz, cz = self.charge_zone(st), self.dip_zone(st), self.clock_zone(st)
         busy = bool(h.attackers(st))
+        # not one in an awake clock hitter's reach (CLOCK_AREA): the channel begun at its beat and the dip heal it there
         far = [p for p in self.pets(st) if p["dist"] > self.a.vet_range and p["dist"] <= combat.VIEW_RANGE
+               and not any(cheb((p["x"], p["y"]), c) < r for c, r in cz.items())
                and (p["dead"] or ((p["frac"] < self.heal_at(p, zone, calm, dz) or p["poisoned"])
                                   and (not busy or (self.a.heal_in_place and p["frac"] < self.a.pet_leave_at))))]
         if not far:

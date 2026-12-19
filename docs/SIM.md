@@ -1,4 +1,4 @@
-# Dungeon simulator (`harness/sim/`): the Mausoleum, Tidal Tomb, the Ossuary, Cavernam, Shadowspire Cathedral, Mount Petram, Inferno, Time Dungeon
+# Dungeon simulator (`harness/sim/`): the Mausoleum, Tidal Tomb, the Ossuary, Cavernam, Shadowspire Cathedral, Mount Petram, Inferno, Time Dungeon, Aegis Keep
 
 An offline game world for the hunt runner (user request 2026-10-13: "train our combat runner in the
 emulated game world ... run tests much faster"). It is not an Outlands server: it is the one dungeon
@@ -80,6 +80,7 @@ python harness/sim/run.py --scenario petram --level 2                   # ... it
 python harness/sim/run.py --scenario inferno --runs 96 --team "AlaFlambe, Bussin"   # Inferno's level 2 ("Inferno" below)
 python harness/sim/run.py --scenario inferno --level 1                  # ... its level 1 (--level 3: level 3, through level 2)
 python harness/sim/run.py --scenario time --team "AlaFlambe, Bussin" -- --vet-range 5   # Time Dungeon level 1's east part ("Time Dungeon")
+python harness/sim/run.py --scenario aegis --level 3 -- --vet-range 5      # Aegis Keep's level 3 ("Aegis Keep"; the default --level 4)
 python harness/sim/run.py --runs 98 --links "current, effective_barding=10"   # Mastery Chain links ("Mastery Chain links")
 python harness/sim/bard_scan.py                                        # the live barding against the effective skill
 # live against simulated (docs below, "Parity with the live runs"): a batch as live plays, then the comparison
@@ -8606,3 +8607,101 @@ Logan, then each spawn on its tile with '*Emerges from another time!*' over it, 
 fires one by itself: two seen in a day (10:36, 23:16), no rate yet, so the batch's numbers are rift-free. The iron
 automaton's one measured swing on a pet (207) is its `melee_observed`; its hits are the wiki's 30,000 (none measured).
 test_sim `test_time_rift_flee` (fails on the old runner: no leave in 90 s).
+
+## Aegis Keep (2026-12-19)
+
+User 2026-12-19: "I've crawled the Aegis Keep dungeon a few times yesterday and today. Use that data to build it in the
+runner and simulator, and make a skill for running Aegis Keep levels 1-4". The ninth scenario,
+`harness/data/sim/aegis.json` (`--scenario aegis`), is built from Logan's four hand trips (captures `20261218_190918`
+21:48-22:14 and `20261219_115610` 12:14-12:50; docs/NOTES.md "Aegis Keep: levels 1-4 by hand (2026-12-18/19)"). The
+skill `aegis-shift` runs it live.
+
+- **Map, levels, ways.** The four levels by flood fill from their arrivals (the `runner.levels` 1-4, each with its
+  `area`, `start`, `enter_via`, `leave_gates`, level 4 its `leave_via`); the default is level 4, where the user hunted.
+  `recall` stands the tome's "Aegis Keep" row (5952, 84, 0) beside level 1's golden gates (the recall rule:
+  `test_aegis_recall_rule`); 17 teleporters (also in `harness/data/teleporters.json`); level 2's and 3's crimson gates
+  and level 1's golden ones to Totem; level 4 leaves up its teleporter (5962, 363) to level 3's gate as the user did.
+  No crawl box: each level's floor is its own flood fill (the boss room and level 3's west passage hang off level 3 by
+  teleporters only).
+- **Spawns.** 214 points where the creatures stood when first seen (level 1 21, level 2 64, level 3 49 and its passage
+  2, level 4 78; the human-bodied aegis deep miners, bloodriders, knights and nobles among them). Levels 1-3 were only
+  crossed: their spawns are what the walks saw. `defaults.respawn_s` 300-420 (level 4's bounds 3-6 min, know #17346).
+- **`aegis_kb.json`**: `kb_scan.py --location "Aegis Keep"` (75 wiki rows), and "corpus parts" by hand (no wiki row: a
+  rerun drops it). The kills' damage sums sit at the wiki's hits (decaying dragon 26,701 against 24,000, daemonic
+  infantry 16,001, dracolisk 20,001): no scaling, unlike Time Dungeon's.
+- **`aegis_observed.json`**: `calibrate.py --scenario aegis` (77 types). `pet_ref` FlUOrencePugh (Widows), the 12-18
+  team's numbers mixed in; the specials' measured on AlaFlambe say so in their `ref`.
+- **The mechanics** (`specials`, `melee_observed`, `ranged_observed`; each entry's `note` gives its evidence and n; know
+  #17304-#17352). New in `sim/world.py` for them:
+  - `on_hurt` bursts (`_on_hurt_burst`): the rage daemon's '*rage grows*', set off by damage it takes at `chance` 0.22,
+    at most one a `min_gap_s` 1.1, on while pacified, with `grow` (its bleed's ticks +4 % a use to the 7th); a
+    stacked bleed's `song_pets` false (its ticks and the curdler's scream show no song cut on the pets).
+  - `target: "random"` on a burst (the bloodskipper's Blood Breath: any one of ours in its reach and sight, picked at
+    the cue, landing on that one).
+  - A vanish's `backstab` (the sinewseeker: its first swing back x 2.2 and a sure bleed).
+  - A brood's `with_summoner` (the corpus's parts die with it).
+  - `dismount` (the aegis bloodrider at 46 % hits: '*dismounted*', a blood courser on its tile awake 2.1 s later, its
+    `mounted` Charge no more); `scenario.spawn_types` takes its `spawn`.
+  - A burst round itself with `provoke_only` hits nothing of ours while provoked (the curdler's scream: on its provoke
+    target alone, 2 of 2 live).
+  - Approximations, each in its note: the purgers' Blood Barrage as one extra number beside the regular shot (live it
+    replaces a shot with two), the deep miner's bomb round the pet's own tile (live within 1 of it), the rage daemon's
+    trigger as a chance per hit taken.
+  - Not modelled (in the notes): the curdler's 'Defense Reduction' (NIGHTLY_TODO `aegis-curdler-defense`), the blood
+    creatures' self-buffs (state emotes, `aggro.STATE_EMOTES`), the dragon's self-heal, level 2's mud (NIGHTLY_TODO
+    `aegis-mud`), the chaos knight's swings in threes (its average period instead), the blood sorcerer's bloodstorm and
+    the blood dragon's breath (never on ours).
+- **`defaults.pets_first`**: level 4's types that put no melee number on Logan in 43 minutes by hand go for a pet over
+  him while one is in reach (the decaying dragon, the bloody dracolisk and the sinewseeker keep the nearest-seen rule).
+- **Runner** (docs/HUNT_LOOP.md "Pets", its "Aegis Keep" paragraph): the scenario's specials feed `AREA_R` (the dragon
+  and the rage daemon 4, the effigy 2, the malform 3), `TARGET_AREA` (the miner's bomb: 4 off the pets within 8),
+  `TARGET_TILE` (the purgers); the bloodrider in `CHARGERS`; the curdler's clock rule `CLOCK_AREA` (below), shipped off.
+
+### Runs for a shift
+
+Each level, the widows, 32 runs of 30 game minutes from home, seed 17, `--vet-range 5`, per hour on the level:
+
+| level | runs with a Logan death | pet deaths an hour | kills an hour | on Logan an hour (the top attacker) | gold banked an hour |
+|---|---|---|---|---|---|
+| 1 | 0 | 0 | 148 | 56 (aegis imps' spells 28) | 38,731 |
+| 2 | 0 | 0 | 158 | 1,276 (twilight guardians' spells 1,215) | 73,577 |
+| 3 | 0 | 0 | 162 | 281 (lesser blood daemons' spells 100) | 165,238 |
+| 4 | **15** | 22.1 | 183 | 3,808 (the curdler's scream 2,386) | 249,463 |
+
+Level 4 against the user's 43 minutes there (`trip`): kills 183 an hour (live 92, other players taking theirs), on
+Logan 3,808 an hour (live 2,258: the curdler 809, the dragon's bleeds 540), one death live in 0.72 h. The 15 deaths:
+the curdler top in the last 15 s of 7, the aegis bloodrider of 7 (its Charge on him once the pets are down; its damage
+on Logan is the pets' [INFERENCE: never seen on him]), the rage daemon of 1. Level 2's twilight guardians' spells are
+the wiki's (one lightning of 18 on Logan live): no death in 32, but the potions they cost are unmeasured live. The
+simulator is pessimistic on level 4 at least by its fights an hour (no other players to share them): NIGHTLY_TODO
+`aegis-l4-parity`.
+
+`defaults.pets_first` (above), same seeds, level 4: without it 29 of 32 runs with a death, 4,700 an hour on Logan (the
+sanguine effigy's, blood golem's and bloodrider's melee and charges among them, none of which landed on him live), 119k
+banked an hour; with it 17 (the clock rule on), 3,781, 212k.
+
+### The curdler's clock (2026-12-19)
+
+The blood curdler's scream (a third of Logan's damage on level 4 by hand) comes with its cue in one packet, every
+7.6 s, on all within 12: no step answers it. `tamer.CLOCK_AREA` (a special's `clock_keep`) keeps Logan 13 off an awake
+one and begins a vet channel for a pet in its reach only within 0.5 s after a scream, so the dip in and back out fit
+before the next. In open floor it does keep him out (test_sim `test_aegis_curdler_keep`: 0 of 5 screams on him).
+On level 4, 32 runs seed 17 with `pets_first`:
+
+| `CLOCK_KEEP` | runs with a Logan death | pet deaths an hour | on Logan an hour (the scream) | gold banked an hour |
+|---|---|---|---|---|
+| on | 17 | 28.5 | 3,781 (2,413) | 211,928 |
+| off (shipped) | 15 | 22.1 | 3,808 (2,386) | 249,463 |
+
+The scream's damage on him didn't fall: level 4's corridors leave no tile 13 off within the stand-off's reach most of
+the time (its "no clear tile ... staying"), and the vet holds cost the pets. Before `pets_first` (16 runs, the first
+cut): on 13 of 16 with a death, 4,835 an hour; off 13, 5,461. Shipped off (`CLOCK_KEEP` False), the code kept as a
+switch for the next try (a timed zone, open between screams, is the untried variant).
+
+`ability_audit.py --scenario aegis --level 4`: before the specials 28 abilities of 22 creatures, 8 unmodelled; after, 38
+of 23: 1 unmodelled (the curdler's '*frenzies*', a state emote on one of its swings that Tidal Tomb's frenzyfins use as
+a cue, so not in `STATE_EMOTES`), 2 "no rule" (the corpus's parts, bodies only; the redcell's volley, a random hit
+within 11 that no tile avoids), 5 unseen (wiki rows never seen live). Levels 1-3: 0, 0 and 1 unmodelled (the blood
+sorcerer's bloodstorm, never on ours). Tests (`test_sim`):
+`test_aegis_recall_rule`, `test_aegis_flesheater`, `test_aegis_rage_grows`, `test_aegis_curdler_keep`,
+`test_aegis_hunt`.

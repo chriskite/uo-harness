@@ -35,6 +35,43 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### aegis-l4-parity: Aegis Keep level 4, the simulator against the user's hand play
+
+- **Added**: 2026-12-19, the Aegis Keep build (docs/SIM.md "Aegis Keep"): the simulator's level 4 is far harsher than
+  the user's 43 minutes there by hand (one death, to the decaying dragon's Flesheater).
+- **Where**: aegis, level 4 (x 5904-6038, y 349-458); blood curdler, decaying dragon, sanguine effigy, aegis bloodrider,
+  redcell, rage daemon.
+- **Question**: why the batches put about twice the live damage an hour on Logan and end most 30-minute runs with a
+  death: more fights an hour (no other players to share them: live 92 kills an hour, the simulator ~170), the
+  curdler's scream on him at the live rate per fight or more, monsters that took Logan in the simulator but the pets
+  live (`defaults.pets_first`), or the runner's play.
+- **Until then**: `harness/data/sim/aegis.json` as built 2026-12-19 (its `defaults.pets_first`, no `others` block),
+  tamer `CLOCK_AREA` for the curdler.
+- **Look**: `python harness/sim/dmg_scan.py --scenario aegis --level 4 --tags <the night's tags>` beside `python
+  harness/sim/run.py --scenario aegis --level 4 --runs 48 --seed 17 --json -- --vet-range 5` and `dmg_scan --sim`
+  on that batch; per attacker the hits on Logan an hour and per fight (the night's kills of each type); the curdler's
+  screams on Logan per curdler fight live and simulated.
+- **Decide**: with 2+ hours of level 4 (runner or hand) in the captures, fit what differs by more than half: an `others`
+  block (their share of the fights) if the kills an hour differ, a type's numbers or `pets_first` if its hits per fight
+  on Logan differ. Commit each with its batch before and after (seed 17, 48 runs).
+- **Evidence so far**: 2026-12-19 build: live 2,258 an hour on Logan (curdler 809, the dragon's bleeds 540), 92 kills
+  an hour; the simulator, see docs/SIM.md "Aegis Keep".
+
+### aegis-mud: Aegis Keep level 2's mud on the way down
+
+- **Added**: 2026-12-19, the Aegis Keep build: on 2026-12-19 12:25:57-12:26:00 hue-2415 splats (0x122A-0x122F) on x
+  5891-5897, y 300-313 held Logan 1.07-1.08 s twice ("Your feet sink in mud!"), and he roped out (know #17315).
+- **Where**: aegis, level 2 (the walk to its teleporter (5874, 246)); clay man.
+- **Question**: where the mud comes from (the clay men's death [INFERENCE]), how long it lies, and whether the runner's
+  walk to the teleporter gets held in it.
+- **Until then**: nothing in the runner or the simulator reads the mud; the walk goes over it.
+- **Look**: in the night's captures with Logan on level 2, ground items 0x122A-0x122F hue 2415 (their first sight and
+  delete) against clay man deaths within 3 tiles, and "Your feet sink in mud!" to Logan with his tile.
+- **Decide**: 3+ mud patches seen with their source: a `death_pool`-like mud rider on the clay man in aegis.json and the
+  hue-2415 splats as soft-avoid tiles in the Mover (agent_link) if any walk was held twice in one crossing; else
+  record the counts and leave it.
+- **Evidence so far**: 2026-12-19: 1 patch, 2 holds (capture 20261219_115610).
+
 ### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack?
 
 - **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 2 (TT 3 at 437/450, ~2,900 gold left on a
@@ -56,6 +93,20 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `GOLD_PILE_Q` to 0.9; the "under one kill's" leaves leaving on average more than 1.5 piles of room unused → lower it
   to 0.5. Test `gold_room_leave` in test_loop_hunt.py (its numbers follow the quantile), docs/HUNT_LOOP.md and
   docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold". Otherwise record the counts and close.
+- **Evidence so far**: none.
+
+### aegis-curdler-defense: what the blood curdler's 'Defense Reduction' does
+
+- **Added**: 2026-12-19, the Aegis Keep build: each '*bloodcurdle*' on Logan brings "A blood curdling scream lowers
+  your defenses!" and buff 3 (cliloc 1110008, 0.25, 30 s, a stack a scream; know #17347); its effect is unmeasured.
+- **Where**: aegis, level 4; blood curdler.
+- **Question**: how much more damage Logan takes under 1-3 stacks, and from what (all, or poison and disease only, as
+  the cliloc's text hints).
+- **Until then**: not modelled (aegis.json `specials."blood curdler"` note).
+- **Look**: in the night's captures, every number on Logan within 30 s after a scream, by attacker type, against that
+  type's numbers on him with no stack running (buff 3 absent).
+- **Decide**: 20+ numbers under a stack: a `debuff` of the measured share on the scream in aegis.json (a new kind in
+  `World._burst` if it is not "susceptible") and its test; fewer: report only.
 - **Evidence so far**: none.
 
 ### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1

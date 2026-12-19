@@ -5422,6 +5422,25 @@ our map has no sight, and the beetle's charge hits within 3 of its pet.
   with the pets low or dead). The user's hand hour had none in the east, which a 0.63 rate leaves a 55 % chance of.
   The first live runs decide whether the simulator is pessimistic here.
 
+## Aegis Keep: levels 1-4 (user 2026-12-19)
+
+- *Decided, the levels*: the user asked for levels 1-4. The four floors in the order he walked them are our levels 1-4
+  (the server names none); each is a `runner.levels` entry with its own ways in and out, and the shift skill's default
+  is level 3 (the deepest with no simulated death), level 4 (where he hunted) by his word with the simulator's count
+  told first. Levels 1-3 rest on what the walks down saw (1.5-6.3 minutes each): the first live runs there are evidence
+  as much as hunts.
+- *Decided, the way in and out*: the tome's "Aegis Keep" row (inside level 1), the teleporters down; out by level 3's
+  crimson gate for levels 3 and 4 (level 4 up its north teleporter first, as the user left), level 2's and level 1's
+  own gates. Rejected: level 3's west passage on the way out (shorter by 19 steps but two more teleporter steps;
+  `--leave-via` steps only what reaches the gate's level).
+- *Decided, `defaults.pets_first` for level 4's types*: none of them but the dragon, the dracolisk and a sinewseeker's
+  backstab put a melee number on Logan by hand; the simulator had them on him (29 of 32 runs with a death, 17 with it).
+- *Decided, the curdler's clock rule off*: built (`tamer.CLOCK_AREA`) and measured (docs/SIM.md "Aegis Keep: the
+  curdler's clock"): 17 against 15 runs with a death and less gold an hour; the corridors leave nowhere 13 off to stand.
+  Kept as a switch for a timed variant.
+- *Open*: the simulator's level 4 ends 15 of 32 runs with a Logan death against one death in 43 minutes by hand, with
+  twice the live fights an hour (NIGHTLY_TODO `aegis-l4-parity`). The first live level 4 runs decide how pessimistic.
+
 ## Week-independent calibration (user 2026-12-18)
 
 - *Problem*: each scenario's data was one kind of week (Cavernam's an `upscale` block of its 2026-10-31 Challenger

@@ -365,6 +365,9 @@ class Mob:
     blink_to: int | None = None   # an apparition's blink: back on this mobile's tile when hidden_until ends
     relocate: tuple | None = None  # a banshee's dematerialize: (min, max) tiles from here when hidden_until ends
     lurk: dict | None = None      # a respawned stealther hidden at its spawn (special `lurk`; World._lurk) until it bites
+    backstab: dict | None = None  # a vanish's `backstab`: its first swing after it comes back (the sinewseeker's)
+    dismounted: bool = False      # a `dismount` special done (the aegis bloodrider's): its `mounted` specials no more
+    rage_n: int = 0               # an `on_hurt` burst's uses this life (the rage daemon's `grow`)
     charge_at: tuple | None = None  # a Charge called ('*charges*'): (landing time, target serial, the special)
     feed: list | None = None      # a vampire's feed: [next time, ticks left (None: still attempting), target, special]
     pulse: list | None = None     # an ooze aura under way: [next burst time, bursts left, special]
@@ -379,7 +382,8 @@ class Mob:
     spray: dict | None = None     # an ocean bedrock's spray under way (_spray_step): origin, axis, wave start, hits
     backlash: list = field(default_factory=list)   # astral zoas' Backlash stacks on one of us: [[expiry, fizzle chance]]
     pressure: dict | None = None  # Pressure stacks on one of us: {"due": resolve time, "hits": [damage per stack]}
-    bleed_stacks: list = field(default_factory=list)   # stacked bleeds: [[next tick, ticks left, tick, every_s, kind]]
+    bleed_stacks: list = field(default_factory=list)   # stacked bleeds: [[next tick, ticks left, tick, every_s, kind,
+    #                                                    caster type, the song on the pets' ticks]]
     festering: list = field(default_factory=list)      # Festering Wound stacks: [[expiry, heal cut]]
     marks: list = field(default_factory=list)          # Glowmark stacks: [[expiry, extra threat share]]
     susceptible: list = field(default_factory=list)    # a combustive zoa's scorch stacks: [[expiry, extra damage share, from]]
@@ -1403,6 +1407,12 @@ class World:
             sp = next((s for s in victim.spec.get("specials", []) if s["kind"] == "dematerialize"), None)
             if sp is not None and not victim.hidden_until and self.t >= victim.cd.get("dematerialize", 0.0):
                 self._dematerialize(victim, sp)
+            for sp in victim.spec.get("specials", []):
+                if sp["kind"] == "dismount" and not victim.dismounted \
+                        and victim.hits <= sp["at_hits"] * victim.hits_max:
+                    self._dismount(victim, sp)
+                elif sp["kind"] == "burst" and sp.get("on_hurt") and not victim.hidden_until:
+                    self._on_hurt_burst(victim, sp)
 
     def heal(self, m: Mob, amount: float, source: str = ""):
         if not m.alive or m.ghost:
@@ -1983,7 +1993,7 @@ class World:
         for bs in list(m.bleed_stacks):
             # stacked bleeds (the fish's spins, the buccaneer's): 5 ticks 3.0 s apart each, side by side, no refresh
             if t >= bs[0]:
-                self.hurt(m, bs[2], None, bs[4], src=bs[5])
+                self.hurt(m, bs[2], None, bs[4], src=bs[5], song_pets=bs[6])
                 bs[0], bs[1] = bs[0] + bs[3], bs[1] - 1
                 if bs[1] <= 0 and bs in m.bleed_stacks:
                     m.bleed_stacks.remove(bs)
@@ -2397,8 +2407,14 @@ class World:
                 self._ev("swing", by=m.serial, v=tgt.serial, hit=hit)
                 if m.wake_rec is not None:
                     self._wake_act(m, tgt, t)
+                bs, m.backstab = m.backstab, None
                 if hit:
-                    self.hurt(tgt, self._melee_on(tgt, spec), m, ref=spec.get("melee_ref"))
+                    # its first swing back out of a vanish (`backstab`: the sinewseeker's 2-2.5 x and a sure bleed,
+                    # 3 of 3 live; docs/NOTES.md "Aegis Keep: levels 1-4 by hand")
+                    self.hurt(tgt, self._melee_on(tgt, spec) * (bs["damage_x"] if bs else 1.0), m,
+                              ref=spec.get("melee_ref"))
+                    if bs and bs.get("bleed"):
+                        self._bleed_stack(tgt, bs["bleed"], m.key)
                     self._specials(m, tgt, spec)
             if d <= 1 or spec.get("melee_reach", 1) > 1:
                 return
@@ -2784,8 +2800,10 @@ class World:
             return
         tick = self.roll(sp.get("tick_player" if o.kind == "player" else "tick_pet", sp.get("tick")))
         every = sp.get("every_s", 3.0)
+        # `song_pets` false: the pets' ticks as seen, no Song of Discordance cut (the rage daemon's: 43-48 with the song
+        # at 0 % and at 19.1 % alike, docs/NOTES.md "Aegis Keep: levels 1-4 by hand")
         o.bleed_stacks.append([self.t + every, max(1, int(round(sp.get("seconds", 15.0) / every))), tick, every,
-                               sp.get("kind", "bleed"), src])
+                               sp.get("kind", "bleed"), src, sp.get("song_pets", True)])
         if o.kind == "player" and sp.get("text"):
             self._sys(sp["text"])
         self.count("bleed_stacks", o.name)
@@ -3125,7 +3143,8 @@ class World:
             if kind not in TIMED or t < m.cd.get(key, 0.0):
                 continue
             if kind == "charge":
-                if m.charge_at is not None or cheb(m.pos, tgt.pos) > sp.get("range", 12) or not self.can_see(m, tgt):
+                if m.charge_at is not None or cheb(m.pos, tgt.pos) > sp.get("range", 12) or not self.can_see(m, tgt) \
+                        or (sp.get("mounted") and m.dismounted):
                     continue
                 # live: '*charges*', then the jump and its hit 0.8-1.1 s later (scenario note)
                 m.cd[kind] = t + sp["cooldown_s"] * self.rng.uniform(0.9, 1.1)
@@ -3174,8 +3193,9 @@ class World:
                     self.send(P.animation(m.serial, sp["action"]))
                 self.trap_due.append((t + sp.get("delay_s", 0.0), "set", m.key, on.pos, sp))
             elif kind == "burst":
-                if sp.get("on_blink") or sp.get("on_hit"):
-                    continue                             # the apparition's: only where its blink lands; the orb: on a hit
+                if sp.get("on_blink") or sp.get("on_hit") or sp.get("on_hurt"):
+                    continue                             # the apparition's: only where its blink lands; the orb: on a
+                    #                                      hit; the rage daemon's: when hurt (_on_hurt_burst)
                 # reanimated daemon (20261014_221341): bones around it out to ~5 tiles, one hit on each of us
                 if key not in m.cd:
                     # `first_early`: with its `p` the first one comes `s` after the war flag instead (the idols' volley:
@@ -3186,11 +3206,12 @@ class World:
                     continue
                 if sp.get("homing") and self._burst_target(m, sp, tgt) is None:
                     continue                             # a homing one goes off once its target is in reach and sight
-                picks = sp.get("target") == "player" or sp.get("prefer_unpoisoned")
+                picks = sp.get("target") in ("player", "random") or sp.get("prefer_unpoisoned")
                 if picks:
                     # one that picks its own victim at the cue (the corpser's fumes, the air elemental's spell on
-                    # Logan) goes off once there is one in its reach
-                    aim = self._burst_target(m, sp, None if sp.get("prefer_unpoisoned") else tgt)
+                    # Logan, the bloodskipper's breath) goes off once there is one in its reach
+                    aim = self._burst_target(m, sp, None if sp.get("prefer_unpoisoned") or sp.get("target") == "random"
+                                             else tgt)
                     if aim is None:
                         continue
                 m.cd[key] = t + sp["every_s"] * self.rng.uniform(0.9, 1.1)
@@ -3275,6 +3296,7 @@ class World:
                 m.cd[kind] = t + self.rng.uniform(*sp["cooldown_s"])
                 self._ev("ability", by=m.serial, kind=kind, v=None)
                 m.hidden_until = t + self.rng.uniform(*sp["hidden_s"])
+                m.backstab = sp.get("backstab")
                 if m.serial in self.viewing:
                     self.send(P.delete(m.serial))
                     self.viewing.discard(m.serial)
@@ -3614,13 +3636,14 @@ class World:
         tiles = [p for p in tiles if abs(p[2] - m.z) <= 10 and any(self.walk.can_walk(*p, d) for d in range(8))]
         if not tiles:
             return
-        self._add_summon(m, sp, self.rng.choice(tiles))
+        # `with_summoner`: it dies with `m` (the corpus's parts: all at once with it, live 5 and 7 deaths in one packet)
+        self._add_summon(m, sp, self.rng.choice(tiles), with_summoner=sp.get("with_summoner", False))
         self.count("broodlings", sp["key"])
 
-    def _add_summon(self, m: Mob, sp: dict, tile: tuple, with_summoner: bool = False):
-        """`m`'s summon on `tile`: a `key` monster on its target at once; no spawn of its own (no respawn), a kill as any
-        monster's unless `lifetime_s` (then it vanishes after that, no kill); `text` its emote (default '*emerges*', ""
-        none); `with_summoner`: it dies when `m` dies (die)."""
+    def _add_summon(self, m: Mob, sp: dict, tile: tuple, with_summoner: bool = False) -> Mob:
+        """`m`'s summon on `tile` -> it: a `key` monster on its target at once; no spawn of its own (no respawn), a kill as
+        any monster's unless `lifetime_s` (then it vanishes after that, no kill); `text` its emote (default '*emerges*',
+        "" none); `with_summoner`: it dies when `m` dies (die)."""
         spec = {**self.sc["creatures"][sp["key"]], "summoner": m.serial, "with_summoner": with_summoner}
         x, y, z = tile
         hp = int(spec["hits"][0] if isinstance(spec["hits"], list) else spec["hits"])
@@ -3633,6 +3656,7 @@ class World:
         self._view()
         if sp.get("text", "*emerges*"):
             self._overhead(c, sp.get("text", "*emerges*"))
+        return c
 
     def _burst_target(self, m: Mob, sp: dict, tgt: Mob | None):
         """The one of us a `center` "target" burst centres on: its target, within `reach` and its sight; `target`
@@ -3652,6 +3676,13 @@ class World:
         if sp.get("target") == "player":
             # the greater air elemental's fireball and lightning: on Logan whatever it fights (6 of 6 live)
             return self.player if self.player in team and ok(self.player) else None
+        if sp.get("target") == "random":
+            # the bloodskipper's Blood Breath: any one of ours in its reach and sight whatever it fights (live on Logan 5
+            # off while it fought a pet); at its landing the one picked at the cue
+            if tgt is not None and tgt in team and ok(tgt):
+                return tgt
+            near = [o for o in team if ok(o)]
+            return self.rng.choice(near) if near else None
         if sp.get("prefer_unpoisoned"):
             # the greater corpser's fumes: a pet of ours in reach, an unpoisoned one first (live 5 of 5), whatever it
             # fights (ours 11-12 off while it fought another player's), never Logan (0 of 26)
@@ -3697,6 +3728,8 @@ class World:
         else:
             hit = [o for o in self.team() if cheb(o.pos, m.pos) <= sp["radius"]
                    and (not sp.get("sight") or self.can_see(m, o))]
+            if sp.get("provoke_only") and m.provoke:
+                hit = []                         # provoked: on its provoke target alone (the curdler's scream, 2 of 2)
         if sp.get("min_r"):
             cs = at if at is not None else [tgt.pos if sp.get("center") == "target" else m.pos]
             hit = [o for o in hit if min(cheb(o.pos, c) for c in cs) >= sp["min_r"]]
@@ -3793,6 +3826,42 @@ class World:
         if m.serial in self.viewing:
             self.send(P.effect(3, m.serial, m.serial, 0x3735, m.x, m.y, m.z, m.x, m.y, m.z, 10, 30, 0, 0, 0, 0))
         return True
+
+    def _dismount(self, m: Mob, sp: dict):
+        """A rider's `dismount` (Aegis Keep's aegis bloodrider; docs/NOTES.md "Aegis Keep: levels 1-4 by hand"): at
+        `at_hits` of its hits its `text` and `action`, its mount (`spawn`, a monster of its own) on its tile, aggressive
+        `spawn_wake_s` later (its target taken then), the rider's `mounted` specials (its Charge) never again. Once a
+        life."""
+        m.dismounted = True
+        self._ev("ability", by=m.serial, kind="dismount", v=None)
+        self._overhead(m, sp["text"])
+        if sp.get("action") is not None and m.serial in self.viewing:
+            self.send(P.animation(m.serial, sp["action"], frames=sp.get("frames", 5)))
+        mount = self._add_summon(m, {"key": sp["spawn"], "text": ""}, (m.x, m.y, m.z))
+        mount.target, mount.next_think = None, self.t + self.rng.uniform(*sp.get("spawn_wake_s", (0.0, 0.0)))
+        self.count("dismounts", m.key)
+
+    def _on_hurt_burst(self, m: Mob, sp: dict):
+        """A burst set off by damage it takes (`on_hurt`: {chance, min_gap_s}; the rage daemon's '*rage grows*', live
+        36 of 49 in the packet of a number on it, at most one a 1.1 s, on while pacified; docs/NOTES.md "Aegis Keep:
+        levels 1-4 by hand"): its `text` and `action` now, the burst `delay_s` later (while_calm). `grow`: its bleed's
+        ticks x (1 + per_stack x (uses this life - 1)), the uses capped at `max_stacks`."""
+        key, t = sp.get("id", "burst"), self.t
+        if t < m.cd.get(key, 0.0) or self.rng.random() >= sp["on_hurt"]["chance"]:
+            return
+        m.cd[key] = t + sp["on_hurt"]["min_gap_s"]
+        m.rage_n += 1
+        self._ev("ability", by=m.serial, kind="burst", v=None)
+        if sp.get("text"):
+            self._overhead(m, sp["text"])
+        if sp.get("action") is not None and m.serial in self.viewing:
+            self.send(P.animation(m.serial, sp["action"], frames=sp.get("frames", 5)))
+        g = sp.get("grow")
+        if g and sp.get("bleed"):
+            x = 1.0 + g["per_stack"] * (min(m.rage_n, g["max_stacks"]) - 1)
+            b = sp["bleed"]
+            sp = {**sp, "bleed": {**b, **{k: [v * x for v in b[k]] for k in ("tick_pet", "tick_player") if b.get(k)}}}
+        self.delayed.append((t + sp.get("delay_s", 0.0), m.serial, sp, None))
 
     def _dematerialize(self, m: Mob, sp: dict):
         """A banshee hurt with the ability ready: '*dematerializes*', gone for a moment, back `jump` tiles

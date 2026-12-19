@@ -1493,6 +1493,25 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   5, "area hit on us: the awake greater air elemental 0x... at (x, y) hits us and each one within 4 of us; keeping 5+
   off the pets" (docs/SIM.md "The air elemental's storm (2026-12-18)": 33 of 96 simulated runs with a Logan death
   against 38). test_sim `test_time_storm_keep`.
+  **Aegis Keep** (since 2026-12-19; docs/NOTES.md "Aegis Keep: levels 1-4 by hand (2026-12-18/19)", docs/SIM.md "Aegis
+  Keep"): most of its rules come from the scenario's specials by the tables above: the decaying dragon's Flesheater
+  (a bleed on each of ours within 3 of it, each cast a stack of its own; what killed Logan by hand) and the rage
+  daemon's '*rage grows*' (a bleed round it within 3) make each an area hitter kept 4 off (`AREA_R`), the sanguine
+  effigy's aura 2, the malform's vomit 3; the aegis deep miner's bomb (on a pet, each of ours within 3) keeps 4 off the
+  pets within 8 of an awake one (`TARGET_AREA`); the aegis bloodrider is a charger from the start (`CHARGERS`). **The
+  blood curdler's scream has its own rule, switched off** (`CLOCK_AREA`, `CLOCK_KEEP` False, `CLOCK_BEGIN_S`; a
+  special's `clock_keep`; on, level 4 batches had 17 runs of 32 with a Logan death against 15 and less gold an hour:
+  the corridors leave no tile 13 off within the stand-off's reach, docs/SIM.md "Aegis Keep: the curdler's clock"). On:
+  '*bloodcurdle*' and its numbers come in one packet on every one of ours within 12 of it every 7.6 s, too wide to
+  stand out of and vet from and with no cue before the hit. While one is awake its tile is a zone of 13
+  (`Team.clock_zone`, in `target_zone`: the stand-off, the bard step and the reposition keep out of it), no walk to a
+  hurt pet in it (`to_pet`), and a vet channel for a pet in it begins only within 0.5 s after a scream heard
+  (`clock_ready` in `vet_needed`, `clock_hold` in `vet` and `dip`), so the dip's step in for the finish and the walk back
+  out come before the next: "vet supplies: the blood curdler 0x...'s scream reaches 12 round it and the pets are in it;
+  its last 3.1 s ago, the channel waits for the next (begun within 0.5 s of one)". test_sim `test_aegis_curdler_keep`
+  (with the switch on). Off, the curdler is fought as any monster and its scream taken (docs/NIGHTLY_TODO.md
+  `aegis-l4-parity`).
+  The blood creatures' self-buff emotes and the aegis knight's states are `aggro.STATE_EMOTES`.
   **The walk back to the pets round a sprayer's line** (`REJOIN_SPRAY`, since 2026-12-17; run review
   hunt-20261217-184831-d91d, finding 2): `Team.rejoin` (the crawl's "not patrolling yet: Bussin 10 tiles off", the
   fight's, the leave's gather) with an awake sprayer's cone or band in view (`sprayers`: the one the pets patrol at too)

@@ -973,6 +973,29 @@ Paste this (or point the session at this section) to start an overseer.
 >    slams and gusts push Logan 2-4 tiles); "a scout's spike trap at (x, y): kept off by the routes for 15 min" (an
 >    apostate scout's markers). A "teleported: stepping onto (x, y) …" on level 1 at any tile but the entrance is an
 >    issue for the parent. Before the first run of a shift the runebook must hold the rune and a charge a run.
+>    - **Aegis Keep** (since 2026-12-19; the parent's `aegis-shift` skill; the user's four hand trips of 2026-12-18/19):
+>      `--enter-rune "Aegis Keep"`. The tome's "Aegis Keep" row lands **inside** level 1 at (5952, 84), beside its golden
+>      moongate (5954, 84). Every teleporter fires on the step onto it. The level numbers are ours (the four floors in
+>      the order walked).
+>      - **Aegis level 1**: `--enter-rune "Aegis Keep" --leave-gate 5954 84 --leave-gate 5987 84`. The crawl from the
+>        arrival; out by the easier of level 1's golden gates 0x400011A6 and 0x400011A7 (never opened live [INFERENCE:
+>        Totem]).
+>      - **Aegis level 2**: `--enter-rune "Aegis Keep" --enter-via 5989 163 --leave-gate 5912 273`. Across level 1 to its
+>        teleporter (5989-5990, 163); the crawl from level 2's arrival (5884, 339); out by its crimson gate 0x4004A43F
+>        (never opened live [INFERENCE: Totem]).
+>      - **Aegis level 3**: `--enter-rune "Aegis Keep" --enter-via 5989 163 --enter-via 5874 246 --leave-gate 5957 249`.
+>        Across levels 1 and 2; the crawl from level 3's arrival (5976, 337); out by its crimson gate 0x40103511, which
+>        the user took to Totem three times.
+>      - **Aegis level 4** (where the user hunted): `--enter-rune "Aegis Keep" --enter-via 5989 163 --enter-via 5874 246
+>        --enter-via 6051 376 --leave-via 5962 363 --leave-gate 5957 249`. Across levels 1-3; the crawl from level 4's
+>        arrival (5961, 442); out up its north teleporter (5962, 363) to level 3 (6056, 302) and level 3's crimson gate,
+>        as the user left (no gate seen on level 4).
+>    The runner has never run Aegis Keep live; the simulator's numbers are in the parent's skill and docs/SIM.md "Aegis
+>    Keep". Expected in its logs: "teleported: stepping onto (x, y) put us at ..." at each `--enter-via` tile and at
+>    (5962, 363) on the way out; '*bloodcurdle*' over a blood curdler and 42-51 on Logan within 12 of it (its scream
+>    every 7.6 s, taken: no rule against it helped in the simulator); "A strange sensation causes you to bleed!" to
+>    Logan is a decaying dragon's Flesheater with him within 3 of it: an issue for the parent (the runner keeps 4 off). Logan stuck
+>    in level 2's mud ("Your feet sink in mud!" again and again on x 5891-5897, y 300-313): tell the parent.
 >    The level's command replaces the step 3 command everywhere this shift: every run, a restart with Logan already
 >    inside on that level, and the go-home run (step 7: the level's command plus `--go-home`). "Only level N" means
 >    every run of the shift is on that level. Logan inside on another level (`status.pos` against the levels' boxes:
@@ -986,8 +1009,11 @@ Paste this (or point the session at this section) to start an overseer.
 >    x 5097-5195, y 2462-2660, level 2 x 5241-5359, y 2416-2644; Mount Petram's level 1 x 5502-5643, y 2750-2830, level 2
 >    x 5549-5639, y 2840-2950, level 3 x 5681-5830, y 2755-2936; Inferno's level 1 x 7516-7669, y 2018-2219, level 2
 >    x 7752-8024, y 2034-2387, level 3 x 8074-8285, y 2021-2302; Time Dungeon's level 1 x 7226-7526, y 1066-1421, its
->    west part too): the go-home run with the command of the level he is on
->    (Ossuary level 4, Shadowspire's east wing x 5400-5540, y 2400-2540, or its grounds: tell the parent, no command),
+>    west part too; Aegis Keep's level 1 x 5880-6000, y 56-203, level 2 x 5849-5913, y 222-344, level 3 x 5943-6056,
+>    y 207-348 and its strip x 6023-6056, y 349-378 and west passage x 5780-5850, y 76-150, level 4 x 5904-6038,
+>    y 349-458 but that strip): the go-home run with the command of the level he is on
+>    (Ossuary level 4, Shadowspire's east wing x 5400-5540, y 2400-2540, or its grounds, Aegis Keep's boss room x
+>    5841-5906, y 404-448: tell the parent, no command),
 >    then the shift's command from home.
 >    The runner never changes level on its own during a hunt: the crawl's
 >    "zones" are depth bands of the one floor, and only a leave, an escape or `--leave-via` crosses a teleporter.

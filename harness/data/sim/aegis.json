@@ -1,0 +1,3593 @@
+{
+  "name": "aegis",
+  "description": "Aegis Keep's levels 1-4 as Logan Wolf walked and hunted them by hand on 2026-12-18 and 2026-12-19 (captures 20261218_190918 21:48-22:14 with AlaFlambe and Bussin, 20261219_115610 12:14-12:50 with the widows FlUOrencePugh and ScarletUOhansson; docs/NOTES.md 'Aegis Keep: levels 1-4 by hand (2026-12-18/19)'): the rune tome 0x444AB1F3's 'Aegis Keep' row lands on level 1 at (5952, 84, 0) between its two golden moongates; teleporters down: level 1 (5989-5990, 163) to level 2 (5884, 339, 17), level 2 (5874-5875, 246) to level 3 (5976, 337, 17), level 3 (6051, 375-376) to level 4 (5961, 442, 21). Out by level 3's crimson moongate (5957, 249) to Totem (level 4 has none seen: up its teleporter (5962, 363) to level 3 first), level 2's crimson moongate (5912, 273), level 1's golden ones. The user hunted level 4 (58 minutes over three trips) and crossed levels 1-3 on the way (1.5, 2.3 and 6.3 minutes in all)",
+  "facet": 0,
+  "evidence": {
+    "kb": "aegis_kb.json",
+    "observed": "aegis_observed.json"
+  },
+  "calibration": {
+    "facet": 0,
+    "boxes": [
+      [
+        5875,
+        51,
+        6005,
+        208
+      ],
+      [
+        5844,
+        217,
+        5918,
+        349
+      ],
+      [
+        5938,
+        202,
+        6061,
+        383
+      ],
+      [
+        5899,
+        344,
+        6043,
+        463
+      ],
+      [
+        5836,
+        399,
+        5911,
+        453
+      ],
+      [
+        5775,
+        71,
+        5855,
+        155
+      ]
+    ],
+    "tags": [
+      "20261218_190918",
+      "20261219_115610"
+    ],
+    "note": "sim/calibrate.py's region: each level's flood fill from its arrival padded by 5 (levels 1-4, the boss room (5841-5906, 404-448) and level 3's west passage (5780-5850, 76-150)). Only the packets with Logan in a box count: the trip of 2026-12-18 21:48-22:14 (capture 20261218_190918, the day's Time Dungeon and Tidal Tomb outside it) and the three of 2026-12-19 12:14-12:50 (capture 20261219_115610). Two teams: AlaFlambe and Bussin on 12-18, the widows on 12-19, so damage_to_pets mixes them (pet_ref below)"
+  },
+  "inherit": {
+    "from": "mausoleum",
+    "keys": [
+      "player",
+      "tamer",
+      "loadout",
+      "bard",
+      "vet",
+      "potions",
+      "defaults"
+    ],
+    "note": "Logan Wolf's own blocks and the engine defaults: the Mausoleum's, as the other scenarios' (its tamer.team: the widows, Logan's pets on the 12-19 trips); a dict here updates the base's (player.start, defaults)"
+  },
+  "player": {
+    "start": [
+      5961,
+      442,
+      21
+    ],
+    "start_note": "level 4's arrival from level 3's teleporter (6051, 376) (four times, 21:50:37-12:26:53): --at-hunt starts here"
+  },
+  "defaults": {
+    "pets_first": [
+      "blood curdler",
+      "blood golem",
+      "sanguine effigy",
+      "aegis bloodrider",
+      "goretusk",
+      "blood gorger",
+      "daemonic infantry",
+      "corpus",
+      "corpus parts",
+      "organgrinder",
+      "redcell",
+      "bloodshard",
+      "entrails",
+      "rage daemon",
+      "aegis deep miner",
+      "bloodskipper",
+      "blood purger",
+      "giant blood purger",
+      "killer dress",
+      "blood courser"
+    ],
+    "pets_first_note": "level 4's types that put no melee number on Logan in the 43 minutes by hand (captures 20261218_190918, 20261219_115610; dmg_scan --level 4 and the agents' attribution, know #17345, #17352): of the hundreds of their swings and shots only the bloody dracolisk's (18, and a bleeding hit 26), the decaying dragon's (a bleeding hit 37) and a sinewseeker's backstab out of stealth (52) landed on him; 47 of the 49 monsters that reached the party came pulled by the pets or Logan's barding, or walked up to, with the widows (the tank, aggro on) taking them. So these go for a pet over Logan while one is in reach (World._think `pets_first`); the decaying dragon, the bloody dracolisk and the sinewseeker keep the nearest-seen rule. Without it the simulator's level 4 put 4,700 an hour on Logan (live 2,258), their melee and charges among it, and 29 of 32 runs ended with a death",
+    "pet_ref": {
+      "pet": "FlUOrencePugh",
+      "bestiary": "Widows",
+      "level": 15
+    },
+    "pet_ref_note": "the pet the numbers here stand for: the widows' trips (capture 20261219_115610, 33 minutes on level 4) are the larger share of the captures' numbers on the pets, FlUOrencePugh the giant black widow taking most as the tank; the 12-18 trip's numbers were on AlaFlambe and Bussin and are mixed in [INFERENCE: within the spread of one team's]",
+    "respawn_s": [
+      300,
+      420
+    ],
+    "respawn_note": "see calibrate's respawn candidates (aegis_observed.json respawns); [INFERENCE: Time Dungeon's 300-420 s, the scouts' measure, until a level is watched longer]"
+  },
+  "bard": {
+    "note": "no capture_d: a handful of answers a type over the trips; the live fit's median and provoke_d stand"
+  },
+  "recall": {
+    "tome": 1145745907,
+    "rows": [
+      {
+        "name": "Home",
+        "at": [
+          4134,
+          1429,
+          6
+        ]
+      },
+      {
+        "name": "Aegis Keep",
+        "at": [
+          5952,
+          84,
+          0
+        ]
+      }
+    ],
+    "pet_range": 3,
+    "note": "live the way in is Logan's rune tome 0x444AB1F3's 'Aegis Keep' row (button 118, 2026-12-18 21:48:27, 2026-12-19 12:14:56, 12:19:56, 12:25:23): it lands inside level 1 at (5952, 84, 0), two tiles from the golden moongate (5954, 84) (recall in beside a dungeon moongate, knowledge #13694). Home: the tome's default row 'Logan's House'"
+  },
+  "dungeon": {
+    "name": "Aegis Keep",
+    "facet": 0,
+    "boxes": [
+      [
+        5875,
+        51,
+        6005,
+        208
+      ],
+      [
+        5844,
+        217,
+        5918,
+        349
+      ],
+      [
+        5938,
+        202,
+        6061,
+        383
+      ],
+      [
+        5899,
+        344,
+        6043,
+        463
+      ],
+      [
+        5836,
+        399,
+        5911,
+        453
+      ],
+      [
+        5775,
+        71,
+        5855,
+        155
+      ]
+    ],
+    "gold_gates": [
+      [
+        5954,
+        84
+      ],
+      [
+        5987,
+        84
+      ]
+    ],
+    "recall_r": 2,
+    "note": "the user's dungeon rule (2026-10-13; knowledge #1368, #13694): recall only near a gold moongate, which only level 1 has: 0x400011A6 (5954, 84, 0) and 0x400011A7 (5987, 84, 5) (hue 2822). The deeper levels are left by their crimson moongates (hue 2820): level 2's 0x4004A43F (5912, 273, 0), level 3's 0x40103511 (5957, 249, 0); none seen on level 4. Boxes: the levels' flood fills padded by 5 (calibration.note)"
+  },
+  "area": [
+    5904,
+    349,
+    6038,
+    458
+  ],
+  "area_note": "level 4 (its flood fill from the arrival (5961, 442, 21): x 5904-6038, y 349-458, 5,931 tiles; level 3's south-east strip x 6023-6051, y 349-378 lies inside the box at other heights), the default level, where the user hunted",
+  "teleporters": [
+    {
+      "from": [
+        5989,
+        163
+      ],
+      "to": [
+        5884,
+        339,
+        17
+      ]
+    },
+    {
+      "from": [
+        5990,
+        163
+      ],
+      "to": [
+        5885,
+        339,
+        17
+      ]
+    },
+    {
+      "from": [
+        5874,
+        246
+      ],
+      "to": [
+        5976,
+        337,
+        17
+      ]
+    },
+    {
+      "from": [
+        5875,
+        246
+      ],
+      "to": [
+        5977,
+        337,
+        17
+      ]
+    },
+    {
+      "from": [
+        6051,
+        375
+      ],
+      "to": [
+        5961,
+        441,
+        21
+      ]
+    },
+    {
+      "from": [
+        6051,
+        376
+      ],
+      "to": [
+        5961,
+        442,
+        21
+      ]
+    },
+    {
+      "from": [
+        5961,
+        442
+      ],
+      "to": [
+        6051,
+        376,
+        -18
+      ]
+    },
+    {
+      "from": [
+        5961,
+        443
+      ],
+      "to": [
+        6051,
+        377,
+        -18
+      ]
+    },
+    {
+      "from": [
+        6056,
+        304
+      ],
+      "to": [
+        5962,
+        365,
+        21
+      ]
+    },
+    {
+      "from": [
+        5962,
+        363
+      ],
+      "to": [
+        6056,
+        302,
+        -28
+      ]
+    },
+    {
+      "from": [
+        5962,
+        364
+      ],
+      "to": [
+        6056,
+        303,
+        -28
+      ]
+    },
+    {
+      "from": [
+        6023,
+        374
+      ],
+      "to": [
+        5906,
+        422,
+        0
+      ]
+    },
+    {
+      "from": [
+        5906,
+        424
+      ],
+      "to": [
+        6023,
+        376,
+        0
+      ]
+    },
+    {
+      "from": [
+        6023,
+        268
+      ],
+      "to": [
+        5850,
+        111,
+        -25
+      ]
+    },
+    {
+      "from": [
+        6023,
+        269
+      ],
+      "to": [
+        5850,
+        112,
+        -25
+      ]
+    },
+    {
+      "from": [
+        5821,
+        100
+      ],
+      "to": [
+        5994,
+        256,
+        -20
+      ]
+    },
+    {
+      "from": [
+        5822,
+        100
+      ],
+      "to": [
+        5995,
+        256,
+        -20
+      ]
+    }
+  ],
+  "teleporters_note": "every teleporter stepped onto on the four trips (the step's target tile, the 0x21 deny then the move; harness/data/teleporters.json): level 1 S onto (5989-5990, 163) to level 2; level 2 S onto (5874-5875, 246) to level 3; level 3 E onto (6051, 375-376) to level 4's (5961, 441-442) and back W onto (5961, 442-443); level 3 E onto (6056, 304) to level 4's north (5962, 365) and back W onto (5962, 363-364) to (6056, 302-303); level 3 W onto (6023, 374) into the boss room (5906, 422) and E onto (5906, 424) out; level 3's west passage: W onto (6023, 268-269) to (5850, 111-112) and N onto (5821-5822, 100) back to (5994-5995, 256) beside the crimson gate. The way up from levels 2 and 3 to the one above was never stepped",
+  "gates": [
+    {
+      "name": "golden moongate",
+      "serial": 1073746342,
+      "at": [
+        5954,
+        84,
+        0
+      ],
+      "hue": 2822,
+      "destinations": [
+        {
+          "name": "Anchor's Rest"
+        },
+        {
+          "name": "Andaria"
+        },
+        {
+          "name": "Cambria"
+        },
+        {
+          "name": "Horseshoe Bay"
+        },
+        {
+          "name": "Outpost"
+        },
+        {
+          "name": "Prevalia"
+        },
+        {
+          "name": "Terran"
+        },
+        {
+          "name": "Totem",
+          "at": [
+            3880,
+            2884,
+            -40
+          ]
+        },
+        {
+          "name": "Corpse Creek"
+        }
+      ]
+    },
+    {
+      "name": "golden moongate",
+      "serial": 1073746343,
+      "at": [
+        5987,
+        84,
+        5
+      ],
+      "hue": 2822,
+      "destinations": [
+        {
+          "name": "Anchor's Rest"
+        },
+        {
+          "name": "Andaria"
+        },
+        {
+          "name": "Cambria"
+        },
+        {
+          "name": "Horseshoe Bay"
+        },
+        {
+          "name": "Outpost"
+        },
+        {
+          "name": "Prevalia"
+        },
+        {
+          "name": "Terran"
+        },
+        {
+          "name": "Totem",
+          "at": [
+            3880,
+            2884,
+            -40
+          ]
+        },
+        {
+          "name": "Corpse Creek"
+        }
+      ]
+    },
+    {
+      "name": "crimson moongate",
+      "serial": 1074045503,
+      "at": [
+        5912,
+        273,
+        0
+      ],
+      "hue": 2820,
+      "destinations": [
+        {
+          "name": "Anchor's Rest"
+        },
+        {
+          "name": "Andaria"
+        },
+        {
+          "name": "Cambria"
+        },
+        {
+          "name": "Horseshoe Bay"
+        },
+        {
+          "name": "Outpost"
+        },
+        {
+          "name": "Prevalia"
+        },
+        {
+          "name": "Terran"
+        },
+        {
+          "name": "Totem",
+          "at": [
+            3880,
+            2884,
+            -40
+          ]
+        },
+        {
+          "name": "Corpse Creek"
+        }
+      ]
+    },
+    {
+      "name": "crimson moongate",
+      "serial": 1074803985,
+      "at": [
+        5957,
+        249,
+        0
+      ],
+      "hue": 2820,
+      "destinations": [
+        {
+          "name": "Anchor's Rest"
+        },
+        {
+          "name": "Andaria"
+        },
+        {
+          "name": "Cambria"
+        },
+        {
+          "name": "Horseshoe Bay"
+        },
+        {
+          "name": "Outpost"
+        },
+        {
+          "name": "Prevalia"
+        },
+        {
+          "name": "Terran"
+        },
+        {
+          "name": "Totem",
+          "at": [
+            3880,
+            2884,
+            -40
+          ]
+        },
+        {
+          "name": "Corpse Creek"
+        }
+      ]
+    }
+  ],
+  "gates_note": "Logan left by level 3's crimson moongate 0x40103511 (5957, 249) at 22:13:55, 12:23:17 and 12:50:01 (menu 0xE0E675B8 'Moongate Destinations', 'Travel to Destination' with Totem the remembered row, button 2): Totem put him at (3846, 2876, -40), (3875, 2906, -40), (3882, 2893, -40). Level 2's crimson gate and level 1's golden ones were seen, never taken",
+  "death_gates": [
+    {
+      "name": "death gate",
+      "serial": 1255115732,
+      "at": [
+        5920,
+        404,
+        11
+      ],
+      "graphic": 3948,
+      "hue": 2825,
+      "destinations": [
+        {
+          "name": "Anchor's Rest"
+        },
+        {
+          "name": "Andaria"
+        },
+        {
+          "name": "Cambria"
+        },
+        {
+          "name": "Horseshoe Bay"
+        },
+        {
+          "name": "Outpost"
+        },
+        {
+          "name": "Prevalia"
+        },
+        {
+          "name": "Terran"
+        },
+        {
+          "name": "Totem",
+          "at": [
+            3880,
+            2884,
+            -40
+          ]
+        },
+        {
+          "name": "Shelter Island"
+        },
+        {
+          "name": "Corpse Creek"
+        },
+        {
+          "name": "The Arena"
+        },
+        {
+          "name": "Prevalia Meadows"
+        }
+      ]
+    }
+  ],
+  "death_gates_note": "the hue-2825 gate sent only to the ghost: 0x4ACF8BD4 (5920, 404, 11) on level 4, put down beside the death at (5920, 401) (2026-12-19 12:18:49) and taken 4 s later (12:18:53, button 2), to Totem (3846, 2876, -40); the healer's resurrection there",
+  "healers": [
+    {
+      "name": "Jacinda",
+      "title": "the healer",
+      "at": [
+        3862,
+        2883,
+        -35
+      ],
+      "body": 400,
+      "noto": 7,
+      "range": 4,
+      "pet_range": 12
+    }
+  ],
+  "healers_note": "Totem's healer as in time.json; the ghost of 12:18:53 was resurrected at Totem (gump 'Resurrection' 12:18:58)",
+  "upscale_note": "no upscale block: a normal week (no challenger or sanctuary line to Logan on any trip)",
+  "reds_note": "no `reds` block. No red player attacked Logan on the four trips; other players and their pets hunted every level beside him (Aegis Keep is a Sanctuary area: knowledge #2723)",
+  "runner": {
+    "enter_via": [
+      [
+        5989,
+        163
+      ],
+      [
+        5874,
+        246
+      ],
+      [
+        6051,
+        376
+      ]
+    ],
+    "fight_via": [],
+    "leave_gates": [
+      [
+        5957,
+        249
+      ]
+    ],
+    "leave_via": [
+      [
+        5962,
+        363
+      ]
+    ],
+    "gate_dest": "Totem",
+    "heal_in_place": true,
+    "levels": [
+      {
+        "name": "1",
+        "area": [
+          5880,
+          56,
+          6000,
+          203
+        ],
+        "start": [
+          5952,
+          84,
+          0
+        ],
+        "enter_via": [],
+        "fight_via": [],
+        "leave_gates": [
+          [
+            5954,
+            84
+          ],
+          [
+            5987,
+            84
+          ]
+        ],
+        "leave_via": [],
+        "note": "the rune's arrival (5952, 84) between level 1's two golden moongates; the crawl on the whole level (crossed by hand in 1.5 minutes, 21 spawns seen: blood apes, aegis imps, chaos footmen, slimes, goblins); out by the nearer golden gate"
+      },
+      {
+        "name": "2",
+        "area": [
+          5849,
+          222,
+          5913,
+          344
+        ],
+        "start": [
+          5884,
+          339,
+          17
+        ],
+        "enter_via": [
+          [
+            5989,
+            163
+          ]
+        ],
+        "fight_via": [],
+        "leave_gates": [
+          [
+            5912,
+            273
+          ]
+        ],
+        "leave_via": [],
+        "note": "down level 1's teleporter (5989, 163), 94 route steps from the arrival; the crawl on the whole level (crossed by hand in 2.3 minutes, 53 spawns seen); out by its crimson moongate (5912, 273), 113 steps from the arrival"
+      },
+      {
+        "name": "3",
+        "area": [
+          5943,
+          207,
+          6056,
+          348
+        ],
+        "start": [
+          5976,
+          337,
+          17
+        ],
+        "enter_via": [
+          [
+            5989,
+            163
+          ],
+          [
+            5874,
+            246
+          ]
+        ],
+        "fight_via": [],
+        "leave_gates": [
+          [
+            5957,
+            249
+          ]
+        ],
+        "leave_via": [],
+        "note": "down level 2's teleporter (5874, 246), 137 steps from level 2's arrival; the crawl on the whole level (crossed by hand in 6.3 minutes, 49 spawns seen: blood daemons, malforms, chaos knights, blood elementals; its west passage and the boss room are off its floor, behind teleporters the crawl never steps on); out by its crimson moongate (5957, 249), 124 steps from the arrival"
+      },
+      {
+        "name": "4",
+        "default": true,
+        "note": "the scenario's: down level 3's teleporter (6051, 376), 118 steps from level 3's arrival; the crawl on the whole level (its floor is the flood fill from the arrival, 5,928 tiles: no box needed); out up the teleporter (5962, 363) to level 3 (6056, 302) and its crimson moongate (5957, 249), 162 steps on, as the user left three times (he went by level 3's west passage: 143)"
+      }
+    ],
+    "note": "run.py's defaults: recall to the tome's 'Aegis Keep' row on level 1, its teleporters down to level 4, the hunt on the whole of level 4, out by level 3's crimson moongate to Totem, then the recall home"
+  },
+  "spawn_note": "one spawn per cluster of a type's first sightings over the four trips (sightings of a type within 5 tiles merged, the earliest kept; creatures of notoriety 3-6 with a kb row, not a pet (the aegis deep miners, bloodriders, knights and nobles have human bodies), inside a level's box): 214 (level 1 21, level 2 64, level 3 49 and its west passage 2, level 4 78). Other players hunted every level beside Logan, so many first sightings are of creatures already pulled off their spot, and levels 1-3 were crossed, not hunted: their spawns are what the walk saw",
+  "spawns": [
+    {
+      "key": "aegis rat",
+      "at": [
+        5942,
+        94,
+        1
+      ],
+      "note": "level 1: first seen 20261218_190918 21:48:29 (5942, 94) at 10 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood ape",
+      "at": [
+        5967,
+        151,
+        0
+      ],
+      "note": "level 1: first seen 20261218_190918 21:48:42 (5967, 151) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "chaos footman",
+      "at": [
+        5954,
+        151,
+        1
+      ],
+      "note": "level 1: first seen 20261218_190918 21:48:42 (5954, 151) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood hellion",
+      "at": [
+        5876,
+        339,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:50 (5876, 339) at 8 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "blood ogre mage",
+      "at": [
+        5886,
+        326,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:50 (5886, 326) at 14 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood troll",
+      "at": [
+        5875,
+        326,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:50 (5875, 326) at 14 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood troll",
+      "at": [
+        5876,
+        340,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:50 (5876, 340) at 8 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "blood hellion",
+      "at": [
+        5903,
+        338,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:51 (5903, 338) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "blood orc",
+      "at": [
+        5905,
+        341,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:51 (5905, 341) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood harpy",
+      "at": [
+        5880,
+        321,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:53 (5880, 321) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "clay man",
+      "at": [
+        5887,
+        315,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:55 (5887, 315) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis lich",
+      "at": [
+        5873,
+        314,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:55 (5873, 314) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "aegis whelp",
+      "at": [
+        5864,
+        318,
+        20
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:56 (5864, 318) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood drake",
+      "at": [
+        5860,
+        330,
+        20
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:57 (5860, 330) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood drake",
+      "at": [
+        5855,
+        319,
+        20
+      ],
+      "note": "level 2: first seen 20261218_190918 21:48:58 (5855, 319) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis cultist",
+      "at": [
+        5855,
+        309,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:00 (5855, 309) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis noble",
+      "at": [
+        5878,
+        309,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:00 (5878, 309) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "aegis noble",
+      "at": [
+        5865,
+        301,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:02 (5865, 301) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis scorpion",
+      "at": [
+        5876,
+        300,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:02 (5876, 300) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "entombed",
+      "at": [
+        5872,
+        300,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:02 (5872, 300) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "entombed",
+      "at": [
+        5858,
+        289,
+        -5
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:06 (5858, 289) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis asp",
+      "at": [
+        5860,
+        287,
+        -3
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:06 (5860, 287) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skulker",
+      "at": [
+        5859,
+        267,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:12 (5859, 267) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "twilight guardian",
+      "at": [
+        5858,
+        267,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:12 (5858, 267) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis asp",
+      "at": [
+        5876,
+        255,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:15 (5876, 255) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis knight",
+      "at": [
+        5867,
+        241,
+        -10
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:18 (5867, 241) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "blood cyclops",
+      "at": [
+        5892,
+        238,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:22 (5892, 238) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis knight",
+      "at": [
+        5883,
+        228,
+        -22
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:25 (5883, 228) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos warrior",
+      "at": [
+        5880,
+        228,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:25 (5880, 228) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "bloodwolf",
+      "at": [
+        5897,
+        228,
+        0
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:25 (5897, 228) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis noble",
+      "at": [
+        5899,
+        224,
+        -22
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:25 (5899, 224) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis knight",
+      "at": [
+        5862,
+        226,
+        -10
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:27 (5862, 226) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "blood courser",
+      "at": [
+        5883,
+        228,
+        -22
+      ],
+      "note": "level 2: first seen 20261218_190918 21:49:28 (5883, 228) at 5 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood ravager",
+      "at": [
+        5960,
+        320,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 21:49:32 (5960, 320) at 17 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloodworm",
+      "at": [
+        6004,
+        311,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 21:49:36 (6004, 311) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "malform",
+      "at": [
+        5976,
+        310,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 21:49:36 (5976, 310) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood serpent",
+      "at": [
+        5996,
+        305,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 21:49:37 (5996, 305) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos knight",
+      "at": [
+        6005,
+        327,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 21:49:38 (6005, 327) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        6036,
+        315,
+        -45
+      ],
+      "note": "level 3: first seen 20261218_190918 21:49:45 (6036, 315) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        6049,
+        337,
+        -45
+      ],
+      "note": "level 3: first seen 20261218_190918 21:50:17 (6049, 337) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "daemonic infantry",
+      "at": [
+        5923,
+        428,
+        -5
+      ],
+      "note": "level 4: first seen 20261218_190918 21:50:30 (5923, 428) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "rage daemon",
+      "at": [
+        5918,
+        440,
+        11
+      ],
+      "note": "level 4: first seen 20261218_190918 21:50:30 (5918, 440) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        6043,
+        362,
+        -15
+      ],
+      "note": "level 3: first seen 20261218_190918 21:50:33 (6043, 362) at 14 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood purger",
+      "at": [
+        5953,
+        371,
+        -1
+      ],
+      "note": "level 4: first seen 20261218_190918 21:51:11 (5953, 371) at 13 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood gorger",
+      "at": [
+        5955,
+        387,
+        -4
+      ],
+      "note": "level 4: first seen 20261218_190918 21:51:20 (5955, 387) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "killer dress",
+      "at": [
+        5909,
+        365,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:51:56 (5909, 365) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "rage daemon",
+      "at": [
+        5928,
+        444,
+        11
+      ],
+      "note": "level 4: first seen 20261218_190918 21:52:19 (5928, 444) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "blood curdler",
+      "at": [
+        5961,
+        442,
+        21
+      ],
+      "note": "level 4: first seen 20261218_190918 21:53:44 (5961, 442) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood golem",
+      "at": [
+        5964,
+        439,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:53:44 (5964, 439) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "goretusk",
+      "at": [
+        5965,
+        435,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:53:53 (5965, 435) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "redcell",
+      "at": [
+        5982,
+        426,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:54:28 (5982, 426) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "redcell",
+      "at": [
+        5989,
+        432,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:54:35 (5989, 432) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood courser",
+      "at": [
+        5970,
+        397,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:54:47 (5970, 397) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "corpus",
+      "at": [
+        5955,
+        377,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:54:54 (5955, 377) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6009,
+        405,
+        -5
+      ],
+      "note": "level 4: first seen 20261218_190918 21:55:00 (6009, 405) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood curdler",
+      "at": [
+        6021,
+        425,
+        -23
+      ],
+      "note": "level 4: first seen 20261218_190918 21:55:16 (6021, 425) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "organgrinder",
+      "at": [
+        6027,
+        436,
+        -3
+      ],
+      "note": "level 4: first seen 20261218_190918 21:55:25 (6027, 436) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "killer dress",
+      "at": [
+        5995,
+        411,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:55:46 (5995, 411) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6031,
+        428,
+        -23
+      ],
+      "note": "level 4: first seen 20261218_190918 21:56:22 (6031, 428) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood curdler",
+      "at": [
+        6021,
+        407,
+        -23
+      ],
+      "note": "level 4: first seen 20261218_190918 21:56:30 (6021, 407) at 10 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "bloodskipper",
+      "at": [
+        6010,
+        404,
+        -4
+      ],
+      "note": "level 4: first seen 20261218_190918 21:56:30 (6010, 404) at 9 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "bloodskipper",
+      "at": [
+        6010,
+        422,
+        -4
+      ],
+      "note": "level 4: first seen 20261218_190918 21:56:30 (6010, 422) at 9 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood curdler",
+      "at": [
+        6032,
+        414,
+        -16
+      ],
+      "note": "level 4: first seen 20261218_190918 21:57:08 (6032, 414) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloodshard",
+      "at": [
+        5987,
+        387,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:57:39 (5987, 387) at 9 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis deep miner",
+      "at": [
+        5970,
+        379,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:57:39 (5970, 379) at 8 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis deep miner",
+      "at": [
+        5970,
+        402,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:57:59 (5970, 402) at 17 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis bloodrider",
+      "at": [
+        5992,
+        404,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:57:59 (5992, 404) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis deep miner",
+      "at": [
+        5947,
+        410,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:58:14 (5947, 410) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis deep miner",
+      "at": [
+        5968,
+        430,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 21:58:39 (5968, 430) at 13 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloody dracolisk",
+      "at": [
+        5944,
+        449,
+        -2
+      ],
+      "note": "level 4: first seen 20261218_190918 21:59:11 (5944, 449) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "rage daemon",
+      "at": [
+        5922,
+        454,
+        11
+      ],
+      "note": "level 4: first seen 20261218_190918 21:59:45 (5922, 454) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood golem",
+      "at": [
+        5958,
+        434,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:00:46 (5958, 434) at 16 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "daemonic infantry",
+      "at": [
+        5940,
+        449,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:00:46 (5940, 449) at 7 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "redcell",
+      "at": [
+        5947,
+        432,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:00:46 (5947, 432) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "bloodshard",
+      "at": [
+        5989,
+        370,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:03:07 (5989, 370) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis deep miner",
+      "at": [
+        5958,
+        411,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:03:16 (5958, 411) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis bloodrider",
+      "at": [
+        5975,
+        402,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:04:01 (5975, 402) at 4 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "goretusk",
+      "at": [
+        5965,
+        412,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:04:01 (5965, 412) at 13 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood courser",
+      "at": [
+        5976,
+        408,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:04:14 (5976, 408) at 5 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood courser",
+      "at": [
+        5992,
+        405,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:04:39 (5992, 405) at 11 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "decaying dragon",
+      "at": [
+        5904,
+        379,
+        -2
+      ],
+      "note": "level 4: first seen 20261218_190918 22:06:01 (5904, 379) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "entrails",
+      "at": [
+        5930,
+        369,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:06:03 (5930, 369) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "giant blood purger",
+      "at": [
+        5924,
+        369,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:06:03 (5924, 369) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "corpus",
+      "at": [
+        5913,
+        380,
+        -1
+      ],
+      "note": "level 4: first seen 20261218_190918 22:06:10 (5913, 380) at 9 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "killer dress",
+      "at": [
+        5939,
+        365,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:06:10 (5939, 365) at 17 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood gorger",
+      "at": [
+        5910,
+        387,
+        -4
+      ],
+      "note": "level 4: first seen 20261218_190918 22:07:15 (5910, 387) at 16 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood purger",
+      "at": [
+        5921,
+        378,
+        -2
+      ],
+      "note": "level 4: first seen 20261218_190918 22:08:20 (5921, 378) at 15 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "bloody dracolisk",
+      "at": [
+        5921,
+        420,
+        -4
+      ],
+      "note": "level 4: first seen 20261218_190918 22:09:25 (5921, 420) at 7 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "decaying dragon",
+      "at": [
+        5920,
+        410,
+        11
+      ],
+      "note": "level 4: first seen 20261218_190918 22:09:25 (5920, 410) at 5 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "giant blood purger",
+      "at": [
+        5926,
+        402,
+        11
+      ],
+      "note": "level 4: first seen 20261218_190918 22:09:25 (5926, 402) at 11 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "blood purger",
+      "at": [
+        5936,
+        388,
+        -4
+      ],
+      "note": "level 4: first seen 20261218_190918 22:12:37 (5936, 388) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis deep miner",
+      "at": [
+        5962,
+        403,
+        0
+      ],
+      "note": "level 4: first seen 20261218_190918 22:13:12 (5962, 403) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos knight",
+      "at": [
+        6013,
+        280,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:31 (6013, 280) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood fiend",
+      "at": [
+        6018,
+        272,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:33 (6018, 272) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "lesser blood daemon",
+      "at": [
+        6011,
+        257,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:36 (6011, 257) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        5814,
+        129,
+        -45
+      ],
+      "note": "level 3 (passage): first seen 20261218_190918 22:13:41 (5814, 129) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood dragon",
+      "at": [
+        5998,
+        246,
+        -20
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:46 (5998, 246) at 9 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "doppelganger",
+      "at": [
+        5991,
+        261,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:46 (5991, 261) at 6 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood hunter",
+      "at": [
+        6000,
+        271,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:46 (6000, 271) at 16 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "lesser blood daemon",
+      "at": [
+        6002,
+        231,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:47 (6002, 231) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        5971,
+        257,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:49 (5971, 257) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood feaster",
+      "at": [
+        5971,
+        253,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:49 (5971, 253) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "malform",
+      "at": [
+        5977,
+        261,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:49 (5977, 261) at 14 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood sorcerer",
+      "at": [
+        5967,
+        264,
+        0
+      ],
+      "note": "level 3: first seen 20261218_190918 22:13:50 (5967, 264) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "goblin",
+      "at": [
+        5940,
+        84,
+        1
+      ],
+      "note": "level 1: first seen 20261219_115610 12:14:58 (5940, 84) at 12 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "gremlin",
+      "at": [
+        5970,
+        97,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:14:58 (5970, 97) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis slime",
+      "at": [
+        5975,
+        112,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:05 (5975, 112) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "effigy",
+      "at": [
+        5989,
+        83,
+        5
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:05 (5989, 83) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis mongbat",
+      "at": [
+        5991,
+        101,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:06 (5991, 101) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos footman",
+      "at": [
+        5982,
+        126,
+        1
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:08 (5982, 126) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis minion",
+      "at": [
+        5986,
+        137,
+        2
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:10 (5986, 137) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood ape",
+      "at": [
+        5968,
+        144,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:12 (5968, 144) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis imp",
+      "at": [
+        5996,
+        127,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:13 (5996, 127) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood ape",
+      "at": [
+        5980,
+        152,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:13 (5980, 152) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "chaos footman",
+      "at": [
+        5999,
+        145,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:14 (5999, 145) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood ape",
+      "at": [
+        5968,
+        136,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:15 (5968, 136) at 12 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis imp",
+      "at": [
+        5989,
+        152,
+        1
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:15 (5989, 152) at 9 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis imp",
+      "at": [
+        5990,
+        159,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:15 (5990, 159) at 15 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis slime",
+      "at": [
+        5995,
+        158,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:15 (5995, 158) at 15 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis imp",
+      "at": [
+        5964,
+        175,
+        -20
+      ],
+      "note": "level 1: first seen 20261219_115610 12:15:18 (5964, 175) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood hellion",
+      "at": [
+        5903,
+        326,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:22 (5903, 326) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "clay man",
+      "at": [
+        5886,
+        307,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:28 (5886, 307) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "bloodrat",
+      "at": [
+        5898,
+        291,
+        -5
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:31 (5898, 291) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "coagulator",
+      "at": [
+        5898,
+        286,
+        -5
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:32 (5898, 286) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis lich",
+      "at": [
+        5874,
+        282,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:34 (5874, 282) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skulker",
+      "at": [
+        5889,
+        259,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:38 (5889, 259) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis leech",
+      "at": [
+        5903,
+        258,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:38 (5903, 258) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "aegis knight",
+      "at": [
+        5909,
+        244,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:41 (5909, 244) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood cyclops",
+      "at": [
+        5904,
+        244,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:41 (5904, 244) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "bloodwolf",
+      "at": [
+        5909,
+        241,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:41 (5909, 241) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "skulker",
+      "at": [
+        5880,
+        241,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:41 (5880, 241) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos warrior",
+      "at": [
+        5906,
+        240,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:42 (5906, 240) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis noble",
+      "at": [
+        5873,
+        268,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:42 (5873, 268) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis noble",
+      "at": [
+        5890,
+        236,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:43 (5890, 236) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood cyclops",
+      "at": [
+        5891,
+        230,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:45 (5891, 230) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis knight",
+      "at": [
+        5891,
+        226,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:46 (5891, 226) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood courser",
+      "at": [
+        5862,
+        224,
+        -10
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:47 (5862, 224) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood cyclops",
+      "at": [
+        5888,
+        223,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:15:47 (5888, 223) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "malform",
+      "at": [
+        5971,
+        325,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:15:53 (5971, 325) at 12 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos knight",
+      "at": [
+        5968,
+        313,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:15:57 (5968, 313) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "malform",
+      "at": [
+        6019,
+        330,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:16:02 (6019, 330) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "blood fiend",
+      "at": [
+        6018,
+        338,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:16:05 (6018, 338) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "blood elemental",
+      "at": [
+        6006,
+        343,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:16:07 (6006, 343) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis whelp",
+      "at": [
+        5868,
+        332,
+        17
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:19 (5868, 332) at 16 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood harpy",
+      "at": [
+        5874,
+        318,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:24 (5874, 318) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "clay man",
+      "at": [
+        5901,
+        311,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:25 (5901, 311) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "twilight guardian",
+      "at": [
+        5906,
+        269,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:34 (5906, 269) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis leech",
+      "at": [
+        5902,
+        264,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:36 (5902, 264) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloodwolf",
+      "at": [
+        5890,
+        243,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:40 (5890, 243) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "aegis knight",
+      "at": [
+        5879,
+        235,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:43 (5879, 235) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood courser",
+      "at": [
+        5876,
+        239,
+        -22
+      ],
+      "note": "level 2: first seen 20261219_115610 12:20:49 (5876, 239) at 6 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood ravager",
+      "at": [
+        5961,
+        327,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:20:52 (5961, 327) at 16 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood scorpion",
+      "at": [
+        5995,
+        344,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:20:52 (5995, 344) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood feaster",
+      "at": [
+        6012,
+        307,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:20:59 (6012, 307) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "blood golem",
+      "at": [
+        5979,
+        435,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:21:25 (5979, 435) at 13 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "sanguine effigy",
+      "at": [
+        5976,
+        430,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:21:25 (5976, 430) at 12 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "rage daemon",
+      "at": [
+        5921,
+        446,
+        13
+      ],
+      "note": "level 4: first seen 20261219_115610 12:21:50 (5921, 446) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloodworm",
+      "at": [
+        6035,
+        266,
+        -10
+      ],
+      "note": "level 3: first seen 20261219_115610 12:22:54 (6035, 266) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood dragon",
+      "at": [
+        5839,
+        126,
+        -45
+      ],
+      "note": "level 3 (passage): first seen 20261219_115610 12:22:59 (5839, 126) at 15 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood dragon",
+      "at": [
+        6006,
+        239,
+        -20
+      ],
+      "note": "level 3: first seen 20261219_115610 12:23:07 (6006, 239) at 16 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "doppelganger",
+      "at": [
+        5967,
+        259,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:23:11 (5967, 259) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "goblin",
+      "at": [
+        5953,
+        89,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:25:25 (5953, 89) at 5 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos footman",
+      "at": [
+        5974,
+        133,
+        0
+      ],
+      "note": "level 1: first seen 20261219_115610 12:25:35 (5974, 133) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood orc",
+      "at": [
+        5899,
+        324,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:25:47 (5899, 324) at 15 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis whelp",
+      "at": [
+        5904,
+        321,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:25:50 (5904, 321) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood ogre mage",
+      "at": [
+        5884,
+        307,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:25:52 (5884, 307) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood hellion",
+      "at": [
+        5891,
+        295,
+        -5
+      ],
+      "note": "level 2: first seen 20261219_115610 12:25:55 (5891, 295) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis leech",
+      "at": [
+        5913,
+        266,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:26:06 (5913, 266) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis scorpion",
+      "at": [
+        5909,
+        259,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:26:06 (5909, 259) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloodrat",
+      "at": [
+        5888,
+        284,
+        -5
+      ],
+      "note": "level 2: first seen 20261219_115610 12:26:06 (5888, 284) at 8 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis asp",
+      "at": [
+        5879,
+        238,
+        0
+      ],
+      "note": "level 2: first seen 20261219_115610 12:26:11 (5879, 238) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood serpent",
+      "at": [
+        5970,
+        339,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:26:22 (5970, 339) at 7 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos knight",
+      "at": [
+        5994,
+        320,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:26:22 (5994, 320) at 17 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood elemental",
+      "at": [
+        6007,
+        337,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:26:29 (6007, 337) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood fiend",
+      "at": [
+        6025,
+        326,
+        -15
+      ],
+      "note": "level 3: first seen 20261219_115610 12:26:33 (6025, 326) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "sanguine effigy",
+      "at": [
+        5984,
+        431,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:26:54 (5984, 431) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood curdler",
+      "at": [
+        5981,
+        424,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:26:55 (5981, 424) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "decaying dragon",
+      "at": [
+        5922,
+        418,
+        -2
+      ],
+      "note": "level 4: first seen 20261219_115610 12:28:43 (5922, 418) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood gorger",
+      "at": [
+        5933,
+        386,
+        -1
+      ],
+      "note": "level 4: first seen 20261219_115610 12:29:06 (5933, 386) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "giant blood purger",
+      "at": [
+        5926,
+        354,
+        -4
+      ],
+      "note": "level 4: first seen 20261219_115610 12:30:47 (5926, 354) at 16 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "corpus",
+      "at": [
+        5921,
+        357,
+        -4
+      ],
+      "note": "level 4: first seen 20261219_115610 12:31:47 (5921, 357) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "daemonic infantry",
+      "at": [
+        5925,
+        406,
+        11
+      ],
+      "note": "level 4: first seen 20261219_115610 12:32:33 (5925, 406) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloodskipper",
+      "at": [
+        6018,
+        435,
+        -3
+      ],
+      "note": "level 4: first seen 20261219_115610 12:34:33 (6018, 435) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6009,
+        431,
+        -3
+      ],
+      "note": "level 4: first seen 20261219_115610 12:34:58 (6009, 431) at 12 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "organgrinder",
+      "at": [
+        6009,
+        415,
+        -5
+      ],
+      "note": "level 4: first seen 20261219_115610 12:34:58 (6009, 415) at 4 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "sanguine effigy",
+      "at": [
+        5991,
+        437,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:35:00 (5991, 437) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6013,
+        412,
+        -6
+      ],
+      "note": "level 4: first seen 20261219_115610 12:35:13 (6013, 412) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood curdler",
+      "at": [
+        5979,
+        417,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:35:45 (5979, 417) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "organgrinder",
+      "at": [
+        6028,
+        396,
+        -5
+      ],
+      "note": "level 4: first seen 20261219_115610 12:36:06 (6028, 396) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6030,
+        422,
+        -23
+      ],
+      "note": "level 4: first seen 20261219_115610 12:36:13 (6030, 422) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6029,
+        434,
+        -3
+      ],
+      "note": "level 4: first seen 20261219_115610 12:37:10 (6029, 434) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood gorger",
+      "at": [
+        5918,
+        353,
+        -4
+      ],
+      "note": "level 4: first seen 20261219_115610 12:38:38 (5918, 353) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "goretusk",
+      "at": [
+        5978,
+        419,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:40:04 (5978, 419) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "sanguine effigy",
+      "at": [
+        5960,
+        435,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:40:35 (5960, 435) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "aegis bloodrider",
+      "at": [
+        5978,
+        413,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:43:27 (5978, 413) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6016,
+        398,
+        -3
+      ],
+      "note": "level 4: first seen 20261219_115610 12:44:16 (6016, 398) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "sinewseeker",
+      "at": [
+        6033,
+        402,
+        -23
+      ],
+      "note": "level 4: first seen 20261219_115610 12:44:16 (6033, 402) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "bloodshard",
+      "at": [
+        6005,
+        384,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:44:38 (6005, 384) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood gorger",
+      "at": [
+        5912,
+        370,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 12:45:33 (5912, 370) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        6036,
+        335,
+        -45
+      ],
+      "note": "level 3: first seen 20261219_115610 12:46:28 (6036, 335) at 16 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood elemental",
+      "at": [
+        6044,
+        365,
+        -15
+      ],
+      "note": "level 3: first seen 20261219_115610 12:46:28 (6044, 365) at 14 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        6052,
+        316,
+        -45
+      ],
+      "note": "level 3: first seen 20261219_115610 12:46:46 (6052, 316) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "lesser blood daemon",
+      "at": [
+        6003,
+        258,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:47:35 (6003, 258) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "lesser blood daemon",
+      "at": [
+        6036,
+        231,
+        -19
+      ],
+      "note": "level 3: first seen 20261219_115610 12:47:36 (6036, 231) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood elemental",
+      "at": [
+        6019,
+        225,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:47:37 (6019, 225) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "malform",
+      "at": [
+        6008,
+        223,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:47:38 (6008, 223) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos knight",
+      "at": [
+        6006,
+        222,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:47:38 (6006, 222) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood daemon",
+      "at": [
+        6033,
+        218,
+        -20
+      ],
+      "note": "level 3: first seen 20261219_115610 12:47:39 (6033, 218) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "malform",
+      "at": [
+        6000,
+        220,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:47:41 (6000, 220) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood fiend",
+      "at": [
+        5986,
+        222,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:48:16 (5986, 222) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "chaos knight",
+      "at": [
+        5989,
+        223,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:48:34 (5989, 223) at 1 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood elemental",
+      "at": [
+        5970,
+        221,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:48:35 (5970, 221) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood feaster",
+      "at": [
+        6017,
+        222,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:49:10 (6017, 222) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "blood sorcerer",
+      "at": [
+        5960,
+        256,
+        0
+      ],
+      "note": "level 3: first seen 20261219_115610 12:49:39 (5960, 256) at 14 tiles, 1 first sighting within 5"
+    }
+  ],
+  "trip": {
+    "note": "Logan Wolf on level 4 over the four trips (2026-12-18 21:50-22:13 with AlaFlambe and Bussin, 2026-12-19 12:16-12:18, 12:21-12:22, 12:26-12:46 with the widows; captures 20261218_190918, 20261219_115610): time alive inside the crawl boxes, 2,586 s; kills: creatures with a kb row killed in view that took a number of our hue (89); player_damage: every -N on Logan there (one death, 12:18:49); vet_uses: \"You begin using veterinary supplies.\"; potions: \"You drink a healing potion.\". Other players hunted level 4 beside him all the time, so the kills are a share of the level's. The bard counts and the corpses' gold were not tallied (the compare's shares and gold rows read 0)",
+    "hunt_s": 2586.0,
+    "kills": 66,
+    "player_damage": 1640,
+    "vet_uses": 144,
+    "potions": 21,
+    "deaths": 1
+  },
+  "specials": {
+    "blood curdler": [
+      {
+        "kind": "burst",
+        "id": "bloodcurdle",
+        "text": "*bloodcurdle*",
+        "action": 11,
+        "frames": 8,
+        "first_s": [
+          2.5,
+          6.7
+        ],
+        "every_s": 7.64,
+        "radius": 12,
+        "clock_keep": true,
+        "provoke_only": true,
+        "damage_pet": [
+          79,
+          81,
+          80
+        ],
+        "song_pets": false,
+        "damage_player": [
+          52,
+          62,
+          57
+        ],
+        "note": "its scream (captures 20261218_190918 and 20261219_115610, 23 screams of 8 curdlers; know #17347): '*bloodcurdle*' with action 11 (8 frames), the numbers in the same packet (no telegraph) on every one of ours within 12 of the curdler (Logan 12 of 12 at 3-12, 0 of 9 at 13-18; pets 31 of 31 at 1-12, none at 13+). Pets 78-83 (median 80, n=31, alike on all four pets, no cut from the team song (12-19 12:27, song at 0 %: 79-81) nor its discord: song_pets false). Logan 42-51 (median 46, n=11) as seen under the 19.1 % song, song-corrected here (/ 0.809); 37 under Logan's discord on it. Every 7.53-7.79 s (median 7.64, n=11), the first 2.5-6.7 s into its fight (n=4); none while pacified (2 windows); provoked, on its provoke target alone (2 of 2: provoke_only). Its rider on Logan, 'A blood curdling scream lowers your defenses!' and buff 3 (25 %, 30 s, a stack a scream), has no measured effect and is not modelled. clock_keep: the runner's CLOCK_AREA (tamer.py): 13+ off it, the vet channels for the pets begun just after a scream"
+      }
+    ],
+    "rage daemon": [
+      {
+        "kind": "burst",
+        "id": "rage",
+        "text": "*rage grows*",
+        "action": 6,
+        "frames": 4,
+        "on_hurt": {
+          "chance": 0.22,
+          "min_gap_s": 1.1
+        },
+        "while_calm": true,
+        "delay_s": 0.25,
+        "radius": 3,
+        "damage_pet": null,
+        "damage_player": null,
+        "bleed": {
+          "tick_pet": [
+            41,
+            46,
+            43
+          ],
+          "tick_player": [
+            26,
+            30,
+            28
+          ],
+          "every_s": 1.02,
+          "seconds": 4.08,
+          "song_pets": false
+        },
+        "grow": {
+          "per_stack": 0.04,
+          "max_stacks": 7
+        },
+        "note": "its rage (captures 20261218_190918 and 20261219_115610, 49 emotes of 7 daemons; know #17349): '*rage grows*' with action 6 (4 frames), set off by damage it takes (36 of 49 in the packet of a number on it; gaps 1.12-8.3 s, median 2.8; on while pacified: on_hurt chance 0.22 [INFERENCE: the mechanism], min_gap_s 1.1). 0.23-0.28 s later each mobile within 3 of it marked (ours 28 of 29 at 1-2, 0 of 118 at 4+), then 4 ticks 1.02 s apart from ~1.0 s after the mark, side by side with any running, on after its death. Pets 43 a tick at its first emote (41-49, n=20), 44 at the 2nd-3rd, 48 at the 4th, 49-52 from the 6th (n=90): grow +4 % an emote to the 7th. No cut from the team song or its discord (song_pets false). Logan never within 3: tick_player [INFERENCE: the pets' x his share of its spells]. Killed both widows in 15 s (12-19 12:33) and Bussin (12-18 22:02)"
+      }
+    ],
+    "decaying dragon": [
+      {
+        "kind": "burst",
+        "id": "flesheater",
+        "action": 19,
+        "frames": 12,
+        "first_s": [
+          2.0,
+          6.0
+        ],
+        "every_s": 8.5,
+        "radius": 3,
+        "targets": 3,
+        "damage_pet": null,
+        "damage_player": null,
+        "bleed": {
+          "tick_pet": [
+            63,
+            63
+          ],
+          "tick_player": [
+            36,
+            36
+          ],
+          "every_s": 3.0,
+          "seconds": 15.0,
+          "text": "A strange sensation causes you to bleed!"
+        },
+        "note": "its Flesheater (know #17318; capture 20261219_115610 12:18:07-49, Logan's death, and 26 casts of 5 dragons): action 19 (12 frames), 0.07-0.10 s later a bleed on each of ours within 3 of the dragon, whoever it fights (Logan 3 of 3 at 3, 0 of 23 at 4+; pets 37 of 42 at 1-3, 0 of 3 at 4), up to 3 (the wiki's); 5 ticks 3.0 s apart from +3.1 s, each cast a stack of its own beside any running (no refresh), the ticks on after its death. As seen under the song: pets 51 a tick always, Logan 23-24 with the dragon discorded, 29 once it was dead; song-corrected here (/ 0.809). Casts 7.52-16.7 s apart (median 8.1, n=20), the first 2.4-6 s after it is first hit. It heals itself ~8 % at each cast (not modelled). Two casts 7.5 s apart with Logan 3 off killed him: 254 in 10 ticks on 100 hits"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.15,
+        "tick_pet": [
+          32,
+          32
+        ],
+        "tick_player": [
+          16,
+          16
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "text": "The creature strikes ferociously, causing you to bleed!",
+        "note": "its bleeding melee hit (know #17319, #17344): 3 of ~22 hits on the pets (26 a tick as seen), 1 on Logan (13); song-corrected"
+      }
+    ],
+    "bloodskipper": [
+      {
+        "kind": "burst",
+        "id": "blood breath",
+        "action": 6,
+        "frames": 6,
+        "first_s": [
+          1.0,
+          4.0
+        ],
+        "every_s": 5.6,
+        "delay_s": 0.78,
+        "flight_tile_s": 0.065,
+        "center": "target",
+        "target": "random",
+        "reach": 12,
+        "radius": 0,
+        "damage_pet": null,
+        "damage_player": null,
+        "bleed": {
+          "tick_pet": [
+            25,
+            26
+          ],
+          "tick_player": [
+            23,
+            24
+          ],
+          "every_s": 3.0,
+          "seconds": 15.0,
+          "text": "You begin to bleed!"
+        },
+        "note": "its Blood Breath (know #17331): action 6 every 5.2-6.2 s between its melee swings, a bleed 0.76-0.80 s later on one of ours (Logan once, 5 off while it fought a pet; pets 5 times): 19 a tick on Logan, 20-21 on the pets as seen under the song (here / 0.809). target random [INFERENCE from 1 of 6 on Logan]"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.15,
+        "tick_pet": [
+          12,
+          12
+        ],
+        "tick_player": [
+          12,
+          12
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "text": "The creature strikes ferociously, causing you to bleed!",
+        "note": "1 bleeding melee hit of ~6 on a pet (10 a tick as seen, know #17344); tick_player [INFERENCE]"
+      }
+    ],
+    "sinewseeker": [
+      {
+        "kind": "vanish",
+        "first_s": [
+          4.0,
+          20.0
+        ],
+        "cooldown_s": [
+          18.0,
+          20.0
+        ],
+        "hidden_s": [
+          3.2,
+          8.0
+        ],
+        "backstab": {
+          "damage_x": 2.2,
+          "bleed": {
+            "tick_pet": [
+              17,
+              17
+            ],
+            "tick_player": [
+              11,
+              11
+            ],
+            "every_s": 3.0,
+            "seconds": 15.0,
+            "text": "The creature strikes ferociously, causing you to bleed!"
+          }
+        },
+        "note": "its Vanish and Backstab (know #17323, #17324): 7 vanishes at 26-97 % of its hits, back 3.2-8.0 s later 0-8 tiles off with a swing at once, 18.4 and 19.5 s apart (n=2); the swing it comes back with 2-2.5 x and a bleed 3 of 3 (Logan 52 from one never seen, 12-19 12:41:20, then 9-8 a tick; pets 104 and 125, 14 a tick; its plain hits 46-59; song-corrected). first_s [INFERENCE]"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.4,
+        "tick_pet": [
+          17,
+          17
+        ],
+        "tick_player": [
+          11,
+          11
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "text": "The creature strikes ferociously, causing you to bleed!",
+        "note": "its plain hits' bleed (know #17344): 4 of ~9 on the pets (14 a tick as seen), song-corrected; wide CI (wiki 15 %)"
+      }
+    ],
+    "blood gorger": [
+      {
+        "kind": "burst",
+        "id": "gorge",
+        "action": 6,
+        "frames": 6,
+        "first_s": [
+          2.0,
+          8.0
+        ],
+        "every_s": 8.3,
+        "delay_s": 1.03,
+        "center": "target",
+        "reach": 1,
+        "radius": 0,
+        "damage_pet": [
+          268,
+          287
+        ],
+        "damage_player": [
+          130,
+          145
+        ],
+        "note": "its Gorge (know #17326): action 6, 1.01-1.05 s later '*gorges*' and a hit on its target beside it: AlaFlambe 232 and 217 as seen (song-corrected here), 7.9 and 8.8 s apart; its plain hits 51-61. damage_player [INFERENCE: half; Logan never beside one]. The emote comes at the hit (not modelled: no text here)"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.2,
+        "tick_pet": [
+          17,
+          17
+        ],
+        "tick_player": [
+          9,
+          9
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "text": "The creature strikes ferociously, causing you to bleed!",
+        "note": "know #17344: 2 bleeding hits on AlaFlambe, 14 a tick as seen; tick_player [INFERENCE]"
+      }
+    ],
+    "corpus": [
+      {
+        "kind": "brood",
+        "key": "corpus parts",
+        "cue": "",
+        "text": "",
+        "first_s": [
+          3.0,
+          6.0
+        ],
+        "every_s": [
+          2.3,
+          5.1
+        ],
+        "delay_s": 0.07,
+        "max": 6,
+        "with_summoner": true,
+        "note": "its parts (know #17327): 4 'corpus parts' beside it in 11 s (2.3-5.1 s apart, the first 4.7 s after its first hit), each after a blood spray from its tile; all died with it in one packet (5 and 7 deaths). max [INFERENCE: 4 or more]"
+      }
+    ],
+    "redcell": [
+      {
+        "kind": "burst",
+        "id": "blood volley",
+        "action": 13,
+        "frames": 10,
+        "first_s": [
+          1.0,
+          5.0
+        ],
+        "every_s": 7.8,
+        "delay_s": 0.68,
+        "flight_tile_s": 0.033,
+        "radius": 11,
+        "sight": true,
+        "targets": 3,
+        "chance": 0.83,
+        "chance_player": 0.29,
+        "damage_pet": [
+          111,
+          120,
+          115
+        ],
+        "damage_player": [
+          47,
+          57
+        ],
+        "note": "its volley (know #17328): action 13 (10 frames), 0.70-1.04 s later a hit on 1-3 of ours up to 11 off it (Logan 46 at 11, 38 at 10; pets 90-97, n=10; as seen under the song, / 0.809 here). Logan hit 2 of 7 casts with him within 11, the pets 10 of 12; 8 casts, 7.8 s apart (n=2)"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.15,
+        "tick_pet": [
+          21,
+          21
+        ],
+        "tick_player": [
+          11,
+          11
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "text": "The creature strikes ferociously, causing you to bleed!",
+        "note": "know #17344: 1 bleeding melee hit on a pet (17 a tick as seen); chance and tick_player [INFERENCE]"
+      }
+    ],
+    "sanguine effigy": [
+      {
+        "kind": "burst",
+        "id": "blood aura",
+        "first_s": [
+          0.5,
+          2.0
+        ],
+        "every_s": 2.1,
+        "radius": 1,
+        "while_calm": true,
+        "damage_pet": null,
+        "damage_player": null,
+        "bleed": {
+          "tick_pet": [
+            14,
+            14
+          ],
+          "tick_player": [
+            14,
+            14
+          ],
+          "every_s": 3.0,
+          "seconds": 15.0
+        },
+        "note": "its bleed aura (know #17343, one fight, 12-19 12:43:29-43): a stack on each pet within 1 every ~2.1 s (6 pulses), 11 a tick as seen (/ 0.809 here), on while pacified; Logan 5 off untouched. radius [INFERENCE: 1-4]; tick_player [INFERENCE: the pets']"
+      }
+    ],
+    "bloody dracolisk": [
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.15,
+        "tick_pet": [
+          26,
+          26
+        ],
+        "tick_player": [
+          16,
+          16
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "text": "The creature strikes ferociously, causing you to bleed!",
+        "note": "know #17320, #17344: Logan 26 then 13 a tick (n=1), the pets 21 a tick (n=2) as seen; song-corrected"
+      }
+    ],
+    "aegis deep miner": [
+      {
+        "kind": "burst",
+        "id": "bomb",
+        "text": "*lights fuse*",
+        "action": 9,
+        "frames": 6,
+        "first_s": [
+          0.4,
+          6.1
+        ],
+        "every_s": 9.6,
+        "telegraph_s": [
+          2.44,
+          2.61
+        ],
+        "center": "target",
+        "target": "pet",
+        "reach": 8,
+        "radius": 3,
+        "telegraph_effect": {
+          "graphic": 52151,
+          "hue": 0,
+          "scatter": 1,
+          "pieces": 1,
+          "offset": 0,
+          "lag_s": 1.28,
+          "aim": "center"
+        },
+        "damage_pet": [
+          72.7,
+          77.9,
+          76.6
+        ],
+        "damage_player": [
+          72.7,
+          77.9,
+          76.6
+        ],
+        "ref": {
+          "pet": "AlaFlambe",
+          "bestiary": "Phoenix/Incubus",
+          "level": 15
+        },
+        "note": "its bomb (capture 20261218_190918 21:57:47-21:58:57, 5 fuses by 3 miners; know #17332): '*lights fuse*', action 9 (6 frames) 0.75-1.12 s later, a 0xCBB7 thrown 1.10-1.46 s after the emote to a tile within 1 of a pet (1-8 tiles), the 0xCBB7 item on it 0.8-1.4 s, the blast 2.44-2.61 s after the emote (median 2.47) on each of ours within 3 of that tile (Bussin hit at 3, spared at 4; pets at 1 9 of 9; Logan 0 of 5 at 5-6): pets 58-63 (median 62, n=9) under the song, / 0.809 here; always at a pet (5 of 5); every 9.6-9.7 s; none while pacified. damage_player [INFERENCE: the pets', never on Logan] The hit modelled round the pet's own tile (telegraph_effect aim center), the bomb drawn within 1 of it"
+      }
+    ],
+    "aegis bloodrider": [
+      {
+        "kind": "charge",
+        "range": 12,
+        "cooldown_s": 7.7,
+        "delay_s": [
+          0.5,
+          0.52
+        ],
+        "onto": true,
+        "mounted": true,
+        "damage": [
+          90.4,
+          91.3,
+          90.9
+        ],
+        "ref": {
+          "pet": "AlaFlambe",
+          "bestiary": "Phoenix/Incubus",
+          "level": 15
+        },
+        "note": "its Charge (capture 20261218_190918 22:04:08-36, 4 charges by 3 riders; know #17333): '*charges*', the jump onto its target's tile 0.50-0.52 s later (3 of 3), the hit then on each of ours there: AlaFlambe -73, Bussin -74 under the song (/ 0.809 here), Logan 4 off spared; cooldown 7.7 s or more (one rider); none after '*dismounted*' (2 riders, 8.4-8.9 s: mounted). The damage on Logan [INFERENCE: the pets']"
+      },
+      {
+        "kind": "dismount",
+        "text": "*dismounted*",
+        "at_hits": 0.46,
+        "action": 21,
+        "frames": 6,
+        "spawn": "blood courser",
+        "spawn_wake_s": [
+          2.07,
+          2.12
+        ],
+        "note": "know #17334: at 47 % and 45 % of its hits (n=2) '*dismounted*' and a blood courser (body 226) on its tile at once, aggressive 2.1 s later; no number of its own; its melee and swing unchanged; no charge after"
+      }
+    ],
+    "daemonic infantry": [
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.25,
+        "tick_pet": [
+          22.2,
+          23.5
+        ],
+        "tick_player": [
+          22.2,
+          23.5
+        ],
+        "every_s": 0.25,
+        "seconds": 2.0,
+        "note": "capture 20261218_190918 22:01:07.82, 22:09:25.43 (know #17336): with 2 of its 8 hits on a pet eight more numbers of 18-19 0.25 s apart (the first with the hit, the last 1.78 s after), under the song (/ 0.809 here); chance [INFERENCE: 2 of 8]; tick_player [INFERENCE: the pets', never on Logan]. Its '*enraged*' at its first damage is a state emote (aggro.STATE_EMOTES)"
+      }
+    ],
+    "blood purger": [
+      {
+        "kind": "burst",
+        "id": "barrage",
+        "first_s": [
+          0.0,
+          0.3
+        ],
+        "every_s": 16.8,
+        "delay_s": 0.29,
+        "flight_tile_s": 0.073,
+        "center": "target",
+        "target": "pet",
+        "reach": 10,
+        "radius": 0,
+        "damage_pet": [
+          57.5,
+          63.4,
+          60.0
+        ],
+        "damage_player": [
+          57.5,
+          63.4,
+          60.0
+        ],
+        "bleed": {
+          "chance": 0.62,
+          "tick_pet": [
+            29.7,
+            29.7
+          ],
+          "tick_player": [
+            29.7,
+            29.7
+          ],
+          "every_s": 3.0,
+          "seconds": 15.0
+        },
+        "note": "its Blood Barrage (know #17338, #17339): the first shot of a fight and one every 15.2-18.6 s (median 16.8, n=5) in a shot's place: action 12, twelve gore pieces, two numbers 0.19-0.27 s apart on its target (9 of 9), 43-52 a hit (n=8) under the song, / 0.809 here; it bled 5 of 8 barrages (5 ticks of 24, 3.0 s apart, stacking). Modelled as one number beside the type's regular shot (the barrage replaces a shot: one number more), landing as a shot does, 0.29 + 0.073 s a tile. Never on Logan (0 of 35 shots at ours)"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.21,
+        "tick_pet": [
+          29.7,
+          29.7
+        ],
+        "tick_player": [
+          29.7,
+          29.7
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "note": "its single shots' bleed (know #17339): 4 of 19 hits, five ticks of 24 3.0 s apart from 3.0-3.1 s after, stacking; / 0.809 here (the wiki's 7.5 % is low)"
+      }
+    ],
+    "giant blood purger": [
+      {
+        "kind": "burst",
+        "id": "barrage",
+        "first_s": [
+          0.0,
+          0.3
+        ],
+        "every_s": 16.8,
+        "delay_s": 0.29,
+        "flight_tile_s": 0.073,
+        "center": "target",
+        "target": "pet",
+        "reach": 10,
+        "radius": 0,
+        "damage_pet": [
+          82.9,
+          98.8,
+          92.7
+        ],
+        "damage_player": [
+          82.9,
+          98.8,
+          92.7
+        ],
+        "bleed": {
+          "chance": 0.62,
+          "tick_pet": [
+            47.0,
+            47.0
+          ],
+          "tick_player": [
+            47.0,
+            47.0
+          ],
+          "every_s": 3.0,
+          "seconds": 15.0
+        },
+        "note": "know #17341, #17342: as the blood purger's barrage; 65-81 a hit (n=12), its bleed's ticks 38, / 0.809 here"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.21,
+        "tick_pet": [
+          47.0,
+          47.0
+        ],
+        "tick_player": [
+          47.0,
+          47.0
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "note": "its single shots' bleed (know #17342), ticks 38, / 0.809 here"
+      }
+    ],
+    "skulker": [
+      {
+        "kind": "disease",
+        "chance": 0.5,
+        "tick": 14.8,
+        "every_s": 5.0,
+        "ticks": 4,
+        "note": "capture 20261218_190918 21:49:16.47-36.57, n=1 (know #17316): 'You have contracted a foul disease!' with its hit -7, ticks -12 at +5.1, +10.1, +15.1, +20.1 s under the song (/ 0.809 here); chance [INFERENCE: 1 of its 2 hits on Logan]"
+      }
+    ],
+    "malform": [
+      {
+        "kind": "burst",
+        "id": "vomit",
+        "text": "*vomits*",
+        "first_s": [
+          2.0,
+          10.0
+        ],
+        "every_s": 16.4,
+        "delay_s": 0.9,
+        "radius": 2,
+        "still": true,
+        "damage_pet": null,
+        "damage_player": null,
+        "note": "capture 20261219_115610, 4 vomits (know #17312): animation 6/8 0.45-0.65 s after the emote, gore thrown onto tiles within 2 of it for ~1 s (ground items hue 1166); no number on us, ours never within 2 [INFERENCE: whether it hurts]: no damage here, only its reach for the runner's keep (AREA_R 3)"
+      }
+    ]
+  },
+  "melee_observed": {
+    "blood curdler": {
+      "melee": [
+        70,
+        89,
+        78
+      ],
+      "swing_s": 1.7,
+      "note": "its swings (action 4, the number on the pet beside it in the same packet; know #17347): 57-74, median 63 (n=9), as seen under the song, song-corrected here (/ 0.809), every 1.66-1.71 s (n=8); calibrate's damage_per_swing mixes in its scream (80 on each pet) and bleed ticks. Animation 10 is its get-hit"
+    },
+    "aegis deep miner": {
+      "melee": [
+        27.7,
+        32.9,
+        30.9
+      ],
+      "swing_s": 3.42,
+      "ref": {
+        "pet": "AlaFlambe",
+        "bestiary": "Phoenix/Incubus",
+        "level": 15
+      },
+      "note": "22-27 on AlaFlambe (n=5), / 0.809; swing ~3.42 s (n=6 gaps)"
+    },
+    "aegis bloodrider": {
+      "melee": [
+        59.1,
+        65.0,
+        63.0
+      ],
+      "swing_s": 3.38,
+      "ref": {
+        "pet": "AlaFlambe",
+        "bestiary": "Phoenix/Incubus",
+        "level": 15
+      },
+      "note": "47-53 on AlaFlambe (n=3), / 0.809; mounted and dismounted alike"
+    },
+    "daemonic infantry": {
+      "melee": [
+        69.3,
+        81.6,
+        74.2
+      ],
+      "swing_s": 3.36,
+      "note": "54-66 on the pets (n=8), / 0.809; enraged (icon 5) through most of a fight, its swing period unchanged by it"
+    },
+    "chaos knight": {
+      "melee": [
+        17.3,
+        24.7,
+        21.0
+      ],
+      "swing_s": 1.29,
+      "note": "capture 20261219_115610 12:26:31-33 and 12:47:39-12:48:48, 20261218_190918 21:49:41-59 (know #17314): swings in threes 0.74-0.79 s apart, 1.8-2.7 s between threes (1.29 s a swing on average); on the pets 14-20 (median 17, n=9), Logan -17 (n=1), as seen under the song, / 0.809 here; 2 of 9 numbered swings hit two of ours beside it (not modelled)"
+    }
+  },
+  "ranged_observed": {
+    "blood purger": {
+      "range": 10,
+      "keep": 1,
+      "every_s": 3.75,
+      "cast_action": 12,
+      "cast_s": [
+        0.25,
+        0.28
+      ],
+      "flight_s": [
+        0.1,
+        0.77
+      ],
+      "damage": [
+        51.2,
+        59.6,
+        54.4
+      ],
+      "hit_chance": 0.62,
+      "at_player_p": 0.0,
+      "effect": {
+        "graphic": 7588,
+        "speed": 10,
+        "duration": 0,
+        "hue": 2433,
+        "render": 0,
+        "explode": 0
+      },
+      "note": "captures 20261218_190918, 20261219_115610 (know #17337): action 12 every 3.75 s (n=17), four gore pieces hue 2433 at its target 0.25 s later, the number 0.29 + 0.073 s a tile after the animation (flight_s spans 1-10 tiles), walks in shooting and shoots beside its target; singles 41-49 (n=5) under the song, / 0.809 here; 16 of 26 single shots of both types hit; Logan 0 of 35 (at_player_p 0); range 10 seen (wiki 12); effect speed [INFERENCE]"
+    },
+    "giant blood purger": {
+      "range": 10,
+      "keep": 1,
+      "every_s": 3.72,
+      "cast_action": 12,
+      "cast_s": [
+        0.25,
+        0.28
+      ],
+      "flight_s": [
+        0.1,
+        0.77
+      ],
+      "damage": [
+        84.9,
+        96.5,
+        90.2
+      ],
+      "hit_chance": 0.62,
+      "at_player_p": 0.0,
+      "effect": {
+        "graphic": 7588,
+        "speed": 10,
+        "duration": 0,
+        "hue": 2433,
+        "render": 0,
+        "explode": 0
+      },
+      "note": "as the blood purger's (know #17340): every 3.72 s (n=26), singles 66-79 (n=10), / 0.809 here"
+    },
+    "rage daemon": {
+      "cast_action": 5,
+      "cast_s": [
+        1.17,
+        1.26,
+        1.2
+      ],
+      "flight_s": [
+        0.25,
+        0.53,
+        0.5
+      ],
+      "range": 12,
+      "area_r": 4,
+      "every_s": 3.0,
+      "damage": [
+        41,
+        59,
+        54
+      ],
+      "damage_player": [
+        40,
+        48,
+        43
+      ],
+      "effect": {
+        "graphic": 14089,
+        "speed": 10,
+        "duration": 30,
+        "hue": 1184,
+        "render": 0,
+        "explode": 0
+      },
+      "note": "its spells (raw 0xC0 replay; know #17350): action 5 every ~1.53 s, a spell 1.17-1.26 s after one, hue 1184: flamestrike, explosion, lightning (5 of 8 on 2-3 of ours within 4 of each other), fireball (once on all three). Pets 35-70 (median 54, n=31) as seen (no song cut on the pets' numbers of it), Logan 32-39 (n=5) under the song, song-corrected here. area_r 4: 6 of 29 casts hit several of ours [INFERENCE: modelled on every cast]; every_s: 2.3-3.4 s between spells on one of ours; not grown by its rage"
+    },
+    "killer dress": {
+      "cast_action": 4,
+      "cast_s": [
+        1.19,
+        1.23,
+        1.2
+      ],
+      "range": 12,
+      "every_s": 3.0,
+      "at_player_p": 0.05,
+      "damage": [
+        20,
+        30,
+        25
+      ],
+      "damage_player": [
+        22,
+        30,
+        27
+      ],
+      "effect": {
+        "graphic": 14013,
+        "speed": 20,
+        "duration": 10,
+        "hue": 2433,
+        "render": 0,
+        "explode": 0
+      },
+      "note": "know #17351: its spells (hue 2433 explosion, flamestrike, a fireball volley at up to 6) went nearly all at other players; on us one explosion, Logan -22 at 12-19 12:39:23.71 from 7 (n=1, song-corrected 27). damage on the pets [INFERENCE: unmeasured, none landed]"
+    },
+    "blood daemon": {
+      "cast_action": 12,
+      "cast_s": [
+        1.19,
+        1.19,
+        1.19
+      ],
+      "flight_s": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "range": 12,
+      "all_r": 5,
+      "every_s": 1.55,
+      "land_p": 0.05,
+      "damage": [
+        37,
+        38,
+        37.7
+      ],
+      "damage_player": [
+        33,
+        33,
+        33
+      ],
+      "effect": null,
+      "note": "capture 20261219_115610 12:46:36.21-37.65 (n=1; know #17304): its action 12, 1.19 s later lightning on Logan (5 off) and both pets (beside it) at once, numbers 0.25 s later: Logan -27, pets -31 and -30 under the song (/ 0.809 here); all_r 5 [INFERENCE: at least 5, the one cast]; land_p from 1 cast at us of 23 seen (action 12 every 1.52-1.55 s). calibrate's damage_per_swing 61 for it is these two pet numbers summed"
+    },
+    "blood elemental": {
+      "cast_action": 6,
+      "cast_s": [
+        0.5,
+        1.24,
+        1.0
+      ],
+      "flight_s": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "range": 16,
+      "every_s": 1.55,
+      "land_p": 0.13,
+      "damage": [
+        26,
+        26,
+        26
+      ],
+      "damage_player": [
+        31,
+        36,
+        33
+      ],
+      "effect": {
+        "graphic": 14036,
+        "speed": 7,
+        "duration": 0,
+        "hue": 2226,
+        "render": 0,
+        "explode": 0
+      },
+      "note": "capture 20261219_115610 12:48:40-52 (know #17306): Fireball 0x36D4 hue 2226 at Logan from 9-11 (-25, 1.24 s after its action 6, landing 0.50 s later), Mind Blast hue 2226 on Logan from ~16 (-29), Flame Strike hue 2226 on FlUOrencePugh (-21); n=3, under the song (/ 0.809 here) [INFERENCE: range 16 from the one mind blast; land_p 3 of 23 animations]. calibrate's damage_per_swing 47 is a flame strike and a melee number summed"
+    },
+    "blood courser": {
+      "land_p": 0.25,
+      "damage": [
+        4,
+        6,
+        5
+      ],
+      "damage_player": [
+        4,
+        6,
+        5
+      ],
+      "note": "know #17351: live almost nothing on us: one lightning on AlaFlambe for 4 (2026-12-18 22:04:21.53), its fireballs (hue 0) at other players only, no number on ours on level 2 (12-19 12:15:50, 12:20:50); its melee 4 on AlaFlambe (n=4). The wiki's 15-25 spells put ~650 an hour on Logan in the simulator against 0 live: land_p and damage from the one landing [INFERENCE: small n]"
+    }
+  }
+}
