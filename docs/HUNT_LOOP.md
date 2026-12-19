@@ -504,9 +504,24 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   V\* (the value carried at the visit's start is a load a drop-off didn't take: it doesn't count), or when the pack
   is within `LOOT_WEIGHT_MARGIN` of full, or a gold pile had no room in it (`gold_no_room`, until we are lighter:
   "taking the loot home: no room for gold (w/max stones)"; live 2026-11-12 at 435/450 every pile of ~14 stones was
-  left on its corpse, the leave waiting for 440). From then until we are lighter no corpse is walked to ("weight
-  w/max: not looting the <name>"): gold is lifted first and its refusal ends the loot, so another corpse gives nothing
-  (live 2026-11-16 the walk to the gate at 438/450 went to seven corpses, "looted 0 item(s)" on each).
+  left on its corpse, the leave waiting for 440). A gold pile without room ends neither the loot nor the corpses:
+  the lighter items behind it are still taken (since 2026-12-18), and since 2026-12-19 the next corpses are still
+  looted for theirs (live hunt-20261219-133617-976d at 413/450 after "no room for gold coin (~34 stones)": five
+  corpses on the way out "not looted", their items with them). Only a pack within `LOOT_WEIGHT_MARGIN` of full walks
+  to no more corpses ("weight w/max: not looting <name>").
+- **Room for one kill's gold** (run review hunt-20261219-130056-6097, P0/P18): the visit also leaves once the room
+  left in the pack (the limit less `LOOT_WEIGHT_MARGIN` less our weight) is under one kill's gold here, before the kill
+  whose gold would stay on its corpse. One kill's gold is `hunt_return.GOLD_PILE_Q` (three in four) of the place's
+  `loot` events with gold (5 or more, `GOLD_PILE_MIN_N`; refusals and empty corpses don't count), at
+  `combat.GOLD_WEIGHT_PER` a coin. Live 2026-12-19 13:11 on Tidal Tomb 3 the pack stood at 437/450 with V\* 102,780 gp,
+  and a greater razorfin's ~2,900 gold (29 stones) stayed on its corpse before the leave. Its 69 level-3 kills in the
+  store: three in four 3,001 gold or less, so 31 stones kept and the leave from 410/450. V\* (`--return-at auto`) is
+  capped at what the pack holds: its gold from the visit's start to that weight, with the items in the model's share
+  of the value. Off with `--xp-farm` (no gold looted) and `--gold-reserve` (the gold stops for the items, their own
+  leave). The log at the visit's start: "return threshold: home too once the pack has room for less than one kill's
+  gold here, at 410/450 stones (75% of 69 kills here brought 3001 gold or less: 31 stones); V* capped at 38874 from
+  102780: the pack holds ~30900 gold more" (from 100 stones); the leave: "taking the loot home: room for 29 stones of
+  gold, under one kill's here (31 stones, 3001 gold) (411/450 stones)".
   Only between fights: nothing on us, nothing engaged, no corpse to loot.
   The leave is planned (severity `return`: no `threat` juncture, the walk to the gate at a normal pace with the
   pets following and waited for, the crawl doesn't mark the place) and the run goes back in.

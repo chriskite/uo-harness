@@ -35,6 +35,29 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack?
+
+- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 2 (TT 3 at 437/450, ~2,900 gold left on a
+  greater razorfin) and hunt-20261219-133617-976d (413/450, "no room for gold coin (~34 stones)", five corpses on the
+  way out not looted).
+- **Where**: any; first tidal_tomb levels 2-3 (every TT 3 visit leaves on weight).
+- **Question**: with the leave once the room left is under one kill's gold (`hunt_return.GOLD_PILE_Q` 0.75 of the
+  place's piles), how much gold still stays on corpses per full-pack trip, and how much room the leave leaves unused.
+- **Until then**: `hunt_return.GOLD_PILE_Q = 0.75`, `GOLD_PILE_MIN_N = 5`; loop_hunt `return_reason` ("taking the loot
+  home: room for N stones of gold, under one kill's here ..."); docs/HUNT_LOOP.md "Room for one kill's gold".
+- **Look**: the task logs since the commit (`logs/tasks/hunt-*.log` whose first line names the dungeon): per visit
+  ("visit N done"), the "weight w/max: no room for gold coin (~S stones)" lines and their stones (gold left = S x 100),
+  and the leave line's reason; for each "under one kill's here" leave, the room it names. Baseline before the change,
+  Tidal Tomb task logs 2026-12-06..19: 30 logs, 65 "no room for gold coin" lines, 1,143 stones (~114k gold), and 125
+  corpses skipped whole ("weight w/max: not looting the ..."), 119 of them short of the limit less
+  `LOOT_WEIGHT_MARGIN` (looted for their items since the change); level 3 alone 14 lines, 431 stones, 41 corpses
+  skipped, all short of it, in 4 logs (12 lines in hunt-20261218-234847-ee7b's 10 visits).
+- **Decide**: over 10 or more full-pack visits: "no room for gold coin" lines on more than one visit in three → raise
+  `GOLD_PILE_Q` to 0.9; the "under one kill's" leaves leaving on average more than 1.5 piles of room unused → lower it
+  to 0.5. Test `gold_room_leave` in test_loop_hunt.py (its numbers follow the quantile), docs/HUNT_LOOP.md and
+  docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold". Otherwise record the counts and close.
+- **Evidence so far**: none.
+
 ### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1
 
 - **Added**: 2026-12-19, run review hunt-20261218-234847-ee7b's unknowns ("A watery strike lowers your defense!" on

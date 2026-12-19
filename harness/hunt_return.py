@@ -32,6 +32,9 @@ so a visit leaves once the carried value reaches V* (docs/HUNT_LOOP.md "Taking t
   (`dropoff` events' `elapsed_s`) and the way in (visit rows' `in_s`, the recall in to the arrival), each the mean
   of its samples shrunk to a prior worth one sample (OUT_PRIOR_MIN, DROPOFF_PRIOR_MIN, IN_PRIOR_MIN). Waiting out
   --pk-wait and resting to heal are not the return's cost and are not in it.
+- `gold_pile`: the gold one kill here brings, the GOLD_PILE_Q quantile of the place's `loot` events' gold (GOLD_PILE_MIN_N
+  or more kills with gold; else 0): loop_hunt keeps room in the pack for it (review hunt-20261219-130056-6097: TT 3 at
+  437/450, a greater razorfin's ~2,900 gold left on its corpse).
 
 The carried value is the pack's gold plus every item priced in the store's prices under `loot:<name>` (the name the
 client shows, lower case, without its " : N" count or an article), with a generic row for a kind (`loot:aspect core`
@@ -62,6 +65,8 @@ OUT_PRIOR_MIN, DROPOFF_PRIOR_MIN, IN_PRIOR_MIN = 1.0, 0.5, 3.0
 V_MIN, V_MAX = 40_000, 250_000
 TILE_CONTAINER = 0x00200000   # tiledata flag (UO TileFlag.Container)
 PLACE_R = 120                 # visit rows and deaths within this many tiles of the spot count as this place
+GOLD_PILE_Q = 0.75            # the gold pile the pack keeps room for: three kills in four here bring no more
+GOLD_PILE_MIN_N = 5           # ...from this many kills with gold at the place, else none
 _COUNT = re.compile(r"\s*:\s*\d+$")
 _ARTICLE = re.compile(r"^(a|an|the)\s+")
 ALIASES = {"piece of amber": "amber"}   # tiledata's name -> the client's (prices are keyed by the client's)
@@ -177,10 +182,12 @@ def items_gp(event: dict, prices: dict) -> float:
 
 
 def model(visits: list[dict], events: list[dict], spot, facet=None, prices: dict | None = None) -> dict:
-    """{r, h, h_pk, h_mob, trip_min, trip, v_star, minutes, deaths, pk_deaths, encounters, visits, items}: the rule's
-    inputs from visit rows (episodes of loop hunt) and hunt job events (death, leave, dropoff, loot), the place's within
-    PLACE_R of `spot` (a drop-off is at home: all count). `prices` (Memory.prices): the loot events' items inside the
-    place's visits count in r with the gold (`items`, their gp); None: gold only."""
+    """{r, h, h_pk, h_mob, trip_min, trip, v_star, minutes, deaths, pk_deaths, encounters, visits, items, gold_pile,
+    gold_piles}: the rule's inputs from visit rows (episodes of loop hunt) and hunt job events (death, leave, dropoff,
+    loot), the place's within PLACE_R of `spot` (a drop-off is at home: all count). `prices` (Memory.prices): the loot
+    events' items inside the place's visits count in r with the gold (`items`, their gp); None: gold only. `gold_pile`:
+    one kill's gold here (GOLD_PILE_Q of the place's loot events with gold, `gold_piles` of them; 0 under
+    GOLD_PILE_MIN_N)."""
     def near(x, y, f=None) -> bool:
         return x is not None and y is not None and max(abs(x - spot[0]), abs(y - spot[1])) <= PLACE_R \
             and (facet is None or f is None or f == facet)
@@ -206,6 +213,9 @@ def model(visits: list[dict], events: list[dict], spot, facet=None, prices: dict
                 k = bisect.bisect_right(starts, e["t"]) - 1
                 if k >= 0 and e["t"] <= spans[k][1]:
                     items += items_gp(e, prices)
+    piles = sorted(d["gold"] for e in here if e.get("kind") == "loot"
+                   and (d := e.get("data") or {}).get("gold", 0) > 0 and not d.get("refused"))
+    pile = piles[min(len(piles) - 1, int(GOLD_PILE_Q * len(piles)))] if len(piles) >= GOLD_PILE_MIN_N else 0
     deaths = [e for e in here if e.get("kind") == "death"]
     leaves = [e for e in here if e.get("kind") == "leave"]
     met = [e["t"] for e in leaves if PLAYER_WHY.search(str((e.get("data") or {}).get("why") or ""))]
@@ -227,5 +237,5 @@ def model(visits: list[dict], events: list[dict], spot, facet=None, prices: dict
             "trip_min": round(t_min, 2), "trip": {k: round(x, 2) for k, x in trip.items()},
             "trip_samples": {"out": len(outs), "dropoff": len(drops), "in": len(ins)},
             "v_star": int(min(V_MAX, max(V_MIN, v))), "minutes": round(minutes, 1), "items": int(items),
-            "deaths": len(deaths),
+            "deaths": len(deaths), "gold_pile": pile, "gold_piles": len(piles),
             "pk_deaths": len(pk), "encounters": enc, "visits": n}

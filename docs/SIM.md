@@ -3742,6 +3742,36 @@ wiped twice at one group: the regroup").
   1 run fewer with a death over 128) with 29 more pet deaths; the walk is the player's reset and kept Logan's damage
   lower on the first batch, so it stays the default.
 
+### Tidal Tomb: room in the pack for one kill's gold (2026-12-19)
+
+Run review hunt-20261219-130056-6097 finding 2: live 13:11 on level 3 the pack stood at 437/450 under V\* 102,780 gp,
+and a greater razorfin's ~2,900 gold stayed on its corpse before the weight leave; live 13:48-13:50
+(hunt-20261219-133617-976d) at 413/450 five corpses on the way out were skipped whole. The rules: docs/HUNT_LOOP.md
+"Room for one kill's gold" (the leave once the room left is under `hunt_return.GOLD_PILE_Q` of the place's piles, V\*
+capped at the pack) and the corpses short of the limit still looted for their items.
+
+- **The level 3 command of "Running"** (from home, `--runs 16 --minutes 60 --seed 17 --others --prior` the main store,
+  `PACK_WEIGHT=(100,450)`, RESUPPLY 140/45, `--vet-range 5`): runs with a death 9 -> 6, banked an hour 93.5k -> 98.5k,
+  pet deaths 23 -> 25, leaves "no room for gold" 29 -> 31 (the corpses' loot past a pile without room alone: with the
+  leave rule only, before and after were identical run for run). The leave rule never fires there: the simulator's
+  walk through levels 1-2 fills the pack before level 3 (seed 19's visits there added 0 gold), and `--prior` brings
+  only rows older than `EPOCH` (2026-10-21), so no level-3 piles for `gold_pile`. Live arrives at level 3 with ~12k.
+- **Live-like** (`--level 3 --at-hunt`, one trip from an empty pack, `--runs 32 --minutes 60 --seed 17 --others`, the
+  same PACK_WEIGHT, RESUPPLY and `--vet-range 5`; `--prior` a scratch store: run.py `read_prior`'s rows of the main store
+  plus its 98 level-3 `loot` events (within 120 of (7162, 2221)) moved to 2026-10-20, so the first visit knows the level's
+  piles as live does; before = HEAD 69d6fad from a worktree):
+
+  | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths | kills / h | leaves: no room for gold / one kill's room / V\* |
+  |---|---|---|---|---|---|---|
+  | before | 3 | 105,180 | 640 | 18 | 87.9 | 30 / - / 0 (1 pack full) |
+  | **after** | 1 | 118,441 | 589 | 16 | 90.5 | 10 / 18 / 3 |
+
+  Gold a weight trip 32.4k -> 33.7k in 17.2 -> 16.8 min. The scenario's level-3 corpses carry no loot items, so the
+  items now taken from corpses whose gold found no room don't show here.
+- **Tests:** test_loop_hunt.py `gold_room_leave` (that run's 11 level-3 piles: 2,914 gold, 30 stones kept, no leave at
+  410/450, home at 437/450, V\* capped at 29,000 from 120 stones; none with `--xp-farm` or `--gold-reserve`) and
+  `gold_no_room` (435/450: the next corpse still opened).
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there

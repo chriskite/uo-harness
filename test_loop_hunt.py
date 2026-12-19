@@ -1752,10 +1752,11 @@ def own_corpse():
 
 
 def gold_no_room():
-    print("\n== a gold pile with no room in the pack short of LOOT_WEIGHT_MARGIN: left, no more corpses, the leave fires ==")
+    print("\n== a gold pile with no room in the pack short of LOOT_WEIGHT_MARGIN: left, the next corpse still opened for "
+          "its items, the leave fires ==")
     # live 2026-11-12 11:10-11:12 (hunt-20261112-102724-f592): 435/450, "no room for gold coin (~14 stones); leaving
-    # it" on four corpses running, no leave: the pack-full rule waited for 440. Live 2026-11-16 21:33-21:35
-    # (hunt-20261116-201415-0e84): on the walk to the moongate at 438/450, seven corpses walked to, each 'looted 0'
+    # it" on four corpses running, no leave: the pack-full rule waited for 440. Live 2026-12-19 13:48-13:50
+    # (hunt-20261219-133617-976d, TT 3): at 413/450 after a pile found no room, five corpses "not looted", items too
     import loop_hunt
     from agent_link import Link
     for name in ("wait", "pos", "open_containers"):
@@ -1785,9 +1786,9 @@ def gold_no_room():
     store.close()
     lifts = [p for p in link.sent if p[0] == 0x07]
     opened = [int.from_bytes(p[1:5], "big") for p in link.sent if p[0] == 0x06]
-    check("435/450: no leave before; 1600 gold (~16 stones) not lifted; the second corpse never opened; then 'no room "
-          "for gold'; none at 120/450",
-          before is None and lifts == [] and REJECT_C not in opened and after is not None
+    check("435/450: no leave before; 1600 gold (~16 stones) not lifted on either corpse; the second still opened (its "
+          "items fit); then 'no room for gold'; none at 120/450",
+          before is None and lifts == [] and REJECT_C in opened and after is not None
           and "no room for gold" in after[0] and home is None,
           f"before {before} lifts {len(lifts)} opened {[hex(o) for o in opened]} after {after} home {home}")
 
@@ -1833,6 +1834,55 @@ def gold_no_room_core():
     check("427/450: the gold (~28 stones) not lifted, the core (1 stone) lifted; then 'no room for gold'",
           lifted == [CORE] and after is not None and "no room for gold" in after[0],
           f"lifted {[hex(s) for s in lifted]} after {after}")
+
+
+def gold_room_leave():
+    print("\n== room in the pack for less than one kill's gold here: home before the kill, V* capped at the pack ==")
+    # run review hunt-20261219-130056-6097 finding 2: TT 3 at 437/450 with V* 102,780 gp, "no room for gold coin (~29
+    # stones); leaving it" on a greater razorfin, the leave only after; that run's level 3 piles below
+    loop, store = gates_loop([GATE_E])
+    t = time.time() - 3600
+    piles = (2771, 3048, 2495, 2707, 3522, 2698, 2747, 2914, 2892, 1459, 1722)
+    store.con.executemany("INSERT INTO job_events(t, job, kind, facet, x, y, data) VALUES(?,?,?,?,?,?,?)",
+                          [(t + 30 * i, "hunt", "loot", 0, *GATES_AT, json.dumps({"mob": f"0x{0x100000 + i:08X}",
+                                                                                  "gold": g, "items": []}))
+                           for i, g in enumerate(piles)]
+                          + [(t + 400, "hunt", "loot", 0, *GATES_AT, json.dumps({"gold": 0, "refused": "blue"}))])
+    store.con.commit()
+    me = loop.link.rt.state.self
+    try:
+        loop.spot = loop.fight_spot = loop.recall_spot = GATES_AT
+        me.weight, me.stats["weight_max"] = 120, 450
+        loop.start_visit(loop.state())
+        m = loop.return_model
+        check("one kill's gold here: 2914 (three in four of the 11 piles, the refusal not one), 30 stones kept; V* capped "
+              "at the 29,000 gold from 120 to 410 stones",
+              (m.get("gold_pile"), getattr(loop, "gold_room", None), m["v_star"]) == (2914, 30, 29000), m)
+        me.weight = 410
+        stay = loop.return_reason(loop.state())
+        me.weight = 437
+        home = loop.return_reason(loop.state())
+        check("410/450 (30 stones of room): no leave; 437/450 (live, 3 stones): home before the next kill",
+              stay is None and home is not None and "under one kill's here (30 stones, 2914 gold)" in home[0],
+              f"{stay} {home}")
+    finally:
+        store.close()
+    for more in (["--xp-farm"], ["--gold-reserve", "60"]):
+        loop, store = gates_loop([GATE_E], more)
+        store.con.executemany("INSERT INTO job_events(t, job, kind, facet, x, y, data) VALUES(?,?,?,?,?,?,?)",
+                              [(t + 30 * i, "hunt", "loot", 0, *GATES_AT, json.dumps({"gold": g, "items": []}))
+                               for i, g in enumerate(piles)])
+        store.con.commit()
+        me = loop.link.rt.state.self
+        try:
+            loop.spot = loop.fight_spot = loop.recall_spot = GATES_AT
+            me.weight, me.stats["weight_max"] = 437, 450
+            loop.start_visit(loop.state())
+            why = loop.return_reason(loop.state())
+            check(f"{more[0]} (no gold looted / gold stopped for items): no room kept, no leave at 437/450",
+                  not getattr(loop, "gold_room", 0) and why is None, f"{getattr(loop, 'gold_room', 0)} {why}")
+        finally:
+            store.close()
 
 
 class HeavyLink(RightsLink):
@@ -2443,6 +2493,7 @@ if __name__ == "__main__":
             weight_guard()
             gold_no_room()
             gold_no_room_core()
+            gold_room_leave()
             ally_courtesy()
             empty_corpses()
             overweight_drop()

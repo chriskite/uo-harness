@@ -834,7 +834,7 @@ class HuntLoop:
         self.lost_alive = {}         # serial -> (last-seen mob dict, monotonic time): engaged, then gone alive (0x1D)
         self.overweight = False      # the last loot stopped at the weight limit: no more looting until it drops
         self.potion_posted = False   # this visit's heal-potion low_supplies juncture is posted
-        self.gold_no_room = None     # our weight when a gold pile had no room in the pack: full for the loot (return_reason)
+        self.gold_no_room = None     # our weight when a gold pile had no room in the pack: the leave (return_reason)
         self.gold_cut = None         # (monotonic, gp carried) when --gold-reserve first left gold this visit
         self.cycle = None            # (monotonic, gp carried) at the recall in: the load's start (--gold-reserve)
         self.loot_keep = tuple(w.lower() for w in (args.loot_keep or ()))
@@ -872,6 +872,7 @@ class HuntLoop:
         self.prev_hits = None
         self.prices = memory.prices()   # loot:<name> rows: the carried value (hunt_return)
         self.return_model = None        # hunt_return.model for this visit (start_visit)
+        self.gold_room = 0              # stones kept for one kill's gold here (start_visit: the model's gold_pile), 0 off
         self.store_t0 = None            # time.time of read_store (the run's start): the store's rows before it read then
         self.store_visits, self.store_events = [], []   # read_store's hunt visit rows and RETURN_KINDS events
         self.prior_fights = None        # read_store's crawl.prior_fights (new_crawl), None: not read
@@ -2750,15 +2751,15 @@ class HuntLoop:
         me = st["world"]["self"]
         wmax = weight_max(me)
         w = me.get("weight")
-        if self.overweight and w is not None and wmax and (
-                w >= wmax - LOOT_WEIGHT_MARGIN or (self.gold_no_room is not None and w >= self.gold_no_room)):
-            # a gold pile found no room at this weight: gold comes first and stops the loot, so another corpse gives
-            # nothing (live 2026-11-16 21:33-21:35 hunt-20261116-201415-0e84, the walk to the moongate at 438/450:
-            # seven corpses walked to, "no room for gold coin" and "looted 0 item(s)" on each)
+        if self.overweight and w is not None and wmax and w >= wmax - LOOT_WEIGHT_MARGIN:
+            # full: another corpse gives nothing. A gold pile that found no room is no reason: the lighter items
+            # behind it still fit (the item loop below; live 2026-12-19 13:48-13:50 hunt-20261219-133617-976d, TT 3
+            # at 413/450 after "no room for gold coin (~34 stones)": five corpses not looted on the way out, their
+            # items with them)
             self.corpses.remove(c)
             if c.get("corpse") is not None:
                 self.looted.add(c["corpse"])
-            log(f"weight {w}/{wmax}: not looting the {c['name']}")
+            log(f"weight {w}/{wmax}: not looting {c['name']}")
             return
         self.overweight = False
         corpse = st["world"]["items"].get(key_of(c["corpse"])) if c["corpse"] is not None else None
@@ -2938,7 +2939,7 @@ class HuntLoop:
                 # 2026-12-18 21:22:14 (hunt-20261218-210505-c482, Time 1) a greater air elemental's arcane aspect core
                 # (8k, 1 stone) stayed on its corpse behind 28 stones of gold at 427/450; the user looted it by hand
                 if it.get("graphic") == combat.GOLD_GRAPHIC:
-                    self.overweight, self.gold_no_room = True, me["weight"]
+                    self.gold_no_room = me["weight"]
                 if me["weight"] >= wmax - LOOT_WEIGHT_MARGIN:
                     self.overweight = True
                     break
@@ -5474,7 +5475,8 @@ class HuntLoop:
     def return_reason(self, st):
         """(why, "return") when the carried value reaches V* (hunt_return: r, h and the trip from this place's visits,
         --return-at auto) or --return-at N gold, or the pack is within LOOT_WEIGHT_MARGIN of full, or a gold pile had no
-        room in it (gold_no_room, until we are lighter); else None. Only between fights (tick)."""
+        room in it (gold_no_room, until we are lighter), or the room left is under one kill's gold here (gold_room); else
+        None. Only between fights (tick)."""
         if self.args.leave_recall is None or self.args.return_at == "off":
             return None
         me = st["world"]["self"]
@@ -5490,6 +5492,13 @@ class HuntLoop:
         if wmax and self.gold_no_room is not None:
             # live 2026-11-12 11:10-11:12 (hunt-20261112-102724-f592): 435/450, every corpse's gold left behind
             return f"taking the loot home: no room for gold ({w}/{wmax} stones)", "return"
+        if wmax and self.gold_room and w + self.gold_room > wmax - LOOT_WEIGHT_MARGIN:
+            # the next kill's gold wouldn't fit: its time spent for nothing (P0, P18). Run review
+            # hunt-20261219-130056-6097: TT 3 at 437/450, 11 stones of room, a greater razorfin's ~2,900 gold (29 stones)
+            # left on its corpse, the leave only after it
+            return (f"taking the loot home: room for {max(0, wmax - LOOT_WEIGHT_MARGIN - w)} stones of gold, under one "
+                    f"kill's here ({self.gold_room} stones, {(self.return_model or {}).get('gold_pile')} gold) "
+                    f"({w}/{wmax} stones)", "return")
         c = hunt_return.carried(st, self.prices, self.loot_bags(st))
         m = self.return_model or {}
         if self.gold_cut is not None and self.visit_t0 is not None:
@@ -7830,7 +7839,7 @@ class HuntLoop:
             lefts.append((max(0.0, target - added) / r, f"V* {target}" if self.args.return_at == "auto"
                           else f"--return-at {target}"))
         if wmax and mins >= 1.0 and w > self.visit_w0:
-            room = max(0, wmax - LOOT_WEIGHT_MARGIN - w)
+            room = max(0, wmax - LOOT_WEIGHT_MARGIN - self.gold_room - w)
             lefts.append((room / ((w - self.visit_w0) / mins), f"the pack full: {w}/{wmax} stones"))
         if not lefts:
             return None
@@ -8127,6 +8136,21 @@ class HuntLoop:
             self.return_model = m = hunt_return.model(
                 self.store_visits + self.memory.episodes("hunt", since=self.store_t0), evs, self.spot,
                 st["world"]["self"].get("map"), prices=self.prices)
+            # room kept for one kill's gold (return_reason): none when no gold is looted (--xp-farm) or the gold stops
+            # short of the pack for items (--gold-reserve: its own leave, gold_cut)
+            self.gold_room = 0 if self.args.xp_farm or self.args.gold_reserve \
+                else math.ceil(m["gold_pile"] * combat.GOLD_WEIGHT_PER)
+            wmax = weight_max(st["world"]["self"])
+            pack = None
+            if self.gold_room and wmax and self.args.return_at == "auto":
+                # V* capped at what the pack holds: its gold to the gold-room leave, and the items in the model's share
+                # of the value (live 13:05:41 V* 102,780 gp where ~38k gold filled the pack)
+                gold = max(0, wmax - LOOT_WEIGHT_MARGIN - self.gold_room - self.visit_w0) / combat.GOLD_WEIGHT_PER
+                total = m["r"] * m["minutes"]
+                cap = int(gold * total / (total - m["items"]) if m["minutes"] >= 5 and total > m["items"] else gold)
+                if cap < m["v_star"]:
+                    pack = f"; V* capped at {cap} from {m['v_star']}: the pack holds ~{gold:.0f} gold more"
+                    m["v_star"] = cap
             if self.oxy is not None:
                 # live hunt-20261208-235747-b362 00:06:35: at the simulator's 2.2 s a step a 102-step leg was "~3.7 min"
                 # and the visit left at 16k gold; the store's 233 live legs went at 1.3
@@ -8142,6 +8166,11 @@ class HuntLoop:
                 if self.args.return_at == "auto" and not self.args.xp_farm else
                 "XP farming: no gold looted; home for a full pack, low supplies or a leave rule"
                 if self.args.xp_farm else f"return threshold: home once this visit adds {self.args.return_at} gp")
+            if self.gold_room and wmax:
+                log(f"return threshold: home too once the pack has room for less than one kill's gold here, at "
+                    f"{wmax - LOOT_WEIGHT_MARGIN - self.gold_room + 1}/{wmax} stones ({hunt_return.GOLD_PILE_Q:.0%} of "
+                    f"{m['gold_piles']} kills here brought {m['gold_pile']} gold or less: {self.gold_room} stones)"
+                    f"{pack or ''}")
 
     def read_store(self, st):
         """The store's reads of the visits' start, made once at the run's start, before the recall in (docs/HUNT_LOOP.md
