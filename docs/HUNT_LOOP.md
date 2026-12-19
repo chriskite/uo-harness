@@ -587,21 +587,30 @@ recall in (the walk in's gold too) with the way out and the drop-off still to co
 alone R gp/min since the gold stopped (M min), under the visit's A gp/min with the trip". A full pack and V* still
 send it home.
 
-**Why it's off** (simulator, Tidal Tomb level 3, `--runs 16 --minutes 60 --seed 17 --jobs 4 --others --prior
-harness/data/harness.db --team "AlaFlambe, Bussin" --set "sim.world.PACK_WEIGHT=(61,450)"`, the level 3 arguments,
-code of 2026-12-19):
+**Why it's off, for now** (simulator, Tidal Tomb level 3, `--runs 16 --minutes 60 --seed 17 --jobs 4 --others --prior
+harness/data/harness.db --set "sim.world.PACK_WEIGHT=(61,450)"`, the level 3 arguments, the -- `--vet-range 5`; the
+first pair with `--team "AlaFlambe, Bussin"` while the simulator's defaults were being changed under it, the second on
+32993da's defaults, the widows, Command 15, 19 links, back to back):
 
-| | banked an hour | gold looted an hour | kills an hour | deaths an hour |
-|---|---|---|---|---|
-| off (the default) | 72.9k | 106.5k | 174 | 0.98 |
-| `--gold-reserve 60` | 50.1k | 63.4k | 137 | 0.75 |
+| | banked an hour | net of deaths | gold looted an hour | kills an hour | runs with a death | deaths an hour |
+|---|---|---|---|---|---|---|
+| off, AlaFlambe and Bussin | 72.9k | 54.3k | 106.5k | 174 | 10 of 16 | 0.98 |
+| `--gold-reserve 60`, AlaFlambe and Bussin | 50.1k | 39.7k | 63.4k | 137 | 8 of 16 | 0.75 |
+| off, the widows (the default) | 84.5k | 55.8k | 113.5k | 189 | 13 of 16 | 1.47 |
+| `--gold-reserve 60`, the widows | 61.7k | 50.3k | 66.3k | 145 | 7 of 16 | 0.65 |
+
+Less value an hour, but fewer runs with a death: the user's point that the trips cost something besides minutes
+holds in the simulator, where each load means a fought walk back across levels 1 and 2 (the second pair's deaths
+fell 13 -> 7). The default stays off because value an hour fell in both pairs and the simulator's level 3 kills far
+more often than live: hunt-20261218-234847-ee7b ran four loads with no death, and the simulator's 0 of 8 without pack
+weight (docs/SIM.md, 32993da) came from the same team. The trade-off is the user's to call.
 
 The simulator prices no items (its loot is gold), which favours the default. Live, the items are a small share:
 hunt-20261218-234847-ee7b's first two loads were 37.9k gold + 5.9k items, then 35.9k + 4.6k, about 0.9k gp a minute
 from the items against ~3.6k a minute for the whole trip with its 4-minute run home. While the items earn less a
 minute than the trip average, staying for them loses value, and leaving gold on the corpses loses it too. The pack is
 full of gold (~0.01 stone a coin: ~380 of Logan's 450 stones after his 61 of kit) before V* (~50k), so the weight
-decides when a visit ends. Only more room changes that, not a reserve.
+decides when a visit ends.
 
 ### XP farming (`--xp-farm`; user request 2026-12-12)
 
