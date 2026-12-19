@@ -154,7 +154,14 @@ def test_dropoff():
             # user 2026-11-23: redline bottles too (the Seer moved a redlightning bottle 0x4E670160 by hand)
             "0x4410000D": {"graphic": 0x630F, "amount": 1, "container": f"0x{PACK:08X}"},
             # user 2026-11-24: collectable cards, each named for itself ("Great Abyssal Hornbeast", "Lodestone", ...)
-            "0x4410000E": {"graphic": 0x6BDB, "amount": 1, "container": f"0x{PACK:08X}", "name": "Lodestone"}}
+            "0x4410000E": {"graphic": 0x6BDB, "amount": 1, "container": f"0x{PACK:08X}", "name": "Lodestone"},
+            # user 2026-12-18: Winterlands tickets and the event's loot (train coal, engines, cars, track, snowballs);
+            # graphics unseen yet, the server's names [INFERENCE from the forum posts and the wiki's rares lists]
+            "0x4410000F": {"graphic": 0x4F00, "amount": 2, "container": f"0x{PACK:08X}", "name": "Winterlands Ticket"},
+            "0x44100010": {"graphic": 0x4F01, "amount": 3, "container": f"0x{PACK:08X}", "name": "train coal"},
+            "0x44100011": {"graphic": 0x4F02, "amount": 1, "container": f"0x{PACK:08X}", "name": "snowball"},
+            "0x44100012": {"graphic": 0x4F03, "amount": 1, "container": f"0x{PACK:08X}", "name": "Circus Train Car"},
+            "0x44100013": {"graphic": 0x4F04, "amount": 1, "container": f"0x{PACK:08X}", "name": "Caboose"}}
     room = Room(plan, loot)
     out = dropoff.run(room, NoHuman(), plan, timeout=0.5)
     picks = [(int.from_bytes(p[5:9], "big"), int.from_bytes(p[9:11], "big")) for p in room.sent
@@ -172,10 +179,11 @@ def test_dropoff():
           tgt == actions.target_object(7, PACK, 0, 0, 0, 0x0E75, 0), str(tgt))
     moved = sorted(c["serial"] for c in out["chest"])
     check("research materials, the resource map, the paragon chest, the ore map, the rune, the cloth, the dye and the "
-          "hunting permits from the pack's top level into the chest; the one in a bag, the potions, the rune tome and "
-          "the tub stay",
+          "hunting permits, the Winterlands tickets, coal, snowball and train pieces from the pack's top level into the "
+          "chest; the one in a bag, the potions, the rune tome and the tub stay",
           moved == ["0x44100001", "0x44100002", "0x44100005", "0x44100006", "0x44100007", "0x44100008",
-                    "0x44100009", "0x4410000C", "0x4410000D", "0x4410000E"] and not out["left"], str(out["chest"]))
+                    "0x44100009", "0x4410000C", "0x4410000D", "0x4410000E", "0x4410000F", "0x44100010",
+                    "0x44100011", "0x44100012", "0x44100013"] and not out["left"], str(out["chest"]))
     drops = [p for p in room.sent if p[0] == 0x08]
     check("each one lifted and dropped into the chest, opened first",
           room.sent.index(actions.dclick(CHEST)) < room.sent.index(drops[0])

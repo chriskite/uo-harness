@@ -117,7 +117,8 @@ other way round.
   it before it reaches Logan (P7), or back off if the fight is already full (P9). [genre]
 - **P16. Other players' fights are theirs, except passing through.** Don't take their kills or stand in what their
   monsters throw, though walking past or through another player's engaged monster is fine as long as it won't AOE
-  Logan. [user 2026-12-15; the loot-rights rule covers the kills]
+  Logan. [user 2026-12-15; the loot-rights rule covers the kills] Event zones scored by kills (Winterlands) are the
+  exception: only allies' (green) fights are theirs, every other player's monster is fair game. [user 2026-12-18]
 
 ## E. Supplies and time
 

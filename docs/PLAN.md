@@ -5441,6 +5441,40 @@ our map has no sight, and the beetle's charge hits within 3 of its pet.
 - *Rejected*: `calibration.tag_boxes` (a capture counting only on some levels, to keep a normal week's out of a
   Challenger calibration): obsolete once every capture is normalized.
 
+## Winterlands (event 2026-12-19 to 12-26; user 2026-12-18)
+
+The forum post and the store: `ctl know get 17286` (rules, prizes, the 8 creatures and their gold values). A ticket buys
+one 15-minute session at the Train Conductor (Prevalia or Corpse Creek bank), Normal or Hard instance; kills score their
+gold value; everything carried is blessed inside; ejected to town at the end.
+
+- *Decided*: an entry mode and a scenario of the hunt runner (`loop_hunt`), not a separate runner. The Hunting Grounds
+  got its own (`loop_hg`) because deer stalking shares nothing with combat; Winterlands is the pets killing monsters
+  (the post's "+10% damage for the player (and their followers)": pets allowed [INFERENCE until the first run]), so the
+  pets, heals, cures, vet supplies, crawl, aggro and the damage and run reviews all carry over. From `loop_hg` comes
+  only the outer loop: the NPC's gump, the session, the ejection, the next ticket, home when none are left.
+- *Decided*: the measure is score per ticket, not per hour: a ticket is 15 minutes whatever we do with them. The
+  leave and return-to-bank rules don't apply inside; a death costs the rest of the session, not the kit.
+- *Decided (user)*: tickets go to the house chest at every drop-off (they drop on death in a dungeon, like the permits
+  in 2026-11), as do the event's loot, train coal, engines, cars, track and snowballs (`homes.json` `to_chest` names
+  "winterlands ticket", "snowball", "train", "caboose"; their graphics are unseen yet). The Winterlands mode takes its
+  tickets from the chest before it walks to the conductor.
+- *Decided (user)*: the user plays the first runs with a capture on (as the Hunting Grounds' first 8 runs). They settle:
+  the conductor's and instance gumps, the arrival, the map region, the ejection landing, pets in and out, the clock and
+  score lines, death inside, the item graphics, the gift outcomes and each creature's abilities (`ability_audit`, then
+  `know add --source observed`).
+- *Decided (user)*: Normal first, then Hard, measured against each other (score per ticket, Logan's deaths).
+- *Decided (user)*: whether to open a Mysterious Gift is an expected-value call: P(score) × its bonus (1500/3000, more
+  in Hard) + P(damage) × 10 % of the session's remaining score + P(train item) − P(trap) × the trap's cost (Logan's hits
+  and the time to recover), against the score the walk and click forgo. Logan's hits and the attackers on him at the
+  click set the trap's cost. The outcome odds and trap damage come from the user's runs; ticking gifts are an area hazard.
+- *Decided (user)*: in Winterlands only allies' fights are passed over (`HuntLoop.ally_fight`, kept); another player's
+  monster is ours to fight (playbook P16's exception). The pass-over to drop there is `tamer.Team` fight's
+  "passing over ...: {who} is fighting it" (`Team.elsewhere`). `elsewhere`'s other uses stay: they read whether a monster
+  is coming at us (war_foes, our_fight, coming, holds), which another player's fight still says it isn't.
+  - *Open*: who scores a kill several players hit (the most damage, as loot rights, or all of them). If only the top
+    damager scores, joining a monster another player has worn down is wasted; the user's runs or `[EventScore` settle it.
+- *Decided*: the Winterlands Courier is never a target (invulnerable).
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

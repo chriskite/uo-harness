@@ -635,7 +635,8 @@ Paste this (or point the session at this section) to start an overseer.
 >    loot into its tomes, research materials, resource maps (ore, lumber, skinning and fishing maps), skill mastery
 >    orbs, seeds, paragon chests (since 2026-11-17), runes, cloth and dyes (since 2026-11-18), hunting permits
 >    (since 2026-11-23, all of them: the user loads permits right before a Hunting Grounds run), redline bottles
->    (0x630F, since 2026-11-23) and collectable cards (0x6BDB, since 2026-11-24; each named for itself) into the chest,
+>    (0x630F, since 2026-11-23), collectable cards (0x6BDB, since 2026-11-24; each named for itself), Winterlands
+>    tickets, train coal, engines, cars, track and snowballs (by name, since 2026-12-18) into the chest,
 >    then the shelf's Resupply). Its "into the chest: 5 hunting permit, …"
 >    names what it moved: count from it when the user asks what was collected.
 >    Read its `reply`. Not at home: `act recall 0x444AB1F3` (its default rune is the house) first.
