@@ -642,6 +642,7 @@ WL_PULL_RANGE = 12            # ... targets from this far (pets: 8)
 WL_PULL_BUDGET = 6.0          # ... --pull-budget (3)
 WL_PET_LAG_R = 12             # ... a pet farther than this holds the patrol (WALK_IN_LAG_R 8): they keep up, mounted too
 WL_GHOST_MOVES = 400          # ... the ghost's walk to the wandering healer (the island is 276 route steps across)
+WL_OPEN_R = 3                 # ... the run out of the station: this close to its open spot
 JAR_DEFER_S = tamer.AT_ONCE_S  # --pets: an eerie corpse whose walk stopped on the pull budget waits this long (past the
 #                               "no other way on" memory, so the retry stops at the same place again); a hold ("letting
 #                               it come") only until our next kill, and one within soul_jar.FILL_WALK_R not at all
@@ -3456,11 +3457,25 @@ class HuntLoop:
                         self.wl_on, self.wl_over = True, None
                         log(f"in the {want} Winterlands at {tuple(self.pos(st)[:2])} (players inside, normal/hard: "
                             f"{', '.join(counts) or '?'})")
+                        self.winterlands_run_out(want)
                         return
             said = [e.get("text") for e in self.link.events[mark:] if e.get("ev") == "speech_heard"
                     and e.get("serial") in (None, 0, 0xFFFFFFFF, self.me(self.state()))][-3:]
             log(f"the train conductor: no way in (try {attempt})" + (f"; the server: {' | '.join(said)}" if said else ""))
         raise Abort("--winterlands: the train conductor didn't let us in" + (f" ({' | '.join(said)})" if said else ""))
+
+    def winterlands_run_out(self, instance: str) -> None:
+        """--winterlands, just in: out of the station into the open first (user 2026-12-19 16:44: "The runner is just
+        standing on the entry train wasting time. The first thing it should do is run out into the open area before
+        hunting"). Every player lands on the platform, so what spawns there is fought over; his own sessions ran
+        straight off it, west or south (winterlands.OPEN_SPOTS). Each session the next of them, the pets still on 'All
+        Follow Me' from the recall; the hunt (its spot, the crawl's start) begins where the walk ends."""
+        spot = winterlands.in_instance(winterlands.OPEN_SPOTS[self.wl_played % len(winterlands.OPEN_SPOTS)], instance)
+        self.doing("enter", f"Out of the station to the open snow at {spot}", spot)
+        try:
+            self.mover.walk_to(lambda: spot, WL_OPEN_R, "out of the station")
+        except WalkFailed as e:
+            log(f"out of the station: {e}; hunting from here")
 
     def gift_near(self, st):
         """--winterlands: (serial key, item) of the mysterious gift to open now, the nearest within winterlands.GIFT_R
@@ -9309,7 +9324,12 @@ class HuntLoop:
             log(f"--until-amulet: the {held} is ours already: out with the pets, home, then done")
         self.read_store(st)
         entered = True                          # False: a hostile player on the walk in sent us home, the run is over
-        if self.args.enter_recall is not None and not self.at_hunt(st) \
+        if self.args.winterlands and self.spot is None \
+                and (where := winterlands.to_frame(*self.pos(st)[:2], st["world"]["self"].get("map") or 0)):
+            # started inside a session (the user handed it back, 2026-12-19 16:44): its ticket is spent, the hunt is
+            # here (below); WinterLog opens the session by our position and the server's lines end it
+            log(f"started inside the {where[0]} Winterlands: hunting from here")
+        elif self.args.enter_recall is not None and not self.at_hunt(st) \
                 and escape_mod.recall_forbidden(self.pos(st), st["world"]["self"].get("map")):
             try:
                 self.resume_inside(st)            # no recall from here: started inside the dungeon

@@ -1006,14 +1006,20 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    (homes.json `chest`; the drop-off puts tickets there). None: Abort, the run ends at home.
 2. The recall to `--enter-rune` (default "Prev Bank", 1606,1524), the walk to Gaston the train conductor (1610,1528),
    his menu's "Enter Winterlands" (button 3), the instance's button (1 Normal, 2 Hard), in once our position is on
-   that copy of the island (`winterlands_enter`; three tries, then Abort). The pets come along.
+   that copy of the island (`winterlands_enter`; three tries, then Abort). The pets come along. Then straight off the
+   station into the open (`winterlands_run_out`; user 2026-12-19: "The first thing it should do is run out into the
+   open area before hunting"): every player lands on the platform, so its spawn is fought over; the walk goes to
+   `winterlands.OPEN_SPOTS` (west (6764, 144), south (6786, 200): where the user's own sessions ran in their first
+   45 s), the next one each session, and the hunt's spot and the crawl start there. A run started inside a session
+   (the user handing Logan back) hunts from where he stands (`run`), no ticket, no run-out.
 3. Inside: the crawl over the island (`--crawl`, `--crawl-box` its land: `winterlands_args`; the floor is ~26,400
    tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` is opened while
    a trap can't kill us (`winterlands.gift_unsafe`: full hits, no bleed or poison; user 2026-12-19) (`gift_near`,
    `open_gift`, a `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, no loot, the
-   pets sent at a target within `tamer.WL_KILL_R` 10 at once ('All Kill', idle or awake), the patrol held for a pet
-   only beyond `WL_PET_LAG_R` 12. A monster
+   pets sent at a target within `tamer.WL_KILL_R` 12 at once ('All Kill', idle or awake), no pets-first step-in or
+   stop before an idle monster (`Team.front`, `front_stop`, `step_back` off: each cost ~5 s live, 16:47:03-08 and
+   16:48:12-17), the patrol held for a pet only beyond `WL_PET_LAG_R` 12. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
    Hard: hoary wyrms are never pulled (`--never-aggro`). Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a

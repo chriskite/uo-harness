@@ -163,7 +163,9 @@ TEXT_TRANSFIXED = "*transfixed*"   # over a countess' hostile copy of a pet, nam
 PET_HELD_MAX_S = 12.0         # the pet free when its copy is gone (0x1D), at most this long: live copies 9.9-11.1 s (n=31;
 #                               hunt-20261021-091743-38b6 10.1-11.1 s, n=6)
 HIT_ON_US_S = 5.0             # a hit on us this recent: something is on us (free_pets; the countess' swings, 3.38 s apart)
-WL_KILL_R = 10                # --winterlands: a target this close gets 'All Kill' at once (Team.fight)
+WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
+#                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
+#                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
 APPROACH_R = 6                # [INFERENCE] aggro range: a target the pets haven't engaged is approached to this
 APPROACH_MOVES = 10
 WALK_TO_PET_S = 5.0
@@ -4048,8 +4050,9 @@ class Team:
         pet alive in view within --vet-range, as front needs: else front never walks and the stop comes back on each
         retry of the walk (simulator 2026-12-12, test_ossuary_hunt seed 1: the pets 7-9 off, "holding here: sand muck
         ahead at 8 tiles: the pets first" and "to the moongate: route 51 steps" ~4,000 times each, the leave timed out)."""
-        if not FRONT or self.stepin is not None or self.patrol is not None or self.kill_order is not None:
-            return None
+        if not FRONT or self.stepin is not None or self.patrol is not None or self.kill_order is not None \
+                or getattr(self.a, "winterlands", None):
+            return None       # --winterlands: no stop, the pets are sent at it ('All Kill' at once, fight)
         route = getattr(self.h.mover, "route", None)
         v = self.view(st)
         if not route or v.walk is None or self.our_fight(st, v) or self.h.attackers(st):
@@ -4091,8 +4094,8 @@ class Team:
         same with the others of its pack let see the walk, inside --pull-budget (FRONT_PACK); else 'All Patrol' at it
         (patrol_pull), or out of its eyes first when its clock is on us (duck: FRONT_PATROL); FRONT_TRIES at one with
         no kill since, then the hold as before (hold_reason, pull_spot). True when we stepped or waited."""
-        if not FRONT or self.stepin is not None or self.passing is not None:
-            return False
+        if not FRONT or self.stepin is not None or self.passing is not None or getattr(self.a, "winterlands", None):
+            return False      # --winterlands: the pets are sent at it at once (fight's 'All Kill'), no step-in
         h, now = self.h, time.monotonic()
         v = self.view(st)
         if v.walk is None or self.our_fight(st, v) or h.attackers(st) or self.patrol is not None \
@@ -4191,7 +4194,7 @@ class Team:
         nearest of us in its sight. One such monster (two: none; aggro.View.overpull and the patrol take a pack),
         step_ready: the step-back tile (step_plan) within the steps left before it can wake (step_budget, from our
         last step), stepped to, then held (step_in_watch). True when we stepped (or stood: a tile with no step)."""
-        if self.stepin is not None:
+        if self.stepin is not None or getattr(self.a, "winterlands", None):
             return False
         v = self.view(st)
         if v.walk is None:

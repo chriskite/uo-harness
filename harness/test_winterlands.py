@@ -97,6 +97,8 @@ def test_box_and_gifts():
     check("hard's box is the normal one shifted", wl.crawl_box("hard") == (6616 + HX, 64 + HY, 6975 + HX, 323 + HY))
     check("the wandering healer: Kineta's tile in Normal, Baxter's (7493, 578) in Hard",
           (wl.healer_at("normal"), wl.healer_at("hard")) == ((6789, 142), (7493, 578)))
+    check("each open spot off the station lies on the island of the instance it is asked for",
+          all(wl.to_frame(*wl.in_instance(s, inst)) == (inst, *s) for s in wl.OPEN_SPOTS for inst in ("normal", "hard")))
     me = (7526, 564)
     world = {"items": {
         "0x41000001": {"graphic": 0x46A2, "x": 7530, "y": 564, "container": None},     # 4 off

@@ -109,12 +109,20 @@ def gifts(world: dict, pos, tried=(), radius: int = GIFT_R) -> list:
 
 
 HEALER_FRAME = (6789, 142)   # the wandering healer (Kineta in Normal, Baxter at the same tile in Hard), never moved (n=188 s)
+# Out of the station first (user 2026-12-19): where the user's own sessions ran off the platform (6806, 124-134) in
+# their first 45 s, west (Normal 13:56) and south (Hard 13:19), both tiles he stood on (capture 20261219_115610)
+OPEN_SPOTS = ((6764, 144), (6786, 200))
+
+
+def in_instance(frame_xy, instance: str) -> tuple:
+    """A frame tile (the Normal copy's coordinates) in `instance` ("normal" or "hard")."""
+    dx, dy = dict(INSTANCES)[instance]
+    return frame_xy[0] + dx, frame_xy[1] + dy
 
 
 def healer_at(instance: str) -> tuple:
     """The wandering healer's tile in `instance` ("normal" or "hard")."""
-    dx, dy = dict(INSTANCES)[instance]
-    return HEALER_FRAME[0] + dx, HEALER_FRAME[1] + dy
+    return in_instance(HEALER_FRAME, instance)
 
 
 REINDEER = re.compile(r"\breindeer mount\b", re.IGNORECASE)
