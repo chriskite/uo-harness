@@ -2645,6 +2645,13 @@ moongate, and never near a red one).
     `GATE_SWITCH_MAX` 2 turns a leave: "to the moongate at (7354, 1212): the idle greater air elemental 0x… at (7391,
     1232) on its way ahead; to the one at (7338, 1220) instead, the easiest of 2 (84 steps; (7354, 1212) 79 +30
     danger)". The fought leg goes on to the new gate's tile (`walk_in_fought`'s `goal`), no 'All Follow Me' between.
+    **So does a new plan of the route `GATE_REROUTE_STEPS` 20 longer than the rest of the last one's** (an awake
+    monster's keep-out, a block; `gate_reroute`; live 2026-12-18 21:22:21, hunt-20261218-210505-c482: an awake apostate
+    scout's reach made the 51-step way to (7354, 1212) 154 steps with (7338, 1220) ~72 off, and nothing priced the gates
+    again): "to the moongate at (7354, 1212): its way planned again 38 -> 152 steps; to the one at (7338, 1220) instead,
+    the easiest of 2 (65 steps; (7354, 1212) 152)". Not while the pets fight (`pets_busy`): the walk's stops hold for
+    their fight and the keep-out of what they fight goes with it, so the fight comes first and the length before the
+    detour is kept for the plan after it. test_sim `test_time_leave_reroute`.
     Only with several `--leave-gate`: Time Dungeon's command needs the arrival's own gate (7338, 1220) beside (7354,
     1212). Simulator (docs/SIM.md "Time Dungeon", "The walk out by the arrival's gate"): the walk out 234 -> 52 s
     (median), on Logan on it 88 -> 46 a leave, gold banked an hour +5.7 %, on Logan an hour -6.7 %, runs with a death

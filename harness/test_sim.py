@@ -16995,6 +16995,50 @@ def test_time_leave_gate_switch():
           not elem.warmode and not eyes, f"awake {elem.warmode} in its eyes at {eyes[:4]}")
 
 
+def test_time_leave_reroute():
+    print("== Time Dungeon: the planned walk out to (7354, 1212) planned again round an awake scout's reach on the "
+          "platform's way (51 -> 100+ steps): the gates priced again, out by the arrival's (7338, 1220); with the pets "
+          "fighting, their fight first ==")
+    # live 2026-12-18 21:22:14-37 (hunt-20261218-210505-c482): "LEAVING by the moongate at (7354, 1212): ... the easiest
+    # of 2 (52 steps; (7338, 1220) 72)", "route 51 steps from (7396, 1225)"; at (7388, 1209) an apostate scout at (7386,
+    # 1197) awake (the crawl's keep-out of its reach, 13), "to the moongate: route 154 steps from (7388, 1209)" twice and
+    # no gate priced again. The keep-out stands in here as a Mover zone of 13 round the scout's tile, put down when the
+    # walk reaches the neck (y 1212 or less), the pets not fighting
+    w = time_world((7396, 1225), [], z=0)
+    w.sc["runner"]["leave_gates"] = [[7354, 1212], list(TIME_L1)]
+    loop, clock, store, patched = hurt_loop(w, 100)
+    world_tick, put = clock.on_advance, []
+
+    def watch(now):
+        world_tick(now)
+        if not put and w.player.y <= 1212:
+            put.append(w.player.pos[:2])
+            loop.mover.danger["test:scout"] = ((7386, 1197), 13)
+            loop.mover.replan_requested = True
+    clock.on_advance = watch
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            res = loop.leave_by_gate("info")
+            # the pets' fight first: no pricing while pets_busy says so
+            loop.pets_busy = lambda s: "AlaFlambe is fighting"
+            route = [(7380, 1240), (7380, 1239)] + [(7380, 1238 - i) for i in range(60)]
+            loop.mover.route = route
+            w._teleport(w.player, (7380, 1240, 0))
+            cur = {"gate": (7354, 1212), "near": (7355, 1212), "switches": 0, "route": None, "left": 10}
+            held = loop.gate_reroute(loop.state(), cur, {})
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    turned = [l for l in out.getvalue().splitlines()
+              if "its way planned again" in l and "to the one at (7338, 1220) instead" in l]
+    check("the keep-out put down at the neck; the gates priced again, the turn logged, out by (7338, 1220)",
+          put and res.get("ok") and res.get("gate") == list(TIME_L1) and turned,
+          f"put at {put} ok {res.get('ok')} {res.get('error')} gate {res.get('gate')} turned {turned[:1]}")
+    check("...a plan 61 steps long after 10 left with the pets fighting: no pricing, the length before kept",
+          held is None and cur["gate"] == (7354, 1212) and cur["left"] == 10, f"{held} {cur}")
+
+
 def test_time_hunt():
     print("== Time Dungeon hunts from home: the rune outside, the entrance teleporter, the crawl inside level 1's east "
           "boxes only, out by a golden gate ((7354, 1212) or the arrival's (7338, 1220)) to Totem and home ==")
@@ -17146,7 +17190,8 @@ def main():
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_storm_keep,
-              test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_leave_gate_switch, test_time_hunt):
+              test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_leave_gate_switch,
+              test_time_leave_reroute, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

@@ -275,6 +275,11 @@ GATE_SWITCH = True           # a planned (fought) leave with several --leave-gat
 #                              approach, out of view at the leave's start)...
 GATE_SWITCH_STEPS = 10       # ...cheaper by this many steps (route steps plus way_danger) than the rest of this one's way
 GATE_SWITCH_MAX = 2          # ...at most this many turns a leave
+GATE_REROUTE_STEPS = 20      # ...and when a new plan of the walk out's route is this many steps longer than the rest of the
+#                              last one's (an awake monster's keep-out, a block), the gates are priced again the same way,
+#                              unless the pets are fighting: their fight first, its keep-out goes with it (live 2026-12-18
+#                              21:22:21, hunt-20261218-210505-c482: an awake apostate scout's reach made the 51-step way to
+#                              (7354, 1212) 154 steps, (7338, 1220) ~72 off, and no gate was priced again)
 # A planned leave fights its way to the gate (user 2026-11-03, after the 23:33 death on Maus 3's walk out: "If we're not
 # fleeing a red it sure seems like we should just fight as normal to the gate. We die so often when the runner 'walks
 # out'."; docs/NOTES.md "Ensnared on the walk out"): the whole walk to the tile beside the gate is a fought leg
@@ -4405,6 +4410,35 @@ class HuntLoop:
         seen = next((m for m in new if self.on_way(m, ahead, v)), None)
         if seen is None:
             return None
+        return self.gate_turn(st, cur, known, v, f"the idle {seen['kind'] or 'monster'} 0x{seen['serial']:08X} at "
+                                                 f"{seen['pos'][:2]} on its way ahead")
+
+    def gate_reroute(self, st, cur: dict, known: dict) -> str | None:
+        """leave_fought's other turn (GATE_SWITCH): a new plan of the walk's route (Mover.route) GATE_REROUTE_STEPS
+        longer than the rest of the last one's prices the gates again (gate_turn), unless the pets are fighting
+        (pets_busy: the walk's stops hold for their fight, and the keep-out of what they fight goes with it; the length
+        before the detour kept till then). `cur["route"]`/`cur["left"]`: the last plan seen and its steps left. -> the
+        walk's stop, else None."""
+        route, here = self.mover.route, tuple(self.pos(st)[:2])
+        if not route or here not in route:
+            return None
+        left = len(route) - 1 - route.index(here)
+        if route is cur["route"] or cur["left"] is None or left < cur["left"] + GATE_REROUTE_STEPS:
+            cur["route"], cur["left"] = route, left
+            return None
+        if self.pets_busy(st) is not None:
+            return None
+        before, cur["route"], cur["left"] = cur["left"], route, left
+        if cur["switches"] >= GATE_SWITCH_MAX:
+            return None
+        v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+        return self.gate_turn(st, cur, known, v, f"its way planned again {before} -> {left} steps")
+
+    def gate_turn(self, st, cur: dict, known: dict, v, why: str) -> str | None:
+        """gate_switch's and gate_reroute's pricing: the gates from here (gate_ways, the idle ones of `known` out of view
+        now where they were last seen); another whose way costs GATE_SWITCH_STEPS less than the rest of this one's
+        turns `cur` (gate, near, switches) to it, logged with `why`. -> the walk's stop ('to the moongate at (x, y)
+        instead'), else None."""
         inview = {m["serial"] for m in v.mobs}
         ways = self.gate_ways(st, seen=[m for s, m in known.items() if s not in inview and s not in self.dead])
         now = next((w for w in ways if w["gate"] == cur["gate"]), None)
@@ -4413,11 +4447,10 @@ class HuntLoop:
                 or (now is not None and now["path"] and best["cost"] > now["cost"] - GATE_SWITCH_STEPS):
             return None
         old = cur["gate"]
-        cur.update(gate=best["gate"], near=best["near"], switches=cur["switches"] + 1)
+        cur.update(gate=best["gate"], near=best["near"], switches=cur["switches"] + 1, route=None, left=None)
         self.leave_gate = best["gate"]
         self.count("leave_gate_switches")
-        log(f"to the moongate at {old}: the idle {seen['kind'] or 'monster'} 0x{seen['serial']:08X} at "
-            f"{seen['pos'][:2]} on its way ahead; to the one at {best['gate']} instead, {pick}")
+        log(f"to the moongate at {old}: {why}; to the one at {best['gate']} instead, {pick}")
         return f"to the moongate at {best['gate']} instead"
 
     def gate_choice(self, st):
@@ -4737,7 +4770,7 @@ class HuntLoop:
         t_end = time.monotonic() + GATE_FOUGHT_S
         self.leave_air_plan = (-1e9, None)
         out = {"to": None, "dash": False}
-        cur = {"gate": gate, "near": near, "switches": 0}
+        cur = {"gate": gate, "near": near, "switches": 0, "route": None, "left": None}
         known = None              # several gates: the monsters seen idle since the pick, by serial (gate_switch)
         if GATE_SWITCH and len([g for g in self.leave_gates if g not in self.gate_no_dest]) > 1:
             st = self.link.state()
@@ -4768,7 +4801,9 @@ class HuntLoop:
             reason = self.leave_reason(s)
             if reason is not None and reason[1] not in PLANNED:
                 return f"a leave rule ({reason[0]})"
-            return self.gate_switch(s, cur, known) if known is not None else None
+            if known is None:
+                return None
+            return self.gate_switch(s, cur, known) or self.gate_reroute(s, cur, known)
         self.walk_in_fought("to the moongate", near, kind="leave", bail=bail, walk_stop=step_stop,
                             follow_wait=lambda s: not out["dash"] and self.leave_reason(s) is None,
                             goal=lambda: cur["near"])
