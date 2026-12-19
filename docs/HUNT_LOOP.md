@@ -3335,10 +3335,14 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
   locked for everyone. It and its double-door leaf are walls for every walk from then on, not only that walk
   (`Mover.locked_walls`). The crawl cuts them out of the floor with every tile reached only through them, drops the
   waypoints there and rebuilds the areas and zones, logging it once: "crawl: the door at (x, y) is locked: N
-  waypoint(s) behind it dropped". Later runs of the same task build their floor without it. A new task tries it once
-  more: nothing persists it, and the simulator's map has no doors. House doors keep the per-walk rule (access is
-  per player). test_crawl `test_locked_door`, test_mover `test_locked_door`; docs/NOTES.md "Time Dungeon: a waypoint
-  in a locked cell".
+  waypoint(s) behind it dropped". Later runs of the same task build their floor without it. A dungeon's known cells
+  are also in its scenario (`dungeon.locked_doors`, e.g. `harness/data/sim/time.json`: (7338, 1166) and the double
+  door (7346-7347, 1182)): `Crawl.setup` walls them off from the first run of every task ("crawl: the floor walled off
+  at the locked door(s) ..."), since 2026-12-18 (user, after each new task tried (7338, 1166) once more: "It's still
+  trying to go into the locked room"). A new cell found live goes into that list. The simulator's map has no doors.
+  House doors keep the per-walk rule (access is per player). test_crawl `test_locked_door`, test_mover
+  `test_locked_door`, test_sim `test_time_locked_cells_known`; docs/NOTES.md "Time Dungeon: a waypoint in a locked
+  cell".
 - **Patrol.** Nothing to fight or loot: walk to the next waypoint (Mover routes, human pacing:
   run, pauses, sidesteps). The walk stops as soon as there is something to do (`Mover.walk_to`
   `stop`): a target within `--pull-range` of us, an attacker, a leave rule, speech nearby. The

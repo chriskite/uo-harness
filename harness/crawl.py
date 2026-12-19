@@ -706,8 +706,14 @@ class Crawl:
             self.floor = floor_from_map(walk, pos[:3], self.h.spot, tele, m.one_way(facet))
         else:
             self.floor = floor_from_memory(m.mem_for(facet), self.h.spot, self.h.spot, tele)
+        import escape
+        for door in (escape.dungeon_at(pos, facet) or {}).get("locked_doors") or ():
+            leaves = frozenset(tuple(t) for t in door["leaves"])
+            if not leaves <= m.locked_walls:             # the scenario's known cells (user 2026-12-18: "It's still
+                m.locked_doors.append((tuple(door["at"]), leaves))   # trying to go into the locked room")
+                m.locked_walls |= leaves
         self.locked = len(m.locked_doors)
-        if m.locked_walls & self.floor.adj.keys():       # an earlier run's locked doors (Mover._wall_door)
+        if m.locked_walls & self.floor.adj.keys():       # an earlier run's or the scenario's locked doors
             self.floor = cut_floor(self.floor, m.locked_walls)
             log(f"crawl: the floor walled off at the locked door(s) "
                 f"{', '.join(str(t) for t, _ in m.locked_doors)} ({len(self.floor)} tiles left)")

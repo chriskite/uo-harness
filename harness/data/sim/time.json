@@ -41,6 +41,9 @@
     "boxes": [[7221, 1061, 7531, 1426]],
     "gold_gates": [[7338, 1220], [7354, 1212], [7333, 1201], [7310, 1233]],
     "recall_r": 2,
+    "locked_doors": [{"at": [7338, 1166], "leaves": [[7338, 1166]]},
+                     {"at": [7347, 1182], "leaves": [[7346, 1182], [7347, 1182]]}],
+    "locked_doors_note": "cell doors that stayed shut after opening on every try (live 2026-12-18: (7338, 1166) at 21:06, 21:19, 21:29, 22:25, 23:11; the double door (7346-7347, 1182) at 21:08, 21:20, 21:30; Mover._wall_door's lines). Crawl.setup walls them off from a run's start, so no task tries them once more",
     "note": "the user's dungeon rule (2026-10-13): recall only near a gold moongate. Level 1 has four golden ones (hue 2822, graphic 0xF6C), all in view from the arrival's corridors: 0x46EAFD2F (7338, 1220, -55) on the arrival tile, 0x46EBEAE7 (7354, 1212, -30), 0x46EBCB4F (7333, 1201, 0), 0x40DEC8DC (7310, 1233, 0). Logan never recalled from inside (seven leaves: a death, six golden gates). A hue-801 gate 0x52D64B31 (7336, 1217, -55) beside the arrival was never opened [INFERENCE: the way back out]. Box: level 1's flood fill padded by 5"
   },
   "area": [7334, 1162, 7442, 1259],

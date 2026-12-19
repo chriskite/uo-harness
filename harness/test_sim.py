@@ -17055,6 +17055,29 @@ def test_time_scout_lone_kill():
           went and kills == 1 and lone and "Bussin" in lone[0], f"went {went} kills {kills} {lone[:1]}")
 
 
+def test_time_locked_cells_known():
+    print("== Time Dungeon: the scenario's locked cell doors are walls from the crawl's setup: no waypoint behind them, "
+          "no try at the door in a new task ==")
+    # live 2026-12-18: the door (7338, 1166) tried at 21:06, 21:19, 21:29, 22:25 and 23:11 (each new task learnt it once
+    # more: Mover.locked_walls lives as long as the task); the user at 23:11: "It's still trying to go into the locked room"
+    import crawl
+    w = time_world(TIME_L1, [], z=-55)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+            loop.crawl.setup(loop.state())
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    m = loop.mover
+    behind = [w_ for w_ in loop.crawl.wps if 7336 <= w_[0] <= 7340 and 1162 <= w_[1] <= 1165]
+    check("both cells' doors are walls from the start, no waypoint in the cell, the floor cut there",
+          {(7338, 1166), (7346, 1182), (7347, 1182)} <= m.locked_walls and not behind
+          and (7338, 1166) not in loop.crawl.floor.adj and "walled off at the locked door" in out.getvalue(),
+          f"walls {sorted(m.locked_walls)} behind {behind}")
+
+
 def test_time_leave_gate_switch():
     print("== Time Dungeon: the planned walk out from the south part toward (7354, 1212) meets idle elementals on the "
           "way up to the platform's only approach; with the arrival's gate (7338, 1220) as a second, it turns to that "
@@ -17290,6 +17313,7 @@ def main():
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_storm_keep,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
+              test_time_locked_cells_known,
               test_time_leave_gate_switch,
               test_time_leave_reroute, test_time_hunt):
         t()
