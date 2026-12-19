@@ -4437,6 +4437,15 @@ Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harnes
   took over the ghost: 57 s to Kineta the wandering healer at (6789, 142) (Baxter stands on the same frame tile in
   Hard, 7493,578), her resurrection gump 0xB04C9A31 (the town healers' own), Accept, alive at 14:36:39; the pets had
   lived. At 14:39:05 he opened "The gift contains event score!": +3,000, the first score gift in 13.
+- **The runner's second session** (Normal, 2026-12-19 16:43:13-16:58:02): 30,727 points, 36 paid kills (the user's
+  Normal 41,885, 46). By stretch: the old runner on the platform 1.1 min, 0; the user 1.5 min, 2,519; the old rules
+  by the mobs he left Logan at 3.4 min, 8,629 (2,526 a min); the fast rules (86dcac1) 8.8 min, 19,579 in 21 paid
+  kills (2,216 a min, the user's whole run 2,830). Points a kill the same (~930 against 910: ctl know get 17379); the
+  gap is the kill rate. play_review, fast stretch against the user's run: fighting 52 % / 69 %, walking 29 % / 21 %,
+  idle 16 % / 5 %; 181 of its 528 s went from a kill to the next target (five gaps of 14-36 s on the patrol); the
+  user stood in front of the pets 16 % of his fighting (pulling the next ones), the runner 2 %. The runner took more
+  (4,214 an hour against 2,990, lowest 21/100: packed snow's "*packs snow*" 35 with him 1 off, the shardling's ice
+  shard bleed 52).
 
 Found before the event (2026-12-18), confirmed by the first run where it says so:
 
