@@ -3233,6 +3233,8 @@ class World:
                     continue
                 m.cd[kind] = t + self.rng.uniform(*sp["every_s"])
                 self._ev("ability", by=m.serial, kind=kind, v=None)
+                if sp.get("text"):
+                    self._overhead(m, sp["text"])        # the frenzyfins' '*frenzies*' (live: the rounds after it)
                 m.pulse = [t + sp.get("delay_s", 0.0), sp["bursts"], sp]
             elif kind == "brood":
                 # a dungeon-nest crab (Tidal Tomb scenario note): '*digs*', and a pincer crab '*emerges*'

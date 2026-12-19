@@ -1343,6 +1343,7 @@
   "frenzyfin": [
    {
     "kind": "ooze",
+    "text": "*frenzies*",
     "first_s": [2.0, 8.0],
     "every_s": [14.0, 24.0],
     "delay_s": 0.6,
@@ -1493,6 +1494,7 @@
    },
    {
     "kind": "ooze",
+    "text": "*frenzies*",
     "first_s": [2.0, 8.0],
     "every_s": [15.0, 22.5],
     "delay_s": 0.4,
