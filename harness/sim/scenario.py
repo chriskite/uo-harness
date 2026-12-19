@@ -163,6 +163,8 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
             "notoriety": noto, "hits": round((kb.get("hits") or 1000) * up.get("hits_x", 1.0)), "difficulty": kb.get("difficulty"),
             "melee": melee if ai != "mage" else None, "swing_s": swing, "hit_chance": df["hit_chance"],
             "armor": kb.get("armor") or 0, "magic_resist": kb.get("magic_resist") or 0,
+            # the wiki's "Poison Resist" ("75%"): its chance to resist each tick of a pet's poison (World._effects)
+            "poison_resist": float(str(kb.get("poison_resist") or "0").rstrip("%")) / 100.0,
             "melee_ref": (mo or {}).get("ref"), "melee_reach": (mo or {}).get("reach", 1),
             "melee_player": [kb["melee_damage"][0] * df["player_melee_k"] * up.get("melee_x", 1.0),
                              kb["melee_damage"][1] * df["player_melee_k"] * up.get("melee_x", 1.0)]
@@ -235,9 +237,10 @@ def load(name: str = "mausoleum", data_dir: str = DATA, week: str = "normal") ->
 
 def spawn_types(sc: dict) -> list[str]:
     """The creature types scenario `sc` (raw or loaded) puts in its world: the spawns' and the ones a special brings in
-    (a nest crab's broodling, a boss's waves), sorted."""
+    (a nest crab's broodling, a boss's waves, a time rift's: `rift.keys`), sorted."""
     sps = [sp for sps in (sc.get("specials") or {}).values() if isinstance(sps, list) for sp in sps]
     return sorted({s["key"] for s in sc.get("spawns") or []} | {sp["key"] for sp in sps if sp.get("key")}
+                  | set((sc.get("rift") or {}).get("keys", []))
                   | {k for sp in sps for mv in sp.get("moves", []) for k in (mv.get("summon") or {}).get("pool", {})})
 
 

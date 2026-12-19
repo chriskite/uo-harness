@@ -44,6 +44,7 @@ import loop_hunt  # noqa: E402
 import memory  # noqa: E402
 import tamer  # noqa: E402
 from agent_link import Abort  # noqa: E402
+from sim import chain as simchain  # noqa: E402
 from sim import clock as simclock  # noqa: E402
 from sim import pets as simpets  # noqa: E402
 from sim import run as simrun  # noqa: E402
@@ -52,6 +53,8 @@ from sim.scenario import load  # noqa: E402
 from sim.world import World, cheb  # noqa: E402
 
 TEAM = "phoenix_incubus"                     # live: Bussin (incubus) and AlaFlambe (phoenix)
+TIER = 14                                    # live: his Command tier then (15 from 2026-12-19)
+LIVE_CHAIN = "current, effective_barding=4+2:silver"   # live: the 18-link chain (Effective Barding 6, +19.50) of 12-11..14
 AREA = [5581, 1225, 5689, 1363]              # level 2 (the batch's --area)
 Z = -40
 EXTRA = ["--heal-in-place", "--vet-range", "5", "--human", "off",
@@ -69,6 +72,8 @@ SPACED_AGO_S = 1.3                           # the step off the tank to this til
 
 def one(seed):
     sc = load("ossuary")
+    sc["player"]["armor"]["suit"]["aspect_tier"] = TIER
+    simchain.apply(sc, LIVE_CHAIN)
     simpets.select(sc, TEAM, None, None)
     sc["area"] = list(AREA)
     sc["spawns"] = [{"key": k, "at": [x, y, Z], "respawn_s": [99999, 99999]} for k, (x, y), _t in SPAWNS]

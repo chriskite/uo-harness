@@ -1792,6 +1792,49 @@ def gold_no_room():
           f"before {before} lifts {len(lifts)} opened {[hex(o) for o in opened]} after {after} home {home}")
 
 
+def gold_no_room_core():
+    print("\n== the gold not fitting, a 1-stone aspect core behind it on the same corpse is still taken ==")
+    # live 2026-12-18 21:22:14 (hunt-20261218-210505-c482, Time 1): 427/450, "no room for gold coin (~28 stones);
+    # leaving it", "looted 0 item(s)": the arcane aspect core (0x0F91) on that greater air elemental stayed on the corpse
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(RightsLink, name, getattr(Link, name))
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    CORE = 0x4FE1C0E1
+
+    class CoreLink(RightsLink):
+        def act(self, p):
+            if p[0] == 0x08 and self.lifted == CORE:
+                self.sent.append(p)
+                self.rt.feed_packet("c2s", p)
+                self.feed(contained(CORE, 0x0F91, 1, BACKPACK)[:-6] + u16(2609) + u32(0))
+                return
+            super().act(p)
+    link = CoreLink()
+    mob, g, _, noto = RIGHTS[GOOD_C]
+    link.feed(login_pkt(), equip(BACKPACK, 0x0E75, 0x15), contained(PACK_GOLD, combat.GOLD_GRAPHIC, 100, BACKPACK),
+              mob_pkt(mob, SPOT[0], SPOT[1] - 1),
+              ground_item(GOOD_C, combat.CORPSE_GRAPHIC, MONGBAT, SPOT[0], SPOT[1] - 1),
+              display_death(mob, GOOD_C), delete(mob), corpse_flags(GOOD_C, mob, noto=noto),
+              contained(g, combat.GOLD_GRAPHIC, 2800, GOOD_C),
+              contained(CORE, 0x0F91, 1, GOOD_C)[:-6] + u16(2609) + u32(0))
+    me = link.rt.state.self
+    me.weight, me.stats["weight_max"] = 427, 450
+    args = loop_hunt.arg_parser().parse_args(["--human", "off", "--no-map", "--memory", db, "--leave-recall", "0x1"])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    loop.corpses.append({"mob": mob, "name": "a greater air elemental", "x": SPOT[0], "y": SPOT[1] - 1,
+                         "t": time.monotonic()})
+    loop.loot(loop.corpses[0])
+    after = loop.return_reason(loop.state())
+    store.close()
+    lifted = [int.from_bytes(p[1:5], "big") for p in link.sent if p[0] == 0x07]
+    check("427/450: the gold (~28 stones) not lifted, the core (1 stone) lifted; then 'no room for gold'",
+          lifted == [CORE] and after is not None and "no room for gold" in after[0],
+          f"lifted {[hex(s) for s in lifted]} after {after}")
+
+
 class HeavyLink(RightsLink):
     """Gold dropped on the ground leaves the pack's pile and the weight (gold ~0.01 a stone, combat.GOLD_WEIGHT_PER)."""
 
@@ -2399,6 +2442,7 @@ if __name__ == "__main__":
             own_corpse()
             weight_guard()
             gold_no_room()
+            gold_no_room_core()
             ally_courtesy()
             empty_corpses()
             overweight_drop()

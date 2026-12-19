@@ -627,8 +627,10 @@ Paste this (or point the session at this section) to start an overseer.
 >    store (docs/NOTES.md "The fourth live run"). Task logs are in `<main checkout>/logs/tasks/<task_id>.log`.
 > 1. **Start at home in Logan Wolf's house** (facet 0, the "Logan's House" landing (3575, 3251), his tome's
 >    default rune; the inn room until 2026-10-21), **with all his pets beside thee** (`status.mobiles`,
->    within 3 tiles; since 2026-12-13 pets of the saved roster not in view are fetched from the stablemaster by the run
->    itself: "re-gear at the start: pets not here: …"). Not inside the Mausoleum: a recall works there only beside a gold moongate. **After a
+>    within 3 tiles; whichever pets the user put beside him are the run's. Since 2026-12-13 the saved roster's pets
+>    not in view are fetched from the stablemaster by the run itself ("re-gear at the start: pets not here: …"), unless
+>    a pet outside that roster stands beside him: then it logs "…the pets beside us are this run's; not fetching the
+>    saved roster's …", which is normal, not an issue). Not inside the Mausoleum: a recall works there only beside a gold moongate. **After a
 >    proxy restart** `status.mobiles` is empty, so the pets look gone: wait until they show again, or ask the
 >    user (they may need fetching).
 > 2. **At home before every run: `act dropoff`** (the user's drop-off: gold into the bank deposit safe,

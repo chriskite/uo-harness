@@ -41,7 +41,7 @@ SC = {
              "radius": 4, "damage_player": [35, 38, 37],
              "bleed": {"tick_player": [12, 12], "every_s": 3.0, "seconds": 15.0, "text": "You bleed!"}},
             {"kind": "burst", "id": "strike", "text": "*ritual strike*", "every_s": 7.8, "delay_s": 0.75,
-             "center": "target", "reach": 1, "radius": 0, "damage_player": [29, 53, 48]},
+             "center": "target", "reach": 2, "radius": 0, "damage_player": [29, 53, 48]},
             {"kind": "brood", "key": "bone rat", "max": 3, "every_s": [2.0, 7.0], "cue": "", "text": ""}],
         "wide lord": [{"kind": "burst", "id": "quake", "text": "*stomps*", "every_s": 9.0, "delay_s": 1.0, "radius": 6,
                        "damage_player": [40, 50]}]},
@@ -144,6 +144,11 @@ def test_gaps():
     check("...a ground-mark entry of the strike's own name is shown as the guess it is, and doesn't clear the gap",
           len(k["rules"]) == 1 and k["rules"][0].startswith("tamer.GROUND_MARKS 'strike': a ritual strike")
           and k["rules"][0].endswith(aa.GUESS), str(k["rules"]))
+    sw = aa.special_ability({"kind": "burst", "id": "riposte", "text": "*ripostes*", "center": "target", "reach": 1,
+                             "radius": 0, "damage_player": [20, 33, 28]})
+    check("a hit on its target from 1 tile with no area (the swashbuckler's riposte) is a swing: the melee rules' shape",
+          sw["shape"] == "melee" and aa.special_ability({"kind": "burst", "center": "target", "reach": 1,
+                                                         "radius": 1})["shape"] == "target", str(sw))
     c = row(a, "bone lord", "*charges*")
     check("the charge is covered by the emote the runner reads: off every pet within its jump",
           c["gap"] == "" and c["rules"] == [f"tamer.TEXT_CHARGES: {aa.EMOTE_RULES['tamer.TEXT_CHARGES']}"],

@@ -390,7 +390,10 @@ def special_ability(sp: dict, on_hit=frozenset()) -> dict:
         period = "at its death"
     else:
         period = f"every {span(every)} s" if every is not None else None
-    shape = "charge" if "charge" in words else "stealth" if words & STEALTH_WORDS else \
+    # a hit on its target from 1 tile with no area round it is a swing of its own (the drowned swashbuckler's
+    # '*ripostes*'): the runner's melee rules answer it
+    swing = centre == "target" and not radius and isinstance(reach, (int, float)) and reach <= 1
+    shape = "charge" if "charge" in words else "stealth" if words & STEALTH_WORDS else "melee" if swing else \
         "target" if centre == "target" else "area" if radius is not None else "hit" if hit else None
     also = [norm(t) for t in [KIND_ALSO.get(kind, ""), *(sp.get("also") or ())]]
     return _record("specials", emote or ident, aliases=[norm(ident), *also], who=who,

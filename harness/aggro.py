@@ -246,7 +246,8 @@ def type_key(name: str | None) -> str:
 # damage and swing speed for 30 s, no hit of its own (2026-12-18, both Time captures: 35, the numbers 0.3-4 s after
 # each its slams' and swings', none at the emote; its swings in time.json `melee_observed` are enraged ones)
 STATE_EMOTES = ("*looks calmed*", "*looks furious*", "*potion stuck*", "*parries spell*", "*regens*", "*entangled*",
-                "*looks confused*", "*staggers*", "*barding break ended*", "*enraged*")
+                "*looks confused*", "*staggers*", "*barding break ended*", "*enraged*",
+                "*looks violently ill*")   # poisoned (the widows' lethal poison; 1,426 in the store since 2026-12-11)
 _EMOTE_NAME = re.compile(r"\s[A-Z].*(?=\*$)")
 
 

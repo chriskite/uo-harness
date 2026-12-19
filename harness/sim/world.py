@@ -224,14 +224,15 @@ ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensn
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
          "large_swing", "spray", "rope", "bubbles", "rotation", "mixture", "traps"}   # ...used on a cooldown while it fights
 # ("dematerialize" fires from `hurt`: a banshee hit with it ready)
-UNPREVENTABLE = {"oxygen", "spike trap"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen deprivation;
-# the Ossuary's spike traps: 5 a tick live, under Discordance too)
+UNPREVENTABLE = {"oxygen", "spike trap", "blood trap"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen
+# deprivation; the Ossuary's spike traps: 5 a tick live, under Discordance too; Time Dungeon's blood traps: 40 a tick on
+# Logan live, under Discordance)
 # a monster's damage kind -> how a pet takes it (sim/pets.taken_factor): physical through its armor, spell through its
 # magic resist, true through neither (the area hits), tick (Tolerance, Immunize), none (oxygen)
 DTYPE = {"melee": "physical", "feed": "physical", "charge": "physical", "transfix": "physical", "spell": "spell",
          "drain": "spell", "wail": "true", "ooze": "true", "burst": "true", "spray": "true", "bubble": "true", "mixture": "true",
          "pinch": "true", "poison": "tick", "bleed": "tick", "disease": "tick", "pressure": "none", "oxygen": "none",
-         "other": "none", "spike trap": "none"}
+         "other": "none", "spike trap": "none", "blood trap": "none"}
 PET_OFFSETS = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1))   # the pets' tiles beside the player at the start, in team order
 TEXT_OXYGEN_REFILLED = "Your oxygen is refilled."   # live, a Recovery Dolphin's refill (20261024_225113 11:30:57)
 GATE_GUMP = 0xE0E675B8    # "Moongate Destinations" (docs/NOTES.md "Moongate gumps")
@@ -386,6 +387,9 @@ class Mob:
     seen_onset: float | None = None   # ...since when (the wake's onset: one of us came into its range and sight)
     wake_rec: dict | None = None      # a shy monster's wake record (metrics `wakes`; sim/wake_scan.py --sim)
     diseases: list = field(default_factory=list)   # [[next tick time, ticks left, damage, every_s]]: they stack
+    pet_poisons: list = field(default_factory=list)  # a monster's poisons by our pets: [[next tick, ticks left,
+    #                                                  damage, every_s, pet serial]], one a pet (sim/pets.py `poison`)
+    web_t: float = -1e9           # a monster's last Web (a pet's hinder; its next one's chance cut within repeat_s)
     cd: dict = field(default_factory=dict)   # ability -> next time it is ready
     mode: str = "follow"          # pets: follow, guard, kill, stay, patrol
     kill: int | None = None
@@ -679,6 +683,18 @@ class World:
         tr = sc.get("traps")
         self.traps = {tuple(t[:2]): tr for t in tr["tiles"]} if tr else {}
         self.trap_due = []                    # a scout's traps on their way: (time, "set" | "mark", ...) (_trap_due)
+        # Time Dungeon's blood traps (the scenario's `blood_traps`, _blood_set / _blood_due): each patch's pools shown as
+        # ground art in view (kind "decor"), its hidden trigger tiles (within `trigger_r` of a pool); `on`: the tile it went
+        # off on and when its pulses run, else None
+        self.blood = []
+        bt = sc.get("blood_traps")
+        for patch in (bt or {}).get("patches", []):
+            for g, x, y in patch["pools"]:
+                self.items[self._item_serial()] = {"kind": "decor", "graphic": g, "hue": bt["pool_hue"], "x": x, "y": y,
+                                                   "z": self.stand_z(x, y, sc["player"]["start"][2])}
+            r = bt["trigger_r"]
+            tiles = {(x + dx, y + dy) for _, x, y in patch["pools"] for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
+            self.blood.append({"tiles": tiles, "on": None, "next": 0.0, "until": 0.0})
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
         # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
         # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
@@ -740,6 +756,9 @@ class World:
         self.mobs[m.serial] = m
         sp["mob"] = m.serial
         self._ev("spawn", m=m.serial, key=sp["key"])
+        if sp.get("say"):
+            self._view()
+            self._overhead(m, sp["say"])              # a time rift's spawn (time_rift)
 
     def _spawn_tiles(self, i, at) -> list:
         """The tiles a spawn puts its monster on: walkable, within `defaults.spawn_spread` of its point and in sight
@@ -984,6 +1003,19 @@ class World:
         with his attack line (live TAZZY, 2026-11-30 16:49:55.58)."""
         return self.reds.add(x, y, z, name=name, kit=kit, spec=spec, route=route, attacker=True, noto=noto)
 
+    def time_rift(self, spawns, tear: bool = True):
+        """Time Dungeon's time rift (scenario `rift`; docs/SIM.md "Time Dungeon: the time rift"): its tear line over us
+        now (`tear`; live 10:36 none came, the rift opened 11-13 off), then `rift.warn_s` later each of `spawns` ((key,
+        (x, y)) pairs) on its tile with the emerge line over it; they hunt as the level's monsters do, never respawning.
+        The scenario fires none by itself (no rate yet: n=2)."""
+        r = self.sc["rift"]
+        if tear:
+            self._overhead(self.player, r["tear_text"])
+        for key, (x, y) in spawns:
+            self.spawns.append({"key": key, "at": [x, y, self.player.z], "respawn_s": [1e9, 1e9], "spread": 0,
+                                "say": r["emerge_text"], "mob": None})
+            self.spawn_due.append((self.t + r["warn_s"], len(self.spawns) - 1))
+
     def _pet_pvp_cap(self, pet: Mob, victim: Mob, amount: float, kind: str) -> float:
         """`amount` of pet `pet`'s `kind` on the player `victim` within Outlands' follower PvP caps (PET_PVP_*): what
         the window's room left takes; a ranged one or a spell beyond PET_PVP_RANGE none."""
@@ -1179,14 +1211,16 @@ class World:
                     # to 19 tiles, 17:37:13.63 Botan); the client model would keep it at its last tile to 24
                     self.send(P.delete(s))
         for s, it in self.items.items():
-            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture"):
+            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture",
+                                  "decor"):
                 near = cheb((it["x"], it["y"]), self.player.pos) <= VIEW and (self.player.ghost or s not in self.death_gates)
                 if near and s not in self.viewing_items:
                     self.viewing_items.add(s)
                     if it["kind"] == "eerie" and not it.get("seen"):
                         it["seen"] = True
                         self.count("eerie_seen")
-                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture"):
+                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture",
+                                      "decor"):
                         self.send(P.ground_item(s, it["graphic"], 1, it["x"], it["y"], it["z"], hue=it.get("hue", 0)))
                     else:
                         self.send(P.ground_item(s, combat.CORPSE_GRAPHIC, it["body"], it["x"], it["y"], it["z"]),
@@ -1414,7 +1448,7 @@ class World:
         self._ev("die", m=m.serial, by=by.serial if by is not None else None)
         self._cancel_cast(m, "gone")
         m.diseases, m.pressure, m.backlash, m.bleed_stacks, m.festering, m.marks = [], None, [], [], [], []
-        m.susceptible = []
+        m.susceptible, m.pet_poisons = [], []
         if m.kind == "player":
             m.hits, m.ghost = 0, True
             self.metrics["deaths"] += 1
@@ -1678,6 +1712,8 @@ class World:
                     self._wall_ground()
         if self.trap_due:
             self._trap_due()
+        if self.blood:
+            self._blood_due()
         if self.bubble_throws:
             for b in [b for b in self.bubble_throws if b[0] <= t]:
                 self.bubble_throws.remove(b)
@@ -1762,7 +1798,7 @@ class World:
         for m in list(self.mobs.values()):
             if m.kind == "monster" and m.target is None and not (
                     m.poison_until or m.pressure is not None or m.bleed_until or m.bleed_stacks or m.diseases
-                    or m.calm_until or m.provoke or m.hex_until):
+                    or m.pet_poisons or m.calm_until or m.provoke or m.hex_until):
                 # nothing for _effects (each of its branches needs one of these), and _monster runs only on a
                 # monster with a target, within 2 * VIEW of us or within 14 of another player
                 dx, dy = m.x - pl.x, m.y - pl.y
@@ -1961,6 +1997,15 @@ class World:
                     m.diseases.remove(dz)
                     if not m.diseases and m.kind == "player":
                         self._sys("You are no longer diseased.")
+        for pz in list(m.pet_poisons):
+            # a pet's poison: each tick against the monster's poison resistance, a chance to resist it (wiki
+            # Poisoning #11286: checked a tick)
+            if t >= pz[0]:
+                if self.rng.random() >= m.spec.get("poison_resist", 0.0):
+                    self.hurt(m, pz[2], None, "poison")
+                pz[0], pz[1] = pz[0] + pz[3], pz[1] - 1
+                if pz[1] <= 0 and pz in m.pet_poisons:
+                    m.pet_poisons.remove(pz)
         if (m.calm_until > t or m.provoke) and int(t / TICK_S) % int(1.0 / TICK_S) == 0:
             diff = m.spec.get("difficulty") or 100
             bx = (self.sc["bard"].get("break_x") or {}).get("provoke" if m.provoke else "peace", 1.0)
@@ -2779,6 +2824,40 @@ class World:
         self._bleed_stack(pl, tr["bleed"])
         self.count("spike_traps", "set off")
 
+    def _blood_set(self, pl: Mob, patch: dict):
+        """Logan stepped onto a blood trap's hidden tile (the scenario's `blood_traps`; live 2026-12-18 21:32:57.84 at
+        (7391, 1238), 2026-12-12 14:25:25.01 another player at (7474, 1253)): its first pulse `first_s` after, then every
+        `every_s` for `active_s` (_blood_due); one going stays on till then."""
+        bt = self.sc["blood_traps"]
+        if patch["on"] is not None and self.t < patch["until"]:
+            return
+        patch["on"] = (pl.x, pl.y)
+        patch["next"] = self.t + bt["first_s"]
+        patch["until"] = self.t + bt["active_s"]
+        self.count("blood_traps", "set off")
+
+    def _blood_due(self):
+        """A blood trap's pulse: on each of ours within `radius` of the tile it went off on, a stacked bleed (`bleed`,
+        kind "blood trap") and the art (`art`: graphic, hue, `offset` east and south of the victim, for `s`)."""
+        bt = self.sc["blood_traps"]
+        for patch in self.blood:
+            if patch["on"] is None or self.t + 1e-6 < patch["next"]:
+                continue
+            if self.t >= patch["until"]:
+                patch["on"] = None
+                continue
+            patch["next"] += bt["every_s"]
+            art, off = bt["art"], bt["art"]["offset"]
+            for o in [o for o in self.team() if o.alive and not o.ghost and cheb(o.pos, patch["on"]) <= bt["radius"]]:
+                self._bleed_stack(o, {**bt["bleed"], "kind": "blood trap"})
+                s = self._item_serial()
+                self.items[s] = {"kind": "art", "graphic": art["graphic"], "hue": art["hue"], "x": o.x + off,
+                                 "y": o.y + off, "z": o.z, "until": self.t + art["s"]}
+                if cheb((o.x + off, o.y + off), self.player.pos) <= VIEW:
+                    self.viewing_items.add(s)
+                    self.send(P.ground_item(s, art["graphic"], 1, o.x + off, o.y + off, o.z, hue=art["hue"]))
+                self.count("blood_traps", o.name)
+
     def _trap_due(self):
         """The scouts' traps on their way (`trap_due`, the `traps` kind; docs/NOTES.md "Time Dungeon: level 1 by hand",
         live 4 casts): at `delay_s` after the emote `count` traps on standable tiles `scatter` (Chebyshev) from the tile
@@ -3234,6 +3313,8 @@ class World:
                     continue
                 m.cd[kind] = t + self.rng.uniform(*sp["every_s"])
                 self._ev("ability", by=m.serial, kind=kind, v=None)
+                if sp.get("text"):
+                    self._overhead(m, sp["text"])        # the frenzyfins' '*frenzies*' (live: the rounds after it)
                 m.pulse = [t + sp.get("delay_s", 0.0), sp["bursts"], sp]
             elif kind == "brood":
                 # a dungeon-nest crab (Tidal Tomb scenario note): '*digs*', and a pincer crab '*emerges*'
@@ -3476,7 +3557,9 @@ class World:
             inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") else nav.in_cone(d, dx, dy, r)
             # `near_r`: the earth elemental's slam also lands round itself, whatever its facing (live 27 of 27 within 2)
             inside = inside or max(abs(dx), abs(dy)) <= sp.get("near_r", -1)
-            if not inside or not at <= t < at + window or not self.can_see(m, o):
+            # `sight` false: through walls too (the earth elemental's slam: live 7 of 7 of ours in its shape out of its
+            # sight by the map hit)
+            if not inside or not at <= t < at + window or (sp.get("sight", True) and not self.can_see(m, o)):
                 continue
             s["hit"].add(o.serial)
             if o.kind == "monster":
@@ -4039,7 +4122,9 @@ class World:
             dist=cheb(m.pos, tgt.pos) if tgt is not None else 1,
             tamer_within_2=tgt is not None and not pl.ghost and cheb(m.pos, tgt.pos) <= pet_rules.NEAR_TARGET_R
             and cheb(pl.pos, tgt.pos) <= pet_rules.NEAR_TARGET_R,
-            target_bleeding=tgt is not None and tgt.bleed_until > t, target_poisoned=tgt is not None and tgt.poison_until > t,
+            target_bleeding=tgt is not None and tgt.bleed_until > t,
+            target_poisoned=tgt is not None and (tgt.poison_until > t or bool(tgt.pet_poisons)),
+            target_web_t=tgt.web_t if tgt is not None else -1e9,
             target_diseased=tgt is not None and bool(tgt.diseases),
             afflicted=m.bleed_until > t or m.poison_until > t or bool(m.diseases), poisoned=m.poison_until > t,
             after_res=t - m.res_t <= pet_rules.AFTER_RES_S,
@@ -4093,8 +4178,9 @@ class World:
 
     def _pet_effects(self, m: Mob, tgt: Mob, eff: list):
         """A pet attack's effects (sim/pets.melee_numbers / spell_numbers): its heals (Metabolism, Feed, Carrion), a
-        Spellsurge armed; on the target: Disease (its ticks as a monster's disease; Toxic's two at once), Bleed, Soak's
-        cripple, Dreamlull's hex and hinder (a cast under way lost); Trample's numbers on up to 2 other monsters near it."""
+        Spellsurge armed; on the target: Disease (its ticks as a monster's disease; Toxic's two at once), its poison (one
+        running a pet, not refreshed [INFERENCE]), Bleed, Soak's cripple, Dreamlull's hex and hinder, Web's hinder (a
+        cast under way lost); Trample's numbers on up to 2 other monsters near it."""
         t = self.t
         for kind, p in eff:
             if kind == "heal":
@@ -4111,6 +4197,15 @@ class World:
                     ticks -= 2
                 if ticks > 0 and tgt.serial in self.mobs:
                     tgt.diseases.append([t + p["every_s"], ticks, p["tick"], p["every_s"]])
+            elif kind == "poison":
+                if not any(pz[4] == m.serial for pz in tgt.pet_poisons):
+                    tgt.pet_poisons.append([t + p["every_s"], p["ticks"], p["tick"], p["every_s"], m.serial])
+                    self.count("pet_poisons", m.name)
+            elif kind == "web":
+                tgt.hinder_until = max(tgt.hinder_until, t + p["hinder_s"])
+                tgt.web_t = m.hindered[tgt.serial] = t
+                self._cancel_cast(tgt, "hinder")
+                self._ev("ability", by=m.serial, kind="web", v=tgt.serial)
             elif kind == "bleed":
                 if not tgt.bleed_until:
                     tgt.bleed = ((p["tick"], p["tick"]), p["every_s"])
@@ -4267,6 +4362,10 @@ class World:
             self.send(P.cliloc(SHOVE_HIDDEN_CLILOC if blocker.hidden_until > self.t else SHOVE_CLILOC))
         old = pl.pos
         pl.x, pl.y, pl.z = to
+        if self.blood and not pl.ghost:
+            for patch in self.blood:
+                if (pl.x, pl.y) in patch["tiles"]:
+                    self._blood_set(pl, patch)
         if self.traps and not pl.ghost and (tr := self.traps.get((pl.x, pl.y))) is not None:
             if tr.get("set"):
                 self._set_trap_hit(pl, (pl.x, pl.y), tr)     # a scout's: one use, till its time is up

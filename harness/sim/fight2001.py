@@ -30,6 +30,7 @@ import loop_hunt  # noqa: E402
 import memory  # noqa: E402
 from agent_link import Abort  # noqa: E402
 from sim import clock as simclock  # noqa: E402
+from sim import pets as simpets  # noqa: E402
 from sim import run as simrun  # noqa: E402
 from sim import trace  # noqa: E402
 from sim.link import SimLink  # noqa: E402
@@ -52,6 +53,7 @@ OIO_T, OIO_AT = 15.5, (5243, 719)
 
 def one(seed):
     sc = load()
+    simpets.select(sc, "phoenix_gravebug")   # the live team, the scenarios' default to 2026-12-19
     sc["spawns"] = []
     sc["player"]["start"] = list(START) + [0]
     clock = simclock.SimClock(epoch=simrun.EPOCH)

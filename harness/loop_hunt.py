@@ -275,6 +275,11 @@ GATE_SWITCH = True           # a planned (fought) leave with several --leave-gat
 #                              approach, out of view at the leave's start)...
 GATE_SWITCH_STEPS = 10       # ...cheaper by this many steps (route steps plus way_danger) than the rest of this one's way
 GATE_SWITCH_MAX = 2          # ...at most this many turns a leave
+GATE_REROUTE_STEPS = 20      # ...and when a new plan of the walk out's route is this many steps longer than the rest of the
+#                              last one's (an awake monster's keep-out, a block), the gates are priced again the same way,
+#                              unless the pets are fighting: their fight first, its keep-out goes with it (live 2026-12-18
+#                              21:22:21, hunt-20261218-210505-c482: an awake apostate scout's reach made the 51-step way to
+#                              (7354, 1212) 154 steps, (7338, 1220) ~72 off, and no gate was priced again)
 # A planned leave fights its way to the gate (user 2026-11-03, after the 23:33 death on Maus 3's walk out: "If we're not
 # fleeing a red it sure seems like we should just fight as normal to the gate. We die so often when the runner 'walks
 # out'."; docs/NOTES.md "Ensnared on the walk out"): the whole walk to the tile beside the gate is a fought leg
@@ -297,6 +302,9 @@ LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's 
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
 FLOOR_DETOUR = 4              # a target in reach: a walk to beside it at most this many steps longer than the beeline...
 FLOOR_Z_TOL = 10              # ...ending within this of its surface z (live: a vampire on a ledge 20 above, 11 steps round)
+GOLD_RESERVE = 0              # --gold-reserve's default (stones kept for items; 0 off): docs/HUNT_LOOP.md "Gold kept off
+#                               the pack for items" (off: the simulator's banked an hour 72.9k -> 50.1k with 60)
+GOLD_CUT_MIN_S = 120.0        # --gold-reserve: the items' minutes before their rate may send us home
 LOOT_WEIGHT_MARGIN = 10       # stones kept free below the weight limit: overloaded, we can't run (live 475/450), and
 #                              at it plus one we can't move at all ("You are carrying too much weight and are unable to
 #                              move (462/450)", live 2026-10-28 20:09-20:11)
@@ -595,6 +603,14 @@ BLIND_PAUSES = frozenset({"drag"})
 # 2026-10-02/03, 4 of 4 in the store from Bastet / Rasta Brazil, overhead from our own serial;
 # never from a monster in all the NPD hunts), before the first hit and even when hidden.
 ATTACKED_BY = " is attacking you!"
+# Time Dungeon's time rift (docs/NOTES.md "Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)"; know
+# "Time Dungeon: time rift"): RIFT_TEAR_TEXT overhead on the player it opens around, 1.93 s later two monsters (an iron
+# or bronze automaton and another, a skeletal lord) 2-3 tiles from that tile, each with RIFT_EMERGE_TEXT over it. Live
+# 23:16:03-16 they killed both pets in 3.4 s and Logan 100 -> 0 in 3.2 s. User 2026-12-18: "when that time rift thing
+# happens and the iron automaton spawns the runner should just run away to the gate" (rift_threat). Only Time Dungeon
+# says either line: no other dungeon's play changes.
+RIFT_TEAR_TEXT = "*The barrier between times starts to tear around you...*"
+RIFT_EMERGE_TEXT = "*Emerges from another time!*"
 RECALL_WALK_MAX = 60          # a recall refused farther than this from --recall-spot doesn't walk there
 RECALL_SPOT_RANGE = 1         # walk this close to --recall-spot before recalling from there
 REFUSED_NEAR = 2              # a recall refused within this many tiles of here: walk first
@@ -788,6 +804,8 @@ class HuntLoop:
         self._looking = False                    # in look(): a pause inside the threat checks sleeps plainly
         self._looked_t = -1e9
         self.attack_scan = 0                     # "... is attacking you!" scan cursor into link.events
+        self.rift_scan = 0                       # rift_threat's scan cursor into link.events
+        self.rift = None                         # this visit's time rift: {"t", "spawns": {serial: name}} (rift_threat)
         self.pk_scan = 0                         # the same lines' cursor for the known-PK marks (mark_attackers)
         self.attacked_t = {}                     # threats.pk_key(name) -> monotonic time of his last attack line on us
         self.pk_left_t = None                    # monotonic time of the last leave from a hostile player
@@ -817,6 +835,8 @@ class HuntLoop:
         self.overweight = False      # the last loot stopped at the weight limit: no more looting until it drops
         self.potion_posted = False   # this visit's heal-potion low_supplies juncture is posted
         self.gold_no_room = None     # our weight when a gold pile had no room in the pack: full for the loot (return_reason)
+        self.gold_cut = None         # (monotonic, gp carried) when --gold-reserve first left gold this visit
+        self.cycle = None            # (monotonic, gp carried) at the recall in: the load's start (--gold-reserve)
         self.loot_keep = tuple(w.lower() for w in (args.loot_keep or ()))
         self.corpses = []            # [{mob, name, x, y, t}] kills to loot
         self.chase_said = None       # the chaser (chase_hold) the 'not looting yet' line was written for
@@ -1176,6 +1196,32 @@ class HuntLoop:
             return f"{names[0]} is attacking us (server notice)"
         return None
 
+    def rift_threat(self, st) -> str | None:
+        """Why a time rift makes us leave now (RIFT_TEAR_TEXT on us, a monster's RIFT_EMERGE_TEXT), else None. Once one
+        is heard it holds for the rest of the visit: the leave runs to the gate and is never called off as healed
+        (leave_called_off), its spawns VeryFast behind us. The pets come on 'All Follow Me', no gathering (gathers)."""
+        ev = self.link.events
+        for e in ev[self.rift_scan:]:
+            if e.get("ev") != "speech_heard":
+                continue
+            text = (e.get("text") or "").strip()
+            if text == RIFT_TEAR_TEXT or text == RIFT_EMERGE_TEXT:
+                if self.rift is None:
+                    self.rift = {"t": time.monotonic(), "spawns": {}}
+                if text == RIFT_EMERGE_TEXT and (s := e.get("serial")) is not None:
+                    self.rift["spawns"][int(s, 16) if isinstance(s, str) else s] = e.get("name") or "a monster"
+        self.rift_scan = len(ev)
+        if self.rift is None:
+            return None
+        here, mobs = self.pos(st), st["world"]["mobiles"]
+        seen = sorted((cheb(here, (m["x"], m["y"])), s, name) for s, name in self.rift["spawns"].items()
+                      if (m := mobs.get(key_of(s))) is not None and m.get("x") is not None)
+        if seen:
+            return "a time rift spawned " + ", ".join(f"{name} 0x{s:08X} {d} off" for d, s, name in seen)
+        if self.rift["spawns"]:
+            return f"a time rift spawned {', '.join(self.rift['spawns'].values())}"
+        return "a time rift tears open around us"
+
     def patrol_stop(self, st):
         """The crawl's patrol walk stops here (Mover.walk_to `stop`) when there is
         something to do: crawl.Crawl.interrupt, on the deaths and damage seen so far; --pets: an
@@ -1262,7 +1308,12 @@ class HuntLoop:
         pet in war mode on its floor: the casters fight from where they stand, up to 12 off. Live 2026-12-13 00:08:48-54
         (hunt-20261212-235847-e6e2, Maus 3) Bussin and AlaFlambe cast at a master reanimator from 4 off (its hits 100 ->
         73), none of this held, and the stuck pet's 'All Follow Me' (Team.rejoin) called them off it for a 73-step
-        patrol."""
+        patrol. Their own hits on it (Team.pets_hurt) show they reach it whatever the floors look like: neither our floor
+        (war_foes: on_our_floor) nor the pet's (pet_reaches) drops it then. Live 2026-12-18 21:09:41-59
+        (hunt-20261218-210505-c482, Time Dungeon level 1) the pets cast at an apostate scout up a land slope at (7384,
+        1199, -5) from (7380, 1206, -26), 7 off, 21 z below and 9 steps' walk from it, a number on it every second (100 ->
+        55); Logan 9 off them at (7371, 1206, -30), 18 steps from it: both floor checks dropped it and the stuck pet's
+        'All Follow Me' called them off it."""
         if self.team is None:
             return None
 
@@ -1285,16 +1336,19 @@ class HuntLoop:
     def pet_on(self, st, serial: int, mob: dict) -> dict | None:
         """The live pet in war mode on `mob`'s floor within PET_REACH of it while the pets are on it (Team.engaged: hurt
         within ENGAGED_S, a pet within PET_REACH), else None; `mob` in war mode (war_foes). A ranged fight
-        Team.pet_attackers (a monster beside a hurt pet) misses: the casting pets stand up to 12 off (pets_busy)."""
-        if not self.team.engaged(st, serial):
+        Team.pet_attackers (a monster beside a hurt pet) misses: the casting pets stand up to 12 off (pets_busy). With the
+        pets' hits on it (Team.pets_hurt) any floor: they reach it."""
+        hit = self.team.pets_hurt(st, serial)
+        if not hit and not self.team.engaged(st, serial):
             return None
         return next((p for p in self.team.pets(st) if not p["dead"] and p["war"]
                      and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= tamer.PET_REACH
-                     and self.pet_reaches(st, p, mob)), None)
+                     and (hit or self.pet_reaches(st, p, mob))), None)
 
     def war_foes(self, st) -> list[tuple[int, dict]]:
-        """[(serial, mobile)]: the monsters in war mode in reach of us (on_our_floor) that may be fighting our pets: not
-        one on another player or his pets (Team.elsewhere) that no pet of ours swings at (pets_busy)."""
+        """[(serial, mobile)]: the monsters in war mode in reach of us (on_our_floor) or with the pets' hits on them
+        (Team.pets_hurt) that may be fighting our pets: not one on another player or his pets (Team.elsewhere) that no
+        pet of ours swings at (pets_busy)."""
         world = st["world"]
         now = time.time()
         ours = {serial_of(sw["defender"]) for a, sw in (world.get("swings") or {}).items()
@@ -1303,7 +1357,8 @@ class HuntLoop:
         return [(serial_of(k), m) for k, m in world["mobiles"].items()
                 if m.get("x") is not None and not m.get("pet") and serial_of(k) not in self.team.roster
                 and serial_of(k) not in self.dead and (m.get("flags") or 0) & threats.FLAG_WARMODE
-                and m.get("notoriety") in combat.ATTACKABLE_NOTORIETY and self.on_our_floor(st, serial_of(k), m)
+                and m.get("notoriety") in combat.ATTACKABLE_NOTORIETY
+                and (self.on_our_floor(st, serial_of(k), m) or self.team.pets_hurt(st, serial_of(k)))
                 and (serial_of(k) in ours or self.team.elsewhere(st, m) is None)]
 
     def pet_reaches(self, st, pet: dict, mob: dict) -> bool:
@@ -1317,15 +1372,17 @@ class HuntLoop:
 
     def pets_locked(self, st) -> list[tuple[dict, dict]]:
         """[(pet, monster)]: a live pet in war mode within PET_BUSY_R of monsters in war mode (war_foes), all of them a
-        floor above or below it (pet_reaches): locked on one it can't reach (pets_busy; Team.unlock calls it off)."""
+        floor above or below it (pet_reaches) and none with the pets' hits on it (Team.pets_hurt): locked on one it can't
+        reach (pets_busy; Team.unlock calls it off)."""
         if self.team is None:
             return []
         foes = self.war_foes(st)
         out = []
         for p in self.team.pets(st):
-            near = [m for _, m in foes if cheb((p["x"], p["y"]), (m["x"], m["y"])) <= PET_BUSY_R]
-            if not p["dead"] and p["war"] and near and not any(self.pet_reaches(st, p, m) for m in near):
-                out.append((p, near[0]))
+            near = [(s, m) for s, m in foes if cheb((p["x"], p["y"]), (m["x"], m["y"])) <= PET_BUSY_R]
+            if not p["dead"] and p["war"] and near \
+                    and not any(self.pet_reaches(st, p, m) or self.team.pets_hurt(st, s) for s, m in near):
+                out.append((p, near[0][1]))
         return out
 
     def track(self, st):
@@ -2864,14 +2921,26 @@ class HuntLoop:
             if me.get("hits") is not None and self.frac(me) < self.heal_at_now() and self.heal(st):
                 me = self.state()["world"]["self"]
             wmax = weight_max(me)
+            if self.args.gold_reserve and it.get("graphic") == combat.GOLD_GRAPHIC and not self.args.xp_farm \
+                    and me.get("weight") is not None and wmax and self.args.leave_recall is not None \
+                    and me["weight"] + combat.item_weight(it) > wmax - LOOT_WEIGHT_MARGIN - self.args.gold_reserve:
+                if self.gold_cut is None:
+                    self.gold_cut = (time.monotonic(),
+                                     hunt_return.carried(st, self.prices, self.loot_bags(st))["total"])
+                    log(f"weight {me['weight']}/{wmax}: keeping {self.args.gold_reserve} stones for items "
+                        f"(--gold-reserve): gold stays on the corpses from here")
+                continue
             if me.get("weight") is not None and wmax \
                     and me["weight"] + combat.item_weight(it) > wmax - LOOT_WEIGHT_MARGIN:
                 log(f"weight {me['weight']}/{wmax}: no room for {combat.item_name(it)} "
                     f"(~{combat.item_weight(it):.0f} stones); leaving it")
-                if it.get("graphic") == combat.GOLD_GRAPHIC or me["weight"] >= wmax - LOOT_WEIGHT_MARGIN:
+                # the gold first (loot_order) not fitting is no reason to leave the lighter items behind: live
+                # 2026-12-18 21:22:14 (hunt-20261218-210505-c482, Time 1) a greater air elemental's arcane aspect core
+                # (8k, 1 stone) stayed on its corpse behind 28 stones of gold at 427/450; the user looted it by hand
+                if it.get("graphic") == combat.GOLD_GRAPHIC:
+                    self.overweight, self.gold_no_room = True, me["weight"]
+                if me["weight"] >= wmax - LOOT_WEIGHT_MARGIN:
                     self.overweight = True
-                    if it.get("graphic") == combat.GOLD_GRAPHIC:
-                        self.gold_no_room = me["weight"]
                     break
                 continue
             got, first = self.grab(k, it, into, first), False
@@ -3201,6 +3270,8 @@ class HuntLoop:
         pk = self.player_threat(st)
         if pk:
             return pk, "urgent"
+        if (why := self.rift_threat(st)) is not None:
+            return why, "attention"
         if self.team is not None and (why := self.team.leave_reason(st)):
             return why
         if (why := self.lag_leave(st)) is not None:
@@ -4391,6 +4462,35 @@ class HuntLoop:
         seen = next((m for m in new if self.on_way(m, ahead, v)), None)
         if seen is None:
             return None
+        return self.gate_turn(st, cur, known, v, f"the idle {seen['kind'] or 'monster'} 0x{seen['serial']:08X} at "
+                                                 f"{seen['pos'][:2]} on its way ahead")
+
+    def gate_reroute(self, st, cur: dict, known: dict) -> str | None:
+        """leave_fought's other turn (GATE_SWITCH): a new plan of the walk's route (Mover.route) GATE_REROUTE_STEPS
+        longer than the rest of the last one's prices the gates again (gate_turn), unless the pets are fighting
+        (pets_busy: the walk's stops hold for their fight, and the keep-out of what they fight goes with it; the length
+        before the detour kept till then). `cur["route"]`/`cur["left"]`: the last plan seen and its steps left. -> the
+        walk's stop, else None."""
+        route, here = self.mover.route, tuple(self.pos(st)[:2])
+        if not route or here not in route:
+            return None
+        left = len(route) - 1 - route.index(here)
+        if route is cur["route"] or cur["left"] is None or left < cur["left"] + GATE_REROUTE_STEPS:
+            cur["route"], cur["left"] = route, left
+            return None
+        if self.pets_busy(st) is not None:
+            return None
+        before, cur["route"], cur["left"] = cur["left"], route, left
+        if cur["switches"] >= GATE_SWITCH_MAX:
+            return None
+        v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+        return self.gate_turn(st, cur, known, v, f"its way planned again {before} -> {left} steps")
+
+    def gate_turn(self, st, cur: dict, known: dict, v, why: str) -> str | None:
+        """gate_switch's and gate_reroute's pricing: the gates from here (gate_ways, the idle ones of `known` out of view
+        now where they were last seen); another whose way costs GATE_SWITCH_STEPS less than the rest of this one's
+        turns `cur` (gate, near, switches) to it, logged with `why`. -> the walk's stop ('to the moongate at (x, y)
+        instead'), else None."""
         inview = {m["serial"] for m in v.mobs}
         ways = self.gate_ways(st, seen=[m for s, m in known.items() if s not in inview and s not in self.dead])
         now = next((w for w in ways if w["gate"] == cur["gate"]), None)
@@ -4399,11 +4499,10 @@ class HuntLoop:
                 or (now is not None and now["path"] and best["cost"] > now["cost"] - GATE_SWITCH_STEPS):
             return None
         old = cur["gate"]
-        cur.update(gate=best["gate"], near=best["near"], switches=cur["switches"] + 1)
+        cur.update(gate=best["gate"], near=best["near"], switches=cur["switches"] + 1, route=None, left=None)
         self.leave_gate = best["gate"]
         self.count("leave_gate_switches")
-        log(f"to the moongate at {old}: the idle {seen['kind'] or 'monster'} 0x{seen['serial']:08X} at "
-            f"{seen['pos'][:2]} on its way ahead; to the one at {best['gate']} instead, {pick}")
+        log(f"to the moongate at {old}: {why}; to the one at {best['gate']} instead, {pick}")
         return f"to the moongate at {best['gate']} instead"
 
     def gate_choice(self, st):
@@ -4723,7 +4822,7 @@ class HuntLoop:
         t_end = time.monotonic() + GATE_FOUGHT_S
         self.leave_air_plan = (-1e9, None)
         out = {"to": None, "dash": False}
-        cur = {"gate": gate, "near": near, "switches": 0}
+        cur = {"gate": gate, "near": near, "switches": 0, "route": None, "left": None}
         known = None              # several gates: the monsters seen idle since the pick, by serial (gate_switch)
         if GATE_SWITCH and len([g for g in self.leave_gates if g not in self.gate_no_dest]) > 1:
             st = self.link.state()
@@ -4754,7 +4853,9 @@ class HuntLoop:
             reason = self.leave_reason(s)
             if reason is not None and reason[1] not in PLANNED:
                 return f"a leave rule ({reason[0]})"
-            return self.gate_switch(s, cur, known) if known is not None else None
+            if known is None:
+                return None
+            return self.gate_switch(s, cur, known) or self.gate_reroute(s, cur, known)
         self.walk_in_fought("to the moongate", near, kind="leave", bail=bail, walk_stop=step_stop,
                             follow_wait=lambda s: not out["dash"] and self.leave_reason(s) is None,
                             goal=lambda: cur["near"])
@@ -5391,6 +5492,21 @@ class HuntLoop:
             return f"taking the loot home: no room for gold ({w}/{wmax} stones)", "return"
         c = hunt_return.carried(st, self.prices, self.loot_bags(st))
         m = self.return_model or {}
+        if self.gold_cut is not None and self.visit_t0 is not None:
+            # the marginal value theorem: stay while the items alone bring more a minute than this load has since the
+            # recall in (the walk in's gold too) with the way home and the drop-off still to come; GOLD_CUT_MIN_S of
+            # items first, so one corpse's luck doesn't decide it
+            now = time.monotonic()
+            since = (now - self.gold_cut[0]) / 60.0
+            if since * 60.0 >= GOLD_CUT_MIN_S:
+                rate = (c["total"] - self.gold_cut[1]) / since
+                trip = m.get("trip") or {}
+                t0, floor, rest = (*self.cycle, trip.get("out", 0) + trip.get("dropoff", 0)) if self.cycle \
+                    else (self.visit_t0, self.return_floor, m.get("trip_min") or 0)
+                avg = (c["total"] - floor) / ((now - t0) / 60.0 + rest)
+                if rate < avg:
+                    return (f"taking the loot home: the items alone {rate:.0f} gp/min since the gold stopped "
+                            f"({since:.1f} min), under the visit's {avg:.0f} gp/min with the trip", "return")
         target = m.get("v_star") if self.args.return_at == "auto" else int(self.args.return_at)
         # what this visit added: a load the drop-off couldn't take (no room, an error, --no-drop-off) would send us
         # home again at once, every visit (simulator: the 16k the scenario starts with)
@@ -5432,6 +5548,8 @@ class HuntLoop:
             self.team.follow()
         self.doing("enter", f"Recalling to {rune or 'the default rune'}")
         self.in_t = time.monotonic()        # the way in: the return's T (hunt_return), the visit row's in_s
+        self.cycle = (self.in_t, hunt_return.carried(self.link.state(), self.prices,
+                                                     self.loot_bags(self.link.state()))["total"])
         self.human.wait("use")
         res = self.recall(book, rune, False, "in")
         if not res["ok"]:
@@ -5536,7 +5654,13 @@ class HuntLoop:
         """--regear at a run's start at home (setup, before the roster is claimed): the saved roster's pets not in
         view are retrieved from the stablemaster first (regear.fetch_pets), so the team claims them. A failure is
         logged (a pet_left_behind juncture) and the run goes on with the pets in view (the roster may be another
-        one now). True when the trip was tried (the caller reads the state again)."""
+        one now). True when the trip was tried (the caller reads the state again).
+        A pet beside us that isn't the saved roster's (tamed, or a not-yet-tagged one tamer.untagged_near would look
+        at) means the user brought another team for this run (user 2026-12-18: "it's supposed to go with whatever pets
+        I have with Logan"): no trip then, the saved roster's stay where they are (live hunt-20261218-234847-ee7b
+        fetched Bussin and AlaFlambe from the stable with ScarletUOhansson and FlUOrencePugh beside him, and left them
+        loose at the guild house). Part of the saved roster beside us and none else (one pet back after a death): the
+        rest is fetched."""
         if self.args.go_home or self.args.enter_recall is None or self.is_dead(st):
             return False
         home = self.regear_home(st)
@@ -5545,6 +5669,14 @@ class HuntLoop:
         plan = regear_mod.plan_for(st, self.memory, home, bards=False)
         gone = regear_mod.missing_pets(st, plan["pets"]) if regear_mod.backpack(st) is not None else []
         if not gone:
+            return False
+        pos = self.pos(st)
+        saved = {serial_of(p["serial"]) for p in plan["pets"]}
+        other = [s for s in [*tamer.resolve(st["world"], pos, [], ())[0], *tamer.untagged_near(st["world"], pos)]
+                 if s not in saved]
+        if other:
+            log("re-gear at the start: the pets beside us are this run's; not fetching the saved roster's "
+                + ", ".join(p.get("name") or p["serial"] for p in gone) + " from the stable")
             return False
         need = ["pets not here: " + ", ".join(p.get("name") or p["serial"] for p in gone)]
         log(f"re-gear at the start: {need[0]}")
@@ -7085,8 +7217,9 @@ class HuntLoop:
 
     def gathers(self, st, severity) -> bool:
         """gather_pets' leaves: PLANNED ones and one for a pet's sake (attention, Logan at --heal-at or more with nothing
-        on him); a leave for our own hits only with GATHER_HURT; never a hostile player's (urgent)."""
-        if self.team is None or severity == "urgent":
+        on him); a leave for our own hits only with GATHER_HURT; never a hostile player's (urgent) nor a time rift's
+        (rift_threat: its spawns kill the pets in seconds where they stand; they come on 'All Follow Me')."""
+        if self.team is None or severity == "urgent" or self.rift is not None:
             return False
         if severity in PLANNED or GATHER_HURT:
             return True
@@ -7966,6 +8099,7 @@ class HuntLoop:
         self.gather = None
         self.no_reagents.clear()
         self.attack_scan = len(self.link.events)     # "... is attacking you!" from before this visit is old news
+        self.rift_scan, self.rift = len(self.link.events), None     # a rift of the visit before is behind us
         if self.args.leave_recall is None:
             # the step from the spot in --exit-dir is the exit teleporter: never route over it
             self.mover.teleporter_tiles(st["world"]["self"].get("map")).add(nav.step(self.spot, self.args.exit_dir))
@@ -7984,6 +8118,7 @@ class HuntLoop:
         if self.args.leave_recall is not None and self.args.return_at != "off":
             self.visit_t0, self.visit_w0 = time.monotonic(), st["world"]["self"].get("weight") or 0
             self.return_floor = hunt_return.carried(st, self.prices, self.loot_bags(st))["total"]
+            self.gold_cut = None
             if self.store_t0 is None:           # a visit begun without run() (the simulator's fight scripts)
                 self.read_store(st)
             # the store's rows from before the run (read_store) and the run's own since: never the whole store here
@@ -8740,6 +8875,11 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--return-at", default="auto", metavar="auto|off|GOLD",
                     help="recall mode: take the loot home once the carried value (gold + loot:<name> prices) reaches "
                          "V* = r sqrt(2T/h) (auto; hunt_return), a fixed gold value, or never (off); a full pack always")
+    ap.add_argument("--gold-reserve", type=int, default=GOLD_RESERVE, metavar="STONES",
+                    help="stones of the pack kept for items (user 2026-12-19: 'stop looting gold earlier to leave more "
+                         "carrying weight available for loot ... stay longer'): gold that would eat into them stays on "
+                         "the corpses, the visit goes on for the items and leaves once their gold a minute since the "
+                         "gold stopped is under the visit's own with the trip (or a full pack, V*); 0: off")
     ap.add_argument("--xp-farm", action="store_true",
                     help="XP farming (user 2026-12-12): no gold looted (the kill's XP comes either way), only items; "
                          "home for a full pack, low supplies (vet supplies, heal potions, essence) or a leave rule, "

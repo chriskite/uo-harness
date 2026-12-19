@@ -4421,7 +4421,9 @@ event (2026-12-18), so [INFERENCE] until the user's first runs:
   the ejection's landing (the Hunting Grounds: the last town we used a moongate from), pets in and out, the
   session's start and end lines, the per-kill score line (the Field of Souls': "You increase your [EventScore by N.
   Current score is M"), death inside, the graphics of tickets, train items, snowballs and gifts, gift outcomes and
-  trap damage, each creature's abilities.
+  trap damage, each creature's abilities. Added 2026-12-19 (`ctl know get 17302`): where the Boreal Outriders are
+  ("the far reaches"), their hits, score and abilities, and their Reindeer mount: what it leaves (a mobile to
+  double-click, as the Field of Souls' skeletal mounts), its speed, whether the pets keep up and what ends the ride.
 
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
@@ -12173,6 +12175,27 @@ crimson gate (6897, 1992), resurrected at Totem, home 01:36:17 with both pets (B
   549 / 394 an hour (`PETS_BUSY_HOLD` alone 419, `REJOIN_CLEAR` alone 572: the walk back's tile costs there);
   Ossuary (`--minutes 10`) seeds 1-16 4 / 1 runs with a death, seeds 17-32 2 / 2.
 
+## Tidal Tomb level 3: the first shift, the widows (live 2026-12-18 23:48 - 12-19 02:02, hunt-20261218-234847-ee7b)
+
+- **The run** (the level 3 command of docs/OVERSEER.md §5, pets ScarletUOhansson and FlUOrencePugh, giant black widows):
+  10 visits, 261 kills, 353,788 gp banked, no death; Logan's lowest 39/100; review: 728 an hour on Logan (the user's
+  own play there 3,027). Every visit's three teleports landed as known: (6609, 2060) -> (6834, 2079, -10), (6884, 1929)
+  -> (7162, 2221, -50), (7161, 2221) -> (6883, 1929, -126); out by 0x4003D7B9 (6897, 1992) every time. Two oxygen legs
+  (refilled after 208 and 144 s), one leave for air at 447 s.
+- **Weight ends the visits**: 8 of 10 left on "no room for gold" at 416-439 of 450, each load ~36-38k gold (~0.01 stone a
+  coin: ~380 stones after Logan's 61 of kit) before V* (~50k). The user asked for gold left earlier for item room:
+  `--gold-reserve` (docs/HUNT_LOOP.md "Gold kept off the pack for items"), off: the simulator's value an hour fell.
+- **The re-gear at the start** fetched the saved roster (Bussin, AlaFlambe) from the DTF stable with the widows beside
+  him and recalled home without them, leaving them loose there: fixed 4a43d9f (pets beside him outside the saved roster
+  are the run's; docs/HUNT_LOOP.md "At the run's start").
+- **Run review findings**: (1) a scorch's step-off thrown away mid-dip (01:08:52-56, 01:09:17-21: "stepping off it to
+  ..." 9 and 7 times, no walk, -55 and -46): Team.stand_off's dip branch swapped in the vet tile and refused; a due
+  spray or ground mark now goes before the channel (test_scorch_mid_dip). (2) Re-raising FlUOrencePugh into a greater
+  frenzyfin + giant combustive zoa pair that killed her again (4 deaths in 30 s at 00:52, 4 at 01:08-09, 2 at 01:51;
+  ~140 on Logan): taken up separately. (3) "A watery strike lowers your defense!" on level 1: the aquamarine
+  smallshell's Water Claw (knowledge #17301; NIGHTLY_TODO aquamarine-water-claw). (4) damage_review took "*looks
+  violently ill*" (our widows' poison on a monster, tamer.TEXT_POISONED) for a cue: now in aggro.STATE_EMOTES.
+
 ## Maus 3: dead to SoulHak, the ghost walled in (live 2026-12-13 02:19:40, hunt-20261213-010924-c3c0)
 
 - **The run** (c26e349, `--xp-farm`, Bussin and AlaFlambe): reds ended three visits in an hour (RatPhace 01:17, SoulHak
@@ -14471,6 +14494,70 @@ arrival's gate on the command: `--leave-gate 7354 1212 --leave-gate 7338 1220`. 
 gate"), 96 runs on two seeds: runs with a Logan death 33 -> 32, on Logan 1,438 -> 1,341 an hour, value 118,640 ->
 125,349 an hour, the walk out 234 -> 52 s, on Logan 88 -> 46 a leave.
 
+## Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)
+
+Task hunt-20261218-193328-f9ed (capture `20261218_190918`): by 19:36 five earth elemental slams on Logan, 250 (damage
+review 'stood 2/5', 6-12 off). Three came the same way: "front at the greater earth elemental ... (ahead, 9-11 off): n
+steps to (x, y), out of its sight, Bussin in it" (19:34:20, 19:35:44, 19:36:19), it woke on the pets 2-3 s later, its
+first slam about 1 s after that, and "stepping out of its cone to ..., 4 step(s), its hit on the way knocking us to ..."
+was hit on the way: -45 on (7349, 1246), -58 on (7376, 1240) 12 off (1.07 s after the cue, on that tile 0.19 s), -74
+on (7380, 1253) 12 off; Logan 27 % and 26 % after two of them.
+
+- **Out of its sight is no shelter.** The three captures replayed (every action 6, 10 frames cue of an earth
+  elemental): of ours in its shape (its facing cone 12, or within 2) at the number's moment, those the map's sight from
+  its tile blocks were hit 7 of 7 (all Logan, 5-12 off; 19:36:22 behind the wall from (7392, 1246)); in its sight 146
+  of 184. The simulator's slam now goes through walls (`sight` false; know #17295). Before, at 19:35:47 the step-out
+  had walked Logan from (7376, 1243), out of its sight, into it.
+- **A 4-step step-out can't beat it from the front's tile.** At the wake the pets are 9-10 off and Logan a tile behind
+  them on its line: the cone toward the pet it takes always holds him, and its hit is 1.06 s after the cue at 12.
+- **The fix** (docs/HUNT_LOOP.md "Time Dungeon's slams, gusts and traps"): the front's hold, once the pets have closed
+  up, says 'All Stay' and walks Logan out of its first slam's reach toward them before it wakes (`Team.apart`,
+  `slam_shape`, `SLAM_APART_STEPS` 6): "step-in: out of the greater earth elemental's first slam toward the pets (its
+  cone 13 long, its own 2): to (x, y), n step(s), d off it, the pets on 'All Stay'", 'All Guard Me' once that slam is
+  past; and its war flag is its cue (`SLAM_WAKE`): "the greater earth elemental 0x... at (x, y) awake: its first slam
+  due in 0.3-1.15 s, its whole cone kept from now", the step-out from then. test_sim `test_time_earth_slam_front` (the
+  19:35:44 layout at the live step-out's pace: the old runner -58 on (7376, 1240), as live).
+- **Simulator** (docs/SIM.md "Time Dungeon: the slam still found Logan"), 144 runs at 41f51fe: the slam on Logan
+  1,040 -> 483 an hour, on Logan 1,696 -> 1,191, value 110,672 -> 115,945, runs with a Logan death 63 -> 61. Shipped on
+  a37b10c before its own confirm batch (the user's call). The confirm (seeds 17, 117, the slam through walls in both):
+  runs with a Logan death 32 -> 38 of 96, value 126,026 -> 123,206 an hour, on Logan 1,498 -> 1,178 (the slam 914 ->
+  492), pet deaths 16.9 -> 21.0 an hour.
+- **Its first live run** (hunt-20261218-210505-c482): 21:11:07-24 the step-in walked 5 steps to (7387, 1214), 15 off,
+  no slam on Logan. 21:12:38, 7 off `0x001A9F07` at (7443, 1210) at the east corridor's end: "step-in: no tile within 6
+  steps out of the greater earth elemental's slam toward the pets"; the nearest was 7 steps off (west, or south past
+  it), the wake's 6-step step-out was hit on the way, -47 12 off. A fix (844ede7: `SLAM_APART_STEPS` 12, the walk's
+  route limit with it, the facing an aim; test `test_time_earth_slam_front_far`) was reverted the same evening: the
+  user chose to keep aec08d4 as it is, no further changes to it for now. The cause stands: the nearest tile out of the
+  slam was 7 steps off and the cap 6, and the walk's own route limit was also 6.
+
+## Time Dungeon: the pets called off the apostate scout (live 2026-12-18 21:09:59)
+
+Task hunt-20261218-210505-c482 (capture `20261218_190918`); the user at 21:10: "The runner just pulled the pets off an
+apostate scout it was fighting." 21:09:45 "target an apostate scout 0x001A9F54 at 8 tiles", the Discordance failed, off
+the tank, patrol legs stopped by "Bussin 9 tiles off", a walk back, a vet; 21:09:59 "Bussin at (7380, 1206) (9 tiles)
+stands where it stood at our walk back 11 s ago, no fight of ours there: 'All Follow Me' instead of another walk back".
+The pets left it at 53/100 and it stayed awake ("keeping out of the reach of the awake apostate scout" 21:10:05, 21:10:38).
+
+- **They were fighting it.** The capture replayed: the scout at (7384, 1199, -5) in war mode throughout, up the land
+  slope north-east of the pets; Bussin and AlaFlambe in war mode at (7380, 1206, -26), 7 off, 21 z below it and 9 steps'
+  walk up the slope. A number of theirs (hue 89) on it about every second from 21:09:41 to 21:09:59.9, three in the last
+  half second, its hits 100 -> 55; its arrows on AlaFlambe (-31 to -53). No other player in view; no swing in the table
+  but Logan's 110 s old.
+- **Both floor checks dropped it.** `pet_on` (the pets' range fight) wants a war-mode pet on the monster's floor
+  (`pet_reaches`: the map surfaces under them within `FLOOR_Z_TOL` 10): -26 and -5. `war_foes` keeps only monsters on
+  Logan's floor (`on_our_floor`: within 10 of his z, else a walk to beside it of at most its distance - 1 +
+  `FLOOR_DETOUR` 4): from (7371, 1206, -30) 18 steps for 16. `Team.engaged` held. So `pets_busy` was None, the crawl
+  patrolled, and `Team.rejoin`'s stuck-pet rule, meant for pets locked on a fight they can't reach (2026-10-24), took
+  the pets standing on their tile while they cast. From (7377, 1205), off the tank, the same check (12 steps for 10)
+  made it no target of Logan's (`pick_target`), unchanged here.
+- **The fix** (docs/HUNT_LOOP.md "The pets' hits on it count on any floor"): with the pets' own hits on it
+  (`Team.pets_hurt`: a number within 10 s, a pet within 12, in no provoked pair of ours) a war-mode monster is their
+  fight on any floor: `war_foes` keeps it off Logan's floor, `pet_on` takes a war-mode pet within 12 on any floor, and
+  `pets_locked` never has a pet locked on it. Another player's (`Team.elsewhere`) still needs a pet's swing; with no hit
+  on it the floors rule as before. test_sim `test_time_scout_uphill_fight` (this layout; before: `pets_busy` None and
+  the live line with 'All Follow Me'; now "Bussin is fighting the apostate scout 7 off", no 'All Follow Me'; its hit
+  20 s old: None).
+
 ## The scans' monster test: a name with no article (nightly 2026-12-18, TODO seen-cues-raise-remains)
 
 The frozen dead's `*raises frozen remains*` was missing from `harness/data/seen_cues.json` though capture
@@ -14600,3 +14687,81 @@ runs): 1.05-1.4x with identical results, at the cost of a second interpreter, an
 (`memory.connect` commits with a statement open) and a numpy stub (`ore_nodes`). A Rust port of `sim/world.py`,
 `reds.py` and `pets.py` (about 7,000 lines, 39 commits to world.py in 14 days) would bring a run to about 15 s at best:
 the runner's logic, the client snapshot and its pathfinding stay Python. docs/PLAN.md "Simulator speed-up".
+
+## Time Dungeon: dead to a blood trap by the junction earth elemental (live 2026-12-18 21:33:09)
+
+hunt-20261218-212553-f4fb, capture 20261218_190918. Logan died at (7392, 1235) with both pets after the front at the
+greater earth elemental 0x001AD341 spawned at (7397, 1247). The damage review blamed the elemental ('cast (by its
+animation)' -40 at 21:33:00.95 14 off, the crushing fist -40 at 04.05, 'unknown' -40 at 06.99); the capture says all four
+numbers on him after 21:32:57 were one floor trap's bleed (the user, 21:35: "the runner ran right into a blood trap and
+got bled to death"):
+
+- **21:32:57.84** the step-in's walk put him on (7391, 1238), in the junction's gore patch (pools 0x549B / 0x54A4 / 0x4F43
+  in hue 2846 at (7393-7396, 1238-1245), hue-0 blood and bones round, there since 21:21:35). 0.08 s later effect 0x5683
+  and sound 0x51E on him and on both pets at (7392, 1237), art 0x7C69 hue 2227 1 east and 1 south of each, buff icon 21
+  'Damage Every 3 Seconds' (cliloc 3006343) with 5 timers of 40 on all three.
+- The trap pulsed every 2.0 s (59.95, 01.92, 03.93, 05.96, 07.96) on the pets the runner left on 'All Stay' on
+  (7391, 1238), a stack each. Logan's ticks: -40 at 21:33:00.95 (heal potion 60 -> 100), -40 at 04.05 (0.08 s after the
+  fist's emote: the fist itself hit AlaFlambe -227 at 04.27, never Logan, knowledge 17281 holds), -40 at 06.99.
+- **21:33:03** "to a hurt pet: (7395, 1237), 4 from Bussin": the walk ended 4 off the tile the trap went off on; the
+  pulse at **05.96** gave him a second stack there. 21:33:07 the user steered him out (5 client walks to (7388, 1231));
+  the runner walked him back toward the pet (out of charge reach, 08.10-08.69 to (7393, 1236)); **09.05** -22 (the second
+  stack's first tick, his last 21 hits): dead.
+- A second capture of one: 2026-12-12 14:25:25 another player stepped onto (7474, 1253) in the patch round (7470, 1249),
+  pulsed 0.12 s later, then every 2 s while he stood on (7471, 1250), 13 pulses in 28.4 s; its fountain 0x7B27-0x7B3A
+  hue 2227 at (7470, 1249) showed while it ran. Both trigger tiles lay 2 from a pool; the hits reached 4 from the trigger,
+  not 5 or 6.
+
+The fix: the pools seen are a trap field (every tile within 2 of one, 15 min), one gone off adds every tile within 4 of
+the one it hit (30 s): the routes go round, no stand tile, the vet walk to a pet in it only to a tile out of it (else
+none: a pet's death over Logan's), out of it at once, a waypoint in it skipped (docs/HUNT_LOOP.md "Blood traps"). The
+simulator has the three patches seen (harness/data/sim/time.json `blood_traps`: trigger tiles within 2 of a pool, a step
+of Logan's, 2 s pulses for 28 s within 4, 5 x 40 bleeds). The fist and slam rules stay as aec08d4 (the user). Knowledge
+17297 (the trap), 17298 (the fist not Logan). test_sim `test_time_blood_trap`: the old runner vets AlaFlambe from 4 off
+the trap's tile and bleeds to death; now from 5 off, no bleed.
+
+## Time Dungeon: a waypoint in a locked cell (live 2026-12-18 21:29)
+
+The user at 21:30: "The runner is trying to go through locked doors, looks like a patrol point is badly placed in a
+locked cell." Task hunt-20261218-212553-f4fb, level 1 (crawl box 7334 1162 7363 1203): 21:28:59 "patrol to (7338,
+1164): route 34 steps", 21:29:06 "facing the door at (7338, 1166); opening it", 21:29:08 "still denies the step after
+opening it; a wall for this walk", 21:29:12 "no route from (7338, 1167); skipping it for 600 s". The run before it
+(hunt-20261218-210505-c482) did the same at 21:06 and 21:19. It also tried the double door (7346-7347, 1182) on the
+patrol to (7345, 1179), at 21:08, 21:20 and 21:30.
+
+- **Why.** The map floor walks through every door. A denied door was a wall for that one walk only, a rule made for
+  house doors, whose access is per player (2026-10-11). So every 10 min (the skip's rest) the patrol walked to the
+  cell again and spent the open requests and denials at its door.
+- **The fix** (docs/HUNT_LOOP.md "A locked door is learnt once"): inside a known dungeon, the door is a wall for
+  every walk from then on. The crawl drops the waypoints behind it and rebuilds the areas and zones, logging it once.
+  Nothing persists it across tasks: no scenario or store field holds static dungeon blockers, and the simulator's
+  map has no doors.
+
+## Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)
+
+Task hunt-20261218-230927-91c0 (capture `20261218_190918`); the user at 23:17: "Probably when that time rift thing
+happens and the iron automaton spawns the runner should just run away to the gate." Know "Time Dungeon: time rift".
+
+- **The cue.** 23:16:03.33, Logan at (7394, 1218) just arrived from a loot: '*The barrier between times starts to
+  tear around you...*' overhead on Logan himself (0xAE, his serial, hue 946) with sound 582 at his tile. Nothing in the
+  task log noticed it; the runner patrolled on toward a greater air elemental.
+- **The spawns.** 1.93 s later (23:16:05.26) an iron automaton 0x001C1229 at (7396, 1217) and a skeletal lord
+  0x001C122A (hue 2911) at (7397, 1216), 2-3 tiles from the tear's tile; each came with a fixed 0xC0 effect 0x1FD4
+  (8148, duration 30) and sound 1295 on its tile and '*Emerges from another time!*' over it. Logan had walked on to
+  (7401, 1225) by then, 8-9 off. Both at war at 23:16:07.44 ("awake melee monster ... swings from 1").
+- **The damage.** The automaton's swing on AlaFlambe -207 (23:16:10.29, action 6, sound 1577). At 23:16:10.98, with
+  the automaton's sound 1295 and the lord's heavy attack (action 12, 0.84 s after its '*prepares heavy attack*'),
+  effect 0x5683 on each pet: Bussin -368, AlaFlambe -381, both dead, 3.5 s after the two woke. The user took over at
+  23:16:13 (the runner's rows end there, hence the damage review's gap). On Logan: the lord's lightning -26
+  (23:16:13.33), the automaton's swing -55 (13.87, action 4), a potion +54, the lord's swing -21 (14.19), then three
+  ticks -20 -19 -14 (16.28-16.52, effect 0x3779, sound 529) as the user walked him west toward the gate with both
+  beside him all the way (VeryFast): 100 -> 0 in 3.2 s, dead at (7395, 1218) at 23:16:16.52.
+- **The first one, 10:36:54** (hunt-20261218-103324-4782, capture `20261218_103034`): a bronze automaton (7400, 1219)
+  and an iron automaton (7396, 1221), the same effect, sound and emerge line, but no tear line to Logan, who stood at
+  (7390, 1232), 11-13 off: the tear line goes only to the player it opens around [INFERENCE: another player's]. Both
+  rifts within 4 tiles of (7398, 1219).
+- **The fix** (docs/HUNT_LOOP.md "What it does", the time rift; loop_hunt `rift_threat`): either line leaves at once by
+  the moongate, the easiest of `--leave-gate`, the pets on 'All Follow Me' and never gathered first; held for the rest
+  of the visit, so a heal on the way never calls it off. Logged "LEAVING by the moongate: a time rift tears open around
+  us" (the tear line) or "... a time rift spawned an iron automaton 0x001C1229 2 off, a skeletal lord 0x001C122A 3 off"
+  (the emerge line). Only Time Dungeon says these lines. The simulator: docs/SIM.md "The time rift".

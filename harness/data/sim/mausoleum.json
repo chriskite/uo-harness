@@ -31,10 +31,10 @@
     "quality": "exceptional",
     "material": "verite",
     "aspect": "command",
-    "aspect_tier": 14
+    "aspect_tier": 15
    },
    "pets_tier": 14,
-   "note": "Logan's suit since 2026-10-21 08:51: exceptional verite plate, Command aspect tier 14 = AR 133 (sim/armor.suit_ar; the 0x11 status said 133, the user too). Earlier eras (sim/armor_scan.py): AR 86 (exceptional verehide bone and a kasa) to 2026-10-17 15:54, 118 (exceptional agapite plate and a kasa) that afternoon, 130 (verite plate, tier 13) from 21:05 to 10-21; 88 after a death until the aspect is activated again; 148 with the +15 Armor Rating Increase buff. run.py --armor N / --aspect-tier T change it. pets_tier: the Command tier the pets' damage numbers stand for (their follower resistance, 5 % + 1.5 % a tier, knowledge #13891) [INFERENCE: the GraveRobber's song-corrected hits over the wiki mid held 0.40-0.58 by day from 10-12 to 10-24, so the tier's change is under the noise]"
+   "note": "Logan's suit: exceptional verite plate, Command aspect tier 15 = AR 135 (sim/armor.suit_ar) since the user's 2026-12-19 'Logan has T15 Command aspect'; tier 14 = AR 133 from 2026-10-21 08:51 (the 0x11 status said 133, the user too). Earlier eras (sim/armor_scan.py): AR 86 (exceptional verehide bone and a kasa) to 2026-10-17 15:54, 118 (exceptional agapite plate and a kasa) that afternoon, 130 (verite plate, tier 13) from 21:05 to 10-21; 88 after a death until the aspect is activated again; 148 with the +15 Armor Rating Increase buff. run.py --armor N / --aspect-tier T change it. pets_tier: the Command tier the pets' damage numbers stand for (their follower resistance, 5 % + 1.5 % a tier, knowledge #13891; kept at 14 when the suit went to 15 on 2026-12-19: the monsters' numbers were measured then, the calibration, not the suit) [INFERENCE: the GraveRobber's song-corrected hits over the wiki mid held 0.40-0.58 by day from 10-12 to 10-24, so the tier's change is under the noise]"
   }
  },
  "home": [
@@ -44,8 +44,8 @@
  ],
  "tamer": {
   "character": "logan_wolf",
-  "team": "phoenix_gravebug",
-  "note": "Logan's pets come from harness/data/sim/tamer/logan_wolf.json and its scan (sim/pets.py; run.py --team / --bestiary pick others): GraveRobber the gravebug and AlaFlambe the phoenix with the Phoenix/Gravebug bestiary loadout, as on every Mausoleum visit (2026-10-12 to 10-24). Until 2026-10-25 this block was `pets`, two hand-calibrated specs: the gravebug's 450 hits (4.5 a percent point), melee (57, 159, 76) every 1.91 s and a 40-a-tick poison; the phoenix's 660 hits, spells (211, 776, 327) every 1.8 s (its live numbers bimodal, 250-350 and 650-800) and melee_taken_x 1.7"
+  "team": "widows",
+  "note": "Logan's pets come from harness/data/sim/tamer/logan_wolf.json and its scan (sim/pets.py; run.py --team / --bestiary pick others). The team: since 2026-12-19 'widows' (FlUOrencePugh the giant black widow and ScarletUOhansson the black widow with the Widows loadout: his team from 2026-12-18 23:40, the user 2026-12-19 'make my current pet team the default in all the simulator dungeons'; every scenario inherits this block); before, phoenix_gravebug: GraveRobber the gravebug and AlaFlambe the phoenix with the Phoenix/Gravebug bestiary loadout, as on every Mausoleum visit (2026-10-12 to 10-24). Until 2026-10-25 this block was `pets`, two hand-calibrated specs: the gravebug's 450 hits (4.5 a percent point), melee (57, 159, 76) every 1.91 s and a 40-a-tick poison; the phoenix's 660 hits, spells (211, 776, 327) every 1.8 s (its live numbers bimodal, 250-350 and 650-800) and melee_taken_x 1.7"
  },
  "loadout": {
   "backpack": 1147051922,

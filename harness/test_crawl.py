@@ -222,6 +222,43 @@ def make_crawl(model, **kw):
     return c
 
 
+def test_locked_door():
+    print("== a locked cell door (Mover.locked_doors): the waypoints behind it dropped, areas and zones rebuilt ==")
+    # live 2026-12-18 21:06-21:29 Time Dungeon 1 (hunt-20261218-212553-f4fb): the patrol to the waypoint (7338, 1164)
+    # in a cell, through its door (7338, 1166) that still denied the step after opening it, every 10 min
+    hall = {(x, y) for x in range(7334, 7350) for y in range(1167, 1176)}
+    cell = {(x, y) for x in range(7336, 7341) for y in range(1162, 1166)}
+    exit_tile = (7348, 1175)
+    c = crawl.Crawl(FakeHunt(args()), crawl.Model())
+    c.h.spot = exit_tile
+    c.h.mover.locked_doors = []
+    c.floor = grid_floor(hall | cell | {(7338, 1166)}, exit_tile)
+    c.wps = crawl.waypoints(c.floor, 4, ())
+    c.cell_of = crawl.cells(c.floor, c.wps)
+    c.zone = [c.floor.dist_exit[w] // crawl.ZONE_BAND + 1 for w in c.wps]
+    c.dist_out = dict(c.floor.dist_exit)
+    before = list(c.wps)
+    inside = [w for w in before if w in cell]
+    outside = [w for w in before if w not in cell]
+    now = time.monotonic()
+    last = {w: now - i for i, w in enumerate(before)}
+    c.visited = {i: last[w] for i, w in enumerate(before)}
+    c.wp = before.index(outside[-1])
+    c.lock_doors()
+    check("nothing locked: nothing dropped", c.wps == before, c.wps)
+    c.h.mover.locked_doors.append(((7338, 1166), frozenset({(7338, 1166)})))
+    c.lock_doors()
+    check("the cell's waypoints are gone, the hall's kept (with their last visits and the one we head to)",
+          inside and c.wps == outside and c.wps[c.wp] == outside[-1]
+          and all(c.visited[i] == last[w] for i, w in enumerate(c.wps)), (inside, c.wps))
+    check("the door and the cell left the floor; every area and zone is the hall's",
+          not (cell | {(7338, 1166)}) & c.floor.adj.keys() and set(c.cell_of) == hall
+          and len(c.zone) == len(c.wps) and set(c.dist_out) == hall, sorted(set(c.cell_of) - hall)[:5])
+    n = len(c.wps)
+    c.lock_doors()
+    check("the same door twice: nothing more", len(c.wps) == n)
+
+
 def test_zones():
     print("== zones: every one open, closed by its survival leaves ==")
     c = make_crawl(crawl.Model(), crawl_max_hits=5.0)          # hits lost alone never make a type avoided here
@@ -620,6 +657,7 @@ if __name__ == "__main__":
     test_value_seek()
     test_kill_cost()
     test_zones()
+    test_locked_door()
     test_hunted()
     test_reach()
     test_hunt_home()

@@ -41,6 +41,9 @@
     "boxes": [[7221, 1061, 7531, 1426]],
     "gold_gates": [[7338, 1220], [7354, 1212], [7333, 1201], [7310, 1233]],
     "recall_r": 2,
+    "locked_doors": [{"at": [7338, 1166], "leaves": [[7338, 1166]]},
+                     {"at": [7347, 1182], "leaves": [[7346, 1182], [7347, 1182]]}],
+    "locked_doors_note": "cell doors that stayed shut after opening on every try (live 2026-12-18: (7338, 1166) at 21:06, 21:19, 21:29, 22:25, 23:11; the double door (7346-7347, 1182) at 21:08, 21:20, 21:30; Mover._wall_door's lines). Crawl.setup walls them off from a run's start, so no task tries them once more",
     "note": "the user's dungeon rule (2026-10-13): recall only near a gold moongate. Level 1 has four golden ones (hue 2822, graphic 0xF6C), all in view from the arrival's corridors: 0x46EAFD2F (7338, 1220, -55) on the arrival tile, 0x46EBEAE7 (7354, 1212, -30), 0x46EBCB4F (7333, 1201, 0), 0x40DEC8DC (7310, 1233, 0). Logan never recalled from inside (seven leaves: a death, six golden gates). A hue-801 gate 0x52D64B31 (7336, 1217, -55) beside the arrival was never opened [INFERENCE: the way back out]. Box: level 1's flood fill padded by 5"
   },
   "area": [7334, 1162, 7442, 1259],
@@ -154,6 +157,25 @@
     }
   ],
   "healers_note": "Totem's healer as in tidal_tomb.json (its healers_note); the ghost of 21:11:17 had her in view at Totem (21:11:18)",
+  "blood_traps": {
+    "patches": [
+      {"pools": [[21659, 7395, 1238], [21668, 7396, 1239], [21668, 7393, 1240], [21668, 7396, 1242], [21668, 7389, 1246], [20291, 7394, 1245]]},
+      {"pools": [[21659, 7476, 1247], [21668, 7474, 1255], [21647, 7472, 1249], [20291, 7470, 1249], [21659, 7470, 1251], [21659, 7468, 1250]]},
+      {"pools": [[20291, 7361, 1264], [21668, 7355, 1267], [21659, 7357, 1267], [21668, 7360, 1267], [21668, 7367, 1272]]}
+    ],
+    "patches_note": "the pools (0x549B, 0x54A4, 0x548F, 0x4F43 in hue 2846) of three gore patches on level 1, each one batch of serials with hue-0 blood (0x122A-0x122F) and bones (0x1CF2-0x1D11) scattered up to 8 round: the junction's south of (7391, 1232) (capture 20261218_190918, seen 21:21:35-21:35:56; Logan's death), the east one round (7470, 1249) (capture 20261212_135714 14:24:48-14:25:53, another player set it off), the south one round (7361, 1267) (20261218_190918 19:34-19:37). They come and go [INFERENCE: spawned; the junction's was not there at 19:37 when the pets stood on (7391, 1238)]",
+    "pool_hue": 2846,
+    "trigger_r": 2,
+    "trigger_note": "the trap tiles are hidden: the two set off live were 2 from a pool ((7391, 1238) by (7393, 1240) at 21:32:57.84, its pulse 0.08 s after; (7474, 1253) by (7474, 1255) at 14:25:25.01, 0.12 s after); every tile within 2 of a pool here [INFERENCE: (7392, 1238), 2 from one, was crossed in 0.41 s with nothing just before]. Only Logan's step (a player's) sets one off [INFERENCE: as the spike traps]",
+    "first_s": 0.1,
+    "every_s": 2.0,
+    "active_s": 28.0,
+    "radius": 4,
+    "pulse_note": "each pulse effect 0x5683 and sound 0x51E on each of ours within 4 of the tile it went off on, a stacked bleed (buff 21 'Damage Every 3 Seconds', 5 timers of 40) and art 0x7C69 hue 2227 1 east and 1 south of the victim: 21:32:57.92, 59.95, 01.92, 03.93, 05.96, 07.96 on the pets at (7391, 1238) / (7392, 1237), Logan's at 57.92 on (7391, 1238) and 05.96 on (7395, 1237) (4 off it); not him at (7390, 1232), (7391, 1233), (7389, 1232) (5-6 off). 12-12's ran 13 pulses, 25.13-52.19, gone at 53.56 (its fountain 0x7B27-0x7B3A hue 2227 at its centre deleted)",
+    "bleed": {"tick_player": [40, 40], "tick_pet": [40, 40], "every_s": 3.0, "seconds": 15.0},
+    "bleed_note": "Logan 21:33:00.95 -40, 04.05 -40, 06.99 -40 (the first stack's ticks 3.0 s apart), 09.05 -22 (the second stack's first, his last 21 hits); the pets' ticks showed no numbers [INFERENCE: 40 as his]",
+    "art": {"graphic": 31849, "hue": 2227, "offset": 1, "s": 0.5}
+  },
   "runner": {
     "enter_via": [[3523, 1914]],
     "fight_via": [],
@@ -481,6 +503,7 @@
         "radius": 12,
         "ring_s": 0.023,
         "near_r": 2,
+        "sight": false,
         "damage_pet": [177, 239, 198],
         "damage_player": [44, 80, 59],
         "knockback": {
@@ -492,7 +515,7 @@
           "collide_pet": [68, 91, 83],
           "collide_player": [14, 25, 19]
         },
-        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31) 21:17-22:16, 42 slams of 19 elementals; know #17280, #17276): '*raises fists for a ground slam*' with its animation action 6 (10 frames; the fist's 8, a swing's 7) and sound 0x10C, no step of its own till its hit (42 of 42); 0.73-1.09 s later (0.785 + 0.023 s a tile, n=77) one number on each of us in its 90-degree frontal cone along its facing (nav.in_cone), 12 tiles, and on anyone within 2 of it: 120 of 126 of ours as that model says (11 tiles then). Its reach 12, not 11 (both captures, 20261217_130323 and 20261218_103034, 56 slams with Logan within 16; know 'greater earth elemental: ground slam reach'): in its facing cone at the number's moment 12 tiles off 6 of 7 of ours hit (Logan 4 of 5, live -41, -72, -61 on the runner's first run), 13 off 1 of 6 and 14 off 1 of 3, those two both walking away from it (the server's tile a step behind ours); a circle of 12 fits worse than the cone (30 errors in 142 against 17): out of its facing cone 3-12 off the pets 2 of 15. It aims at what it fights; the first 0.30-1.15 s after its war flag (16 of 19), at the pets 7-11 off. Logan in its cone within 11: 13 of 15 hit, out of it 2 of 12. Pets 143-193 (median 160, n=61), Logan 36-65 (median 48, n=16; 50 % of his damage there), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 2 tiles straight away from it (69 of 70 along the octant), a tile every 0.03-0.17 s, '*The ground slam knocks you back!*' to Logan, 'Unable to Move or Take Actions' (icon 19) 0.61-1.07 s (median 0.96); a push stopped by a wall after a tile: one more number 0.05-0.11 s later (pets 55-74, n=6; Logan 11-20, n=2). Every 15.0-29.1 s (15 of 22 gaps 15.0-17.3 s)"
+        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31) 21:17-22:16, 42 slams of 19 elementals; know #17280, #17276): '*raises fists for a ground slam*' with its animation action 6 (10 frames; the fist's 8, a swing's 7) and sound 0x10C, no step of its own till its hit (42 of 42); 0.73-1.09 s later (0.785 + 0.023 s a tile, n=77) one number on each of us in its 90-degree frontal cone along its facing (nav.in_cone), 12 tiles, and on anyone within 2 of it: 120 of 126 of ours as that model says (11 tiles then). Its reach 12, not 11 (both captures, 20261217_130323 and 20261218_103034, 56 slams with Logan within 16; know 'greater earth elemental: ground slam reach'): in its facing cone at the number's moment 12 tiles off 6 of 7 of ours hit (Logan 4 of 5, live -41, -72, -61 on the runner's first run), 13 off 1 of 6 and 14 off 1 of 3, those two both walking away from it (the server's tile a step behind ours); a circle of 12 fits worse than the cone (30 errors in 142 against 17): out of its facing cone 3-12 off the pets 2 of 15. It aims at what it fights; the first 0.30-1.15 s after its war flag (16 of 19), at the pets 7-11 off. Logan in its cone within 11: 13 of 15 hit, out of it 2 of 12. Pets 143-193 (median 160, n=61), Logan 36-65 (median 48, n=16; 50 % of his damage there), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 2 tiles straight away from it (69 of 70 along the octant), a tile every 0.03-0.17 s, '*The ground slam knocks you back!*' to Logan, 'Unable to Move or Take Actions' (icon 19) 0.61-1.07 s (median 0.96); a push stopped by a wall after a tile: one more number 0.05-0.11 s later (pets 55-74, n=6; Logan 11-20, n=2). Every 15.0-29.1 s (15 of 22 gaps 15.0-17.3 s). Through walls (`sight` false; 2026-12-18, the captures 20261217_130323, 20261218_103034 and 20261218_190918): of ours in its shape at the number's moment with the map's sight from its tile blocked 7 of 7 hit (Logan, 5-12 off; live 19:36:22.17 -74 on (7380, 1253), 12 off, behind its wall), in its sight 146 of 184"
       },
       {
         "kind": "burst",
@@ -699,7 +722,19 @@
   },
   "upscale_note": "no upscale block: a normal week (no challenger or sanctuary line on any entry; Time Dungeon has no weekly bonus, knowledge #11272)",
   "reds_note": "no `reds` and no `others` block. No red player attacked Logan on the seven trips; other players and their pets were in view on every trip",
+  "rift": {
+    "keys": ["iron automaton", "bronze automaton", "skeletal lord"],
+    "warn_s": 1.93,
+    "tear_text": "*The barrier between times starts to tear around you...*",
+    "emerge_text": "*Emerges from another time!*",
+    "effect": {"graphic": 8148, "duration": 30, "sound": 1295},
+    "note": "Time Dungeon's time rift (docs/NOTES.md 'Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)'; know 'Time Dungeon: time rift'), n=2: the tear line overhead on the player it opens around (sound 582 at his tile), warn_s later two monsters 2-3 tiles from that tile, each with a fixed effect 0x1FD4 and sound 1295 on its tile and the emerge line over it: 23:16:05 (capture 20261218_190918) an iron automaton (7396, 1217) and a skeletal lord (7397, 1216), at war 2.2 s later, both pets dead 3.4 s after that, Logan 3.2 s after the user took over; 10:36:54 (capture 20261218_103034) a bronze automaton (7400, 1219) and an iron automaton (7396, 1221), no tear line to Logan 11-13 off. World.time_rift puts one down for a test; the scenario never fires it by itself (no rate yet). Not the 'Time distorts around you...' event (specials.note)"
+  },
   "melee_observed": {
+    "iron automaton": {
+      "melee": [207, 207, 207],
+      "note": "its one plain swing on a pet (capture 20261218_190918 23:16:10.29, action 6, sound 1577): AlaFlambe -207, no song on it (n=1); on Logan -55 (23:16:13.87, action 4). The wiki's 85-95 x its unique scaler 1.4 is 119-133; its hits never measured (none dealt). At 23:16:10.98, with its sound 1295 and the rift's skeletal lord's heavy (action 12), an effect 0x5683 on each pet: Bussin -368, AlaFlambe -381, both dead (not split between the two: not modelled)"
+    },
     "greater headless": {
       "melee": [72, 84, 79],
       "swing_s": 2.54,

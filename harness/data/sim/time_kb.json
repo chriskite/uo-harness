@@ -3215,6 +3215,13 @@
    "ai": "melee",
    "armor": 300,
    "attack_speed": null,
+   "capture": {
+    "note": "a time rift's spawn (time.json rift; know 'Time Dungeon: time rift'), never a spawner's on the hunted part: twice 2026-12-18 (10:36:54, 23:16:05), '*Emerges from another time!*'; its swing on AlaFlambe -207 (time.json melee_observed), on Logan -55; its hits not measured",
+    "tags": [
+     "20261218_103034",
+     "20261218_190918"
+    ]
+   },
    "difficulty": 517.9,
    "gold_value": 5179,
    "hits": 30000,

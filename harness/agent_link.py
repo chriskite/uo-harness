@@ -714,6 +714,8 @@ class Mover:
         self.traps = set()           # (x, y) known spike traps: walls but as the goal (tamer.Team.traps_avoid)
         self.replan_requested = False   # set by a guard (new danger): replan after this step
         self.walled = set()          # (x, y) walls for this walk_to only: doors that refused us (walk_to)
+        self.locked_doors = []       # [(door tile, its leaves)]: dungeon doors that stayed shut (_wall_door), in order
+        self.locked_walls = set()    # their leaves: walls for every walk from then on (Crawl.lock_doors drops the floor)
         self.held_until = 0.0        # monotonic end of a hold on us (held): HELD_TEXT seen, HELD_END_TEXT not yet
         self._held_upto = len(link.events)   # link.events scanned for them (earlier ones are history)
         # lawless regions (guards.LAWLESS_ENTER / LAWLESS_LEFT with a step; recall is refused there): _lawless_notices
@@ -1239,10 +1241,20 @@ class Mover:
     def _wall_door(self, tile, label: str, why: str):
         """A door we may not use: its tile, and the door leaves next to it (a double door; a
         house's doors share its access rule [INFERENCE: RunUO BaseHouse.CheckAccess]), are walls
-        for the rest of this walk_to. Not remembered past it (user, 2026-10-11)."""
+        for the rest of this walk_to. Not remembered past it (user, 2026-10-11). Inside a known dungeon
+        (escape.dungeon_at) it is a locked cell door, the same for everyone: a wall for every walk from now on
+        (locked_walls; live 2026-12-18 21:06-21:29 Time Dungeon 1's cells at (7338, 1166) and (7346-7347, 1182) were
+        tried on every patrol to the waypoints behind them)."""
+        import escape                   # escape imports this module
         st = self.link.state()
         leaves = {tile} | {n for n in (nav.step(tuple(tile), d) for d in range(8)) if self.door_at(n, st)}
         self.walled |= leaves
+        if escape.dungeon_at(tile, st["world"]["self"].get("map")) is not None:
+            self.locked_doors.append((tuple(tile), frozenset(leaves)))
+            self.locked_walls |= leaves
+            log(f"{label}: the door at {tuple(tile)} {why}; a locked dungeon door: a wall from now on "
+                f"({sorted(leaves)})")
+            return
         log(f"{label}: the door at {tuple(tile)} {why}; a wall for this walk ({sorted(leaves)})")
 
     def pace(self, run: bool, st=None):
@@ -1341,7 +1353,8 @@ class Mover:
         goal_tile = getattr(goal, "center", None) if getattr(goal, "radius", None) == 0 else None
         # one-way teleporters (Shadowspire's strips) go to the map planner as such: crossed the way they don't fire
         one_way = self.one_way(facet)
-        hard = hard | (self.teleporter_walls(facet) - {goal_tile}) | self.walled | (self.traps - {goal_tile, cur})
+        hard = hard | (self.teleporter_walls(facet) - {goal_tile}) | self.walled | self.locked_walls \
+            | (self.traps - {goal_tile, cur})
         fields = self.fields(st)
         if not through_fields and items:
             hard |= {(it["x"], it["y"]) for it in fields.values()}

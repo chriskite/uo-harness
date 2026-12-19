@@ -588,7 +588,7 @@ def arg_parser() -> argparse.ArgumentParser:
                          "Tomb's level 2: 6815 1907 6969 2100)")
     ap.add_argument("--armor", type=int, default=None, metavar="AR",
                     help="the player's armor rating instead of the scenario's suit (docs/SIM.md 'Player armor'; Logan's "
-                         "eras: 86, 118, 130, 133)")
+                         "eras: 86, 118, 130, 133, 135)")
     ap.add_argument("--aspect-tier", type=lambda s: s if s == "off" else int(s), default=None, metavar="T",
                     help="the suit's Command aspect tier instead of the scenario's: its AR (20 %% + 5 %% a tier) and the "
                          "pets' follower damage, speed and resistance (5 %% + 1.5 %% a tier); 'off': no aspect active "
@@ -603,9 +603,8 @@ def arg_parser() -> argparse.ArgumentParser:
                          "data/sim/mastery_links.json), e.g. 'current, effective_barding=10' (docs/SIM.md 'Mastery "
                          "Chain links')")
     ap.add_argument("--team", default=None, metavar="TEAM",
-                    help="a team preset (phoenix_gravebug, nightmare_fire, nightmares_minion, earth_fire, mantis_earth, "
-                         "phoenix_incubus) "
-                         "or pet names comma-separated")
+                    help="a team preset (widows: the scenarios' default, phoenix_gravebug, nightmare_fire, "
+                         "nightmares_minion, earth_fire, mantis_earth, phoenix_incubus) or pet names comma-separated")
     ap.add_argument("--bestiary", default=None, metavar="LOADOUT",
                     help="a Taming Bestiary loadout (Phoenix/Gravebug, Random, Nightmare/Fire), none, or a .json file")
     ap.add_argument("--pet-level", action="append", default=[], metavar="NAME=LEVEL",

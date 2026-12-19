@@ -69,6 +69,13 @@ Each tick re-reads the proxy state and decides, in this order:
      since 2026-10-15, the user: "I don't think we need to escape from a gray player. Only reds."; one first
      seen without its name waits the 1 s label grace: a tormented soul, human body, notoriety 3, sent a live
      run home as a "grey player" at 21:28:21);
+   - a time rift (Time Dungeon only, `rift_threat`; user 2026-12-18: "when that time rift thing happens and the iron
+     automaton spawns the runner should just run away to the gate"): '*The barrier between times starts to tear around
+     you...*' over us (its spawns come 1.93 s later) or '*Emerges from another time!*' over a monster (the spawns
+     themselves, an iron or bronze automaton and a skeletal lord). Severity attention, by the moongate (the easiest of
+     `--leave-gate`), the pets on 'All Follow Me' and never gathered first; held for the rest of the visit, so no heal
+     calls it off. Logged "LEAVING by the moongate: a time rift spawned an iron automaton 0x... 2 off, ..." (docs/NOTES.md
+     "Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)");
    - two or more attackers and hits below `--leave-multi-at`;
    - hits below `--leave-at`, raised for a fight spot away from the exit (below).
    Leaving is war mode off (if on), the walk back to `--spot`, then the step in `--exit-dir`. The
@@ -568,6 +575,43 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   defaults); it counts what we carried at each landing home as banked (docs/SIM.md "Red players", "Gold banked").
 - `--return-at auto` (default) | `off` | `GOLD` (a fixed value).
 
+### Gold kept off the pack for items (`--gold-reserve`; user request 2026-12-19, off by default)
+
+The user (2026-12-19): "it should probably stop looting gold earlier to leave more carrying weight available for loot
+and so it can stay longer in the deeper level and waste less time going home" (a check can't be made in a dungeon: the
+gold is carried). `--gold-reserve N` keeps N stones for items: a gold pile that would eat into them stays on its corpse
+("weight W/450: keeping N stones for items (--gold-reserve): gold stays on the corpses from here"), the items are still
+looted, and no "no room for gold" leave follows. The visit then leaves by the marginal value theorem: once the items
+alone, since the gold stopped (`GOLD_CUT_MIN_S` 120 s of them first), bring less a minute than the load has since the
+recall in (the walk in's gold too) with the way out and the drop-off still to come: "taking the loot home: the items
+alone R gp/min since the gold stopped (M min), under the visit's A gp/min with the trip". A full pack and V* still
+send it home.
+
+**Why it's off, for now** (simulator, Tidal Tomb level 3, `--runs 16 --minutes 60 --seed 17 --jobs 4 --others --prior
+harness/data/harness.db --set "sim.world.PACK_WEIGHT=(61,450)"`, the level 3 arguments, the -- `--vet-range 5`; the
+first pair with `--team "AlaFlambe, Bussin"` while the simulator's defaults were being changed under it, the second on
+32993da's defaults, the widows, Command 15, 19 links, back to back):
+
+| | banked an hour | net of deaths | gold looted an hour | kills an hour | runs with a death | deaths an hour |
+|---|---|---|---|---|---|---|
+| off, AlaFlambe and Bussin | 72.9k | 54.3k | 106.5k | 174 | 10 of 16 | 0.98 |
+| `--gold-reserve 60`, AlaFlambe and Bussin | 50.1k | 39.7k | 63.4k | 137 | 8 of 16 | 0.75 |
+| off, the widows (the default) | 84.5k | 55.8k | 113.5k | 189 | 13 of 16 | 1.47 |
+| `--gold-reserve 60`, the widows | 61.7k | 50.3k | 66.3k | 145 | 7 of 16 | 0.65 |
+
+Less value an hour, but fewer runs with a death: the user's point that the trips cost something besides minutes
+holds in the simulator, where each load means a fought walk back across levels 1 and 2 (the second pair's deaths
+fell 13 -> 7). The default stays off because value an hour fell in both pairs and the simulator's level 3 kills far
+more often than live: hunt-20261218-234847-ee7b ran four loads with no death, and the simulator's 0 of 8 without pack
+weight (docs/SIM.md, 32993da) came from the same team. The trade-off is the user's to call.
+
+The simulator prices no items (its loot is gold), which favours the default. Live, the items are a small share:
+hunt-20261218-234847-ee7b's first two loads were 37.9k gold + 5.9k items, then 35.9k + 4.6k, about 0.9k gp a minute
+from the items against ~3.6k a minute for the whole trip with its 4-minute run home. While the items earn less a
+minute than the trip average, staying for them loses value, and leaving gold on the corpses loses it too. The pack is
+full of gold (~0.01 stone a coin: ~380 of Logan's 450 stones after his 61 of kit) before V* (~50k), so the weight
+decides when a visit ends.
+
 ### XP farming (`--xp-farm`; user request 2026-12-12)
 
 User: "a new 'XP Farming' mode to the hunt runner where it doesn't loot gold, only items until it is getting close to
@@ -777,7 +821,12 @@ is only logged.
 
 **At the run's start** (`setup`, before the team claims its pets): the saved outfit's pets not in view are fetched first
 (`regear.fetch_pets`, the same step 6; "re-gear at the start: pets not here: …"); a failure there is a
-`pet_left_behind` juncture (attention) and the run goes on with the pets in view.
+`pet_left_behind` juncture (attention) and the run goes on with the pets in view. **Not when another pet stands beside
+him** (one not in the saved roster: tamed within 3 tiles, or an untagged one the claim would look at; since 2026-12-18,
+user: "it's supposed to go with whatever pets I have with Logan"): the user brought another team, the saved roster's
+stay where they are: "re-gear at the start: the pets beside us are this run's; not fetching the saved roster's …". Part
+of the saved roster beside him and none else (one pet back after a death): the rest is fetched. Live hunt-20261218-234847-ee7b fetched
+Bussin and AlaFlambe with ScarletUOhansson and FlUOrencePugh beside him and left the two loose at the DTF stable.
 
 **The outfit** (`HuntLoop.save_outfit`, `regear.outfit_of`): saved per character in the store's meta
 (`regear_outfit:0x<serial>`) after the checks pass at home with the kit whole (the armor aspect on, an instrument when
@@ -1157,7 +1206,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    one an ally fights, nor one on another player below 80 % (their loot); 12 s between sends and the "cannot be seen"
    memory as for every 'All Kill'; a fight both pets are in never qualifies. Live 2026-11-01 11:53:33-11:55:32
    (hunt-20261101-114614-f76c, docs/NOTES.md "Tidal Tomb: GraveRobber alone on a drowned mariner") the gravebug fought
-   one 2 min alone 13 off while the phoenix guarded Logan; test_sim `test_lone_pet_kill`.
+   one 2 min alone 13 off while the phoenix guarded Logan; test_sim `test_lone_pet_kill`. **A ranged fight**
+   (since 2026-12-18): with no pet within 1 of it, a monster with the pets' hits on it (`Team.pets_hurt`) and exactly
+   one live pet hurt within 10 s within 12 of it counts as that pet's lone fight; the other pet's war mode near it
+   doesn't rule it out (guarding pets keep war mode on). Live 2026-12-18 21:30:22-21:31:33 (hunt-20261218-212553-f4fb,
+   Time 1) an apostate scout shot Bussin from up to 8 off for over a minute, vet supplies on him every 6-14 s, AlaFlambe
+   on guard by Logan, no 'All Kill' until the user sent it by hand ("It needs to 'All Kill' in this case as only 1 pet
+   is fighting the mob"); test_sim `test_time_scout_lone_kill`.
 4. **Vet supplies** (graphic `0x6496`, one double-click, no target): every pet within range and us
    at 25 % (patch 2023-08-14); a 5.0–5.3 s channel (43 on the trip) with the range checked at the
    finish, so no step during it. Used for a hurt or poisoned pet in range, or for us below
@@ -1345,10 +1400,21 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
   greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has a 12-tile cone (11 before
   2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`), aimed at each
-  pet within 12 (`SPRAY_AIM_R`), but kept whole only from its cue until its wave is past (`SPRAY_CUE_ONLY`,
-  `SPRAY_WARN` 1.4 s) and its first 7 tiles between cues (`SPRAY_IDLE_R`): its whole cone kept all fight long put Logan
-  beyond the vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48 shipped; between
-  cues only, 7 tiles against 12 again on 2026-12-18: 16 of 48 runs with a death against 25). **The step out on a
+  pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`, `SPRAY_WARN`
+  1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
+  vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48; between cues, 25 of 48 against
+  16 on 2026-12-18; its 12 along its facing alone won on 41f51fe but lost once the storm's `PLAYER_AREA` came: docs/SIM.md
+  "Time Dungeon: the slam still found Logan"). **Its wake is
+  its cue** (`SLAM_WAKE`): its first slam comes 0.3-1.15 s after its war flag, so from the war flag the runner sees its
+  whole cone is due, "the greater earth elemental 0x... at (x, y) awake: its first slam due in 0.3-1.15 s, its whole cone
+  kept from now", and the step-out goes then, its hit judged from the soonest cue (`spray_cue`). **The front's hold
+  steps out of its first slam before it wakes** (`Team.apart`, `SLAM_APART_STEPS` 6, `slam_shape`): the front leaves
+  Logan a tile behind the pets on its line 9-11 off it; once they have closed up, 'All Stay' and to the nearest tile out
+  of its cone toward each pet (13 long: `SPRAY_LAG`) and its own 2, out of its sight and every idle monster's eyes,
+  "step-in: out of the greater earth elemental's first slam toward the pets (its cone 13 long, its own 2): to (x, y), n
+  step(s), d off it, the pets on 'All Stay'", and 'All Guard Me' once its first slam is past (its latest 1.15 s after the
+  war flag and its hit 12 off). Out of its sight is no shelter: the slam goes through walls (the simulator's `sight`
+  false). test_sim `test_time_earth_slam_front`. **The step out on a
   slam's cue judges where its hit would leave us** (`SPRAY_KNOCK`, `SPRAY_HIT_S`, `SPRAY_LAG`, `SLAM_STEP_S`,
   `Team.slam_landings`, `knock_tile`): from 9 off on its line no tile out of its 12 is in time (4 steps; its hit
   reaches 12 off 1.06 s after the cue), so each tile's route is walked against the hit's ring (0.785 s + 0.023 s a
@@ -1368,7 +1434,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   `SCOUT_TRAP_HUES`) on tiles 1-2 off the one of us nearest it, then they hide: "a scout's spike trap at (x, y): kept
   off by the routes for 15 min" (`SCOUT_TRAP_S` 900, in `Mover.traps` as a wall but to a route ending on it, no stand
   tile); one that goes off on Logan ("You trigger a spike trap!") is spent. test_sim `test_time_spike_traps`,
-  `test_time_slam_knockback`, `test_time_earth_slam_keep`. The greater air elemental's storm, a fireball at Logan and
+  `test_time_slam_knockback`. The greater air elemental's storm, a fireball at Logan and
   one at each of ours within 4 of him at once with no cue of its own, is answered by where he stands (`PLAYER_AREA`,
   `PLAYER_AREA_ON`, in `Team.target_zone`): while an awake one has him within its 12, each live pet is an area zone of
   5, "area hit on us: the awake greater air elemental 0x... at (x, y) hits us and each one within 4 of us; keeping 5+
@@ -1488,7 +1554,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    the step 3+ off the pets goes at the emote ahead of the vet and bard skills and a potion. With a keep of 3 past
    `STEP_IN_AREA_MAX` no step-in or front walk goes at an idle hierarch: the pets go alone ('All Patrol', as at the
    boiler). Its ticks follow its target and land where our map has it out of the hierarch's sight, so the cover is no
-   way out of them; with Logan its target (no pet in its reach) no step is. **Spike traps** (`tamer.SPIKE_ART`, since 2026-12-16; docs/NOTES.md "The Ossuary: the spike-trap field"): a trap going off puts its spikes (0x119B) 1 east and 1 south of its tile for 1 s; that tile is remembered (the store's job_events `hunt` / `trap`, loaded at every run's setup with `TRAPS_KNOWN`, level 3's 18), our own tile only for a "You trigger a spike trap!" with no spikes (`TRAP_ART_S`); "spike trap at (x, y): its tile and those within 1 kept off by the routes from here on (N known)". A known trap is a wall to every route but one ending on it (`Mover.traps`); its field (traps within `TRAP_FIELD_R` 3 of each other, their bounding box + `TRAP_R` 1, less `TRAPS_SAFE`: the user's lane x 5535 across level 3's field) costs routes `DANGER_COST_X` a tile (`Mover.avoid["traps"]`) and is never a tile to stand on: `Team.tiles_within` gives no field tile and walks through no trap, so the spacing step, the front, the stand-offs, the cover, the vet and loot tiles all keep out; standing in one, `out_of_fire` steps out by the fewest steps (`TRAP_OUT_STEPS` 5; "standing in a spike-trap field at (x, y): stepping out to (x, y)"); a corpse whose loot tiles all lie in one is waited on and left ("the corpse at (x, y) lies in a spike-trap field, ..."). test_sim `test_spike_trap_field`, `test_spike_trap_world`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
+   way out of them; with Logan its target (no pet in its reach) no step is. **Spike traps** (`tamer.SPIKE_ART`, since 2026-12-16; docs/NOTES.md "The Ossuary: the spike-trap field"): a trap going off puts its spikes (0x119B) 1 east and 1 south of its tile for 1 s; that tile is remembered (the store's job_events `hunt` / `trap`, loaded at every run's setup with `TRAPS_KNOWN`, level 3's 18), our own tile only for a "You trigger a spike trap!" with no spikes (`TRAP_ART_S`); "spike trap at (x, y): its tile and those within 1 kept off by the routes from here on (N known)". A known trap is a wall to every route but one ending on it (`Mover.traps`); its field (traps within `TRAP_FIELD_R` 3 of each other, their bounding box + `TRAP_R` 1, less `TRAPS_SAFE`: the user's lane x 5535 across level 3's field) costs routes `DANGER_COST_X` a tile (`Mover.avoid["traps"]`) and is never a tile to stand on: `Team.tiles_within` gives no field tile and walks through no trap, so the spacing step, the front, the stand-offs, the cover, the vet and loot tiles all keep out; standing in one, `out_of_fire` steps out by the fewest steps (`TRAP_OUT_STEPS` 5; "standing in a trap field at (x, y): stepping out to (x, y)"); a corpse whose loot tiles all lie in one is waited on and left ("the corpse at (x, y) lies in a spike-trap field, ..."). test_sim `test_spike_trap_field`, `test_spike_trap_world`. **Blood traps** (Time Dungeon, `tamer.BLOOD_TRAPS`, since 2026-12-18; docs/NOTES.md "Time Dungeon: dead to a blood trap by the junction earth elemental (live 2026-12-18 21:33:09)"): a gore patch's pools (`BLOOD_POOL_ART` in hue 2846) are read as they come into view (and at the setup): every tile within `BLOOD_TRAP_R` 2 of one is the trap field's for 15 min after its last sighting ("a blood trap's pool at (x, y): its tiles within 2 kept off by the routes for 15 min"); one gone off (its art 0x7C69 hue 2227 1 east and 1 south of one of ours) adds every tile within `BLOOD_PULSE_R` 4 of the one it hit for 30 s ("a blood trap went off on (x, y): ..."). The same field as the spike traps' (`Mover.avoid["traps"]`): routes round it, no stand tile (the vet tile to a hurt pet from out of its reach, else no walk: "to a hurt pet: X (n%) stands in a trap field at (x, y), no tile in the vet supplies' reach of it out of it; staying out of it"), out of it at once, a waypoint in it skipped for a respawn's wait ("patrol to (x, y): in a trap field; skipping it for N s"). test_sim `test_time_blood_trap`. **Defaults for the unknown** (since 2026-12-15; playbook P1, P2, P23, P24;
    docs/NOTES.md "The runner's defaults for the unknown (2026-12-15)"): four defaults for mechanics no rule names,
    each with its switch, a `default (P..)` log line and a run counter (`default_ground`, `default_emote`,
    `default_reach`, `default_p24`), each giving way to a coded rule for the same thing. **Ground that changes under him**
@@ -1677,6 +1743,24 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      (hunt-20261113-164941-3212, Tidal Tomb level 2) the guard waited in care behind six such acts, the pets 1 off
      Logan, an astral zoa's volley and backlash and a razorfin's bleed on all three: dead with both pets (docs/NOTES.md
      "Tidal Tomb level 2: dead with the pets on follow after a resurrection"). test_sim `test_unfollow_after_res`.
+   - **Pets wiped twice at one group: the regroup** (`Team.wiped`, `regroup_step`; `REGROUP`, run review
+     hunt-20261218-234847-ee7b finding 2; playbook P9, P26). A pet's group at its death is every monster in war mode
+     within `WIPE_GROUP_R` (10) of it. A second pet death (either pet) at a group sharing a monster with one within
+     `WIPE_WINDOW_S` (60 s) means the pets are losing that fight, and it is reset instead of fed: "pets wiped twice at
+     the <types> in N s (<pet>, <pet>): falling back 12+ off it with the pets on 'All Follow Me', no dip; back in once
+     they are healed (--pet-heal-at 95%) or after 45 s" (a `hunt` / `regroup` job event). The pets stay on the ghost's
+     'All Follow Me' (no 'All Guard Me' on the raise: `unfollow` and `guard` wait), one walk takes Logan `REGROUP_R`
+     (12) from each live monster of the group (`retreat_tile`: out of area hits and fire, the fewest idle eyes), and
+     the vet supplies raise and heal them there, with no dip and no channel begun in the group's reach. Nothing else
+     is taken up meanwhile (no target, loot walk or patrol). It ends with 'All Guard Me', "regroup over after N s:
+     <why>; 'All Guard Me'": every live pet at its heal threshold (`heal_at`; 80 % with nothing fighting), the group
+     dead or out of view, `REGROUP_MAX_S` (45 s) up, a monster on us, or after the walk a hit on us or on a pet with a
+     monster in war mode within 12 of it (it came after us: fought there, apart from the rest). Live 2026-12-19 at a
+     greater frenzyfin + giant combustive zoa pair on Tidal Tomb level 3, FlUOrencePugh died 4 times in 30 s at 00:52,
+     4 times at 01:08-01:09 and twice at 01:51: each raise got 'All Guard Me' at once, she was back on the pair in a
+     second at 21-38 % and died again, and Logan walked into the zoa's reach for every channel's finish (about 140 on
+     him in those three minutes). Simulator: docs/SIM.md "Tidal Tomb level 3: the regroup after two pet deaths";
+     test_sim `test_regroup_after_two_wipes`. `REGROUP_FALLBACK` False keeps only the no-dip part, the pets on guard.
 8. **Kills**: the engaged target, and any mob the pets fought (in war mode next to a pet that was
    hurt, or engaged) that dies within 60 s; their corpses are looted like the mage's. A target that
    leaves the view alive (0x1D without the 0xAF of a death) is no kill: a shade wolf's stealth
@@ -1698,7 +1782,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    0 on a reagent, spell-scroll or blank-scroll graphic, or "arcane scroll" / "aspect core" in the name
    (`combat.worth_looting`, test_combat.py). **Weight**: an item that would bring us
    within 10 stones of the limit (`LOOT_WEIGHT_MARGIN`; tiledata weight, gold ~0.01 a coin
-   [INFERENCE]) is left; at the limit looting stops until the weight drops. Live 20261015_181807 the
+   [INFERENCE]) is left; at the limit looting stops until the weight drops. A gold pile that doesn't fit doesn't stop
+   the corpse's lighter items (since 2026-12-18: the gold comes first, and live 21:22:14 on Time 1 at 427/450 its
+   28 stones ended the loot and left an arcane aspect core, 8k and 1 stone, on the corpse; the user looted it by hand;
+   test_loop_hunt `gold_no_room_core`). Live 20261015_181807 the
    take-everything loot reached 471/450 and Logan couldn't move. The weight limit is the world model's
    `self.stats.weight_max` (`loop_hunt.weight_max`): until 2026-10-28 the guard read a top-level `weight_max` that
    doesn't exist and never fired; live 2026-10-28 20:08-20:09 Logan looted four corpses on the leave's walk from
@@ -1887,6 +1974,18 @@ pets are on the passed-over master reanimator 0x...: its pass-over ends; ours to
 one on us or beside a hurt pet). Live 2026-12-13 00:08:48-54 (Maus 3) the pets cast at a passed-over master reanimator
 from 4 off, 'All Follow Me' called them off it and the crawl patrolled 73 steps away (docs/NOTES.md "Maus 3: the pets
 called off a master reanimator they fought"); test_sim `test_pets_fight_from_range`.
+
+**The pets' hits on it count on any floor** (`HuntLoop.pets_busy`, `pet_on`, `war_foes`, `pets_locked`, since
+2026-12-18): a monster in war mode with the pets' own hits on it (`Team.pets_hurt`: a number on it within 10 s, a live
+pet within 12, in no provoked pair of ours) and a pet in war mode within 12 is their fight whatever the floor checks
+say: neither Logan's floor (`on_our_floor`, from his tile) nor the pet's (`pet_reaches`, the map surfaces within 10)
+drops it, and a pet beside it isn't locked off it (`pets_locked`, `Team.unlock`). So the patrol holds and the stuck
+pet's 'All Follow Me' (`Team.rejoin`) never calls them off a monster they are hitting. One on another player's side
+(`Team.elsewhere`) still isn't ours unless a pet swings at it, and with no hit on it the floors rule as before (the
+black cat under the wall top, the insane reanimator over GraveRobber). Live 2026-12-18 21:09:41-59 (Time Dungeon level
+1) the pets cast at an apostate scout up a land slope 7 off and 21 z above them, its hits 100 -> 55, Logan 9 off them
+and 18 steps from it: both floor checks dropped it and 'All Follow Me' called them off it (docs/NOTES.md "Time Dungeon:
+the pets called off the apostate scout"); test_sim `test_time_scout_uphill_fight`.
 
 **Out of a shy monster's shot first** (`Team.cover`, since 2026-10-22; user 2026-10-21: "All you really have to do for
 disease casters like corpse purgers and blightmares is stay out of their aggro range and patrol the pets into them. If
@@ -2214,11 +2313,13 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
   for 10 s (`STUCK_FOLLOW_S`), so the crawl waits for them. "All Guard Me" comes once they're within 3, after the 10 s,
   or at once if something attacks us ("after 'All Follow Me': the pets with us; 'All Guard Me' due"). Live
   21:40:56-21:41:30 the patrol, the reposition out of the daemon's reach and the walk back went round seven times in 45 s.
-  Simulator (120 runs): repeat walks back 618 -> 175, no deaths added.
+  Simulator (120 runs): repeat walks back 618 -> 175, no deaths added. A monster with the pets' hits on it is a fight of
+  ours on any floor ("The pets' hits on it count on any floor", since 2026-12-18): the rule never fires on one.
   **Pets locked on a monster a floor above or below them** (since 2026-11-15, docs/NOTES.md "The Ossuary: the third
   live shift"). A pet in war mode within 2 of a war-mode monster is fighting it only on its floor (`HuntLoop.pet_reaches`:
-  the map surfaces under the pet and the monster within `FLOOR_Z_TOL` 10). On a wall top 20 above a black cat, the
-  pets struck nothing for 6.5 min while "SlipAndSlide is fighting" held the patrol. `Team.unlock`, in the care step
+  the map surfaces under the pet and the monster within `FLOOR_Z_TOL` 10) or with the pets' hits on it (since
+  2026-12-18, `Team.pets_hurt`). On a wall top 20 above a black cat, the pets struck nothing for 6.5 min while
+  "SlipAndSlide is fighting" held the patrol. `Team.unlock`, in the care step
   after the guard: a pet locked on such monsters only, on one tile for 8 s (`LOCKED_S`), gets "All Follow Me" ("<pet> at
   (x, y, z) stands locked on <monster> at (x, y, z), a floor below it, for N s: 'All Follow Me'"). "All Guard Me"
   after any "All Follow Me" now waits until the pets are within 3 **and on our floor** (`Team.on_our_floor`), or 10 s.
@@ -2617,6 +2718,13 @@ moongate, and never near a red one).
     `GATE_SWITCH_MAX` 2 turns a leave: "to the moongate at (7354, 1212): the idle greater air elemental 0x… at (7391,
     1232) on its way ahead; to the one at (7338, 1220) instead, the easiest of 2 (84 steps; (7354, 1212) 79 +30
     danger)". The fought leg goes on to the new gate's tile (`walk_in_fought`'s `goal`), no 'All Follow Me' between.
+    **So does a new plan of the route `GATE_REROUTE_STEPS` 20 longer than the rest of the last one's** (an awake
+    monster's keep-out, a block; `gate_reroute`; live 2026-12-18 21:22:21, hunt-20261218-210505-c482: an awake apostate
+    scout's reach made the 51-step way to (7354, 1212) 154 steps with (7338, 1220) ~72 off, and nothing priced the gates
+    again): "to the moongate at (7354, 1212): its way planned again 38 -> 152 steps; to the one at (7338, 1220) instead,
+    the easiest of 2 (65 steps; (7354, 1212) 152)". Not while the pets fight (`pets_busy`): the walk's stops hold for
+    their fight and the keep-out of what they fight goes with it, so the fight comes first and the length before the
+    detour is kept for the plan after it. test_sim `test_time_leave_reroute`.
     Only with several `--leave-gate`: Time Dungeon's command needs the arrival's own gate (7338, 1220) beside (7354,
     1212). Simulator (docs/SIM.md "Time Dungeon", "The walk out by the arrival's gate"): the walk out 234 -> 52 s
     (median), on Logan on it 88 -> 46 a leave, gold banked an hour +5.7 %, on Logan an hour -6.7 %, runs with a death
@@ -3288,6 +3396,20 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
   covers the tiles within `--pull-range` *route* steps, so rooms get centred waypoints and
   corridors a chain; none within 2 tiles of a teleporter. Each tile belongs to its route-nearest
   waypoint: that waypoint's area. Building the NPD floor takes ~1 s.
+- **A locked door is learnt once** (user 2026-12-18: "The runner is trying to go through locked doors"). The map
+  can't tell a locked cell door from an open one, so the floor goes through it. Inside a known dungeon
+  (`escape.dungeon_at`), a door that still denies the step after opening it (or is refused, cliloc 1061637) is
+  locked for everyone. It and its double-door leaf are walls for every walk from then on, not only that walk
+  (`Mover.locked_walls`). The crawl cuts them out of the floor with every tile reached only through them, drops the
+  waypoints there and rebuilds the areas and zones, logging it once: "crawl: the door at (x, y) is locked: N
+  waypoint(s) behind it dropped". Later runs of the same task build their floor without it. A dungeon's known cells
+  are also in its scenario (`dungeon.locked_doors`, e.g. `harness/data/sim/time.json`: (7338, 1166) and the double
+  door (7346-7347, 1182)): `Crawl.setup` walls them off from the first run of every task ("crawl: the floor walled off
+  at the locked door(s) ..."), since 2026-12-18 (user, after each new task tried (7338, 1166) once more: "It's still
+  trying to go into the locked room"). A new cell found live goes into that list. The simulator's map has no doors.
+  House doors keep the per-walk rule (access is per player). test_crawl `test_locked_door`, test_mover
+  `test_locked_door`, test_sim `test_time_locked_cells_known`; docs/NOTES.md "Time Dungeon: a waypoint in a locked
+  cell".
 - **Patrol.** Nothing to fight or loot: walk to the next waypoint (Mover routes, human pacing:
   run, pauses, sidesteps). The walk stops as soon as there is something to do (`Mover.walk_to`
   `stop`): a target within `--pull-range` of us, an attacker, a leave rule, speech nearby. The
@@ -3733,6 +3855,21 @@ animation of its `frames`), its lead the time from the animation to the line; no
 no number of its own (since 2026-12-17: the barbed prowler's swarm, "Barbs rain down, causing you to bleed!" 3 s before
 its first tick, read "barbed prowler: cast (by its animation)", 0 s, 337 unknown in hunt-20261217-184831-d91d; now
 "barbed prowler: barb swarm (action 2)", 1.94 s, `telegraphed`).
+
+A number a damage-over-time buff on Logan ticked with is that DoT's before anything else is read: no cue, animation,
+line or chain of ticks can claim it. The DoT is buff 21 'Damage Every 3 Seconds', or any buff whose text starts
+'Damage Every'. Each of its timers is one tick. The update that drops a timer arrives within 0.12 s of the number, and
+the dropped timer's end names the stack it came from. The row is named after what put that stack on, seen in the 0.5 s
+before the timers were added:
+- the trap's effect on him or its art within 1: "blood trap: bleed tick" (effect 0x5683, art 0x7C69 hue 2227);
+- the server's line: "spike trap: bleed tick", or a scenario special's `bleed` text as "<owner>: <id> bleed tick";
+- a number on him up to 1 s before: "<that number's signature> bleed tick";
+- none of these: the buff's own name.
+Such rows are all ticks, with no hits of their own. Before 2026-12-18 hunt-20261218-212553-f4fb read a blood trap's
+four ticks on Logan as "greater earth elemental: cast (by its animation)", the elemental's crushing fist (its cue
+0.08 s before the number, under human reaction time; the fist hit AlaFlambe) and "unknown". That sent the first look at
+the wrong monster (docs/NOTES.md "Time Dungeon: dead to a blood trap by the junction earth elemental"). Since then all
+four read "blood trap: bleed tick".
 
 A scenario special with no emote but an `action` is read by that animation: a number its `delay_s` after it is its
 signature, as "boiler: cast (action 4)". A `spray` has no `delay_s`; its delay is from its first ring to its last,

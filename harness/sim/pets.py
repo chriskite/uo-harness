@@ -102,6 +102,7 @@ class HitCtx:
     surge: bool = False             # a Spellsurge is waiting for its next cast
     dom_hits: int = 0               # its hits on this target in the Dominance window
     target_hex: float = 0.0         # the hex on its target now (magic resist off)
+    target_web_t: float = -1e9      # the last Web on its target (a Web's chance cut within its repeat_s)
     hinder_10s: bool = False        # it hindered its target within OPPORTUNITY_S
     now: float = 0.0
 
@@ -368,7 +369,7 @@ def build_pet(name: str, t: dict, loadout: dict, aspect, tier, team: list, k: fl
             "abilities": abilities, "perks": perks, "ranks": ranks, "pv": pv,
             "has": {"bleed": "Bleed" in names, "disease": "Disease" in names, "soak": "Soak" in names,
                     "spellburn": "Spellburn" in names, "hex": any(a.get("hex_per_slot") for a in abilities),
-                    "hinder": any(a.get("hinder_per_slot_s") for a in abilities),
+                    "hinder": any(a.get("hinder_per_slot_s") or a.get("hinder_s") for a in abilities),
                     "cooldown": any(a["type"] == "cooldown" for a in abilities),
                     "passive": any(a["type"] == "passive" for a in abilities)},
             "team_pets": len(team), "team_types": len(team_species), "heal_bonus": heal_bonus,
@@ -377,6 +378,9 @@ def build_pet(name: str, t: dict, loadout: dict, aspect, tier, team: list, k: fl
             "codex": {k_: codex[k_] for k_ in ("triage", "combat_medic", "immunize")},
             "threat_x": t["aggro_threat_x"]["on" if _aggro(g, sp) else "off"], "step_s": t["step_s"],
             "follow": t["follow"], "leash": t["leash"], "specials": []}
+    if "poison" in sp:
+        # its melee poison: the species' ticks, its chance on a hit the Guide's Poisoning / 100 (sp["poison"] note)
+        spec["poison"] = {**sp["poison"], "chance": (g.get("poisoning") or 0.0) / 100.0}
     if sp["attack"] == "melee":
         spec.update(melee={"lo": lo, "hi": hi}, swing_s=period, hit_chance=t["hit_chance"] + lk["follower_accuracy_defense"])
     else:
@@ -648,13 +652,17 @@ def punishment(spec: dict) -> float:
 
 
 def _passives(spec: dict, ctx: HitCtx, rng: random.Random) -> list:
-    """The passive abilities that proc on this attack."""
-    return [a for a in spec["abilities"] if a["type"] == "passive" and rng.random() < passive_chance(spec, a["chance"])]
+    """The passive abilities that proc on this attack; a Web's chance x its repeat_x on a target webbed within its
+    repeat_s."""
+    return [a for a in spec["abilities"] if a["type"] == "passive" and rng.random() < passive_chance(spec, a["chance"])
+            * (a["repeat_x"] if "repeat_s" in a and ctx.now - ctx.target_web_t <= a["repeat_s"] else 1.0)]
 
 
 def melee_numbers(spec: dict, tgt_spec: dict, ctx: HitCtx, rng: random.Random) -> tuple[list, list]:
     """One melee hit: ([(amount, label)], [(effect, params)]). Effects: disease {tick, ticks, every_s, double},
-    bleed {tick, every_s, seconds}, soak {cripple, seconds}, heal {share of max hits}, trample {amount}."""
+    bleed {tick, every_s, seconds}, soak {cripple, seconds}, web {hinder_s} (x debuff_scale of the target, as
+    Dreamlull's), poison {tick, ticks, every_s} (creature vs creature: damage_max x tick_mult, at least tick_min, patch
+    #4216), heal {share of max hits}, trample {amount}."""
     pv = spec["pv"]
     bonus = damage_bonus(spec, ctx) + (spec["shield_bonus"] if ctx.shield else 0.0)
     lo, hi = spec["damage"]
@@ -673,6 +681,12 @@ def melee_numbers(spec: dict, tgt_spec: dict, ctx: HitCtx, rng: random.Random) -
         elif a["name"] == "Soak":
             eff.append(("soak", {"cripple": a["cripple_per_slot"] * spec["slots"]
                                  * (1 + pv.get("Scour", {}).get("amount", 0.0)), "seconds": a["seconds"]}))
+        elif a["name"] == "Web":
+            eff.append(("web", {"hinder_s": a["hinder_s"] * debuff_scale(tgt_spec.get("difficulty"))}))
+    pz = spec.get("poison")
+    if pz and rng.random() < pz["chance"]:
+        eff.append(("poison", {"tick": max(pz["tick_min"], dm * pz["tick_mult"]), "ticks": pz["ticks"],
+                               "every_s": pz["every_s"]}))
     heal = pv.get("Metabolism", {}).get("heal", 0.0)
     if spec["has"]["bleed"] and ctx.target_bleeding and ctx.dist <= NEAR_TARGET_R:
         heal += pv.get("Feed", {}).get("heal", 0.0)

@@ -29,6 +29,7 @@ import crawl  # noqa: E402,F401
 import escape  # noqa: E402,F401
 from agent_link import Abort  # noqa: E402
 from sim import clock as simclock  # noqa: E402
+from sim import pets as simpets  # noqa: E402
 from sim import run as simrun  # noqa: E402
 from sim import trace  # noqa: E402
 from sim.link import SimLink  # noqa: E402
@@ -43,6 +44,7 @@ EXTRA = ["--heal-in-place", "--vet-range", "5"]
 
 def one(seed):
     sc = load()
+    simpets.select(sc, "phoenix_gravebug")   # the live team, the scenarios' default to 2026-12-19
     sc["spawns"] = [{"key": k, "at": [x, y, 0], "respawn_s": [99999, 99999]} for k, (x, y) in SPAWNS]
     sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0   # each where the capture had it
     sc["player"]["start"] = [5207, 737, 0]

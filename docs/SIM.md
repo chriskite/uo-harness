@@ -3699,6 +3699,49 @@ Live 00:07-00:17 an idle soulcatcher on the stairs south of level 2's arrival no
   Noise both ways: the simulator's monsters seldom hold the patrol 10 s. Live they did, 110 min of 57.5 h.
 
 
+### Tidal Tomb level 3: the regroup after two pet deaths at one group (2026-12-19)
+
+Run review hunt-20261218-234847-ee7b finding 2: live 2026-12-19 on level 3 the pets died again and again at a greater
+frenzyfin + giant combustive zoa pair (FlUOrencePugh 4 times in 30 s at 00:52, 4 at 01:08-01:09, 2 at 01:51), each
+raised pet sent back at once, Logan dipping into the zoa's reach for every channel (the rule: docs/HUNT_LOOP.md "Pets
+wiped twice at one group: the regroup").
+
+- **Test:** `test_regroup_after_two_wipes`. The 01:08 layout (the pair held at (7155, 2143) and (7151, 2144), awake on
+  ScarletUOhansson; Logan at (7164, 2146)): FlUOrencePugh dies, ScarletUOhansson 10 s later, the pair pacified from
+  there. After: "pets wiped twice at the giant combustive zoa, greater frenzyfin in 18 s", Logan 12 off the pair, no
+  dip, the first 'All Guard Me' 14 s later with the pets at 92 % and 100 % ("regroup over ...: the pets healed").
+  Before (`--set tamer.REGROUP=False`, the runner of HEAD): no fall back (6 off the pair at most), and 'All Guard Me'
+  on the raise with both pets at 35 %.
+- **Runs** (`--scenario tidal_tomb --runs 16 --minutes 60 --seed 17 --jobs 4 --others --prior harness/data/harness.db
+  --compare --area 7047 1906 7257 2223 -- --enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929
+  --leave-gate 6897 1992 --leave-via 7161 2221 --vet-range 5`, then `--runs 64` from seeds 17 and 81; before:
+  `--set tamer.REGROUP=False`, identical to HEAD's runner, run for run; "no dip only": `--set
+  tamer.REGROUP_FALLBACK=False`, the pets left on guard):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | `--runs 16`, seeds 17-32 | before | 4 | 139,305 | 429 | 20 |
+  | same | **regroup** | 4 | 136,265 | 406 | 21 |
+  | same | no dip only | 3 | 151,850 | 425 | 20 |
+  | `--runs 64`, seeds 17-80 | before | 19 | 135,853 | 391 | 80 |
+  | same | **regroup** | 19 | 135,050 | 393 | 91 |
+  | same | no dip only | 19 | 138,987 | 403 | 93 |
+  | `--runs 64`, seeds 81-144 | before | 23 | 129,616 | 462 | 106 |
+  | same | **regroup** | 21 | 133,069 | 456 | 105 |
+  | same | no dip only | 22 | 132,072 | 453 | 122 |
+  | the 128 runs, seeds 17-144 | before | 42 | 132,703 | 427 | 186 |
+  | same | **regroup** | 40 | 134,053 | 425 | 196 |
+  | same | no dip only | 41 | 135,480 | 428 | 215 |
+
+  Kept on, with the walk (`REGROUP_FALLBACK`): over the 128 runs 2 runs fewer with a death, value an hour +1.0 %,
+  damage on Logan the same; on the 16 runs 23 an hour less on Logan, value -2.2 %, deaths the same. All of it is
+  within the batches' noise (a 64-run batch moves a few deaths either way with any change downstream of it). The rule
+  fired 48 times in 33 of the 128 runs; most ended within seconds (median 5 s): a monster on us 24, a pet hit with a
+  monster after it 14 (the simulator's monsters chase the pet they want, so the walk mostly moves the fight 12 tiles
+  and splits it), the group dead or out of view 6, the pets healed 4. The no-dip-only variant passes too (more value,
+  1 run fewer with a death over 128) with 29 more pet deaths; the walk is the player's reset and kept Logan's damage
+  lower on the first batch, so it stays the default.
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there
@@ -6347,6 +6390,12 @@ runtime keeps it in `state.self.stats["physical_resist"]`). Logan's own values, 
 | 2026-10-17 ~16:00-21:00 | 118 | exceptional agapite plate, kasa, Command |
 | 2026-10-17 21:05 to 2026-10-21 08:51 | 130 | exceptional verite plate, Command T13 |
 | from 2026-10-21 08:51 | 133 (148 with the buff) | exceptional verite plate, Command T14 |
+| from 2026-12-19 (the user: "Logan has T15 Command aspect") | 135 | exceptional verite plate, Command T15 |
+
+The scenarios' suit is tier 15 since 2026-12-19 (`mausoleum.json` `player.armor.suit.aspect_tier`, which every scenario
+inherits): AR 50 x 2.70 = 135. The pets get +27.5 % follower damage and resistance and +13.75 % attack speed from the
+aspect. `pets_tier` stays 14, the tier the monsters' numbers were measured at. So do the anchors' tiers (`anchors.damage.tier`,
+`anchors.speed_tier`: `k_speed` is the live period over the formula at tier 14).
 
 - 88 shows after deaths: re-dressed gear has lost its aspect (hue 2207 instead of 1782) until it is activated again.
 - 0 = ghost. Lower values are re-dressing piece by piece.
@@ -6520,12 +6569,74 @@ finish, 2026-10-14 22:35:56.17). Triage: patients in the reach resist 15 % more 
 unless given). A resurrection: `res_hits` 0.10 + Critical Care's 7/21/35 % (the one live res, the gravebug at 31 %,
 had Critical Care rank 2).
 
-**Choosing** (`run.py --team`, `--bestiary`; the Sim page's two selects): a preset (`phoenix_gravebug` the default,
-`nightmare_fire`, `nightmares_minion`, `earth_fire`, `mantis_earth`, `phoenix_incubus`) or pet names comma-separated (at most 5 control
+**Choosing** (`run.py --team`, `--bestiary`; the Sim page's two selects): a preset (`widows` the default since
+2026-12-19, `phoenix_gravebug` the default before, `nightmare_fire`, `nightmares_minion`, `earth_fire`, `mantis_earth`,
+`phoenix_incubus`) or pet names comma-separated (at most 5 control
 slots); a loadout name (the scan's, or a pinned one of `anchors.loadouts`), `none`, or a .json file of {attack, tank,
 utility} (run.py only). A preset brings its own loadout (the scan's current one); a tab never captured nor known gives
 that class no perks and a warning (`party_warnings`; none with the current data). Summaries and `all:` carry `team`
 and `bestiary`; `pet_damage_dealt` per pet on the level.
+
+**The default team: the widows (2026-12-19).** The user: "make my current pet team the default in all the simulator
+dungeons." Every scenario takes Logan's `tamer` block from the Mausoleum's (`inherit`), so `mausoleum.json`
+`tamer.team` is `widows` for all of them; `run.py --team phoenix_gravebug` (or any other) still picks another. The
+team is FlUOrencePugh (0x0036D440, a giant black widow, graphic 11) and ScarletUOhansson (0x00233E0B, a black
+widow, graphic 736), beside Logan in ctl status 2026-12-18 23:46 and claimed by the runner in
+hunt-20261218-234847-ee7b; 3 + 2 = 5 control slots. From the store's gumps (`tamer_scan.py`, session 363):
+
+| | FlUOrencePugh | ScarletUOhansson |
+|---|---|---|
+| Species, class | giant black widow, utility | black widow, utility |
+| Guide (level 15, base values) | 23:43:56 (titled "A Giant Black Widow": renamed by 23:48:52) | 23:43:49 |
+| Min taming, slots, hits | 110, 3, 305 | 100, 2, 215 |
+| Attack speed, melee damage | 2.85 s, 52.1-65.1 | 2.85 s, 34.3-38.5 |
+| Armor, magic resist | 26.0, 50.2 | 24.7, 45.9 |
+| Poisoning (the Guide's row) | 36.4 (L: Lethal) | 27.4 (L) |
+| Abilities page | Web, Disease (both Passive); aggro on, melee (23:43:58) | the same; aggro off, melee (23:43:50) |
+
+FlUOrencePugh is the tank: its aggro is on. The loadout is `Widows`, active from 23:45:03. It was built as PoisonGBW
+(reset 23:40:46, refilled 23:44:30-52) and renamed Widows at 23:45:01. Its Utility tab is 20/20, 5 cross: Contagion 3,
+Opportunity 3, Toxic 3, [Cross] Primal 3. Its Attack and Tank tabs hold perks for classes the team lacks.
+
+The wiki rows in the store hold the species values (knowledge #15030/#15031, #15033, #14462). The two species' new
+mechanics:
+- Web (`pets.melee_numbers`, `World._pet_effects`): "(5 + Control Slots x 5) % chance on melee attack to hinder
+  creatures for 3 seconds". That is 15 % for the 2-slot widow and 20 % for the 3-slot one, x Primal's (1 + passive).
+  The chance drops to 33 % of normal on a creature webbed within the last 15 s. The hinder works like Dreamlull's
+  (x `debuff_scale`) and counts for Opportunity.
+- Disease: as the gravebug's.
+- The melee poison (`poison` in the species): creature vs creature, a tick every 5 s of the pet's damage max x 60 %
+  (at least 25) for Lethal (patch 2026-08-12, #4216), 10 ticks (#11284). Each tick can be resisted by the monster's
+  wiki Poison Resist (#11286; `poison_resist` in the creature spec). One poison runs per pet on a monster.
+  Its chance on a hit is the Guide's Poisoning / 100 [INFERENCE]: no source gives a creature's melee poison chance.
+  Swamp Breath and Venom Barrage scale with poisoning skill (#7629, #4276), and a pet's poison ticks show no text live
+  (#7080), so the captures can't measure it. `target_poisoned` counts these poisons, for Beast Sting.
+
+`tamer_scan.py` now reads the Guide's rows by their labels; a poisoner has an extra Poisoning row. Before, it read
+them by row position, so a poisoner's Poison Resist and Special Resist came out shifted one row. A roster pet's
+`guide_titles` names the title it had before it was named, and a loadout renamed between two views keeps its views.
+The rescan also refreshed the other pets: Bussin and the mantis level 15 and 14 (were 11), AlaFlambe's latest Abilities
+page "ranged".
+
+Not evidenced, so not invented:
+- Both species' Zoology is 0 [INFERENCE]: their Details pages were never opened.
+- The poison chance (above).
+To fill them, the user opens in game each widow's Guide Details page. A tamer_scan rerun reads them with no code change.
+
+Each scenario keeps its `pet_ref`: the monsters' numbers are calibrated on that pet (the Mausoleum's GraveRobber with
+Phoenix/Gravebug of 10-15, Time's AlaFlambe with Phoenix/Incubus, Tidal Tomb's level 3 refs). The widows take those
+numbers x their armor, resist and DR over the reference's (`taken_factor`). The fixtures in `test_sim.py` keep
+`phoenix_gravebug` (`FIXTURE_TEAM`): they place and name GraveRobber and AlaFlambe. So do the October fight replays
+that took the default (`sim/fight0032.py` ... `fight2343.py`), whose live team that was.
+
+Tidal Tomb level 3, 8 runs (30 game min, seeds 1-8, `--jobs 4`), 2026-12-19. Before = the old defaults
+(`--team phoenix_gravebug --aspect-tier 14 --links "current, effective_barding=4+2:silver"`, the chain's old 19.5).
+After = the new defaults (the widows, tier 15, the 19-link chain):
+
+| Defaults | kills / h | runs with a death | deaths / h | value banked / h | net of deaths / h | on Logan / h | runs with a pet death |
+|---|---|---|---|---|---|---|---|
+| before | 144.2 | 3 of 8 | 0.74 | 135,357 | 107,562 | 411 | 0 |
+| after | 135.2 | 0 of 8 | 0.00 | 191,737 | 191,737 | 249 | 2 |
 
 **AlaFlambe + Bussin** (`phoenix_incubus`, the user's team from 2026-10-28: Bussin an incubus, utility class, level 11,
 aggro off; AlaFlambe the tank, aggro on and melee distance; Phoenix/Incubus). Tidal Tomb level 1, 8 runs of 30 min
@@ -6704,9 +6815,10 @@ weights), `test_perk_conditions` (Cornered, Pelt, Aggression, Triage through `Wo
 `test_dreamlull` (the proc's rate, its hex and hinder, the debuff scale, the hex on every caster's resist, a hindered
 monster's held swing and step), `test_opportunity_punishment` (both perks for the incubus and the phoenix, Opportunity's
 10 s through the World, Punishment's number at the hex's end), `test_vet_codex` (a finish's heal and its Overheal),
-`test_team_run` (`run_once(team="nightmare_fire")`).
+`test_team_run` (`run_once(team="nightmare_fire")`), `test_widows_poison_web` (the widows' poison share, ticks and Poison
+Resist, Web's chance and its cut, the hinder), `test_armor` (every scenario's default: the widows at tier 15).
 
-**Not modelled**: poison and special resist (recorded from the Guide; the area hits' live phoenix = gravebug
+**Not modelled**: a pet's own poison and special resist (recorded from the Guide; the area hits' live phoenix = gravebug
 contradicts special resist), the Command aspect's Inspiration, poison levels (Immunize), the bestiary's stealth,
 frenzy, chill, entangle, pierce and multi-target mechanics (none of these species has them).
 
@@ -6743,6 +6855,12 @@ python harness/sim/run.py --runs 98 --links none                                
   2026-11-30) now replays with that day's chain (`LIVE_CHAIN`: Follower Damage 10 +27.5 %, Effective Barding 6 +18): on
   the new chain its seed 2 died (TAZZY 98, the mariner and the soulcatcher 54), on the old one it lived at 8 hits; the
   same runner either way (test_sim `test_tidal_blocked_flight`).
+- **Checked 2026-12-19** (the user: "check his current links"): the store has newer chain gumps than the 2026-12-13
+  update. The 18 links held through 2026-12-14 23:44:09 (352/114472). From 2026-12-16 23:53:26 (357/307779, the next
+  view) the gump reads "19 Links Installed, 19 Link Limit": Follower Damage 10 (+27.50 %), Effective Barding Skill 7
+  (+22.50), Follower Attack Speed 2 (+2.75 %). The 19th link is a seventh Effective Barding, +3.00 (a bronze). Every
+  view since reads the same, the latest 2026-12-18 22:43:14 (363/163813). The knowledge store and docs/NOTES.md hold
+  nothing newer. The file now holds those totals and the limit 19. E is 127.5 (80 + 25 + 22.5).
 - **Summaries** carry `chain` (each type's total), `chain_links` and `bard_eff`. `all:` carries the batch's chains,
   E values and the bard skills' counts (`bard`: ok and fail per skill).
 
@@ -8263,7 +8381,7 @@ Not modelled (seen too little): the medic's heal (none seen), what wakes the mon
 (none), the skeletal wizards (never fought), other players.
 
 Tests (`test_sim`): `test_time_recall_rule`, `test_time_slam_knockback`, `test_time_knock_not_teleporter`,
-`test_time_spike_traps`, `test_time_earth_slam_keep`, `test_time_earth_slam_reach`, `test_time_corpser_fumes`,
+`test_time_spike_traps`, `test_time_earth_slam_reach`, `test_time_earth_slam_front`, `test_time_corpser_fumes`,
 `test_time_leave_gate_switch`, `test_time_hunt`.
 
 ### The earth elemental's reach (2026-12-18)
@@ -8365,3 +8483,45 @@ pick (8f63e40: 12 and 26, 38 of 96). Tidal Tomb level 1 (three gates, seed 17, 4
 Logan 390 -> 398, value 100,264 -> 100,322 an hour. The earlier test of the second gate ("The earth elemental's reach"
 above) had the pick alone and in-view danger at 10 an idle monster. test_sim `test_time_leave_gate_switch` (the 19:37
 layout; fails before: out by (7354, 1212), the junction's elemental awake with Logan 10 off it in its sight).
+
+### The slam still found Logan (2026-12-18 evening)
+
+Live 19:34-19:36 (docs/NOTES.md "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)") the front
+left Logan a tile behind the pets 9-11 off an idle earth elemental on its line; its first slam came about 1 s after it
+woke and the 4-step step-out on its cue was hit on the way (-45, -58, -74). Two changes:
+
+- **The slam goes through walls** (`time.json` slam `sight` false, `world._spray_step`): the three captures replayed,
+  of ours in its shape with the map's sight from its tile blocked 7 of 7 hit (in its sight 146 of 184); before, the
+  simulator spared Logan out of its sight. The HEAD runner against it (41f51fe, seed 17): runs with a Logan death
+  16 -> 17, the slam on Logan 819 -> 983 an hour, on Logan 1,356 -> 1,598.
+- **The runner** (docs/HUNT_LOOP.md "Time Dungeon's slams, gusts and traps"): its wake is its cue (`SLAM_WAKE`), and
+  the front's hold steps out of its first slam toward the pets before it wakes (`Team.apart`, `SLAM_APART_STEPS`).
+
+48 runs a seed, `--vet-range 5`, the live store as prior, the slam through walls in both, per game hour:
+
+| base | seeds | runner | runs with a Logan death | pet deaths an hour | the slam on Logan | on Logan | value banked |
+|---|---|---|---|---|---|---|---|
+| 41f51fe | 17, 117, 217 | no slam rule | 63 of 144 | 20.1 | 1,040 | 1,696 | 110,672 |
+| 41f51fe | 17, 117, 217 | wake and apart (shipped) | 61 of 144 | 18.7 | 483 | 1,191 | 115,945 |
+| 41f51fe | 17, 117, 217 | ... and its 12 along its facing between cues | 56 of 144 | 19.5 | 474 | 1,128 | 120,094 |
+| 41f51fe | 17 | ... and its 12 toward the pets beside it too | 27 of 48 | 20.0 | 516 | 1,190 | 106,464 |
+| 8f63e40 | 17, 117, 217 | no slam rule | 51 of 144 | 18.2 | 994 | 1,594 | 118,536 |
+| 8f63e40 | 17, 117, 217 | wake, apart, its 12 along its facing | 65 of 144 | 19.7 | 495 | 1,219 | 114,322 |
+
+The facing cone between cues won on 41f51fe and lost on 8f63e40 (the storm's `PLAYER_AREA` keeps Logan 5+ off the
+pets too; pet deaths with him beyond the vet supplies' reach went up): not shipped, `SPRAY_IDLE_R` stays 7. The wake and
+apart rule was shipped on a37b10c before its own confirm batch (the user's call); its numbers there: docs/NOTES.md.
+test_sim `test_time_earth_slam_front` (the 19:35:44 layout at the live step-out's pace: fails on the old runner, -58 on
+(7376, 1240), as live). `test_time_earth_slam_keep` is gone: it passed only because the simulator's slam stopped at the
+wall between Logan and the elemental.
+
+### The time rift (2026-12-18 night)
+
+Time Dungeon's time rift (docs/NOTES.md "Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)") is in
+the scenario as its `rift` block: its two lines, the 1.93 s from the tear line to the spawns, the spawn effect and its
+spawn types (`keys`: iron automaton, bronze automaton, skeletal lord; `scenario.spawn_types` gives them creature specs,
+so the ability audit and a test can put them down). `World.time_rift(spawns, tear)` opens one: the tear line over
+Logan, then each spawn on its tile with '*Emerges from another time!*' over it, never respawning. The scenario never
+fires one by itself: two seen in a day (10:36, 23:16), no rate yet, so the batch's numbers are rift-free. The iron
+automaton's one measured swing on a pet (207) is its `melee_observed`; its hits are the wiki's 30,000 (none measured).
+test_sim `test_time_rift_flee` (fails on the old runner: no leave in 90 s).

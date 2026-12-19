@@ -5476,6 +5476,16 @@ gold value; everything carried is blessed inside; ejected to town at the end.
     damage we put in [INFERENCE until the user's runs show the per-kill lines].
 - *Decided*: the Winterlands Courier is never a target (invulnerable): `threats.UNHARMABLE` makes it kind "npc" by its
   name whatever its notoriety, flags or war mode, as the yellow bar does out of war mode.
+- *Open* (added to the post 2026-12-19; `ctl know get 17302`): Boreal Outriders in "the far reaches" leave a Reindeer
+  mount to ride. The Field of Souls' skeletal mounts were the same (anyone rides one by double-clicking it; gone at
+  the rider's death, dismount or exit; our own mount stabled on entry), and riding was where that event's points came
+  from: the Hard run rode 383 tiles to the name-match spirit and 426 more after monsters (`ctl know get 17125`),
+  238 s of the 900 without dealing damage. Today the hunt runner never mounts (mount.py serves only Dan's harvesting).
+  What it would take: mount a reindeer left within a few tiles when no monster is on us (mount.mount, the stock
+  double-click; mount.mounted reads it), crawl mounted, the pets' leash unchanged so the walk waits for them as it does
+  now, and on foot again only when the instance throws us off it. Whether to hunt the outriders at all is score per
+  ticket: their value against the walk to the far reaches, after the user's runs show where those are, the outrider's
+  hits and score, the reindeer's speed and whether the pets keep up with it.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 

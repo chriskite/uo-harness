@@ -213,6 +213,19 @@ RETREAT_REPEAT_S = 15.0
 RETREAT_DRY = False           # Team.retreat_from with no heal potion ready: farther (off: docs/SIM.md "The Ossuary:
 #                              four run-review rules (2026-12-16)")
 RETREAT_DRY_X = 2             # ...from one in war mode this far past its melee reach (P2: a number from 2-3 off)
+# The regroup: pets wiped twice at one group, the fight reset instead of fed (playbook P9, P26; run review
+# hunt-20261218-234847-ee7b finding 2). Live 2026-12-19 on Tidal Tomb level 3 at a greater frenzyfin + giant combustive
+# zoa pair FlUOrencePugh died 4 times in 30 s at 00:52, 4 times at 01:08-01:09 (ScarletUOhansson twice with her) and 2
+# at 01:51: each time raised at 21-38 %, 'All Guard Me' at once (unfollow) and back on the pair within a second, dead
+# again, while Logan dipped into the zoa's reach ("2 into an area hit's reach") for every channel's finish: about 140
+# on him in those three minutes, and the res channels' supplies. A player pulls back with 'All Follow Me', raises and
+# heals the pets out of the group's reach, then sends them in again (Team.wiped, regroup_step).
+REGROUP = True                # the rule (a switch for the simulator)
+WIPE_WINDOW_S = 60.0          # a second pet death at the same group this soon after the first starts it...
+WIPE_GROUP_R = 10             # ...the group: the monsters in war mode this close to the dead pet (the zoas cast from range)
+REGROUP_R = 12                # the fall back: to a tile this far from each of them (the zoas' scorch reaches 12)
+REGROUP_MAX_S = 45.0          # back in on guard after this long whatever the pets' hits
+REGROUP_FALLBACK = True       # ...the walk out with the pets on follow (off: only no dip till they are healed)
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
 FLEE_REPEAT_S = 2.0          # ...looked for again this often while it sees one of us
 POISON_S = 10.0               # "*looks violently ill*" over a pet: poisoned for this long (vet supplies cure)
@@ -896,9 +909,20 @@ SPRAY_WAKE = set(SPRAY_BAND)  # the kinds whose first wave comes at the wake (ab
 # (docs/SIM.md "Time Dungeon"): its cone kept all fight long (and before its wake, as SPRAY_WAKE) runs with a death
 # 19 (pet deaths 23.2 an hour); 48 runs: not kept 22 (on Logan 2,104 an hour), from its cue only 24 (1,660), from its
 # cue and its first 7 tiles between cues (SPRAY_IDLE_R) 14 (1,405; with the air volley sparing Logan, against 15 and
-# 1,585 for the cue alone)
+# 1,585 for the cue alone). Its whole 12 between cues along its facing alone (2026-12-18 evening, with SLAM_WAKE and the
+# slam's apart, the slam through walls; docs/SIM.md "Time Dungeon: the slam still found Logan"): 56 of 144 runs with a
+# death against 61 with the first 7 on 41f51fe, but 65 against 51 with no slam rule once the storm's PLAYER_AREA came
+# (8f63e40): kept at 7
 SPRAY_CUE_ONLY = {"greater earth elemental"}
 SPRAY_IDLE_R = {"greater earth elemental": 7}   # ...and between its cues its cone this long only (none: no cone)
+# Its wake is its cue (docs/NOTES.md "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)"): its
+# first slam comes SLAM_WAKE s after its war flag (16 of 19), at the pets coming on 7-11 off, and the front leaves Logan a
+# tile behind them on its line. Live 19:34:23, 19:35:47 and 19:36:21 the step-out on that first slam's cue walked 4 steps
+# and its hit (1.0 s after the cue at 12) found him on the way, -45, -58, -74; out of its sight was no shelter (through
+# walls: the slam's `sight` false). From the war flag we see its whole cone is due (spray_t, spray_due), the step-out
+# goes then (standoff_tile `spray`), its hit judged from the soonest cue (spray_cue, slam_landings)
+SLAM_WAKE = {"greater earth elemental": (0.3, 1.15)}
+SLAM_WAKE_CUE = True          # a switch for the simulator
 # The slams' knockbacks (docs/NOTES.md "Time Dungeon: first live run (2026-12-18)"): the hit pushes each of us this many
 # tiles straight away from the slammer (ServUO's octant: knock_tile). A step out of a slam's cone on its cue
 # (standoff_tile `spray`) judges where the hit would leave us, not only the tile it walks to: the tile of its route we
@@ -942,6 +966,16 @@ def knock_tile(walk, src, tile, n: int, facing: int = 0):
             break
         tile = nxt
     return tile
+
+
+def slam_shape(c, kind: str, aims, t) -> bool:
+    """Tile `t` in the slam of a `kind` sprayer at `c` aimed at any of `aims` (tiles): its 90-degree cone toward each,
+    SPRAY_LAG longer than its SPRAY_R (the server's tile a step behind ours), or within its own ring (SPRAY_NEAR)."""
+    dx, dy = t[0] - c[0], t[1] - c[1]
+    if max(abs(dx), abs(dy)) < SPRAY_NEAR.get(kind, 0):
+        return True
+    r = SPRAY_R[kind] + SPRAY_LAG
+    return any(nav.in_cone(nav.facing(tuple(c[:2]), tuple(a[:2])), dx, dy, r) for a in aims if tuple(a[:2]) != tuple(c[:2]))
 
 
 def spray_cue(kind: str, ev: dict) -> bool:
@@ -1422,6 +1456,11 @@ APART_SETTLE_S = 0.6          # 'All Stay' once the pets closed up on us, or thi
 APART_STEPS = 3               # the tile apart from them within this many steps
 APART_FAR = True              # ...for a type only TARGET_AREA_FAR has too (its first hit, whatever its period: the net;
 #                              docs/SIM.md "The Ossuary: four run-review rules (2026-12-16)")
+# ...and at a SLAM_WAKE sprayer (the earth elemental) out of its first slam's reach toward the pets it wakes on (slam_shape:
+# its cone toward each, SPRAY_LAG longer, and its own ring) within this many steps: the front leaves Logan a tile behind
+# the pets on its line, 9-11 off it, and its first slam comes 0.3-1.15 s after its war flag, 1.0 s more at 12 (docs/NOTES.md
+# "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)")
+SLAM_APART_STEPS = 6
 # bard_others: no skill at a monster on the pets that hasn't been hurt lately (engaged) unless it is on us. Our skill
 # at one no pet has hurt yet puts it on us (user 2026-10-12: an aggressive act of ours puts the mob on us; the first
 # trip: of 14 monsters our act reached after the pets had damaged them none hit Logan, of 7 it reached first, 3 did;
@@ -1587,6 +1626,33 @@ SCOUT_TRAP_ART = 0x0F3F
 SCOUT_TRAP_HUES = (1109, 2406)
 SCOUT_TRAP_S = 900.0
 SCOUT_TRAP_TEXT = "*Your armor is pierced and you are bleeding!*"
+# Time Dungeon's blood traps (docs/NOTES.md "Time Dungeon: dead to a blood trap by the junction earth elemental (live
+# 2026-12-18 21:33:09)"): a patch of gore on the floor, its pools BLOOD_POOL_ART in hue BLOOD_POOL_HUE among hue-0 blood
+# and bones (one batch of serials, there for minutes and seen from 18 tiles), with hidden trap tiles in it. A step onto
+# one (Logan's at (7391, 1238), 2 from a pool, 0.08 s before; another player's at (7474, 1253) on 2026-12-12, 0.12 s)
+# sets it off: every BLOOD_PULSE_EVERY_S after, each of ours within BLOOD_PULSE_R of that tile gets effect 0x5683 and
+# a stacked bleed (buff 21 'Damage Every 3 Seconds': 5 x 40 on Logan, 3 s apart) and BLOOD_PULSE_ART in hue
+# BLOOD_PULSE_HUE 1 east and 1 south of him; 12-12's ran 28.4 s. Live the pets on 'All Stay' at (7391, 1238) took a
+# stack every 2 s, Logan a second at (7395, 1237) 4 off it on the walk to a hurt pet: 4 ticks, 100 -> 0 in 11 s. Every
+# tile within BLOOD_TRAP_R of a pool seen is a trap field's (Mover.avoid "traps": routes round it, no stand tile, out of
+# it at once, the waypoints in it skipped) for BLOOD_TRAP_S after its last sighting; once one goes off (its art on one
+# of us) every tile within BLOOD_PULSE_R of the one it hit, for BLOOD_PULSE_S. A switch for the simulator.
+BLOOD_TRAPS = True
+BLOOD_POOL_ART = (0x4F43, 0x548F, 0x549B, 0x54A4)
+BLOOD_POOL_HUE = 2846
+BLOOD_TRAP_R = 2
+BLOOD_TRAP_S = 900.0
+BLOOD_PULSE_ART = 0x7C69
+BLOOD_PULSE_HUE = 2227
+BLOOD_PULSE_OFF = 1
+BLOOD_PULSE_EVERY_S = 2.0
+BLOOD_PULSE_R = 4
+BLOOD_PULSE_S = 30.0
+
+
+def square(tiles, r: int) -> set:
+    """Every tile within `r` (Chebyshev) of one of `tiles` (x, y)."""
+    return {(x + dx, y + dy) for x, y in tiles for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
 
 
 def trap_field(traps) -> set:
@@ -1955,6 +2021,8 @@ class Team:
         self.windups = {}                # monster serial -> (monotonic time of its TELEGRAPHED emote, the emote)
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
         self.spray_t = {}                # sprayer serial -> monotonic time its wave is past (its wind-up + SPRAY_WARN_S)
+        self.spray_cue = {}              # knockback sprayer serial -> monotonic time of its cue (SLAM_WAKE: the soonest)
+        self.slam_woke = set()           # SLAM_WAKE sprayers seen in war mode, till out of it or out of view
         self.spray_woke = {}             # band sprayer serial -> [monotonic time its war flag was seen, wound up since]
         self.spray_held = None           # the sprayer the rejoin holds for (logged once a hold)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
@@ -1972,6 +2040,8 @@ class Team:
         self.traps = set()               # (x, y) of each spike trap known: went off on us (trap_seen), TRAPS_KNOWN
         self.trap_art_t = -1e9           # link.event_t of the last SPIKE_ART seen (spray_watch)
         self.scout_traps = {}            # (x, y) -> monotonic time it is forgotten: a scout's trap marker seen there
+        self.blood_pools = {}            # (x, y) -> monotonic time it is forgotten: a blood trap's pool seen there
+        self.blood_hits = {}             # (x, y) -> monotonic time it is forgotten: one of ours a blood trap hit there
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -2068,6 +2138,8 @@ class Team:
         self.follow_said_t = -1e9        # when that "All Follow Me" was said (follow: no repeat while fresh)
         self.said_t = -1e9               # when the last command was said (say: SAY_GAP_S)
         self.ghost_followed = False      # ...said for a ghost (ghost_follow): unfollow once none is left
+        self.wipes = []                  # [(monotonic, {serial: type}, pet name)]: pet deaths and their groups (wiped)
+        self.regroup = None              # the regroup under way (wiped): {"group", "what", "t0", "walked"}
         self.backspawn = {}              # (x, y) -> stealther type: its spawn spot (seed_backspawn, sightings)
         self.backspawn_pending = []      # [(spot, kind, facet)] collected, not yet within BACKSPAWN_SEED_R
         self.spot_dead = {}              # (x, y) of a STEALTH_CLOSED spawn spot -> monotonic end of its respawn (spot_live)
@@ -2268,6 +2340,7 @@ class Team:
                 self.dead_since.setdefault(s, now)
                 self.follow_needed = True
                 log(f"{p['name']} is dead: its ghost follows us to be resurrected by the vet supplies")
+                self.wiped(st, p, now)
             elif not p["dead"] and s in self.dead_since:
                 self.ghosts.discard(s)
                 del self.dead_since[s]
@@ -2579,11 +2652,14 @@ class Team:
         (--crawl-depleted-s 5) otherwise left with a hurt gravebug and broke channels mid-way. A pet only a few hits
         short doesn't hold the patrol, nor its channel (until 2026-10-24 any pet below --pet-heal-at 0.95 did; user:
         "waiting to heal before moving on when a pet is just missing a few HP")."""
-        return (self.vet_needed(st, self.pets(st), calm=True) is not None or bool(self.dead_since)) \
-            and bool(healing.in_pack(st["world"], self.h.me(st), VET_SUPPLIES_GRAPHIC))
+        return self.held_back() or (
+            (self.vet_needed(st, self.pets(st), calm=True) is not None or bool(self.dead_since))
+            and bool(healing.in_pack(st["world"], self.h.me(st), VET_SUPPLIES_GRAPHIC)))
 
     def guard(self) -> bool:
-        if time.monotonic() - self.guard_t < GUARD_REPEAT_S:
+        """'All Guard Me' (not within GUARD_REPEAT_S of the last; never while a regroup holds the pets on follow:
+        regroup_step ends it first)."""
+        if self.held_back() or time.monotonic() - self.guard_t < GUARD_REPEAT_S:
             return False
         self.h.doing("pets", "Telling the pets to guard me")
         self.say("all guard me")
@@ -2744,12 +2820,13 @@ class Team:
         # fight, no walk to a hurt pet in its sight) until none of us is in its sight
         calm_pets = not self.flee_seers(st)
         return (self.follow_needed and self.ghost_follow()) or self.out_of_fire(st) or self.flee(st) \
+            or self.regroup_step(st) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
             or (low and self.vet(st, calm=calm)) \
             or self.spacing(st) or self.vet(st, calm=calm) or (calm_pets and self.guard_needed and self.guard()) \
             or self.unlock(st) or (calm_pets and self.lone_fight(st)) or (calm_pets and self.to_pet(st, calm)) \
-            or self.reposition(st) or self.song(st)
+            or self.reposition(st) or self.song(st) or self.regroup_hold()
 
     def flee_seers(self, st) -> list:
         """The awake aggro.FLEE monsters (the spectral pontiff) that see us or a live pet within aggro.FLEE_R."""
@@ -3186,8 +3263,8 @@ class Team:
         behind them in care; the pets glued 1 off Logan the whole 10 s, an astral zoa's volley and backlash and a
         razorfin's bleed on all three at once, 100 -> 0 and both pets dead (docs/NOTES.md "Tidal Tomb level 2: dead with
         the pets on follow after a resurrection")."""
-        if not self.ghost_followed:
-            return False
+        if not self.ghost_followed or self.held_back():
+            return False                  # a regroup keeps them on follow till it ends (regroup_step)
         self.update(st)
         if not self.on_follow:
             self.ghost_followed = False   # another command came since (guard, kill, patrol)
@@ -3198,6 +3275,111 @@ class Team:
         log("no pet's ghost left to follow us: 'All Guard Me' before anything else")
         self.guard_t = -1e9
         return self.guard()
+
+    def wiped(self, st, pet: dict, now: float):
+        """`pet` just died (update): its group is every monster in war mode within WIPE_GROUP_R of it. A second death at
+        a group sharing a monster with one within WIPE_WINDOW_S starts the regroup (REGROUP; run review
+        hunt-20261218-234847-ee7b finding 2): the pets lose that fight, so it is reset, not fed with raises and dips.
+        Logged "pets wiped twice at <kinds> in N s ..."; a `hunt` / `regroup` job event."""
+        if not REGROUP or pet.get("x") is None:
+            return
+        tile = (pet["x"], pet["y"])
+        group = {m["serial"]: m["kind"] for m in self.view(st).mobs
+                 if m["war"] and cheb(m["pos"], tile) <= WIPE_GROUP_R}
+        self.wipes = [w for w in self.wipes if now - w[0] <= WIPE_WINDOW_S]
+        prev = next((w for w in self.wipes if w[1].keys() & group.keys()), None)
+        self.wipes.append((now, group, pet["name"]))
+        if prev is None or self.regroup is not None:
+            return
+        group = {**prev[1], **group}
+        what = ", ".join(sorted(set(group.values())))
+        gap = now - prev[0]
+        self.regroup = {"group": set(group), "what": what, "t0": now, "walked": None}
+        self.count("regroups")
+        log(f"pets wiped twice at the {what} in {gap:.0f} s ({prev[2]}, {pet['name']}): falling back {REGROUP_R}+ off "
+            f"it with the pets on 'All Follow Me', no dip; back in once they are healed (--pet-heal-at "
+            f"{self.a.pet_heal_at:.0%}) or after {REGROUP_MAX_S:.0f} s")
+        self.h.memory.job_event("hunt", "regroup", {"group": sorted(set(group.values())), "pets": [prev[2], pet["name"]],
+                                                    "gap_s": round(gap, 1)}, **self.h._where(st))
+
+    def held_back(self) -> bool:
+        """A regroup holds the pets on follow, out of the fight (REGROUP_FALLBACK)."""
+        return self.regroup is not None and REGROUP_FALLBACK
+
+    def regroup_step(self, st) -> bool:
+        """The regroup under way (wiped): the pets on 'All Follow Me' (a ghost's death said it), one walk to a tile
+        REGROUP_R from each live monster of the group (retreat_tile: out of area hits and fire, the fewest idle eyes),
+        then the vet supplies there (care's vet; no dip, no 'All Guard Me' on a raise: unfollow, guard). It ends with
+        'All Guard Me': every live pet healed (heal_at), the group dead or out of view, REGROUP_MAX_S up, a monster on us,
+        or after the walk a hit on us or on a pet with a monster in war mode within REGROUP_R of it (it came after us:
+        fought here, apart from the rest). True when it did something."""
+        rg = self.regroup
+        if rg is None:
+            return False
+        h, now = self.h, time.monotonic()
+        v = self.view(st)
+        live = [m for m in v.mobs if m["serial"] in rg["group"]]
+        pets = self.pets(st)
+        calm = not v.engaged()
+        walked = rg["walked"]
+        why = None
+        if not live:
+            why = f"the {rg['what']} dead or gone"
+        elif now - rg["t0"] >= REGROUP_MAX_S:
+            why = f"{REGROUP_MAX_S:.0f} s up"
+        elif not REGROUP_FALLBACK:
+            if not self.dead_since and all(p["frac"] >= self.heal_at(p, (), calm) for p in pets if not p["dead"]):
+                why = "the pets healed"
+        elif on := h.attackers(st):
+            why = f"{on[0]['name'] or on[0]['serial']} on us"
+        elif walked is not None and h.hurt_t.get(h.me(st), -1e9) > walked:
+            why = "a hit on us"
+        elif walked is not None and (hit := next(
+                (p for p in pets if not p["dead"] and h.hurt_t.get(p["serial"], -1e9) > walked
+                 and any(m["war"] and cheb(m["pos"], (p["x"], p["y"])) <= REGROUP_R for m in v.mobs)), None)):
+            why = f"{hit['name']} hit, a monster after it"
+        elif not self.dead_since and all(p["frac"] >= self.heal_at(p, (), calm) for p in pets if not p["dead"]):
+            why = "the pets healed (" + ", ".join(f"{p['name']} {p['frac']:.0%}" for p in pets if not p["dead"]) + ")"
+        if why is not None:
+            self.regroup = None
+            if not REGROUP_FALLBACK:
+                log(f"regroup over after {now - rg['t0']:.0f} s: {why}")
+                return False
+            self.ghost_followed = False
+            log(f"regroup over after {now - rg['t0']:.0f} s: {why}; 'All Guard Me'")
+            self.guard_t = -1e9
+            return self.guard()
+        if walked is not None or not REGROUP_FALLBACK:
+            return False
+        if not self.on_follow:
+            return self.say("all follow me")
+        tiles = [m["pos"][:2] for m in live]
+        to = self.retreat_tile(st, tiles, REGROUP_R)
+        label = "regroup"
+        h.doing("retreat", f"Falling back from the {rg['what']} with the pets", to[:2] if to is not None else None)
+        log(f"regroup: to {to[:2]}, {REGROUP_R}+ off the {rg['what']}, the pets on 'All Follow Me'" if to is not None
+            else f"regroup: no tile within {2 * REGROUP_R} steps {REGROUP_R}+ off the {rg['what']}; away from it")
+        try:
+            if to is not None:
+                h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * REGROUP_R,
+                                max_route=3 * REGROUP_R, mobile_wait=0)
+            else:
+                h.mover.walk_to(None, 0, label, goal_fn=nav.beyond(tiles, REGROUP_R), urgent=True,
+                                max_moves=2 * REGROUP_R, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"regroup: {e}")
+        rg["walked"] = time.monotonic()
+        return True
+
+    def regroup_hold(self) -> bool:
+        """The regroup under way: the tick ends in care (no target, no loot walk, no patrol back into the group)."""
+        if not self.held_back():
+            return False
+        self.h.doing("vet", f"Healing the pets back up away from the {self.regroup['what']}")
+        time.sleep(0.3)
+        return True
 
     # ------------------------------------------------------------ aggro (aggro.py)
     def view(self, st) -> aggro.View:
@@ -4094,9 +4276,14 @@ class Team:
         True when it said or stepped."""
         ta = TARGET_AREA.get(s["kind"]) or (TARGET_AREA_FAR.get(s["kind"]) if APART_FAR else None)
         keep = (ta or (0, 0))[1]
-        if keep < 2 or s.get("apart") == "done":
+        slam = s["kind"] in SLAM_WAKE and SLAM_APART_STEPS > 0
+        if (keep < 2 and not slam) or s.get("apart") == "done":
             return False
-        if s["kind"] not in TARGET_AREA:
+        if slam:
+            # its first slam past: its latest after the war flag and its hit 12 down its cone
+            first, per = SPRAY_HIT_S[s["kind"]]
+            s["wake_s"] = SLAM_WAKE[s["kind"]][1] + first + per * SPRAY_R[s["kind"]]
+        elif s["kind"] not in TARGET_AREA:
             s["wake_s"] = FIRST_HIT_S.get(s["kind"], 0.0)   # the pets kept apart past its first hit (step_in_watch)
         h, now = self.h, time.monotonic()
         pets = [p for p in self.pets(st) if not p["dead"]]
@@ -4114,16 +4301,24 @@ class Team:
         zone, fire = self.charge_zone(st), self.fire_tiles(st)
         at = [(p["x"], p["y"]) for p in pets]
         best = None
-        for t, k in self.tiles_within(v, APART_STEPS).items():
-            if any(cheb(t, p) < keep for p in at) or t[:2] in zone or t[:2] in fire or v.never_near(t) \
+        for t, k in self.tiles_within(v, SLAM_APART_STEPS if slam else APART_STEPS).items():
+            if any(cheb(t, p) < keep for p in at) or (slam and slam_shape(m["pos"], s["kind"], at, t)) \
+                    or t[:2] in zone or t[:2] in fire or v.never_near(t) \
                     or v.sees(m, t, STEP_IN_SIGHT) or v.first_on_us(t, margin=1):
                 continue
             if best is None or k < best[1]:
                 best = (t, k)
         if best is None or best[1] == 0:
+            if slam and best is None:
+                log(f"step-in: no tile within {SLAM_APART_STEPS} steps out of the {s['kind']}'s slam toward the pets")
             return False
         tile, k = best
-        log(f"step-in: {keep}+ from the pets for the {s['kind']}'s hit on the one it takes: to {tile[:2]}, {k} step(s)")
+        if slam:
+            log(f"step-in: out of the {s['kind']}'s first slam toward the pets (its cone {SPRAY_R[s['kind']] + SPRAY_LAG} "
+                f"long, its own {SPRAY_NEAR.get(s['kind'], 1) - 1}): to {tile[:2]}, {k} step(s), "
+                f"{cheb(tile, m['pos'])} off it, the pets on 'All Stay'")
+        else:
+            log(f"step-in: {keep}+ from the pets for the {s['kind']}'s hit on the one it takes: to {tile[:2]}, {k} step(s)")
         label = "apart from the pets"
         try:
             h.mover.walk_to(lambda: tile[:2], 0, label, urgent=True, max_moves=2 * APART_STEPS, max_route=2 * APART_STEPS,
@@ -4596,7 +4791,7 @@ class Team:
         label = "out of the trap field" if trapped else "out of the fire"
         h.doing("reposition", f"Stepping {label} to {best[0]},{best[1]}", best[:2])
         self.count("trap_field_steps" if trapped else "fire_steps")
-        log(f"standing in a spike-trap field at {v.pos[:2]}: stepping out to {best[:2]}" if trapped else
+        log(f"standing in a trap field at {v.pos[:2]}: stepping out to {best[:2]}" if trapped else
             f"standing in fire at {v.pos[:2]}: stepping to {best[:2]}")
         try:
             h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * steps, max_route=2 * steps,
@@ -4948,7 +5143,8 @@ class Team:
 
     def traps_load(self, st):
         """The spike traps this character set off before (trap_seen): routed round from the start. Every facet's (the run
-        starts at home; a trap's tile elsewhere only costs a route there a bend)."""
+        starts at home; a trap's tile elsewhere only costs a route there a bend). And the blood traps' pools in view
+        now (blood_pool): the events before the setup are history to spray_watch."""
         self.traps |= TRAPS_KNOWN
         for e in self.h.memory.job_events("hunt", char_serial=self.h.me(st)):
             if e["kind"] == "trap" and e["x"] is not None:
@@ -4956,10 +5152,51 @@ class Team:
         if self.traps:
             log(f"spike traps known: {len(self.traps)}; the routes keep off them")
             self.traps_avoid()
+        if BLOOD_TRAPS:
+            now = time.monotonic()
+            for it in st["world"]["items"].values():
+                if it.get("graphic") in BLOOD_POOL_ART and it.get("hue") == BLOOD_POOL_HUE \
+                        and it.get("x") is not None and not it.get("container"):
+                    self.blood_pool((it["x"], it["y"]), now)
+
+    def blood_pool(self, tile, now: float):
+        """spray_watch's part at a blood trap's pool (BLOOD_POOL_ART in BLOOD_POOL_HUE): the tiles within BLOOD_TRAP_R
+        of it a trap field's for BLOOD_TRAP_S from now (traps_avoid)."""
+        if tile not in self.blood_pools:
+            log(f"a blood trap's pool at {tile}: its tiles within {BLOOD_TRAP_R} kept off by the routes for "
+                f"{BLOOD_TRAP_S / 60:.0f} min")
+            self.count("blood_pools")
+        new = tile not in self.blood_pools
+        self.blood_pools[tile] = now + BLOOD_TRAP_S
+        if new:
+            self.traps_avoid()
+
+    def blood_hit(self, tile, now: float):
+        """spray_watch's part at a blood trap gone off (BLOOD_PULSE_ART BLOOD_PULSE_OFF east and south of one of ours):
+        every tile within BLOOD_PULSE_R of the one it hit a trap field's for BLOOD_PULSE_S (traps_avoid)."""
+        if tile not in self.blood_hits:
+            log(f"a blood trap went off on {tile}: the tiles within {BLOOD_PULSE_R} of it kept off by the routes for "
+                f"{BLOOD_PULSE_S:.0f} s")
+            self.count("blood_hits")
+        new = tile not in self.blood_hits
+        self.blood_hits[tile] = now + BLOOD_PULSE_S
+        if new:
+            self.traps_avoid()
+
+    def blood_expire(self, now: float):
+        old = [t for t, until in self.blood_pools.items() if until <= now]
+        gone = [t for t, until in self.blood_hits.items() if until <= now]
+        for t in old:
+            del self.blood_pools[t]
+        for t in gone:
+            del self.blood_hits[t]
+        if old or gone:
+            self.traps_avoid()
 
     def traps_avoid(self):
         self.h.mover.traps = set(self.traps) | set(self.scout_traps)
-        self.h.mover.avoid["traps"] = trap_field(self.traps) - TRAPS_SAFE
+        self.h.mover.avoid["traps"] = (trap_field(self.traps) - TRAPS_SAFE) | square(self.blood_pools, BLOOD_TRAP_R) \
+            | square(self.blood_hits, BLOOD_PULSE_R)
 
     def target_emote_tiles(self, st) -> dict:
         """{pet tile: tiles to keep from it} for each live pet within the reach of a monster in view whose TARGET_EMOTES
@@ -5374,6 +5611,8 @@ class Team:
         self._pos_snap(st)
         if self.scout_traps:
             self.scout_traps_avoid(now)
+        if self.blood_pools or self.blood_hits:
+            self.blood_expire(now)
         if DEFAULT_GROUND:
             self.ground_place(st, now)
         for i in range(self.spray_upto, len(evs)):
@@ -5388,6 +5627,14 @@ class Team:
                 it = st["world"]["items"].get(f"0x{s:08X}")
                 if it is not None and it.get("x") is not None and it.get("hue") in SCOUT_TRAP_HUES:
                     self.scout_trap(st, (it["x"], it["y"]), now)
+            elif BLOOD_TRAPS and e.get("ev") == "item_seen" and e.get("container") is None \
+                    and e.get("graphic") in BLOOD_POOL_ART + (BLOOD_PULSE_ART,):
+                it = st["world"]["items"].get(f"0x{s:08X}")
+                if it is not None and it.get("x") is not None:
+                    if it.get("hue") == BLOOD_POOL_HUE and e.get("graphic") in BLOOD_POOL_ART:
+                        self.blood_pool((it["x"], it["y"]), now)
+                    elif it.get("hue") == BLOOD_PULSE_HUE and e.get("graphic") == BLOOD_PULSE_ART:
+                        self.blood_hit((it["x"] - BLOOD_PULSE_OFF, it["y"] - BLOOD_PULSE_OFF), now)
             elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
                     and any(x.get("text") == SCOUT_TRAP_TEXT for x in evs[max(0, i - 3):i + 4]):
                 self.scout_trap_spent(st)    # a scout's: spent, not a fixed trap to remember
@@ -5403,6 +5650,7 @@ class Team:
                 kind = type_key((st["world"].get("labels") or {}).get(f"0x{s:08X}") or m.get("name"))
                 if spray_cue(kind, e):
                     self.spray_t[s] = now + SPRAY_WARN.get(kind, SPRAY_WARN_S)
+                    self.spray_cue[s] = now
                     if s in self.spray_woke:
                         self.spray_woke[s][1] = True     # its first wave: the wind-up's own clock from here
                 elif TARGET_ACTION and kind in TARGET_EMOTES.get(cue := ("action", e.get("action")), {}):
@@ -5440,19 +5688,31 @@ class Team:
 
     def spray_wake_watch(self, st, now: float):
         """spray_watch's part: each band sprayer (SPRAY_BAND) in view, the time we first saw its war flag (spray_woke),
-        dropped once it is out of war mode or out of view."""
+        dropped once it is out of war mode or out of view. A SLAM_WAKE one's war flag first seen: its first slam due as
+        at a cue (spray_t till its latest first slam's wave is past, spray_cue its soonest)."""
         import threats
-        world, awake = st["world"], set()
+        world, awake, slams = st["world"], set(), set()
         labels = world.get("labels") or {}
         for key, mob in world["mobiles"].items():
-            if mob.get("x") is None or not (mob.get("flags") or 0) & threats.FLAG_WARMODE \
-                    or type_key(labels.get(key) or mob.get("name")) not in SPRAY_WAKE:
+            if mob.get("x") is None or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
                 continue
+            kind = type_key(labels.get(key) or mob.get("name"))
             s = serial_of(key)
+            if SLAM_WAKE_CUE and kind in SLAM_WAKE and s not in self.roster and s not in self.h.dead:
+                slams.add(s)
+                if s not in self.slam_woke:
+                    soon, late = SLAM_WAKE[kind]
+                    self.spray_cue[s] = now + soon
+                    self.spray_t[s] = max(self.spray_t.get(s, 0.0), now + late + SPRAY_WARN.get(kind, SPRAY_WARN_S))
+                    log(f"the {kind} 0x{s:08X} at {(mob['x'], mob['y'])} awake: its first slam due in {soon:g}-{late:g} "
+                        f"s, its whole cone kept from now")
+            if kind not in SPRAY_WAKE:
+                continue
             awake.add(s)
             self.spray_woke.setdefault(s, [now, False])
         for s in [s for s in self.spray_woke if s not in awake]:
             del self.spray_woke[s]
+        self.slam_woke = slams
 
     def spray_clock(self, st) -> dict:
         """{sprayer serial: why} for each sprayer whose wave may come before a walk across its cone is done: one the pets
@@ -5623,8 +5883,8 @@ class Team:
             near = SPRAY_NEAR.get(kind, 0) - 1
             cone |= {(c[0] + dx, c[1] + dy) for dx in range(-near, near + 1) for dy in range(-near, near + 1)}
             first, per = SPRAY_HIT_S[kind]
-            out.append((c, cone, SPRAY_KNOCK[kind], past - SPRAY_WARN.get(kind, SPRAY_WARN_S) + first, per,
-                        mob.get("direction") or 0))
+            cue = self.spray_cue.get(s, past - SPRAY_WARN.get(kind, SPRAY_WARN_S))
+            out.append((c, cone, SPRAY_KNOCK[kind], cue + first, per, mob.get("direction") or 0))
         return out
 
     def spray_due(self, st, pos, near: int = 0) -> str | None:
@@ -5633,6 +5893,7 @@ class Team:
         now = time.monotonic()
         for s in [s for s, t in self.spray_t.items() if now > t]:
             del self.spray_t[s]
+            self.spray_cue.pop(s, None)
         if not self.spray_t:
             return None
         world, pets = st["world"], [p for p in self.pets(st) if not p["dead"]]
@@ -5865,7 +6126,7 @@ class Team:
         landing = self.landing(st, pos, sprayed, scorched)
         if DIP and not landing and self.dip(st):
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
-        if not landing and self.area_kill(st, pos):
+        if not landing and self.regroup is None and self.area_kill(st, pos):
             return True                   # the pets guarding by us bring a target-area hit's zone along: 'All Kill' first
         if now - self.standoff_t < STANDOFF_REPEAT_S and not landing:
             return False
@@ -5922,7 +6183,7 @@ class Team:
                     raise
                 log(f"{label}: {e}")
             return True
-        if DIP and not landing and not self.dipping and now >= self.vet_busy_until \
+        if DIP and not landing and not self.dipping and now >= self.vet_busy_until and self.regroup is None \
                 and any(self.wide((p["x"], p["y"]), dz) and p["dist"] <= self.a.vet_range for p in heal) \
                 and self.vet(st):
             return True                   # one to heal in the supplies' reach, deep in an area hit's: its channel begun
@@ -5967,9 +6228,12 @@ class Team:
                 log(f"stand-off: {stay}")
             self.standoff_stay = stay
             return False
-        if out is not None and not shallow and (to is None or tuple(to[:2]) not in out):
+        if out is not None and not shallow and not (sprayed or scorched) and (to is None or tuple(to[:2]) not in out):
             # none that near: through the channel in the supplies' reach, on its least deep tile (vet_tile: 5 off a
-            # zoa's target is out of its astral spell and lightning)
+            # zoa's target is out of its astral spell and lightning). Not with a spray or a ground mark landing on us:
+            # its step-off goes before the channel (run review hunt-20261218-234847-ee7b finding 1: live 01:08:52-56
+            # and 01:09:17-21 on Tidal Tomb level 3 "stepping off it to ..." logged 9 and 7 times with no walk, the vet
+            # tile swapped in here and refused, then the scorch's -55 and -46 on Logan)
             near = [(p["x"], p["y"]) for p in heal if p["dist"] <= self.a.vet_range]
             vt = self.vet_tile(st, near, DIP_OUT_STEPS) if near else None
             # one in an awake melee monster's keep or no farther from one on us (vet_tile keeps melee_zone, not one on us):
@@ -6299,8 +6563,8 @@ class Team:
         runs (HuntLoop.combat_step loots after it); `dip_reach`: the pets it is for."""
         h, now = self.h, time.monotonic()
         self.dipping, self.dip_reach = False, []
-        if now >= self.vet_busy_until or now - self.vet_t > VET_BUSY_S:
-            return False                  # no channel of ours running
+        if now >= self.vet_busy_until or now - self.vet_t > VET_BUSY_S or self.regroup is not None:
+            return False                  # no channel of ours running, or a regroup: no step into the group's reach
         dz = self.dip_zone(st)
         # those the channel is for: dead, poisoned, or below their threshold (heal_at) with DIP_OVER to spare for what
         # healed them meanwhile (a channel for us, or for a pet out of the reach, takes no step in; nor one begun for a
@@ -6831,8 +7095,8 @@ class Team:
             log(f"retreat cut short: {e}")
         return True
 
-    def retreat_tile(self, st, attackers: list):
-        """Where to back off to: a tile RETREAT_R from every attacker within 2 x RETREAT_R steps that the
+    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R):
+        """Where to back off to: a tile `r` (RETREAT_R) from every attacker within 2 x `r` steps that the
         fewest idle monsters would see (aggro.View.stand_score, a --never-aggro one above all), out of area
         hits and fire, then one within --vet-range - 1 of a live pet (RETREAT_PET_R, the pets' cover), the nearest of
         those; None without the map. Live 20261015_090607: backing off 7 tiles west from an apparition put Logan 10
@@ -6847,8 +7111,8 @@ class Team:
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         cover = self.a.vet_range - 1
         best, best_c = None, None
-        for t, k in self.tiles_within(v, 2 * RETREAT_R).items():
-            if min(cheb(t, a) for a in attackers) < RETREAT_R or t[:2] in zone or t[:2] in fire:
+        for t, k in self.tiles_within(v, 2 * r).items():
+            if min(cheb(t, a) for a in attackers) < r or t[:2] in zone or t[:2] in fire:
                 continue
             c = (round(v.stand_score(t)), 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
             if best_c is None or c < best_c:
@@ -7027,6 +7291,14 @@ class Team:
                 return False
             if self.spray_wait(st):
                 return False              # a wave due beside us: the walk after it (spray_wait)
+            field = h.mover.avoid.get("traps") or set()
+            if to is None and field and (p["x"], p["y"]) in field:
+                # no tile in the supplies' reach of it out of a trap field (vet_tile keeps off one): no walk to its side
+                # in it (live 2026-12-18 21:33:03-05 the walk to AlaFlambe on a blood trap took Logan into its reach, a
+                # second bleed stack; dead at 21:33:09). A pet's death is acceptable, Logan's is not
+                log(f"{label}: {p['name']} ({p['frac']:.0%}) stands in a trap field at {(p['x'], p['y'])}, no tile in "
+                    f"the vet supplies' reach of it out of it; staying out of it")
+                return False
             if going:
                 log(f"{label}: {p['name']} ({p['frac']:.0%}) in reach from the {going}'s shot, not a disease shooter: "
                     f"going in")
@@ -7108,10 +7380,18 @@ class Team:
         for s, (key, mob) in war.items():
             at = (mob["x"], mob["y"])
             on = [p for p in pets if cheb((p["x"], p["y"]), at) <= PET_NEAR and (hurt(p["serial"]) or hurt(s))]
+            # a ranged fight: the pets' hits on it (pets_hurt) and the one pet it hurts lately within PET_REACH. Live
+            # 2026-12-18 21:30:22-21:31:33 (hunt-20261218-212553-f4fb, Time 1) an apostate scout shot Bussin from up to
+            # 8 off for over a minute (vet supplies on him every 6-14 s, poisoned), AlaFlambe on guard by Logan: no
+            # pet within PET_NEAR of it, no 'All Kill' (user: "It needs to 'All Kill' in this case as only 1 pet is
+            # fighting the mob")
+            ranged = not on and self.pets_hurt(st, s)
+            if ranged:
+                on = [p for p in pets if hurt(p["serial"]) and cheb((p["x"], p["y"]), at) <= PET_REACH]
             if len(on) != 1:
                 continue
             if any(hurt(p["serial"]) or p["dist"] > COMMAND_R
-                   or (p["war"] and cheb((p["x"], p["y"]), at) <= PET_REACH)
+                   or (not ranged and p["war"] and cheb((p["x"], p["y"]), at) <= PET_REACH)
                    or any(cheb((p["x"], p["y"]), (o["x"], o["y"])) <= PET_NEAR + 1 for _, o in war.values())
                    for p in pets if p is not on[0]):
                 continue

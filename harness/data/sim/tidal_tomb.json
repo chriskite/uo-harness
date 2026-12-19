@@ -30,7 +30,7 @@
    "defaults",
    "reds"
   ],
-  "note": "Logan Wolf's own blocks (hits, stamina, his tamer block: pets GraveRobber and AlaFlambe by default, pack, bard skill and song numbers, vet supplies, potions) and the engine defaults: the Mausoleum's, as he brought the same pets and kit (capture: same pet serials, same skills); a dict here updates the base's (player.start, defaults.pets_first, bard's Tidal Tomb numbers). The level 3 numbers measured on other pets carry their `ref` (refs_note). `reds`: the Mausoleum's red players (kits, groups, Tracking, pace, jumps), this dungeon's levels and rate over them (reds.note)"
+  "note": "Logan Wolf's own blocks (hits, stamina, his tamer block: its default team (GraveRobber and AlaFlambe to 2026-12-19, the widows since), pack, bard skill and song numbers, vet supplies, potions) and the engine defaults: the Mausoleum's, as he brought the same pets and kit (capture: same pet serials, same skills); a dict here updates the base's (player.start, defaults.pets_first, bard's Tidal Tomb numbers). The level 3 numbers measured on other pets carry their `ref` (refs_note). `reds`: the Mausoleum's red players (kits, groups, Tracking, pace, jumps), this dungeon's levels and rate over them (reds.note)"
  },
  "reds": {
   "levels": {"l1": [6600, 1925, 6760, 2140], "l2": [6815, 1907, 6969, 2100], "l3": [7047, 1906, 7257, 2223],
@@ -1343,6 +1343,7 @@
   "frenzyfin": [
    {
     "kind": "ooze",
+    "text": "*frenzies*",
     "first_s": [2.0, 8.0],
     "every_s": [14.0, 24.0],
     "delay_s": 0.6,
@@ -1493,6 +1494,7 @@
    },
    {
     "kind": "ooze",
+    "text": "*frenzies*",
     "first_s": [2.0, 8.0],
     "every_s": [15.0, 22.5],
     "delay_s": 0.4,

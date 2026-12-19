@@ -10,13 +10,13 @@
     "note": "skills: docs/NOTES.md (Taming, Lore, Veterinary and Herding 120; Peacemaking, Discordance and Provocation 80: `barding`); the searing imp's Guide Details page reads '+22.9 % Damage, +11.4 % Wrestling, +11.4 % Damage Resistance' = 0.4 / 0.2 x (120 - 80) / 70 (the underdog bonus over its min taming); max_slots: the five control slots every live team filled"
   },
   "chain": {
-    "limit": 18,
+    "limit": 19,
     "links": {
       "follower_damage": {"n": 10, "total": 0.275},
-      "effective_barding": {"n": 6, "total": 19.5},
+      "effective_barding": {"n": 7, "total": 22.5},
       "follower_attack_speed": {"n": 2, "total": 0.0275}
     },
-    "note": "Logan's Mastery Chain (sim/chain.py; run.py --links 'current, ...' starts from it). The chain gump in the memory store (gump id 2785326818; tamer data, not runtime memory): 2026-10-13 17:49 '8 Links Installed, 12 Link Limit, 6 Follower Damage (+16.00%), 2 Effective Barding Skill (+6.00)', 17:50 '12 Links Installed, Effective Barding Skill (+18.00)' (six bronze: 3.00 each), unchanged through 2026-10-25 11:19; 11:37 '13 Link Limit'; 11:38 '13 Links Installed, 7 Follower Damage (+18.50%)' (a silver, 2.50), the same through 21:33. The materials of the six 16 % links are not on the gump (bronze 2 / silver 2.5 / gold 3 / corrupted 3.25 each): only the totals are. Later readings: 2026-10-31 21:27 Follower Damage 8 (+21.50 %), Effective Barding 5 (+15.00); 2026-11-04 21:49 Follower Damage 9 (+24.50 %), 14 links; 2026-11-11 21:07 Follower Damage 10 (+27.50 %), Effective Barding 5, 15 links; 2026-11-22 22:46 Effective Barding 6 (+18.00), 16; 2026-11-30 21:27 Effective Barding 7 (+21.00), 17; 2026-12-11 22:50 the 18th link, Follower Attack Speed (+1.50 %); 2026-12-11 23:23:28 (read again through 2026-12-12 23:28:03) '18 Links Installed, 18 Link Limit, 10 Follower Damage (+27.50%), 6 Effective Barding Skill (+19.50), 2 Follower Attack Speed (+2.75%)': this block since 2026-12-13."
+    "note": "Logan's Mastery Chain (sim/chain.py; run.py --links 'current, ...' starts from it). The chain gump in the memory store (gump id 2785326818; tamer data, not runtime memory): 2026-10-13 17:49 '8 Links Installed, 12 Link Limit, 6 Follower Damage (+16.00%), 2 Effective Barding Skill (+6.00)', 17:50 '12 Links Installed, Effective Barding Skill (+18.00)' (six bronze: 3.00 each), unchanged through 2026-10-25 11:19; 11:37 '13 Link Limit'; 11:38 '13 Links Installed, 7 Follower Damage (+18.50%)' (a silver, 2.50), the same through 21:33. The materials of the six 16 % links are not on the gump (bronze 2 / silver 2.5 / gold 3 / corrupted 3.25 each): only the totals are. Later readings: 2026-10-31 21:27 Follower Damage 8 (+21.50 %), Effective Barding 5 (+15.00); 2026-11-04 21:49 Follower Damage 9 (+24.50 %), 14 links; 2026-11-11 21:07 Follower Damage 10 (+27.50 %), Effective Barding 5, 15 links; 2026-11-22 22:46 Effective Barding 6 (+18.00), 16; 2026-11-30 21:27 Effective Barding 7 (+21.00), 17; 2026-12-11 22:50 the 18th link, Follower Attack Speed (+1.50 %); 2026-12-11 23:23:28 (read again through 2026-12-12 23:28:03) '18 Links Installed, 18 Link Limit, 10 Follower Damage (+27.50%), 6 Effective Barding Skill (+19.50), 2 Follower Attack Speed (+2.75%)', unchanged through 2026-12-14 23:44:09 (352/114472); 2026-12-16 23:53:26 (357/307779, the next view) '19 Links Installed, 19 Link Limit, 10 Follower Damage (+27.50%), 7 Effective Barding Skill (+22.50), 2 Follower Attack Speed (+2.75%)' (a 19th link: a seventh Effective Barding, +3.00, a bronze), the same on every view since, the latest 2026-12-18 22:43:14 (363/163813; checked 2026-12-19): this block since then."
   },
   "species": {
     "gravebug": {
@@ -91,6 +91,26 @@
       "patrol_take": 6,
       "patrol_take_note": "as the phoenix's (docs/SIM.md 'Pets: where they fight from'): live Bussin's first attack after 'All Patrol' 5.5 from the nearest monster at war (median, n=14, 1-11, 2026-12-12); on 'All Kill' it cast from where it stood (104 of 106 within 12)",
       "note": "the user 2026-10-28: Bussin is an incubus (body 141 live, beside Logan with AlaFlambe from the Phoenix/Incubus loadout of 18:25). Wiki 'Incubus' (oldid 26700): utility class, 1 slot, min taming 115, tamed 175 hits, spell 12-15, armor 25, MR 100, wrestling 70, underdog scalar 1.028; Dreamlull 'a 15% chance on spellcast to apply a hex effect of (Control Slots * 25) for 15 seconds. Will also hinder creatures for (Control Slots * 1) seconds'. Modelled (pets.spell_numbers, World._pet_effects): on a landed cast, its chance x Primal's (1 + passive); the hex lowers the target's magic resist by 25 a slot x (1 + Scour's amount) for every caster's spells (wiki StatusEffects 'Hex: Reduces Magic Resist on the target', oldid 30885; Arcane Staff 'a Hex effect reducing the creature's Magic Resist by 50'; Buff Bar #13536 'Stackable: No': a new one replaces it, the larger kept [INFERENCE]), the hinder (StatusEffects 'Roots the target in place and stuns them') stops its steps, swings and casts for 1 s a slot, both x pets.debuff_scale (#5947). Live 2026-10-28 (docs/NOTES.md 'Dreamlull live'): no packet marks a proc"
+    },
+    "black widow": {
+      "class": "utility", "slots": 2, "min_taming": 100, "body": 736, "attack": "melee",
+      "zoology": {"damage": 0, "dr": 0},
+      "abilities": [
+        {"name": "Web", "type": "passive", "chance": 0.15, "hinder_s": 3, "repeat_x": 0.33, "repeat_s": 15},
+        {"name": "Disease", "type": "passive", "chance": 0.15, "mult": 0.5, "every_s": 5, "seconds": 20}
+      ],
+      "poison": {"level": "lethal", "tick_mult": 0.6, "tick_min": 25, "every_s": 5, "ticks": 10},
+      "note": "ScarletUOhansson's Guide (2026-12-18 23:39:37 and 23:43:49, 'Scarletuohansson the Black Widow', level 15) and its Abilities page (Web, Disease: both Passive); wiki 'Black Widow' (knowledge #15030/#15031): utility class, 2 slots, min taming 100, tamed 200 hits, melee 32-36, armor 25, MR 50, wrestling 90, Poison Lethal, Poisoning 30, underdog scalar 1.114. Web 'a (5 + (Control Slots * 5%)) chance on melee attack to hinder creatures for 3 seconds ... reduced to 33% of normal if creature has previously triggered this ability within last 15 seconds' (#14462, patch #4160): 15 % at 2 slots, the hinder x debuff_scale as Dreamlull's; Disease as the gravebug's (#15031). `poison`: its melee poison (wiki Poison 'Lethal'; the Guide 'Poisoning 27.4 (L)'): creature vs creature a tick every 5 s of its DamageMax x 60 % (at least 25) for Lethal (patch 2026-08-12, #4216), 10 ticks (Poisoning 'Poison Stacking': ticks 0 to 10, #11284), each against the monster's Poison Resist (#11286); its chance on a melee hit the Guide's Poisoning / 100 [INFERENCE: no source gives a creature's melee poison chance; Swamp Breath's 'Poisoning Skill % chance to apply Greater Poison' (#7629) and Venom Barrage's '33% * (poisoning skill / 100)' (#4276) scale with it; a pet's poison ticks show no text live (#7080), so the captures can't count them]. Zoology 0 [INFERENCE: its Details page never opened]. body 736: live ctl status 2026-12-18 23:46"
+    },
+    "giant black widow": {
+      "class": "utility", "slots": 3, "min_taming": 110, "body": 11, "attack": "melee",
+      "zoology": {"damage": 0, "dr": 0},
+      "abilities": [
+        {"name": "Web", "type": "passive", "chance": 0.20, "hinder_s": 3, "repeat_x": 0.33, "repeat_s": 15},
+        {"name": "Disease", "type": "passive", "chance": 0.15, "mult": 0.5, "every_s": 5, "seconds": 20}
+      ],
+      "poison": {"level": "lethal", "tick_mult": 0.6, "tick_min": 25, "every_s": 5, "ticks": 10},
+      "note": "FlUOrencePugh's Guide (2026-12-18 21:45:16 from the stable, 23:43:17 and 23:43:56 beside Logan: 'A Giant Black Widow', level 15, before its rename to FlUOrencePugh by 23:48:52, the roster's `guide_titles`) and its Abilities page (Web, Disease: both Passive, 23:43:18 / 23:43:58); wiki 'Giant Black Widow' (#15033; abilities as the Black Widow's, #14462): utility class, 3 slots, min taming 110, tamed 300 hits, melee 48-60, armor 25, MR 50, wrestling 95, Poison Lethal, Poisoning 40, underdog scalar 1.057. Web 20 % at 3 slots; Disease and `poison` as the black widow's (its note), the Guide 'Poisoning 36.4 (L)'. Zoology 0 [INFERENCE: its Details page never opened]. body 11: live ctl status 2026-12-18 23:46"
     }
   },
   "pets": [
@@ -102,9 +122,11 @@
     {"name": "fireminion", "serial": 1906662, "species": "fire minion"},
     {"name": "GirthyEarthy", "serial": 950799, "species": "earth dragon"},
     {"name": "a tidal mantis", "serial": 5192282, "species": "tidal mantis"},
-    {"name": "Bussin", "serial": 958543, "species": "incubus"}
+    {"name": "Bussin", "serial": 958543, "species": "incubus"},
+    {"name": "FlUOrencePugh", "serial": 3593280, "species": "giant black widow", "guide_titles": ["A Giant Black Widow"]},
+    {"name": "ScarletUOhansson", "serial": 2309643, "species": "black widow"}
   ],
-  "pets_note": "serials: the capture's (tidal_tomb_observed pets.*.serials; 0x000DDEFE GraveRobber ... 0x004F3A5A the mantis); Bussin 0x000EA04F from ctl status 2026-10-28 18:40",
+  "pets_note": "serials: the capture's (tidal_tomb_observed pets.*.serials; 0x000DDEFE GraveRobber ... 0x004F3A5A the mantis); Bussin 0x000EA04F from ctl status 2026-10-28 18:40; FlUOrencePugh 0x0036D440 (graphic 11) and ScarletUOhansson 0x00233E0B (graphic 736) from ctl status 2026-12-18 23:46, both beside Logan",
   "teams": {
     "phoenix_gravebug": {"pets": ["GraveRobber", "AlaFlambe"], "bestiary": "Phoenix/Gravebug",
                          "settings": {"AlaFlambe": {"aggro": false, "combat_distance": "ranged"}},
@@ -117,6 +139,8 @@
                    "note": "live 2026-10-24 20:46 to 2026-10-25 00:39 (Tidal Tomb level 3)"},
     "mantis_earth": {"pets": ["GirthyEarthy", "a tidal mantis"], "bestiary": "Phoenix/Gravebug",
                      "note": "live 2026-10-24 19:33-20:32"},
+    "widows": {"pets": ["FlUOrencePugh", "ScarletUOhansson"], "bestiary": "Widows",
+               "note": "live from 2026-12-18 23:40 (both claimed from the stable 23:40:05-23:40:22, the Widows loadout active from 23:45:03, the runner's hunt-20261218-234847-ee7b, the user 2026-12-19: his current team); FlUOrencePugh the tank (its aggro on, its Abilities page 23:43:58), ScarletUOhansson's off (23:43:50), both melee; 5 control slots (3 + 2). Every scenario's default team from 2026-12-19 (mausoleum.json `tamer.team`, which the others inherit)"},
     "phoenix_incubus": {"pets": ["AlaFlambe", "Bussin"], "bestiary": "Phoenix/Incubus",
                         "note": "from 2026-10-28 (the Phoenix/Incubus loadout active from 18:25:02; Bussin's Guide 18:36:52 at level 11); AlaFlambe the tank (the user: its aggro on, 18:25:24), Bussin's off"}
   },
