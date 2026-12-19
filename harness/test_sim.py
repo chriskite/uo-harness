@@ -11414,6 +11414,58 @@ def test_oxygen_return():
           due is not None and why is None, f"weight {wt} due {due and due['steps']} why {why}")
 
 
+def test_oxygen_weight_bail():
+    print("== the pack full for gold on an oxygen leg (live hunt-20261219-144506-d5fc 15:10:53: 420/450 on the leg, the "
+          "leave only at the refill 2.5 min and five piles later): logged once; with OXY_WEIGHT_BAIL and the gate inside "
+          "the air the leg stops short and the leave for air goes; past the air, the refill first ==")
+    import loop_hunt
+    from sim import world as simworld
+
+    def bail(on, under_s=330.0):
+        w = tidal_world((6906, 2019), z=-90)
+        w.under_s = under_s
+        w.items[w.gold_pile]["amount"] = w.metrics["gold_looted"] = 32500       # 425/450 stones
+        saved, simworld.PACK_WEIGHT = simworld.PACK_WEIGHT, (100, 450)
+        keep, loop_hunt.OXY_WEIGHT_BAIL = getattr(loop_hunt, "OXY_WEIGHT_BAIL", False), on
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                loop, link, clock, store, patched = _oxygen_loop(w)
+                try:
+                    clock.sleep(7.0)
+                    st = loop.state()
+                    loop.return_model = {"r": 2020.0, "trip_min": 3.7, "v_star": 76140}
+                    loop.return_floor, loop.visit_w0, loop.gold_no_room = 0, 100, 420   # a pile found no room at 420
+                    loop.leave_gates = [(6913, 2071), (6897, 1992)]
+                    loop.oxy_leg_pace = 1.3
+                    loop.visit_t0 = loop_hunt.time.monotonic() - 16 * 60.0
+                    loop.oxy_weight_said = False
+                    why = loop.oxygen_bail(st)
+                    again = loop.oxygen_bail(st)
+                    loop.return_reason(st)                       # the tick's, before the leave for air
+                    home = loop.oxygen_return(st)
+                finally:
+                    store.close()
+                    simclock.uninstall(patched)
+        finally:
+            simworld.PACK_WEIGHT, loop_hunt.OXY_WEIGHT_BAIL = saved, keep
+        said = [ln for ln in buf.getvalue().splitlines() if "oxygen: taking the loot home: no room for gold" in ln]
+        return why, again, home, said
+
+    why, again, home, said = bail(True)
+    check("425/450 with a pile left, the gate inside the air: the leg stops short for it, logged once; the tick's "
+          "leave for air ('the pack full for gold')",
+          why is not None and why.startswith("the pack's weight leave, the gate") and again == why and len(said) == 1
+          and "leaving the leg for it" in said[0] and home is not None and "for air" in home[0]
+          and "the pack full for gold" in home[0], f"why {why} said {said} home {home}")
+    why, _, _, said = bail(False)
+    check("...OXY_WEIGHT_BAIL off: the leg goes on, 'the refill first, the leave after it' logged",
+          why is None and len(said) == 1 and "the refill first, the leave after it" in said[0], f"why {why} said {said}")
+    why, _, home, said = bail(True, under_s=640.0)
+    check("...at 640 s under water (the gate's walk past the air's margin): the refill first, no leave for air",
+          why is None and home is None and len(said) == 1 and "the refill first" in said[0],
+          f"why {why} said {said} home {home}")
+
+
 def test_oxygen_leg_past_shooter():
     print("== oxygen on level 2, the live 18:13 layout: the stairs' leg from where Logan backed off, an idle soulcatcher "
           "on its route, 'All Patrol' at a floor over the land refused: three back-offs, then on past it with the pets "
@@ -17807,6 +17859,7 @@ def main():
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
               test_consort_lurk, test_approach_short_of_consort, test_consort_spot_open_after_death,
               test_walk_in_fought, test_oxygen_hop, test_oxygen_stairs, test_oxygen_far, test_oxygen_return,
+              test_oxygen_weight_bail,
               test_oxygen_leg_past_shooter, test_cover_leg_shuttle,
               test_shot_wait_nook, test_loot_held_left, test_back_off_hold_nook,
               test_step_in,

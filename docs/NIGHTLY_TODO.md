@@ -131,6 +131,26 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `World._burst` if it is not "susceptible") and its test; fewer: report only.
 - **Evidence so far**: none.
 
+### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect
+
+- **Added**: 2026-12-19, Main on hunt-20261219-144506-d5fc (TT 3 15:10-15:15: past the gold-room leave on an oxygen
+  leg, ten kills on the leg and the hunt home, seven piles left).
+- **Where**: tidal_tomb level 3 first; any crawl whose leave walks to a gate.
+- **Question**: how many kills a route step the way home takes live once the leave is due (loop_hunt
+  `GOLD_ROOM_HOME_KILLS` 0.02, from 12 kills on 570 steps of eight hunts home before the rush), and how often the
+  pack still runs out of room on the way (the rush, `HOME_WEIGHT_RUSH`, and the leg's stop, `OXY_WEIGHT_BAIL`, on).
+- **Until then**: `GOLD_ROOM_HOME_KILLS = 0.02`, `HOME_WEIGHT_RUSH = True`, `OXY_WEIGHT_BAIL = True` (docs/HUNT_LOOP.md
+  "The way home's kills").
+- **Look**: task logs since the commit: for each "taking the loot home: room for ... and ~K more on the N route steps
+  home" leave, the kills ("killed ... (kill n)") and "no room for gold coin" lines until "visit N done", and the route
+  steps walked ("hunting home: N route steps from the way out" at its start, "hunting home: M route steps ... leaving
+  now" at its end); the "hunting home with the pack full for gold" and "oxygen: ... leaving the leg for it" lines.
+- **Decide**: over 10 or more such leaves: kills per step (kills / (N - 120)) outside 0.01-0.03 → set
+  `GOLD_ROOM_HOME_KILLS` to the measured rate, `gold_room_leave` in test_loop_hunt.py to match, docs/HUNT_LOOP.md and
+  docs/SIM.md; "no room for gold coin" on more than one such visit in three → raise it by half. Otherwise record and
+  close.
+- **Evidence so far**: none.
+
 ### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1
 
 - **Added**: 2026-12-19, run review hunt-20261218-234847-ee7b's unknowns ("A watery strike lowers your defense!" on

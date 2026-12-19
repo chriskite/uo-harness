@@ -1863,8 +1863,27 @@ def gold_room_leave():
         me.weight = 437
         home = loop.return_reason(loop.state())
         check("410/450 (30 stones of room): no leave; 437/450 (live, 3 stones): home before the next kill",
-              stay is None and home is not None and "under one kill's here (30 stones, 2914 gold)" in home[0],
+              stay is None and home is not None and "under one kill's here (30 stones, 2914 gold a kill)" in home[0],
               f"{stay} {home}")
+        # the kills on the way home too (GOLD_ROOM_HOME_KILLS): live hunt-20261219-144506-d5fc 15:10-15:15, from ~344/450
+        # 228+ route steps from the way out, ten kills on the oxygen leg and the hunt home, seven piles left
+        import types
+        import loop_hunt
+        keep, loop_hunt.GOLD_ROOM_HOME_KILLS = getattr(loop_hunt, "GOLD_ROOM_HOME_KILLS", 0.0), 0.02
+        steps = [228]
+        me.weight = 350
+        st = loop.state()                    # before the stand-in crawl: the state's read updates a real one
+        loop.crawl = types.SimpleNamespace(floor=True, route_steps=lambda pos: steps[0])
+        try:
+            far = loop.return_reason(st)
+            steps[0] = 100
+            near = loop.return_reason(st)
+        finally:
+            loop_hunt.GOLD_ROOM_HOME_KILLS, loop.crawl = keep, None
+        check("350/450 228 route steps from the way out: home, room kept for ~2.2 more kills on the way (95 stones); "
+              "100 steps off (inside crawl.HOME_R): not yet, one kill's room left",
+              far is not None and "~2.2 more on the 228 route steps home (95 stones" in far[0] and near is None,
+              f"{far} {near}")
     finally:
         store.close()
     for more in (["--xp-farm"], ["--gold-reserve", "60"]):

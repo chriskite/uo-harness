@@ -521,7 +521,27 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   leave). The log at the visit's start: "return threshold: home too once the pack has room for less than one kill's
   gold here, at 410/450 stones (75% of 69 kills here brought 3001 gold or less: 31 stones); V* capped at 38874 from
   102780: the pack holds ~30900 gold more" (from 100 stones); the leave: "taking the loot home: room for 29 stones of
-  gold, under one kill's here (31 stones, 3001 gold) (411/450 stones)".
+  gold, under one kill's here (31 stones, 3001 gold a kill) (411/450 stones)".
+- **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15, TT 3: the pack passed the gold-room leave on
+  an oxygen leg's loot, the leg fought on 2.5 min and the hunt home after it 2 min more, ten kills, seven piles left):
+  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.02 kills a route step beyond `crawl.HOME_R`; live TT 3's eight weight
+    hunts home: 12 kills on 570 steps): 228 route steps off, room for one kill's gold and ~2.2 more, so the leave and
+    its hunt home start with room for what the way home kills. "taking the loot home: room for 90 stones of gold,
+    under one kill's here and ~2.2 more on the 228 route steps home (95 stones, 3001 gold a kill) (350/450 stones)".
+    A hunt home for the loot goes on to its own end (inside `HOME_R`, `HOME_MAX_S`, nothing to patrol to) though that
+    reason lapses as the steps shrink (`loot_home`).
+  - The pack full for gold on the hunt home (no room for one kill's gold, `HOME_WEIGHT_RUSH`): no seek toward a
+    monster in view, no wait at the waypoints, no 'All Patrol' pull: what is on us, the pets or in reach is fought,
+    nothing else taken on. "hunting home with the pack full for gold (425/450 stones): no seeking, no waiting at the
+    waypoints, no pull; fighting only what is on us, the pets or in reach". The hunt home itself stays (user
+    2026-12-14: far leaves die more).
+  - The weight leave due on an oxygen leg (between its fights): logged once a leg; with the gate's fought walk inside
+    the air (`OXY_WEIGHT_BAIL`, the leave for air's own test) the leg stops short and the tick leaves for air ("taking
+    the loot home for air: ... (the pack full for gold: 425/450 stones)"), else the refill first. "oxygen: taking the
+    loot home: no room for gold (425/450 stones); the gate 45 steps off within the air: leaving the leg for it" /
+    "...; the refill first, the leave after it".
+  - Simulator, TT 3 live-like, 192 runs, the three off / on: runs with a death 9 / 7, value an hour 113,259 / 120,193,
+    damage on Logan an hour 621 / 580, pet deaths 84 / 68 (docs/SIM.md).
   Only between fights: nothing on us, nothing engaged, no corpse to loot.
   The leave is planned (severity `return`: no `threat` juncture, the walk to the gate at a normal pace with the
   pets following and waited for, the crawl doesn't mark the place) and the run goes back in.

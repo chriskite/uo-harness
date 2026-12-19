@@ -655,6 +655,8 @@ class Crawl:
         self.bound = None            # reach: the most route steps from the way out a waypoint may be (None: any)
         self.seen = set()            # waypoints hunted this visit (summary: the row's `hunted`)
         self.nothing_t = None        # since when there has been nothing to patrol to (idle), else None
+        self.rush = False            # hunting home with the pack full for gold (the hunt loop's home_rush): no seek, no
+        #                              wait at a waypoint
         self.wp = None               # the waypoint index we are heading to / holding at
         self.arrived_t = None        # when we got to it
         self.leg_t = 0.0             # when we set out for it (targets met on the way count for it)
@@ -1066,7 +1068,7 @@ class Crawl:
         now = time.monotonic()
         if self.goal is not None:
             return None                  # on the way to the goal (to_goal): no seeking, no waypoint looked at
-        if self.seek_for is None and now - self.seek_t >= SEEK_EVERY_S:
+        if self.seek_for is None and not self.rush and now - self.seek_t >= SEEK_EVERY_S:
             self.seek_t = now
             if (found := self.seek(st, h.pos(st))) is not None and found[0] != self.wp:
                 return f"{found[1]} in view at {found[2]} tiles"
@@ -1313,7 +1315,7 @@ class Crawl:
                 self.glance_s = self.a.crawl_dwell * h.human.rng.uniform(0.6, 1.4)
                 self.counts["waypoints"] += 1
             productive = self.target_t.get(i, -1e9) >= self.leg_t
-            if self.a.crawl_loop:
+            if self.a.crawl_loop or self.rush:
                 until = now
             else:
                 until = (self.target_t[i] + self.a.crawl_depleted_s) if productive else self.arrived_t + self.glance_s
@@ -1347,7 +1349,7 @@ class Crawl:
             shot, kinds, shooters = self.shot_tiles(st)
             kept, keepers = self.kept_tiles(st)
             off = shot | kept
-            found = None if self.a.crawl_loop else self.seek(st, pos)
+            found = None if self.a.crawl_loop or self.rush else self.seek(st, pos)
             if found is not None and off:
                 start = self.floor.nearest(pos)
                 if start is None or self.wps[found[0]] not in self.floor.bfs(start, blocked=off):

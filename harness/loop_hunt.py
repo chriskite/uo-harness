@@ -304,6 +304,17 @@ GATE_FOUGHT_S = 600.0         # 0: no fought leg (the plain walk)
 HOME_MAX_S = 1200.0           # ...at most this long, then the leave from where we stand [INFERENCE: 300 steps at
 #                               crawl.HOME_S_PER_STEP]
 HOME_STALL_S = 20.0           # ...or once nothing nearer the way out has been there to patrol to for this long
+# The pack's weight leave and the way home (live hunt-20261219-144506-d5fc 15:10-15:15, TT 3: the pack past the gold-room
+# leave on an oxygen leg, ten kills on the leg and the hunt home after it, seven piles left). Simulator, TT 3 live-like
+# (`--level 3 --at-hunt`, 192 runs), the three off / on: runs with a death 9 / 7, value an hour 113,259 / 120,193,
+# damage on Logan an hour 621 / 580, pet deaths 84 / 68 (docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold")
+OXY_WEIGHT_BAIL = True        # the oxygen leg stops short once the pack's weight leave is due and the gate's fought walk
+#                              ends inside the air (oxygen_bail, gate_in_air): the tick's oxygen_return leaves for air
+HOME_WEIGHT_RUSH = True       # hunting home with the pack full for gold (return_reason's weight_due "full"): no seek, no
+#                              wait at the waypoints (Crawl.rush), no 'All Patrol' pull: only what is on us, the pets or
+#                              in reach (live 15:13-15:15: two kills on the hunt home, their gold left)
+GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
+#                              (home_kills; live TT 3 hunts home: 12 kills on 570 steps of the 8 weight ones), 0 off
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
@@ -798,6 +809,8 @@ class HuntLoop:
         self.fought_end = None                   # in a --fight-via leg (walk_in_fought) until then: its own time limit
         self.fought_s = 0.0                      # time spent in fought legs: not counted by the overall timeout's guard
         self.home_since = None                   # hunting home (hunt_home) since this monotonic time, else None
+        self.weight_due = None                   # the last return_reason's weight: "full", "home" (return_reason)
+        self.home_reason = None                  # the return reason a hunt home goes on for (tick: it stands till the leave)
         self.home_steps = None                   # ...the fewest route steps from the way out we have stood at in it
         self.home_over = False                   # ...done this visit: the planned leave starts where we stand
         ox = None if args.no_oxygen else oxygen.load()
@@ -5764,30 +5777,41 @@ class HuntLoop:
     def return_reason(self, st):
         """(why, "return") when the carried value reaches V* (hunt_return: r, h and the trip from this place's visits,
         --return-at auto) or --return-at N gold, or the pack is within LOOT_WEIGHT_MARGIN of full, or a gold pile had no
-        room in it (gold_no_room, until we are lighter), or the room left is under one kill's gold here (gold_room); else
-        None. Only between fights (tick)."""
+        room in it (gold_no_room, until we are lighter), or the room left is under one kill's gold here (gold_room; with
+        GOLD_ROOM_HOME_KILLS, and the kills expected on the way home: home_kills); else None. `weight_due` when the reason
+        is the pack's weight: "full" (no room for one kill's gold: hunt_home's rush), "home" (room for one, not for the
+        kills on the way home too); else None. Only between fights (tick)."""
+        self.weight_due = None
         if self.args.leave_recall is None or self.args.return_at == "off" or self.args.winterlands:
             return None
         me = st["world"]["self"]
         wmax, w = weight_max(me), me.get("weight") or 0
         if self.args.xp_farm:     # no gold: a full pack only
             if wmax and w >= wmax - LOOT_WEIGHT_MARGIN:
+                self.weight_due = "full"
                 return f"taking the loot home: the pack is full ({w}/{wmax} stones)", "return"
             return None
         if self.gold_no_room is not None and w < self.gold_no_room:
             self.gold_no_room = None      # lighter since (the drop-off)
         if wmax and w >= wmax - LOOT_WEIGHT_MARGIN:
+            self.weight_due = "full"
             return f"taking the loot home: the pack is full ({me.get('weight')}/{wmax} stones)", "return"
         if wmax and self.gold_no_room is not None:
             # live 2026-11-12 11:10-11:12 (hunt-20261112-102724-f592): 435/450, every corpse's gold left behind
+            self.weight_due = "full"
             return f"taking the loot home: no room for gold ({w}/{wmax} stones)", "return"
-        if wmax and self.gold_room and w + self.gold_room > wmax - LOOT_WEIGHT_MARGIN:
-            # the next kill's gold wouldn't fit: its time spent for nothing (P0, P18). Run review
-            # hunt-20261219-130056-6097: TT 3 at 437/450, 11 stones of room, a greater razorfin's ~2,900 gold (29 stones)
-            # left on its corpse, the leave only after it
-            return (f"taking the loot home: room for {max(0, wmax - LOOT_WEIGHT_MARGIN - w)} stones of gold, under one "
-                    f"kill's here ({self.gold_room} stones, {(self.return_model or {}).get('gold_pile')} gold) "
-                    f"({w}/{wmax} stones)", "return")
+        if wmax and self.gold_room:
+            more, steps = self.home_kills(st)
+            need = math.ceil(self.gold_room * (1 + more))
+            if w + need > wmax - LOOT_WEIGHT_MARGIN:
+                # the next kill's gold wouldn't fit: its time spent for nothing (P0, P18). Run review
+                # hunt-20261219-130056-6097: TT 3 at 437/450, 11 stones of room, a greater razorfin's ~2,900 gold (29
+                # stones) left on its corpse, the leave only after it
+                self.weight_due = "full" if w + self.gold_room > wmax - LOOT_WEIGHT_MARGIN else "home"
+                home = f" and ~{more:.1f} more on the {steps} route steps home" if more else ""
+                return (f"taking the loot home: room for {max(0, wmax - LOOT_WEIGHT_MARGIN - w)} stones of gold, under "
+                        f"one kill's here{home} ({need} stones, {(self.return_model or {}).get('gold_pile')} gold a "
+                        f"kill) ({w}/{wmax} stones)", "return")
         c = hunt_return.carried(st, self.prices, self.loot_bags(st))
         m = self.return_model or {}
         if self.gold_cut is not None and self.visit_t0 is not None:
@@ -8132,7 +8156,9 @@ class HuntLoop:
         if target:
             lefts.append((max(0.0, target - added) / r, f"V* {target}" if self.args.return_at == "auto"
                           else f"--return-at {target}"))
-        if wmax and mins >= 1.0 and w > self.visit_w0:
+        if self.weight_due:          # the tick's return_reason just now: the pack's weight leave is due
+            lefts.append((0.0, f"the pack full for gold: {w}/{wmax} stones"))
+        elif wmax and mins >= 1.0 and w > self.visit_w0:
             room = max(0, wmax - LOOT_WEIGHT_MARGIN - self.gold_room - w)
             lefts.append((room / ((w - self.visit_w0) / mins), f"the pack full: {w}/{wmax} stones"))
         if not lefts:
@@ -8141,21 +8167,32 @@ class HuntLoop:
         leg = site["steps"] * self.oxy_leg_pace / 60.0
         if left >= leg:
             return None      # the leg ends before the visit's own leave: the leg
-        now = time.monotonic()
-        el = self.oxy.elapsed(now) or 0.0
-        if now - self.oxy_gate_plan[0] >= OXY_PLAN_S:
-            way, _ = self.pick_gate(st)
-            self.oxy_gate_plan = (now, len(way["path"]) - 1 if way else None)
-        gsteps = self.oxy_gate_plan[1]
-        if gsteps is None or el + gsteps * OXY_STEP_S > self.oxy.limit_s - LEAVE_OXY_MARGIN_S:
+        el = self.oxy.elapsed(time.monotonic()) or 0.0
+        if (gsteps := self.gate_in_air(st)) is None:
             return None      # the gate farther than the air lasts at a fought pace (leave_air's margin): the leg
         return (f"taking the loot home for air: {el:.0f} s under water, the refill {site['steps']} steps off (~{leg:.1f} "
                 f"min), the gate {gsteps}; the visit's leave ~{left:.1f} min off ({what}), before the leg would end; "
                 f"{added} gp carried", "return")
 
+    def gate_in_air(self, st) -> int | None:
+        """The easiest gate's route steps (pick_gate, planned again after OXY_PLAN_S) when a fought walk there, OXY_STEP_S
+        a step, ends LEAVE_OXY_MARGIN_S before the deprivation as leave_air asks; else None."""
+        now = time.monotonic()
+        if now - self.oxy_gate_plan[0] >= OXY_PLAN_S:
+            way, _ = self.pick_gate(st)
+            self.oxy_gate_plan = (now, len(way["path"]) - 1 if way else None)
+        gsteps = self.oxy_gate_plan[1]
+        el = self.oxy.elapsed(now) or 0.0
+        if gsteps is None or el + gsteps * OXY_STEP_S > self.oxy.limit_s - LEAVE_OXY_MARGIN_S:
+            return None
+        return gsteps
+
     def oxygen_bail(self, st) -> str | None:
         """oxygen_leg's reason to stop short (kept in oxy_why): a leave rule, the hunt's failed walks, the run's end (the
-        tick takes it)."""
+        tick takes it); with OXY_WEIGHT_BAIL, the pack's weight leave due (return_reason's weight_due) and the gate within
+        the air (gate_in_air: the tick's oxygen_return then leaves for air). The weight leave coming due on the leg is
+        logged once a leg either way (live hunt-20261219-144506-d5fc 15:10:53: 420/450 on the leg, the leave only at the
+        refill 2.5 min later)."""
         why = None
         if (reason := self.leave_reason(st)) is not None:
             why = f"a leave ({reason[0]})"
@@ -8163,6 +8200,14 @@ class HuntLoop:
             why = self.walk_trouble
         elif self.finished() or self.timed_out():
             why = "the run's time is up"
+        elif not self.attackers(st) and (rr := self.return_reason(st)) is not None and self.weight_due:
+            gsteps = self.gate_in_air(st) if OXY_WEIGHT_BAIL else None
+            if not self.oxy_weight_said:
+                self.oxy_weight_said = True
+                log(f"oxygen: {rr[0]}; " + (f"the gate {gsteps} steps off within the air: leaving the leg for it"
+                                            if gsteps is not None else "the refill first, the leave after it"))
+            if gsteps is not None:
+                why = f"the pack's weight leave, the gate {gsteps} steps off within the air"
         self.oxy_why = why
         return why
 
@@ -8179,6 +8224,7 @@ class HuntLoop:
             if site["kind"] == "hop" else "the dolphin"
         label = f"oxygen: to {what} at {site['tile'][0]},{site['tile'][1]}"
         log(f"{label}: {el:.0f} s under water; {site['steps']} route steps, {site['mobs']} monsters in view near it")
+        self.oxy_weight_said = False
         self.count("oxygen_legs")
         outcome = "stopped"
         self.walk_hits, self.walk_hurt_t = None, -1e9    # walk_hurt's baseline (set by walk_in_legs on the way in)
@@ -8192,8 +8238,8 @@ class HuntLoop:
             outcome = f"failed: {e}"
             log(f"{label}: {e}; hunting on from here")
         finally:
-            if outcome != "refilled":
-                self.oxy_retry_t = time.monotonic() + OXY_RETRY_S
+            if outcome != "refilled" and not (self.oxy_why or "").startswith("the pack's weight leave"):
+                self.oxy_retry_t = time.monotonic() + OXY_RETRY_S    # the weight bail: the tick leaves for air at once
             self.oxy_plan_t = -1e9
             if self.team is not None:
                 self.team.guard_needed = True
@@ -8409,6 +8455,7 @@ class HuntLoop:
         if self.team is None and (lack := combat.missing_reagents(st["world"], self.me(st), self.spell)):
             log(f"{combat.MAGERY_SPELLS[self.spell - 1]}: no {', '.join(lack)} and no spellstone: melee only")
         self.home_since, self.home_steps, self.home_over = None, None, False
+        self.weight_due, self.home_reason = None, None
         self.visit = {"loop": "hunt", "visit": self.visit_n, "t_start": round(time.time(), 1),
                       "spot": list(self.spot), "fight_spot": list(self.fight_spot),
                       **({"style": "pets"} if self.team is not None else
@@ -8581,6 +8628,44 @@ class HuntLoop:
         log(f"hunting home: {over} after {now - self.home_since:.0f} s; leaving now")
         self.home_since, self.home_over = None, True
         return False
+
+    def loot_home(self, st):
+        """The tick's leave for the loot, between fights: return_reason's, or None while hunting home for it (hunt_home:
+        the loot goes home from nearer the way out). A hunt home for the loot goes on to its end (inside HOME_R, its
+        time, nothing to patrol to) though its reason lapses: the gold-room leave's kills kept for the way home shrink
+        as it nears (home_kills). Until 2026-12-19 hunt_home wasn't asked again then, and the simulator stood near the
+        way out for 40+ min (GOLD_ROOM_HOME_KILLS 0.02, three of 64 runs to --timeout)."""
+        reason = self.return_reason(st)
+        if reason is None and self.home_since is not None:
+            reason = self.home_reason
+        if reason is not None and self.hunt_home(st, reason[0]):
+            self.home_reason = reason
+            return None
+        return reason
+
+    def home_rush(self, st) -> bool:
+        """HOME_WEIGHT_RUSH: hunting home (hunt_home) with the pack's weight the reason (weight_due) -> True: the crawl
+        neither seeks nor waits at its waypoints (Crawl.rush) and no 'All Patrol' pull goes (combat_step): what is on
+        us, on the pets or in reach is fought, nothing else taken on, its gold no longer fitting (P0, P18). Logged once
+        it starts."""
+        rush = bool(HOME_WEIGHT_RUSH and self.home_since is not None and self.weight_due == "full")
+        if rush and not self.crawl.rush:
+            w = st["world"]["self"].get("weight")
+            log(f"hunting home with the pack full for gold ({w}/{weight_max(st['world']['self'])} stones): no seeking, "
+                f"no waiting at the waypoints, no pull; fighting only what is on us, the pets or in reach")
+            self.count("home_rush")
+        return rush
+
+    def home_kills(self, st) -> tuple[float, int | None]:
+        """(the kills expected on the way home, our route steps to the way out): GOLD_ROOM_HOME_KILLS a step beyond
+        crawl.HOME_R, where the hunt home ends (hunt_home); (0, None) when off, not crawling or the leave doesn't walk."""
+        c = self.crawl
+        if not GOLD_ROOM_HOME_KILLS or c is None or c.floor is None or not self.walks_out():
+            return 0.0, None
+        steps = c.route_steps(self.pos(st))
+        if steps is None:
+            return 0.0, None
+        return GOLD_ROOM_HOME_KILLS * max(0, steps - crawl.HOME_R), steps
 
     def out_bound(self, st) -> int | None:
         """Crawl.bound for now: the most route steps from the way out a waypoint may be for the patrol to go there,
@@ -8822,12 +8907,10 @@ class HuntLoop:
         if reason is None and winding and ((not attackers and not self.corpses) or self.timed_out(60.0)):
             reason = (self.finish_why() if self.finished() else "time is up", "info")
         if reason is None and not winding and not attackers and self.engaged is None and not self.corpses:
-            reason = self.return_reason(st)
-            if reason is not None and self.hunt_home(st, reason[0]):
-                reason = None                               # the loot goes home from nearer the way out
-            reason = reason or self.oxygen_return(st)
+            reason = self.loot_home(st) or self.oxygen_return(st)
         if self.crawl is not None:
             self.crawl.bound = self.out_bound(st)
+            self.crawl.rush = self.home_rush(st)
         if reason is None and self.gather is not None and not self.pets_apart(st) and not self.pets_busy(st):
             self.gather = None                  # together again with no leave due: a later leave starts its own
         if reason is not None and (how := self.gather_pets(st, reason)) is not None:
@@ -8972,7 +9055,8 @@ class HuntLoop:
             return False                  # lagged: no step in, no pull (lag_watch); the tick holds (lag_hold)
         if self.team is not None and self.team.front(st):
             return True                   # one that comes on would take us first: in and back behind the pets
-        if self.team is not None and not winding and self.team.patrol_pull(st):
+        if self.team is not None and not winding and not (self.crawl is not None and self.crawl.rush) \
+                and self.team.patrol_pull(st):
             return True                   # an idle purger in reach: the pets sent to wake it ("All Patrol")
         if self.team is not None and (why := self.team.hold_reason(st)):
             if self.team.pull_spot(st):

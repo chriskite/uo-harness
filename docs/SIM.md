@@ -3772,6 +3772,27 @@ capped at the pack) and the corpses short of the limit still looted for their it
 - **Tests:** test_loop_hunt.py `gold_room_leave` (that run's 11 level-3 piles: 2,914 gold, 30 stones kept, no leave at
   410/450, home at 437/450, V\* capped at 29,000 from 120 stones; none with `--xp-farm` or `--gold-reserve`) and
   `gold_no_room` (435/450: the next corpse still opened).
+- **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15 on 57ab6e0: past the gold-room leave inside an
+  oxygen leg's loot, the leg and the hunt home after it killed ten more, seven piles left; docs/HUNT_LOOP.md "The way
+  home's kills"). The live-like batch above, `--runs 96` from seeds 17 and 113 (192 runs), the runner of 57ab6e0 plus
+  the uncommitted work of the day from a snapshot worktree, each rule by `--set` (`GOLD_ROOM_HOME_KILLS=0.02`,
+  `OXY_WEIGHT_BAIL=True`, `HOME_WEIGHT_RUSH=True`):
+
+  | rules | runs with a death | value banked / h | damage on Logan / h | pet deaths | min a trip | leaves "no room for gold" / gold room | hunts home / rushed | legs / stopped for the gate |
+  |---|---|---|---|---|---|---|---|---|
+  | none | 9 | 113,259 | 621 | 84 | 17.1 | 97 / 79 | 100 / - | 179 / - |
+  | room for the way home + the leg's stop | 7 | 120,291 | 603 | 75 | 16.2 | 59 / 113 | 126 / - | 128 / 38 |
+  | **all three** | 7 | 120,193 | 580 | 68 | 16.2 | 53 / 119 | 123 / 89 | 128 / 36 |
+
+  Each rule alone against none, seeds 17-112: room for the way home runs with a death 4 against 3, value +4.7 %; the
+  leg's stop and the rush (a first set of the same seeds, none 4 deaths) 4 and 3 deaths, value -0.2 % and -1.8 %,
+  within the noise. Shipped on, all three: together they pass where each alone doesn't clearly.
+  The first batch with room for the way home had 3 of 64 runs at `--timeout`: the hunt home's reason lapsed as the
+  steps shrank and hunt_home was never asked again (`loot_home` since; test_crawl `test_hunt_home`).
+- **Tests:** test_loop_hunt.py `gold_room_leave` (350/450 228 steps off: home, 95 stones kept; 100 steps off: not yet),
+  test_sim.py `test_oxygen_weight_bail` (425/450 on a leg, the gate inside the air: the leg stops, the leave for air;
+  off: the refill first; 640 s under water: the refill first), test_crawl.py `test_rush` (no seek rushing home) and
+  `test_hunt_home` (the lapsed reason still leaves inside `HOME_R`).
 
 ### Tidal Tomb level 3: the bard step and the cover at a held giant zoa (2026-12-19)
 

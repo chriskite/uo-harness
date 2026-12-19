@@ -157,6 +157,27 @@ def _value_seek():
           and found[False][1] == "ghoul", found)
 
 
+def test_rush():
+    print("== hunting home with the pack full for gold (Crawl.rush, loop_hunt.HOME_WEIGHT_RUSH): no patrol toward a "
+          "monster in view, its gold no longer fitting ==")
+    # live hunt-20261219-144506-d5fc 15:13-15:15: hunting home at 425/450, two more kills, "no room for gold coin" on each
+    fights = [{"name": "a ghoul", "fight_s": 30.0, "hits": 5, "outcome": "kill", "gold": 1000}] * 20
+    st = seek_state({0x100: ("a ghoul", (12, 5))})
+    hunt = FakeHunt(args())
+    hunt.pos = lambda st: (2, 5)
+    hunt.wanted = lambda world, key, mob: True
+    hunt.attackers = lambda st: []
+    hunt.leave_reason = lambda st: None
+    hunt.pick_target = lambda st: None
+    c = make_crawl(crawl.Model(fights))
+    c.h = hunt
+    normal = c.interrupt(st)
+    c.seek_t, c.rush = -1e9, True
+    rushed = c.interrupt(st)
+    check("a ghoul in view 10 off: the patrol stops for it; rushing home, it walks on",
+          normal is not None and "ghoul in view" in normal and rushed is None, (normal, rushed))
+
+
 def test_kill_cost():
     print("== the cost of a kill (KILL_COST): the heal potions for its hits lost, the types in our deaths avoided ==")
     db = os.path.join(tempfile.mkdtemp(), "harness.db")
@@ -438,6 +459,20 @@ def test_hunt_home():
     lp.home_since -= loop_hunt.HOME_MAX_S + 1
     check("nothing nearer the way out to patrol to for HOME_STALL_S, or HOME_MAX_S of it: the leave from here",
           not stalled and not lp.hunt_home(None, "done"))
+    # the loot's reason lapsing on the hunt home (GOLD_ROOM_HOME_KILLS: the kills kept for the way home shrink as it
+    # nears): the hunt home still ends inside HOME_R with that reason (simulator 2026-12-19: three of 64 runs stood near
+    # the way out to --timeout, hunt_home never asked again)
+    lp = FakeLoop(steps=200)
+    lp.home_reason = None
+    why = ("taking the loot home: room for 60 stones of gold, under one kill's here and ~1.6 more", "return")
+    reasons = [why]
+    lp.return_reason = lambda st: reasons.pop(0) if reasons else None
+    loot_home = getattr(loop_hunt.HuntLoop, "loot_home", None)
+    first = loot_home(lp, None) if loot_home else "missing"
+    lp.steps = crawl.HOME_R - 10
+    leave = loot_home(lp, None) if loot_home else "missing"
+    check("hunting home for the loot, its reason lapsed: inside HOME_R the leave goes with that reason, not a wait "
+          "to --timeout", first is None and leave == why and lp.home_over, (first, leave))
     recall = FakeLoop(steps=200, leave_recall=0x4001, leave_gates=())
     check("a leave by recall from where we stand walks nowhere: no hunting home, no bound",
           not recall.hunt_home(None, "done") and recall.out_bound(None) is None)
@@ -655,6 +690,7 @@ if __name__ == "__main__":
     test_geometry()
     test_model()
     test_value_seek()
+    test_rush()
     test_kill_cost()
     test_zones()
     test_locked_door()
