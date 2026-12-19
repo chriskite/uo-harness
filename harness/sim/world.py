@@ -362,7 +362,8 @@ class Mob:
     held_until: float = 0.0       # a transfixed pet stands still and doesn't fight until then
     ar: float = 0.0               # the player's armor rating (scenario `player.armor`, sim/armor.py)
     hidden_until: float = 0.0     # stealthed (Vanish) until then: unseen, unhittable; 0: visible
-    blink_to: int | None = None   # an apparition's blink: back on this mobile's tile when hidden_until ends
+    blink_to: int | tuple | None = None   # an apparition's blink: back on this mobile's tile when hidden_until ends; a
+    #                                       nest crab's Dig: on this (x, y, z), its target's tile at the dig
     relocate: tuple | None = None  # a banshee's dematerialize: (min, max) tiles from here when hidden_until ends
     lurk: dict | None = None      # a respawned stealther hidden at its spawn (special `lurk`; World._lurk) until it bites
     backstab: dict | None = None  # a vanish's `backstab`: its first swing after it comes back (the sinewseeker's)
@@ -373,7 +374,7 @@ class Mob:
     pulse: list | None = None     # an ooze aura under way: [next burst time, bursts left, special]
     brood_at: tuple | None = None  # a nest crab's dig: (time its broodling emerges, special)
     brood_n: int = 0              # broodlings it has called in its life (a brood's `total`: the burn victim's five fragments)
-    dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, the target whose tile it comes up on)
+    dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, its target's tile at the dig)
     dig_land: tuple | None = None  # a burst's `dig` under way (the radiant burrowbug's Fiery Dig): (time it goes under,
     #                                None once under; the landing tile, where the burst comes up)
     swing_at: tuple | None = None  # a large swing called: (time it lands, target serial, special)
@@ -2058,10 +2059,11 @@ class World:
             if t < m.hidden_until:
                 return
             m.hidden_until, m.next_swing = 0.0, t       # out of stealth: back on its target, a swing at once
-            to = self.mobs.get(m.blink_to) if m.blink_to is not None else None
+            tile = m.blink_to if isinstance(m.blink_to, tuple) else None
+            to = self.mobs.get(m.blink_to) if m.blink_to is not None and tile is None else None
             m.blink_to = None
-            if to is not None and to.alive and not to.ghost:
-                self._teleport(m, to.pos)                # live: onto its target's own tile ...
+            if tile is not None or to is not None and to.alive and not to.ghost:
+                self._teleport(m, tile or to.pos)        # live: onto its target's own tile (a Dig: where it stood) ...
                 for sp in m.spec.get("specials", []):
                     if sp["kind"] == "burst" and sp.get("on_blink"):
                         self._burst(m, sp)               # ... and its area hit at that instant
@@ -2090,7 +2092,7 @@ class World:
                    and o.spec.get("summoner") == m.serial) < sp.get("max", 1):
                 self._emerge(m, sp)
             if m.dig is not None:
-                # its Dig: under now (0x1D), up on its target's tile at m.dig[0] with its on_blink burst (the blink's way)
+                # its Dig: under now (0x1D), up on its target's tile of the dig at m.dig[0] with its on_blink burst
                 m.hidden_until, m.blink_to = max(m.dig[0], t + 0.05), m.dig[1]
                 m.dig = None
                 if m.serial in self.viewing:
@@ -3359,7 +3361,9 @@ class World:
                     self._overhead(m, sp.get("cue", "*digs*"))   # the Ossuary's summoners show none ("cue": "")
                 m.brood_at = (t + sp.get("delay_s", 0.5), sp)
                 if sp.get("surface_s"):
-                    m.dig = (t + self.rng.uniform(*sp["surface_s"]), tgt.serial)
+                    # up on the tile its target stands on now, wherever that one walks after (live 2026-12-19, 6 digs:
+                    # one of ours that stepped 3+ off it was spared, one a step off still hit; the burst's note)
+                    m.dig = (t + self.rng.uniform(*sp["surface_s"]), tgt.pos)
                     self.count("dig", "digs")
             elif kind == "large_swing":
                 # a lowtide scavenger (Tidal Tomb scenario note): '*takes large swing*', 0.5 s later a hit on its

@@ -7997,6 +7997,148 @@ def test_tidal_dig():
           f"{w.metrics.get('dig')}")
 
 
+def _nest_crab_scene(start, crab_at, pets_at):
+    """A dungeon-nest crab on Tidal Tomb level 1 at `crab_at`, awake on the first pet, its Dig due at once: no broodling,
+    no melee, unkillable; the pets staying on `pets_at`; a HuntLoop on it. -> (w, crab, loop, clock, store, patched)."""
+    w = tidal_world(start, [{"key": "dungeon-nest crab", "at": [crab_at[0], crab_at[1], -16]}])
+    crab = next(m for m in w.mobs.values() if m.kind == "monster")
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=pets_at)
+    _hold_on(w, crab, w.pets()[0])
+    crab.spec = {**crab.spec, "step_s": 1e9,
+                 "specials": [{**sp, "max": 0} if sp["kind"] == "brood" else sp for sp in crab.spec["specials"]]}
+    crab.next_step = 1e9
+    w._warm(crab, True)
+    crab.cd["brood"] = w.t + 0.2
+    for p in w.pets():
+        p.mode, p.next_step = "stay", 1e9
+        p.hits = p.hits_max = 100000
+    w.player.hits = w.player.hits_max = 100000
+    return w, crab, loop, clock, store, patched
+
+
+def test_tidal_dig_tile():
+    print("== Tidal Tomb: a nest crab's Dig comes up on the tile its target stood on at '*digs*', not where it walked: "
+          "Logan 3 off it by then spared, the pet left beside it hit ==")
+    # live 2026-12-19 (hunt-20261219-144506-d5fc, capture 20261219_115610): 6 digs up on (or beside) the tile of one of
+    # ours at the emote; the pets 4-5 off it by then spared (14:59:17, 15:18:12), Logan a step off still hit (14:47:35,
+    # -30). Before, the simulator brought it up on its target wherever that one had walked
+    x, y = TIDAL_L1
+    w = tidal_world(TIDAL_L1, [{"key": "dungeon-nest crab", "at": [x + 6, y, -16]}])
+    hurts, said = _log_hurts(w), _log_overhead(w)
+    crab = next(m for m in w.mobs.values() if m.kind == "monster")
+    crab.hits = crab.hits_max = 100000
+    crab.spec = {**crab.spec, "melee": None, "step_s": 999.0}
+    gb, ala = (next(p for p in w.pets() if p.name == n) for n in ("GraveRobber", "AlaFlambe"))
+    w._place(gb, (x + 1, y, w.player.z), d=0)
+    w._place(ala, (x + 1, y + 1, w.player.z), d=0)
+    for o in w.team():
+        o.hits = o.hits_max = 100000
+        if o is not w.player:
+            o.mode = "stay"
+    crab.target, crab.threat = w.player.serial, {w.player.serial: 1e9}
+    w._warm(crab, True)
+    crab.cd["brood"] = w.t + 0.2
+    stepped = None
+    for _ in range(50):                                     # 5 s
+        w.run_until(w.t + 0.1)
+        if stepped is None and any(s == crab.serial and text == "*digs*" for _t, s, text in said):
+            stepped = w.t
+            w._place(w.player, (x - 3, y, w.player.z), d=0)  # 3 off the tile at the emote, 0.1 s after it
+    hits = sorted(v.name for _t, v, k, _n in hurts if k == "burst")
+    check("up on Logan's tile of the dig 1.5-2.1 s after it; the pets beside it hit, Logan 3 off spared",
+          stepped is not None and crab.pos[:2] == (x, y) and hits == ["AlaFlambe", "GraveRobber"],
+          f"dig {stepped} up {crab.pos[:2]} hits {hits} Logan {w.player.pos[:2]}")
+
+
+def test_tidal_dig_step():
+    print("== Tidal Tomb: a nest crab 6 off digs at the pet on Logan's tile: Logan steps 2+ off every tile of ours it "
+          "named (tamer.DIG_MARKS, the ground marks) before it comes up there with its hit ==")
+    # live 2026-12-19 15:00:10.93 and 15:19:04.28 (hunt-20261219-144506-d5fc, run review finding 2): '*digs*' 4 and 7 off,
+    # up 1.52 and 1.81 s later on the tile Logan stood on through "the pets guard": -21, -18; 14:47:35 -30 a step off it.
+    # A player takes 2-3 steps off at the emote; the runner had no rule for the nest crab's
+    from agent_link import cheb
+    x, y = TIDAL_L1
+
+    def scene(on):
+        w, crab, loop, clock, store, patched = _nest_crab_scene(TIDAL_L1, (x + 6, y), ((x, y), (x, y)))
+        hurts, said_w = _log_hurts(w), _log_overhead(w)
+        was, tamer.DIG_MARK = tamer.DIG_MARK, on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for _ in range(20):                       # 4 s: its dig 0.2 s in, up 1.52-2.06 s later
+                    clock.advance(0.2)
+                    loop.team.stand_off(loop.state())
+        finally:
+            tamer.DIG_MARK = was
+            store.close()
+            simclock.uninstall(patched)
+        cue = next((t for t, s, text in said_w if s == crab.serial and text == "*digs*"), None)
+        digs = [(t, v) for t, v, k, _ in hurts if k == "burst"]
+        return cue, digs, crab.pos[:2], cheb(w.player.pos, (x, y)), out.getvalue(), w
+    check("the table: the nest crab's '*digs*', reach 16, radius 1, its lead 2.06 s + the margin; a ground mark of it",
+          tamer.DIG_MARKS["*digs*"]["dungeon-nest crab"] == (16, 1, 2.06 + tamer.DIG_MARGIN_S)
+          and tamer.GROUND_MARKS["dungeon-nest crab's dig"][3] == 1, str(tamer.DIG_MARKS))
+    cue, digs, up, d, said, w = scene(True)
+    check("with the marks: up on the pets' tile with its hit on the pets 1.5-2.1 s after '*digs*', none on Logan 2+ off "
+          "that tile by then, the dig logged",
+          cue is not None and up == (x, y) and digs
+          and all(v is not w.player and 1.45 <= t - cue <= 2.15 for t, v in digs) and d >= 2
+          and "digs: it comes up on the tile" in said,
+          f"cue {cue} up {up} digs {[(round(t - cue, 2), v.name) for t, v in digs] if cue else digs} dist {d}")
+    cue, digs, up, d, said, w = scene(False)
+    check("...without them (before): on the pets' tile, the dig on him too",
+          cue is not None and w.player.serial in {v.serial for _t, v in digs},
+          f"cue {cue} digs {[(t, v.name) for t, v in digs]} dist {d}")
+
+
+def test_tidal_buccaneer_hook():
+    print("== Tidal Tomb: an awake drowned buccaneer on a pet, Logan 4 off it: he keeps 6+ off it (tamer.AREA_R, its "
+          "hook's radius 5) and its bleed stacks stay off him; the pets bleed ==")
+    # live 2026-12-19 15:10:05.44 (hunt-20261219-144506-d5fc, run review finding 1): its hook bled Logan 5 off and both
+    # pets 4 off at once, 86 in 5 ticks; the scenario had radius 1, so the runner kept 2 off it
+    from agent_link import cheb
+    x, y = TIDAL_L1
+
+    def scene(area_r):
+        w = tidal_world(TIDAL_L1, [{"key": "drowned buccaneer", "at": [x + 4, y, -16]}])
+        m = next(m for m in w.mobs.values() if m.kind == "monster")
+        saved = tamer.AREA_R
+        tamer.AREA_R = area_r
+        try:
+            loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x + 3, y), (x + 3, y + 1)))
+        finally:
+            tamer.AREA_R = saved
+        _hold_on(w, m, w.pets()[0])
+        m.spec = {**m.spec, "step_s": 1e9}
+        m.next_step = 1e9
+        w._warm(m, True)
+        m.cd["bleed"] = w.t + 3.0                         # its first hook 3 s in: the stand-off walk here is 6 steps
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w.player.hits = w.player.hits_max = 100000
+        hurts = _log_hurts(w)
+        far = []
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                for _ in range(100):                      # 20 s: two or three hooks
+                    clock.advance(0.2)
+                    loop.team.stand_off(loop.state())
+                    far.append(cheb(w.player.pos, m.pos))
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        bled = sorted({v.name for _t, v, k, _n in hurts if k == "bleed"})
+        return bled, far
+    bled, far = scene(tamer.AREA_R)
+    check("6+ off it from 2 s on; no bleed on Logan, the pets bleed",
+          min(far[10:]) >= 6 and "Logan Wolf" not in bled and bled, f"bled {bled} dist {far[::5]}")
+    bled, far = scene({**tamer.AREA_R, "drowned buccaneer": 2})
+    check("...keeping 2 off it as radius 1 had it (before): left 4 off it, bled", max(far) <= 5 and "Logan Wolf" in bled,
+          f"bled {bled} dist {far[::5]}")
+
+
 LEAVE_L1 = (6670, 2039, 19)    # Tidal Tomb level 1: Logan's tile at the stop (live 2026-10-28 22:53:01)
 SCAV_L1 = (6679, 2029, 19)     # ...the lowtide scavenger in war mode from 22:53:04.5, up the leave route's first steps
 
@@ -10889,7 +11031,7 @@ def test_tidal_specials5():
         out[d] = (sum(1 for _, s, txt in said if s == sw.serial and txt == "*adventurers rope*"), sim_cheb(sw.pos, gb.pos))
     check("from 6 tiles: one rope, then beside its target; from beside it: none", out[6] == (1, 1) and out[1][0] == 0,
           str(out))
-    # the buccaneer: the pets beside it bleed (18 a tick), no number with it; Logan 6 off doesn't
+    # the buccaneer: the pets within 5 bleed (18-20 a tick), no number with it; Logan 8 off doesn't
     w = tidal_world(TIDAL_L1, [{"key": "drowned buccaneer", "at": [x + 2, y, -16]}])
     bc = next(o for o in w.mobs.values() if o.kind == "monster")
     bleed = next(s for s in bc.spec["specials"] if s.get("id") == "bleed")
@@ -10904,8 +11046,8 @@ def test_tidal_specials5():
         orig(victim, amount, by, kind, *a, **kw)
     w.hurt = hurt2
     w._burst(bc, bleed)
-    check("both pets a bleed stack of 18, Logan none, no number at the cast",
-          all(len(p.bleed_stacks) == 1 and p.bleed_stacks[0][2] == 18 for p in pets) and not w.player.bleed_stacks
+    check("both pets a bleed stack of 18-20, Logan none, no number at the cast",
+          all(len(p.bleed_stacks) == 1 and 18 <= p.bleed_stacks[0][2] <= 20 for p in pets) and not w.player.bleed_stacks
           and not nums, f"{[(p.name, p.bleed_stacks) for p in pets]} {nums}")
 
 
@@ -11035,7 +11177,7 @@ def test_area_hitters():
                                              "giant astral zoa", "giant combustive zoa", "combustive zoa",
                                              "biolumen shellpod", "ossuarian deathbringer", "phantasm", "hierarch",
                                              "mummy", "horned devil", "gargan stoneshaper", "gargan scorcher")}
-    want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": 4, "drowned buccaneer": 2,
+    want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": 4, "drowned buccaneer": 6,
             "corpsebride": 3, "oozing noughtilus": 3, "reanimated daemon": 6, "giant astral zoa": None,
             "giant combustive zoa": None, "combustive zoa": None, "biolumen shellpod": None,
             "ossuarian deathbringer": None, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
@@ -12624,7 +12766,7 @@ def test_burrowbug_dig_step():
     from agent_link import cheb
     x, y = OSS_L3
     check("the table: the burrowbug's '*digs*', reach 12, radius 2, its lead 2.03 s + the margin; a ground mark of it",
-          tamer.DIG_MARKS == {"*digs*": {"radiant burrowbug": (12, 2, 2.03 + tamer.DIG_MARGIN_S)}}
+          tamer.DIG_MARKS["*digs*"]["radiant burrowbug"] == (12, 2, 2.03 + tamer.DIG_MARGIN_S)
           and tamer.GROUND_MARKS["radiant burrowbug's dig"][3] == 2, str(tamer.DIG_MARKS))
 
     def scene(on):
@@ -17978,7 +18120,8 @@ def main():
               test_team_run,
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
-              test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_leave_coming, test_tidal_pinch,
+              test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step,
+              test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_flight_guard, test_tidal_leave_pocket,
               test_leave_fought_shadowguard, test_leave_fought_red_ahead,
               test_leave_short_of_air,

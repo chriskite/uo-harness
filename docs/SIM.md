@@ -3953,6 +3953,54 @@ first (built, off)") are built behind switches, **all off**: the batches below d
   teleporter or meet us on level 2, so the case of the live run (the red left a level up) is rare in it and the
   batch can't judge the rules: docs/NIGHTLY_TODO.md `flight-guard-a-level-down`.
 
+### Tidal Tomb: the buccaneer's hook and the nest crab's Dig (2026-12-19)
+
+Run review hunt-20261219-144506-d5fc findings 1 and 2 (capture 20261219_115610; know #17377, #17378):
+
+- **The drowned buccaneer's hook** (`specials` "drowned buccaneer" burst "bleed"): radius 1 -> **5**, `tick_player`
+  [16, 19, 16] (was the pets' 18), `tick_pet` [18, 20, 18]. Live 15:10:05.44 its animation 14, 0.38 s later a bleed
+  stack (buff 21, value 24) on Logan standing 5 off and both pets 4 off at once; his 5 ticks 16, 16, 16, 19, 19. None of
+  ours at 6-9 off in its 6 hooks over captures 20261027_220057, 20261218_190918 and 20261219_115610 (Logan at 6, 6, 7,
+  8, 9). The runner's keep-off follows from the data: `tamer.AREA_R` 2 -> 6 round an awake one and the pets beside it.
+  The 43 on Logan 8 off at 15:09:46.30 came 0.02 s after its animation 19 and may be its shot (the kb's ranged AI, the
+  simulator's shots already); n=1, left to docs/NIGHTLY_TODO.md `buccaneer-hook-reach`.
+- **The nest crab's Dig** (`specials` "dungeon-nest crab" burst "dig"; `World` brood with `surface_s`): it comes up on
+  the tile its target stood on at '*digs*', not on that one wherever it walked (before: `blink_to` its target's serial).
+  Live 6 digs: up on (or beside, once) the tile of one of ours at the emote, the pets that walked 4-5 off it by then
+  spared twice, Logan a step off it still hit (-30), standing on it -21 and -18. The burst now carries `dig`, `text`
+  '*digs*', `telegraph_s` [1.52, 2.06] (the brood's `surface_s`) and `reach` 16, so `tamer.DIG_MARKS` reads it: at the
+  emote the tiles of ours within 16 are marks of radius 1 for 2.36 s and the stand-off steps 2+ off them
+  (docs/HUNT_LOOP.md, the dig rule), also inside the walk in's "the pets guard" hold where it hit him twice live.
+- **The ocean bedrock's melee:** its `melee_observed` note said "never on Logan"; live 2026-12-19 13:51:17.97 and
+  :24.34 two woken bedrocks swung on him (-19, -32) with no pet on them (know #17374). Its reach stays 1; 8 of its 20
+  swings with a number came 2 off by the client's tiles (docs/NIGHTLY_TODO.md `bedrock-swing-reach`).
+- **Audit** (`sim/ability_audit.py --scenario tidal_tomb`): level 3 the bleed row "everyone within 5 of it", tick
+  16-19 on Logan, runner `tamer.AREA_R 6` (was 1 and 2); level 1 the dig row "'*digs*' 1.52-2.06 s before", runner
+  `tamer.AREA_R 2; tamer.DIG_MARKS: the emote is read` (was no warning, `AREA_R` only). Both still 0 unmodelled and
+  0 with no rule on level 3; level 1 1 and 1 as before (the mermadon).
+- **Runs** (the level 3 command of "Running", `--seed 17 --runs 16` and `--seed 81 --runs 64`; before = HEAD 42486c1
+  from a worktree; "no marks" the new data and simulator with `--set tamer.DIG_MARK=False`):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths | Dig on Logan (hits / damage) | buccaneer on Logan |
+  |---|---|---|---|---|---|---|---|
+  | seeds 17-32 | before | 6 | 134,051 | 450 | 21 | 36 / 735 | 0 |
+  | same | **after** | 3 | 146,806 | 402 | 26 | 4 / 79 | 79 (shots) |
+  | seeds 81-144 | before | 18 | 131,125 | 433 | 121 | 97 / 2,004 | 335 (308 shots, 27 bleed) |
+  | same | no marks | 13 | 146,191 | 400 | 123 | 37 / 692 | 450 (184 shots, 266 bleed) |
+  | same | **after** | 13 | 143,815 | 360 | 99 | 17 / 340 | 0 |
+
+  Most of before -> after is the Dig's corrected landing (a pet or Logan that stepped is spared now); the marks alone
+  (no marks -> after) halve the Dig on Logan (692 -> 340) with the same 13 runs with a death, damage on Logan -10 %,
+  value -1.6 % (within the spread). Kept on. The live-like level 3 batch (`--level 3 --at-hunt --runs 32 --minutes 60
+  --seed 17 --others`, PACK_WEIGHT (100, 450), RESUPPLY 140/45, `--vet-range 5`, the main store as `--prior`) came
+  out identical run for run (3 runs with a death, 106,906 an hour, 692 on Logan, 26 pet deaths) with 20 buccaneer kills
+  in each: level 3 has no nest crabs, and [INFERENCE: the shooter rules (aggro.shy) already held Logan 6+ off them
+  there].
+- **Tests:** `test_tidal_dig_tile` (Logan 3 off the tile 0.1 s after '*digs*': the crab up there, the pets beside it
+  hit, Logan spared; before, up on him), `test_tidal_dig_step` (the pets on Logan's tile, the crab 6 off: with the marks
+  Logan 2 off at the landing and unhit; `DIG_MARK=False` hit), `test_tidal_buccaneer_hook` (Logan 4 off an awake
+  buccaneer on the pets: 6+ off from 2 s on and never bled; with radius 1's `AREA_R` 2 he stays 4 off and bleeds).
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there

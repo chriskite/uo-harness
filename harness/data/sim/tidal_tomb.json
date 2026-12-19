@@ -1302,17 +1302,21 @@
     "delay_s": 0.5,
     "max": 2,
     "surface_s": [1.52, 2.06],
-    "note": "capture: 8 pincer crabs (new serials, 500 hits each, every one killed) came into being beside a fight with '*emerges*', each 0.5 s after a dungeon-nest crab's '*digs*' there (5: 11:01:34.4, 11:02:41.6, 11:03:39.2, 11:04:15.6, 11:04:30.8) or a lowtide scavenger's '*takes large swing*' with a nest crab fighting near (3: 11:05:46.4, 11:05:54.1, 11:06:11.5); one nest crab dug twice 15.2 s apart. The wiki's Dig (#14468, the tamed version: a teleport and a hit within 2) isn't the broodling: [INFERENCE: the nest crab broods them, every ~15 s while it fights, at most 2 of its own up]. Capture 20261026_183552 (level 1): 12 digs, a crab 0.48-0.54 s after 9 of them; 8 of the 9 crabs at a large swing came with no dig at that instant, so they are the scavenger's own (its large_swing entry). Its Dig all the same (docs/NOTES.md 'Tidal Tomb: dead on level 1 on the way out', the six Tidal Tomb captures 20261024_102346-20261028_182147): 230 digs (animation 18 with '*digs*'); the crab goes (0x1D) at the broodling's 0.5 s and is back 1.52-2.06 s after the dig (median 1.76, n 224) with animation 27 on its target's tile, 0-16 tiles from where it dug (median 6): surface_s, and its 'dig' burst below. It digs whatever its crabs: the broodling is the one capped at max"
+    "note": "capture: 8 pincer crabs (new serials, 500 hits each, every one killed) came into being beside a fight with '*emerges*', each 0.5 s after a dungeon-nest crab's '*digs*' there (5: 11:01:34.4, 11:02:41.6, 11:03:39.2, 11:04:15.6, 11:04:30.8) or a lowtide scavenger's '*takes large swing*' with a nest crab fighting near (3: 11:05:46.4, 11:05:54.1, 11:06:11.5); one nest crab dug twice 15.2 s apart. The wiki's Dig (#14468, the tamed version: a teleport and a hit within 2) isn't the broodling: [INFERENCE: the nest crab broods them, every ~15 s while it fights, at most 2 of its own up]. Capture 20261026_183552 (level 1): 12 digs, a crab 0.48-0.54 s after 9 of them; 8 of the 9 crabs at a large swing came with no dig at that instant, so they are the scavenger's own (its large_swing entry). Its Dig all the same (docs/NOTES.md 'Tidal Tomb: dead on level 1 on the way out', the six Tidal Tomb captures 20261024_102346-20261028_182147): 230 digs (animation 18 with '*digs*'); the crab goes (0x1D) at the broodling's 0.5 s and is back 1.52-2.06 s after the dig (median 1.76, n 224) with animation 27 on the tile its target stood on at the dig (the 'dig' burst's note), 0-16 tiles from where it dug (median 6): surface_s, and its 'dig' burst below. It digs whatever its crabs: the broodling is the one capped at max"
    },
    {
     "kind": "burst",
     "id": "dig",
     "on_blink": true,
+    "dig": true,
+    "text": "*digs*",
+    "telegraph_s": [1.52, 2.06],
+    "reach": 16,
     "radius": 1,
     "damage_player": [18, 34, 28],
     "damage_pet": [14, 22, 18],
     "count": "dig",
-    "note": "where its Dig comes up (brood's surface_s): a number on each of us within 1 of it at its animation 27, at once: 316 of 317 of us on its tile or beside it hit, 4 of 48 at 2, 0 of 99 at 3-4 (six captures 20261024_102346-20261028_182147). Logan 18-34 (median 28, n 89), GraveRobber 4-22 (median 17.5, n 76), AlaFlambe 22-35, Bussin 21-33. Live 2026-10-28 22:53:20.38 it came up on Logan's tile and hit him and both pets beside him: -23, -22, -24"
+    "note": "where its Dig comes up (brood's surface_s, the same numbers as telegraph_s: the runner's lead from '*digs*', tamer.DIG_MARKS): a number on each of us within 1 of it at its animation 27, at once: 316 of 317 of us on its tile or beside it hit, 4 of 48 at 2, 0 of 99 at 3-4 (six captures 20261024_102346-20261028_182147). Logan 18-34 (median 28, n 89), GraveRobber 4-22 (median 17.5, n 76), AlaFlambe 22-35, Bussin 21-33. Live 2026-10-28 22:53:20.38 it came up on Logan's tile and hit him and both pets beside him: -23, -22, -24. It comes up on the tile its target stood on at the dig, not where that one stands then (live 2026-12-19, hunt-20261219-144506-d5fc, capture 20261219_115610, 6 digs from 1-7 off: up 1.52-1.98 s after on the tile of one of ours at the emote 5 of 6, beside it once; 14:46:57.25 FlUOrencePugh still on it -30, ScarletUOhansson 3 off by then none; 14:47:35.24 Logan one step off it, still within 1: -30; 14:59:17.19 and 15:18:12.56 the pets 4-5 off it by then: no number; 15:00:12.45 and 15:19:06.09 Logan stood on it: -21, -18, the pets beside him -22/-25, -25/-25). reach: 0-16 tiles from where it dug (median 6, n 224)"
    }
   ],
   "lowtide scavenger": [
@@ -1539,11 +1543,11 @@
     "id": "bleed",
     "first_s": [1.0, 2.0],
     "every_s": 7.66,
-    "radius": 1,
+    "radius": 5,
     "damage_pet": null,
     "damage_player": null,
-    "bleed": {"tick_pet": [18, 18], "tick_player": [18, 18], "every_s": 3.0, "seconds": 15.0},
-    "note": "capture 20261027_220057 22:26:28.55 and 22:26:36.21 (one buccaneer, 7.66 s apart, the first 1.2 s after the pets reached it): its animation 14, 0.38 s later a bleed stack (buff 21 value 24) on both pets beside it at once with no number, none on Logan 6-7 off; 5 ticks of 18 3.0 s apart a stack, the two side by side. n=2: radius [INFERENCE: 1, at least 1 and under 6], tick_player [INFERENCE: the pets']. Its shots (ranged AI): none seen in its 37 s fight"
+    "bleed": {"tick_pet": [18, 20, 18], "tick_player": [16, 19, 16], "every_s": 3.0, "seconds": 15.0},
+    "note": "its hook: animation 14, 0.38 s later a bleed stack (buff 21 value 24) with no number on each of us within 5 of it at once. Capture 20261027_220057 22:26:28.55 and 22:26:36.21 (one buccaneer, 7.66 s apart, the first 1.2 s after the pets reached it): both pets beside it, none on Logan walking off 5-6 off; 5 ticks of 18 3.0 s apart a stack. Live 2026-12-19 15:10:05.44 (hunt-20261219-144506-d5fc, capture 20261219_115610, run review finding 1): Logan standing 5 off it and both pets 4 off at once, with 'They strike out with their hook, causing you to bleed!' to Logan; his 5 ticks 16, 16, 16, 19, 19 (86), the pets' 18-20. None of ours at 6-9 off in 6 hooks over three captures (Logan at 6, 6, 7, 8, 9; the pets at 7, 8, 15): radius 5 (n=1 on Logan at 5, 9 on the pets at 1-4). Its animation 19 comes 0.40-0.56 s before each hook, but also alone (5 of 9 with no hook): no cue of its own. Its shots (ranged AI, the kb's): a 43 on Logan 8 off at 15:09:46.30, 0.02 s after its animation 19, may be one (no other number seen with that animation in 8 more; a colossal scourgeon and a greater frenzyfin swung 6-7 off him 0.23 s before)"
    }
   ],
   "biolumen shellpod": [
@@ -1914,7 +1918,7 @@
   "ocean bedrock": {
    "melee": [20, 33, 25],
    "swing_s": 3.4,
-   "note": "its swings (animation action 10; a hit adds sound 0x010E): 3.33-3.5 s apart clean (median of 43 gaps 3.47, mode 3.4), ~1 s later when a spray falls between; 20-33 on the tank pet (median 25, n 9; captures 20261024_102346 and 20261025_210102), never on Logan. calibrate's 2.01 s and 21-40 mix its spray numbers in (docs/NOTES.md 'The ocean bedrock's spray')"
+    "note": "its swings (animation action 10; a hit adds sound 0x010E): 3.33-3.5 s apart clean (median of 43 gaps 3.47, mode 3.4), ~1 s later when a spray falls between; 20-33 on the tank pet (median 25, n 9; captures 20261024_102346 and 20261025_210102). On Logan too when no pet fights it (know #17374): live 2026-12-19 13:51:17.97 and 13:51:24.34 (capture 20261219_115610, Tidal Tomb level 2, the pets on follow) -19 and -32 at its animation 10, two bedrocks woken by him walking by 2 off. Its swing's number came with it 2 tiles off by the client's tiles 8 of 20 times in four captures (the pets 6 of 18, Logan 2 of 2, both his while he walked) [INFERENCE: reach 1, the 2 a step's lag; reach 2 unsettled: docs/NIGHTLY_TODO.md]. calibrate's 2.01 s and 21-40 mix its spray numbers in (docs/NOTES.md 'The ocean bedrock's spray')"
   },
   "clearwater grouper": {
    "melee": [19, 45, 37],

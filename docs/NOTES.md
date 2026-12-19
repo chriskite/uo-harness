@@ -6783,6 +6783,10 @@ be modelled? Read from captures 20261024_102346, 20261024_225113, 20261025_21010
 - **Drowned buccaneer (one fought, n=2):** its animation 14, then 0.38 s later a bleed stack on both pets beside it at
   once, with no number. Logan 6-7 off got none. Twice, 7.66 s apart. Ticks 18, 5 a stack. No shot of its own was seen
   in the 37 s fight.
+  - Since 2026-12-19 (hunt-20261219-144506-d5fc, capture 20261219_115610, know #17377): the hook bled Logan standing 5
+    off it with both pets 4 off at once (15:10:05.44, "They strike out with their hook, causing you to bleed!"; his
+    ticks 16, 16, 16, 19, 19). None of ours at 6-9 off in 6 hooks over three captures: radius 5 (docs/SIM.md "Tidal
+    Tomb: the buccaneer's hook and the nest crab's Dig").
 - **Biolumen shellpod, Festering Wound:** 65 applications by its barrage. Its animation 4 is followed 0.23-0.75 s
   later by 1-2 numbers on its target and a stack.
   - Numbers: pets 11-30 (median 17), Logan 20-24. Every 7.93 s (median), 0-8 tiles.

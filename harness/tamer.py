@@ -263,7 +263,8 @@ CHARGE_SAFE_R = 3             # tiles from a charger and from a pet beside it: c
 # of itself in the simulator's scenarios (the measured specials: burst, ooze, wail, bleed_area; not one centred on its
 # target) adds radius + 1: the fins' spins (2: razorfin, voidfin, frenzyfin, greater
 # razorfin and frenzyfin), the colossal scourgeon's sweep (2), the tidal sea serpent's burst (3), the buccaneer's bleed
-# (1), the corpsebride's wail (2), the bound soul's bleed (1) and, since 2026-11-07, the mummy's curse (1: a 6-tick
+# (5 since 2026-12-19: live 15:10:05 its hook bled Logan 5 off, hunt-20261219-144506-d5fc; 1 before, a guess), the
+# corpsebride's wail (2), the bound soul's bleed (1) and, since 2026-11-07, the mummy's curse (1: a 6-tick
 # disease on everyone within 1 of it, live level 2 2026-11-06). (The Ossuary's deathbringer's rain of death was here
 # until 2026-12-16 at radius 4, then 5: it lands round its target, TARGET_EMOTES and TARGET_AREA below.) A hit
 # reaching beyond AREA_MAX_R (the phantasm's lament 12, the spectral terror's 11) can't be stood out of in a fight: the
@@ -1121,7 +1122,9 @@ GROUND_MARKS["unknown"] = (None, None, 0, DEFAULT_GROUND_R, DEFAULT_GROUND_S, f"
 # reach names a ground mark (GROUND_MARKS, mark_tiles) of that radius for the lead: the stand-off steps off them at once
 # (radius + 1 from each, Logan's own tile too: one landing on us is stepped out of, it lands where we stood), no walk
 # goes beside them (spray_wait) and the routes bend round them. Live 2026-12-16 14:43:10-16 (hunt-20261216-144044-ce82,
-# run review finding 1) two digs landed with Logan 1 and 2 off: -40, -34; the runner had no rule for it.
+# run review finding 1) two digs landed with Logan 1 and 2 off: -40, -34; the runner had no rule for it. The
+# dungeon-nest crab's Dig too since 2026-12-19 (its `dig` burst: up 1.52-2.06 s after '*digs*' on the tile its target
+# stood on then, radius 1, reach 16): live (hunt-20261219-144506-d5fc, run review finding 2) it hit Logan 3 of 3 digs.
 DIG_MARK = True               # a switch for the simulator
 DIG_MARGIN_S = 0.3
 

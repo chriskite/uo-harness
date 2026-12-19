@@ -1367,7 +1367,8 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    treat all these 'area hitters' the same and avoid standing in their range"): `AREA_R` also takes every type whose
    hit lands on everyone within r of itself in the simulator's scenarios (burst, ooze, wail and bleed_area specials,
    not one centred on its target), at r + 1. That adds the razorfin, voidfin, frenzyfin, greater razorfin and greater
-   frenzyfin 3 (their spins), the colossal scourgeon 3, the tidal sea serpent 4, the drowned buccaneer 2, the
+   frenzyfin 3 (their spins), the colossal scourgeon 3, the tidal sea serpent 4, the drowned buccaneer 6 (its hook bleed
+   reaches 5, since 2026-12-19; 2 before, from a guessed radius 1: live 15:10:05 it bled Logan 5 off), the
    corpsebride 3 and the bound soul 2; **its far ring** (since 2026-10-31, `AREA_FAR`: a special's `far_r` hit at
    `far_chance` 0.5+, far_r + 1 round the monster's own tile, its pets' tiles keeping `AREA_R`): the corpsebride 5 (its
    wail hit 47 of 61 of us at 3-4 tiles; live 2026-10-31 11:23 twice on Logan from 4; sim/fight1031.py 1123 wail hits on
@@ -1654,7 +1655,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    the stand-off steps 3+ off all of them at once, walks stop short of them and routes bend round them, as for a
    scorch's wind-up. One aimed at Logan lands where he stood. Log: "the radiant burrowbug 0x... N off digs: it comes up
    on the tile of the one of us it targets ((x, y), ...) in 1.8-2.0 s, hitting each of us within 2; 3+ off them till
-   then". test_sim `test_burrowbug_dig_step`. **A hierarch's channelled fire** reaches 2 off its target since 2026-12-16
+   then". test_sim `test_burrowbug_dig_step`. **The dungeon-nest crab's Dig** the same way since 2026-12-19 (run review
+   hunt-20261219-144506-d5fc finding 2; its `dig` burst in tidal_tomb.json: up 1.52-2.06 s after `*digs*` on the tile
+   its target stood on at the emote, each of us within 1 hit; reach 16): at the emote the tiles of ours within 16 of it
+   are marks of radius 1 for 2.36 s, the stand-off steps 2+ off them, also inside the walk in's "the pets guard" hold
+   (`walk_in_fight` runs the stand-off first). Live it hit Logan 3 of 3 digs, twice standing through that hold (-21,
+   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **A hierarch's channelled fire** reaches 2
+   off its target since 2026-12-16
    (`ossuary.json` radius 2; Logan's death at 14:31 2 off the pets under the 2+ that radius 1 gave; of ours 2 off its
    target 59 of 62 hit a tick, 3 off 2 of 79; docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets
    (2026-12-16 14:31)"): `TARGET_AREA` keeps him 3+ off the pets within 12 of an awake hierarch, and its `*channels

@@ -35,6 +35,46 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
+
+- **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
+  hook bled Logan standing 5 off it (86 in 5 ticks); the scenario had radius 1.
+- **Where**: tidal_tomb level 3 and marinerbane (drowned buccaneer).
+- **Question**: the hook's radius is 5 from one hit on Logan at 5 and none of ours at 6-9 in 6 hooks (Logan at 6, 6, 7,
+  8, 9): is it 5, or wider and the misses chance or sight? Is the buccaneer's animation 19 (0.40-0.56 s before each hook,
+  and alone 5 of 9 times) its shot, and the 43 on Logan 8 off at 15:09:46.30 that shot's number?
+- **Until then**: `harness/data/sim/tidal_tomb.json` specials "drowned buccaneer" burst "bleed" radius 5 (tamer.AREA_R
+  6: Logan 6+ off an awake one); its shots are the kb's (ai ranged, scenario.creature_spec), no `ranged_observed` entry.
+- **Look**: for each Tidal Tomb capture of the night, the buccaneers' animation 14 and the buff 21 (icon) updates on
+  Logan and the pets 0.2-0.6 s after it, with each one's distance to the buccaneer then (the replay through
+  `world.runtime.WorldRuntime`, as `harness/sim/aoe_scan.py` does; its `buff` rows carry icon 21); and the numbers on
+  any of ours within 0.1 s after its animation 19, with the distance and no other monster's swing animation within
+  0.3 s before.
+- **Decide**: radius: a stack on one of ours standing 6+ off -> that distance (6 makes tamer.AREA_R 7, past
+  AREA_MAX_R 5: give it `far_r`-style handling or a hand value in `_AREA_HAND`, with a test); 5+ more hooks with Logan
+  at 6-7 and none on him -> close as 5. Shot: 3+ numbers on ours within 0.1 s of its animation 19 with no other swing
+  -> a `ranged_observed` "drowned buccaneer" entry (cast_action 19, the numbers, every_s from the gaps); else report.
+- **Evidence so far**: 2026-12-19: captures 20261027_220057, 20261218_190918, 20261219_115610: hooks 6; Logan hit 1 of
+  6 (at 5; missed at 6, 6, 7, 8, 9), the pets 9 of 9 at 1-4, 0 of 3 at 7-15; animation 19 with a number once (43, 8 off).
+
+### bedrock-swing-reach: does the ocean bedrock swing from 2 tiles?
+
+- **Added**: 2026-12-19, knowledge #17374 and the run review hunt-20261219-144506-d5fc work: its two swings on Logan
+  (13:51:17.97, 13:51:24.34, capture 20261219_115610) came with him 2 off by the client's tiles, both while he walked.
+- **Where**: tidal_tomb level 2 (ocean bedrock).
+- **Question**: is the bedrock's melee reach 2 (as the frenzyfins' and the ironscale grouper's) or 1 with a step's
+  lag? Over four captures its swing's number came 2 off 8 of 20 times (the pets 6 of 18).
+- **Until then**: `harness/data/sim/tidal_tomb.json` `melee_observed` "ocean bedrock" has no `reach` (1); its note
+  says why.
+- **Look**: the bedrocks' animation 10 with a number on one of ours within 0.05 s, the distance between them then, and
+  whether either moved in the 1 s before (their positions from the replay, as the ironscale grouper's count did:
+  its `melee_observed` note).
+- **Decide**: 10+ swings from 2 with neither moving in the 1 s before -> `"reach": 2` on its `melee_observed` entry
+  (aggro.melee_reach then keeps Logan one tile farther), with its counts in the note and docs/SIM.md "Tidal Tomb";
+  fewer than 3 such in 30+ swings -> close as 1.
+- **Evidence so far**: 2026-12-19: 20 swings with a number in captures 20261024_102346, 20261024_225113,
+  20261025_210102, 20261219_115610: 12 from 1, 8 from 2 (movement not checked).
+
 ### walk-in-pets-first: does the walk in's damage justify the pets-first walk-in rules the simulator rejects?
 
 - **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 2: live 13:36:46-49 and 13:37:21-31 the walk to
