@@ -1153,6 +1153,17 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    (7832, 2262)", its shot -28 before the Discordance failed; 2026-12-15 20:26:48 (hunt-20261215-201614-e095) the cover
    out of a phantasm's shot, the step straight back into it to bard, '*laments*' -33 (docs/NOTES.md "Review findings
    2026-12-16: barding into a caster's sight"). test_sim `test_bard_step_shot`.
+   **Never into a held burst caster's sight for a song** (`tamer.BARD_STEP_HELD`, built 2026-12-19, off; P20, P10,
+   P5): no step or peek onto a tile in the shot of the bard target itself when it is a caster with a target-centred
+   burst of reach 11+ (`aggro.shy`, `tamer.TARGET_AREA_FAR`, not an `AT_PETS` type: the giant zoas, the drowned
+   mariner, raw fire, the hierarch) that the pets hold (it fights them) while every pet is alive at
+   `TO_PET_CASTER_AT` 75 % or more: the song from where we stand or none. "no bard at giant astral zoa 0x...: the tiles
+   within 4 steps that see it are in the shot of the giant astral zoa the pets hold (every pet at 75 %+)". Not the
+   purger's or blightmare's (no such burst): the peeks at them above stand. Live 2026-12-19 13:05:59
+   (hunt-20261219-130056-6097) "giant astral zoa 0x00051293 out of our sight: stepping to (7166, 2194)" 10 off it with
+   the pets at 88/83 %, its spells -36 and -35 on him after. Off: the simulator has no turn of a held zoa onto Logan
+   after a Discordance and sees only the lost songs (docs/SIM.md "Tidal Tomb level 3: the bard step and the cover at a
+   held giant zoa (2026-12-19)"; docs/NIGHTLY_TODO.md `giant-zoa-discord-aggro`). test_sim `test_bard_step_held_zoa`.
    **Beyond 10 too** (since 2026-11-15): a target up to 10 + `PEEK_STEPS` off gets the same peek, to a tile within 10
    that sees it ("no bard at …: N tiles off, beyond 10; <why no tile>" when none). Live Shadowspire level 1
    (hunt-20261115-193909-8e17, 19:43-19:45): the pets patrolled onto four gargoyles and a winged hulk while the stand-off
@@ -2069,6 +2080,15 @@ north of the arrival came so, "The pets are fighting a phantasm" through a hiera
 "The Ossuary: level 3 against Maus 3"). On the live 23:37 layout (`sim/fight2337.py`, 96 seeds) deaths 1 -> 0, runs
 under 20 hits 25 -> 1, the farthest from the pets 4 -> 9 tiles (median; live 20, in three covers). The shooters a leg
 faced or the crawl waited out of stay left out as before. test_sim `test_cover_by_pets`, `test_cover_disease_not_held`.
+**Out the far way from a shooter the pets stand on** (`tamer.COVER_NO_NEARER`, since 2026-12-19; P5, P2/P24): when the
+tile by the pets is nearer a shooter that sees us here, fights the pets and has a live pet within `COVER_HELD_R` 2 of
+it, and every live pet is at `TO_PET_CASTER_AT` 75 % or more, the cover takes the best tile out of its shot no nearer
+it, however far from the pets: "cover: the giant astral zoa shoots us here; to (7167, 2197), 3 steps, out of its shot
+(the pets on it: out the far way, not held by the pets)". No such tile: the tile by the pets as before. Live
+2026-12-19 13:06:01 (hunt-20261219-130056-6097) the cover held by the pets on a giant astral zoa walked Logan from 10
+off it to 5 off, "a tile our sight model had out of its shot", then a tile nearer: -36 and -35. Simulator, Tidal Tomb
+level 3, 80 runs: runs with a death 25 -> 24, value an hour +4.0 % (docs/SIM.md "Tidal Tomb level 3: the bard step and
+the cover at a held giant zoa (2026-12-19)"). test_sim `test_bard_step_held_zoa`.
 **A shot's reach as measured, and sight where our map fails** (`aggro.shot_reach`, `aggro.shot_sight`,
 `tamer.shot_r`, `tamer.shot_sees`, since 2026-12-14): every shot rule (the cover, the cover's leg count, `shot_at` /
 `shot_here`, the stand-off's and vet tile's shot, `casters_at` for the reposition, `to_pet`'s caster rule, the crawl's

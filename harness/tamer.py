@@ -1290,6 +1290,21 @@ BARD_STEP_UNSHOT = False
 # finding 4): "hierarch out of our sight: stepping to (5637, 1080)" for a Discordance, then for a Peacemaking, while it
 # channelled; -15, -15, -16 at 6 off, 47/100, the cover back out each time. Its ticks follow its target wherever it goes.
 BARD_STEP_CHANNEL = True      # a switch for the simulator
+# ...nor into the shot (sight and reach, shot_sees) of the bard target itself when it is a caster with a target-centred
+# burst of reach BARD_HELD_REACH or more (aggro.shy, a TARGET_AREA_FAR entry, not an AT_PETS type: the giant zoas, the
+# drowned mariner, raw fire, the hierarch) that the pets hold (it fights them: pet_attackers) while every pet is alive
+# at TO_PET_CASTER_AT or more: the song is worth less than its spells on Logan, so it is played from where we stand or
+# not at all (playbook P20, P10, P5). Live 2026-12-19 13:05:59 (hunt-20261219-130056-6097, Tidal Tomb level 3, run
+# review finding 1): out of a giant astral zoa's sight 14 off, the pets on it at 88 and 83 %, "giant astral zoa
+# 0x00051293 out of our sight: stepping to (7166, 2194)", 10 off in its sight; the Discordance landed, the cover walked
+# him 6 tiles nearer it, -36 and -35 there (43 % of the run's damage). Not the corpse purger's or blightmare's (no
+# target-centred burst): the peeks at them the user asked for (2026-10-25, test_sim test_bard_peek, _corner) stand.
+# Off: the simulator has no such turn (a bard act draws no threat once a pet has hurt the monster, sim World._act) and
+# sees only the songs lost: Tidal Tomb level 3, seeds 17-96 (80 runs), runs with a death 25 -> 24, value an hour
+# -0.8 %, on Logan 362 -> 396 an hour (docs/SIM.md "Tidal Tomb level 3: the bard step and the cover at a held giant
+# zoa (2026-12-19)"); on once the captures settle the turn (docs/NIGHTLY_TODO.md giant-zoa-discord-aggro)
+BARD_STEP_HELD = False        # a switch for the simulator
+BARD_HELD_REACH = 11
 REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle monster's weight
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
@@ -1318,6 +1333,16 @@ COVER_NEAR_PETS = True        # ...and only to tiles within --vet-range - 1 of e
 #                               now from one already beyond); none out of the shot: staying by them; not from a corpse
 #                               purger's or blightmare's shot (aggro.SHOOTERS; user 2026-11-06: "Everything but
 #                               purger/blightmare")
+COVER_NO_NEARER = True        # ...but when the tile by the pets is nearer a shooter that sees us here and that the pets
+#                               stand on (one within COVER_HELD_R of it, it fighting them: pet_attackers), every live pet
+#                               at TO_PET_CASTER_AT or more: the best tile out of its shot no nearer it, however far from
+#                               the pets, "(the pets on it: out the far way, not held by the pets)" (playbook P5,
+#                               P2/P24: back out of its sight, not into the fight round it); none such: as before. Live
+#                               2026-12-19 13:06:01-09 (hunt-20261219-130056-6097, run review finding 1): from 10 off an
+#                               awake giant astral zoa, the pets on it at 83 %+, "cover: the giant astral zoa shoots us
+#                               here; to (7161, 2189), 6 steps", 5 off it, where its shot hit him anyway; the next cover
+#                               to (7161, 2188), 4 off: -36 and -35. A switch for the simulator
+COVER_HELD_R = 2              # ...a pet this close to the shooter stands on it
 COVER_STILL_X = 0             # ...but up to --vet-range + this from them out of the sight of a still sight-bound area
 #                               hitter (aggro.still_area: the burning ash tree, its volley on each of us in its sight
 #                               within 15) while every live pet is well (still_cover); a pet's vet threshold brings us
@@ -3135,17 +3160,34 @@ class Team:
         still = sorted({m["kind"] for m in self.still_cover(st, v) if shot_sees(v, m, v.pos)}) if pets else []
         reach = self.a.vet_range + COVER_STILL_X if still else max(self.a.vet_range - 1, 1)
         bound = [(p, max(reach, cheb(v.pos, p))) for p in pets]
-        best, best_c, beyond = None, None, False
-        for t, k in self.tiles_within(v, COVER_STEPS, through=lambda n: clear(n) and n[:2] not in fire
-                                      and n[:2] not in held).items():
-            if k == 0 or self.shot_at(v, shy, t):
-                continue
-            if any(cheb(t, p) > b for p, b in bound):
-                beyond = True
-                continue
-            c = (round(v.stand_score(t)), k)
-            if best_c is None or c < best_c:
-                best, best_c = t, c
+        out = [(t, k) for t, k in self.tiles_within(v, COVER_STEPS, through=lambda n: clear(n) and n[:2] not in fire
+                                                    and n[:2] not in held).items()
+               if k != 0 and not self.shot_at(v, shy, t)]
+
+        def pick(bound, away=()):
+            best, best_c, beyond = None, None, False
+            for t, k in out:
+                if any(cheb(t, p) > b for p, b in bound):
+                    beyond = True
+                    continue
+                if any(cheb(t, c) < d for c, d in away):
+                    continue
+                c = (round(v.stand_score(t)), k)
+                if best_c is None or c < best_c:
+                    best, best_c = t, c
+            return best, best_c, beyond
+        best, best_c, beyond = pick(bound)
+        # held by the pets standing on the shooter, that tile is nearer it: out the far way instead (COVER_NO_NEARER)
+        backed = False
+        if COVER_NO_NEARER and best is not None and bound:
+            live = [p for p in self.pets(st) if not p["dead"] and p.get("x") is not None]
+            on = self.pet_attackers(st)
+            away = [(m["pos"], cheb(v.pos, m["pos"])) for m in shy if shot_sees(v, m, v.pos) and m["serial"] in on
+                    and any(cheb((p["x"], p["y"]), m["pos"]) <= COVER_HELD_R for p in live)]
+            if any(cheb(best, c) < d for c, d in away) and all(p["frac"] >= TO_PET_CASTER_AT for p in live):
+                far, far_c, _ = pick([], away)
+                if far is not None:
+                    best, best_c, backed = far, far_c, True
         if best is None:
             stayed = frozenset(m["serial"] for m in shy)
             if beyond and stayed != self.cover_stayed:
@@ -3157,9 +3199,11 @@ class Team:
         self.cover_stayed = None
         if self.leg is not None and self.cover_leg_over(v, shy, kills):
             return False
-        far = bool(still) and any(cheb(best, p) > self.a.vet_range - 1 for p in pets)
+        far = bool(still) and not backed and any(cheb(best, p) > self.a.vet_range - 1 for p in pets)
         if far:
             self.count("covers_still")
+        if backed:
+            self.count("covers_backed")
         self.shuttle_note("cover", frozenset(m["serial"] for m in shy if self.shot_at(v, [m], v.pos)), v.pos)
         label = "cover"
         h.doing("reposition", f"Out of the {kinds}'s shot to {best[0]},{best[1]}", best[:2])
@@ -3169,7 +3213,8 @@ class Team:
             + ((" (a disease shooter: not held by the pets)" if any(k in aggro.SHOOTERS for k in free)
                 else f" (a burst from {len(free)}: not held by the pets)" if any(k in COVER_UNHELD for k in free)
                 else " (its shot holds us: not held by the pets)") if unheld else
-               f" (under fire at {own.get('hits')}/{own.get('hits_max')}: not held by the pets)" if hurt else ""))
+               f" (under fire at {own.get('hits')}/{own.get('hits_max')}: not held by the pets)" if hurt else
+               " (the pets on it: out the far way, not held by the pets)" if backed else ""))
         try:
             with self.around_areas(st):
                 h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * COVER_STEPS,
@@ -8029,6 +8074,12 @@ class Team:
                  .get(o["kind"], (0, 0, 0.0))[2])
                 for o in v.mobs if o["war"] and o["kind"] in CHANNELLERS] if BARD_STEP_CHANNEL else []
         live = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]] if chan else []
+        # the target a burst caster the pets hold, every pet well: not into its shot for the song (BARD_STEP_HELD)
+        pets_all = self.pets(st)
+        held = m if BARD_STEP_HELD and m["war"] and m["shy"] and m["kind"] not in AT_PETS \
+            and TARGET_AREA_FAR.get(m["kind"], (0, 0))[0] >= BARD_HELD_REACH and pets_all \
+            and all(not p["dead"] and p["frac"] >= TO_PET_CASTER_AT for p in pets_all) \
+            and serial in self.pet_attackers(st) else None
 
         def channel_on(t) -> bool:
             # in the sight of an awake channeller within its reach, while it channels or with no pet nearer it there
@@ -8054,7 +8105,8 @@ class Team:
                 else "melee" if any(cheb(t, n) <= near_r for n in near) \
                 else "stealth" if v.stealth_closed(t, pets=[]) \
                 else "shot" if shy and self.shot_at(v, self.on_us_at(shy, pw, t), t) \
-                else "channel" if chan and channel_on(t) else None
+                else "channel" if chan and channel_on(t) \
+                else "held" if held is not None and shot_sees(v, held, t) else None
             if rule is not None:
                 refused.append((t, rule))
                 continue
@@ -8073,7 +8125,9 @@ class Team:
                      else f"within {SPACING_R - 1} of a monster in the fight or a pet (spacing)",
                      "stealth": "by a lurking stealther's spawn spot",
                      "shot": "in an awake shooter's shot",
-                     "channel": "in the sight of a channelling hierarch or as its likely target"}
+                     "channel": "in the sight of a channelling hierarch or as its likely target",
+                     "held": f"in the shot of the {m['kind']} the pets hold (every pet at "
+                             f"{round(TO_PET_CASTER_AT * 100)} %+)"}
             self.step_why = ("+".join(rules), f"the tiles within {steps} steps that see it are "
                                               + " or ".join(texts[r] for r in rules)) if rules \
                 else ("none", f"no tile within {steps} steps sees it")

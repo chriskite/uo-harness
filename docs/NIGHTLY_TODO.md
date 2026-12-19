@@ -78,6 +78,39 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   that and close.
 - **Evidence so far**: 2026-12-19: 2 lines (hunt-20261218-234847-ee7b), -22/-18/-17 in the first frame.
 
+### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan?
+
+- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 1 and its unknowns ("The simulator should be
+  checked for whether a Discordance from in sight can make the zoa pick Logan as its target"). Knowledge #17370.
+- **Where**: tidal_tomb, levels 2-3; giant astral zoa, giant combustive zoa, giant toxic zoa (and the plain zoas).
+- **Question**: live 13:06:01 a Discordance on a giant astral zoa the pets held at 88/83 % (Logan 10 off, in its sight)
+  was followed by two of its 0x36D4 bolts on Logan (-36, -35) within 8 s; its single spells otherwise go at the pets.
+  Is it the Discordance (a bard act's aggro after the pets' damage) or only Logan in its sight within its reach that
+  turns its spells on him, and how often? Also: is that bolt its single spell (`ranged_observed`) or its astral burst
+  delivered as a projectile (damage_review labelled the two "shot" and "cast")?
+- **Until then**: the simulator answers neither way. A bard act draws threat only while no pet has hurt the monster
+  (harness/sim/world.py `World._act`, `bard.act_threat`), so a Discordance never turns a held zoa; the giant zoas'
+  single spell goes at Logan instead of the pet at the global `SHOT_AT_PLAYER_P` 0.2 when he is in its sight within
+  its range (tidal_tomb.json `ranged_observed."giant astral zoa"` has no `at_player_p`; the plain zoas' is 0.03). The
+  runner's cover backs away from a shooter the pets stand on (tamer.COVER_NO_NEARER, on); the rule that keeps Logan
+  out of a held burst caster's sight for a song while the pets are at 75 %+ (tamer.BARD_STEP_HELD) is built but off:
+  without the turn the simulator sees only the songs it loses (docs/SIM.md "Tidal Tomb level 3: the bard step and the
+  cover at a held giant zoa (2026-12-19)").
+- **Look**: in the captures, every Discordance/Peacemaking/Provocation success on a zoa (the `bard` lines in the task
+  logs, "Discordance on a giant astral zoa: success") with a pet's damage on it before; for each, Logan's distance and
+  whether he was in its sight (aggro.View.sees), and the zoa's 0xC0 effects (0x36D4 and its fire column) and numbers
+  on Logan in the next 15 s against the same window before the skill. Beside it, the giant zoas' spells on Logan
+  against on the pets with Logan in their sight and no bard act within 15 s (`python harness/sim/shot_scan.py --logs
+  <main checkout>/logs --type "giant astral zoa"`, and the same for the combustive and toxic giants).
+- **Decide**: 15 bard successes on held zoas with Logan in sight: spells on him in 15 s after the skill at 3x or more
+  the rate without one: the Discordance draws them; give `bard.act_threat` a held-target share for the zoas in the
+  simulator (World._act) and a test, then the level 3 batch (docs/SIM.md "Tidal Tomb level 3: the bard step and the
+  cover at a held giant zoa") with `--set tamer.BARD_STEP_HELD=True` against without, and turn it on if it passes
+  AGENTS.md's keep rule; else record the giants' own `at_player_p` from the no-bard windows in tidal_tomb.json
+  `ranged_observed` and close. The 0x36D4 question: name the effect in `ranged_observed."giant astral
+  zoa".effect` or the astral burst's, whichever its numbers match.
+- **Evidence so far**: 2026-12-19: 1 Discordance (hunt-20261219-130056-6097 13:06:01), 2 bolts on Logan after it.
+
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
 - **Added**: 2026-12-15, the user: "For wisp casts and walls, let's assume for now that walls do not block it to be

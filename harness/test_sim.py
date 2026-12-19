@@ -16628,6 +16628,61 @@ def test_bard_step_shot():
           and before[3] != (7832, 2263), str(before))
 
 
+def test_bard_step_held_zoa():
+    print("== the live 13:05:59 layout: a giant astral zoa on the pets (88 and 83 %), Logan 14 off out of its sight: no "
+          "step into its sight to bard (tamer.BARD_STEP_HELD); from the tile the step took live, the cover backs out of "
+          "its shot, never nearer it (tamer.COVER_NO_NEARER); without the rules both walk as live ==")
+    # run review hunt-20261219-130056-6097 finding 1 (Tidal Tomb level 3): "giant astral zoa 0x00051293 out of our sight:
+    # stepping to (7166, 2194)", the Discordance, then "cover: the giant astral zoa shoots us here; to (7161, 2189), 6
+    # steps", 5 off it, bound by the pets on it (COVER_NEAR_PETS); its spells -36 and -35 there and a tile on
+    zoa_at, pets_at = (7165, 2184), ((7165, 2185), (7164, 2185))
+
+    def scene(me, act, on):
+        w = tidal_world(me, [{"key": "giant astral zoa", "at": [zoa_at[0], zoa_at[1], -50]}], seed=7, z=-50,
+                        team="phoenix_incubus")
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        _hold_on(w, m, w.pets()[0])
+        for p, f, xy in zip(w.pets(), (0.88, 0.83), pets_at):
+            w._teleport(p, (xy[0], xy[1], w.stand_z(xy[0], xy[1], -50)))
+            w._moved(p)
+            p.mode, p.next_step = "stay", 1e9
+            p.hits_max, p.hits = 1000, int(1000 * f)
+        m.spec = {**m.spec, "step_s": 1e9, "specials": []}
+        m.next_step = 1e9
+        w._warm(m, True)
+        was = tamer.BARD_STEP_HELD, tamer.COVER_NO_NEARER
+        tamer.BARD_STEP_HELD = tamer.COVER_NO_NEARER = on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                for p in w.pets():
+                    w.hurt(p, 1, m, "melee")              # the pets fight it: pet_attackers
+                clock.advance(0.5)
+                st = loop.state()
+                moved = loop.team.bard_step(st, m.serial, peek=True) if act == "step" else loop.team.cover(st)
+                clock.advance(3.0)
+        finally:
+            tamer.BARD_STEP_HELD, tamer.COVER_NO_NEARER = was
+            store.close()
+            simclock.uninstall(patched)
+        said = [ln.split(" ", 1)[-1] for ln in out.getvalue().splitlines() if "cover:" in ln or "stepping" in ln]
+        return moved, loop.team.step_why, tuple(w.player.pos[:2]), sim_cheb(w.player.pos, m.pos), said
+    moved, why, at, d, said = scene((7166, 2198), "step", True)
+    check("out of its sight 14 off: no step (refused: in the shot of the zoa the pets hold), Logan where he stood",
+          not moved and why is not None and why[0] == "held" and at == (7166, 2198), f"{moved} {why} {at} {said}")
+    moved, why, at, d, said = scene((7166, 2198), "step", False)
+    check("...without BARD_STEP_HELD (before) the step into its sight 10 off, as live", moved and d <= 10,
+          f"{moved} {why} {at} {said}")
+    moved, why, at, d, said = scene((7166, 2194), "cover", True)
+    check("in its shot 10 off: the cover out of it no nearer the zoa (10+ off), 'not held by the pets' said",
+          moved and d >= 10 and said and "(the pets on it: out the far way, not held by the pets)" in said[0],
+          f"{at} {d} off {said}")
+    moved, why, at, d, said = scene((7166, 2194), "cover", False)
+    check("...without COVER_NO_NEARER (before) the cover by the pets nearer it, as live (to (7161, 2189), 5 off)",
+          moved and d < 10, f"{at} {d} off {said}")
+
+
 def test_escape_gate_fight():
     print("== the escape home from beside Inferno level 1's gold moongate, a flamehound coming at Logan already angry "
           "(live 02:25:38): the pets take it before the recall; the walk ends in the recall's reach (2 off the gate) ==")
@@ -17516,7 +17571,7 @@ def main():
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
-              test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
+              test_loot_awake_stop, test_bard_step_shot, test_bard_step_held_zoa, test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,

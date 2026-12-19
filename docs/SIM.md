@@ -3772,6 +3772,57 @@ capped at the pack) and the corpses short of the limit still looted for their it
   410/450, home at 437/450, V\* capped at 29,000 from 120 stones; none with `--xp-farm` or `--gold-reserve`) and
   `gold_no_room` (435/450: the next corpse still opened).
 
+### Tidal Tomb level 3: the bard step and the cover at a held giant zoa (2026-12-19)
+
+Run review hunt-20261219-130056-6097 finding 1: live 13:05:59 Logan stood 14 off a giant astral zoa, out of its
+sight, the pets on it at 88 and 83 %; the bard step walked him into its sight 10 off for a Discordance, and the
+cover, bound to 4 of the pets standing on the zoa, walked him 6 tiles nearer it: -36 and -35 there (43 % of the run's
+damage). The rules: docs/HUNT_LOOP.md ("Never into a held burst caster's sight for a song", "Out the far way from a
+shooter the pets stand on").
+
+- **Test:** `test_bard_step_held_zoa`, the live tiles (the zoa at (7165, 2184), the pets on it at (7165, 2185) and
+  (7164, 2185)). The simulator replays both live walks with the rules off: "giant astral zoa ... out of our sight:
+  stepping to (7166, 2194)", then from there "cover: the giant astral zoa shoots us here; to (7161, 2189), 6 steps",
+  5 off it. With `tamer.BARD_STEP_HELD` no step ("the tiles within 4 steps that see it are in the shot of the giant
+  astral zoa the pets hold (every pet at 75 %+)"); with `tamer.COVER_NO_NEARER` the cover to (7167, 2197), 13 off it,
+  out of its sight, "(the pets on it: out the far way, not held by the pets)".
+- **Can the simulator turn the zoa onto Logan after a Discordance from in its sight?** No. `World._act` gives a bard
+  act threat only while no pet has hurt the monster, so a held zoa never turns. What the simulator does have: the
+  giant zoas' single spell goes at Logan instead of the pet at `SHOT_AT_PLAYER_P` 0.2 when he stands in its sight
+  within its range (no `at_player_p` for them in tidal_tomb.json; the plain zoas' 0.03). Settling it is
+  docs/NIGHTLY_TODO.md `giant-zoa-discord-aggro`.
+- **Runs** (`--scenario tidal_tomb --area 7047 1906 7257 2223 --runs 16 --minutes 60 --seed 17 --others --prior
+  harness/data/harness.db --compare -- --enter-via 6609 2060 --enter-via 6884 1929 --fight-via 6884 1929 --leave-gate
+  6897 1992 --leave-via 7161 2221 --vet-range 5`, then `--runs 64 --seed 33`. "before": both rules off with `--set`,
+  the runner of HEAD run for run, the same numbers as the regroup's 16 runs above):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | `--runs 16`, seeds 17-32 | before | 4 | 136,265 | 406 | 21 |
+  | same | bard step rule only | 5 | 130,569 | 373 | 21 |
+  | same | **cover rule only** | 5 | 146,200 | 466 | 26 |
+  | same | both | 6 | 125,214 | 376 | 21 |
+  | `--runs 64`, seeds 33-96 | before | 21 | 129,385 | 351 | 74 |
+  | same | bard step rule only | 19 | 129,516 | 402 | 80 |
+  | same | **cover rule only** | 19 | 133,405 | 380 | 77 |
+  | same | both | 19 | 132,743 | 416 | 80 |
+  | the 80 runs, seeds 17-96 | before | 25 | 130,761 | 362 | 95 |
+  | same | bard step rule only | 24 | 129,727 | 396 | 101 |
+  | same | **cover rule only** | 24 | 135,964 | 397 | 103 |
+  | same | both | 25 | 131,237 | 408 | 101 |
+
+  (the 80-run rows: the two batches weighted by their runs.) Kept: the cover rule (1 run fewer with a death, value an
+  hour +4.0 %, damage on Logan +35 an hour, 8 pet deaths more). It fires rarely (logged runs: seed 33 once in 75 min, a
+  drowned mariner the pets stood on; seed 41 twice in 46 min, a giant combustive and a giant toxic zoa), so most of
+  the spread is the batches' noise. The bard step rule is built and off:
+  with no turn of a held zoa onto Logan the simulator only sees the songs it loses (kills unbarded 12.2 -> 14.5 % on
+  the 16 runs), value -0.8 % and damage +34 an hour over the 80 runs.
+- **Before the narrowing** (first build, kept off): the cover never to a tile nearer any shooter that saw us, and the
+  pets' bound dropped whenever the tiles by them were all nearer (the pets well). It broke `test_cover_by_pets` (the
+  23:37 calamities: a walk 7 off the pets at full hits) and the burning ash tree's `COVER_STILL_X` test, and the 16
+  runs had 9 with a death (4 before). Now it only replaces a cover tile by the pets that is nearer a shooter the pets
+  stand on.
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there
