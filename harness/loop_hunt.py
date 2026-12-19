@@ -3397,10 +3397,11 @@ class HuntLoop:
 
     def gift_near(self, st):
         """--winterlands: (serial key, item) of the mysterious gift to open now, the nearest within winterlands.GIFT_R
-        not tried yet, while our hits are at least winterlands.GIFT_MIN_HITS; else None. Every gift is opened: four of
-        four were traps for 16-56 against 1,500-3,000+ points for a score gift, and other players take a gift left
-        3 s (docs/PLAN.md "Winterlands")."""
-        if not self.args.winterlands or (st["world"]["self"].get("hits") or 0) < winterlands.GIFT_MIN_HITS:
+        not tried yet, when a trap can't kill us (winterlands.gift_unsafe: near-full hits, no bleed or poison) and
+        nothing hits us; else None. A trap's bleed killed Logan from 100 hits when a second gift followed it
+        (2026-12-19 14:35:43, docs/PLAN.md "Winterlands")."""
+        if not self.args.winterlands or winterlands.gift_unsafe(st["world"], self.me(st)) is not None \
+                or self.attackers(st):
             return None
         got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried)
         return got[0][1:] if got else None

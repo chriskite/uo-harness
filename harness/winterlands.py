@@ -60,7 +60,12 @@ GIFT = re.compile(r"\bmysterious gift\b", re.IGNORECASE)
 GIFT_GRAPHICS = frozenset((0x46A2, 0x46A7, 0x232A))
 GIFT_TRAP = "The gift is a trap!"
 GIFT_R = 8                                     # a gift this close is worth the walk (docs/PLAN.md "Winterlands")
-GIFT_MIN_HITS = 60                             # a trap's worst seen was 56: below this Logan doesn't open one
+# A trap's hit (12-56) can come with a bleed: 18 every 3 s for 4+ ticks (the runner's session 2026-12-19
+# 14:35:31-43), 176 over 8 in the user's Hard run. Logan has 100 hits: the runner opened a second gift 7 s after a
+# first one's bleed, at 82 hits with the potion on its cooldown, and died (docs/NOTES.md "Winterlands"). A gift is
+# opened only at near-full hits, with no bleed or poison on us and nothing hitting us.
+GIFT_MIN_FRAC = 0.95
+DOT_ICONS = frozenset((21,))                   # buff 21 'Damage Every 3 Seconds' (a bleed; damage_review.DOT_ICONS)
 SYSTEM = (None, 0, 0xFFFFFFFF)                 # the system's speech serials (agent_link.SYSTEM_SERIALS)
 ISLAND_BOX = (6616, 64, 6975, 323)             # the land (inclusive, --crawl-box): NORMAL_BOX less the open water south
 
@@ -70,6 +75,21 @@ def crawl_box(instance: str) -> tuple:
     dx, dy = dict(INSTANCES)[instance]
     x0, y0, x1, y1 = ISLAND_BOX
     return x0 + dx, y0 + dy, x1 + dx, y1 + dy
+
+
+def gift_unsafe(world: dict, me: int) -> str | None:
+    """Why opening a gift now could kill us (GIFT_MIN_FRAC, DOT_ICONS, poison), else None. The caller adds "nothing
+    hitting us"."""
+    s = world["self"]
+    hits, top = s.get("hits"), s.get("hits_max")
+    if not hits or not top or hits < GIFT_MIN_FRAC * top:
+        return f"hits {hits}/{top}"
+    if s.get("poisoned"):
+        return "poisoned"
+    buffs = (world.get("buffs") or {}).get(f"0x{me:08X}") or {}
+    if any(int(k) in DOT_ICONS for k in buffs):
+        return "bleeding"
+    return None
 
 
 def gifts(world: dict, pos, tried=(), radius: int = GIFT_R) -> list:

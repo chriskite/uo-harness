@@ -4428,6 +4428,13 @@ Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harnes
   its end read from the raw 0x2E/0x1D for serial 0x41B7D601). One gift of seven so far gave something: "The gift
   contains a temporary damage bonus!" (#17368).
 
+- **The runner's first session** (Normal, 2026-12-19 14:28:28, task hunt-20261219-142804-4ad5): 12 paid kills,
+  10,242 points in 7 min (23.5 a second against the user's 47), then **dead at 14:35:43 to two gift traps**. The
+  first (14:35:31) hit 12 and put a bleed on (18 every 3 s); a potion took him to 100 at 14:35:35; the second gift,
+  opened at 82 hits at 14:35:38 with the potion on its cooldown, hit 48, and two more bleed ticks killed him. The
+  rule then was hits >= 60. Now a gift waits for near-full hits, no bleed or poison and nothing hitting us
+  (`winterlands.gift_unsafe`). Gifts so far: 12 opened, 11 traps, 1 damage bonus, no score gift.
+
 Found before the event (2026-12-18), confirmed by the first run where it says so:
 
 - **Where the instances are** (map0.uoo + radarcol.mul via `facet.MapRadar`, a 1/4-scale picture of x >= 5120): two

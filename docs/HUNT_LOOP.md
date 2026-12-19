@@ -989,7 +989,8 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    that copy of the island (`winterlands_enter`; three tries, then Abort). The pets come along.
 3. Inside: the crawl over the island (`--crawl`, `--crawl-box` its land: `winterlands_args`; the floor is ~26,400
    tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` is opened while
-   our hits are at least `GIFT_MIN_HITS`, mid-fight too (`gift_near`, `open_gift`, a `gift` job event). A monster
+   a trap can't kill us (`winterlands.gift_unsafe`: hits at `GIFT_MIN_FRAC` of full, no bleed or poison) and nothing
+   hits us (`gift_near`, `open_gift`, a `gift` job event). A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
    Hard: hoary wyrms are never pulled (`--never-aggro`). Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a

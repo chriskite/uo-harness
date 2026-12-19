@@ -108,6 +108,12 @@ def test_box_and_gifts():
     check("the labelled one 2 off, then the 0x46A2 4 off; none farther, in a bag or in town", got
           == ["0x41000003", "0x41000001"], str(got))
     check("a tried one is left out", [k for _, k, _ in wl.gifts(world, me, {"0x41000003"})] == ["0x41000001"])
+    def w(hits, buffs=None, poisoned=False):
+        return {"self": {"hits": hits, "hits_max": 100, "poisoned": poisoned}, "buffs": buffs or {}}
+    got = [wl.gift_unsafe(w(100), ME), wl.gift_unsafe(w(82), ME), wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {}}}), ME),
+           wl.gift_unsafe(w(100, poisoned=True), ME)]
+    check("a gift only at full hits, not bleeding (the 14:35:43 death: 82 hits, a bleed on), not poisoned",
+          got == [None, "hits 82/100", "bleeding", "poisoned"], str(got))
     mobs = {"mobiles": {"0x00065001": {"graphic": 0x512, "x": 6798, "y": 279},                  # 2 off, by body
                         "0x00065002": {"graphic": 0x0C8, "x": 6799, "y": 280},                  # labelled, 1 off
                         "0x00065003": {"graphic": 0x512, "x": 6810, "y": 279},                  # 12 off
