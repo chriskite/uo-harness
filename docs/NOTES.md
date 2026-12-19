@@ -4403,27 +4403,37 @@ Code: `harness/fos_field.py`. The viz overlay: docs/VISUALIZER.md §2.17. User: 
 
 ## Winterlands: holiday event (2026-12-19 to 12-26)
 
-Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harness/winterlands.py`. Found before the
-event (2026-12-18), so [INFERENCE] until the user's first runs:
+Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harness/winterlands.py`.
+
+- **The user's first run** (Hard, 2026-12-19 13:19:39-13:34:28, capture 20261219_115610): 31 kills, 41,564 points,
+  599 of 889 s fighting, 1,339 tiles walked, 1,024 damage on Logan, no death; both pets died 7 times, all in the hoary
+  wyrm's fight. The store has it: entering and the session lines #17353, score and hit points by creature #17354,
+  the creatures' abilities #17355-17359, couriers and gifts #17360, outriders #17361.
+  - How it was read: the store's `speech_heard`/`mobile_death`/`gump_open` rows of session 366 for the lines, kills
+    and menus; positions from a WorldRuntime fed `replay.timed_packets` (5 s for the whole capture), snapshots every
+    0.25 s; `damage_review.py --window 2026-12-19T13:19:39/2026-12-19T13:34:28 --tag 20261219_115610`.
+  - A kill's points: the score line in the same second as its `mobile_death`. Our damage: hue 89 and 2417 numbers
+    over the monster; damage on us and the pets: hue 946. Poison ticks show no number, so a share read from the
+    numbers is a lower bound (a wolfrider paid full with 47 % of its hits in numbers).
+  - The train items came to the backpack's top level ("You have received a Train item! It has been placed in your
+    backpack.": train coal 0x0913 hue 0x09C4, train track 0xBCE1), the ticket too ("winterlands 2026 ticket"
+    0xB0CB). The hoary wyrm's kill gave "You have received a winter amulet!" as well.
+
+Found before the event (2026-12-18), confirmed by the first run where it says so:
 
 - **Where the instances are** (map0.uoo + radarcol.mul via `facet.MapRadar`, a 1/4-scale picture of x >= 5120): two
   copies of one snow island with railway track (1,019 "track" statics), west (6616, 64)-(6976, 360) and east at
   (+704, +436). Every land tile of (6700, 120)-(6900, 300) is equal at that shift and about 24 % at the shifts beside
   it; the west box's last 36 rows (y 324-359) are open water the east lacks. Both are in facet00.mul already (the
   event has run since 2019), unlike the Hunting Grounds; the search that found them was the picture, not the black
-  pixels. Which is Normal and which Hard: the first run (the Field of Souls' Hard copy was the one farther east).
+  pixels. Hard is the east copy (the first run), as in the Field of Souls.
 - **The way to the Train Conductor**: Logan's own rune tome 0x444AB1F3 has "Prev Bank", landing (1606, 1524), 6 tiles
   from the Hunting Official's tile by the Prevalia bank (`places.landings`); the DTF library's "Prev North" lands on
   the same tile, and its "8. Corpse Creek Bank" (874, 711) serves the other conductor.
-- **The courier**: `threats.UNHARMABLE` ("winterlands courier" in the label): kind "npc", never attackable. Its label,
-  body, notoriety and flags are unseen; a yellow one would have been scenery already, a gray or war-mode one not.
-- **What the first runs must show**: the conductor's tile and gumps (instance choice, player counts), the arrival,
-  the ejection's landing (the Hunting Grounds: the last town we used a moongate from), pets in and out, the
-  session's start and end lines, the per-kill score line (the Field of Souls': "You increase your [EventScore by N.
-  Current score is M"), death inside, the graphics of tickets, train items, snowballs and gifts, gift outcomes and
-  trap damage, each creature's abilities. Added 2026-12-19 (`ctl know get 17302`): where the Boreal Outriders are
-  ("the far reaches"), their hits, score and abilities, and their Reindeer mount: what it leaves (a mobile to
-  double-click, as the Field of Souls' skeletal mounts), its speed, whether the pets keep up and what ends the ride.
+- **The courier**: `threats.UNHARMABLE` ("winterlands courier" in the label): kind "npc", never attackable. The
+  first run saw couriers yellow (body 0x165, notoriety 7), so `threats.identify` already made them scenery.
+- **Still unseen**: a Normal run, death inside, snowballs, a gift that isn't a trap, an outrider alive and its
+  reindeer (`ctl know get 17302`, 17361), the Corpse Creek conductor.
 
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 

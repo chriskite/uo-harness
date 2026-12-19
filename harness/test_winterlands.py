@@ -1,4 +1,5 @@
-"""Winterlands (harness/winterlands.py): the instances' frame, the ticket count and the session clock.
+"""Winterlands (harness/winterlands.py): the instances' frame, the ticket count and the session clock, on the lines
+of the user's first run (capture 20261219_115610).
 
 Run: python harness/test_winterlands.py"""
 import os
@@ -10,7 +11,9 @@ import winterlands as wl  # noqa: E402
 
 FAILURES = []
 ME, PACK, BAG = 0x00104A60, 0x40000001, 0x40000002
-EX, EY = wl.EAST_OFFSET
+HX, HY = wl.HARD_OFFSET
+TOWN = (1607, 1532, 0)
+HARD = (7510, 539, 0)
 
 
 def check(name, cond, extra=""):
@@ -24,9 +27,9 @@ def say(text):
 
 
 def test_frame():
-    print("== the two instances share the west copy's frame; nothing else is in one ==")
-    check("a west tile: its own coordinates", wl.to_frame(6800, 200) == ("west", 6800, 200))
-    check("the same tile in the east copy: the same frame tile", wl.to_frame(6800 + EX, 200 + EY) == ("east", 6800, 200))
+    print("== the two instances share the Normal copy's frame; nothing else is in one ==")
+    check("the Hard arrival tile: hard, its Normal twin", wl.to_frame(7510, 539) == ("hard", 7510 - HX, 539 - HY))
+    check("a Normal tile: its own coordinates", wl.to_frame(6800, 200) == ("normal", 6800, 200))
     check("the Prevalia bank, another facet, no position: none",
           [wl.to_frame(1606, 1524), wl.to_frame(6800, 200, 1), wl.to_frame(None, None)] == [None] * 3)
 
@@ -35,36 +38,49 @@ def test_tickets():
     print("== tickets: by name, in the pack at any depth; unnamed or elsewhere: not counted ==")
     items = {f"0x{PACK:08X}": {"graphic": 0x0E75, "layer": 0x15, "container": f"0x{ME:08X}"},
              f"0x{BAG:08X}": {"graphic": 0x0E76, "container": f"0x{PACK:08X}"},
-             "0x40000010": {"graphic": 0x4F00, "amount": 2, "container": f"0x{PACK:08X}", "name": "Winterlands Ticket"},
-             "0x40000011": {"graphic": 0x4F00, "container": f"0x{BAG:08X}", "name": "a winterlands ticket (2026)"},
-             "0x40000012": {"graphic": 0x4F00, "container": f"0x{PACK:08X}"},
-             "0x40000013": {"graphic": 0x4F00, "container": "0x4AE0DD2C", "name": "Winterlands Ticket"}}
+             "0x40000010": {"graphic": wl.TICKET_GRAPHIC, "amount": 2, "container": f"0x{PACK:08X}",
+                            "name": "winterlands 2026 ticket"},
+             "0x40000011": {"graphic": wl.TICKET_GRAPHIC, "container": f"0x{BAG:08X}", "name": "Winterlands Ticket"},
+             "0x40000012": {"graphic": wl.TICKET_GRAPHIC, "container": f"0x{PACK:08X}"},
+             "0x40000013": {"graphic": wl.TICKET_GRAPHIC, "container": "0x4AE0DD2C", "name": "winterlands 2026 ticket"}}
     check("2 in the pack + 1 in a bag", wl.tickets({"items": items}, ME) == 3, str(wl.tickets({"items": items}, ME)))
 
 
 def test_session():
-    print("== the session: from the first look inside to the ejection, the score lines summed ==")
+    print("== the session: the server's lines are the clock; thousands with commas summed ==")
     log = wl.WinterLog()
-    log.feed([say("You increase your [EventScore by 950. Current score is 4000")], 0.0, (1606, 1524, 0))
+    log.feed([say("You increase your [EventScore by 950. Current score is 4,000")], 0.0, TOWN)
     check("in town: no session, the score kept", log.status(0.0) is None and log.score == 4000)
-    log.feed([], 10.0, (6800 + EX, 200 + EY, 0))
-    log.feed([say("You increase your [EventScore by 1071. Current score is 5071"), say("hello")], 70.0,
-             (6810 + EX, 205 + EY, 0))
+    log.feed([say(wl.START)], 10.0, TOWN)          # the line comes before the teleport's position
+    log.feed([say("You increase your [EventScore by 1,613. Current score is 5,613"), say("hello")], 70.0, HARD)
     s = log.status(70.0)
-    check("east instance, 840 s left, one paid line", s is not None and (s["instance"], s["left_s"], s["gained"],
-                                                                          s["paid"], s["score"])
-          == ("east", 840.0, 1071, 1, 5071), str(s))
-    log.feed([], 905.0, (1650, 1456, 0))
-    check("ejected: still on for the grace", log.status(905.0) is not None)
-    log.feed([], 905.0 + wl.LEAVE_GRACE_S, (1650, 1456, 0))
-    check("out for the grace: over", log.status(915.0) is None)
+    check("hard, 829 s left, 1,613 from one paid line", s is not None and (s["instance"], s["left_s"], s["gained"],
+                                                                            s["paid"], s["score"])
+          == ("hard", 829.0, 1613, 1, 5613), str(s))
+    log.feed([say("You now have 5 minutes left remaining in this realm.")], 600.0, HARD)
+    check("the 5-minute line re-anchors the end", log.status(600.0)["left_s"] == 301.0, str(log.status(600.0)))
+    log.feed([say(wl.END)], 899.0, HARD)            # the end line, the ejection's teleport not yet in
+    check("the end line ends it, the stale position inside doesn't reopen it", log.status(899.0) is None)
+    log.feed([], 899.1, TOWN)
+    check("in town after: none", log.status(899.1) is None)
+
+
+def test_missed_lines():
+    print("== lines missed (a proxy restart): the position opens and closes the session ==")
+    log = wl.WinterLog()
     log.feed([], 1000.0, (6800, 200, 0))
-    log.feed([], 1000.0 + wl.SESSION_S + wl.LEAVE_GRACE_S + 1, (6800, 200, 0))
-    check("a new session in the west copy, over past its end even while inside", log.status(2000.0) is None)
+    check("inside without the start line: a normal session", (log.status(1000.0) or {}).get("instance") == "normal")
+    log.feed([], 1005.0, TOWN)
+    check("ejected: still on for the grace", log.status(1005.0) is not None)
+    log.feed([], 1005.0 + wl.LEAVE_GRACE_S, TOWN)
+    check("out for the grace: over", log.status(1015.0) is None)
+    log.feed([], 2000.0, (6800, 200, 0))
+    log.feed([], 2000.0 + wl.SESSION_S + wl.LEAVE_GRACE_S + 1, (6800, 200, 0))
+    check("past its end even while inside: over", log.session is None)
 
 
 def main():
-    for t in (test_frame, test_tickets, test_session):
+    for t in (test_frame, test_tickets, test_session, test_missed_lines):
         t()
     print("\nALL PASS" if not FAILURES else f"\n{len(FAILURES)} FAILED: {FAILURES}")
     return 1 if FAILURES else 0

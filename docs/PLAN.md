@@ -5486,6 +5486,20 @@ gold value; everything carried is blessed inside; ejected to town at the end.
   now, and on foot again only when the instance throws us off it. Whether to hunt the outriders at all is score per
   ticket: their value against the walk to the far reaches, after the user's runs show where those are, the outrider's
   hits and score, the reindeer's speed and whether the pets keep up with it.
+- *From the user's first run* (Hard, 2026-12-19; docs/NOTES.md "Winterlands", `ctl know get 17354`):
+  - *Gifts*: open every one in reach. 4 of 4 were traps for 16-56 damage (one bleed) against 1,500-3,000+ points
+    for a score gift (about 40-60 s of fighting) and 10 % damage for the rest of the session; at those costs a
+    score gift 1 time in 50 pays for the traps. Other players took every gift we left within 3 s, so a gift within a
+    few tiles comes before the next monster, when Logan's hits are above a trap's worst (~60) and no area cue is
+    on him.
+  - *Targets*: points per second of the pets on it, not points per kill: mirror ice 115 and a worker 106 down to a
+    tree spirit 38 and the hoary wyrm 37. The wyrm's winter storm (`ctl know get 17355`: everyone within 8 or
+    more, ~176 a storm on each pet, every 8-12 s) killed both pets 7 times: in Winterlands it is passed over, or
+    fought only with a way to take the pets out of its storm; the simulator decides which.
+  - *Shared kills* paid 2-26 % of full; joining a monster another player has worn down is nearly worthless, so
+    a monster at full health comes before another player's half-dead one (the allies rule only says we may).
+  - *Tempo*: 290 of 889 s without a fight, 1,339 tiles walked. The crawl between monsters is where a run gains most.
+  - *Outriders*: two died in view near the middle; no reindeer seen. Nothing to build for riding until one is.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 

@@ -156,9 +156,9 @@ def test_dropoff():
             # user 2026-11-24: collectable cards, each named for itself ("Great Abyssal Hornbeast", "Lodestone", ...)
             "0x4410000E": {"graphic": 0x6BDB, "amount": 1, "container": f"0x{PACK:08X}", "name": "Lodestone"},
             # user 2026-12-18: Winterlands tickets and the event's loot (train coal, engines, cars, track, snowballs);
-            # graphics unseen yet, the server's names [INFERENCE from the forum posts and the wiki's rares lists]
-            "0x4410000F": {"graphic": 0x4F00, "amount": 2, "container": f"0x{PACK:08X}", "name": "Winterlands Ticket"},
-            "0x44100010": {"graphic": 0x4F01, "amount": 3, "container": f"0x{PACK:08X}", "name": "train coal"},
+            # the ticket, the coal and the track as the first run saw them (20261219_115610), the rest by the rares lists
+            "0x4410000F": {"graphic": 0xB0CB, "amount": 2, "container": f"0x{PACK:08X}", "name": "winterlands 2026 ticket"},
+            "0x44100010": {"graphic": 0x0913, "amount": 3, "container": f"0x{PACK:08X}", "name": "train coal"},
             "0x44100011": {"graphic": 0x4F02, "amount": 1, "container": f"0x{PACK:08X}", "name": "snowball"},
             "0x44100012": {"graphic": 0x4F03, "amount": 1, "container": f"0x{PACK:08X}", "name": "Circus Train Car"},
             "0x44100013": {"graphic": 0x4F04, "amount": 1, "container": f"0x{PACK:08X}", "name": "Caboose"}}

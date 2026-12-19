@@ -1,27 +1,31 @@
 """Winterlands (event 2026-12-19 11:00 EST to 12-26; docs/PLAN.md "Winterlands", `ctl know get 17286`): where the
 instances are, the session clock, the score, the tickets in the pack and the way to the Train Conductor.
 
-Written before the event from the map files and the earlier events; the user's first runs (with a capture) replace
-every [INFERENCE] below with what the server does.
+Measured on the user's first run (Hard, capture 20261219_115610, 13:19:39-13:34:28; docs/NOTES.md "Winterlands");
+[INFERENCE] marks what that run didn't show.
 
-- **The instances** (map0.uoo, 2026-12-18): two copies of one snow island crossed by railway track (1,019 "track"
-  statics, snow, cedars, a station), west (6616, 64)-(6976, 360) and east, the same land at (+704, +436): every land
-  tile of (6700, 120)-(6900, 300) equal at that shift, about a quarter at the neighbouring ones. The west box's last 36
-  rows are open water the east copy lacks. That these are the Winterlands' Normal and Hard instances is [INFERENCE]
-  (the post's two instances; the Field of Souls' were the same way, fos_field.HARD_OFFSET); which is which, the first
-  run shows. Both share one frame: the west copy's coordinates (to_frame).
-- **The session** (the post: 15 minutes, then ejected to town): it starts when our position first lands in an
-  instance and ends when we are out of it LEAVE_GRACE_S or SESSION_S + LEAVE_GRACE_S have passed. The Field of Souls
-  ejected 892-894 s after its start line, the Hunting Grounds 899-904 s; the lines that open and close a Winterlands
-  session are unseen, so the position is the clock's source until they are.
-- **The score**: the Field of Souls paid each kill as "You increase your [EventScore by N. Current score is M" (system
-  text), a kill's points by our share of its damage (`ctl know get 17118`). The same line here is [INFERENCE].
-- **Tickets**: bound, stackable or not, graphic unseen; counted by name in the backpack at any depth.
-- **The way in**: from Logan's house, his own rune tome's "Prev Bank" rune lands at (1606, 1524), 6 tiles from the
-  Prevalia bank (places.landings; the DTF library's "Prev North" lands on the same tile), where the post puts a Train
-  Conductor; Corpse Creek's bank is the DTF library's "8. Corpse Creek Bank" (874, 711). The conductor is found by its
-  click label near the bank (loop_hg.find_npc's way); its tile is unseen.
-- **Invulnerable mobiles**: the Winterlands Courier is scenery by name (threats.UNHARMABLE), never a target.
+- **The instances** (map0.uoo, 2026-12-18): two copies of one snow island crossed by railway track, Normal at
+  (6616, 64)-(6976, 360) and Hard the same land at (+704, +436). Hard is the east copy (the run walked (7467-7630,
+  539-721) and arrived at (7510, 539)); the west copy being Normal follows [INFERENCE until a Normal run]. Both share
+  one frame: the Normal copy's coordinates (to_frame).
+- **The session**: over our head "*You now have 15 minutes in this realm*" as we arrive, "You now have 10 (5) minutes
+  left remaining in this realm." 287 s (588 s) later, and "Your body can no longer sustain itself within the
+  Winterlands." at 889 s, then the ejection to (1607, 1532) by the Prevalia bank. The lines are the clock; our
+  position opens a session whose start line we missed and closes one whose end line we missed (out of both copies
+  LEAVE_GRACE_S, or SESSION_S + LEAVE_GRACE_S past its start).
+- **The score**: per kill, system text "You increase your [EventScore by 1,613. Current score is 2,287" (thousands
+  with commas). A monster we killed alone pays its full value; a shared one paid 2-26 % of it (`ctl know get 17354`).
+- **Tickets**: "winterlands 2026 ticket", graphic 0xB0CB, at the backpack's top level (dropped by a dungeon kill,
+  "You have received a Winterlands ticket! It has been placed in your backpack."); counted by name at any depth.
+- **The way in**: Logan's rune tome's "Prev Bank" lands at (1606, 1524); Gaston the train conductor (serial 0x8931)
+  stands at (1610, 1528). Double-click him: gump 0xD5F60D8C, button 3 "Enter Winterlands"; the same gump id comes
+  back with the two instances and their player counts, button 1 Normal, 2 Hard. Our own mount is stabled on entry
+  ("Your mount finds a quiet place to rest safely.") and back on exit ("Your mount returns."); pets come along.
+  Corpse Creek's conductor: the DTF library's "8. Corpse Creek Bank" (874, 711), his tile unseen.
+- **Couriers** (body 0x165, notoriety 7: yellow, scenery by threats.identify; threats.UNHARMABLE by name too) say
+  "*delivers mysterious gift*". A **gift** lies on the ground (graphics GIFT_GRAPHICS, labelled "mysterious gift")
+  with a countdown 10..1 over it, a second a number; double-clicked it gave "The gift is a trap!" 4 times of 4
+  (16-56 damage, once a bleed). Others took the gifts we didn't within 3 s.
 """
 from __future__ import annotations
 
@@ -30,25 +34,33 @@ import re
 import combat
 
 FACET = 0
-WEST_BOX = (6616, 64, 6976, 360)               # x0, y0, x1, y1 (exclusive): the west island with its water
-EAST_OFFSET = (704, 436)
-INSTANCES = (("west", (0, 0)), ("east", EAST_OFFSET))   # which is Normal and which Hard: the first run [INFERENCE]
-SESSION_S = 900.0                              # the post's 15 minutes
-LEAVE_GRACE_S = 10.0                           # out of the instance this long (the ejection), or past the end: over
+NORMAL_BOX = (6616, 64, 6976, 360)             # x0, y0, x1, y1 (exclusive): the west island with its water
+HARD_OFFSET = (704, 436)
+INSTANCES = (("normal", (0, 0)), ("hard", HARD_OFFSET))
+SESSION_S = 889.0                              # the start line to the end line (20261219_115610)
+LEAVE_GRACE_S = 10.0                           # out of both copies this long, or this long past the end: over
 
-TICKET = re.compile(r"\bwinterlands ticket\b", re.IGNORECASE)
-SCORE = re.compile(r"^You increase your \[EventScore by (\d+)\. Current score is (\d+)")   # [INFERENCE] the FoS line
-CONDUCTOR = "train conductor"
+TICKET = re.compile(r"\bwinterlands (?:\d{4} )?ticket\b", re.IGNORECASE)
+TICKET_GRAPHIC = 0xB0CB
+SCORE = re.compile(r"^You increase your \[EventScore by ([\d,]+)\. Current score is ([\d,]+)")
+START = "*You now have 15 minutes in this realm*"
+LEFT = re.compile(r"^You now have (\d+) minutes left remaining in this realm\.")
+END = "Your body can no longer sustain itself within the Winterlands."
+EJECTED_TO = (1607, 1532)
+CONDUCTOR = {"name": "train conductor", "serial": 0x8931, "pos": (1610, 1528), "gump_id": 0xD5F60D8C,
+             "enter_button": 3, "instance_button": {"normal": 1, "hard": 2}}
 TOWNS = {"prevalia": {"rune": "Prev Bank", "landing": (1606, 1524)},              # Logan's own rune tome
          "corpse creek": {"library": "dtf", "rune": "8. Corpse Creek Bank", "landing": (874, 711)}}
 GIFT = re.compile(r"\bmysterious gift\b", re.IGNORECASE)
+GIFT_GRAPHICS = frozenset((0x46A2, 0x46A7, 0x232A))
+GIFT_TRAP = "The gift is a trap!"
 
 
 def to_frame(x, y, facet=FACET):
-    """(instance name, frame x, frame y) of a tile inside an instance (the west copy's coordinates), else None."""
+    """(instance name, frame x, frame y) of a tile inside an instance (the Normal copy's coordinates), else None."""
     if x is None or y is None or facet != FACET:
         return None
-    x0, y0, x1, y1 = WEST_BOX
+    x0, y0, x1, y1 = NORMAL_BOX
     for name, (dx, dy) in INSTANCES:
         fx, fy = x - dx, y - dy
         if x0 <= fx < x1 and y0 <= fy < y1:
@@ -65,36 +77,59 @@ def tickets(world: dict, me: int) -> int:
     return sum(int(it.get("amount") or 1) for _, it in combat.pack_items(items, pack) if TICKET.search(it.get("name") or ""))
 
 
+def _num(s: str) -> int:
+    return int(s.replace(",", ""))
+
+
 class WinterLog:
-    """One character's Winterlands sessions from its position and the server's lines (module docstring): feed() each
+    """One character's Winterlands sessions from the server's lines and its position (module docstring): feed() each
     look, status() for the runner and the viz."""
 
     def __init__(self):
-        self.session: dict | None = None    # {instance, start, ends, out_t, score0, gained, paid}: paid = score lines
+        self.session: dict | None = None    # {instance, start, ends, out_t, gained, paid}: paid = score lines
         self.score: int | None = None       # the latest "Current score is M"
+        self.ended: float | None = None     # when the last session ended
+
+    def _open(self, now: float, where) -> dict:
+        self.session = {"instance": where[0] if where else None, "start": now, "ends": now + SESSION_S,
+                        "out_t": None, "gained": 0, "paid": 0}
+        return self.session
+
+    def _close(self, now: float) -> None:
+        self.session, self.ended = None, now
 
     def feed(self, events, now: float, pos) -> None:
-        """`pos`: our (x, y[, z]) and facet as (x, y, facet) or None; `events`: the link's new events."""
+        """`pos`: our (x, y[, facet]) or None; `events`: the link's new events."""
         where = to_frame(pos[0], pos[1], pos[2] if len(pos) > 2 else FACET) if pos else None
-        s = self.session
-        if s is None and where is not None:
-            s = self.session = {"instance": where[0], "start": now, "ends": now + SESSION_S, "out_t": None,
-                                "score0": self.score, "gained": 0, "paid": 0}
-        elif s is not None:
-            if where is None:
-                s["out_t"] = s["out_t"] or now
-            else:
-                s["out_t"] = None
         for e in events:
-            if e.get("ev") != "speech_heard" or not (m := SCORE.match(e.get("text") or "")):
+            if e.get("ev") != "speech_heard":
                 continue
-            self.score = int(m.group(2))
-            if s is not None:
-                s["gained"] += int(m.group(1))
-                s["paid"] += 1
-        if s is not None and (now > s["ends"] + LEAVE_GRACE_S
-                              or (s["out_t"] is not None and now - s["out_t"] >= LEAVE_GRACE_S)):
-            self.session = None
+            text = e.get("text") or ""
+            if text == START:
+                self._open(now, where)
+            elif text == END:
+                self._close(now)
+            elif (m := LEFT.match(text)) and self.session is not None:
+                self.session["ends"] = now + 60 * int(m.group(1)) + 1
+            elif m := SCORE.match(text):
+                self.score = _num(m.group(2))
+                if self.session is not None:
+                    self.session["gained"] += _num(m.group(1))
+                    self.session["paid"] += 1
+        s = self.session
+        if s is None:
+            # inside without the start line (missed it): open by position, not in the moment after an end line,
+            # while the ejection's teleport is still on its way
+            if where is not None and (self.ended is None or now - self.ended >= LEAVE_GRACE_S):
+                self._open(now, where)
+            return
+        if where is not None:
+            s["instance"] = s["instance"] or where[0]
+            s["out_t"] = None
+        elif s["out_t"] is None:
+            s["out_t"] = now
+        if now > s["ends"] + LEAVE_GRACE_S or (s["out_t"] is not None and now - s["out_t"] >= LEAVE_GRACE_S):
+            self._close(now)
 
     def status(self, now: float) -> dict | None:
         """The session now ({instance, left_s, elapsed_s, gained, paid, score}), or None outside one."""
