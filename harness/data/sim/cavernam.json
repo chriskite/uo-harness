@@ -9,9 +9,9 @@
  "calibration": {
   "facet": 0,
   "boxes": [[5890, 495, 6113, 680], [5881, 740, 6060, 842], [5910, 893, 6080, 1157], [5237, 3001, 5463, 3266]],
-  "tags": ["20261031_170158", "20261216_203857"],
+  "tags": ["20261031_170158", "20261216_203857", "20261213_125400", "20261217_130323"],
   "weeks": {"20261031_170158": "challenger"},
-  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 3's west edge overlaps the Ossuary's padded box at x 5910-5940, y 945-1157, where the Ossuary has no floor). Captures: the user's three visits on 2026-10-31 (description; the week's Challenger dungeon) and his visits of 2026-12-16 (20261216_203857, all levels; level 4 21:13:12-21:16:41, 21:20:12-21:28:50, 23:28:46-23:49:57; a normal week: no 'challenger' line on the 20:59 and 21:02 entries). Each capture's week is in `weeks` (a tag not there is a normal week's): calibrate divides its numbers by that week's factors (sim/scenario.WEEKS), so the observed file is a normal week's"
+  "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 3's west edge overlaps the Ossuary's padded box at x 5910-5940, y 945-1157, where the Ossuary has no floor). Captures: the user's three visits on 2026-10-31 (description; the week's Challenger dungeon) and his visits of 2026-12-16 (20261216_203857, all levels; level 4 21:13:12-21:16:41, 21:20:12-21:28:50, 23:28:46-23:49:57; a normal week: no 'challenger' line on the 20:59 and 21:02 entries). Each capture's week is in `weeks` (a tag not there is a normal week's): calibrate divides its numbers by that week's factors (sim/scenario.WEEKS), so the observed file is a normal week's. Backfilled 2026-12-18 (the nightly had dropped them as another week than the old Challenger calibration's): 20261213_125400 (the user's visit 2026-12-13 18:23, a normal week, digest logs/nightly/20261214) and 20261217_130323 (the runner's level runs 2026-12-17 13:15-20:06, a normal week, digest logs/nightly/20261218)"
  },
  "inherit": {
   "from": "mausoleum",

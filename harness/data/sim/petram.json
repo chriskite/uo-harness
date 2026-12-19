@@ -9,8 +9,9 @@
   "calibration": {
     "facet": 0,
     "boxes": [[5497, 2745, 5648, 2835], [5544, 2835, 5644, 2955], [5676, 2750, 5835, 2941]],
-    "tags": ["20261125_150950", "20261127_111908"],
-    "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 1's and level 2's meet at y 2835). Only the packets with Logan in a box count. Capture 20261125_150950: the user's visit 2026-11-26 20:53:33-21:11:06 and the runner's first level 3 shift 22:21-23:20 (six runs). Capture 20261127_111908: the runner's second level 3 shift 2026-11-27 11:21-12:51 (one run of 6 visits, dead to a red in the last). docs/NOTES.md 'Mount Petram: …'; recalibrated after each shift"
+    "tags": ["20261125_150950", "20261127_111908", "20261213_201000", "20261214_103906", "20261214_173716", "20261214_215529"],
+    "weeks": {"20261213_201000": "challenger", "20261214_103906": "challenger", "20261214_173716": "challenger", "20261214_215529": "challenger"},
+    "note": "sim/calibrate.py's region: one box per level (the flood fills padded by 5; level 1's and level 2's meet at y 2835). Only the packets with Logan in a box count. Capture 20261125_150950: the user's visit 2026-11-26 20:53:33-21:11:06 and the runner's first level 3 shift 22:21-23:20 (six runs). Capture 20261127_111908: the runner's second level 3 shift 2026-11-27 11:21-12:51 (one run of 6 visits, dead to a red in the last). docs/NOTES.md 'Mount Petram: …'; recalibrated after each shift. Backfilled 2026-12-18, the week's Challenger dungeon (`weeks`: calibrate divides their numbers by WEEKS challenger's factors): 20261213_201000 (the runner's and the user's visits 2026-12-13 20:16-00:32), 20261214_103906, 20261214_173716 and 20261214_215529 (the user's and the runner's visits 2026-12-14 10:54-22:00); the digests logs/nightly/20261214 and 20261216 give every Petram stretch of these tags `challenger`"
   },
   "inherit": {
     "from": "mausoleum",

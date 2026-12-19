@@ -5430,9 +5430,9 @@ our map has no sight, and the beetle's charge hits within 3 of its pet.
 - *Decided (user)*: every scenario's data is a normal week's; Cavernam migrated too, and `run.py` without `--week`
   simulates a normal week. `calibrate.py` divides each capture's numbers by its week's factors (`calibration.weeks`),
   `scenario.load(week=)` multiplies them back (melee, spells, measured shots, specials, hits, gold) (docs/SIM.md
-  "Weekly status"). The skipped captures' backfill failed its drift check the same day (kills an hour farther outside
-  live's interval in both Cavernam and Mount Petram, by 6 and 3): left to the nightly, `docs/NIGHTLY_TODO.md`
-  `cavernam-week-backfill` and `petram-week-backfill`.
+  "Weekly status"). The skipped captures were backfilled the same day: the drift check put kills an hour farther
+  outside live's interval in Cavernam and Mount Petram (by 6 and 3), committed anyway on the user's call that this is
+  noise (the code change alone moved Cavernam's kills by 6); `docs/NIGHTLY_TODO.md` `week-backfill` (Done).
 - *Decided, `special_x` 1.5 and the measured shots' factors*: Mount Petram's amber shards, broodguard wave and the 12-14
   special were each ~1.5 x in its Challenger week, the witch harpies' spells 1.3 x. Every special and every measured
   cast is assumed to scale so [INFERENCE]; `docs/NIGHTLY_TODO.md` `week-special-x` measures it on the next Challenger
