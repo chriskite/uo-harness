@@ -3785,6 +3785,21 @@ no number of its own (since 2026-12-17: the barbed prowler's swarm, "Barbs rain 
 its first tick, read "barbed prowler: cast (by its animation)", 0 s, 337 unknown in hunt-20261217-184831-d91d; now
 "barbed prowler: barb swarm (action 2)", 1.94 s, `telegraphed`).
 
+A number a damage-over-time buff on Logan ticked with is that DoT's before anything else is read: no cue, animation,
+line or chain of ticks can claim it. The DoT is buff 21 'Damage Every 3 Seconds', or any buff whose text starts
+'Damage Every'. Each of its timers is one tick. The update that drops a timer arrives within 0.12 s of the number, and
+the dropped timer's end names the stack it came from. The row is named after what put that stack on, seen in the 0.5 s
+before the timers were added:
+- the trap's effect on him or its art within 1: "blood trap: bleed tick" (effect 0x5683, art 0x7C69 hue 2227);
+- the server's line: "spike trap: bleed tick", or a scenario special's `bleed` text as "<owner>: <id> bleed tick";
+- a number on him up to 1 s before: "<that number's signature> bleed tick";
+- none of these: the buff's own name.
+Such rows are all ticks, with no hits of their own. Before 2026-12-18 hunt-20261218-212553-f4fb read a blood trap's
+four ticks on Logan as "greater earth elemental: cast (by its animation)", the elemental's crushing fist (its cue
+0.08 s before the number, under human reaction time; the fist hit AlaFlambe) and "unknown". That sent the first look at
+the wrong monster (docs/NOTES.md "Time Dungeon: dead to a blood trap by the junction earth elemental"). Since then all
+four read "blood trap: bleed tick".
+
 A scenario special with no emote but an `action` is read by that animation: a number its `delay_s` after it is its
 signature, as "boiler: cast (action 4)". A `spray` has no `delay_s`; its delay is from its first ring to its last,
 `telegraph_s` to `telegraph_s` + `ring_s` × (radius − 1). That covers the ocean bedrock's and the white wyrms' breath,

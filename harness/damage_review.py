@@ -11,6 +11,11 @@ one incident, with what a player watching would have seen in the seconds before:
 the art put down on the tiles by him, the effects on his tile, the server's line to him at that instant, the monsters
 swinging and shooting, and how long he had stood on the tile. `classify` gives each incident a signature:
 
+- **DoT tick** first: a number a damage-over-time buff on him ticked with (`DOT_ICONS`: buff 21 'Damage Every 3
+  Seconds'; the update dropping a timer within AT_ONCE_S of it) is that DoT's, named by what put the stack on 0.5 s
+  before its timers came (the blood trap's pulse 0x5683 on him or its art 0x7C69 hue 2227 by him, the spike trap's line,
+  a scenario special's `bleed` line, a number on him up to 1 s before): "blood trap: bleed tick", whatever cue or
+  animation came near it (live 2026-12-18 21:33: four such ticks read as an earth elemental's);
 - **cue**: a monster's emote ("*begins rain of death*") the number follows: by the scenario's `specials` delay where it
   knows the text; else a monster's animation the scenario's `specials` name (`action`) its delay before (each `repeat`
   `repeat_s` later too), from within its reach (the boiler's cast, action 4, 1.31 s; the burning ash tree's volley,
@@ -71,6 +76,17 @@ TICK_TOL_S = 0.4
 TICK_MIN = 3
 DISEASED = ("*looks violently ill*",)   # the server's emote over Logan when a disease takes him: its ticks' start
 HIT_S = 1.0             # a number this long before a disease's start is the hit that gave it
+# A damage-over-time buff on Logan (the server's 0xFF sub 8): each timer one tick of its value, a stack's five 3 s apart;
+# the update that drops a timer comes with the number (live 2026-12-18 21:33, capture 20261218_190918: buff 21 'Damage
+# Every 3 Seconds', 5 x 40 from a blood trap's pulse, the update 0.01-0.03 s after each -40). Icon -> what it is.
+DOT_ICONS = {21: "bleed"}
+DOT_TEXT = "Damage Every"   # ...or any buff whose description begins so
+DOT_END_TOL_MS = 50     # one timer's end as two updates give it (they differ by a millisecond)
+DOT_SRC_S = 0.5         # what came this long before a stack went on put it on
+# what puts a bleed on him with no monster: the effect on him or the art put down 1 off as the stack goes on, the line
+DOT_FX = {0x5683: "blood trap"}               # the blood trap's pulse (docs/NOTES.md "dead to a blood trap")
+DOT_ART = {(0x7C69, 2227): "blood trap"}      # ...and its mark one tile south-east of each it hits
+DOT_LINES = {"You trigger a spike trap!": "spike trap"}
 HOSTILE = (3, 4, 5, 6)  # notorieties of what may hurt him
 SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
 WAR_FLAG = 0x40
@@ -120,9 +136,54 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
     incidents, seconds = [], collections.Counter()
     nxt = since
     said = (0.0, "")                            # the server's last line to us, his own acts' too
+    dot = {}                                    # DoT icon -> Logan's timers [(end ms, value)] as last sent
+    dot_text = {}                               # DoT icon -> its description ('Damage Every 3 Seconds')
+    dot_src = []                                # [(end ms, the stack's source)]: the stack each timer came with
+    dot_wait = [None]                           # a tick (a timer gone) its number has not come with yet: (t, tick)
 
     def hostile(m):
         return m is not None and m.x is not None and not m.pet and m.notoriety in HOSTILE
+
+    def on_dot(t, e, watching):
+        """A DoT buff's update or removal on Logan: a timer gone is a tick (its number's, AT_ONCE_S either side), a
+        timer new a stack and what put it on (DOT_SRC_S before: the trap's effect or art, the line, a number)."""
+        icon = e.get("icon_id", e.get("buff_id"))
+        prev = dot.get(icon)
+        if e["ev"] == "buff_remove":
+            if prev is None:
+                return
+            dot.pop(icon)
+            sync = st.server_time
+            if sync is None or sync.get("t") is None:
+                return
+            server_now = sync["ms"] + (t - sync["t"]) * 1000
+            timers, prev = [], [p for p in prev if p[0] <= server_now + DOT_END_TOL_MS * 4] or None
+            if prev is None:                         # its ends not come: the buff gone with him (his death)
+                return
+        else:
+            b = st.buffs.get(me.serial, {}).get(icon) or {}
+            if icon not in DOT_ICONS and not (b.get("description") or "").startswith(DOT_TEXT):
+                return
+            timers = [(tm["end"], tm["value"]) for tm in b.get("timers") or ()]
+            dot[icon], dot_text[icon] = timers, b.get("description") or ""
+            prev = prev or []
+
+        def among(x, xs):
+            return any(abs(x[0] - y[0]) <= DOT_END_TOL_MS for y in xs)
+        gone = sorted(p for p in prev if not among(p, timers))
+        if gone and watching:
+            src = next((s for end, s in dot_src if abs(end - gone[0][0]) <= DOT_END_TOL_MS), {})
+            tick = {"icon": icon, "what": DOT_ICONS.get(icon, "damage over time"), "text": dot_text.get(icon, ""),
+                    "value": gone[0][1], "src": src}
+            got = next((i for i in reversed(incidents[-3:]) if 0 <= t - i["t"] <= AT_ONCE_S and "dot" not in i), None)
+            if got is not None:
+                _dot_on(got, tick)
+            else:
+                dot_wait[0] = (t, tick)
+        new = [n for n in timers if not among(n, prev)]
+        if new:
+            src = _dot_source(t, (me.x, me.y), seen, incidents) if watching else {}
+            dot_src.extend((n[0], src) for n in new)
 
     for t, d, _src, p in timed_packets(base):
         if t >= until:
@@ -131,7 +192,9 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
         rt.feed_packet(d, p)
         me = st.self
         if t < since - LOOK_S or me.x is None:
-            rt.drain_events()
+            for e in rt.drain_events():              # the stacks already on him as the window opens: no source
+                if e["ev"] in ("buff_update", "buff_remove") and e["serial"] == me.serial:
+                    on_dot(t, e, False)
             continue
         at = (me.x, me.y)
         if not trail or trail[-1][1] != at:
@@ -148,6 +211,8 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                 seen.append((t, "fx", None, (f["x"], f["y"]), (f["graphic"], f["hue"])))
             elif f["target"] == me.serial and hostile(src):
                 seen.append((t, "shot", key(src.name), (src.x, src.y), (f["graphic"], f["hue"])))
+            elif f["target"] == me.serial:           # an effect on him no monster sent: a trap's pulse (DOT_FX)
+                seen.append((t, "fx_me", None, at, (f["graphic"], f["hue"])))
             elif f["source"] == 0 and f["target"] == 0 and f["type"] == 0:
                 seen.append((t, "fx_to", None, (f["tx"], f["ty"]), (f["graphic"], f["hue"])))
         for e in rt.drain_events():
@@ -159,6 +224,9 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                 if e["serial"] == me.serial and number:
                     if since <= t and place is not None:
                         incidents.append(_incident(t, int(text[1:]), me, st, place, seen, trail, hostile))
+                        if dot_wait[0] is not None and t - dot_wait[0][0] <= AT_ONCE_S:
+                            _dot_on(incidents[-1], dot_wait[0][1])
+                        dot_wait[0] = None
                 elif number:
                     pass
                 elif e["serial"] == me.serial and text in DISEASED:   # a disease's start: the emote before it, its line
@@ -191,7 +259,36 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                 m = st.mobiles.get(e["serial"])
                 if hostile(m):
                     seen.append((t, "anim", key(m.name), (m.x, m.y), (e["action"], e.get("frames"))))
+            elif ev in ("buff_update", "buff_remove") and e["serial"] == me.serial:
+                on_dot(t, e, True)
     return incidents, dict(seconds)
+
+
+def _dot_source(t, at, seen, incidents) -> dict:
+    """What put a DoT stack on Logan at `t`: a trap's effect on him or its art within 1 (DOT_FX, DOT_ART) `name`, else
+    the server's line (DOT_LINES `name`, else its `line` for the scenario's `bleeds`), else a number on him up to HIT_S
+    before that is no tick itself (`hit`: its time, classify reads its signature), else nothing."""
+    recent = list(itertools.takewhile(lambda r: t - r[0] <= DOT_SRC_S, reversed(seen)))
+    for a, kind, text, pos, extra in recent:
+        if kind in ("fx", "fx_me") and extra[0] in DOT_FX and cheb(pos, at) <= 1:
+            return {"name": DOT_FX[extra[0]], "t": a}
+        if kind == "art" and tuple(extra) in DOT_ART and cheb(pos, at) <= 1:
+            return {"name": DOT_ART[tuple(extra)], "t": a}
+    for a, kind, text, pos, extra in recent:
+        if kind == "line":
+            return {"name": DOT_LINES[text], "t": a} if text in DOT_LINES else {"line": text, "t": a}
+    hit = next((i for i in reversed(incidents) if 0 <= t - i["t"] <= HIT_S and "dot" not in i), None)
+    return {"hit": hit["t"], "t": hit["t"]} if hit is not None else {}
+
+
+def _dot_on(inc: dict, tick: dict) -> None:
+    """A DoT's tick is this number's: so it reads (classify), with a line of it on the timeline."""
+    inc["dot"] = tick
+    src = tick["src"]
+    by = src.get("name") or src.get("line") or ("a number on him" if "hit" in src else "nothing seen")
+    lead = f" {inc['t'] - src['t']:.2f} s before" if "t" in src else ""
+    inc["timeline"].append([0.0, f"on Logan: a {tick['what']} tick (buff {tick['icon']} '{tick['text']}', "
+                                 f"{tick['value']:g} a tick), its stack put on{lead} by {by}"])
 
 
 def _incident(t, n, me, st, place, seen, trail, hostile) -> dict:
@@ -336,6 +433,9 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
         war = next((h for h in inc["hostiles"] if h[2]), None) or (inc["hostiles"][0] if inc["hostiles"] else None)
         inc.update(sig=None, cls="unknown", lead=0.0, owner=war[1] if war else None, dist=war[0] if war else None,
                    known=None, firm=bool(inc["lines"]))     # firm: the server's own line names it, or a known delay
+        if inc.get("dot") is not None:                   # a running DoT's tick before any cue or animation near it
+            inc.update(_dot_reading(inc, incidents, sp), cls="tick", firm=True)
+            continue
         matched = None
         for c in inc["cues"]:                           # the nearest in time first (seen is in time order)
             k = (sp.get("owner_texts") or {}).get((c["kind"], c["text"])) or sp["texts"].get(c["text"])
@@ -388,6 +488,27 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
         if inc["sig"] is None:
             inc["sig"] = "unknown"                       # nothing before it read (damage.json named it null)
     return incidents
+
+
+def _dot_reading(inc: dict, incidents: list[dict], sp: dict) -> dict:
+    """The signature of a number a DoT buff's tick came with (scan `dot`): its stack's source's, '<source>: bleed
+    tick' (the blood trap's, the spike trap's; a scenario special's by its `bleed` line, '<owner>: <id> bleed tick'), or
+    '<hit's signature> bleed tick' for the number that put it on; else the buff's own."""
+    d = inc["dot"]
+    src, what = d["src"], d["what"]
+    tick_of = src.get("t")
+    if src.get("name"):
+        return {"sig": f"{src['name']}: {what} tick", "owner": src["name"], "dist": None, "known": None,
+                "tick_of": tick_of}
+    if (k := (sp.get("bleeds") or {}).get(src.get("line"))) is not None:
+        return {"sig": f"{k['owner']}: {k['id']} {what} tick", "owner": k["owner"], "known": k, "tick_of": tick_of}
+    if src.get("line"):
+        return {"sig": f"line: {src['line']}: {what} tick", "known": None, "tick_of": tick_of}
+    hit = next((i for i in incidents if i["t"] == src.get("hit") and i.get("sig")), None)
+    if hit is not None:
+        return {"sig": f"{hit['sig']} {what} tick", "owner": hit["owner"], "dist": hit["dist"], "lead": hit["lead"],
+                "known": hit["known"], "tick_of": tick_of}
+    return {"sig": f"{what} (buff {d['icon']} '{d['text']}'): tick", "known": None, "tick_of": tick_of}
 
 
 def _start(start: dict, first: dict, sp: dict) -> dict | None:
@@ -484,7 +605,8 @@ def summarize(incidents: list[dict], seconds: dict) -> dict:
         groups[i["sig"] or "unknown"].append(i)
     rows = []
     for sig, incs in groups.items():
-        direct = [i for i in incs if i["cls"] != "tick"] or incs
+        ticks = [i for i in incs if i["cls"] == "tick"]
+        direct = [i for i in incs if i["cls"] != "tick"] or incs   # a DoT's ticks alone: no hit of their own
         lead = statistics.median(i["lead"] for i in direct)
         dists = [i["dist"] for i in direct if i["dist"] is not None]
         known = next((i["known"] for i in incs if i["known"]), None)
@@ -501,8 +623,7 @@ def summarize(incidents: list[dict], seconds: dict) -> dict:
         if r is not None and (known or {}).get("center") != "target" and dists and max(dists) > r:
             flags.append(f"beyond radius {r}")
         dmg = sum(i["n"] for i in incs)
-        rows.append({"sig": sig, "cls": cls, "hits": len(direct), "ticks": sum(1 for i in incs if i["cls"] == "tick"
-                                                                                and i not in direct),
+        rows.append({"sig": sig, "cls": cls, "hits": len(incs) - len(ticks), "ticks": len(ticks),
                      "damage": dmg, "per_hour": round(dmg * per_h), "lead_s": round(lead, 2),
                      "dist": [min(dists), max(dists)] if dists else None,
                      "owners": sorted({i["owner"] for i in incs if i["owner"]}), "flags": flags,

@@ -284,6 +284,49 @@ def test_bleed_line_ticks():
           and s["unknown"] == 0, str([(i["sig"], i["cls"]) for i in incs]))
 
 
+def test_dot_ticks():
+    print("== a number a DoT buff's tick came with is that DoT's, by the source that put its stack on, before any cue or "
+          "animation by it: a blood trap's bleed is no elemental's fist ==")
+    # live 2026-12-18 21:32:57-21:33:09 (hunt-20261218-212553-f4fb, capture 20261218_190918): a blood trap's pulse put
+    # buff 21 'Damage Every 3 Seconds' (5 x 40) on Logan at 57.94 and again at 06.00; -40 at 00.95 (an elemental's
+    # animation 14 off), -40 at 04.05 (0.08 s after its '*draws stone into a crushing fist*', the fist's delay met: it
+    # hit AlaFlambe), -40 at 06.99 (nothing), -22 at 09.05: the old review read them as the elemental's and 'unknown'
+    fist = "*draws stone into a crushing fist*"
+    ele = "greater earth elemental"
+    sp = {"texts": {fist: {"owner": ele, "kind": "burst", "delay_s": [0.0, 1.0], "radius": 1, "center": None}},
+          "owners": {ele}}
+
+    def window(dot):
+        incs = [inc(1000.95, 40, still=1.35, casts=[{"lead": 1.0, "kind": ele}], hostiles=[(14, ele, False)], sc="time"),
+                inc(1004.05, 40, still=0.2, cues=[cue(0.08, ele, fist, 6)], hostiles=[(6, ele, True)], sc="time"),
+                inc(1006.99, 40, still=0.5, hostiles=[(5, ele, True)], sc="time"),
+                inc(1009.05, 22, still=0.3, hostiles=[(4, ele, True)], sc="time")]
+        if dot:
+            for i, put in zip(incs, (997.94, 997.94, 997.94, 1006.0)):
+                i["dot"] = {"icon": 21, "what": "bleed", "text": "Damage Every 3 Seconds", "value": 40.0,
+                            "src": {"name": "blood trap", "t": put}}
+        dr.classify(incs, lambda _sc: sp)
+        return incs, dr.summarize(incs, {("time", "1"): 392})
+    old, _ = window(False)
+    check("without the buff: the elemental's animation, its fist (0.08 s), unknown",
+          [i["sig"] for i in old[:3]] == [f"{ele}: cast (by its animation)", f"{ele}: {fist}", "unknown"],
+          str([i["sig"] for i in old]))
+    incs, s = window(True)
+    r = row(s, "blood trap: bleed tick")
+    check("with it: all four the blood trap's bleed, 0 hits and 4 ticks, 142, nothing else, none unknown",
+          r is not None and (r["hits"], r["ticks"], r["damage"]) == (0, 4, 142) and len(s["rows"]) == 1
+          and s["unknown"] == 0 and r["owners"] == ["blood trap"], str(s["rows"]))
+    # a bleed a monster's hit put on (no trap, no line): its ticks read as that hit's
+    hit = inc(2000.0, 30, melee=[{"lead": 0.2, "kind": "barbed prowler"}], sc="time")
+    tick = inc(2003.0, 10, cues=[cue(0.1, ele, fist, 6)], sc="time")
+    tick["dot"] = {"icon": 21, "what": "bleed", "text": "Damage Every 3 Seconds", "value": 10.0,
+                   "src": {"hit": 2000.0, "t": 2000.0}}
+    dr.classify([hit, tick], lambda _sc: sp)
+    check("a hit's bleed: '<the hit's signature> bleed tick', its monster the owner",
+          tick["sig"] == "barbed prowler: melee bleed tick" and tick["owner"] == "barbed prowler"
+          and tick["cls"] == "tick", str((tick["sig"], tick["owner"], tick["cls"])))
+
+
 def test_monster_without_article():
     """Cavernam's frozen dead, frozen remains, winterglass and winter tendrils carry no article; the 20261031_170158 and
     20261217_130323 captures' '*raises frozen remains*' came from 'frozen dead' (notoriety 3-4), and both scans dropped
@@ -307,6 +350,7 @@ def main():
     test_kind_emotes_and_unknown()
     test_spray_breath()
     test_bleed_line_ticks()
+    test_dot_ticks()
     test_monster_without_article()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
