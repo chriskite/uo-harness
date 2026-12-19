@@ -2355,6 +2355,40 @@ def elsewhere_run():
           out["busy, winterlands"] == [W4], str(out))
 
 
+def winterlands_death_run():
+    print("\n== --winterlands: a death in a session goes to the wandering healer (WinterlandsDeath), elsewhere an Abort ==")
+    # user 2026-12-19: "the winterlands run should do that [resurrect at the healer] when it dies instead of exiting"
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    out = {}
+    for case, more in (("winterlands", ["--winterlands", "normal"]), ("dungeon", [])):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        link.feed(login_pkt(), hits_pkt(SELF, 0, 100), equip(BACKPACK, 0x0E75, 0x15),
+                  mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                  mobile20(PHOENIX, SPOT[0], SPOT[1] + 1, 832, noto=2), name_pkt(PHOENIX, "AlaFlambe"))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
+                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                                  str(SPOT[1]), "--memory", db] + more)
+        loop = loop_hunt.HuntLoop(link, store, args)
+        loop.visit = {"visit": 1}
+        try:
+            loop.died(loop.link.state(), "ghost body")
+            out[case] = "returned"
+        except loop_hunt.WinterlandsDeath:
+            out[case] = "WinterlandsDeath"
+        except loop_hunt.Abort:
+            out[case] = "Abort"
+        finally:
+            store.close()
+    check("in a Winterlands session the death goes on to the healer; in a dungeon it ends the run",
+          out == {"winterlands": "WinterlandsDeath", "dungeon": "Abort"}, str(out))
+
+
 class RosterLink(RightsLink):
     """Answers a single click on one of `tags` with the server's pet line under its label (type 0, hue 946)."""
 
@@ -2504,6 +2538,7 @@ if __name__ == "__main__":
         if not only or "pets" in only:
             pets_run()
             elsewhere_run()
+            winterlands_death_run()
             roster_run()
         if not only or "gates" in only:
             leave_gates()

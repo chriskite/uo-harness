@@ -588,6 +588,10 @@ PET_BUSY_R = 2                # a pet in war mode this close to a monster in war
 WL_CONDUCTOR_R = 2            # --winterlands: within this of the train conductor for his menu
 WL_GUMP_WAIT_S = 4.0          # ... for each of his two menus
 WL_ENTER_WAIT_S = 10.0        # ... for the teleport into the instance after the instance's button
+WL_PULL_RANGE = 12            # ... targets from this far (pets: 8)
+WL_PULL_BUDGET = 6.0          # ... --pull-budget (3)
+WL_PET_LAG_R = 12             # ... a pet farther than this holds the patrol (WALK_IN_LAG_R 8): they keep up, mounted too
+WL_GHOST_MOVES = 400          # ... the ghost's walk to the wandering healer (the island is 276 route steps across)
 JAR_DEFER_S = tamer.AT_ONCE_S  # --pets: an eerie corpse whose walk stopped on the pull budget waits this long (past the
 #                               "no other way on" memory, so the retry stops at the same place again); a hold ("letting
 #                               it come") only until our next kill, and one within soul_jar.FILL_WALK_R not at all
@@ -642,6 +646,11 @@ class PlayerThreat(Exception):
     def __init__(self, why: str):
         super().__init__(why)
         self.why = why
+
+
+class WinterlandsDeath(Exception):
+    """--winterlands: dead in a session (died); the hunt loop takes the ghost to the wandering healer and goes on
+    (HuntLoop.winterlands_ghost)."""
 
 
 class WalkInFled(Exception):
@@ -1430,11 +1439,14 @@ class HuntLoop:
         cause = "pk" if players or recent else ("mob" if self.attackers(st) or a.under_attack else "unknown")
         data = {"reason": reason, "cause": cause, "attackers": self.attackers(st), "threats": a.to_dict(),
                 "players_recent": sorted(set(recent))}
-        if self.halt != "dead":             # once: a read after the Abort sees the ghost again (on_error's)
-            self.corpse_record(st, cause)
+        winter = bool(self.args.winterlands) and self.visit is not None and not self.ghost
+        if self.halt != "dead" and not winter:   # once: a read after the Abort sees the ghost again (on_error's)
+            self.corpse_record(st, cause)        # a Winterlands corpse holds nothing: all is blessed there
         self.halt = "dead"
         self.memory.juncture("hunt", "death", f"Died ({cause}): {reason}", "urgent", data)
         self.memory.job_event("hunt", "death", data, **self._where(st))
+        if winter:
+            raise WinterlandsDeath(f"died ({cause}): {reason}")
         raise Abort(f"died ({cause}): {reason}")
 
     # ------------------------------------------------------------ the corpse run (docs/HUNT_LOOP.md "The corpse run")
@@ -3397,14 +3409,67 @@ class HuntLoop:
 
     def gift_near(self, st):
         """--winterlands: (serial key, item) of the mysterious gift to open now, the nearest within winterlands.GIFT_R
-        not tried yet, when a trap can't kill us (winterlands.gift_unsafe: near-full hits, no bleed or poison) and
-        nothing hits us; else None. A trap's bleed killed Logan from 100 hits when a second gift followed it
-        (2026-12-19 14:35:43, docs/PLAN.md "Winterlands")."""
-        if not self.args.winterlands or winterlands.gift_unsafe(st["world"], self.me(st)) is not None \
-                or self.attackers(st):
+        not tried yet, at full hits with no bleed or poison on us (winterlands.gift_unsafe; user 2026-12-19: "just
+        don't open one when we're under 100 hp"); else None. A trap's bleed killed Logan when a second gift followed
+        it at 82 hits (2026-12-19 14:35:43, docs/PLAN.md "Winterlands")."""
+        if not self.args.winterlands or winterlands.gift_unsafe(st["world"], self.me(st)) is not None:
             return None
         got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried)
         return got[0][1:] if got else None
+
+    def winterlands_ghost(self, why: str) -> None:
+        """--winterlands, dead in a session (user 2026-12-19: "observe how I resurrected at the healer, the winterlands
+        run should do that when it dies instead of exiting"; his ghost walked 57 s from (6681, 214) to Kineta the
+        wandering healer at (6789, 142), Accept on her offer, alive): the ghost to the wandering healer
+        (winterlands.healer_at, the same frame tile in both copies), the walk stopped at her resurrection offer, Accept
+        (walk_for_offer, as ghost_resurrect), GHOST_RES_TRIES walks; alive, the visit goes on, the pets (alive or
+        dead: the vet supplies raise them, Team.care) called back. Ejected as a ghost (a death in the session's last
+        minute): Abort. A `winterlands_ghost` job event."""
+        st = self.link.state()
+        where = winterlands.to_frame(*self.pos(st)[:2])
+        if where is None:
+            raise Abort(f"{why}; a ghost outside the Winterlands island")
+        spot = winterlands.healer_at(where[0])
+        t0 = time.monotonic()
+        self.disengage("died")
+        self.ghost = self.escaping = True
+        saved = (self.mover.danger, self.mover.avoid, self.mover.danger_tiles)
+        self.mover.danger, self.mover.avoid, self.mover.danger_tiles = {}, {}, set()
+        log(f"ghost: {why} at {tuple(self.pos(st)[:2])}: to the wandering healer at {spot}")
+        alive = False
+        try:
+            if self.team is not None:
+                self.team.follow()
+            for n in range(GHOST_RES_TRIES):
+                if winterlands.to_frame(*self.pos(self.link.state())[:2]) is None:
+                    raise Abort(f"{why}; ejected from the Winterlands a ghost")
+                if n:
+                    self.ghost_away(spot, {}, "ghost: off the healer")
+                self.doing("leave", f"Dead: the ghost to the wandering healer at {spot[0]},{spot[1]}", spot)
+                g = self.walk_for_offer(spot, healer.RESURRECT_GUMP_ID, "ghost: to the wandering healer",
+                                        max_moves=WL_GHOST_MOVES)
+                if g is None:
+                    log(f"ghost: no resurrection offer by {spot} (walk {n + 1} of {GHOST_RES_TRIES})")
+                    continue
+                self.press(g, labelled_button(g, "Accept") or healer.RESURRECT_ACCEPT)
+                if self.link.wait(lambda s: not self.is_dead(s), GHOST_RES_WAIT_S) is not None:
+                    alive = True
+                    break
+                log(f"ghost: Accept didn't resurrect us (walk {n + 1} of {GHOST_RES_TRIES})")
+        finally:
+            self.ghost = self.escaping = False
+            self.mover.danger, self.mover.avoid, self.mover.danger_tiles = saved
+        st = self.link.state()
+        data = {"why": why, "healer": list(spot), "alive": alive, "ghost_s": round(time.monotonic() - t0, 1)}
+        self.memory.job_event("hunt", "winterlands_ghost", data, **self._where(st))
+        if not alive:
+            raise Abort(f"{why}; no resurrection by the wandering healer at {spot}")
+        self.halt = None
+        self.count("winterlands_resurrections")
+        log(f"ghost: resurrected at {tuple(self.pos(st)[:2])} after {data['ghost_s']} s; on with the session")
+        if self.team is not None:
+            self.team.guard_t = -1e9
+            self.team.rejoin(st)
 
     def reindeer_near(self, st):
         """--winterlands, not riding: (serial key, mobile) of the reindeer mount a boreal outrider left within
@@ -6939,12 +7004,12 @@ class HuntLoop:
             out["at_home"] = str(e)
             log(f"ghost: home: {e}")
 
-    def walk_for_offer(self, spot, gump_id: int, label: str) -> dict | None:
+    def walk_for_offer(self, spot, gump_id: int, label: str, max_moves: int = GHOST_TOWN_MOVES) -> dict | None:
         """To within GHOST_HEALER_R of the healer's `spot`, stopped the moment gump `gump_id` opens (the healer's
         offer on our step into his range 4, from any side; steps after it can void the resurrection) -> the open gump,
         else None."""
         mark = len(self.link.events)
-        self.mover.walk_to(lambda: spot, GHOST_HEALER_R, label, max_moves=GHOST_TOWN_MOVES,
+        self.mover.walk_to(lambda: spot, GHOST_HEALER_R, label, max_moves=max_moves,
                            stop=lambda s: "offered" if healer.opened_since(self.link, gump_id, mark) else None)
         self.link.wait(lambda s: healer.opened_since(self.link, gump_id, mark), GHOST_GUMP_WAIT_S)
         return healer.opened_since(self.link, gump_id, mark)
@@ -7429,11 +7494,12 @@ class HuntLoop:
         if self.team is None:
             return None
         pets = {p["serial"]: p for p in self.team.pets(st)}
+        r = WL_PET_LAG_R if self.args.winterlands and self.visit is not None else WALK_IN_LAG_R
         for s, name in self.team.roster.items():
             p = pets.get(s)
             if p is None:
                 return f"{name} out of view"
-            if p["dist"] > WALK_IN_LAG_R:
+            if p["dist"] > r:
                 return f"{name} {p['dist']} tiles off"
         return None
 
@@ -8711,6 +8777,8 @@ class HuntLoop:
                 self.leave(self.link.last or self.link.state(), e.why, "urgent")
             except WalkFailed as e:
                 self.walk_failed(e)
+            except WinterlandsDeath as e:
+                self.winterlands_ghost(str(e))
 
     def walk_failed(self, e: WalkFailed) -> None:
         """A walk inside the hunt failed (Mover: no route, blocked, boxed in, ...): Logan stands where he was, so the
@@ -9051,6 +9119,16 @@ def winterlands_args(args):
     args.crawl = True
     if not args.crawl_box:
         args.crawl_box = [list(winterlands.crawl_box(args.winterlands))]
+    # play fast (user 2026-12-19: "Play more aggressively we gotta go fast"; the first session scored 23.5 points a
+    # second against the user's 47): no hold for a monster to come on, targets from farther, bigger pulls, no corpse
+    # walks (the score is the kill's, the train items come to the pack by themselves); tamer.Team.fight sends the pets
+    # at once (WL_KILL_R) and the patrol waits for pets only beyond WL_PET_LAG_R
+    args.hold_first_sight = False
+    args.loot = False
+    if args.pull_range is None:
+        args.pull_range = WL_PULL_RANGE
+    if args.pull_budget == 3.0:
+        args.pull_budget = WL_PULL_BUDGET
     if args.enter_rune is None:
         args.enter_rune = winterlands.TOWNS["prevalia"]["rune"]
     if args.winterlands == "hard":

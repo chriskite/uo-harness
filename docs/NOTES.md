@@ -4433,7 +4433,10 @@ Rules: `ctl know get 17286`; the plan: docs/PLAN.md "Winterlands"; code: `harnes
   first (14:35:31) hit 12 and put a bleed on (18 every 3 s); a potion took him to 100 at 14:35:35; the second gift,
   opened at 82 hits at 14:35:38 with the potion on its cooldown, hit 48, and two more bleed ticks killed him. The
   rule then was hits >= 60. Now a gift waits for near-full hits, no bleed or poison and nothing hitting us
-  (`winterlands.gift_unsafe`). Gifts so far: 12 opened, 11 traps, 1 damage bonus, no score gift.
+  (`winterlands.gift_unsafe`). Gifts so far: 12 opened, 11 traps, 1 damage bonus, no score gift. Then the user
+  took over the ghost: 57 s to Kineta the wandering healer at (6789, 142) (Baxter stands on the same frame tile in
+  Hard, 7493,578), her resurrection gump 0xB04C9A31 (the town healers' own), Accept, alive at 14:36:39; the pets had
+  lived. At 14:39:05 he opened "The gift contains event score!": +3,000, the first score gift in 13.
 
 Found before the event (2026-12-18), confirmed by the first run where it says so:
 

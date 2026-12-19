@@ -163,6 +163,7 @@ TEXT_TRANSFIXED = "*transfixed*"   # over a countess' hostile copy of a pet, nam
 PET_HELD_MAX_S = 12.0         # the pet free when its copy is gone (0x1D), at most this long: live copies 9.9-11.1 s (n=31;
 #                               hunt-20261021-091743-38b6 10.1-11.1 s, n=6)
 HIT_ON_US_S = 5.0             # a hit on us this recent: something is on us (free_pets; the countess' swings, 3.38 s apart)
+WL_KILL_R = 10                # --winterlands: a target this close gets 'All Kill' at once (Team.fight)
 APPROACH_R = 6                # [INFERENCE] aggro range: a target the pets haven't engaged is approached to this
 APPROACH_MOVES = 10
 WALK_TO_PET_S = 5.0
@@ -7812,13 +7813,15 @@ class Team:
             h.disengage("dropped")
             return
         if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
-                and cheb(h.pos(st), (mob["x"], mob["y"])) <= APPROACH_R \
-                and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S and not self.kill_unseen(st, serial, now) \
-                and (who := self.elsewhere(st, mob)) is not None:
-            # --winterlands: busy with another player it never comes on to the pets on guard (the wait below would
-            # hold until the fight's PIN_S dropped it): the pets are sent at it, as before 2026-12-17 everywhere
-            log(f"{name} 0x{serial:08X} is fighting {who}: 'All Kill' at it (Winterlands: only allies' fights are "
-                f"theirs)")
+                and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R \
+                and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S and not self.kill_unseen(st, serial, now):
+            # --winterlands (user 2026-12-19: "Play more aggressively we gotta go fast"): the pets are sent at the
+            # target at once, idle, awake or busy with another player, rather than waiting on guard for it to come on
+            # (the runner's first session waited 27 s for a mirror ice that never came and scored half the user's
+            # points a second); everything we carry is blessed there
+            who = self.elsewhere(st, mob)
+            log(f"'All Kill' at {name} 0x{serial:08X} {cheb(h.pos(st), (mob['x'], mob['y']))} tiles off"
+                + (f", fighting {who}" if who else "") + " (Winterlands: no waiting for it)")
             self.all_kill(serial)
             return
         if not engaged:

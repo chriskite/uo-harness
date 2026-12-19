@@ -63,8 +63,9 @@ GIFT_R = 8                                     # a gift this close is worth the 
 # A trap's hit (12-56) can come with a bleed: 18 every 3 s for 4+ ticks (the runner's session 2026-12-19
 # 14:35:31-43), 176 over 8 in the user's Hard run. Logan has 100 hits: the runner opened a second gift 7 s after a
 # first one's bleed, at 82 hits with the potion on its cooldown, and died (docs/NOTES.md "Winterlands"). A gift is
-# opened only at near-full hits, with no bleed or poison on us and nothing hitting us.
-GIFT_MIN_FRAC = 0.95
+# opened only at full hits (user 2026-12-19: "just don't open one when we're under 100 hp"), and not while a bleed or
+# poison is on us (a potion to full mid-bleed was the death's lead-up: the next tick takes 18).
+GIFT_MIN_FRAC = 1.0
 DOT_ICONS = frozenset((21,))                   # buff 21 'Damage Every 3 Seconds' (a bleed; damage_review.DOT_ICONS)
 SYSTEM = (None, 0, 0xFFFFFFFF)                 # the system's speech serials (agent_link.SYSTEM_SERIALS)
 ISLAND_BOX = (6616, 64, 6975, 323)             # the land (inclusive, --crawl-box): NORMAL_BOX less the open water south
@@ -78,8 +79,7 @@ def crawl_box(instance: str) -> tuple:
 
 
 def gift_unsafe(world: dict, me: int) -> str | None:
-    """Why opening a gift now could kill us (GIFT_MIN_FRAC, DOT_ICONS, poison), else None. The caller adds "nothing
-    hitting us"."""
+    """Why opening a gift now could kill us (GIFT_MIN_FRAC, DOT_ICONS, poison), else None."""
     s = world["self"]
     hits, top = s.get("hits"), s.get("hits_max")
     if not hits or not top or hits < GIFT_MIN_FRAC * top:
@@ -106,6 +106,15 @@ def gifts(world: dict, pos, tried=(), radius: int = GIFT_R) -> list:
         if d <= radius:
             out.append((d, k, it))
     return sorted(out, key=lambda g: g[0])
+
+
+HEALER_FRAME = (6789, 142)   # the wandering healer (Kineta in Normal, Baxter at the same tile in Hard), never moved (n=188 s)
+
+
+def healer_at(instance: str) -> tuple:
+    """The wandering healer's tile in `instance` ("normal" or "hard")."""
+    dx, dy = dict(INSTANCES)[instance]
+    return HEALER_FRAME[0] + dx, HEALER_FRAME[1] + dy
 
 
 REINDEER = re.compile(r"\breindeer mount\b", re.IGNORECASE)

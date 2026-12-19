@@ -989,8 +989,11 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    that copy of the island (`winterlands_enter`; three tries, then Abort). The pets come along.
 3. Inside: the crawl over the island (`--crawl`, `--crawl-box` its land: `winterlands_args`; the floor is ~26,400
    tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` is opened while
-   a trap can't kill us (`winterlands.gift_unsafe`: hits at `GIFT_MIN_FRAC` of full, no bleed or poison) and nothing
-   hits us (`gift_near`, `open_gift`, a `gift` job event). A monster
+   a trap can't kill us (`winterlands.gift_unsafe`: full hits, no bleed or poison; user 2026-12-19) (`gift_near`,
+   `open_gift`, a `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
+   monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, no loot, the
+   pets sent at a target within `tamer.WL_KILL_R` 10 at once ('All Kill', idle or awake), the patrol held for a pet
+   only beyond `WL_PET_LAG_R` 12. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
    Hard: hoary wyrms are never pulled (`--never-aggro`). Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
@@ -1002,8 +1005,14 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    the pets on our tile), the drop-off, then step 1 again until `--tickets` sessions are played (0: until the
    tickets run out). A `winterlands_session` job event per session.
 
-Not yet: death inside (unseen), the order of targets by points a second (docs/PLAN.md), fresh monsters before
-another player's worn-down one, the hoary wyrm's storm in the simulator.
+5. Dead in a session (`died` raises `WinterlandsDeath`, caught by `hunt`): the ghost walks to the wandering healer
+   (`winterlands.healer_at`: Kineta at (6789, 142) in Normal, Baxter on the same frame tile in Hard), stops at her
+   resurrection offer and accepts (`winterlands_ghost`, `walk_for_offer`), then the session goes on; no corpse run
+   (all is blessed there). Ejected a ghost, or no offer after `GHOST_RES_TRIES` walks: Abort. The user's own death
+   2026-12-19 14:35:43: 57 s from the death to the offer.
+
+Not yet: the order of targets by points a second (docs/PLAN.md), fresh monsters before another player's worn-down
+one, the hoary wyrm's storm in the simulator.
 
 ## Pets (`--pets`; `harness/tamer.py`; user request 2026-10-12)
 
