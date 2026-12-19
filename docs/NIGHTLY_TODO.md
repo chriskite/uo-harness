@@ -214,6 +214,47 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `challenger`, committing them together.
 - **Evidence so far**: none.
 
+### time-apostate-room: the crawl pulls the whole apostate room on Time Dungeon level 1
+
+- **Added**: 2026-12-18, the user after the live run hunt-20261218-225140-f594: "the runner managed to pull aggro
+  from that entire room of apostates so that would be a good one for the nightly agent to try to fix". Logan died
+  in that fight at 22:57:08 at (7389, 1177): apostate soldiers 0x001BDF02, 0x001BDF21, 0x001BD40C and medic
+  0x001BBB21 on him at once, 76 -> 0 in about 1.5 s (the medic's '*provides support*', '*begins surgery*', '*surgery
+  complete*', the soldiers' shield bash and '*presses forward!*': `python harness/damage_review.py --task
+  hunt-20261218-225140-f594` flags them `new`).
+- **Where**: `time`, level 1, the apostate room in crawl box 3 (7381, 1174)-(7396, 1203) and the strip north of it to
+  (7381-7396, 1170-1180); types `apostate captain`, `apostate medic`, `apostate soldier`, `apostate scout`.
+- **Question**: why did one patrol wake the room, and what play keeps it to one pull at a time? What the log shows
+  (logs/tasks/hunt-20261218-225140-f594.log 22:55:39-22:57:08): the crawl patrolled toward an apostate captain at 18
+  tiles; at 22:55:42 it passed the captain over ("a giant black widow is fighting it at 44%, its fight and loot are
+  theirs") but the patrol went on to the captain's own tile (7388, 1185) (the same pattern as 22:36:12 that night with
+  Lord Echo's greater headless); then five "keeping off the tank" steps went north, deeper into the room ((7386, 1182)
+  -> (7389, 1181) -> (7389, 1178) -> (7391, 1176)), past "holding here: would wake 2.4 more onto 2.7 (budget 3)";
+  the medic woke ("its clock on us"), then the soldiers 0x001BDF02/21 at 22:56:10 and 0x001BD40C at 22:56:56; the
+  walk to a hurt pet at 22:56:48 stopped 3 off an awake soldier.
+- **Until then**: the runner's pull budget (`harness/loop_hunt.py` / `harness/tamer.py` "would wake N more", the
+  stand-off's `STANDOFF_*`), the off-tank step (`Team.spacing`, "keeping off the tank") and the pass-over
+  (`pick_target`'s "its fight and loot are theirs") as they stand on main; the apostates' specials in
+  `harness/data/sim/time.json` (medic and soldier rows; the medic's surgery and support lines are not modelled).
+- **Look**: replay capture `20261218_190918` 22:55:30-22:57:10 (`harness/replay.timed_packets` + `WorldRuntime`):
+  each apostate's tile and war flag over time, which of our moves (patrol, off-tank, to a hurt pet) put Logan or a
+  pet inside each one's aggro range and sight just before it woke (`aggro.View.wakes`), and the room's idle count at
+  each "keeping off the tank" pick. `python harness/play_review.py --task hunt-20261218-225140-f594` for the pull
+  and positioning lenses. `python harness/sim/ability_audit.py --scenario time --level 1` for the apostates' new
+  cues. Then the Time simulator with the room's spawns as live (`time.json` `spawns`), same seeds before and after:
+  `python harness/sim/run.py --scenario time --runs 48 --seed 17 --jobs 4 --team "AlaFlambe, Bussin" --prior
+  harness/data/harness.db --json -- --vet-range 5`.
+- **Decide**: act on the cause the replay shows (a careful player's call, no question to the user): e.g. the
+  off-tank step and the to-pet walk never pick a tile that wakes an idle monster (the same wake budget the patrol
+  holds to), the patrol drops a goal at a passed-over monster's tile, and the medic's and soldiers' specials join
+  `time.json` from the capture (their numbers in the store with `know add --source observed`). Keep it by AGENTS.md
+  (no more runs with a Logan death in the batches; less damage on Logan or more value an hour); a test in
+  `harness/test_sim.py` from the 22:55:44-22:56:10 layout (the old runner wakes the medic and soldiers, the new one
+  one at a time). Docs: docs/HUNT_LOOP.md for the rule, docs/SIM.md "Time Dungeon" for the numbers, docs/NOTES.md
+  "Time Dungeon: the apostate room pulled at once (live 2026-12-18 22:55-22:57)".
+- **Evidence so far**: 2026-12-18: one live case, the death at 22:57:08 (capture 20261218_190918, task
+  hunt-20261218-225140-f594).
+
 ### cavernam-week-backfill: Cavernam's normal-week captures the old Challenger calibration dropped
 
 - **Added**: 2026-12-18, the week-independent calibration change (docs/PLAN.md "Week-independent calibration"): the
