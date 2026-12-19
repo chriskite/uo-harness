@@ -956,13 +956,15 @@ Paste this (or point the session at this section) to start an overseer.
 >      at (3523, 1915), and the entrance teleporter a step north (3523, 1914) puts Logan on level 1 at (7338, 1220),
 >      on a golden moongate's tile. The way home stays `--leave-recall 0x444AB1F3`.
 >      - **Time level 1 east**: `--enter-recall 0x409678B1 --enter-rune "Time Dungeon" --enter-via 3523 1914
->        --leave-gate 7354 1212 --crawl-box 7334 1196 7442 1224 --crawl-box 7334 1162 7363 1203 --crawl-box 7381 1174
->        7396 1203 --crawl-box 7334 1222 7404 1259`. The crawl stays inside the four boxes (the corridors the user
->        hunted); out by the golden gate 0x46EBEAE7 (7354, 1212), which the user took to Totem four times, on a platform
->        reached only from the north-east round (7388, 1212): 99 route steps from the arrival (the first live run's
->        leave from (7379, 1229) walked 70 steps east into a fresh earth elemental). The arrival tile's own gate (7338,
->        1220) as a second leave gate was tried in the simulator and dropped (more runs with a death; docs/SIM.md "Time
->        Dungeon"). Its west part (x < 7330: the undead, a crypt wraith killed Logan there by hand) has no command.
+>        --leave-gate 7354 1212 --leave-gate 7338 1220 --crawl-box 7334 1196 7442 1224 --crawl-box 7334 1162 7363 1203
+>        --crawl-box 7381 1174 7396 1203 --crawl-box 7334 1222 7404 1259`. The crawl stays inside the four boxes (the
+>        corridors the user hunted); out by the cheaper of two golden gates: 0x46EBEAE7 (7354, 1212), which the user took
+>        to Totem four times, on a platform reached only from the north-east round (7388, 1212) past the junction's earth
+>        elemental (both live leaves on 2026-12-18 woke one there), or the arrival tile's own (7338, 1220). Since
+>        2026-12-18 (b2a2376) each gate's cost counts the idle monsters on its route by pull weight, and the walk out
+>        turns to the other gate when an idle monster comes into view on the way: "to the moongate at (x, y): the idle
+>        <mob> 0x… at (x, y) on its way ahead; to the one at (x, y) instead, the easiest of 2 (…)" (docs/HUNT_LOOP.md
+>        "Several gates"). Its west part (x < 7330: the undead, a crypt wraith killed Logan there by hand) has no command.
 >    The runner has run Time Dungeon live once (2026-12-18); the simulator's numbers are in the parent's skill and docs/SIM.md "Time
 >    Dungeon". Expected in its logs: "knocked back from (x, y) to (x, y, z); not a teleporter" with "*The ground slam
 >    knocks you back!*", "*you are knocked off your feet!*" or "*The elemental buffets you with a gust of wind!*" (the
