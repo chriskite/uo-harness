@@ -8245,11 +8245,12 @@ trap 139). The 14 deaths (seeds 17, 18, 21, 22, 33, 44, 47-50, 52, 54, 58, 62; 0
 top in the last 15 s of 11, the headless of 3. The user's one hour by hand had none in the east; a rate of 0.63 an
 hour leaves that a 55 % chance, so the hand trips neither confirm nor refute it.
 
-`ability_audit.py --scenario time --level 1`: 23 abilities of 9 creatures, 18 with no gap. Left: the headless's
-'*enraged*' (+25 % damage and swing speed, 30 s, from its first damage: in `melee_observed`, every swing measured was
-an enraged one), its '*prepares to cleave*' (the slam spray's `alt`; the audit doesn't read an `alt`), the soldier's
-'*presses forward!*' (the bash's second line), the air elemental's storm (on Logan's own tile, no ground mark: no
-rule a step can follow; 223 an hour). The medic's '*barding break ended*' is a state emote (`aggro.STATE_EMOTES`).
+`ability_audit.py --scenario time --level 1`: 23 abilities of 9 creatures, 18 with no gap; since 2026-12-18 ("The
+air elemental's storm" below) 20 of 20. The headless's '*enraged*' is a state emote (`aggro.STATE_EMOTES`: +25 %
+damage and swing speed for 30 s from its first damage, no hit of its own; in `melee_observed` every swing measured was
+an enraged one), as is the medic's '*barding break ended*'; its '*prepares to cleave*' is the slam spray's `alt`,
+which the audit reads as a row of its own; the soldier's '*presses forward!*' is its bash's hit line (the bash's
+`also`, an emote list the audit takes as more names of that ability).
 
 Not modelled (seen too little): the medic's heal (none seen), what wakes the mongbats (n=1), a soldier's bash on Logan
 (none), the skeletal wizards (never fought), other players.
@@ -8284,3 +8285,33 @@ both): one gate 16 runs with a death, 120,808 gold banked an hour; both gates 24
 against 42 of 96: **dropped**, the live command keeps (7354, 1212) alone [INFERENCE: the shorter walk back west
 through the corridors already cleared meets the respawns there]. The old runner's 20 against 14 in "Runs for a shift"
 above on the same seeds: [INFERENCE] the working tree's other changes since then.
+
+### The air elemental's storm (2026-12-18)
+
+The storm (`specials."greater air elemental"` `storm`: `target` "player", radius 4, every 26.5 s) had no runner rule
+(the audit's one `no rule`). Both captures (20261217_130323 by hand, 20261218_103034 with the first live run; know
+#17290), replayed with every 0xC0 from an air elemental kept: 7 storms on ours, each **one fireball at Logan and one at
+each of ours within 4 of him at one instant**, landing 0.45-0.50 s later (Logan 20-27 as seen, the pets 30-40), Logan
+4-12 off it; Bussin 8 off Logan and 3 off the elemental spared (21:25:37), so it is centred on him, not round itself.
+No cue a step could use: its cast animation 6 at -2.75 s and -1.2 s comes before its other casts too (165 of them), and
+the fireballs follow their targets. So the player's answer is where Logan stands (playbook P8): **5+ off the pets while
+an awake one has him in its 12** (`tamer.PLAYER_AREA`, `PLAYER_AREA_ON`; `Team.target_zone`: each live pet an area
+zone of 5, "area hit on us: the awake greater air elemental ... keeping 5+ off the pets"). test_sim
+`test_time_storm_keep` (fails without it: Logan 2 off the pets, each storm on all three). 48 runs, `--vet-range 5`,
+the live store as prior, per game hour:
+
+| seed | runner | runs with a Logan death | pet deaths an hour | kills an hour | on Logan an hour (the storm) | value banked an hour |
+|---|---|---|---|---|---|---|
+| 17 | no storm rule | 16 | 16.3 | 70.1 | 1,356 (207) | 119,498 |
+| 17 | as a `TARGET_AREA` entry (12, 5) | 15 | 18.1 | 70.4 | 1,427 (176) | 116,612 |
+| 17 | `PLAYER_AREA` (shipped) | **12** | 19.1 | 69.3 | 1,414 (206) | **120,696** |
+| 117 | no storm rule | 22 | 18.7 | 69.6 | 1,560 (247) | 105,255 |
+| 117 | `PLAYER_AREA` (shipped) | **21** | 18.4 | 69.4 | **1,468** (186) | **116,165** |
+
+Over the two seeds: runs with a Logan death 38 -> 33 of 96, value 112,492 -> 118,640 an hour, on Logan 1,456 ->
+1,438; the air elemental in the last 15 s of 11 deaths -> 3. As a `TARGET_AREA` entry (a keep off each pet in its reach
+whoever it fights, and with it the step-in's apart, `STEP_IN_AREA_MAX` and the patrol's eye) it cost value: dropped.
+The pets' damage from the air elementals a kill of one stayed 389-416 in every batch (most of it its volley on its
+target), so the gain is in where Logan stands, not in the storm's own numbers on the pets [INFERENCE]; each seed's
+difference is within a batch's spread (~4 runs), both in the same direction. In the same batches the headless's cleave
+on Logan is its measured 9 (11.1 song-corrected, n=1; was the pets' 66-72).

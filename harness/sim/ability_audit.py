@@ -14,8 +14,9 @@ emote '*charges*', the scenario's `charge` and the wiki's "Fiery Charge" are one
   uses it is a guess, and the row says so);
 - **kb stats**: `magery` or a mage AI (spells), an `ai` of ranged (ranged attack), `poison` / `poisoning`, `stealth`,
   any other `ai` but melee;
-- **scenario**: its `specials` (a `rotation`'s moves one each), `ranged_observed` and `melee_observed` entries: what
-  was measured, and what the simulator plays;
+- **scenario**: its `specials` (a `rotation`'s moves one each, a spray's `alt` (the turn it does that instead) one of
+  its own; an entry's `also` emotes are more lines of that ability, such as its hit's), `ranged_observed` and
+  `melee_observed` entries: what was measured, and what the simulator plays;
 - **captures**: the emotes ("*...*") that type made over itself while we stood in the scenario's region in its
   `calibration.tags` (each capture replayed through `WorldRuntime`, as damage_review.scan reads them; the server's
   state emotes, damage_review.STATE_EMOTES and OUR_MARKS, left out; a victim's name in one replaced by `<name>`),
@@ -108,6 +109,7 @@ RULES = {
     "tamer.TARGET_AREA": (("target", "ranged"), True, "(reach, keep): keep off each pet within its reach"),
     "tamer.TARGET_AREA_FAR": (("target", "ranged"), True, "(reach, keep): out of all of it between vet channels"),
     "tamer.TARGET_TILE": (("target",), False, "reach: step off the tile of a pet it can hit"),
+    "tamer.PLAYER_AREA": (("target",), True, "(reach, keep): with us in its reach, that far off each pet"),
     "tamer.AT_PETS": (("ranged",), False, "its shots taken to go at the pets"),
     "tamer.COVER_UNHELD": (("ranged",), False, "cover from its shot not held by the pets"),
     "tamer.SPRAY_R": (("area",), False, "keep out of its cone"),
@@ -390,7 +392,8 @@ def special_ability(sp: dict, on_hit=frozenset()) -> dict:
         period = f"every {span(every)} s" if every is not None else None
     shape = "charge" if "charge" in words else "stealth" if words & STEALTH_WORDS else \
         "target" if centre == "target" else "area" if radius is not None else "hit" if hit else None
-    return _record("specials", emote or ident, aliases=[norm(ident), norm(KIND_ALSO.get(kind, ""))], who=who,
+    also = [norm(t) for t in [KIND_ALSO.get(kind, ""), *(sp.get("also") or ())]]
+    return _record("specials", emote or ident, aliases=[norm(ident), *also], who=who,
                    warning=warning, on_logan=_on_logan(sp), period=period, sim=kind, shape=shape, radius=radius,
                    emote=emote, graphic=[sp[k] for k in ("graphic", "glow") if sp.get(k) is not None] or None,
                    hue=sp.get("hue"), seen=True, detail=None if ident == (emote or ident) else ident)
@@ -408,6 +411,13 @@ def scenario_abilities(key: str, sc: dict, caster: bool = False, on_hit=frozense
         moves = [mv for mv in sp.get("moves") or [] if isinstance(mv, dict)]
         if not moves:
             out.append(special_ability(sp, on_hit))
+        alt = sp.get("alt")
+        if isinstance(alt, dict):
+            # its other move, done on `p` of its turns (World: the entry with the alt's keys over it)
+            rec = special_ability({**sp, **{k: v for k, v in alt.items() if k != "p"}, "alt": None, "also": None,
+                                   "id": f"{sp.get('id') or sp.get('kind')} alt"}, on_hit)
+            rec["period"] = f"{alt['p']:.0%} of its {sp.get('id') or sp.get('kind')} turns"
+            out.append(rec)
         for mv in moves:
             sub = (mv.get("summon") or {})
             pool = {"key": "/".join(list(sub["pool"])[:3]) + ", ..."} if sub.get("pool") else {}

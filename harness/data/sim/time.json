@@ -460,10 +460,11 @@
           "telegraph_s": 0.5,
           "radius": 2,
           "damage_pet": [66, 72, 68],
-          "damage_player": [66, 72, 68],
-          "knockback": null
+          "damage_player": [11.1, 11.1, 11.1],
+          "knockback": null,
+          "note": "its cleave on Logan (capture 20261217_130323 23:01:21.02, n=1): '*prepares to cleave*' with him 1 off it and the pets 3 off, action 13 0.56 s later and 9 on him at that instant, the pets spared (out of its 2); song-corrected here (/ 0.809). Before 2026-12-18 the pets' numbers [INFERENCE]"
         },
-        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17266): '*slams the ground*' with its animation action 5 and a 1.0 s Hinder on itself, mostly 0.27-0.4 s after a swing; 0.50-0.66 s later (median 0.59, n=65) one number on each of us in its 90-degree frontal cone 4 tiles long along its facing (nav.in_cone, at what it fights): pets in it 65 of 66, Logan in it 3 of 3 (21:16:33.65 at 4, 21:42:53.70 at 4, 22:18:02.53 at 1), out of it 0 of 10 at 3-4 and 0 of 13 on its line at 5-6. Pets 109-129 (median 117, n=65), Logan 45, 42, 43, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 4 tiles straight away from it, a tile a 0.1 s from the hit (48 of 48 along the octant), 'Unable to Move or Take Actions' (icon 19) till 0.46-0.56 s after the hit plus 0.16 s a tile pushed, '*you are knocked off your feet!*' to Logan; a wall that stops the push: one more number (pets 42-53, n=30; Logan 7, 6). Every 15.0-16.2 s (median 15.85, n=14), the first 0.0-1.0 s after it reaches one of us (20 of 23; first_s from its war flag: 0.7-5.7 s, 21 of 26); none while pacified (11 of 11). `alt`: its cleave on that turn 3 of 43 times ('*prepares to cleave*', action 13, 0.48-0.56 s later on the pets in front within 2: 53, 53, 55, 58 as seen, know #17263; never on Logan, damage_player the pets' [INFERENCE])"
+        "note": "its ground slam (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17266): '*slams the ground*' with its animation action 5 and a 1.0 s Hinder on itself, mostly 0.27-0.4 s after a swing; 0.50-0.66 s later (median 0.59, n=65) one number on each of us in its 90-degree frontal cone 4 tiles long along its facing (nav.in_cone, at what it fights): pets in it 65 of 66, Logan in it 3 of 3 (21:16:33.65 at 4, 21:42:53.70 at 4, 22:18:02.53 at 1), out of it 0 of 10 at 3-4 and 0 of 13 on its line at 5-6. Pets 109-129 (median 117, n=65), Logan 45, 42, 43, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Each victim knocked back 4 tiles straight away from it, a tile a 0.1 s from the hit (48 of 48 along the octant), 'Unable to Move or Take Actions' (icon 19) till 0.46-0.56 s after the hit plus 0.16 s a tile pushed, '*you are knocked off your feet!*' to Logan; a wall that stops the push: one more number (pets 42-53, n=30; Logan 7, 6). Every 15.0-16.2 s (median 15.85, n=14), the first 0.0-1.0 s after it reaches one of us (20 of 23; first_s from its war flag: 0.7-5.7 s, 21 of 26); none while pacified (11 of 11). `alt`: its cleave on that turn 3 of 43 times ('*prepares to cleave*', action 13, 0.48-0.56 s later on the pets in front within 2: 53, 53, 55, 58 as seen, know #17263; on Logan once, 9: its own note)"
       }
     ],
     "greater earth elemental": [
@@ -570,7 +571,7 @@
         "radius": 4,
         "damage_player": [26.0, 29.7, 27.8],
         "damage_pet": [37.1, 49.4, 45.7],
-        "note": "its spells on Logan (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17269): 4 fireballs (0x36D4 from it to him, landing 0.45-0.50 s) and 2 lightnings (0.24-0.26 s), each with a number on him (21-24) and at the same instant on every pet within 4 of him (30-40, 11 of 11; one 8 off spared), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the elemental 4-9 off him. About one in 5 of its casts while he stood within 12 (6 in ~30 cycles) [INFERENCE: every_s from that]"
+        "note": "its spells on Logan (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17269): 4 fireballs (0x36D4 from it to him, landing 0.45-0.50 s) and 2 lightnings (0.24-0.26 s), each with a number on him (21-24) and at the same instant on every pet within 4 of him (30-40, 11 of 11; one 8 off spared), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the elemental 4-9 off him. About one in 5 of its casts while he stood within 12 (6 in ~30 cycles) [INFERENCE: every_s from that]. Both captures (20261218_103034 with it; know #17290): 7 storms on ours, each one fireball at Logan and one at each of ours within 4 of him at one instant (Logan 4-12 off it, 20-27 as seen), Bussin 8 off him and 3 off it spared (21:25:37): centred on him, not round itself; no cue of its own (its cast animation 6 at -2.75 s and -1.2 s comes before its other casts too). The runner keeps 5+ off the pets while one is awake with him in its 12 (tamer.PLAYER_AREA)"
       }
     ],
     "crypt wraith": [
@@ -642,6 +643,7 @@
         "kind": "burst",
         "id": "shield_bash",
         "text": "*shield bash*",
+        "also": ["*presses forward!*"],
         "action": 30,
         "first_s": [0.3, 0.5],
         "every_s": 17.0,
@@ -655,7 +657,7 @@
         "knockback": {"tiles": 2, "step_s": [0.1, 0.21], "hold_s": [1.0, 1.0]},
         "accuracy": {"per_stack": 0.14, "duration_s": 8.0},
         "self_buff": {"swing_x": 0.833, "armor": 25, "duration_s": 8.0},
-        "note": "its shield bash (capture 20261217_130323 (Logan by hand, 21:09-22:31): 6 by 3 soldiers; know #17270): '*shield bash*', it stands 1.0 s, action 30, and 0.64-0.74 s after the emote (median 0.71, n=5) '*presses forward!*' with one number on its melee target only (the other pet 1 off never hit): 64-68, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809), against its swings 47-58. The victim knocked back 2 tiles straight away from it (5 of 5), held ~1.0 s, its Accuracy Reduction 13-15 % 8 s; the soldier +20 % attack speed and +25 armor 8 s. First 0.34-0.42 s after its first swing [first_s from the war flag], then every 15-21 s (n=3). Never on Logan (damage_player [INFERENCE: the pets' x 0.55])"
+        "note": "its shield bash (capture 20261217_130323 (Logan by hand, 21:09-22:31): 6 by 3 soldiers; know #17270): '*shield bash*', it stands 1.0 s, action 30, and 0.64-0.74 s after the emote (median 0.71, n=5) '*presses forward!*' with one number on its melee target only (the other pet 1 off never hit): 64-68, as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809), against its swings 47-58. The victim knocked back 2 tiles straight away from it (5 of 5), held ~1.0 s, its Accuracy Reduction 13-15 % 8 s; the soldier +20 % attack speed and +25 armor 8 s. First 0.34-0.42 s after its first swing [first_s from the war flag], then every 15-21 s (n=3). Never on Logan (damage_player [INFERENCE: the pets' x 0.55]). `also`: '*presses forward!*' is the bash's hit, not an ability of its own: 7 of 7 at the instant of the number on its target (both captures, 0.64-0.76 s after '*shield bash*'), Logan 5-12 off and never numbered"
       }
     ],
     "apostate scout": [

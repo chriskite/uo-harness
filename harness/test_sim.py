@@ -16837,6 +16837,44 @@ def test_time_earth_slam_reach():
           not idle.warmode and idle.target is None and not near, f"in its sight {sorted(set(eyes))[:6]}")
 
 
+def test_time_storm_keep():
+    print("== Time Dungeon: a greater air elemental's storm lands on Logan and on each of ours within 4 of him; while one "
+          "is awake with him in its 12 the runner keeps him 5+ off the pets (tamer.PLAYER_AREA), its storms on him "
+          "alone ==")
+    # live (captures 20261217_130323, 20261218_103034): 7 storms on ours, a fireball at Logan and one at each pet within
+    # 4 of him at the same instant (Logan 20-27, the pets 30-40), Bussin 8 off him and 3 off it spared (21:25:37)
+    w = time_world((7391, 1207), [{"key": "greater air elemental", "at": [7386, 1207, -18]}], z=-12)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "ranged": None, "melee": None,
+              "specials": [{**sp, "every_s": 8.0} for sp in m.spec["specials"] if sp.get("id") == "storm"]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._warm(m, True)
+    for p in w.pets():
+        w._teleport(p, (7389, 1207, -14))
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7389, 1207), (7389, 1207)))
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    m.cd["storm"] = w.t + 4.0
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 40 and w.player.alive:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    on_us = [t for t, v, k, _ in hurts if k == "burst" and v is w.player]
+    on_pets = [t for t, v, k, _ in hurts if k == "burst" and v is not w.player]
+    check("its storms in 40 s on Logan (while it saw him), none on the pets (he stood 5+ off them)",
+          on_us and not on_pets, f"Logan {on_us} pets {on_pets} ends {w.player.pos}")
+
+
 def test_time_corpser_fumes():
     print("== a greater corpser's fumes: Greater Poison on a pet with no number, the unpoisoned one first, never Logan, "
           "on while it is pacified ==")
@@ -17016,7 +17054,8 @@ def main():
               test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
-              test_time_earth_slam_keep, test_time_earth_slam_reach, test_time_corpser_fumes, test_time_hunt):
+              test_time_earth_slam_keep, test_time_earth_slam_reach, test_time_storm_keep, test_time_corpser_fumes,
+              test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

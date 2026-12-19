@@ -242,9 +242,11 @@ def type_key(name: str | None) -> str:
 
 
 # the server's emotes for a monster's state, not for something coming: never a number's cue (damage_review), never the
-# runner's warning (tamer.unknown_emote)
+# runner's warning (tamer.unknown_emote). '*enraged*': Time Dungeon's greater headless at its first damage, +25 % melee
+# damage and swing speed for 30 s, no hit of its own (2026-12-18, both Time captures: 35, the numbers 0.3-4 s after
+# each its slams' and swings', none at the emote; its swings in time.json `melee_observed` are enraged ones)
 STATE_EMOTES = ("*looks calmed*", "*looks furious*", "*potion stuck*", "*parries spell*", "*regens*", "*entangled*",
-                "*looks confused*", "*staggers*", "*barding break ended*")
+                "*looks confused*", "*staggers*", "*barding break ended*", "*enraged*")
 _EMOTE_NAME = re.compile(r"\s[A-Z].*(?=\*$)")
 
 

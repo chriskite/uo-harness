@@ -324,7 +324,7 @@ def _target_area(far: bool = False) -> dict:
         for kind, sps in (sc.get("specials") or {}).items():
             for sp in sps if isinstance(sps, list) else ():
                 # not one that lands on Logan whatever it fights (`target` "player": the greater air elemental's
-                # spells): no pet's tile names where it lands
+                # storm): no pet's tile names where it lands (PLAYER_AREA)
                 if sp["kind"] == "burst" and sp.get("center") == "target" and (sp.get("radius") or 0) >= 1 \
                         and sp.get("target") != "player" \
                         and (far or sp.get("every_s", 0.0) <= TARGET_AREA_EVERY_S or sp.get("area_keep")):
@@ -339,6 +339,21 @@ def _target_area(far: bool = False) -> dict:
 
 
 TARGET_AREA = _target_area()   # {kind: (reach, tiles to keep from each pet within that reach of it)}
+# A hit on Logan whatever it fights and on each of ours within `radius` of him (a scenario `burst`, `center` "target",
+# `target` "player", a radius): Time Dungeon's greater air elemental's storm, a fireball at Logan and one at each of ours
+# within 4 of him at once (7 of 7 live, Bussin 8 off him and 3 off it spared: know "greater air elemental: storm").
+# While an awake one has us within its reach, each live pet is an area zone of radius + 1 (target_zone): the pets kept
+# out of what lands round us (playbook P8). Not as a TARGET_AREA entry (its keep off the pets in its reach whoever it
+# fights, the step-in's apart, the patrol's eye): that cost value (docs/SIM.md "Time Dungeon", "The air elemental's
+# storm (2026-12-18)": seed 17, 48 runs, 15 runs with a Logan death, 116,612 an hour against 16 and 119,498 without).
+# This: seeds 17 and 117, 96 runs, 33 runs with a Logan death against 38, 118,640 an hour against 112,492, on Logan
+# 1,438 an hour against 1,456; the air elemental in the last 15 s of 3 deaths against 11. test_sim
+# `test_time_storm_keep`. A switch for the simulator.
+PLAYER_AREA_ON = True
+PLAYER_AREA = {kind: (sp["reach"], sp["radius"] + 1) for sc in aggro.scenarios()
+               for kind, sps in (sc.get("specials") or {}).items() for sp in (sps if isinstance(sps, list) else ())
+               if sp["kind"] == "burst" and sp.get("center") == "target" and sp.get("target") == "player"
+               and (sp.get("radius") or 0) >= 1}
 # Another player's monster with a target-centred area hit (TARGET_AREA_FAR, every cadence): the one it fights and its own
 # tile are zones of its radius + 1 while it fights them (Team.target_zone; playbook P16)
 THEIRS_KEEP = True            # a switch for the simulator
@@ -4767,7 +4782,7 @@ class Team:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
             if kind in self.chargers or kind in self.area_r or kind in TARGET_AREA \
-                    or (DIP and kind in TARGET_AREA_FAR):
+                    or (DIP and kind in TARGET_AREA_FAR) or (PLAYER_AREA_ON and kind in PLAYER_AREA):
                 out.add(s)
         return out
 
@@ -5280,6 +5295,13 @@ class Team:
             ta = TARGET_AREA.get(kind)
             if far and (wide := TARGET_AREA_FAR.get(kind)) is not None and wide[1] > self.a.vet_range:
                 ta = wide
+            if PLAYER_AREA_ON and (pa := PLAYER_AREA.get(kind)) is not None and cheb(self.h.pos(st), c) <= pa[0]:
+                if pets and s not in self.target_area_seen:
+                    self.target_area_seen.add(s)
+                    log(f"area hit on us: the awake {kind} 0x{s:08X} at {c} hits us and each one within {pa[1] - 1} of "
+                        f"us; keeping {pa[1]}+ off the pets")
+                for t in pets:
+                    zone[t] = max(zone.get(t, 0), pa[1])
             if ta is None and TARGET_TILE_ON and kind in TARGET_TILE:
                 ta = (TARGET_TILE[kind], 1)       # its target's own tile: not on a pet's in its reach
             if ta is None:

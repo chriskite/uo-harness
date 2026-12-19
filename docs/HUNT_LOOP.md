@@ -1368,7 +1368,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   `SCOUT_TRAP_HUES`) on tiles 1-2 off the one of us nearest it, then they hide: "a scout's spike trap at (x, y): kept
   off by the routes for 15 min" (`SCOUT_TRAP_S` 900, in `Mover.traps` as a wall but to a route ending on it, no stand
   tile); one that goes off on Logan ("You trigger a spike trap!") is spent. test_sim `test_time_spike_traps`,
-  `test_time_slam_knockback`, `test_time_earth_slam_keep`.
+  `test_time_slam_knockback`, `test_time_earth_slam_keep`. The greater air elemental's storm, a fireball at Logan and
+  one at each of ours within 4 of him at once with no cue of its own, is answered by where he stands (`PLAYER_AREA`,
+  `PLAYER_AREA_ON`, in `Team.target_zone`): while an awake one has him within its 12, each live pet is an area zone of
+  5, "area hit on us: the awake greater air elemental 0x... at (x, y) hits us and each one within 4 of us; keeping 5+
+  off the pets" (docs/SIM.md "The air elemental's storm (2026-12-18)": 33 of 96 simulated runs with a Logan death
+  against 38). test_sim `test_time_storm_keep`.
   **The walk back to the pets round a sprayer's line** (`REJOIN_SPRAY`, since 2026-12-17; run review
   hunt-20261217-184831-d91d, finding 2): `Team.rejoin` (the crawl's "not patrolling yet: Bussin 10 tiles off", the
   fight's, the leave's gather) with an awake sprayer's cone or band in view (`sprayers`: the one the pets patrol at too)
