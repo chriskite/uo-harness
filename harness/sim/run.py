@@ -23,7 +23,9 @@ Taming Bestiary loadout instead of the scenario's (sim/pets.py; docs/SIM.md "Pet
 While a live task plays (any character's: the store's task list, as `ctl status` reads it) a batch of more than
 SMALL_RUNS runs waits for the batches started before it (`batch_guard`, AGENTS.md), and every batch runs at most
 `cpu_budget.live_workers()` workers, one per core on the upper half of the cores, fewer under lag (sim/governor.py);
-`--force-parallel` runs beside other batches, once no live task plays. Batches run at idle priority.
+`--force-parallel` runs beside other batches, once no live task plays. Batches run at idle priority. A batch simulated
+before on the same code, data, prior rows and arguments gives the stored summaries at once (sim/cache.py, the main
+checkout's logs/sim_cache, 7 days); `--no-cache` simulates it again, `--log` and `--trace` always do.
 """
 from __future__ import annotations
 
@@ -42,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import cpu_budget  # noqa: E402
+from sim import cache  # noqa: E402
 from sim import dmg_scan  # noqa: E402
 from sim import governor  # noqa: E402
 from sim import trace as simtrace  # noqa: E402
@@ -112,14 +115,13 @@ def runner_args(sc: dict, extra: list[str], minutes: float, at_hunt: bool = Fals
     return [a for a in out if a != "--no-crawl"]
 
 
-def seed_prior(db: str, prior: str, serial: int) -> int:
-    """Copy the hunt history of character `serial` from the store `prior` (the live one) into `db`: the hunt episodes
-    and job events the runner learns from (crawl.load_prior's fights, loot and zone stats, hunt_return.model's visits,
-    deaths and leaves), rows older than EPOCH only; and the prices (the runner's carried value, crawl.kill_loot's item
-    values). A `loot` event's items get the name the client showed them by (the store's `names` events, which aren't
-    copied), as the runner records it since 2026-12-16. The rows read; 0 when none."""
+def read_prior(prior: str, serial: int) -> tuple[list, list, list]:
+    """The hunt history of character `serial` in the store `prior` (the live one), (episodes, job events, prices): the
+    hunt episodes and job events the runner learns from (crawl.load_prior's fights, loot and zone stats,
+    hunt_return.model's visits, deaths and leaves), rows older than EPOCH only; and the prices (the runner's carried
+    value, crawl.kill_loot's item values). A `loot` event's items get the name the client showed them by (the store's
+    `names` events, which aren't copied), as the runner records it since 2026-12-16."""
     import hunt_return
-    import memory
     import sqlite3
     src = sqlite3.connect(f"file:{prior}?mode=ro", uri=True)
     eps = src.execute("SELECT loop, t_start, t_end, data, char_serial FROM episodes WHERE loop='hunt' "
@@ -141,6 +143,13 @@ def seed_prior(db: str, prior: str, serial: int) -> int:
                 it["name"], named = n, True
         if named:
             evs[i] = (*evs[i][:6], json.dumps(d), evs[i][7])
+    return eps, evs, prices
+
+
+def seed_prior(db: str, prior: str, serial: int) -> int:
+    """Copy read_prior's rows of character `serial` from the store `prior` into `db`. The rows read; 0 when none."""
+    import memory
+    eps, evs, prices = read_prior(prior, serial)
     store = memory.Memory(db)
     with store.con:
         store.con.executemany("INSERT INTO episodes(loop, t_start, t_end, data, char_serial) VALUES(?,?,?,?,?)", eps)
@@ -154,15 +163,7 @@ def seed_prior(db: str, prior: str, serial: int) -> int:
 def live_db() -> str:
     """The live memory store: $UO_MAIN_DB (the nightly's), else the main checkout's harness/data/harness.db (from a
     worktree, whose .git is a file naming <main>/.git/worktrees/<name>, the main checkout's, which the live farm uses)."""
-    if env := os.environ.get("UO_MAIN_DB"):
-        return env
-    root = os.path.dirname(os.path.dirname(HERE))
-    git = os.path.join(root, ".git")
-    if os.path.isfile(git):
-        with open(git, encoding="utf-8") as f:
-            gitdir = f.read().split("gitdir:", 1)[1].strip()
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.normpath(os.path.join(root, gitdir)))))
-    return os.path.join(root, "harness", "data", "harness.db")
+    return os.environ.get("UO_MAIN_DB") or os.path.join(cache.main_root(), "harness", "data", "harness.db")
 
 
 def live_tasks(db: str) -> list[dict]:
@@ -610,11 +611,39 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--pet-level", action="append", default=[], metavar="NAME=LEVEL",
                     help="a pet at this level instead of its Guide's (repeatable): a past window's, for a comparison "
                          "with the live runs then (docs/SIM.md 'Recalibrating')")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="simulate even when this batch's results are cached (sim/cache.py)")
     return ap
+
+
+# run.py's options that pick how a batch runs or prints, not what it simulates: not in the result cache's key
+_UNCACHED = ("jobs", "force_parallel", "json", "compare", "log", "trace", "no_cache", "death_downtime_min")
+
+
+def cache_key(a, extra: list[str], careers: int) -> str | None:
+    """The result cache's key of this batch (sim/cache.py); None when the cache is off (--no-cache, --log, --trace:
+    those want the runs themselves)."""
+    if a.no_cache or a.log or a.trace:
+        return None
+    from sim.scenario import load
+    args = {k: v for k, v in vars(a).items() if k not in _UNCACHED}
+    args["careers"] = careers
+    rows = read_prior(a.prior, load(a.scenario)["player"]["serial"]) if a.prior else None
+    return cache.key(args, extra, rows)
+
+
+def cache_hit(key: str | None) -> list[dict] | None:
+    d = cache.load(key) if key else None
+    if d is None:
+        return None
+    print(f"sim cache: {key[:12]} hit: {len(d['results'])} runs from {d['created']} (--no-cache simulates them)",
+          file=sys.stderr, flush=True)
+    return d["results"]
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    argv_all = list(argv)
     extra = []
     if "--" in argv:
         i = argv.index("--")
@@ -651,39 +680,17 @@ def main(argv=None):
             pets.select(load(a.scenario), a.team, a.bestiary, a.pet_level)    # refused here, not in every worker
         except (ValueError, OSError) as e:
             ap.error(f"--team/--bestiary/--pet-level: {e}")
-    batch_guard(a.jobs, a.force_parallel, a.runs)
-    cpu_budget.background()
-    seeds = list(range(a.seed, a.seed + a.runs))
-    logdir = a.log if a.runs > 1 else None
-    if logdir:
-        os.makedirs(logdir, exist_ok=True)
-    st = simtrace.stamp()
-    jobs = [(s, extra, a.scenario, a.minutes, os.path.join(logdir, f"run_{s}.log") if logdir else a.log, a.at_hunt,
-             tuple(a.set), a.others, a.eerie, a.prior, a.reds,
-             simtrace.path_for(a.trace, st, a.scenario, s) if a.trace else None, tuple(a.area) if a.area else None,
-             {"ar": a.armor, "aspect_tier": a.aspect_tier}, a.instrument, a.team, a.bestiary, tuple(a.pet_level),
-             a.links, a.level, a.week)
-            for s in seeds]
-    n = len(jobs) if a.fresh else max(1, min(a.careers or DEFAULT_CAREERS, len(jobs)))
-    careers = [(None if a.fresh else c, jobs[c::n]) for c in range(n)]
-    # the pool is --jobs big, live task or not: the governor's `allowed` caps the workers that run, both ways, as a live
-    # task starts or ends during the batch
-    n_workers = max(1, min(a.jobs, len(careers)))
-    db = live_db()
-    gov = governor.Governor(n_workers, lambda: live_tasks(db))
-    gov.start()
-    try:
-        if len(careers) == 1 or n_workers <= 1:
-            governor.attach(*gov.initargs())
-            results = [r for c in careers for r in _pool_run(c)]
-        else:
-            from concurrent.futures import ProcessPoolExecutor
-            with ProcessPoolExecutor(max_workers=n_workers, initializer=governor.worker_init,
-                                     initargs=gov.initargs()) as ex:
-                results = [r for rs in ex.map(_pool_run, careers) for r in rs]
-    finally:
-        governor.detach()
-        gov.stop()
+    n = a.runs if a.fresh else max(1, min(a.careers or DEFAULT_CAREERS, a.runs))
+    key = cache_key(a, extra, n)
+    results = cache_hit(key)
+    if results is None:
+        batch_guard(a.jobs, a.force_parallel, a.runs)
+        results = cache_hit(key)        # the batch it waited for may have been this one
+    if results is None:
+        results = simulate(a, extra, n)
+        if key and not any(r.get("outcome") == "crashed" for r in results):
+            cache.store(key, argv_all, results)
+            print(f"sim cache: {key[:12]} stored", file=sys.stderr, flush=True)
     results.sort(key=lambda r: r["seed"])
     for w in dict.fromkeys(w for r in results for w in r.get("party_warnings") or ()):
         print(f"warning: {w}", file=sys.stderr)
@@ -711,6 +718,40 @@ def main(argv=None):
     if a.compare:
         print(compare(results, load_trip(a.scenario, a.level), a.week))
     return 0
+
+
+def simulate(a, extra: list[str], n: int) -> list[dict]:
+    """The batch's runs, in `n` careers, on the lag governor's workers."""
+    cpu_budget.background()
+    seeds = list(range(a.seed, a.seed + a.runs))
+    logdir = a.log if a.runs > 1 else None
+    if logdir:
+        os.makedirs(logdir, exist_ok=True)
+    st = simtrace.stamp()
+    jobs = [(s, extra, a.scenario, a.minutes, os.path.join(logdir, f"run_{s}.log") if logdir else a.log, a.at_hunt,
+             tuple(a.set), a.others, a.eerie, a.prior, a.reds,
+             simtrace.path_for(a.trace, st, a.scenario, s) if a.trace else None, tuple(a.area) if a.area else None,
+             {"ar": a.armor, "aspect_tier": a.aspect_tier}, a.instrument, a.team, a.bestiary, tuple(a.pet_level),
+             a.links, a.level, a.week)
+            for s in seeds]
+    careers = [(None if a.fresh else c, jobs[c::n]) for c in range(n)]
+    # the pool is --jobs big, live task or not: the governor's `allowed` caps the workers that run, both ways, as a live
+    # task starts or ends during the batch
+    n_workers = max(1, min(a.jobs, len(careers)))
+    db = live_db()
+    gov = governor.Governor(n_workers, lambda: live_tasks(db))
+    gov.start()
+    try:
+        if len(careers) == 1 or n_workers <= 1:
+            governor.attach(*gov.initargs())
+            return [r for c in careers for r in _pool_run(c)]
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=n_workers, initializer=governor.worker_init,
+                                 initargs=gov.initargs()) as ex:
+            return [r for rs in ex.map(_pool_run, careers) for r in rs]
+    finally:
+        governor.detach()
+        gov.stop()
 
 
 def bard_latency(ok: list[dict]) -> dict:
