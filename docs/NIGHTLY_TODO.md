@@ -667,6 +667,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   cause (spawn density, wake reach) and fix it, rerun the batch. Live deaths at the simulator's rate or above: batch
   `SPRAY_IDLE_R` 5 and 9 and a `--never-aggro "greater earth elemental"` run, ship the fewest runs with a death.
 - **Evidence so far**: none (the runner has not run there).
+  2026-12-19 (nightly, tags 20261218_103034, 20261218_190918; the runner's 8 tasks, 0.90-0.96 h on the level, 57 min
+  in its stretches): dmg_scan over the runner's windows 2,166 on Logan an hour, the earth elemental 793 of it (ranged 675,
+  special 40 by its reading); 3 deaths (3.1 an hour, parity 0.0-9.5), none to the slam: a blood trap's bleed (21:33:09)
+  and the apostate room twice (22:57:08, ~23:04). The night's batch (96 runs seed 17, `--heal-in-place --vet-range 5
+  --until-amulet`, the boxes, 30.6 h): the earth elemental 684 an hour of 1,294 on Logan, deaths 2.5 an hour on the level
+  (parity), 62 of 96 runs with a death. Pet deaths, concurrency (play_review) not read. 0.96 of the 2 live hours.
 
 ### week-special-x: do every special and every measured shot scale by the Challenger week's factors?
 
