@@ -56,6 +56,7 @@ import collections
 import math
 import random
 import re
+import types
 from dataclasses import dataclass, field, replace
 
 import combat
@@ -446,6 +447,54 @@ def _octant(src, dst, facing: int) -> int:
     return nav.DIR_DELTA.index((sx, sy))
 
 
+_NO_MOBS = types.MappingProxyType({})
+
+
+class MobTable(dict):
+    """World.mobs, serial -> Mob, with the mobs of each kind beside it (`of`), each in the table's own order, so a
+    per-kind scan doesn't walk every monster. A Mob's kind never changes."""
+
+    def __init__(self):
+        super().__init__()
+        self.kinds = {}                       # kind -> {serial: Mob}
+
+    def of(self, kind):
+        return self.kinds.get(kind, _NO_MOBS)
+
+    def __setitem__(self, serial, m):
+        old = self.get(serial)
+        super().__setitem__(serial, m)
+        if old is not None and old.kind != m.kind:
+            self.kinds = {}
+            for s, o in self.items():
+                self.kinds.setdefault(o.kind, {})[s] = o
+        else:
+            self.kinds.setdefault(m.kind, {})[serial] = m
+
+    def __delitem__(self, serial):
+        m = self[serial]
+        super().__delitem__(serial)
+        del self.kinds[m.kind][serial]
+
+    def pop(self, serial, *default):
+        if serial in self:
+            m = self[serial]
+            del self[serial]
+            return m
+        if default:
+            return default[0]
+        raise KeyError(serial)
+
+    def clear(self):
+        super().clear()
+        self.kinds.clear()
+
+    def _unsupported(self, *a, **k):
+        raise TypeError("MobTable: set and delete mobs one at a time")
+
+    update = setdefault = popitem = __ior__ = _unsupported
+
+
 class World:
     def __init__(self, scenario: dict, seed: int = 0, walkers: pathfind.Walkers | None = None):
         self.sc = scenario
@@ -459,7 +508,7 @@ class World:
         if self.walk is None:
             raise ValueError(f"no map geometry for facet {self.facet} (install files missing?)")
         self.sight = los.Sight(self.walk)
-        self.mobs: dict[int, Mob] = {}
+        self.mobs: MobTable = MobTable()
         self.items: dict[int, dict] = {}      # serial -> {graphic, amount, container, x, y, z, kind, ...}
         self.viewing: set[int] = set()
         self.viewing_items: set[int] = set()
@@ -1074,10 +1123,14 @@ class World:
         return out
 
     def _occupied(self, x, y, but=None) -> bool:
-        return any(m.alive and not m.ghost and m.x == x and m.y == y and m.serial != but for m in self.mobs.values())
+        for m in self.mobs.values():
+            if m.x == x and m.y == y and m.alive and not m.ghost and m.serial != but:
+                return True
+        return False
 
     def _in_view(self, m) -> bool:
-        return cheb(m.pos, self.player.pos) <= VIEW
+        pl = self.player
+        return -VIEW <= m.x - pl.x <= VIEW and -VIEW <= m.y - pl.y <= VIEW
 
     def _flags(self, m: Mob, war: bool) -> int:
         """Its 0x20/0x78 flags: war mode, the player flag, and a monster's kb `flags` (the gateway pack animals' yellow bar
@@ -1111,10 +1164,11 @@ class World:
             self.reds.show(m)
 
     def _view(self):
+        px, py = self.player.x, self.player.y
         for s, m in self.mobs.items():
             if s == self.player.serial:
                 continue
-            near = (m.alive or m.ghost) and self._in_view(m) and not m.hidden_until
+            near = (m.alive or m.ghost) and -VIEW <= m.x - px <= VIEW and -VIEW <= m.y - py <= VIEW and not m.hidden_until
             if near and s not in self.viewing:
                 self.viewing.add(s)
                 self._show(m)
@@ -1170,7 +1224,7 @@ class World:
         return self.sight.can_see(a.pos, b.pos)
 
     def pets(self):
-        return [m for m in self.mobs.values() if m.kind == "pet"]
+        return list(self.mobs.of("pet").values())
 
     def team(self):
         return [self.player] + [p for p in self.pets() if p.alive and not p.ghost]
@@ -1660,8 +1714,8 @@ class World:
             if self.next_other_t is not None and t >= self.next_other_t:
                 self._other_arrive()
                 self.next_other_t = t + self.orng.expovariate(self.sc["others"]["arrive_per_h"] / 3600.0)
-            near_others = [(o.x, o.y) for o in self.mobs.values() if o.kind in OTHERS]
-        near_others += [(o.x, o.y) for o in self.mobs.values() if o.kind == "red" and not o.hidden_until]
+            near_others = [(o.x, o.y) for k in OTHERS for o in self.mobs.of(k).values()]
+        near_others += [(o.x, o.y) for o in self.mobs.of("red").values() if not o.hidden_until]
         if self.delayed:
             due = [b for b in self.delayed if b[0] <= t + 1e-6]       # a hit due this tick lands on it
             if due:
@@ -1704,7 +1758,21 @@ class World:
                 self.flights = [f for f in self.flights if f[0] > t]
                 for f in landed:
                     self._impact(f)
+        far = 2 * VIEW
         for m in list(self.mobs.values()):
+            if m.kind == "monster" and m.target is None and not (
+                    m.poison_until or m.pressure is not None or m.bleed_until or m.bleed_stacks or m.diseases
+                    or m.calm_until or m.provoke or m.hex_until):
+                # nothing for _effects (each of its branches needs one of these), and _monster runs only on a
+                # monster with a target, within 2 * VIEW of us or within 14 of another player
+                dx, dy = m.x - pl.x, m.y - pl.y
+                if dx > far or dx < -far or dy > far or dy < -far:
+                    mx, my = m.x, m.y
+                    for ox, oy in near_others:
+                        if -14 <= ox - mx <= 14 and -14 <= oy - my <= 14:
+                            break
+                    else:
+                        continue
             if m.serial not in self.mobs:
                 continue
             self._effects(m)
@@ -1740,7 +1808,7 @@ class World:
             # the ones under no bard effect at all (docs/SIM.md "Discord or provoke first")
             team = {o.serial for o in self.team()}
             for o in self.mobs.values():
-                if o.kind == "monster" and o.alive and o.target in team:
+                if o.target is not None and o.kind == "monster" and o.alive and o.target in team:
                     mt = self.metrics
                     mt["on_us_s"] = mt.get("on_us_s", 0.0) + TICK_S
                     if o.aggro_t is None:
@@ -1856,7 +1924,7 @@ class World:
         return not a or (a[0] <= pl.x <= a[2] and a[1] <= pl.y <= a[3])
 
     def _effects(self, m: Mob):
-        t = self.t
+        t = self.t      # a new effect field goes into _tick's skip test too (a monster without one is skipped there)
         if m.poison_until > t and t >= m.poison_next:
             m.poison_next = t + m.spec.get("_poison_every", 2.0)
             self.hurt(m, m.spec.get("_poison_dmg", 4), None, "poison")
