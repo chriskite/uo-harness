@@ -1709,7 +1709,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    0 on a reagent, spell-scroll or blank-scroll graphic, or "arcane scroll" / "aspect core" in the name
    (`combat.worth_looting`, test_combat.py). **Weight**: an item that would bring us
    within 10 stones of the limit (`LOOT_WEIGHT_MARGIN`; tiledata weight, gold ~0.01 a coin
-   [INFERENCE]) is left; at the limit looting stops until the weight drops. Live 20261015_181807 the
+   [INFERENCE]) is left; at the limit looting stops until the weight drops. A gold pile that doesn't fit doesn't stop
+   the corpse's lighter items (since 2026-12-18: the gold comes first, and live 21:22:14 on Time 1 at 427/450 its
+   28 stones ended the loot and left an arcane aspect core, 8k and 1 stone, on the corpse; the user looted it by hand;
+   test_loop_hunt `gold_no_room_core`). Live 20261015_181807 the
    take-everything loot reached 471/450 and Logan couldn't move. The weight limit is the world model's
    `self.stats.weight_max` (`loop_hunt.weight_max`): until 2026-10-28 the guard read a top-level `weight_max` that
    doesn't exist and never fired; live 2026-10-28 20:08-20:09 Logan looted four corpses on the leave's walk from

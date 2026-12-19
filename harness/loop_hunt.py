@@ -2879,10 +2879,13 @@ class HuntLoop:
                     and me["weight"] + combat.item_weight(it) > wmax - LOOT_WEIGHT_MARGIN:
                 log(f"weight {me['weight']}/{wmax}: no room for {combat.item_name(it)} "
                     f"(~{combat.item_weight(it):.0f} stones); leaving it")
-                if it.get("graphic") == combat.GOLD_GRAPHIC or me["weight"] >= wmax - LOOT_WEIGHT_MARGIN:
+                # the gold first (loot_order) not fitting is no reason to leave the lighter items behind: live
+                # 2026-12-18 21:22:14 (hunt-20261218-210505-c482, Time 1) a greater air elemental's arcane aspect core
+                # (8k, 1 stone) stayed on its corpse behind 28 stones of gold at 427/450; the user looted it by hand
+                if it.get("graphic") == combat.GOLD_GRAPHIC:
+                    self.overweight, self.gold_no_room = True, me["weight"]
+                if me["weight"] >= wmax - LOOT_WEIGHT_MARGIN:
                     self.overweight = True
-                    if it.get("graphic") == combat.GOLD_GRAPHIC:
-                        self.gold_no_room = me["weight"]
                     break
                 continue
             got, first = self.grab(k, it, into, first), False
