@@ -2,8 +2,19 @@
 // event ring (deduplicated by seq), connection flag, walk memory, selection,
 // and running aggregates folded from every event seen.
 import { useSyncExternalStore } from "react";
+import {
+  emptyCrawl,
+  foldCrawl,
+  foldCrawlState,
+  loadCrawl,
+  runnerActive,
+  runnerAt,
+  saveCrawl,
+  type CrawlStorage,
+  type CrawlStream,
+} from "./crawl.ts";
 import { EVENT_RING, cloneAggregates, emptyAggregates, foldEvent, type Aggregates } from "./events.ts";
-import type { EventEnvelope, Gate, HexSerial, StateResponse, WalkMemoryFile } from "./types.ts";
+import type { AgentIntent, EventEnvelope, Gate, HexSerial, StateResponse, WalkMemoryFile } from "./types.ts";
 
 export interface VizSnapshot {
   /** Latest state-port response, without `events`. */
@@ -34,7 +45,11 @@ export class VizStore {
   private pending = false;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly schedule: Schedule = frameSchedule) {
+  constructor(
+    private readonly schedule: Schedule = frameSchedule,
+    /** Where a live crawl is kept across reloads (crawl.ts); null keeps it in memory. */
+    private readonly storage: CrawlStorage | null = typeof localStorage === "undefined" ? null : localStorage,
+  ) {
     this.snap = {
       state: null,
       events: [],
@@ -66,19 +81,29 @@ export class VizStore {
     if (prev?.gate && rest.gate && rest.gate.now < prev.gate.now) rest.gate = prev.gate;
     this.patch({ state: rest });
     if (events) this.ingest(events);
+    const crawl = this.crawlFor(rest);
+    if (crawl && foldCrawlState(crawl, rest.world, runnerActive(rest.intent))) this.crawlChanged(rest);
     return reset;
   }
 
   /** Append envelopes with seq above the last seen (duplicates from resume overlap are dropped). */
   ingest(envs: readonly EventEnvelope[]): void {
     let last = this.snap.lastSeq;
+    const state = this.snap.state;
+    const crawl = this.crawlFor(state);
+    // a runner playing, per envelope: its intents in the stream, before the first of them the state's history
+    let running: boolean | null = null;
+    let crawled = false;
     for (const env of envs) {
       if (env.seq <= last) continue;
       last = env.seq;
       this.ring.push(env);
       foldEvent(this.agg, env);
+      if (env.origin === "proxy" && env.data.ev === "agent_intent") running = runnerActive(env.data.intent as AgentIntent | null);
+      if (crawl && foldCrawl(crawl, env, state?.world, running ?? runnerAt(state, env.t))) crawled = true;
       this.eventsDirty = true;
     }
+    if (crawled && state) this.crawlChanged(state);
     if (!this.eventsDirty) return;
     if (this.ring.length > EVENT_RING * 2) this.ring = this.ring.slice(-EVENT_RING);
     this.patch({ lastSeq: last });
@@ -106,6 +131,21 @@ export class VizStore {
   reset(): void {
     this.clearEvents();
     this.patch({ state: null, connected: false, selected: null });
+  }
+
+  /** The crawl of the state's character: loaded from storage on a switch to it (live), else fresh. */
+  private crawlFor(state: StateResponse | null): CrawlStream | null {
+    const serial = state?.world?.self?.serial;
+    if (!serial) return null;
+    if (this.agg.crawl.serial !== serial)
+      this.agg.crawl = state.viz?.mode === "live" ? loadCrawl(serial, this.storage) : emptyCrawl(serial);
+    return this.agg.crawl;
+  }
+
+  private crawlChanged(state: StateResponse): void {
+    if (state.viz?.mode === "live") saveCrawl(this.agg.crawl, this.storage);
+    this.eventsDirty = true;
+    this.patch({});
   }
 
   private clearEvents(): void {

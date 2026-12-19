@@ -2,7 +2,7 @@
 // rates right now: gold looted and kills per hour from the runner's run tally (agent_intent
 // events), damage per second from the "-N" overhead numbers (speech_heard events).
 import { toHex } from "./serial.ts";
-import type { AgentIntent, EventEnvelope, HexSerial, Snapshot } from "./types.ts";
+import type { AgentIntent, EventEnvelope, HexSerial, Mobile, Snapshot } from "./types.ts";
 
 /** Intent kinds that end a hunt run (loop_hunt.py: run's done, stop_intent's stopped). */
 export const HUNT_ENDED: Record<string, true> = { done: true, stopped: true };
@@ -44,7 +44,7 @@ export const HUNT_ACTIVITY: Record<string, HuntActivity> = {
 };
 
 /** Outlands' overhead damage number ("-25"); it sends no 0x0B (loop_hunt DAMAGE_TEXT). */
-const DAMAGE_TEXT = /^-(\d+)$/;
+export const DAMAGE_TEXT = /^-(\d+)$/;
 
 export interface DamageHit {
   t: number;
@@ -152,7 +152,12 @@ const HUMAN_BODIES: ReadonlySet<number> = new Set([
   0x3db, 0x3df, 0x3e2, 0x2e8, 0x2e9, 0x4e5,
 ]);
 const FLAG_PLAYER_HINT = 0x20; // EntityFlags.Movable: players only in captures (threats.py)
-const ALLY = 2;
+export const ALLY = 2;
+
+/** A player: a human body with the 0x20 flag (threats.py). */
+export function isPlayer(m: Mobile): boolean {
+  return HUMAN_BODIES.has(m.graphic ?? -1) && ((m.flags ?? 0) & FLAG_PLAYER_HINT) !== 0;
+}
 
 export type DamageSide = "dealt" | "taken";
 
@@ -166,7 +171,7 @@ export function damageSide(serial: HexSerial, world: Snapshot | null | undefined
   const m = world.mobiles[serial] ?? world.last_seen?.[serial];
   if (!m) return null;
   if (m.notoriety === ALLY) return "taken";
-  if (HUMAN_BODIES.has(m.graphic ?? -1) && ((m.flags ?? 0) & FLAG_PLAYER_HINT) !== 0) return null; // a player
+  if (isPlayer(m)) return null;
   return m.notoriety !== undefined && m.notoriety >= 3 && m.notoriety <= 6 ? "dealt" : null;
 }
 

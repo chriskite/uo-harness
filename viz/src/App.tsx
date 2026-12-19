@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Panel } from "./components/common.tsx";
 import { CensusPanel } from "./components/CensusPanel.tsx";
 import { ContainerTree } from "./components/ContainerTree.tsx";
+import { CrawlPanel } from "./components/CrawlPanel.tsx";
 import { DiagnosticsPanel } from "./components/DiagnosticsPanel.tsx";
 import { EntityInspector } from "./components/EntityInspector.tsx";
 import { EventLog } from "./components/EventLog.tsx";
@@ -24,6 +25,7 @@ import { RazorPage } from "./components/RazorPage.tsx";
 import { SelfPanel } from "./components/SelfPanel.tsx";
 import { SimPage } from "./components/SimPage.tsx";
 import { TrafficPanel } from "./components/TrafficPanel.tsx";
+import { runnerActive } from "./crawl.ts";
 import { runningHunt } from "./huntjob.ts";
 import { localDay, parseRange, rangeQuery, routeQuery, routeRange, type DateRange } from "./jobs.ts";
 import { runningLumber } from "./lumberjob.ts";
@@ -203,6 +205,7 @@ export function App() {
           {lumber && <LumberJobPanel intent={lumber} viz={viz} />}
           {hunt && <HuntJobPanel intent={hunt} viz={viz} />}
           {mining && <MiningJobPanel intent={mining} viz={viz} />}
+          {!runnerActive(viz.state?.intent) && <CrawlPanel viz={viz} />}
         </aside>
       )}
       {liveMain ? (

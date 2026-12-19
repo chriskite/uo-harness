@@ -2,6 +2,7 @@
 // (last agent action, movement log, trail, live walk memory, the Hunt job pane's damage
 // numbers and run tallies) that outlive the 500-entry display ring, and the view of the
 // state's cumulative traffic counters.
+import { emptyCrawl, type CrawlStream } from "./crawl.ts";
 import { foldHunt, type HuntStream } from "./huntjob.ts";
 import { SERIAL_FIELDS, toHex } from "./serial.ts";
 import type { EventData, EventEnvelope, HexSerial, Snapshot, Tile, TrafficCounts } from "./types.ts";
@@ -141,6 +142,8 @@ export interface Aggregates {
   lastC2SWorld: EventEnvelope | null;
   /** Damage numbers and hunt run tallies (huntjob.ts foldHunt), trimmed by age. */
   hunt: HuntStream;
+  /** The user's own crawl (crawl.ts): folded by the store, which has the world and the intent. */
+  crawl: CrawlStream;
 }
 
 export function emptyAggregates(): Aggregates {
@@ -152,6 +155,7 @@ export function emptyAggregates(): Aggregates {
     lastAgent: null,
     lastC2SWorld: null,
     hunt: { damage: [], tally: [], from: null },
+    crawl: emptyCrawl(),
   };
 }
 
@@ -225,6 +229,15 @@ export function cloneAggregates(a: Aggregates): Aggregates {
     lastAgent: a.lastAgent && { ...a.lastAgent },
     lastC2SWorld: a.lastC2SWorld,
     hunt: { damage: [...a.hunt.damage], tally: [...a.hunt.tally], from: a.hunt.from },
+    crawl: {
+      ...a.crawl,
+      session: a.crawl.session && {
+        ...a.crawl.session,
+        kills: [...a.crawl.session.kills],
+        gold: [...a.crawl.session.gold],
+        xp: [...a.crawl.session.xp],
+      },
+    },
   };
 }
 

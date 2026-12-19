@@ -1406,6 +1406,41 @@ once holding trophies and the slack is gone.
 - Replaying both runs every 5 s: the advice said return at 15:27:28 with 3 held (slack 13 s). The live run kept
   hunting and lost all five trophies (44 points) at the expiry.
 
+### 2.23 Crawl pane: the user's own play (added 2026-12-19, user request)
+
+User: "when I am playing manually and kill a mob, it could start displaying combat stats like gold and xp per
+hour, kills, time, etc". A **Crawl** panel in the left column, below the job panes, while no runner plays (the
+intent names a `loop` other than `overseer` and a kind other than `done`, `stopped`, `break_due`).
+- **A crawl** starts at the first kill, its clock at the first damage number on that mob (within 2 min before
+  the death, else the death). It ends 10 min after its last kill or gold looted, or when a runner starts; the
+  pane shows an ended crawl for 30 more minutes ("ended 7m ago"), then hides. The next kill starts a new one.
+- **Kill:** `mobile_death` with corpse notoriety 3 (grey: ours to loot; 1 = someone else's kill, docs/NOTES.md)
+  that died in view: a `prune` why `dead` of the same serial within 3 s before it (0xAF + 0x1D + 0xDEAD come in
+  one flush; a corpse sent alone on walking up to it has none, and an older one turns grey to everyone once its
+  loot rights lapse). Not a notoriety-2 mobile (our pets, guildmates) and not a player (huntjob.ts `isPlayer`).
+  The name is the corpse's less "corpse" and the article.
+- **Gold looted:** each `lift` out of a kill corpse (its items from the `container_content` 0x3C) of a gold pile
+  (0x0EED in the state's `items`), counted at the lift. A lift of an item no state frame showed yet (looted within
+  a frame of opening) is gold by the backpack gold's (`self.gold`, S2C 0x11) rise at the next frame, at most its
+  amount, net of the known piles' gold that frame has yet to show; no rise within 5 s and it was no gold. A bank
+  withdrawal, a sale, a trade or gold back from our own corpse is no lift out of a kill corpse, so never counts.
+- **XP (est.):** as the hunt runner estimates it (wiki Experience_Gain: damage share × the creature's gold value;
+  solo, the corpse's gold): a kill corpse's gold in the first frame after its 0x3C (before it the corpse holds
+  only the equipment 0x89 sent), else the gold lifted out of it.
+- **Now** (open crawls): gold/hr and XP/hr over the last 5 min (shorter early; "measuring" under 60 s), dmg/s
+  dealt and taken from the Hunt job pane's fold (§2.16), kills/hr. **This crawl:** time, kills, gold looted, XP,
+  each with its average per hour, gold/kill, and damage taken (the "-N" numbers over us while it was open).
+  **Kills:** the six commonest kinds with counts.
+- The fold runs in the browser (`viz/src/crawl.ts`, called from `store.ts` with the state and each envelope),
+  like every other derived view (§3). Whether a runner played is judged per envelope: by the stream's own
+  `agent_intent` events, before the first of them by the state's `intents` history, since a page load replays the
+  ring's last minute or two of events, which may be the runner's last kills before it stopped. Live, the crawl is
+  kept in `localStorage` (`uo-viz-crawl:<serial>`, per character) with the newest envelope folded, so a reload
+  skips the ring it already counted; a replay keeps it in memory. With the page closed nothing is counted.
+- Known limits: kills include a party member's (their corpses are grey to us too); a lift the server refuses
+  still counts its gold (loot rights refusals are on blue corpses, which never count).
+- `viz/src/crawl.ts` is the pure model (bun tests, `crawl.test.ts`); `components/CrawlPanel.tsx` draws it.
+
 ## 3. Parity principle
 
 The viz consumes exactly the state-port contract, the agent's contract. If the human can't see
@@ -1616,6 +1651,7 @@ choices persist in `localStorage["uo-viz-left-hidden"]` / `["uo-viz-right-hidden
 | `viz/src/jobs.ts`, `chart.ts`, `components/JobsPage.tsx`, `components/Charts.tsx` | Jobs page view model (KPIs, event wording, theft rule, wood shares), SVG chart geometry, the dashboard and its charts (§2.4) |
 | `viz/src/lumberjob.ts`, `components/LumberJobPanel.tsx` | left-column Lumber job pane: run/leg detection, spot trips and wood mixes, and the panel (§2.11) |
 | `viz/src/huntjob.ts`, `components/HuntJobPanel.tsx` | left-column Hunt job pane: run detection, the damage/tally stream fold, gold and kills per hour, damage per second by side, and the panel (§2.16) |
+| `viz/src/crawl.ts`, `components/CrawlPanel.tsx` | left-column Crawl pane: the user's own play while no runner plays, kills, gold looted and XP (est.) folded from the stream and the state, kept in localStorage per character (§2.23) |
 | `viz/src/miningjob.ts`, `components/MiningJobPanel.tsx` | left-column Mining job pane: run/phase detection, the ore tally and ore per hour from the intent texts, this trip's legs, what is carried, and the panel (§2.19) |
 | `viz/src/grove.ts` | the map's lumber grove layer: query choice, tree lookup and hover text (§2.12) |
 | `viz/src/ore.ts` | the map's mining ore layer: the `/api/mining/ore` answer, block lookup and hover text (§2.21) |
