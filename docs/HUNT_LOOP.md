@@ -69,6 +69,13 @@ Each tick re-reads the proxy state and decides, in this order:
      since 2026-10-15, the user: "I don't think we need to escape from a gray player. Only reds."; one first
      seen without its name waits the 1 s label grace: a tormented soul, human body, notoriety 3, sent a live
      run home as a "grey player" at 21:28:21);
+   - a time rift (Time Dungeon only, `rift_threat`; user 2026-12-18: "when that time rift thing happens and the iron
+     automaton spawns the runner should just run away to the gate"): '*The barrier between times starts to tear around
+     you...*' over us (its spawns come 1.93 s later) or '*Emerges from another time!*' over a monster (the spawns
+     themselves, an iron or bronze automaton and a skeletal lord). Severity attention, by the moongate (the easiest of
+     `--leave-gate`), the pets on 'All Follow Me' and never gathered first; held for the rest of the visit, so no heal
+     calls it off. Logged "LEAVING by the moongate: a time rift spawned an iron automaton 0x... 2 off, ..." (docs/NOTES.md
+     "Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)");
    - two or more attackers and hits below `--leave-multi-at`;
    - hits below `--leave-at`, raised for a fight spot away from the exit (below).
    Leaving is war mode off (if on), the walk back to `--spot`, then the step in `--exit-dir`. The

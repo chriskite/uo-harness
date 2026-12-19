@@ -14657,3 +14657,32 @@ patrol to (7345, 1179), at 21:08, 21:20 and 21:30.
   every walk from then on. The crawl drops the waypoints behind it and rebuilds the areas and zones, logging it once.
   Nothing persists it across tasks: no scenario or store field holds static dungeon blockers, and the simulator's
   map has no doors.
+
+## Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)
+
+Task hunt-20261218-230927-91c0 (capture `20261218_190918`); the user at 23:17: "Probably when that time rift thing
+happens and the iron automaton spawns the runner should just run away to the gate." Know "Time Dungeon: time rift".
+
+- **The cue.** 23:16:03.33, Logan at (7394, 1218) just arrived from a loot: '*The barrier between times starts to
+  tear around you...*' overhead on Logan himself (0xAE, his serial, hue 946) with sound 582 at his tile. Nothing in the
+  task log noticed it; the runner patrolled on toward a greater air elemental.
+- **The spawns.** 1.93 s later (23:16:05.26) an iron automaton 0x001C1229 at (7396, 1217) and a skeletal lord
+  0x001C122A (hue 2911) at (7397, 1216), 2-3 tiles from the tear's tile; each came with a fixed 0xC0 effect 0x1FD4
+  (8148, duration 30) and sound 1295 on its tile and '*Emerges from another time!*' over it. Logan had walked on to
+  (7401, 1225) by then, 8-9 off. Both at war at 23:16:07.44 ("awake melee monster ... swings from 1").
+- **The damage.** The automaton's swing on AlaFlambe -207 (23:16:10.29, action 6, sound 1577). At 23:16:10.98, with
+  the automaton's sound 1295 and the lord's heavy attack (action 12, 0.84 s after its '*prepares heavy attack*'),
+  effect 0x5683 on each pet: Bussin -368, AlaFlambe -381, both dead, 3.5 s after the two woke. The user took over at
+  23:16:13 (the runner's rows end there, hence the damage review's gap). On Logan: the lord's lightning -26
+  (23:16:13.33), the automaton's swing -55 (13.87, action 4), a potion +54, the lord's swing -21 (14.19), then three
+  ticks -20 -19 -14 (16.28-16.52, effect 0x3779, sound 529) as the user walked him west toward the gate with both
+  beside him all the way (VeryFast): 100 -> 0 in 3.2 s, dead at (7395, 1218) at 23:16:16.52.
+- **The first one, 10:36:54** (hunt-20261218-103324-4782, capture `20261218_103034`): a bronze automaton (7400, 1219)
+  and an iron automaton (7396, 1221), the same effect, sound and emerge line, but no tear line to Logan, who stood at
+  (7390, 1232), 11-13 off: the tear line goes only to the player it opens around [INFERENCE: another player's]. Both
+  rifts within 4 tiles of (7398, 1219).
+- **The fix** (docs/HUNT_LOOP.md "What it does", the time rift; loop_hunt `rift_threat`): either line leaves at once by
+  the moongate, the easiest of `--leave-gate`, the pets on 'All Follow Me' and never gathered first; held for the rest
+  of the visit, so a heal on the way never calls it off. Logged "LEAVING by the moongate: a time rift tears open around
+  us" (the tear line) or "... a time rift spawned an iron automaton 0x001C1229 2 off, a skeletal lord 0x001C122A 3 off"
+  (the emerge line). Only Time Dungeon says these lines. The simulator: docs/SIM.md "The time rift".

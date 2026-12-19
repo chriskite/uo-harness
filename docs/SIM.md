@@ -8390,3 +8390,14 @@ apart rule was shipped on a37b10c before its own confirm batch (the user's call)
 test_sim `test_time_earth_slam_front` (the 19:35:44 layout at the live step-out's pace: fails on the old runner, -58 on
 (7376, 1240), as live). `test_time_earth_slam_keep` is gone: it passed only because the simulator's slam stopped at the
 wall between Logan and the elemental.
+
+### The time rift (2026-12-18 night)
+
+Time Dungeon's time rift (docs/NOTES.md "Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)") is in
+the scenario as its `rift` block: its two lines, the 1.93 s from the tear line to the spawns, the spawn effect and its
+spawn types (`keys`: iron automaton, bronze automaton, skeletal lord; `scenario.spawn_types` gives them creature specs,
+so the ability audit and a test can put them down). `World.time_rift(spawns, tear)` opens one: the tear line over
+Logan, then each spawn on its tile with '*Emerges from another time!*' over it, never respawning. The scenario never
+fires one by itself: two seen in a day (10:36, 23:16), no rate yet, so the batch's numbers are rift-free. The iron
+automaton's one measured swing on a pet (207) is its `melee_observed`; its hits are the wiki's 30,000 (none measured).
+test_sim `test_time_rift_flee` (fails on the old runner: no leave in 90 s).

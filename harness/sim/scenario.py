@@ -235,9 +235,10 @@ def load(name: str = "mausoleum", data_dir: str = DATA, week: str = "normal") ->
 
 def spawn_types(sc: dict) -> list[str]:
     """The creature types scenario `sc` (raw or loaded) puts in its world: the spawns' and the ones a special brings in
-    (a nest crab's broodling, a boss's waves), sorted."""
+    (a nest crab's broodling, a boss's waves, a time rift's: `rift.keys`), sorted."""
     sps = [sp for sps in (sc.get("specials") or {}).values() if isinstance(sps, list) for sp in sps]
     return sorted({s["key"] for s in sc.get("spawns") or []} | {sp["key"] for sp in sps if sp.get("key")}
+                  | set((sc.get("rift") or {}).get("keys", []))
                   | {k for sp in sps for mv in sp.get("moves", []) for k in (mv.get("summon") or {}).get("pool", {})})
 
 

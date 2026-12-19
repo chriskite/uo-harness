@@ -722,7 +722,19 @@
   },
   "upscale_note": "no upscale block: a normal week (no challenger or sanctuary line on any entry; Time Dungeon has no weekly bonus, knowledge #11272)",
   "reds_note": "no `reds` and no `others` block. No red player attacked Logan on the seven trips; other players and their pets were in view on every trip",
+  "rift": {
+    "keys": ["iron automaton", "bronze automaton", "skeletal lord"],
+    "warn_s": 1.93,
+    "tear_text": "*The barrier between times starts to tear around you...*",
+    "emerge_text": "*Emerges from another time!*",
+    "effect": {"graphic": 8148, "duration": 30, "sound": 1295},
+    "note": "Time Dungeon's time rift (docs/NOTES.md 'Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)'; know 'Time Dungeon: time rift'), n=2: the tear line overhead on the player it opens around (sound 582 at his tile), warn_s later two monsters 2-3 tiles from that tile, each with a fixed effect 0x1FD4 and sound 1295 on its tile and the emerge line over it: 23:16:05 (capture 20261218_190918) an iron automaton (7396, 1217) and a skeletal lord (7397, 1216), at war 2.2 s later, both pets dead 3.4 s after that, Logan 3.2 s after the user took over; 10:36:54 (capture 20261218_103034) a bronze automaton (7400, 1219) and an iron automaton (7396, 1221), no tear line to Logan 11-13 off. World.time_rift puts one down for a test; the scenario never fires it by itself (no rate yet). Not the 'Time distorts around you...' event (specials.note)"
+  },
   "melee_observed": {
+    "iron automaton": {
+      "melee": [207, 207, 207],
+      "note": "its one plain swing on a pet (capture 20261218_190918 23:16:10.29, action 6, sound 1577): AlaFlambe -207, no song on it (n=1); on Logan -55 (23:16:13.87, action 4). The wiki's 85-95 x its unique scaler 1.4 is 119-133; its hits never measured (none dealt). At 23:16:10.98, with its sound 1295 and the rift's skeletal lord's heavy (action 12), an effect 0x5683 on each pet: Bussin -368, AlaFlambe -381, both dead (not split between the two: not modelled)"
+    },
     "greater headless": {
       "melee": [72, 84, 79],
       "swing_s": 2.54,

@@ -600,6 +600,14 @@ BLIND_PAUSES = frozenset({"drag"})
 # 2026-10-02/03, 4 of 4 in the store from Bastet / Rasta Brazil, overhead from our own serial;
 # never from a monster in all the NPD hunts), before the first hit and even when hidden.
 ATTACKED_BY = " is attacking you!"
+# Time Dungeon's time rift (docs/NOTES.md "Time Dungeon: a time rift's iron automaton (live 2026-12-18 23:16)"; know
+# "Time Dungeon: time rift"): RIFT_TEAR_TEXT overhead on the player it opens around, 1.93 s later two monsters (an iron
+# or bronze automaton and another, a skeletal lord) 2-3 tiles from that tile, each with RIFT_EMERGE_TEXT over it. Live
+# 23:16:03-16 they killed both pets in 3.4 s and Logan 100 -> 0 in 3.2 s. User 2026-12-18: "when that time rift thing
+# happens and the iron automaton spawns the runner should just run away to the gate" (rift_threat). Only Time Dungeon
+# says either line: no other dungeon's play changes.
+RIFT_TEAR_TEXT = "*The barrier between times starts to tear around you...*"
+RIFT_EMERGE_TEXT = "*Emerges from another time!*"
 RECALL_WALK_MAX = 60          # a recall refused farther than this from --recall-spot doesn't walk there
 RECALL_SPOT_RANGE = 1         # walk this close to --recall-spot before recalling from there
 REFUSED_NEAR = 2              # a recall refused within this many tiles of here: walk first
@@ -793,6 +801,8 @@ class HuntLoop:
         self._looking = False                    # in look(): a pause inside the threat checks sleeps plainly
         self._looked_t = -1e9
         self.attack_scan = 0                     # "... is attacking you!" scan cursor into link.events
+        self.rift_scan = 0                       # rift_threat's scan cursor into link.events
+        self.rift = None                         # this visit's time rift: {"t", "spawns": {serial: name}} (rift_threat)
         self.pk_scan = 0                         # the same lines' cursor for the known-PK marks (mark_attackers)
         self.attacked_t = {}                     # threats.pk_key(name) -> monotonic time of his last attack line on us
         self.pk_left_t = None                    # monotonic time of the last leave from a hostile player
@@ -1180,6 +1190,32 @@ class HuntLoop:
         if names:
             return f"{names[0]} is attacking us (server notice)"
         return None
+
+    def rift_threat(self, st) -> str | None:
+        """Why a time rift makes us leave now (RIFT_TEAR_TEXT on us, a monster's RIFT_EMERGE_TEXT), else None. Once one
+        is heard it holds for the rest of the visit: the leave runs to the gate and is never called off as healed
+        (leave_called_off), its spawns VeryFast behind us. The pets come on 'All Follow Me', no gathering (gathers)."""
+        ev = self.link.events
+        for e in ev[self.rift_scan:]:
+            if e.get("ev") != "speech_heard":
+                continue
+            text = (e.get("text") or "").strip()
+            if text == RIFT_TEAR_TEXT or text == RIFT_EMERGE_TEXT:
+                if self.rift is None:
+                    self.rift = {"t": time.monotonic(), "spawns": {}}
+                if text == RIFT_EMERGE_TEXT and (s := e.get("serial")) is not None:
+                    self.rift["spawns"][int(s, 16) if isinstance(s, str) else s] = e.get("name") or "a monster"
+        self.rift_scan = len(ev)
+        if self.rift is None:
+            return None
+        here, mobs = self.pos(st), st["world"]["mobiles"]
+        seen = sorted((cheb(here, (m["x"], m["y"])), s, name) for s, name in self.rift["spawns"].items()
+                      if (m := mobs.get(key_of(s))) is not None and m.get("x") is not None)
+        if seen:
+            return "a time rift spawned " + ", ".join(f"{name} 0x{s:08X} {d} off" for d, s, name in seen)
+        if self.rift["spawns"]:
+            return f"a time rift spawned {', '.join(self.rift['spawns'].values())}"
+        return "a time rift tears open around us"
 
     def patrol_stop(self, st):
         """The crawl's patrol walk stops here (Mover.walk_to `stop`) when there is
@@ -3220,6 +3256,8 @@ class HuntLoop:
         pk = self.player_threat(st)
         if pk:
             return pk, "urgent"
+        if (why := self.rift_threat(st)) is not None:
+            return why, "attention"
         if self.team is not None and (why := self.team.leave_reason(st)):
             return why
         if (why := self.lag_leave(st)) is not None:
@@ -7134,8 +7172,9 @@ class HuntLoop:
 
     def gathers(self, st, severity) -> bool:
         """gather_pets' leaves: PLANNED ones and one for a pet's sake (attention, Logan at --heal-at or more with nothing
-        on him); a leave for our own hits only with GATHER_HURT; never a hostile player's (urgent)."""
-        if self.team is None or severity == "urgent":
+        on him); a leave for our own hits only with GATHER_HURT; never a hostile player's (urgent) nor a time rift's
+        (rift_threat: its spawns kill the pets in seconds where they stand; they come on 'All Follow Me')."""
+        if self.team is None or severity == "urgent" or self.rift is not None:
             return False
         if severity in PLANNED or GATHER_HURT:
             return True
@@ -8015,6 +8054,7 @@ class HuntLoop:
         self.gather = None
         self.no_reagents.clear()
         self.attack_scan = len(self.link.events)     # "... is attacking you!" from before this visit is old news
+        self.rift_scan, self.rift = len(self.link.events), None     # a rift of the visit before is behind us
         if self.args.leave_recall is None:
             # the step from the spot in --exit-dir is the exit teleporter: never route over it
             self.mover.teleporter_tiles(st["world"]["self"].get("map")).add(nav.step(self.spot, self.args.exit_dir))

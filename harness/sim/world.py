@@ -704,6 +704,9 @@ class World:
         self.mobs[m.serial] = m
         sp["mob"] = m.serial
         self._ev("spawn", m=m.serial, key=sp["key"])
+        if sp.get("say"):
+            self._view()
+            self._overhead(m, sp["say"])              # a time rift's spawn (time_rift)
 
     def _spawn_tiles(self, i, at) -> list:
         """The tiles a spawn puts its monster on: walkable, within `defaults.spawn_spread` of its point and in sight
@@ -947,6 +950,19 @@ class World:
         that long after the last (a live red's own path), before it comes at us. `noto` 1: a blue who turns gray (4)
         with his attack line (live TAZZY, 2026-11-30 16:49:55.58)."""
         return self.reds.add(x, y, z, name=name, kit=kit, spec=spec, route=route, attacker=True, noto=noto)
+
+    def time_rift(self, spawns, tear: bool = True):
+        """Time Dungeon's time rift (scenario `rift`; docs/SIM.md "Time Dungeon: the time rift"): its tear line over us
+        now (`tear`; live 10:36 none came, the rift opened 11-13 off), then `rift.warn_s` later each of `spawns` ((key,
+        (x, y)) pairs) on its tile with the emerge line over it; they hunt as the level's monsters do, never respawning.
+        The scenario fires none by itself (no rate yet: n=2)."""
+        r = self.sc["rift"]
+        if tear:
+            self._overhead(self.player, r["tear_text"])
+        for key, (x, y) in spawns:
+            self.spawns.append({"key": key, "at": [x, y, self.player.z], "respawn_s": [1e9, 1e9], "spread": 0,
+                                "say": r["emerge_text"], "mob": None})
+            self.spawn_due.append((self.t + r["warn_s"], len(self.spawns) - 1))
 
     def _pet_pvp_cap(self, pet: Mob, victim: Mob, amount: float, kind: str) -> float:
         """`amount` of pet `pet`'s `kind` on the player `victim` within Outlands' follower PvP caps (PET_PVP_*): what

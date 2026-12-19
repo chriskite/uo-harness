@@ -17161,6 +17161,44 @@ def test_time_leave_reroute():
           held is None and cur["gate"] == (7354, 1212) and cur["left"] == 10, f"{held} {cur}")
 
 
+def test_time_rift_flee():
+    print("== Time Dungeon's time rift: its tear line over Logan (or, without one, its spawns' emerge line) and an iron "
+          "automaton and a skeletal lord beside him: the runner leaves at once by the moongate with the pets ==")
+    # live 2026-12-18 23:16:03-16 (hunt-20261218-230927-91c0, capture 20261218_190918): '*The barrier between times
+    # starts to tear around you...*' over Logan at (7394, 1218), 1.93 s later an iron automaton (7396, 1217) and a
+    # skeletal lord (7397, 1216) with '*Emerges from another time!*'; the runner fronted an air elemental on, both pets
+    # dead in 3.4 s, Logan dead. 10:36:54 (capture 20261218_103034) the same spawns' line without the tear line
+    out = {}
+    for tear in (True, False):
+        w = time_world((7394, 1218), [], z=-12)
+        loop, clock, store, patched = hurt_loop(w, 100)
+        loop.go_back = lambda reason: False           # the run ends at the gate: no way back in here
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                w.time_rift([("iron automaton", (7396, 1217)), ("skeletal lord", (7397, 1216))], tear=tear)
+                if not tear:
+                    clock.advance(w.sc["rift"]["warn_s"] + 0.1)
+                t0, over = w.t, False
+                while not over and w.t - t0 < 90:
+                    over = loop.tick()
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        lines = buf.getvalue().splitlines()
+        leave = next((ln for ln in lines if "LEAVING" in ln), "")
+        x, y = w.player.pos[:2]
+        out[tear] = (leave, w.metrics["deaths"], not (7226 <= x <= 7526 and 1066 <= y <= 1421),
+                     any("All Follow Me" in ln for ln in lines), round(w.t - t0, 1))
+    leave, dead, out_of_level, follow, _ = out[True]
+    check("the tear line: 'LEAVING by the moongate: a time rift ...' at once, the pets on 'All Follow Me', out alive",
+          "LEAVING by the moongate: a time rift" in leave and not dead and out_of_level and follow, str(out[True]))
+    leave, dead, out_of_level, follow, _ = out[False]
+    check("...no tear line (10:36): the emerge line names the spawn, 'a time rift spawned an iron automaton 0x...'",
+          "LEAVING by the moongate: a time rift spawned" in leave and "an iron automaton 0x" in leave and not dead
+          and out_of_level, str(out[False]))
+
+
 def test_time_hunt():
     print("== Time Dungeon hunts from home: the rune outside, the entrance teleporter, the crawl inside level 1's east "
           "boxes only, out by a golden gate ((7354, 1212) or the arrival's (7338, 1220)) to Totem and home ==")
@@ -17315,7 +17353,7 @@ def main():
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,
-              test_time_leave_reroute, test_time_hunt):
+              test_time_leave_reroute, test_time_rift_flee, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
