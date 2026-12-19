@@ -81,6 +81,7 @@ import healing
 import los
 import nav
 import pathfind
+import winterlands
 from agent_link import Abort, cheb, log, serial_of
 
 SKILL_PEACE, SKILL_DISCORD, SKILL_PROVO = 9, 15, 22          # skills.mul ids (the 0x12 type 0x24 text)
@@ -163,6 +164,7 @@ TEXT_TRANSFIXED = "*transfixed*"   # over a countess' hostile copy of a pet, nam
 PET_HELD_MAX_S = 12.0         # the pet free when its copy is gone (0x1D), at most this long: live copies 9.9-11.1 s (n=31;
 #                               hunt-20261021-091743-38b6 10.1-11.1 s, n=6)
 HIT_ON_US_S = 5.0             # a hit on us this recent: something is on us (free_pets; the countess' swings, 3.38 s apart)
+WL_SPLIT_FRAC = 0.35          # --winterlands: the pets' target this low, one pet sent at the next idle monster (wl_split)
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -502,6 +504,13 @@ def _target_emotes() -> dict:
 
 
 TARGET_EMOTES = _target_emotes()   # {emote or ("action", n): {kind: (reach, tiles to keep from each pet in it, seconds)}}
+# ...of those, the ones whose target can be Logan as well as a pet (a special that says `"target_self": true`): his own
+# tile within its reach is kept as the pets' are (target_emote_tiles), so the stand-off steps him off it. The Winterlands
+# packed snow's '*packs snow*' from 10 tiles onto Logan, 1.64 s to 'You are bowled over!', -44 (harness/data/sim/
+# winterlands.json; live 2026-12-19 16:51:21, hunt-20261219-164906-e860).
+TARGET_SELF = {(sp.get("text"), kind) for sc in aggro.scenarios() for kind, sps in (sc.get("specials") or {}).items()
+               for sp in (sps if isinstance(sps, list) else ()) if sp.get("target_self")
+               and kind in TARGET_EMOTES.get(sp.get("text"), {})}
 # Of those, a hit that lands round the tile its target stood on at the cue and stays there however that one walks (a
 # special that says `"cue_tile": true`): Cavernam's silicite's Silica Shards (docs/NOTES.md "Cavernam: the silicite's
 # shards land where its target stood (2026-12-17)": of ours at each of its three crashes hit if and only if within 2 of
@@ -1873,14 +1882,20 @@ def irreversible(text: str) -> str | None:
     return f"{m.group(0)!r} could release or transfer a pet" if m else None
 
 
-def command(text: str) -> bytes:
-    """The 0xAD for a pet command in COMMANDS (any case), Razor-shaped; ValueError otherwise."""
+def command(text: str, pets=()) -> bytes:
+    """The 0xAD for a pet command in COMMANDS (any case), or "<pet> Kill" for one of `pets` (our roster's names: "All
+    can be replaced with a single pet's name for individual commands", ctl know get 11539), Razor-shaped; ValueError
+    otherwise."""
     why = irreversible(text)
     if why:
         raise ValueError(why)
     phrase = COMMANDS.get(" ".join((text or "").split()).lower())
     if phrase is None:
-        raise ValueError(f"{text!r} is not a pet command we say ({sorted(COMMANDS.values())})")
+        words = (text or "").split()
+        if len(words) == 2 and words[1].lower() == "kill" and words[0] in pets:
+            phrase = f"{words[0]} Kill"
+        else:
+            raise ValueError(f"{text!r} is not a pet command we say ({sorted(COMMANDS.values())})")
     return actions.razor_say(phrase, hue=COMMAND_HUES.get(phrase, actions.RAZOR_SPEECH_HUE))
 
 
@@ -2093,6 +2108,7 @@ class Team:
         self.effects = {}                # serial -> {"discord": until, "calm": until, "immune": until, "los": until}
         self.beyond = set()              # (skill, creature type) failed "beyond your skill"
         self.kill_t = {}                 # serial -> our last "All Kill" at it
+        self.split_for = set()           # --winterlands: targets whose next one a pet was sent at already (wl_split)
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
         self.area_kill_said = None       # (serial, the other awake one) area_kill last logged its no-'All Kill' for
@@ -2691,17 +2707,17 @@ class Team:
             # transfixed, we are silenced (agent_link.HELD_SILENCED_TEXT; live 2026-10-17 15:27:06 an "All Guard Me" and
             # 2026-10-21 09:49:20.84 the leave's "All Follow Me" lost so): nothing else works meanwhile either (steps
             # denied, items and skills refused), so the command waits the hold out
-            mv.wait_held(f'saying "{COMMANDS[text.lower()]}"')
+            mv.wait_held(f'saying "{COMMANDS.get(text.lower(), text)}"')
         self.h.human.wait("hotkey")       # a Razor "Say" hotkey (humanize SCRIPT_MEDIAN)
         if (gap := self.said_t + SAY_GAP_S - time.monotonic()) > 0:
             time.sleep(gap)               # the server's speech throttle would drop it
-        self.h.link.act(command(text))
+        self.h.link.act(command(text, pets=tuple(self.roster.values())))
         self.said_t = time.monotonic()
         self.count("commands")
         self.on_follow = text.lower() == "all follow me"
         if self.on_follow:
             self.follow_said_t = time.monotonic()
-        log(f'said "{COMMANDS[text.lower()]}"')
+        log(f'said "{COMMANDS.get(text.lower(), text)}"')
         return True
 
     def free_pets(self, st, now: float):
@@ -5157,6 +5173,13 @@ class Team:
             return
         world, key = st["world"], f"0x{s:08X}"
         mob = world["mobiles"].get(key)
+        if (mob is None or mob.get("x") is None) and TARGET_EMOTE and s not in self.h.dead \
+                and (kind := next((k for tx, k in TARGET_SELF if tx == text), None)) is not None:
+            # gone from view by the time the tick reads it (the packed snow rolls off at its '*packs snow*'): the emote
+            # names its kind, and our tile is kept (target_emote_tiles)
+            self.target_emotes[s] = (now, text, kind)
+            log(f"the {kind} 0x{s:08X} says {text} and is out of view: off our tile")
+            return
         if mob is None or mob.get("x") is None or s in self.h.dead or not combat.attackable(world, key)[0]:
             return
         kind = type_key((world.get("labels") or {}).get(key) or mob.get("name"))
@@ -5316,7 +5339,8 @@ class Team:
         for s, (t, text, kind) in self.target_emotes.items():
             reach, keep, window = TARGET_EMOTES[text][kind]
             m = mobs.get(f"0x{s:08X}")
-            if m is None or m.get("x") is None or s in self.h.dead or now - t > window:
+            gone = m is None or m.get("x") is None
+            if (gone and (text, kind) not in TARGET_SELF) or s in self.h.dead or now - t > window:
                 continue
             if CUE_TILE and (text, kind) in CUE_TILES:
                 # where ours stood at its first frame, not where the pets are now; from that frame its window
@@ -5324,7 +5348,13 @@ class Team:
                 for p in ct[3] if ct is not None and now - ct[0] <= window else ():
                     out[p] = max(out.get(p, 0), keep)
                 continue
-            for p in pets:
+            us = tuple(self.h.pos(st)[:2])
+            if gone:
+                # out of the client's world since its cue (the packed snow rolls: 'left the client's world' 0-1 s after
+                # '*packs snow*'): it came from within view, so our tile is kept
+                out[us] = max(out.get(us, 0), keep)
+                continue
+            for p in pets + ([us] if (text, kind) in TARGET_SELF else []):
                 if cheb(p, (m["x"], m["y"])) <= reach:
                     out[p] = max(out.get(p, 0), keep)
         return out
@@ -7852,6 +7882,8 @@ class Team:
             log(f"{idle} stands idle beside the fight with {name}: 'All Kill' at it")
             self.all_kill(serial)
             return
+        if engaged and getattr(h.args, "winterlands", None) and self.wl_split(st, serial, mob, now):
+            return
         shy_on = on_us and aggro.shy(type_key(mob.get("name")))
         if on_us and not engaged and not shy_on \
                 and not any(not p["dead"] and p["dist"] <= self.a.vet_range + 2 for p in self.pets(st)) \
@@ -8703,6 +8735,42 @@ class Team:
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
+
+    def wl_split(self, st, serial: int, mob: dict, now: float) -> bool:
+        """--winterlands: the next one pulled while the pets finish this one (user 2026-12-19: "Pull the next one during
+        the fight", the coach's finding against his own Normal run: 69 % of his time fighting to the runner's 52 %, 181
+        of its 528 s from a kill to the next target). With the pets on `serial` at WL_SPLIT_FRAC of its hits or less,
+        both pets alive and nothing else on us: the pet nearest the nearest idle monster within WL_KILL_R (not one we
+        never pull, nor one passed over, nor one that pays nothing: winterlands.NO_SCORE) is sent at it by name ("<pet>
+        Kill"); the other finishes this one, and idle_pet sends both at the new one after the kill. Once a target."""
+        h = self.h
+        if serial in self.split_for or h.frac(mob) > WL_SPLIT_FRAC:
+            return False
+        pets = [p for p in self.pets(st) if not p["dead"]]
+        if len(pets) < 2 or len(pets) < len(self.roster) \
+                or any(serial_of(a["serial"]) != serial for a in h.attackers(st)):
+            return False
+        v = self.view(st)
+        nxt = [m for m in v.mobs if m["serial"] != serial and not m["war"] and not m["never"]
+               and m["kind"] not in winterlands.NO_SCORE and h.skip.get(m["serial"], 0) < now
+               and cheb(m["pos"], v.pos) <= WL_KILL_R and not self.kill_unseen(st, m["serial"], now)]
+        if not nxt:
+            return False
+        m = min(nxt, key=lambda o: cheb(o["pos"], v.pos))
+        pet = min(pets, key=lambda p: cheb((p["x"], p["y"]), m["pos"]))
+        self.split_for.add(serial)
+        log(f"'{pet['name']} Kill' at the {m['kind']} 0x{m['serial']:08X} {cheb(m['pos'], v.pos)} off: the next one "
+            f"pulled while the other pet finishes the {mob.get('name') or 'target'} at {h.frac(mob):.0%}")
+        self.kill_t[m["serial"]] = time.monotonic()
+        mark = len(h.link.events)
+        self.say(f"{pet['name']} kill")
+        cur = self._cursor(mark)
+        if cur is None:
+            log(f"'{pet['name']} Kill': no target cursor")
+            return True
+        if self._aim(cur, m["serial"], combat.VIEW_RANGE):
+            self.count("wl_splits")
+        return True
 
     def kill_answer(self, serial: int, mark: int) -> bool:
         """A "cannot be seen" answer to the 'All Kill' at `serial` among the link's events from `mark`: not again from

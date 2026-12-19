@@ -1019,7 +1019,15 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, no loot, the
    pets sent at a target within `tamer.WL_KILL_R` 12 at once ('All Kill', idle or awake), no pets-first step-in or
    stop before an idle monster (`Team.front`, `front_stop`, `step_back` off: each cost ~5 s live, 16:47:03-08 and
-   16:48:12-17), the patrol held for a pet only beyond `WL_PET_LAG_R` 12. A monster
+   16:48:12-17), the patrol held for a pet only beyond `WL_PET_LAG_R` 12, no look-over at a waypoint and no wait
+   where one came (`--crawl-dwell 0`, `--crawl-depleted-s 0`: 181 of 528 s went from a kill to the next target in
+   the second session). With the pets' target at `tamer.WL_SPLIT_FRAC` 35 % or less, both pets alive and nothing
+   else on us, the pet nearest the nearest idle monster within 12 (not a never-pull one, not `winterlands.NO_SCORE`'s
+   slush waters) is sent at it by name, "<pet> Kill" (`Team.wl_split`, once a target; `tamer.command` takes a
+   roster name, ctl know get 11539); the other finishes, `lone_fight`/`idle_pet` bring both onto the new one. The
+   packed snow's '*packs snow*' (`harness/data/sim/winterlands.json`, read like a dungeon's specials) can land on
+   Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
+   (it rolls) included. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
    Hard: hoary wyrms are never pulled (`--never-aggro`). Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a

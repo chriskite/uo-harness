@@ -1,0 +1,21 @@
+{
+  "name": "winterlands",
+  "note": "Not a simulator scenario (no dungeon, no spawns): the Winterlands event's creature specials (2026-12-19 to 12-26), here so the hunt runner reads them as it reads every scenario's (aggro.scenarios, tamer TARGET_EMOTES). docs/HUNT_LOOP.md 'Winterlands', docs/NOTES.md 'Winterlands'.",
+  "specials": {
+    "packed snow": [
+      {
+        "kind": "burst",
+        "id": "packs_snow",
+        "text": "*packs snow*",
+        "emote_step": true,
+        "target_self": true,
+        "center": "target",
+        "reach": 12,
+        "radius": 1,
+        "delay_s": 1.64,
+        "damage_player": [44.0, 35.0],
+        "note": "capture 20261219_115610, hunt-20261219-164906-e860, damage_review: '*packs snow*' with its animation (action 23) from 10 tiles, the packed snow gone from view (it rolls), 1.64 s later 'You are bowled over!' on Logan, -44 (16:51:21.11) and -35; 98 on him in 3 hits (stood still for 2 of them). Its target can be Logan, not only a pet (target_self): his own tile is kept radius + 1 off in the window as the pets' are. The radius 1 and whether a step gets out of it are [INFERENCE] until the next session's damage review (n=3)."
+      }
+    ]
+  }
+}

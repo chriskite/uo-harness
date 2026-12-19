@@ -9406,6 +9406,13 @@ def winterlands_args(args):
     # at once (WL_KILL_R) and the patrol waits for pets only beyond WL_PET_LAG_R
     args.hold_first_sight = False
     args.loot = False
+    # no look-over at a waypoint and no wait for more where one came (user 2026-12-19: "Hunt where you hunt", the
+    # coach's finding: 181 of 528 s from a kill to the next target, a 5 s "depleted" wait after most kills and a 1-2 s
+    # glance at each waypoint, 16:53-16:57, hunt-20261219-164906-e860)
+    if args.crawl_dwell is None:
+        args.crawl_dwell = 0.0
+    if args.crawl_depleted_s is None:
+        args.crawl_depleted_s = 0.0
     if args.pull_range is None:
         args.pull_range = WL_PULL_RANGE
     if args.pull_budget == 3.0:

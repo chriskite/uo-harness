@@ -59,6 +59,9 @@ TOWNS = {"prevalia": {"rune": "Prev Bank", "landing": (1606, 1524)},            
 GIFT = re.compile(r"\bmysterious gift\b", re.IGNORECASE)
 GIFT_GRAPHICS = frozenset((0x46A2, 0x46A7, 0x232A))
 GIFT_TRAP = "The gift is a trap!"
+# Kinds whose kill pays no event score (no score line after it, 2026-12-19 16:45-16:58, ctl know get 17379): the slush
+# waters a slush leaves (n=4); not pulled on their own (tamer.Team.wl_split)
+NO_SCORE = frozenset(("slush water",))
 GIFT_R = 8                                     # a gift this close is worth the walk (docs/PLAN.md "Winterlands")
 # A trap's hit (12-56) can come with a bleed: 18 every 3 s for 4+ ticks (the runner's session 2026-12-19
 # 14:35:31-43), 176 over 8 in the user's Hard run. Logan has 100 hits: the runner opened a second gift 7 s after a

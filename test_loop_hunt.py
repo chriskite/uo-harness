@@ -2174,6 +2174,9 @@ class TamerLink(RightsLink):
             elif text == "All Kill":
                 self.pending_skill = "kill"
                 self.cursor()
+            elif text.endswith(" Kill"):                    # one pet by name ("GraveRobber Kill")
+                self.pending_skill = ("kill", re.search(r"(\w+) Kill$", text).group(1))
+                self.cursor()
         elif p[0] == 0x12 and p[3] == 0x24:
             sid = int(p[4:-1].decode().split()[0])
             self.note("skill", sid)
@@ -2374,6 +2377,56 @@ def elsewhere_run():
           out["busy, winterlands"] == [W4], str(out))
 
 
+def winterlands_split_run():
+    print("\n== --winterlands: with the pets' target low, one pet sent by name at the next idle monster ==")
+    # user 2026-12-19: "Pull the next one during the fight" (the coach: 69 % of his Normal run fighting, the runner 52 %)
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    W4, W5 = 0x00061E01, 0x00061E02
+    out = {}
+    for case, hits, nxt in (("low", 30, "a shade wolf"), ("high", 80, "a shade wolf"), ("low, slush water", 30,
+                                                                                         "slush water")):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
+                  contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
+                  mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2, flags=0x40), name_pkt(GRAVEBUG, "GraveRobber"),
+                  mobile20(PHOENIX, SPOT[0], SPOT[1] + 1, 832, noto=2, flags=0x40), name_pkt(PHOENIX, "AlaFlambe"),
+                  mobile20(W4, SPOT[0] + 2, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(W4, "a shade wolf"),
+                  hits_pkt(W4, hits, 100), says(W4, "a shade wolf", "-12"),
+                  mobile20(W5, SPOT[0] - 6, SPOT[1] + 1, SHADE_WOLF), name_pkt(W5, nxt))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
+                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                                  str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            loop.hurt_t[W4] = time.monotonic()
+            loop.team.fight(W4)
+        finally:
+            store.close()
+        out[case] = [(x[2], x[3]) for x in link.log if x[1] == "target" and isinstance(x[2], tuple)]
+    check("its target at 30 %: the pet nearest the idle one sent at it by name; at 80 %: nobody; a slush water "
+          "(no score): nobody",
+          out["low"] == [(("kill", "AlaFlambe"), W5)] and out["high"] == [] and out["low, slush water"] == [],
+          str(out))
+    check("'<pet> Kill' only for a pet of ours; release still refused",
+          tamer.command("AlaFlambe kill", pets=("AlaFlambe",)) is not None
+          and all(_refused(t) for t in (("Bob kill", ("AlaFlambe",)), ("AlaFlambe release", ("AlaFlambe",)))))
+
+
+def _refused(case) -> bool:
+    try:
+        tamer.command(case[0], pets=case[1])
+    except ValueError:
+        return True
+    return False
+
+
 def winterlands_death_run():
     print("\n== --winterlands: a death in a session goes to the wandering healer (WinterlandsDeath), elsewhere an Abort ==")
     # user 2026-12-19: "the winterlands run should do that [resurrect at the healer] when it dies instead of exiting"
@@ -2558,6 +2611,7 @@ if __name__ == "__main__":
             pets_run()
             elsewhere_run()
             winterlands_death_run()
+            winterlands_split_run()
             roster_run()
         if not only or "gates" in only:
             leave_gates()
