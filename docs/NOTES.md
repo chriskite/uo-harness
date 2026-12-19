@@ -14489,14 +14489,22 @@ on (7380, 1253) 12 off; Logan 27 % and 26 % after two of them.
   them on its line: the cone toward the pet it takes always holds him, and its hit is 1.06 s after the cue at 12.
 - **The fix** (docs/HUNT_LOOP.md "Time Dungeon's slams, gusts and traps"): the front's hold, once the pets have closed
   up, says 'All Stay' and walks Logan out of its first slam's reach toward them before it wakes (`Team.apart`,
-  `slam_shape`, `SLAM_APART_STEPS` 6): "step-in: out of the greater earth elemental's first slam toward the pets (its
+  `slam_shape`, `SLAM_APART_STEPS` 12): "step-in: out of the greater earth elemental's first slam toward the pets (its
   cone 13 long, its own 2): to (x, y), n step(s), d off it, the pets on 'All Stay'", 'All Guard Me' once that slam is
   past; and its war flag is its cue (`SLAM_WAKE`): "the greater earth elemental 0x... at (x, y) awake: its first slam
   due in 0.3-1.15 s, its whole cone kept from now", the step-out from then. test_sim `test_time_earth_slam_front` (the
   19:35:44 layout at the live step-out's pace: the old runner -58 on (7376, 1240), as live).
 - **Simulator** (docs/SIM.md "Time Dungeon: the slam still found Logan"), 144 runs at 41f51fe: the slam on Logan
   1,040 -> 483 an hour, on Logan 1,696 -> 1,191, value 110,672 -> 115,945, runs with a Logan death 63 -> 61. Shipped on
-  a37b10c before its own confirm batch (the user's call); that batch's numbers are for the report.
+  a37b10c before its own confirm batch (the user's call). The confirm (seeds 17, 117, the slam through walls in both):
+  runs with a Logan death 32 -> 38 of 96, value 126,026 -> 123,206 an hour, on Logan 1,498 -> 1,178 (the slam 914 ->
+  492), pet deaths 16.9 -> 21.0 an hour.
+- **Its first live run** (hunt-20261218-210505-c482): 21:11:07-24 the step-in walked 5 steps to (7387, 1214), 15 off,
+  no slam on Logan. 21:12:38, 7 off `0x001A9F07` at (7443, 1210) at the east corridor's end: "step-in: no tile within 6
+  steps out of the greater earth elemental's slam toward the pets"; the nearest was 7 steps off (west, or south past
+  it), the wake's 6-step step-out was hit on the way, -47 12 off. Now `SLAM_APART_STEPS` 12, the walk's route limits
+  with it (they were the 3-step apart's 6), and its facing an aim too (its cone at the wake). test_sim
+  `test_time_earth_slam_front_far` (that layout, its soonest first slam: the 6-step runner -53).
 
 ## The scans' monster test: a name with no article (nightly 2026-12-18, TODO seen-cues-raise-remains)
 

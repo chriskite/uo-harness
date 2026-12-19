@@ -1353,7 +1353,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   its cue** (`SLAM_WAKE`): its first slam comes 0.3-1.15 s after its war flag, so from the war flag the runner sees its
   whole cone is due, "the greater earth elemental 0x... at (x, y) awake: its first slam due in 0.3-1.15 s, its whole cone
   kept from now", and the step-out goes then, its hit judged from the soonest cue (`spray_cue`). **The front's hold
-  steps out of its first slam before it wakes** (`Team.apart`, `SLAM_APART_STEPS` 6, `slam_shape`): the front leaves
+  steps out of its first slam before it wakes** (`Team.apart`, `SLAM_APART_STEPS` 12, `slam_shape`; its facing an aim too): the front leaves
   Logan a tile behind the pets on its line 9-11 off it; once they have closed up, 'All Stay' and to the nearest tile out
   of its cone toward each pet (13 long: `SPRAY_LAG`) and its own 2, out of its sight and every idle monster's eyes,
   "step-in: out of the greater earth elemental's first slam toward the pets (its cone 13 long, its own 2): to (x, y), n

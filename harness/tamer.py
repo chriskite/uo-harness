@@ -1446,8 +1446,10 @@ APART_FAR = True              # ...for a type only TARGET_AREA_FAR has too (its 
 # ...and at a SLAM_WAKE sprayer (the earth elemental) out of its first slam's reach toward the pets it wakes on (slam_shape:
 # its cone toward each, SPRAY_LAG longer, and its own ring) within this many steps: the front leaves Logan a tile behind
 # the pets on its line, 9-11 off it, and its first slam comes 0.3-1.15 s after its war flag, 1.0 s more at 12 (docs/NOTES.md
-# "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)")
-SLAM_APART_STEPS = 6
+# "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)"). Live 21:12:38 (hunt-20261218-210505-c482)
+# 7 off one at the east corridor's end the nearest such tile was 7 steps back west: none within 6, the wake's step-out
+# hit on the way (-47); the pets stay on 'All Stay' the while, its wake 2-3 s off, its first slam 1.4+ s after that
+SLAM_APART_STEPS = 12
 # bard_others: no skill at a monster on the pets that hasn't been hurt lately (engaged) unless it is on us. Our skill
 # at one no pet has hurt yet puts it on us (user 2026-10-12: an aggressive act of ours puts the mob on us; the first
 # trip: of 14 monsters our act reached after the pets had damaged them none hit Logan, of 7 it reached first, 3 did;
@@ -4146,9 +4148,15 @@ class Team:
             return False
         zone, fire = self.charge_zone(st), self.fire_tiles(st)
         at = [(p["x"], p["y"]) for p in pets]
-        best = None
-        for t, k in self.tiles_within(v, SLAM_APART_STEPS if slam else APART_STEPS).items():
-            if any(cheb(t, p) < keep for p in at) or (slam and slam_shape(m["pos"], s["kind"], at, t)) \
+        aims = list(at)
+        if slam and (face := (st["world"]["mobiles"].get(f"0x{s['serial']:08X}") or {}).get("direction")) is not None:
+            # along its facing too, as its cone at its wake (spray_cone): live 21:12:38 the tile out of the pets' cone
+            # alone lay down its facing and the wake's step-out walked back through it
+            dx, dy = nav.DIR_DELTA[face & 7]
+            aims.append((m["pos"][0] + dx, m["pos"][1] + dy))
+        best, steps = None, SLAM_APART_STEPS if slam else APART_STEPS
+        for t, k in self.tiles_within(v, steps).items():
+            if any(cheb(t, p) < keep for p in at) or (slam and slam_shape(m["pos"], s["kind"], aims, t)) \
                     or t[:2] in zone or t[:2] in fire or v.never_near(t) \
                     or v.sees(m, t, STEP_IN_SIGHT) or v.first_on_us(t, margin=1):
                 continue
@@ -4167,8 +4175,7 @@ class Team:
             log(f"step-in: {keep}+ from the pets for the {s['kind']}'s hit on the one it takes: to {tile[:2]}, {k} step(s)")
         label = "apart from the pets"
         try:
-            h.mover.walk_to(lambda: tile[:2], 0, label, urgent=True, max_moves=2 * APART_STEPS, max_route=2 * APART_STEPS,
-                            mobile_wait=0)
+            h.mover.walk_to(lambda: tile[:2], 0, label, urgent=True, max_moves=2 * steps, max_route=2 * steps, mobile_wait=0)
         except Abort as e:
             if not str(e).startswith(label):
                 raise

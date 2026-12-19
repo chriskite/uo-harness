@@ -16845,6 +16845,45 @@ def test_time_earth_slam_front():
           f"{[l for l in out.getvalue().splitlines() if 'slam' in l or 'spray' in l][:3]}")
 
 
+def test_time_earth_slam_front_far():
+    print("== Time Dungeon: the front's hold 7 off an idle greater earth elemental in the east corridor's end: the "
+          "nearest tile out of its first slam toward the pets is 7 steps back; Logan walks it before it wakes ==")
+    # live 2026-12-18 21:12:37-42 (hunt-20261218-210505-c482): "front at the greater earth elemental 0x001A9F07 at
+    # (7443, 1210) (ahead, 7 off): 2 steps to (7436, 1204), out of its sight, Bussin in it", then "step-in: no tile
+    # within 6 steps out of the greater earth elemental's slam toward the pets"; awake 21:12:40, the step-out 6 steps to
+    # (7430, 1205) hit on the way 1.07 s after the cue, -47, 12 off
+    w = time_world((7436, 1204), [{"key": "greater earth elemental", "at": [7443, 1210, 0]}], z=0)
+    w.player.z = w.stand_z(7436, 1204, 0)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    m.z = w.stand_z(m.x, m.y, 0)
+    m.hits = m.hits_max = 100000
+    m.spec = {**m.spec, "melee": None, "ranged": None, "step_s": 1e9,
+              # its soonest first slam after the war flag (SLAM_WAKE)
+              "specials": [{**sp, "first_s": [0.3, 0.3]} for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+    m.next_step = 1e9
+    hurts = _log_hurts(w)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7437, 1205), (7436, 1205)))
+    for p in w.pets():
+        p.hits = p.hits_max = 100000
+    loop.team.stepin = {"serial": m.serial, "kind": m.key, "tile": (7436, 1204), "t": tamer.time.monotonic(),
+                        "pet": "Bussin"}  # the front's walk just ended (Team.front): its hold (step_in_watch)
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 6 and w.player.alive:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    on_us = [(t, n) for t, v, k, n in hurts if k in ("spray", "knockback") and v is w.player]
+    check("it woke on the pets and its first slam landed on them, none of it on Logan",
+          m.warmode and on_pets and not on_us,
+          f"pets {on_pets[:4]} Logan {on_us} ends {w.player.pos} "
+          f"{[l for l in out.getvalue().splitlines() if 'slam' in l or 'spray' in l][:3]}")
+
+
 def test_time_storm_keep():
     print("== Time Dungeon: a greater air elemental's storm lands on Logan and on each of ours within 4 of him; while one "
           "is awake with him in its 12 the runner keeps him 5+ off the pets (tamer.PLAYER_AREA), its storms on him "
@@ -17098,7 +17137,8 @@ def main():
               test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
-              test_time_earth_slam_reach, test_time_earth_slam_front, test_time_storm_keep,
+              test_time_earth_slam_reach, test_time_earth_slam_front, test_time_earth_slam_front_far,
+              test_time_storm_keep,
               test_time_corpser_fumes, test_time_leave_gate_switch, test_time_hunt):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
