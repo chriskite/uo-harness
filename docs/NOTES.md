@@ -4421,7 +4421,9 @@ event (2026-12-18), so [INFERENCE] until the user's first runs:
   the ejection's landing (the Hunting Grounds: the last town we used a moongate from), pets in and out, the
   session's start and end lines, the per-kill score line (the Field of Souls': "You increase your [EventScore by N.
   Current score is M"), death inside, the graphics of tickets, train items, snowballs and gifts, gift outcomes and
-  trap damage, each creature's abilities.
+  trap damage, each creature's abilities. Added 2026-12-19 (`ctl know get 17302`): where the Boreal Outriders are
+  ("the far reaches"), their hits, score and abilities, and their Reindeer mount: what it leaves (a mobile to
+  double-click, as the Field of Souls' skeletal mounts), its speed, whether the pets keep up and what ends the ride.
 
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
