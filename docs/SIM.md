@@ -6341,6 +6341,12 @@ runtime keeps it in `state.self.stats["physical_resist"]`). Logan's own values, 
 | 2026-10-17 ~16:00-21:00 | 118 | exceptional agapite plate, kasa, Command |
 | 2026-10-17 21:05 to 2026-10-21 08:51 | 130 | exceptional verite plate, Command T13 |
 | from 2026-10-21 08:51 | 133 (148 with the buff) | exceptional verite plate, Command T14 |
+| from 2026-12-19 (the user: "Logan has T15 Command aspect") | 135 | exceptional verite plate, Command T15 |
+
+The scenarios' suit is tier 15 since 2026-12-19 (`mausoleum.json` `player.armor.suit.aspect_tier`, which every scenario
+inherits): AR 50 x 2.70 = 135. The pets get +27.5 % follower damage and resistance and +13.75 % attack speed from the
+aspect. `pets_tier` stays 14, the tier the monsters' numbers were measured at. So do the anchors' tiers (`anchors.damage.tier`,
+`anchors.speed_tier`: `k_speed` is the live period over the formula at tier 14).
 
 - 88 shows after deaths: re-dressed gear has lost its aspect (hue 2207 instead of 1782) until it is activated again.
 - 0 = ghost. Lower values are re-dressing piece by piece.
@@ -6514,12 +6520,74 @@ finish, 2026-10-14 22:35:56.17). Triage: patients in the reach resist 15 % more 
 unless given). A resurrection: `res_hits` 0.10 + Critical Care's 7/21/35 % (the one live res, the gravebug at 31 %,
 had Critical Care rank 2).
 
-**Choosing** (`run.py --team`, `--bestiary`; the Sim page's two selects): a preset (`phoenix_gravebug` the default,
-`nightmare_fire`, `nightmares_minion`, `earth_fire`, `mantis_earth`, `phoenix_incubus`) or pet names comma-separated (at most 5 control
+**Choosing** (`run.py --team`, `--bestiary`; the Sim page's two selects): a preset (`widows` the default since
+2026-12-19, `phoenix_gravebug` the default before, `nightmare_fire`, `nightmares_minion`, `earth_fire`, `mantis_earth`,
+`phoenix_incubus`) or pet names comma-separated (at most 5 control
 slots); a loadout name (the scan's, or a pinned one of `anchors.loadouts`), `none`, or a .json file of {attack, tank,
 utility} (run.py only). A preset brings its own loadout (the scan's current one); a tab never captured nor known gives
 that class no perks and a warning (`party_warnings`; none with the current data). Summaries and `all:` carry `team`
 and `bestiary`; `pet_damage_dealt` per pet on the level.
+
+**The default team: the widows (2026-12-19).** The user: "make my current pet team the default in all the simulator
+dungeons." Every scenario takes Logan's `tamer` block from the Mausoleum's (`inherit`), so `mausoleum.json`
+`tamer.team` is `widows` for all of them; `run.py --team phoenix_gravebug` (or any other) still picks another. The
+team is FlUOrencePugh (0x0036D440, a giant black widow, graphic 11) and ScarletUOhansson (0x00233E0B, a black
+widow, graphic 736), beside Logan in ctl status 2026-12-18 23:46 and claimed by the runner in
+hunt-20261218-234847-ee7b; 3 + 2 = 5 control slots. From the store's gumps (`tamer_scan.py`, session 363):
+
+| | FlUOrencePugh | ScarletUOhansson |
+|---|---|---|
+| Species, class | giant black widow, utility | black widow, utility |
+| Guide (level 15, base values) | 23:43:56 (titled "A Giant Black Widow": renamed by 23:48:52) | 23:43:49 |
+| Min taming, slots, hits | 110, 3, 305 | 100, 2, 215 |
+| Attack speed, melee damage | 2.85 s, 52.1-65.1 | 2.85 s, 34.3-38.5 |
+| Armor, magic resist | 26.0, 50.2 | 24.7, 45.9 |
+| Poisoning (the Guide's row) | 36.4 (L: Lethal) | 27.4 (L) |
+| Abilities page | Web, Disease (both Passive); aggro on, melee (23:43:58) | the same; aggro off, melee (23:43:50) |
+
+FlUOrencePugh is the tank: its aggro is on. The loadout is `Widows`, active from 23:45:03. It was built as PoisonGBW
+(reset 23:40:46, refilled 23:44:30-52) and renamed Widows at 23:45:01. Its Utility tab is 20/20, 5 cross: Contagion 3,
+Opportunity 3, Toxic 3, [Cross] Primal 3. Its Attack and Tank tabs hold perks for classes the team lacks.
+
+The wiki rows in the store hold the species values (knowledge #15030/#15031, #15033, #14462). The two species' new
+mechanics:
+- Web (`pets.melee_numbers`, `World._pet_effects`): "(5 + Control Slots x 5) % chance on melee attack to hinder
+  creatures for 3 seconds". That is 15 % for the 2-slot widow and 20 % for the 3-slot one, x Primal's (1 + passive).
+  The chance drops to 33 % of normal on a creature webbed within the last 15 s. The hinder works like Dreamlull's
+  (x `debuff_scale`) and counts for Opportunity.
+- Disease: as the gravebug's.
+- The melee poison (`poison` in the species): creature vs creature, a tick every 5 s of the pet's damage max x 60 %
+  (at least 25) for Lethal (patch 2026-08-12, #4216), 10 ticks (#11284). Each tick can be resisted by the monster's
+  wiki Poison Resist (#11286; `poison_resist` in the creature spec). One poison runs per pet on a monster.
+  Its chance on a hit is the Guide's Poisoning / 100 [INFERENCE]: no source gives a creature's melee poison chance.
+  Swamp Breath and Venom Barrage scale with poisoning skill (#7629, #4276), and a pet's poison ticks show no text live
+  (#7080), so the captures can't measure it. `target_poisoned` counts these poisons, for Beast Sting.
+
+`tamer_scan.py` now reads the Guide's rows by their labels; a poisoner has an extra Poisoning row. Before, it read
+them by row position, so a poisoner's Poison Resist and Special Resist came out shifted one row. A roster pet's
+`guide_titles` names the title it had before it was named, and a loadout renamed between two views keeps its views.
+The rescan also refreshed the other pets: Bussin and the mantis level 15 and 14 (were 11), AlaFlambe's latest Abilities
+page "ranged".
+
+Not evidenced, so not invented:
+- Both species' Zoology is 0 [INFERENCE]: their Details pages were never opened.
+- The poison chance (above).
+To fill them, the user opens in game each widow's Guide Details page. A tamer_scan rerun reads them with no code change.
+
+Each scenario keeps its `pet_ref`: the monsters' numbers are calibrated on that pet (the Mausoleum's GraveRobber with
+Phoenix/Gravebug of 10-15, Time's AlaFlambe with Phoenix/Incubus, Tidal Tomb's level 3 refs). The widows take those
+numbers x their armor, resist and DR over the reference's (`taken_factor`). The fixtures in `test_sim.py` keep
+`phoenix_gravebug` (`FIXTURE_TEAM`): they place and name GraveRobber and AlaFlambe. So do the October fight replays
+that took the default (`sim/fight0032.py` ... `fight2343.py`), whose live team that was.
+
+Tidal Tomb level 3, 8 runs (30 game min, seeds 1-8, `--jobs 4`), 2026-12-19. Before = the old defaults
+(`--team phoenix_gravebug --aspect-tier 14 --links "current, effective_barding=4+2:silver"`, the chain's old 19.5).
+After = the new defaults (the widows, tier 15, the 19-link chain):
+
+| Defaults | kills / h | runs with a death | deaths / h | value banked / h | net of deaths / h | on Logan / h | runs with a pet death |
+|---|---|---|---|---|---|---|---|
+| before | 144.2 | 3 of 8 | 0.74 | 135,357 | 107,562 | 411 | 0 |
+| after | 135.2 | 0 of 8 | 0.00 | 191,737 | 191,737 | 249 | 2 |
 
 **AlaFlambe + Bussin** (`phoenix_incubus`, the user's team from 2026-10-28: Bussin an incubus, utility class, level 11,
 aggro off; AlaFlambe the tank, aggro on and melee distance; Phoenix/Incubus). Tidal Tomb level 1, 8 runs of 30 min
@@ -6698,9 +6766,10 @@ weights), `test_perk_conditions` (Cornered, Pelt, Aggression, Triage through `Wo
 `test_dreamlull` (the proc's rate, its hex and hinder, the debuff scale, the hex on every caster's resist, a hindered
 monster's held swing and step), `test_opportunity_punishment` (both perks for the incubus and the phoenix, Opportunity's
 10 s through the World, Punishment's number at the hex's end), `test_vet_codex` (a finish's heal and its Overheal),
-`test_team_run` (`run_once(team="nightmare_fire")`).
+`test_team_run` (`run_once(team="nightmare_fire")`), `test_widows_poison_web` (the widows' poison share, ticks and Poison
+Resist, Web's chance and its cut, the hinder), `test_armor` (every scenario's default: the widows at tier 15).
 
-**Not modelled**: poison and special resist (recorded from the Guide; the area hits' live phoenix = gravebug
+**Not modelled**: a pet's own poison and special resist (recorded from the Guide; the area hits' live phoenix = gravebug
 contradicts special resist), the Command aspect's Inspiration, poison levels (Immunize), the bestiary's stealth,
 frenzy, chill, entangle, pierce and multi-target mechanics (none of these species has them).
 
@@ -6737,6 +6806,12 @@ python harness/sim/run.py --runs 98 --links none                                
   2026-11-30) now replays with that day's chain (`LIVE_CHAIN`: Follower Damage 10 +27.5 %, Effective Barding 6 +18): on
   the new chain its seed 2 died (TAZZY 98, the mariner and the soulcatcher 54), on the old one it lived at 8 hits; the
   same runner either way (test_sim `test_tidal_blocked_flight`).
+- **Checked 2026-12-19** (the user: "check his current links"): the store has newer chain gumps than the 2026-12-13
+  update. The 18 links held through 2026-12-14 23:44:09 (352/114472). From 2026-12-16 23:53:26 (357/307779, the next
+  view) the gump reads "19 Links Installed, 19 Link Limit": Follower Damage 10 (+27.50 %), Effective Barding Skill 7
+  (+22.50), Follower Attack Speed 2 (+2.75 %). The 19th link is a seventh Effective Barding, +3.00 (a bronze). Every
+  view since reads the same, the latest 2026-12-18 22:43:14 (363/163813). The knowledge store and docs/NOTES.md hold
+  nothing newer. The file now holds those totals and the limit 19. E is 127.5 (80 + 25 + 22.5).
 - **Summaries** carry `chain` (each type's total), `chain_links` and `bard_eff`. `all:` carries the batch's chains,
   E values and the bard skills' counts (`bard`: ok and fail per skill).
 

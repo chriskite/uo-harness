@@ -35,6 +35,7 @@ import loop_hunt  # noqa: E402
 import memory  # noqa: E402
 from agent_link import Abort  # noqa: E402
 from sim import clock as simclock  # noqa: E402
+from sim import pets as simpets  # noqa: E402
 from sim import run as simrun  # noqa: E402
 from sim import trace  # noqa: E402
 from sim.link import SimLink  # noqa: E402
@@ -59,6 +60,7 @@ BOTAN = {"hands": [[5117, 2, 1, 8]]}                # live: a heavy crossbow and
 
 def one(seed):
     sc = load()
+    simpets.select(sc, "phoenix_gravebug")   # the live team, the scenarios' default to 2026-12-19
     sc["spawns"] = []
     sc["player"]["start"] = sc["recall"]["rows"][0]["at"]         # home, as run.run_once without at_hunt
     clock = simclock.SimClock(epoch=simrun.EPOCH)

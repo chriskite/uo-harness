@@ -17,10 +17,13 @@ the sessions' capture tags come from `sessions.tag`. The store is opened read-on
   selectitem drawn with " 63 -1 -1". A tab is rebuilt from its views after the last one with 0 points spent (a Reset,
   or a new loadout), keeping the latest view of each page; its perks only when their points sum to the gump's points
   spent and their cross points to its cross-class count, else `decoded: false` (pages spent on before the captures
-  began). A tab never viewed is null.
+  began). A tab never viewed is null. A rename (one name gone from the select's items and one new beside the rest,
+  between two views: PoisonGBW -> Widows 2026-12-18 23:44:58-23:45:01) carries the old name's views to the new one.
 - the Guide (GUIDE_GUMP) of each pet in the roster (harness/data/sim/tamer/logan_wolf.json `pets`): its title
-  ("Name the Species", or "A Species" for an unnamed pet) at y 40, "Level N", and the Values table (labels at x 75,
-  values at x 170, by row y: GUIDE_ROWS); a wild creature's (with a Taming Chance) is skipped. The latest view wins.
+  ("Name the Species", or "A Species" for an unnamed pet: a roster pet's `guide_titles` names it before it was named)
+  at y 40, "Level N", and the Values table (labels at x 75, values at x 170 on the same row: GUIDE_ROWS by label; a
+  poisoner's "Poisoning 27.4 (L)" row sits between Magic Resist and Poison Resist); a wild creature's (with a Taming
+  Chance) is skipped. The latest view wins.
   Its Abilities page (no title: the pet of the session's last titled page) gives the pet's settings: Aggro (the
   AGGRO_ICON's hue, on or off) and Combat Distance (DISTANCE_ICON: melee or ranged), the latest view each.
 
@@ -53,8 +56,11 @@ TIER_POINTS = (0, 1, 3, 5)           # points spent on a perk at tier/rank 0-3 (
 TABS = {"10": "attack", "11": "utility", "12": "tank"}
 CROSS = "[Cross] "
 ACTIVE_MARK = re.compile(r"selectitem \d+ @([^@]*)@ 63 -1 -1")
-GUIDE_ROWS = {150: "min_taming", 170: "slots", 190: "hits", 210: "attack_s", 230: "damage", 250: "wrestling",
-              270: "armor", 290: "magic_resist", 310: "poison_resist", 330: "special_resist"}
+GUIDE_ROWS = {"Min Taming": "min_taming", "Control Slots": "slots", "Hits": "hits", "Attack Speed": "attack_s",
+              "Melee Damage": "damage", "Spell Damage": "damage", "Wrestling": "wrestling", "Armor": "armor",
+              "Magic Resist": "magic_resist", "Poisoning": "poisoning", "Poison Resist": "poison_resist",
+              "Special Resist": "special_resist"}
+POISON_LEVEL = {"L": "lethal"}       # the Poisoning row's letter ("27.4 (L)": the widows', wiki Poison 'Lethal'); else as shown
 AGGRO_ICON = 39892                   # the Abilities page's Aggro indicator (tilepichue), its hue the setting
 AGGRO_HUE = {2117: True, 2104: False}
 DISTANCE_ICON = {45320: "melee", 3643: "ranged"}   # the Combat Distance tile (tilepic)
@@ -148,21 +154,37 @@ def guide_view(layout: str, lines: list) -> dict | None:
     level = next((int(m.group(1)) for v in tx.values() if (m := re.fullmatch(r"Level (\d+)", v))), None)
     if title is None or level is None or tx.get((75, 150)) != "Min Taming":
         return None
-    out = {"title": title, "level": level, "wild": "Taming Chance" in tx.values()}
-    for y, key in GUIDE_ROWS.items():
+    out = {"title": title, "level": level, "wild": "Taming Chance" in tx.values(),
+           **{k: None for k in ("min_taming", "slots", "hits_max", "attack_s", "damage_kind", "damage", "wrestling",
+                                "armor", "magic_resist", "poison_resist", "special_resist")}}
+    for (x, y), label in tx.items():
+        key = GUIDE_ROWS.get(label) if x == 75 else None
+        if key is None:
+            continue
         v = tx.get((170, y))
         if key == "hits":
             out["hits_max"] = int(v.split("/")[1]) if v and "/" in v else None
         elif key == "damage":
-            label = tx.get((75, y)) or ""
-            out["damage_kind"] = "spell" if label.startswith("Spell") else "melee" if label.startswith("Melee") else None
+            out["damage_kind"] = "spell" if label.startswith("Spell") else "melee"
             m = re.fullmatch(r"(\d+(?:\.\d+)?) - (\d+(?:\.\d+)?)", v or "")
             out["damage"] = [float(m.group(1)), float(m.group(2))] if m else None
         elif key == "slots":
             out["slots"] = int(v) if v and v.isdigit() else None
+        elif key == "poisoning":
+            m = re.fullmatch(r"(\d+(?:\.\d+)?) \((\w+)\)", v or "")
+            out["poisoning"] = float(m.group(1)) if m else _num(v)
+            out["poison_level"] = POISON_LEVEL.get(m.group(2), m.group(2)) if m else None
         else:
             out[key] = _num(v)
     return out
+
+
+def roster_pet(title: str, roster: list) -> dict | None:
+    """The roster pet a Guide title names: "Name the Species", its name, or one of its `guide_titles` (its title
+    before it was named, "A Giant Black Widow")."""
+    t = title.lower()
+    return next((p for p in roster if t in (f"{p['name']} the {p['species']}".lower(), p["name"].lower(),
+                                            *(s.lower() for s in p.get("guide_titles", ())))), None)
 
 
 def _when(t: float) -> str:
@@ -211,14 +233,24 @@ def scan_codex(rows: list) -> dict:
 def scan_bestiary(rows: list) -> dict:
     """Every loadout's tabs rebuilt from their views ({perks, points, cross, decoded, evidence} or null) and the
     active loadout over time."""
-    views, names, active = {}, set(), []
+    views, names, active, renames, prev = {}, set(), [], [], None
     for sess, seq, t, tag, data in rows:
         d = json.loads(data)
         v = bestiary_view(d["layout"], d["lines"], f"{sess}/{seq} {tag}")
         if v is None:
             continue
         v.update(t=t, evidence=f"{sess}/{seq} {tag} {_when(t)}")
-        names.update(v["loadouts"])
+        now = set(v["loadouts"])
+        gone, new = (prev - now, now - prev) if prev else (set(), set())
+        if len(gone) == 1 and len(new) == 1:
+            (old,), (name,) = gone, new
+            for tab in TABS.values():
+                if (old, tab) in views:
+                    views[(name, tab)] = views.pop((old, tab)) + views.get((name, tab), [])
+            names.discard(old)
+            renames.append({"from": old, "to": name, "t": t, "when": _when(t), "evidence": v["evidence"]})
+        prev = now
+        names.update(now)
         views.setdefault((v["loadout"], v["tab"]), []).append(v)
         if v["active"] and (not active or active[-1]["name"] != v["active"]):
             active.append({"name": v["active"], "from_t": t, "from": _when(t), "evidence": v["evidence"]})
@@ -252,7 +284,7 @@ def scan_bestiary(rows: list) -> dict:
             else:
                 loadouts[name][tab]["note"] = (f"the pages viewed since the last reset add to {pts} points ({cross} cross) "
                                                f"against the gump's {spent} ({xc}): pages spent on before the captures")
-    return {"loadouts": loadouts, "active": active}
+    return {"loadouts": loadouts, "active": active, "renames": renames}
 
 
 def scan_guide(rows: list, roster: list) -> dict:
@@ -263,14 +295,14 @@ def scan_guide(rows: list, roster: list) -> dict:
         g = guide_view(d["layout"], d["lines"])
         if g is None or g["wild"]:
             continue
-        title = g["title"].lower()
-        pet = next((p for p in roster if title in (f"{p['name']} the {p['species']}".lower(), p["name"].lower())), None)
+        pet = roster_pet(g["title"], roster)
         if pet is None:
             continue
         out[pet["name"]] = {"species": pet["species"], "level": g["level"],
                             **{k: g.get(k) for k in ("min_taming", "slots", "hits_max", "attack_s", "damage_kind",
                                                      "damage", "wrestling", "armor", "magic_resist", "poison_resist",
                                                      "special_resist")},
+                            **({"poisoning": g["poisoning"], "poison_level": g["poison_level"]} if "poisoning" in g else {}),
                             "evidence": f"{sess}/{seq} {tag} {_when(t)} ({g['title']})"}
     return dict(sorted(out.items()))
 
@@ -298,8 +330,7 @@ def scan_settings(rows: list, roster: list) -> dict:
         tx = texts(elements(d["layout"]), d["lines"])
         title = next((v for (x, y), v in tx.items() if y == 40), None)
         if title is not None:
-            last = (sess, next((p for p in roster if title.lower() in (f"{p['name']} the {p['species']}".lower(),
-                                                                       p["name"].lower())), None))
+            last = (sess, roster_pet(title, roster))
             continue
         s = settings_view(d["layout"], d["lines"])
         if s is None or last[0] != sess or last[1] is None:

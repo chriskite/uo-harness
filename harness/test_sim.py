@@ -21,7 +21,7 @@ import pathfind  # noqa: E402
 import tamer  # noqa: E402
 from sim import clock as simclock  # noqa: E402
 from sim.link import SimLink  # noqa: E402
-from sim.scenario import bard_chance, bard_eff, bard_secs, load, play  # noqa: E402
+from sim.scenario import bard_chance, bard_eff, bard_secs, load as load_scenario, play  # noqa: E402
 from sim.world import Mob, World, cheb as sim_cheb  # noqa: E402
 
 FAILURES = []
@@ -34,6 +34,20 @@ def check(name, cond, extra=""):
     print(f"  [{'OK' if cond else 'FAIL'}] {name} {extra}")
     if not cond:
         FAILURES.append(name)
+
+
+FIXTURE_TEAM = "phoenix_gravebug"   # the team the fixtures place and name (GraveRobber, AlaFlambe): the scenarios'
+#                                     default until 2026-12-19 (the widows since; test_armor)
+
+
+def load(name="mausoleum", *args, **kwargs):
+    """A scenario as scenario.load gives it, Logan's pets the fixtures' team (FIXTURE_TEAM) instead of its default."""
+    sc = load_scenario(name, *args, **kwargs)
+    if "tamer" in sc:
+        from sim import pets
+        sc["tamer"]["team"] = FIXTURE_TEAM
+        pets.select(sc)
+    return sc
 
 
 def world_with(spawns, seed=1, start=FLOOR, others=False, team=None, bestiary=None):
@@ -6735,11 +6749,10 @@ def test_soul_jar():
     print("== Field of Souls: with an empty soul jar, walk to an eerie corpse and fill it there; no jar, no walk ==")
     import json
     import soul_jar
-    from sim.scenario import load as load_sc
     corpse_at = (5266, 654)                                   # 6 route steps south of FLOOR
     out = {}
     for jar in (True, False):
-        sc = load_sc()
+        sc = load()
         sc["spawns"] = []
         sc["player"]["start"] = [FLOOR[0], FLOOR[1], 0]
         if jar:
@@ -6795,11 +6808,10 @@ def test_soul_jar_guards():
     # 16 steps alone to an eerie corpse at (5179, 680) with an idle vampire countess, a corpsebride and a vampire bat
     # by it: the jar filled at 74/100, then 100 -> 0 in 13 s with the pets 15 tiles behind
     import soul_jar
-    from sim.scenario import load as load_sc
     corpse_at = (5179, 680)
     out = {}
     for case in ("pets fighting", "monsters by the corpse"):
-        sc = load_sc()
+        sc = load()
         group = [{"key": "vampire countess", "at": [5177, 682, 25]}, {"key": "corpsebride", "at": [5176, 678, 25]},
                  {"key": "vampire bat", "at": [5175, 682, 25]}]
         wolf = [{"key": "shade wolf", "at": [5199, 683, 25]}]
@@ -6848,9 +6860,8 @@ def test_soul_jar_defer():
     # letting it come; the corpse waits 120 s"; the bat died at 23:02:15, and at 23:03:21 Logan looted a corpsebride one
     # tile from the eerie corpse, still not tried; the user filled the jar by hand
     import soul_jar
-    from sim.scenario import load as load_sc
     corpse_at = (5266, 654)                                   # 6 route steps south of FLOOR
-    sc = load_sc()
+    sc = load()
     sc["spawns"] = []
     sc["player"]["start"] = [FLOOR[0], FLOOR[1], 0]
     sc["loadout"]["items"].append({"serial": 0x6FFF0001, "graphic": soul_jar.EMPTY_JAR_GRAPHIC, "amount": 1,
@@ -7008,7 +7019,13 @@ def test_armor():
     w = world_with([{"key": "shade wolf", "at": [FLOOR[0] + 1, FLOOR[1], 0]}])
     spec, k = w.sc["creatures"]["shade wolf"], w.sc["defaults"]["player_melee_k"]
     lo, hi = 40 * k, 50 * k                          # the wiki's shade wolf: 40-50
-    check("the scenario's suit: AR 133", w.player.ar == 133, str(w.player.ar))
+    check("the scenario's suit: Command tier 15 (the user 2026-12-19), AR 135; every scenario Logan hunts holds it with "
+          "the widows (his team from 2026-12-18) as its default team",
+          w.player.ar == 135 and all(
+              (s["player"]["armor"]["suit"]["aspect_tier"], s["party"]["team"], s["party"]["bestiary"])
+              == (15, ["FlUOrencePugh", "ScarletUOhansson"], "Widows")
+              for s in (load_scenario(n) for n in ("mausoleum", "tidal_tomb", "ossuary", "ssc", "petram", "inferno",
+                                                   "cavernam", "time"))), str(w.player.ar))
     hits = {}
     for ar in (0, 86, 133):
         w.player.ar = ar
@@ -7029,7 +7046,7 @@ def test_armor():
     sc["player"]["armor"]["suit"]["aspect_tier"] = 10
     a10 = player_armor(sc)
     sc["player"]["armor"]["ar"] = 60
-    check("Command tier 10 instead of 14: AR 50 x 2.45 = 123; an explicit `ar` (run.py --armor) wins over the suit's",
+    check("Command tier 10 instead of 15: AR 50 x 2.45 = 123; an explicit `ar` (run.py --armor) wins over the suit's",
           a10["ar"] == 123 and player_armor(sc)["ar"] == 60, str(a10))
     from sim import pets
     pets.select(sc)                                  # the pets at the suit's tier 10 (run.py --aspect-tier)
@@ -7037,16 +7054,16 @@ def test_armor():
     sc["player"]["start"] = [FLOOR[0], FLOOR[1], 0]
     w10 = World(sc, seed=1)
     gb10 = next(p for p in w10.pets() if p.name == "GraveRobber")
-    d14 = {p.name: p.spec["dr_static"] for p in w.pets()}
-    check("the pets' follower resistance at tier 10: 6 % less (the Command aspect's 5 % + 1.5 % a tier)",
-          all(abs(d14[p.name] - p.spec["dr_static"] - 0.06) < 1e-9 for p in w10.pets()),
-          str({p.name: round(d14[p.name] - p.spec["dr_static"], 4) for p in w10.pets()}))
+    d15 = {p.name: p.spec["dr_static"] for p in w.pets()}
+    check("the pets' follower resistance at tier 10: 7.5 % less than at 15 (the Command aspect's 5 % + 1.5 % a tier)",
+          all(abs(d15[p.name] - p.spec["dr_static"] - 0.075) < 1e-9 for p in w10.pets()),
+          str({p.name: round(d15[p.name] - p.spec["dr_static"], 4) for p in w10.pets()}))
     taken = []
     for ww, g in ((w, gb), (w10, gb10)):
         g.hits = before = g.hits_max
         ww.hurt(g, 100, None, "wail")
         taken.append(before - g.hits)
-    check("a 100 wail (no armor) on the gravebug: more at tier 10 than at tier 14", taken[1] > taken[0], str(taken))
+    check("a 100 wail (no armor) on the gravebug: more at tier 10 than at tier 15", taken[1] > taken[0], str(taken))
     from sim import run as simrun
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         r = simrun.run_once(1, [], minutes=0.2, at_hunt=True, armor={"aspect_tier": "off", "ar": None})
@@ -7054,9 +7071,9 @@ def test_armor():
     sc["player"]["armor"]["suit"]["aspect_tier"] = None          # what --aspect-tier off sets
     pets.select(sc)
     off = {p["name"]: p for p in sc["pets"]}
-    cmd = 0.05 + 0.015 * 14                                      # the Command aspect's damage and resistance at 14
+    cmd = 0.05 + 0.015 * 15                                      # the Command aspect's damage and resistance at 15
     check("--aspect-tier off (out of arcane essence, live 2026-10-25 21:16-23:17): the suit's AR without its bonus, 88; "
-          "the pets lose the tier-14 Command damage and resistance (0.26 each) and attack slower",
+          "the pets lose the tier-15 Command damage and resistance (0.275 each) and attack slower",
           r["outcome"] == "done" and r["player_ar"] == 88
           and all(abs(p.spec["dmg_static"] - off[p.name]["dmg_static"] - cmd) < 1e-9
                   and abs(p.spec["dr_static"] - off[p.name]["dr_static"] - cmd) < 1e-9
@@ -7256,10 +7273,9 @@ def test_anchors_pinned():
           "factor, k_speed, the reference pets) ==")
     import copy
     from sim import pets
-    from sim.scenario import load as load_sc
     caches = (pets.load_tamer, pets.k_dmg, pets.k_speeds)
     real_load = pets.load_tamer
-    before = (pets.k_dmg(), pets.k_override("AlaFlambe"), dict(pets.k_speeds()), load_sc()["pet_ref"]["default"])
+    before = (pets.k_dmg(), pets.k_override("AlaFlambe"), dict(pets.k_speeds()), load()["pet_ref"]["default"])
     t2 = copy.deepcopy(real_load())
     pg = t2["bestiary"]["loadouts"]["Phoenix/Gravebug"]
     # live 2026-10-25 21:01-21:03: the Attack tab reset and refilled without its cross perks; the Tank tab redone too
@@ -7271,8 +7287,8 @@ def test_anchors_pinned():
         c.cache_clear()
     pets.load_tamer = lambda character="logan_wolf": t2
     try:
-        after = (pets.k_dmg(), pets.k_override("AlaFlambe"), dict(pets.k_speeds()), load_sc()["pet_ref"]["default"])
-        sc = load_sc()
+        after = (pets.k_dmg(), pets.k_override("AlaFlambe"), dict(pets.k_speeds()), load()["pet_ref"]["default"])
+        sc = load()
         af = next(p for p in sc["pets"] if p["name"] == "AlaFlambe")
         nb = pets.build_pet("NightmareB", t2, {tab: {} for tab in pets.TABS}, "command", 14, ["NightmareB"])
     finally:
@@ -7501,6 +7517,56 @@ def test_dreamlull():
     check("...4 tiles off on Logan: rooted 1 s, then it closes in", still and mon.pos != at, f"{at} -> {mon.pos}")
     ctx = w._pet_ctx(w.pets()[0], mon)
     check("the hex (50) is on it for the phoenix's casts too", ctx.target_hex == 50.0, str(ctx.target_hex))
+
+
+def test_widows_poison_web():
+    print("== the widows: a melee poison on the Guide's Poisoning / 100 of the hits, Lethal ticks of 60 % of the damage "
+          "max every 5 s for 10, one running a pet, each against the monster's Poison Resist; Web hinders, its chance "
+          "cut to 33 % within 15 s of the last ==")
+    import random
+    from dataclasses import replace
+    from sim import pets
+    w = world_with([{"key": "shade wolf", "at": [FLOOR[0] + 1, FLOOR[1], 0]}], team="widows")
+    flo = next(m for m in w.pets() if m.name == "FlUOrencePugh")
+    spec, mon = flo.spec, next(m for m in w.mobs.values() if m.kind == "monster")
+    rng, tgt = random.Random(4), {"armor": 25, "magic_resist": 25, "difficulty": 50}
+    effs = [pets.melee_numbers(spec, tgt, pets.REF_TANK, rng)[1] for _ in range(20000)]
+    poison = [p for e in effs for k, p in e if k == "poison"]
+    webs = sum(1 for e in effs for k, _ in e if k == "web")
+    want_web = 0.20 * (1 + spec["pv"]["Primal"]["passive"])           # 5 % + 5 % a slot (3), x Primal's
+    check("a poison on 36.4 % of the hits (Poisoning 36.4), a tick of max(25, 60 % of the damage max), 10 ticks 5 s apart",
+          abs(len(poison) / 20000 - 0.364) < 0.012 and poison[0] == {"tick": max(25, 0.6 * spec["damage_max"]),
+                                                                    "ticks": 10, "every_s": 5},
+          f"{len(poison)} of 20000 {poison[:1]}")
+    cut = sum(1 for _ in range(20000) for k, _ in pets.melee_numbers(
+        spec, tgt, replace(pets.REF_TANK, now=100.0, target_web_t=90.0), rng)[1] if k == "web")
+    check(f"Web on {want_web:.0%} of the hits, x 0.33 on a target webbed 10 s before", abs(webs / 20000 - want_web) < 0.012
+          and abs(cut / 20000 - want_web * 0.33) < 0.01, f"{webs} / {cut} of 20000")
+    for m in w.pets():
+        m.mode, m.target = "stay", None
+        m.x, m.y = w.player.x - 15, w.player.y          # out of the fight
+    mon.hits = mon.hits_max = 100000
+    mon.spec = {**mon.spec, "poison_resist": 0.0, "melee": None}
+    hurts = _log_hurts(w)
+    w.run_until(1.0)
+    p = {"tick": 100.0, "ticks": 10, "every_s": 5}
+    w._pet_effects(flo, mon, [("poison", p)])
+    w._pet_effects(flo, mon, [("poison", p)])                          # its own running: not a second
+    t0 = w.t
+    w.run_until(t0 + 60)
+    ticks = [round(t - t0, 1) for t, v, k, n in hurts if v is mon and k == "poison"]
+    check("one poison of 10 ticks, 5 s apart from 5 s (the world's 0.1 s tick), for a second one from the same widow too",
+          len(ticks) == 10 and all(abs(t - 5.0 * i) <= 0.11 for i, t in enumerate(ticks, 1)), str(ticks))
+    mon.spec = {**mon.spec, "poison_resist": 1.0}
+    n = len(hurts)
+    w._pet_effects(flo, mon, [("poison", p)])
+    w.run_until(w.t + 60)
+    check("a monster with 100 % Poison Resist resists every tick", not any(v is mon and k == "poison"
+                                                                          for _, v, k, _ in hurts[n:]))
+    w._pet_effects(flo, mon, [("web", {"hinder_s": 3.0})])
+    check("Web: the monster hindered 3 s, its time kept for the next Web's chance and Opportunity",
+          abs(mon.hinder_until - w.t - 3.0) < 1e-9 and mon.web_t == w.t and flo.hindered[mon.serial] == w.t
+          and w._pet_ctx(flo, mon).target_web_t == w.t)
 
 
 def test_opportunity_punishment():
@@ -7758,8 +7824,8 @@ def test_chain_links():
           and "unknown link type" in got["bogus=1"] and "doesn't fight" in got["damage dealt by player=1"]
           and "material" in got["follower_damage=1:platinum"] and "TYPE=N" in got["follower_damage"], str(got))
     sc = load()
-    check("Logan's effective barding: 80 skill + supremely melodious 25 + his six links' 19.5 (the gump 2026-12-12)",
-          bard_eff(sc) == 124.5, str(bard_eff(sc)))
+    check("Logan's effective barding: 80 skill + supremely melodious 25 + his seven links' 22.5 (the gump 2026-12-16..18)",
+          bard_eff(sc) == 127.5, str(bard_eff(sc)))
     # the live answers (bard_observed durations): discord 71 s at E 118, 86 s on a provoked one; peace 43 s on a
     # discorded one, 36 s on another; at E 123 discord 74 s, peace on a discorded one 45 s
     want = {("discord", 118): 71, ("discord", 143): 86, ("peace", 143): 43, ("peace", 118): 36, ("provoke", 118): 36,
@@ -7774,8 +7840,8 @@ def test_chain_links():
     chain.apply(more, "current, effective_barding=10")
     gain = bard_chance(more, "discord", "shade wolf", bard_eff(more)) - bard_chance(sc, "discord", "shade wolf",
                                                                                    bard_eff(sc))
-    check("10 bronze Effective Barding links (+30) for his six (+19.5): +10.5 points of chance at a shade wolf",
-          abs(gain - 0.105) < 1e-9 and bard_eff(more) == 135, f"{gain:.4f} at E {bard_eff(more)}")
+    check("10 bronze Effective Barding links (+30) for his seven (+22.5): +7.5 points of chance at a shade wolf",
+          abs(gain - 0.075) < 1e-9 and bard_eff(more) == 135, f"{gain:.4f} at E {bard_eff(more)}")
     texts = []
     for quality, shown in (("eminently melodious", "16.9%"), ("supremely melodious", "18.4%")):
         s2 = copy.deepcopy(sc)
@@ -17273,7 +17339,8 @@ def main():
               test_tamer_scan_rows, test_pet_aggro_setting, test_party_validation, test_pet_builds, test_anchors_pinned,
               test_pet_mitigation,
               test_pet_cast_reach,
-              test_kdmg_barding, test_parity_team, test_perk_conditions, test_dreamlull, test_opportunity_punishment,
+              test_kdmg_barding, test_parity_team, test_perk_conditions, test_dreamlull, test_widows_poison_web,
+              test_opportunity_punishment,
               test_vet_codex,
               test_team_run,
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,

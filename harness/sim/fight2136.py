@@ -48,6 +48,7 @@ import escape  # noqa: E402
 import loop_hunt  # noqa: E402
 import memory  # noqa: E402
 from sim import clock as simclock  # noqa: E402
+from sim import pets as simpets  # noqa: E402
 from sim import run as simrun  # noqa: E402
 from sim.link import SimLink  # noqa: E402
 from sim.scenario import load  # noqa: E402
@@ -67,6 +68,7 @@ SPEC = {"key": "custodian", "name": "a custodian", "body": 22, "notoriety": 3, "
 
 def one(seed):
     sc = load()
+    simpets.select(sc, "phoenix_gravebug")   # the live team, the scenarios' default to 2026-12-19
     sc["creatures"]["custodian"] = {**copy.deepcopy(sc["creatures"]["insane reanimator"]), **SPEC}
     sc["spawns"] = [{"key": "custodian", "at": list(CUSTODIAN), "respawn_s": [99999, 99999]}]
     sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0

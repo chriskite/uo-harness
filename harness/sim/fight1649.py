@@ -126,8 +126,10 @@ def one(seed, recast=None, trace_dir=None, show=False):
     """One run of the flight (seed): its summary, with the runner's log lines (`log`) and Logan's hits by source
     (`hits`). `recast`: --recast."""
     sc = load("tidal_tomb")
+    sc["player"]["armor"]["suit"]["aspect_tier"] = 14     # his Command tier that day (15 from 2026-12-19)
     simchain.apply(sc, LIVE_CHAIN)
-    simpets.select(sc)                         # the pets' numbers follow the chain
+    simpets.select(sc, "phoenix_gravebug")     # the pets' numbers follow the chain; the simulator has neither live pet
+    #                                            (a harvestman, a volt wisp): the scenarios' default team to 2026-12-19
     select_level(sc, "2")
     sc["spawns"], marks = layout(sc)
     sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0

@@ -386,6 +386,9 @@ class Mob:
     seen_onset: float | None = None   # ...since when (the wake's onset: one of us came into its range and sight)
     wake_rec: dict | None = None      # a shy monster's wake record (metrics `wakes`; sim/wake_scan.py --sim)
     diseases: list = field(default_factory=list)   # [[next tick time, ticks left, damage, every_s]]: they stack
+    pet_poisons: list = field(default_factory=list)  # a monster's poisons by our pets: [[next tick, ticks left,
+    #                                                  damage, every_s, pet serial]], one a pet (sim/pets.py `poison`)
+    web_t: float = -1e9           # a monster's last Web (a pet's hinder; its next one's chance cut within repeat_s)
     cd: dict = field(default_factory=dict)   # ability -> next time it is ready
     mode: str = "follow"          # pets: follow, guard, kill, stay, patrol
     kill: int | None = None
@@ -1391,7 +1394,7 @@ class World:
         self._ev("die", m=m.serial, by=by.serial if by is not None else None)
         self._cancel_cast(m, "gone")
         m.diseases, m.pressure, m.backlash, m.bleed_stacks, m.festering, m.marks = [], None, [], [], [], []
-        m.susceptible = []
+        m.susceptible, m.pet_poisons = [], []
         if m.kind == "player":
             m.hits, m.ghost = 0, True
             self.metrics["deaths"] += 1
@@ -1926,6 +1929,15 @@ class World:
                     m.diseases.remove(dz)
                     if not m.diseases and m.kind == "player":
                         self._sys("You are no longer diseased.")
+        for pz in list(m.pet_poisons):
+            # a pet's poison: each tick against the monster's poison resistance, a chance to resist it (wiki
+            # Poisoning #11286: checked a tick)
+            if t >= pz[0]:
+                if self.rng.random() >= m.spec.get("poison_resist", 0.0):
+                    self.hurt(m, pz[2], None, "poison")
+                pz[0], pz[1] = pz[0] + pz[3], pz[1] - 1
+                if pz[1] <= 0 and pz in m.pet_poisons:
+                    m.pet_poisons.remove(pz)
         if (m.calm_until > t or m.provoke) and int(t / TICK_S) % int(1.0 / TICK_S) == 0:
             diff = m.spec.get("difficulty") or 100
             bx = (self.sc["bard"].get("break_x") or {}).get("provoke" if m.provoke else "peace", 1.0)
@@ -4042,7 +4054,9 @@ class World:
             dist=cheb(m.pos, tgt.pos) if tgt is not None else 1,
             tamer_within_2=tgt is not None and not pl.ghost and cheb(m.pos, tgt.pos) <= pet_rules.NEAR_TARGET_R
             and cheb(pl.pos, tgt.pos) <= pet_rules.NEAR_TARGET_R,
-            target_bleeding=tgt is not None and tgt.bleed_until > t, target_poisoned=tgt is not None and tgt.poison_until > t,
+            target_bleeding=tgt is not None and tgt.bleed_until > t,
+            target_poisoned=tgt is not None and (tgt.poison_until > t or bool(tgt.pet_poisons)),
+            target_web_t=tgt.web_t if tgt is not None else -1e9,
             target_diseased=tgt is not None and bool(tgt.diseases),
             afflicted=m.bleed_until > t or m.poison_until > t or bool(m.diseases), poisoned=m.poison_until > t,
             after_res=t - m.res_t <= pet_rules.AFTER_RES_S,
@@ -4096,8 +4110,9 @@ class World:
 
     def _pet_effects(self, m: Mob, tgt: Mob, eff: list):
         """A pet attack's effects (sim/pets.melee_numbers / spell_numbers): its heals (Metabolism, Feed, Carrion), a
-        Spellsurge armed; on the target: Disease (its ticks as a monster's disease; Toxic's two at once), Bleed, Soak's
-        cripple, Dreamlull's hex and hinder (a cast under way lost); Trample's numbers on up to 2 other monsters near it."""
+        Spellsurge armed; on the target: Disease (its ticks as a monster's disease; Toxic's two at once), its poison (one
+        running a pet, not refreshed [INFERENCE]), Bleed, Soak's cripple, Dreamlull's hex and hinder, Web's hinder (a
+        cast under way lost); Trample's numbers on up to 2 other monsters near it."""
         t = self.t
         for kind, p in eff:
             if kind == "heal":
@@ -4114,6 +4129,15 @@ class World:
                     ticks -= 2
                 if ticks > 0 and tgt.serial in self.mobs:
                     tgt.diseases.append([t + p["every_s"], ticks, p["tick"], p["every_s"]])
+            elif kind == "poison":
+                if not any(pz[4] == m.serial for pz in tgt.pet_poisons):
+                    tgt.pet_poisons.append([t + p["every_s"], p["ticks"], p["tick"], p["every_s"], m.serial])
+                    self.count("pet_poisons", m.name)
+            elif kind == "web":
+                tgt.hinder_until = max(tgt.hinder_until, t + p["hinder_s"])
+                tgt.web_t = m.hindered[tgt.serial] = t
+                self._cancel_cast(tgt, "hinder")
+                self._ev("ability", by=m.serial, kind="web", v=tgt.serial)
             elif kind == "bleed":
                 if not tgt.bleed_until:
                     tgt.bleed = ((p["tick"], p["tick"]), p["every_s"])

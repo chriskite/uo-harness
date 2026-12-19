@@ -11,15 +11,15 @@
    "Specialist": 3,
    "Without Borders": 3
   },
-  "since": 1792292775.721,
-  "since_text": "2026-10-17 22:06:15",
+  "since": 1794783942.496,
+  "since_text": "2026-11-15 17:05:42",
   "points": 20,
   "spent": [
    20,
    20
   ],
   "evidence": [
-   "page 1: 150/4485 20261017_215839 2026-10-17 22:06:15",
+   "page 1: 283/445520 20261115_125007 2026-11-15 17:05:42",
    "page 2: 150/4474 20261017_215839 2026-10-17 22:06:12"
   ],
   "history": [
@@ -142,20 +142,125 @@
      20,
      20
     ]
+   },
+   {
+    "session": 283,
+    "tag": "20261115_125007",
+    "t": 1794783942.496,
+    "codex": {
+     "Combat Medic": 0,
+     "Immunize": 0,
+     "Overheal": 3,
+     "Pressure Points": 0,
+     "Triage": 3,
+     "Self Treatment": 0,
+     "Specialist": 3,
+     "Without Borders": 3
+    },
+    "points": 20,
+    "spent": [
+     20,
+     20
+    ]
    }
   ]
  },
  "bestiary": {
   "loadouts": {
    "5 Casters": {
-    "attack": null,
+    "attack": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 4,
+     "evidence": "latest 324/350557 20261129_120128 2026-11-29 17:23:15; 28 views",
+     "perks": {
+      "Immolate": 3,
+      "Lethality": 3,
+      "Primal": 3,
+      "[Cross] Breaker": 3
+     }
+    },
+    "tank": {
+     "decoded": true,
+     "points": 0,
+     "cross": 0,
+     "pages_seen": 0,
+     "evidence": "latest 323/50151 20261128_165050 2026-11-28 22:30:24; 3 views",
+     "perks": {}
+    },
+    "utility": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 8,
+     "evidence": "latest 323/50650 20261128_165050 2026-11-28 22:32:04; 23 views",
+     "perks": {
+      "Beast Sting": 3,
+      "Breaker": 3,
+      "Opportunity": 3,
+      "[Cross] Lethality": 3
+     }
+    }
+   },
+   "CWidow": {
+    "attack": {
+     "decoded": false,
+     "points": 19,
+     "cross": 0,
+     "pages_seen": 1,
+     "evidence": "latest 337/55951 20261208_202950 2026-12-08 20:41:55; 3 views",
+     "note": "the pages viewed since the last reset add to 0 points (0 cross) against the gump's 19 (0): pages spent on before the captures"
+    },
     "tank": null,
-    "utility": null
+    "utility": {
+     "decoded": true,
+     "points": 20,
+     "cross": 3,
+     "pages_seen": 11,
+     "evidence": "latest 337/4238 20261208_202950 2026-12-08 20:31:07; 67 views",
+     "perks": {
+      "Beast Sting": 3,
+      "Contagion": 3,
+      "Frostbite": 1,
+      "Opportunity": 3,
+      "Toxic": 1,
+      "[Cross] Behemoth": 1,
+      "[Cross] Primal": 1,
+      "[Cross] Trample": 1
+     }
+    }
    },
    "DebuffBirb": {
-    "attack": null,
-    "tank": null,
-    "utility": null
+    "attack": {
+     "decoded": true,
+     "points": 0,
+     "cross": 0,
+     "pages_seen": 0,
+     "evidence": "latest 244/8680 20261106_180112 2026-11-06 18:10:43; 1 views",
+     "perks": {}
+    },
+    "tank": {
+     "decoded": true,
+     "points": 0,
+     "cross": 0,
+     "pages_seen": 0,
+     "evidence": "latest 244/8692 20261106_180112 2026-11-06 18:10:45; 1 views",
+     "perks": {}
+    },
+    "utility": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 8,
+     "evidence": "latest 257/9207 20261109_113055 2026-11-09 12:03:57; 27 views",
+     "perks": {
+      "Breaker": 3,
+      "Punishment": 3,
+      "Scour": 3,
+      "[Cross] Lethality": 3
+     }
+    }
    },
    "Drakes/Tank": {
     "attack": {
@@ -174,28 +279,6 @@
     "tank": null,
     "utility": null
    },
-   "Flamehounds": {
-    "attack": null,
-    "tank": null,
-    "utility": null
-   },
-   "Fortress": {
-    "attack": {
-     "decoded": false,
-     "points": 14,
-     "cross": 0,
-     "pages_seen": 1,
-     "evidence": "latest 204/1655 20261028_182147 2026-10-28 18:23:59; 1 views",
-     "note": "the pages viewed since the last reset add to 8 points (0 cross) against the gump's 14 (0): pages spent on before the captures"
-    },
-    "tank": null,
-    "utility": null
-   },
-   "Manticore/BloodSerp": {
-    "attack": null,
-    "tank": null,
-    "utility": null
-   },
    "Manticore/Zoon": {
     "attack": {
      "decoded": false,
@@ -206,7 +289,19 @@
      "note": "the pages viewed since the last reset add to 0 points (0 cross) against the gump's 17 (0): pages spent on before the captures"
     },
     "tank": null,
-    "utility": null
+    "utility": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 11,
+     "evidence": "latest 283/12291 20261115_125007 2026-11-15 13:02:47; 45 views",
+     "perks": {
+      "Beast Sting": 3,
+      "Breaker": 3,
+      "Toxic": 3,
+      "[Cross] Trample": 3
+     }
+    }
    },
    "Nightmare/Fire": {
     "attack": {
@@ -251,7 +346,7 @@
      "points": 20,
      "cross": 5,
      "pages_seen": 11,
-     "evidence": "latest 204/1592 20261028_182147 2026-10-28 18:23:45; 231 views",
+     "evidence": "latest 215/1207 20261101_124620 2026-11-01 12:46:32; 239 views",
      "perks": {
       "Immolate": 3,
       "Lethality": 3,
@@ -277,7 +372,7 @@
      "points": 0,
      "cross": 0,
      "pages_seen": 0,
-     "evidence": "latest 195/164246 20261025_210102 2026-10-25 23:06:33; 2 views",
+     "evidence": "latest 214/1715 20261101_103015 2026-11-01 10:32:33; 3 views",
      "perks": {}
     }
    },
@@ -286,8 +381,8 @@
      "decoded": true,
      "points": 20,
      "cross": 5,
-     "pages_seen": 4,
-     "evidence": "latest 204/1854 20261028_182147 2026-10-28 18:24:28; 19 views",
+     "pages_seen": 9,
+     "evidence": "latest 341/14844 20261211_230649 2026-12-11 23:26:45; 61 views",
      "perks": {
       "Immolate": 3,
       "Lethality": 3,
@@ -295,13 +390,25 @@
       "[Cross] Behemoth": 3
      }
     },
-    "tank": null,
+    "tank": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 9,
+     "evidence": "latest 363/238424 20261218_190918 2026-12-18 23:40:28; 32 views",
+     "perks": {
+      "Guardians": 3,
+      "Stalwart": 3,
+      "Survival": 3,
+      "[Cross] Mutation": 3
+     }
+    },
     "utility": {
      "decoded": true,
      "points": 20,
      "cross": 5,
      "pages_seen": 10,
-     "evidence": "latest 204/2075 20261028_182147 2026-10-28 18:25:02; 30 views",
+     "evidence": "latest 340/1032446 20261210_223007 2026-12-11 22:45:35; 51 views",
      "perks": {
       "Breaker": 3,
       "Opportunity": 3,
@@ -314,18 +421,14 @@
     "attack": {
      "decoded": true,
      "points": 20,
-     "cross": 0,
-     "pages_seen": 11,
-     "evidence": "latest 194/290507 20261024_225113 2026-10-25 11:01:15; 47 views",
+     "cross": 5,
+     "pages_seen": 4,
+     "evidence": "latest 326/796312 20261204_220934 2026-12-05 23:35:13; 126 views",
      "perks": {
-      "Cornered": 1,
-      "Heavy Breathing": 1,
-      "Immolate": 3,
-      "Lethality": 1,
-      "Menagerie": 2,
-      "Pelt": 2,
-      "Primal": 2,
-      "Swarm": 2
+      "Hunting Party": 3,
+      "Lethality": 3,
+      "Mutation": 3,
+      "[Cross] Behemoth": 3
      }
     },
     "tank": {
@@ -350,20 +453,14 @@
     "utility": {
      "decoded": true,
      "points": 20,
-     "cross": 4,
-     "pages_seen": 10,
-     "evidence": "latest 192/792738 20261024_102346 2026-10-24 19:18:39; 58 views",
+     "cross": 5,
+     "pages_seen": 8,
+     "evidence": "latest 326/180181 20261204_220934 2026-12-05 14:18:31; 147 views",
      "perks": {
-      "Beast Sting": 1,
-      "Breaker": 2,
-      "Carrion": 1,
-      "Deep Lungs": 1,
-      "Frostbite": 1,
-      "Metabolism": 2,
-      "Punishment": 1,
+      "Breaker": 3,
+      "Punishment": 3,
       "Scour": 3,
-      "[Cross] Feed": 2,
-      "[Cross] Lethality": 1
+      "[Cross] Lethality": 3
      }
     }
    },
@@ -373,16 +470,76 @@
      "points": 0,
      "cross": 0,
      "pages_seen": 0,
-     "evidence": "latest 105/1498 20261012_210013 2026-10-12 21:01:26; 1 views",
+     "evidence": "latest 324/350569 20261129_120128 2026-11-29 17:23:18; 2 views",
      "perks": {}
     },
     "tank": null,
     "utility": null
    },
+   "Volt/Harvestman": {
+    "attack": {
+     "decoded": true,
+     "points": 0,
+     "cross": 0,
+     "pages_seen": 0,
+     "evidence": "latest 324/350594 20261129_120128 2026-11-29 17:23:24; 1 views",
+     "perks": {}
+    },
+    "tank": null,
+    "utility": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 10,
+     "evidence": "latest 326/179939 20261204_220934 2026-12-05 14:17:59; 33 views",
+     "perks": {
+      "Breaker": 3,
+      "Opportunity": 3,
+      "Toxic": 3,
+      "[Cross] Primal": 3
+     }
+    }
+   },
    "Water Dragon/Drake": {
     "attack": null,
     "tank": null,
     "utility": null
+   },
+   "Widows": {
+    "attack": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 5,
+     "evidence": "latest 283/335365 20261115_125007 2026-11-15 15:49:18; 30 views",
+     "perks": {
+      "Cornered": 3,
+      "Lethality": 3,
+      "Mutation": 3,
+      "[Cross] Beast Sting": 3
+     }
+    },
+    "tank": {
+     "decoded": true,
+     "points": 0,
+     "cross": 0,
+     "pages_seen": 0,
+     "evidence": "latest 363/238451 20261218_190918 2026-12-18 23:40:39; 1 views",
+     "perks": {}
+    },
+    "utility": {
+     "decoded": true,
+     "points": 20,
+     "cross": 5,
+     "pages_seen": 10,
+     "evidence": "latest 363/239243 20261218_190918 2026-12-18 23:45:03; 58 views",
+     "perks": {
+      "Contagion": 3,
+      "Opportunity": 3,
+      "Toxic": 3,
+      "[Cross] Primal": 3
+     }
+    }
    }
   },
   "active": [
@@ -415,6 +572,168 @@
     "from_t": 1793229902.203,
     "from": "2026-10-28 18:25:02",
     "evidence": "204/2075 20261028_182147 2026-10-28 18:25:02"
+   },
+   {
+    "name": "Phoenix/Gravebug",
+    "from_t": 1793550767.277,
+    "from": "2026-11-01 10:32:47",
+    "evidence": "214/1809 20261101_103015 2026-11-01 10:32:47"
+   },
+   {
+    "name": "Phoenix/Incubus",
+    "from_t": 1793558797.707,
+    "from": "2026-11-01 12:46:37",
+    "evidence": "215/1257 20261101_124620 2026-11-01 12:46:37"
+   },
+   {
+    "name": "Random",
+    "from_t": 1793592113.049,
+    "from": "2026-11-01 22:01:53",
+    "evidence": "223/3982 20261101_215540 2026-11-01 22:01:53"
+   },
+   {
+    "name": "Phoenix/Incubus",
+    "from_t": 1793759528.005,
+    "from": "2026-11-03 20:32:08",
+    "evidence": "229/138602 20261103_101743 2026-11-03 20:32:08"
+   },
+   {
+    "name": "DebuffBirb",
+    "from_t": 1794010272.952,
+    "from": "2026-11-06 18:11:12",
+    "evidence": "244/8834 20261106_180112 2026-11-06 18:11:12"
+   },
+   {
+    "name": "Phoenix/Incubus",
+    "from_t": 1794247442.096,
+    "from": "2026-11-09 12:04:02",
+    "evidence": "257/9295 20261109_113055 2026-11-09 12:04:02"
+   },
+   {
+    "name": "CWidow",
+    "from_t": 1794275210.717,
+    "from": "2026-11-09 19:46:50",
+    "evidence": "257/356961 20261109_113055 2026-11-09 19:46:50"
+   },
+   {
+    "name": "Phoenix/Incubus",
+    "from_t": 1794364214.629,
+    "from": "2026-11-10 20:30:14",
+    "evidence": "263/1716 20261110_202925 2026-11-10 20:30:14"
+   },
+   {
+    "name": "CWidow",
+    "from_t": 1794369121.305,
+    "from": "2026-11-10 21:52:01",
+    "evidence": "263/421095 20261110_202925 2026-11-10 21:52:01"
+   },
+   {
+    "name": "Manticore/Zoon",
+    "from_t": 1794623385.176,
+    "from": "2026-11-13 20:29:45",
+    "evidence": "278/394310 20261113_151733 2026-11-13 20:29:45"
+   },
+   {
+    "name": "Random",
+    "from_t": 1794769446.872,
+    "from": "2026-11-15 13:04:06",
+    "evidence": "283/12593 20261115_125007 2026-11-15 13:04:06"
+   },
+   {
+    "name": "Manticore/BloodSerp",
+    "from_t": 1794779388.076,
+    "from": "2026-11-15 15:49:48",
+    "evidence": "283/335570 20261115_125007 2026-11-15 15:49:48"
+   },
+   {
+    "name": "PoisonGBW",
+    "from_t": 1794779398.506,
+    "from": "2026-11-15 15:49:58",
+    "evidence": "283/335605 20261115_125007 2026-11-15 15:49:58"
+   },
+   {
+    "name": "CWidow",
+    "from_t": 1794941892.798,
+    "from": "2026-11-17 12:58:12",
+    "evidence": "291/12596 20261117_124820 2026-11-17 12:58:12"
+   },
+   {
+    "name": "Phoenix/Incubus",
+    "from_t": 1794973273.059,
+    "from": "2026-11-17 21:41:13",
+    "evidence": "291/313574 20261117_124820 2026-11-17 21:41:13"
+   },
+   {
+    "name": "5 Casters",
+    "from_t": 1795926759.597,
+    "from": "2026-11-28 22:32:39",
+    "evidence": "323/50841 20261128_165050 2026-11-28 22:32:39"
+   },
+   {
+    "name": "Volt/Harvestman",
+    "from_t": 1795994641.602,
+    "from": "2026-11-29 17:24:01",
+    "evidence": "324/350788 20261129_120128 2026-11-29 17:24:01"
+   },
+   {
+    "name": "Random",
+    "from_t": 1796501936.914,
+    "from": "2026-12-05 14:18:56",
+    "evidence": "326/180353 20261204_220934 2026-12-05 14:18:56"
+   },
+   {
+    "name": "Phoenix/Incubus",
+    "from_t": 1796535318.344,
+    "from": "2026-12-05 23:35:18",
+    "evidence": "326/796345 20261204_220934 2026-12-05 23:35:18"
+   },
+   {
+    "name": "CWidow",
+    "from_t": 1796782703.191,
+    "from": "2026-12-08 20:18:23",
+    "evidence": "335/398383 20261208_130703 2026-12-08 20:18:23"
+   },
+   {
+    "name": "Phoenix/Incubus",
+    "from_t": 1796784118.985,
+    "from": "2026-12-08 20:41:58",
+    "evidence": "337/55984 20261208_202950 2026-12-08 20:41:58"
+   },
+   {
+    "name": "Widows",
+    "from_t": 1797659103.546,
+    "from": "2026-12-18 23:45:03",
+    "evidence": "363/239243 20261218_190918 2026-12-18 23:45:03"
+   }
+  ],
+  "renames": [
+   {
+    "from": "Fortress",
+    "to": "Phoenix/Incubus",
+    "t": 1793229846.796,
+    "when": "2026-10-28 18:24:06",
+    "evidence": "204/1681 20261028_182147 2026-10-28 18:24:06"
+   },
+   {
+    "from": "Flamehounds",
+    "to": "CWidow",
+    "t": 1794274755.464,
+    "when": "2026-11-09 19:39:15",
+    "evidence": "257/355193 20261109_113055 2026-11-09 19:39:15"
+   },
+   {
+    "from": "Manticore/BloodSerp",
+    "to": "PoisonGBW",
+    "t": 1794779398.506,
+    "when": "2026-11-15 15:49:58",
+    "evidence": "283/335605 20261115_125007 2026-11-15 15:49:58"
+   },
+   {
+    "from": "PoisonGBW",
+    "to": "Widows",
+    "t": 1797659101.438,
+    "when": "2026-12-18 23:45:01",
+    "evidence": "363/239228 20261218_190918 2026-12-18 23:45:01"
    }
   ]
  },
@@ -436,14 +755,14 @@
    "magic_resist": 115.9,
    "poison_resist": 0.0,
    "special_resist": 0.0,
-   "evidence": "204/8735 20261028_182147 2026-10-28 18:29:35 (Alaflambe the Phoenix)",
+   "evidence": "346/977192 20261213_125400 2026-12-13 18:27:42 (Alaflambe the Phoenix)",
    "aggro": true,
-   "combat_distance": "melee",
-   "settings_evidence": "204/8825 20261028_182147 2026-10-28 18:29:44"
+   "combat_distance": "ranged",
+   "settings_evidence": "346/977227 20261213_125400 2026-12-13 18:27:44"
   },
   "Bussin": {
    "species": "incubus",
-   "level": 11,
+   "level": 15,
    "min_taming": 115.0,
    "slots": 1,
    "hits_max": 183,
@@ -458,10 +777,34 @@
    "magic_resist": 100.8,
    "poison_resist": 0.0,
    "special_resist": 0.0,
-   "evidence": "204/21790 20261028_182147 2026-10-28 18:36:52 (Bussin the Incubus)",
+   "evidence": "311/376088 20261124_105250 2026-11-24 20:14:40 (Bussin the Incubus)",
    "aggro": false,
    "combat_distance": "ranged",
-   "settings_evidence": "204/2344 20261028_182147 2026-10-28 18:25:19"
+   "settings_evidence": "215/7592 20261101_124620 2026-11-01 12:50:21"
+  },
+  "FlUOrencePugh": {
+   "species": "giant black widow",
+   "level": 15,
+   "min_taming": 110.0,
+   "slots": 3,
+   "hits_max": 305,
+   "attack_s": 2.85,
+   "damage_kind": "melee",
+   "damage": [
+    52.1,
+    65.1
+   ],
+   "wrestling": 101.0,
+   "armor": 26.0,
+   "magic_resist": 50.2,
+   "poison_resist": 33.0,
+   "special_resist": 0.0,
+   "poisoning": 36.4,
+   "poison_level": "lethal",
+   "evidence": "363/238997 20261218_190918 2026-12-18 23:43:56 (A Giant Black Widow)",
+   "aggro": true,
+   "combat_distance": "melee",
+   "settings_evidence": "363/239005 20261218_190918 2026-12-18 23:43:58"
   },
   "GirthyEarthy": {
    "species": "earth dragon",
@@ -502,10 +845,10 @@
    "magic_resist": 53.8,
    "poison_resist": 33.0,
    "special_resist": 33.0,
-   "evidence": "194/883146 20261024_225113 2026-10-25 20:51:20 (Graverobber the Gravebug)",
+   "evidence": "214/45786 20261101_103015 2026-11-01 10:59:59 (Graverobber the Gravebug)",
    "aggro": true,
    "combat_distance": "melee",
-   "settings_evidence": "194/883152 20261024_225113 2026-10-25 20:51:22"
+   "settings_evidence": "214/45877 20261101_103015 2026-11-01 11:00:01"
   },
   "NightmareA": {
    "species": "nightmare",
@@ -524,7 +867,7 @@
    "magic_resist": 73.8,
    "poison_resist": 0.0,
    "special_resist": 0.0,
-   "evidence": "194/882402 20261024_225113 2026-10-25 20:48:30 (Nightmarea the Nightmare)",
+   "evidence": "323/48635 20261128_165050 2026-11-28 22:28:59 (Nightmarea)",
    "aggro": true,
    "combat_distance": "ranged",
    "settings_evidence": "194/359875 20261024_225113 2026-10-25 11:44:41"
@@ -546,10 +889,34 @@
    "magic_resist": 81.4,
    "poison_resist": 0.0,
    "special_resist": 0.0,
-   "evidence": "194/882380 20261024_225113 2026-10-25 20:48:27 (Nightmareb the Nightmare)",
+   "evidence": "323/48655 20261128_165050 2026-11-28 22:29:03 (Nightmareb)",
    "aggro": true,
    "combat_distance": "ranged",
    "settings_evidence": "194/290664 20261024_225113 2026-10-25 11:01:49"
+  },
+  "ScarletUOhansson": {
+   "species": "black widow",
+   "level": 15,
+   "min_taming": 100.0,
+   "slots": 2,
+   "hits_max": 215,
+   "attack_s": 2.85,
+   "damage_kind": "melee",
+   "damage": [
+    34.3,
+    38.5
+   ],
+   "wrestling": 95.1,
+   "armor": 24.7,
+   "magic_resist": 45.9,
+   "poison_resist": 33.0,
+   "special_resist": 0.0,
+   "poisoning": 27.4,
+   "poison_level": "lethal",
+   "evidence": "363/238969 20261218_190918 2026-12-18 23:43:49 (Scarletuohansson the Black Widow)",
+   "aggro": false,
+   "combat_distance": "melee",
+   "settings_evidence": "363/238977 20261218_190918 2026-12-18 23:43:50"
   },
   "a searing imp": {
    "species": "searing imp",
@@ -575,7 +942,7 @@
   },
   "a tidal mantis": {
    "species": "tidal mantis",
-   "level": 11,
+   "level": 14,
    "min_taming": 100.0,
    "slots": 2,
    "hits_max": 318,
@@ -590,10 +957,10 @@
    "magic_resist": 47.7,
    "poison_resist": 0.0,
    "special_resist": 0.0,
-   "evidence": "192/888924 20261024_102346 2026-10-24 20:32:35 (A Tidal Mantis)",
+   "evidence": "225/713233 20261102_121104 2026-11-02 17:23:50 (A Tidal Mantis)",
    "aggro": false,
    "combat_distance": "melee",
-   "settings_evidence": "192/791755 20261024_102346 2026-10-24 19:15:08"
+   "settings_evidence": "225/713249 20261102_121104 2026-11-02 17:23:55"
   },
   "fireminion": {
    "species": "fire minion",
