@@ -1613,6 +1613,33 @@ SCOUT_TRAP_ART = 0x0F3F
 SCOUT_TRAP_HUES = (1109, 2406)
 SCOUT_TRAP_S = 900.0
 SCOUT_TRAP_TEXT = "*Your armor is pierced and you are bleeding!*"
+# Time Dungeon's blood traps (docs/NOTES.md "Time Dungeon: dead to a blood trap by the junction earth elemental (live
+# 2026-12-18 21:33:09)"): a patch of gore on the floor, its pools BLOOD_POOL_ART in hue BLOOD_POOL_HUE among hue-0 blood
+# and bones (one batch of serials, there for minutes and seen from 18 tiles), with hidden trap tiles in it. A step onto
+# one (Logan's at (7391, 1238), 2 from a pool, 0.08 s before; another player's at (7474, 1253) on 2026-12-12, 0.12 s)
+# sets it off: every BLOOD_PULSE_EVERY_S after, each of ours within BLOOD_PULSE_R of that tile gets effect 0x5683 and
+# a stacked bleed (buff 21 'Damage Every 3 Seconds': 5 x 40 on Logan, 3 s apart) and BLOOD_PULSE_ART in hue
+# BLOOD_PULSE_HUE 1 east and 1 south of him; 12-12's ran 28.4 s. Live the pets on 'All Stay' at (7391, 1238) took a
+# stack every 2 s, Logan a second at (7395, 1237) 4 off it on the walk to a hurt pet: 4 ticks, 100 -> 0 in 11 s. Every
+# tile within BLOOD_TRAP_R of a pool seen is a trap field's (Mover.avoid "traps": routes round it, no stand tile, out of
+# it at once, the waypoints in it skipped) for BLOOD_TRAP_S after its last sighting; once one goes off (its art on one
+# of us) every tile within BLOOD_PULSE_R of the one it hit, for BLOOD_PULSE_S. A switch for the simulator.
+BLOOD_TRAPS = True
+BLOOD_POOL_ART = (0x4F43, 0x548F, 0x549B, 0x54A4)
+BLOOD_POOL_HUE = 2846
+BLOOD_TRAP_R = 2
+BLOOD_TRAP_S = 900.0
+BLOOD_PULSE_ART = 0x7C69
+BLOOD_PULSE_HUE = 2227
+BLOOD_PULSE_OFF = 1
+BLOOD_PULSE_EVERY_S = 2.0
+BLOOD_PULSE_R = 4
+BLOOD_PULSE_S = 30.0
+
+
+def square(tiles, r: int) -> set:
+    """Every tile within `r` (Chebyshev) of one of `tiles` (x, y)."""
+    return {(x + dx, y + dy) for x, y in tiles for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
 
 
 def trap_field(traps) -> set:
@@ -2000,6 +2027,8 @@ class Team:
         self.traps = set()               # (x, y) of each spike trap known: went off on us (trap_seen), TRAPS_KNOWN
         self.trap_art_t = -1e9           # link.event_t of the last SPIKE_ART seen (spray_watch)
         self.scout_traps = {}            # (x, y) -> monotonic time it is forgotten: a scout's trap marker seen there
+        self.blood_pools = {}            # (x, y) -> monotonic time it is forgotten: a blood trap's pool seen there
+        self.blood_hits = {}             # (x, y) -> monotonic time it is forgotten: one of ours a blood trap hit there
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -4637,7 +4666,7 @@ class Team:
         label = "out of the trap field" if trapped else "out of the fire"
         h.doing("reposition", f"Stepping {label} to {best[0]},{best[1]}", best[:2])
         self.count("trap_field_steps" if trapped else "fire_steps")
-        log(f"standing in a spike-trap field at {v.pos[:2]}: stepping out to {best[:2]}" if trapped else
+        log(f"standing in a trap field at {v.pos[:2]}: stepping out to {best[:2]}" if trapped else
             f"standing in fire at {v.pos[:2]}: stepping to {best[:2]}")
         try:
             h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * steps, max_route=2 * steps,
@@ -4989,7 +5018,8 @@ class Team:
 
     def traps_load(self, st):
         """The spike traps this character set off before (trap_seen): routed round from the start. Every facet's (the run
-        starts at home; a trap's tile elsewhere only costs a route there a bend)."""
+        starts at home; a trap's tile elsewhere only costs a route there a bend). And the blood traps' pools in view
+        now (blood_pool): the events before the setup are history to spray_watch."""
         self.traps |= TRAPS_KNOWN
         for e in self.h.memory.job_events("hunt", char_serial=self.h.me(st)):
             if e["kind"] == "trap" and e["x"] is not None:
@@ -4997,10 +5027,51 @@ class Team:
         if self.traps:
             log(f"spike traps known: {len(self.traps)}; the routes keep off them")
             self.traps_avoid()
+        if BLOOD_TRAPS:
+            now = time.monotonic()
+            for it in st["world"]["items"].values():
+                if it.get("graphic") in BLOOD_POOL_ART and it.get("hue") == BLOOD_POOL_HUE \
+                        and it.get("x") is not None and not it.get("container"):
+                    self.blood_pool((it["x"], it["y"]), now)
+
+    def blood_pool(self, tile, now: float):
+        """spray_watch's part at a blood trap's pool (BLOOD_POOL_ART in BLOOD_POOL_HUE): the tiles within BLOOD_TRAP_R
+        of it a trap field's for BLOOD_TRAP_S from now (traps_avoid)."""
+        if tile not in self.blood_pools:
+            log(f"a blood trap's pool at {tile}: its tiles within {BLOOD_TRAP_R} kept off by the routes for "
+                f"{BLOOD_TRAP_S / 60:.0f} min")
+            self.count("blood_pools")
+        new = tile not in self.blood_pools
+        self.blood_pools[tile] = now + BLOOD_TRAP_S
+        if new:
+            self.traps_avoid()
+
+    def blood_hit(self, tile, now: float):
+        """spray_watch's part at a blood trap gone off (BLOOD_PULSE_ART BLOOD_PULSE_OFF east and south of one of ours):
+        every tile within BLOOD_PULSE_R of the one it hit a trap field's for BLOOD_PULSE_S (traps_avoid)."""
+        if tile not in self.blood_hits:
+            log(f"a blood trap went off on {tile}: the tiles within {BLOOD_PULSE_R} of it kept off by the routes for "
+                f"{BLOOD_PULSE_S:.0f} s")
+            self.count("blood_hits")
+        new = tile not in self.blood_hits
+        self.blood_hits[tile] = now + BLOOD_PULSE_S
+        if new:
+            self.traps_avoid()
+
+    def blood_expire(self, now: float):
+        old = [t for t, until in self.blood_pools.items() if until <= now]
+        gone = [t for t, until in self.blood_hits.items() if until <= now]
+        for t in old:
+            del self.blood_pools[t]
+        for t in gone:
+            del self.blood_hits[t]
+        if old or gone:
+            self.traps_avoid()
 
     def traps_avoid(self):
         self.h.mover.traps = set(self.traps) | set(self.scout_traps)
-        self.h.mover.avoid["traps"] = trap_field(self.traps) - TRAPS_SAFE
+        self.h.mover.avoid["traps"] = (trap_field(self.traps) - TRAPS_SAFE) | square(self.blood_pools, BLOOD_TRAP_R) \
+            | square(self.blood_hits, BLOOD_PULSE_R)
 
     def target_emote_tiles(self, st) -> dict:
         """{pet tile: tiles to keep from it} for each live pet within the reach of a monster in view whose TARGET_EMOTES
@@ -5415,6 +5486,8 @@ class Team:
         self._pos_snap(st)
         if self.scout_traps:
             self.scout_traps_avoid(now)
+        if self.blood_pools or self.blood_hits:
+            self.blood_expire(now)
         if DEFAULT_GROUND:
             self.ground_place(st, now)
         for i in range(self.spray_upto, len(evs)):
@@ -5429,6 +5502,14 @@ class Team:
                 it = st["world"]["items"].get(f"0x{s:08X}")
                 if it is not None and it.get("x") is not None and it.get("hue") in SCOUT_TRAP_HUES:
                     self.scout_trap(st, (it["x"], it["y"]), now)
+            elif BLOOD_TRAPS and e.get("ev") == "item_seen" and e.get("container") is None \
+                    and e.get("graphic") in BLOOD_POOL_ART + (BLOOD_PULSE_ART,):
+                it = st["world"]["items"].get(f"0x{s:08X}")
+                if it is not None and it.get("x") is not None:
+                    if it.get("hue") == BLOOD_POOL_HUE and e.get("graphic") in BLOOD_POOL_ART:
+                        self.blood_pool((it["x"], it["y"]), now)
+                    elif it.get("hue") == BLOOD_PULSE_HUE and e.get("graphic") == BLOOD_PULSE_ART:
+                        self.blood_hit((it["x"] - BLOOD_PULSE_OFF, it["y"] - BLOOD_PULSE_OFF), now)
             elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
                     and any(x.get("text") == SCOUT_TRAP_TEXT for x in evs[max(0, i - 3):i + 4]):
                 self.scout_trap_spent(st)    # a scout's: spent, not a fixed trap to remember
@@ -7082,6 +7163,14 @@ class Team:
                 return False
             if self.spray_wait(st):
                 return False              # a wave due beside us: the walk after it (spray_wait)
+            field = h.mover.avoid.get("traps") or set()
+            if to is None and field and (p["x"], p["y"]) in field:
+                # no tile in the supplies' reach of it out of a trap field (vet_tile keeps off one): no walk to its side
+                # in it (live 2026-12-18 21:33:03-05 the walk to AlaFlambe on a blood trap took Logan into its reach, a
+                # second bleed stack; dead at 21:33:09). A pet's death is acceptable, Logan's is not
+                log(f"{label}: {p['name']} ({p['frac']:.0%}) stands in a trap field at {(p['x'], p['y'])}, no tile in "
+                    f"the vet supplies' reach of it out of it; staying out of it")
+                return False
             if going:
                 log(f"{label}: {p['name']} ({p['frac']:.0%}) in reach from the {going}'s shot, not a disease shooter: "
                     f"going in")

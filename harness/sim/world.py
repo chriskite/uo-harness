@@ -223,14 +223,15 @@ ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensn
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
          "large_swing", "spray", "rope", "bubbles", "rotation", "mixture", "traps"}   # ...used on a cooldown while it fights
 # ("dematerialize" fires from `hurt`: a banshee hit with it ready)
-UNPREVENTABLE = {"oxygen", "spike trap"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen deprivation;
-# the Ossuary's spike traps: 5 a tick live, under Discordance too)
+UNPREVENTABLE = {"oxygen", "spike trap", "blood trap"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen
+# deprivation; the Ossuary's spike traps: 5 a tick live, under Discordance too; Time Dungeon's blood traps: 40 a tick on
+# Logan live, under Discordance)
 # a monster's damage kind -> how a pet takes it (sim/pets.taken_factor): physical through its armor, spell through its
 # magic resist, true through neither (the area hits), tick (Tolerance, Immunize), none (oxygen)
 DTYPE = {"melee": "physical", "feed": "physical", "charge": "physical", "transfix": "physical", "spell": "spell",
          "drain": "spell", "wail": "true", "ooze": "true", "burst": "true", "spray": "true", "bubble": "true", "mixture": "true",
          "pinch": "true", "poison": "tick", "bleed": "tick", "disease": "tick", "pressure": "none", "oxygen": "none",
-         "other": "none", "spike trap": "none"}
+         "other": "none", "spike trap": "none", "blood trap": "none"}
 PET_OFFSETS = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1))   # the pets' tiles beside the player at the start, in team order
 TEXT_OXYGEN_REFILLED = "Your oxygen is refilled."   # live, a Recovery Dolphin's refill (20261024_225113 11:30:57)
 GATE_GUMP = 0xE0E675B8    # "Moongate Destinations" (docs/NOTES.md "Moongate gumps")
@@ -630,6 +631,18 @@ class World:
         tr = sc.get("traps")
         self.traps = {tuple(t[:2]): tr for t in tr["tiles"]} if tr else {}
         self.trap_due = []                    # a scout's traps on their way: (time, "set" | "mark", ...) (_trap_due)
+        # Time Dungeon's blood traps (the scenario's `blood_traps`, _blood_set / _blood_due): each patch's pools shown as
+        # ground art in view (kind "decor"), its hidden trigger tiles (within `trigger_r` of a pool); `on`: the tile it went
+        # off on and when its pulses run, else None
+        self.blood = []
+        bt = sc.get("blood_traps")
+        for patch in (bt or {}).get("patches", []):
+            for g, x, y in patch["pools"]:
+                self.items[self._item_serial()] = {"kind": "decor", "graphic": g, "hue": bt["pool_hue"], "x": x, "y": y,
+                                                   "z": self.stand_z(x, y, sc["player"]["start"][2])}
+            r = bt["trigger_r"]
+            tiles = {(x + dx, y + dy) for _, x, y in patch["pools"] for dx in range(-r, r + 1) for dy in range(-r, r + 1)}
+            self.blood.append({"tiles": tiles, "on": None, "next": 0.0, "until": 0.0})
         self.gates = {}                       # (x, y) -> the scenario's gate row: stepping on opens its menu
         # the death gates: sent only while we are a ghost (_view), deleted at the resurrection (_resurrect); the
         # captures' of the scenario's dungeon too, with the menu of its first death gate, else its first gate
@@ -1125,14 +1138,16 @@ class World:
                     # to 19 tiles, 17:37:13.63 Botan); the client model would keep it at its last tile to 24
                     self.send(P.delete(s))
         for s, it in self.items.items():
-            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture"):
+            if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture",
+                                  "decor"):
                 near = cheb((it["x"], it["y"]), self.player.pos) <= VIEW and (self.player.ghost or s not in self.death_gates)
                 if near and s not in self.viewing_items:
                     self.viewing_items.add(s)
                     if it["kind"] == "eerie" and not it.get("seen"):
                         it["seen"] = True
                         self.count("eerie_seen")
-                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture"):
+                    if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture",
+                                      "decor"):
                         self.send(P.ground_item(s, it["graphic"], 1, it["x"], it["y"], it["z"], hue=it.get("hue", 0)))
                     else:
                         self.send(P.ground_item(s, combat.CORPSE_GRAPHIC, it["body"], it["x"], it["y"], it["z"]),
@@ -1624,6 +1639,8 @@ class World:
                     self._wall_ground()
         if self.trap_due:
             self._trap_due()
+        if self.blood:
+            self._blood_due()
         if self.bubble_throws:
             for b in [b for b in self.bubble_throws if b[0] <= t]:
                 self.bubble_throws.remove(b)
@@ -2710,6 +2727,40 @@ class World:
         self._sys(tr["text"])
         self._bleed_stack(pl, tr["bleed"])
         self.count("spike_traps", "set off")
+
+    def _blood_set(self, pl: Mob, patch: dict):
+        """Logan stepped onto a blood trap's hidden tile (the scenario's `blood_traps`; live 2026-12-18 21:32:57.84 at
+        (7391, 1238), 2026-12-12 14:25:25.01 another player at (7474, 1253)): its first pulse `first_s` after, then every
+        `every_s` for `active_s` (_blood_due); one going stays on till then."""
+        bt = self.sc["blood_traps"]
+        if patch["on"] is not None and self.t < patch["until"]:
+            return
+        patch["on"] = (pl.x, pl.y)
+        patch["next"] = self.t + bt["first_s"]
+        patch["until"] = self.t + bt["active_s"]
+        self.count("blood_traps", "set off")
+
+    def _blood_due(self):
+        """A blood trap's pulse: on each of ours within `radius` of the tile it went off on, a stacked bleed (`bleed`,
+        kind "blood trap") and the art (`art`: graphic, hue, `offset` east and south of the victim, for `s`)."""
+        bt = self.sc["blood_traps"]
+        for patch in self.blood:
+            if patch["on"] is None or self.t + 1e-6 < patch["next"]:
+                continue
+            if self.t >= patch["until"]:
+                patch["on"] = None
+                continue
+            patch["next"] += bt["every_s"]
+            art, off = bt["art"], bt["art"]["offset"]
+            for o in [o for o in self.team() if o.alive and not o.ghost and cheb(o.pos, patch["on"]) <= bt["radius"]]:
+                self._bleed_stack(o, {**bt["bleed"], "kind": "blood trap"})
+                s = self._item_serial()
+                self.items[s] = {"kind": "art", "graphic": art["graphic"], "hue": art["hue"], "x": o.x + off,
+                                 "y": o.y + off, "z": o.z, "until": self.t + art["s"]}
+                if cheb((o.x + off, o.y + off), self.player.pos) <= VIEW:
+                    self.viewing_items.add(s)
+                    self.send(P.ground_item(s, art["graphic"], 1, o.x + off, o.y + off, o.z, hue=art["hue"]))
+                self.count("blood_traps", o.name)
 
     def _trap_due(self):
         """The scouts' traps on their way (`trap_due`, the `traps` kind; docs/NOTES.md "Time Dungeon: level 1 by hand",
@@ -4201,6 +4252,10 @@ class World:
             self.send(P.cliloc(SHOVE_HIDDEN_CLILOC if blocker.hidden_until > self.t else SHOVE_CLILOC))
         old = pl.pos
         pl.x, pl.y, pl.z = to
+        if self.blood and not pl.ghost:
+            for patch in self.blood:
+                if (pl.x, pl.y) in patch["tiles"]:
+                    self._blood_set(pl, patch)
         if self.traps and not pl.ghost and (tr := self.traps.get((pl.x, pl.y))) is not None:
             if tr.get("set"):
                 self._set_trap_hit(pl, (pl.x, pl.y), tr)     # a scout's: one use, till its time is up

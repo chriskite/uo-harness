@@ -1418,6 +1418,13 @@ class Crawl:
             time.sleep(0.4)
             return
         self.pets_held = None
+        if w in (h.mover.avoid.get("traps") or ()):
+            # a waypoint in a trap field (tamer.Team.traps_avoid: a spike-trap field, a blood trap's pools): no patrol into
+            # it (live 2026-12-18 21:32:56 the patrol to (7394, 1243) by the junction's blood trap)
+            log(f"patrol to {w}: in a trap field; skipping it for {RESPAWN_S:.0f} s")
+            self.depleted[self.wp] = now + RESPAWN_S
+            self.wp = None
+            return
         team = getattr(h, "team", None)
         if team is not None and (why := team.spray_wait(st)):
             h.doing("wait", why, tuple(pos[:2]))  # a sprayer's wave due beside us: no patrol step into it

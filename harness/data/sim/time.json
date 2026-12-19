@@ -154,6 +154,25 @@
     }
   ],
   "healers_note": "Totem's healer as in tidal_tomb.json (its healers_note); the ghost of 21:11:17 had her in view at Totem (21:11:18)",
+  "blood_traps": {
+    "patches": [
+      {"pools": [[21659, 7395, 1238], [21668, 7396, 1239], [21668, 7393, 1240], [21668, 7396, 1242], [21668, 7389, 1246], [20291, 7394, 1245]]},
+      {"pools": [[21659, 7476, 1247], [21668, 7474, 1255], [21647, 7472, 1249], [20291, 7470, 1249], [21659, 7470, 1251], [21659, 7468, 1250]]},
+      {"pools": [[20291, 7361, 1264], [21668, 7355, 1267], [21659, 7357, 1267], [21668, 7360, 1267], [21668, 7367, 1272]]}
+    ],
+    "patches_note": "the pools (0x549B, 0x54A4, 0x548F, 0x4F43 in hue 2846) of three gore patches on level 1, each one batch of serials with hue-0 blood (0x122A-0x122F) and bones (0x1CF2-0x1D11) scattered up to 8 round: the junction's south of (7391, 1232) (capture 20261218_190918, seen 21:21:35-21:35:56; Logan's death), the east one round (7470, 1249) (capture 20261212_135714 14:24:48-14:25:53, another player set it off), the south one round (7361, 1267) (20261218_190918 19:34-19:37). They come and go [INFERENCE: spawned; the junction's was not there at 19:37 when the pets stood on (7391, 1238)]",
+    "pool_hue": 2846,
+    "trigger_r": 2,
+    "trigger_note": "the trap tiles are hidden: the two set off live were 2 from a pool ((7391, 1238) by (7393, 1240) at 21:32:57.84, its pulse 0.08 s after; (7474, 1253) by (7474, 1255) at 14:25:25.01, 0.12 s after); every tile within 2 of a pool here [INFERENCE: (7392, 1238), 2 from one, was crossed in 0.41 s with nothing just before]. Only Logan's step (a player's) sets one off [INFERENCE: as the spike traps]",
+    "first_s": 0.1,
+    "every_s": 2.0,
+    "active_s": 28.0,
+    "radius": 4,
+    "pulse_note": "each pulse effect 0x5683 and sound 0x51E on each of ours within 4 of the tile it went off on, a stacked bleed (buff 21 'Damage Every 3 Seconds', 5 timers of 40) and art 0x7C69 hue 2227 1 east and 1 south of the victim: 21:32:57.92, 59.95, 01.92, 03.93, 05.96, 07.96 on the pets at (7391, 1238) / (7392, 1237), Logan's at 57.92 on (7391, 1238) and 05.96 on (7395, 1237) (4 off it); not him at (7390, 1232), (7391, 1233), (7389, 1232) (5-6 off). 12-12's ran 13 pulses, 25.13-52.19, gone at 53.56 (its fountain 0x7B27-0x7B3A hue 2227 at its centre deleted)",
+    "bleed": {"tick_player": [40, 40], "tick_pet": [40, 40], "every_s": 3.0, "seconds": 15.0},
+    "bleed_note": "Logan 21:33:00.95 -40, 04.05 -40, 06.99 -40 (the first stack's ticks 3.0 s apart), 09.05 -22 (the second stack's first, his last 21 hits); the pets' ticks showed no numbers [INFERENCE: 40 as his]",
+    "art": {"graphic": 31849, "hue": 2227, "offset": 1, "s": 0.5}
+  },
   "runner": {
     "enter_via": [[3523, 1914]],
     "fight_via": [],

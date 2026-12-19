@@ -16752,6 +16752,59 @@ def test_time_spike_traps():
           f"on Logan {on_us} on the pet {on_pet[:3]} pierce {w.player.pierce} left {tile in w.traps}")
 
 
+def test_time_blood_trap():
+    print("== Time Dungeon's blood trap (live 2026-12-18 21:33:03-09): the junction's set off on the pets at (7391, 1238) "
+          "on 'All Stay', AlaFlambe 50 % 6 off Logan; the old runner walked into its pulses' reach to vet her (a second "
+          "5 x 40 bleed stack); the runner reads the pools and the pulses' art as a trap field and stays out ==")
+    results = {}
+    for on in (False, True):
+        w = time_world((7390, 1232), [], z=0)
+        for p in w.pets():
+            p.hits_max = 100000
+            p.hits = p.hits_max // (2 if p.name == "AlaFlambe" else 1)
+        patched_flag = tamer.BLOOD_TRAPS
+        tamer.BLOOD_TRAPS = on
+        hurts = _log_hurts(w)
+        loop, clock, store, patched = hurt_loop(w, 100)
+        try:
+            for p, xy in zip(w.pets(), ((7391, 1238), (7392, 1237))):
+                p.mode = "stay"                                         # 'All Stay' since the step-in
+                w._teleport(p, (*xy, w.stand_z(xy[0], xy[1], w.player.z)))
+                w._moved(p)
+            patch = next(b for b in w.blood if (7391, 1238) in b["tiles"])
+            patch.update(on=(7391, 1238), next=w.t + 0.1, until=w.t + 28.0)    # gone off on the pets 6 off Logan
+            out = io.StringIO()
+            near = []
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 10.0 and not w.player.ghost:
+                    w.run_until(w.t + 0.2)
+                    try:
+                        st = loop.state()
+                    except tamer.Abort:
+                        break                                           # dead
+                    loop.team.spray_watch(st)
+                    loop.team.walk_pet_t = -1e9
+                    loop.team.to_pet(st)
+                    near.append(sim_cheb(w.player.pos, (7391, 1238)))
+            field = loop.mover.avoid.get("traps") or set()
+        finally:
+            tamer.BLOOD_TRAPS = patched_flag
+            store.close()
+            simclock.uninstall(patched)
+        results[on] = ([n for _, v, k, n in hurts if v is w.player and k == "blood trap"], min(near), field,
+                       out.getvalue())
+    bled, closest, _, text = results[False]
+    check("the old runner walked into its reach to vet AlaFlambe and bled",
+          bled and closest <= 4, f"bled {bled} closest {closest} {[l for l in text.splitlines() if 'hurt pet' in l][:3]}")
+    bled, closest, field, text = results[True]
+    check("the runner kept the pools' and the pulses' tiles as a trap field, vetted from out of its reach, no bleed",
+          not bled and closest > 4 and (7395, 1237) in field and (7391, 1234) in field
+          and "a blood trap went off on" in text,
+          f"bled {bled} closest {closest} "
+          f"{[l for l in text.splitlines() if 'blood' in l or 'hurt pet' in l or 'trap field' in l][:6]}")
+
+
 _DIRS = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))
 
 
@@ -17014,6 +17067,9 @@ def test_time_leave_gate_switch():
     w = time_world((7379, 1253), [{"key": "greater earth elemental", "at": [*earth, 0]},
                                   {"key": "greater air elemental", "at": [*air, 0]}], z=0)
     w.sc["runner"]["leave_gates"] = [[7354, 1212], list(TIME_L1)]
+    w.blood = []                         # live at 19:37 no blood trap by the junction yet (its pools first seen 21:21:35)
+    for s in [s for s, it in w.items.items() if it.get("kind") == "decor"]:
+        del w.items[s]
     elem = next(o for o in w.mobs.values() if o.kind == "monster" and (o.x, o.y) == earth)
     loop, clock, store, patched = hurt_loop(w, 100)
     world_tick, eyes = clock.on_advance, []
@@ -17231,7 +17287,7 @@ def main():
               test_loot_awake_stop, test_bard_step_shot, test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
-              test_time_earth_slam_reach, test_time_earth_slam_front,
+              test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_storm_keep,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_leave_gate_switch,

@@ -14609,6 +14609,38 @@ on there is likely a range mismatch (the runner's range for it over the simulato
 small (9 holds in the day). The patch is logs/nightly/20261218/FrontHold/front_idle.patch. Wanted: why the patrol's
 pets away raise the archfiend's share, and seed 107's leave stall with it on.
 
+## Time Dungeon: dead to a blood trap by the junction earth elemental (live 2026-12-18 21:33:09)
+
+hunt-20261218-212553-f4fb, capture 20261218_190918. Logan died at (7392, 1235) with both pets after the front at the
+greater earth elemental 0x001AD341 spawned at (7397, 1247). The damage review blamed the elemental ('cast (by its
+animation)' -40 at 21:33:00.95 14 off, the crushing fist -40 at 04.05, 'unknown' -40 at 06.99); the capture says all four
+numbers on him after 21:32:57 were one floor trap's bleed (the user, 21:35: "the runner ran right into a blood trap and
+got bled to death"):
+
+- **21:32:57.84** the step-in's walk put him on (7391, 1238), in the junction's gore patch (pools 0x549B / 0x54A4 / 0x4F43
+  in hue 2846 at (7393-7396, 1238-1245), hue-0 blood and bones round, there since 21:21:35). 0.08 s later effect 0x5683
+  and sound 0x51E on him and on both pets at (7392, 1237), art 0x7C69 hue 2227 1 east and 1 south of each, buff icon 21
+  'Damage Every 3 Seconds' (cliloc 3006343) with 5 timers of 40 on all three.
+- The trap pulsed every 2.0 s (59.95, 01.92, 03.93, 05.96, 07.96) on the pets the runner left on 'All Stay' on
+  (7391, 1238), a stack each. Logan's ticks: -40 at 21:33:00.95 (heal potion 60 -> 100), -40 at 04.05 (0.08 s after the
+  fist's emote: the fist itself hit AlaFlambe -227 at 04.27, never Logan, knowledge 17281 holds), -40 at 06.99.
+- **21:33:03** "to a hurt pet: (7395, 1237), 4 from Bussin": the walk ended 4 off the tile the trap went off on; the
+  pulse at **05.96** gave him a second stack there. 21:33:07 the user steered him out (5 client walks to (7388, 1231));
+  the runner walked him back toward the pet (out of charge reach, 08.10-08.69 to (7393, 1236)); **09.05** -22 (the second
+  stack's first tick, his last 21 hits): dead.
+- A second capture of one: 2026-12-12 14:25:25 another player stepped onto (7474, 1253) in the patch round (7470, 1249),
+  pulsed 0.12 s later, then every 2 s while he stood on (7471, 1250), 13 pulses in 28.4 s; its fountain 0x7B27-0x7B3A
+  hue 2227 at (7470, 1249) showed while it ran. Both trigger tiles lay 2 from a pool; the hits reached 4 from the trigger,
+  not 5 or 6.
+
+The fix: the pools seen are a trap field (every tile within 2 of one, 15 min), one gone off adds every tile within 4 of
+the one it hit (30 s): the routes go round, no stand tile, the vet walk to a pet in it only to a tile out of it (else
+none: a pet's death over Logan's), out of it at once, a waypoint in it skipped (docs/HUNT_LOOP.md "Blood traps"). The
+simulator has the three patches seen (harness/data/sim/time.json `blood_traps`: trigger tiles within 2 of a pool, a step
+of Logan's, 2 s pulses for 28 s within 4, 5 x 40 bleeds). The fist and slam rules stay as aec08d4 (the user). Knowledge
+17297 (the trap), 17298 (the fist not Logan). test_sim `test_time_blood_trap`: the old runner vets AlaFlambe from 4 off
+the trap's tile and bleeds to death; now from 5 off, no bleed.
+
 ## Time Dungeon: a waypoint in a locked cell (live 2026-12-18 21:29)
 
 The user at 21:30: "The runner is trying to go through locked doors, looks like a patrol point is badly placed in a
