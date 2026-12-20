@@ -2706,6 +2706,46 @@
         0
       ],
       "note": "level 3: first seen 20261219_115610 12:49:39 (5960, 256) at 14 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "wolfhound",
+      "at": [
+        5955,
+        158,
+        1
+      ],
+      "note": "level 1: first seen 20261219_115610 (5955, 158) at 18 tiles (aegis_observed first_seen, 2 serials, notoriety 3, never fought; the digest's unspawned type of the runner's stretches 16:16 and 17:50; nightly 2026-12-20)"
+    },
+    {
+      "key": "wolfhound",
+      "at": [
+        5955,
+        156,
+        1
+      ],
+      "note": "level 1: the second wolfhound of 20261219_115610 (5955, 156) (as above; nightly 2026-12-20)"
+    },
+    {
+      "key": "bloodstone elemental",
+      "at": [
+        5999,
+        374,
+        0
+      ],
+      "note": "level 4: first seen 20261219_115610 (5999, 374) at 1 tile (aegis_observed first_seen, 1 serial, never fought; the digest's unspawned type of the user's 17:20 stretch; nightly 2026-12-20)"
+    },
+    {
+      "key": "custodian",
+      "at": [
+        5887,
+        422,
+        0
+      ],
+      "respawn_s": [
+        99999,
+        99999
+      ],
+      "note": "the boss room west of level 4's box: first seen 20261218_190918 21:48-22:14 (5887, 422) at 18 tiles, 1 serial, never fought (know #11504: the boss room's patrol while the boss is down); its kb row by hand (aegis_kb.json); nightly 2026-12-20"
     }
   ],
   "trip": {
