@@ -313,6 +313,16 @@ OXY_WEIGHT_BAIL = True        # the oxygen leg stops short once the pack's weigh
 HOME_WEIGHT_RUSH = True       # hunting home with the pack full for gold (return_reason's weight_due "full"): no seek, no
 #                              wait at the waypoints (Crawl.rush), no 'All Patrol' pull: only what is on us, the pets or
 #                              in reach (live 15:13-15:15: two kills on the hunt home, their gold left)
+LEAVE_WEIGHT_RUSH = True      # ...and the leave walk (leave_fought, whatever the leave's reason: V* too) once the pack has
+#                              no room for one kill's gold (gold_full): no 'All Patrol' pull, and the pull takes only
+#                              an idle monster within LEAVE_RUSH_R of the route on to the gate (leave_rush); what is on
+#                              us or the pets is fought, the pets finish what they have (run review
+#                              hunt-20261219-161551-c22a finding 3: Aegis 3, 16:40:09-31, past one kill's gold at
+#                              434/450 a doppelganger 8 off pulled, a chaos knight's ~1,191 gold left). Simulator, Aegis
+#                              32 runs seed 17 PACK_WEIGHT (60,450), off / on: level 3 value/h 123,837 / 126,465, level 4
+#                              99,647 / 101,286, runs with a death 19 / 19 (docs/SIM.md "Aegis Keep")
+LEAVE_RUSH_R = 3              # ...the route's reach: an idle monster this near a tile of it ahead is in the walk's way
+LEAVE_RUSH_KILLS = 3          # ...with no gold_room from the store: this visit's gold a kill once it has this many kills
 GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
 #                              (home_kills; live TT 3 hunts home: 12 kills on 570 steps of the 8 weight ones), 0 off
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
@@ -853,6 +863,9 @@ class HuntLoop:
         self.fought_s = 0.0                      # time spent in fought legs: not counted by the overall timeout's guard
         self.home_since = None                   # hunting home (hunt_home) since this monotonic time, else None
         self.weight_due = None                   # the last return_reason's weight: "full", "home" (return_reason)
+        self.walk_rush = False                   # the leave walk with no room for one kill's gold (leave_rush)
+        self.walk_way = None                     # ...its route on to the gate, (x, y) tiles (leave_rush, pick_target)
+        self.walk_past = set()                   # ...the idle monsters it walked past, logged once a walk
         self.home_reason = None                  # the return reason a hunt home goes on for (tick: it stands till the leave)
         self.home_steps = None                   # ...the fewest route steps from the way out we have stood at in it
         self.home_over = False                   # ...done this visit: the planned leave starts where we stand
@@ -2146,7 +2159,27 @@ class HuntLoop:
             return None
         anchor = self.anchor(st)
         near = [(s, m) for s, m in cands if cheb(anchor, (m["x"], m["y"])) <= self.args.pull_range]
+        if self.walk_rush and near:
+            near = [(s, m) for s, m in near if self.in_way(st, s, m)]     # the leave walk, no room for its gold
         return min(near, key=lambda sm: cheb(pos, (sm[1]["x"], sm[1]["y"])))[0] if near else None
+
+    def in_way(self, st, serial: int, mob: dict) -> bool:
+        """The leave walk's rush (leave_rush): `mob` (idle, not on us or the pets) is within LEAVE_RUSH_R of a tile of
+        the route on to the gate from the tile of it nearest us (walk_way), so the walk meets it anyway; True with no
+        route known. One that isn't is walked past (logged once a walk)."""
+        way = self.walk_way
+        if not way:
+            return True
+        here, p = tuple(self.pos(st)[:2]), (mob["x"], mob["y"])
+        i = min(range(len(way)), key=lambda k: cheb(way[k], here))
+        if any(cheb(t, p) <= LEAVE_RUSH_R for t in way[i:]):
+            return True
+        if serial not in self.walk_past:
+            self.walk_past.add(serial)
+            log(f"walking past {mob.get('name') or 'a monster'} 0x{serial:08X} at {cheb(here, p)} tiles, off the way "
+                f"to the gate: no room for its gold")
+            self.count("leave_rush_past")
+        return False
 
     def ally_fight(self, st, mob: dict) -> str | None:
         """The name of an ally fighting `mob` (threats.ally: green to us, or our guild's tag; or an ally's pet): `mob`
@@ -8218,6 +8251,8 @@ class HuntLoop:
                 if bail is not None and (why := bail(st)):
                     log(f"{label}: {why}; stopping short")
                     return False
+                if kind == "leave":
+                    self.walk_rush = self.leave_rush(st, goal())
                 self.walk_hurt(st)
                 if self.combat_step(st, self.attackers(st), False):
                     continue
@@ -8248,6 +8283,7 @@ class HuntLoop:
         finally:
             self.fought_s += time.monotonic() - (end - WALK_FOUGHT_S)
             self.fought_end = None
+            self.walk_rush, self.walk_way, self.walk_past = False, None, set()
             self.disengage("ended")
             if self.team is not None:
                 self.team.leg, self.team.backed, self.team.faced, self.team.passing = None, {}, {}, None
@@ -8851,6 +8887,42 @@ class HuntLoop:
             self.count("home_rush")
         return rush
 
+    def gold_full(self, st) -> bool:
+        """No room in the pack for one kill's gold here (return_reason's weight_due "full", read on its own): within
+        LOOT_WEIGHT_MARGIN of full, a gold pile left for no room since we were last lighter (gold_no_room), or the room
+        left under gold_room; with no gold_room from the store (a place with no loot events yet: live Aegis 3
+        2026-12-19), this visit's gold a kill once it has LEAVE_RUSH_KILLS kills. Never with no gold looted (--xp-farm)
+        or the gold stopped short of the pack (--gold-reserve)."""
+        me = st["world"]["self"]
+        wmax, w = weight_max(me), me.get("weight") or 0
+        if not wmax:
+            return False
+        if w >= wmax - LOOT_WEIGHT_MARGIN or (self.gold_no_room is not None and w >= self.gold_no_room):
+            return True
+        pile = self.gold_room
+        if not pile and not (self.args.xp_farm or self.args.gold_reserve) and self.visit is not None \
+                and self.visit.get("kills", 0) >= LEAVE_RUSH_KILLS:
+            pile = math.ceil(self.visit.get("gold", 0) / self.visit["kills"] * combat.GOLD_WEIGHT_PER)
+        return bool(pile) and w + pile > wmax - LOOT_WEIGHT_MARGIN
+
+    def leave_rush(self, st, goal) -> bool:
+        """HOME_WEIGHT_RUSH on the leave walk (LEAVE_WEIGHT_RUSH; walk_in_fought's leave legs, whatever the leave's
+        reason): the pack without room for one kill's gold (gold_full) -> True: no 'All Patrol' pull (combat_step) and
+        the pull takes only an idle monster in the way to `goal` (pick_target, in_way: the route planned here, kept in
+        walk_way while we stay on it); what is on us or the pets is fought as ever (P0, P18). Logged once a walk."""
+        if not (HOME_WEIGHT_RUSH and LEAVE_WEIGHT_RUSH and self.gold_full(st)):
+            return False
+        here = tuple(self.pos(st)[:2])
+        if not self.walk_way or min(cheb(t, here) for t in self.walk_way) > LEAVE_RUSH_R:
+            path = self.mover.plan(st, nav.within(goal, 0), mobiles=False)[0]
+            self.walk_way = [tuple(t[:2]) for t in path] if path else None
+        if not self.walk_rush:
+            me = st["world"]["self"]
+            log(f"leaving with the pack full for gold ({me.get('weight')}/{weight_max(me)} stones): no pull; fighting "
+                f"only what is on us, the pets or in the way to the gate")
+            self.count("leave_rush")
+        return True
+
     def home_kills(self, st) -> tuple[float, int | None]:
         """(the kills expected on the way home, our route steps to the way out): GOLD_ROOM_HOME_KILLS a step beyond
         crawl.HOME_R, where the hunt home ends (hunt_home); (0, None) when off, not crawling or the leave doesn't walk."""
@@ -9251,7 +9323,7 @@ class HuntLoop:
         if self.team is not None and self.team.front(st):
             return True                   # one that comes on would take us first: in and back behind the pets
         if self.team is not None and not winding and not (self.crawl is not None and self.crawl.rush) \
-                and self.team.patrol_pull(st):
+                and not self.walk_rush and self.team.patrol_pull(st):
             return True                   # an idle purger in reach: the pets sent to wake it ("All Patrol")
         if self.team is not None and (why := self.team.hold_reason(st)):
             if self.team.pull_spot(st):

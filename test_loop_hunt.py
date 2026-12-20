@@ -1904,6 +1904,44 @@ def gold_room_leave():
             store.close()
 
 
+def leave_walk_rush():
+    print("\n== the leave walk with no room for one kill's gold: an idle monster off the way to the gate isn't pulled ==")
+    # run review hunt-20261219-161551-c22a finding 3: Aegis 3, the V* leave at 16:39:38, a doppelganger 8 off pulled at
+    # 16:40:09 on the walk to the gate after the malform's gold put the pack at 434/450, the chaos knight's gold left
+    import loop_hunt
+    loop, store = gates_loop([GATE_E], ["--pull-range", "8"])
+    off, on = 0x002C7101, 0x002C7102
+    keep = loop_hunt.LEAVE_WEIGHT_RUSH
+    loop_hunt.LEAVE_WEIGHT_RUSH = True
+    try:
+        me = loop.link.rt.state.self
+        loop.link.feed(mobile20(off, GATES_AT[0], GATES_AT[1] + 6, MONGBAT), name_pkt(off, "a mongbat"))
+        me.weight, me.stats["weight_max"] = 300, 450
+        loop.gold_room = 12
+        st = loop.state()
+        loop.walk_rush = loop.leave_rush(st, GATE_E)
+        room = loop.pick_target(st)
+        me.weight = 434                      # 434 + 12 over 440 (LOOT_WEIGHT_MARGIN): no room for its gold
+        st = loop.state()
+        loop.walk_rush = loop.leave_rush(st, GATE_E)
+        full = loop.pick_target(st)
+        check("300/450: the idle mongbat 6 off the way east is pulled; 434/450 (one kill's 12 stones won't fit): the "
+              "walk's rush, walked past, counted",
+              room == off and loop.walk_rush and full is None and loop.totals.get("leave_rush") == 1
+              and loop.totals.get("leave_rush_past") == 1, f"room {room} rush {loop.walk_rush} full {full} {loop.totals}")
+        loop.link.feed(mobile20(on, GATES_AT[0] + 6, GATES_AT[1], MONGBAT), name_pkt(on, "a mongbat"))
+        st = loop.state()
+        check("434/450: one idle on the way to the gate is still fought", loop.pick_target(st) == on,
+              f"{loop.pick_target(st)}")
+        loop.gold_room, loop.visit = 0, {"kills": 4, "gold": 4800}
+        loop.walk_rush = False
+        check("no gold_room from the store: this visit's 1,200 gold a kill (12 stones) is the measure",
+              loop.leave_rush(st, GATE_E), f"{loop.totals}")
+    finally:
+        loop_hunt.LEAVE_WEIGHT_RUSH = keep
+        store.close()
+
+
 class HeavyLink(RightsLink):
     """Gold dropped on the ground leaves the pack's pile and the weight (gold ~0.01 a stone, combat.GOLD_WEIGHT_PER)."""
 
@@ -2683,6 +2721,7 @@ if __name__ == "__main__":
             gold_no_room()
             gold_no_room_core()
             gold_room_leave()
+            leave_walk_rush()
             ally_courtesy()
             empty_corpses()
             overweight_drop()

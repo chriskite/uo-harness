@@ -535,6 +535,14 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     nothing else taken on. "hunting home with the pack full for gold (425/450 stones): no seeking, no waiting at the
     waypoints, no pull; fighting only what is on us, the pets or in reach". The hunt home itself stays (user
     2026-12-14: far leaves die more).
+  - The same on the leave walk, whatever the leave's reason (`LEAVE_WEIGHT_RUSH`, the V* leave too; run review
+    hunt-20261219-161551-c22a finding 3: Aegis 3, past one kill's gold at 434/450 on the walk to the gate, a doppelganger
+    8 off pulled, a chaos knight's ~1,191 gold left): once the pack has no room for one kill's gold (`gold_full`: the
+    weight leave's "full" read on its own; with no gold-room estimate from the store yet, this visit's gold a kill after
+    3 kills), no 'All Patrol' pull, and the pull takes only an idle monster within 3 tiles (`LEAVE_RUSH_R`) of the route
+    on to the gate; what is on us or the pets is fought and the pets finish what they have. "leaving with the pack full
+    for gold (434/450 stones): no pull; fighting only what is on us, the pets or in the way to the gate", "walking past
+    a doppelganger 0x0009691F at 8 tiles, off the way to the gate: no room for its gold".
   - The weight leave due on an oxygen leg (between its fights): logged once a leg; with the gate's fought walk inside
     the air (`OXY_WEIGHT_BAIL`, the leave for air's own test) the leg stops short and the tick leaves for air ("taking
     the loot home for air: ... (the pack full for gold: 425/450 stones)"), else the refill first. "oxygen: taking the

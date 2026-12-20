@@ -8901,3 +8901,20 @@ with one of ours to our first bard skill at it, over the kills:
 
 Holds ended "on us" (`step_in_logan`) 18 -> 20 on level 3, 27 -> 26 on level 4. Shipped on. Test:
 test_loop_hunt.py `step_in_fight_run`.
+
+### The leave walk with no room for one kill's gold (run review hunt-20261219-161551-c22a finding 3)
+
+`loop_hunt.LEAVE_WEIGHT_RUSH` (docs/HUNT_LOOP.md, "The way home's kills"): on the leave walk with the pack past one
+kill's gold, no 'All Patrol' pull and no pull of an idle monster more than 3 tiles off the route to the gate. The
+default batch carries no weight (`PACK_WEIGHT` None), so the rule never fires there: `--level 3 --runs 32 --seed 17 --json
+-- --vet-range 5` is the same off and on (value 141,397 an hour, 141.0 kills an hour, 210 on Logan, no death). With
+Logan's live pack (`--set "sim.world.PACK_WEIGHT=(60,450)"`: 434/450 at ~37k gold live), the same seeds, per game hour:
+
+| level | runner | runs with a Logan death | pet deaths | kills | on Logan | value banked | leave walks in the rush, monsters walked past |
+|---|---|---|---|---|---|---|---|
+| 3 | off | 0 of 32 | 0 | 139.0 | 205 | 123,837 | - |
+| 3 | on (shipped) | 0 of 32 | 0 | 140.4 | 218 | 126,465 | 32 of 64, 152 |
+| 4 | off | 19 of 32 | 143 | 115.3 | 2,154 | 99,647 | - |
+| 4 | on (shipped) | 19 of 32 | 131 | 118.0 | 2,117 | 101,286 | 31 of 51, 234 |
+
+Test: test_loop_hunt `leave_walk_rush`.

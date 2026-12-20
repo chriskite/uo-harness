@@ -14900,3 +14900,13 @@ entry (#17304-#17352, the layout #17365) and its numbers in `harness/data/sim/ae
   hold watched only hits on ours. The world model has what the fight shows: the "-N" over the monster (`hurt_t` keyed by
   its serial) and the pets' war flag and tiles. Now the war flag plus either ends it (`tamer.STEP_IN_FIGHT`); simulator
   level 3 to first song 5.4 -> 4.8 s median, level 4 deaths 15 -> 13 of 32 (docs/SIM.md "Aegis Keep").
+- **Finding 3: fought on the leave walk with no room for the gold.** The V* leave at 16:39:38 (40,731 gp carried); on
+  the walk to the gate the malform's 938 gold put the pack at 434/450, past one kill's ~11 stones; the walk then pulled
+  a doppelganger 8 off (16:40:09, passed over: it couldn't see us) and fought a chaos knight on the route whose ~1,191
+  gold had no room (16:40:31). 690e384's `HOME_WEIGHT_RUSH` didn't cover it: it is the crawl's hunt home with the weight
+  leave's "full" alone (a V* leave has no `weight_due`), and the leave walk (`walk_in_fought`) is not the crawl. The
+  place had no loot events in the store, so `gold_room` was 0 that visit. Now `LEAVE_WEIGHT_RUSH` extends the rule to
+  the leave walk, the pack's room read each round (`gold_full`; this visit's gold a kill when the store has none): no
+  'All Patrol' pull, idle monsters more than 3 off the route walked past. The knight stood on the route and would still
+  be fought. Simulator with the live pack weight, Aegis 3: value an hour 123,837 -> 126,465; level 4 99,647 -> 101,286,
+  runs with a death 19 / 19 (docs/SIM.md "Aegis Keep").
