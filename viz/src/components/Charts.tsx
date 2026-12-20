@@ -1,11 +1,12 @@
 // Plain-SVG charts for the Jobs page (geometry in chart.ts).
-import { barSlots, linePath, linScale, niceTicks, timeTicks } from "../chart.ts";
+import { axisLabel, barSlots, linePath, linScale, niceTicks, timeTicks } from "../chart.ts";
 import { fmtInt, fmtNum, fmtStamp, oneLocalDay, tripHome, type HuntVisit, type JobTrip } from "../jobs.ts";
 import { fmtDuration } from "../format.ts";
 
 const W = 560;
 const H = 190;
-const M = { l: 40, r: 12, t: 12, b: 24 };
+// l: room for a 5-character axisLabel at 12px mono plus the 6px gap
+const M = { l: 46, r: 12, t: 12, b: 24 };
 
 function YAxis({ ticks, y }: { ticks: number[]; y: (v: number) => number }) {
   return (
@@ -14,7 +15,7 @@ function YAxis({ ticks, y }: { ticks: number[]; y: (v: number) => number }) {
         <g key={v}>
           <line x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} className="grid" />
           <text x={M.l - 6} y={y(v) + 4} textAnchor="end">
-            {fmtNum(v, 1)}
+            {axisLabel(v)}
           </text>
         </g>
       ))}

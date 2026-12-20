@@ -30,6 +30,14 @@ export function niceTicks(max: number, count = 4): number[] {
   return out;
 }
 
+/** Short y-axis label for a tick: 950, 2.5k, 400k, 1.25M (at most 5 characters for nice ticks,
+ * so it fits the chart's left margin). */
+export function axisLabel(v: number): string {
+  const a = Math.abs(v);
+  const [div, suffix] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : a >= 1e3 ? [1e3, "k"] : [1, ""];
+  return `${Number((v / div).toFixed(2))}${suffix}`;
+}
+
 /** "M x y L x y …" through the points, rounded to 0.1 px; "" for none. */
 export function linePath(points: readonly (readonly [number, number])[]): string {
   return points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}`).join(" ");
