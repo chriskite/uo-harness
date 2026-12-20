@@ -1009,13 +1009,21 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # earth elemental: ground slam reach"): both captures, 56 slams, in its facing cone 12 off 6 of 7 of ours hit (live
 # 2026-12-18 10:36:27 -72 on the tile the step-out out of its 11 chose, 12 off), 13 off 1 of 6 and 14 off 1 of 3,
 # those two walking away from it; a cone along its facing, not a circle (out of it 3-12 off the pets 2 of 15).
+# The Winterlands black ice's ice shards the same (docs/NOTES.md "Winterlands: the black ice's shards, the shardling's
+# crystal, the kobold's device (2026-12-20)"; data/sim/winterlands.json `specials."black ice"`; 12 waves in captures
+# 20261219_115610 and 20261219_230549): its action 5 (10 frames), 0.6 s later ice art down its 90-degree cone at what it
+# fights, from range too (the pets 9 off hit); 'Ice shards pierce your armor!' on Logan 6 of 6 in it at 5-10 off it, 61-86,
+# each time 4-5 behind the pets on its line; out of it spared 5 of 5. Live 2026-12-19 23:22:41-59 (hunt-20261219-231747-fc08)
+# three in 17 s on the same tile, 71, 78, 86, and 2026-12-20 00:10:22 (hunt-20261220-001523-cb8c) 74. User 2026-12-20:
+# "keep Logan out of range of the AOE attacks of the black ice".
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
-           "greater headless": 4, "greater earth elemental": 12}
+           "greater headless": 4, "greater earth elemental": 12, "black ice": 12}
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
                 "walking avalanche": 6, "greater headless": (5, 12),
-                "greater earth elemental": (6, 10)}   # its wind-up's animation (action, or (action, frames))
+                "greater earth elemental": (6, 10), "black ice": (5, 10)}   # its wind-up's animation (action, or (action, frames))
 SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
-               "walking avalanche": 12, "greater earth elemental": 12}   # pets this close set an axis (else 1: beside it)
+               "walking avalanche": 12, "greater earth elemental": 12,
+               "black ice": 12}   # pets this close set an axis (else 1: beside it)
 SPRAY_NEAR = {"greater earth elemental": 3}   # ...and its hit lands round itself too: its own tile a zone of this
 SPRAY_BAND = {"crag daemon": (2.0, 0.2),
               "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
@@ -1232,6 +1240,47 @@ def _dig_marks() -> dict:
 
 
 DIG_MARKS = _dig_marks()      # {emote: {kind: (reach, radius, seconds the marks last)}}
+# An item put down where an area hit lands a few seconds later (a scenario `burst`'s `art` with `mark_s`, the seconds
+# from the item to the hit; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the kobold's
+# device (2026-12-20)", captures 20261219_115610 and 20261219_230549): the Winterlands shardling's 'crystal shard'
+# (0xA248 hue 2259) on its target's tile from its '*crystalizes*' till its shards fly 2.92-3.20 s later and impale each of
+# ours within 6 of it (Logan 17 of 17, 0 of 16 at 7+), and the kobold engineer's 'ticking device' (0x241C hue 2963)
+# 2.85-3.22 s before one number on each of ours within 1 of it (Logan 6 of 6, 0 of 15 at 2). Each such item's tile is a
+# ground mark (GROUND_MARKS, mark_tiles) of that radius from the item's arrival for its time: the stand-off steps off it
+# at once (mark_due; one on Logan's own tile, 10 of 48 crystals and 7 of 94 devices live, wants radius + 1 steps:
+# standoff_moves), no walk goes beside it (spray_wait) and the routes bend round it. Live 2026-12-19 23:47:18 and :26
+# (hunt-20261219-233405-b445) a device lay on Logan's tile and he stood, -41 and -38; 23:59:26 (hunt-20261219-235642-
+# dccf) a crystal on his tile, 3 off it at its burst, impaled. The user walked 7-8 off a crystal on his tile in its 3 s.
+# User 2026-12-20: "keep Logan out of range of the AOE attacks of ... the other mob that drops the crystals that
+# explode". A switch for the simulator.
+ITEM_MARK = True
+ITEM_MARK_MARGIN_S = 0.3
+
+
+def _item_marks() -> dict:
+    out = {}
+    for sc in aggro.scenarios():
+        for kind, sps in (sc.get("specials") or {}).items():
+            for sp in sps if isinstance(sps, list) else ():
+                art = sp.get("art") if isinstance(sp, dict) else None
+                if not art or not art.get("mark_s") or sp.get("radius") is None:
+                    continue
+                lo, hi = art["mark_s"]
+                name = f"{kind}'s {art.get('name', 'mark')}"
+                GROUND_MARKS[name] = (art["graphic"], art["hue"], 0, sp["radius"], hi + ITEM_MARK_MARGIN_S,
+                                      f"{lo:.1f}-{hi:.1f} s", f"the {name}")
+                out[(art["graphic"], art["hue"])] = name
+    return out
+
+
+ITEM_MARKS = _item_marks()    # {(graphic, hue): its GROUND_MARKS name}
+ITEM_MARK_ART = frozenset(g for g, _hue in ITEM_MARKS)
+
+
+def standoff_moves(scorch: tuple | None) -> int:
+    """The stand-off's steps (STANDOFF_MOVES), or a ground mark's radius + 1 when wider (`scorch`: mark_due's (tile,
+    name, seconds left)): off a shardling's crystal on our own tile is 7 steps."""
+    return max(STANDOFF_MOVES, GROUND_MARKS[scorch[1]][3] + 1) if scorch else STANDOFF_MOVES
 
 
 def unknown_ground(kind: str, graphic, hue, seen=None) -> bool:
@@ -6304,6 +6353,16 @@ class Team:
                         self.blood_pool((it["x"], it["y"]), now)
                     elif it.get("hue") == BLOOD_PULSE_HUE and e.get("graphic") == BLOOD_PULSE_ART:
                         self.blood_hit((it["x"] - BLOOD_PULSE_OFF, it["y"] - BLOOD_PULSE_OFF), now)
+            elif ITEM_MARK and e.get("ev") == "item_seen" and e.get("container") is None \
+                    and e.get("graphic") in ITEM_MARK_ART:
+                it = st["world"]["items"].get(f"0x{s:08X}")
+                name = ITEM_MARKS.get((e["graphic"], it.get("hue"))) if it is not None and it.get("x") is not None \
+                    else None
+                if name is not None:  # its clock from its arrival, not from this read (ITEM_MARK)
+                    tile = (it["x"], it["y"])
+                    if tile not in self.mark_tiles():
+                        fresh.setdefault(name, []).append(tile)
+                    self.mark_t[tile] = (now - heard_age(self.h.link.event_t[i]), name)
             elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
                     and any(x.get("text") == SCOUT_TRAP_TEXT for x in evs[max(0, i - 3):i + 4]):
                 self.scout_trap_spent(st)    # a scout's: spent, not a fixed trap to remember
@@ -6961,11 +7020,12 @@ class Team:
         try:
             with self.around_fights(st, zone if shallow else None):
                 if to is not None:
-                    h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * STANDOFF_MOVES,
-                                    max_route=2 * STANDOFF_MOVES, mobile_wait=0, stop=stop)
+                    h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * standoff_moves(scorched),
+                                    max_route=2 * standoff_moves(scorched), mobile_wait=0, stop=stop)
                 else:
-                    h.mover.walk_to(None, 0, label, goal_fn=ClearOf(goal), urgent=True, max_moves=STANDOFF_MOVES,
-                                    max_route=STANDOFF_MOVES, mobile_wait=0, stop=stop)
+                    h.mover.walk_to(None, 0, label, goal_fn=ClearOf(goal), urgent=True,
+                                    max_moves=standoff_moves(scorched), max_route=standoff_moves(scorched),
+                                    mobile_wait=0, stop=stop)
         except Abort as e:
             if not str(e).startswith(label):
                 raise
@@ -7458,7 +7518,8 @@ class Team:
         # farther from one on us, by a route not past them (standoff_keep); a wave or scorch due on us: off it whatever
         # the route, those tiles last
         cands, melee_cut, landing = [], False, bool(spray or scorch)
-        for t, k in self.tiles_within(v, STANDOFF_MOVES, through=None if landing else kept[2], parents=par).items():
+        moves = standoff_moves(scorch)
+        for t, k in self.tiles_within(v, moves, through=None if landing else kept[2], parents=par).items():
             if not clear(t) or t[:2] in fire:
                 continue
             cut = not self.off_ok(kept, v.pos, t)
@@ -7472,7 +7533,7 @@ class Team:
         here = here_hit[:2]
         if not cands:
             if melee_cut or kept[0] or kept[1]:
-                return None, (f"every clear tile within {STANDOFF_MOVES} steps is in an awake melee monster's reach, "
+                return None, (f"every clear tile within {moves} steps is in an awake melee monster's reach, "
                               f"toward or past it; staying")
             return None, None
         if shot is not None and not (spray or scorch):

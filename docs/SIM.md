@@ -9328,15 +9328,17 @@ user's Normal and Hard runs, the runner's sessions of 14:28, 16:43 and 17:30). T
   its bleed on us and the pets beside us, +3,000, the 10 % damage bonus), Kineta's resurrection on the island. In a
   session a death keeps the pack (everything is blessed there, know 17286).
 - **The data** (`winterlands.json`, `_kb.json` from `kb_scan.py --location Winterlands` plus 16 rows by hand,
-  `_observed.json` from `calibrate.py --scenario winterlands`): 134 spawns, 23 kinds with their points, 13 specials
-  (the shardling's shards and bleed, the snow serpent's burrow, the broods, the wolfrider's volley, the miscreant's
-  snowballs, the yeti's intimidate, the kobold's device, the arachnid's web, the tree spirit's vines and bleed, the
-  enforcer's bleed, the packed snow's roll), other players. Assumed, not measured: respawn 180-360 s, the shard
-  radius 5, the serpent's surfacing radius 6, black ice's ranged hit on Logan (its pets' 66-77), the gift rate. **The
-  specials are read by the live runner too** (aggro.scenarios: TARGET_AREA and the stand-off).
+  `_observed.json` from `calibrate.py --scenario winterlands`): 134 spawns, 23 kinds with their points, 14 specials
+  (the shardling's crystal and bleed, the snow serpent's burrow, the broods, the wolfrider's volley, the miscreant's
+  snowballs, the yeti's intimidate, the kobold's device, the black ice's cone, the arachnid's web, the tree spirit's
+  vines and bleed, the enforcer's bleed, the packed snow's roll), other players. Assumed, not measured: respawn
+  180-360 s, the serpent's surfacing radius 6, the black ice's reach 12 (hit at 10, spared at 16), the gift rate. The
+  crystal's radius 6, the device's 1 and the black ice's cone were measured 2026-12-20 (below). **The specials are read
+  by the live runner too** (aggro.scenarios: TARGET_AREA, the stand-off, `tamer.ITEM_MARKS`).
 - **Run:** `python harness/sim/run.py --scenario winterlands --runs 48 --seed 17 --minutes 18 --tickets 1 --jobs 4 --json
   -- --vet-range 5 --heal-in-place`; the summaries' `event_points`, `event_points_per_min`, `event_kills_paid`,
-  `event_sessions_detail`. Tests: `test_winterlands_conductor`, `_session`, `_score`, `_gifts`, `_hunt`, `_ghost`.
+  `event_sessions_detail`. Tests: `test_winterlands_conductor`, `_session`, `_score`, `_gifts`, `_hunt`, `_ghost`,
+  `_crystal`, `_black_ice`.
 
 ### What the batches found, and the runner after them
 
@@ -9354,6 +9356,33 @@ minute; the runner live 16:49-16:58 under the fast rules: 2,216 a minute):
 | ... the patrol on to the next waypoint without a stop (`crawl.CHAIN`, shipped) | 24 | 34,272 (sd 3,284; paired -580 +- 466) | 41.4 | 2,313 | 0 | 0 |
 | ... pulls only what we see (`Team.seen`: `pick_target`, `fight`'s 'All Kill' at once, `free_threats`; shipped) | 24 | **35,847** (sd 3,351) | 43.9 | **2,419** | 0 | 0 |
 | ... gold looted in the fight's spare time (`HuntLoop.wl_loot_ok`; 5,560 gold a session; shipped) | 24 | **36,317** (sd 3,231) | 42.6 | **2,451** | 0 | 0 |
+
+### The black ice's cone, the shardling's crystal, the kobold's device (2026-12-20)
+
+User 2026-12-20: "keep Logan out of range of the AOE attacks of the black ice and the other mob that drops the crystals
+that explode". Measured from the captures (docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal,
+the kobold's device (2026-12-20)"): the black ice's 'Ice shards pierce your armor!' is a 90-degree cone at what it
+fights after its action 5 (a `spray`: 0.6 s, reach 12, 61-86 on Logan, 68-78 on the pets, every 8.1-10.5 s), not
+the ranged hit assumed before (`ranged_observed."black ice"` now `none`); the shardling's crystal impales each of ours
+within 6 of it when it goes off (17 of 17, 0 of 16 at 7+; was radius 5 with a 0.67 chance on Logan); the kobold's
+device hits within 1 (was 2). The world puts each item down `art.mark_s` before its hit (the crystal at the cue, the
+device ~1.25 s after its emote: `World.art_due`). The runner: the black ice a sprayer (`tamer.SPRAY_R` 12), each crystal
+and device seen a ground mark of its radius (`tamer.ITEM_MARKS`, the stand-off reaching radius + 1 steps).
+
+Seeds 17-112 (96 runs, two blocks of 48), `--vet-range 5 --heal-in-place`, one ticket of 18 minutes:
+
+| runner, world | points a session | paid kills | these three on Logan a run | all on Logan a run | runs with a Logan death | pet deaths |
+|---|---|---|---|---|---|---|
+| HEAD 7bfb453 (the guessed specials) | 35,501 | 42.2 | 45.6 (crystal bleed 28.4, device 17.2) | 339 | 0 | 0 |
+| HEAD's runner in the measured world | 35,336 | 42.5 | 59.0 (48.2, 10.8; the black ice's cone 0 in 55 sprays) | 347 | 0 | 0 |
+| this (ITEM_MARKS, black ice in SPRAY_R) | 35,681 | 41.9 | **10.6** (10.6, 0; 0 in 81 sprays) | **327** | 1 | 1 |
+
+Paired against HEAD (91 seeds both finished): points +140 +- 368, these three on Logan -37 +- 8 a run, all on Logan -22 +-
+16; against HEAD's runner in the measured world (92): +311 +- 325, -48 +- 9, -29 +- 16. The one death (seed 102, 863 s,
+a miscreant and an overseer at the workshop with the pets 45 off) and seeds 85 and 98's patrol "going round in circles"
+did not recur when those seeds were rerun alone (done, no death). The black ice is rare on the island (under one
+spray a run, none on Logan with or without the rule): its rule is proven by test_sim `test_winterlands_black_ice` (Logan as live 4 behind the pets on its line:
+every wave hits him without the rule, none with it); the crystal by `test_winterlands_crystal`.
 
 Dandori, tried and not kept (2026-12-19, 48 seeds each, paired against the same code without it): stepping Logan
 toward the next monster while the pets finish theirs (a tile seeing it within 12, out of its aggro range, within 8 of

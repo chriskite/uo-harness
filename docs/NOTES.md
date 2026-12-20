@@ -4506,6 +4506,41 @@ Found before the event (2026-12-18), confirmed by the first run where it says so
   first run saw couriers yellow (body 0x165, notoriety 7), so `threats.identify` already made them scenery.
 - **Still unseen**: death inside, snowballs, a score gift, the Corpse Creek conductor.
 
+## Winterlands: the black ice's shards, the shardling's crystal, the kobold's device (2026-12-20)
+
+User 2026-12-20: "keep Logan out of range of the AOE attacks of the black ice and the other mob that drops the crystals
+that explode". Measured over captures 20261219_115610 and 20261219_230549 (the user's play: the Hard run at 13:22,
+Normal 13:56-14:11, 14:38-14:42, 17:33-17:45, 22:25-22:32, 23:24-23:34; the runner's tasks between) by replaying them
+through `WorldRuntime` and pairing each item put down, animation and number on ours; `damage_review --task` for the
+runner's tasks hunt-20261219-231747-fc08, -233405-b445, -235642-dccf. Store: know #17403-17406. The numbers live in
+`harness/data/sim/winterlands.json` `specials`.
+
+- **Black ice: ice shards, a cone.** Its animation action 5 (10 frames) came before a wave 12 of 12 times and never
+  otherwise (its 4, 13 and 18 are 8-frame moves). 0.58-0.62 s later 48-57 pieces of ice art 0x223A-0x2241 hue 2944
+  are put down over 0.4 s from the tile by it outward toward what it fights, 19-22 tiles long and up to 9 wide; each
+  of ours inside its 90-degree cone is hit once, 'Ice shards pierce your armor!' on Logan: 61, 66, 71, 78, 86, 74 at
+  5-10 tiles off it, 2-39 degrees off its axis. Spared: 46-140 degrees off it (5 of 5) and once 16 tiles off in the cone
+  (so a reach of 12 is kept, [INFERENCE]). The pets 68-78 on Normal (n=14), 92-93 on Hard, hit at 1 and at 9 off it
+  (it aims from range). 8.1-10.5 s apart (median 8.4). Provoked onto a monster it sprays only that one (00:10:30, :40:
+  wolfriders 128-648, the pets beside untouched). The art does not mark where the damage lands (Logan's tile carried a
+  piece 1 of 6 times he was hit). Every hit on Logan was him 4-5 behind the pets on its line: live 23:22:41-59 three in
+  17 s on one tile (71, 78, 86; the user took over at 23:24) and 00:10:22 (74). The '-66'/'61' once filed under the
+  shardling (know #17357, the scenario's "assumed ranged hit" 66-77 on the pets) were this cone. The runner: a sprayer
+  (`tamer.SPRAY_R` 12, `SPRAY_ACTION` (5, 10), `SPRAY_AIM_R` 12), its cone kept all fight long.
+- **Shardling: the crystal shard, radius 6.** '*crystalizes*' puts a 'crystal shard' 0xA248 hue 2259 on its target's
+  tile at once (48 of 48 at the emote's instant), deleted 2.92-3.20 s later as its shards fly. Measured on Logan's tile
+  at that moment, not at the cue: impaled 17 of 17 at 0-6 off it (0: 1, 2: 1, 3: 6, 4: 5, 5: 1, 6: 3), 0 of 16 at 7-16
+  (6 casts left out: a bleed of the last still running, no new line). The earlier radius 5 with a 0.67 chance came from
+  his tile at the cue, 3 s before he had moved. The crystal was on Logan's own tile 10 of 48 times: the user walked 7-8
+  off it in the 3 s 4 times of 7; the runner was hit 2 of 3 (23:59:26 3 off it). The runner: a ground mark from the item
+  (`tamer.ITEM_MARKS`), radius 6, the stand-off reaching 7 steps.
+- **Kobold engineer: the ticking device, radius 1.** 1.0-1.8 s after '*readies ticking device*' (median 1.25, n=87) a
+  'ticking device' 0x241C hue 2963 on its target's tile, deleted 2.85-3.22 s later (median 3.04, n=91) with one number
+  on each of ours within 1: Logan 6 of 6 at 0-1 (31-49), 0 of 15 at 2, 0 of 70 at 3-18; the pets 95 of 109 at 0-1, 1 of
+  12 at 2 (39-50, median 42). Not the 2 guessed. On Logan's own tile 7 of 94: the user walked off 3 of 3, the runner
+  stood on it twice (23:47:18, :26, hunt-20261219-233405-b445: -41, -38; that task's worst signature, 134 on him). The
+  runner: a ground mark from the item, radius 1.
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:

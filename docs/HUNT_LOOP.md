@@ -1051,7 +1051,8 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    other finished) is gone (user 2026-12-19: "splitting our dps doesn't help"). The
    packed snow's '*packs snow*' (`harness/data/sim/winterlands.json`, read like a dungeon's specials) can land on
    Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
-   (it rolls) included. A monster
+   (it rolls) included. The black ice's ice shards are a sprayer's cone (`SPRAY_R` 12), the shardling's crystal shard
+   and the kobold engineer's ticking device ground marks from the item (`ITEM_MARKS`), both below. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
    An 'All Kill' the pets don't take (no pet within `ALONE_R` 3 of it) goes again after `tamer.WL_KILL_RETRY_S` 3 s
    plus `WL_KILL_RETRY_TILE_S` 0.4 s a tile the nearest pet still has to walk to it (live 00:20:00-06: a worker 9 off
@@ -1552,6 +1553,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   "Cavernam: the crag daemon's first wave") no front walk or step-in at a band sprayer (`pet_keep` is its `SPRAY_R`):
   the pets go alone ('All Patrol') or Logan ducks out of its eyes, the band of the one the pets patrol at counts before
   it wakes (aimed at the patrol's spot), and a pacified one keeps its band. test_sim `test_cavernam_crag_first_wave`.
+  **The Winterlands black ice's ice shards** (since 2026-12-20; user: "keep Logan out of range of the AOE attacks of the
+  black ice"; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the kobold's device
+  (2026-12-20)"): its action 5 (10 frames), 0.6 s later 'Ice shards pierce your armor!' (61-86) on each of ours down
+  its 90-degree cone toward what it fights, from range too; live every hit on Logan was 4-5 behind the pets on its line.
+  A sprayer like the bedrock (`SPRAY_R` 12, `SPRAY_ACTION` (5, 10), `SPRAY_AIM_R` 12): its cone toward each live pet
+  within 12 and along its facing is kept all fight long, so Logan stands beside or behind it. test_sim
+  `test_winterlands_black_ice`.
   **Time Dungeon's slams, gusts and traps** (since 2026-12-18; docs/NOTES.md "Time Dungeon: level 1 by hand
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
@@ -1733,7 +1741,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    its target stood on at the emote, each of us within 1 hit; reach 16): at the emote the tiles of ours within 16 of it
    are marks of radius 1 for 2.36 s, the stand-off steps 2+ off them, also inside the walk in's "the pets guard" hold
    (`walk_in_fight` runs the stand-off first). Live it hit Logan 3 of 3 digs, twice standing through that hold (-21,
-   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **A hierarch's channelled fire** reaches 2
+   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **An item on the ground that goes off**
+   (`tamer.ITEM_MARKS`, `ITEM_MARK`; since 2026-12-20; user: "keep Logan out of range of ... the other mob that drops
+   the crystals that explode"; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the
+   kobold's device (2026-12-20)"): a scenario burst whose `art` has `mark_s` (the item's time to the hit) names its
+   landing tile with that item. The Winterlands shardling's 'crystal shard' (0xA248 hue 2259) lies on its target's tile
+   from its '*crystalizes*' till its shards impale each of ours within 6 of it 2.92-3.20 s later; the kobold
+   engineer's 'ticking device' (0x241C hue 2963) 2.85-3.22 s before a number on each of ours within 1. Each such item
+   seen is a ground mark (`GROUND_MARKS["shardling's crystal shard"]`, radius 6; `["kobold engineer's ticking device"]`,
+   radius 1) from its arrival (`heard_age`) for its time + 0.3 s: the stand-off steps radius + 1 off it at once
+   (reaching `standoff_moves` steps: 7 off a crystal on his own tile, as live 10 of 48 times), walks stop short of it
+   and routes bend round it. Log: "shardling's crystal shard wind-up on (x, y): the shardling's crystal shard lands
+   there in 2.9-3.2 s on each of us within 6". The shardling's `TARGET_AREA` keep is 7 off the pets within 11 of an
+   awake one (its radius 6 + 1). test_sim `test_winterlands_crystal`. **A hierarch's channelled fire** reaches 2
    off its target since 2026-12-16
    (`ossuary.json` radius 2; Logan's death at 14:31 2 off the pets under the 2+ that radius 1 gave; of ours 2 off its
    target 59 of 62 hit a tick, 3 off 2 of 79; docs/NOTES.md "The Ossuary: dead to a hierarch's channel 2 off the pets

@@ -641,6 +641,7 @@ class World:
         self.flights = []                     # ranged attacks released, on their way: (land time, attacker Mob, victim serial)
         self.delayed = []                     # bursts due later: (time, attacker serial, special, target serial)
         self.fx_due = []                      # telegraph effects sent later: (time, attacker serial, [packets])
+        self.art_due = []                     # a burst's mark art put down later: (time, special, tiles, its landing)
         self.boss_due = []                    # a boss's rotation in hand (_boss_due): (time, what, boss serial, special, tile)
         self.trace = None                     # the sim/trace.Tracer recording this run, or None
         self.reds = Reds(self, seed, TICK_S)  # red players (sim/reds.py; arrivals only with the scenario's `reds` on)
@@ -1841,6 +1842,12 @@ class World:
                     if ms in self.viewing:
                         for pkt in pkts:
                             self.send(pkt)
+        if self.art_due:
+            due = [a for a in self.art_due if a[0] <= t + 1e-6]
+            if due:
+                self.art_due = [a for a in self.art_due if a[0] > t + 1e-6]
+                for _due, sp, tiles, land in due:
+                    self._burst_art(sp, tiles, until=land)
         if self.boss_due:
             due = [b for b in self.boss_due if b[0] <= t + 1e-6]
             if due:
@@ -2873,11 +2880,11 @@ class World:
             self._sys(sp["text"])
         self.count("bleed_stacks", o.name)
 
-    def _burst_art(self, sp: dict, at: tuple):
+    def _burst_art(self, sp: dict, at: tuple, until: float | None = None):
         """A burst's ground art (`art`: graphic, hue) on each tile of `at` with its first landing there, kept till its
         last `repeat` is past (+ `art.s`): the silicite's 0x6DFF hue 2450 put down with its first crash on the tile it
         lands round (docs/NOTES.md "Cavernam: the silicite's shards land where its target stood"; how long it stays
-        [INFERENCE: not measured])."""
+        [INFERENCE: not measured]). `until`: put down ahead of the hit (`art.mark_s`, art_due), kept till that landing."""
         art = sp["art"]
         for x, y in at:
             if any(it.get("kind") == "art" and (it["x"], it["y"]) == (x, y) and it["graphic"] == art["graphic"]
@@ -2886,7 +2893,8 @@ class World:
             s = self._item_serial()
             z = self.stand_z(x, y, self.player.z)
             self.items[s] = {"kind": "art", "graphic": art["graphic"], "hue": art["hue"], "x": x, "y": y, "z": z,
-                             "until": self.t + (sp.get("repeat", 1) - 1) * sp.get("repeat_s", 0.0) + art.get("s", 0.5)}
+                             "until": until if until is not None else
+                             self.t + (sp.get("repeat", 1) - 1) * sp.get("repeat_s", 0.0) + art.get("s", 0.5)}
             if cheb((x, y), self.player.pos) <= VIEW:
                 self.viewing_items.add(s)
                 self.send(P.ground_item(s, art["graphic"], 1, x, y, z, hue=art["hue"]))
@@ -3305,8 +3313,14 @@ class World:
                         # "center": the hit on those within its radius of its target's tile, the pieces only drawn
                         # round it (the anubite's: 0 of ours 2 off its target blighted)
                         hit_at = ((on.x, on.y),) if fx.get("aim") == "center" else tiles
-                        self.delayed.append((t + self.rng.uniform(*sp["telegraph_s"])
-                                             + sp.get("flight_tile_s", 0.0) * cheb(m.pos, on.pos), m.serial, sp, hit_at))
+                        land = t + self.rng.uniform(*sp["telegraph_s"]) + sp.get("flight_tile_s", 0.0) * cheb(m.pos, on.pos)
+                        self.delayed.append((land, m.serial, sp, hit_at))
+                        if (sp.get("art") or {}).get("mark_s"):
+                            # an item on the landing tile till the hit (`art.mark_s` before it): the Winterlands
+                            # shardling's crystal shard from its cue, the kobold engineer's ticking device 1.0-1.8 s
+                            # after its emote (harness/data/sim/winterlands.json), read live as a ground mark
+                            # (tamer.ITEM_MARKS)
+                            self.art_due.append((max(t, land - self.rng.uniform(*sp["art"]["mark_s"])), sp, hit_at, land))
                         if sp.get("dig"):
                             # a dig (the radiant burrowbug's Fiery Dig, docs/NOTES.md "The Ossuary: the radiant
                             # burrowbug's Fiery Dig"): it stands `under_s`, goes under (0x1D) and comes up on the tile
@@ -3782,8 +3796,8 @@ class World:
         each stack's time refreshed by the next, the combustive zoas' scorch)."""
         if at is not None:
             hit = [o for o in self.team() if any(cheb(o.pos, a) <= sp["radius"] for a in at)]
-            if sp.get("art"):
-                self._burst_art(sp, at)
+            if sp.get("art") and not sp["art"].get("mark_s"):
+                self._burst_art(sp, at)           # (a `mark_s` one's lay there from before the hit: art_due)
         elif sp.get("center") == "target":
             # `homing` (the idols' volley): its bolts fly at the target it went off at (reach and sight checked then,
             # _abilities) and land on it wherever it is, while it is still in view (not through a teleporter)

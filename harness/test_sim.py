@@ -19145,6 +19145,143 @@ def test_winterlands_ghost():
           and r["outcome"] == "done", f"{r['outcome']} {(r['error'] or '')[:300]} res {res} {rows}")
 
 
+WL_ICE = (6781, 269, 37)      # live 2026-12-19 23:22:41 (hunt-20261219-231747-fc08): a black ice here on the pets
+WL_ICE_PETS = (6780, 269)     # ...beside it, Logan on (6776, 265), 4 behind them on its line: 71, 78, 86 in 17 s
+
+
+def wl_fight(key, logan, at=WL_ICE, pets=WL_ICE_PETS):
+    """The Winterlands island (no session) as live 23:22:41: a `key` monster at `at` in war mode on a pet for good (no
+    melee or spells, it stands still, its specials not due till a test sets their cd), both pets on `pets` on stay,
+    rooted, Logan on `logan` (x, y), everyone tough."""
+    sc = load("winterlands")
+    sc.pop("event", None)
+    sc["spawns"] = [{"key": key, "at": list(at), "respawn_s": [9999, 9999]}]
+    sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+    sc["others"] = {**sc["others"], "enabled": False}
+    sc["player"]["start"] = [*logan, 40]
+    w = World(sc, seed=1)
+    m = next(o for o in w.mobs.values() if o.key == key)
+    pet = w.pets()[0]
+    _hold_on(w, m, pet)
+    m.spec = {**m.spec, "step_s": 1e9}
+    m.next_step = 1e9
+    for sp in m.spec.get("specials", []):
+        m.cd[sp.get("id", sp["kind"])] = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        w._teleport(p, (*pets, w.stand_z(*pets, at[2])))
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._teleport(w.player, (*logan, w.stand_z(*logan, 40)))
+    w._warm(m, True)
+    w._face(m, pet)
+    return w, m
+
+
+def wl_run(w, seconds, watch=None):
+    """The runner's ticks for `seconds` with Logan at 100 of 100 (the pets on WL_ICE_PETS); `watch()` after each."""
+    w.player.hits_max = 100
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=(WL_ICE_PETS, WL_ICE_PETS))
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < seconds and w.player.alive:
+                loop.tick()
+                if watch is not None:
+                    watch()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+
+
+def test_winterlands_crystal():
+    print("== Winterlands: a shardling's crystal shard on Logan's tile (its '*crystalizes*', the item there 2.92-3.20 s "
+          "before its shards impale each of ours within 6): the runner reads it as a ground mark and walks 7+ off it "
+          "in time; without that rule he is impaled ==")
+    # live (harness/data/sim/winterlands.json `specials.shardling`, captures 20261219_115610 and 20261219_230549): impaled
+    # 17 of 17 within 6 of the crystal at its burst, 0 of 16 at 7+; on his own tile 10 of 48 times; the user walked 7-8 off
+    # it, the runner 0 and 3 (live 2026-12-19 23:59:26, hunt-20261219-235642-dccf: impaled)
+
+    def run(rule):
+        w, m = wl_fight("shardling", (6772, 262))            # 9 off it, 8 off the pets: out of its keep round them
+        sp = next(s for s in m.spec["specials"] if s.get("id") == "ice_shards")
+        m.spec = {**m.spec, "specials": [{**sp, "target": "player"}]}   # this one on Logan
+        m.cd["ice_shards"] = w.t + 2.0
+        bled, crystal, cue, orig, said = [], [], [], w._bleed_stack, w._overhead
+
+        def stack(o, s, src=None):
+            bled.append((round(w.t, 2), o.name))
+            orig(o, s, src)
+        w._bleed_stack = stack
+
+        def overhead(mob, text, kind=0):
+            if text == "*crystalizes*":
+                cue.append(w.player.pos[:2])                 # Logan's tile at the cue: where it puts the crystal
+            said(mob, text, kind)
+        w._overhead = overhead
+
+        def watch():
+            if m.cd["ice_shards"] < 1e8 and m.cd["ice_shards"] > w.t + 5:
+                m.cd["ice_shards"] = 1e9                     # one cast
+            for it in w.items.values():
+                if it.get("kind") == "art" and it["graphic"] == 0xA248 and not crystal:
+                    crystal.append(((it["x"], it["y"]), it["until"], w.player.pos[:2]))
+            if crystal and len(crystal[0]) == 3 and w.t >= crystal[0][1]:
+                crystal[0] += (w.player.pos[:2],)            # Logan's tile as it goes off
+        was = tamer.ITEM_MARK
+        tamer.ITEM_MARK = rule
+        try:
+            wl_run(w, 9, watch)
+        finally:
+            tamer.ITEM_MARK = was
+        return w, crystal, [b for b in bled if b[1] == w.player.name], cue
+
+    w, crystal, on_us, cue = run(True)
+    c = crystal[0] if crystal else None
+    check("the crystal on Logan's tile at the cue; at its burst he stands 7+ off it, not impaled",
+          c is not None and len(c) == 4 and cue[:1] == [c[0]] and sim_cheb(c[3], c[0]) >= 7 and not on_us,
+          f"crystal {crystal} Logan at the cue {cue} bleeds on him {on_us}")
+    w, crystal, on_us, cue = run(False)
+    c = crystal[0] if crystal else None
+    check("...without the rule (tamer.ITEM_MARK off) he stays within 6 and is impaled",
+          c is not None and len(c) == 4 and sim_cheb(c[3], c[0]) <= 6 and on_us, f"crystal {crystal} bleeds {on_us}")
+
+
+def test_winterlands_black_ice():
+    print("== Winterlands: a black ice's ice shards (its action 5, 0.6 s later down its 90-degree cone at what it "
+          "fights, 12 tiles): live 23:22:41-59 Logan 4 behind the pets on its line hit 3 of 3; the runner keeps him out "
+          "of its cone ==")
+    import nav
+
+    def run():
+        w, m = wl_fight("black ice", (6776, 265))
+        hurts = _log_hurts(w)
+        m.cd["ice_shards"] = w.t + 3.0
+        at = []
+
+        def watch():
+            if m.spray is not None and m.spray["t0"] not in {t for t, _ in at}:
+                at.append((m.spray["t0"], w.player.pos[:2]))
+        wl_run(w, 22, watch)
+        return w, m, hurts, at
+
+    w, m, hurts, at = run()
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    on_us = [(t, n) for t, v, k, n in hurts if k == "spray" and v is w.player]
+    out = [nav.in_cone(m.d, x - m.x, y - m.y, 12) for _t, (x, y) in at]
+    check("its waves hit the pets, never Logan; at each he stands out of its cone",
+          len(at) >= 2 and on_pets and not on_us and not any(out), f"waves {at} pets {on_pets[:4]} Logan {on_us}")
+    saved = [(d, d.pop("black ice")) for d in (tamer.SPRAY_R, tamer.SPRAY_ACTION)]
+    try:
+        w, m, hurts, at = run()
+    finally:
+        for d, v in saved:
+            d["black ice"] = v
+    on_us = [(t, n) for t, v, k, n in hurts if k == "spray" and v is w.player]
+    check("...without it in tamer.SPRAY_R every wave finds him behind the pets",
+          len(at) >= 2 and len(on_us) == len(at), f"waves {at} Logan {on_us}")
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -19302,7 +19439,7 @@ def main():
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
-              test_winterlands_hunt, test_winterlands_ghost):
+              test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

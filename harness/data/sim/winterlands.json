@@ -1412,9 +1412,8 @@
           3.0,
           3.2
         ],
-        "radius": 5,
+        "radius": 6,
         "chance": 1.0,
-        "chance_player": 0.67,
         "damage_pet": null,
         "damage_player": null,
         "bleed": {
@@ -1435,9 +1434,14 @@
         "art": {
           "graphic": 41544,
           "hue": 2259,
-          "s": 0.5
+          "s": 0.5,
+          "name": "crystal shard",
+          "mark_s": [
+            2.92,
+            3.2
+          ]
         },
-        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19) (24 casts): '*crystalizes*' every 7.9-11.2 s (median 8.5, n=10 per shardling) and at the same instant a 'crystal shard' item 0xA248 hue 2259 on the tile of one of ours (its target: a pet 15 times, Logan 5 times from 6-11 tiles off, so `target` random within 11) with a countdown 3, 2, 1 over it, deleted 2.92-3.19 s later; then 28 effects 0x223A-0x223D hue 2258 thrown to tiles 1-5 round it and 'You are impaled by ice shards and begin to bleed!' on Logan 3.01-3.19 s after the cue (n=10). No number of its own: a stacked bleed, its first tick 3.0 s after the line, 5 ticks 3 s apart ('You are no longer bleeding.' 15.0 s after the line, n=6): Logan 22-26 (26 most), the pets 13-20 (17 most). Logan impaled 8 of 12 times within 5 of the crystal at the cue (0 off 3 of 5), 2 of 5 at 6-7 and 0 of 6 at 8+ (positions at the cue, he walks 3 s after): radius 5 and chance_player 0.67 [INFERENCE: the 28 shards land on random tiles round it]; the pets beside the crystal bled after nearly every cast (chance 1.0 [INFERENCE]). Live the crystal is on the ground from the cue (the world draws `art` at the landing). Not modelled: 'Ice shards pierce your armor!' (66 on Logan at 16:53:37 from 9 tiles, armor pierced 30 s; 61 in the Hard run; n=1 a copy)"
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19) (24 casts): '*crystalizes*' every 7.9-11.2 s (median 8.5, n=10 per shardling) and at the same instant a 'crystal shard' item 0xA248 hue 2259 on the tile of one of ours (its target: a pet 15 times, Logan 5 times from 6-11 tiles off, so `target` random within 11) with a countdown 3, 2, 1 over it, deleted 2.92-3.19 s later; then 28 effects 0x223A-0x223D hue 2258 thrown to tiles 1-5 round it and 'You are impaled by ice shards and begin to bleed!' on Logan 3.01-3.19 s after the cue (n=10). No number of its own: a stacked bleed, its first tick 3.0 s after the line, 5 ticks 3 s apart ('You are no longer bleeding.' 15.0 s after the line, n=6): Logan 22-26 (26 most), the pets 13-20 (17 most). The reach round the crystal, measured 2026-12-20 on Logan's tile when it went off (captures 20261219_115610 and 20261219_230549, 48 crystals, the user's play and the runner's; know 'shardling: crystal shard reach'): impaled 17 of 17 within 6 of it (0: 1, 2: 1, 3: 6, 4: 5, 5: 1, 6: 3), 0 of 16 at 7-16 (not counting 6 casts with a bleed of the last still running: no new line then); so radius 6 and every one of ours in it (the earlier radius 5 and chance_player 0.67 read his tile at the cue, 3 s before). On Logan's own tile 10 of 48 times: the user walked 7-8 off it in the 3 s 4 times of 7 (13:28:31, 14:01:26, 17:33:28, 17:35:06; 2-6 off and hit the other 3), the runner 0 and 3 off (hit) and 7 off of 3. The crystal lies on the tile from the cue till it goes off (`art.mark_s`: the item to the hit, 2.92-3.20 s, n=46): the runner reads it as a ground mark (tamer.ITEM_MARKS) and the world puts it down at the cue. 'Ice shards pierce your armor!' is black ice's (its `spray`), not the shardling's"
       }
     ],
     "snow serpent": [
@@ -1592,6 +1596,36 @@
         "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 12 casts; know #17359. '*intimidates*' every 15.3-16.5 s (n=4); at the same instant '*intimidated*' over those of ours 1-5 off it (pets 11 times, Logan once at 3), with no number on the pets; on Logan 'The creature's yell cowers you, lowering your defense and armor!' and 17 (16 in the Hard run, 4.7 s after its cue from 7 tiles), 'Your armor is no longer pierced.' 15 s later. Not modelled: the armor and defense cut (15 s) [INFERENCE: no world rider for it]"
       }
     ],
+    "black ice": [
+      {
+        "kind": "spray",
+        "id": "ice_shards",
+        "action": 5,
+        "frames": 10,
+        "first_s": [
+          1.0,
+          4.0
+        ],
+        "every_s": [
+          8.1,
+          10.5
+        ],
+        "telegraph_s": 0.6,
+        "radius": 12,
+        "ring_s": 0.03,
+        "damage_pet": [
+          68,
+          78,
+          73
+        ],
+        "damage_player": [
+          61,
+          86,
+          74
+        ],
+        "note": "its ice shards (measured 2026-12-20, captures 20261219_115610 and 20261219_230549: 12 waves, the user's play 13:22, 14:08, 22:28 and the runner's 16:53, 23:22 (hunt-20261219-231747-fc08), 00:10 (hunt-20261220-001523-cb8c); know 'black ice: ice shards'): its animation action 5 (10 frames: 12 of 12 followed by a wave, never otherwise; its other moves 4, 13 and 18 are 8 frames), 0.58-0.62 s later 48-57 pieces of ice art 0x223A-0x2241 hue 2944 put down over 0.4 s from the tile by it outward down its cone toward what it fights, 19-22 tiles long and up to 9 wide (a ring a 0.02 s); each of ours in it hit once as it passes, with 'Ice shards pierce your armor!' on Logan: Logan 61, 66, 71, 78, 86, 74 (n=6) at 5-10 off it, 0.13-0.35 s after the first piece, 2-39 degrees off its axis; spared at 46-140 degrees off it (n=5) and once at 16 off it 12 degrees off (so a 90-degree cone, nav.in_cone; reach 12 [INFERENCE: hit at 10, spared at 16]). The pets 68-78 (Normal, n=14; 92-93 on Hard), hit at 1 and at 9 off it: it aims from range (tamer.SPRAY_AIM_R). Provoked onto a monster it sprays that one (00:10:30, :40: wolfriders 128-648, ours beside untouched). 8.1-10.5 s apart (median 8.4, n=8 gaps); the first 3 s after the pets were sent at it (16:53, n=1; first_s [INFERENCE]). Every Logan hit was standing behind the pets on its line (4-5 off them); the user's 13:22:49 and the runner's 00:10:30-40 beside or behind it spared"
+      }
+    ],
     "kobold engineer": [
       {
         "kind": "burst",
@@ -1606,25 +1640,31 @@
         "center": "target",
         "reach": 12,
         "telegraph_s": [
-          4.3,
-          4.9
+          4.0,
+          4.8
         ],
-        "radius": 2,
+        "radius": 1,
         "damage_pet": [
           39,
-          48,
-          45
+          50,
+          42
         ],
         "damage_player": [
-          42,
-          48
+          31,
+          49,
+          41
         ],
         "art": {
           "graphic": 9244,
           "hue": 2963,
-          "s": 0.5
+          "s": 0.5,
+          "name": "ticking device",
+          "mark_s": [
+            2.85,
+            3.22
+          ]
         },
-        "note": "capture 20261219_115610 (19 casts, 14:41 and 17:39): '*readies ticking device*' every 7.5-9.7 s (median 8.0, n=13); 1.3-1.9 s later a 'ticking device' item 0x241C hue 2963 on the ground with a countdown 3, 2, 1, and ~3 s after its '3' one number on each of ours by it: both pets 39-48 (median 45, n=8), Logan 42 at 4 off it (17:39, n=1) and 48 at 15 off its kobold (14:41). radius 2 [INFERENCE], the device on its target's tile [INFERENCE]"
+        "note": "capture 20261219_115610 (19 casts, 14:41 and 17:39): '*readies ticking device*' every 7.5-9.7 s (median 8.0, n=13). Measured 2026-12-20 over captures 20261219_115610 and 20261219_230549 (94 devices, the runner's sessions and the user's play; know 'kobold engineer: ticking device reach'): 1.0-1.8 s after the emote (median 1.25, n=87) a 'ticking device' item 0x241C hue 2963 on its target's tile (Logan's own 7 times: the user walked 6-11 off it 3 of 3, the runner 2-3 off 2 of 4 and stood 2; the pets' most) with a countdown 3, 2, 1, deleted 2.85-3.22 s later (median 3.04, n=91, `art.mark_s`) with one number on each of ours within 1 of it: Logan 6 of 6 at 0-1 (31, 38, 40, 41, 42, 49), 0 of 15 at 2 and 0 of 70 at 3-18; the pets 95 of 109 at 0-1, 1 of 12 at 2, 2 of 61 at 3+ (39-50, median 42, n=98). So radius 1, not the 2 guessed. Live 2026-12-19 23:47:18 and :26 (hunt-20261219-233405-b445) the device lay on Logan's tile and he stood: -41, -38. The runner reads the device as a ground mark (tamer.ITEM_MARKS), the world puts it down `art.mark_s` before the hit"
       }
     ],
     "arctic arachnid": [
@@ -1761,12 +1801,8 @@
       "note": "capture 20261219_115610: its spells (kb Mage) on the pets 14-27 (median 23, n=4, calibrate); on Logan 23 twice (damage_review)"
     },
     "black ice": {
-      "damage": [
-        66,
-        77,
-        68
-      ],
-      "note": "capture 20261219_115610: numbers on the pets with it not beside them, 66-77 (median 68, n=3, calibrate damage_ranged_sole) [INFERENCE: a ranged attack of its own; its every_s the default]"
+      "none": true,
+      "note": "no shot of its own: its numbers from range (66-77 on the pets with it not beside them, calibrate damage_ranged_sole) were its ice shards down its cone, `specials.\"black ice\"` (measured 2026-12-20, captures 20261219_115610 and 20261219_230549)"
     }
   },
   "others": {
