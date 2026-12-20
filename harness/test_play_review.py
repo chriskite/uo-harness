@@ -122,6 +122,18 @@ def test_aggro():
           [s["t"] for s in pv.melee_signs(signs, incs)] == [5.1, 4.0], str(pv.melee_signs(signs, incs)))
 
 
+def test_strike_reach():
+    print("== the voidfin's dive strike from 2: a swing at Logan for the aggro lens, a known reach for positioning ==")
+    # run review hunt-20261219-203304-a3c8 (tools): its -17, -26 from 2 off read 'melee' and fell out of 'on Logan'
+    # beyond melee reach 1; 'inside voidfin's spin radius 2' was its only reach
+    check("its swings land from 2, a skeleton's from 1", (pv.swing_reach("voidfin"), pv.swing_reach("skeleton")) == (2, 1))
+    check("the dive's strike among its reaches", ("dive strike", 2) in pv.reaches("tidal_tomb").get("voidfin", []),
+          str(pv.reaches("tidal_tomb").get("voidfin")))
+    signs = [{"t": 11.78, "s": 1, "how": "swings"}]
+    incs = [{"t": 11.78, "n": 17, "cls": "cue", "sig": "voidfin: dive (action 5)", "strike": True}]
+    check("the swing with the damage review's dive strike stays", pv.melee_signs(signs, incs) == signs)
+
+
 def test_closing_and_pet_death():
     print("== closing on him past a nearer pet (a guess); the pet it fought died ==")
     def walk(pet_at):
@@ -329,6 +341,7 @@ def test_moment():
 def main():
     test_positioning()
     test_aggro()
+    test_strike_reach()
     test_closing_and_pet_death()
     test_arrivals()
     test_tempo()

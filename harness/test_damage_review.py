@@ -394,6 +394,63 @@ def test_own_lines_no_cause():
         "The creature scorches you and you become more susceptible to damage from them!")))
 
 
+def test_feed_on_a_pet_and_dig():
+    print("== an emote its monster spends on a pet is no cue of Logan's number; a mobile resent with no name keeps its "
+          "type; the nest crab's '*digs*' by its telegraph, a brood's '*emerges*' no cue ==")
+    # live 2026-12-19 21:20:52.82-55.85 (hunt-20261219-211737-e1ca, its review's tools notes): the bottomfeeder's
+    # '*feeds*' 2 off at 50.87, its action 15 with each -8/-9 on FlUOrencePugh; the pincer crab's pinch -6, -6 at 52.82,
+    # then the nest crab up from its dig on Logan's tile (no name packet yet) -31 at 55.85: all three read '*feeds*'
+    from types import SimpleNamespace as NS
+    me = NS(x=10, y=12, hits=80)
+    feeder = NS(x=10, y=10, name="a bottomfeeder", flags=0x40, pet=None, notoriety=4)
+    nest = NS(x=10, y=12, name=None, flags=0x40, pet=None, notoriety=4)
+    st = NS(mobiles={1: feeder, 2: nest})
+    hostile = lambda m: m is not None and not m.pet       # noqa: E731
+
+    def at(t, pet_hits=True):
+        seen = [(100.0, "emote", "*feeds*", (10, 10), (1, "bottomfeeder")),
+                (100.65, "anim", "bottomfeeder", (10, 10), (15, 10, 1))]
+        if pet_hits:
+            seen.append((100.65, "pet_hit", "-8", (10, 11), (9, "FlUOrencePugh")))
+        seen += [(101.0, "emote", "*digs*", (10, 10), (2, "dungeon-nest crab")),
+                 (101.4, "emote", "*emerges*", (10, 10), (3, "pincer crab"))]
+        return dr._incident(t, 6, me, st, ("tidal_tomb", "Tidal Tomb", "1"), [r for r in seen if r[0] <= t], [],
+                            hostile, {2: "a dungeon-nest crab"})
+    pinch = at(100.78)
+    pinch["lines"] = ["Claws pinch you in place, piercing your armor and applying pressure buildup!"]
+    alone = at(100.78, pet_hits=False)
+    dig = at(102.82)
+    sp = dr.specials_of("tidal_tomb")
+    dr.classify([pinch, alone, dig], lambda _sc: sp)
+    check("the feed on the pet: its cue marked, the pinch read by its line",
+          pinch["cues"][0].get("on") == "FlUOrencePugh"
+          and pinch["sig"] == "line: Claws pinch you in place, piercing your armor and applying pressure buildup!",
+          f"{pinch['cues']} {pinch['sig']}")
+    check("no number on a pet with its animation: still the feed's", alone["sig"] == "bottomfeeder: *feeds*",
+          alone["sig"])
+    check("the nest crab with no name packet keeps its type",
+          ["dungeon-nest crab"] == [h[1] for h in dig["hostiles"] if h[0] == 0], str(dig["hostiles"]))
+    check("the -31: the nest crab's dig 1.82 s after '*digs*', known; not the brood's '*emerges*'",
+          dig["sig"] == "dungeon-nest crab: *digs*" and dig["known"] is not None, dig["sig"])
+
+
+def test_dive_strike():
+    print("== the voidfin's dive strike: its animation 5 and the number at once from up to strike_r 2 is the dive, "
+          "not 'melee'; from 3 it is not ==")
+    # live 2026-12-19 21:15:11.78, 15.07, 16.12 (hunt-20261219-203304-a3c8, its review's tools note): -17, -26, -20
+    # with the voidfin's animation 5 at once 2, 2, 1 off: read 'voidfin: melee'
+    sp = dr.specials_of("tidal_tomb")
+    incs = []
+    for t, d in ((100.0, 2), (200.0, 1), (300.0, 3)):
+        i = inc(t, 20, sc="tidal_tomb", hostiles=[(d, "voidfin", True)], melee=[{"lead": 0.0, "kind": "voidfin"}])
+        i["acts"] = [{"lead": 0.0, "kind": "voidfin", "action": 5, "frames": 6, "dist": d}]
+        incs.append(i)
+    dr.classify(incs, lambda _sc: sp)
+    check("2 and 1 off: the dive's strike, a swing for the play review",
+          all(i["sig"] == "voidfin: dive (action 5)" and i.get("strike") for i in incs[:2]), str([i["sig"] for i in incs]))
+    check("3 off: no strike", incs[2]["sig"] != "voidfin: dive (action 5)", incs[2]["sig"])
+
+
 def test_monster_without_article():
     """Cavernam's frozen dead, frozen remains, winterglass and winter tendrils carry no article; the 20261031_170158 and
     20261217_130323 captures' '*raises frozen remains*' came from 'frozen dead' (notoriety 3-4), and both scans dropped
@@ -419,6 +476,8 @@ def main():
     test_bleed_line_ticks()
     test_dot_ticks()
     test_trap_effect_elsewhere()
+    test_feed_on_a_pet_and_dig()
+    test_dive_strike()
     test_own_lines_no_cause()
     test_smallshell_claws_and_ooze()
     test_monster_without_article()

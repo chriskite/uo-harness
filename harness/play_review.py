@@ -192,10 +192,31 @@ def reaches(scenario: str | None) -> dict:
         for sp in sps if isinstance(sps, list) else ():
             if isinstance(sp, dict) and isinstance(sp.get("radius"), (int, float)) and sp.get("center") != "target":
                 out[k].append((f"{sp.get('text') or sp.get('id') or sp.get('kind')} radius", int(sp["radius"])))
+            if isinstance(sp, dict) and isinstance(sp.get("strike_r"), (int, float)):
+                out[k].append((f"{sp.get('id') or sp.get('kind')} strike", int(sp["strike_r"])))
     for k, v in (sc.get("ranged_observed") or {}).items():
         if isinstance(v, dict) and (r := max(v.get("range") or 0, v.get("all_r") or 0)):
             out[k].append(("shot range", int(r)))
     return dict(out)
+
+
+_SWING = None
+
+
+def swing_reach(kind: str) -> int:
+    """Tiles from which a number on Logan with a monster of `kind` animating is its swing (the 'swings' sign): its melee
+    reach (aggro.melee_reach), or a special's `strike_r` that lands with its animation where farther (the voidfin's
+    dive from 2: run review hunt-20261219-203304-a3c8, tools, its 2-off numbers missed as 'on Logan')."""
+    import aggro
+    global _SWING
+    if _SWING is None:
+        _SWING = {}
+        for sc in aggro.scenarios():
+            for k, sps in (sc.get("specials") or {}).items():
+                for sp in sps if isinstance(sps, list) else ():
+                    if isinstance(sp, dict) and isinstance(sp.get("strike_r"), (int, float)):
+                        _SWING[k] = max(_SWING.get(k, 0), int(sp["strike_r"]))
+    return max(1, aggro.melee_reach(kind), _SWING.get(kind, 0))
 
 
 def scan(base: str, windows: list[tuple[float, float]], letters: dict | None = None, moment: float | None = None,
@@ -433,7 +454,7 @@ def scan(base: str, windows: list[tuple[float, float]], letters: dict | None = N
                             for h in beside(at, FIGHT_R):
                                 a = last_anim.get(h)
                                 if a is not None and t - a[0] <= dr.MELEE_S and off(seen[h]["at"]) \
-                                        <= max(1, aggro.melee_reach(kinds.get(h, ""))):
+                                        <= swing_reach(kinds.get(h, "")):
                                     out["signs"].append({"t": t, "s": h, "how": "swings"})
                         if mo:
                             tl(t, f"-{n} on {{}}", s, num=n if s == me.serial else None)
@@ -579,7 +600,7 @@ def letter(n: int) -> str:
 def melee_signs(signs: list[dict], incidents: list[dict]) -> list[dict]:
     """The signs without the 'swings' the damage review doesn't call melee: a tick, a cue's or a ground mechanic's
     number landing while a monster swings at the pet beside him is no swing at Logan."""
-    melee = [i["t"] for i in incidents if i.get("cls") == "melee"]
+    melee = [i["t"] for i in incidents if i.get("cls") == "melee" or i.get("strike")]   # the voidfin's dive strike too
     return [s for s in signs if s["how"] != "swings" or any(abs(s["t"] - t) < 0.02 for t in melee)]
 
 
@@ -1309,9 +1330,21 @@ def main(argv=None) -> int:
         since, until = (dungeon_day.parse_local(x) for x in a.window.split("/"))
     else:
         ap.error("give --task or --window")
-    tags = a.tag or dungeon_day.candidates(a.logs, since, until)
     at = moment_time(a.moment, since, until) if a.moment else None
+    if at is not None:
+        # only the stretch round the moment (run review hunt-20261219-203304-a3c8, tools: 80 s a call): its captures,
+        # no frames before it, the replay stopped after it, the damage review's in a process beside this one's
+        since, until = max(since, at - MOMENT_BEFORE_S), min(until, at + MOMENT_AFTER_S + 0.01)
+    tags = a.tag or dungeon_day.candidates(a.logs, since, until)
     letters = {}
+    if at is not None:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(1) as pool:
+            fut = pool.submit(dr.review, a.logs, since, until, tags)
+            rows = collect(a.logs, [(since, until, tag) for tag in tags], letters, moment=at)
+            dmg, incidents = fut.result()
+        print(scrub(moment_view(rows, incidents, log or [], at), set(rows["names"])))
+        return 0
     rows = collect(a.logs, [(since, until, tag) for tag in tags], letters, moment=at)
     dmg, incidents = dr.review(a.logs, since, until, tags)
     names = set(rows["names"])
