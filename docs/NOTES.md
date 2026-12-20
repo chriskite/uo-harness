@@ -12391,6 +12391,13 @@ re-gear at home"); the packets are fixtures in harness/testdata/vault_gumps.json
   at 88,74) with a new gump listing what is left; no text line. Row ids are positional: pick by graphic. Close: 0
   (12:56:27.7). **The vault remembers the category and filter**: reopened at 13:43:36.1 on instruments with Supremely
   selected. Whether pressing a selected option clears it is unknown: the re-gear never presses a selected one.
+- **Out of Supremely: Exceedingly** (user 2026-12-19 18:00, after 17:53's death took the instrument with the skipped
+  corpse and the re-gear refused "no supremely melodious instrument left in the vault (its Supremely rows: none)": "in
+  the future just grab an 'extremely melodious' instrument from the magic item vault"; the tiers are Exceedingly +20,
+  Supremely +25, know #13809). `vault.TIERS` = Supremely, Exceedingly: with no wanted Supremely row the re-gear presses
+  Exceedingly (1004) in the same visit and takes its first row ("re-gear: vault: no supremely melodious instrument
+  left", "re-gear: vault: the Artistry filter Exceedingly (1004)"). [INFERENCE: whether that press adds to the filter
+  or replaces Supremely; with both selected a later visit could take an Exceedingly row while Supremely ones are back]
 - **The default instrument**: one double-click (12:56:29.9, in the bag) answers only a sound (`54`, 0x0039); every bard
   skill after it went straight to its target, before and after the field deaths (the drum never clicked again).
 - **The bag** 0x445BD9FB (0x0E76, "bag") in the backpack holds the kit (vet supplies, potions, rope, the crook, the

@@ -30,7 +30,10 @@ VAULT_GUMP = 0x37F0A42A
 VAULT_NAME = "magic item vault"         # its 0xFF sub 0x15 name, "a magic item vault" (capture 20261014_221341)
 VAULT_GRAPHIC = 0xE0AF                  # the house's vault 0x6264CB96 (3576, 3249), capture 20261213_125400
 INSTRUMENTS_ICON = 0x0EB3               # the lute icon of the instruments category (page 2, live)
-TIER = "Supremely"                      # the "Artistry" filter's option for supremely melodious instruments
+# The "Artistry" filter's options tried in order: supremely melodious instruments, then exceedingly (user 2026-12-19
+# 18:00, the 17:53 death's corpse lost with the vault out of Supremely: "in the future just grab an 'extremely melodious'
+# instrument from the magic item vault"; the vault's tiers are Exceedingly +20 and Supremely +25, know #13809)
+TIERS = ("Supremely", "Exceedingly")
 TIER_COLUMN = "Artistry"
 RANGE = 2                               # tiles: the user opened it from the landing, 2 off (live)
 CATEGORY_IDS = range(100, 110)
@@ -202,14 +205,16 @@ def _instruments(menu: dict) -> dict | None:
     return next((c for c in menu["categories"] if c["icon_kind"] == "tile" and c["icon"] == INSTRUMENTS_ICON), None)
 
 
-def withdraw_instrument(io, human, vault: int | None = None, *, want=INSTRUMENT_GRAPHICS, tier: str = TIER,
+def withdraw_instrument(io, human, vault: int | None = None, *, want=INSTRUMENT_GRAPHICS, tiers=TIERS,
                         log=None) -> int:
-    """One instrument of the `tier` (the "Artistry" filter's option, "Supremely") out of the vault into the backpack
-    root, like the user (capture 20261213_125400 12:56:22-27): double-click the vault (`vault`, else the vault in view),
-    the category page arrows until the instruments category (the lute icon) shows, that category unless it is the
-    selected one, the tier unless it is the selected option, the first stock row whose graphic is in `want` (the more-
-    rows arrow while none shows), then the close (0). -> the new item's serial. VaultError: no vault within RANGE, no
-    instruments category, no such tier, no wanted row left (the vault is out of them), or nothing arrived."""
+    """One instrument of the first of `tiers` (the "Artistry" filter's options, "Supremely" then "Exceedingly") with a
+    wanted row out of the vault into the backpack root, like the user (capture 20261213_125400 12:56:22-27): double-click
+    the vault (`vault`, else the vault in view), the category page arrows until the instruments category (the lute icon)
+    shows, that category unless it is the selected one, the tier unless it is the selected option, the first stock row
+    whose graphic is in `want` (the more-rows arrow while none shows); none: the next tier the same way; then the close
+    (0). -> the new item's serial. VaultError: no vault within RANGE, no instruments category, no such tier, no wanted
+    row left in any tier (the vault is out of them), or nothing arrived. [INFERENCE: whether a second option press
+    adds to the filter or replaces it; either way a tier pressed after an empty one shows its rows]"""
     say = log or (lambda m: None)
     st, _ = io.poll()
     if vault is None:
@@ -251,26 +256,33 @@ def withdraw_instrument(io, human, vault: int | None = None, *, want=INSTRUMENT_
             menu = v.press(cat["button"])
             if menu is None:
                 raise VaultError("the vault's gump didn't come back after the instruments category")
-        col = next((f for f in menu["filters"] if (f["header"] or "").lower() == TIER_COLUMN.lower()), None)
-        opt = next((o for o in (col or {}).get("options") or [] if (o["text"] or "").lower() == tier.lower()), None)
-        if opt is None:
-            raise VaultError(f"the instruments category shows no {TIER_COLUMN} option {tier!r}")
-        if not opt["selected"]:
-            say(f"vault: the {TIER_COLUMN} filter {tier} ({opt['button']})")
-            menu = v.press(opt["button"])
-            if menu is None:
-                raise VaultError(f"the vault's gump didn't come back after the {tier} filter")
-        wanted = set(want)
-        for _ in range(MAX_MORE + 1):
-            row = next((r for r in menu["rows"] if r["graphic"] in wanted), None)
-            if row is not None or menu["more"] is None:
+        wanted, row, shown = set(want), None, []
+        for tier in tiers:
+            col = next((f for f in menu["filters"] if (f["header"] or "").lower() == TIER_COLUMN.lower()), None)
+            opt = next((o for o in (col or {}).get("options") or [] if (o["text"] or "").lower() == tier.lower()),
+                       None)
+            if opt is None:
+                raise VaultError(f"the instruments category shows no {TIER_COLUMN} option {tier!r}")
+            if not opt["selected"]:
+                say(f"vault: the {TIER_COLUMN} filter {tier} ({opt['button']})")
+                menu = v.press(opt["button"])
+                if menu is None:
+                    raise VaultError(f"the vault's gump didn't come back after the {tier} filter")
+            for _ in range(MAX_MORE + 1):
+                row = next((r for r in menu["rows"] if r["graphic"] in wanted), None)
+                if row is not None or menu["more"] is None:
+                    break
+                menu = v.press(menu["more"])
+                if menu is None:
+                    raise VaultError("the vault's gump didn't come back after the more-rows arrow")
+            if row is not None:
                 break
-            menu = v.press(menu["more"])
-            if menu is None:
-                raise VaultError("the vault's gump didn't come back after the more-rows arrow")
+            shown.append(f"{tier}: " + (", ".join(f"0x{r['graphic']:04X} x{r['count']}" for r in menu["rows"]
+                                                  if r["graphic"]) or "none"))
+            say(f"vault: no {tier.lower()} melodious instrument left")
         if row is None:
-            shown = ", ".join(f"0x{r['graphic']:04X} x{r['count']}" for r in menu["rows"] if r["graphic"]) or "none"
-            raise VaultError(f"no {tier.lower()} melodious instrument left in the vault (its {tier} rows: {shown})")
+            names = " or ".join(t.lower() for t in tiers)
+            raise VaultError(f"no {names} melodious instrument left in the vault (its rows: {'; '.join(shown)})")
         st, _ = io.poll()
         before = _pack_root(st)
         arrived = []

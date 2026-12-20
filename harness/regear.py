@@ -10,6 +10,7 @@ re-gear at home"), each step only when something is missing:
 (c) aspects: the saved armor and spellbook aspects put back on plain gear only (a death's: the book hue 0, the armor
     its material's hue); gear in another aspect's hue is the user's, adopted into the outfit (adopt);
 (d) the instrument: none in the pack -> one supremely melodious instrument out of the magic item vault (vault.py),
+    an exceedingly melodious one when the vault has no supremely left (vault.TIERS, user 2026-12-19),
     into the bag and double-clicked once (the default instrument: live, a sound and no text);
 (e) the crook: one in the backpack root (the shelf's replacement) goes into the bag and gets its context menu's
     "Activate this item" (user 2026-12-13); a crook already in the bag is left alone. With pets and no crook anywhere

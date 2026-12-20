@@ -148,6 +148,16 @@ def test_withdraw():
     vault.withdraw_instrument(s, Human(), want=(0x0E9C,))
     check("on instruments with no filter: Supremely (1005) pressed, then the row", s.sent == ["dclick", 1005, 301, 0],
           s.sent)
+    empty = without_rows("reopen")
+    s = Vault(first="empty")
+    G["empty"] = empty
+    s.pages[("empty", 1004)] = "supremely"      # the Exceedingly filter's stock: the captured rows stand in for it
+    try:
+        got = vault.withdraw_instrument(s, Human(), want=(0x0E9C,))
+    finally:
+        del G["empty"]
+    check("Supremely out (user 2026-12-19): Exceedingly (1004) pressed, its drum row (301), closed",
+          s.sent == ["dclick", 1004, 301, 0] and got == DRUM, f"{s.sent} {got}")
 
 
 def test_errors():
@@ -155,9 +165,17 @@ def test_errors():
     s = Vault(first=without_rows("reopen"))
     try:
         vault.withdraw_instrument(s, Human())
-        check("no supremely instrument left: VaultError", False)
+        check("no supremely or exceedingly instrument left: VaultError", False)
     except vault.VaultError as e:
-        check("no supremely instrument left: VaultError naming it, no row pressed, closed",
+        check("no supremely or exceedingly instrument left: VaultError naming both, Exceedingly (1004) tried, no row "
+              "pressed, closed", "no supremely or exceedingly melodious instrument left" in str(e)
+              and s.sent == ["dclick", 1004, 0], f"{e} {s.sent}")
+    s = Vault(first=without_rows("reopen"))
+    try:
+        vault.withdraw_instrument(s, Human(), tiers=("Supremely",))
+        check("Supremely only, none left: VaultError", False)
+    except vault.VaultError as e:
+        check("Supremely only, none left: VaultError, Exceedingly never pressed",
               "no supremely melodious instrument left" in str(e) and s.sent == ["dclick", 0], f"{e} {s.sent}")
     s = Vault(first="reopen")
     try:
