@@ -19237,6 +19237,54 @@ def wl_run(w, seconds, watch=None):
         simclock.uninstall(patched)
 
 
+def test_winterlands_wyrm_storm():
+    print("== Winterlands Normal: a hoary wyrm's winter storm on each of ours within 11 every ~10 s ('*creates winter "
+          "storm*', the hit 1.6 s later): the runner keeps Logan 12+ off the awake wyrm (tamer.CLOCK_KEEP_KINDS); "
+          "with the rule off he stands in it ==")
+    # live 2026-12-20 15:13-15:14 (hunt-20261220-151301-872e): 30 ticks on Logan at 4-10, 583 in all; user: "Logan is
+    # standing too close to the hoary wyrm's storm ability"
+    import json
+    from sim import scenario as simsc
+
+    def run(kinds):
+        sc = load("winterlands")
+        sc.pop("event", None)
+        kb = json.load(open(os.path.join(simsc.DATA, sc["evidence"]["kb"]), encoding="utf-8"))
+        sc["creatures"]["hoary wyrm"] = simsc.creature_spec("hoary wyrm", kb["creatures"]["hoary wyrm"], None, sc)
+        sc["spawns"] = [{"key": "hoary wyrm", "at": list(WL_ICE), "respawn_s": [9999, 9999]}]
+        sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+        sc["others"] = {**sc["others"], "enabled": False}
+        logan = (WL_ICE[0] - 5, WL_ICE[1] - 4)
+        sc["player"]["start"] = [*logan, 40]
+        w = World(sc, seed=1)
+        m = next(o for o in w.mobs.values() if o.key == "hoary wyrm")
+        _hold_on(w, m, w.pets()[0])
+        m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "winter_storm"]}
+        m.next_step = 1e9
+        for p in w.pets():
+            p.mode = "stay"
+            w._teleport(p, (*WL_ICE_PETS, w.stand_z(*WL_ICE_PETS, WL_ICE[2])))
+            p.hits = p.hits_max = 100000
+            p.rooted_until = 1e9
+        w._teleport(w.player, (*logan, w.stand_z(*logan, 40)))
+        w._warm(m, True)
+        m.cd["winter_storm"] = w.t + 4.0
+        hurts = _log_hurts(w)
+        keep, tamer.CLOCK_KEEP_KINDS = tamer.CLOCK_KEEP_KINDS, kinds
+        try:
+            wl_run(w, 40)
+        finally:
+            tamer.CLOCK_KEEP_KINDS = keep
+        return [t for t, v, k, _ in hurts if k == "burst" and v is w.player], \
+            [t for t, v, k, _ in hurts if k == "burst" and v is w.pets()[0]]
+
+    on_us, on_pet = run(frozenset({"hoary wyrm"}))
+    off_us, _ = run(frozenset())
+    check("3+ storms in 40 s; with the rule none on Logan (he walks out before the first), without it the first lands",
+          len(on_pet) >= 3 and not on_us and off_us,
+          f"storms {on_pet} on Logan with {on_us} without {off_us}")
+
+
 def test_winterlands_crystal():
     print("== Winterlands: a shardling's crystal shard on Logan's tile (its '*crystalizes*', the item there 2.92-3.20 s "
           "before its shards impale each of ours within 6): the runner reads it as a ground mark and walks 7+ off it "

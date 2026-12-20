@@ -436,6 +436,13 @@ TARGET_AREA = _target_area()   # {kind: (reach, tiles to keep from each pet with
 # open floor it does keep him out).
 CLOCK_KEEP = False
 CLOCK_BEGIN_S = 0.5
+# Kinds the clock rule keeps on for whatever CLOCK_KEEP says: the Winterlands hoary wyrm's winter storm, '*creates
+# winter storm*' then 8 ticks 0.25 s apart from 1.3-1.8 s on every one of ours within 10+ of it (live 2026-12-20
+# 15:13-15:14, hunt-20261220-151301-872e: 30 ticks, 583 on Logan at 4-10, 8-12 a tick, ~85 a storm of his 100; know
+# #17355 on Hard), in the open east-tip nests where a tile out of its reach is always near (user: "Logan is standing
+# too close to the hoary wyrm's storm ability"). Its channel window opens when the storm is over (a special's
+# `clock_after_s`), not at the cue.
+CLOCK_KEEP_KINDS = frozenset({"hoary wyrm"})
 
 
 def _clock_area() -> dict:
@@ -444,11 +451,11 @@ def _clock_area() -> dict:
         for kind, sps in (sc.get("specials") or {}).items():
             for sp in sps if isinstance(sps, list) else ():
                 if sp.get("clock_keep") and sp["kind"] == "burst" and sp.get("center") != "target":
-                    out[kind] = (sp["radius"] + 1, sp.get("text"), sp["every_s"])
+                    out[kind] = (sp["radius"] + 1, sp.get("text"), sp["every_s"], sp.get("clock_after_s", 0.0))
     return out
 
 
-CLOCK_AREA = _clock_area()     # {kind: (tiles to keep from it, its cue emote, its period)}
+CLOCK_AREA = _clock_area()     # {kind: (tiles to keep from it, its cue emote, its period, its window's start after it)}
 # A hit on Logan whatever it fights and on each of ours within `radius` of him (a scenario `burst`, `center` "target",
 # `target` "player", a radius): Time Dungeon's greater air elemental's storm, a fireball at Logan and one at each of ours
 # within 4 of him at once (7 of 7 live, Bussin 8 off him and 3 off it spared: know "greater air elemental: storm").
@@ -7157,7 +7164,7 @@ class Team:
     def clock_hitters(self, st) -> dict:
         """{serial: ((x, y), tiles to keep, kind)}: each CLOCK_AREA monster in war mode in view (CLOCK_KEEP)."""
         import threats
-        if not CLOCK_KEEP or not CLOCK_AREA:
+        if not (CLOCK_KEEP or CLOCK_KEEP_KINDS) or not CLOCK_AREA:
             return {}
         world = st["world"]
         labels = world.get("labels") or {}
@@ -7168,9 +7175,16 @@ class Team:
                     or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
-            if kind in CLOCK_AREA:
+            if kind in CLOCK_AREA and (CLOCK_KEEP or kind in CLOCK_KEEP_KINDS):
                 out[s] = ((mob["x"], mob["y"]), CLOCK_AREA[kind][0], kind)
         return out
+
+    def clock_window(self, s: int, kind: str, at: float) -> bool:
+        """`at` (monotonic) falls in the vet channel's window of CLOCK_AREA monster `s`: from its cue + its
+        `clock_after_s` for CLOCK_BEGIN_S."""
+        heard = self.clock_t.get(s)
+        after = CLOCK_AREA[kind][3]
+        return heard is not None and after <= at - heard <= after + CLOCK_BEGIN_S
 
     def clock_zone(self, st) -> dict:
         """{(x, y): tiles to keep}: each awake CLOCK_AREA monster's tile (clock_hitters)."""
@@ -7185,8 +7199,8 @@ class Team:
         if p.get("x") is None or p["dist"] > self.a.vet_range + DIP_STEPS:
             return False
         now = time.monotonic()
-        return any(cheb((p["x"], p["y"]), c) < r and (heard := self.clock_t.get(s)) is not None
-                   and 0.0 <= now - heard <= CLOCK_BEGIN_S for s, (c, r, _kind) in self.clock_hitters(st).items())
+        return any(cheb((p["x"], p["y"]), c) < r and self.clock_window(s, kind, now)
+                   for s, (c, r, kind) in self.clock_hitters(st).items())
 
     def clock_hold(self, st, begun: float | None = None) -> str | None:
         """Why a vet channel begun at monotonic `begun` (default now) would put us in an awake CLOCK_AREA monster's reach
@@ -7200,7 +7214,7 @@ class Team:
         pets = [(p["x"], p["y"]) for p in self.pets(st) if p.get("x") is not None]
         for s, (c, r, kind) in hitters.items():
             heard = self.clock_t.get(s)
-            if heard is not None and 0.0 <= at - heard <= CLOCK_BEGIN_S:
+            if self.clock_window(s, kind, at):
                 continue
             if cheb(pos, c) >= r and any(cheb(p, c) < r for p in pets):
                 return (f"the {kind} 0x{s:08X}'s scream reaches {r - 1} round it and the pets are in it; "
