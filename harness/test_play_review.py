@@ -341,6 +341,7 @@ def test_moment():
 def main():
     test_positioning()
     test_aggro()
+    test_front_range()
     test_strike_reach()
     test_closing_and_pet_death()
     test_arrivals()
