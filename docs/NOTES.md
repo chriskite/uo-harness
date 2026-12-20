@@ -14247,6 +14247,14 @@ Since (2026-12-16): the hunt runner's lag guard (docs/HUNT_LOOP.md "Lag", `harne
 guard (`harness/sim/run.py` `batch_guard`: with a live task playing, a batch waits for the batches started before it,
 every 30 s, and runs at most 4 workers; `--force-parallel` waits for no live task instead and runs beside the others).
 
+The guard ran only at a batch's start, so a task that started mid-batch found every batch running together: 2026-12-19
+22:17 four Tidal Tomb fixer batches (~100 workers) had the CPU at 96 % when a live Winterlands run began. Since then the
+lag governor (`harness/sim/governor.py`, `others_fn`) applies the same rule for the whole batch: while a live task plays
+and a batch started before this one still runs (`run.other_batches`, read every 10 s with the task list), this batch
+runs no worker ("lag governor: N simulator batch(es) started before this one run while <task> plays: no worker until
+they end"). Its paused workers' simulated time stands still, so the results are as unpaused. Not for `--force-parallel`
+or a batch of SMALL_RUNS runs or fewer. Test: `harness/test_batch_guard.py` `test_governor_others`.
+
 ## Network observations
 
 - Session profile: one HTTPS auth connection per login (~75 s), then exactly one persistent game TCP. 22 min idle: zero extra connections. Launcher idle: zero connections.

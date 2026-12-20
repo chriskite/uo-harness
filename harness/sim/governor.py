@@ -7,9 +7,13 @@ TASKS_POLL_S) it reads the game's round trips from the proxy's state port (`move
 the shared `[allowed, mode, running]`: no live task, every worker on `cpu_budget.cpus_per_core()` (or every CPU but the
 game's two, `cpus_smt()`, for more workers than cores); a live task, at most `cpu_budget.live_workers()` workers on
 `cpu_budget.live_cpus()`, FLOOR of them from a lag of PAUSE_MS, none from STOP_MS, all again after RESUME_HOLD_S under
-RESUME_MS (`Shed`). A worker holds a slot for a whole career (`enter`, `leave`); `gate`, called by the simulated clock
-on every advance (clock.GATE), gives the slot up and waits while more workers run than are allowed, and moves the worker
-to the mode's CPUs. A paused worker's simulated time stands still, so its runs give the results they give unpaused.
+RESUME_MS (`Shed`). With `others_fn` (run.py: not --force-parallel, more than SMALL_RUNS runs), a live task also
+stops every worker while a batch started before this one still runs (`others_fn() > 0`, read every TASKS_POLL_S): the
+start-time batch guard only holds a batch that starts while a task plays, and a task that starts mid-batch found four
+batches running at once (2026-12-19 22:17: CPU 96 % beside a live Winterlands run). A worker holds a slot for a whole
+career (`enter`, `leave`); `gate`, called by the simulated clock on every advance (clock.GATE), gives the slot up and
+waits while more workers run than are allowed, and moves the worker to the mode's CPUs. A paused worker's simulated
+time stands still, so its runs give the results they give unpaused.
 
 `from time import ...`, never `import time`: clock.install points every harness module's `time` at the simulated clock.
 """
@@ -18,6 +22,7 @@ import multiprocessing
 import socket
 import sqlite3
 import statistics
+import subprocess
 import sys
 import threading
 from time import perf_counter, sleep
@@ -140,9 +145,11 @@ def _ms(r: dict | None) -> str:
 class Governor:
     """The batch side: `state` = [allowed, mode, running], shared with the workers (`initargs`)."""
 
-    def __init__(self, workers: int, tasks_fn, lag_fn=None):
+    def __init__(self, workers: int, tasks_fn, lag_fn=None, others_fn=None):
         self.workers = workers
         self.tasks_fn = tasks_fn
+        self.others_fn = others_fn
+        self.others = 0
         self.lag_fn = lag_fn if lag_fn is not None else ProxyLag().read
         self.state = multiprocessing.RawArray("i", 3)
         self.lock = multiprocessing.Lock()
@@ -175,6 +182,14 @@ class Governor:
                 self.live = self.tasks_fn()
             except (OSError, sqlite3.Error, ValueError) as e:      # the last list stands till the next read
                 print(f"lag governor: the task list unread ({type(e).__name__}: {e})", file=sys.stderr, flush=True)
+            if not self.live or self.others_fn is None:
+                self.others = 0
+            else:
+                try:
+                    self.others = self.others_fn()
+                except (OSError, ValueError, subprocess.SubprocessError) as e:     # the last count stands
+                    print(f"lag governor: the batches uncounted ({type(e).__name__}: {e})", file=sys.stderr,
+                          flush=True)
         reading, before = None, self.shed.level
         if self.live:
             self.ever_live = True
@@ -187,7 +202,7 @@ class Governor:
             level = self.shed.update(reading, now)
         else:
             self.shed, level = Shed(), "full"
-        n = allowed(self.workers, bool(self.live), level)
+        n = 0 if self.others else allowed(self.workers, bool(self.live), level)
         m = mode(self.workers, bool(self.live))
         if m != self.mode:
             cpu_budget.set_affinity(cpus(m))
@@ -195,6 +210,10 @@ class Governor:
         if (n, m) != (self.allowed, self.mode) and (self.live or self.allowed is not None):
             if not self.live:
                 why = f"no live task: {n} workers"
+            elif self.others:
+                ids = ", ".join(f"{e.get('task_id') or e.get('task')}" for e in self.live)
+                why = f"{self.others} simulator batch(es) started before this one run while {ids} plays: no worker " \
+                      f"until they end"
             elif level != "full":
                 why = f"proxy lag {_ms(reading)}: {n} workers until it is under {RESUME_MS} ms for {RESUME_HOLD_S:.0f} s"
             elif before != "full":

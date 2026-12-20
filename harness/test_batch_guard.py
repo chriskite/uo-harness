@@ -127,6 +127,31 @@ def test_governor():
         cpu_budget._cores, cpu_budget.set_affinity = old, old_aff
 
 
+def test_governor_others():
+    print("== Governor: a task that starts mid-batch stops a batch started after another, until that one ends ==")
+    old, old_aff = with_cores([[2 * k, 2 * k + 1] for k in range(16)]), cpu_budget.set_affinity
+    cpu_budget.set_affinity = lambda cpus: True                       # never this test's own process
+    tasks, others, asked = [[]], [1], []
+    calm = {"ms": 40, "n": 11, "max_ms": 60}
+    try:
+        g = gv.Governor(8, lambda: tasks[0], lambda: calm, lambda: asked.append(1) or others[0])
+        g.step(0.0)
+        check("no live task: all 8 run beside the other batch, which isn't counted", g.state[0] == 8 and not asked)
+        tasks[0] = LIVE
+        g.step(10.0)
+        check("a task starts with an earlier batch running: none run", g.state[0] == 0, str(list(g.state)))
+        others[0] = 0
+        g.step(12.0)
+        check("counted only with the task list (every TASKS_POLL_S): still none 2 s on", g.state[0] == 0)
+        g.step(20.0)
+        check("the earlier batch ended: the live share runs", g.state[0] == 8, str(list(g.state)))
+        g2 = gv.Governor(8, lambda: LIVE, lambda: calm, lambda: (_ for _ in ()).throw(OSError("no powershell")))
+        g2.step(0.0)
+        check("the count failing: the batch runs as before", g2.state[0] == 8, str(list(g2.state)))
+    finally:
+        cpu_budget._cores, cpu_budget.set_affinity = old, old_aff
+
+
 def test_count():
     print("== count_batches: the batches started before this one, each once; never its own; a mention isn't one ==")
     rows = [
@@ -155,7 +180,7 @@ def test_count():
 
 
 def main():
-    for t in (test_gate, test_count, test_shed, test_allowed_cpus, test_governor):
+    for t in (test_gate, test_count, test_shed, test_allowed_cpus, test_governor, test_governor_others):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

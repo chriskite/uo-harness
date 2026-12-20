@@ -804,7 +804,10 @@ def simulate(a, extra: list[str], n: int) -> list[dict]:
     # task starts or ends during the batch
     n_workers = max(1, min(a.jobs, len(careers)))
     db = live_db()
-    gov = governor.Governor(n_workers, lambda: live_tasks(db))
+    # a task that starts mid-batch: a batch started after another still running stops until it ends (the start-time
+    # batch_guard's rule, kept for the whole batch)
+    gov = governor.Governor(n_workers, lambda: live_tasks(db),
+                            others_fn=None if a.force_parallel or a.runs <= SMALL_RUNS else other_batches)
     gov.start()
     try:
         if len(careers) == 1 or n_workers <= 1:
