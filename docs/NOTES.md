@@ -4573,6 +4573,27 @@ runner's tasks hunt-20261219-231747-fc08, -233405-b445, -235642-dccf. Store: kno
   stood on it twice (23:47:18, :26, hunt-20261219-233405-b445: -41, -38; that task's worst signature, 134 on him). The
   runner: a ground mark from the item, radius 1.
 
+## Winterlands: seconds per point by creature and by area (2026-12-20)
+
+`python harness/winterlands_efficiency.py [--who runner|manual] [--cell 40] [--png logs/reviews/wl_grid.png]` decodes
+every event capture (the winterlands_stats decode, plus the overhead damage numbers "-N", our steps and the creatures'
+deaths). Each session second goes to one bucket: a creature's fight (damage numbers within 1.5 s, split by damage
+share), waiting on a creature damaged in the last 6 s, free (walks, loot, gifts), or dead. A kill's points are its
+score line's. A brood never takes its maker's line. Caveat: damage numbers over a creature other players hit nearby
+count too.
+
+The first run (20 Normal sessions, 295 min, 761k kill points; the user's 5 sessions and the runner's 15) gave these
+results:
+- **Overall:** 22.7 s per 1,000 points (runner 21.7, by hand 26.0), 17.9 s of fighting per 1,000. The time went 76 %
+  to fights, 22 % free, 1 % dead.
+- **Kinds that pay best** (s of fighting per 1,000 points): kobold engineer 11.9, winterlands enforcer 13.9, mirror
+  ice 13.5, wintergrip 15.6, slush 16.2, tundra shaman 16.2, yeti 16.4, overseer 16.6.
+- **Kinds that pay worst:** tree spirit 24.6 (121 kills, 583 points each, 13.7 s of damage, only 0.6 s a kill
+  waiting while it is invisible), miscreant 23.5 (366 points), wolfrider 22.1, shardling 21.9.
+- **Areas** (40-tile cells, credited where Logan stood): Santa's workshop and the south band (x 6680-6799,
+  y 200-319) pay 18-20 s per 1,000. The station's surroundings to the north (x 6720-6839, y 120-239) pay 27-31. The
+  south-east (x 6840+, y 200+) has under 2 minutes of play, so it isn't known yet.
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:
