@@ -9359,6 +9359,18 @@ class Team:
         us, HuntLoop.pets_on_attacker). `settle` False: no wait for a "cannot be seen" answer (area_kill: the walk off
         the pets goes at once); kill_order_over reads it in a later tick (kill_answer)."""
         h = self.h
+        if getattr(self.a, "winterlands", None) and not player:
+            st0 = h.link.last
+            kind = type_key((st0["world"].get("labels") or {}).get(f"0x{serial:08X}")
+                            or (st0["world"]["mobiles"].get(f"0x{serial:08X}") or {}).get("name"))
+            if kind in winterlands.NO_SCORE:
+                maker = self.brood_maker(st0, serial, kind)
+                if maker is None:
+                    log(f"no 'All Kill' at the {kind} 0x{serial:08X}: a brood that dies with its "
+                        f"{winterlands.BROOD_MAKER.get(kind, 'maker')}, none of which is in sight")
+                    return
+                log(f"'All Kill' at the {winterlands.BROOD_MAKER[kind]} 0x{maker:08X}, not its {kind} 0x{serial:08X}")
+                serial = maker
         now = time.monotonic()
         if now - self.kill_t.get(serial, -1e9) < KILL_REPEAT_S:
             self.kill_tries[serial] = self.kill_tries.get(serial, 1) + 1    # wl_kill_due's retries
@@ -9436,12 +9448,16 @@ class Team:
 
         def free(m) -> bool:
             return not any(cheb(p, (m["x"], m["y"])) <= ALONE_R for p in pets)
+        labels = st["world"].get("labels") or {}
+        wl = getattr(self.a, "winterlands", None)
         for a in h.attackers(st):
             s = serial_of(a["serial"])
             m = mobs.get(f"0x{s:08X}")
             seen.add(s)
             if m is None or m.get("x") is None or not free(m) or self.kill_unseen(st, s, now):
                 continue
+            if wl and type_key(labels.get(f"0x{s:08X}") or m.get("name")) in winterlands.NO_SCORE:
+                continue                  # a brood on us: its maker is the pets' (all_kill redirects any 'All Kill')
             out.append((cheb(pos, (m["x"], m["y"])), s, m, True))
         if getattr(self.a, "winterlands", None):
             v = self.view(st)
@@ -9457,6 +9473,19 @@ class Team:
                     continue
                 out.append((cheb(pos, (m["x"], m["y"])), s, m, False))
         return out
+
+    def brood_maker(self, st, serial: int, kind: str) -> int | None:
+        """The nearest monster of the brood `serial`'s maker kind (winterlands.BROOD_MAKER) within WL_KILL_R of it, in
+        our sight; None."""
+        want = winterlands.BROOD_MAKER.get(kind)
+        mob = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
+        if want is None or mob.get("x") is None:
+            return None
+        v = self.view(st)
+        near = [(cheb(m["pos"], (mob["x"], mob["y"])), m["serial"]) for m in v.mobs
+                if m["kind"] == want and cheb(m["pos"], (mob["x"], mob["y"])) <= WL_KILL_R
+                and v.we_see(m, v.pos, combat.VIEW_RANGE)]
+        return min(near)[1] if near else None
 
     def wl_kill_due(self, st, serial: int, mob: dict, now: float) -> bool:
         """--winterlands: an 'All Kill' at `serial` may go now: none within KILL_REPEAT_S, or the last one WL_KILL_RETRY_S

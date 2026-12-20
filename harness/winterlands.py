@@ -63,6 +63,10 @@ GIFT_TRAP = "The gift is a trap!"
 # simulator scenario's score table): the broods of a slush, a wintergrip and a mirror ice. Not a target unless on us
 # (HuntLoop.pick_target), nor met on its way to us (tamer.Team.free_threats)
 NO_SCORE = frozenset(("slush water", "gripping tentacle", "transfixed copy"))
+# Each brood's maker: the broods die with it (capture 20261219_115610: every gripping tentacle died in the packet its
+# wintergrip died in), so 'All Kill' at a brood goes at its maker instead (tamer.Team.all_kill; user 2026-12-20: "don't
+# target the tentacles, only the wintergrip; once it dies so do the tentacles")
+BROOD_MAKER = {"gripping tentacle": "wintergrip", "slush water": "slush", "transfixed copy": "mirror ice"}
 # A gift this close is worth the walk: at full hits the whole view's near half (user 2026-12-20: "He's also ignoring
 # gifts on the ground when at full health"; 8 until then, and the patrol walked past them: HuntLoop.patrol_stop now stops)
 GIFT_R = 14

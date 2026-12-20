@@ -1038,7 +1038,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    us, with no pet within `ALONE_R` 3 of it 'All Kill' before any step (`Team.wl_on_us_kill`, `free_threats`; the
    step off the tank stops for one, `free_stop`, and never goes nearer an awake monster no pet is on: live 22:24:00-22,
    hunt-20261219-221815-f2ba, a slush came on from 15 tiles, the steps off the tank walked toward it, 100 -> 50 before
-   'All Kill'), no target of a kind that pays no score (`winterlands.NO_SCORE`: the broods) unless it hits
+   'All Kill'), no target of a kind that pays no score (`winterlands.NO_SCORE`: the broods), not even one on us: an
+   'All Kill' at a brood goes at its maker (`winterlands.BROOD_MAKER`, `Team.all_kill`/`brood_maker`: a gripping
+   tentacle's wintergrip, a slush water's slush, a transfixed copy's mirror ice; the broods die with it; user
+   2026-12-20: "don't target the tentacles, only the wintergrip"), none in sight: no 'All Kill' (formerly: unless it hits
    us, nothing pulled and no patrol while a pet's ghost waits for the vet supplies (`pick_target`, `patrol_hold`),
    no pets-first step-in or
    stop before an idle monster (`Team.front`, `front_stop`, `step_back` off: each cost ~5 s live, 16:47:03-08 and

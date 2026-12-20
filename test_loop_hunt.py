@@ -2537,6 +2537,43 @@ def wl_retry_run():
                   "3 tries spent": False, "13 s ago": True}, str(out))
 
 
+def wl_brood_run():
+    print("\n== --winterlands: 'All Kill' at a gripping tentacle goes at its wintergrip; none in sight: no 'All Kill' ==")
+    # user 2026-12-20: "don't target the tentacles, only the wintergrip; once it dies so do the tentacles"
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    T1, WG = 0x00061E01, 0x00061E02
+    out = {}
+    for case in ("its wintergrip 3 off", "no wintergrip"):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        pkts = [login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
+                contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
+                mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                mobile20(PHOENIX, SPOT[0], SPOT[1] + 1, 832, noto=2), name_pkt(PHOENIX, "AlaFlambe"),
+                mobile20(T1, SPOT[0] + 2, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(T1, "a gripping tentacle")]
+        if case == "its wintergrip 3 off":
+            pkts += [mobile20(WG, SPOT[0] + 5, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(WG, "a wintergrip")]
+        link.feed(*pkts)
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
+                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                                  str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            loop.team.all_kill(T1)
+            picked = loop.pick_target(loop.state())
+        finally:
+            store.close()
+        out[case] = ([x[3] for x in link.log if x[1] == "target" and x[2] == "kill"], picked)
+    check("the wintergrip gets the 'All Kill', the tentacle never is the target; no wintergrip: no 'All Kill'",
+          out["its wintergrip 3 off"] == ([WG], WG) and out["no wintergrip"] == ([], None), str(out))
+
+
 def wl_loot_run():
     print("\n== --winterlands: gold looted only while the pets' fight leaves us the time ==")
     # user 2026-12-19: "there is time where Logan is not busy when he could be looting gold in Winterlands and lose no
@@ -2817,6 +2854,7 @@ if __name__ == "__main__":
             wl_incoming_run()
             wl_loot_run()
             wl_retry_run()
+            wl_brood_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

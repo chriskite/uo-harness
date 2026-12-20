@@ -2170,9 +2170,10 @@ class HuntLoop:
             if s not in attacking and aggro.type_key((world.get("labels") or {}).get(key) or mob.get("name")) \
                     in (self.args.never_aggro or aggro.NEVER_AGGRO):
                 continue
-            if self.args.winterlands and s not in on_us and kind in winterlands.NO_SCORE:
-                # pays no score (a brood that dies with its maker): not ours unless it hits us (simulator 2026-12-19
-                # seed 21: 14 s on a transfixed copy after its mirror ice died)
+            if self.args.winterlands and kind in winterlands.NO_SCORE:
+                # pays no score (a brood that dies with its maker): never ours, not even on us; its maker is (Team.all_kill
+                # sends the pets at the maker; user 2026-12-20: "don't target the tentacles, only the wintergrip")
+                # (simulator 2026-12-19 seed 21: 14 s on a transfixed copy after its mirror ice died)
                 continue
             if self.live_target(st, s)[0] is None:
                 continue
