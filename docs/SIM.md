@@ -9306,6 +9306,12 @@ minute; the runner live 16:49-16:58 under the fast rules: 2,216 a minute):
 | ... no-score broods no target (shipped) | 48 | **33,056** (sd 2,812) | 37.2 | **2,231** | 5 (one death each) | 2 |
 | HEAD 2026-12-19 22:40 (as live at 22:18), seeds 17-40 | 24 | 33,278 (sd 3,114) | 37.0 | 2,246 | 4 (seeds 24, 25, 32, 36) | 2 |
 | no split pull; 'All Kill' at one coming within 4 or on us with no pet within 3; the step off the tank stops for it and never goes nearer it; Santa's workshop camped (`--crawl-prefer`, rest 120 s) (shipped) | 24 | **34,852** (sd 2,605; paired +1,574 +- 727) | 42.0 | **2,352** | 0 | 0 |
+| ... the patrol on to the next waypoint without a stop (`crawl.CHAIN`, shipped) | 24 | 34,272 (sd 3,284; paired -580 +- 466) | 41.4 | 2,313 | 0 | 0 |
+
+`crawl.CHAIN` (2026-12-19) saves the live tick between patrol legs (~1 s each), which the simulator barely charges
+(`sim/link.py` `READ_COST_S` 20 ms a state read, computing free): these batches only check the play is no worse.
+Mausoleum level 3, 48 seeds (17-64) x 30 min, `--set crawl.CHAIN=True/False`: value banked 95,694 against 94,714
+(paired +980 +- 4,413), runs with a Logan death 8 against 7, pet deaths 1 against 2, kills 72.9 against 71.4.
 
 The first build crashed 10 of 24 runs on a data bug (an observed-only ranged attack with no `every_s`; the loader now
 gives it the engine's) and reproduced the live 17:31 death: seed 24's run-out ended by two tree spirits and two tundra

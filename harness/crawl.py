@@ -89,6 +89,7 @@ RESPAWN_S = 600.0       # a depleted area rests this long [INFERENCE: spawn time
 # camp where the spawn is dense (user 2026-12-19: "a target rich environment in the southwest part of the Winterlands
 # area, a Santa's workshop themed compound"; winterlands.WORKSHOP_BOX) [INFERENCE: its respawn time unmeasured]
 PREFER_REST_S = 120.0
+CHAIN = True            # a patrol leg goes on to the next waypoint without a stop (Crawl.chain); the simulator's switch
 CLOSED_WP = True        # no waypoint by a live vampiric consort's spawn spot (closed_wp; the batch's test variant: False)
 AWAKE_SHY_REST_S = 60.0  # a waypoint whose way runs into an awake purger's or blightmare's shot rests this long (one
 #                         on another player's pets is killed or gone within a minute or two [INFERENCE])
@@ -1108,12 +1109,17 @@ class Crawl:
             self.seek_t = now
             if (found := self.seek(st, h.pos(st))) is not None and found[0] != self.wp:
                 return f"{found[1]} in view at {found[2]} tiles"
-        if self.seek_for is None and self.wp is not None:
-            # the waypoint in sight from SEEN_R: arrived (idle), not on to its tile (the end of a hallway)
-            d = cheb(h.pos(st), self.wps[self.wp])
-            if 1 < d <= SEEN_R and self.in_sight(st, self.wp):
-                self.looked = self.wp
-                return f"looked at it from {d} tiles"
+        if self.wp is not None and (self.seek_for is None or cheb(h.pos(st), self.wps[self.wp]) <= 1):
+            # the waypoint in sight from SEEN_R: arrived (idle), not on to its tile (the end of a hallway); on to the
+            # next one without a stop when the stay there would end at once (chain)
+            pos = h.pos(st)
+            d = cheb(pos, self.wps[self.wp])
+            if d <= 1 or (d <= SEEN_R and self.seek_for is None and self.in_sight(st, self.wp)):
+                if d > 1:
+                    self.looked = self.wp
+                if self.chain(st, pos, now):
+                    return None
+                return f"looked at it from {d} tiles" if d > 1 else None
         return None
 
     def seek(self, st, pos):
@@ -1344,6 +1350,85 @@ class Crawl:
                 over.append(s)
         return over if over and not self.h.attackers(st) else []
 
+    def arrive(self, st, pos, now: float) -> tuple:
+        """At the waypoint we head for (within 1, or looked at from SEEN_R): its stay begins (`arrived_t`, the glance,
+        `visited`, `seen`). -> (waypoint, until when to stay there, productive: a target met since we set out for it,
+        tiles off it, looked: seen from afar with nothing in view)."""
+        i = self.wp
+        if self.arrived_t is None:
+            self.arrived_t = now
+            self.glance_s = self.a.crawl_dwell * self.h.human.rng.uniform(0.6, 1.4)
+            self.counts["waypoints"] += 1
+        productive = self.target_t.get(i, -1e9) >= self.leg_t
+        # looked at from up to SEEN_R on the walk with nothing in view: a stand there sees nothing the walk didn't,
+        # so on at once (LOOK_ON); one in view keeps the glance or the wait for more as before
+        far = cheb(pos, self.wps[i])
+        looked = LOOK_ON and far > 1 and not self.in_view(st)
+        if self.a.crawl_loop or self.rush or looked:
+            until = now
+        else:
+            until = (self.target_t[i] + self.a.crawl_depleted_s) if productive else self.arrived_t + self.glance_s
+        self.visited[i] = now
+        self.seen.add(i)
+        return i, until, productive, far, looked
+
+    def move_on(self, i, productive: bool, far: int, looked: bool, now: float):
+        """The stay at waypoint `i` is over: rested if it was productive (PREFER_REST_S in a --crawl-prefer box, else
+        RESPAWN_S); no waypoint now."""
+        if productive:
+            self.depleted[i] = now + (PREFER_REST_S if i in self.prefer else RESPAWN_S)
+            self.counts["depleted"] += 1
+            log(f"crawl: area {self.wps[i]} " + (f"cleared ({self.kills_at[i]} kill(s)); moving on"
+                                                 if self.a.crawl_loop else
+                                                 f"depleted ({self.kills_at[i]} kill(s), looked at from {far} tiles "
+                                                 f"with nothing in view); moving on" if looked else
+                                                 f"depleted ({self.kills_at[i]} kill(s), no target for "
+                                                 f"{self.a.crawl_depleted_s:.0f} s); moving on"))
+        self.wp, self.arrived_t, self.seek_for, self.looked = None, None, None, None
+
+    def chain(self, st, pos, now: float) -> bool:
+        """The waypoint we walk to is reached or looked at (interrupt) and its stay would end at once (arrive: looked at
+        with nothing in view, --crawl-dwell 0, a rush): the next one is chosen now and the walk goes on to it without a
+        stop (Mover.walk_to `retarget`), as a player runs on past a spot he has seen is empty. Until 2026-12-19 each leg
+        ended there and the hunt's tick, the choice and the route came between (user: "the runner still walks slowly
+        and stops frequently whereas players flat out run from place to place"; live hunt-20261219-221815-f2ba 22:20:28-
+        22:20:56: seven legs of 8-32 steps, each "stopped (looked at it from 7 tiles)"). The next one is chosen as idle
+        chooses it: a monster in view sought (seek), else choose round the shot and kept tiles; none, one in a trap field
+        or near an avoided creature: False, and the walk stops as before. True when the walk goes on."""
+        if not CHAIN or self.a.crawl_loop or self.goal is not None:
+            return False
+        h = self.h
+        team = getattr(h, "team", None)
+        if team is not None and team.spray_wait(st):
+            return False                 # a sprayer's wave due beside us: the walk stops, idle waits it out
+        i, until, productive, far, looked = self.arrive(st, pos, now)
+        if now < until:
+            return False
+        self.move_on(i, productive, far, looked, now)
+        shot = self.shot_tiles(st)[0]
+        kept = self.kept_tiles(st)[0]
+        off = shot | kept
+        self.seek_t = now
+        found = None if self.rush else self.seek(st, pos)
+        if found is not None and off:
+            start = self.floor.nearest(pos)
+            if start is None or self.wps[found[0]] not in self.floor.bfs(start, blocked=off):
+                found = None
+        nxt = found[0] if found is not None else self.choose(pos, off)
+        if nxt is None or self.dangerous(nxt) or self.wps[nxt] in (h.mover.avoid.get("traps") or ()):
+            return False
+        self.wp, self.seek_for = nxt, (found[3] if found is not None else None)
+        self.leg_t, self.looked, self.nothing_t = now, None, None
+        w = self.wps[nxt]
+        if found is not None:
+            log(f"crawl: {found[1]} 0x{found[3]:08X} in view at {found[2]} tiles: on toward it ({w}) without stopping")
+        else:
+            log(f"patrol: {self.wps[i]} looked at from {far} tiles, nothing there; on to {w} without stopping")
+            self.left_behind(pos, w, self.passed_near(st, pos, now))
+        self.counts["chained"] += 1
+        h.doing("patrol", f"Patrolling to {w[0]},{w[1]} (zone {self.zone[nxt]})", w)
+        return True
+
     def idle(self, st):
         """Nothing to fight or loot: hold at the waypoint (a glance, or while targets keep
         coming), else walk to the next one; the walk stops when something comes up.
@@ -1354,22 +1439,7 @@ class Crawl:
         pos = h.pos(st)
         if self.wp is not None and (cheb(pos, self.wps[self.wp]) <= 1 or (
                 self.looked == self.wp and cheb(pos, self.wps[self.wp]) <= SEEN_R and self.in_sight(st, self.wp))):
-            i = self.wp
-            if self.arrived_t is None:
-                self.arrived_t = now
-                self.glance_s = self.a.crawl_dwell * h.human.rng.uniform(0.6, 1.4)
-                self.counts["waypoints"] += 1
-            productive = self.target_t.get(i, -1e9) >= self.leg_t
-            # looked at from up to SEEN_R on the walk with nothing in view: a stand there sees nothing the walk didn't,
-            # so on at once (LOOK_ON); one in view keeps the glance or the wait for more as before
-            far = cheb(pos, self.wps[i])
-            looked = LOOK_ON and far > 1 and not self.in_view(st)
-            if self.a.crawl_loop or self.rush or looked:
-                until = now
-            else:
-                until = (self.target_t[i] + self.a.crawl_depleted_s) if productive else self.arrived_t + self.glance_s
-            self.visited[i] = now
-            self.seen.add(i)
+            i, until, productive, far, looked = self.arrive(st, pos, now)
             if now < until:
                 if not self.a.crawl_loop and now - self.seek_t >= SEEK_EVERY_S:
                     self.seek_t = now
@@ -1383,16 +1453,7 @@ class Crawl:
                                 f"(zone {self.zone[i]}, {h.totals['kills']} killed)", self.wps[i])
                 time.sleep(0.4)
                 return
-            if productive:
-                self.depleted[i] = now + (PREFER_REST_S if i in self.prefer else RESPAWN_S)
-                self.counts["depleted"] += 1
-                log(f"crawl: area {self.wps[i]} " + (f"cleared ({self.kills_at[i]} kill(s)); moving on"
-                                                     if self.a.crawl_loop else
-                                                     f"depleted ({self.kills_at[i]} kill(s), looked at from {far} tiles "
-                                                     f"with nothing in view); moving on" if looked else
-                                                     f"depleted ({self.kills_at[i]} kill(s), no target for "
-                                                     f"{self.a.crawl_depleted_s:.0f} s); moving on"))
-            self.wp, self.arrived_t, self.seek_for, self.looked = None, None, None, None
+            self.move_on(i, productive, far, looked, now)
         if self.wp is not None and self.dangerous(self.wp):
             log(f"crawl: {self.wps[self.wp]} is near a creature we avoid now; choosing another")
             self.wp, self.arrived_t = None, None
@@ -1495,7 +1556,9 @@ class Crawl:
         try:
             around = getattr(team, "around_stealth", None)
             with around() if around is not None else contextlib.nullcontext():   # its route round a consort's spot
-                why = h.mover.walk_to(lambda: w, 1, f"patrol to {w}", stop=h.patrol_stop,
+                # the goal follows `self.wp`: chain sets the next waypoint mid-walk and the walk goes on to it
+                why = h.mover.walk_to(lambda: self.wps[self.wp] if self.wp is not None else w, 1, f"patrol to {w}",
+                                      stop=h.patrol_stop, retarget=True,
                                       max_moves=max(250, 2 * max(self.floor.dist_exit.values())))
             # refused again before a step, the same waypoint for the same reason: one the tick's other rules don't take
             # up ("would wake 0.4 more onto 3.0 (budget 3)", a fight on): a hold here, not the walk again at once (live

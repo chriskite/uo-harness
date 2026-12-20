@@ -3742,6 +3742,17 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     stays at a waypoint reached on its tile, which the walk didn't see from afar. Simulator: Aegis 3 value banked
     +1.6 % an hour, Ossuary 3 +3.9 %, Aegis 4 flat, no more runs with a Logan death in any (docs/SIM.md
     "Aegis Keep").
+  - **On without a stop** (`Crawl.chain`, `crawl.CHAIN`, since 2026-12-19; user: "the runner still walks slowly and
+    stops frequently whereas players flat out run from place to place"): when the waypoint a leg walks to is looked at
+    or reached and its stay would end at once (the rule above, `--crawl-dwell 0`, a rush), the next waypoint (a
+    monster in view sought first, as idle chooses) is chosen in the walk's own stop check and the walk goes on to it,
+    routed from where we stand with no pause (`Mover.walk_to` `retarget`: the goal follows `Crawl.wp`; the walk's step,
+    replan and circling counts start again). Logged "patrol: (x, y) looked at from D tiles, nothing there; on to (x, y)
+    without stopping". Before, each leg ended there and the hunt's tick, the choice and the route came between: live
+    hunt-20261219-221815-f2ba 22:20:28-56, seven legs of 8-32 steps, ~1 s between each. None to go on to, one in a
+    trap field or near an avoided creature: the walk stops as before. The simulator charges a state read 20 ms
+    (`sim/link.py` `READ_COST_S`) and the runner's computing nothing, so the tick between legs costs it ~0.1 s against
+    ~1 s live: it can't show the gain, only that the play is no worse (docs/SIM.md "Winterlands").
   - **Monsters in view first** (`Crawl.seek`, user 2026-10-17): a monster we'd fight within 18 tiles beyond the
     pull range sets the next waypoint (its area: not in a closed zone, in reach of the way out, not near an avoided
     creature, and the monster not standing in a `--crawl-avoid` box; the best by its

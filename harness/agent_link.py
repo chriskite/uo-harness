@@ -1413,9 +1413,12 @@ class Mover:
 
     def walk_to(self, center_fn, radius: int, label: str, max_moves: int | None = None, z_ok=None, gate=None,
                 goal_fn=None, urgent: bool = False, stop=None, max_route: int | None = None,
-                mobile_wait: float | None = None, run: bool = True):
+                mobile_wait: float | None = None, run: bool = True, retarget: bool = False):
         """Walk until within `radius` (Chebyshev) of center_fn(), re-evaluated
-        on every replan (NPCs wander). `z_ok(z)` also requires the standing
+        on every replan (NPCs wander); `retarget`: also before every step, and a new center plans the route to it from
+        where we stand with no stop (the crawl's patrol going on to its next waypoint, crawl.Crawl.chain); such a
+        replan resets the walk's step, replan and circling counts, a new walk in all but the pause. `z_ok(z)` also
+        requires the standing
         height (same level as the target, not a cave below or a floor above);
         only the map planner can honour it. `gate`: the (x, y) whose moongate this
         walk means to use (a gate there or not: the caller may not see it yet); its
@@ -1447,7 +1450,7 @@ class Mover:
         self.walks += 1
         try:
             return self._walk_to(center_fn, radius, label, max_moves, z_ok, gate, goal_fn, urgent, stop, max_route,
-                                 MOBILE_WAIT_S if mobile_wait is None else mobile_wait, run)
+                                 MOBILE_WAIT_S if mobile_wait is None else mobile_wait, run, retarget)
         finally:
             self.walks -= 1
             self.sticky = set()
@@ -1508,7 +1511,7 @@ class Mover:
         return True
 
     def _walk_to(self, center_fn, radius, label, max_moves, z_ok, gate, goal_fn, urgent, stop, max_route, mobile_wait,
-                 run=True):
+                 run=True, retarget=False):
         gate = tuple(gate) if gate is not None else None
         replans = 0
         best_route, stalled = None, 0  # danger replans since the planned route last got shorter (boxed in)
@@ -1530,6 +1533,7 @@ class Mover:
             if stop is not None and (why := stop(st)):
                 return why
             cur = tuple(self.link.pos(st)[:2])
+            aim = tuple(center_fn()[:2]) if retarget and goal_fn is None else None
             goal = goal_fn if goal_fn is not None else nav.within(tuple(center_fn()), radius, z_ok)
             if goal(cur) and (z_ok is None or self.walk_map(st) is None or z_ok(self.link.pos(st)[2])):
                 log(f"{label}: arrived at {cur}")
@@ -1602,6 +1606,7 @@ class Mover:
                 f"{'' if walk is not None else ' [walk memory]'}")
             replan = False
             danger_replan = False
+            retargeted = False            # the center moved (retarget): a new walk from here, no failure counted
             zone_moved = False            # a guard reported a new or moved zone since this plan
             for i, nxt in enumerate(path[1:], start=1):
                 st = self.fresh_state()
@@ -1609,6 +1614,9 @@ class Mover:
                     return why
                 pos = self.link.pos(st)
                 cur, z = (pos[0], pos[1]), pos[2]
+                if aim is not None and tuple(center_fn()[:2]) != aim:
+                    retargeted = replan = True
+                    break
                 if cheb(cur, nxt) != 1:
                     # moved off the plan by something other than this walk (live 20261015_171928
                     # 18:57:40: the user's own client steps mid-walk); plan again from here
@@ -1799,7 +1807,10 @@ class Mover:
                     self.human.wait("read")
                 replan = True
                 break
-            if replan and not danger_replan:
+            if retargeted:
+                replans, best_route, stalled, start_steps = 0, None, 0, self.steps
+                visits.clear()
+            elif replan and not danger_replan:
                 replans += 1
             if danger_replan:
                 stalled += 1
