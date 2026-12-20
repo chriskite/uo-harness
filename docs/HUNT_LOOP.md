@@ -1035,7 +1035,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    time"; simulator 24 seeds: 5,560 gold a session, points 36,317 against 35,847), the
    pets sent at a target within `tamer.WL_KILL_R` 12 at once ('All Kill', idle or awake; the pull range not cut to the
    spell range: the pets do the killing), a monster hitting us, or awake and within `tamer.WL_INCOMING_R` 4 coming at
-   us, with no pet within `ALONE_R` 3 of it 'All Kill' before any step (`Team.wl_on_us_kill`, `free_threats`; the
+   us, with no pet within `ALONE_R` 3 of it (one hitting us: no pet within `WL_HELD_R` 1, beside it; live death
+   01:25:15 hunt-20261220-005701-ddc2, an enforcer carved Logan 28 s with the pets fighting 2-3 off it; simulator
+   48 seeds +69 ± 346 points, −16 ± 12 damage on Logan a run) 'All Kill' before any step (`Team.wl_on_us_kill`,
+   `free_threats`; the
    step off the tank stops for one, `free_stop`, and never goes nearer an awake monster no pet is on: live 22:24:00-22,
    hunt-20261219-221815-f2ba, a slush came on from 15 tiles, the steps off the tank walked toward it, 100 -> 50 before
    'All Kill'), no target of a kind that pays no score (`winterlands.NO_SCORE`: the broods), not even one on us: an
