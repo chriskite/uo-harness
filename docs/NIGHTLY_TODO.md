@@ -261,6 +261,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan; 6 crossings in
   hunt-20261219-182310-3522, ~660 on Logan (35 % of the run's in 12 % of its time); hunt-20261219-203304-a3c8 20:49:37
   100 -> 20 in 5 s; hunt-20261219-211737-e1ca 94, all of that run's (each on the switch off).
+  2026-12-20 (nightly): hunt-20261220-014358-f821, the first run on the switch: 8 crossings, 47 on Logan on tidal_tomb
+  1 in all (5.9 a crossing: a mermadon's cast 19, an aquamarine smallshell's swing 17, a ruby smallshell's 11), "for the
+  pets to lead" / "the pets at it from here" 35 lines, no pinch or grip on Logan (8 of the 10 crossings the Decide needs).
 
 ### walk-in-attacked-latency: 2 s from the first hit on a walk in to the first step away
 
