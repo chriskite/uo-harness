@@ -9353,6 +9353,7 @@ minute; the runner live 16:49-16:58 under the fast rules: 2,216 a minute):
 | no split pull; 'All Kill' at one coming within 4 or on us with no pet within 3; the step off the tank stops for it and never goes nearer it; Santa's workshop camped (`--crawl-prefer`, rest 120 s) (shipped) | 24 | **34,852** (sd 2,605; paired +1,574 +- 727) | 42.0 | **2,352** | 0 | 0 |
 | ... the patrol on to the next waypoint without a stop (`crawl.CHAIN`, shipped) | 24 | 34,272 (sd 3,284; paired -580 +- 466) | 41.4 | 2,313 | 0 | 0 |
 | ... pulls only what we see (`Team.seen`: `pick_target`, `fight`'s 'All Kill' at once, `free_threats`; shipped) | 24 | **35,847** (sd 3,351) | 43.9 | **2,419** | 0 | 0 |
+| ... gold looted in the fight's spare time (`HuntLoop.wl_loot_ok`; 5,560 gold a session; shipped) | 24 | **36,317** (sd 3,231) | 42.6 | **2,451** | 0 | 0 |
 
 `crawl.CHAIN` (2026-12-19) saves the live tick between patrol legs (~1 s each), which the simulator barely charges
 (`sim/link.py` `READ_COST_S` 20 ms a state read, computing free): these batches only check the play is no worse.

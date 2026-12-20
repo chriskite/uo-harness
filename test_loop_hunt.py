@@ -2496,6 +2496,53 @@ def wl_incoming_run():
           and out["coming, a pet beside it"] == (False, []), str(out))
 
 
+def wl_loot_run():
+    print("\n== --winterlands: gold looted only while the pets' fight leaves us the time ==")
+    # user 2026-12-19: "there is time where Logan is not busy when he could be looting gold in Winterlands and lose no
+    # time"
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    W4 = 0x00061E01
+    out = {}
+    for case, hits, pet_dx, engaged, corpse_dx in (("fight at 80 %, corpse 4 off", 80, 3, True, -4),
+                                                    ("fight at 20 %, corpse 4 off", 20, 3, True, -4),
+                                                    ("no fight, corpse 4 off", 80, 3, False, -4),
+                                                    ("fight, the pets 6 off it", 80, 9, True, -4),
+                                                    ("no fight, corpse in reach", 80, 3, False, -1),
+                                                    ("corpse 15 off", 80, 3, True, -15)):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
+                  contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
+                  mobile20(GRAVEBUG, SPOT[0] + pet_dx, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                  mobile20(PHOENIX, SPOT[0] + pet_dx, SPOT[1] + 1, 832, noto=2), name_pkt(PHOENIX, "AlaFlambe"),
+                  mobile20(W4, SPOT[0] + 3, SPOT[1] + 1, SHADE_WOLF, flags=0x40), name_pkt(W4, "a shade wolf"),
+                  hits_pkt(W4, hits, 100))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe",
+                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                                  str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
+        loop_hunt.winterlands_args(args)
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            loop.engaged = W4 if engaged else None
+            c = {"mob": 0x00061E09, "name": "a tree spirit", "x": SPOT[0] + corpse_dx, "y": SPOT[1],
+                 "t": time.monotonic()}
+            loop.corpses.append(c)
+            out[case] = (loop.wl_loot_ok(loop.state(), c), c in loop.corpses)
+        finally:
+            store.close()
+    check("looted 4 off while a pet is on the target at 30 %+; not at 20 %, not with no fight, not with the pets off "
+          "it; in reach at any time; 15 off left behind",
+          out == {"fight at 80 %, corpse 4 off": (True, True), "fight at 20 %, corpse 4 off": (False, True),
+                  "no fight, corpse 4 off": (False, True), "fight, the pets 6 off it": (False, True),
+                  "no fight, corpse in reach": (True, True), "corpse 15 off": (False, False)}, str(out))
+
+
 def step_in_fight_run():
     print("\n== the step-in's hold ends once the monster is in war mode and the pets are on it, not at 10 s ==")
     # live 2026-12-19 16:19:19-24 (hunt-20261219-161551-c22a, run review finding 2): the chaos knight in war mode taking
@@ -2727,6 +2774,7 @@ if __name__ == "__main__":
             elsewhere_run()
             winterlands_death_run()
             wl_incoming_run()
+            wl_loot_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

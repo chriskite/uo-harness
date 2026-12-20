@@ -460,6 +460,13 @@ CONTAINER_WAIT_S = 3.0
 # CONTAINER_WAIT_S wait: ~4-5 s a corpse, live 22:08:47-22:08:56)
 EMPTY_CORPSES = frozenset({"pincer crab"})
 LOOT_DETOUR_STEPS = 8         # a loot walk round an area hit's reach: at most twice the distance plus this many steps
+# --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
+# of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
+# calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
+WL_LOOT_R = 6
+WL_LOOT_FRAC = 0.3
+WL_LOOT_DROP_R = 14
+WL_LOOT_STALE_S = 120.0
 # Loot rights go to whoever did the most damage; opening another player's kill is refused
 # (captures 20261003_113952/_123614/_125556: all 35 refused opens were blue corpses, all 90
 # opened ones grey). The 0xFF sub 0xDEAD notoriety is on the corpse item (world model).
@@ -2878,11 +2885,36 @@ class HuntLoop:
         if todo:
             self.link.open_containers(todo, self.human)
 
-    def loot_next(self):
+    def loot_next(self, st=None):
         """The first queued kill to loot now: one waiting for an area hitter (Team.loot_tile) is passed over until its
-        LOOT_DEFER_S is up, so the fight goes on meanwhile; None when there is none."""
+        LOOT_DEFER_S is up, so the fight goes on meanwhile; --winterlands (with `st`): only one wl_loot_ok allows. None
+        when there is none."""
         now = time.monotonic()
-        return next((c for c in self.corpses if c.get("defer_until", 0.0) <= now), None)
+        return next((c for c in list(self.corpses) if c.get("defer_until", 0.0) <= now
+                     and (st is None or not self.args.winterlands or self.wl_loot_ok(st, c))), None)
+
+    def wl_loot_ok(self, st, c) -> bool:
+        """--winterlands: loot corpse `c` now only when it costs the score nothing: in reach (combat.LOOT_RANGE, no
+        walk), or within WL_LOOT_R while a pet is on our target (within tamer.ALONE_R of it) at WL_LOOT_FRAC of its
+        hits or more, so the pets' fight outlasts the loot. One left WL_LOOT_DROP_R behind or older than WL_LOOT_STALE_S
+        leaves the queue (the patrol went on; the hunt never walks back for gold there)."""
+        if c.get("x") is None:
+            return False
+        pos = self.pos(st)
+        d = cheb(pos, (c["x"], c["y"]))
+        if d > WL_LOOT_DROP_R or time.monotonic() - c["t"] > WL_LOOT_STALE_S:
+            self.corpses.remove(c)
+            self.count("wl_loot_left")
+            return False
+        if d <= combat.LOOT_RANGE:
+            return True
+        if d > WL_LOOT_R or self.team is None or self.engaged is None:
+            return False
+        mob = st["world"]["mobiles"].get(key_of(self.engaged))
+        if mob is None or mob.get("x") is None or self.frac(mob) < WL_LOOT_FRAC:
+            return False
+        return any(not p["dead"] and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= tamer.ALONE_R
+                   for p in self.team.pets(st))
 
     def loot(self, c) -> None:
         """Loot one corpse like `ctl act loot`: refuse human corpses and blue ones (another
@@ -3060,6 +3092,8 @@ class HuntLoop:
         if self.args.xp_farm:
             # the XP is the kill's, looted or not; the pack's room goes to the items (user 2026-12-12)
             items = [(k, it) for k, it in items if it.get("graphic") != combat.GOLD_GRAPHIC]
+        if self.args.winterlands:
+            items = [(k, it) for k, it in items if it.get("graphic") == combat.GOLD_GRAPHIC]   # gold only: no time lost
         if not self.args.loot_all:
             skipped = [combat.item_name(it) for _, it in items if not combat.worth_looting(it, self.loot_keep)]
             items = [(k, it) for k, it in items if combat.worth_looting(it, self.loot_keep)]
@@ -9444,7 +9478,7 @@ class HuntLoop:
         if (gift := self.gift_near(st)) is not None:
             self.open_gift(*gift)          # mid-fight too: other players take a gift left 3 s
             return True
-        if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next()) is not None \
+        if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next(st)) is not None \
                 and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
                     self.pos(st), (c["x"], c["y"])) > combat.LOOT_RANGE)):
             self.loot(c)                  # lagged: only a corpse in reach, no walk to one (lag_watch)
@@ -9638,7 +9672,10 @@ def winterlands_args(args):
     # walks (the score is the kill's, the train items come to the pack by themselves); tamer.Team.fight sends the pets
     # at once (WL_KILL_R) and the patrol waits for pets only beyond WL_PET_LAG_R
     args.hold_first_sight = False
-    args.loot = False
+    # gold looted only in the time the pets' fight leaves us (HuntLoop.wl_loot_ok; user 2026-12-19: "there is time where
+    # Logan is not busy when he could be looting gold in Winterlands and lose no time"); the event's items and tickets
+    # come to the pack by themselves
+    args.loot = True
     # no look-over at a waypoint and no wait for more where one came (user 2026-12-19: "Hunt where you hunt", the
     # coach's finding: 181 of 528 s from a kill to the next target, a 5 s "depleted" wait after most kills and a 1-2 s
     # glance at each waypoint, 16:53-16:57, hunt-20261219-164906-e860)
