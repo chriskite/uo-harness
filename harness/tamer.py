@@ -185,7 +185,12 @@ TEXT_TRANSFIXED = "*transfixed*"   # over a countess' hostile copy of a pet, nam
 PET_HELD_MAX_S = 12.0         # the pet free when its copy is gone (0x1D), at most this long: live copies 9.9-11.1 s (n=31;
 #                               hunt-20261021-091743-38b6 10.1-11.1 s, n=6)
 HIT_ON_US_S = 5.0             # a hit on us this recent: something is on us (free_pets; the countess' swings, 3.38 s apart)
-WL_SPLIT_FRAC = 0.35          # --winterlands: the pets' target this low, one pet sent at the next idle monster (wl_split)
+# --winterlands: an awake monster no pet is on this close to us is coming at us: the pets go at it before it lands a hit
+# (Team.wl_on_us_kill). Live 2026-12-19 22:24:00-22 (hunt-20261219-221815-f2ba): a slush in war mode came on from 15
+# tiles while the pets fought an enforcer and a miscreant; "keeping off the tank" walked Logan toward it, it hit him
+# 100 -> 50 from 22:24:16, and 'All Kill' went at it only at 22:24:22 (user: "standing there getting killed by a mob
+# and not having the pets attack it")
+WL_INCOMING_R = 4
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -1349,6 +1354,7 @@ PROVOKE_FIRST = "pairs"       # bard(): provocation before the discord when two 
 SPACING_R = 3
 SPACING_STEPS = 4
 SPACING_REPEAT_S = 1.5
+SEEK_LOOSE_R = 15             # an awake monster no pet is on this close: the step off the tank goes no nearer it (spacing)
 SPACING_ON_US = True          # the step off the tank mid-channel too with a monster on us (Team.spacing); a switch for the
 #                               simulator
 # An awake monster that fights in melee (no caster, no ranged monster) and isn't on us (Team.melee_zone): the walks'
@@ -1958,20 +1964,14 @@ def irreversible(text: str) -> str | None:
     return f"{m.group(0)!r} could release or transfer a pet" if m else None
 
 
-def command(text: str, pets=()) -> bytes:
-    """The 0xAD for a pet command in COMMANDS (any case), or "<pet> Kill" for one of `pets` (our roster's names: "All
-    can be replaced with a single pet's name for individual commands", ctl know get 11539), Razor-shaped; ValueError
-    otherwise."""
+def command(text: str) -> bytes:
+    """The 0xAD for a pet command in COMMANDS (any case), Razor-shaped; ValueError otherwise."""
     why = irreversible(text)
     if why:
         raise ValueError(why)
     phrase = COMMANDS.get(" ".join((text or "").split()).lower())
     if phrase is None:
-        words = (text or "").split()
-        if len(words) == 2 and words[1].lower() == "kill" and words[0] in pets:
-            phrase = f"{words[0]} Kill"
-        else:
-            raise ValueError(f"{text!r} is not a pet command we say ({sorted(COMMANDS.values())})")
+        raise ValueError(f"{text!r} is not a pet command we say ({sorted(COMMANDS.values())})")
     return actions.razor_say(phrase, hue=COMMAND_HUES.get(phrase, actions.RAZOR_SPEECH_HUE))
 
 
@@ -2185,7 +2185,6 @@ class Team:
         self.beyond = set()              # (skill, creature type) failed "beyond your skill"
         self.kill_t = {}                 # serial -> our last "All Kill" at it
         self.grip = None                 # (monotonic time of a GRIPPERS line, its creature types) till grip_kill answers
-        self.split_for = set()           # --winterlands: targets whose next one a pet was sent at already (wl_split)
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
         self.area_kill_said = None       # (serial, the other awake one) area_kill last logged its no-'All Kill' for
@@ -2790,17 +2789,17 @@ class Team:
             # transfixed, we are silenced (agent_link.HELD_SILENCED_TEXT; live 2026-10-17 15:27:06 an "All Guard Me" and
             # 2026-10-21 09:49:20.84 the leave's "All Follow Me" lost so): nothing else works meanwhile either (steps
             # denied, items and skills refused), so the command waits the hold out
-            mv.wait_held(f'saying "{COMMANDS.get(text.lower(), text)}"')
+            mv.wait_held(f'saying "{COMMANDS[text.lower()]}"')
         self.h.human.wait("hotkey")       # a Razor "Say" hotkey (humanize SCRIPT_MEDIAN)
         if (gap := self.said_t + SAY_GAP_S - time.monotonic()) > 0:
             time.sleep(gap)               # the server's speech throttle would drop it
-        self.h.link.act(command(text, pets=tuple(self.roster.values())))
+        self.h.link.act(command(text))
         self.said_t = time.monotonic()
         self.count("commands")
         self.on_follow = text.lower() == "all follow me"
         if self.on_follow:
             self.follow_said_t = time.monotonic()
-        log(f'said "{COMMANDS.get(text.lower(), text)}"')
+        log(f'said "{COMMANDS[text.lower()]}"')
         return True
 
     def free_pets(self, st, now: float):
@@ -3435,9 +3434,14 @@ class Team:
         clear = ClearOf(merge_zones(zone, self.melee_zone(st)))
         best, best_c = None, None
         shy = self.shy_on_us(st, v)
+        # not a step nearer an awake monster no pet is on (live hunt-20261219-221815-f2ba 22:24:09-15: three steps off
+        # the tank toward a slush coming on, then -40 and -27)
+        loose = [m["pos"][:2] for m in v.mobs if m["war"] and cheb(m["pos"], v.pos) <= SEEK_LOOSE_R
+                 and not any(cheb(p, m["pos"]) <= ALONE_R for p in pets)]
         for t, k in self.tiles_within(v, SPACING_STEPS).items():
             if k == 0 or t[:2] in fire or not clear(t) or any(cheb(t, n) < SPACING_R for n in near) \
                     or any(cheb(t, p) > self.a.vet_range - 1 for p in pets) \
+                    or any(cheb(t, m) < cheb(v.pos, m) for m in loose) \
                     or (shy and self.shot_at(v, shy, t)):     # not into an awake purger's or blightmare's shot (cover)
                 continue
             c = (round(v.stand_score(t)), k)
@@ -3451,7 +3455,7 @@ class Team:
         log(f"keeping off the tank: {best[:2]}, {SPACING_R}+ from the pets and what fights them")
         try:
             h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * SPACING_STEPS, max_route=2 * SPACING_STEPS,
-                            mobile_wait=0, stop=self.spray_stop)
+                            mobile_wait=0, stop=lambda s: self.spray_stop(s) or self.free_stop(s))
         except Abort as e:
             if not str(e).startswith(label):
                 raise
@@ -8250,8 +8254,6 @@ class Team:
             log(f"{idle} stands idle beside the fight with {name}: 'All Kill' at it")
             self.all_kill(serial)
             return
-        if engaged and getattr(h.args, "winterlands", None) and self.wl_split(st, serial, mob, now):
-            return
         shy_on = on_us and aggro.shy(type_key(mob.get("name")))
         if on_us and not engaged and not shy_on \
                 and not any(not p["dead"] and p["dist"] <= self.a.vet_range + 2 for p in self.pets(st)) \
@@ -9105,31 +9107,71 @@ class Team:
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
 
     def wl_on_us_kill(self, st) -> bool:
-        """--winterlands: a monster hitting us that the pets don't fight gets 'All Kill' at once, before any step
-        (spacing, duck, reposition). Simulator 2026-12-19 seed 24 (the live 17:31 death's layout: the run-out's end by
+        """--winterlands: a monster hitting us or coming at us that no pet is on (free_threats) gets 'All Kill' at once,
+        before any step (spacing, duck, reposition): both pets (user 2026-12-19: "splitting our dps doesn't help").
+        Simulator 2026-12-19 seed 24 (the live 17:31 death's layout: the run-out's end by
         two tree spirits and two tundra shamans): 8 s of "duck", "keeping off the tank" and "to a better tile" with the
         tree spirits on him and no command at them, dead; in a dungeon fight() waits KILL_AFTER_S for the guarding pets
         to take it. The nearest such attacker; not one 'All Kill' went at within KILL_REPEAT_S, nor one "cannot be
         seen" from here."""
         if not getattr(self.a, "winterlands", None):
             return False
+        free = [f for f in self.free_threats(st) if time.monotonic() - self.kill_t.get(f[1], -1e9) >= KILL_REPEAT_S]
+        if not free:
+            return False
+        d, s, m, hitting = min(free, key=lambda f: (not f[3], f[0]))
+        what = f"the {m.get('name') or 'monster'} 0x{s:08X} {'hitting us' if hitting else 'coming at us'} {d} off"
+        log(f"'All Kill' at {what}, the pets not on it (Winterlands: before any step)")
+        if not hitting:
+            self.count("wl_intercepts")
+        self.all_kill(s)
+        return True
+
+    def free_threats(self, st) -> list:
+        """[(tiles, serial, mobile, hitting)]: the monsters on us that no live pet is on (none within ALONE_R of it):
+        HuntLoop.attackers (hitting), and under --winterlands an awake one within WL_INCOMING_R coming at us (not
+        hitting yet; not one that pays nothing, winterlands.NO_SCORE). Not one "cannot be seen" from here (kill_unseen).
+        The pets near it is the test, not `engaged`: one hit on the slush at 22:24:01 (live hunt-20261219-221815-f2ba)
+        made it engaged (a pet within PET_REACH 12) for 10 s while no pet went near it."""
         h, now = self.h, time.monotonic()
         mobs = st["world"]["mobiles"]
-        free = []
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+        pos = h.pos(st)
+        out, seen = [], set()
+
+        def free(m) -> bool:
+            return not any(cheb(p, (m["x"], m["y"])) <= ALONE_R for p in pets)
         for a in h.attackers(st):
             s = serial_of(a["serial"])
             m = mobs.get(f"0x{s:08X}")
-            if m is None or m.get("x") is None or self.engaged(st, s) \
-                    or now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S or self.kill_unseen(st, s, now):
+            seen.add(s)
+            if m is None or m.get("x") is None or not free(m) or self.kill_unseen(st, s, now):
                 continue
-            free.append((cheb(h.pos(st), (m["x"], m["y"])), s, m))
-        if not free:
-            return False
-        d, s, m = min(free, key=lambda f: f[0])
-        log(f"'All Kill' at the {m.get('name') or 'monster'} 0x{s:08X} hitting us {d} off, the pets not on it "
-            f"(Winterlands: before any step)")
-        self.all_kill(s)
-        return True
+            out.append((cheb(pos, (m["x"], m["y"])), s, m, True))
+        if getattr(self.a, "winterlands", None):
+            for vm in self.view(st).mobs:
+                s = vm["serial"]
+                if s in seen or not vm["war"] or vm["never"] or vm["kind"] in winterlands.NO_SCORE \
+                        or cheb(vm["pos"], pos) > WL_INCOMING_R:
+                    continue
+                m = mobs.get(f"0x{s:08X}")
+                if m is None or m.get("x") is None or not free(m) or self.kill_unseen(st, s, now):
+                    continue
+                out.append((cheb(pos, (m["x"], m["y"])), s, m, False))
+        return out
+
+    def free_stop(self, st) -> str | None:
+        """--winterlands: a walk's stop: a monster on us or coming at us that no pet is on (free_threats), so the tick
+        sends the pets first (wl_on_us_kill). The step off the tank walked on into the slush, -40 and -27, and 'All Kill'
+        waited for the walk's end (live hunt-20261219-221815-f2ba 22:24:15-21). Not in a dungeon: there fight's rules
+        wait KILL_AFTER_S for the guarding pets, and a stopped walk would only start again."""
+        if not getattr(self.a, "winterlands", None):
+            return None
+        f = [t for t in self.free_threats(st) if time.monotonic() - self.kill_t.get(t[1], -1e9) >= KILL_REPEAT_S]
+        if f:
+            d, s, m, hitting = min(f, key=lambda t: t[0])
+            return f"the {m.get('name') or 'monster'} 0x{s:08X} {'on us' if hitting else 'coming at us'}, no pet on it"
+        return None
 
     def grip_kill(self, st) -> bool:
         """GRIP_KILL: a grip line (GRIPPERS) within GRIP_S: 'All Kill' at the gripper, the nearest monster of the line's
@@ -9160,42 +9202,6 @@ class Team:
         log(f"gripped by the {kind or 'monster'} 0x{s:08X} {d} off: 'All Kill' at it")
         self.count("grip_kills")
         self.all_kill(s)
-        return True
-
-    def wl_split(self, st, serial: int, mob: dict, now: float) -> bool:
-        """--winterlands: the next one pulled while the pets finish this one (user 2026-12-19: "Pull the next one during
-        the fight", the coach's finding against his own Normal run: 69 % of his time fighting to the runner's 52 %, 181
-        of its 528 s from a kill to the next target). With the pets on `serial` at WL_SPLIT_FRAC of its hits or less,
-        both pets alive and nothing else on us: the pet nearest the nearest idle monster within WL_KILL_R (not one we
-        never pull, nor one passed over, nor one that pays nothing: winterlands.NO_SCORE) is sent at it by name ("<pet>
-        Kill"); the other finishes this one, and idle_pet sends both at the new one after the kill. Once a target."""
-        h = self.h
-        if serial in self.split_for or h.frac(mob) > WL_SPLIT_FRAC:
-            return False
-        pets = [p for p in self.pets(st) if not p["dead"]]
-        if len(pets) < 2 or len(pets) < len(self.roster) \
-                or any(serial_of(a["serial"]) != serial for a in h.attackers(st)):
-            return False
-        v = self.view(st)
-        nxt = [m for m in v.mobs if m["serial"] != serial and not m["war"] and not m["never"]
-               and m["kind"] not in winterlands.NO_SCORE and h.skip.get(m["serial"], 0) < now
-               and cheb(m["pos"], v.pos) <= WL_KILL_R and not self.kill_unseen(st, m["serial"], now)]
-        if not nxt:
-            return False
-        m = min(nxt, key=lambda o: cheb(o["pos"], v.pos))
-        pet = min(pets, key=lambda p: cheb((p["x"], p["y"]), m["pos"]))
-        self.split_for.add(serial)
-        log(f"'{pet['name']} Kill' at the {m['kind']} 0x{m['serial']:08X} {cheb(m['pos'], v.pos)} off: the next one "
-            f"pulled while the other pet finishes the {mob.get('name') or 'target'} at {h.frac(mob):.0%}")
-        self.kill_t[m["serial"]] = time.monotonic()
-        mark = len(h.link.events)
-        self.say(f"{pet['name']} kill")
-        cur = self._cursor(mark)
-        if cur is None:
-            log(f"'{pet['name']} Kill': no target cursor")
-            return True
-        if self._aim(cur, m["serial"], combat.VIEW_RANGE):
-            self.count("wl_splits")
         return True
 
     def kill_answer(self, serial: int, mark: int) -> bool:

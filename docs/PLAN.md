@@ -5529,6 +5529,17 @@ gold value; everything carried is blessed inside; ejected to town at the end.
   - Reindeer (`ctl know get 17369`): the user rode one from 14:02:13 to the session's end; twice the pace (0.1 s a
     tile), the pets kept up. *Decided*: the runner mounts any reindeer mount within 6 tiles when not riding
     (`reindeer_near`, `ride_reindeer`), mid-fight too: one left alone was gone 3-6 s after its outrider died.
+- *Decided (user 2026-12-19)*: no split pull. One pet sent by name at the next monster while the other finished
+  (`Team.wl_split`) is gone: "splitting our dps doesn't help". Both pets go at one target; a monster coming at us within
+  `tamer.WL_INCOMING_R` 4 or hitting us with no pet within 3 of it gets 'All Kill' before any step (`wl_on_us_kill`),
+  after the live 22:24 session where a slush came on from 15 tiles, the steps off the tank walked toward it and Logan
+  went 100 -> 50 before the pets were sent (the user took over).
+- *Decided (user 2026-12-19)*: camp Santa's workshop, the south-west compound ("a target rich environment"): its
+  waypoints come before every other (`--crawl-prefer`, `winterlands.WORKSHOP_BOX`), other players there or not, and
+  rest 120 s once depleted [INFERENCE; `docs/NIGHTLY_TODO.md` `winterlands-workshop-respawn` measures it].
+- *Found 2026-12-19*: the runner "walks slowly and stops frequently" (user) was mostly the proxy's state reads: 3.5 MB
+  a read by evening, 0.3 s a step (docs/NOTES.md "The state snapshot grew all day"). Fixed in the proxy's snapshot
+  (live after a proxy restart) and the crawl's seek BFS; every crawl gains, not only Winterlands.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 

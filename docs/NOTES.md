@@ -336,6 +336,25 @@ Times are seconds after 1790911000 (22:16:40 local).
   about 15 % of its health, so roughly 220 hp. Two at once hit Hackworth for 7–10 each every
   2–3 s.
 
+## The state snapshot grew all day: 0.3 s a full state read (found 2026-12-19; fixed, live at the next proxy start)
+
+- **Seen:** the Winterlands runner walked at 0.32 s a step at the median (0.24 p10, 0.55 p90; the client's cadence
+  0.200) over 227 steps, hunt-20261219-221815-f2ba (`logs/session_20261219_115610.jsonl`, the agent's c2s `0x02`):
+  the server's ack came 42 ms after each step, and the next step went out 271 ms after the ack at the median. Every
+  step reads a full state (`Mover.step`, `fresh_state`).
+- **Why:** the proxy (up since 11:56) answered a full state read with 3.5 MB at 22:30, 250-630 ms to come and 50-70
+  ms to parse; 2.36 MB of it was `world.buffs` (1,772 serials, 3 of them alive), 610 kB `census`, 335 kB `labels`
+  (9,027 serials, 14 alive). `StateStore` kept every serial's entry for the proxy's life; a movement-only read was 1 ms.
+  The proxy serializes in its event loop, so each read also held its packet relay that long [INFERENCE: the game's own
+  traffic waited behind it].
+- **Fixed:** `StateStore.snapshot` gives buffs, labels and census only for the entities the world holds (mobiles,
+  items, self). It is proxy code: it takes effect when the proxy restarts (`python harness/stack.py restart proxy`,
+  which drops the game session; the user logs back in). Check after: a full read under 1 MB (the probe: send
+  `{"op": "state", "since": N, "snapshot": true, "char": "Logan Wolf"}` to the state port 25942 and time the line).
+- The crawl's monster seek (`Crawl.seek`, every second on the patrol's walk) ran a BFS over the whole floor, 0.10-0.16 s
+  on Winterlands' 26,000 tiles (simulator profile, 225 calls 36 s of a session's 129): now only when a monster in view
+  passes the other rules, and only until its waypoints are reached (`Floor.bfs` `goals`).
+
 ## Experience (mastery-chain XP; wiki read 2026-10-02)
 
 - UO has no XP; Outlands does. A kill gives each damaging player **creature gold value × damage share** ([Experience_Gain](https://wiki.uooutlands.com/Experience_Gain)). The gold value comes from the creature's DifficultyValue and is "the expected amount of gold on its corpse" before weekly bonus / Guild Favors / Fortune, which scale the XP too. The same amount goes to every experience system the player qualifies for (mastery chain, weapon codexes, grimoire, …); aspects get 1/100 of it.

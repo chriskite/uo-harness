@@ -9588,6 +9588,10 @@ def winterlands_args(args):
     args.crawl = True
     if not args.crawl_box:
         args.crawl_box = [list(winterlands.crawl_box(args.winterlands))]
+    # camp Santa's workshop (user 2026-12-19: "a target rich environment in the southwest part of the Winterlands area, a
+    # Santa's workshop themed compound")
+    if not args.crawl_prefer:
+        args.crawl_prefer = [list(winterlands.workshop_box(args.winterlands))]
     # never patrol the station (user 2026-12-19: "there are no mobs in there, it should not patrol in there")
     args.crawl_avoid = (args.crawl_avoid or []) + [list(winterlands.station_box(args.winterlands))]
     # play fast (user 2026-12-19: "Play more aggressively we gotta go fast"; the first session scored 23.5 points a
@@ -9650,6 +9654,11 @@ def arg_parser() -> argparse.ArgumentParser:
                     help="crawl: patrol only inside these boxes (repeat): every floor tile outside all of them is "
                          "as a --crawl-avoid box's (no waypoint, no pull, routes keep out where they can; Time "
                          "Dungeon's level 1: the part the user played, docs/HUNT_LOOP.md 'Crawl')")
+    ap.add_argument("--crawl-prefer", type=int, nargs=4, action="append", default=None,
+                    metavar=("X0", "Y0", "X1", "Y1"),
+                    help="crawl: the waypoints in these boxes (repeat) come before every other, and one depleted there "
+                         "rests crawl.PREFER_REST_S, not 10 min: a camp where the spawn is dense (--winterlands: "
+                         "Santa's workshop, winterlands.WORKSHOP_BOX)")
     ap.add_argument("--crawl-dwell", type=float, default=None,
                     help="crawl: seconds a waypoint is looked over when nothing shows up (x 0.6-1.4; default 6, --pets 1.5)")
     ap.add_argument("--crawl-depleted-s", type=float, default=None,

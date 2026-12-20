@@ -35,6 +35,25 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### winterlands-workshop-respawn: how fast does Santa's workshop respawn?
+
+- **Added**: 2026-12-19, the user: "a target rich environment in the southwest part of the Winterlands area, a Santa's
+  workshop themed compound". The runner now camps it (`--crawl-prefer`, `winterlands.WORKSHOP_BOX` (6648, 208)-(6745,
+  266) in the Normal copy's frame) and a waypoint there that had a target rests only `crawl.PREFER_REST_S` 120 s
+  before it is chosen again, a guess.
+- **Where**: winterlands (Normal and Hard; the Hard copy is the Normal frame + `winterlands.INSTANCES`' offset);
+  winterlands workers, overseers, enforcers, kobold engineers, mechanical minions.
+- **Question**: after a workshop monster dies, how long until a monster of its kinds appears at the same spot again?
+- **Until then**: `crawl.PREFER_REST_S` 120 s; the simulator's workshop spawns respawn on the scenario's own timers
+  (`harness/data/sim/winterlands.json`).
+- **Look**: in the day's captures with Winterlands time (the proxy's `logs/session_*.jsonl`), every death (0xFF sub
+  0xDEAD, or a 0x1D of a mobile at 0 hits) of a workshop kind inside WORKSHOP_BOX (frame coordinates:
+  `winterlands.to_frame`), then the first 0x78/0x20 of a new serial of the same kind within 3 tiles of its spot;
+  the gaps. `python harness/play_review.py --task <task_id>` lists the runner's sessions' kills.
+- **Decide**: 10 gaps or more: set `crawl.PREFER_REST_S` to their median (at least 30 s), note it in
+  docs/HUNT_LOOP.md "Winterlands", and the scenario's respawn for those kinds if it differs by more than 30 %.
+- **Evidence so far**: none.
+
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live?
 
 - **Added**: 2026-12-19, run review hunt-20261219-182310-3522 finding 1: live 19:39:16-20 on Tidal Tomb level 3

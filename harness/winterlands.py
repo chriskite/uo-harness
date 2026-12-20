@@ -60,8 +60,8 @@ GIFT = re.compile(r"\bmysterious gift\b", re.IGNORECASE)
 GIFT_GRAPHICS = frozenset((0x46A2, 0x46A7, 0x232A))
 GIFT_TRAP = "The gift is a trap!"
 # Kinds whose kill pays no event score (no score line after it, capture 20261219_115610, ctl know get 17379; the
-# simulator scenario's score table): the broods of a slush, a wintergrip and a mirror ice. Not pulled on their own
-# (tamer.Team.wl_split), not a target unless on us (HuntLoop.pick_target)
+# simulator scenario's score table): the broods of a slush, a wintergrip and a mirror ice. Not a target unless on us
+# (HuntLoop.pick_target), nor met on its way to us (tamer.Team.free_threats)
 NO_SCORE = frozenset(("slush water", "gripping tentacle", "transfixed copy"))
 GIFT_R = 8                                     # a gift this close is worth the walk (docs/PLAN.md "Winterlands")
 # A trap's hit (12-56) can come with a bleed: 18 every 3 s for 4+ ticks (the runner's session 2026-12-19
@@ -121,6 +121,21 @@ OPEN_SPOTS = ((6764, 144), (6786, 200))
 # runner's waypoints there that minute: (6791, 120), (6800, 124), (6787, 109), (6806, 119), (6807, 130), (6806, 141),
 # (6806, 106)). The wandering healer (HEALER_FRAME) stands just south of it.
 STATION_BOX = (6783, 95, 6812, 141)
+
+
+# Santa's workshop, the compound in the island's south-west (user 2026-12-19: "a target rich environment in the southwest
+# part of the Winterlands area, a Santa's workshop themed compound"): where the user's Normal run met its workers,
+# overseers, enforcers, kobold engineers and mechanical minions, 14:34-14:42 and 17:36-17:38 (the simulator scenario's
+# spawns, capture 20261219_115610: 26 of its 134 within (6650-6730, 218-268), x 6686-6730 y 213-253 for the workshop's
+# own kinds), the walled yard west of it included
+WORKSHOP_BOX = (6648, 208, 6745, 266)
+
+
+def workshop_box(instance: str) -> tuple:
+    """Santa's workshop's box (x0, y0, x1, y1, inclusive: a --crawl-prefer box) in `instance`."""
+    x0, y0 = in_instance(WORKSHOP_BOX[:2], instance)
+    x1, y1 = in_instance(WORKSHOP_BOX[2:], instance)
+    return x0, y0, x1, y1
 
 
 def in_station(frame_xy) -> bool:

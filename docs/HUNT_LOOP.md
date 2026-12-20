@@ -1028,17 +1028,18 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    `open_gift`, a `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, no loot, the
    pets sent at a target within `tamer.WL_KILL_R` 12 at once ('All Kill', idle or awake; the pull range not cut to the
-   spell range: the pets do the killing), a monster hitting us that the pets don't fight 'All Kill' before any step
-   (`Team.wl_on_us_kill`), no target of a kind that pays no score (`winterlands.NO_SCORE`: the broods) unless it hits
+   spell range: the pets do the killing), a monster hitting us, or awake and within `tamer.WL_INCOMING_R` 4 coming at
+   us, with no pet within `ALONE_R` 3 of it 'All Kill' before any step (`Team.wl_on_us_kill`, `free_threats`; the
+   step off the tank stops for one, `free_stop`, and never goes nearer an awake monster no pet is on: live 22:24:00-22,
+   hunt-20261219-221815-f2ba, a slush came on from 15 tiles, the steps off the tank walked toward it, 100 -> 50 before
+   'All Kill'), no target of a kind that pays no score (`winterlands.NO_SCORE`: the broods) unless it hits
    us, nothing pulled and no patrol while a pet's ghost waits for the vet supplies (`pick_target`, `patrol_hold`),
    no pets-first step-in or
    stop before an idle monster (`Team.front`, `front_stop`, `step_back` off: each cost ~5 s live, 16:47:03-08 and
    16:48:12-17), the patrol held for a pet only beyond `WL_PET_LAG_R` 12, no look-over at a waypoint and no wait
    where one came (`--crawl-dwell 0`, `--crawl-depleted-s 0`: 181 of 528 s went from a kill to the next target in
-   the second session). With the pets' target at `tamer.WL_SPLIT_FRAC` 35 % or less, both pets alive and nothing
-   else on us, the pet nearest the nearest idle monster within 12 (not a never-pull one, not `winterlands.NO_SCORE`'s
-   slush waters) is sent at it by name, "<pet> Kill" (`Team.wl_split`, once a target; `tamer.command` takes a
-   roster name, ctl know get 11539); the other finishes, `lone_fight`/`idle_pet` bring both onto the new one. The
+   the second session). Both pets on one target: the split pull (one pet sent by name at the next monster while the
+   other finished) is gone (user 2026-12-19: "splitting our dps doesn't help"). The
    packed snow's '*packs snow*' (`harness/data/sim/winterlands.json`, read like a dungeon's specials) can land on
    Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
    (it rolls) included. A monster

@@ -268,10 +268,11 @@ class EntityCensus:
         e["queries"] += 1
         e["sources"].add(source)
 
-    def to_dict(self):
+    def to_dict(self, live=None):
+        """`live`: only these serials (StateStore.snapshot: the entities the world holds now)."""
         return {_h(s): {"queries": e["queries"],
                         "sources": sorted(e["sources"])}
-                for s, e in sorted(self.serials.items())}
+                for s, e in sorted(self.serials.items()) if live is None or s in live}
 
 
 class StateStore:
@@ -525,6 +526,15 @@ class StateStore:
 
     # -- snapshot --------------------------------------------------------------
     def snapshot(self):
+        """The world for readers. buffs, labels and census only for the entities the world holds now (mobiles, items,
+        self): every serial ever seen stayed in them, and by 22:30 on 2026-12-19 (the proxy up since 11:56) the snapshot
+        was 3.5 MB, 2.4 MB of it the buffs of 1,772 serials with 3 alive, 335 kB of labels for 9,027 with 14 alive.
+        Serializing it took the proxy 250-630 ms a request in its event loop, so each of the runner's full state reads
+        cost that, a step 0.32 s at the median against the client's 0.2 (hunt-20261219-221815-f2ba)."""
+        me = self.self.serial
+        live = set(self.mobiles) | set(self.items)
+        if me is not None:
+            live.add(me)
         return {
             "self": self.self.to_dict(),
             "protocol_version": self.protocol_version,
@@ -541,11 +551,11 @@ class StateStore:
             "gumps": [g.to_dict() for _, g in sorted(self.gumps.items())],
             "target": self.target.to_dict(),
             "tracking": self.tracking.to_dict(),
-            "census": self.census.to_dict(),
+            "census": self.census.to_dict(live),
             "names": {_h(s): n for s, n in sorted(self.names.items())},
-            "labels": {_h(s): t for s, t in sorted(self.labels.items())},
+            "labels": {_h(s): t for s, t in sorted(self.labels.items()) if s in live},
             "buffs": {_h(s): {str(i): {**b, "ends_t": self.buff_ends_t(b)} for i, b in sorted(v.items())}
-                      for s, v in sorted(self.buffs.items())},
+                      for s, v in sorted(self.buffs.items()) if s in live},
             "server_time": self.server_time,
             "containers": [_h(s) for s in sorted(self.containers)],
             "status_requested": [_h(s) for s in sorted(self.status_requested)],

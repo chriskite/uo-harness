@@ -1204,6 +1204,7 @@ def test_buff_end():
     print("== a buff's end on the server's clock (Spell Siphon is an hour, not 0.06 s) ==")
     clock = [1791083855.015]
     rt = WorldRuntime(clock=lambda: clock[0])
+    rt.state.self.serial = 0x0020F127        # logged in: the snapshot keeps buffs only for entities the world holds
     rt.feed_packet("s2c", SYNC_221735)
     eq("sub 3 keeps the server's ms clock against ours", rt.state.server_time,
        {"ms": 54632143577, "t": 1791083855.015})
@@ -1225,6 +1226,7 @@ def test_buff_end():
     rt.feed_packet("s2c", bytes.fromhex("ff000d00000009" "0020f127" "00a7"))
     eq("sub 9 removes it", rt.state.snapshot()["buffs"]["0x0020F127"], {})
     rt2 = WorldRuntime(clock=lambda: 1791083855.015)
+    rt2.state.self.serial = 0x0020F127
     rt2.feed_packet("s2c", SIPHON_221735)
     eq("before any sync: no end yet", rt2.state.snapshot()["buffs"]["0x0020F127"]["167"]["ends_t"], None)
     rt2.feed_packet("s2c", SYNC_221735)

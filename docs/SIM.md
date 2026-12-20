@@ -9254,6 +9254,8 @@ minute; the runner live 16:49-16:58 under the fast rules: 2,216 a minute):
 | the run-out stops at the first monster; 'All Kill' at one on us before any step | 24 | 32,332 | 36.7 | | 0 | 0 |
 | ... pull range 12 not cut to the spell range; the ghost waits out monsters by Kineta; no pull with a pet's ghost; the pack kept | 24 | 33,703 | 37.3 | | 1 | 2 |
 | ... no-score broods no target (shipped) | 48 | **33,056** (sd 2,812) | 37.2 | **2,231** | 5 (one death each) | 2 |
+| HEAD 2026-12-19 22:40 (as live at 22:18), seeds 17-40 | 24 | 33,278 (sd 3,114) | 37.0 | 2,246 | 4 (seeds 24, 25, 32, 36) | 2 |
+| no split pull; 'All Kill' at one coming within 4 or on us with no pet within 3; the step off the tank stops for it and never goes nearer it; Santa's workshop camped (`--crawl-prefer`, rest 120 s) (shipped) | 24 | **34,852** (sd 2,605; paired +1,574 +- 727) | 42.0 | **2,352** | 0 | 0 |
 
 The first build crashed 10 of 24 runs on a data bug (an observed-only ranged attack with no `every_s`; the loader now
 gives it the engine's) and reproduced the live 17:31 death: seed 24's run-out ended by two tree spirits and two tundra

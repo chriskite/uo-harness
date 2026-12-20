@@ -85,6 +85,10 @@ AVOID_R = 6             # tiles: danger zone around an avoided creature [INFEREN
 DANGER_S = 300.0        # an avoided creature's last sighting shapes routes this long
 CROWD_S = 300.0         # players / pets seen at a waypoint put it behind every other this long (choose)
 RESPAWN_S = 600.0       # a depleted area rests this long [INFERENCE: spawn timers unknown]
+# A --crawl-prefer box's waypoints come before every other (choose), and one depleted there rests only this long: a
+# camp where the spawn is dense (user 2026-12-19: "a target rich environment in the southwest part of the Winterlands
+# area, a Santa's workshop themed compound"; winterlands.WORKSHOP_BOX) [INFERENCE: its respawn time unmeasured]
+PREFER_REST_S = 120.0
 CLOSED_WP = True        # no waypoint by a live vampiric consort's spawn spot (closed_wp; the batch's test variant: False)
 AWAKE_SHY_REST_S = 60.0  # a waypoint whose way runs into an awake purger's or blightmare's shot rests this long (one
 #                         on another player's pets is killed or gone within a minute or two [INFERENCE])
@@ -181,13 +185,18 @@ class Floor:
     def __len__(self) -> int:
         return len(self.adj)
 
-    def bfs(self, src, limit: int | None = None, blocked=frozenset()) -> dict:
-        """{tile: route steps from src} over the floor (up to `limit` steps), never onto a `blocked` tile."""
+    def bfs(self, src, limit: int | None = None, blocked=frozenset(), goals=None) -> dict:
+        """{tile: route steps from src} over the floor (up to `limit` steps), never onto a `blocked` tile. `goals`: stop
+        once every one of these tiles has its steps (Crawl.seek: a whole floor's BFS is 0.1-0.16 s on Winterlands'
+        26,000 tiles, and seek's every second was the walk's slowest step, simulator profile 2026-12-19)."""
         src = tuple(src[:2])
         if src not in self.adj:
             return {}
         dist, q = {src: 0}, collections.deque([src])
+        left = set(goals) - {src} if goals is not None else None
         while q:
+            if left is not None and not left:
+                break
             c = q.popleft()
             dc = dist[c]
             if limit is not None and dc >= limit:
@@ -196,6 +205,8 @@ class Floor:
                 if n not in dist and n not in blocked:
                     dist[n] = dc + 1
                     q.append(n)
+                    if left is not None:
+                        left.discard(n)
         return dist
 
     def nearest(self, pos, reach: int = 3):
@@ -657,6 +668,7 @@ class Crawl:
         self.wps, self.cell_of, self.zone = [], {}, []    # waypoints, tile -> waypoint, waypoint -> zone
         self.boxes = []              # --crawl-avoid: (x0, y0, x1, y1) never patrolled into, nothing in them pulled
         self.keep_in = []            # --crawl-box: (x0, y0, x1, y1) the crawl's bounds; a tile outside all is as boxed
+        self.prefer = set()          # --crawl-prefer: the waypoints in those boxes, chosen before the rest (choose)
         self.closed = set()          # zones closed this run (--crawl-max-leaves survival leaves from them)
         self.leaves = collections.Counter()   # zone -> survival leaves from it this run
         self.bound = None            # reach: the most route steps from the way out a waypoint may be (None: any)
@@ -739,6 +751,12 @@ class Crawl:
                 + f", {len(keep_out)} floor tiles")
         self.cell_of = cells(self.floor, self.wps)
         self.zone = [self.floor.dist_exit[w] // ZONE_BAND + 1 for w in self.wps]
+        prefer = [tuple(b) for b in (getattr(self.a, "crawl_prefer", None) or [])]
+        self.prefer = {i for i, w in enumerate(self.wps)
+                       if any(b[0] <= w[0] <= b[2] and b[1] <= w[1] <= b[3] for b in prefer)}
+        if prefer:
+            log(f"crawl: {len(self.prefer)} waypoint(s) in the preferred box(es) {prefer} come first "
+                f"(resting {PREFER_REST_S:.0f} s once depleted)")
         log(f"crawl: dungeon level {FLOOR} floor: {len(self.floor)} tiles "
             f"({'map' if walk is not None else 'walk memory'}, {time.monotonic() - t0:.1f} s), "
             f"{len(self.wps)} waypoints, zones 1-{max(self.zone)}, every one open ({ZONE_BAND} route steps each; "
@@ -805,6 +823,7 @@ class Crawl:
             d.update(moved)
         self.kills_at = collections.Counter({at[i]: v for i, v in self.kills_at.items() if i in at})
         self.seen = {at[i] for i in self.seen if i in at}
+        self.prefer = {at[i] for i in self.prefer if i in at}
         if self.order:
             here = self.order[self.tour_at] if 0 <= self.tour_at < len(self.order) else None
             self.order = [at[i] for i in self.order if i in at]
@@ -1117,10 +1136,9 @@ class Crawl:
         start = self.floor.nearest(pos)
         if start is None:
             return None
-        dist = self.floor.bfs(start)
         here = self.cell_of.get(start)
         home = self.homeward(start)
-        best, best_s = None, 0.0
+        found = []           # (waypoint index, name, serial, tiles): the route steps only to these (bfs goals)
         for key, mob in world["mobiles"].items():
             s = int(key, 16) if isinstance(key, str) else key
             if s == me or s in roster or s in h.dead or mob.get("x") is None or mob.get("pet"):
@@ -1143,9 +1161,17 @@ class Crawl:
                 continue
             i = self.cell_of.get(self.floor.nearest(tile) or tile)
             if i is None or i == here or self.zone[i] in self.closed or not self.in_reach(i, home) \
-                    or self.dangerous(i) or self.wps[i] not in dist:
+                    or self.dangerous(i):
                 continue
             if hasattr(h, "on_our_floor") and not h.on_our_floor(st, s, mob):
+                continue
+            found.append((i, name, s, d))
+        if not found:
+            return None
+        dist = self.floor.bfs(start, goals={self.wps[i] for i, _, _, _ in found})
+        best, best_s = None, 0.0
+        for i, name, s, d in found:
+            if self.wps[i] not in dist:
                 continue
             # gold per kill over the time the kill costs (SEEK_KILL_S, the walk): gold per fighting minute alone put a
             # tormented soul (857 gp in 13 s) 21 steps off ahead of a reanimated daemon (1,491 gp in 35 s) 15 off, and the
@@ -1179,7 +1205,9 @@ class Crawl:
         (tiles), only one within LEFT_FAR of one of them. Of those the one hunted longest ago, the store's visits of
         earlier runs included (user 2026-12-14: each run began on the arrival's rooms again), in steps of STALE_STEP_S,
         never hunted first; among equals staleness / (1 + route steps / D0), a little noise; one where players or
-        pets were seen within CROWD_S only when no other is left. Heading back (homeward: we stand beyond `bound`):
+        pets were seen within CROWD_S only when no other is left; one in a --crawl-prefer box before all of these, crowd
+        or not (prefer: the camp; Winterlands' other players' monsters are ours too). Heading back (homeward: we stand
+        beyond `bound`):
         of those nearer the way out, depleted or not, the one within HOME_STRIDE route steps that brings us nearest
         it, else the nearest by route. --crawl-loop: the next waypoint of the tour after the last one set out for."""
         if self.a.crawl_loop:
@@ -1203,7 +1231,7 @@ class Crawl:
                 key = (far, 0 if far else self.dist_out[w], dist[w] * noise)
             else:
                 stale = min(now - self.visited[i], STALE_MAX_S) if i in self.visited else STALE_MAX_S
-                key = (now - self.crowd_t.get(i, -1e9) < CROWD_S, -int(stale // STALE_STEP_S),
+                key = (i not in self.prefer, now - self.crowd_t.get(i, -1e9) < CROWD_S, -int(stale // STALE_STEP_S),
                        -max(stale, 1.0) / (1.0 + dist[w] / D0) * noise)
             if best_key is None or key < best_key:
                 best, best_key = i, key
@@ -1356,7 +1384,7 @@ class Crawl:
                 time.sleep(0.4)
                 return
             if productive:
-                self.depleted[i] = now + RESPAWN_S
+                self.depleted[i] = now + (PREFER_REST_S if i in self.prefer else RESPAWN_S)
                 self.counts["depleted"] += 1
                 log(f"crawl: area {self.wps[i]} " + (f"cleared ({self.kills_at[i]} kill(s)); moving on"
                                                      if self.a.crawl_loop else

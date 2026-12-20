@@ -2415,48 +2415,6 @@ def elsewhere_run():
           out["busy, winterlands"] == [W4], str(out))
 
 
-def winterlands_split_run():
-    print("\n== --winterlands: with the pets' target low, one pet sent by name at the next idle monster ==")
-    # user 2026-12-19: "Pull the next one during the fight" (the coach: 69 % of his Normal run fighting, the runner 52 %)
-    import loop_hunt
-    from agent_link import Link
-    for name in ("wait", "pos", "open_containers"):
-        setattr(TamerLink, name, getattr(Link, name))
-    W4, W5 = 0x00061E01, 0x00061E02
-    out = {}
-    for case, hits, nxt in (("low", 30, "a shade wolf"), ("high", 80, "a shade wolf"), ("low, slush water", 30,
-                                                                                         "slush water")):
-        db = os.path.join(tempfile.mkdtemp(), "harness.db")
-        store = memory.Memory(db)
-        link = TamerLink()
-        link.phase = "after"
-        link.feed(login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
-                  contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
-                  mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2, flags=0x40), name_pkt(GRAVEBUG, "GraveRobber"),
-                  mobile20(PHOENIX, SPOT[0], SPOT[1] + 1, 832, noto=2, flags=0x40), name_pkt(PHOENIX, "AlaFlambe"),
-                  mobile20(W4, SPOT[0] + 2, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(W4, "a shade wolf"),
-                  hits_pkt(W4, hits, 100), says(W4, "a shade wolf", "-12"),
-                  mobile20(W5, SPOT[0] - 6, SPOT[1] + 1, SHADE_WOLF), name_pkt(W5, nxt))
-        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
-                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
-                                                  str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
-        loop = loop_hunt.HuntLoop(link, store, args)
-        try:
-            loop.team.setup(loop.state())
-            loop.hurt_t[W4] = time.monotonic()
-            loop.team.fight(W4)
-        finally:
-            store.close()
-        out[case] = [(x[2], x[3]) for x in link.log if x[1] == "target" and isinstance(x[2], tuple)]
-    check("its target at 30 %: the pet nearest the idle one sent at it by name; at 80 %: nobody; a slush water "
-          "(no score): nobody",
-          out["low"] == [(("kill", "AlaFlambe"), W5)] and out["high"] == [] and out["low, slush water"] == [],
-          str(out))
-    check("'<pet> Kill' only for a pet of ours; release still refused",
-          tamer.command("AlaFlambe kill", pets=("AlaFlambe",)) is not None
-          and all(_refused(t) for t in (("Bob kill", ("AlaFlambe",)), ("AlaFlambe release", ("AlaFlambe",)))))
-
-
 def guard_first_run():
     print("\n== pets on 'All Follow Me', guard due, a monster swinging on us: 'All Guard Me' before any step ==")
     # live 2026-12-19 17:31:06-19 (hunt-20261219-173007-1e60): the Winterlands run-out ended beside a tundra shaman and
@@ -2489,6 +2447,53 @@ def guard_first_run():
         store.close()
     said = [x[2] for x in link.log if x[1] == "say"]
     check("the care's first act is 'All Guard Me'", said[:1] == ["All Guard Me"], str(said))
+
+
+def wl_incoming_run():
+    print("\n== --winterlands: an awake monster coming at us or on us with no pet near it: 'All Kill' before any step ==")
+    # live 2026-12-19 22:24:00-22 (hunt-20261219-221815-f2ba): a slush in war mode came on while the pets fought
+    # elsewhere; one hit on it at 22:24:01 made it `engaged` (a pet within 12) for 10 s, the steps off the tank walked
+    # toward it, 100 -> 50, and 'All Kill' only at 22:24:22 (user: "not having the pets attack it")
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    W4 = 0x00061E01
+    out = {}
+    for case, at, pet_dx, swings, hurt in (("coming, 3 off", 3, 8, False, False),
+                                           ("hit once lately, the pets 8 off", 3, 8, False, True),
+                                           ("on us, the pets 8 off", 1, 8, True, True),
+                                           ("coming, 6 off", 6, 8, False, False),
+                                           ("coming, a pet beside it", 3, 4, False, False)):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
+                  contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
+                  mobile20(GRAVEBUG, SPOT[0] + pet_dx, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                  mobile20(PHOENIX, SPOT[0] + pet_dx, SPOT[1] + 1, 832, noto=2), name_pkt(PHOENIX, "AlaFlambe"),
+                  mobile20(W4, SPOT[0] + at, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(W4, "a shade wolf"))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
+                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                                  str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            loop.team.arrived()
+            if swings:
+                link.feed(swing(W4, SELF), hits_pkt(SELF, 80, 100))
+            if hurt:
+                loop.hurt_t[W4] = time.monotonic()
+            out[case] = loop.team.wl_on_us_kill(loop.state())
+        finally:
+            store.close()
+        out[case] = (out[case], [x[3] for x in link.log if x[1] == "target" and x[2] == "kill"])
+    check("'All Kill' at one coming within 4 or on us with no pet within 3 of it, hit lately or not; not at 6 off, not "
+          "with a pet beside it",
+          out["coming, 3 off"] == (True, [W4]) and out["hit once lately, the pets 8 off"] == (True, [W4])
+          and out["on us, the pets 8 off"] == (True, [W4]) and out["coming, 6 off"] == (False, [])
+          and out["coming, a pet beside it"] == (False, []), str(out))
 
 
 def step_in_fight_run():
@@ -2534,14 +2539,6 @@ def step_in_fight_run():
           "no pet near, it holds (STEP_IN_WAIT_S)",
           out == {"a number on it": (False, True), "a pet at it in war mode": (False, True),
                   "awake, no pet near": (True, False)}, str(out))
-
-
-def _refused(case) -> bool:
-    try:
-        tamer.command(case[0], pets=case[1])
-    except ValueError:
-        return True
-    return False
 
 
 def winterlands_death_run():
@@ -2729,7 +2726,7 @@ if __name__ == "__main__":
             pets_run()
             elsewhere_run()
             winterlands_death_run()
-            winterlands_split_run()
+            wl_incoming_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()
