@@ -1407,6 +1407,55 @@ def test_bard_provoke_wide():
           and target.provoke[0] == mine.serial, f"others {fighting} bard {bard} provoke {target.provoke}")
 
 
+def test_bard_provoke_on_pets():
+    print("== a dungeon: the target on the pets, a second monster awake 3 off the gravebug coming on, no pet hurt by it: "
+          "the target incited onto it, not pacified ==")
+    # user 2026-12-20: "when there are 2 mobs we could provoke (i.e. they are in range, nobody else is fighting them,
+    # they're already aggro'd on the pets) the runner seems to often be peacemaking them"; live Tidal Tomb 12:05:08
+    # (hunt-20261220-115911-f669): Peacemaking on ocean bedrock with an ironscale grouper and a voidfin 2 off the pets
+    w = world_with([{"key": "shade wolf", "at": [5268, 651, 0]}, {"key": "shade wolf", "at": [5268, 651, 0]}],
+                   seed=7, start=(5268, 648))
+    wolves = [m for m in w.mobs.values() if m.kind == "monster"]
+    loop, clock, store, patched = hurt_loop(w, 100)
+    gb = next(p for p in w.pets() if p.name == "GraveRobber")
+    gb.hits = gb.hits_max = 10 ** 6
+    target, other = wolves
+    for m, xy in zip(wolves, ((gb.x - 1, gb.y), (gb.x - 3, gb.y + 1))):
+        m.x, m.y = xy
+        m.next_step = 1e9
+        m.hits = m.hits_max = 10 ** 6
+        m.spec = {**m.spec, "difficulty": 20.0}
+        m.target, m.threat = gb.serial, {gb.serial: 1e9}
+        w._warm(m, True)
+    for k in w.sc["bard"]["d"]["median"]:
+        w.sc["bard"]["d"][k]["shade wolf"] = -100.0
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            clock.advance(0.5)
+            w.hurt(gb, 5, target)
+            clock.advance(0.5)
+            st = loop.state()
+            loop.team.effects[target.serial] = {"discord": tamer.time.monotonic() + 1e6}   # discord done
+            fighting = loop.team.others(st, target.serial)
+            loop.team.bard(st, target.serial, st["world"]["mobiles"][f"0x{target.serial:08X}"])
+            clock.advance(1.0)
+            calm_paired = not loop.team.provokable(loop.state(), other.serial, tamer.time.monotonic())
+            loop.team.on_kill(target.serial)               # the incited one dies: its victim is free again
+            free = loop.team.provokable(loop.state(), other.serial, tamer.time.monotonic())
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    bard = w.metrics["bard"]
+    off = min(sim_cheb((p.x, p.y), (other.x, other.y)) for p in w.pets())
+    check("the second wolf isn't in the fight (2-3 off the pets, none hurt by it), yet the target is incited onto it",
+          not getattr(loop.args, "winterlands", None) and other.serial not in fighting and 2 <= off <= 3
+          and bard.get("provoke_ok") == 1 and not bard.get("peace_ok") and target.provoke
+          and target.provoke[0] == other.serial,
+          f"others {fighting} off {off} bard {bard} provoke {target.provoke}")
+    check("...the target killed: the provocation is over, the victim no longer held calm (tamer.PAIR_END_ON_KILL)",
+          calm_paired and free, f"calm while paired {calm_paired}, free after the kill {free}")
+
+
 def test_idle_pet():
     print("== a pet standing idle beside the other pet's fight gets 'All Kill' and joins it ==")
     # live 20261015_210709 21:19:51-20:43: AlaFlambe out of a transfix stood 45 s out of war mode while GraveRobber
@@ -19289,7 +19338,8 @@ def main():
               test_leave_pets_fight_in_view, test_gate_dash,
               test_gate_after_vet, test_gate_one_follow,
               test_bard_sight, test_bard_peek, test_bard_peek_corner, test_bard_kill_tile_spot, test_bard_skip_logged,
-              test_bard_other_on_pets, test_bard_provoke, test_bard_provoke_wide, test_rope_sight, test_red_flight,
+              test_bard_other_on_pets, test_bard_provoke, test_bard_provoke_wide, test_bard_provoke_on_pets,
+              test_rope_sight, test_red_flight,
               test_red_out_of_view, test_red_walled, test_tidal_red_unseen, test_tidal_blocked_flight,
               test_rope_cancel_attacked, test_rope_combat_cooldown, test_rope_ranged, test_red_caster_sight,
               test_red_hamstring, test_red_breaks_recall, test_red_follows_teleporter, test_ossuary_reds,

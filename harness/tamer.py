@@ -1432,6 +1432,24 @@ PROVOKE_FIRST = "pairs"       # bard(): provocation before the discord when two 
 # "Provoking more: built, off")
 PROVOKE_WIDE = "fight"
 PROVOKE_PAIR_R = 6
+# A pair's members are not only the fight's own (Team.others: on us, or in war mode within PET_NEAR 1 of a pet hurt
+# lately) but any monster in war mode within PROVOKE_ON_PETS_R of a live pet (its melee reach + 1 where farther) in
+# nobody else's fight (Team.provoke_pool), every dungeon. User 2026-12-20: "when there are 2 mobs we could provoke ...
+# they're already aggro'd on the pets ... the runner seems to often be peacemaking them instead of provoking them onto
+# each other". Live 2026-12-20 (tasks hunt-20261220-005701-ddc2, -014358-f821, -114001-e9bf, -115911-f669; captures
+# 20261219_230549, 20261220_113238 replayed at each skill): 19 of 207 Peacemakings went at the target with a second
+# awake monster within 10 of Logan and 3 of a pet, the reach-2 swingers (ironscale grouper, voidfin, frenzyfin) standing
+# 2 off the pet they fight and one coming on 3 off, or 1 off a pet not hurt yet: none "in the fight", so no pair.
+# PROVOKE_ON_PETS: the switch (run.py --set tamer.PROVOKE_ON_PETS=False: the fight's own alone, as before). On at the
+# user's call over the simulator's: Tidal Tomb level 3, 128 runs, runs with a Logan death 33 -> 35, value an hour -2.8 %,
+# provocations +31 % (docs/SIM.md "Provoking the monsters on the pets")
+PROVOKE_ON_PETS = True
+# A provocation ends with the death of either of the pair (the simulator's World clears the survivor's provoke;
+# [INFERENCE] live too: the survivor has no one left to fight): Team.on_kill ends the survivor's calm. Before,
+# the runner held it calm for the rest of the provocation's 40 s, no bard skill at it and the care counting it harmless.
+# Simulator, Tidal Tomb level 3, 128 runs (seeds 17-144): runs with a Logan death 35 -> 33, value an hour the same
+PAIR_END_ON_KILL = True
+PROVOKE_ON_PETS_R = 3
 PROVOKE_WIDE_HITS = 0.0       # ...only while the incited one has this share of its hits left (none for a dying one)
 PROVOKE_EARLY = False
 # A fight with --vet-range 4+ (the Healer's Codex "Without Borders"): stand SPACING_R from the pets and from
@@ -2864,6 +2882,40 @@ class Team:
                 out.append((cheb(pos, (mob["x"], mob["y"])), s))
         return [s for _, s in sorted(out)]
 
+    def provoke_pool(self, st, serial: int) -> list[int]:
+        """The monsters but `serial` a provocation may pair, nearest first: the fight's (others), and those on the pets
+        it doesn't count yet: in war mode within PROVOKE_ON_PETS_R of a live pet (its melee reach + 1 where farther: a
+        reach-2 swinger fights from 2), on our floor, in nobody else's fight (elsewhere), within BARD_RANGE of us. Not
+        those while a monster other than `serial` is on us: the one on us is the pair's to take, not left free
+        (provoke_victims' rule)."""
+        import threats
+        h = self.h
+        fight = self.others(st, serial)
+        mine = {serial_of(a["serial"]) for a in h.attackers(st)} - {serial}
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
+        if not PROVOKE_ON_PETS or mine or not pets:
+            return fight
+        world, pos = st["world"], h.pos(st)
+        labels, seen = world.get("labels") or {}, set(fight)
+        extra = []
+        for key, mob in world["mobiles"].items():
+            s = serial_of(key)
+            if s == serial or s in seen or s in self.roster or s in h.dead or mob.get("x") is None or mob.get("pet") \
+                    or mob.get("notoriety") not in combat.ATTACKABLE_NOTORIETY \
+                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+                continue
+            xy = (mob["x"], mob["y"])
+            r = max(PROVOKE_ON_PETS_R, aggro.melee_reach(type_key(labels.get(key) or mob.get("name"))) + 1)
+            if not any(cheb(p, xy) <= r for p in pets) or h.live_target(st, s, BARD_RANGE)[0] is None \
+                    or threats.identify(mob, labels.get(key))[0] != "monster" or not h.on_our_floor(st, s, mob) \
+                    or self.elsewhere(st, mob) is not None:
+                continue
+            extra.append((cheb(pos, xy), s))
+        if not extra:
+            return fight
+        dist = {s: cheb(pos, (m["x"], m["y"])) for s in fight if (m := world["mobiles"].get(f"0x{s:08X}"))}
+        return [s for _, s in sorted([(dist.get(s, BARD_RANGE), s) for s in fight] + extra)]
+
     # ------------------------------------------------------------ rules
     def leave_reason(self, st):
         """(why, severity) to leave for the pets' sake, else None. --heal-in-place: a pet below
@@ -3033,6 +3085,11 @@ class Team:
         if self.kill_order == serial:
             self.kill_order = None        # guard_needed already
         self.effects.pop(serial, None)
+        if PAIR_END_ON_KILL:
+            now = time.monotonic()
+            for fx in self.effects.values():
+                if fx.get("onto") == serial and fx.get("calm", 0) > now:
+                    fx["calm"] = now      # provoked onto the dead one: free again (PAIR_LINGER_S still runs)
         self.attack_t.pop(serial, None)
         self.fought.pop(serial, None)
 
@@ -8662,7 +8719,7 @@ class Team:
             return True
         if now >= self.calm_ready:
             if self.a.provoke:
-                others = [s for s in self.others(st, serial) if self.provokable(st, s, now)]
+                others = [s for s in self.provoke_pool(st, serial) if self.provokable(st, s, now)]
                 # the one incited takes our act: on us already, or hurt lately (BARD_OTHERS_HURT: one on the pets that
                 # nothing has hurt turns to us when its provocation ends); its victim needs neither
                 mine = {serial_of(a["serial"]) for a in self.h.attackers(st)}
@@ -8741,10 +8798,11 @@ class Team:
     def provoke_first(self, st, serial: int, now: float) -> tuple | None:
         """A pair to provoke before anything else -> (incited, its victim), or None. PROVOKE_FIRST "sprayers": a
         sprayer (SPRAY_R) in the fight onto the monster in the fight nearest it; "pairs": any two in the fight, the
-        target onto the nearest other; "off": none (Discordance first, as before 2026-10-26)."""
+        target onto the nearest other; "off": none (Discordance first, as before 2026-10-26). In the fight: the target
+        and provoke_pool (a monster on the pets that isn't hurting one yet too, PROVOKE_ON_PETS_R)."""
         if PROVOKE_FIRST == "off":
             return None
-        pool = [s for s in [serial] + self.others(st, serial) if self.provokable(st, s, now)]
+        pool = [s for s in [serial] + self.provoke_pool(st, serial) if self.provokable(st, s, now)]
         if not pool:
             return None
         mobiles = st["world"]["mobiles"]

@@ -4525,6 +4525,19 @@ hunt-20261220-001523-cb8c (capture 20261219_230549; the frames of `play_review.s
 - The rule built for it (the target onto a monster beside it, awake or idle, in sight) is off: docs/SIM.md "Provoking
   more: built, off".
 
+## Peacemaking with a second monster on the pets (2026-12-20)
+
+User 2026-12-20: the runner pacifies when two monsters on the pets could be provoked onto each other. Captures
+20261219_230549 and 20261220_113238 replayed through `WorldRuntime` 1.5 s before each Peacemaking/Provocation answer in
+tasks hunt-20261220-005701-ddc2, -014358-f821 (Tidal Tomb), -114001-e9bf (Winterlands), -115911-f669 (Tidal Tomb): 19
+of 207 Peacemakings went out with a second awake monster within 10 of Logan and 3 of a pet. Examples: 12:05:08
+Peacemaking on an ocean bedrock at 11 % with an ironscale grouper and a voidfin 2 off the pets; 12:11:13 an ironscale
+grouper with an ocean bedrock 2-3 off; 01:33:20 a mechanical minion and a tree spirit both 1 off a pet. Why there was
+no pair: `Team.others` takes a monster in war mode only within `PET_NEAR` 1 of a pet hit in the last 10 s. Reach-2
+swingers stand 2 off (`aggro.melee_reach`), a monster still coming on stands 3 off, and one beside a pet that hasn't
+been hit yet doesn't count. Most Peacemakings (174 of 207) had no second awake monster within 10 of Logan at all. The rule
+and its simulator batches: docs/SIM.md "Provoking the monsters on the pets".
+
 ## Winterlands: the black ice's shards, the shardling's crystal, the kobold's device (2026-12-20)
 
 User 2026-12-20: "keep Logan out of range of the AOE attacks of the black ice and the other mob that drops the crystals

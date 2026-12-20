@@ -9461,6 +9461,32 @@ Not kept on: more provocations, points and damage on Logan within the noise, 4 r
 both variants (AGENTS.md: no more runs with a death). The simulator's island seldom has a second monster in sight
 beside the target (most targets fought alone), unlike the live workshop; a live trial is the user's call.
 
+### Provoking the monsters on the pets (2026-12-20)
+
+User 2026-12-20: "when there are 2 mobs we could provoke (i.e. they are in range, nobody else is fighting them, they're
+already aggro'd on the pets) the runner seems to often be peacemaking them instead of provoking them onto each other. I
+think it should prefer provocation in that case". The live cases (docs/NOTES.md "Peacemaking with a second monster on
+the pets"): the second monster wasn't "in the fight" (`Team.others`). Built: `tamer.PROVOKE_ON_PETS` (`Team.provoke_pool`,
+`PROVOKE_ON_PETS_R` 3) and `PAIR_END_ON_KILL` (the runner held a provoked monster calm for the rest of the 40 s after its
+partner died; the simulator ends it). Test: test_sim `test_bard_provoke_on_pets`.
+
+Tidal Tomb level 3 (the level-3 command of "Tidal Tomb level 3: the regroup after two pet deaths", `--runs 64` from
+seeds 17 and 81, `--prior` a frozen copy of the store, one frozen checkout of HEAD 716091f plus the change):
+
+| runner | runs with a Logan death | value banked / h | damage on Logan / h | pet deaths | provocations ok / failed | Peacemakings ok |
+|---|---|---|---|---|---|---|
+| HEAD | 35 | 139,140 | 350 | 209 | 1,048 / 509 | 6,063 |
+| `PAIR_END_ON_KILL` alone | 33 | 139,369 | 370 | 229 | 1,209 / 547 | 6,273 |
+| **both** | 35 | 135,494 | 376 | 196 | 1,588 / 805 | 5,941 |
+| both, the extra pairs only at a target with 50 %+ hits | 37 | 132,823 | 344 | 182 | 1,490 / 717 | 6,059 |
+| `PROVOKE_ON_PETS` alone | 43 | 136,164 | 374 | 227 | 1,354 / 790 | 5,422 |
+
+Winterlands (`--runs 48 --seed 17`, `PROVOKE_ON_PETS` alone): 0 runs with a death either way, value -1.7 %. Two
+batches of one runner differ by up to 5 deaths here, so none of the rows differs beyond the noise, but the rule cost
+value in each of its four pairs (-0.6 % to -3.6 %); by AGENTS.md's keep rule it doesn't pass. **On at the user's call**
+(2026-12-20, shown the table): the live runs' reviews decide. `PAIR_END_ON_KILL` passes on its own (2 runs fewer with
+a death, value the same).
+
 Dandori, tried and not kept (2026-12-19, 48 seeds each, paired against the same code without it): stepping Logan
 toward the next monster while the pets finish theirs (a tile seeing it within 12, out of its aggro range, within 8 of
 the pets, at 40 % of the target's hits) -344 +- 546 points and one run with a Logan death against none (seed 18: two

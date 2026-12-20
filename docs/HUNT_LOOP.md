@@ -1203,6 +1203,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    `tamer.PROVOKE_FIRST` "pairs", `Team.provoke_first`: the target onto the one nearest it). The user on Tidal Tomb's
    level 2: "In that area I'm generally able to keep the mobs provo'd onto each other". In the simulator, level 3 runs
    with a death went 12 -> 5 of 24, level 2's damage on Logan 2,192 -> 1,708 an hour, and Maus 3 was no worse.
+   **A monster on the pets counts for a pair before it hurts one** (since 2026-12-20, `tamer.PROVOKE_ON_PETS`,
+   `Team.provoke_pool`): in war mode within `PROVOKE_ON_PETS_R` 3 of a live pet (its melee reach + 1 where farther), on
+   our floor, in nobody else's fight, while no other monster is on Logan. User 2026-12-20: "when there are 2 mobs we
+   could provoke ... they're already aggro'd on the pets ... it should prefer provocation". **A pair ends with the death
+   of either** (`PAIR_END_ON_KILL`): the survivor is no longer held calm for the rest of the 40 s.
    Built, off (--winterlands only, `tamer.PROVOKE_WIDE` "any"/"awake", `PROVOKE_PAIR_R`, `PROVOKE_WIDE_HITS`,
    `PROVOKE_EARLY`; `Team.provoke_victims`, `Team.provoke_early`; user 2026-12-20: "it's had plenty of opportunities to
    provoke mobs onto each other"): the victim any monster in our sight within 10 of us and 6 of the target, not only one
