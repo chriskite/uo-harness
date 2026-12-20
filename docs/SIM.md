@@ -9175,6 +9175,29 @@ times each; 21:20:58 the same. It had no special in `time.json`, so `pet_keep` r
   either. The rule ships on the principle (P1, P8) and the replayed moment; the simulator's water elementals are an
   open gap (their spawns and why the crawl rarely fights them).
 
+### Time Dungeon: the patrol past another player's fight (nightly 2026-12-19)
+
+Live 2026-12-18 22:55:42 (hunt-20261218-225140-f594; docs/NOTES.md "Time Dungeon: the apostate room pulled at once")
+the patrol went on to the tile of an apostate captain the fight had just passed over (another player's widow on it), 2
+off it, and the steps off the tank from there woke the room behind it; dead 22:57:08. `crawl.PASSED_KEEP` (docs/HUNT_LOOP.md):
+the patrol drops a goal at a monster passed over, an awake one passed over is a danger zone of 3, no monster within 10 of
+it is sought. test_sim `test_time_passed_over_patrol`. Level 1, 96 runs a seed, `--heal-in-place --vet-range 5
+--until-amulet`, the east boxes, the live store as prior, the night's data (the apostate captain and mages spawned),
+`--set crawl.PASSED_KEEP=False` against the shipped rule, per game hour:
+
+| seed | runner | runs with a Logan death | on Logan | the apostates on Logan | kills | value banked | pet deaths |
+|---|---|---|---|---|---|---|---|
+| 17 | old | 58 | 1,256 | 118 | 67 | 95,621 | 19.8 |
+| 17 | `PASSED_KEEP` (shipped) | 62 | 1,294 | 103 | 67 | 101,149 | 19.2 |
+| 117 | old | 70 | 1,421 | 118 | 66 | 86,340 | 21.3 |
+| 117 | `PASSED_KEEP` (shipped) | 65 | 1,365 | 76 | 65 | 92,572 | 19.8 |
+
+Over the two seeds runs with a Logan death 128 -> 127 of 192, value 91,217 -> 96,946 an hour (+6 % in each seed), the
+apostates on Logan down in both: kept by AGENTS.md's rule. The scenario has no `others` block, so the batches have no
+other player's fight: they measure the rule on the fight's other pass-overs (out of our sight, pinned, blocked on the
+way), not the live widow, which the test stands in for. (These batches ran on the 2026-12-19 runner; the branch was
+carried onto 2026-12-20's.)
+
 ## Aegis Keep (2026-12-19)
 
 User 2026-12-19: "I've crawled the Aegis Keep dungeon a few times yesterday and today. Use that data to build it in the

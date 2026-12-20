@@ -718,7 +718,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-18/19: two batches beside hunt-20261218-234847-ee7b (23:53-23:59 at 8 workers,
   00:09:42-00:15:00 at 16), no hold inside either.
 
-### time-apostate-room: the crawl pulls the whole apostate room on Time Dungeon level 1
+## Done
+
+### time-apostate-room: the crawl pulls the whole apostate room on Time Dungeon level 1 (done 2026-12-19)
 
 - **Added**: 2026-12-18, the user after the live run hunt-20261218-225140-f594: "the runner managed to pull aggro
   from that entire room of apostates so that would be a good one for the nightly agent to try to fix". Logan died
@@ -763,8 +765,18 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   about 2 s later; the captain 0x001BF182 at (7390, 1173) awake. Check the mage's sight there (los vs live) too. Until
   the fix the live command carries `--crawl-avoid 7381 1170 7396 1190` (the user's word); the corpse run goes into
   the room anyway (a corpse inside an avoid box): say in the report whether it should.
-
-## Done
+  2026-12-19 (nightly, closed): the replay (`play_review.py --moment 22:55:44`, the task log) shows the cause: the
+  patrol kept its goal at the captain's tile after the fight passed the captain over (another player's widow on it),
+  walked Logan 2 off it, and the off-the-tank steps from there went north into the room (the medic awake 22:55:50, the
+  soldiers 22:56:10 and 22:56:56). Done: `crawl.PASSED_KEEP` (the goal dropped, the passed-over one a danger zone of 3,
+  no seek within 10 of it), test_sim `test_time_passed_over_patrol` (the 22:55:39 layout: old, Logan 1 off and on to
+  (7395, 1172), the medic on us; new, 8 off at the nearest, neither on us), the apostate captain and mages spawned.
+  Batches (level 1, 96 runs, seeds 17 and 117): runs with a Logan death 128 -> 127 of 192, value an hour +6 % in each,
+  the apostates on Logan 118 -> 103 and 118 -> 76. Docs: HUNT_LOOP.md (the crawl's danger zones), SIM.md "Time
+  Dungeon: the patrol past another player's fight (nightly 2026-12-19)", NOTES.md "Time Dungeon: the apostate room pulled
+  at once". Not done: the mage's sight check (los against live) and the corpse run into the room (the report says it
+  should not walk in while its killers are awake); the off-tank step's own tile choice; the medic's surgery and support.
+  (Delivered 2026-12-20: the 2026-12-19 nightly branch was not merged; carried onto the 2026-12-20 branch.)
 
 ### regroup-trail-live: does a regroup back along the trail, walking on when a shooter comes on, save the pets live? (done 2026-12-20)
 
