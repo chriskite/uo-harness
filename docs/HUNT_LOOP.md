@@ -1050,8 +1050,9 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
    (it rolls) included. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
-   An 'All Kill' the pets don't take (no pet within `ALONE_R` 3 of it) goes again after `tamer.WL_KILL_RETRY_S` 3 s,
-   up to `WL_KILL_TRIES` 3 within `KILL_REPEAT_S` ("'All Kill' at 0x... again, N s after the last with no pet on it
+   An 'All Kill' the pets don't take (no pet within `ALONE_R` 3 of it) goes again after `tamer.WL_KILL_RETRY_S` 3 s
+   plus `WL_KILL_RETRY_TILE_S` 0.4 s a tile the nearest pet still has to walk to it (live 00:20:00-06: a worker 9 off
+   got two early repeats while they walked), up to `WL_KILL_TRIES` 3 within `KILL_REPEAT_S` ("'All Kill' at 0x... again, N s after the last with no pet on it
    (try N of 3)"; `Team.wl_kill_due`); one hitting us after the third gets 'All Guard Me' ("... brought no pet to it:
    'All Guard Me'"). No steps off the tank from a monster no pet is on (`spacing` counts only the pets' fights), and a
    passed-over one coming at us has its pass-over ended before the 'All Kill' (live 2026-12-20 00:02:07-25 and

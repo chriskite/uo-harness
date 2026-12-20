@@ -193,6 +193,7 @@ HIT_ON_US_S = 5.0             # a hit on us this recent: something is on us (fre
 WL_INCOMING_R = 4
 WL_KILL_RETRY_S = 3.0         # --winterlands: an 'All Kill' no pet took, again this soon (Team.wl_kill_due) ...
 WL_KILL_TRIES = 3             # ... at most this many within KILL_REPEAT_S
+WL_KILL_RETRY_TILE_S = 0.4    # ... plus this a tile the nearest pet still has to go to it
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -9465,10 +9466,15 @@ class Team:
         last = self.kill_t.get(serial, -1e9)
         if now - last >= KILL_REPEAT_S:
             return True
-        if now - last < WL_KILL_RETRY_S or self.kill_tries.get(serial, 1) >= WL_KILL_TRIES:
+        if self.kill_tries.get(serial, 1) >= WL_KILL_TRIES:
             return False
-        return not any(not p["dead"] and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= ALONE_R
-                       for p in self.pets(st))
+        live = [cheb((p["x"], p["y"]), (mob["x"], mob["y"])) for p in self.pets(st) if not p["dead"]]
+        if not live or min(live) <= ALONE_R:
+            return False
+        # the pets' walk to it first: WL_KILL_RETRY_S plus WL_KILL_RETRY_TILE_S a tile they still have to go (live
+        # 00:20:00-06, hunt-20261220-001523-cb8c: a worker 9 off, 'All Kill' again at 3 and 6 s while they walked;
+        # they had it at 00:20:13 and killed it at 00:20:23)
+        return now - last >= WL_KILL_RETRY_S + WL_KILL_RETRY_TILE_S * (min(live) - ALONE_R)
 
     def seen(self, st, serial: int) -> bool:
         """We see `serial` from where we stand by the server's targeting rule (aggro.View.we_see within

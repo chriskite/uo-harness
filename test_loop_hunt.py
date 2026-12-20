@@ -2506,8 +2506,9 @@ def wl_retry_run():
         setattr(TamerLink, name, getattr(Link, name))
     W4 = 0x00061E01
     out = {}
-    for case, pet_dx, ago, tries in (("3.5 s ago, no pet on it", 8, 3.5, 1), ("1 s ago", 8, 1.0, 1),
-                                     ("3.5 s ago, a pet beside it", 4, 3.5, 1), ("3 tries spent", 8, 3.5, 3),
+    # the pets 5 off it: 3 s + 0.4 s for each of the 2 tiles beyond ALONE_R = 3.8 s
+    for case, pet_dx, ago, tries in (("4 s ago, no pet on it", 8, 4.0, 1), ("3.5 s ago, the pets 5 off", 8, 3.5, 1),
+                                     ("4 s ago, a pet beside it", 4, 4.0, 1), ("3 tries spent", 8, 4.0, 3),
                                      ("13 s ago", 8, 13.0, 3)):
         db = os.path.join(tempfile.mkdtemp(), "harness.db")
         store = memory.Memory(db)
@@ -2530,8 +2531,9 @@ def wl_retry_run():
             out[case] = loop.team.wl_kill_due(st, W4, mob, now)
         finally:
             store.close()
-    check("again 3.5 s after with no pet on it; not after 1 s, not with a pet beside it, not past 3 tries; any after 12 s",
-          out == {"3.5 s ago, no pet on it": True, "1 s ago": False, "3.5 s ago, a pet beside it": False,
+    check("again once 3 s and 0.4 s a tile the pets still have to go have passed with no pet on it; not sooner, not with "
+          "a pet beside it, not past 3 tries; any after 12 s",
+          out == {"4 s ago, no pet on it": True, "3.5 s ago, the pets 5 off": False, "4 s ago, a pet beside it": False,
                   "3 tries spent": False, "13 s ago": True}, str(out))
 
 
