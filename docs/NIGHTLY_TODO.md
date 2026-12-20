@@ -35,6 +35,27 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn
+
+- **Added**: 2026-12-19, the Winterlands simulator build (docs/SIM.md "Winterlands"; user: "build a simulator for
+  Winterlands and prove that your runner actually does a good job before we try again live").
+- **Where**: winterlands (Normal and Hard islands; shardling, snow serpent, black ice, packed snow, every spawn).
+- **Question**: five numbers the scenario guessed, three of which the live runner reads as keep-off rules: the
+  shardling's shard radius round its target (5), the snow serpent's surfacing radius (6), black ice's ranged hit on
+  Logan (its pets' 66-77 stands in), the packed snow's roll cadence (every 14 s) and radius (1), the respawn (180-360 s).
+- **Until then**: `harness/data/sim/winterlands.json` `specials.shardling[0].radius`, `specials["snow serpent"][0]
+  .radius`, `ranged_observed["black ice"]`, `specials["packed snow"][0]` `every_s`/`radius`, `defaults.respawn_s`;
+  the live runner's TARGET_AREA from the first two (tamer, read from the scenario).
+- **Look**: on a night with Winterlands play: `python harness/damage_review.py --window <the stretch>` for each
+  session in the day's capture; per hit of these kinds, the victim's distance from the landing tile (the shard art,
+  the serpent's surfacing tile, the packed snow's 'You are bowled over!'), and black ice's numbers on Logan with its
+  distance; re-sightings of a spawn point after its kill for the respawn.
+- **Decide**: 10+ shard and surfacing hits each (hit and missed ours within 8 of the landing) set the radius to the
+  largest distance hit; 3+ black ice numbers on Logan set `damage_player`, none in 10+ fights with it in range sets
+  `none`; 5+ re-sightings set `respawn_s`. Change the scenario's numbers and their notes, rerun the docs/SIM.md
+  "Winterlands" batch, record the result there.
+- **Evidence so far**: none.
+
 ### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
 
 - **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
