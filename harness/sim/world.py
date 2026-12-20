@@ -448,7 +448,7 @@ class Mob:
     accuracy: list = field(default_factory=list)   # accuracy-cut stacks on a pet (a soldier's bash): [[expiry, cut]]
     buff_until: float = 0.0       # a monster's self-buff after a special (an apostate soldier's bash) until then ...
     buff: dict = field(default_factory=dict)     # ... {swing_x, armor}
-    pierce: tuple = (0.0, 0)      # Logan's armor cut by a spike trap's pierce: (until, AR off)
+    pierce: tuple = (0.0, 0)      # Logan's armor cut by a spike trap's or a chaotic swing's pierce: (until, AR off)
     sized: set = field(default_factory=set)   # a boss: the players whose damage grew it (its `size` special)
 
     @property
@@ -2484,7 +2484,7 @@ class World:
         less his armor, a uniform share of AR/300 to AR/150 (sim/armor.py; docs/SIM.md "Player armor"). On a pet the
         type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor)."""
         if tgt.kind == "player":
-            ar = tgt.ar - (tgt.pierce[1] if tgt.pierce[0] > self.t else 0)   # a spike trap's pierce (_set_trap_hit)
+            ar = tgt.ar - (tgt.pierce[1] if tgt.pierce[0] > self.t else 0)   # a pierce (_set_trap_hit, _specials)
             return self.rng.uniform(*spec["melee_player"]) * armor.taken(ar, self.rng)
         return self.roll(spec["melee"])
 
@@ -2659,6 +2659,12 @@ class World:
                 continue
             if kind == "bleed" and sp.get("stack"):
                 self._bleed_stack(tgt, sp, m.key)
+                if (pc := sp.get("pierce")) and tgt.kind == "player" and tgt.alive and not tgt.ghost:
+                    # the chaos warrior's chaotic swing (docs/NOTES.md "Aegis Keep: dead dashing for the level 3
+                    # teleporter"): each hit cuts his armor by `armor` more for `seconds` (live buff 11, 15 a stack,
+                    # 30 s, stacked to 4); here the cut running grows and its clock restarts
+                    cut = tgt.pierce[1] if tgt.pierce[0] > self.t else 0
+                    tgt.pierce = (self.t + pc["seconds"], cut + pc["armor"])
             elif kind == "bleed" and not tgt.bleed_until:
                 self._start_bleed(tgt, sp)
                 if tgt.kind == "player":

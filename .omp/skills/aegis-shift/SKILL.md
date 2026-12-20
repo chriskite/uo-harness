@@ -34,8 +34,8 @@ changes them. Map each one before dispatch:
    |---|---|---|---|
    | level 1 | 1 | `--leave-gate 5954 84 --leave-gate 5987 84` | 0 of 32 runs with a Logan death, 56 an hour on him, ~39k gold banked an hour |
    | level 2 | 2 | `--enter-via 5989 163 --leave-gate 5912 273` | 0 of 32, 1,276 an hour on him (the twilight guardians' spells), ~74k an hour |
-   | level 3 | 3 | `--enter-via 5989 163 --enter-via 5874 246 --leave-gate 5957 249` | 0 of 32, 281 an hour, ~165k an hour |
-   | level 4, where I hunted | 4 | `--enter-via 5989 163 --enter-via 5874 246 --enter-via 6051 376 --leave-via 5962 363 --leave-gate 5957 249` | **15 of 32** runs with a Logan death (the curdler's scream and the aegis bloodrider's charge once the pets are down), 3,808 an hour on him, ~249k an hour; the simulator fights twice the live fights an hour there (live: one death in 43 minutes by hand). Current numbers: docs/SIM.md "Aegis Keep" "Runs for a shift". |
+   | level 3 | 3 | `--enter-via 5989 163 --enter-via 5874 246 --fight-via 5874 246 --leave-gate 5957 249` | 0 of 32, 155 an hour on him, ~133k value banked an hour (level 2's leg fought through since the 2026-12-19 17:53 death: docs/SIM.md "Aegis Keep: the stair to level 3") |
+   | level 4, where I hunted | 4 | `--enter-via 5989 163 --enter-via 5874 246 --fight-via 5874 246 --enter-via 6051 376 --leave-via 5962 363 --leave-gate 5957 249` | **7 of 32** runs with a Logan death (the curdler's scream and the aegis bloodrider's charge once the pets are down), 1,520 an hour on him, ~154k value banked an hour; the simulator fights twice the live fights an hour there (live: one death in 43 minutes by hand). Current numbers: docs/SIM.md "Aegis Keep" "Runs for a shift" and "The stair to level 3". |
 
    **No instruction**: level 3, the deepest level whose simulator runs had no death, and tell the user in the
    dispatch line that level 4 is theirs to ask for ("level 4") and what the simulator says about it. **Level 4 by the
@@ -122,6 +122,11 @@ Call `wait`. It returns on a message from the Seer, its end, the user, or a 30-m
   - "recalled to Aegis Keep at (5952, 84)": the rune lands inside level 1; "teleported: stepping onto (5989, 163) put
     us at (5884, 339, 17)", "(5874, 246) … (5976, 337, 17)", "(6051, 376) … (5961, 442, 21)" are the way down, and
     "(5962, 363) … (6056, 302, -28)" level 4's way out to level 3's crimson gate (5957, 249);
+  - levels 3 and 4: "to the teleporter at 5874,246: fought through", then the hunt's fight lines across level 2 for a
+    few minutes: its leg is fought, not walked (`--fight-via 5874 246`, since the 2026-12-19 17:53 death, docs/NOTES.md
+    "Aegis Keep: dead dashing for the level 3 teleporter"). "attacked N steps from it; through it now" on that leg is an
+    issue; "Their chaotic swing pierces your armor and causes you to bleed!" is a chaos warrior's hit on Logan (a bleed
+    stack and 15 off his armor each, 30 s), three in a fight an issue;
   - '*bloodcurdle*' over a blood curdler and 42-51 on Logan within 12 of it, every 7.6 s while it lives: its scream,
     taken (the clock rule `tamer.CLOCK_AREA` is off: it didn't help in the simulator, docs/SIM.md "Aegis Keep: the
     curdler's clock"). A third of his damage by hand; Logan below half under a curdler's screams with the pets not on

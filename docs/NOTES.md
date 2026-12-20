@@ -14919,3 +14919,52 @@ entry (#17304-#17352, the layout #17365) and its numbers in `harness/data/sim/ae
   `--crawl-dwell 0` (the Ossuary deaths in "The patrol's pace"). Simulator: Aegis 3 value banked +1.6 % an hour on two
   seed sets with no deaths, Aegis 4 flat (13 -> 13 runs with a death), Ossuary 3 +3.9 % with 3 -> 2 (docs/SIM.md
   "Aegis Keep").
+
+## Aegis Keep: dead dashing for the level 3 teleporter (2026-12-19 17:53)
+
+Logan Wolf with the widows (FlUOrencePugh, ScarletUOhansson), a level 3 run's walk in (hunt-20261219-174942-66fa,
+OVERSEER §5's level 3 command then: `--enter-via 5989 163 --enter-via 5874 246 --leave-gate 5957 249`). From the task
+log, `damage_review.py --task hunt-20261219-174942-66fa`, and the capture session_20261219_115610
+(`sim/burst_scan.py --window 2026-12-19T17:52:40/2026-12-19T17:53:24`; scratch passes over replay.timed_packets: the
+three monsters' tiles and war flags, Logan's buff timers, his C2S moves).
+
+- **The walk:** 17:52:42 from level 2's last corpse (5898, 295), "route 83 steps" to the teleporter (5874, 246), the
+  pets on follow beside him. The route climbs north round to the top of a one-tile stair (5878, 233) and turns down it
+  south along x 5874-5875 (z 0 to -35) onto the teleporter.
+- **Another player's leftovers:** two chaos warriors (0x000A998D, 0x000A9F78) and a skulker fought The Schwartz's pets
+  at the stair top (war 17:53:01-05); he went through the teleporter at 17:53:04 and they went idle where they stood
+  (peace from 17:53:06): one warrior at (5878, 232) beside the turn, the skulker (5874, 236) and the other warrior
+  (5875, 239) on the stair. Logan walked up among them 3-6 off (17:53:07-10); none woke.
+- **The wake and the dash:** the first warrior's war flag at 17:53:10.59 with Logan 1 off; its swing at 11.05, -18 and
+  "Their chaotic swing pierces your armor and causes you to bleed!"; "attacked 14 steps from it; through it now"
+  (`walk_in_dash`: `dash_blocker` counts monsters in war mode, the two on the stair were in peace). The skulker woke at
+  11.83 (-12 at 12.73), the second warrior at 13.37 on the stair ahead.
+- **The dash's pace:** 16 steps from the swing to the step onto the teleporter went out 0.20-1.90 s apart (median 0.42;
+  1.16 s after the swing, 1.41 s round the potion, 1.90 s beside the teleporter, where the last swing landed): 10.0 s
+  from the wake to the teleport, 1.55 steps a second, under the warriors' ~2.3. The simulator's runner, its thinking
+  free of game time, runs the same dash in 4.3-4.5 s [INFERENCE: the live runner's per-step work with many mobiles and
+  corpses in view]; docs/NIGHTLY_TODO.md `dash-pace`.
+- **The numbers:** 100 -18 -12 = 70; a potion at 14.08 to 100; a tick -4, swings -18 (14.14) -21 (14.78) = 57; three
+  ticks = 45; a swing -27 at 19.63 beside the teleporter = 19; three ticks = 7; the step 20.62, on level 3's arrival
+  (5976, 337) at 20.67, both widows with him; ticks at 22.78 and 23.19, dead with no potion ready (the last at 14.08).
+  Four swings 84, the skulker 12, nine bleed ticks 36: 132 on 100, a potion's 30 and his regen.
+- **The chaotic swing, measured** (know #17392): its line with the number at once on 4 of its 4 swings on Logan (action
+  6), 18, 18, 21, 27 with 0-3 stacks of the cut on him. Each a bleed stack of its own (buff 21, value 5: 5 ticks 3.0 s
+  apart, 4 a tick seen under Song of Discordance, beside the running stacks) and an armor cut (buff 11, value 15, 30 s;
+  4 at once). Not in the scenario until now (the wiki row has no specials): level 3's 32 simulated runs walked past
+  chaos warriors whose hits were plain. Now aegis.json's `specials` (each hit 15 more off the running cut; the pets'
+  procs unread).
+- **The cause:** the walk in went up among three idle melee monsters on and beside a one-tile stair 14 steps from the
+  teleporter; the dash took Logan past two of them at the live runner's pace, both warriors kept up, each hit a bleed
+  and 15 off his armor, and the bleed ran on through the teleport.
+- **What was tried** (sim/fight1753.py, the live layout, seeds 1-24, `--live-pace`: the live dash's step gaps; deaths
+  of Logan): the leg walked as live 7; **fought (`--fight-via 5874 246`) 1**; no dash with a melee monster in war mode
+  beside him, the stand instead 0 (damage on him 984 against the fought leg's 371; it undoes the dash where the dash
+  saved him: Maus 3's teleporter 2026-10-20 22:57, Mount Petram's strip 2026-12-14 21:33); no step onto the teleporter
+  bleeding or below half with a monster beside him, the stand first, 8; both 0; fought plus the no-dash rule 1. At the
+  simulator's own pace every variant 0 of 24.
+- **Fix:** the leg to (5874, 246) fought through, `--fight-via 5874 246` in the Aegis level 3 and 4 commands (OVERSEER
+  §5, the aegis-shift skill, aegis.json's runner levels), as Tidal Tomb's level 2 leg since 2026-11-13. Batches (32
+  runs, seed 17): level 3 runs with a Logan death 0 -> 0, value banked 143,271 -> 133,086 an hour (the leg's fights
+  cost ~6 min a run), on Logan 308 -> 155 an hour; level 4 16 -> 7, 155,810 -> 154,464 (docs/SIM.md "Aegis Keep: the
+  stair to level 3"). test_sim `test_aegis_chaos_warriors_stair`.

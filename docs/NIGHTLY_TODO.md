@@ -176,6 +176,29 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   record the counts and leave it.
 - **Evidence so far**: 2026-12-19: 1 patch, 2 holds (capture 20261219_115610).
 
+### dash-pace: how fast the live runner's dash steps go, against the simulator's run cadence
+
+- **Added**: 2026-12-19, Logan's death at 17:53:23 (hunt-20261219-174942-66fa; docs/NOTES.md "Aegis Keep: dead dashing
+  for the level 3 teleporter (2026-12-19 17:53)"): the dash's 16 steps from the first swing to the step onto level 2's
+  teleporter went out 0.20-1.90 s apart (median 0.42; 1.16 s after the swing, 1.41 s round the potion, 1.90 s beside
+  the teleporter), 10.0 s from the wake to the teleport; the simulator's runner, its thinking free of game time, runs the
+  same dash on the 0.2 s cadence in 4.3-4.5 s, and the replay died 0 of 24 that way, 10 of 24 with the live gaps.
+- **Where**: any; first aegis level 2, tidal_tomb level 1, mausoleum level 2 (the dungeons with `--enter-via` dashes).
+- **Question**: whether the live dash (and the urgent walks in general) is that slow every time or only in a crowd
+  (many mobiles and corpses in view: a bigger state to read each step [INFERENCE]), and so whether the simulator's
+  batches are optimistic on every rule that runs from danger.
+- **Until then**: the simulator steps on `humanize.STEP_CADENCE_RUN` with no runner latency; `sim/fight1753.py
+  --live-pace` draws its steps' delays from the 17:53 dash's gaps.
+- **Look**: every "steps from it; through it now" line in the night's `logs/tasks/hunt-*.log` (and the days' since
+  2026-12-01), the capture covering it (`logs/session_<tag>.jsonl`, `jq.exe -c 'select(.dir=="c2s" and .id=="0x02")'`):
+  the move requests' times from the line's second to Logan's jump of 30+ tiles (the teleport), with the count of
+  mobiles and ground items in view then (`sim/burst_scan.py --window`). The gaps' median and the share over 0.35 s.
+- **Decide**: 10+ dashes: a median gap over 0.3 s → give the simulator's runner a step delay drawn from the measured
+  gaps (sim/link.py's move handling, a scenario-free constant beside `RUN_CADENCE_S`), rerun sim/fight1627.py,
+  fight2133.py and fight1753.py and the dash levels' batches, and report; a median at the cadence with only crowded
+  dashes slow → the same delay scaled by what was in view; else record the counts and close.
+- **Evidence so far**: 2026-12-19: 1 dash, 16 gaps, median 0.42 s (capture 20261219_115610 17:53:11-20).
+
 ### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack?
 
 - **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 2 (TT 3 at 437/450, ~2,900 gold left on a

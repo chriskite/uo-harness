@@ -124,6 +124,7 @@ python harness/sim/run.py --scenario ossuary --level 2 --runs 96 --reds --team "
 python harness/sim/fight1848.py 1-24 [--land-p P] [--log] [--seconds S] [--harness DIR] [--set M.NAME=V]   # Mount Petram level 3, Challenger week: 2026-12-14 18:47:47 a volt wisp awake on the pets 14 off Logan (docs/NOTES.md "Mount Petram: the volt wisp's burst and the day's shots on Logan"); --land-p 1.0 its live cadence
 python harness/sim/shot_scan.py --logs <main checkout>/logs --type "volt wisp" [TAG ...]   # one caster type's shots at us in live captures: at whom, from how far, its shock, Logan's exposure
 python harness/sim/fight2017.py 1-24 [--at 2017|0032] [--lost-follow] [--log] [--seconds S] [--harness DIR]   # Mount Petram level 1, Challenger week: 2026-12-13 20:17 the walk in to the strip among four idols, the pets lagging, dead (docs/NOTES.md "Mount Petram: dead to the idols at level 1's strip"); --at 0032 the 2026-12-14 00:32 pass on follow, 100 -> 30 (docs/NOTES.md "Mount Petram: the four live strip passes of 2026-12-14")
+python harness/sim/fight1753.py 1-24 [--live-pace] [--log] [--seconds S] [--harness DIR] [-- runner args]   # Aegis Keep level 2 2026-12-19 17:53: the walk to the teleporter (5874, 246) up among two chaos warriors and a skulker idle by its stair, the dash, the chaotic swings' bleeds (docs/NOTES.md "Aegis Keep: dead dashing for the level 3 teleporter"); --live-pace the live dash's step gaps; `-- --enter-via 5989 163 --enter-via 5874 246` the leg walked (the level's own ways fight it)
 python harness/sim/soul_scan.py --logs <main checkout>/logs --since 20260101 --out <dir> [--summary]   # the forgotten soul, shadowguard and countess in the captures
 python harness/sim/stealth_scan.py --logs <main checkout>/logs --out <dir> [--summary]   # the stealthers' emergences and bites against their known spawn spots, the consort's bleed
 python harness/sim/value_scan.py --scenario mausoleum [--level 3] [--since 2026-10-15] --db <main checkout>/harness/data/harness.db [--json OUT]   # value an hour per creature type, zone and level from the store's hunt events, gold-only beside full value ("All dungeons: value an hour by creature type and level")
@@ -8943,3 +8944,48 @@ working tree, per game hour:
 Shipped on. On level 3, value banked rose 1.6 % on both seed sets with no death in either. Level 4 was flat: its
 waypoints seldom come with nothing in view. Logan's damage on level 3 went from 221 to 238 an hour over the 64 runs
 (`dmg_scan.py --sim`: spread over the same daemons and doppelgangers, no new attacker). Test: test_crawl `test_look_on`.
+
+### The stair to level 3: the chaotic swing and the fought leg (2026-12-19)
+
+Live 17:53:23 Logan died on the walk in to level 3 (docs/NOTES.md "Aegis Keep: dead dashing for the level 3
+teleporter (2026-12-19 17:53)"): "attacked 14 steps from it; through it now" down the one-tile stair to level 2's
+teleporter (5874, 246), two chaos warriors on him and a skulker. **The world**: the chaos warrior's chaotic swing in
+`specials` (each hit a bleed stack, 5 ticks of 5 every 3 s, and `pierce`: 15 more off his armor for 30 s on the running
+cut, `World._specials`); before, its hits were plain and level 3's 32 runs saw nothing on that leg.
+
+- **The replay** (`sim/fight1753.py`: the walk from the last corpse (5898, 295), 83 route steps, the three monsters idle
+  where they stood, the first warrior woken by Logan 1 off as live, the others at their live delays; seeds 1-24, deaths
+  of Logan, lowest hits, damage on him; `--live-pace`: each step out later by one of the live dash's gaps over the run
+  cadence, 0.20-1.90 s, as the live dash took 10.0 s where the simulator's takes 4.3-4.5):
+
+  | runner | pace | deaths | lowest under 50 | damage on Logan | seconds to the teleport (median) |
+  |---|---|---|---|---|---|
+  | the leg walked, the dash (live) | live | 7 | 14 | 2,369 | 64 |
+  | **the leg fought (`--fight-via 5874 246`)** | live | **1** | 1 | 371 | 142 |
+  | no dash with a melee monster in war mode beside him: the stand | live | 0 | 1 | 984 | 107 |
+  | no step onto the teleporter bleeding or below half with one beside him: the stand first | live | 8 | 14 | 2,358 | 65 |
+  | both rules above | live | 0 | 1 | 984 | 107 |
+  | fought and no dash | live | 1 | 1 | 371 | 142 |
+  | the leg walked | simulator's | 0 | 0 | 45 | 22 |
+  | the leg fought | simulator's | 0 | 0 | 133 | 99 |
+
+  The no-dash rule matched the fought leg on deaths at 2.7 times its damage on Logan, and it brings back the stand beside
+  a melee monster that killed him at Maus 3's teleporter on 2026-10-20 (the dash's reason) and would have held him in
+  the amber elemental's shards by Mount Petram's strip (2026-12-14 21:33): not shipped.
+  The fought leg shipped (the level 3 and 4 commands and aegis.json's runner levels).
+- **Batches** (32 runs of 30 game minutes from home, seed 17, the widows, `--vet-range 5`; before: the chaotic swing in,
+  the leg walked):
+
+  | level | runner | runs with a Logan death | kills an hour | value banked an hour | on Logan an hour | seconds on the level a run |
+  |---|---|---|---|---|---|---|
+  | 3 | walked | 0 | 140.7 | 143,271 | 308 | 1,636 |
+  | 3 | **fought** | 0 | 157.3 | 133,086 | 155 | 1,245 |
+  | 4 | walked | 16 | 113.1 | 155,810 | 2,187 | 992 |
+  | 4 | **fought** | 7 | 142.1 | 154,464 | 1,520 | 811 |
+
+  The fought leg costs ~6.5 minutes a run on level 2 (its kills count in the kills an hour), so level 3's value an hour
+  fell 7 %; the batches' dashes run at the simulator's pace, so they can't show the death it removes (the replay's
+  live pace does). Level 4's runs with a death fell 16 -> 7 in ~18 % less time there (deaths an hour on the level 1.8
+  -> 1.0). Pet deaths on level 4 146 -> 150.
+- **Test:** `test_aegis_chaos_warriors_stair` (the swing's stacks and cut; seeds 6-8 of the replay at the live pace,
+  dead walked, alive fought).

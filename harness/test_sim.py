@@ -18054,6 +18054,46 @@ def test_aegis_hunt():
           f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} gates {gates}")
 
 
+def test_aegis_chaos_warriors_stair():
+    print("== Aegis Keep: a chaos warrior's every hit on Logan a bleed stack and 15 more off his armor; level 3's walk in "
+          "fights through to level 2's teleporter (5874, 246), where two of them and a skulker idle by the stair killed "
+          "the dash ==")
+    # live 2026-12-19 17:53:11-23 (hunt-20261219-174942-66fa): 'attacked 14 steps from it; through it now', four chaotic
+    # swings (18, 18, 21, 27; buff 21 value 5 and buff 11 value 15 each) and the skulker's 12 on the dash down the stair,
+    # through at 11 hits with four stacks running, dead on level 3's arrival (docs/NOTES.md "Aegis Keep: dead dashing for
+    # the level 3 teleporter (2026-12-19 17:53)")
+    w = aegis_world((5878, 233), [{"key": "chaos warrior", "at": [5878, 232, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pl = w.player
+    pl.hits = pl.hits_max = 100000
+    m.hits = m.hits_max = 100000
+    m.spec = {**m.spec, "hit_chance": 1.0, "step_s": 1e9}
+    m.target, m.threat = pl.serial, {pl.serial: 1e6}
+    w._warm(m, True)
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+        w._teleport(p, (5890, 245, 0))
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 7.5)
+    swings = [h for h in hurts if h[1] is pl and h[2] == "melee"]
+    check("each hit a stack of its own and the cut 15 more for 30 s (before: no bleed, no cut)",
+          len(swings) >= 2 and len(pl.bleed_stacks) == len(swings) and pl.pierce[1] == 15 * len(swings)
+          and abs(pl.pierce[0] - w.t - 30.0) < 4.0,
+          f"hits {[round(h[3]) for h in swings]} stacks {len(pl.bleed_stacks)} pierce {pl.pierce} at {w.t:.1f}")
+    # sim/fight1753.py, the live layout, the live dash's step gaps: seeds 6, 7 and 8 died with the leg walked (7 of 24),
+    # 1 of 24 fought (seed 10)
+    from sim import fight1753
+    rows = []
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        for seed in (6, 7, 8):
+            rows.append(fight1753.one(seed, live_pace=True))
+    check("level 3's ways in fight the leg ('fought through', no dash), through alive on each (before: dead on each)",
+          all(r["through"] and not r["dead"] and any("fought through" in ln for ln in r["log"])
+              and not any("through it now" in ln for ln in r["log"]) for r in rows),
+          " | ".join(f"seed {r['seed']}: dead {r['dead']} through {r['through']} low {r['low']} {r['lines'][:2]}"
+                     for r in rows))
+
+
 # The Winterlands' event block (World "Winterlands", docs/SIM.md "Winterlands") on the Mausoleum's character: the live
 # conductor, lines and score format (capture 20261219_115610), a stand-in kind for a paying and a 0-point creature
 WL_ARRIVAL, WL_EJECT, WL_CONDUCTOR = (6806, 134), (1607, 1532), 0x8931
@@ -18533,7 +18573,7 @@ def main():
               test_time_leave_gate_switch,
               test_time_leave_reroute, test_time_rift_flee, test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
-              test_aegis_hunt,
+              test_aegis_hunt, test_aegis_chaos_warriors_stair,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost):
         t()

@@ -2753,7 +2753,13 @@ moongate, and never near a red one).
     the route to the teleporter went through seven idle monsters by it, the
     dash's end beside an idle bottomfeeder that gripped Logan, 85 -> 0 in 1.2 s: neither rule above stops for idle
     ones). sim/fight1619.py, the live layout, 24 seeds: deaths 23 walked, 23 with idle monsters blocking the dash too,
-    24 with `LEAD_IN`, 3 fought (docs/SIM.md "Tidal Tomb: the crowd at the teleporter down").
+    24 with `LEAD_IN`, 3 fought (docs/SIM.md "Tidal Tomb: the crowd at the teleporter down"). **Aegis Keep level 2's
+    leg to (5874, 246) is fought too** (`--fight-via 5874 246` in the level 3 and 4 commands since 2026-12-19; live
+    17:53:11 "attacked 14 steps from it; through it now" went down the one-tile stair past a chaos warrior and a
+    skulker idle on it, a second warrior on him: four chaotic swings, each a bleed stack and 15 off his armor, at the
+    live dash's 1.55 steps a second, dead on level 3's arrival with the bleed running; docs/NOTES.md "Aegis Keep: dead
+    dashing for the level 3 teleporter"). sim/fight1753.py, the live layout and the live dash's step gaps, 24 seeds:
+    deaths 7 walked, 1 fought (docs/SIM.md "Aegis Keep: the stair to level 3").
   - **A monster on the teleporter's tile** (since 2026-11-10; `HuntLoop.teleport`, `onto`; live 23:01:08.83,
     hunt-20261110-224149-29c6: a bottomfeeder stood idle on Tidal Tomb's (6718, 1984), the step onto it was refused at
     24/25 stamina, "no teleport after 3 steps" sent the run into the escape, whose two more tries of the same step it

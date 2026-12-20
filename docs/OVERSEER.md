@@ -983,19 +983,26 @@ Paste this (or point the session at this section) to start an overseer.
 >      - **Aegis level 2**: `--enter-rune "Aegis Keep" --enter-via 5989 163 --leave-gate 5912 273`. Across level 1 to its
 >        teleporter (5989-5990, 163); the crawl from level 2's arrival (5884, 339); out by its crimson gate 0x4004A43F
 >        (never opened live [INFERENCE: Totem]).
->      - **Aegis level 3**: `--enter-rune "Aegis Keep" --enter-via 5989 163 --enter-via 5874 246 --leave-gate 5957 249`.
->        Across levels 1 and 2; the crawl from level 3's arrival (5976, 337); out by its crimson gate 0x40103511, which
+>      - **Aegis level 3**: `--enter-rune "Aegis Keep" --enter-via 5989 163 --enter-via 5874 246 --fight-via 5874 246
+>        --leave-gate 5957 249`. Across levels 1 and 2, level 2's leg fought through (since 2026-12-19: the dash down its
+>        stair past two chaos warriors and a skulker killed Logan at 17:53, docs/NOTES.md "Aegis Keep: dead dashing for
+>        the level 3 teleporter"); the crawl from level 3's arrival (5976, 337); out by its crimson gate 0x40103511, which
 >        the user took to Totem three times.
 >      - **Aegis level 4** (where the user hunted): `--enter-rune "Aegis Keep" --enter-via 5989 163 --enter-via 5874 246
->        --enter-via 6051 376 --leave-via 5962 363 --leave-gate 5957 249`. Across levels 1-3; the crawl from level 4's
->        arrival (5961, 442); out up its north teleporter (5962, 363) to level 3 (6056, 302) and level 3's crimson gate,
->        as the user left (no gate seen on level 4).
+>        --fight-via 5874 246 --enter-via 6051 376 --leave-via 5962 363 --leave-gate 5957 249`. Across levels 1-3 (level
+>        2's leg fought through, as level 3's); the crawl from level 4's arrival (5961, 442); out up its north teleporter
+>        (5962, 363) to level 3 (6056, 302) and level 3's crimson gate, as the user left (no gate seen on level 4).
 >    The runner has never run Aegis Keep live; the simulator's numbers are in the parent's skill and docs/SIM.md "Aegis
 >    Keep". Expected in its logs: "teleported: stepping onto (x, y) put us at ..." at each `--enter-via` tile and at
 >    (5962, 363) on the way out; '*bloodcurdle*' over a blood curdler and 42-51 on Logan within 12 of it (its scream
 >    every 7.6 s, taken: no rule against it helped in the simulator); "A strange sensation causes you to bleed!" to
 >    Logan is a decaying dragon's Flesheater with him within 3 of it: an issue for the parent (the runner keeps 4 off). Logan stuck
->    in level 2's mud ("Your feet sink in mud!" again and again on x 5891-5897, y 300-313): tell the parent.
+>    in level 2's mud ("Your feet sink in mud!" again and again on x 5891-5897, y 300-313): tell the parent. Levels 3
+>    and 4: "to the teleporter at 5874,246: fought through" and the hunt's fight lines across level 2 (its leg takes a
+>    few minutes); "to the teleporter at 5874,246: attacked N steps from it; through it now" there is an issue for the
+>    parent (the leg wasn't fought). "Their chaotic swing pierces your armor and causes you to bleed!" is a chaos
+>    warrior's hit on Logan (each a bleed stack and 15 off his armor for 30 s): three in a fight are an issue for the
+>    parent.
 >    The level's command replaces the step 3 command everywhere this shift: every run, a restart with Logan already
 >    inside on that level, and the go-home run (step 7: the level's command plus `--go-home`). "Only level N" means
 >    every run of the shift is on that level. Logan inside on another level (`status.pos` against the levels' boxes:
