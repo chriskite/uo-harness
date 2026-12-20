@@ -656,7 +656,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Question**: beside a real hunt, does a batch at 16 workers on CPUs 16-31 raise the round trips: lag holds
   (`HuntLoop.lag_watch`) or a governor drop to 4 that the hunt alone doesn't show?
 - **Until then**: `sim/governor.py` (FLOOR 4, PAUSE_MS 150, RESUME_MS 100, RESUME_HOLD_S 20, STOP_MS = lag.ON_MS) and
-  `cpu_budget.live_cpus` (the upper half of the cores, both threads: `LIVE_SMT`).
+  `cpu_budget.cpus` (the upper half of the cores, both threads: `SMT`).
 - **Look**: the day's hunt task logs in the main checkout (`logs/tasks/hunt-*.log`): the runner's `lag: ... holding` and
   `lag: cleared` lines with their times. The batches that ran then: `logs/sim_cache/*.json.gz` (each `created` is a
   batch's end; `argv` its arguments; a 96-run batch beside a task takes about 7 min), e.g.
@@ -664,7 +664,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   A hold inside a batch's span counts against it; a hold with no batch running counts for the game alone.
 - **Decide**: report only, with the counts (holds during batches, holds without, batches beside a task) for 5 days of
   hunts. Two or more holds inside batch spans with none outside them: say so in the report as the evidence to set
-  `cpu_budget.LIVE_SMT = False` (8 workers).
+  `cpu_budget.SMT = False` (8 workers).
 - **Evidence so far**: 2026-12-18/19: two batches beside hunt-20261218-234847-ee7b (23:53-23:59 at 8 workers,
   00:09:42-00:15:00 at 16), no hold inside either.
 

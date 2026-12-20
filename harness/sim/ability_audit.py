@@ -212,7 +212,7 @@ def scan_all(logs: str, scenario: str, tags: list[str]) -> list[dict]:
     cpu_budget.limit()
     rows = []
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, min(len(tags), cpu_budget.workers())),
-                                                initializer=cpu_budget.die_with_parent) as ex:
+                                                initializer=cpu_budget.worker_init) as ex:
         for _tag, got in ex.map(scan, [(logs, t, scenario) for t in tags]):
             rows += got
     return rows

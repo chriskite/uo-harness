@@ -247,7 +247,7 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)
     n = 0
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, cpu_budget.workers()),
-                                                initializer=cpu_budget.die_with_parent) as ex:
+                                                initializer=cpu_budget.worker_init) as ex:
         for tag, rows in ex.map(scan, [(a.logs, t, a.scenario) for t in tags]):
             if rows:
                 n += 1

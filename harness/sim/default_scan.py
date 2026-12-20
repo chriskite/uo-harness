@@ -534,7 +534,7 @@ def main(argv=None) -> int:
     tags = sorted(set(a.tag or []) | set(since_tags(a.logs, a.since) if a.since else [])) or default_tags()
     caps = {}
     import cpu_budget
-    with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, a.jobs), initializer=cpu_budget.die_with_parent) as ex:
+    with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, a.jobs), initializer=cpu_budget.worker_init) as ex:
         jobs = {tag: ex.submit(load, a.logs, tag, a.cache) for tag in tags}
         for tag, job in jobs.items():
             try:

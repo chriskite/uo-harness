@@ -7,18 +7,18 @@ proxy). Files start longest-first by their last measured time (logs/test_times.j
 runtime data), so the slow end-to-end tests don't end up last in the queue.
 
 Usage:
-  python harness/run_tests.py              # whole suite, jobs = (CPU count - 2) // 2
+  python harness/run_tests.py              # whole suite, jobs = cpu_budget.workers() // 2
   python harness/run_tests.py -j 8         # at most 8 files at once
   python harness/run_tests.py nav mover    # only files whose name contains a pattern
   python harness/run_tests.py -v           # print the full output of failing files
 
 Each file's output goes to logs/tests/<file>.txt; exit code 1 if any file failed.
 test_world.py is skipped (it only re-runs test_world_units.py + test_world_replay.py).
-Children get UO_TEST_WORKERS = (CPU count - 2) // jobs (at least 2): the tests that fan out
+Children get UO_TEST_WORKERS = cpu_budget.workers() // jobs (at least 2): the tests that fan out
 over the session logs in worker processes (test_nav, test_pathfind, test_uomap,
 test_world_replay) cap their pools at it, so the suite doesn't oversubscribe the CPU
 (that starves timing checks such as test_ctl's 0.4 s heartbeat window). The whole run is kept
-off two logical CPUs for the game (cpu_budget.limit: an affinity mask the children inherit).
+off the game's chiplet (cpu_budget.limit: an affinity mask the children inherit).
 """
 import argparse
 import glob

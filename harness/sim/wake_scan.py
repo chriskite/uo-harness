@@ -909,7 +909,7 @@ def main(argv=None):
     ap.add_argument("--summary", default=None, metavar="FILE", help="print the tables from a rows file; no scan")
     ap.add_argument("--sim", default=None, metavar="FILE",
                     help="print the simulated tables from run.py --json summaries (their `wakes`); no scan")
-    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
+    ap.add_argument("--jobs", type=int, default=None, help="worker processes (default cpu_budget.workers())")
     a = ap.parse_args(argv)
     if a.sim:
         with open(a.sim, encoding="utf-8") as f:
@@ -926,7 +926,7 @@ def main(argv=None):
         tags = [t for t in tags if t[:8] >= a.since and os.path.exists(os.path.join(a.logs, f"session_{t}.s2c.raw"))]
     rows_all = []
     import cpu_budget
-    with concurrent.futures.ProcessPoolExecutor(a.jobs, initializer=cpu_budget.die_with_parent) as ex:
+    with concurrent.futures.ProcessPoolExecutor(a.jobs or cpu_budget.workers(), initializer=cpu_budget.worker_init) as ex:
         for tag, rows in ex.map(scan, [(a.logs, t) for t in tags]):
             n = sum(1 for r in rows if "cmd" not in r)
             print(f"{tag}: {n} wakes" + (f" ({rows[0]['error']})" if rows and "error" in rows[0] else ""),

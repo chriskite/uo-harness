@@ -278,5 +278,5 @@ def main():
 
 if __name__ == "__main__":
     import cpu_budget
-    cpu_budget.limit()                # build_from_logs' worker processes inherit it: two CPUs left to the game
+    cpu_budget.limit()                # build_from_logs' worker processes inherit it: off the game's chiplet
     sys.exit(main())

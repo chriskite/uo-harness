@@ -775,7 +775,9 @@ def review(logs: str, since: float, until: float, tags: list[str] | None = None)
 
 
 def main(argv=None) -> int:
+    import cpu_budget
     import dungeon_day
+    cpu_budget.confine(idle=False)      # off the game's chiplet, below its priority (harness/cpu_budget.py)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--task", help="a hunt task id: its window (the id's start to its log's last line) and its log")
     ap.add_argument("--window", help="local ISO start/end, e.g. 2026-12-15T11:35/2026-12-15T11:45")

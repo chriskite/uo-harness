@@ -268,6 +268,8 @@ def finish_requested(mem: Memory, task_id: str) -> bool:
 
 # ----------------------------------------------------------------------- main
 def run(spec: dict) -> int:
+    import cpu_budget
+    cpu_budget.unconfine()      # a live task runs where Windows puts it, even started from a confined process
     mem = Memory(spec["db"], char_serial=spec.get("char_serial"))
     os.makedirs(os.path.dirname(os.path.abspath(spec["log"])), exist_ok=True)
     code, stopped = -1, False

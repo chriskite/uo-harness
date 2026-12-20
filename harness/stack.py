@@ -1,7 +1,7 @@
 """Bring up the harness's long-lived services and keep them up (user request 2026-10-04;
 docs/PLAN.md "One supervisor for the stack", docs/NOTES.md "Stack supervisor").
 
-  python harness/stack.py up [--no-viz] [--no-laya] [--no-bridge] [--no-nat] [--viz-host H]
+  python harness/stack.py up [--no-viz] [--no-laya] [--no-bridge] [--no-cpuwatch] [--no-nat] [--viz-host H]
   python harness/stack.py status
   python harness/stack.py restart <service>
   python harness/stack.py down
@@ -20,6 +20,8 @@ docs/PLAN.md "One supervisor for the stack", docs/NOTES.md "Stack supervisor").
   laya    harness/triage.py serve, up when /health on :25970 answers.
   bridge  harness/telegram_bridge.py run (the overseer chat on Telegram); skipped while no bot
           token is configured.
+  cpuwatch  harness/cpu_watch.py run: moves busy harness Python processes off the game's chiplet
+          (docs/NOTES.md "The game's chiplet").
 
 A service already running when `up` starts (its ports listen, or for the bridge its command line
 is found) is left alone and watched as `external`; once it goes away, the supervisor starts its
@@ -60,7 +62,7 @@ FLAP_N, FLAP_WINDOW_S = 5, 600
 NAT_PORT = 25943
 NAT_SCRIPT = os.path.join(ROOT, "start_proxy_nat.ps1")
 NAT_TIMEOUT_S = 90
-SERVICES = ("proxy", "viz", "laya", "bridge")
+SERVICES = ("proxy", "viz", "laya", "bridge", "cpuwatch")
 # The child bootstrap: CTRL_BREAK becomes KeyboardInterrupt (Python's default for SIGBREAK is to
 # die without cleanup), and the script's folder goes first on sys.path as for `python script.py`.
 BOOT = ("import os, runpy, signal, sys; signal.signal(signal.SIGBREAK, signal.default_int_handler); "
@@ -228,6 +230,7 @@ def default_services(viz_host="0.0.0.0"):
         Service("laya", ["harness/triage.py", "serve"], ports=(25970,), probe=laya_ok, ready_s=240, grace_s=15),
         Service("bridge", ["harness/telegram_bridge.py", "run"], find="telegram_bridge.py run",
                 skip=bridge_configured, ready_s=10),
+        Service("cpuwatch", ["harness/cpu_watch.py", "run"], find="cpu_watch.py run", ready_s=10),
     ]
 
 
@@ -557,7 +560,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="bring up and supervise the harness services")
     sub = ap.add_subparsers(dest="cmd", required=True)
     up = sub.add_parser("up", help="start everything and keep it up (foreground; Ctrl-C = down)")
-    for name in ("viz", "laya", "bridge", "nat"):
+    for name in ("viz", "laya", "bridge", "cpuwatch", "nat"):
         up.add_argument(f"--no-{name}", action="store_true", help=f"don't run {name}")
     up.add_argument("--viz-host", default="0.0.0.0",
                     help="viz_server --host (default 0.0.0.0, the LAN: run allow_viz_lan.ps1 once; 127.0.0.1 = local only)")
@@ -573,7 +576,7 @@ def main(argv=None):
             print(f"a supervisor already runs (pid {live['pid']}): python harness/stack.py status", file=sys.stderr)
             return 1
         sys.path.insert(0, HERE)
-        disabled = [n for n in ("viz", "laya", "bridge") if getattr(a, f"no_{n}")]
+        disabled = [n for n in ("viz", "laya", "bridge", "cpuwatch") if getattr(a, f"no_{n}")]
         Stack(default_services(a.viz_host), disabled=disabled, nat=not a.no_nat).run()
         return 0
     if a.cmd == "status":

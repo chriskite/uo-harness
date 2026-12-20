@@ -367,7 +367,7 @@ def build_from_logs(logdir: str = DEFAULT_LOGDIR, stats: dict | None = None,
         from concurrent.futures import ProcessPoolExecutor
         import cpu_budget
         cap = int(os.environ.get("UO_TEST_WORKERS") or 0) or cpu_budget.workers()
-        ex = ProcessPoolExecutor(max_workers=min(len(pairs), cap))
+        ex = ProcessPoolExecutor(max_workers=min(len(pairs), cap), initializer=cpu_budget.worker_init)
         big_first = sorted(pairs, key=lambda p: -_size(p[1]))
         futures = dict(zip(big_first, (ex.submit(_session_steps, *p) for p in big_first)))
         results = (futures[p].result() for p in pairs)

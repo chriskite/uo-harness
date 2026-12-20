@@ -174,7 +174,7 @@ def main(argv=None):
     jobs = [(t, sc, a.logs, a.character) for t in tags for sc in SCENARIOS]
     rows, armor_s = [], {}
     import cpu_budget
-    with multiprocessing.Pool(a.jobs, initializer=cpu_budget.die_with_parent) as pool:
+    with multiprocessing.Pool(a.jobs, initializer=cpu_budget.worker_init) as pool:
         for tag, sc, r in pool.imap_unordered(scan, jobs):
             if r is None:
                 continue

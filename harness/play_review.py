@@ -1304,8 +1304,10 @@ def moment_time(text: str, since: float, until: float) -> float:
 
 
 def main(argv=None) -> int:
+    import cpu_budget
     import dungeon_day
     from memory import DEFAULT_DB
+    cpu_budget.confine(idle=False)      # off the game's chiplet, below its priority (harness/cpu_budget.py)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--task", help="a hunt task id: its window (the id's start to its log's last line) and its log")
     ap.add_argument("--window", help="local ISO start/end, e.g. 2026-12-14T17:40/2026-12-14T18:55")
@@ -1339,7 +1341,7 @@ def main(argv=None) -> int:
     letters = {}
     if at is not None:
         from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(1) as pool:
+        with ProcessPoolExecutor(1, initializer=cpu_budget.worker_init) as pool:
             fut = pool.submit(dr.review, a.logs, since, until, tags)
             rows = collect(a.logs, [(since, until, tag) for tag in tags], letters, moment=at)
             dmg, incidents = fut.result()

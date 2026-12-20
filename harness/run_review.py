@@ -221,6 +221,10 @@ def main(argv=None) -> int:
     if not a.task:
         ap.error("give --task, or --enable / --disable / --status")
     nr.parse_duration(a.max_time)
+    import cpu_budget
+    # the pack's tools and the omp agent (and every process it starts) inherit the mask and the priority: off the
+    # game's chiplet, below its priority, while the shift's next run plays (harness/cpu_budget.py)
+    cpu_budget.confine(idle=False)
     try:
         return review(a)
     except Exception as e:      # started windowless by task_wrap: nothing else would see it

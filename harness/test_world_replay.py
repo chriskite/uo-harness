@@ -162,7 +162,7 @@ def _replay_all(tags):
     replay in worker processes, the biggest first (the replays are most of this suite;
     UO_TEST_WORKERS caps the workers, set by run_tests.py)."""
     import cpu_budget
-    cpu_budget.limit()                # off the game's two CPUs, workers included (they inherit it)
+    cpu_budget.limit()                # off the game's chiplet, workers included (they inherit it)
     workers = min(len(tags), int(os.environ.get("UO_TEST_WORKERS") or 0) or cpu_budget.workers(), 16)
     if workers <= 1:
         yield from map(_capture_facts, tags)

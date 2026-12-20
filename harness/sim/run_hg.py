@@ -159,8 +159,8 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--runs", type=int, default=1, help="careers, seeds seed..seed+runs-1")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--permits", type=int, default=5, help="Hunting Permits in the pack at the start of each career")
-    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 3),
-                    help="worker processes (default CPU count - 3: logical CPUs left to the game)")
+    ap.add_argument("--jobs", type=int, default=None,
+                    help="worker processes (default cpu_budget.workers(): the threads off the game's chiplet)")
     ap.add_argument("--followers", action="store_true", help="the character has followers out (the entry refuses)")
     ap.add_argument("--log", default=None, help="the runner's log: a file (one run) or a directory (several)")
     ap.add_argument("--json", action="store_true", help="print the summaries as JSON lines")
@@ -193,10 +193,11 @@ def main(argv=None) -> int:
                 os.makedirs(a.log, exist_ok=True)
                 log = os.path.join(a.log, f"hg_seed{seed}.log")
         jobs.append((seed, a.permits, extra, a.followers, log))
-    if a.jobs > 1 and len(jobs) > 1:
+    import cpu_budget
+    n_jobs = a.jobs or cpu_budget.workers()
+    if n_jobs > 1 and len(jobs) > 1:
         from concurrent.futures import ProcessPoolExecutor
-        import cpu_budget
-        with ProcessPoolExecutor(max_workers=min(a.jobs, len(jobs)), initializer=cpu_budget.die_with_parent) as pool:
+        with ProcessPoolExecutor(max_workers=min(n_jobs, len(jobs)), initializer=cpu_budget.worker_init) as pool:
             results = list(pool.map(_pool_run, jobs))
     else:
         results = [_pool_run(j) for j in jobs]

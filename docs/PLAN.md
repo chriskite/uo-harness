@@ -5543,6 +5543,21 @@ gold value; everything carried is blessed inside; ejected to town at the end.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 
+## The game's chiplet: no harness CPU work on CPUs 0-15 (2026-12-19)
+
+- *Problem*: the chiplet split applied only while a live task played. 2026-12-19 22:36, no task, the client open: two
+  Tidal Tomb batches (45 workers, mask 0xfffffffc: every CPU but 0-1) and a run review at normal priority on all 32
+  CPUs had every CPU at 89-100 % (docs/NOTES.md "The game's chiplet").
+- *Decided (user 2026-12-19: "the game never gets lag from contention on its chiplet")*: one rule in
+  `harness/cpu_budget.py`: CPU-heavy harness work runs on `cpus()` (the upper half of the cores), always. The governor
+  has no other placement; `limit()`, `workers()` and every pool's `worker_init` follow it; the run review and the
+  nightly confine their whole process tree at below-normal priority; play_review and damage_review confine
+  themselves. The game's path is left alone: the proxy, task_wrap and the runners (task_wrap `unconfine()`s itself).
+  A watchdog (`harness/cpu_watch.py`, the stack's `cpuwatch` service) moves any other busy python process off
+  CPUs 0-15. Rejected: idle priority alone (the other thread of the game's core, its L3 and the boost clock still
+  suffer); "confine only while the client runs" (one more detection that can be wrong; the client is open all day).
+  Cost: a batch with no task playing gets 16 threads instead of 30.
+
 ## Simulator speed-up (2026-12-18)
 
 - *Problem*: agents wait hours on `harness/sim/run.py` batches (a 96-run batch 16.7 min median under a live task, the

@@ -24,10 +24,11 @@ trace (sim/trace.py) to DIR (default logs/sim_traces) for the viz Sim page. `--t
 Taming Bestiary loadout instead of the scenario's (sim/pets.py; docs/SIM.md "Pets, teams and perks"); the runner gets
 `--vet-range` as far as his Healer's Codex lets the supplies reach unless given.
 
-While a live task plays (any character's: the store's task list, as `ctl status` reads it) a batch of more than
-SMALL_RUNS runs waits for the batches started before it (`batch_guard`, AGENTS.md), and every batch runs at most
-`cpu_budget.live_workers()` workers, on the upper half of the cores, fewer under lag (sim/governor.py);
-`--force-parallel` runs beside other batches, once no live task plays. Batches run at idle priority. A batch simulated
+Every batch runs on the upper half of the cores (`cpu_budget.cpus()`, off the game's chiplet) at idle priority, live
+task or not. While a live task plays (any character's: the store's task list, as `ctl status` reads it) a batch of more
+than SMALL_RUNS runs waits for the batches started before it (`batch_guard`, AGENTS.md), and every batch runs at most
+`cpu_budget.workers()` workers, fewer under lag (sim/governor.py); `--force-parallel` runs beside other batches, once
+no live task plays. A batch simulated
 before on the same code, data, prior rows and arguments gives the stored summaries at once (sim/cache.py, the main
 checkout's logs/sim_cache, 7 days); `--no-cache` simulates it again, `--log` and `--trace` always do.
 """
@@ -65,7 +66,7 @@ RUN_GAP_S = 600.0             # a career's next run starts this long after the l
 # Ossuary 3 at 20:09:35; harness/lag.py). While a live task plays: one batch of more than SMALL_RUNS runs at a time, at
 # most LIVE_JOBS workers (both threads of the upper half of the cores, user 2026-12-19; the lag governor, sim/governor.py,
 # runs fewer under lag).
-LIVE_JOBS = cpu_budget.live_workers()
+LIVE_JOBS = cpu_budget.workers()
 SMALL_RUNS = 2                # a job of this many runs or fewer doesn't wait behind a batch (it shares its CPUs)
 GUARD_POLL_S = 30.0           # a waiting batch looks again this often
 _TOKEN = re.compile(r'"([^"]*)"|(\S+)')
@@ -604,10 +605,10 @@ def arg_parser() -> argparse.ArgumentParser:
                          "or its sanctuary dungeon (scenario.WEEKS)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--runs", type=int, default=1)
-    ap.add_argument("--jobs", type=int, default=max(1, cpu_budget.workers() - 1),
-                    help="worker processes (default: CPU count - 3: two logical CPUs left to the game, cpu_budget); "
-                         f"at most {LIVE_JOBS} while a live task plays, on the upper half of the cores, "
-                         "fewer under lag (sim/governor.py)")
+    ap.add_argument("--jobs", type=int, default=cpu_budget.workers(),
+                    help=f"worker processes (default {cpu_budget.workers()}: the upper half of the cores' threads, off "
+                         f"the game's chiplet, cpu_budget); at most {LIVE_JOBS} while a live task plays, fewer under "
+                         "lag (sim/governor.py)")
     ap.add_argument("--force-parallel", action="store_true",
                     help="run beside other simulator batches (the nightly): waits until no live task plays instead "
                          "of for the batches started before it")
@@ -787,7 +788,7 @@ def main(argv=None):
 
 def simulate(a, extra: list[str], n: int) -> list[dict]:
     """The batch's runs, in `n` careers, on the lag governor's workers."""
-    cpu_budget.background()
+    cpu_budget.confine()
     seeds = list(range(a.seed, a.seed + a.runs))
     logdir = a.log if a.runs > 1 else None
     if logdir:

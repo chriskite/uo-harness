@@ -610,6 +610,8 @@ def main(argv=None) -> int:
         print("\n".join(problems) if problems else "Mechanics: every required key has its verdict")
         return 1 if problems else 0
     parse_duration(a.max_time)
+    import cpu_budget
+    cpu_budget.confine(idle=False)      # the agent and its tools inherit it: off the game's chiplet (cpu_budget.py)
     lock = take_lock()
     if lock is None:
         print("another nightly review is running")

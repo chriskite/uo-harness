@@ -236,7 +236,7 @@ def live_scan(logs: str, visits: list[dict], me_serial: int, pets: dict[int, str
         import cpu_budget
         cpu_budget.limit()
         with ProcessPoolExecutor(max_workers=max(1, min(len(todo), cpu_budget.workers() - 1)),
-                                 initializer=cpu_budget.die_with_parent) as ex:
+                                 initializer=cpu_budget.worker_init) as ex:
             for res in ex.map(_scan, [(c, ws, me_serial, pets, area, kinds) for c, ws in todo.items()]):
                 for r in res:
                     cache[f"{r['t0']:.1f}"] = r

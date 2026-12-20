@@ -76,36 +76,34 @@ def with_cores(cores):
 
 
 def test_allowed_cpus():
-    print("== allowed / live_cpus: 16 workers on both threads of the upper half's cores, 4 under lag, none at 500 ms ==")
+    print("== allowed / cpus: both threads of the upper half's cores, never the game's; 4 under lag, none at 500 ms ==")
     old = with_cores([[2 * k, 2 * k + 1] for k in range(16)])
     try:
         check("no live task: all 29", gv.allowed(29, False, "full") == 29)
-        check("live: live_workers()", gv.allowed(29, True, "full") == cpu_budget.live_workers() == 16)
+        check("live: workers()", gv.allowed(29, True, "full") == cpu_budget.workers() == 16)
         check("live under lag: 4", gv.allowed(29, True, "floor") == 4)
         check("live, 2 workers: 2", gv.allowed(2, True, "full") == 2)
         check("live, stopped: 0", gv.allowed(29, True, "stop") == 0)
-        check("16 cores: the live CPUs are 16-31", cpu_budget.live_cpus() == list(range(16, 32)),
-              str(cpu_budget.live_cpus()))
-        cpu_budget.LIVE_SMT = False
+        check("16 cores: the harness's CPUs are 16-31, the game's 0-15", cpu_budget.cpus() == list(range(16, 32))
+              and cpu_budget.game_cpus() == list(range(16)), str(cpu_budget.cpus()))
+        cpu_budget.SMT = False
         try:
-            check("LIVE_SMT off: 16, 18, .., 30", cpu_budget.live_cpus() == list(range(16, 31, 2)),
-                  str(cpu_budget.live_cpus()))
+            check("SMT off: 16, 18, .., 30", cpu_budget.cpus() == list(range(16, 31, 2)), str(cpu_budget.cpus()))
         finally:
-            cpu_budget.LIVE_SMT = True
-        check("16 cores: one CPU a core but the first's", cpu_budget.cpus_per_core() == list(range(2, 31, 2)))
-        check("mode: 15 workers one a core, 16 on every thread", gv.mode(15, False) == gv.MODE_CORES
-              and gv.mode(16, False) == gv.MODE_SMT and gv.mode(2, True) == gv.MODE_LIVE)
+            cpu_budget.SMT = True
+        cpu_budget._cores = [[0, 1], [2, 3], [4, 5]]
+        check("3 cores: the game's two, the harness's one", cpu_budget.game_cpus() == [0, 1, 2, 3]
+              and cpu_budget.cpus() == [4, 5])
         cpu_budget._cores = [[0, 1]]
-        check("one core: its two threads", cpu_budget.live_cpus() == [0, 1] and cpu_budget.cpus_per_core() == [0])
+        check("one core: the harness's alone", cpu_budget.cpus() == [0, 1] and cpu_budget.game_cpus() == [])
     finally:
         cpu_budget._cores = old
 
 
 def test_governor():
-    print("== Governor: a live task's lag sets the workers 8, 4, 0, 8; its end moves them to one CPU a core ==")
+    print("== Governor: a live task's lag sets the workers 8, 4, 0, 8; all 8 after it ends ==")
     old, old_aff = with_cores([[2 * k, 2 * k + 1] for k in range(16)]), cpu_budget.set_affinity
-    set_to = []
-    cpu_budget.set_affinity = lambda cpus: set_to.append(list(cpus)) or True     # never this test's own process
+    cpu_budget.set_affinity = lambda cpus: True                       # never this test's own process
     tasks = [LIVE]
     lags = iter([{"ms": 40, "n": 11, "max_ms": 60}, {"ms": 220, "n": 11, "max_ms": 400},
                  {"ms": 650, "n": 11, "max_ms": 900}] + [{"ms": 50, "n": 11, "max_ms": 70}] * 3)
@@ -114,15 +112,13 @@ def test_governor():
         seen = []
         for now in (0.0, 2.0, 4.0, 6.0, 16.0, 26.0):
             g.step(now)
-            seen.append((g.state[0], g.state[1]))
-        allowed = [a for i, (a, _) in enumerate(seen) if i == 0 or a != seen[i - 1][0]]
+            seen.append(g.state[0])
+        allowed = [a for i, a in enumerate(seen) if i == 0 or a != seen[i - 1]]
         check("live: 8, 4, 0, then 8 after 20 s calm", allowed == [8, 4, 0, 8], str(seen))
-        check("live: on the live CPUs", all(m == gv.MODE_LIVE for _, m in seen) and set_to[0] == list(range(16, 32)))
         check("time at 4 and stopped counted", g.floor_s == 2.0 and g.stop_s == 22.0, f"{g.floor_s} {g.stop_s}")
         tasks[0] = []
         g.step(36.0)
-        check("the task ends: 8 workers one a core", (g.state[0], g.state[1]) == (8, gv.MODE_CORES)
-              and set_to[-1] == list(range(2, 31, 2)), str(list(g.state)))
+        check("the task ends: all 8", g.state[0] == 8, str(list(g.state)))
     finally:
         cpu_budget._cores, cpu_budget.set_affinity = old, old_aff
 

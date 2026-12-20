@@ -177,7 +177,7 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)
     n = 0
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, cpu_budget.workers()),
-                                                initializer=cpu_budget.die_with_parent) as ex:
+                                                initializer=cpu_budget.worker_init) as ex:
         for tag, rows in ex.map(scan, [(a.logs, t) for t in tags]):
             n += any(r.get("capture") for r in rows)
             with open(os.path.join(a.out, f"{tag}.jsonl"), "w", encoding="utf-8") as f:

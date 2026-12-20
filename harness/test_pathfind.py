@@ -72,7 +72,7 @@ def session_ground(name, facet=0):
 
 def main():
     import cpu_budget
-    cpu_budget.limit()                # build_from_logs' worker processes inherit it: two CPUs left to the game
+    cpu_budget.limit()                # build_from_logs' worker processes inherit it: off the game's chiplet
     walk = pathfind.Walk(uomap.UoMap(0))
     print("== walk memory agrees with the client rules ==")
     sources = {}

@@ -2693,7 +2693,7 @@ def collect(kids, tmp):
 if __name__ == "__main__":
     only = sys.argv[1:]               # e.g. `crawl`: just that run (iterating); none: all of them
     import cpu_budget
-    cpu_budget.limit()                # the scenario children inherit it: two CPUs left to the game
+    cpu_budget.limit()                # the scenario children inherit it: off the game's chiplet
     if only[:1] == ["--child"]:                       # one proxy run (run_parallel's child)
         try:
             asyncio.run(main(**SCENARIOS[only[1]]))

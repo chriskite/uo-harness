@@ -254,7 +254,7 @@ def test_held_out():
 
 def main():
     import cpu_budget
-    cpu_budget.limit()                # off the game's two CPUs, worker processes included (they inherit it)
+    cpu_budget.limit()                # off the game's chiplet, worker processes included (they inherit it)
     test_real_captchas()
     test_noise_tolerance()
     test_confidence_gate()

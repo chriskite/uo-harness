@@ -2185,7 +2185,8 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   local port is refused only after ~2 s of SYN retries. test_ctl starts its unreachable-proxy CLI
   check first so those 2 s overlap other sections.
 - **Two logical CPUs left to the game (2026-10-17, user: "We need to reduce the number of cores used when testing
-  by 2, it's lagging the game pretty badly").** `harness/cpu_budget.py`: `limit()` sets the process's CPU affinity
+  by 2, it's lagging the game pretty badly"; superseded 2026-12-19 by the whole chiplet, "The game's chiplet": `limit()`
+  and `workers()` now mean CPUs 16-31).** `harness/cpu_budget.py`: `limit()` sets the process's CPU affinity
   to every logical CPU but the first two (0 and 1: on this 16-core/32-thread desktop, one physical core), and child
   processes inherit it (Windows `SetProcessAffinityMask`; checked: a spawned child read mask 0xfffffffc, 30 of
   32). Called by run_tests.py, sim/run.py (batches), test_loop_hunt, test_loop_lumber, test_nav, test_pathfind,
@@ -2291,9 +2292,9 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   says a process holds it. The root cause: on Windows a killed `ProcessPoolExecutor` parent leaves its workers
   blocked on the call queue forever (reproduced: 2 of 2 workers alive after the parent's kill; `[INFERENCE]` each
   worker also holds the queue pipe's write end, so the pipe never breaks). Every pool under `harness/sim` (run.py,
-  run_hg.py, parity.py and the scanners) now passes `initializer=cpu_budget.die_with_parent`: a thread joins
-  `multiprocessing.parent_process()`, then `os._exit`; 0 of 2 workers alive 4 s after the kill. A new pool there
-  takes the same initializer.
+  run_hg.py, parity.py and the scanners) now passes `initializer=cpu_budget.worker_init` (`die_with_parent` until
+  2026-12-19, when it also took the chiplet rule): a thread joins `multiprocessing.parent_process()`, then
+  `os._exit`; 0 of 2 workers alive 4 s after the kill. A new pool there takes the same initializer.
 - **TODOs from the day** (since 2026-12-15; user: "can you also setup a mechanism for that nightly job to receive
   TODOs like that which we come up with during the day?"): `docs/NIGHTLY_TODO.md`. A session writes an item under its
   "Open" (the file gives the fields: where, the question, what is assumed until then, the look to run, the count
@@ -14760,7 +14761,8 @@ without `wall_s` and `speed_x`, before and after, `logs/sim_speed/`):
   `_tick` skips a monster with no target, no effect and no one near enough for `_monster`. 3 runs at `--jobs 1`,
   interleaved head/new on a loaded machine (the live client running): 104.2 -> 92.8 s and 128.0 -> 83.9 s (the plan's
   monkeypatch measured 92.7 -> 78.5 s, 1.18x). A new effect field on `Mob` must join `_tick`'s skip test.
-- Placement (`sim/governor.py`, `cpu_budget`): a batch runs at idle priority; up to 15 workers one per core
+- Placement (`sim/governor.py`, `cpu_budget`; the no-task placement below is gone since 2026-12-19, "The game's
+  chiplet"): a batch runs at idle priority; up to 15 workers one per core
   (`cpus_per_core`); while a live task plays at most 8, on CPUs 16-30 even (`live_cpus`, mask 0x55550000), 4 once the
   proxy's lag median (`movement.lag` on the state port) reaches 150 ms, none at 500 ms, all again after 20 s under
   100 ms. A worker holds a slot a career; a paused one's simulated time stands still and its pause is off `wall_s`.
@@ -14788,6 +14790,55 @@ runs): 1.05-1.4x with identical results, at the cost of a second interpreter, an
 (`memory.connect` commits with a statement open) and a numpy stub (`ore_nodes`). A Rust port of `sim/world.py`,
 `reds.py` and `pets.py` (about 7,000 lines, 39 commits to world.py in 14 days) would bring a run to about 15 s at best:
 the runner's logic, the client snapshot and its pathfinding stay Python. docs/PLAN.md "Simulator speed-up".
+
+## The game's chiplet: no harness CPU work on CPUs 0-15 (2026-12-19)
+
+**What was seen** (user: "right now the CPU is pegged at 100%"). 2026-12-19 22:36-22:38, no task in the store's list,
+the client open (ClassicUO 60-108 % of a thread): every logical CPU at 89-100 % (`Get-Counter '\Processor(*)\%
+Processor Time'`). Two Tidal Tomb batches of another agent session (`run.py --runs 64`, 29 workers; `--runs 16`, 16
+workers) had mask 0xfffffffc at idle priority: with no live task the governor placed workers on `cpus_smt()`, every CPU
+but the October rule's 0-1. The run review of hunt-20261219-221815-f2ba (`play_review.py --moment` and its pool worker)
+ran at normal priority with mask 0xffffffff. Outside the harness: RtkAudUService64 (Realtek Audio Universal Service
+1.0.764.0) 178-203 % steadily and WmiPrvSE 143-173 % (its caller unproven; the WMI-Activity log's errors were DoSvc's
+failing `MSFT_NetAdapterStatisticsSettingData WHERE Name = 'Ethernet 2'` query, 393 of 394 in 14 min).
+
+**Why idle priority wasn't enough**: Windows preempts an idle thread on the game's own logical CPU, but not one on the
+other thread of the same core (the two share the core: 41 % slower each, "Simulator speed"), nor the L3 the chiplet
+shares, nor the boost clock that falls with every core busy.
+
+**The rule now** (`harness/cpu_budget.py`): `game_cpus()` = the lower half of the cores (CPUs 0-15 here), `cpus()` =
+the upper half (16-31, both threads; `SMT = False` for the first thread only). Everything CPU-heavy runs on `cpus()`,
+live task or not:
+- simulator batches (`sim/run.py` `simulate` calls `confine()`; `--jobs` defaults to `workers()`, 16; the governor only
+  sets how many run). `DEFAULT_CAREERS` stays CPU count - 1 so the draws match earlier batches.
+- every process pool's initializer is `cpu_budget.worker_init` (dies with its parent, confined, idle): the sim scans,
+  `nav.build_from_logs`, play_review's damage-review worker.
+- `limit()` (run_tests.py and the tests that call it) and `workers()` mean `cpus()`: the suite gets 16 threads.
+- `run_review.py` and `nightly_review.py` call `confine(idle=False)` before they start omp: the agent, its shells and
+  every tool it runs inherit the mask and the below-normal priority (Windows: a child of an idle or below-normal
+  process gets its class; every child inherits the mask). `play_review.py` and `damage_review.py` confine themselves
+  too (run by hand).
+- the game's path is never confined: the proxy, task_wrap and the runners. `task_wrap.run` calls `unconfine()` (the
+  system mask, normal priority) so a task started from a confined process (a review, an agent's kernel the watchdog
+  moved) still runs where Windows puts it. Side effect: test_ctl's tasks run unconfined too (they are tiny).
+
+**The watchdog** (`harness/cpu_watch.py`, the stack's `cpuwatch` service; `python harness/cpu_watch.py once --dry-run`
+to see what it would move): every 10 s it lists python processes (toolhelp snapshot; CPU time from GetProcessTimes; the
+mask from GetProcessAffinityMask; the command line from NtQueryInformationProcess class 60, which needs only
+PROCESS_QUERY_LIMITED_INFORMATION). One busy for 25 % of a thread or more in 2 windows in a row whose mask reaches into
+CPUs 0-15 gets the mask of CPUs 16-31; its priority is left alone. Never moved: command lines with `proxy.py`,
+`task_wrap.py` or `loop_*.py` and every python process under them (an ancestor created after its child is a reused pid
+and doesn't count), `stack.py` and `cpu_watch.py` themselves (the services the stack restarts would inherit the
+stack's mask). Each move is a line in logs/stack/cpuwatch.log with the command line. It can't open the client (it runs
+elevated) and only looks at python.exe / pythonw.exe. A running stack doesn't pick up a new service: it starts with
+the next `stack.py up`, or runs on its own (`python harness/cpu_watch.py run`), which the next `up` adopts by command
+line.
+
+**The client's own affinity**: the harness never sets it (Constraint 1). It runs elevated, so an unelevated process
+can't read it either (Get-Process shows an empty ProcessorAffinity). From an elevated PowerShell:
+`(Get-Process ClassicUO).ProcessorAffinity` reads it (0xFFFFFFFF = all 32), `(Get-Process ClassicUO).ProcessorAffinity
+= 0xFFFF` pins it to CPUs 0-15 until the client exits. Task Manager (run as administrator) > Details > ClassicUO.exe >
+Set affinity does the same.
 
 ## Time Dungeon: dead to a blood trap by the junction earth elemental (live 2026-12-18 21:33:09)
 

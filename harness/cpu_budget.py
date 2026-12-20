@@ -1,29 +1,36 @@
-"""CPU budget for tests and simulator batches: leave RESERVED logical CPUs to the game (user 2026-10-17: "We need
-to reduce the number of cores used when testing by 2, it's lagging the game pretty badly").
+"""CPU budget: the harness's CPU-heavy work stays off the game's chiplet (user 2026-12-19: "the game never gets lag from
+contention on its chiplet"; docs/NOTES.md "The game's chiplet").
 
-`limit()` sets the calling process's CPU affinity to every logical CPU but the first RESERVED; child processes
-(run_tests' test files, process pools, subprocess scenarios) inherit it on Windows and Linux, so the whole tree
-stays off those cores whatever its pool sizes. `workers()` is the pool size to match: os.cpu_count() minus
-RESERVED. Call `limit()` at the top of a test or batch entry point, never from runner code that plays live.
+The 7950X has two chiplets, each with its own 32 MB L3: cores 0-7 (logical CPUs 0-15) and cores 8-15 (CPUs 16-31),
+`GetLogicalProcessorInformation` (`cores()`). Windows runs the game on the first. `game_cpus()` is the lower half of
+the cores, `cpus()` the upper half: every simulator batch, test run, scanner pool, review and nightly agent runs on
+`cpus()` whether a live task plays or not. Idle priority alone doesn't keep the game whole: an idle worker on the
+other thread of the game's core still takes half that core (two workers on one core's threads run 41 % slower each,
+docs/NOTES.md "Simulator speed"), shares its L3 and pulls the boost clock down. 2026-12-19 22:36, no task running:
+45 sim workers on CPUs 2-31 (the old mask, every CPU but 0-1) and a run review at normal priority on all 32 had every
+CPU at 89-100 % beside the client.
 
-The simulator's batches place their workers by physical core (sim/governor.py): `cores()` lists each core's logical
-CPUs (on the 7950X, core k = CPUs 2k and 2k+1); two workers on one core's two threads run 41 % slower each than on two
-cores (2026-12-18, docs/NOTES.md "Simulator speed"). `live_cpus()`: both threads of the upper half of the cores (the
-7950X's second chiplet, its own L3), where a batch runs while a live task plays; `background()`: idle priority, below
-the game's.
+`limit()`: this process (and every child it starts: Windows and Linux children inherit the mask) on `cpus()`.
+`background()`: idle priority (or below normal), inherited by children on Windows too. `confine()`: both, at the top
+of an entry point. `worker_init()`: a pool's initializer (dies with its parent, confined). `workers()`: the pool size
+to match. Never call these from code that plays live (the proxy, task_wrap and the runners it starts): `unconfine()`
+puts such a process back on every CPU at normal priority when it inherited a confined parent's. Processes that skip
+all this are moved by the watchdog (harness/cpu_watch.py).
 """
 import os
 
-RESERVED = 2
-LIVE_SMT = True           # live_cpus: both threads of each upper-half core (16 workers here), else the first (8)
+SMT = True                # cpus(): both threads of each upper-half core (16 here), else the first (8)
 _cores = None             # cores(), once read
+
+IDLE_PRIORITY_CLASS = 0x00000040
+BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
+NORMAL_PRIORITY_CLASS = 0x00000020
 
 
 def die_with_parent() -> None:
-    """A pool worker's initializer (ProcessPoolExecutor / multiprocessing.Pool `initializer=`): exit when the process
-    that made the pool goes. On Windows a killed parent leaves its workers blocked on the call queue for good: on
-    2026-12-17 eight of a killed simulator batch's sat idle for hours with their cwd in the nightly's worktree, which
-    then could not be removed (docs/NOTES.md "Nightly sim review")."""
+    """Exit when the process that made this pool worker goes. On Windows a killed parent leaves its workers blocked on
+    the call queue for good: on 2026-12-17 eight of a killed simulator batch's sat idle for hours with their cwd in the
+    nightly's worktree, which then could not be removed (docs/NOTES.md "Nightly sim review")."""
     import multiprocessing
     import threading
     parent = multiprocessing.parent_process()
@@ -36,9 +43,11 @@ def die_with_parent() -> None:
     threading.Thread(target=watch, daemon=True, name="die-with-parent").start()
 
 
-def workers() -> int:
-    """Logical CPUs a test run may use."""
-    return max(1, (os.cpu_count() or 1) - RESERVED)
+def worker_init() -> None:
+    """A pool worker's initializer (ProcessPoolExecutor / multiprocessing.Pool `initializer=`): it dies with its
+    parent and runs on `cpus()` at idle priority, whatever its parent's mask."""
+    die_with_parent()
+    confine()
 
 
 def _win_cores() -> list[list[int]] | None:
@@ -84,65 +93,103 @@ def cores() -> list[list[int]]:
     return _cores
 
 
-def cpus_smt() -> list[int]:
-    """Every logical CPU but the first RESERVED (limit()'s)."""
-    return list(range(RESERVED, os.cpu_count() or 1))
-
-
-def cpus_per_core() -> list[int]:
-    """The first logical CPU of every core but the first (the game's)."""
+def _split() -> tuple[list[list[int]], list[list[int]]]:
+    """(the game's cores, the harness's): the lower and the upper half; one core is the harness's alone."""
     cs = cores()
-    return [c[0] for c in cs[1:]] if len(cs) > 1 else [cs[0][0]]
+    k = len(cs) - max(1, len(cs) // 2)
+    return cs[:k], cs[k:]
 
 
-def live_cpus() -> list[int]:
-    """The logical CPUs of the upper half of the cores (both threads, or the first with LIVE_SMT off): a batch's while a
-    live task plays. 16 threads of the second chiplet ran a 96-run batch beside a hunt in 5.3 min against 6.8 for its 8
+def game_cpus() -> list[int]:
+    """The logical CPUs of the lower half of the cores: the game's chiplet, which no harness work runs on."""
+    return [t for c in _split()[0] for t in c]
+
+
+def cpus() -> list[int]:
+    """The logical CPUs the harness's CPU-heavy work runs on: the upper half of the cores, both threads (or the first
+    with SMT off). 16 threads of the second chiplet ran a 96-run batch beside a hunt in 5.3 min against 6.8 for its 8
     first threads, the lag the same (user 2026-12-19; docs/NOTES.md "Simulator speed")."""
-    cs = cores()
-    upper = cs[len(cs) - max(1, len(cs) // 2):]
-    return [t for c in upper for t in (c if LIVE_SMT else c[:1])]
+    return [t for c in _split()[1] for t in (c if SMT else c[:1])]
 
 
-def live_workers() -> int:
-    return len(live_cpus())
+def workers() -> int:
+    """The pool size that fills `cpus()`."""
+    return len(cpus())
 
 
-def set_affinity(cpus) -> bool:
-    """Confine this process to the logical CPUs `cpus` (its children inherit it). True when the mask was set."""
-    cpus = sorted(set(cpus))
-    if not cpus:
+def mask(cpu_list) -> int:
+    return sum(1 << c for c in set(cpu_list))
+
+
+def _kernel32():
+    import ctypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.GetCurrentProcess.restype = ctypes.c_void_p
+    k.SetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
+    k.GetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t),
+                                         ctypes.POINTER(ctypes.c_size_t))
+    k.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+    k.GetPriorityClass.argtypes = (ctypes.c_void_p,)
+    k.GetPriorityClass.restype = ctypes.c_uint32
+    return k
+
+
+def set_affinity(cpu_list) -> bool:
+    """Confine this process to the logical CPUs `cpu_list` (its children inherit it). True when the mask was set."""
+    cpu_list = sorted(set(cpu_list))
+    if not cpu_list:
         return False
     if hasattr(os, "sched_setaffinity"):
-        os.sched_setaffinity(0, cpus)
+        os.sched_setaffinity(0, cpu_list)
         return True
-    if os.name == "nt" and cpus[-1] < 64:     # one processor group: SetProcessAffinityMask covers it
-        import ctypes
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
-        kernel32.SetProcessAffinityMask.argtypes = (ctypes.c_void_p, ctypes.c_size_t)
-        return bool(kernel32.SetProcessAffinityMask(kernel32.GetCurrentProcess(), sum(1 << c for c in cpus)))
+    if os.name == "nt" and cpu_list[-1] < 64:     # one processor group: SetProcessAffinityMask covers it
+        k = _kernel32()
+        return bool(k.SetProcessAffinityMask(k.GetCurrentProcess(), mask(cpu_list)))
     return False
 
 
-def background() -> bool:
-    """Run this process (and the children it starts) at idle priority, below the game's. Never Windows' background
-    mode (PROCESS_MODE_BACKGROUND_BEGIN), which cuts the I/O and memory priority too."""
+def background(idle: bool = True) -> bool:
+    """Run this process (and the children it starts) at idle priority (`idle` False: below normal), below the game's.
+    Never Windows' background mode (PROCESS_MODE_BACKGROUND_BEGIN), which cuts the I/O and memory priority too."""
     if os.name == "nt":
-        import ctypes
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
-        kernel32.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
-        return bool(kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), 0x00000040))    # IDLE_PRIORITY_CLASS
+        k = _kernel32()
+        return bool(k.SetPriorityClass(k.GetCurrentProcess(),
+                                       IDLE_PRIORITY_CLASS if idle else BELOW_NORMAL_PRIORITY_CLASS))
     try:
-        os.nice(19)
+        os.nice(19 if idle else 10)
         return True
     except OSError:
         return False
 
 
 def limit() -> bool:
-    """Keep this process (and its children) off the first RESERVED logical CPUs. True when the mask was set."""
-    if (os.cpu_count() or 1) <= RESERVED:
-        return False
-    return set_affinity(cpus_smt())
+    """Keep this process (and its children) on `cpus()`, off the game's chiplet. True when the mask was set."""
+    return set_affinity(cpus())
+
+
+def confine(idle: bool = True) -> bool:
+    """limit() and background(idle): an entry point's first call. True when the mask was set."""
+    background(idle)
+    return limit()
+
+
+def unconfine() -> bool:
+    """Back on every CPU of the system at normal priority, when this process inherited a confined parent's mask or
+    priority (a live task started from a confined process). True when anything changed."""
+    if os.name == "nt":
+        import ctypes
+        k = _kernel32()
+        me = k.GetCurrentProcess()
+        mine, system = ctypes.c_size_t(), ctypes.c_size_t()
+        changed = False
+        if k.GetProcessAffinityMask(me, ctypes.byref(mine), ctypes.byref(system)) and mine.value != system.value:
+            changed = bool(k.SetProcessAffinityMask(me, system.value))
+        if k.GetPriorityClass(me) in (IDLE_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS):
+            changed = bool(k.SetPriorityClass(me, NORMAL_PRIORITY_CLASS)) or changed
+        return changed
+    if hasattr(os, "sched_setaffinity"):
+        every = set(range(os.cpu_count() or 1))
+        if os.sched_getaffinity(0) != every:
+            os.sched_setaffinity(0, every)
+            return True
+    return False

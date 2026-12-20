@@ -166,12 +166,11 @@ python harness/sim/run.py --scenario tidal_tomb --level 2 --runs 96 --reds 1.2 -
   job events older than `EPOCH`): the live store, so the crawl starts from the live zone knowledge and the return
   rule from the live visits, as a live run does. Without it a career starts empty and the crawl stays shallow
   (77 % of its time in zones 1-2 against the live 46 %).
-- **Parallel runs**: one process per career (`--jobs` workers, default CPU threads - 3), so the
-  careers bound the parallelism. A batch keeps off the game's first core and runs at idle priority; up to 15 workers
-  get one core each (`cpu_budget.cpus_per_core`), more share the cores' two threads. While a live task plays the lag
-  governor (`sim/governor.py`) runs at most 16, on both threads of the upper half of the cores (CPUs 16-31, the second
-  chiplet), 4 once the proxy's lag median reaches 150 ms, none at 500 ms (user 2026-12-19; docs/NOTES.md "Simulator
-  speed").
+- **Parallel runs**: one process per career (`--jobs` workers, default `cpu_budget.workers()`, 16), so the
+  careers bound the parallelism. A batch runs on both threads of the upper half of the cores (CPUs 16-31, the second
+  chiplet; `cpu_budget.cpus()`) at idle priority, live task or not: never on the game's chiplet (user 2026-12-19;
+  docs/NOTES.md "The game's chiplet"). While a live task plays the lag governor (`sim/governor.py`) runs at most 16,
+  4 once the proxy's lag median reaches 150 ms, none at 500 ms (docs/NOTES.md "Simulator speed").
   The desktop has 16 cores / 32 threads (user 2026-10-13).
 - **Result cache**: a batch whose code (every file under `harness/` but tests and stores), install map files,
   `--prior` rows and arguments were simulated before prints the stored summaries at once (`sim/cache.py`, the main

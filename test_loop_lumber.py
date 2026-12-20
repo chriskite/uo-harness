@@ -5602,7 +5602,7 @@ if __name__ == "__main__":
             unit_hatchet_from_pack]
     pick = set(sys.argv[1:])                 # optional: scenario names to run alone, e.g. `gazer_run wary`
     import cpu_budget
-    cpu_budget.limit()                       # the scenarios (child processes) inherit it: two CPUs left to the game
+    cpu_budget.limit()                       # the scenarios (child processes) inherit it: off the game's chiplet
     chosen = [fn for fn in runs if not pick or fn.__name__ in pick]
     scenarios = [fn.__name__ for fn in chosen if asyncio.iscoroutinefunction(fn)]
     jobs = int(os.environ.get("LOOP_TEST_JOBS") or max(8, cpu_budget.workers()))
