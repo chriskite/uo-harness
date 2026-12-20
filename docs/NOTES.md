@@ -2203,6 +2203,23 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   Check a speed change for exactness by comparing whole run summaries (minus `wall_s`/`speed_x`) on fixed seeds:
   the simulator is deterministic per seed. test_pathfind's "all N server-confirmed moves are walkable" fails with 36
   moves near (3957, 516) before and after the change (the same list); it isn't the caches.
+- **WmiPrvSE at ~2 cores is Alienware Command Center watching every process start (desktop, found 2026-12-19).**
+  `AWCC.SCSubAgent.exe` (AWCC 6.5.9.0, started by the `DellTechHub` service) loads `SC.ProcessMonitorPlugin.dll`
+  ("monitor & track process start/stop/focus change events"): it subscribes to `Win32_ProcessStartTrace` and
+  `Win32_ProcessStopTrace` and, for every event, runs `SELECT ProcessId, ExecutablePath, CommandLine FROM
+  Win32_Process WHERE ProcessId = N`. CIMWin32 answers that by walking all ~400 processes and their command lines:
+  ~0.4 s per query whether the pid is alive or long gone, so the provider host (the WmiPrvSE hosting `CIMWin32`)
+  tops out near 6 queries/s, about 3 process starts/s. The harness starts more than that (stack.py's `netstat`
+  every 1 s tick, agents' tool calls, git, python), so AWCC never catches up: 10 test spawns were queried 76-85 s
+  after they ran, every queried pid was already gone, and the host held 1.4-2.1 cores for as long as we watched.
+  How it was found without admin rights: `Register-CimIndicationEvent -Namespace root\cimv2 -Query "SELECT * FROM
+  MSFT_WmiProvider_ExecQueryAsyncEvent_Pre"` (also `..._CreateInstanceEnumAsyncEvent_Pre`) shows every query the
+  providers get (no client pid); `Msft_Providers` maps provider to host pid; the WMI-Activity/Operational log names
+  the client pid of failed queries; `strings -el` on the AWCC plugin DLLs gave the exact WQL. The fix is outside the
+  repo (admin): stop/disable `DellTechHub` (or uninstall AWCC). Fewer process spawns from the harness (an in-process
+  TCP table instead of netstat) only help once starts fall under ~3/s; then the load is ~0.8 s of WmiPrvSE CPU per
+  process start. Our own `Get-CimInstance Win32_Process` calls (sim/run.py
+  `other_batches`) pay the same ~0.4 s and wait behind AWCC's queue.
 
 ## Backups (NAS, since 2026-10-01)
 
