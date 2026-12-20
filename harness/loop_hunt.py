@@ -460,6 +460,10 @@ CONTAINER_WAIT_S = 3.0
 # CONTAINER_WAIT_S wait: ~4-5 s a corpse, live 22:08:47-22:08:56)
 EMPTY_CORPSES = frozenset({"pincer crab"})
 LOOT_DETOUR_STEPS = 8         # a loot walk round an area hit's reach: at most twice the distance plus this many steps
+# --winterlands: the south band (winterlands.SOUTH_BOX) a second --crawl-prefer camp beside the workshop, and the
+# poorest pay (winterlands.LOW_PAY) pulled only when nothing else is in reach (switches for the simulator)
+WL_SOUTH_CAMP = True
+WL_SKIP_LOW_PAY = True
 # --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
 # of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
 # calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
@@ -2221,6 +2225,13 @@ class HuntLoop:
             # workshop monsters behind its walls, our sight model blocked on every one; user: "it keeps all killing
             # things it can't see"). The patrol walks on until one is in sight
             near = [(s, m) for s, m in near if s == self.engaged or self.team.seen(st, s)]
+        if self.args.winterlands and WL_SKIP_LOW_PAY and near:
+            # the poorest pay a second (winterlands.LOW_PAY) only when nothing else is in reach; on us or the pets they
+            # were taken above (att)
+            labels = world.get("labels") or {}
+            better = [(s, m) for s, m in near if s == self.engaged or aggro.type_key(
+                labels.get(f"0x{s:08X}") or m.get("name")) not in winterlands.LOW_PAY]
+            near = better or near
         if self.walk_rush and near:
             near = [(s, m) for s, m in near if self.in_way(st, s, m)]     # the leave walk, no room for its gold
         return min(near, key=lambda sm: cheb(pos, (sm[1]["x"], sm[1]["y"])))[0] if near else None
@@ -9801,6 +9812,8 @@ def winterlands_args(args):
     # Santa's workshop themed compound")
     if not args.crawl_prefer:
         args.crawl_prefer = [list(winterlands.workshop_box(args.winterlands))]
+        if WL_SOUTH_CAMP:                 # the south band its second camp (winterlands.SOUTH_BOX)
+            args.crawl_prefer.append(list(winterlands.frame_box(winterlands.SOUTH_BOX, args.winterlands)))
     # never patrol the station (user 2026-12-19: "there are no mobs in there, it should not patrol in there")
     args.crawl_avoid = (args.crawl_avoid or []) + [list(winterlands.station_box(args.winterlands))]
     # play fast (user 2026-12-19: "Play more aggressively we gotta go fast"; the first session scored 23.5 points a

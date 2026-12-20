@@ -1082,6 +1082,14 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    against `WL_SIGHT_STEPS=0`, −397 ± 458 points a session over 47 (seed 56 aborted on a circling patrol in the
    batch and finished clean alone), no death either way, about 12 steps a run.
    Hard: hoary wyrms are never pulled (`--never-aggro`).
+   Pay a second (harness/winterlands_efficiency.py, docs/NOTES.md "Winterlands: seconds per point"; user 2026-12-20):
+   the south band (`winterlands.SOUTH_BOX`, x 6680-6799 y 240-319) is a second `--crawl-prefer` camp beside the
+   workshop (`WL_SOUTH_CAMP`), and an idle tree spirit or miscreant (`winterlands.LOW_PAY`) is pulled only when
+   nothing else is in reach (`WL_SKIP_LOW_PAY`, `pick_target`; on us or the pets it is fought). Simulator, 48 seeds
+   paired against both off: the skip +18 ± 199 points a session; with the south camp −920 ± 554 and one death (seed 52,
+   a gift trap at the workshop). The simulator's spawns come from where we had played (14 in the south box, 54 round
+   the station) and it has no other players taking the station's kills, so the live sessions decide: compare them with
+   `winterlands_efficiency.py --who runner`.
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. The Mover paces mounted

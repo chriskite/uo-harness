@@ -138,6 +138,22 @@ STATION_BOX = (6783, 95, 6812, 141)
 WORKSHOP_BOX = (6648, 208, 6745, 266)
 
 
+# The band south of the workshop to the south tip: with the workshop the island's best pay a minute (harness/
+# winterlands_efficiency.py over 20 Normal sessions: 18-20 s a 1,000 points where Logan stood, against 27-31 round the
+# station, where the runner spent ~70 of 295 min between workshop visits; docs/NOTES.md "Winterlands: seconds per
+# point"; user 2026-12-20: yes to a second camp there)
+SOUTH_BOX = (6680, 240, 6799, 319)
+# What pays least a second of fighting (the same analysis: tree spirit 24.6 s a 1,000 points, 583 a kill; miscreant 23.5,
+# 366 a kill; the mean 17.9): never pulled while anything else is in reach, still fought when on us or the pets
+# (HuntLoop.pick_target; user 2026-12-20: "I feel like fighting tree spirits is a trap")
+LOW_PAY = frozenset(("tree spirit", "winterlands miscreant"))
+
+
+def frame_box(box: tuple, instance: str) -> tuple:
+    """A frame box (x0, y0, x1, y1, inclusive, the Normal copy's coordinates) in `instance`."""
+    return (*in_instance(box[:2], instance), *in_instance(box[2:], instance))
+
+
 def workshop_box(instance: str) -> tuple:
     """Santa's workshop's box (x0, y0, x1, y1, inclusive: a --crawl-prefer box) in `instance`."""
     x0, y0 = in_instance(WORKSHOP_BOX[:2], instance)

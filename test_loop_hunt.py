@@ -2574,6 +2574,38 @@ def wl_brood_run():
           out["its wintergrip 3 off"] == ([WG], WG) and out["no wintergrip"] == ([], None), str(out))
 
 
+def wl_low_pay_run():
+    print("\n== --winterlands: an idle tree spirit is pulled only when nothing better is in reach ==")
+    # user 2026-12-20: "I feel like fighting tree spirits is a trap"; winterlands.LOW_PAY
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    TS, WK = 0x00062001, 0x00062002
+    out = {}
+    for case in ("a worker farther", "the tree spirit alone"):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        pkts = [login_pkt(), hits_pkt(SELF, 100, 100),
+                mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                mobile20(TS, SPOT[0] + 3, SPOT[1], SHADE_WOLF), name_pkt(TS, "a tree spirit")]
+        if case == "a worker farther":
+            pkts += [mobile20(WK, SPOT[0] + 6, SPOT[1], SHADE_WOLF), name_pkt(WK, "a winterlands worker")]
+        link.feed(*pkts)
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--no-loot", "--no-songs", "--human",
+                                                  "off", "--no-map", "--spot", str(SPOT[0]), str(SPOT[1]),
+                                                  "--memory", db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            out[case] = loop.pick_target(loop.state())
+        finally:
+            store.close()
+    check("the worker 6 off before the tree spirit 3 off; the tree spirit when it is all there is",
+          out == {"a worker farther": WK, "the tree spirit alone": TS}, str(out))
+
+
 def unseen_moved_run():
     print("\n== a 'cannot be seen' target that moved into our sight is no longer blocked ==")
     # live 2026-12-20 09:11:25-36: refused behind the workshop wall, it came round and carved Logan 6 s unanswered
@@ -2887,6 +2919,7 @@ if __name__ == "__main__":
             wl_retry_run()
             wl_brood_run()
             unseen_moved_run()
+            wl_low_pay_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()
