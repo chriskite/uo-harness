@@ -8,6 +8,7 @@ import { localDay, presetRange, rangeBounds, type HuntResponse, type JobsRespons
 import type { DiscordThread, KnowledgeEntry, NystulConversation, NystulList, NystulModels } from "./nystul.ts";
 import type { Binding, ProfileDoc, RazorSummary } from "./razor.ts";
 import type { OverseerResponse } from "./overseer.ts";
+import type { WinterlandsResponse } from "./winterlands.ts";
 import { supersede, type SseMessage } from "./sse.ts";
 import type { VizStore } from "./store.ts";
 import type { EventEnvelope, Gate, GateAction, GateResponse, PlaybackAction, StateResponse, WalkMemoryFile } from "./types.ts";
@@ -66,6 +67,13 @@ export async function fetchMiningPlan(): Promise<MiningPlanResponse> {
   const r = await fetch("/api/jobs/plan?job=mining", { cache: "no-store" });
   if (!r.ok) throw new Error(`/api/jobs/plan?job=mining: HTTP ${r.status} ${await r.text()}`);
   return (await r.json()) as MiningPlanResponse;
+}
+
+/** The Winterlands 2026 sessions (Events page): the server's last answer, `scanning` while it reads captures. */
+export async function fetchWinterlands(): Promise<WinterlandsResponse> {
+  const r = await fetch("/api/winterlands", { cache: "no-store" });
+  if (!r.ok) throw new Error(`/api/winterlands: HTTP ${r.status} ${await r.text()}`);
+  return (await r.json()) as WinterlandsResponse;
 }
 
 /** Chat rows and junctures above the cursors (0 = the newest 200), open junctures, heartbeat;

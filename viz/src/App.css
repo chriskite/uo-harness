@@ -2567,6 +2567,74 @@ svg.chart {
   font-weight: 700;
   margin-right: 4px;
 }
+/* Events page: a session's colour by who scored (runner / manual / both) and the copy (Normal light, Hard dark) */
+.wl-runner-normal {
+  --wl: #4a8fd0;
+}
+.wl-runner-hard {
+  --wl: #2a5a9a;
+}
+.wl-mixed-normal {
+  --wl: #5fae6e;
+}
+.wl-mixed-hard {
+  --wl: #3a7a48;
+}
+.wl-manual-normal {
+  --wl: #e2b65a;
+}
+.wl-manual-hard {
+  --wl: #c0602e;
+}
+.chart .wl-bar {
+  fill: var(--wl, #6b5a40);
+}
+.chart .wl-bar:hover {
+  filter: brightness(1.3);
+}
+.chart .wl-runner-part {
+  fill: #4a8fd0;
+  opacity: 0.75;
+}
+.sw.wl-runner-normal,
+.sw.wl-runner-hard,
+.sw.wl-mixed-normal,
+.sw.wl-mixed-hard,
+.sw.wl-manual-normal,
+.sw.wl-manual-hard {
+  background: var(--wl);
+}
+.chart .wl-curve {
+  stroke: var(--wl, #6b5a40);
+  stroke-width: 1.6;
+  opacity: 0.85;
+}
+.chart .wl-curve:hover {
+  stroke-width: 3.5;
+  opacity: 1;
+}
+.chart .mark-live {
+  fill: var(--ok);
+}
+.chart .pt-runner,
+.sw-dot.pt-runner {
+  fill: #4a8fd0;
+  background: #4a8fd0;
+}
+.chart .pt-manual,
+.sw-dot.pt-manual {
+  fill: #e2b65a;
+  background: #e2b65a;
+}
+.sw-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.wl-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
 /* Jobs page: a term with an explanation on hover (title) */
 .jobs th[title],
 .jobs .hint {

@@ -160,6 +160,7 @@ channels.
 | `GET /api/lumber/grove?spot=ID` or `?facet=F&x=X&y=Y` | a lumber spot's area and its trees with their harvest-memory states (`lumber_opt.grove_view`, §2.12); by position: the spot whose area holds the tile, else `spot` null; 400 without either. Its own connection and lock; the regrowth window cached 60 s |
 | `GET /api/mining/ore?spot=ID` or `?facet=F&x=X&y=Y` | a mining spot's area, forge, ore blocks with their `mine_blocks` states, stands and the stands dug at lately (`mining_opt.ore_view`, §2.21); by position: the spot whose area holds the tile, else `spot` null; 400 without either. The grove's connection and lock; a spot's stands cached 10 min |
 | `GET /api/fos/reapers` | the Field of Souls reaper heatmap (`fos_field.reaper_map`, §2.17): `{box, cell, view_r, spawn_r, instances: [{name, offset}], runs, watched_s, cells: [[ix, iy, watched_view_s, watched_spawn_s, deaths, spawns]], spawns: [[x, y]], store}` in the field frame; cached 30 s |
+| `GET /api/winterlands` | the Winterlands 2026 event score per session (`harness/winterlands_stats.py`, §2.24): `{event, characters, sessions: [{n, start, end, instance, mode, tasks, live, points, runner_points, manual_points, gift_points, paid, kills, runner_kills, runner_claim, points_per_min, score_end, deaths, resurrections, gifts, items, gold, kinds, curve}], timeline: [[t, score, runner]], aggregates, sources, scanning}`; the last answer at once (`scanning: true` with no sessions before the first read finishes), refreshed in the background every 15 s |
 | `GET /api/overseer?after_chat=N&after_juncture=M[&char=0xS]` | overseer chat rows and junctures above the cursors, open junctures, heartbeat (§2.4); `char` (a serial) scopes them to one character (§2.14) |
 | `POST /api/chat` | `{"text": T[, "char": "0xS"]}` → a `user` chat row for the overseer (of that character) (§2.4, §2.14) |
 | `GET /api/captcha`, `POST /api/captcha` | who answers the harvest captcha, `{"mode": "human"\|"auto"}` (§2.2a) |
@@ -1441,6 +1442,47 @@ intent names a `loop` other than `overseer` and a kind other than `done`, `stopp
   still counts its gold (loot rights refusals are on blue corpses, which never count).
 - `viz/src/crawl.ts` is the pure model (bun tests, `crawl.test.ts`); `components/CrawlPanel.tsx` draws it.
 
+### 2.24 Events page: Winterlands 2026 (added 2026-12-19, user request)
+
+`#events/winterlands-2026` (`#events` alone opens the first tab), the header's **Events** button: one tab per game
+event, Winterlands 2026 for now (the event: 2026-12-19 11:00 EST to 12-26; `harness/winterlands.py`). Our event
+score per 15-minute session, the runner's and the user's own.
+- **Data** (`harness/winterlands_stats.py`, served as `GET /api/winterlands`):
+  - **The proxy captures** (`logs/session_*`, any written since the event began) are the truth, for every session.
+    The S2C packets are decoded and each paired with its jsonl row's time (rows of packets the proxy made for the
+    client have no raw packet and are skipped). Read: the server's lines (`winterlands.SCORE`, the session clock's
+    START / LEFT / END, the gift's outcome over our head, "You have received a … !" less the dungeons' tickets), our
+    position (0x1B, 0x20: `winterlands.to_frame` names the copy, Normal or Hard), deaths (0x2C action 0),
+    resurrections (our body back from a ghost's), our backpack gold (0x11, its rises inside a session), and the
+    creature each kill paid for: the death (0xAF) within 1.5 s of the score line, not one of ours or an innocent
+    (0x20 notoriety 1/2, a "(bonded)" label), named before unnamed and before a brood that pays nothing
+    (`winterlands.NO_SCORE`: a wintergrip's tentacles); a mirror ice that wore our or a pet's name is named by its
+    corpse's label. A score line within 3 s of "The gift contains event score!" is the gift's, not a kill.
+  - **Sessions** as `winterlands.WinterLog` sees them: open at the START line or on entering a copy, closed at the
+    END line, on leaving the copies (the ejection, the runner's recall at its clock's end) or past the clock.
+  - **Who scored**: the runner's task logs (`logs/tasks/hunt-*.log` with `--winterlands` in the header): a score
+    line inside a task's window (its header to its last line: a task the user stopped to take over ends there) is
+    the runner's, any other manual (the user, or the pets alone between two tasks). A session is `runner`,
+    `manual` or `mixed`; its tasks are those whose window overlaps it, with the runner's own kill count (broods
+    included) and its "Winterlands session N over: P points" claim (since that task started).
+  - **Cost**: a capture is read incrementally (the decoder and file offsets are kept, so the live capture costs only
+    what it gained); a capture untouched for 2 min is settled and its facts go to `logs/winterlands_scan.json` (by
+    file sizes), so a restart decodes nothing it read before (the first read of the 2026-12-19 capture, 300 MB, took
+    ~10 s). A request never waits: the answer is the last one, refreshed by one background thread every 15 s.
+- **Page** (`components/EventsPage.tsx`, view model `viz/src/winterlands.ts`, bun tests `winterlands.test.ts`):
+  tiles (event score, sessions, best, points/min, runner and manual points, deaths with paid kills and gifts);
+  points per session (bars coloured by who scored and the copy, a mixed session's runner part as the lower
+  segment, ✕ per death, ● still playing, the mean); the event score over time (a dot per score line, runner or
+  manual); points per minute and paid kills per session; the pace chart (each session's points by minute into it);
+  runner and manual by copy (sessions, points, average, best, points/min, kills, deaths, with gifts opened, items
+  received and backpack gold); points by creature (share, kills, points per kill); the sessions table, newest first,
+  each runner task linked to the Jobs page's hunting view of that day (`#jobs/hunt?from=D&to=D`). Polled every
+  15 s, every 3 s while the server is still reading captures.
+- Known limits: a session whose capture is missing (the proxy down) isn't there; a kill whose death we didn't see is
+  "unknown"; gold is the backpack's rise inside the session, whatever brought it.
+- `harness/test_viz_events.py`: sessions, who scored, the creatures, incremental reads, the disk cache and the route
+  on a fixture cut from the 2026-12-19 captures and task logs (`harness/testdata/winterlands_sessions.json`).
+
 ## 3. Parity principle
 
 The viz consumes exactly the state-port contract, the agent's contract. If the human can't see
@@ -1652,6 +1694,7 @@ choices persist in `localStorage["uo-viz-left-hidden"]` / `["uo-viz-right-hidden
 | `viz/src/lumberjob.ts`, `components/LumberJobPanel.tsx` | left-column Lumber job pane: run/leg detection, spot trips and wood mixes, and the panel (§2.11) |
 | `viz/src/huntjob.ts`, `components/HuntJobPanel.tsx` | left-column Hunt job pane: run detection, the damage/tally stream fold, gold and kills per hour, damage per second by side, and the panel (§2.16) |
 | `viz/src/crawl.ts`, `components/CrawlPanel.tsx` | left-column Crawl pane: the user's own play while no runner plays, kills, gold looted and XP (est.) folded from the stream and the state, kept in localStorage per character (§2.23) |
+| `harness/winterlands_stats.py`, `harness/test_viz_events.py`, `viz/src/winterlands.ts`, `components/EventsPage.tsx` | the Events page: Winterlands sessions from the captures and task logs (incremental capture reads, disk cache), `/api/winterlands`, the tab's view model and dashboard (§2.24) |
 | `viz/src/miningjob.ts`, `components/MiningJobPanel.tsx` | left-column Mining job pane: run/phase detection, the ore tally and ore per hour from the intent texts, this trip's legs, what is carried, and the panel (§2.19) |
 | `viz/src/grove.ts` | the map's lumber grove layer: query choice, tree lookup and hover text (§2.12) |
 | `viz/src/ore.ts` | the map's mining ore layer: the `/api/mining/ore` answer, block lookup and hover text (§2.21) |

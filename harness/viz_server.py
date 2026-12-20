@@ -59,6 +59,9 @@ live only, replay ignores it; without one the proxy serves its only session or e
                       newest plan at once (only the first one waits); the Jobs page loads it on its own
   GET  /api/fos/reapers  the Field of Souls reaper heatmap (fos_field.reaper_map: field geometry,
                       per-cell time watched / spawns / in-view deaths, spawn points), cached 30 s
+  GET  /api/winterlands  the Winterlands 2026 event score per session (winterlands_stats: the proxy captures
+                      and the runner's task logs in --logdir): {event, sessions, timeline, aggregates, sources,
+                      scanning}; the last answer at once, refreshed in the background every 15 s (the Events page)
   GET  /api/overseer?after_chat=N&after_juncture=M[&char=0xS]  {chat, junctures, open, open_ids,
                       heartbeat}: rows with id above the cursors (the newest 200 when 0),
                       the open-juncture count and ids, the overseer's last heartbeat; char
@@ -171,6 +174,7 @@ import nystul as nystul_mod  # noqa: E402
 import nystul_memory  # noqa: E402
 from uo import cliloc  # noqa: E402
 import razor  # noqa: E402
+import winterlands_stats  # noqa: E402
 from sim import trace as sim_trace  # noqa: E402
 from sim import simjobs as sim_jobs_mod  # noqa: E402
 
@@ -860,6 +864,8 @@ class Handler(BaseHTTPRequestHandler):
             self._spot_layer(parse_qs(url.query), self.server.overseer.ore)
         elif url.path == "/api/fos/reapers":
             self._send(200, self.server.overseer.fos_reapers())
+        elif url.path == "/api/winterlands":
+            self._send(200, self.server.winterlands.get())
         elif url.path == "/api/overseer":
             self._overseer(parse_qs(url.query))
         elif url.path == "/api/sim/options":
@@ -1443,9 +1449,10 @@ class VizServer(ThreadingHTTPServer):
                  nystul_model: str = "sonnet", nystul_thinking: str = "medium",
                  razor_dir: str = razor.ASSISTANT_DIR, razor_backups: str = razor.BACKUP_DIR,
                  razor_clients=razor.client_count, sim_dir: str = sim_trace.DEFAULT_DIR,
-                 discord_db: str = DISCORD_DB):
+                 discord_db: str = DISCORD_DB, logdir: str = os.path.join(ROOT, "logs")):
         super().__init__(addr, Handler)
         self.feed = feed
+        self.winterlands = winterlands_stats.Stats(logdir)
         self.char_feeds: dict = {}       # charsel.parse(char) -> StatePortPoller for ?char=
         self.char_feeds_lock = threading.Lock()
         self.dist = dist
@@ -1586,7 +1593,7 @@ def main():
     srv = VizServer((args.host, args.port), feed, os.path.abspath(args.dist), args.memory_db,
                     None if args.no_facet else args.facet, live_factory=live_factory, state_port=args.state_port,
                     nystul_db=args.nystul_db, nystul_model=args.nystul_model, nystul_thinking=args.nystul_thinking,
-                    razor_dir=args.razor_dir, sim_dir=args.sim_dir, discord_db=args.discord_db)
+                    razor_dir=args.razor_dir, sim_dir=args.sim_dir, discord_db=args.discord_db, logdir=args.logdir)
     what = (f"replay {args.replay} ({feed.order} order, {len(feed.items)} items)" if args.replay
             else f"live state port {args.state_host}:{args.state_port}")
     print(f"[viz] {what}; http://{args.host}:{args.port}/", flush=True)

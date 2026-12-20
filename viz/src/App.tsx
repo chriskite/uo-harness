@@ -6,6 +6,7 @@ import { CrawlPanel } from "./components/CrawlPanel.tsx";
 import { DiagnosticsPanel } from "./components/DiagnosticsPanel.tsx";
 import { EntityInspector } from "./components/EntityInspector.tsx";
 import { EventLog } from "./components/EventLog.tsx";
+import { EVENT_TABS, EventsPage, type EventTab } from "./components/EventsPage.tsx";
 import { GumpViewer } from "./components/GumpViewer.tsx";
 import { Header, type Page } from "./components/Header.tsx";
 import { HuntJobPanel } from "./components/HuntJobPanel.tsx";
@@ -69,12 +70,19 @@ function SideRail({ side, hidden, label, onToggle }: { side: "left" | "right"; h
   );
 }
 
-/** The page and the Jobs date range live in the URL hash (#jobs, #jobs/hunt, #jobs/mining, #nystul, #razor, #sim, with
- *  ?from=YYYY-MM-DD&to=YYYY-MM-DD, or ?all; #sim?trace=…&t=…), so they survive reloads and can be linked. No dates = today.
- *  Off the Jobs page the job is the last one shown (storedJob), so the header's Jobs button returns to it. */
-function routeFromHash(): { page: Page; job: JobKind; range: DateRange } {
+/** The page and the Jobs date range live in the URL hash (#jobs, #jobs/hunt, #jobs/mining, #events/winterlands-2026,
+ *  #nystul, #razor, #sim, with ?from=YYYY-MM-DD&to=YYYY-MM-DD, or ?all; #sim?trace=…&t=…), so they survive reloads and
+ *  can be linked. No dates = today. Off the Jobs page the job is the last one shown (storedJob), so the header's Jobs
+ *  button returns to it. #events alone is the first event's tab. */
+function routeFromHash(): { page: Page; job: JobKind; range: DateRange; event: EventTab } {
   const [path = "", query = ""] = location.hash.split("?", 2);
   const range = routeRange(query, localDay(Date.now() / 1000));
+  const event = EVENT_TABS.find((t) => path === `#events/${t.key}`)?.key ?? EVENT_TABS[0].key;
+  if (path === "#events" || path.startsWith("#events/")) return { page: "Events", job: storedJob(), range, event };
+  return { ...routeJob(path, range), event };
+}
+
+function routeJob(path: string, range: DateRange): { page: Page; job: JobKind; range: DateRange } {
   if (path === "#jobs/hunt") return { page: "Jobs", job: "hunt", range };
   if (path === "#jobs/mining") return { page: "Jobs", job: "mining", range };
   if (path === "#nystul") return { page: "Nystul", job: storedJob(), range };
@@ -135,7 +143,7 @@ export function App() {
     if (route.page === "Jobs") localStorage.setItem(JOB_KEY, route.job);
   }, [route.page, route.job]);
 
-  const go = (p: Page, job: JobKind = route.job, range: DateRange = route.range) => {
+  const go = (p: Page, job: JobKind = route.job, range: DateRange = route.range, event: EventTab = route.event) => {
     const q = routeQuery(range);
     location.hash =
       p === "Live"
@@ -146,8 +154,10 @@ export function App() {
             ? "razor"
             : p === "Sim"
               ? "sim"
-              : (job === "lumber" ? "jobs" : `jobs/${job}`) + (q ? `?${q}` : "");
-    setRoute({ page: p, job, range });
+              : p === "Events"
+                ? `events/${event}`
+                : (job === "lumber" ? "jobs" : `jobs/${job}`) + (q ? `?${q}` : "");
+    setRoute({ page: p, job, range, event });
   };
 
   if (page === "Jobs") {
@@ -155,6 +165,15 @@ export function App() {
       <div className="app-jobs">
         <Header viz={viz} page={page} onPage={(p) => go(p)} />
         <JobsPage job={route.job} onJob={(j) => go("Jobs", j)} range={route.range} onRange={(r) => go("Jobs", route.job, parseRange(rangeQuery(r)))} />
+      </div>
+    );
+  }
+
+  if (page === "Events") {
+    return (
+      <div className="app-jobs">
+        <Header viz={viz} page={page} onPage={(p) => go(p)} />
+        <EventsPage tab={route.event} onTab={(t) => go("Events", route.job, route.range, t)} />
       </div>
     );
   }
