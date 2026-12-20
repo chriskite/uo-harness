@@ -8918,3 +8918,28 @@ Logan's live pack (`--set "sim.world.PACK_WEIGHT=(60,450)"`: 434/450 at ~37k gol
 | 4 | on (shipped) | 19 of 32 | 131 | 118.0 | 2,117 | 101,286 | 31 of 51, 234 |
 
 Test: test_loop_hunt `leave_walk_rush`.
+
+### The look-on at a looked-at waypoint (2026-12-19)
+
+Run review hunt-20261219-161551-c22a finding 1. Level 3 had 32 "patrol to (x, y): stopped (looked at it from 7 tiles)"
+a run, each followed by ~2 s standing (the glance, `--crawl-dwell` 1.5 × 0.6-1.4) with nothing in view.
+`crawl.LOOK_ON` drops the glance and the `--crawl-depleted-s` wait at such a waypoint while no monster is in view
+(docs/HUNT_LOOP.md "Looked at, nothing in view: on at once"). In one run (seed 18, level 3, `--log`), the seconds from
+each "looked at it" stop to the next leg went from 40 over 25 stops to 7. Batches: 32 runs a seed, `--vet-range 5`
+(Ossuary `--heal-in-place` too), off (`--set crawl.LOOK_ON=False`, as before) against on, base b0568bc and the
+working tree, per game hour:
+
+| scenario | seed | LOOK_ON | runs with a Logan death | kills | value banked | on Logan | pet deaths |
+|---|---|---|---|---|---|---|---|
+| aegis 3 | 17 | off | 0 | 141.0 | 141,397 | 210 | 0.0 |
+| aegis 3 | 17 | on | 0 | 141.3 | 143,537 | 240 | 0.0 |
+| aegis 3 | 117 | off | 0 | 140.4 | 141,145 | 233 | 0.0 |
+| aegis 3 | 117 | on | 0 | 140.4 | 143,420 | 237 | 0.0 |
+| aegis 4 | 17 | off | 13 | 115.1 | 163,184 | 2,194 | 9.0 |
+| aegis 4 | 17 | on | 13 | 115.1 | 162,967 | 2,185 | 9.0 |
+| ossuary 3 | 17 | off | 3 | 182.3 | 176,190 | 849 | 5.1 |
+| ossuary 3 | 17 | on | 2 | 184.1 | 183,123 | 853 | 6.3 |
+
+Shipped on. On level 3, value banked rose 1.6 % on both seed sets with no death in either. Level 4 was flat: its
+waypoints seldom come with nothing in view. Logan's damage on level 3 went from 221 to 238 an hour over the 64 runs
+(`dmg_scan.py --sim`: spread over the same daemons and doppelgangers, no new attacker). Test: test_crawl `test_look_on`.

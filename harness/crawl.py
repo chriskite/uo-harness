@@ -46,7 +46,8 @@ human pace, fighting what it meets within --pull-range of where it stands.
   areas (targets came, then none for `depleted_s`) rest for RESPAWN_S. Out of reach (above):
   the nearest waypoint nearer the way out.
 - **At a waypoint**: a glance of about `dwell` s when nothing showed up; while targets
-  keep coming, stay until none for `depleted_s` (then the area is depleted).
+  keep coming, stay until none for `depleted_s` (then the area is depleted). LOOK_ON: one
+  looked at from SEEN_R with no monster in view, neither: on at once.
 
 Run: python harness/crawl.py floor [--spot X Y]   (the NPD floor graph from the map)
      python harness/crawl.py priors              (the per-creature and per-zone priors)
@@ -141,6 +142,12 @@ BIG_GP = 10_000         # an item worth this much a piece is a big drop (aspect 
 #                         few say nothing of it: the Model pools them over every kill (sim/value_scan.py `pooled`)
 SEEK_EVERY_S = 1.0      # the patrol's look for one (interrupt) at most this often
 SEEN_R = 7              # a waypoint in our line of sight this near counts as looked at (Crawl.glimpse, interrupt)
+LOOK_ON = True          # a waypoint looked at from SEEN_R (interrupt's stop) with no monster in view (Crawl.in_view):
+#                         no glance and no --crawl-depleted-s wait there, the next leg in the same tick (run review
+#                         hunt-20261219-161551-c22a finding 1: Aegis 3, 32 such stops of ~2 s a run, nothing in view).
+#                         Simulator, 32 runs a seed, off -> on: Aegis 3 (seeds 17, 117) value banked 141.3k -> 143.5k an
+#                         hour, no Logan death in either; Aegis 4 163.2k -> 163.0k, 13 -> 13 runs with one; Ossuary 3
+#                         176.2k -> 183.1k, 3 -> 2 (docs/SIM.md "Aegis Keep")
 LEFT_R = 15             # a patrol leg to a waypoint LEFT_FAR+ from every monster we passed over or keep off within
 LEFT_FAR = 20           # this many tiles leaves them (left_behind: logged and counted `walk_aways`; live 2026-12-13
 #                         00:04:16, Maus 3, 119 steps from a corpse purger and three bound souls never fought)
@@ -911,6 +918,16 @@ class Crawl:
         w = self.wps[i]
         return v.sight.can_see(v.pos, (w[0], w[1], v.z_at(w)))
 
+    def in_view(self, st) -> bool:
+        """A monster in view that could come at us (LOOK_ON keeps the stand at a looked-at waypoint for it): one in our
+        line of sight within SEEK_R (not a --never-aggro kind), or one awake within SEEK_R; not one the fight passed
+        over (HuntLoop.skip: out of our sight from its approach, pinned, another player's)."""
+        v, mono = self.h.team.view(st), time.monotonic()
+        skip = getattr(self.h, "skip", {})
+        return any(skip.get(m["serial"], 0) <= mono and (
+            (m["war"] and cheb(m["pos"], v.pos) <= SEEK_R) or (not m["never"] and v.we_see(m, v.pos, SEEK_R)))
+            for m in v.mobs)
+
     def glimpse(self, st, pos):
         """Every waypoint in our sight within SEEN_R counts as visited now (choose: its staleness starts over): a monster
         there would be in view (seek, pick_target), so the patrol needn't come back to walk to the end of a hallway it
@@ -1315,7 +1332,11 @@ class Crawl:
                 self.glance_s = self.a.crawl_dwell * h.human.rng.uniform(0.6, 1.4)
                 self.counts["waypoints"] += 1
             productive = self.target_t.get(i, -1e9) >= self.leg_t
-            if self.a.crawl_loop or self.rush:
+            # looked at from up to SEEN_R on the walk with nothing in view: a stand there sees nothing the walk didn't,
+            # so on at once (LOOK_ON); one in view keeps the glance or the wait for more as before
+            far = cheb(pos, self.wps[i])
+            looked = LOOK_ON and far > 1 and not self.in_view(st)
+            if self.a.crawl_loop or self.rush or looked:
                 until = now
             else:
                 until = (self.target_t[i] + self.a.crawl_depleted_s) if productive else self.arrived_t + self.glance_s
@@ -1339,6 +1360,8 @@ class Crawl:
                 self.counts["depleted"] += 1
                 log(f"crawl: area {self.wps[i]} " + (f"cleared ({self.kills_at[i]} kill(s)); moving on"
                                                      if self.a.crawl_loop else
+                                                     f"depleted ({self.kills_at[i]} kill(s), looked at from {far} tiles "
+                                                     f"with nothing in view); moving on" if looked else
                                                      f"depleted ({self.kills_at[i]} kill(s), no target for "
                                                      f"{self.a.crawl_depleted_s:.0f} s); moving on"))
             self.wp, self.arrived_t, self.seek_for, self.looked = None, None, None, None

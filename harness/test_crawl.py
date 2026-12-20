@@ -178,6 +178,59 @@ def test_rush():
           normal is not None and "ghoul in view" in normal and rushed is None, (normal, rushed))
 
 
+def test_look_on():
+    print("== a waypoint looked at from 7 tiles with nothing in view (crawl.LOOK_ON): passed without a stand, on to the "
+          "next leg; one in view keeps the stand ==")
+    # run review hunt-20261219-161551-c22a finding 1: Aegis 3, 32 "stopped (looked at it from 7 tiles)" a run, each then
+    # ~2 s standing (the glance, --crawl-dwell 1.5 x 0.6-1.4) with nothing in view, beside 27 "area depleted" stands
+    def run(on, ghoul=False, productive=False):
+        c = make_crawl(crawl.Model())
+        hunt = FakeHunt(args())
+        far = next(i for i, w in enumerate(c.wps) if (w[0] - 7, w[1]) in c.floor.adj)
+        here = (c.wps[far][0] - 7, c.wps[far][1])                # on the floor, 7 off it
+        doings = []
+        hunt.pos = lambda st: here
+        hunt.mover.locked_doors = []
+        hunt.doing = lambda kind, text, at=None: doings.append(text)
+        hunt.patrol_hold = lambda st: "held here"               # the walk itself isn't under test: stop at it
+        hunt.pets_busy = lambda st: "fighting"
+        hunt.totals = {"kills": 0}
+        mobs = [{"serial": 0x100, "kind": "ghoul", "pos": (here[0], here[1] + 7, 0), "war": False, "never": False}] \
+            if ghoul else []
+        view = types.SimpleNamespace(mobs=mobs, pos=(*here, 0),
+                                     we_see=lambda m, tile, r: crawl.cheb(m["pos"], tile) <= r)
+        hunt.team = types.SimpleNamespace(view=lambda st: view)
+        c.h = hunt
+        c.in_sight = lambda st, i: True
+        c.seek = lambda st, pos: None
+        c.shot_tiles = lambda st: (set(), [], [])
+        c.kept_tiles = lambda st: (set(), [])
+        c.passed_near = lambda st, pos, now: []
+        c.left_behind = lambda pos, w, near: None
+        c.wp, c.looked, c.leg_t = far, far, time.monotonic() - 10
+        if productive:
+            c.target_t[far] = time.monotonic() - 1                 # a kill there 1 s ago: the 90 s wait for more
+        old = crawl.LOOK_ON
+        try:
+            crawl.LOOK_ON = on
+            c.idle({})
+        finally:
+            crawl.LOOK_ON = old
+        stood = any(t.startswith("Hunting for") for t in doings)
+        return stood, c.wp, far, c.depleted.get(far) is not None
+
+    stood, wp, far, _ = run(True)
+    check("looked at from 7 tiles, nothing in view: no stand, a next waypoint chosen", not stood and wp not in (None, far),
+          (stood, wp, far))
+    stood, wp, far, depleted = run(True, productive=True)
+    check("...a kill there 1 s ago: no wait for more either, the area depleted and on", not stood and wp != far
+          and depleted, (stood, wp, far, depleted))
+    stood, wp, far, _ = run(True, ghoul=True)
+    check("...a ghoul in our sight 7 off: the glance as before", stood and wp == far, (stood, wp, far))
+    stood, wp, far, _ = run(False)
+    check("LOOK_ON off: the glance as before", stood and wp == far, (stood, wp, far))
+
+
 def test_kill_cost():
     print("== the cost of a kill (KILL_COST): the heal potions for its hits lost, the types in our deaths avoided ==")
     db = os.path.join(tempfile.mkdtemp(), "harness.db")
@@ -691,6 +744,7 @@ if __name__ == "__main__":
     test_model()
     test_value_seek()
     test_rush()
+    test_look_on()
     test_kill_cost()
     test_zones()
     test_locked_door()

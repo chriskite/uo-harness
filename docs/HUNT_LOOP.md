@@ -3631,6 +3631,16 @@ Everything hunted before the crawl is zone 1: all 386 floor tiles of the box the
     its waypoint is in sight within 7 ("patrol to (x, y): stopped (looked at it from N tiles)") and that counts as
     arriving there. Before, only a waypoint stood on was visited, so a hallway walked past or looked down was walked
     to its end later.
+  - **Looked at, nothing in view: on at once** (`crawl.LOOK_ON`, `Crawl.in_view`, since 2026-12-19; run review
+    hunt-20261219-161551-c22a finding 1: Aegis 3, 32 "looked at it" stops a run, each followed by ~2 s of glance with
+    nothing in view): a waypoint arrived at by that stop, with no monster in view, gets no glance and no
+    `--crawl-depleted-s` wait for more. The next leg is routed in the same tick, and an area where a target came is
+    left as depleted at once ("crawl: area (x, y) depleted (N kill(s), looked at from D tiles with nothing in view);
+    moving on"). The stand stays when one is in view: a monster in our line of sight within 18 tiles (`SEEK_R`, not a
+    `--never-aggro` kind), or an awake one within 18, but not one the fight passed over (`HuntLoop.skip`). It also
+    stays at a waypoint reached on its tile, which the walk didn't see from afar. Simulator: Aegis 3 value banked
+    +1.6 % an hour, Ossuary 3 +3.9 %, Aegis 4 flat, no more runs with a Logan death in any (docs/SIM.md
+    "Aegis Keep").
   - **Monsters in view first** (`Crawl.seek`, user 2026-10-17): a monster we'd fight within 18 tiles beyond the
     pull range sets the next waypoint (its area: not in a closed zone, in reach of the way out, not near an avoided
     creature, and the monster not standing in a `--crawl-avoid` box; the best by its

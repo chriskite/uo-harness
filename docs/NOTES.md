@@ -14910,3 +14910,12 @@ entry (#17304-#17352, the layout #17365) and its numbers in `harness/data/sim/ae
   'All Patrol' pull, idle monsters more than 3 off the route walked past. The knight stood on the route and would still
   be fought. Simulator with the live pack weight, Aegis 3: value an hour 123,837 -> 126,465; level 4 99,647 -> 101,286,
   runs with a death 19 / 19 (docs/SIM.md "Aegis Keep").
+- **Finding 1, the glance at a waypoint looked at from 7 tiles.** On level 3, 32 legs a run ended "stopped (looked at
+  it from 7 tiles)", and each was followed by the glance (`--crawl-dwell` 1.5 × 0.6-1.4) before the next leg, with
+  nothing in view. The glance exists for a waypoint the walk hasn't seen: standing there gives a monster time to show
+  up. One looked at from 7 tiles has been seen already, and Aegis 3's waypoints sit within sight of each other. Now
+  such a waypoint with no monster in view (`crawl.LOOK_ON`, `Crawl.in_view`) gets no stand, including the depleted
+  wait after a kill there. A monster in view keeps the stand, and so does a waypoint reached on its tile. This is not
+  `--crawl-dwell 0` (the Ossuary deaths in "The patrol's pace"). Simulator: Aegis 3 value banked +1.6 % an hour on two
+  seed sets with no deaths, Aegis 4 flat (13 -> 13 runs with a death), Ossuary 3 +3.9 % with 3 -> 2 (docs/SIM.md
+  "Aegis Keep").
