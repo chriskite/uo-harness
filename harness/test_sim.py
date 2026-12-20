@@ -8402,6 +8402,83 @@ def test_tidal_transit_pets_first():
     check("...'for the pets to lead' and 'the pets at it from here ('All Kill')' logged", len(lines) == 2, str(lines))
 
 
+def test_tidal_grip_kill():
+    print("== Tidal Tomb level 1 (live 2026-12-19 18:58:51-19:01:14): the walk to the teleporter at 6609,2060 into the "
+          "corridor's bottomfeeder, its grip on Logan: 'All Kill' at it before any area peace, no 'All Follow Me' with an "
+          "awake melee monster beside him, seeds 1-4 ==")
+    # run review hunt-20261219-182310-3522 finding 3: "The creature grips you and begins to feed!" at 18:58:58.8; a potion
+    # and an area peace (18:59:03), the pets on 'All Guard Me', no 'All Kill' at it; 16 of 16 feed ticks in the run on
+    # Logan (136). The live tiles of test_tidal_transit_pets_first (capture 20261219_115610), its feed's chance 1 and
+    # delay 0.3 s here (live 0.5 a try, 5-5.9 s) so each seed with it on Logan grips him. Before (tamer.GRIP_KILL,
+    # loop_hunt.WALK_ON_HOLD off): no pet on it by 'All Kill' in any seed (on the tree of the build also seed 3's 'All
+    # Follow Me' with an awake monster 1 off). The pets-first walk of that leg (loop_hunt.PETS_FIRST_VIA) off here: the
+    # bottomfeeder must reach Logan for the grip
+    import loop_hunt
+    was_via = getattr(loop_hunt, "PETS_FIRST_VIA", ())
+    spawns = [("dungeon-nest crab", (6644, 2036, -18)), ("pincer crab", (6644, 2034, -18)),
+              ("bottomfeeder", (6646, 2024, 19)), ("aquamarine smallshell", (6633, 2023, 19)),
+              ("oozing noughtilus", (6651, 2017, 19))]
+    grip = "The creature grips you and begins to feed!"
+    rows, fails = [], []
+    for seed in range(1, 5):
+        w = tidal_world((6644, 2051), [{"key": k, "at": list(at)} for k, at in spawns], seed=seed, z=-18,
+                        team="phoenix_incubus")
+        pl = w.player
+        bf = next(m for m in w.mobs.values() if m.key == "bottomfeeder")
+        for sp in bf.spec.get("specials", []):
+            if sp["kind"] == "feed":
+                sp.update(chance=1.0, delay_s=[0.3, 0.3])   # the pets kill it in ~5 s here: its grip before that
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6644, 2050), (6644, 2050)))
+        hurts, tick0, sys0 = _hurts_by(w), clock.on_advance, w._sys
+        row = {"grip": None, "kill": None, "follow_beside": 0, "modes": [p.mode for p in w.pets()]}
+
+        def sys_line(text, w=w, row=row, sys0=sys0):
+            if text == grip and row["grip"] is None:
+                row["grip"] = w.t
+            sys0(text)
+
+        def tick(now, w=w, pl=pl, bf=bf, row=row, tick0=tick0):
+            tick0(now)
+            modes = [p.mode for p in w.pets()]
+            if row["grip"] is not None and row["kill"] is None and any(p.kill == bf.serial for p in w.pets()):
+                row["kill"] = w.t
+            if row["grip"] is not None and "follow" in modes and "follow" not in row["modes"] and any(
+                    m.kind == "monster" and m.alive and m.warmode and not m.spec.get("ranged")
+                    and sim_cheb(m.pos, pl.pos) <= 1 for m in w.mobs.values()):
+                row["follow_beside"] += 1
+            row["modes"] = modes
+        clock.on_advance, w._sys = tick, sys_line
+        buf = io.StringIO()
+        loop_hunt.PETS_FIRST_VIA = ()
+        try:
+            with contextlib.redirect_stdout(buf):
+                loop.team.follow(wait=False)
+                loop.walk_in_legs([(6609, 2060)])
+        except loop_hunt.Abort:
+            pass                                # the walk's own give-up (the pets lagging): not this rule's
+        except Exception as e:  # noqa: BLE001
+            fails.append((seed, repr(e)))
+        finally:
+            loop_hunt.PETS_FIRST_VIA = was_via
+            clock.on_advance = tick0
+            store.close()
+            simclock.uninstall(patched)
+        out = buf.getvalue()
+        g = out.find("gripped by the bottomfeeder")
+        peace = out.find("area peace (")
+        row.update(seed=seed, feed=round(sum(n for _, v, k, kind, n in hurts if v == pl.name and kind == "feed")),
+                   order=g >= 0 and (peace < 0 or g < peace), alive=pl.alive)
+        row.pop("modes")
+        rows.append(row)
+    gripped = [r for r in rows if r["grip"] is not None]
+    check("a grip on Logan in 2+ seeds; in each a pet on the bottomfeeder by 'All Kill' within 5 s of the grip line, "
+          "logged before any area peace (before: none)",
+          len(gripped) >= 2 and all(r["kill"] is not None and r["kill"] - r["grip"] <= 5.0 and r["order"]
+                                    for r in gripped) and not fails, f"{rows} {fails}")
+    check("no 'All Follow Me' after the grip with an awake melee monster within 1 of Logan; alive in every seed",
+          all(r["follow_beside"] == 0 and r["alive"] for r in rows), str(rows))
+
+
 def test_tidal_flight_guard():
     print("== Tidal Tomb (live 2026-12-19 13:51:08-27): from a red at level 3's teleporter, across level 2 to the "
           "crimson gate past an awake ironscale grouper and ocean bedrock: the pets guard on the way and come through "
@@ -8477,6 +8554,54 @@ def test_tidal_flight_guard():
           "the grouper and the bedrock under 500 on Logan over the 8 (before: 602; after: 425)",
           guarded == 8 and forgot == 8 and total < 500, f"guarded {guarded} forgot {forgot} on Logan {round(total)}")
     check("...through the gate alive in each, both pets with us at Totem", not fails, str(fails))
+
+
+def test_tidal_l1_pets_first():
+    print("== Tidal Tomb level 1 (live 2026-12-19 18:58:27-59:14): the walk to the teleporter at 6609,2060 past the oozing "
+          "noughtilus and into the corridor's nest on the runner's defaults (loop_hunt.PETS_FIRST_VIA): a pet the first "
+          "each wakes on, seeds 1-6 ==")
+    # run review hunt-20261219-182310-3522 finding 2: each of the six walks across level 1 woke the same spawn on Logan,
+    # in front on 'All Follow Me' ("attacked on the way in; the pets guard" only after the first number): the oozing
+    # noughtilus beside (6644, 2050) at 18:24:34 and 18:58:35, the pincer crab idle at (6643, 2035), the dungeon-nest crab
+    # at (6646, 2027) and the bottomfeeder at (6646, 2025) on him at 18:58:59 (its grip, 65/100). The tiles from the run's
+    # log; the walk from where the 18:58:27 leg started, after the loot by the arrival
+    import loop_hunt
+    spawns = [("oozing noughtilus", (6643, 2049, -18)), ("pincer crab", (6643, 2035, 19)),
+              ("dungeon-nest crab", (6646, 2027, 19)), ("bottomfeeder", (6646, 2025, 19))]
+    kinds = [k for k, _ in spawns]
+    firsts, by_them, fails = [], 0, []
+    for seed in range(1, 7):
+        w = tidal_world((6654, 2073), [{"key": k, "at": list(at)} for k, at in spawns], seed=seed, z=-18,
+                        team="phoenix_incubus")
+        pl = w.player
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6654, 2074), (6655, 2074)))
+        hurts, first, tick0 = _hurts_by(w), {}, clock.on_advance
+
+        def tick(now, w=w, pl=pl, first=first, tick0=tick0):
+            tick0(now)
+            for m in w.mobs.values():
+                if m.kind == "monster" and m.target is not None and m.key not in first:
+                    first[m.key] = m.target == pl.serial
+        clock.on_advance = tick
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.team.follow(wait=False)
+                loop.walk_in_legs([(6609, 2060)])
+        except Exception as e:  # noqa: BLE001
+            fails.append((seed, repr(e)))
+        finally:
+            clock.on_advance = tick0
+            store.close()
+            simclock.uninstall(patched)
+        firsts.append(sorted(k for k, on_us in first.items() if on_us and k in kinds))
+        by_them += sum(n for _, v, k, _, n in hurts if v == pl.name and k in kinds)
+        if not (pl.alive and sim_cheb(pl.pos, (6834, 2079)) <= 3):
+            fails.append((seed, pl.pos, round(pl.hits)))
+    check("none of the noughtilus, the pincer crab, the nest crab and the bottomfeeder woke on Logan first in seeds 1-6, "
+          "under 40 of their hits on him, through the teleporter alive (PETS_FIRST_VIA off: 6 of the 6 with one on him "
+          "first, 81 on him, seed 1 stuck beside the bottomfeeder; on: 0, 34)",
+          not any(firsts) and by_them < 40 and not fails,
+          f"on Logan first {firsts} their hits on him {round(by_them)} fails {fails}")
 
 
 def test_tidal_leave_pocket():
@@ -18691,6 +18816,9 @@ def main():
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
+              test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
+              test_tidal_l1_pets_first,
+              test_tidal_leave_pocket,
               test_leave_fought_shadowguard, test_leave_fought_red_ahead,
               test_leave_short_of_air,
               test_tidal_voidfin_dive,

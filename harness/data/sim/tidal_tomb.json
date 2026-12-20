@@ -130,6 +130,8 @@
   2111
  ],
  "area_note": "level 1's box (map flood fill x 6608-6738, y 1932-2109), the hunting level: the sim's hunt time and per-hour damage count here",
+ "transit": {"level 1": [6606, 1930, 6740, 2111], "level 2": [6815, 1907, 6969, 2100]},
+ "transit_note": "off the hunting level (run.py --area, --level): Logan's damage and time in these boxes counted apart (run.py player_damage_off, off_s): the walks in and out across levels 1 and 2 (run review hunt-20261219-182310-3522 finding 2)",
  "oxygen": {
   "underwater": [
    [

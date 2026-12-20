@@ -2740,11 +2740,18 @@ moongate, and never near a red one).
     in's, with no change in level 2's deaths, but with it on test_ossuary_hunt (one seed) went another way and timed out
     on its leave (a 2-min stand at a sand muck on the walk out) (docs/SIM.md "Tidal Tomb: the pets first by an idle
     melee monster").
-  - **The transit walks: the pets first (built, off)** (2026-12-19; P5, P6, P7, P15; run review
+  - **The transit walks: the pets first** (2026-12-19; P5, P6, P7, P15; run review
     hunt-20261219-133617-976d findings 1 and 2: 63 % of that run's damage on Logan came on the walks between levels).
-    Every switch below is off: on Tidal Tomb level 3's batches the walk-in rules added 6-7 runs with a Logan death in
-    144, and the simulator can't judge the flight rules (docs/SIM.md "Tidal Tomb: the transit walks";
-    docs/NIGHTLY_TODO.md `walk-in-pets-first`, `flight-guard-a-level-down`). With them on:
+    Every switch below is off: on Tidal Tomb level 3's batches the walk-in rules on all legs added 6-7 runs with a Logan
+    death in 144, and the simulator can't judge the flight rules (docs/SIM.md "Tidal Tomb: the transit walks";
+    docs/NIGHTLY_TODO.md `walk-in-pets-first`, `flight-guard-a-level-down`). **But the walk in's leg to each teleporter
+    in `PETS_FIRST_VIA` has `WALK_IN_COMING`, `LEAD_IN` and `LEAD_KILL` on** (`HuntLoop.pets_first_leg`; since
+    2026-12-19 `((6609, 2060),)`, Tidal Tomb level 1's leg to level 2 on the level 3 walk in; run review
+    hunt-20261219-182310-3522 finding 2: the noughtilus by (6644, 2050) and the corridor nest woke on Logan on every
+    crossing, ~660 of that run's 1908 on him; level 3 batches 33 -> 33 runs with a death in 144, value +0.9 %, level
+    1's damage on Logan 154 -> 34 a crossing, its time 170 -> 343 s; docs/SIM.md "Tidal Tomb: level 1's leg pets
+    first"). Its lines are those below ("for the pets to lead", "the pets at it from here ('All Kill')", "… coming on
+    the way in; the pets guard"). With them on:
     - `WALK_IN_COMING`: the walk in's legs (not a planned leave's `--leave-via` legs) stop for a monster coming at us
       (`HuntLoop.coming`, the plain walk out's stop): "<label>: pincer crab in war mode 9 tiles off coming on the way
       in; the pets guard", the stand (`walk_in_fight`, on while one still comes); within `TELE_DASH_R` the dash unless

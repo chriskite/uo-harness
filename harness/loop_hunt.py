@@ -556,6 +556,15 @@ LEAD_HOLD_S = 6.0             # the wake's 1.9-2.55 s in the simulator (live p90
 # it (P5: "patrol the pets into them"). Run review hunt-20261219-133617-976d finding 2: live 13:37:28 the walk went on
 # onto an idle bottomfeeder in the corridor north of (6646, 2026), its grip and feeds on Logan (41 in 5 numbers, held)
 LEAD_KILL = False
+# WALK_IN_COMING, LEAD_IN and LEAD_KILL on for the walk in's legs to these teleporters alone (HuntLoop.pets_first_leg;
+# P5, P6, P7, P21): run review hunt-20261219-182310-3522 finding 2: live 2026-12-19 18:24-19:46 each of the six walks
+# across Tidal Tomb level 1 to (6609, 2060), Logan in front on 'All Follow Me', woke the oozing noughtilus at about
+# (6644, 2050) and the crab, bottomfeeder and pincer crab nest at about (6640, 2018) on him: level 1 765 s of the run's
+# 6486 s in the dungeon and ~660 of its 1908 on Logan; the same nest in hunt-20261219-203304-a3c8 (20:49:37, 100 -> 20
+# in 5 s) and hunt-20261219-211737-e1ca (21:20:48, all of its 94 on Logan). Level 3 batches (seeds 17-160) with it on
+# this leg alone: runs with a Logan death 33 -> 33, value an hour +0.9 %, damage on Logan on level 1 20,887 -> 4,546 and
+# level 1 deaths 5 -> 0 (docs/SIM.md "Tidal Tomb: level 1's leg pets first"); off: ()
+PETS_FIRST_VIA: tuple = ((6609, 2060),)
 IDLE_AHEAD = "idle ahead"     # idle_ahead's stop reason
 RED_ON_WAY = "a hostile player on the way"   # several --leave-gate: a planned walk's stop (red_on_way), the gate again
 COMMAND_R_GO = 8              # wait_pets/fetch_pet: a pet out of a command's reach is walked to this close first
@@ -7447,7 +7456,8 @@ class HuntLoop:
                                 f"{blocker}")
                         self.walk_in_fight(label, coming=coming)
                     elif why.startswith(IDLE_AHEAD):
-                        self.lead_pets(label, apart=kind == "enter", kill=kind == "enter")
+                        self.lead_pets(label, apart=kind == "enter",
+                                       kill=kind == "enter" and (LEAD_KILL or self.pets_first_leg(tile)))
                     else:
                         self.wait_pets(label, None)
                 if not dash and self.team is not None and not self.team.together(self.link.state(), at=tile[:2]):
@@ -7611,20 +7621,28 @@ class HuntLoop:
         """walk_in's stop: something attacking us or our hits falling (a calamity casts from 13 tiles,
         beyond CASTER_REACH: simulator seeds 15 and 16 died to one walking on), else (the walk in's legs: the teleporter
         `tile`) an awake shy shooter's shot reaching us (Team.shot_here) within TELE_DASH_R route steps of it (SHOT_AT),
-        else (the walk in's legs) a monster in war mode coming at us (coming; WALK_IN_COMING, not deprived of oxygen) ->
-        "coming: <kind> in war mode N tiles off", else a lagging pet, else (the walk in's legs: LEAD_IN, LEAD_TELE) an
-        idle melee monster by the way ahead with us in front (idle_ahead). The run's end asked for: walk_in_over."""
+        else (the walk in's legs) a monster in war mode coming at us (coming; WALK_IN_COMING or pets_first_leg, not
+        deprived of oxygen) -> "coming: <kind> in war mode N tiles off", else a lagging pet, else (the walk in's legs:
+        LEAD_IN or pets_first_leg, LEAD_TELE) an idle melee monster by the way ahead with us in front (idle_ahead). The
+        run's end asked for: walk_in_over."""
         self.walk_in_over(st)
         if self.team is not None and (self.walk_hurt(st) or self.attackers(st)):
             return "under attack"
         if tile is not None and self.team is not None and self.team.shot_here(st) \
                 and (n := self.steps_to(st, tile)) is not None and n <= TELE_DASH_R:
             return SHOT_AT
-        if WALK_IN_COMING and tile is not None and self.oxygen_floor() is None and (who := self.coming(st)):
+        first = self.pets_first_leg(tile)
+        if (WALK_IN_COMING or first) and tile is not None and self.oxygen_floor() is None and (who := self.coming(st)):
             return f"coming: {who}"
-        lead = tile is not None and (LEAD_IN or LEAD_TELE and (n := self.steps_to(st, tile)) is not None
+        lead = tile is not None and (LEAD_IN or first or LEAD_TELE and (n := self.steps_to(st, tile)) is not None
                                      and n <= TELE_DASH_R)
         return self.pets_lagging(st) or (self.idle_ahead(st) if lead else None)
+
+    @staticmethod
+    def pets_first_leg(tile) -> bool:
+        """The walk in's leg to the teleporter `tile` walked pets first (PETS_FIRST_VIA): the coming stop, the lead and
+        its 'All Kill' on it whatever WALK_IN_COMING, LEAD_IN and LEAD_KILL say."""
+        return tile is not None and tuple(tile[:2]) in {tuple(t[:2]) for t in PETS_FIRST_VIA}
 
     def guard_shooters(self, st) -> list[dict]:
         """walk_in_guarded's case: the awake shy shooters (aggro.shy: aggro.SHY_EXTRA, the ranged and caster shy kinds)
@@ -7976,9 +7994,9 @@ class HuntLoop:
         a tile off: held up to LEAD_CLOSE_S for them to close up on follow, then planned again. Stepped to
         (Team.step_tiles), then held up to LEAD_HOLD_S for its wake (war mode), its leaving the view, an attack on us or a
         hit; the walk then goes on and its stops take what's awake (coming, attackers: walk_in_fight). Still no tile (the
-        pets lagging or dead, other idle monsters' sight): today's walk past it, but `kill` (the walk in's, LEAD_KILL): the
-        pets at it from where we stopped. `apart` (the walk in's): apart from the pets for its first hit where that lands
-        round the one it takes (lead_apart)."""
+        pets lagging or dead, other idle monsters' sight): today's walk past it, but `kill` (the walk in's with LEAD_KILL
+        or on a pets_first_leg): the pets at it from where we stopped. `apart` (the walk in's): apart from the pets for
+        its first hit where that lands round the one it takes (lead_apart)."""
         a, self.ahead = self.ahead, None
         if a is None:
             return
@@ -8025,7 +8043,7 @@ class HuntLoop:
             self.count("lead_none")
             why = f"no tile within {LEAD_STEPS} steps where a pet is the nearest of us to it " \
                   f"({'no pet alive in view' if not pets else 'pets ' + ', '.join(f'{n} {p}' for n, p in pets)})"
-            if not (kill and LEAD_KILL and pets and self.team.kill_order is None):
+            if not (kill and pets and self.team.kill_order is None):
                 log(f"{head}; {why}; walking on")
                 return
             # its wake on us is going on (idle_ahead's trigger) and on follow the pets trail us: they go at it first

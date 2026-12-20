@@ -122,26 +122,52 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-19: 20 swings with a number in captures 20261024_102346, 20261024_225113,
   20261025_210102, 20261219_115610: 12 from 1, 8 from 2 (movement not checked).
 
-### walk-in-pets-first: does the walk in's damage justify the pets-first walk-in rules the simulator rejects?
+### walk-in-pets-first: does the pets-first walk on Tidal Tomb level 1's leg cut its damage live, and do other legs want it?
 
 - **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 2: live 13:36:46-49 and 13:37:21-31 the walk to
   Tidal Tomb level 1's teleporter (6609, 2060) walked Logan into monsters before the pets (a pincer crab awake 1 off,
   an idle bottomfeeder's grip and feeds), about 115 on him, a third of the run's damage.
 - **Where**: tidal_tomb level 1 (the walk in to (6609, 2060)); any scenario with `--enter-via` walks.
-- **Question**: how much damage does the walk in put on Logan live, per crossing, and does the simulator's level 1
-  crossing show as much? The pets-first rules (`loop_hunt.WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`) cut the live
-  layout's damage 155 -> 86 (test_sim `test_tidal_transit_pets_first`) but added 6-7 runs with a Logan death in 144
-  of level 3's batches (docs/SIM.md "Tidal Tomb: the transit walks"), the deaths in the crawl after it.
-- **Until then**: all three off (harness/loop_hunt.py), the walk in as before (docs/HUNT_LOOP.md "The transit walks:
-  the pets first (built, off)").
-- **Look**: `python harness/damage_review.py --task <task_id>` for each of the day's Tidal Tomb hunt tasks; sum the
-  numbers on Logan on tidal_tomb 1 between the recall's landing and "the teleporter at 6609,2060: teleported", per
-  crossing (the task log's "to the teleporter at 6609,2060: route" lines start one).
-- **Decide**: at 10+ live crossings: more than 30 on Logan a crossing on average -> rerun the docs' level 3 batches
-  (seeds 17-160) with `--set loop_hunt.WALK_IN_COMING=True` and with the leads too; if either arm is then no worse in
-  runs with a death, switch it on with the counts in docs/SIM.md. 30 or under -> close it, the switches stay off.
-  Report only otherwise.
-- **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan.
+- **Question**: since 2026-12-19 the walk to (6609, 2060) alone goes pets first (`loop_hunt.PETS_FIRST_VIA`: the
+  coming stop, the leads and their 'All Kill'; level 3 batches 33 -> 33 runs with a death in 144, level 1's damage on
+  Logan -78 %, docs/SIM.md "Tidal Tomb: level 1's leg pets first"). Does live follow: less on Logan a crossing, and
+  no pinch or grip on him in the leads' holds (review hunt-20261219-211737-e1ca's risk: a plain pincer crab's pinch,
+  unmodelled then, roots him 5.5 s)? The other legs keep the walk as before (`WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`
+  off): on all legs the level 3 batches had 6-7 more runs with a death (docs/SIM.md "Tidal Tomb: the transit walks").
+- **Until then**: `PETS_FIRST_VIA = ((6609, 2060),)`, the three global switches off (harness/loop_hunt.py;
+  docs/HUNT_LOOP.md "The transit walks: the pets first").
+- **Look**: `python harness/damage_review.py --task <task_id>` for each of the day's Tidal Tomb level 3 hunt tasks;
+  sum the numbers on Logan on tidal_tomb 1 between the recall's landing and "the teleporter at 6609,2060: teleported",
+  per crossing (the task log's "to the teleporter at 6609,2060: route" lines start one); count the crossings with "for
+  the pets to lead" or "the pets at it from here ('All Kill')" and the pinch or grip lines on Logan inside a lead's hold
+  ("stopping at ... for the pets", then "Claws pinch you in place" / "The creature grips you" within 8 s).
+- **Decide**: at 10+ live crossings on the switch: 30 or under on Logan a crossing on average (before: ~100 a crossing,
+  the four reviews of 2026-12-19) -> close it. Over 30 with the pinches or grips in the leads' holds -> rerun the level
+  3 batches of docs/SIM.md "Tidal Tomb: level 1's leg pets first" with `--fight-via 6609 2060` (the leg fought, the arm
+  that cut level 1's damage most) and switch to it if no worse in runs with a death. Report only otherwise.
+- **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan; 6 crossings in
+  hunt-20261219-182310-3522, ~660 on Logan (35 % of the run's in 12 % of its time); hunt-20261219-203304-a3c8 20:49:37
+  100 -> 20 in 5 s; hunt-20261219-211737-e1ca 94, all of that run's (each on the switch off).
+
+### walk-in-attacked-latency: 2 s from the first hit on a walk in to the first step away
+
+- **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca finding 2: the nest crab's hit on Logan at 21:20:48.81
+  on (6644, 2032), the agent silent till 'All Guard Me' at 50.24 (capture 20261219_115610: the last step out at
+  48.47, acked with the hit at 48.81, so no step queued after it), the first step away at 50.95; the pincer crab's pinch
+  at 52.82 caught him one tile into the walk back, 5.5 s held, 44/100.
+- **Where**: any walk in's stand (loop_hunt `walk_in_legs` "under attack" -> `walk_in_fight`, tamer `stand_off`).
+- **Question**: where do the live 1.43 s before the guard and 0.71 s before the step go? The simulator's same path
+  (test_sim `test_tidal_l1_pets_first`'s layout with `PETS_FIRST_VIA` off) takes 0.1 game s to the guard and starts the
+  step at once, and its decision code costs under 0.05 s of CPU, so the time is in the live link (state reads, intents)
+  or the humanized waits (the test runs with `--human off`).
+- **Until then**: the order as it is: 'All Guard Me' (humanize "hotkey" 0.25 s), then the stand-off's step.
+- **Look**: the captures' C2S around each "attacked on the way in; the pets guard" line of the day's tasks: the time
+  from the S2C 0xA1 that lowered Logan's hits to the agent's next 0xAD (the guard) and next 0x02 (a step); the
+  harness/replay.py `timed_packets` loop of this item's numbers (src "agent").
+- **Decide**: at 10+ stands: median hit -> step over 1 s -> profile the live path (wall-clock marks around
+  `walk_in_stop`, `guard_shooters`, the route plan, `doing`, `Team.say`, `Team.stand_off`) and remove what the time is
+  spent on; under 1 s -> close it. Report only otherwise.
+- **Evidence so far**: 2026-12-19: 1 stand, hit -> guard 1.43 s, -> step 2.14 s.
 
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 

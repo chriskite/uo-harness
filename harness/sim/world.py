@@ -1401,6 +1401,8 @@ class World:
             self.count("player_damage_kind", f"{kind}: {by.key}" if by is not None   # 'charge: bullvore'
                        else f"{kind}: {src}" if src else kind, n)
             self.level_hits.append((self.t, by.key if by is not None else kind, n))
+        elif victim.kind == "player":
+            self.count("player_damage_off", self._transit(), n)
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
                                     cheb(by.pos, victim.pos) if by is not None else None,
@@ -1889,6 +1891,8 @@ class World:
             self._unseen_tick()
         if self.eerie_on:
             self._eerie_tick()
+        if not pl.ghost and not self._on_level():
+            self.count("off_s", self._transit(), TICK_S)
         if not pl.ghost and self._on_level():
             self.metrics["hunt_s"] += TICK_S
             for name, b in (self.sc.get("places") or {}).items():
@@ -2009,6 +2013,13 @@ class World:
                   f"{{ tilepic 17 39 50284 }}{{ tilepichue 58 50 {first} 2904 }}{{ tilepichue 58 64 {second} 2904 }}")
         self.send(P.close_gump(gp["id"]))
         self.send(P.gump(self.player.serial, gp["id"], layout, ["Oxygen"]))
+
+    def _transit(self) -> str:
+        """Off the hunting level: the scenario's `transit` box we stand in (Tidal Tomb's "level 1", "level 2": the walks
+        in and out across them), else "elsewhere"; the damage and time there are counted apart (run.py)."""
+        pl = self.player
+        return next((k for k, b in (self.sc.get("transit") or {}).items()
+                     if b[0] <= pl.x <= b[2] and b[1] <= pl.y <= b[3]), "elsewhere")
 
     def _on_level(self) -> bool:
         """Whether we stand on the hunting level (scenario `area`): the time and the damage counted per hour on it,

@@ -4022,6 +4022,50 @@ first (built, off)") are built behind switches, **all off**: the batches below d
   teleporter or meet us on level 2, so the case of the live run (the red left a level up) is rare in it and the
   batch can't judge the rules: docs/NIGHTLY_TODO.md `flight-guard-a-level-down`.
 
+### Tidal Tomb: level 1's leg pets first (2026-12-19)
+
+Run review hunt-20261219-182310-3522 finding 2 (and hunt-20261219-203304-a3c8 finding 5, hunt-20261219-211737-e1ca
+findings 1-2): each walk across level 1 to the teleporter (6609, 2060), Logan in front on 'All Follow Me', woke the same
+spawn on him: the oozing noughtilus beside (6644, 2050) and the corridor nest of a dungeon-nest crab, a bottomfeeder and
+pincer crabs at (6640-6646, 2018-2037). Live that leg was 765 s of the 18:23 run's 6486 s in the dungeon and ~660 of its
+1908 on Logan; 20:49:37 100 -> 20 in 5 s; 21:20:48 all 94 of that run's. The rules of "the transit walks" above, on
+this leg alone: `loop_hunt.PETS_FIRST_VIA = ((6609, 2060),)` (docs/HUNT_LOOP.md "The transit walks: the pets first").
+
+- **New counts** (`World._transit`, run.py `player_damage_off` and `off_s`): Logan's damage and seconds off the hunting
+  level by the scenario's `transit` boxes (Tidal Tomb's "level 1" and "level 2"). Until now a level 3 batch's
+  `player_damage_taken` held level 3 only (`--area`), so the walks' damage didn't show.
+- **Test** `test_tidal_l1_pets_first` (the 18:58:27 leg from (6654, 2073): the noughtilus at (6643, 2049), a pincer
+  crab idle at (6643, 2035), the nest crab at (6646, 2027) and the bottomfeeder at (6646, 2025), from the run's log;
+  seeds 1-6): with it off one of them took Logan first in 6 of 6, 81 of their hits on him, seed 1 stuck beside the
+  bottomfeeder ("the pets aren't within 3 tiles of us after 20 s"); on, none on him first, 34, all through.
+- **Level 3 batches** (the level 3 command of "Running" with `--others`, `--prior` a frozen store: run.py `seed_prior`'s
+  rows of harness/data/harness.db at 20:42 in a 1.4 MB copy, `read_prior` equal row for row; all arms back to back on
+  one snapshot worktree of 3fee8dd plus this change; "fought" the leg as `--fight-via 6609 2060`):
+
+  | seeds | runner | runs with a death | value banked / h | damage on Logan / h (level 3) | ... with the walks | pet deaths | level 1: damage on Logan / s there / deaths |
+  |---|---|---|---|---|---|---|---|
+  | 17-32 | before | 5 | 145,659 | 389 | 1,030 | 19 | 2,886 / 2,944 / 2 |
+  | 17-32 | **pets first** | 6 | 133,570 | 406 | 805 | 24 | 410 / 5,012 / 0 |
+  | 17-32 | fought | 4 | 145,460 | 375 | 804 | 23 | 204 / 8,121 / 0 |
+  | 33-96 | before | 17 | 142,311 | 374 | 906 | 137 | 8,207 / 9,539 / 1 |
+  | 33-96 | **pets first** | 14 | 146,881 | 377 | 824 | 113 | 1,776 / 20,009 / 0 |
+  | 33-96 | fought | 17 | 143,062 | 355 | 740 | 99 | 723 / 28,849 / 0 |
+  | 97-160 | before | 11 | 145,082 | 355 | 898 | 110 | 9,794 / 10,635 / 2 |
+  | 97-160 | **pets first** | 13 | 146,166 | 293 | 750 | 99 | 2,360 / 20,563 / 0 |
+  | 97-160 | fought | 12 | 139,078 | 330 | 713 | 89 | 658 / 27,033 / 0 |
+  | the 144 | before | 33 | 143,921 | 367 | 915 | 266 | 20,887 / 23,117 / 5 |
+  | the 144 | **pets first** | 33 | 145,207 | 343 | 790 | 236 | 4,546 / 45,584 / 0 |
+  | the 144 | fought | 33 | 141,501 | 346 | 735 | 211 | 1,585 / 64,003 / 0 |
+
+  A crossing (about one a run): before 154 on Logan in 170 s, pets first 34 in 343 s, fought 11 in 454 s (live ~100 a
+  crossing in the day's four reviews). Both arms pass (no more runs with a death, less damage); pets first also has
+  more value (+0.9 %; kills 12,792 -> 15,027: the pets take level 1's monsters), fought -1.7 %. Shipped: pets first.
+  The level 1 deaths go (5 -> 0); the runs' other deaths are level 2's fought leg and level 3's crawl, as before.
+- **The live-like level 3 batch** (`--level 3 --at-hunt --runs 32 --minutes 60 --seed 17 --others`, PACK_WEIGHT
+  (100, 450), RESUPPLY 140/45, `--vet-range 5`, the frozen prior) and **the level 1 batch** (`--runs 16 --seed 17
+  --others -- --vet-range 5`): identical run for run on and off (1 run with a death, 114,480 an hour, 683 on Logan, 18
+  pet deaths; 0, 89,550, 71, 0): neither walks to (6609, 2060).
+
 ### Tidal Tomb: the buccaneer's hook and the nest crab's Dig (2026-12-19)
 
 Run review hunt-20261219-144506-d5fc findings 1 and 2 (capture 20261219_115610; know #17377, #17378):
