@@ -122,6 +122,11 @@ OPEN_SPOTS = ((6764, 144), (6786, 200))
 STATION_BOX = (6783, 95, 6812, 141)
 
 
+def in_station(frame_xy) -> bool:
+    """A frame tile (to_frame's x, y) on the station (STATION_BOX)."""
+    return STATION_BOX[0] <= frame_xy[0] <= STATION_BOX[2] and STATION_BOX[1] <= frame_xy[1] <= STATION_BOX[3]
+
+
 def station_box(instance: str) -> tuple:
     """The station's box (x0, y0, x1, y1, inclusive: a --crawl-avoid box) in `instance`."""
     x0, y0 = in_instance(STATION_BOX[:2], instance)

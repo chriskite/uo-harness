@@ -1,6 +1,1372 @@
 {
   "name": "winterlands",
-  "note": "Not a simulator scenario (no dungeon, no spawns): the Winterlands event's creature specials (2026-12-19 to 12-26), here so the hunt runner reads them as it reads every scenario's (aggro.scenarios, tamer TARGET_EMOTES). docs/HUNT_LOOP.md 'Winterlands', docs/NOTES.md 'Winterlands'.",
+  "description": "The Winterlands holiday event's Normal instance (2026-12-19 to 12-26; docs/NOTES.md 'Winterlands', docs/HUNT_LOOP.md 'Winterlands', harness/winterlands.py): Logan recalls to the Prevalia bank ('Prev Bank' 1606,1524), buys a 15-minute session from Gaston the train conductor with a ticket and lands on the island's station platform with his pets; the crawl over the island's land, every kill paying event score, until the session's end puts him back in Prevalia. Built from capture 20261219_115610: the user's Normal run 13:56:32-14:11:22 (41,885 points, 46 paid kills) and the runner's sessions 14:28:28, 16:43:13 and 17:30:41 (the Hard run 13:19:39-13:34:28 for the Hard score). The session mechanics (conductor, ticket, clock, score, gifts, ejection) are the `event` block; the creatures, spawns and specials as in a dungeon scenario. The hunt runner also reads `specials` live (aggro.scenarios, tamer TARGET_EMOTES).",
+  "facet": 0,
+  "evidence": {
+    "kb": "winterlands_kb.json",
+    "observed": "winterlands_observed.json"
+  },
+  "calibration": {
+    "facet": 0,
+    "boxes": [
+      [
+        6616,
+        64,
+        6975,
+        359
+      ]
+    ],
+    "tags": [
+      "20261219_115610"
+    ],
+    "note": "sim/calibrate.py's region: the Normal copy of the island (winterlands.NORMAL_BOX, x 6616-6975, y 64-359 with its open water south). Only the packets with Logan in the box count: in capture 20261219_115610 the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02 and 17:30:42-17:38 (the user took over at 17:31:19). The Hard run (13:19:39-13:34:28, the east copy at +704, +436) is out: calibrate has one region for every tag, and Hard's creatures have 1.5x the hits and other numbers"
+  },
+  "inherit": {
+    "from": "mausoleum",
+    "keys": [
+      "player",
+      "tamer",
+      "loadout",
+      "bard",
+      "vet",
+      "potions",
+      "defaults"
+    ],
+    "note": "Logan Wolf's own blocks and the engine defaults: the Mausoleum's, as the other scenarios' (tamer.team the widows: FlUOrencePugh and ScarletUOhansson, his pets in every Normal session of the capture, calibrate's `pets`); a dict here updates the base's (player.start, defaults)"
+  },
+  "player": {
+    "start": [
+      6806,
+      125,
+      58
+    ],
+    "start_note": "the platform tile of the user's Normal arrival (13:56:32.90, z 58): --at-hunt starts here, inside a session (event.arrival)"
+  },
+  "defaults": {
+    "pets_first": [],
+    "pets_first_note": "no Winterlands type is known to go for the pets first",
+    "pet_ref": {
+      "pet": "FlUOrencePugh",
+      "bestiary": "Widows",
+      "level": 15
+    },
+    "pet_ref_note": "the pets in every session of the capture were FlUOrencePugh (giant black widow) and ScarletUOhansson (black widow), the widows team; FlUOrencePugh took 865 of the 1,138 numbers on the pets (the tank), so the measured melee and specials stand for her",
+    "respawn_s": [
+      180,
+      360
+    ],
+    "respawn_note": "[INFERENCE] a tree spirit back at its spot 361 s after a kill there (n=1); calibrate's candidates are hours (Logan away between). Other players kill most of the island's spawn out of our view (others.unseen), so a spawn's own timer is rarely what we meet; 180-360 s until a re-sighting measure"
+  },
+  "bard": {
+    "note": "no capture_d: the live fit's median and provoke_d stand"
+  },
+  "recall": {
+    "tome": 1145745907,
+    "rows": [
+      {
+        "name": "Home",
+        "at": [
+          4134,
+          1429,
+          6
+        ]
+      },
+      {
+        "name": "Prev Bank",
+        "at": [
+          1606,
+          1524,
+          20
+        ]
+      }
+    ],
+    "pet_range": 3,
+    "note": "Logan's rune tome 0x444AB1F3: its 'Prev Bank' row lands on (1606, 1524, 20) by the Prevalia bank (13:56:25, 14:28:23, 16:43:08, 17:30:36), 4 tiles from Gaston; Home the tome's default row. The island has no recall (no `dungeon` gold gates are known; the runner never recalls there: the session's end puts him in Prevalia, the recall home from there)"
+  },
+  "dungeon": {
+    "name": "Winterlands",
+    "facet": 0,
+    "boxes": [
+      [
+        6616,
+        64,
+        6975,
+        359
+      ],
+      [
+        7320,
+        500,
+        7679,
+        795
+      ]
+    ],
+    "gold_gates": [],
+    "recall_r": 2,
+    "note": "the two instances (Normal, Hard at +704, +436) as recall-free boxes [INFERENCE: whether the server allows a recall from inside is untested; the runner leaves only by the session's end]"
+  },
+  "area": [
+    6616,
+    64,
+    6975,
+    323
+  ],
+  "area_note": "the island's land (winterlands.ISLAND_BOX: the Normal copy less its open water south), where the batch counts the hunt",
+  "healers": [
+    {
+      "name": "Kineta",
+      "title": "the wandering healer",
+      "at": [
+        6789,
+        142,
+        40
+      ],
+      "body": 401,
+      "noto": 7,
+      "range": 4,
+      "pet_range": 12
+    }
+  ],
+  "healers_note": "Kineta (0x7B8C, body 401, notoriety 7) on (6789, 142, 40) south of the station, never moved (13:56-17:40). Her resurrection gump 0xB04C9A31 ('Resurrection', 'Do you wish to resurrect at this time?', Accept 1 / Decline 2) came with the ghost 4 tiles off her each time (14:36:38.02 at (6785, 145), 17:31:23.12 at (6785, 139), 17:35:49.98 at (6785, 143)): range 4; pet_range [INFERENCE: the town healers']. Baxter is on the same frame tile in Hard (7493, 578, 40)",
+  "runner": {
+    "heal_in_place": true,
+    "crawl_box": [
+      [
+        6616,
+        64,
+        6975,
+        323
+      ]
+    ],
+    "crawl_avoid": [
+      [
+        6783,
+        95,
+        6812,
+        141
+      ]
+    ],
+    "extra_args": [
+      "--vet-range",
+      "5"
+    ],
+    "levels": [
+      {
+        "name": "normal",
+        "default": true,
+        "note": "the Normal instance: in by the conductor's button 1 (event), the crawl over the island's land (crawl_box), the station platform and track walled off (crawl_avoid: winterlands.STATION_BOX, the runner's own --crawl-avoid live), out by the session's end"
+      }
+    ],
+    "note": "run.py's defaults with an `event` block: --winterlands normal --tickets <event.ticket.pack>, the recall to 'Prev Bank' (--enter-recall/--enter-rune), no enter_via or leave gates (the conductor in, the session's end out, then the recall home); the runner's own winterlands_args add the fast-crawl flags. extra_args: what the live command adds (--vet-range 5, the Healer's Codex reach the other shifts use) [run.py doesn't read this key yet]"
+  },
+  "spawn_note": "one spawn per cluster of a type's first sightings in the Normal island's land box (sightings of a type within 5 tiles merged, the earliest kept; notoriety 3-4, types with a kb row; the broods (slush waters, gripping tentacles), the copies and the wolfriders' direwolves left out) over the Normal sessions of capture 20261219_115610: 134. Other players hunt the island beside us, so some first sightings are of creatures already pulled off their spot; workers and overseers walk the island in groups (their gift caravans) [INFERENCE]",
+  "spawns": [
+    {
+      "key": "arctic arachnid",
+      "at": [
+        6785,
+        266,
+        39
+      ],
+      "note": "first seen 12-19 14:07:35 (6785, 266) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "arctic arachnid",
+      "at": [
+        6756,
+        263,
+        40
+      ],
+      "note": "first seen 12-19 14:07:47 (6756, 263) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "arctic arachnid",
+      "at": [
+        6806,
+        274,
+        0
+      ],
+      "note": "first seen 12-19 14:08:34 (6806, 274) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "arctic arachnid",
+      "at": [
+        6834,
+        250,
+        0
+      ],
+      "note": "first seen 12-19 14:09:37 (6834, 250) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "arctic arachnid",
+      "at": [
+        6887,
+        166,
+        5
+      ],
+      "note": "first seen 12-19 16:52:51 (6887, 166) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "black ice",
+      "at": [
+        6790,
+        279,
+        23
+      ],
+      "note": "first seen 12-19 14:07:43 (6790, 279) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "black ice",
+      "at": [
+        6881,
+        222,
+        12
+      ],
+      "note": "first seen 12-19 16:53:30 (6881, 222) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "boreal outrider",
+      "at": [
+        6690,
+        128,
+        1
+      ],
+      "note": "first seen 12-19 14:01:27 (6690, 128) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "boreal outrider",
+      "at": [
+        6797,
+        282,
+        2
+      ],
+      "note": "first seen 12-19 14:08:20 (6797, 282) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "boreal outrider",
+      "at": [
+        6871,
+        251,
+        40
+      ],
+      "note": "first seen 12-19 14:10:44 (6871, 251) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "boreal outrider",
+      "at": [
+        6650,
+        263,
+        0
+      ],
+      "note": "first seen 12-19 14:42:35 (6650, 263) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "kobold engineer",
+      "at": [
+        6697,
+        218,
+        45
+      ],
+      "note": "first seen 12-19 14:34:52 (6697, 218) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "kobold engineer",
+      "at": [
+        6693,
+        244,
+        45
+      ],
+      "note": "first seen 12-19 14:41:37 (6693, 244) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "kobold engineer",
+      "at": [
+        6695,
+        253,
+        46
+      ],
+      "note": "first seen 12-19 14:42:13 (6695, 253) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "mechanical minion",
+      "at": [
+        6700,
+        223,
+        45
+      ],
+      "note": "first seen 12-19 14:35:34 (6700, 223) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "mechanical minion",
+      "at": [
+        6699,
+        249,
+        45
+      ],
+      "note": "first seen 12-19 14:42:12 (6699, 249) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6812,
+        117,
+        41
+      ],
+      "note": "first seen 12-19 13:56:32 (6812, 117) at 8 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6814,
+        163,
+        41
+      ],
+      "note": "first seen 12-19 16:44:23 (6814, 163) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6842,
+        166,
+        42
+      ],
+      "note": "first seen 12-19 16:50:20 (6842, 166) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6863,
+        155,
+        41
+      ],
+      "note": "first seen 12-19 16:51:22 (6863, 155) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6845,
+        190,
+        42
+      ],
+      "note": "first seen 12-19 16:52:01 (6845, 190) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6870,
+        193,
+        41
+      ],
+      "note": "first seen 12-19 16:52:14 (6870, 193) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6742,
+        156,
+        13
+      ],
+      "note": "first seen 12-19 13:57:24 (6742, 156) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6762,
+        106,
+        9
+      ],
+      "note": "first seen 12-19 13:58:14 (6762, 106) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6767,
+        201,
+        3
+      ],
+      "note": "first seen 12-19 14:05:22 (6767, 201) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6736,
+        191,
+        22
+      ],
+      "note": "first seen 12-19 14:33:30 (6736, 191) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6852,
+        168,
+        41
+      ],
+      "note": "first seen 12-19 16:50:23 (6852, 168) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6876,
+        195,
+        41
+      ],
+      "note": "first seen 12-19 16:52:15 (6876, 195) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6701,
+        182,
+        0
+      ],
+      "note": "first seen 12-19 17:36:30 (6701, 182) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6748,
+        140,
+        1
+      ],
+      "note": "first seen 12-19 13:57:03 (6748, 140) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6714,
+        135,
+        -5
+      ],
+      "note": "first seen 12-19 14:00:21 (6714, 135) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6688,
+        133,
+        -5
+      ],
+      "note": "first seen 12-19 14:01:44 (6688, 133) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6748,
+        195,
+        41
+      ],
+      "note": "first seen 12-19 14:06:19 (6748, 195) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6786,
+        243,
+        44
+      ],
+      "note": "first seen 12-19 14:06:58 (6786, 243) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6681,
+        242,
+        19
+      ],
+      "note": "first seen 12-19 14:41:36 (6681, 242) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6890,
+        202,
+        25
+      ],
+      "note": "first seen 12-19 16:52:52 (6890, 202) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6897,
+        198,
+        3
+      ],
+      "note": "first seen 12-19 16:52:56 (6897, 198) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6775,
+        238,
+        42
+      ],
+      "note": "first seen 12-19 14:06:56 (6775, 238) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6774,
+        250,
+        41
+      ],
+      "note": "first seen 12-19 14:06:59 (6774, 250) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6821,
+        264,
+        -1
+      ],
+      "note": "first seen 12-19 14:09:33 (6821, 264) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6824,
+        145,
+        40
+      ],
+      "note": "first seen 12-19 16:43:13 (6824, 145) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6814,
+        191,
+        40
+      ],
+      "note": "first seen 12-19 16:48:09 (6814, 191) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6849,
+        150,
+        40
+      ],
+      "note": "first seen 12-19 16:50:21 (6849, 150) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6862,
+        143,
+        43
+      ],
+      "note": "first seen 12-19 16:51:16 (6862, 143) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6723,
+        118,
+        -1
+      ],
+      "note": "first seen 12-19 14:00:18 (6723, 118) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6699,
+        138,
+        0
+      ],
+      "note": "first seen 12-19 14:01:19 (6699, 138) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6720,
+        156,
+        23
+      ],
+      "note": "first seen 12-19 14:01:27 (6720, 156) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6680,
+        209,
+        21
+      ],
+      "note": "first seen 12-19 14:35:18 (6680, 209) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6832,
+        154,
+        41
+      ],
+      "note": "first seen 12-19 16:48:50 (6832, 154) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6862,
+        180,
+        38
+      ],
+      "note": "first seen 12-19 16:51:43 (6862, 180) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6897,
+        176,
+        0
+      ],
+      "note": "first seen 12-19 16:52:56 (6897, 176) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "snow serpent",
+      "at": [
+        6717,
+        127,
+        -1
+      ],
+      "note": "first seen 12-19 17:35:08 (6717, 127) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6816,
+        111,
+        41
+      ],
+      "note": "first seen 12-19 13:56:32 (6816, 111) at 14 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6821,
+        135,
+        41
+      ],
+      "note": "first seen 12-19 13:56:32 (6821, 135) at 15 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6777,
+        107,
+        41
+      ],
+      "note": "first seen 12-19 13:56:37 (6777, 107) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6779,
+        145,
+        42
+      ],
+      "note": "first seen 12-19 13:56:39 (6779, 145) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6798,
+        162,
+        41
+      ],
+      "note": "first seen 12-19 13:56:43 (6798, 162) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6766,
+        128,
+        37
+      ],
+      "note": "first seen 12-19 13:56:45 (6766, 128) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6756,
+        151,
+        41
+      ],
+      "note": "first seen 12-19 13:56:49 (6756, 151) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6749,
+        106,
+        0
+      ],
+      "note": "first seen 12-19 13:59:27 (6749, 106) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6739,
+        110,
+        1
+      ],
+      "note": "first seen 12-19 13:59:30 (6739, 110) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6770,
+        169,
+        46
+      ],
+      "note": "first seen 12-19 14:04:00 (6770, 169) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6775,
+        186,
+        39
+      ],
+      "note": "first seen 12-19 14:05:20 (6775, 186) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6790,
+        202,
+        41
+      ],
+      "note": "first seen 12-19 14:05:22 (6790, 202) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6758,
+        227,
+        43
+      ],
+      "note": "first seen 12-19 14:06:14 (6758, 227) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6746,
+        216,
+        40
+      ],
+      "note": "first seen 12-19 14:06:43 (6746, 216) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6820,
+        230,
+        41
+      ],
+      "note": "first seen 12-19 14:10:15 (6820, 230) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6770,
+        147,
+        44
+      ],
+      "note": "first seen 12-19 14:36:39 (6770, 147) at 17 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6777,
+        160,
+        41
+      ],
+      "note": "first seen 12-19 14:37:23 (6777, 160) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6679,
+        268,
+        -1
+      ],
+      "note": "first seen 12-19 14:42:47 (6679, 268) at 16 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6815,
+        148,
+        42
+      ],
+      "note": "first seen 12-19 16:43:13 (6815, 148) at 14 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6808,
+        187,
+        40
+      ],
+      "note": "first seen 12-19 16:48:04 (6808, 187) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6839,
+        164,
+        40
+      ],
+      "note": "first seen 12-19 16:49:46 (6839, 164) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6867,
+        157,
+        41
+      ],
+      "note": "first seen 12-19 16:51:25 (6867, 157) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6768,
+        158,
+        40
+      ],
+      "note": "first seen 12-19 17:31:01 (6768, 158) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6702,
+        184,
+        0
+      ],
+      "note": "first seen 12-19 17:36:30 (6702, 184) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tundra shaman",
+      "at": [
+        6814,
+        105,
+        40
+      ],
+      "note": "first seen 12-19 13:56:34 (6814, 105) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "tundra shaman",
+      "at": [
+        6759,
+        148,
+        42
+      ],
+      "note": "first seen 12-19 13:56:49 (6759, 148) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "tundra shaman",
+      "at": [
+        6743,
+        109,
+        0
+      ],
+      "note": "first seen 12-19 13:59:29 (6743, 109) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "tundra shaman",
+      "at": [
+        6787,
+        210,
+        40
+      ],
+      "note": "first seen 12-19 14:05:24 (6787, 210) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tundra shaman",
+      "at": [
+        6825,
+        224,
+        41
+      ],
+      "note": "first seen 12-19 14:10:40 (6825, 224) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "tundra shaman",
+      "at": [
+        6770,
+        146,
+        46
+      ],
+      "note": "first seen 12-19 14:36:39 (6770, 146) at 17 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6724,
+        200,
+        3
+      ],
+      "note": "first seen 12-19 14:33:45 (6724, 200) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6672,
+        225,
+        0
+      ],
+      "note": "first seen 12-19 14:35:35 (6672, 225) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6691,
+        188,
+        0
+      ],
+      "note": "first seen 12-19 14:39:56 (6691, 188) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6657,
+        251,
+        0
+      ],
+      "note": "first seen 12-19 14:42:34 (6657, 251) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6657,
+        264,
+        2
+      ],
+      "note": "first seen 12-19 14:42:34 (6657, 264) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6711,
+        110,
+        0
+      ],
+      "note": "first seen 12-19 14:00:23 (6711, 110) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6707,
+        117,
+        0
+      ],
+      "note": "first seen 12-19 14:00:24 (6707, 117) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6770,
+        267,
+        40
+      ],
+      "note": "first seen 12-19 14:07:42 (6770, 267) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6779,
+        271,
+        38
+      ],
+      "note": "first seen 12-19 14:07:42 (6779, 271) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6848,
+        229,
+        2
+      ],
+      "note": "first seen 12-19 14:10:14 (6848, 229) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6855,
+        227,
+        2
+      ],
+      "note": "first seen 12-19 14:10:17 (6855, 227) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6850,
+        133,
+        42
+      ],
+      "note": "first seen 12-19 16:50:22 (6850, 133) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "wintergrip",
+      "at": [
+        6697,
+        129,
+        0
+      ],
+      "note": "first seen 12-19 14:00:26 (6697, 129) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "wintergrip",
+      "at": [
+        6728,
+        170,
+        31
+      ],
+      "note": "first seen 12-19 14:01:46 (6728, 170) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "wintergrip",
+      "at": [
+        6748,
+        209,
+        42
+      ],
+      "note": "first seen 12-19 14:06:19 (6748, 209) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "wintergrip",
+      "at": [
+        6759,
+        185,
+        4
+      ],
+      "note": "first seen 12-19 14:06:19 (6759, 185) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "wintergrip",
+      "at": [
+        6743,
+        203,
+        43
+      ],
+      "note": "first seen 12-19 14:39:00 (6743, 203) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "wintergrip",
+      "at": [
+        6696,
+        164,
+        -1
+      ],
+      "note": "first seen 12-19 17:34:59 (6696, 164) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6780,
+        112,
+        41
+      ],
+      "note": "first seen 12-19 13:56:36 (6780, 112) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6781,
+        157,
+        41
+      ],
+      "note": "first seen 12-19 13:56:42 (6781, 157) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6763,
+        141,
+        39
+      ],
+      "note": "first seen 12-19 13:56:48 (6763, 141) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6753,
+        225,
+        43
+      ],
+      "note": "first seen 12-19 14:06:16 (6753, 225) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6708,
+        220,
+        45
+      ],
+      "note": "first seen 12-19 14:34:28 (6708, 220) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6702,
+        221,
+        45
+      ],
+      "note": "first seen 12-19 14:34:29 (6702, 221) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6744,
+        197,
+        43
+      ],
+      "note": "first seen 12-19 14:39:25 (6744, 197) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6686,
+        235,
+        34
+      ],
+      "note": "first seen 12-19 17:36:48 (6686, 235) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6716,
+        236,
+        42
+      ],
+      "note": "first seen 12-19 17:37:54 (6716, 236) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6728,
+        227,
+        40
+      ],
+      "note": "first seen 12-19 17:38:14 (6728, 227) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6775,
+        127,
+        42
+      ],
+      "note": "first seen 12-19 13:56:38 (6775, 127) at 18 tiles, 5 first sightings within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6767,
+        160,
+        38
+      ],
+      "note": "first seen 12-19 13:56:45 (6767, 160) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6730,
+        184,
+        26
+      ],
+      "note": "first seen 12-19 14:03:28 (6730, 184) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6794,
+        174,
+        40
+      ],
+      "note": "first seen 12-19 14:04:23 (6794, 174) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6780,
+        201,
+        42
+      ],
+      "note": "first seen 12-19 14:05:22 (6780, 201) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6716,
+        213,
+        45
+      ],
+      "note": "first seen 12-19 14:34:11 (6716, 213) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6715,
+        228,
+        45
+      ],
+      "note": "first seen 12-19 17:37:53 (6715, 228) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6721,
+        241,
+        41
+      ],
+      "note": "first seen 12-19 17:38:11 (6721, 241) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6735,
+        218,
+        45
+      ],
+      "note": "first seen 12-19 17:38:20 (6735, 218) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6854,
+        213,
+        1
+      ],
+      "note": "first seen 12-19 14:10:53 (6854, 213) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6730,
+        220,
+        45
+      ],
+      "note": "first seen 12-19 14:34:28 (6730, 220) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6713,
+        221,
+        45
+      ],
+      "note": "first seen 12-19 14:34:28 (6713, 221) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6699,
+        233,
+        41
+      ],
+      "note": "first seen 12-19 14:41:34 (6699, 233) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6687,
+        238,
+        32
+      ],
+      "note": "first seen 12-19 17:36:49 (6687, 238) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6847,
+        215,
+        2
+      ],
+      "note": "first seen 12-19 14:10:44 (6847, 215) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6723,
+        221,
+        45
+      ],
+      "note": "first seen 12-19 14:34:28 (6723, 221) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6695,
+        230,
+        45
+      ],
+      "note": "first seen 12-19 14:35:36 (6695, 230) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6698,
+        242,
+        45
+      ],
+      "note": "first seen 12-19 14:41:37 (6698, 242) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6853,
+        219,
+        1
+      ],
+      "note": "first seen 12-19 16:53:56 (6853, 219) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6710,
+        235,
+        42
+      ],
+      "note": "first seen 12-19 17:37:27 (6710, 235) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "yeti",
+      "at": [
+        6812,
+        133,
+        40
+      ],
+      "note": "first seen 12-19 13:56:32 (6812, 133) at 8 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "yeti",
+      "at": [
+        6769,
+        164,
+        40
+      ],
+      "note": "first seen 12-19 13:56:44 (6769, 164) at 18 tiles, 4 first sightings within 5"
+    },
+    {
+      "key": "yeti",
+      "at": [
+        6763,
+        126,
+        40
+      ],
+      "note": "first seen 12-19 13:56:48 (6763, 126) at 18 tiles, 3 first sightings within 5"
+    },
+    {
+      "key": "yeti",
+      "at": [
+        6815,
+        220,
+        40
+      ],
+      "note": "first seen 12-19 16:54:54 (6815, 220) at 18 tiles, 1 first sighting within 5"
+    }
+  ],
   "specials": {
     "packed snow": [
       {
@@ -13,9 +1379,888 @@
         "reach": 12,
         "radius": 1,
         "delay_s": 1.64,
-        "damage_player": [44.0, 35.0],
-        "note": "capture 20261219_115610, hunt-20261219-164906-e860, damage_review: '*packs snow*' with its animation (action 23) from 10 tiles, the packed snow gone from view (it rolls), 1.64 s later 'You are bowled over!' on Logan, -44 (16:51:21.11) and -35; 98 on him in 3 hits (stood still for 2 of them). Its target can be Logan, not only a pet (target_self): his own tile is kept radius + 1 off in the window as the pets' are. The radius 1 and whether a step gets out of it are [INFERENCE] until the next session's damage review (n=3)."
+        "damage_player": [
+          44.0,
+          35.0
+        ],
+        "note": "capture 20261219_115610, hunt-20261219-164906-e860, damage_review: '*packs snow*' with its animation (action 23) from 10 tiles, the packed snow gone from view (it rolls), 1.64 s later 'You are bowled over!' on Logan, -44 (16:51:21.11) and -35; 98 on him in 3 hits (stood still for 2 of them). Its target can be Logan, not only a pet (target_self): his own tile is kept radius + 1 off in the window as the pets' are. The radius 1 and whether a step gets out of it are [INFERENCE] until the next session's damage review (n=3). Simulator cadence first_s 2-6, every_s 14 and damage_pet as damage_player are [INFERENCE] (3 rolls on Logan in one session; the cadence on the pets unmeasured).",
+        "first_s": [
+          2.0,
+          6.0
+        ],
+        "every_s": 14.0,
+        "damage_pet": [
+          44.0,
+          35.0
+        ]
+      }
+    ],
+    "shardling": [
+      {
+        "kind": "burst",
+        "id": "ice_shards",
+        "text": "*crystalizes*",
+        "first_s": [
+          1.0,
+          4.0
+        ],
+        "every_s": 8.5,
+        "target": "random",
+        "center": "target",
+        "reach": 11,
+        "telegraph_s": [
+          3.0,
+          3.2
+        ],
+        "radius": 5,
+        "chance": 1.0,
+        "chance_player": 0.67,
+        "damage_pet": null,
+        "damage_player": null,
+        "bleed": {
+          "tick_pet": [
+            13,
+            20,
+            17
+          ],
+          "tick_player": [
+            22,
+            26,
+            26
+          ],
+          "every_s": 3.0,
+          "seconds": 15.0,
+          "text": "You are impaled by ice shards and begin to bleed!"
+        },
+        "art": {
+          "graphic": 41544,
+          "hue": 2259,
+          "s": 0.5
+        },
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19) (24 casts): '*crystalizes*' every 7.9-11.2 s (median 8.5, n=10 per shardling) and at the same instant a 'crystal shard' item 0xA248 hue 2259 on the tile of one of ours (its target: a pet 15 times, Logan 5 times from 6-11 tiles off, so `target` random within 11) with a countdown 3, 2, 1 over it, deleted 2.92-3.19 s later; then 28 effects 0x223A-0x223D hue 2258 thrown to tiles 1-5 round it and 'You are impaled by ice shards and begin to bleed!' on Logan 3.01-3.19 s after the cue (n=10). No number of its own: a stacked bleed, its first tick 3.0 s after the line, 5 ticks 3 s apart ('You are no longer bleeding.' 15.0 s after the line, n=6): Logan 22-26 (26 most), the pets 13-20 (17 most). Logan impaled 8 of 12 times within 5 of the crystal at the cue (0 off 3 of 5), 2 of 5 at 6-7 and 0 of 6 at 8+ (positions at the cue, he walks 3 s after): radius 5 and chance_player 0.67 [INFERENCE: the 28 shards land on random tiles round it]; the pets beside the crystal bled after nearly every cast (chance 1.0 [INFERENCE]). Live the crystal is on the ground from the cue (the world draws `art` at the landing). Not modelled: 'Ice shards pierce your armor!' (66 on Logan at 16:53:37 from 9 tiles, armor pierced 30 s; 61 in the Hard run; n=1 a copy)"
+      }
+    ],
+    "snow serpent": [
+      {
+        "kind": "burst",
+        "id": "burrow",
+        "text": "*submerges*",
+        "first_s": [
+          3.0,
+          10.0
+        ],
+        "every_s": 24.0,
+        "telegraph_s": [
+          3.8,
+          7.8
+        ],
+        "dig": {
+          "under_s": [
+            1.9,
+            2.0
+          ]
+        },
+        "center": "target",
+        "reach": 12,
+        "radius": 6,
+        "damage_pet": [
+          56,
+          88,
+          64
+        ],
+        "damage_player": [
+          25,
+          58,
+          46
+        ],
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 12 burrows; know 'snow serpent: burrow'. '*submerges*' is said by a 'snow' item 0x54CE hue 2875 put on the serpent's tile (deleted 1.94-2.04 s later); the serpent leaves view and is back 3.8-7.8 s after the cue (median 5.3, by 1 s samples) 0-6 tiles from where it went under, beside its target, and at once one number on each of ours near: Logan 25, 44, 45, 48, 48, 58 (n=6), the pets 56-88 (median 64, n=14). Logan hit 2-6 off its new tile (by 1 s samples) 6 of 7 times, spared once at 4: radius 6 [INFERENCE]. Every ~24 s a serpent (26 s and 22.5 s, n=2 serpents) [INFERENCE: first_s]. Its status label ('*discord 1m 1s*' etc.) comes with the re-add, so the client's labels mark the surfacing"
+      }
+    ],
+    "slush": [
+      {
+        "kind": "brood",
+        "key": "slush water",
+        "cue": "",
+        "text": "",
+        "first_s": [
+          8.0,
+          15.0
+        ],
+        "every_s": [
+          9.2,
+          10.8
+        ],
+        "delay_s": 0.0,
+        "max": 3,
+        "with_summoner": true,
+        "note": "capture 20261219_115610: 17 slush waters (1,000 hits each, notoriety 3-4) came into being beside 8 slushes while they fought: two per slush 9.2-10.8 s apart (16:48:24/35, 16:49:27/38, 16:51:04/13), the first 12-15 s after the slush was first seen (n=2; 43 s once), up to 3 per slush (14:09:33-14:10:03: 6 by two slushes). Every one died in the same packet as its slush (16 of 16; the 17th at the session's end), so not a split on death: a brood that dies with it. The waters' kills pay no score (n=16, know #17379); none put a number on ours (calibrate: 0 on the pets, 0 on Logan): kb `passive`"
+      }
+    ],
+    "wintergrip": [
+      {
+        "kind": "brood",
+        "key": "gripping tentacle",
+        "cue": "",
+        "text": "",
+        "first_s": [
+          0.5,
+          3.0
+        ],
+        "every_s": [
+          2.4,
+          2.8
+        ],
+        "delay_s": 0.0,
+        "max": 6,
+        "with_summoner": true,
+        "note": "capture 20261219_115610: 34 gripping tentacles (1,000 hits; 1,029 taken by the one killed alone) round 7 wintergrips in their fights, two at a time 5.0-5.5 s apart, 0-4 tiles off it, up to 11 in one 68 s fight (17:34:59); each died in the packet its wintergrip died in (the score line 1,191 a wintergrip's, the tentacles' corpses beside). Pairs as one every 2.4-2.8 s [INFERENCE]; none put a number on ours (calibrate: 0): kb `passive` [INFERENCE: their grip unseen]"
+      }
+    ],
+    "winter wolfrider": [
+      {
+        "kind": "burst",
+        "id": "volley",
+        "text": "*fires volley*",
+        "first_s": [
+          1.0,
+          4.0
+        ],
+        "every_s": 7.7,
+        "target": "random",
+        "center": "target",
+        "reach": 10,
+        "radius": 0,
+        "delay_s": 0.3,
+        "numbers": 4,
+        "damage_pet": [
+          11,
+          20,
+          13
+        ],
+        "damage_player": [
+          10,
+          14,
+          12
+        ],
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 17 volleys; know #17356. '*fires volley*' every 7.5-9.5 s (median 7.7, n=11), arrows on one of ours 5-8 tiles off: on Logan 4 numbers 0.0-0.9 s after the cue (11, 13, 12, 10 at 14:00:2x; 10-14, n=7), the pets 11-20 (median 13). Its plain shots between are its swings (kb ai ranged; calibrate: 12-19 on the pets, n=30). Its direwolf mount dies with it (a direwolf corpse in the same packet, 11 of 11): not a creature of its own here"
+      }
+    ],
+    "winterlands miscreant": [
+      {
+        "kind": "burst",
+        "id": "snowballs",
+        "text": "*readies snowballs*",
+        "first_s": [
+          1.0,
+          5.0
+        ],
+        "every_s": 5.2,
+        "target": "random",
+        "center": "target",
+        "reach": 8,
+        "radius": 0,
+        "delay_s": 3.8,
+        "damage_pet": [
+          12,
+          31,
+          18
+        ],
+        "damage_player": [
+          19,
+          26,
+          24
+        ],
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 38 casts. '*readies snowballs*' every 5.0-8.4 s (median 5.2, n=23); 3.84 s later (damage_review) a number on one of ours 3-7 tiles off: Logan 19, 24, 26, 26 (n=4), the pets 12-31 (median 18, mixed with swings). The user stood still for 1 of 3 (a step may dodge it [INFERENCE]); its target [INFERENCE: random among ours within 8]"
+      }
+    ],
+    "yeti": [
+      {
+        "kind": "burst",
+        "id": "intimidate",
+        "text": "*intimidates*",
+        "first_s": [
+          1.0,
+          5.0
+        ],
+        "every_s": 15.9,
+        "radius": 5,
+        "damage_pet": null,
+        "damage_player": [
+          16,
+          17
+        ],
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 12 casts; know #17359. '*intimidates*' every 15.3-16.5 s (n=4); at the same instant '*intimidated*' over those of ours 1-5 off it (pets 11 times, Logan once at 3), with no number on the pets; on Logan 'The creature's yell cowers you, lowering your defense and armor!' and 17 (16 in the Hard run, 4.7 s after its cue from 7 tiles), 'Your armor is no longer pierced.' 15 s later. Not modelled: the armor and defense cut (15 s) [INFERENCE: no world rider for it]"
+      }
+    ],
+    "kobold engineer": [
+      {
+        "kind": "burst",
+        "id": "ticking_device",
+        "text": "*readies ticking device*",
+        "first_s": [
+          1.0,
+          5.0
+        ],
+        "every_s": 8.0,
+        "target": "random",
+        "center": "target",
+        "reach": 12,
+        "telegraph_s": [
+          4.3,
+          4.9
+        ],
+        "radius": 2,
+        "damage_pet": [
+          39,
+          48,
+          45
+        ],
+        "damage_player": [
+          42,
+          48
+        ],
+        "art": {
+          "graphic": 9244,
+          "hue": 2963,
+          "s": 0.5
+        },
+        "note": "capture 20261219_115610 (19 casts, 14:41 and 17:39): '*readies ticking device*' every 7.5-9.7 s (median 8.0, n=13); 1.3-1.9 s later a 'ticking device' item 0x241C hue 2963 on the ground with a countdown 3, 2, 1, and ~3 s after its '3' one number on each of ours by it: both pets 39-48 (median 45, n=8), Logan 42 at 4 off it (17:39, n=1) and 48 at 15 off its kobold (14:41). radius 2 [INFERENCE], the device on its target's tile [INFERENCE]"
+      }
+    ],
+    "arctic arachnid": [
+      {
+        "kind": "burst",
+        "id": "web",
+        "text": "*spins web*",
+        "first_s": [
+          1.0,
+          5.0
+        ],
+        "every_s": 7.9,
+        "target": "random",
+        "center": "target",
+        "reach": 10,
+        "radius": 0,
+        "damage_pet": null,
+        "damage_player": null,
+        "root": {
+          "hold_s": 6.0,
+          "text": "You are entangled in an icy web."
+        },
+        "note": "capture 20261219_115610: 8 webs in Normal (16 in Hard). '*spins web*' every 7.5-10.8 s (median 7.9, n=5); once on Logan: 'You are entangled in an icy web.' 14:08:24.61, 'You are no longer entangled.' 6.07 s later, no number (n=1). Its target [INFERENCE: random within 10]; its lethal poison is the wiki's (kb poison)"
+      }
+    ],
+    "tree spirit": [
+      {
+        "kind": "burst",
+        "id": "wintervines",
+        "first_s": [
+          3.0,
+          12.0
+        ],
+        "every_s": 20.0,
+        "center": "target",
+        "reach": 1,
+        "radius": 0,
+        "damage_pet": [
+          16,
+          24
+        ],
+        "damage_player": [
+          16,
+          24,
+          20
+        ],
+        "root": {
+          "hold_s": 5.1,
+          "text": "You are caught in wintervines!"
+        },
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 'You are caught in wintervines!' on Logan 4 times (13:58:55, 14:04:08, 14:31:16, 14:31:22) with a number at once (16, 24, 20, 13/23), 'You are no longer entangled.' 5.1-5.2 s later (n=3); a tree spirit beside him (1 off, damage_review) and no emote. The source [INFERENCE: the tree spirit, the vines' name], every_s and the pets' numbers [INFERENCE]"
+      },
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.1,
+        "tick_player": [
+          5,
+          7
+        ],
+        "tick_pet": [
+          5,
+          7
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "text": "The creature rakes you with sharp vines, causing you to bleed!",
+        "note": "capture 20261219_115610: 'The creature rakes you with sharp vines, causing you to bleed!' once (13:58:58.75, a tree spirit 1 off): 7 at the line, then 5, 5, 5, 6, 6 every 3 s, 'You are no longer bleeding.' 15.1 s later. chance per hit [INFERENCE: 1 of its 11 melee numbers on Logan]"
+      }
+    ],
+    "winterlands enforcer": [
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 0.35,
+        "tick_player": [
+          8,
+          12
+        ],
+        "tick_pet": [
+          8,
+          12
+        ],
+        "every_s": 3.0,
+        "seconds": 9.0,
+        "text": "The creature carves into you, causing you to bleed!",
+        "note": "capture 20261219_115610 17:31:09-18 (the runner's death 13 s after the run-out, several enforcers on Logan): 'The creature carves into you, causing you to bleed!' 6 times in 9 s, his numbers then 10 (5-12) 2-3 a second from the stacks. chance, tick period and length [INFERENCE: n=1 death]; its plain melee on Logan 5-12 (median 10, n=11)"
+      }
+    ],
+    "mirror ice": [
+      {
+        "kind": "brood",
+        "key": "transfixed copy",
+        "cue": "*reflects*",
+        "text": "",
+        "first_s": [
+          1.0,
+          5.0
+        ],
+        "every_s": [
+          20.0,
+          30.0
+        ],
+        "delay_s": 0.0,
+        "max": 1,
+        "total": 1,
+        "note": "capture 20261219_115610: '*reflects*' 14 times (often in bursts 0-1.4 s apart, n=11), and copies of ours fought the pets: 'transfixed copy of fluorencepugh' 3 (giant black widow body, 8,000 hits: 8,001 taken by each of the 2 killed, 48-55 on the pets) and one 'Logan Wolf' (8,001). One copy a mirror ice [INFERENCE: 4 copies to 9 mirror ices]; the kills of copies paid nothing seen [INFERENCE]"
       }
     ]
-  }
+  },
+  "ranged_observed": {
+    "tundra shaman": {
+      "damage": [
+        17,
+        27,
+        23
+      ],
+      "damage_player": [
+        21,
+        26
+      ],
+      "note": "capture 20261219_115610: its spells (kb MeleeMage) on the pets with no melee beside: 17-27 (median 23, n=6, calibrate damage_ranged_sole); on Logan 'cast (by its animation)' 21, 23, 26 (damage_review, n=3)"
+    },
+    "wintergrip": {
+      "damage": [
+        14,
+        27,
+        23
+      ],
+      "damage_player": [
+        23,
+        23
+      ],
+      "note": "capture 20261219_115610: its spells (kb Mage) on the pets 14-27 (median 23, n=4, calibrate); on Logan 23 twice (damage_review)"
+    },
+    "black ice": {
+      "damage": [
+        66,
+        77,
+        68
+      ],
+      "note": "capture 20261219_115610: numbers on the pets with it not beside them, 66-77 (median 68, n=3, calibrate damage_ranged_sole) [INFERENCE: a ranged attack of its own; its every_s the default]"
+    }
+  },
+  "others": {
+    "enabled": true,
+    "arrive_per_h": 49.7,
+    "stay_s": [
+      2,
+      54,
+      12
+    ],
+    "notoriety": 1,
+    "bodies": [
+      400,
+      400,
+      401
+    ],
+    "names": [
+      "Big Boooty Judy",
+      "El Vampiro",
+      "La Tondeuse",
+      "Lady Alystin Ryrrl",
+      "Lady Bindia",
+      "Lady DonkeyTeeth",
+      "Lady Gravevixen",
+      "Lady HonkyTonk",
+      "Lady Kaizen Noctis",
+      "Lady Redbush",
+      "Lord Caracole",
+      "Lord Dillian",
+      "Lord Draxax",
+      "Lord ElBarbaUO",
+      "Lord Elija",
+      "Lord Gorlok",
+      "Lord M i K K Y",
+      "Lord Safety",
+      "Lord Simple Life",
+      "Lord Van Ayylan",
+      "Petal",
+      "Reverend Tom",
+      "Shakezuma",
+      "Stone Wizard",
+      "Zymu'Zu Zyutimus",
+      "baby balls bryd",
+      "kitsuna"
+    ],
+    "pets": [
+      {
+        "name": "a devilbat",
+        "body": 386,
+        "tag": "(bonded)",
+        "w": 128
+      },
+      {
+        "name": "a harvestman",
+        "body": 385,
+        "tag": "(bonded)",
+        "w": 128
+      },
+      {
+        "name": "a winterbone",
+        "body": 485,
+        "tag": "(bonded)",
+        "w": 125
+      },
+      {
+        "name": "a vampire",
+        "body": 722,
+        "tag": "(summoned)",
+        "w": 97
+      },
+      {
+        "name": "a black widow",
+        "body": 736,
+        "tag": "(bonded)",
+        "w": 67
+      },
+      {
+        "name": "a greater tundra manticore",
+        "body": 843,
+        "tag": "(bonded)",
+        "w": 65
+      }
+    ],
+    "pet_share": 0.55,
+    "dps": [
+      178,
+      885,
+      456
+    ],
+    "every_s": 1.5,
+    "reach": 8,
+    "step_s": 0.2,
+    "engage_r": 10,
+    "linger_s": [
+      5,
+      40,
+      15
+    ],
+    "roam_r": 40,
+    "pet_part": 0.6,
+    "hits": 1000,
+    "unseen": {
+      "life_s": 150,
+      "start_fill": 0.5,
+      "note": "the island's other hunters out of our view (World._unseen_tick): 4-10 players inside Normal at each entry (event.conductor.players_inside) over ~26,400 tiles; corpses of others' kills all over (426 'You may not loot this corpse.' in the Normal sessions), while in our view they killed only 14 of 140 deaths. life_s 150 and start_fill 0.5 [INFERENCE: not fitted yet; with them the user's 46 kills in 15 min needs a spawn up most of the time]"
+    },
+    "note": "other players in Logan's view on the Normal island, measured over the Normal sessions of capture 20261219_115610 (3,260 s inside, one-second samples, every human body of notoriety 1-2-6 within 18 that isn't Logan): 27 players, 45 appearances (gaps over 30 s split them): 49.7 an hour; in view 0.23 on average, anyone 18.4 % of the time (at most 5); an appearance's stay 2-54 s (median 12, mean 22). Of the 140 monster deaths in view 126 were ours (score lines) and 14 others'. Their pets: the most seen non-human followers. dps, reach, linger, pet_share, hits: the Petram block's [INFERENCE]"
+  },
+  "trip": {
+    "note": "the user's Normal run 2026-12-19 13:56:32-14:11:22 (capture 20261219_115610, the widows, songs 19.1 %): one session, 889 s (832 s of it alive and inside per play_review); kills: the score lines (46, every one a kill of ours); player_damage: every '-N' on Logan (691, 2,990 an hour); potions 7; vet_uses: 'You begin using veterinary supplies.' 59; no death, no pet death; event_points 41,885 (2,826 a minute). parity: the runner's fast stretch 16:49:20-16:58:02 (the rules of 86dcac1) and its whole 16:43:13 session",
+    "hunt_s": 889.0,
+    "kills": 46,
+    "player_damage": 691,
+    "potions": 7,
+    "vet_uses": 59,
+    "deaths": 0,
+    "event_sessions": 1,
+    "event_points": 41885,
+    "event_kills_paid": 46,
+    "event_points_per_min": 2826,
+    "parity": {
+      "runner_fast": {
+        "window": "2026-12-19T16:49:20/2026-12-19T16:58:02",
+        "s": 523,
+        "event_points": 19579,
+        "event_kills_paid": 21,
+        "player_damage": 570,
+        "potions": 8,
+        "vet_uses": 24
+      },
+      "runner_session": {
+        "window": "2026-12-19T16:43:13/2026-12-19T16:58:02",
+        "s": 889,
+        "event_points": 30727,
+        "event_kills_paid": 36,
+        "player_damage": 591,
+        "potions": 9,
+        "vet_uses": 33,
+        "deaths": 0
+      },
+      "runner_session_1": {
+        "window": "2026-12-19T14:28:28/2026-12-19T14:43:30",
+        "s": 902,
+        "event_points": 26954,
+        "event_kills_paid": 26,
+        "gift_points": 3000,
+        "player_damage": 978,
+        "potions": 13,
+        "vet_uses": 44,
+        "deaths": 1,
+        "note": "dead 14:35:43 to two gift traps; the user took over the ghost"
+      }
+    }
+  },
+  "event": {
+    "kind": "winterlands",
+    "instance": "normal",
+    "box": [
+      6616,
+      64,
+      6975,
+      359
+    ],
+    "offsets": {
+      "normal": [
+        0,
+        0
+      ],
+      "hard": [
+        704,
+        436
+      ]
+    },
+    "note": "The Winterlands session (2026-12-19 to 12-26; harness/winterlands.py, docs/NOTES.md 'Winterlands', know #17286, #17353, #17354, #17366, #17379), every number from capture 20261219_115610 (the user's Hard run 13:19:39-13:34:28 and Normal run 13:56:32-14:11:22, the runner's Normal sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-) unless marked [INFERENCE]. Read by sim/world.py only when present. Fields beyond the slices' contract: `instance` (run.py's --winterlands), `box` (the Normal copy inclusive; + `offsets` = an instance), conductor `noto` / `use_r` / `pets_r` / `players_inside`, `arrival_tiles`, `ejected_tiles`, `lines.left_alt_s` / `session_alt_s`, gifts `graphics` / `use_r` / `countdown_s` / `lines`, the trap's bleed `pets_r` / `tick_pet`, the damage bonus `x`, score `shared`, `reindeer` (a boreal outrider's mount, not yet in the world). No `splits`: the slush's waters are a `brood` with_summoner (specials.slush), not a split on death",
+    "conductor": {
+      "name": "Gaston",
+      "title": "the train conductor",
+      "serial": 35121,
+      "at": [
+        1610,
+        1528,
+        27
+      ],
+      "body": 400,
+      "noto": 7,
+      "use_r": 3,
+      "pets_r": 12,
+      "gump_id": 3589672332,
+      "enter_button": 3,
+      "instance_button": {
+        "normal": 1,
+        "hard": 2
+      },
+      "menu_layout": "{ gumppic 6 202 11055 hue=2489 }{ gumppic 7 15 11055 hue=2489 }{ gumppic 210 202 11055 hue=2499 }{ gumppic 209 15 11055 hue=2881 }{ gumppic 47 21 3604 hue=2914 }{ gumppic 47 140 3604 hue=2914 }{ gumppic 126 140 3604 hue=2914 }{ gumppic 126 21 3604 hue=2914 }{ gumppic 47 250 3604 hue=2914 }{ gumppic 47 293 3604 hue=2914 }{ gumppic 328 202 11055 hue=2489 }{ gumppic 327 15 11055 hue=2489 }{ gumppic 449 140 3604 hue=2914 }{ gumppic 449 21 3604 hue=2914 }{ gumppic 449 250 3604 hue=2914 }{ gumppic 449 293 3604 hue=2914 }{ gumppic 344 140 3604 hue=2914 }{ gumppic 344 21 3604 hue=2914 }{ gumppic 249 140 3604 hue=2914 }{ gumppic 249 21 3604 hue=2914 }{ gumppic 344 250 3604 hue=2914 }{ gumppic 344 293 3604 hue=2914 }{ gumppic 278 250 3604 hue=2914 }{ gumppic 249 250 3604 hue=2914 }{ gumppic 249 293 3604 hue=2914 }{ gumppic 534 140 3604 hue=2914 }{ gumppic 534 22 3604 hue=2914 }{ gumppic 534 250 3604 hue=2914 }{ gumppic 534 293 3604 hue=2914 }{ gumppic 567 140 3604 hue=2914 }{ gumppic 567 21 3604 hue=2914 }{ gumppic 567 250 3604 hue=2914 }{ gumppic 567 293 3604 hue=2914 }{ gumppic 126 250 3604 hue=2914 }{ gumppic 126 293 3604 hue=2914 }{ gumppic 269 6 2446 }{ text 310 7 150 0 18 0 1 0 0 0 }{ text 577 27 149 1 18 0 1 0 0 0 }{ button 555 30 2118 2117 1 0 2 }{ button 83 383 2151 2154 1 0 3 }{ text 120 387 63 2 18 0 1 0 0 0 }{ gumppic 46 366 96 hue=2796 }{ gumppic 198 366 96 hue=2796 }{ gumppic 365 366 96 hue=2796 }{ gumppic 517 366 96 hue=2796 }{ button 484 383 2151 2154 1 0 4 }{ text 521 386 2550 3 18 0 1 0 0 0 }{ text 115 60 2655 4 18 0 1 0 0 0 }{ text 130 80 2655 5 18 0 1 0 0 0 }{ text 145 100 2655 6 18 0 1 0 0 0 }{ tilepichue 55 386 45259 2903 }{ tilepic 554 320 48342 }{ tilepic 472 318 48328 }{ tilepic 594 325 48350 }{ tilepic 512 316 48348 }{ tilepic 102 164 4655 }{ tilepic 119 142 45252 }{ tilepic 155 162 4655 }{ tilepic 176 147 45254 }{ tilepic 46 163 4655 }{ tilepic 69 158 45239 }{ text 63 191 2655 7 18 0 1 0 0 0 }{ tilepichue 56 310 45259 2903 }{ gumppic 130 226 4504 }{ text 87 311 2655 8 18 0 1 0 0 0 }{ gumppic 232 256 4501 }{ text 113 331 2655 9 18 0 1 0 0 0 }{ text 297 190 2655 10 18 0 1 0 0 0 }{ text 307 215 63 2 18 0 1 0 0 0 }{ text 290 240 2655 11 18 0 1 0 0 0 }{ tilepichue 348 240 45259 2903 }{ text 378 240 2603 12 18 0 1 0 0 0 }{ text 286 265 2655 13 18 0 1 0 0 0 }{ text 286 290 2655 14 18 0 1 0 0 0 }{ text 122 311 2603 15 18 0 1 0 0 0 }{ gumppic 438 198 4501 }{ tilepic 484 162 4655 }{ tilepic 538 161 4655 }{ tilepic 590 160 4655 }{ tilepichue 507 154 45246 2903 }{ tilepichue 602 152 45241 2908 }{ tilepic 555 152 45248 }{ gumppic 555 220 4504 }{ text 514 277 2655 8 18 0 1 0 0 0 }{ text 496 191 2655 16 18 0 1 0 0 0 }{ gumppic 46 136 96 hue=2796 }{ gumppic 198 136 96 hue=2796 }{ gumppic 365 136 96 hue=2796 }{ gumppic 517 136 96 hue=2796 }{ text 549 277 2090 17 18 0 1 0 0 0 }{ text 539 295 2655 9 18 0 1 0 0 0 }{ tilepic 639 319 48340 }{ tilepic 438 375 48348 }\u0000",
+      "menu_lines": [
+        "Winterlands Event",
+        "View [EventScore",
+        "Enter Winterlands",
+        "View Additional Event Info",
+        "The Winterlands Express has pulled into Prevalia and holiday spirit is in the air!",
+        "Tickets to the fabled Winterlands have been scattered throughout the realm,",
+        "and lucky is the individual who should find one and bring it back to me!",
+        "Slay Monsters at Any Location",
+        "Loot",
+        "From Corpses",
+        "Return to me and click",
+        "to spend ",
+        "1 Ticket",
+        "to enter the Winterlands",
+        "event area for 15 minutes",
+        "Winterlands Tickets",
+        "Slay Winterlands Creatures",
+        "Train Set Pieces"
+      ],
+      "pick_layout": "{ gumppic 6 202 11055 hue=2489 }{ gumppic 7 15 11055 hue=2489 }{ gumppic 210 202 11055 hue=2499 }{ gumppic 209 15 11055 hue=2881 }{ gumppic 47 21 3604 hue=2914 }{ gumppic 47 140 3604 hue=2914 }{ gumppic 126 140 3604 hue=2914 }{ gumppic 126 21 3604 hue=2914 }{ gumppic 47 250 3604 hue=2914 }{ gumppic 47 293 3604 hue=2914 }{ gumppic 328 202 11055 hue=2489 }{ gumppic 327 15 11055 hue=2489 }{ gumppic 449 140 3604 hue=2914 }{ gumppic 449 21 3604 hue=2914 }{ gumppic 449 250 3604 hue=2914 }{ gumppic 449 293 3604 hue=2914 }{ gumppic 344 140 3604 hue=2914 }{ gumppic 344 21 3604 hue=2914 }{ gumppic 249 140 3604 hue=2914 }{ gumppic 249 21 3604 hue=2914 }{ gumppic 344 250 3604 hue=2914 }{ gumppic 344 293 3604 hue=2914 }{ gumppic 278 250 3604 hue=2914 }{ gumppic 249 250 3604 hue=2914 }{ gumppic 249 293 3604 hue=2914 }{ gumppic 534 140 3604 hue=2914 }{ gumppic 534 22 3604 hue=2914 }{ gumppic 534 250 3604 hue=2914 }{ gumppic 534 293 3604 hue=2914 }{ gumppic 567 140 3604 hue=2914 }{ gumppic 567 21 3604 hue=2914 }{ gumppic 567 250 3604 hue=2914 }{ gumppic 567 293 3604 hue=2914 }{ gumppic 126 250 3604 hue=2914 }{ gumppic 126 293 3604 hue=2914 }{ gumppic 269 6 2446 }{ text 340 7 150 0 18 0 1 0 0 0 }{ text 289 52 63 1 18 0 1 0 0 0 }{ tilepichue 336 71 3949 2903 }{ text 276 156 2655 2 18 0 1 0 0 0 }{ text 143 210 149 3 18 0 1 0 0 0 }{ text 145 234 2655 4 18 0 1 0 0 0 }{ text 127 262 63 5 18 0 1 0 0 0 }{ button 170 259 2151 2154 1 0 1 }{ tilepichue 206 260 45259 2903 }{ text 147 292 2655 6 18 0 1 0 0 0 }{ text 476 210 2117 7 18 0 1 0 0 0 }{ text 474 233 2655 8 18 0 1 0 0 0 }{ text 451 261 63 5 18 0 1 0 0 0 }{ button 494 258 2151 2154 1 0 2 }{ tilepichue 527 260 45259 2903 }{ text 467 291 2655 9 18 0 1 0 0 0 }\u0000",
+      "pick_lines": [
+        "Event",
+        "Enter the Winterlands",
+        "Choose an instance to enter",
+        "Normal Difficulty",
+        "5 Players Inside",
+        "Enter",
+        "No Rules Changes",
+        "Hard Difficulty",
+        "7 Players Inside",
+        "Increased Scoring"
+      ],
+      "players_inside": {
+        "normal": [
+          6,
+          5,
+          4,
+          9,
+          10
+        ],
+        "hard": [
+          11,
+          7,
+          9,
+          14,
+          9
+        ]
+      },
+      "note": "Gaston (0x8931, body 400, notoriety 7) on (1610, 1528, 27) all day; double-clicked from 1-2 tiles off ((1608, 1527) 13:19:32, (1609, 1527) 13:56:29): his menu gump 0xD5F60D8C ('Enter Winterlands' button 3, 13:19:34.54, 13:56:31.28, 14:28:26.64, 16:43:12.65, 17:30:40.51), 0.05 s later the same gump id again with the instances (pick_lines: lines 4 and 8 the 'N Players Inside' of Normal and Hard, players_inside at the five entries), its button 1 Normal / 2 Hard, and 0.05 s after that the arrival with '*You now have 15 minutes in this realm*'. use_r 3 and pets_r 12 [INFERENCE: the pets came along each time from beside him]. The layouts verbatim from the 13:56:29 and 13:56:31 gumps"
+    },
+    "ticket": {
+      "graphic": 45259,
+      "name": "winterlands 2026 ticket",
+      "pack": 3,
+      "note": "0xB0CB 'winterlands 2026 ticket' at the backpack's top level ('You have received a Winterlands ticket! It has been placed in your backpack.' 13:44:27, 13:49:43, 15:27:06, 16:38:55, 17:28:16 from dungeon kills); one taken per entry. pack: the tickets a simulated run starts with, so --tickets sessions [INFERENCE: a batch knob, 3]"
+    },
+    "arrival": [
+      6806,
+      125,
+      58
+    ],
+    "arrival_tiles": [
+      [
+        6806,
+        125,
+        58
+      ],
+      [
+        6806,
+        120,
+        58
+      ],
+      [
+        6806,
+        134,
+        58
+      ],
+      [
+        6806,
+        135,
+        58
+      ]
+    ],
+    "arrival_note": "on the platform, x 6806, z 58, y 120-135 at the four Normal entries (13:56:32.90, 14:28:28.43, 16:43:13.99, 17:30:41.81); the Hard one (7510, 539, 58) is the frame tile (6806, 103): one tile of the platform at random [INFERENCE]",
+    "session_s": 889,
+    "session_alt_s": 902,
+    "lines": {
+      "start": "*You now have 15 minutes in this realm*",
+      "left": "You now have {n} minutes left remaining in this realm.",
+      "left_at_s": [
+        [
+          287,
+          10
+        ],
+        [
+          588,
+          5
+        ]
+      ],
+      "left_alt_s": [
+        [
+          300,
+          10
+        ],
+        [
+          601,
+          5
+        ]
+      ],
+      "end": "Your body can no longer sustain itself within the Winterlands.",
+      "mount_in": "Your mount finds a quiet place to rest safely.",
+      "mount_out": "Your mount returns.",
+      "note": "all over Logan (type 0, hue 946). The start line at the arrival; '10 minutes' +286.9 s (Hard), +287.1 (13:56), +286.7 (16:43); '5 minutes' +587.9, +588.4, +587.8; the end +889.05, +889.3, +888.9, then the ejection in the same packet. One session ran 13 s longer throughout (14:28:28: +299.5, +600.6, +901.7; 17:30:41: +299.6): `*_alt_s` [INFERENCE: the server's minute tick]. No '1 minute' line in five sessions"
+    },
+    "ejected_to": [
+      1607,
+      1532,
+      20
+    ],
+    "ejected_tiles": [
+      [
+        1607,
+        1532,
+        20
+      ],
+      [
+        1800,
+        1519,
+        60
+      ],
+      [
+        1662,
+        1628,
+        0
+      ],
+      [
+        1587,
+        1501,
+        40
+      ]
+    ],
+    "ejected_note": "Logan's position in the packet with the end line: (1607, 1532, 20) after Hard 13:34:28.48, (1800, 1519, 60) 14:11:22.23, (1662, 1628, 0) 14:43:30.14, (1587, 1501, 40) 16:58:02.91: a tile in Prevalia, not one fixed tile [INFERENCE: random]; 'Your mount returns.' with it; the pets with him [INFERENCE]",
+    "score": {
+      "normal": {
+        "winterlands enforcer": 814,
+        "tundra shaman": 926,
+        "tree spirit": 649,
+        "winterlands miscreant": 407,
+        "yeti": 963,
+        "packed snow": 1166,
+        "snow serpent": 1459,
+        "winter wolfrider": 830,
+        "shardling": 726,
+        "boreal outrider": 1806,
+        "wintergrip": 1191,
+        "slush": 1132,
+        "arctic arachnid": 1490,
+        "black ice": 1200,
+        "winter storm": 1273,
+        "mirror ice": 1016,
+        "winterlands overseer": 397,
+        "winterlands worker": 1019,
+        "mechanical minion": 1763,
+        "kobold engineer": 965,
+        "slush water": 0,
+        "gripping tentacle": 0,
+        "transfixed copy": 0
+      },
+      "hard": {
+        "tree spirit": 967,
+        "tundra shaman": 1401,
+        "slush": 1613,
+        "winter wolfrider": 1038,
+        "arctic arachnid": 2096,
+        "black ice": 1697,
+        "winterlands overseer": 2390,
+        "winterlands worker": 1471,
+        "shardling": 1048,
+        "hoary wyrm": 2996,
+        "mirror ice": 1498,
+        "yeti": 1394
+      },
+      "default": 900,
+      "shared": "damage",
+      "start": 141130,
+      "note": "'You increase your [EventScore by N. Current score is M' (System) in the packet of the kill (161 lines, 13:20-17:40, matched to the mobile_death at the same instant). Normal: every kind paid the same each full kill (n per kind 1-14), the waters, tentacles and copies nothing (16 waters, 34 tentacles dying with their makers; a copy's [INFERENCE]); Hard from the Hard run and know #17354 (n 1-4 each). A kill shared with other players paid less, as our side's share [INFERENCE: of the damage]: snow serpent 980, 477, 150, 14 (of 1,459), outrider 335, shardling 633, wintergrip 242, winter storm 741, enforcer 695, overseer 9. default: a kind not listed [INFERENCE: the ~910 a kill of know #17379]. start: the character's score before the 17:30 session (141,130 at 16:57:27)"
+    },
+    "gifts": {
+      "per_min": 0.3,
+      "near_r": [
+        0,
+        4
+      ],
+      "lifetime_s": [
+        13,
+        38
+      ],
+      "countdown_s": 10,
+      "graphics": [
+        18082,
+        18087,
+        9002
+      ],
+      "use_r": 2,
+      "outcomes": [
+        {
+          "kind": "trap",
+          "p": 0.786,
+          "damage": [
+            10,
+            56
+          ],
+          "bleed_p": 0.18,
+          "bleed": {
+            "tick": 18,
+            "tick_pet": [
+              17,
+              19
+            ],
+            "pets_r": 1,
+            "every_s": 3.0,
+            "ticks": [
+              4,
+              6
+            ]
+          },
+          "line": "The gift is a trap!",
+          "bleed_line": "Shard fragments cause you to bleed!",
+          "note": "11 of 14 opened (Hard 4, Normal 7): 56, 27, 46, 16, 51, 14, 10, 14, 48, 12, 48 on Logan at the line; a bleed after 2 of 11 (13:28:24: 20 every 3 s, 6 ticks; 14:35:31: 18 every 3 s, 4 ticks till his death 12 s later; FlUOrencePugh 17 and ScarletUOhansson 19 beside him too: pets_r 1 [INFERENCE])"
+        },
+        {
+          "kind": "score",
+          "p": 0.071,
+          "points": 3000,
+          "line": "The gift contains event score!",
+          "note": "1 of 14 (14:39:05.18, +3,000 in its own score line)"
+        },
+        {
+          "kind": "damage_bonus",
+          "p": 0.143,
+          "x": 0.1,
+          "line": "The gift contains a temporary damage bonus!",
+          "system": "You and your followers receive a 10.0% damage bonus in Winterlands for the remainder of your session.",
+          "note": "2 of 14 (14:06:37.36, 14:41:39.60)"
+        }
+      ],
+      "note": "'mysterious gift' items 0x46A2, 0x46A7, 0x232A (hues vary) delivered near players by the couriers ('*delivers mysterious gift*'; a courier body 357 notoriety 7). 17 seen on the ground in 54 min inside Normal (0.31 a minute), 8 of them first seen within 8 of Logan, 6 of those 0-4 off (near_r); 10 opened in Normal. A countdown 10..1 over a gift, one a second; gone 13-38 s after first seen when not taken (n=6), within 2-4 s when taken. Logan opened them from 0-2 tiles (use_r 2 [INFERENCE]); per_min [INFERENCE: the in-view rate]"
+    },
+    "reindeer": {
+      "from": "boreal outrider",
+      "name": "a reindeer mount",
+      "body": 1298,
+      "noto": 7,
+      "line": "This reindeer mount can now be ridden.",
+      "label": "(double-click to ride)",
+      "gone_s": [
+        3,
+        6
+      ],
+      "step_s": 0.1,
+      "note": "a killed boreal outrider leaves 'a reindeer mount' (body 0x512, notoriety 7) on its tile in the packet of its death, saying 'This reindeer mount can now be ridden.' (14:02:11.90, 14:09:30.75); left alone it was gone 3-6 s later (n=1); ridden (the user, 14:02:13) runs take 0.1 s a tile to the session's end (know #17367, #17369). Not yet in the world [the world slice's call]"
+    }
+  },
+  "emotes_unmodelled": {
+    "tundra shaman": [
+      {
+        "text": "*plants winterwood*",
+        "every_s": 20.6,
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): '*plants winterwood*' every 20.2-21.1 s (n=3) puts a 'winterwood' item 0xAB5B hue 2907 by it for 10.0-10.7 s (n=12); '*basks in winterlight*' every 3.0 s while it stands (27 of 31 gaps 2.9-3.2 s). No number on ours tied to either (the numbers on Logan at a bask came from others: 7-18 tiles off the wood; know #17358): an emote only here [INFERENCE: a heal or buff of its own]. Its spells: ranged_observed"
+      },
+      {
+        "text": "*basks in winterlight*",
+        "every_s": 5.15,
+        "note": "the bask while its winterwood stands, 3.0 s apart for ~10 s of each 20.6 s: one every 5.15 s on average here (the winterwood's note)"
+      }
+    ],
+    "winterlands worker": [
+      {
+        "text": "*readies gifts*",
+        "every_s": 5.2,
+        "note": "capture 20261219_115610: '*readies gifts*' every 5.0-9.5 s (median 5.2, n=25) by workers and overseers in their fights; no number on Logan within 6 s of any (34 casts), the pets' numbers then their swings: an emote only [INFERENCE]"
+      },
+      {
+        "text": "*mechanical charge*",
+        "note": "over a pet once (17:39:08-10 '*mechanical charge*' over both pets beside a kobold engineer and a mechanical minion, 14 numbers of 8-48 on the pets in 6 s): the mechanical minion's charge [INFERENCE], killed after the calibration snapshot; n=1"
+      }
+    ],
+    "winterlands overseer": [
+      {
+        "text": "*readies gifts*",
+        "every_s": 5.2,
+        "note": "as the worker's (n=11 gaps, 5.1-8.0 s; 16 casts, no number on Logan)"
+      }
+    ],
+    "winter storm": [
+      {
+        "note": "no emote; on Logan 59 in 2 hits and 3 ticks in the 14:28 session ('*barding break*' its status label before, damage_review): its melee (calibrate, 13-23 on the pets, swing 1.64 s) stands for it"
+      }
+    ]
+  },
+  "emotes_unmodelled_note": "emotes the capture shows with no number on ours tied to them: kept out of `specials` because the live runner reads every special's shape (an emote-only burst of radius 0 there would still add a keep-off rule, tamer.AREA_R), and the ability audit names them as unmodelled"
 }

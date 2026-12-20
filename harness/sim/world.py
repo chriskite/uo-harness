@@ -47,6 +47,10 @@ Every number comes from the scenario (harness/data/sim/<name>.json), each with i
   run the teleporters down, find us by Tracking, fight by their kit (mage, melee, archer) under a player's rules
   (cast times, range and sight at targeting, Hamstring, Paralyze, the PvP flag on our rope and potions), disturb our
   recall, and follow us through teleporters but not moongates. Monsters take them as targets; the pets leave them be.
+- **Winterlands** (the holiday event, scenario `event` of kind winterlands, read only when present; docs/SIM.md
+  "Winterlands"): the train conductor by the Prevalia bank, his menu and instance gumps, the ticket a pick takes, the
+  15-minute session (its lines over us, the ejection of us and the pets to the bank), the event score line after each
+  of our kills (the instance's points per kind), the mysterious gifts near us and their outcomes.
 
 Not modelled: chat or trades with players, the Society job, item durability, skill gains.
 """
@@ -224,15 +228,15 @@ ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensn
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
          "large_swing", "spray", "rope", "bubbles", "rotation", "mixture", "traps"}   # ...used on a cooldown while it fights
 # ("dematerialize" fires from `hurt`: a banshee hit with it ready)
-UNPREVENTABLE = {"oxygen", "spike trap", "blood trap"}  # damage no song, discord or penalty changes (Tidal Tomb's oxygen
-# deprivation; the Ossuary's spike traps: 5 a tick live, under Discordance too; Time Dungeon's blood traps: 40 a tick on
-# Logan live, under Discordance)
+UNPREVENTABLE = {"oxygen", "spike trap", "blood trap", "gift trap", "gift bleed"}  # damage no song, discord or penalty
+# changes (Tidal Tomb's oxygen deprivation; the Ossuary's spike traps: 5 a tick live, under Discordance too; Time
+# Dungeon's blood traps: 40 a tick on Logan live, under Discordance; Winterlands' gift traps: their measured numbers)
 # a monster's damage kind -> how a pet takes it (sim/pets.taken_factor): physical through its armor, spell through its
 # magic resist, true through neither (the area hits), tick (Tolerance, Immunize), none (oxygen)
 DTYPE = {"melee": "physical", "feed": "physical", "charge": "physical", "transfix": "physical", "spell": "spell",
          "drain": "spell", "wail": "true", "ooze": "true", "burst": "true", "spray": "true", "bubble": "true", "mixture": "true",
          "pinch": "true", "poison": "tick", "bleed": "tick", "disease": "tick", "pressure": "none", "oxygen": "none",
-         "other": "none", "spike trap": "none", "blood trap": "none"}
+         "other": "none", "spike trap": "none", "blood trap": "none", "gift trap": "none", "gift bleed": "none"}
 PET_OFFSETS = ((1, 0), (0, 1), (-1, 0), (0, -1), (1, 1))   # the pets' tiles beside the player at the start, in team order
 TEXT_OXYGEN_REFILLED = "Your oxygen is refilled."   # live, a Recovery Dolphin's refill (20261024_225113 11:30:57)
 GATE_GUMP = 0xE0E675B8    # "Moongate Destinations" (docs/NOTES.md "Moongate gumps")
@@ -293,6 +297,20 @@ DISTURB_CLILOC = 500641   # our cast disturbed by damage (docs/research/SPELL_IN
 TEXT_NOT_YOURS = "You may not loot this corpse."   # live answer to opening another's kill (docs/HUNT_LOOP.md)
 HELD_NO_USE_TEXT = "You cannot use items while in this state."   # live 2026-10-20 19:23:27.13, transfixed
 LIFT_GAP_S = 0.5         # the server's gap between lifts it takes (combat.LIFT_GAP_S's evidence: refused up to ~0.5 s)
+# Winterlands (scenario `event`): the live server's lines, capture 20261219_115610. Over our head: a gift's outcome
+# (14:35:31.24 'The gift is a trap!', 14:39:05.18 '... event score!', 14:06:37.36 '... temporary damage bonus!'); System:
+# the trap's bleed (14:35:31.24, with its first number), the bonus (14:06:37.36, its share), the score after each kill
+# and a score gift ('You increase your [EventScore by 1,613. Current score is 2,287', thousands with commas, no closing
+# bracket)
+WL_GIFT_LINES = {"trap": "The gift is a trap!", "score": "The gift contains event score!",
+                 "damage_bonus": "The gift contains a temporary damage bonus!"}
+WL_BLEED_TEXT = "Shard fragments cause you to bleed!"
+WL_BONUS_TEXT = "You and your followers receive a {pct:.1f}% damage bonus in Winterlands for the remainder of your session."
+WL_SCORE_TEXT = "You increase your [EventScore by {n:,}. Current score is {total:,}"
+WL_NO_TICKET_TEXT = "You need a Winterlands ticket to enter."   # [INFERENCE: never seen live, Logan always had one]
+# the trap's bleed: buff 21 'Damage Every 3 Seconds' (cliloc 3006343, live f1 30017) on us and each pet it reached, a
+# timer a tick to come (live 14:35:31.24: five of 18 on Logan, 17 and 19 on the widows beside him)
+DOT_ICON, DOT_GUMP = 21, 30017
 
 
 def cheb(a, b) -> int:
@@ -626,6 +644,20 @@ class World:
         self.boss_due = []                    # a boss's rotation in hand (_boss_due): (time, what, boss serial, special, tile)
         self.trace = None                     # the sim/trace.Tracer recording this run, or None
         self.reds = Reds(self, seed, TICK_S)  # red players (sim/reds.py; arrivals only with the scenario's `reds` on)
+        # Winterlands (scenario `event`, kind winterlands; None in every other scenario): the conductor, the session up
+        # (`wl`: its row in `wl_rows`, with its own `_t0`, `_left` lines to come and `_bonus`), the event score's running
+        # total, the conductor's gump up ((serial, "menu" | "pick")), the next gift, a gift trap's bleed on us
+        self.event = scenario.get("event")
+        self.wl = None
+        self.wl_rows: list[dict] = []
+        self.wl_score = self.event["score"]["start"] if self.event else 0
+        self.wl_gump = None
+        self.wl_n = 0x7A00                    # the conductor's gumps' serials
+        self.wl_gift_t = None
+        self.wl_due = None                    # the instance whose session starts at the next tick (a start inside one)
+        self.wl_dot = None                    # {next, left, tick, tick_pet, every, pets}
+        self.wl_conductor = None
+        self.grng = random.Random(seed * 104729 + 11)   # the gifts' own draws: the rest of the world's stay put
         self._build()
         self.reds.start()
 
@@ -734,6 +766,8 @@ class World:
                     self.stand_z(x, y, h["at"][2] if len(h["at"]) > 2 else 0), noto=h.get("noto", 7), spec=h)
             self.mobs[m.serial] = m
             self.healers.append(m)
+        if self.event is not None:
+            self._wl_build()
 
     def _spawn(self, i, respawn: bool = False):
         sp = self.spawns[i]
@@ -1127,6 +1161,9 @@ class World:
         for s, it in self.items.items():
             if it.get("container") is not None:
                 out.append(P.contained(s, it["graphic"], it["amount"], it["container"], hue=it.get("hue", 0)))
+        named = [(s, it["name"]) for s, it in self.items.items() if it.get("container") is not None and it.get("name")]
+        if named:
+            out.append(P.names(named))       # the pack's named items (the Winterlands tickets: winterlands.tickets)
         out += [P.name(pl.serial, pl.name),          # live the 0x11 status names us; the runner reads world.self.name
                 P.hits(pl.serial, int(pl.hits), int(pl.hits_max)), P.mana(pl.serial, pl.mana, pl.mana_max),
                 P.stam(pl.serial, pl.stam, pl.stam_max)] + self._status()
@@ -1186,8 +1223,9 @@ class World:
         elif m.kind == "otherpet":
             # live, other players' pets: "(bonded)" 6308, "(summoned)" 2128, "(tame)" 20 sightings (docs/NOTES.md)
             self.send(P.says(m.serial, m.name, m.spec.get("tag", "(bonded)"), kind=0, hue=946, body=m.body))
-        elif m.kind == "healer":
-            # live: '<name> the healer', kind 6, hue 53 (capture 20261129_120128, Prevalia's healers)
+        elif m.kind in ("healer", "npc"):
+            # live: '<name> the healer', kind 6, hue 53 (capture 20261129_120128, Prevalia's healers); 'Gaston the train
+            # conductor' the same way (capture 20261219_115610 13:19:20.63)
             self.send(P.says(m.serial, m.name, f"{m.name} {m.spec.get('title', '')}".strip(), kind=6,
                              hue=HEALER_LABEL_HUE, body=m.body))
         elif m.kind == "monster" and m.serial not in self.met:
@@ -1217,7 +1255,7 @@ class World:
                     self.send(P.delete(s))
         for s, it in self.items.items():
             if it.get("kind") in ("corpse", "gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture",
-                                  "decor"):
+                                  "decor", "gift"):
                 near = cheb((it["x"], it["y"]), self.player.pos) <= VIEW and (self.player.ghost or s not in self.death_gates)
                 if near and s not in self.viewing_items:
                     self.viewing_items.add(s)
@@ -1225,7 +1263,7 @@ class World:
                         it["seen"] = True
                         self.count("eerie_seen")
                     if it["kind"] in ("gate", "fire", "eerie", "eerie_fx", "bubble", "wall", "mud", "pool", "mixture",
-                                      "decor"):
+                                      "decor", "gift"):
                         self.send(P.ground_item(s, it["graphic"], 1, it["x"], it["y"], it["z"], hue=it.get("hue", 0)))
                     else:
                         self.send(P.ground_item(s, combat.CORPSE_GRAPHIC, it["body"], it["x"], it["y"], it["z"]),
@@ -1294,6 +1332,8 @@ class World:
         type a tick with no `by` came from (a stacked bleed's caster), for player_damage_kind ('bleed: barbed prowler')."""
         if not victim.alive or victim.ghost or amount <= 0 or victim.spec.get("flags", 0) & FLAG_BLESSED:
             return                           # a blessed one: no hit lands (live: the pets on it 15 s, no fight)
+        if self.wl is not None and self.wl["_bonus"] and by is not None and by.kind in ("player", "pet"):
+            amount *= 1 + self.wl["_bonus"]  # a Winterlands gift's damage bonus, for the rest of the session
         if by is not None and by.kind in ("player", "pet") and self.penalty:
             amount = 1                       # Stationary Penalty: our and our followers' damage is 1
         if victim.discord_until > self.t and by is not None and by.kind != "monster":
@@ -1463,6 +1503,8 @@ class World:
         if m.kind == "player":
             m.hits, m.ghost = 0, True
             self.metrics["deaths"] += 1
+            if self.wl is not None:
+                self.wl["deaths"] += 1
             # its readout: who hurt him with what in the last 15 s (each hit: seconds before the death, source, kind,
             # damage (a heal < 0), hits after, his distance to the hitter, whether he was the hitter's target),
             # `bystander_15s` the damage of hits aimed at another of ours (a pet on his tile or beside him), the
@@ -1558,6 +1600,8 @@ class World:
             self.viewing_items.add(corpse)
             self.send(P.ground_item(corpse, combat.CORPSE_GRAPHIC, m.body, m.x, m.y, m.z),
                       P.corpse_flags(corpse, m.serial, f"{m.name} corpse", noto))
+        if self.wl is not None and m.expires is None and ours > 0:
+            self._wl_kill(m, ours, theirs, others)
         if others or ally:
             self.count("others_kills")                   # another player's kill: blue to us, not ours
             if cheb(m.pos, self.player.pos) <= VIEW and not self.player.ghost:
@@ -1706,7 +1750,7 @@ class World:
         for s, it in list(self.items.items()):
             if it.get("kind") == "corpse" and t - it["t"] > it.get("decay_s", CORPSE_DECAY_S):
                 self._remove_corpse(s)
-            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool", "mixture", "spikes", "art") \
+            elif it.get("kind") in ("fire", "bubble", "wall", "mud", "pool", "mixture", "spikes", "art", "gift") \
                     and t >= it["until"]:
                 del self.items[s]
                 if it["kind"] == "pool" and not any(o.get("kind") == "pool" and (o["x"], o["y"]) == (it["x"], it["y"])
@@ -1755,6 +1799,8 @@ class World:
             self._unparalyze()
         self.reds.tick()
         self._oxygen()
+        if self.event is not None:
+            self._wl_tick()
         pl = self.player
         near_others = []
         if self.others_on:
@@ -4790,6 +4836,9 @@ class World:
         if s == self.backpack:
             self._open(s, BACKPACK_GUMP)
             return
+        if self.wl_conductor is not None and s == self.wl_conductor.serial:
+            self._wl_menu()
+            return
         if it is None:
             return
         kind = it.get("kind")
@@ -4854,6 +4903,8 @@ class World:
             self._cure(s)
         elif kind == "soul_jar":
             self._fill_jar(s)
+        elif kind == "gift":
+            self._wl_open(s)
         elif kind == "tome":
             self.gump_n += 1
             rows = self.sc["recall"]["rows"]
@@ -5242,6 +5293,9 @@ class World:
         if self.pet_res_offer is not None and f.get("serial") == self.pet_res_offer["serial"]:
             self._pet_res_reply(f.get("button_id", 0))
             return
+        if self.wl_gump is not None and f.get("serial") == self.wl_gump[0]:
+            self._wl_reply(f.get("button_id", 0))
+            return
         if f.get("serial") != self.gump_n:
             return
         row = f.get("button_id", 0) - TOME_ROW_BUTTON0
@@ -5283,16 +5337,17 @@ class World:
             return True
         return any(cheb(pos, g) <= d.get("recall_r", 2) for g in d.get("gold_gates", []))
 
-    def _move_party(self, to, follow_r: int | None = None):
+    def _move_party(self, to, follow_r: int | None = None, pets: list | None = None):
         """Us to `to`, and our live pets within pet_range of us with us (a recall, a moongate, a
         teleporter: ServUO TeleportPets [INFERENCE: the range]); `follow_r` (a teleporter) also those on Follow
         this close (user 2026-10-20: on Outlands pets on "All Follow Me" come through a teleporter with Logan
-        while in visual range). They default to Follow: a transition stops guarding (wiki, #11539/#11561). What
-        fought us there stays behind."""
+        while in visual range); `pets`: these pets instead (the Winterlands conductor's and the session's end). They
+        default to Follow: a transition stops guarding (wiki, #11539/#11561). What fought us there stays behind."""
         pl = self.player
         r = self.sc["recall"].get("pet_range", 3)
-        came = [m for m in self.pets() if cheb(m.pos, pl.pos) <= r
-                or (follow_r is not None and m.mode == "follow" and cheb(m.pos, pl.pos) <= follow_r)]
+        came = pets if pets is not None else [
+            m for m in self.pets() if cheb(m.pos, pl.pos) <= r
+            or (follow_r is not None and m.mode == "follow" and cheb(m.pos, pl.pos) <= follow_r)]
         if follow_r is None:
             # a moongate or a recall away from a live pet: the batch's `pets_left` (run.py), once until it is with us again
             left = [m for m in self.pets() if m.alive and not m.ghost and m not in came and m.serial not in self.left_pets]
@@ -5567,3 +5622,253 @@ class World:
             self.send(P.hits(m.serial, m.pct(), 100), P.pet_dead(m.serial, False))
             self._fx(m)
             self.count("healer_pet_res", m.name)
+
+    # ------------------------------------------------------------ Winterlands (scenario `event`, kind winterlands)
+    def _wl_build(self):
+        """The train conductor at his tile (kind "npc": no fight, no offer; his click label 'Gaston the train
+        conductor'), the pack's tickets (`ticket.pack`: one stack, named as live), and a session at the first tick when
+        we start inside an instance (run.py --at-hunt: on the platform, its ticket spent)."""
+        ev = self.event
+        c = ev["conductor"]
+        x, y = c["at"][:2]
+        m = Mob(c["serial"], "npc", "conductor", c["name"], c.get("body", 0x190), x, y,
+                self.stand_z(x, y, c["at"][2] if len(c["at"]) > 2 else 0), noto=c.get("noto", 7), spec=c)
+        self.mobs[m.serial] = m
+        self.wl_conductor = m
+        tk = ev["ticket"]
+        if tk.get("pack"):
+            self.items[self._item_serial()] = {"graphic": tk["graphic"], "amount": int(tk["pack"]),
+                                               "container": self.backpack, "kind": "ticket", "name": tk["name"]}
+        self.wl_due = self._wl_where(self.player.pos)
+
+    def _wl_where(self, pos) -> str | None:
+        """The instance (an `offsets` key) whose copy of the island (`box`, the Normal copy's, inclusive) holds `pos`."""
+        x0, y0, x1, y1 = self.event["box"]
+        for name, (dx, dy) in self.event["offsets"].items():
+            if x0 <= pos[0] - dx <= x1 and y0 <= pos[1] - dy <= y1:
+                return name
+        return None
+
+    def _wl_roll(self, v) -> float:
+        """A number as it is, a [lo, hi] range drawn from the gifts' own draws (integers: an integer)."""
+        if not isinstance(v, (list, tuple)):
+            return v
+        if all(isinstance(e, int) for e in v):
+            return self.grng.randint(v[0], v[1])
+        return self.grng.uniform(v[0], v[1])
+
+    def _wl_menu(self):
+        """The conductor double-clicked: his menu within `use_r` of him, else "That is too far away."."""
+        pl = self.player
+        if pl.ghost:
+            return
+        if cheb(pl.pos, self.wl_conductor.pos) > self.wl_conductor.spec.get("use_r", 3):
+            self.send(P.cliloc(500446))
+            return
+        self._wl_gump("menu")
+
+    def _wl_gump(self, stage: str):
+        """His gump of `stage` ("menu": 'Enter Winterlands' among its buttons; "pick": the instances with their 'N Players
+        Inside' lines), both the live gump id, each a new serial (live 13:19:32.17 and 13:19:34.60)."""
+        c = self.wl_conductor.spec
+        self.wl_n += 1
+        self.wl_gump = (self.wl_n, stage)
+        self.send(P.gump(self.wl_n, c["gump_id"], c[f"{stage}_layout"], c[f"{stage}_lines"]))
+
+    def _wl_reply(self, button: int):
+        """The menu's `enter_button`: the pick. The pick's instance button within `use_r` of him: a ticket from the pack
+        (none: WL_NO_TICKET_TEXT over us), us and the pets within `pets_r` of us to the instance's arrival (`arrival` +
+        its `offsets`), the session started. Anything else closes it."""
+        _, stage = self.wl_gump
+        self.wl_gump = None
+        c = self.wl_conductor.spec
+        if stage == "menu":
+            if button == c["enter_button"]:
+                self._wl_gump("pick")
+            return
+        inst = next((k for k, b in c["instance_button"].items() if b == button), None)
+        pl = self.player
+        if inst is None or pl.ghost or self.wl is not None:
+            return
+        if cheb(pl.pos, self.wl_conductor.pos) > c.get("use_r", 3):
+            self.send(P.cliloc(500446))
+            return
+        tk = next((s for s, it in self.items.items() if it.get("kind") == "ticket" and it.get("container") is not None
+                   and it.get("amount", 0) > 0), None)
+        if tk is None:
+            self._overhead(pl, WL_NO_TICKET_TEXT)
+            self.count("wl_refused")
+            return
+        self._consume(tk)
+        dx, dy = self.event["offsets"][inst]
+        ax, ay, az = self.event["arrival"]
+        pets = [p for p in self.pets() if cheb(p.pos, pl.pos) <= c.get("pets_r", 12)]
+        self._move_party((ax + dx, ay + dy, az), pets=pets)
+        self._wl_start(inst)
+
+    def _wl_start(self, inst: str):
+        """A session in `inst`: the start line over us; its row (wl_rows: instance, start and end in game seconds,
+        points, paid kills, deaths, gifts by outcome)."""
+        self.wl = {"instance": inst, "start_s": round(self.t, 1), "end_s": None, "points": 0, "kills_paid": 0,
+                   "deaths": 0, "gifts": {}, "_t0": self.t, "_bonus": 0.0,
+                   "_left": sorted(tuple(x) for x in self.event["lines"]["left_at_s"])}
+        self.wl_rows.append(self.wl)
+        self._overhead(self.player, self.event["lines"]["start"])
+        g = self.event.get("gifts")
+        self.wl_gift_t = self.t + self.grng.expovariate(g["per_min"] / 60.0) if g and g.get("per_min") else None
+        self._ev("winterlands", phase="start", instance=inst)
+
+    def _wl_tick(self):
+        if self.wl_due is not None:
+            inst, self.wl_due = self.wl_due, None
+            self._wl_start(inst)
+        if self.wl_dot is not None and self.t >= self.wl_dot["next"] - 1e-6:
+            self._wl_bleed_tick()
+        s = self.wl
+        if s is None:
+            return
+        lines, pl = self.event["lines"], self.player
+        el = self.t - s["_t0"]
+        while s["_left"] and el >= s["_left"][0][0] - 1e-6:
+            self._overhead(pl, lines["left"].format(n=s["_left"].pop(0)[1]))
+        if el >= self.event["session_s"] - 1e-6:
+            self._wl_end()
+        elif self.wl_gift_t is not None and self.t >= self.wl_gift_t:
+            g = self.event["gifts"]
+            self.wl_gift_t = self.t + self.grng.expovariate(g["per_min"] / 60.0)
+            if not pl.ghost:
+                self._wl_gift_drop()
+
+    def _wl_end(self):
+        """The session's time up: the end line over us, us and every pet on the island to `ejected_to` (live 13:34:28.50,
+        a ghost too), its gifts gone, its row closed."""
+        s, pl = self.wl, self.player
+        self._overhead(pl, self.event["lines"]["end"])
+        pets = [p for p in self.pets() if self._wl_where(p.pos) is not None]
+        self._move_party(tuple(self.event["ejected_to"]), pets=pets)
+        for g in [g for g, it in self.items.items() if it.get("kind") == "gift"]:
+            self._wl_gift_gone(g)
+        s["end_s"] = round(self.t, 1)
+        self.wl = None
+        self.wl_gift_t = None
+        self._ev("winterlands", phase="end", points=s["points"])
+
+    def _wl_pay(self, n: int, kill: bool):
+        """The score line (System) for `n` points, the running total from `score.start`."""
+        self.wl_score += n
+        self._sys(WL_SCORE_TEXT.format(n=n, total=self.wl_score))
+        self.wl["points"] += n
+        if kill:
+            self.wl["kills_paid"] += 1
+
+    def _wl_kill(self, m: Mob, ours: float, theirs: float, others: bool):
+        """Our side's kill (or one we hurt) in the session: its kind's points in the instance (`score.<instance>`, else
+        `score.default`); `score.shared` "damage": times our side's share of the damage against other players' (live a
+        shared kill paid 2-26 %, know #17354), else the full points for our kills only. A 0-point kind: no line."""
+        sc = self.event["score"]
+        pts = (sc.get(self.wl["instance"]) or {}).get(m.key, sc["default"])
+        share = ours / (ours + theirs) if sc.get("shared") == "damage" else (0.0 if others else 1.0)
+        n = int(round(pts * share))
+        if n > 0:
+            self._wl_pay(n, kill=True)
+
+    def gift(self, x, y, z=None, until=None) -> int:
+        """A mysterious gift on the ground at (x, y) (one of `gifts.graphics`), gone at `until` (else its lifetime from
+        now); its serial."""
+        g = self.event["gifts"]
+        s = self._item_serial()
+        z = self.stand_z(x, y, self.player.z if z is None else z)
+        self.items[s] = {"kind": "gift", "graphic": self.grng.choice(g["graphics"]), "x": x, "y": y, "z": z,
+                         "until": self.t + self._wl_roll(g["lifetime_s"]) if until is None else until}
+        self.count("wl_gifts", "dropped")
+        self._view()
+        return s
+
+    def _wl_gift_drop(self):
+        """A gift `near_r` tiles from us on a walkable tile at about our height (12 draws, else none) [INFERENCE: where a
+        courier puts it; live they landed 2-6 off]."""
+        g, pl = self.event["gifts"], self.player
+        for _ in range(12):
+            d = self.grng.randint(*g["near_r"])
+            k = self.grng.randint(-d, d)           # a tile on the ring d tiles off (Chebyshev), its side drawn
+            dx, dy = self.grng.choice(((k, -d), (k, d), (-d, k), (d, k)))
+            x, y = pl.x + dx, pl.y + dy
+            z = self.stand_z(x, y, pl.z)
+            if abs(z - pl.z) <= 10 and any(self.walk.can_walk(x, y, z, dd) for dd in range(8)):
+                self.gift(x, y, z)
+                return
+
+    def _wl_gift_gone(self, s):
+        del self.items[s]
+        if s in self.viewing_items:
+            self.viewing_items.discard(s)
+            self.send(P.delete(s))
+
+    def _wl_open(self, s):
+        """A gift double-clicked within `use_r`: gone, and one of `outcomes` by its `p` (its line over us): a trap's
+        `damage` on us (and at `bleed_p` its bleed first, _wl_bleed), a score gift's `points`, a damage bonus's `x` on
+        our and the pets' damage for the rest of the session."""
+        g, pl, it = self.event["gifts"], self.player, self.items[s]
+        if cheb((it["x"], it["y"]), pl.pos) > g.get("use_r", 2):
+            self.send(P.cliloc(500446))
+            return
+        self._wl_gift_gone(s)
+        outs = g["outcomes"]
+        r = self.grng.random() * sum(o["p"] for o in outs)
+        o = outs[-1]
+        for c in outs:
+            r -= c["p"]
+            if r < 0:
+                o = c
+                break
+        kind = o["kind"]
+        self.count("wl_gifts", kind)
+        if self.wl is not None:
+            self.wl["gifts"][kind] = self.wl["gifts"].get(kind, 0) + 1
+        self._overhead(pl, WL_GIFT_LINES[kind])
+        if kind == "trap":
+            if o.get("bleed") and self.grng.random() < o.get("bleed_p", 0.0):
+                self._wl_bleed(o["bleed"])
+            self.hurt(pl, self._wl_roll(o["damage"]), None, "gift trap")
+        elif kind == "score" and self.wl is not None:
+            self._wl_pay(int(o["points"]), kill=False)
+        elif kind == "damage_bonus" and self.wl is not None:
+            self.wl["_bonus"] = o["x"]
+            self._sys(WL_BONUS_TEXT.format(pct=o["x"] * 100))
+
+    def _wl_bleed(self, b: dict):
+        """A trap's bleed (live 14:35:31.24): its line, `ticks` of `tick` every `every_s` on us and `tick_pet` on each
+        live pet within `pets_r` of us, buff DOT_ICON on us till its last; a new one replaces the one on."""
+        pl = self.player
+        every = b.get("every_s", 3.0)
+        pets = [p.serial for p in self.pets() if p.alive and not p.ghost and cheb(p.pos, pl.pos) <= b.get("pets_r", 0)] \
+            if b.get("pets_r") else []
+        self.wl_dot = {"next": self.t + every, "left": int(self._wl_roll(b["ticks"])), "tick": b["tick"],
+                       "tick_pet": b.get("tick_pet", b["tick"]), "every": every, "pets": pets}
+        self._sys(WL_BLEED_TEXT)
+        self.send(P.buff(pl.serial, DOT_ICON, DOT_GUMP, "Bleed", "Damage Every 3 Seconds", float(self._wl_roll(b["tick"]))))
+
+    def _wl_bleed_tick(self):
+        d, pl = self.wl_dot, self.player
+        if not pl.ghost:
+            self.hurt(pl, self._wl_roll(d["tick"]), None, "gift bleed")
+            for s in d["pets"]:
+                p = self.mobs.get(s)
+                if p is not None and p.alive and not p.ghost:
+                    self.hurt(p, self._wl_roll(d["tick_pet"]), None, "gift bleed")
+        d["left"] -= 1
+        d["next"] += d["every"]
+        if d["left"] <= 0 or pl.ghost:
+            self.wl_dot = None
+            self.send(P.buff_remove(pl.serial, DOT_ICON))
+
+    def event_summary(self) -> dict | None:
+        """The Winterlands sessions so far (run.py's event fields): their rows (a session still on: its end now, `open`),
+        the score, the gifts by outcome, the tickets left; None without an `event`."""
+        if self.event is None:
+            return None
+        rows = [{k: v for k, v in r.items() if not k.startswith("_")}
+                | ({"end_s": round(self.t, 1), "open": True} if r["end_s"] is None else {}) for r in self.wl_rows]
+        return {"sessions": rows, "score": self.wl_score, "gifts": dict(self.metrics.get("wl_gifts", {})),
+                "tickets_left": sum(it.get("amount", 0) for it in self.items.values() if it.get("kind") == "ticket"),
+                "refused": self.metrics.get("wl_refused", 0)}

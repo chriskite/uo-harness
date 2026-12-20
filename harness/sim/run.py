@@ -13,7 +13,11 @@ ends at the first leave). Defaults added to the runner's arguments unless given:
 --timeout <minutes x 60> --no-drop-off`, and the scenario runner block's `--enter-via` teleporters (with its `--fight-via`
 ones) unless any is given (`--no-enter-via`: none, a hunt on the level the recall lands on), its `--leave-gate`s (with
 its `--leave-via`) unless any is given, and its `--crawl-avoid` and `--crawl-box` boxes (`--no-crawl-avoid`,
-`--no-crawl-box`: none) unless given. `--level NAME`: another of the dungeon's levels (the runner block's `levels`,
+`--no-crawl-box`: none) unless given. A scenario with an `event` (the Winterlands, docs/SIM.md "Winterlands"): no leave
+gate, `--winterlands <its instance, normal>` and `--tickets <its ticket.pack>` (run.py `--tickets N`: N tickets in the
+pack, N sessions one after another), `--enter-recall` even with `--at-hunt`; the summaries add the event's numbers
+(`event_points`, `event_sessions`, `event_points_per_session`, `event_points_per_min`, `event_kills_paid`,
+`event_sessions_detail`, ...). `--level NAME`: another of the dungeon's levels (the runner block's `levels`,
 scenario.select_level): its area, arrival and ways in and out instead of the scenario's. Several runs (`--runs N`, seeds seed..seed+N-1) go to
 a pool of `--jobs` processes; the table (or `--json` lines) lists one summary per run. `--trace` records each run's
 trace (sim/trace.py) to DIR (default logs/sim_traces) for the viz Sim page. `--team` / `--bestiary`: Logan's pets and
@@ -80,7 +84,14 @@ def runner_args(sc: dict, extra: list[str], minutes: float, at_hunt: bool = Fals
                 ("--no-drop-off", []),   # no home in the scenario
                 ("--no-armor-aspect", [])]   # no Aspect Mastery menu: the suit's aspect is the scenario's armor.suit
     rn = sc.get("runner") or {}
-    if rn.get("leave_gates"):
+    ev = sc.get("event")
+    if ev is not None:
+        # the Winterlands: in by the train conductor (the instance's), out by the session's end, no leave gate; the
+        # runner recalls to the Prevalia bank with --enter-recall even from a start inside (loop_hunt winterlands_args)
+        defaults += [("--winterlands", [ev.get("instance", "normal")]), ("--tickets", [str(ev["ticket"]["pack"])])]
+        if at_hunt:
+            defaults += [("--enter-recall", [tome]), ("--enter-rune", [hunt_row])]
+    elif rn.get("leave_gates"):
         if "--leave-gate" not in have:
             for x, y in rn["leave_gates"]:
                 out += ["--leave-gate", str(x), str(y)]
@@ -322,6 +333,8 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
         setattr(m, attr, ast.literal_eval(value))
     sc = load(scenario, week=week)
     select_level(sc, dungeon_level)
+    if sc.get("event") is not None and "--tickets" in extra and int(extra[extra.index("--tickets") + 1]):
+        sc["event"]["ticket"]["pack"] = int(extra[extra.index("--tickets") + 1])   # the runner's sessions in the pack
     if not at_hunt:
         sc["player"]["start"] = sc["recall"]["rows"][0]["at"]
     for flag, on in (("others", others), ("eerie", eerie), ("reds", reds)):
@@ -361,6 +374,8 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             seed_prior(db, prior, sc["player"]["serial"])
     args = loop_hunt.arg_parser().parse_args(runner_args(sc, rargs, minutes, at_hunt)
                                              + ["--memory", db, "--seed", str(seed)])
+    if args.winterlands:
+        loop_hunt.winterlands_args(args)    # what main() adds live: the crawl box, the station kept out, play fast
     patched = simclock.install(clock)
     store = memory.Memory(db)
     # a career's store holds its earlier runs: this run's rows are those past these ids (junctures too: before, a
@@ -472,6 +487,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "met": m.get("met", {}),
             # shy monsters' wakes (World._wake_record; sim/wake_scan.py --sim) and their turns to the new nearest
             "wakes": m.get("wakes", []), "retargets_near": m.get("retargets_near", {}),
+            **event_fields(world),
             "violations": m["violations"], "junctures": juncs,
             "runner_totals": dict(loop.totals) if loop is not None else None,
             "episodes": len(episodes),
@@ -490,6 +506,46 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
                      | {"pet_deaths": len(r["pet_deaths"])})
         print(f"trace: {trace}", file=sys.stderr)
     return r
+
+
+def event_fields(world) -> dict:
+    """A run's Winterlands numbers (World.event_summary), {} without a scenario `event`: the score lines' points, the
+    sessions, points a session and a minute inside one, the paid kills, each session's row, the gifts by outcome, the
+    tickets left, the conductor's refusals."""
+    ev = world.event_summary()
+    if ev is None:
+        return {}
+    rows = ev["sessions"]
+    pts = sum(r["points"] for r in rows)
+    mins = sum(r["end_s"] - r["start_s"] for r in rows) / 60
+    return {"event_points": pts, "event_sessions": len(rows),
+            "event_points_per_session": round(pts / len(rows)) if rows else None,
+            "event_points_per_min": round(pts / mins, 1) if mins else None,
+            "event_kills_paid": sum(r["kills_paid"] for r in rows), "event_minutes": round(mins, 2),
+            "event_sessions_detail": rows, "event_score": ev["score"], "event_gifts": ev["gifts"],
+            "event_tickets_left": ev["tickets_left"], "event_refused": ev["refused"]}
+
+
+def event_summary(ok: list[dict]) -> dict:
+    """Across runs, the Winterlands numbers (event_fields): points, sessions, points a session (and their spread over
+    the closed sessions), points a minute inside a session, paid kills, deaths in sessions, the gifts by outcome."""
+    rows = [s for r in ok for s in r.get("event_sessions_detail") or ()]
+    pts = sum(r.get("event_points", 0) for r in ok)
+    mins = sum(r.get("event_minutes", 0.0) for r in ok)
+    full = sorted(s["points"] for s in rows if not s.get("open"))
+    gifts = {}
+    for r in ok:
+        for k, v in (r.get("event_gifts") or {}).items():
+            gifts[k] = gifts.get(k, 0) + v
+    mean = sum(full) / len(full) if full else None
+    return {"event_points": pts, "event_sessions": len(rows),
+            "event_points_per_session": round(pts / len(rows)) if rows else None,
+            "event_points_per_full_session": round(mean) if full else None,
+            "event_full_session_sd": round((sum((x - mean) ** 2 for x in full) / len(full)) ** 0.5) if full else None,
+            "event_full_session_min_max": [full[0], full[-1]] if full else None,
+            "event_points_per_min": round(pts / mins, 1) if mins else None,
+            "event_kills_paid": sum(r.get("event_kills_paid", 0) for r in ok),
+            "event_deaths": sum(s["deaths"] for s in rows), "event_gifts": gifts}
 
 
 def _pool_run(job):
@@ -610,6 +666,9 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--pet-level", action="append", default=[], metavar="NAME=LEVEL",
                     help="a pet at this level instead of its Guide's (repeatable): a past window's, for a comparison "
                          "with the live runs then (docs/SIM.md 'Recalibrating')")
+    ap.add_argument("--tickets", type=int, default=None, metavar="N",
+                    help="a scenario with an `event` (the Winterlands): N tickets in the pack and the runner's --tickets "
+                         "N (its sessions, one after another), instead of the scenario's ticket.pack")
     ap.add_argument("--no-cache", action="store_true",
                     help="simulate even when this batch's results are cached (sim/cache.py)")
     return ap
@@ -649,6 +708,10 @@ def main(argv=None):
         argv, extra = argv[:i], argv[i + 1:]
     ap = arg_parser()
     a = ap.parse_args(argv)
+    if a.tickets is not None:
+        if "--tickets" in extra:
+            ap.error("--tickets: give it to run.py or to the runner (after --), not both")
+        extra += ["--tickets", str(a.tickets)]
     if a.level:
         from sim.scenario import load, select_level
         try:
@@ -832,7 +895,8 @@ def aggregate(results: list[dict], downtime_s: float = 0.0) -> dict:
                if any(r.get(key) for r in ok)},
             **({"oxygen": oxygen_summary(ok)} if any(r.get("oxygen") for r in ok) else {}),
             **({"pet_deaths": pet_death_summary(ok)} if any(r["pet_deaths"] for r in ok) else {}),
-            **({"reds": reds_summary(ok)} if any(r.get("reds") for r in ok) else {})}
+            **({"reds": reds_summary(ok)} if any(r.get("reds") for r in ok) else {}),
+            **(event_summary(ok) if any("event_sessions" in r for r in ok) else {})}
 
 
 def pet_death_summary(ok: list[dict]) -> dict:

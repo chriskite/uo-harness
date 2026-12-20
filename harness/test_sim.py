@@ -18054,6 +18054,336 @@ def test_aegis_hunt():
           f"{r['outcome']} {r['error']} kills {r['kills']} banked {r['gold_banked']} gates {gates}")
 
 
+# The Winterlands' event block (World "Winterlands", docs/SIM.md "Winterlands") on the Mausoleum's character: the live
+# conductor, lines and score format (capture 20261219_115610), a stand-in kind for a paying and a 0-point creature
+WL_ARRIVAL, WL_EJECT, WL_CONDUCTOR = (6806, 134), (1607, 1532), 0x8931
+WL_PICK_LINES = ["Event", "Enter the Winterlands", "Choose an instance to enter", "Normal Difficulty", "6 Players Inside",
+                 "Enter", "No Rules Changes", "Hard Difficulty", "11 Players Inside", "Increased Scoring"]
+
+
+def wl_scenario(spawns=(), session_s=889.0, left_at_s=((287, 10), (588, 5), (828, 1)), tickets=2, outcomes=None,
+                per_min=0.0):
+    sc = load()
+    sc["spawns"] = [{**s, "respawn_s": [9999, 9999]} for s in spawns]
+    sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+    sc["runner"] = {}
+    sc["area"] = [6616, 64, 6975, 323]
+    sc["recall"]["rows"] = [sc["recall"]["rows"][0], {"name": "Prev Bank", "at": [1606, 1524, 0]}]
+    sc["healers"] = [{"name": "Kineta", "title": "the wandering healer", "at": [6789, 142, 0], "body": 401, "noto": 7,
+                      "range": 4, "pet_range": 12}]
+    sc["event"] = {
+        "kind": "winterlands", "offsets": {"normal": [0, 0], "hard": [704, 436]}, "box": [6616, 64, 6975, 359],
+        "conductor": {"name": "Gaston", "title": "the train conductor", "serial": WL_CONDUCTOR, "at": [1610, 1528, 0],
+                      "body": 400, "noto": 7, "use_r": 3, "pets_r": 12, "gump_id": 0xD5F60D8C, "enter_button": 3,
+                      "instance_button": {"normal": 1, "hard": 2},
+                      "menu_layout": "{ button 70 300 4005 4007 1 0 3 }{ text 105 300 2655 2 }",
+                      "menu_lines": ["Winterlands Event", "View [EventScore", "Enter Winterlands"],
+                      "pick_layout": "{ button 70 100 4005 4007 1 0 1 }{ button 70 200 4005 4007 1 0 2 }",
+                      "pick_lines": WL_PICK_LINES},
+        "ticket": {"graphic": 0xB0CB, "name": "winterlands 2026 ticket", "pack": tickets},
+        "arrival": [*WL_ARRIVAL, 58], "session_s": session_s,
+        "lines": {"start": "*You now have 15 minutes in this realm*",
+                  "left": "You now have {n} minutes left remaining in this realm.", "left_at_s": [list(x) for x in left_at_s],
+                  "end": "Your body can no longer sustain itself within the Winterlands."},
+        "ejected_to": [*WL_EJECT, 0],
+        "score": {"normal": {"corpse eater": 1166, "familiar": 0}, "hard": {}, "default": 500, "start": 141130},
+        "gifts": {"per_min": per_min, "near_r": [2, 4], "lifetime_s": 30.0, "use_r": 2,
+                  "graphics": [0x46A2, 0x46A7, 0x232A],
+                  "outcomes": outcomes or [{"kind": "trap", "p": 0.79, "damage": [12, 56], "bleed_p": 0.3,
+                                            "bleed": {"tick": 18, "every_s": 3.0, "ticks": [4, 8], "pets_r": 2}},
+                                           {"kind": "score", "p": 0.07, "points": 3000},
+                                           {"kind": "damage_bonus", "p": 0.14, "x": 0.10}]}}
+    return sc
+
+
+def wl_heard(link, mark=0):
+    return [e.get("text") for e in link.events[mark:] if e.get("ev") == "speech_heard"]
+
+
+def wl_gump(link, mark):
+    return next((e for e in reversed(link.events[mark:]) if e.get("ev") == "gump_open"), None)
+
+
+def wl_enter(w, link, button=1):
+    """The conductor's way in, as the runner's winterlands_enter answers it: -> (menu, pick) gump events."""
+    def ser(v):
+        return int(v, 16) if isinstance(v, str) else v
+    mark = len(link.events)
+    link.act(actions.dclick(WL_CONDUCTOR))
+    link.state()
+    menu = wl_gump(link, mark)
+    if menu is None:
+        return None, None
+    mark = len(link.events)
+    link.act(actions.gump_reply(ser(menu["serial"]), ser(menu["gump_id"]), 3, menu.get("layout") or "",
+                                menu.get("lines") or []))
+    link.state()
+    pick = wl_gump(link, mark)
+    if pick is not None:
+        link.act(actions.gump_reply(ser(pick["serial"]), ser(pick["gump_id"]), button, pick.get("layout") or "",
+                                    pick.get("lines") or []))
+        link.state()
+    return menu, pick
+
+
+def wl_tickets(w):
+    return sum(it["amount"] for it in w.items.values() if it.get("kind") == "ticket")
+
+
+def test_winterlands_conductor():
+    print("== Winterlands: the train conductor's menu, his instance pick with its player counts, one ticket taken, us and "
+          "the pets at the Normal arrival (and Hard's offset); no ticket: refused, still in town ==")
+    import winterlands
+    sc = wl_scenario()
+    sc["player"]["start"] = [1608, 1527, 0]
+    w = World(sc, seed=1)
+    link, clock = link_for(w)
+    st = link.state()
+    labels = st["world"].get("labels") or {}
+    check("the conductor's click label names him so the runner finds him",
+          any("train conductor" in (v or "") for v in labels.values()), str(labels)[:200])
+    check("...the tickets in the pack by name (winterlands.tickets)",
+          winterlands.tickets(st["world"], w.player.serial) == 2)
+    mark = len(link.events)
+    menu, pick = wl_enter(w, link)
+    check("his menu (the live gump id), then the pick with 'N Players Inside' lines",
+          menu is not None and int(str(menu["gump_id"]), 0) == 0xD5F60D8C and pick is not None
+          and sum("Players Inside" in ln for ln in pick.get("lines") or []) == 2, str(pick)[:200])
+    clock.advance(0.5)
+    link.state()
+    check("in at the Normal arrival, one ticket gone", sim_cheb(w.player.pos, WL_ARRIVAL) == 0 and wl_tickets(w) == 1,
+          f"{w.player.pos} tickets {wl_tickets(w)}")
+    check("...both pets beside us", all(sim_cheb(p.pos, w.player.pos) <= 1 for p in w.pets()),
+          str([(p.name, p.pos) for p in w.pets()]))
+    check("...the start line over us, a session on", "*You now have 15 minutes in this realm*" in wl_heard(link, mark)
+          and w.wl is not None and w.wl["instance"] == "normal")
+    sc = wl_scenario()
+    sc["player"]["start"] = [1608, 1527, 0]
+    w = World(sc, seed=1)
+    link, clock = link_for(w)
+    link.state()
+    wl_enter(w, link, button=2)
+    check("Hard: the arrival offset by (704, 436)", sim_cheb(w.player.pos, (WL_ARRIVAL[0] + 704, WL_ARRIVAL[1] + 436)) == 0
+          and w.wl["instance"] == "hard", str(w.player.pos))
+    sc = wl_scenario(tickets=0)
+    sc["player"]["start"] = [1608, 1527, 0]
+    w = World(sc, seed=1)
+    link, clock = link_for(w)
+    link.state()
+    mark = len(link.events)
+    wl_enter(w, link)
+    check("no ticket: refused with a line, still by the bank", sim_cheb(w.player.pos, (1608, 1527)) == 0
+          and w.wl is None and "You need a Winterlands ticket to enter." in wl_heard(link, mark), str(w.player.pos))
+    sc = wl_scenario()
+    sc["player"]["start"] = [1606, 1524, 0]
+    w = World(sc, seed=1)
+    link, clock = link_for(w)
+    link.state()
+    mark = len(link.events)
+    link.act(actions.dclick(WL_CONDUCTOR))
+    link.state()
+    check("from 4 tiles off: too far, no menu", wl_gump(link, mark) is None)
+
+
+def test_winterlands_session():
+    print("== Winterlands: the left lines at their times, the end line at session_s and us and the pets out by the bank ==")
+    import winterlands
+    sc = wl_scenario()
+    sc["player"]["start"] = [1608, 1527, 0]
+    w = World(sc, seed=1)
+    link, clock = link_for(w)
+    link.state()
+    wl_enter(w, link)
+    t0 = w.wl["_t0"]
+    log = winterlands.WinterLog()
+    seen = {}
+    mark = len(link.events)
+    while w.t - t0 < 895:
+        clock.advance(1.0)
+        link.state()
+        for e in link.events[mark:]:
+            if e.get("ev") == "speech_heard" and "realm" in (e.get("text") or "") or "Winterlands." in (e.get("text") or ""):
+                seen.setdefault(e["text"], round(w.t - t0))
+        log.feed(link.events[mark:], w.t, (*w.player.pos[:2], 0), me=w.player.serial)
+        mark = len(link.events)
+    want = {"You now have 10 minutes left remaining in this realm.": 287,
+            "You now have 5 minutes left remaining in this realm.": 588,
+            "You now have 1 minutes left remaining in this realm.": 828,
+            "Your body can no longer sustain itself within the Winterlands.": 889}
+    check("each line at its second (within 1)", all(abs(seen.get(k, -99) - v) <= 1 for k, v in want.items()), str(seen))
+    check("ejected by the Prevalia bank with both pets", sim_cheb(w.player.pos, WL_EJECT) == 0
+          and all(sim_cheb(p.pos, w.player.pos) <= 1 for p in w.pets()), f"{w.player.pos} {[p.pos for p in w.pets()]}")
+    rows = w.event_summary()["sessions"]
+    check("...the session's row closed at 889 s, the runner's WinterLog closed too",
+          len(rows) == 1 and abs(rows[0]["end_s"] - rows[0]["start_s"] - 889) <= 0.2 and log.status(w.t) is None, str(rows))
+
+
+def test_winterlands_score():
+    print("== Winterlands: a kill in the session pays its kind's points in the System line with the running total; a "
+          "0-point kind none; outside a session none ==")
+    eater = {"key": "corpse eater", "at": [6800, 150, 0]}
+    fam = {"key": "familiar", "at": [6803, 150, 0]}
+    sc = wl_scenario([eater, fam])
+    sc["player"]["start"] = [*WL_ARRIVAL, 58]
+    w = World(sc, seed=1)
+    link, clock = link_for(w)
+    link.state()
+    clock.advance(0.3)
+    link.state()
+    mark = len(link.events)
+    mobs = {m.key: m for m in w.mobs.of("monster").values()}
+    pet = w.pets()[0]
+    w.hurt(mobs["corpse eater"], 99999, pet)
+    w.hurt(mobs["familiar"], 99999, w.player)
+    link.state()
+    lines = [t for t in wl_heard(link, mark) if t.startswith("You increase your [EventScore")]
+    check("one score line, the eater's 1,166 on the start 141,130",
+          lines == ["You increase your [EventScore by 1,166. Current score is 142,296"], str(lines))
+    rows = w.event_summary()["sessions"]
+    check("...the session's row: 1,166 points, 1 paid kill", rows[0]["points"] == 1166 and rows[0]["kills_paid"] == 1,
+          str(rows))
+    sc = wl_scenario([eater])
+    sc["player"]["start"] = [1608, 1527, 0]
+    w = World(sc, seed=1)
+    link, clock = link_for(w)
+    link.state()
+    mark = len(link.events)
+    w.hurt(next(iter(w.mobs.of("monster").values())), 99999, w.player)
+    link.state()
+    check("outside a session: no score line", not any("EventScore" in t for t in wl_heard(link, mark)))
+
+
+def test_winterlands_gifts():
+    print("== Winterlands: a mysterious gift's outcomes: a trap's hit and bleed (buff 21, the pets beside us too), a "
+          "score gift's 3,000, the damage bonus on our side's damage; dropped near us at its rate, gone after its life ==")
+    import winterlands
+    bleed = {"tick": 18, "every_s": 3.0, "ticks": [5, 5], "pets_r": 3}
+
+    def opened(outcome, seed=1):
+        sc = wl_scenario(outcomes=[outcome])
+        sc["player"]["start"] = [*WL_ARRIVAL, 58]
+        w = World(sc, seed=seed)
+        link, clock = link_for(w)
+        link.state()
+        clock.advance(0.3)
+        link.state()
+        g = w.gift(WL_ARRIVAL[0] + 1, WL_ARRIVAL[1])
+        st = link.state()
+        found = winterlands.gifts(st["world"], w.player.pos[:2])
+        mark = len(link.events)
+        link.act(actions.dclick(g))
+        link.state()
+        return w, link, clock, mark, found, g
+
+    w, link, clock, mark, found, g = opened({"kind": "trap", "p": 1.0, "damage": [10, 10], "bleed_p": 1.0,
+                                             "bleed": bleed})
+    st = link.state()
+    heard = wl_heard(link, mark)
+    me = f"0x{w.player.serial:08X}"
+    check("the runner sees the gift (winterlands.gifts)", len(found) == 1 and found[0][1] == f"0x{g:08X}", str(found))
+    check("trap: its line, the bleed's line, -10, the gift gone",
+          "The gift is a trap!" in heard and "Shard fragments cause you to bleed!" in heard and "-10" in heard
+          and g not in w.items and w.player.hits == w.player.hits_max - 10, str(heard))
+    check("...buff 21 on us: the runner's gift_unsafe says no",
+          winterlands.gift_unsafe(st["world"], w.player.serial) is not None
+          and 21 in {int(k) for k in (st["world"].get("buffs") or {}).get(me, {})}, "")
+    mark = len(link.events)
+    clock.advance(15.2)
+    st = link.state()
+    ticks = collections.Counter(e.get("serial") for e in link.events[mark:] if e.get("ev") == "speech_heard"
+                                and e.get("text") == "-18")
+    check("...5 ticks of 18 on us and on each pet beside us, the buff gone",
+          ticks[w.player.serial] == 5 and all(ticks[p.serial] == 5 for p in w.pets())
+          and 21 not in {int(k) for k in (st["world"].get("buffs") or {}).get(me, {})}, str(ticks))
+    w, link, clock, mark, found, g = opened({"kind": "score", "p": 1.0, "points": 3000})
+    heard = wl_heard(link, mark)
+    check("score: its line and +3,000 in the score line", "The gift contains event score!" in heard
+          and "You increase your [EventScore by 3,000. Current score is 144,130" in heard
+          and w.wl["points"] == 3000 and w.wl["kills_paid"] == 0, str(heard))
+    w, link, clock, mark, found, g = opened({"kind": "damage_bonus", "p": 1.0, "x": 0.10})
+    heard = wl_heard(link, mark)
+    m = Mob(0x00399999, "monster", "corpse eater", "a corpse eater", 0x3C, 6810, 134, 0, hits=5000, hits_max=5000,
+            spec=w.sc["creatures"]["corpse eater"])
+    w.mobs[m.serial] = m
+    w.penalty = 0
+    w.hurt(m, 100, w.pets()[0])
+    check("damage bonus: its line and the 10 % share's, our side's hit x 1.1",
+          "The gift contains a temporary damage bonus!" in heard and any("10.0% damage bonus" in t for t in heard)
+          and m.hits_max - m.hits >= 105, f"{heard} {m.hits_max - m.hits}")
+    sc = wl_scenario(per_min=6.0)
+    sc["player"]["start"] = [*WL_ARRIVAL, 58]
+    w = World(sc, seed=2)
+    link, clock = link_for(w)
+    link.state()
+    near, ages = [], {}
+    for _ in range(300):
+        clock.advance(1.0)
+        link.state()
+        for s, it in w.items.items():
+            if it.get("kind") == "gift" and s not in ages:
+                ages[s] = w.t
+                near.append(sim_cheb((it["x"], it["y"]), w.player.pos))
+    check("dropped at about its rate (6 a minute: 30 in 5 min), 2-4 off us, each gone by its 30 s",
+          15 <= len(ages) <= 50 and all(2 <= d <= 5 for d in near)
+          and not any(it.get("kind") == "gift" and w.t - ages[s] > 30.2 for s, it in w.items.items()),
+          f"{len(ages)} {sorted(set(near))}")
+
+
+def test_winterlands_hunt():
+    print("== Winterlands: run.py plays the unmodified runner from home: the recall to the Prevalia bank, the conductor, "
+          "Normal, the session with score lines, the ejection, home, and the second ticket the same; the summary's "
+          "event fields ==")
+    import sim.scenario as simscenario
+    from sim import run as simrun
+    spawns = [{"key": "corpse eater", "at": [x, y, 0]} for x, y in ((6760, 150), (6768, 140), (6770, 156),
+                                                                   (6782, 196), (6790, 204), (6778, 206))]
+    sc0 = wl_scenario(spawns, session_s=150.0, left_at_s=((50, 2), (110, 1)))
+    saved = simscenario.load
+    simscenario.load = lambda name, *a, **k: __import__("copy").deepcopy(sc0)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            r = simrun.run_once(1, ["--human", "off", "--no-songs"], scenario="winterlands_test", minutes=10)
+    finally:
+        simscenario.load = saved
+    rows = r.get("event_sessions_detail") or []
+    check("two sessions from home, both closed by the ejection, points paid in them",
+          r["outcome"] in ("done", "aborted") and len(rows) == 2 and not any(s.get("open") for s in rows)
+          and r["event_points"] > 0 and r["event_kills_paid"] > 0 and r["event_tickets_left"] == 0,
+          f"{r['outcome']} {(r['error'] or '')[:300]} {rows}")
+    check("...the summary's fields", all(k in r for k in ("event_points", "event_sessions", "event_points_per_session",
+                                                           "event_points_per_min", "event_kills_paid")),
+          str({k: r.get(k) for k in ("event_points", "event_sessions", "event_points_per_min")}))
+    check("...two recalls in and two home, no violations", r["recalls"] >= 4 and not r["violations"],
+          f"recalls {r['recalls']} violations {r['violations'][:3]}")
+
+
+def test_winterlands_ghost():
+    print("== Winterlands: dead in the session, the ghost walks to the wandering healer on the island, her offer, "
+          "Accept, alive, the session goes on to its ejection ==")
+    import sim.scenario as simscenario
+    import sim.world as simworld
+    from sim import run as simrun
+    sc0 = wl_scenario([{"key": "corpse eater", "at": [6760, 150, 0]}], session_s=200.0, left_at_s=((140, 1),), tickets=1)
+
+    class Doomed(simworld.World):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self.doom(t=60.0)
+    saved = simscenario.load, simworld.World
+    simscenario.load = lambda name, *a, **k: __import__("copy").deepcopy(sc0)
+    simworld.World = Doomed
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            r = simrun.run_once(1, ["--human", "off", "--no-songs"], scenario="winterlands_test", minutes=6)
+    finally:
+        simscenario.load, simworld.World = saved
+    rows = r.get("event_sessions_detail") or []
+    res = (r.get("runner_totals") or {}).get("winterlands_resurrections", 0)
+    check("one death in the session, resurrected there, the session to its end, home",
+          r["deaths"] == 1 and res == 1 and len(rows) == 1 and rows[0]["deaths"] == 1 and not rows[0].get("open")
+          and r["outcome"] == "done", f"{r['outcome']} {(r['error'] or '')[:300]} res {res} {rows}")
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -18203,7 +18533,9 @@ def main():
               test_time_leave_gate_switch,
               test_time_leave_reroute, test_time_rift_flee, test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
-              test_aegis_hunt):
+              test_aegis_hunt,
+              test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
+              test_winterlands_hunt, test_winterlands_ghost):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

@@ -9332,6 +9332,9 @@ class HuntLoop:
             # started inside a session (the user handed it back, 2026-12-19 16:44): its ticket is spent, the hunt is
             # here (below); WinterLog opens the session by our position and the server's lines end it
             log(f"started inside the {where[0]} Winterlands: hunting from here")
+            if winterlands.in_station(where[1:]):
+                self.winterlands_run_out(where[0])      # on the platform (the user's handback, the simulator's start)
+                st = self.state()
         elif self.args.enter_recall is not None and not self.at_hunt(st) \
                 and escape_mod.recall_forbidden(self.pos(st), st["world"]["self"].get("map")):
             try:

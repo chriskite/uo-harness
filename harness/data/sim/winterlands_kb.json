@@ -1,0 +1,1072 @@
+{
+ "creatures": {
+  "arctic arachnid": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x6e"
+    ],
+    "serials": 5,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "hits 16,000 by hand from capture 20261219_115610 over the wiki's 10,000: 16,001 taken by the kill seen whole; Hard 24,000 / 1.5 (know #17354, #17366); 16001 max of 3 kills' damage sums (median 11228). A kb_scan rerun drops it: put it back",
+   "difficulty": 117.2,
+   "gold_value": 1173,
+   "graphic": 110,
+   "hits": 16000,
+   "knowledge_ids": [
+    10564,
+    16254
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "an arctic arachnid",
+   "parry": null,
+   "poison": "Lethal",
+   "poison_resist": "80%",
+   "poisoning": 50,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 0.95,
+   "wrestling": 110
+  },
+  "black ice": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x25"
+    ],
+    "serials": 2,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "hits 10,000 by hand from capture 20261219_115610 over the wiki's 8,000: 10,001 taken by a kill; Hard 15,000 / 1.5; 10001 max of 2 kills' damage sums (median 7932.0). A kb_scan rerun drops it: put it back",
+   "difficulty": 107.1,
+   "gold_value": 1071,
+   "graphic": 37,
+   "hits": 10000,
+   "knowledge_ids": [
+    10651,
+    16258
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    60,
+    70
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a black ice",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 100
+  },
+  "boreal outrider": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x190",
+     "0x191"
+    ],
+    "serials": 4,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 16,001 taken by a kill seen whole (know #17366, #17367; human body 0x191); melee: its numbers on the pets 12-53 (median 17, n=6) [INFERENCE: 30-60 wiki-scale]; Medium [INFERENCE: one war step 0.641 s]. Leaves a reindeer mount (event.reindeer). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 400,
+   "hits": 16000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a boreal outrider",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "gripping tentacle": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 21,
+    "graphics": [
+     "0x2e7"
+    ],
+    "serials": 36,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: a wintergrip's brood (specials.wintergrip): 1,029 taken by the one killed alone; no number on ours from 34 of them: passive [INFERENCE: its grip unseen]; never seen to step. A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 743,
+   "hits": 1000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": null,
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a gripping tentacle",
+   "parry": null,
+   "passive": true,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "hoary wyrm": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "difficulty": 189.9,
+   "gold_value": 1900,
+   "hits": 16000,
+   "knowledge_ids": [
+    10383,
+    10571
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a hoary wyrm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": "60%",
+   "poisoning": null,
+   "slayer": "Beastial",
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 130
+  },
+  "kobold engineer": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 2,
+    "graphics": [
+     "0x2d4"
+    ],
+    "serials": 9,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "hits the wiki's: no kill measured whole in Normal (killed 17:39-17:40, after the calibration snapshot) [INFERENCE: the 2026 Normal copy's hits may be higher, as the other kinds' 1.25-1.6x]",
+   "difficulty": 73.5,
+   "gold_value": 736,
+   "graphic": 724,
+   "hits": 4000,
+   "knowledge_ids": [
+    10401,
+    10757
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a kobold engineer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.5,
+   "wrestling": 100
+  },
+  "mechanical minion": {
+   "ai": "melee",
+   "armor": 75,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 0,
+    "graphics": [
+     "0x31c"
+    ],
+    "serials": 4,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "hits the wiki's: no kill measured whole in Normal (killed 17:39-17:40, after the calibration snapshot) [INFERENCE: the 2026 Normal copy's hits may be higher, as the other kinds' 1.25-1.6x]",
+   "difficulty": 146.9,
+   "gold_value": 1469,
+   "graphic": 796,
+   "hits": 14000,
+   "knowledge_ids": [
+    10416,
+    10774
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    70,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a mechanical minion",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 100
+  },
+  "mirror ice": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 0,
+    "graphics": [
+     "0x309"
+    ],
+    "serials": 5,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "hits 8,000 by hand from capture 20261219_115610 over the wiki's 6,000: no kill measured whole in Normal; Hard 12,000 / 1.5 (know #17354) [INFERENCE: Normal = Hard / 1.5 as for the measured kinds]; no kill measured. A kb_scan rerun drops it: put it back",
+   "difficulty": 85.8,
+   "gold_value": 859,
+   "graphic": 777,
+   "hits": 8000,
+   "knowledge_ids": [
+    10420,
+    10798
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a mirror ice",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Nature",
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.2,
+   "wrestling": 120
+  },
+  "packed snow": {
+   "ai": "melee",
+   "armor": 50,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 11,
+    "graphics": [
+     "0x2c1"
+    ],
+    "serials": 13,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "hits 12,000 by hand from capture 20261219_115610 over the wiki's 8,000: 12,001 taken by 6 of 11 kills (know #17366); 12001 max of 11 kills' damage sums (median 12001). A kb_scan rerun drops it: put it back",
+   "difficulty": 95.0,
+   "gold_value": 950,
+   "graphic": 705,
+   "hits": 12000,
+   "knowledge_ids": [
+    10460,
+    10660
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    50,
+    60
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a packed snow",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.05,
+   "wrestling": 100
+  },
+  "shardling": {
+   "ai": "melee",
+   "armor": 100,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 14,
+    "graphics": [
+     "0x12c"
+    ],
+    "serials": 15,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "hits 8,000 by hand from capture 20261219_115610 over the wiki's 6,000: 8,001 taken by 8 of 9 kills; Hard 12,000 / 1.5; 8001 max of 9 kills' damage sums (median 8001). A kb_scan rerun drops it: put it back",
+   "difficulty": 61.3,
+   "gold_value": 614,
+   "graphic": 300,
+   "hits": 8000,
+   "knowledge_ids": [
+    10658,
+    12270
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a shardling",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Elemental",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": 1.0,
+   "wrestling": 100
+  },
+  "slush": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 8,
+    "graphics": [
+     "0xe6"
+    ],
+    "serials": 10,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 10,001 taken by 7 of 7 kills (Hard 15,000, know #17366); melee_damage 2 x its measured numbers on the pets (calibrate damage_to_pets p10-p90; kb_melee_to_pet 0.5), so melee_player (x player_melee_k) follows [INFERENCE] (17-54, n=7); Medium: war step 0.442 s (n=53); armor/resist [INFERENCE: 25]. A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 230,
+   "hits": 10000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    34,
+    108
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a slush",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "slush water": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 16,
+    "graphics": [
+     "0x33"
+    ],
+    "serials": 17,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: a slush's brood (specials.slush): hits 1,001 taken by the kills seen whole (n=2 of 5); no number on ours from 17 of them: passive (never takes a target); Slow: war step 0.641 s (n=15); pays no score (n=16). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 51,
+   "hits": 1000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": null,
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a slush water",
+   "parry": null,
+   "passive": true,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "snow serpent": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 11,
+    "graphics": [
+     "0x96"
+    ],
+    "serials": 13,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 14,001 max of 10 kills' sums (median 12,190, shared kills less; know #17366 14,000); melee_damage 2 x its measured numbers on the pets (calibrate damage_to_pets p10-p90; kb_melee_to_pet 0.5), so melee_player (x player_melee_k) follows [INFERENCE] (35-65, n=20; its surfacing hits in them); Medium: war step 0.434 s (n=14); armor/resist [INFERENCE: 25]. A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 150,
+   "hits": 14000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    70,
+    130
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a snow serpent",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "transfixed copy": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": null,
+   "capture_note": "no wiki row: a mirror ice's copy of one of ours (specials.mirror ice): 8,001 taken by each of the 3 killed (two of FlUOrencePugh, giant black widow body 0x0B, one 'Logan Wolf'); melee 2 x its numbers on the pets 21-55 (n=12) [INFERENCE]; VeryFast: war step 0.34 s (n=40). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "hits": 8000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    110
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a transfixed copy",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "VeryFast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "tree spirit": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 32,
+    "graphics": [
+     "0x28c"
+    ],
+    "serials": 50,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 6,001 taken by most of 24 kills (median 5,666; Hard 9,000); melee: its numbers on the pets 5-29 (median 18, n=111), on Logan 7-24 (median 16, n=11) [INFERENCE: 20-40 wiki-scale]; Medium: war step 0.437 s (n=181). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 652,
+   "hits": 6000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    20,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a tree spirit",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "tundra shaman": {
+   "ai": "meleemage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 10,
+    "graphics": [
+     "0x2cf"
+    ],
+    "serials": 16,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "the wiki's Tundra Shaman (#12312, row #10753) with the capture's hits: 8,001-8,961 taken by 8 kills (median 8,241: its own heals [INFERENCE]; Hard ~12,000); Fast: war step 0.393 s (n=142). A kb_scan rerun drops it",
+   "difficulty": 69.6,
+   "gold_value": 697,
+   "graphic": 719,
+   "hits": 8000,
+   "knowledge_ids": [
+    12312
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 150,
+   "melee_damage": [
+    30,
+    40
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a tundra shaman",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": [
+    20,
+    30
+   ],
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "winter storm": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 7,
+    "graphics": [
+     "0x14f"
+    ],
+    "serials": 8,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: a creature of its own (body 0x14F): hits 18,001 taken by 5 of 6 kills; melee_damage 2 x its measured numbers on the pets (calibrate damage_to_pets p10-p90; kb_melee_to_pet 0.5), so melee_player (x player_melee_k) follows [INFERENCE] (13-23, n=123; swing 1.64 s, n=54); Fast: war step 0.39 s (n=21). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 335,
+   "hits": 18000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    26,
+    46
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a winter storm",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "winter wolfrider": {
+   "ai": "ranged",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 6,
+    "graphics": [
+     "0x190",
+     "0x191"
+    ],
+    "serials": 7,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 12,001 taken by 5 of 6 kills (Hard 16,000, know #17354); a mounted archer (shots from 8 tiles, know #17356): ai ranged, melee 2 x its shots on the pets 12-19 (n=30); Fast [INFERENCE: two war steps 0.30 s]. Its direwolf mount dies with it. A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 400,
+   "hits": 12000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    24,
+    38
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a winter wolfrider",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "wintergrip": {
+   "ai": "mage",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 9,
+    "graphics": [
+     "0x77"
+    ],
+    "serials": 11,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "the wiki's Wintergrip (#12323, row #10608) with the capture's hits: 8,001 taken by 4 of 6 kills; Slow (war step 0.51 s, n=1). A kb_scan rerun drops it",
+   "difficulty": 100.6,
+   "gold_value": 1007,
+   "graphic": 119,
+   "hits": 8000,
+   "knowledge_ids": [
+    12323
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 125,
+   "melee_damage": [
+    15,
+    25
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a wintergrip",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Construct",
+   "specials": [],
+   "speed": "Slow",
+   "spell_damage": [
+    25,
+    35
+   ],
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "winterlands enforcer": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 13,
+    "graphics": [
+     "0x166"
+    ],
+    "serials": 22,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 6,001 taken by 9 of 10 kills; melee_damage 2 x its measured numbers on the pets (calibrate damage_to_pets p10-p90; kb_melee_to_pet 0.5), so melee_player (x player_melee_k) follows [INFERENCE] (8-14, n=90), on Logan 5-12 (median 10, n=11); Fast: war step 0.399 s (n=69). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 358,
+   "hits": 6000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    16,
+    28
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a winterlands enforcer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "winterlands miscreant": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 14,
+    "graphics": [
+     "0x14e"
+    ],
+    "serials": 21,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 4,001 taken by 9 of 9 kills; melee: its numbers on the pets 4-43 (median 9, n=14, its snowballs among them) [INFERENCE: 10-30]; Fast: war step 0.392 s (n=52). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 334,
+   "hits": 4000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    10,
+    30
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a winterlands miscreant",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "winterlands overseer": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 3,
+    "graphics": [
+     "0x53"
+    ],
+    "serials": 8,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits [INFERENCE: Hard's 24,000 (know #17354) / 1.5; the two Normal kills took 1,155 and 7,741, both shared]; melee: one number on a pet 43 [INFERENCE: 40-80]; speed [INFERENCE]. Pays 397 (n=1 full). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 83,
+   "hits": 16000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    80
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a winterlands overseer",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "winterlands worker": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 4,
+    "graphics": [
+     "0x82"
+    ],
+    "serials": 10,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "no wiki row: hits 10,001 taken by 2 of 2 kills (Hard 15,000); melee_damage 2 x its measured numbers on the pets (calibrate damage_to_pets p10-p90; kb_melee_to_pet 0.5), so melee_player (x player_melee_k) follows [INFERENCE] (7-21, n=44); Medium: war step 0.454 s (n=15). A kb_scan rerun drops it",
+   "difficulty": null,
+   "gold_value": null,
+   "graphic": 130,
+   "hits": 10000,
+   "knowledge_ids": [],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    14,
+    42
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a winterlands worker",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": null,
+   "specials": [],
+   "speed": "Medium",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  },
+  "yeti": {
+   "ai": "melee",
+   "armor": 25,
+   "attack_speed": null,
+   "capture": {
+    "deaths": 7,
+    "graphics": [
+     "0x58"
+    ],
+    "serials": 10,
+    "tags": [
+     "20261219_115610"
+    ]
+   },
+   "capture_note": "the wiki's Yeti (#12325, its Creatures List row #10753 at Location '?') with the capture's hits: 10,001 taken by 3 of 4 kills (Hard 15,000 / 1.5, know #17354); Fast: war step 0.387 s (n=92). A kb_scan rerun drops it",
+   "difficulty": 72.7,
+   "gold_value": 727,
+   "graphic": 88,
+   "hits": 10000,
+   "knowledge_ids": [
+    12325
+   ],
+   "location": "Winterlands",
+   "magery": null,
+   "magic_resist": 25,
+   "melee_damage": [
+    40,
+    50
+   ],
+   "missing": [
+    "attack_speed"
+   ],
+   "name": "a yeti",
+   "parry": null,
+   "poison": null,
+   "poison_resist": null,
+   "poisoning": null,
+   "slayer": "Monstrous",
+   "specials": [],
+   "speed": "Fast",
+   "spell_damage": null,
+   "stealth": false,
+   "unique_scaler": null,
+   "wrestling": null
+  }
+ },
+ "hand_note": "kb_scan --location 'Winterlands' gives 8 wiki rows (the 2025 event's creatures); the 2026 Normal island's other kinds and the hits above the wiki's are by hand from capture 20261219_115610 (each row's capture_note). A kb_scan rerun drops them: put them back",
+ "mechanics": {
+  "winterlands_2026_dates_entry_rules_prizes": {
+   "knowledge_id": 17286,
+   "text": "Winterlands 2026 runs Sat 2026-12-19 11:00 EST to Sat 2026-12-26 11:00 EST. Entry: a current-year Winterlands Ticket bound to you in your possession; the Train Conductor NPC at the Prevalia and Corpse Creek banks, 'Enter Winterlands' button, then a choice of two instances (Normal, or Hard: harder monsters and mechanics, more score per monster; the menu shows the player count of each). 15 minutes inside, then ejected to town. Inside: no harm to players, every item on you is blessed, score per kill from the creature's gold value. Tickets drop from loot scaled by gold value (not in Netherzone regions: Pit Trials, Omni Lairs, Winterlands), Fortune/chain-link bonuses don't help, bound, can't be stolen, drop on death. Loot inside: train coal, track pieces, hued engines/cars, snowballs. Winterlands Couriers are invulnerable and drop or deliver Mysterious Gifts (some on a timer that may explode); a gift's double-click gives one of: explosion/bleed/poison trap, +1500 or +3000 score (more in Hard), +10% damage for you and your followers for the rest of the session, a train item. Prizes by final rank %: card 0%, Borealis Lantern 5-25%, Frozen Reindeer Trophy 25-50%, Snow Bell Jar 50-75%, Padded Antler Throne 75-95%, Golden Sleigh 95-99%, Horse Reindeer Champron 99-100%, 'Hero of Winterlands' title top 5. [EventScore shows your score (updated hourly). Creatures (wiki): shardling 614, kobold engineer 736 (fast), mirror ice 859 (very fast), packed snow 950, black ice 1071, arctic arachnid 1173 (lethal poison), mechanical minion 1469, hoary wyrm 1900 (#10564-10798).",
+   "topic": "Winterlands 2026: dates, entry, rules, prizes"
+  },
+  "winterlands_hard_score_per_kill_hit_points_shared_kills": {
+   "knowledge_id": 17354,
+   "text": "Hard pays per kill (system text 'You increase your [EventScore by 1,613. Current score is 2,287', thousands with commas): hoary wyrm 2,996 (30,000 hits), winterlands overseer 2,390 (24,000), arctic arachnid 2,096 (24,000), black ice 1,697 (15,000), slush 1,613 (15,000), mirror ice 1,498 (12,000), winterlands worker 1,471 (15,000), tundra shaman 1,401 (~12,000), yeti 1,394 (15,000), shardling 1,048 (12,000), winter wolfrider 1,038 (16,000), tree spirit 967 (9,000). Points per second of Logan's pets on it: mirror ice 115, worker 106, tundra shaman 92, black ice 89, shardling 85, yeti 80, overseer 78, slush 77, arachnid 60, wolfrider 56, tree spirit 38, hoary wyrm 37 (its storm killed the pets 7 times). Shared kills paid 2-26% of full: a tree spirit 212 with 47% of its damage ours, a tundra shaman 371 at 51%, a shardling 24 at 15% (our damage numbers miss poison ticks, so the shares are lower bounds). One run: 31 kills, 41,564 points, 599 of 889 s fighting, 1,339 tiles walked.",
+   "topic": "Winterlands Hard: score per kill, hit points, shared kills"
+  },
+  "winterlands_normal_event_score_per_kill_by_creature": {
+   "knowledge_id": 17379,
+   "text": "Winterlands Normal, points per kill (the server's 'You increase your [EventScore by N' line right after the kill, 2026-12-19 16:45-16:58, n per kind 1-7): snow serpent 1459, black ice 1200, packed snow 1166, slush 1132 (its slush waters on death pay nothing, n=4), yeti 963, tundra shaman 926, winterlands enforcer 814, shardling 726, tree spirit 649, winterlands miscreant 407, winterlands overseer 397, winterlands worker 0 (n=1). The same kinds paid the same in each kill. A kill is worth ~910 on average in both the user's and the runner's sessions: the score is the kill rate.",
+   "topic": "Winterlands Normal: event score per kill by creature"
+  },
+  "winterlands_normal_vs_hard_score_per_ticket_one_run_each": {
+   "knowledge_id": 17366,
+   "text": "The user's Normal run (west copy of the island, 5 players inside): 46 kills, 41,885 points; the Hard run: 31 kills, 41,564. Same score per ticket. Hard pays about 1.42x per kill for 1.5x the hits (arachnid 2,096 vs 1,490 for 24,000 vs 16,000 hits; slush 1,613 vs 1,132 for 15,000 vs 10,000; tree spirit 967 vs 649 for 9,000 vs 6,000), so points per 1,000 damage were 103.7 Normal, 94.4 Hard; the pets dealt more a second on Hard (735 vs 656), and points per fighting second came out equal (68 vs 69). Normal: no pet death, 691 damage on Logan; Hard: 7 pet deaths (the hoary wyrm), 1,024. Normal values: boreal outrider 1,806 (16,000 hits), snow serpent 1,459 (14,000), black ice 1,200, wintergrip 1,191 (8,000), packed snow 1,166 (12,000), slush 1,132, yeti 963 (10,000), winterlands enforcer 926 (6,000), tundra shaman 926 (8,000), winter wolfrider 830 (12,000), shardling 726 (8,000), tree spirit 649 (6,000), winterlands miscreant 407 (4,000).",
+   "topic": "Winterlands Normal vs Hard: score per ticket (one run each)"
+  }
+ },
+ "source": "harness/sim/kb_scan.py --location 'Winterlands' (wiki rows of the memory store)"
+}

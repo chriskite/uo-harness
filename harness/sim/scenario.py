@@ -220,6 +220,7 @@ def load(name: str = "mausoleum", data_dir: str = DATA, week: str = "normal") ->
         # the corpses' loot items from the runner's live kills (sim/value_scan.py --loot-table; World._loot)
         with open(loot_path, encoding="utf-8") as f:
             sc["loot"] = json.load(f)
+    check_event(sc)
     keys = spawn_types(sc)
     missing = [k for k in keys if k not in kb["creatures"]]
     if missing:
@@ -233,6 +234,34 @@ def load(name: str = "mausoleum", data_dir: str = DATA, week: str = "normal") ->
         chain.apply(sc)                  # the character's own chain; run.py re-applies for --links
         pets.select(sc)                  # Logan's pets (sim/pets.py); run.py re-selects for --team / --bestiary
     return sc
+
+
+# a scenario `event` (the Winterlands holiday event, World "Winterlands"; docs/SIM.md "Winterlands"): its kind and the
+# keys the world reads (each block's own keys: World._wl_*)
+EVENT_KINDS = ("winterlands",)
+EVENT_KEYS = {"offsets": (), "box": (), "arrival": (), "session_s": (), "ejected_to": (),
+              "conductor": ("name", "serial", "at", "gump_id", "enter_button", "instance_button", "menu_layout",
+                            "menu_lines", "pick_layout", "pick_lines"),
+              "ticket": ("graphic", "name", "pack"), "lines": ("start", "left", "left_at_s", "end"),
+              "score": ("default", "start")}
+EVENT_GIFT_KEYS = ("per_min", "near_r", "lifetime_s", "graphics", "outcomes")
+
+
+def check_event(sc: dict) -> None:
+    """ValueError when the scenario's `event` lacks a key the world reads or names an unknown kind; none: nothing."""
+    ev = sc.get("event")
+    if ev is None:
+        return
+    if ev.get("kind") not in EVENT_KINDS:
+        raise ValueError(f"scenario {sc['name']}: event kind {ev.get('kind')!r} (one of: {', '.join(EVENT_KINDS)})")
+    missing = [k for k in EVENT_KEYS if k not in ev] + [f"{b}.{k}" for b, ks in EVENT_KEYS.items() if b in ev
+                                                       for k in ks if k not in ev[b]]
+    if "gifts" in ev:
+        missing += [f"gifts.{k}" for k in EVENT_GIFT_KEYS if k not in ev["gifts"]]
+    missing += [f"offsets.{k}" for k in ev.get("conductor", {}).get("instance_button", {})
+                if k not in ev.get("offsets", {})]
+    if missing:
+        raise ValueError(f"scenario {sc['name']}: event lacks {', '.join(missing)}")
 
 
 def spawn_types(sc: dict) -> list[str]:
