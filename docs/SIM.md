@@ -4339,7 +4339,22 @@ idle  0x000C1CCA"), no kind.
 - **Test**: test_sim `test_tidal_dig_gone`, the damage review's worst dig (18:38:37: Logan (6644, 2038), the pets
   (6644, 2040), the crab (6646, 2036) awake on him; -32 live) under the 0.82 s lag: with the rule no dig on Logan, without
   it -18 as live.
-- **Batches**: see the report's Simulator line of the night (the level 1 lag batch before and after).
+- **Batches** (the 2026-12-19 Tidal Tomb data; the level 1 pairs from one tree, `--set tamer.DIG_GONE=False` against it,
+  with the night's lag draws `ANIM_LAG_S`, `WAR_LAG_S`, `EMOTE_LAG_S`; the level 3 pair the tree before the rule against
+  the tree with it, nothing else apart):
+
+  | batch | DIG_GONE | runs with a Logan death | on Logan / h | the dig on Logan / h | value banked / h |
+  |---|---|---|---|---|---|
+  | level 1 under lag, 96 runs seed 17 | off | 0 | 233 | 113.1 | 97,019 |
+  | same | **on** | 2 | 122 | 9.8 | 95,269 |
+  | level 1 under lag, 96 runs seed 117 | off | 4 | 249 | 96.7 | 94,405 |
+  | same | **on** | 0 | 139 | 14.9 | 96,111 |
+  | level 3 (the night's parity batch), 96 runs seed 17 | off | 8 | 1,053 (level 3) | | |
+  | same | **on** | 10 | 1,038 (level 3) | | |
+
+  Over the three pairs 12 -> 12 runs with a Logan death of 288, the damage on Logan on level 1 -45 %, value the same
+  (95.7k an hour either way on level 1): kept by AGENTS.md's rule. Winterlands' snow serpent '*submerges*' is a dig too:
+  seed 117, 96 runs, 2 -> 2 runs with a death, points 33,943 -> 33,950.
 
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
