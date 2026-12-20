@@ -2453,6 +2453,51 @@ def guard_first_run():
     check("the care's first act is 'All Guard Me'", said[:1] == ["All Guard Me"], str(said))
 
 
+def step_in_fight_run():
+    print("\n== the step-in's hold ends once the monster is in war mode and the pets are on it, not at 10 s ==")
+    # live 2026-12-19 16:19:19-24 (hunt-20261219-161551-c22a, run review finding 2): the chaos knight in war mode taking
+    # the pets' -152 ... -581, the hold ran to 'in war mode after 10 s with no act'; the Discordance only at 16:19:27
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    W4 = 0x00061E01
+    out = {}
+    for case in ("a number on it", "a pet at it in war mode", "awake, no pet near"):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        far = case == "awake, no pet near"
+        at = (SPOT[0] + 5, SPOT[1])
+        bug = (at[0] - 1, at[1]) if case == "a pet at it in war mode" else (SPOT[0] - 1, SPOT[1])
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
+                  contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
+                  mobile20(GRAVEBUG, *bug, 387, noto=2, flags=0x40 if case == "a pet at it in war mode" else 0),
+                  name_pkt(GRAVEBUG, "GraveRobber"),
+                  mobile20(PHOENIX, SPOT[0], SPOT[1] + 1, 832, noto=2), name_pkt(PHOENIX, "AlaFlambe"),
+                  mobile20(W4, *(at if not far else (SPOT[0] + 13, SPOT[1])), SHADE_WOLF, flags=0x40),
+                  name_pkt(W4, "a shade wolf"))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
+                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                                  str(SPOT[1]), "--memory", db])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            now = time.monotonic()
+            loop.team.stepin = {"serial": W4, "kind": "shade wolf", "tile": SPOT, "t": now - 2.0, "pet": "GraveRobber"}
+            if case == "a number on it":
+                loop.hurt_t[W4] = now                    # the pets' "-152" over it, 2 s after the step-in
+            held = loop.team.step_in_watch(loop.state())
+            out[case] = (held, loop.team.stepin is None)
+        finally:
+            store.close()
+    check("2 s after the step-in, in war mode: a number on it or a pet in war mode beside it ends the hold; awake with "
+          "no pet near, it holds (STEP_IN_WAIT_S)",
+          out == {"a number on it": (False, True), "a pet at it in war mode": (False, True),
+                  "awake, no pet near": (True, False)}, str(out))
+
+
 def _refused(case) -> bool:
     try:
         tamer.command(case[0], pets=case[1])
@@ -2647,6 +2692,7 @@ if __name__ == "__main__":
             winterlands_death_run()
             winterlands_split_run()
             guard_first_run()
+            step_in_fight_run()
             roster_run()
         if not only or "gates" in only:
             leave_gates()

@@ -1984,7 +1984,14 @@ inside its range and sight (the pets followed step by step) with Logan out of it
 without a route planned between ("step-in on the soulcatcher 0x… at (x, y): up 2 steps to (x, y), back to (x, y) in 3
 steps, out of its sight, Bussin in it" / "…, AlaFlambe nearer by 1.4"); the runner then holds there until its first
 act lands ("step-in: the soulcatcher 0x… took AlaFlambe 6.0 s after the step-in"; or on us, gone, 10 s with no act),
-out of an area hit's zone first, and fights as before. Two step-ins at one monster with no kill, then not again. When the
+out of an area hit's zone first, and fights as before. **The hold also ends once it is in war mode with the fight
+visibly on** (`STEP_IN_FIGHT`, since 2026-12-19; run review hunt-20261219-161551-c22a finding 2; P0, P20): a number
+on it since the step-in with a live pet within `PET_REACH`, or a pet in war mode within `STEP_IN_FIGHT_R` (2) of it
+("step-in: the chaos knight 0x… in war mode, a number on it, 2.1 s after the step-in; the hold ends" / "…, FlUOrencePugh
+at it in war mode, …"). A miss on a pet left the hold to its 10 s with the pets already on it (live 16:19:19-24 the
+chaos knight took -152 … -581 and the Discordance came at 16:19:27; 6 such timeouts that run). The 10 s stays for one
+awake with no pet near it; not in the hold apart from the pets (its first hit's wait). Simulator: docs/SIM.md "Aegis
+Keep", "The step-in's hold once the pets are on it". Two step-ins at one monster with no kill, then not again. When the
 walk has already brought us into its first sight, the same plan from there (`step_back`). No such tile ("no step-in at
 the … : no step-back tile within 3 steps"): the back-off below. Simulator (docs/SIM.md "The shy monsters' wake, and
 the step-in"): level 2 runs with a death 21 -> 19, pet deaths 326 -> 264, Maus 3 damage on Logan -10 %.

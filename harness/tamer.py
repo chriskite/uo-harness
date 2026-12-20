@@ -1499,6 +1499,13 @@ STEP_IN_AREA_MAX = 2          # not at a monster whose hit on a pet reaches fart
 #                              area hits off" him)
 STEP_IN_WALK = 4              # the walk up into its sight: this many steps at most
 STEP_IN_WAIT_S = 10.0         # the hold for its first act (the wake's p90 3.2 s, a 1.5-2.7 s cast, a miss)
+# ...or till it is in war mode with the fight visibly on: a number on it since the step-in with a live pet within
+# PET_REACH, or a pet in war mode within STEP_IN_FIGHT_R of it. A miss on a pet left the hold to its 10 s with the pets
+# already on it (live 2026-12-19 16:19:19-24, the chaos knight taking -152 ... -581 5 off Logan, the Discordance at
+# 16:19:27; 6 such timeouts in the run: hunt-20261219-161551-c22a, run review finding 2). STEP_IN_WAIT_S stays for one
+# awake with no pet near it. Not in apart's hold (its first hit's wait).
+STEP_IN_FIGHT = True
+STEP_IN_FIGHT_R = 2
 STEP_IN_TRIES = 2             # step-ins at one monster with no kill between, then the back-off
 STEP_IN_FALLBACK = True       # no step-back tile: the back-off from its first sight (False: none)
 # The pass (a fought leg's way by an idle shy monster backed off from BACK_OFF_REPEAT times: Team.pass_by, pass_plan): one
@@ -4358,6 +4365,17 @@ class Team:
             log(f"step-in: {name} took {hurt[0]} {dt:.1f} s after the step-in")
             self.count("step_in_pet")
             return self.step_in_end()
+        if STEP_IN_FIGHT and (mob.get("flags") or 0) & aggro.WAR and not s.get("apart"):
+            at = (mob["x"], mob["y"])
+            near = [p for p in self.pets(st) if not p["dead"]]
+            on = next((p for p in near if p["war"] and cheb(at, (p["x"], p["y"])) <= STEP_IN_FIGHT_R), None)
+            why = "a number on it" if h.hurt_t.get(s["serial"], -1e9) > s["t"] \
+                and any(cheb(at, (p["x"], p["y"])) <= PET_REACH for p in near) \
+                else f"{on['name']} at it in war mode" if on is not None else None
+            if why is not None:
+                log(f"step-in: {name} in war mode, {why}, {dt:.1f} s after the step-in; the hold ends")
+                self.count("step_in_fight")
+                return self.step_in_end()
         if any(serial_of(a["serial"]) != s["serial"] for a in h.attackers(st)):
             log(f"step-in: something else on us; the hold for {name} ends")
             return self.step_in_end()

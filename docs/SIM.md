@@ -8882,3 +8882,22 @@ within 11 that no tile avoids), 5 unseen (wiki rows never seen live). Levels 1-3
 sorcerer's bloodstorm, never on ours). Tests (`test_sim`):
 `test_aegis_recall_rule`, `test_aegis_flesheater`, `test_aegis_rage_grows`, `test_aegis_curdler_keep`,
 `test_aegis_hunt`.
+
+### The step-in's hold once the pets are on it (2026-12-19)
+
+Run review hunt-20261219-161551-c22a finding 2: the hold after a step-in ended only on a hit on a pet or on Logan, so a
+miss left it to its 10 s with the pets already trading blows (6 timeouts that run; live 16:19:19-24 the chaos knight
+took -152 ... -581, Discordance at 16:19:27). `tamer.STEP_IN_FIGHT` ends it on the war flag plus a number on it with a
+pet within `PET_REACH`, or a pet in war mode within 2 of it (docs/HUNT_LOOP.md "The step-in"). 32 runs, seed 17,
+`--vet-range 5`, `--set tamer.STEP_IN_FIGHT=False` for the runner before; "to first song" is `bard_lat`'s first fight
+with one of ours to our first bard skill at it, over the kills:
+
+| level | runner | runs with a Logan death | pet deaths | kills an hour | value banked an hour | on Logan an hour | to first song (median / mean s) | fight to kill (mean s) | hold timeouts / ended by the fight |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 | before | 0 | 0 | 163.0 | 165,824 | 278 | 5.4 / 9.0 | 22.0 | 424 / 0 |
+| 3 | **`STEP_IN_FIGHT`** | 0 | 0 | 166.0 | 166,502 | 247 | 4.8 / 7.4 | 20.1 | 174 / 484 |
+| 4 | before | 15 | 192 | 185.1 | 255,019 | 3,662 | 7.2 / 57.9 | 113.2 | 90 / 0 |
+| 4 | **`STEP_IN_FIGHT`** | 13 | 128 | 184.4 | 261,565 | 3,517 | 6.4 / 46.2 | 101.2 | 51 / 163 |
+
+Holds ended "on us" (`step_in_logan`) 18 -> 20 on level 3, 27 -> 26 on level 4. Shipped on. Test:
+test_loop_hunt.py `step_in_fight_run`.

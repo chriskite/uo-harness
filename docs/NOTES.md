@@ -14884,3 +14884,12 @@ entry (#17304-#17352, the layout #17365) and its numbers in `harness/data/sim/ae
   it), `harness/sim/calibrate.py --scenario aegis`, `harness/sim/ability_audit.py --scenario aegis --level N`.
   `WorldRuntime._h_effect` drops effects on the pets (only Logan's and located ones near him are emitted): the spells on
   the pets were read from the raw 0xC0 packets.
+
+## Aegis Keep: run review hunt-20261219-161551-c22a
+
+- **Finding 2, the step-in's hold past the fight's start.** Level 3, 6 holds ran to "in war mode after 10 s with no
+  act; the hold ends" (16:19:24 chaos knight, 16:22:06 and 16:32:11 blood serpents, 16:34:56 blood feaster, 16:38:02
+  malform, 16:40:25 chaos knight), each in war mode with the pets' numbers on it: a miss on a pet ends nothing, and the
+  hold watched only hits on ours. The world model has what the fight shows: the "-N" over the monster (`hurt_t` keyed by
+  its serial) and the pets' war flag and tiles. Now the war flag plus either ends it (`tamer.STEP_IN_FIGHT`); simulator
+  level 3 to first song 5.4 -> 4.8 s median, level 4 deaths 15 -> 13 of 32 (docs/SIM.md "Aegis Keep").
