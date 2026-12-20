@@ -172,6 +172,22 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   guess: he was hit at 10 and spared at 16. The kobold device reaches 1 (6 of 6 hit at 0-1, 0 of 15 at 2; #17405).
   Still open: the black ice cone's reach, the serpent's radius 6, the packed snow's cadence and radius, and the respawn.
 
+### winterlands-mirror-ice-pets: why do the pets turn back from a mirror ice that shows as Logan?
+
+- **Added**: 2026-12-20, live hunt-20261220-085944-860d 09:16:24-09:16:40: the mirror ice 0x0015DDA2 showed as "logan
+  wolf" (its name and our look) from 13 tiles; three 'All Kill' at it, each time the pets walked 4-5 tiles toward it
+  and came back to Logan, then "neither fighting the pets nor us for 15 s; skipping it".
+- **Where**: winterlands (mirror ice, both instances).
+- **Question**: do the pets refuse a target that looks like their master (the server's pet AI), lose it on its
+  '*reflects*', or is it range or pathing? Should the runner pull mirror ice at all?
+- **Until then**: it is pulled and skipped after 15 s like any target the pets don't take.
+- **Look**: on a night with Winterlands play, every mirror ice in the day's capture (`play_review --moment` round each
+  'All Kill' at one): its name and body before and after '*reflects*', the pets' path, whether any pet ever hit it,
+  and the kills of mirror ice by our pets with what came first.
+- **Decide**: pets never hit one that shows as us (3+ cases) → `--never-aggro` it in Winterlands while it shows as us
+  (or for good); pets take it when it doesn't → only then; otherwise record what was seen.
+- **Evidence so far**: the one case above.
+
 ### regroup-trail-live: does a regroup back along the trail, walking on when a shooter comes on, save the pets live?
 
 - **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 3: live 15:09:39-48 on Tidal Tomb level 3
