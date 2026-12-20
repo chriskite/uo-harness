@@ -9455,8 +9455,12 @@ class Team:
         m = next((o for o in v.mobs if o["serial"] == serial), None)
         if not WL_SIGHT_STEPS or v.walk is None or v.sight is None or m is None:
             return
-        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None]
-        if not pets or any(v.we_see(m, p, combat.VIEW_RANGE) for p in pets):
+        live = [p for p in self.pets(st) if not p["dead"] and p.get("x") is not None]
+        pets = [(p["x"], p["y"]) for p in live]
+        if not pets or any(v.we_see(m, p, combat.VIEW_RANGE) for p in pets) \
+                or not any(p["dist"] <= ALONE_R for p in live):
+            # a pet sees it, or none is with us to follow the step (live 01:15:08 hunt-20261220-005701-ddc2: the pets
+            # 11 off on a packed snow, two steps "so they do" and 2 s waits for nothing)
             return
         clear, fire = ClearOf(self.area_zone(st)), self.fire_tiles(st)
         awake = [o["pos"][:2] for o in v.mobs if o["war"] and o["serial"] != serial]
