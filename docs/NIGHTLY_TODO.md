@@ -35,6 +35,29 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### loot-pets-clear-live: the loot walk off hurt fighting pets, and a patrol refusal that holds (built, off)
+
+- **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 finding 2 (the 21:14:10 loot walk 15 steps off while
+  FlUOrencePugh fought at 57 %, dead at 21:14:36, the start of the chain to Logan's death at 21:15:16; 'All Patrol' at
+  21:13:07 to the drowned mariner 6 s after the zoa's refusal). Built in ac2d533 behind `tamer.LOOT_PETS_CLEAR` and
+  `tamer.PATROL_HOLD`, both off: level 3 batches better (runs with a death 9 -> 8, value/h +8 %), level 2 worse
+  (2 -> 4, damage on Logan 375 -> 430/h; docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal
+  holds").
+- **Where**: tidal_tomb levels 2-3; any scenario with --crawl and pets.
+- **Question**: live, how often does a loot walk start while a pet under --pet-heal-at fights beyond --vet-range of the
+  loot tile (or a pet's ghost lies with a monster awake), and how often does a pet die within 30 s after one? How often
+  does an 'All Patrol' go out within 15 s of a "no 'All Patrol' at ..." refusal, and does a fight follow at the refused
+  monster?
+- **Until then**: both switches off (harness/tamer.py); the loot walk and the patrol behave as before ac2d533.
+- **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), the "to the corpse: looting from" lines with the pets'
+  hits and positions from `python harness/play_review.py --task <id> --moment <HH:MM:SS>` at each; pet deaths ("is
+  dead:") within 30 s after; and "no 'All Patrol' at" followed by "said \"All Patrol\"" within 15 s.
+- **Decide**: 10 such loot walks or 5 such patrols. A pet death within 30 s after 3 or more of 10 loot walks: rerun the
+  level 2 and level 3 batches with `--set tamer.LOOT_PETS_CLEAR=True` on a frozen prior and turn it on if the pooled
+  runs with a death don't rise. The same for `PATROL_HOLD` with 2 or more of 5 patrols leading to a fight at the refused
+  monster. Fewer: report only.
+- **Evidence so far**: 2026-12-19 one each (hunt-20261219-203304-a3c8, 21:13:07 and 21:14:10).
+
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
 - **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
