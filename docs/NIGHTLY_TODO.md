@@ -165,7 +165,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   largest distance hit; 3+ black ice numbers on Logan set `damage_player`, none in 10+ fights with it in range sets
   `none`; 5+ re-sightings set `respawn_s`. Change the scenario's numbers and their notes, rerun the docs/SIM.md
   "Winterlands" batch, record the result there.
-- **Evidence so far**: none.
+- **Evidence so far**: 2026-12-20 (commit 703d527, captures 20261219_115610 and 20261219_230549): the shard radius
+  is settled at 6, measured from where the victim stood at the burst (17 of 17 hit within 6, 0 of 16 at 7+), and the
+  burst comes 2.92-3.20 s after the crystal 0xA248 lands (know #17404). Black ice has no ranged hit: it sprays a 90°
+  cone 0.58-0.62 s after action 5, hitting 61-86 on Logan (n=6) at 5-10 tiles (know #17403). Its 12-tile reach is a
+  guess: he was hit at 10 and spared at 16. The kobold device reaches 1 (6 of 6 hit at 0-1, 0 of 15 at 2; #17405).
+  Still open: the black ice cone's reach, the serpent's radius 6, the packed snow's cadence and radius, and the respawn.
 
 ### regroup-trail-live: does a regroup back along the trail, walking on when a shooter comes on, save the pets live?
 
