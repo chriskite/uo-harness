@@ -2496,6 +2496,45 @@ def wl_incoming_run():
           and out["coming, a pet beside it"] == (False, []), str(out))
 
 
+def wl_retry_run():
+    print("\n== --winterlands: an 'All Kill' no pet took goes again after 3 s, at most 3 times ==")
+    # live 2026-12-20 00:02:07-25 and 00:04:31-50 (hunt-20261219-235642-dccf): 'All Kill' at a workshop overseer and an
+    # enforcer, the pets never went to them, the next 'All Kill' 18 s later; the enforcer killed Logan
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    W4 = 0x00061E01
+    out = {}
+    for case, pet_dx, ago, tries in (("3.5 s ago, no pet on it", 8, 3.5, 1), ("1 s ago", 8, 1.0, 1),
+                                     ("3.5 s ago, a pet beside it", 4, 3.5, 1), ("3 tries spent", 8, 3.5, 3),
+                                     ("13 s ago", 8, 13.0, 3)):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100), equip(BACKPACK, 0x0E75, 0x15),
+                  contained(VET, tamer.VET_SUPPLIES_GRAPHIC, 59, BACKPACK),
+                  mobile20(GRAVEBUG, SPOT[0] + pet_dx, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                  mobile20(PHOENIX, SPOT[0] + pet_dx, SPOT[1] + 1, 832, noto=2), name_pkt(PHOENIX, "AlaFlambe"),
+                  mobile20(W4, SPOT[0] + 3, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(W4, "a shade wolf"))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--pet", "alaflambe", "--no-loot",
+                                                  "--no-songs", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                                  str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            st = loop.team.setup(loop.state()) or loop.state()
+            now = time.monotonic()
+            loop.team.kill_t[W4], loop.team.kill_tries[W4] = now - ago, tries
+            mob = st["world"]["mobiles"][f"0x{W4:08X}"]
+            out[case] = loop.team.wl_kill_due(st, W4, mob, now)
+        finally:
+            store.close()
+    check("again 3.5 s after with no pet on it; not after 1 s, not with a pet beside it, not past 3 tries; any after 12 s",
+          out == {"3.5 s ago, no pet on it": True, "1 s ago": False, "3.5 s ago, a pet beside it": False,
+                  "3 tries spent": False, "13 s ago": True}, str(out))
+
+
 def wl_loot_run():
     print("\n== --winterlands: gold looted only while the pets' fight leaves us the time ==")
     # user 2026-12-19: "there is time where Logan is not busy when he could be looting gold in Winterlands and lose no
@@ -2775,6 +2814,7 @@ if __name__ == "__main__":
             winterlands_death_run()
             wl_incoming_run()
             wl_loot_run()
+            wl_retry_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

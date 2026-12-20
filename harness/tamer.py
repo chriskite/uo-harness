@@ -191,6 +191,8 @@ HIT_ON_US_S = 5.0             # a hit on us this recent: something is on us (fre
 # 100 -> 50 from 22:24:16, and 'All Kill' went at it only at 22:24:22 (user: "standing there getting killed by a mob
 # and not having the pets attack it")
 WL_INCOMING_R = 4
+WL_KILL_RETRY_S = 3.0         # --winterlands: an 'All Kill' no pet took, again this soon (Team.wl_kill_due) ...
+WL_KILL_TRIES = 3             # ... at most this many within KILL_REPEAT_S
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -2215,6 +2217,7 @@ class Team:
         self.effects = {}                # serial -> {"discord": until, "calm": until, "immune": until, "los": until}
         self.beyond = set()              # (skill, creature type) failed "beyond your skill"
         self.kill_t = {}                 # serial -> our last "All Kill" at it
+        self.kill_tries = {}             # serial -> 'All Kill's at it within KILL_REPEAT_S (wl_kill_due)
         self.grip = None                 # (monotonic time of a GRIPPERS line, its creature types) till grip_kill answers
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
@@ -3464,6 +3467,11 @@ class Team:
                 self.tank_t[p["serial"]] = now
         tanks = [(p["x"], p["y"]) for p in pets if now - self.tank_t.get(p["serial"], -1e9) <= FIGHT_LINGER_S]
         pets = [(p["x"], p["y"]) for p in pets]
+        if getattr(self.a, "winterlands", None):
+            # only the monsters a pet is on: one no pet is on gets the pets (wl_on_us_kill), not steps off it (live
+            # 2026-12-20 00:02:08-22, hunt-20261219-235642-dccf: seven steps "off the tank" in 14 s from an overseer
+            # the pets never took, 2-4 tiles a step, before anything sent them at it again; user: "baby stepped away")
+            war = [w for w in war if any(cheb(p, w) <= ALONE_R for p in pets)]
         near = tanks + war
         if not tanks or all(cheb(v.pos, t) >= SPACING_R for t in near):
             return False
@@ -8564,7 +8572,7 @@ class Team:
             return
         if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
                 and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, serial) \
-                and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S and not self.kill_unseen(st, serial, now):
+                and self.wl_kill_due(st, serial, mob, now) and not self.kill_unseen(st, serial, now):
             # --winterlands (user 2026-12-19: "Play more aggressively we gotta go fast"): the pets are sent at the
             # target at once, idle, awake or busy with another player, rather than waiting on guard for it to come on
             # (the runner's first session waited 27 s for a mirror ice that never came and scored half the user's
@@ -9350,7 +9358,14 @@ class Team:
         us, HuntLoop.pets_on_attacker). `settle` False: no wait for a "cannot be seen" answer (area_kill: the walk off
         the pets goes at once); kill_order_over reads it in a later tick (kill_answer)."""
         h = self.h
-        self.kill_t[serial] = time.monotonic()
+        now = time.monotonic()
+        if now - self.kill_t.get(serial, -1e9) < KILL_REPEAT_S:
+            self.kill_tries[serial] = self.kill_tries.get(serial, 1) + 1    # wl_kill_due's retries
+            log(f"'All Kill' at 0x{serial:08X} again, {now - self.kill_t[serial]:.0f} s after the last with no pet on "
+                f"it (try {self.kill_tries[serial]} of {WL_KILL_TRIES})")
+        else:
+            self.kill_tries[serial] = 1
+        self.kill_t[serial] = now
         mob = (h.link.last["world"]["mobiles"].get(f"0x{serial:08X}") or {})
         h.doing("pets", f"Sending the pets at {mob.get('name') or hex(serial)}", (mob.get("x"), mob.get("y")), serial)
         mark = len(h.link.events)
@@ -9379,11 +9394,27 @@ class Team:
         seen" from here."""
         if not getattr(self.a, "winterlands", None):
             return False
-        free = [f for f in self.free_threats(st) if time.monotonic() - self.kill_t.get(f[1], -1e9) >= KILL_REPEAT_S]
+        now = time.monotonic()
+        threats_ = self.free_threats(st)
+        free = [f for f in threats_ if self.wl_kill_due(st, f[1], f[2], now)]
         if not free:
+            # one hitting us that WL_KILL_TRIES 'All Kill's in a row didn't bring a pet to: 'All Guard Me', the guard's
+            # own rule (a guarding pet takes on what hits us), and the next tick's rejoin walks us to them
+            spent = [f for f in threats_ if f[3] and self.kill_tries.get(f[1], 0) >= WL_KILL_TRIES
+                     and now - self.kill_t.get(f[1], -1e9) >= WL_KILL_RETRY_S]
+            if spent and self.guard():
+                d, s, m, _ = spent[0]
+                log(f"the {m.get('name') or 'monster'} 0x{s:08X} hits us {d} off and {WL_KILL_TRIES} 'All Kill's "
+                    f"brought no pet to it: 'All Guard Me'")
+                self.count("wl_kill_failed_guard")
+                return True
             return False
         d, s, m, hitting = min(free, key=lambda f: (not f[3], f[0]))
         what = f"the {m.get('name') or 'monster'} 0x{s:08X} {'hitting us' if hitting else 'coming at us'} {d} off"
+        if self.h.skip.pop(s, None) is not None:
+            # on its way to us: its pass-over is void (pick_target's rule for attackers), else kill_order_over read the
+            # order as dropped a second later and said 'All Guard Me' (live 00:02:25-26, the overseer skipped at 00:02:22)
+            log(f"the passed-over {m.get('name') or 'monster'} 0x{s:08X} comes at us: its pass-over ends")
         log(f"'All Kill' at {what}, the pets not on it (Winterlands: before any step)")
         if not hitting:
             self.count("wl_intercepts")
@@ -9426,6 +9457,19 @@ class Team:
                 out.append((cheb(pos, (m["x"], m["y"])), s, m, False))
         return out
 
+    def wl_kill_due(self, st, serial: int, mob: dict, now: float) -> bool:
+        """--winterlands: an 'All Kill' at `serial` may go now: none within KILL_REPEAT_S, or the last one WL_KILL_RETRY_S
+        ago with no live pet within ALONE_R of it since (the pets didn't take it), at most WL_KILL_TRIES within
+        KILL_REPEAT_S. Live 2026-12-20 00:02:07-25 (hunt-20261219-235642-dccf): 'All Kill' at a winterlands overseer 3
+        off, the pets stayed by Logan, and the next 'All Kill' only 18 s later."""
+        last = self.kill_t.get(serial, -1e9)
+        if now - last >= KILL_REPEAT_S:
+            return True
+        if now - last < WL_KILL_RETRY_S or self.kill_tries.get(serial, 1) >= WL_KILL_TRIES:
+            return False
+        return not any(not p["dead"] and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= ALONE_R
+                       for p in self.pets(st))
+
     def seen(self, st, serial: int) -> bool:
         """We see `serial` from where we stand by the server's targeting rule (aggro.View.we_see within
         combat.VIEW_RANGE); True for one not in the view (no sight to judge by)."""
@@ -9440,7 +9484,8 @@ class Team:
         wait KILL_AFTER_S for the guarding pets, and a stopped walk would only start again."""
         if not getattr(self.a, "winterlands", None):
             return None
-        f = [t for t in self.free_threats(st) if time.monotonic() - self.kill_t.get(t[1], -1e9) >= KILL_REPEAT_S]
+        now = time.monotonic()
+        f = [t for t in self.free_threats(st) if self.wl_kill_due(st, t[1], t[2], now)]
         if f:
             d, s, m, hitting = min(f, key=lambda t: t[0])
             return f"the {m.get('name') or 'monster'} 0x{s:08X} {'on us' if hitting else 'coming at us'}, no pet on it"

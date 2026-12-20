@@ -1050,6 +1050,17 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
    (it rolls) included. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
+   An 'All Kill' the pets don't take (no pet within `ALONE_R` 3 of it) goes again after `tamer.WL_KILL_RETRY_S` 3 s,
+   up to `WL_KILL_TRIES` 3 within `KILL_REPEAT_S` ("'All Kill' at 0x... again, N s after the last with no pet on it
+   (try N of 3)"; `Team.wl_kill_due`); one hitting us after the third gets 'All Guard Me' ("... brought no pet to it:
+   'All Guard Me'"). No steps off the tank from a monster no pet is on (`spacing` counts only the pets' fights), and a
+   passed-over one coming at us has its pass-over ended before the 'All Kill' (live 2026-12-20 00:02:07-25 and
+   00:04:31-50, hunt-20261219-235642-dccf: a workshop overseer and an enforcer the pets never went to, seven and ten
+   steps off the tank, the second 'All Kill' 14-18 s later; the enforcer killed Logan). A stop request, `--kills` or
+   `--timeout` inside a session plays it to its ejection and ends the run at home (`tick`: no `winding` in a visit; live
+   00:05:41 `ctl stop --after-trip` mid-session tried the recall, which Winterlands refuses, and aborted). Resurrected
+   by the wandering healer: the outfit, the spellbook and the aspects back from the pack (`regear_field`,
+   `regear.regear_field`; user 2026-12-20: "the runner needs to re-aspect Logan's armor after he gets ressed").
    Pulled at once, so only what we see (`Team.seen`, aggro.View.we_see by the server's targeting rule): `pick_target`
    takes no unseen monster to pull, `fight`'s 'All Kill' at once and `free_threats`' "coming at us" skip one behind a
    wall (live 23:23:18-23:24:14, hunt-20261219-231747-fc08: six 'All Kill's through Santa's workshop's log walls, each

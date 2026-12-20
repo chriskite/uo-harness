@@ -969,6 +969,26 @@ def regear(io, human, plan: dict, *, log=print, recall=None, walk=None) -> dict:
     return {"ok": True, "done": f.done, "crook": _key(f.crook) if f.crook is not None else None}
 
 
+def regear_field(io, human, plan: dict, *, log=print) -> dict:
+    """The re-gear's steps that need no home, (a)-(c): the outfit back on from the pack, the spellbook in hand, the
+    armor's and the book's aspects back (a resurrection away from home: the Winterlands' wandering healer, where all we
+    carry is blessed and stays in the pack; user 2026-12-20: "the runner needs to re-aspect Logan's armor after he gets
+    ressed"). `plan` as regear's (no vault, no shelf: plan_for with no home). -> {ok, done}; RegearError as regear."""
+    f = _Flow(io, human, log)
+    st = f.state()
+    bag = bag_of(st, plan.get("outfit"))
+    before = worn(st)
+    try:
+        step_outfit(f, plan)
+        step_hands(f, plan, bag)
+        after = worn(f.state())
+        step_aspects(f, plan, any(before.get(x) != after.get(x) for x in (*aspects.ARMOR_LAYERS, LAYER_ONE_HANDED)))
+    except RegearError as e:
+        e.done = f.done
+        raise
+    return {"ok": True, "done": f.done}
+
+
 def load_crook(mem, char_serial: int | None) -> str | None:
     import charsel
     import task_wrap

@@ -3708,9 +3708,34 @@ class HuntLoop:
         self.halt = None
         self.count("winterlands_resurrections")
         log(f"ghost: resurrected at {tuple(self.pos(st)[:2])} after {data['ghost_s']} s; on with the session")
+        self.regear_field()
         if self.team is not None:
             self.team.guard_t = -1e9
-            self.team.rejoin(st)
+            self.team.rejoin(self.state())
+
+    def regear_field(self):
+        """--regear (--pets), alive again away from home (winterlands_ghost): the outfit, the spellbook in hand and the
+        aspects back from the pack (regear.regear_field; user 2026-12-20: "the runner needs to re-aspect Logan's armor
+        after he gets ressed"). A step that can't is logged and the session goes on: there is no home to fetch from."""
+        if not self.args.regear or self.team is None:
+            return
+        st = self.state()
+        plan = regear_mod.plan_for(st, self.memory, None, bards=self.team.bards(), pets=self.team.roster or None)
+        t0 = time.monotonic()
+        try:
+            out = regear_mod.regear_field(escape_mod.LinkIO(self.link), self.human, plan, log=log)
+        except regear_mod.RegearError as e:
+            log(f"re-gear after the resurrection: {e}; on with the session")
+            self.memory.job_event("hunt", "regear", {"ok": False, "field": True, "done": e.done, "error": str(e),
+                                                     "elapsed_s": round(time.monotonic() - t0, 1)},
+                                  **self._where(self.state()))
+            return
+        self.weapon = self.worn_weapon(self.state())
+        if out["done"]:
+            log(f"re-gear after the resurrection ({time.monotonic() - t0:.0f} s): {len(out['done'])} step(s)")
+        self.memory.job_event("hunt", "regear", {"ok": True, "field": True, "done": out["done"],
+                                                 "elapsed_s": round(time.monotonic() - t0, 1)},
+                              **self._where(self.state()))
 
     def reindeer_near(self, st):
         """--winterlands, not riding: (serial key, mobile) of the reindeer mount a boreal outrider left within
@@ -9357,6 +9382,13 @@ class HuntLoop:
                 self.corpse_clear(f"given up: {self.corpse_age() / 60:.0f} min since the death", "expired", st)
         attackers = self.attackers(st)
         winding = self.finished() or self.timed_out()
+        if winding and self.args.winterlands and self.visit is not None:
+            # --winterlands: no way out but the session's end (no recall inside, no gate: winterlands_over), so a stop
+            # request, --kills or --timeout plays the session on to its ejection and the run ends at home after it
+            # (ready_to_go_back). Live 2026-12-20 00:05:41 (hunt-20261219-235642-dccf): `ctl stop --after-trip`
+            # mid-session, "LEAVING by recall: done", the recall refused inside, the escape found no way out, ABORTED
+            # with Logan left standing in the session (user: "the runner tried to recall home out of Winterlands")
+            winding = False
         if self.home_since is not None and self.timed_out():
             self.home_since, self.home_over = None, True    # --timeout is up meanwhile: its leave, from here
         if winding and not self.timed_out() and self.hunt_home(st, self.finish_why()):
