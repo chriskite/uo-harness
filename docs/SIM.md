@@ -3829,6 +3829,47 @@ docs/HUNT_LOOP.md "The regroup past the casters' reach, apart from the pets").
   pocket by an ocean bedrock long after its first firing (seed 90: once, at a dungeon-nest crab's dig on level 1 at
   2:13, the death at 53:01): built, off (docs/NIGHTLY_TODO.md `standoff-hit-only-live`).
 
+### Tidal Tomb level 3: no 'All Follow Me' for the pets, the leave held (2026-12-20)
+
+Live hunt-20261220-115911-f669 12:20:22-12:21:49 on level 3 (docs/NOTES.md "Tidal Tomb level 3: 1 hit with the pets on
+follow"): the ghost's and five regroups' 'All Follow Me' pulled the pets off a giant toxic zoa and a greater voidfin, a
+greater frenzyfin walked in on Logan with the pets on follow (100 -> 1), and the hits leave said 'All Follow Me' with it
+2 off. The user (knowledge #17409): a dead pet returns to its owner by itself; keep the live pets fighting, channel,
+'All Guard Me' on the raise. Four changes (docs/HUNT_LOOP.md "A dead pet is vetted back", "Pets wiped twice at one
+group: no dip", "Pet commands said by hand", "A survival leave with a melee monster on Logan"): no command at a death
+and 'All Guard Me' at each raise (`Team.guard_raised`); the regroup's walk and its five refinements removed, its no-dip
+kept (`NO_DIP_WIPED`); the leave held while the pets fight a melee monster on Logan (`LEAVE_HOLD`); commands typed in the
+client recognised from the server's echo of our speech (`Team.heard_command`; the simulator now echoes the player's
+speech, `World._speech`, as the server does).
+
+- **Tests**: `test_pet_res` (no 'All Follow Me' at the death, the ghost raised), `test_guard_after_res`,
+  `test_no_dip_after_two_wipes` (the 2026-12-19 pair: no 'All Follow Me', Logan within 11 of it, no dip till "dips
+  again after", 'All Guard Me' within a tick of each raise), `test_leave_hold_melee` (the live 12:21:37 layout: "holding
+  the leave (hits 37/100 below 50%): the greater frenzyfin ... 2 off", no 'All Follow Me' and no LEAVING while it
+  swings, "leave held 11 s: nothing on us now; leaving" at its death), `test_hand_command`, `test_hand_guard_stops_leave`.
+  The regroup's tests (`test_regroup_after_two_wipes`, `_trail_clear`, `_raise_low`, `_reach`, `_apart`) are gone with it.
+- **Runs**, each side from a copy of `harness/` (before: the tree at 12:41 with another session's uncommitted
+  `PROVOKE_ON_PETS` in it, identical to the after copy but for these changes), `--prior` a frozen copy of the store.
+  Level 3 live-like: `--scenario tidal_tomb --level 3 --at-hunt --runs 64 --seed 17 --minutes 60 --others -- --vet-range
+  5`. The trip from home: the level-3 command of "Tidal Tomb level 3: the regroup after two pet deaths" with `--runs 64
+  --seed 17`:
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths | 'All Follow Me' said |
+  |---|---|---|---|---|---|---|
+  | level 3 at the hunt, 64 runs | before | 7 | 168,249 | 655 | 93 | 400 |
+  | same | **after** | 5 | 179,043 | 627 | 124 | 337 |
+  | trip from home, 64 runs | before | 23 | 137,072 | 416 | 114 | 1,355 |
+  | same | **after** | 17 | 136,808 | 361 | 120 | 1,257 |
+
+  Kept (AGENTS.md: Logan's deaths and the value decide): runs with a Logan death 7 -> 5 and 23 -> 17, damage on Logan
+  -4 % and -13 % an hour, value +6.4 % and -0.2 % (paired per seed +6,602 +- 9,309 and +3,385 +- 10,902 an hour: noise).
+  Pet deaths 93 -> 124 and 114 -> 120 (the pets fight on instead of being walked out). The regroup had fired 21 and 25
+  times before; the no dip fired 24 and 28 times after, the leave hold 8 and 8. The trip batch's 8 holds came in 5 runs
+  (its rerun with `--log`, the same deaths seed for seed): seeds 30 and 31 "leave held 2-3 s: nothing on us now;
+  leaving" (seed 31 four "holding" lines in 10 s, a pet's hits flickering round --pet-leave-at); seed 51 healed past
+  the leave rule during it, no leave; seeds 72 and 78 began the tick Logan died to a greater frenzyfin at 14 and 6 hits
+  (deaths in the before batch too, seed 72 at the same second and tile).
+
 ### Tidal Tomb level 2: the loot walk by awake monsters (2026-12-19)
 
 Run review hunt-20261219-144506-d5fc finding 4: live 15:02:20-27 "to the corpse: looting from (6842, 2087)" walked 10

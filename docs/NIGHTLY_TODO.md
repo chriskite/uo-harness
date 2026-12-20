@@ -105,8 +105,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Where**: any dungeon with a scorch, spray or ground mark (Tidal Tomb levels 2-3 first).
 - **Question**: how often does a spray or ground mark come due on Logan with the stand-off logging "no route within
   6 steps" until it lands, and what does it cost him (numbers in the 5 s after the wind-up)?
-- **Until then**: `STANDOFF_HIT_ONLY = False` (harness/tamer.py); the regroup's `REGROUP_APART` (on) keeps him off the
-  pets on follow during a regroup, where the live case was.
+- **Until then**: `STANDOFF_HIT_ONLY = False` (harness/tamer.py). The live case was during a regroup with the pets on
+  follow beside him; the regroup is gone since 2026-12-20 (pets stay on guard), so it should be rarer.
 - **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), each "scorch wind-up on" / "spray" / "wind-up on"
   line followed within 5 s by 2+ "stand-off cut short: ... no route within" lines; the damage review
   (`python harness/damage_review.py <task id>`) for the number on Logan from that hit.
@@ -187,32 +187,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Decide**: pets never hit one that shows as us (3+ cases) → `--never-aggro` it in Winterlands while it shows as us
   (or for good); pets take it when it doesn't → only then; otherwise record what was seen.
 - **Evidence so far**: the one case above.
-
-### regroup-trail-live: does a regroup back along the trail, walking on when a shooter comes on, save the pets live?
-
-- **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 3: live 15:09:39-48 on Tidal Tomb level 3
-  FlUOrencePugh was raised at 26 % and sent straight back (dead in 5 s); the regroup walked to (7112, 2045), 12 off an
-  idle drowned buccaneer and 11 off a giant combustive zoa, and ended on "a drowned buccaneer on us" 4 s later. The
-  rules built for it (`tamer.REGROUP_CLEAR`, `REGROUP_ON`, `REGROUP_RAISE`) lost in the simulator, whose monsters chase
-  the pet they want (docs/SIM.md "Tidal Tomb level 3: the regroup's tile, its walk on and the low raise").
-- **Where**: any dungeon with the regroup (Tidal Tomb level 3 first); regroups and pet raises in fights over the
-  pull budget.
-- **Question**: live, after a regroup's walk, how often does a monster come on within 10 s, is it a shooter or caster
-  (whose shot a walk on gets out of) or a melee one that follows, and do the pets die again within 60 s of the
-  regroup's end? After a raise below 50 % in such a fight with 'All Guard Me' at once, how often is the pet dead again
-  within 10 s?
-- **Until then**: the three switches are off in harness/tamer.py; the regroup walks to `retreat_tile`'s tile and ends
-  on a monster on us or a hit; a raise gets 'All Guard Me' at once (`unfollow`).
-- **Look**: in the night's task logs (`logs/tasks/hunt-*.log`), the lines "pets wiped twice at", "regroup: to (",
-  "regroup over after N s: <why>", "is alive again (N%)" and the next "is dead" of that pet; for each regroup over on
-  "on us" / "a hit on us", the monster's type and distance at the end from the capture (the replay through
-  `world.runtime.WorldRuntime`, as harness/sim/aoe_scan.py does) and Logan's damage in the 30 s after
-  (harness/damage_review.py's rows).
-- **Decide**: 5+ regroups ended by a shooter or caster coming on, with 30+ on Logan in the 30 s after on 3+ of them:
-  turn `REGROUP_CLEAR` and `REGROUP_ON` on and run docs/SIM.md's level-3 batch back to back; 5+ raises below 50 % in
-  such fights with the pet dead again within 10 s on 3+: the same for `REGROUP_RAISE`. Else report only.
-- **Evidence so far**: 2026-12-19: hunt-20261219-144506-d5fc: one regroup (ended on the buccaneer, a ranged monster,
-  10-12 off), one raise at 26 % dead again in 5 s.
 
 ### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
 
@@ -777,6 +751,19 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   the room anyway (a corpse inside an avoid box): say in the report whether it should.
 
 ## Done
+
+### regroup-trail-live: does a regroup back along the trail, walking on when a shooter comes on, save the pets live? (done 2026-12-20)
+
+- **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 3 (the regroup's tile and end at 15:09:39-48 on
+  Tidal Tomb level 3; `tamer.REGROUP_CLEAR`, `REGROUP_ON`, `REGROUP_RAISE` built off).
+- **Where**: Tidal Tomb level 3.
+- **Question**: do the regroup's walk-on and low-raise variants save the pets live?
+- **Found**: 2026-12-19: hunt-20261219-144506-d5fc: one regroup (ended on the buccaneer, a ranged monster, 10-12
+  off), one raise at 26 % dead again in 5 s.
+- **Done**: retired with the regroup itself on the user's call (2026-12-20, knowledge #17409): a dead pet comes back to
+  its owner by itself, the live pets keep fighting on guard, Logan channels and says 'All Guard Me' on each raise; no
+  'All Follow Me' walk away (live hunt-20261220-115911-f669 12:20:55-12:21:37: five regroups in 26 s, then Logan to 1
+  hit with the pets on follow). docs/HUNT_LOOP.md "Pets wiped twice at one group: no dip".
 
 ### week-backfill: the captures the old one-week calibrations dropped (done 2026-12-18)
 

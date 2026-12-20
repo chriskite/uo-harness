@@ -4589,6 +4589,9 @@ class World:
             self._sys(HELD_SILENCED_TEXT)
             return
         pl = self.player
+        # the server sends our speech back to us (capture 20261220_113238: the 0xAE from our serial 43 ms after the 0xAD;
+        # tamer.Team.heard_command tells its own commands from ones said by hand so)
+        self.send(P.says(pl.serial, pl.name, text))
         # a ghost's command reaches its ghost pets (they follow it anyway), its live ones only with LIVE_PETS_OBEY_GHOST
         pets = [m for m in self.pets() if cheb(m.pos, pl.pos) <= COMMAND_R
                 and ((m.ghost or (LIVE_PETS_OBEY_GHOST and m.alive)) if pl.ghost else (m.alive and not m.ghost))]

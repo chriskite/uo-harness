@@ -1376,7 +1376,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    **A grip on Logan** (`Team.grip_kill`, `tamer.GRIP_KILL`, since 2026-12-19; run review hunt-20261219-182310-3522
    finding 3): a scenario special's `grip` line (`tamer.GRIPPERS`, from harness/data/sim: Tidal Tomb's bottomfeeder,
    "The creature grips you and begins to feed!", 4 feed ticks of 7-10 on him while he is held) is answered in the care
-   order after the Winterlands kill and before the regroup, the area peace and any step: 'All Kill' at the gripper, the
+   order after the Winterlands kill and before the area peace and any step: 'All Kill' at the gripper, the
    nearest of the line's types within `GRIP_R` 4 (a step off the tank may have taken him 2-3 off it before the fight tick
    reads the line), else the nearest monster within 1; once a grip, within `GRIP_S` 8 s of the line, not with no live
    pet within 12, and 12 s between sends as for every 'All Kill'. Log: "gripped by the bottomfeeder 0x… 1 off: 'All
@@ -1916,6 +1916,20 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    is within 3 (`Team.together`); a pet out of reach still gets it again. Before, a planned leave said it twice
    beside Maus 3's and Tidal Tomb's gates, 1 s apart (the fought walk's end, then the gate's own). test_sim
    `test_gate_one_follow`.
+   - **A survival leave with a melee monster on Logan: the pets fight it off first** (`HuntLoop.leave_hold`,
+     `LEAVE_HOLD`, since 2026-12-20). A leave of severity attention (our hits, a pet's sake; not a hostile player's
+     flight nor a time rift's) with an awake melee monster within its reach + `LEAVE_HOLD_X` (1) of Logan, not
+     pacified, and a live pet in view (`Team.melee_near`; the reach is the swing's or the area hit's round it, a fin's
+     spin 3): "holding the leave (<why>): the <type> 0x… N off; the pets on it first". The tick runs its fight meanwhile
+     (`combat_step`, no pull: 'All Guard Me' with one on us, a potion, the vet supplies, peace, the stand-off and the
+     retreat), up to `LEAVE_HOLD_S` (30 s): "leave held N s: nothing on us now; leaving" or "...: <what> still;
+     leaving", then the leave with 'All Follow Me'; healed past the leave rule meanwhile, no leave at all. It holds too
+     while the pets fight after a pet command said by hand within 30 s (`Team.user_said`). A melee monster follows at
+     our pace, so a walk out takes it along with the pets called off it. Live 2026-12-20 12:21:38-49
+     (hunt-20261220-115911-f669, Tidal Tomb level 3): the hits leave at 1/100 (38 after the vet supplies' finish), 'All
+     Follow Me' with a greater frenzyfin 2 off and the pets at 96 and 77 %; it followed 2-7 off until the user's own
+     'All Guard Me', then the pets did 1297 to it in a second (user: let the pets fight the attacking mobs). test_sim
+     `test_leave_hold_melee`.
    - **No leave that isn't to survive walks off from a live pet** (`HuntLoop.gather_pets`, since 2026-10-31; user,
      after the 19:14:58 V* leave went without the pets fighting out of view: "you should fix whatever is causing us
      to leave the pets behind"; docs/NOTES.md "Tidal Tomb level 2: the leave without the pets"). Time up, the loot
@@ -1978,67 +1992,44 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    gone the run never goes back in (`pet_down` juncture).
    - **A dead pet is vetted back** (live 20261014_221341: GraveRobber died at 22:35:53.1 and the channel
      Logan had begun finished 2.0 s later with "You are able to resurrect your follower.", 31 % hits,
-     no gump; knowledge #11547: 80 Veterinary). At its death: "All Follow Me" (the ghost follows), the
-     vet supplies for a ghost within `--vet-range`, a walk to one beyond it, no crawl walk meanwhile;
-     back alive: "All Guard Me" **at once, before any step** (`Team.unfollow`, first in `combat_step` and
-     `care_step` after the weapon, since 2026-11-13: "no pet's ghost left to follow us: 'All Guard Me' before
-     anything else"). On follow the pets neither fight nor keep off us, so every stand-off, step off the tank or
-     walk to a hurt pet brings them beside us into the area hits of what fights them. Live 18:26:14-24
-     (hunt-20261113-164941-3212, Tidal Tomb level 2) the guard waited in care behind six such acts, the pets 1 off
-     Logan, an astral zoa's volley and backlash and a razorfin's bleed on all three: dead with both pets (docs/NOTES.md
-     "Tidal Tomb level 2: dead with the pets on follow after a resurrection"). test_sim `test_unfollow_after_res`.
-   - **Pets wiped twice at one group: the regroup** (`Team.wiped`, `regroup_step`; `REGROUP`, run review
+     no gump; knowledge #11547: 80 Veterinary). At its death **no command**: the ghost comes back to us by itself, and
+     'All Follow Me' would call the live pets off their fight and bring it, and the monsters on them, over to us (user
+     2026-12-20, knowledge #17409: "alive pet(s) keep cycling back to the fight while dead ones automatically come to
+     me for resurrection"; until then the runner said 'All Follow Me' at each death). The vet supplies for a ghost
+     within `--vet-range`, a walk to one beyond it, no crawl walk meanwhile; back alive: "All Guard Me" **at once,
+     before any step** (`Team.guard_raised`, first in `combat_step` and `care_step` after the weapon: "a pet raised:
+     'All Guard Me' before anything else"): raised it is on follow, and on follow a pet neither fights nor keeps off
+     us, so every stand-off, step off the tank or walk to a hurt pet brings it beside us into the area hits of what
+     fights it. Live 2026-11-13 18:26:14-24 (hunt-20261113-164941-3212, Tidal Tomb level 2) the guard waited in care
+     behind six such acts, the pets 1 off Logan, an astral zoa's volley and backlash and a razorfin's bleed on all
+     three: dead with both pets (docs/NOTES.md "Tidal Tomb level 2: dead with the pets on follow after a
+     resurrection"). test_sim `test_pet_res`, `test_guard_after_res`.
+   - **Pets wiped twice at one group: no dip** (`Team.wiped`, `no_dip_end`; `NO_DIP_WIPED`, run review
      hunt-20261218-234847-ee7b finding 2; playbook P9, P26). A pet's group at its death is every monster in war mode
      within `WIPE_GROUP_R` (10) of it. A second pet death (either pet) at a group sharing a monster with one within
-     `WIPE_WINDOW_S` (60 s) means the pets are losing that fight, and it is reset instead of fed: "pets wiped twice at
-     the <types> in N s (<pet>, <pet>): falling back 12+ off it with the pets on 'All Follow Me', no dip; back in once
-     they are healed (--pet-heal-at 95%) or after 45 s" (a `hunt` / `regroup` job event). The pets stay on the ghost's
-     'All Follow Me' (no 'All Guard Me' on the raise: `unfollow` and `guard` wait), one walk takes Logan `REGROUP_R`
-     (12) from each live monster of the group (`retreat_tile`: out of area hits and fire, the fewest idle eyes), and
-     the vet supplies raise and heal them there, with no dip and no channel begun in the group's reach. Nothing else
-     is taken up meanwhile (no target, loot walk or patrol). It ends with 'All Guard Me', "regroup over after N s:
-     <why>; 'All Guard Me'": every live pet at its heal threshold (`heal_at`; 80 % with nothing fighting), the group
-     dead or out of view, `REGROUP_MAX_S` (45 s) up, a monster on us, or after the walk a hit on us or on a pet with a
-     monster in war mode within 12 of it (it came after us: fought there, apart from the rest). Live 2026-12-19 at a
-     greater frenzyfin + giant combustive zoa pair on Tidal Tomb level 3, FlUOrencePugh died 4 times in 30 s at 00:52,
-     4 times at 01:08-01:09 and twice at 01:51: each raise got 'All Guard Me' at once, she was back on the pair in a
-     second at 21-38 % and died again, and Logan walked into the zoa's reach for every channel's finish (about 140 on
-     him in those three minutes). Simulator: docs/SIM.md "Tidal Tomb level 3: the regroup after two pet deaths";
-     test_sim `test_regroup_after_two_wipes`. `REGROUP_FALLBACK` False keeps only the no-dip part, the pets on guard.
-     **Built, off: the regroup's tile back along our trail, its walk on, and the low raise** (run review
-     hunt-20261219-144506-d5fc finding 3; P9, P12). `REGROUP_CLEAR`: the tile is `Team.regroup_tile`'s, within 36
-     steps and 12+ off the group, ranked by the awake monsters whose reach takes it (`awake_reach`: a shooter's or
-     caster's shot, a melee one's aggro range; every monster in war mode, not the group alone), then the area hits,
-     then on our trail (`Team.trail`, our last 400 tiles walked; within 1 of one: the ground we cleared), then the idle
-     eyes and the steps, reached without stepping within an awake melee monster's swing; the group out of view is no
-     end then (its death is): "regroup: to (x, y), 12+ off the <group>, out of every awake monster's reach, on our
-     trail, …". `REGROUP_ON`: a monster on us, a hit on us or a pet hit with one after it sends it on to a tile 3+ from
-     here ("regroup: <why>; on further"), up to `REGROUP_LEGS` (3) walks, not while a melee monster in war mode stands
-     within its reach and a step of us. `REGROUP_RAISE`: a pet raised below `RAISE_LOW_AT` (50 %) with monsters in war
-     mode within 10 of it worth more than --pull-budget starts the regroup ("<pet> raised at N% beside the <group>:
-     falling back 12+ off it … to heal it out of their reach first"), not 'All Guard Me' back in. Live 2026-12-19
-     15:09:39-48 on level 3: FlUOrencePugh raised at 26 % and sent back, dead in 5 s; the regroup's (7112, 2045) lay 12
-     off an idle drowned buccaneer (its shot 13) and 11 off a giant combustive zoa; the buccaneer came on 3 s later and
-     the regroup ended on it. Off because the simulator's level 3 had more runs with a death with each (docs/SIM.md
-     "Tidal Tomb level 3: the regroup's tile, its walk on and the low raise"); docs/NIGHTLY_TODO.md
-     `regroup-trail-live`. test_sim `test_regroup_trail_clear`, `test_regroup_raise_low` (the rules switched on).
-     **The regroup past the casters' reach, apart from the pets** (since 2026-12-19; run review
-     hunt-20261219-182310-3522 finding 1; P2, P9). `REGROUP_REACH`: the regroup's tile (`retreat_tile`, with
-     `REGROUP_CLEAR` off) lies past the reach of every awake caster, shooter and monster with a hit on its target's
-     surroundings in view by a tile (`Team.regroup_reach`: the shot's reach, `shot_r`, or `TARGET_AREA`'s; 13 off a
-     giant combustive zoa, 14 off a drowned buccaneer), out of their sight first after the idle eyes: "regroup: to
-     (x, y), 13+ off the <group>, out of every awake caster's sight, the pets on 'All Follow Me'" (or "in the sight of
-     the awake <types>"); the end on a pet's hit counts a monster within that reach. `REGROUP_APART`: after the walk,
-     or when a stand-off would walk with the pets on follow carrying the zone round them along, a live pet on follow
-     within `TARGET_AREA`'s keep of us and within such a hitter's reach: "regroup: <pets> in the reach of the awake
-     <types> beside us on follow: 'All Stay', then 4+ off the pets within the vet supplies' reach", then "regroup: 4+
-     off the pets for the <type>'s hits on them: to (x, y), N step(s), out of their sight" (`Team.regroup_apart`: a tile
-     within 6 steps that keep or more off each live pet and within --vet-range of them all, out of fire and idle
-     eyes, the fewest such hitters seeing it, the shallowest, the nearest). Once a regroup, not while a pet's ghost
-     waits for its raise. Live 2026-12-19 19:39:12-25 on Tidal Tomb level 3 the regroup's tile lay 12 off a giant
-     combustive zoa, ScarletUOhansson on follow 1 off Logan: its lightning on her -34 on him too, then its scorch,
-     23/100. Simulator: docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"; test_sim
-     `test_regroup_reach`, `test_regroup_apart`.
+     `WIPE_WINDOW_S` (60 s): "pets wiped twice at the <types> in N s (<pet>, <pet>): no dip into its reach till they are
+     healed (--pet-heal-at 95%) or after 45 s; the pets fight on" (a `hunt` / `no_dip` job event). No dip and no
+     channel begun in the group's reach until every live pet is at its heal threshold with no ghost left, the group is
+     dead or out of view, or `NO_DIP_MAX_S` (45 s) is up ("dips again after N s: <why>"). The pets stay on guard and
+     keep fighting; the ghosts come to Logan and are raised there. Live 2026-12-19 at a greater frenzyfin + giant
+     combustive zoa pair on Tidal Tomb level 3 Logan walked into the zoa's reach for every channel's finish (about 140
+     on him in three minutes). **Until 2026-12-20 this was the regroup**: 'All Follow Me' and a walk 12+ off the group,
+     the pets held on follow till healed (with `REGROUP_CLEAR`, `REGROUP_ON`, `REGROUP_RAISE`, `REGROUP_REACH`,
+     `REGROUP_APART` refining its tile and walks). Live 2026-12-20 12:20:55-12:21:21 (hunt-20261220-115911-f669, Tidal
+     Tomb level 3) five regroups in 26 s at a giant toxic zoa and a greater voidfin, each ended within 3 s by the
+     zoa's shot on Logan from 13-18 tiles, each 'All Guard Me' after it sending a half-healed pet back to die (6 pet
+     deaths in 44 s); the pets were still on follow when a greater frenzyfin walked in at 12:21:33 and took Logan to 1
+     hit (docs/NOTES.md "Tidal Tomb level 3: 1 hit with the pets on follow"). The user overruled the regroup's
+     principle (playbook P9). Simulator: docs/SIM.md "Tidal Tomb level 3: no 'All Follow Me' for the pets, the leave
+     held (2026-12-20)"; test_sim `test_no_dip_after_two_wipes`.
+   - **Pet commands said by hand** (`Team.heard_command`). The server sends our own speech back (the 0xAE from our
+     serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s) of the same one said by `say` is its
+     echo; any other was typed in the client by the user, and the pet state follows it ("the pets told "All Guard Me" by
+     hand": on follow no more, the guard fresh). A hurt leave's walk out stops for one that isn't 'All Follow Me'
+     ("the pets told "All Guard Me" by hand": called off, no 'All Guard Me' of ours over it), and the leave then holds
+     while the pets fight (`HuntLoop.leave_hold`). Live 12:21:43 (same task) the user's 'All Guard Me' during the walk
+     out went unnoticed and the walk left the pets 15 tiles behind, into a giant astral zoa's reach (-43). test_sim
+     `test_hand_command`, `test_hand_guard_stops_leave`.
    - **No live pet and a melee monster coming on: out of its reach** (`Team.no_pet_flee`; `NO_PET_FLEE`, on since
      2026-12-19; playbook P7, P12, P26; run review hunt-20261219-203304-a3c8 finding 1). With a pet dead and none alive
      in view, not on a leave's own walk (it takes him away), an awake melee
@@ -2046,7 +2037,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      the wider of its swing (`aggro.melee_reach`) and the area hit round it (`AREA_R`: a voidfin's spin 3), is answered
      before the stand-off and the care, unless a landing hit's step off is due: Peacemaking on the nearest first, once a
      walk (`NO_PET_PEACE`; "no live pet: Peacemaking on the <type> 0x… N off first"), then a walk with the ghosts on
-     'All Follow Me' to `Team.no_pet_tile`: within 36 steps, 12+ (`REGROUP_R`) off each such monster, ranked by the
+     'All Follow Me' to `Team.no_pet_tile`: within 36 steps, 12+ (`NO_PET_R`) off each such monster, ranked by the
      awake monsters whose reach takes it, the area hits, the idle eyes, the steps, then our trail, the walk never nearer
      to one within its reach than he stands, and the Mover routing round each one's reach ("no live pet: the <type> 0x…
      N off; out of its reach to (x, y), 12+ off, out of every awake monster's reach[, on our trail]; the ghosts raised
@@ -2057,7 +2048,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      `NO_PET_LEGS` (3) walks, no tile and no way off, or no vet supplies to raise them: the visit's leave ("no live pet:
      … still coming on after 3 walks off it; leaving", "…; no vet supplies to raise them: leaving",
      `Team.leave_reason`). Live 2026-12-19 21:15:06-16.70 on Tidal Tomb level 2 both pets died at a
-     combustive zoa and a voidfin; the regroup fired but its walk never came (the stand-off's walks took every tick),
+     combustive zoa and a voidfin; the then regroup fired but its walk never came (the stand-off's walks took every tick),
      and the stand-off's 4-6 step walks kept Logan 1-3 off the voidfin, then a second one: their strikes as they came
      up and their spins, 83 -> 0 in 1.6 s (docs/NOTES.md "Tidal Tomb: dead on level 2 with both pets down"). Simulator:
      docs/SIM.md "Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)"; test_sim `test_no_pet_flee`.

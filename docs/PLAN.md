@@ -5585,6 +5585,23 @@ gold value; everything carried is blessed inside; ejected to town at the end.
 - *Open*: the 16-worker setting rests on one batch beside a real hunt; `docs/NIGHTLY_TODO.md` `sim-governor-live`
   counts lag holds inside and outside batch spans over the next days.
 
+## Pet deaths: no 'All Follow Me', the pets fight on (user 2026-12-20)
+
+Decision: at a pet's death the runner says nothing (its ghost returns to Logan by itself, knowledge #17409), says 'All
+Guard Me' at each raise, and keeps the pets on guard through repeated deaths: the regroup (2026-12-19: 'All Follow Me'
+and a walk 12+ off a group that killed two pets, its tile and walk refinements) is removed; only its "no dip into the
+group's reach till the pets are healed" stays. A survival leave with a melee monster on Logan holds while the pets
+fight it (`HuntLoop.leave_hold`), and pet commands the user types in the client are recognised (the server echoes our
+speech) so the runner neither overrides them nor walks away from pets told to fight. Why: live hunt-20261220-115911-f669
+12:20-12:21 on Tidal Tomb level 3 (docs/NOTES.md "Tidal Tomb level 3: 1 hit with the pets on follow"): the ghost's and
+the regroups' 'All Follow Me' pulled the live pets off a giant toxic zoa and a greater voidfin five times in 26 s, and
+left them on follow when a greater frenzyfin walked in and took Logan to 1; the hits leave then said 'All Follow Me'
+with it 2 off. The user overruled the regroup's [genre] principle ("pull back with them, raise and heal them out of its
+reach", playbook P9). Rejected: keeping the regroup's walk with the pets on guard (a walk with guarding pets leaves them
+at the fight anyway), and a leave that fights its way out regardless of hits (the leave rule still goes once nothing
+melee is on him, or after 30 s). Simulator: docs/SIM.md "Tidal Tomb level 3: no 'All Follow Me' for the pets, the leave
+held (2026-12-20)".
+
 ## Risks
 
 - **Protocol drift**: Outlands patches frequently (client is days old at research time). Parser must be tolerant of unknown packets (log-and-forward) with a packet-ID registry that's easy to update.

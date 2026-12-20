@@ -492,6 +492,15 @@ WALK_IN_PETS_S = 20.0         # --enter-via: after 'All Follow Me', how much lon
 # causing us to leave the pets behind"
 GATHER_S = 90.0
 GATHER_HURT = False           # a leave for our own hits gathers too (the simulator's arm, docs/SIM.md: it cost lives)
+# A survival leave (severity attention: our hits, a pet's sake) with a melee monster on us: the pets on guard fight it
+# off first, the tick's fight meanwhile, then 'All Follow Me' and the walk (HuntLoop.leave_hold). It follows at our pace,
+# so a walk out takes it along with the pets called off it. Live 2026-12-20 12:21:38-49 (hunt-20261220-115911-f669,
+# Tidal Tomb level 3): the hits leave at 1/100 (38 after the vet supplies' finish), 'All Follow Me' with a greater
+# frenzyfin 2 off and the pets at 96 and 77 %; it followed 2-7 off until the user's own 'All Guard Me' 4 s later, then
+# the pets did 1297 to it in a second (user: "let the pets fight the attacking mobs").
+LEAVE_HOLD = True
+LEAVE_HOLD_X = 1              # one in war mode this far past its reach (Team.no_pet_reach) of us holds the leave...
+LEAVE_HOLD_S = 30.0           # ...at most this long from the hold's start, then the leave
 WALK_IN_LAG_R = 8             # --enter-via: a pet farther than this (or out of view) stops the walk until it catches up
 WALK_IN_ARRIVED_R = 3         # --enter-via: this close to a teleporter's known arrival, we are through it (walk_in_through)
 WALK_IN_QUIET_S = 5.0         # --enter-via: first wait this long for a lagging pet without a word (it is on follow)
@@ -1022,6 +1031,7 @@ class HuntLoop:
         self.still = stationary.Stationary(self.mover, self.human, args.reposition_s)
         self.left_why = None         # (why, severity) of the last leave
         self.gather = None           # gather_pets: {"t0", "gave_up"} while a leave waits for the pets
+        self.leave_held = None       # leave_hold: {"t0"[, "over"]} while a survival leave waits for the pets' fight
         self.gathering_leave = False  # leave_by_recall: a leave gather_pets covers, the pets not given up: the walk
         #                               out calls itself off for a pet apart (leave_by_one_gate), back to them
         self.weapon = None           # the item on layer 1/2 at the start: kept in hand (rearm)
@@ -5305,6 +5315,11 @@ class HuntLoop:
                     if through(s):
                         return "through the gate"
                     if severity not in PLANNED:
+                        self.team.update(s)         # our speech heard back since (Team.heard_command)
+                        if said := self.team.user_said(t_walk):
+                            # the pets told to fight by hand on the way out: not on without them (the leave holds while
+                            # they fight, leave_hold)
+                            return f"the pets told \"{said}\" by hand"
                         return self.leave_called_off(s, severity) or (self.red_on_way(s, reds) if several else None)
                     if several and (why := self.red_on_way(s, reds)):
                         return why
@@ -5947,10 +5962,11 @@ class HuntLoop:
                     self.memory.job_event("hunt", "leave_called_off", {**data, "called_off": gate["called_off"]},
                                           **self._where(self.state()))
                     self.left_why = None
-                    if self.team is not None:
+                    if self.team is not None and self.team.user_said(t_fire) is None:
                         # the pets on "All Follow Me" since the leave fight nothing: guard again at once, past the
                         # guard's 8 s (live hunt-20261021-091743-38b6 09:49:34 called off, the countess on us, no
-                        # "All Guard Me" until her kill at 09:49:53; user 2026-10-21)
+                        # "All Guard Me" until her kill at 09:49:53; user 2026-10-21); told to fight by hand, they are
+                        # on it (leave_hold): no command over the user's
                         self.team.guard_t = -1e9
                         self.team.guard()
                         self.team.rejoin(self.state())
@@ -8001,6 +8017,42 @@ class HuntLoop:
         me = s["world"]["self"]
         return "hurt" if me.get("hits") is not None and self.frac(me) < self.args.heal_at else None
 
+    def leave_hold(self, st, reason) -> bool:
+        """LEAVE_HOLD: hold a survival leave of severity attention (our hits, a pet's sake; not a hostile player's flight
+        nor a time rift's) while the pets fight what would follow us out: an awake melee monster within its reach +
+        LEAVE_HOLD_X of us, not pacified, with a live pet in view (Team.melee_near); or, while the pets fight (pets_busy),
+        a pet command other than 'All Follow Me' said by hand within LEAVE_HOLD_S (Team.user_said: the walk out stops for
+        it). True while held: the tick runs its fight (combat_step, no pull: 'All Guard Me' with one on us, a potion, the
+        vet supplies, peace, the stand-off and the retreat). Over when neither holds any more or LEAVE_HOLD_S after its
+        start (once a leave: `over`, then the leave); healed past the leave rule meanwhile, the reason goes and so does
+        the leave. Logged "holding the leave (<why>): <what>; the pets on it first"."""
+        why, severity = reason
+        if not LEAVE_HOLD or self.team is None or severity != "attention" or self.rift is not None:
+            return False
+        lh, now = self.leave_held, time.monotonic()
+        if lh is not None and lh.get("over"):
+            return False
+        what = None
+        if on := self.team.melee_near(st, LEAVE_HOLD_X):
+            what = f"the {on[0]['kind']} 0x{on[0]['serial']:08X} {cheb(on[0]['pos'], self.pos(st))} off"
+        elif (said := self.team.user_said(now - LEAVE_HOLD_S)) and (busy := self.pets_busy(st)):
+            what = f"the pets told \"{said}\" by hand, {busy}"
+        if what is None:
+            if lh is not None:
+                log(f"leave held {now - lh['t0']:.0f} s: nothing on us now; leaving")
+                lh["over"] = True
+            return False
+        if lh is None:
+            lh = self.leave_held = {"t0": now}
+            self.count("leave_holds")
+            log(f"holding the leave ({why}): {what}; the pets on it first")
+        elif now - lh["t0"] > LEAVE_HOLD_S:
+            log(f"leave held {LEAVE_HOLD_S:.0f} s: {what} still; leaving")
+            lh["over"] = True
+            return False
+        self.doing("hold", f"Holding the leave: {what}")
+        return True
+
     def gather_pets(self, st, reason) -> str | None:
         """Before a leave that isn't to survive (gathers): a live pet apart (pets_apart) -> back toward it (Team.rejoin,
         route-bounded; "walked"); back with them and a pet fighting (pets_busy) -> "fight": the tick holds the leave with
@@ -9438,6 +9490,12 @@ class HuntLoop:
             self.crawl.rush = self.home_rush(st)
         if reason is None and self.gather is not None and not self.pets_apart(st) and not self.pets_busy(st):
             self.gather = None                  # together again with no leave due: a later leave starts its own
+        if reason is None:
+            self.leave_held = None
+        elif self.leave_hold(st, reason):
+            if not self.combat_step(st, attackers, True):
+                time.sleep(POLL_S)
+            return False
         if reason is not None and (how := self.gather_pets(st, reason)) is not None:
             if how == "held":                   # the walk back stopped for a monster on us or our hits: those first
                 if not self.combat_step(st, attackers, True):
@@ -9447,6 +9505,7 @@ class HuntLoop:
                 time.sleep(POLL_S)
             return False
         if reason is not None:
+            self.leave_held = None
             if self.leave(st, *reason) == "called off":
                 return False
             self.gather = None
@@ -9507,7 +9566,7 @@ class HuntLoop:
         me = st["world"]["self"]
         if self.team.windup_step(st):
             return True
-        if self.team.unfollow(st):
+        if self.team.guard_raised(st):
             return True
         if not self.team.potion_first(st) and (self.team.no_pet_flee(st) or self.team.stand_off(st)):
             return True
@@ -9520,7 +9579,7 @@ class HuntLoop:
 
     def combat_step(self, st, attackers, winding: bool) -> bool:
         """The tick's fighting, in its order: out of a wound-up execution's reach (Team.windup_step), the weapon back in
-        hand, the pets off a ghost's 'All Follow Me' (unfollow),
+        hand, 'All Guard Me' for a pet just raised (Team.guard_raised),
         out of an area hit, a cure, a heal, the pets' care,
         unstuck, an eerie corpse, the loot, the pets on 'All Patrol', the step-in's hold, a target and its fight, then
         (nothing to fight) the step-in or back-off from a shy monster's first sight, 'All Patrol' at one, the hold for one
@@ -9531,7 +9590,7 @@ class HuntLoop:
             return True                   # out of a wound-up execution's reach before anything else: ~2 s to its hit
         if self.rearm(st):
             return True
-        if self.team is not None and self.team.unfollow(st):
+        if self.team is not None and self.team.guard_raised(st):
             return True                   # before any step: on follow the pets come into the area hits with us
         if self.team is not None and not self.team.potion_first(st) \
                 and (self.team.no_pet_flee(st) or self.team.stand_off(st)):

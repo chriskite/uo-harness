@@ -547,7 +547,8 @@ def test_fire():
 
 
 def test_pet_res():
-    print("== a pet dies: 'All Follow Me', the vet supplies resurrect its ghost; no leave meanwhile ==")
+    print("== a pet dies: no 'All Follow Me' (its ghost comes back by itself), the vet supplies resurrect it; no leave "
+          "meanwhile ==")
     import tempfile
     import loop_hunt
     import memory
@@ -578,13 +579,16 @@ def test_pet_res():
     finally:
         store.close()
         simclock.uninstall(patched)
-    check("the ghost followed ('All Follow Me'), came back from a vet channel, and no leave was asked meanwhile",
-          said >= 1 and not gb.ghost and gb.hits > 0 and not any(leaves),
+    # user 2026-12-20 (knowledge #17409): a dead pet comes back to its owner by itself; 'All Follow Me' would call the
+    # live pets off their fight and bring it over to us
+    check("no 'All Follow Me'; the ghost came back from a vet channel, and no leave was asked meanwhile",
+          said == 0 and not gb.ghost and gb.hits > 0 and not any(leaves),
           f"follow {said} ghost {gb.ghost} hits {gb.hits:.0f} leaves {[l for l in leaves if l][:2]}")
 
 
-def test_unfollow_after_res():
-    print("== a pet raised from its ghost: 'All Guard Me' within a tick of it, before any step or vet channel ==")
+def test_guard_after_res():
+    print("== a pet raised from its ghost: 'All Guard Me' within a tick of it, before any step or vet channel; no 'All "
+          "Follow Me' for the ghost ==")
     import tempfile
     import loop_hunt
     import memory
@@ -624,8 +628,8 @@ def test_unfollow_after_res():
     finally:
         store.close()
         simclock.uninstall(patched)
-    check("the ghost followed and was raised; 'All Guard Me' within a tick of it",
-          follows >= 1 and raised and guards == 1, f"follow {follows} raised {raised} 'All Guard Me' by then {guards}")
+    check("no 'All Follow Me' for the ghost, raised; 'All Guard Me' within a tick of it",
+          follows == 0 and raised and guards == 1, f"follow {follows} raised {raised} 'All Guard Me' by then {guards}")
 
 
 def test_retreat_sight():
@@ -9423,12 +9427,13 @@ def test_standoff_melee_on_us():
           f"{walked} {path} {[ln for ln in log.splitlines() if 'retreat' in ln]}")
 
 
-def test_regroup_after_two_wipes():
-    print("== two pet deaths at the greater frenzyfin + giant combustive zoa pair (Tidal Tomb level 3): the regroup falls "
-          "back 12+ off it with the pets on follow, no dip, no 'All Guard Me' on the raise, and sends them in again only "
-          "once they are healed ==")
-    # run review hunt-20261218-234847-ee7b finding 2: live 2026-12-19 00:52, 01:08-01:09 and 01:51 at that pair each
-    # raised pet got 'All Guard Me' at once and died again, Logan dipping into the zoa's reach for every channel
+def test_no_dip_after_two_wipes():
+    print("== two pet deaths at the greater frenzyfin + giant combustive zoa pair (Tidal Tomb level 3): no dip into its "
+          "reach till the pets are healed, no 'All Follow Me' and no fall back, 'All Guard Me' for each pet raised ==")
+    # run review hunt-20261218-234847-ee7b finding 2: live 2026-12-19 00:52, 01:08-01:09 and 01:51 Logan dipped into the
+    # zoa's reach for every channel's finish. User 2026-12-20 (knowledge #17409): the ghosts come back by themselves,
+    # the live pets keep fighting; live hunt-20261220-115911-f669 12:20:55-12:21:21 the regroup's 'All Follow Me' walks
+    # yo-yoed the pets in and out of the fight
     import copy
     from agent_link import Abort, cheb
     z = -50
@@ -9448,15 +9453,18 @@ def test_regroup_after_two_wipes():
     for o in mons:
         o.target, o.threat = sca.serial, {sca.serial: 1e9}
         w._warm(o, True)
-    far, guards, fracs, died = [], None, None, None
+    far, died, follows, raises, late = [], None, None, 0, []
     try:
         with contextlib.redirect_stdout(io.StringIO()) as buf:
+            mark = w.metrics["follow_commands"]
+            prev, pend = {p.serial: p.ghost for p in w.pets()}, {}
             for k in range(140):
                 if k == 4:
                     w.die(flo, mons[1])
                 if k == 24:
                     sca.hits_max = sca_max
                     w.die(sca, mons[0])
+                g0 = w.metrics["guard_commands"]
                 clock.advance(0.5)
                 st = loop.state()
                 try:
@@ -9464,32 +9472,167 @@ def test_regroup_after_two_wipes():
                 except Abort as e:
                     died = str(e)
                     break
+                for p in w.pets():
+                    if prev[p.serial] and not p.ghost:
+                        raises += 1
+                        pend[p.name] = (k, g0)
+                    prev[p.serial] = p.ghost
+                for name, (k0, g) in list(pend.items()):
+                    if w.metrics["guard_commands"] > g:
+                        del pend[name]          # 'All Guard Me' in the tick it was raised, or the next
+                    elif k > k0 + 1:
+                        late.append(name)
+                        del pend[name]
                 if k == 24:
-                    guards = w.metrics["guard_commands"]
                     for o in mons:
-                        o.calm_until = 1e9  # pacified from the second death on: no hit ends the regroup early
+                        o.calm_until = 1e9  # pacified from the second death on (till the pets' hits wake them)
                 if k >= 24:
                     far.append(min(cheb(w.player.pos, o.pos) for o in mons))
-                    if w.metrics["guard_commands"] > guards:
-                        fracs = [p.hits / p.hits_max for p in w.pets() if not p.ghost]
-                        break               # the first 'All Guard Me' since the second death
+            follows = w.metrics["follow_commands"] - mark
         lines = buf.getvalue().splitlines()
     finally:
         store.close()
         simclock.uninstall(patched)
     start = next((n for n, ln in enumerate(lines) if "pets wiped twice" in ln), len(lines))
-    dips = sum(1 for ln in lines[start:] if " dip: (" in ln)
-    over = next((ln for ln in lines if "regroup over" in ln), "")
-    check("the second death started the regroup ('pets wiped twice at the giant combustive zoa, greater frenzyfin')",
-          died is None and start < len(lines)
+    end = next((n for n, ln in enumerate(lines) if n > start and "dips again after" in ln), len(lines))
+    dips = sum(1 for ln in lines[start:end] if " dip: (" in ln)
+    over = lines[end] if end < len(lines) else ""
+    check("the second death: 'pets wiped twice at the giant combustive zoa, greater frenzyfin ...: no dip into its reach'",
+          died is None and start < len(lines) and "no dip into its reach" in lines[start]
           and "pets wiped twice at the giant combustive zoa, greater frenzyfin" in lines[start],
           f"{died} {lines[start] if start < len(lines) else None!r}")
-    check(f"Logan fell back {tamer.REGROUP_R}+ off the pair, no dip back into its reach meanwhile",
-          bool(far) and max(far) >= tamer.REGROUP_R and dips == 0, f"farthest {max(far, default=None)} dips {dips}")
-    check(f"the first 'All Guard Me' after it only with both pets raised and healed ({tamer.CALM_HEAL_AT:.0%}+ with "
-          f"nothing fighting): the regroup's end",
-          fracs is not None and len(fracs) == 2 and min(fracs) >= tamer.CALM_HEAL_AT and "the pets healed" in over,
-          f"{over!r} pets at {fracs}")
+    check("no 'All Follow Me' from the first death on, no fall back (Logan within 11 of the pair), no dip till 'dips "
+          "again after' (before: 'All Follow Me' at each death and the walk 12+ off)",
+          follows == 0 and bool(far) and max(far) <= 11 and dips == 0,
+          f"follow {follows} farthest {max(far, default=None)} dips {dips}")
+    # the pets on guard fight on at the pair (held, a million hits): raised and dead again, as the user plays it
+    check("both pets raised (again and again), 'All Guard Me' within a tick of each raise; the no dip over ('dips again "
+          "after N s')", raises >= 2 and not late and bool(over), f"raises {raises} late {late} {over!r}")
+
+
+def _1221_fin(hits: int):
+    """The live 12:21:37 layout on Tidal Tomb level 3 (hunt-20261220-115911-f669): a greater frenzyfin in war mode on
+    Logan 2 off at (7097, 2120), the pets on guard beside him at (7096, 2119), Logan at (7097, 2118) with `hits`; the
+    frenzyfin tough and its hits light (the hold alone, not a death) -> (world, frenzyfin, loop, clock, store,
+    patched)."""
+    import copy
+    z = -50
+    w = tidal_world((7097, 2118), [{"key": "greater frenzyfin", "at": [7097, 2120, z]}], z=z,
+                    team="FlUOrencePugh, ScarletUOhansson")
+    fin = next(o for o in w.mobs.values() if o.kind == "monster")
+    fin.spec = {**copy.deepcopy(fin.spec), "specials": [], "melee": [1, 1, 1], "melee_player": [1, 1]}
+    fin.hits = fin.hits_max = 10 ** 6
+    loop, clock, store, patched = hurt_loop(w, hits, ("--no-peace", "--no-discord"),
+                                            pets_at=((7096, 2119), (7096, 2119)))
+    fin.target, fin.threat = w.player.serial, {w.player.serial: 1e9}
+    w._warm(fin, True)
+    loop.args.heal_in_place = False     # no heal on its way, as live at 12:21:38 (the potion drunk 1.5 s before)
+    return w, fin, loop, clock, store, patched
+
+
+def test_leave_hold_melee():
+    print("== the hits leave with a greater frenzyfin swinging on Logan and the pets beside him (Tidal Tomb level 3, live "
+          "12:21:38): the leave held while the pets fight it, no 'All Follow Me'; once it is dead, the leave ==")
+    # live hunt-20261220-115911-f669 12:21:38-49: "LEAVING by the moongate: hits 1/100", 'All Follow Me' with the
+    # frenzyfin 2 off, it followed; the user: let the pets fight the attacking mobs. Before: the leave at once
+    import loop_hunt
+    w, fin, loop, clock, store, patched = _1221_fin(38)
+    flo = w.pets()[0]
+    out = io.StringIO()
+    reasons, follows = [], None
+
+    def hurt():                                 # still hurt: the leave rule fires every tick (the hits sent on)
+        if w.player.hits > 38:
+            w.hurt(w.player, w.player.hits - 38, None, kind="bleed")
+    try:
+        with contextlib.redirect_stdout(out):
+            mark = w.metrics["follow_commands"]
+            for _ in range(12):
+                clock.advance(0.5)
+                hurt()
+                reasons.append(loop.survival_reason(loop.state()))
+                loop.tick()
+            follows = w.metrics["follow_commands"] - mark
+            w.die(fin, flo)
+            clock.advance(0.5)
+            hurt()
+            st = loop.state()
+            ended = loop.leave_hold(st, loop.survival_reason(st))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    log = out.getvalue()
+    check("the hits leave due every tick, 'holding the leave (hits ...): the greater frenzyfin ...; the pets on it "
+          "first', no 'All Follow Me' and no LEAVING while it swings (before: LEAVING and 'All Follow Me' at once)",
+          all(r and r[1] == "attention" for r in reasons) and "holding the leave (hits" in log
+          and "the greater frenzyfin 0x" in log and follows == 0 and "LEAVING" not in log,
+          f"reasons {reasons[:2]} follow {follows} {[ln for ln in log.splitlines() if 'leave' in ln.lower()][:4]}")
+    check(f"the frenzyfin dead: 'leave held N s: nothing on us now; leaving' (the leave goes, LEAVE_HOLD_S "
+          f"{loop_hunt.LEAVE_HOLD_S:.0f} s at most)",
+          ended is False and "nothing on us now; leaving" in log, f"{ended} {log.splitlines()[-3:]}")
+
+
+def test_hand_command():
+    print("== a pet command heard back from our own serial: the echo of one we said is ours; 'All Guard Me' said by hand "
+          "in the client is the user's: the pets counted on guard, not on follow ==")
+    # live hunt-20261220-115911-f669 12:21:43.26: the user's 'All Guard Me' (c2s from the client), the server's echo
+    # 43 ms later; the runner kept counting the pets on follow and walked on 15 tiles from them
+    from sim import packets as P
+    w = world_with([], seed=7)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    team = loop.team
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            team.say("all follow me")
+            clock.advance(0.5)
+            team.update(loop.state())
+            ours = (team.user_cmd, team.on_follow)
+            clock.advance(1.0)
+            w.send(P.says(w.player.serial, w.player.name, "All Guard Me"))
+            clock.advance(0.3)
+            team.update(loop.state())
+            hand = (team.user_cmd is not None and team.user_cmd[1], team.on_follow, team.user_said(0.0))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("our own 'All Follow Me' heard back: not the user's, the pets on follow",
+          ours == (None, True), f"{ours}")
+    check("'All Guard Me' heard with none said: 'the pets told \"All Guard Me\" by hand', on follow no more, "
+          "user_said 'All Guard Me'",
+          hand == ("all guard me", False, "All Guard Me") and 'the pets told "All Guard Me" by hand' in out.getvalue(),
+          f"{hand} {out.getvalue().splitlines()[-2:]}")
+
+
+def test_hand_guard_stops_leave():
+    print("== the hurt leave's walk to the moongate: 'All Guard Me' said by hand on the way stops it (not on without the "
+          "pets), the user's command not overridden ==")
+    # live hunt-20261220-115911-f669 12:21:43-49: the walk went on 15 tiles from the pets after the user's 'All Guard
+    # Me', into a giant astral zoa's reach (-43)
+    from sim import packets as P
+    w = world_with([], seed=7, start=(5209, 695))           # 8 tiles from the gate (test_gate_dash)
+    loop, clock, store, patched = hurt_loop(w, 40)
+    world_tick, sent = clock.on_advance, {"at": None}
+
+    def hand(now):
+        world_tick(now)
+        if sent["at"] is None:
+            sent["at"] = now
+        elif sent["at"] is not True and now - sent["at"] >= 0.6:
+            sent["at"] = True
+            w.send(P.says(w.player.serial, w.player.name, "All Guard Me"))
+    clock.on_advance = hand
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            guards = w.metrics["guard_commands"]
+            res = loop.leave_by_gate("attention")
+            said_after = w.metrics["guard_commands"] - guards
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("called off: 'the pets told \"All Guard Me\" by hand', short of the gate, no 'All Guard Me' of ours over it",
+          not res.get("ok") and res.get("called_off") == 'the pets told "All Guard Me" by hand' and said_after == 0,
+          f"{res} guards said {said_after}")
 
 
 # Logan's tiles walked into the live 21:15 fight on Tidal Tomb level 2 (hunt-20261219-203304-a3c8): from the moongate's
@@ -9572,166 +9715,22 @@ def test_no_pet_flee():
     print("== both pets dead beside two voidfins (Tidal Tomb level 2, live 21:15): out of their reach back along our "
           "trail, not the stand-off's short walks 1-3 off them ==")
     # live 2026-12-19 21:15:07-16.70 (hunt-20261219-203304-a3c8): the stand-off's 4-6 step walks kept Logan 1-3 off the
-    # voidfins, their strikes as they came up and their spins, 100 -> 0 in 5 s. Before (NO_PET_FLEE off): dead or within
-    # 2 of an awake one most of the time
+    # voidfins, their strikes as they came up and their spins, 100 -> 0 in 5 s. Before (NO_PET_FLEE off): more damage on
+    # him. Until 2026-12-20 the regroup's walk (both pets dead at once: "pets wiped twice") took him 12+ off in either arm;
+    # gone with it, a voidfin pacified by the rule's Peacemaking is no threat to walk from (no_pet_threats), so he stays
+    # unless one comes on unpacified (both arms: within 2 of one 0.43 -> 0.16 and 0.15 -> 0.15 of the time, damage 505 ->
+    # 706 and 426 -> 525 over the 8 seeds)
     seeds = range(1, 9)
     before = [_a3c8_alone(False, s) for s in seeds]
     after = [_a3c8_alone(True, s) for s in seeds]
     walks = [ln for r in after for ln in r[4] if "no live pet:" in ln and "out of its reach to" in ln]
-    clear = tamer.Team.no_pet_reach("voidfin") + tamer.NO_PET_X + 1
     share = sum(r[1] for r in before) / len(before), sum(r[1] for r in after) / len(after)
     dmg = sum(r[5] for r in before), sum(r[5] for r in after)
-    check("before (the stand-off's walks): a death, or within 2 of an awake voidfin (not pacified) 40 % of the time or "
-          "more over the seeds",
-          any(r[0] is not None for r in before) or share[0] >= 0.4,
-          f"share {share[0]:.2f} damage {dmg[0]:.0f} {[(r[0], round(r[1], 2), r[2]) for r in before]}")
-    check(f"after: alive in every seed, {clear}+ off them at some point (past the voidfin's reach + {tamer.NO_PET_X}), "
-          f"within 2 of an awake one half of before's share at most, less damage on him, 'no live pet: ... out of its "
-          f"reach to' logged",
-          all(r[0] is None and r[2] >= clear for r in after) and share[1] <= share[0] / 2 and dmg[1] < dmg[0] and walks,
-          f"share {share[1]:.2f} damage {dmg[1]:.0f} {[(r[0], round(r[1], 2), r[2], r[3]) for r in after]} {walks[:1]}")
-
-
-# Logan's tiles walked into the live 15:09 fight on Tidal Tomb level 3 (hunt-20261219-144506-d5fc): from the greater
-# razorfin's corpse west and up the south passage to the colossal scourgeon's group (the log's routes, a tile a step)
-D5FC_TRAIL = ([(x, 2090) for x in range(7154, 7117, -1)] + [(7117, y) for y in range(2089, 2083, -1)]
-              + [(7118, y) for y in range(2083, 2059, -1)] + [(7119, 2058), (7120, 2057), (7121, 2056), (7122, 2055)])
-
-
-def _d5fc_fight(z=-30, at=(7120, 2055), pets_at=((7121, 2055), (7124, 2054)), bucc=True):
-    """The live 15:09:44 layout (capture 20261219_115610): the colossal scourgeon, greater frenzyfin and giant kelpdweller
-    on ScarletUOhansson (held in place), the drowned buccaneer idle at (7110, 2057), Logan on `at` with
-    our trail up the south passage (D5FC_TRAIL) -> (world, group, buccaneer or None, loop, clock, store, patched)."""
-    import copy
-    spawns = [{"key": "colossal scourgeon", "at": [7124, 2055, z]}, {"key": "greater frenzyfin", "at": [7125, 2055, z]},
-              {"key": "giant kelpdweller", "at": [7125, 2054, z]}]
-    if bucc:
-        spawns.append({"key": "drowned buccaneer", "at": [7110, 2057, z]})
-    w = tidal_world(at, spawns, z=z, team="FlUOrencePugh, ScarletUOhansson")
-    group, b = [], None
-    for o in w.mobs.values():
-        if o.kind != "monster":
-            continue
-        o.spec = copy.deepcopy(o.spec)
-        o.hits = o.hits_max = 10 ** 6
-        if o.key == "drowned buccaneer":
-            b, o.calm_until = o, 1e9                 # idle till the test wakes it
-        else:
-            o.spec.setdefault("specials", []).append({"kind": "hold"})
-            group.append(o)
-    sca = w.pets()[1]
-    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"), pets_at=pets_at)
-    sca.hits = sca.hits_max = 10 ** 6
-    for o in group:
-        o.target, o.threat = sca.serial, {sca.serial: 1e9}
-        w._warm(o, True)
-    loop.team.trail.extend(D5FC_TRAIL)
-    loop.team.roster.setdefault(sca.serial, sca.name)   # 4 off at setup (its 3-tile look): both pets ours, as live
-    return w, group, b, loop, clock, store, patched
-
-
-def test_regroup_trail_clear():
-    print("== the regroup after two wipes at the live 15:09 group (Tidal Tomb level 3): back along our trail out of the "
-          "idle drowned buccaneer's shot, not 12 off it; the buccaneer coming on sends it on further, not over ==")
-    # run review hunt-20261219-144506-d5fc finding 3: live 15:09:45 "regroup: to (7112, 2045)", 12 off the buccaneer
-    # (shot 13) and 11 off an awake giant combustive zoa, "regroup over after 4 s: a drowned buccaneer on us". Before:
-    # that tile here too, and the end on its first hit
-    from agent_link import Abort, cheb
-    w, group, b, loop, clock, store, patched = _d5fc_fight()
-    flo = w.pets()[0]
-    team, first, woke, died = loop.team, None, None, None
-    was = tamer.REGROUP_CLEAR, tamer.REGROUP_ON
-    tamer.REGROUP_CLEAR = tamer.REGROUP_ON = True    # built off (docs/SIM.md "the regroup's tile, its walk on ...")
-    try:
-        with contextlib.redirect_stdout(io.StringIO()) as buf:
-            team.wipes = [(tamer.time.monotonic() - 5, {group[0].serial: "colossal scourgeon"}, "FlUOrencePugh")]
-            w.die(flo, group[0])
-            for k in range(70):
-                clock.advance(0.5)
-                st = loop.state()
-                try:
-                    loop.combat_step(st, loop.attackers(st), False)
-                except Abort as e:
-                    died = str(e)
-                    break
-                if first is None and team.regroup is not None and team.regroup.get("walked") is not None:
-                    first, v = tuple(w.player.pos), team.view(st)
-                    seen = next(m for m in v.mobs if m["serial"] == b.serial)
-                    shot = tamer.shot_sees(v, seen, first)
-                    woke = k
-                    b.calm_until = 0
-                    b.target, b.threat = w.player.serial, {w.player.serial: 1e9}
-                    w._warm(b, True)
-                if woke is not None and k > woke + 30:
-                    break
-        lines = buf.getvalue().splitlines()
-    finally:
-        tamer.REGROUP_CLEAR, tamer.REGROUP_ON = was
-        store.close()
-        simclock.uninstall(patched)
-    walks = [ln for ln in lines if "regroup: to (" in ln]
-    over = next((ln for ln in lines if "regroup over" in ln), "")
-    further = [n for n, ln in enumerate(lines) if "; on further" in ln]
-    check("the first walk: 12+ off the group, on our trail, out of the idle buccaneer's shot (before: (7112, 2045), "
-          "12 off it, in its shot)",
-          died is None and first is not None and min(cheb(first, o.pos) for o in group) >= tamer.REGROUP_R
-          and any(cheb(first, q) <= tamer.TRAIL_NEAR for q in D5FC_TRAIL) and not shot,
-          f"{died} {first} shot {first is not None and shot} {walks[:1]}")
-    # with REGROUP_APART the pets are on 'All Stay' 2+ off us by then and the buccaneer may take one of them first
-    check("the buccaneer coming on: 'regroup: a drowned buccaneer on us; on further' (or '<pet> hit, a monster after it; "
-          "on further') and another walk, no end on it before",
-          bool(further) and len(walks) >= 2
-          and ("on us" in lines[further[0]] or "a monster after it" in lines[further[0]])
-          and not any("regroup over" in ln and ("on us" in ln or "after it" in ln) for ln in lines[:further[0]]),
-          f"{[ln for ln in lines if 'regroup' in ln][:6]} {over!r}")
-
-
-def test_regroup_raise_low():
-    print("== a pet raised at ~27 % beside the live 15:09 group of three (over the pull budget): the regroup at once, "
-          "healed out of their reach, no 'All Guard Me' back in till then ==")
-    # run review hunt-20261219-144506-d5fc finding 3: live 15:09:39 FlUOrencePugh alive again at 26 %, 'All Guard Me' at
-    # 15:09:40, dead again at 15:09:44. Before: 'All Guard Me' here 2 s after the raise, the pet at 33 %
-    from agent_link import Abort, cheb
-    w, group, _b, loop, clock, store, patched = _d5fc_fight(at=(7123, 2052), pets_at=((7123, 2053), (7124, 2054)),
-                                                             bucc=False)
-    flo = w.pets()[0]
-    raised, guard, far, died = None, None, [], None
-    was = tamer.REGROUP_CLEAR, tamer.REGROUP_RAISE
-    tamer.REGROUP_CLEAR = tamer.REGROUP_RAISE = True  # built off (docs/SIM.md "the regroup's tile, its walk on ...")
-    try:
-        with contextlib.redirect_stdout(io.StringIO()) as buf:
-            w.die(flo, group[1])
-            for k in range(90):
-                clock.advance(0.5)
-                st = loop.state()
-                try:
-                    loop.combat_step(st, loop.attackers(st), False)
-                except Abort as e:
-                    died = str(e)
-                    break
-                if raised is None and not flo.ghost:
-                    raised, g0 = k, w.metrics["guard_commands"]
-                    for o in group:
-                        o.calm_until = 1e9          # nothing more from the group: the walk and the heal alone
-                if raised is not None:
-                    far.append(min(cheb(w.player.pos, o.pos) for o in group))
-                    if w.metrics["guard_commands"] > g0:
-                        guard = flo.hits / flo.hits_max
-                        break
-        lines = buf.getvalue().splitlines()
-    finally:
-        tamer.REGROUP_CLEAR, tamer.REGROUP_RAISE = was
-        store.close()
-        simclock.uninstall(patched)
-    said = next((ln for ln in lines if "raised at" in ln), "")
-    over = next((ln for ln in lines if "regroup over" in ln), "")
-    check("raised, then 'FlUOrencePugh raised at N% beside the colossal scourgeon, giant kelpdweller, greater "
-          "frenzyfin: falling back'; Logan 12+ off them",
-          died is None and raised is not None and "beside the colossal scourgeon, giant kelpdweller, greater frenzyfin"
-          in said and max(far, default=0) >= tamer.REGROUP_R, f"{died} {said!r} farthest {max(far, default=None)}")
-    check(f"the first 'All Guard Me' after the raise with the pet healed ({tamer.CALM_HEAL_AT:.0%}+), the regroup's end "
-          f"(before: 2 s after it at 33 %)",
-          guard is not None and guard >= tamer.CALM_HEAL_AT and "the pets healed" in over, f"{over!r} at {guard}")
+    check("after: alive in every seed, within 2 of an awake voidfin (not pacified) a fifth of the time at most, less "
+          "damage on him than with the rule off, 'no live pet: ... out of its reach to' logged",
+          all(r[0] is None for r in after) and share[1] <= 0.2 and dmg[1] < dmg[0] and walks,
+          f"share {share[1]:.2f} damage {dmg[1]:.0f} (off: {share[0]:.2f}, {dmg[0]:.0f}) "
+          f"{[(r[0], round(r[1], 2), r[2], r[3]) for r in after]} {walks[:1]}")
 
 
 ZOA_3522 = (7152, 2144)
@@ -9802,79 +9801,6 @@ def test_standoff_scorch_hit_only():
           "Logan 4+ off it at once, no 'no route within' (before: 2 off, 'no route within 6 steps' every tick)",
           f"off the scorch on {tile} alone" in log and far[0] >= 4 and min(far) >= 4 and "no route within" not in log,
           f"{far} {[ln for ln in log.splitlines() if 'stand-off' in ln or 'scorch' in ln][:4]}")
-
-
-def _3522_regroup(sets: dict):
-    """The live 19:39:12 regroup: FlUOrencePugh dies at the zoa 5 s after ScarletUOhansson's death there, Logan at
-    (7149, 2138), the runner's tamer switches `sets` -> (log lines, the regroup's first tile, whether the zoa sees it,
-    [(Logan's tile, the nearest live pet's distance)] from then on to the regroup's end)."""
-    from agent_link import Abort, cheb
-    w, zoa, loop, clock, store, patched = _3522_layout((7149, 2138), ((7151, 2142), (7148, 2138)),
-                                                       roster_at=((7150, 2140), (7148, 2138)))
-    flo, team = w.pets()[0], loop.team
-    first = seen = died = None
-    trail = []
-    was = {k: getattr(tamer, k) for k in sets}
-    for k, val in sets.items():
-        setattr(tamer, k, val)
-    try:
-        with contextlib.redirect_stdout(io.StringIO()) as buf:
-            clock.advance(0.3)
-            team.update(loop.state())
-            team.wipes = [(tamer.time.monotonic() - 5, {zoa.serial: "giant combustive zoa"}, "ScarletUOhansson")]
-            w.die(flo, zoa)
-            for _ in range(60):
-                clock.advance(0.5)
-                st = loop.state()
-                try:
-                    loop.combat_step(st, loop.attackers(st), False)
-                except Abort as e:
-                    died = str(e)
-                    break
-                if first is None and team.regroup is not None and team.regroup.get("walked") is not None:
-                    first, v = tuple(w.player.pos), team.view(st)
-                    seen = v.sees(next(m for m in v.mobs if m["serial"] == zoa.serial), first, 30)
-                if first is not None:
-                    trail.append((tuple(w.player.pos[:2]),
-                                  min(cheb(w.player.pos, p.pos) for p in w.pets() if not p.ghost)))
-                    if team.regroup is None:
-                        break
-        lines = buf.getvalue().splitlines()
-    finally:
-        for k, val in was.items():
-            setattr(tamer, k, val)
-        store.close()
-        simclock.uninstall(patched)
-    return lines + ([f"ABORT {died}"] if died else []), first, seen, trail
-
-
-def test_regroup_reach():
-    print("== the regroup after two wipes at the live 19:39 giant combustive zoa: to a tile 13+ off it (its scorch reaches "
-          "12) and out of its sight, not 12 off ==")
-    # run review hunt-20261219-182310-3522 finding 1: live 19:39:12 "regroup: to (7143, 2132), 12+ off the giant
-    # combustive zoa", its lightning -34 and scorch -43 there. Before: that tile here too
-    from agent_link import cheb
-    lines, first, seen, _trail = _3522_regroup({})
-    walk = next((ln for ln in lines if "regroup: to (" in ln), "")
-    check("'regroup: to ..., 13+ off the giant combustive zoa, out of every awake caster's sight'; Logan's tile 13+ off "
-          "it, out of its sight (before: (7143, 2132), 12 off)",
-          first is not None and cheb(first, ZOA_3522) >= 13 and seen is False and "13+ off the giant combustive zoa" in walk
-          and "out of every awake caster's sight" in walk, f"{first} seen {seen} {walk!r}")
-
-
-def test_regroup_apart():
-    print("== the regroup at the live 19:39 giant combustive zoa, the pets on follow beside Logan in its reach once "
-          "FlUOrencePugh is raised: 'All Stay' and 4+ off them within the vet supplies' reach, not 1 off ==")
-    # run review hunt-20261219-182310-3522 finding 1: live 19:39:13.57 the zoa's lightning on ScarletUOhansson on follow 1
-    # off Logan, -34 on him too; 19:39:15 its scorch wound up on her tile. Before: the pets 1-2 off him to the regroup's end
-    lines, first, _seen, trail = _3522_regroup({})
-    stay = next((n for n, ln in enumerate(lines) if 'said "All Stay"' in ln), None)
-    apart = next((ln for ln in lines if "off the pets for the giant combustive zoa's hits on them" in ln), "")
-    after = trail[-1] if trail else None
-    check("'regroup: ... in the reach of the awake giant combustive zoa beside us on follow: 'All Stay'', then 'regroup: "
-          "4+ off the pets ...: to ...'; Logan 4-5 off the nearest pet after it (before: 1 off)",
-          stay is not None and bool(apart) and any(4 <= d <= 5 for _t, d in trail) and not any("ABORT" in ln for ln in lines),
-          f"stay {stay} {apart!r} trail {trail[-6:]} last {after}")
 
 
 def test_loot_walk_awake():
@@ -19356,7 +19282,7 @@ def main():
         return 0
     for t in (test_clock, test_geometry, test_shove, test_aggro, test_aggro_rules, test_shy_wake, test_bard_and_vet, test_specials,
               test_hunt,
-              test_standoff, test_fire, test_pet_res, test_unfollow_after_res, test_retreat_sight, test_spacing, test_no_spacing_after_fight,
+              test_standoff, test_fire, test_pet_res, test_guard_after_res, test_retreat_sight, test_spacing, test_no_spacing_after_fight,
               test_vet_tile_off_tank, test_calm_heal,
               test_stairs, test_boss_room_door, test_out_of_boss_room, test_backspawn,
               test_area_first, test_leave_called_off, test_leave_from_far, test_leave_pet_out_of_view, test_leave_pet_hurt_held,
@@ -19428,12 +19354,13 @@ def main():
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
-              test_standoff_cover_shuttle, test_standoff_melee_on_us, test_regroup_after_two_wipes,
-              test_regroup_trail_clear, test_regroup_raise_low, test_loot_walk_awake, test_loot_walk_pets_fighting,
+              test_standoff_cover_shuttle, test_standoff_melee_on_us, test_no_dip_after_two_wipes,
+              test_leave_hold_melee, test_hand_command, test_hand_guard_stops_leave,
+              test_loot_walk_awake, test_loot_walk_pets_fighting,
               test_patrol_refusal_holds,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
-              test_standoff_scorch_hit_only, test_regroup_reach, test_regroup_apart,
+              test_standoff_scorch_hit_only,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,

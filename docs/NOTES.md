@@ -15154,3 +15154,36 @@ finding 1 and 3 (logs/reviews/hunt-20261219-203304-a3c8/review.md).
     (17-45, median 29, n=6) and `travel_r` 7 (World._surface: up within 7 of where it went under); the greater voidfin's
     spin (pets 53-113, median 99) and dive (strike on pets median 157) modelled, its wiki melee 70-80 replaced (none
     seen). Simulator numbers: docs/SIM.md "Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)".
+
+## Tidal Tomb level 3: 1 hit with the pets on follow (live 2026-12-20 12:20-12:21, hunt-20261220-115911-f669)
+
+Logan nearly died at (7097, 2118) on level 3 to a greater frenzyfin while the runner kept the pets on 'All Follow Me'.
+The fight, from the task log and `play_review.py --moment` (capture 20261220_113238):
+
+- **12:20:22-38**: a giant toxic zoa (0x0018111A, shooter and caster, 13-18 tiles) and a greater voidfin (0x0018138E,
+  melee from 2 plus a ground area hit, -170 on a pet) on the pets. FlUOrencePugh died at 12:20:37.6; the runner said
+  'All Follow Me' for her ghost, calling ScarletUOhansson off the fight; the zoa came to 4-5 off Logan ("duck"), its
+  barding break -29 on him at 12:20:55.
+- **12:20:55-12:21:21**: five "pets wiped twice ... falling back 12+ off it with the pets on 'All Follow Me'" regroups
+  (12:20:55, :58, 12:21:08, :18, :21). Each walk ended 2-3 s later on the zoa's shot on Logan ("regroup over: a hit on
+  us; 'All Guard Me'"), each guard sent a half-healed pet back, dead again: 6 pet deaths in 44 s, Logan 100 -> 71 -> 43,
+  the cover walks 9 tiles off the pets ("not held by the pets": they were on follow).
+- **12:21:33-38**: both pets on follow beside him (the regroup's), a greater frenzyfin went into war mode 10 off and
+  walked in over 3 s; nothing met it. Melee -36, its frenzies 3 ticks in 0.6 s (-20, -24, -26, a potion between),
+  melee -35: 36 -> **1** at 12:21:38.66, the vet supplies' finish 0.12 s later 1 -> 38. 'All Guard Me' came 1.4 s after
+  the first hit.
+- **12:21:38-49**: "LEAVING by the moongate: hits 1/100 below 50%", 'All Follow Me' with the frenzyfin 2 off and the
+  pets at 96/77 %, a 176-step route; it chased 2 -> 7 off. The user typed 'All Guard Me' at 12:21:43.26 (the c2s 0xAD
+  `src: client`); the pets did 1297 to the frenzyfin in a second, but the runner (still counting them on follow) walked
+  on 15 tiles from them into a giant astral zoa's cast (-43) until the user paused the gate at 12:21:49.
+
+The user (2026-12-20, knowledge #17409): a dead pet returns to its owner by itself, so 'All Follow Me' at a death only
+drags a still-fighting pet and its monsters over; he channels vet supplies, the ghost is raised as it arrives, then
+'All Guard Me' or 'All Kill'; the live pets keep cycling back into the fight. Changes (docs/HUNT_LOOP.md "A dead pet is
+vetted back", "Pets wiped twice at one group: no dip", "Pet commands said by hand", "A survival leave with a melee
+monster on Logan"): no command at a death, 'All Guard Me' at each raise (`Team.guard_raised`); the regroup's fallback
+walk removed (no dip only); a hurt leave held while the pets fight a melee monster on Logan (`HuntLoop.leave_hold`);
+pet commands typed in the client recognised from the server's echo of our speech (the 0xAE from our serial 43 ms after
+the 0xAD; `Team.heard_command`), and the walk out stops for one. The capture log's hex is cut at 64 bytes, so the
+echo's text shows as "All Guar"; the packet's length (74) fits "All Guard Me". Simulator: docs/SIM.md "Tidal Tomb
+level 3: no 'All Follow Me' for the pets, the leave held (2026-12-20)".

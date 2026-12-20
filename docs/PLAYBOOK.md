@@ -87,9 +87,15 @@ other way round.
 - **P9. One fight at a time, of a size the team wins.** Pull what the pets can kill; don't wake a second group
   mid-fight. When extra mobs join anyway, fight on if the pets can handle them; if they are being overwhelmed, fall
   back to a safe area (cleared ground toward the way out) rather than deeper. [user: "It's fine for our pets to fight
-  2 purgers and a bound soul, they can handle it"; Q2 2026-12-15] Pets that die again as soon as they are raised
-  are losing that fight: don't feed it with raises and walks into its reach; pull back with them, raise and heal them
-  out of its reach, then send them in again. [genre]
+  2 purgers and a bound soul, they can handle it"; Q2 2026-12-15] Pets dying to hard monsters is routine: a dead pet
+  comes back to Logan by itself, so say nothing at its death ('All Follow Me' would call the live pets off their fight
+  and bring it over to him); keep channeling vet supplies so the ghost is raised as it arrives, then 'All Guard Me'
+  (or 'All Kill' at a chosen monster). The live pets keep cycling back into the fight while the dead ones come to
+  him; don't walk into the fight's reach for a channel's finish. [user 2026-12-20: "When a pet dies it already
+  returns to its owner so there is no need for 'All Follow Me' ... especially since that will bring a still-fighting
+  pet and the mob(s) on it over to us dangerously"; this replaces the [genre] "pull back with them, raise and heal
+  them out of its reach"] A monster on Logan when he has to leave: the pets on guard take it before he walks out; it
+  follows at his pace. [user 2026-12-20]
 
 ## C. Where to stand
 
