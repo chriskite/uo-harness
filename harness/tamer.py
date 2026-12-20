@@ -9817,7 +9817,12 @@ class Team:
         behind a wall, refused twice, the second as soon as LOS_BLOCK_S ran out (user: "keeps trying to 'All Kill' a
         reanimated demon that is not in line of sight")."""
         fx = self.effects.get(serial, {})
-        if fx.get("los", 0) >= now:
-            return True
         at = fx.get("los_at")
-        return at is not None and at == self.sight_pair(st, serial)
+        if at is None:
+            return fx.get("los", 0) >= now
+        if at == self.sight_pair(st, serial):
+            return True
+        # moved off the refused tiles and in our sight now: no longer blocked, LOS_BLOCK_S or not (live 2026-12-20
+        # 09:11:25-36, hunt-20261220-085944-860d: an enforcer refused behind the workshop wall came round and carved
+        # Logan from 1 off for 6 s with no 'All Kill' at it; the bleed killed him at 09:11:41)
+        return fx.get("los", 0) >= now and not self.seen(st, serial)

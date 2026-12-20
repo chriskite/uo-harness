@@ -2574,6 +2574,37 @@ def wl_brood_run():
           out["its wintergrip 3 off"] == ([WG], WG) and out["no wintergrip"] == ([], None), str(out))
 
 
+def unseen_moved_run():
+    print("\n== a 'cannot be seen' target that moved into our sight is no longer blocked ==")
+    # live 2026-12-20 09:11:25-36: refused behind the workshop wall, it came round and carved Logan 6 s unanswered
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    E = 0x00061F01
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    link = TamerLink()
+    link.feed(login_pkt(), hits_pkt(SELF, 100, 100),
+              mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+              mobile20(E, SPOT[0] + 6, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(E, "a winterlands enforcer"))
+    args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--no-loot", "--no-songs", "--human",
+                                              "off", "--no-map", "--spot", str(SPOT[0]), str(SPOT[1]),
+                                              "--memory", db, "--winterlands", "normal"])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    try:
+        team, now = loop.team, time.monotonic()
+        st = loop.state()
+        team.effects[E] = {"los": now + tamer.LOS_BLOCK_S, "los_at": team.sight_pair(st, E)}
+        before = team.kill_unseen(st, E, now)
+        link.feed(mobile20(E, SPOT[0] + 1, SPOT[1] + 1, SHADE_WOLF, flags=0x40))
+        after = team.kill_unseen(loop.state(), E, now)
+    finally:
+        store.close()
+    check("blocked where it was refused; beside us and in sight 1 s later: not blocked", (before, after) == (True, False),
+          str((before, after)))
+
+
 def wl_loot_run():
     print("\n== --winterlands: gold looted only while the pets' fight leaves us the time ==")
     # user 2026-12-19: "there is time where Logan is not busy when he could be looting gold in Winterlands and lose no
@@ -2855,6 +2886,7 @@ if __name__ == "__main__":
             wl_loot_run()
             wl_retry_run()
             wl_brood_run()
+            unseen_moved_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

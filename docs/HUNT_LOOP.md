@@ -1225,6 +1225,9 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    too ("'All Kill' at 0x…: cannot be seen; not again from here while it stays put"; `Team.kill_unseen`; live
    2026-10-23 23:29:47 and 23:29:59 a reanimated daemon behind a wall on Logan was refused twice from (5241, 693);
    user: "keeps trying to 'All Kill' a reanimated demon that is not in line of sight"; test_sim `test_kill_unseen_once`).
+   Once it has moved off the refused tiles into our sight, it is free at once, `LOS_BLOCK_S` or not (live 2026-12-20
+   09:11:25-36, hunt-20261220-085944-860d: an enforcer refused behind the workshop wall came round and carved Logan
+   6 s with no 'All Kill' at it; he bled to death at 09:11:41; test_loop_hunt `unseen_moved_run`).
    **In sight first** (user 2026-10-17: "A lot of times it tries to bard a mob that cannot be seen and
    fails"): a skill goes only at a target we see by the server's rule (`Team.bard_sees`, `aggro.View.we_see`:
    from us to it, within 10), a provoked pair both seen. One due but unseen: a step (up to 2, at most every
