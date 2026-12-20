@@ -1873,7 +1873,12 @@ def test_loot_chased():
                         if tuple(w.player.pos[:2]) != start and w.player.hits == h0:
                             w.hurt(w.player, 20, bat)
                     clock.on_advance = bite
-                    loop.loot(c)
+                    # the walk's stop on a hit: with LOOT_PAST_AWAKE the bat 1 off us holds the walk before it starts
+                    was, tamer.LOOT_PAST_AWAKE = tamer.LOOT_PAST_AWAKE, False
+                    try:
+                        loop.loot(c)
+                    finally:
+                        tamer.LOOT_PAST_AWAKE = was
                     clock.on_advance = step
                     out[case] = {"queued": c in loop.corpses, "pos": w.player.pos[:2], "hits": (h0, w.player.hits),
                                  "stopped": "hit on the way" in buf.getvalue(),
@@ -9276,6 +9281,200 @@ def test_regroup_after_two_wipes():
           f"nothing fighting): the regroup's end",
           fracs is not None and len(fracs) == 2 and min(fracs) >= tamer.CALM_HEAL_AT and "the pets healed" in over,
           f"{over!r} pets at {fracs}")
+
+
+# Logan's tiles walked into the live 15:09 fight on Tidal Tomb level 3 (hunt-20261219-144506-d5fc): from the greater
+# razorfin's corpse west and up the south passage to the colossal scourgeon's group (the log's routes, a tile a step)
+D5FC_TRAIL = ([(x, 2090) for x in range(7154, 7117, -1)] + [(7117, y) for y in range(2089, 2083, -1)]
+              + [(7118, y) for y in range(2083, 2059, -1)] + [(7119, 2058), (7120, 2057), (7121, 2056), (7122, 2055)])
+
+
+def _d5fc_fight(z=-30, at=(7120, 2055), pets_at=((7121, 2055), (7124, 2054)), bucc=True):
+    """The live 15:09:44 layout (capture 20261219_115610): the colossal scourgeon, greater frenzyfin and giant kelpdweller
+    on ScarletUOhansson (held in place), the drowned buccaneer idle at (7110, 2057), Logan on `at` with
+    our trail up the south passage (D5FC_TRAIL) -> (world, group, buccaneer or None, loop, clock, store, patched)."""
+    import copy
+    spawns = [{"key": "colossal scourgeon", "at": [7124, 2055, z]}, {"key": "greater frenzyfin", "at": [7125, 2055, z]},
+              {"key": "giant kelpdweller", "at": [7125, 2054, z]}]
+    if bucc:
+        spawns.append({"key": "drowned buccaneer", "at": [7110, 2057, z]})
+    w = tidal_world(at, spawns, z=z, team="FlUOrencePugh, ScarletUOhansson")
+    group, b = [], None
+    for o in w.mobs.values():
+        if o.kind != "monster":
+            continue
+        o.spec = copy.deepcopy(o.spec)
+        o.hits = o.hits_max = 10 ** 6
+        if o.key == "drowned buccaneer":
+            b, o.calm_until = o, 1e9                 # idle till the test wakes it
+        else:
+            o.spec.setdefault("specials", []).append({"kind": "hold"})
+            group.append(o)
+    sca = w.pets()[1]
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"), pets_at=pets_at)
+    sca.hits = sca.hits_max = 10 ** 6
+    for o in group:
+        o.target, o.threat = sca.serial, {sca.serial: 1e9}
+        w._warm(o, True)
+    loop.team.trail.extend(D5FC_TRAIL)
+    return w, group, b, loop, clock, store, patched
+
+
+def test_regroup_trail_clear():
+    print("== the regroup after two wipes at the live 15:09 group (Tidal Tomb level 3): back along our trail out of the "
+          "idle drowned buccaneer's shot, not 12 off it; the buccaneer coming on sends it on further, not over ==")
+    # run review hunt-20261219-144506-d5fc finding 3: live 15:09:45 "regroup: to (7112, 2045)", 12 off the buccaneer
+    # (shot 13) and 11 off an awake giant combustive zoa, "regroup over after 4 s: a drowned buccaneer on us". Before:
+    # that tile here too, and the end on its first hit
+    from agent_link import Abort, cheb
+    w, group, b, loop, clock, store, patched = _d5fc_fight()
+    flo = w.pets()[0]
+    team, first, woke, died = loop.team, None, None, None
+    was = tamer.REGROUP_CLEAR, tamer.REGROUP_ON
+    tamer.REGROUP_CLEAR = tamer.REGROUP_ON = True    # built off (docs/SIM.md "the regroup's tile, its walk on ...")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            team.wipes = [(tamer.time.monotonic() - 5, {group[0].serial: "colossal scourgeon"}, "FlUOrencePugh")]
+            w.die(flo, group[0])
+            for k in range(70):
+                clock.advance(0.5)
+                st = loop.state()
+                try:
+                    loop.combat_step(st, loop.attackers(st), False)
+                except Abort as e:
+                    died = str(e)
+                    break
+                if first is None and team.regroup is not None and team.regroup.get("walked") is not None:
+                    first, v = tuple(w.player.pos), team.view(st)
+                    seen = next(m for m in v.mobs if m["serial"] == b.serial)
+                    shot = tamer.shot_sees(v, seen, first)
+                    woke = k
+                    b.calm_until = 0
+                    b.target, b.threat = w.player.serial, {w.player.serial: 1e9}
+                    w._warm(b, True)
+                if woke is not None and k > woke + 30:
+                    break
+        lines = buf.getvalue().splitlines()
+    finally:
+        tamer.REGROUP_CLEAR, tamer.REGROUP_ON = was
+        store.close()
+        simclock.uninstall(patched)
+    walks = [ln for ln in lines if "regroup: to (" in ln]
+    over = next((ln for ln in lines if "regroup over" in ln), "")
+    further = [n for n, ln in enumerate(lines) if "; on further" in ln]
+    check("the first walk: 12+ off the group, on our trail, out of the idle buccaneer's shot (before: (7112, 2045), "
+          "12 off it, in its shot)",
+          died is None and first is not None and min(cheb(first, o.pos) for o in group) >= tamer.REGROUP_R
+          and any(cheb(first, q) <= tamer.TRAIL_NEAR for q in D5FC_TRAIL) and not shot,
+          f"{died} {first} shot {first is not None and shot} {walks[:1]}")
+    check("the buccaneer on us: 'regroup: a drowned buccaneer on us; on further' and another walk, no end on it before",
+          bool(further) and len(walks) >= 2 and "on us" in lines[further[0]]
+          and not any("regroup over" in ln and "on us" in ln for ln in lines[:further[0]]),
+          f"{[ln for ln in lines if 'regroup' in ln][:6]} {over!r}")
+
+
+def test_regroup_raise_low():
+    print("== a pet raised at ~27 % beside the live 15:09 group of three (over the pull budget): the regroup at once, "
+          "healed out of their reach, no 'All Guard Me' back in till then ==")
+    # run review hunt-20261219-144506-d5fc finding 3: live 15:09:39 FlUOrencePugh alive again at 26 %, 'All Guard Me' at
+    # 15:09:40, dead again at 15:09:44. Before: 'All Guard Me' here 2 s after the raise, the pet at 33 %
+    from agent_link import Abort, cheb
+    w, group, _b, loop, clock, store, patched = _d5fc_fight(at=(7123, 2052), pets_at=((7123, 2053), (7124, 2054)),
+                                                             bucc=False)
+    flo = w.pets()[0]
+    raised, guard, far, died = None, None, [], None
+    was = tamer.REGROUP_CLEAR, tamer.REGROUP_RAISE
+    tamer.REGROUP_CLEAR = tamer.REGROUP_RAISE = True  # built off (docs/SIM.md "the regroup's tile, its walk on ...")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            w.die(flo, group[1])
+            for k in range(90):
+                clock.advance(0.5)
+                st = loop.state()
+                try:
+                    loop.combat_step(st, loop.attackers(st), False)
+                except Abort as e:
+                    died = str(e)
+                    break
+                if raised is None and not flo.ghost:
+                    raised, g0 = k, w.metrics["guard_commands"]
+                    for o in group:
+                        o.calm_until = 1e9          # nothing more from the group: the walk and the heal alone
+                if raised is not None:
+                    far.append(min(cheb(w.player.pos, o.pos) for o in group))
+                    if w.metrics["guard_commands"] > g0:
+                        guard = flo.hits / flo.hits_max
+                        break
+        lines = buf.getvalue().splitlines()
+    finally:
+        tamer.REGROUP_CLEAR, tamer.REGROUP_RAISE = was
+        store.close()
+        simclock.uninstall(patched)
+    said = next((ln for ln in lines if "raised at" in ln), "")
+    over = next((ln for ln in lines if "regroup over" in ln), "")
+    check("raised, then 'FlUOrencePugh raised at N% beside the colossal scourgeon, giant kelpdweller, greater "
+          "frenzyfin: falling back'; Logan 12+ off them",
+          died is None and raised is not None and "beside the colossal scourgeon, giant kelpdweller, greater frenzyfin"
+          in said and max(far, default=0) >= tamer.REGROUP_R, f"{died} {said!r} farthest {max(far, default=None)}")
+    check(f"the first 'All Guard Me' after the raise with the pet healed ({tamer.CALM_HEAL_AT:.0%}+), the regroup's end "
+          f"(before: 2 s after it at 33 %)",
+          guard is not None and guard >= tamer.CALM_HEAL_AT and "the pets healed" in over, f"{over!r} at {guard}")
+
+
+def test_loot_walk_awake():
+    print("== the live 15:02:20 loot walk (Tidal Tomb level 2): no walk past a frenzyfin in war mode no pet fights, "
+          "'All Kill' at it first; no loot tile 3 off a drowned mariner in war mode on a ledge our sight has it blind to ==")
+    # run review hunt-20261219-144506-d5fc finding 4: "to the corpse: looting from (6842, 2087)", 10 steps 1 off the
+    # frenzyfin (-23, -15) to 3 off the mariner at (6845, 2089, -68) (its cast -23): 100 -> 39. Before: that tile here
+    import copy
+
+    def layout(fin: bool):
+        spawns = [{"key": "drowned mariner", "at": [6845, 2089, -68]}]
+        if fin:
+            spawns.append({"key": "frenzyfin", "at": [6836, 2082, -18]})
+        w = tidal_world((6833, 2083), spawns, z=-18, team="FlUOrencePugh, ScarletUOhansson")
+        mobs = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        for o in mobs.values():
+            o.spec = copy.deepcopy(o.spec)
+            o.spec.setdefault("specials", []).append({"kind": "hold"})
+            o.hits = o.hits_max = 10 ** 6
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"),
+                                                pets_at=((6834, 2083), (6845, 2090)))
+        sca, mar = w.pets()[1], mobs["drowned mariner"]
+        w._place(sca, (6845, 2090, -68), d=0)
+        sca.hits = sca.hits_max = 10 ** 6
+        sca.mode, sca.kill, sca.target, sca.next_step = "kill", mar.serial, mar.serial, 1e9
+        w._warm(sca, True)
+        mar.target, mar.threat = sca.serial, {sca.serial: 1e9}
+        w._warm(mar, True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            clock.advance(0.5)
+        if fin:
+            w._warm(mobs["frenzyfin"], True)        # in war mode on nobody, 3 off Logan, FlUOrencePugh beside him
+        return w, mobs, loop, clock, store, patched
+
+    out = {}
+    for fin in (True, False):
+        w, mobs, loop, _clock, store, patched = layout(fin)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                kills = w.metrics.get("kill_commands", 0)
+                tile, why = loop.team.loot_tile(loop.state(), (6843, 2089))
+            on_fin = fin and all(p.kill == mobs["frenzyfin"].serial for p in w.pets())
+            out[fin] = (tile, why, w.metrics.get("kill_commands", 0) - kills, on_fin)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+    tile, why, kills, on_fin = out[True]
+    check("the frenzyfin: a wait ('the walk to the corpse at (6843, 2089) passes 1 off the awake frenzyfin (3 off us), "
+          "which no pet fights; the pets on it first', or the mariner's shot's), and 'All Kill' at it, both pets on it",
+          tile is None and bool(why) and ("passes 1 off the awake frenzyfin" in why or "drowned mariner" in why)
+          and kills == 1 and on_fin, f"{tile} {why!r} kills {kills} on it {on_fin}")
+    tile, why, _, _ = out[False]
+    check(f"the mariner alone: no loot tile within {tamer.LOOT_SHOT_NEAR} of it ('lies in the shot of the awake drowned "
+          f"mariner' or a tile farther)",
+          (tile is None and bool(why) and "shot of the awake drowned mariner" in why)
+          or (tile is not None and tamer.cheb(tile, (6845, 2089)) > tamer.LOOT_SHOT_NEAR), f"{tile} {why!r}")
 
 
 def test_scorch_windup_step():
@@ -18500,6 +18699,7 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_regroup_after_two_wipes,
+              test_regroup_trail_clear, test_regroup_raise_low, test_loot_walk_awake,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_scorch_windup_step,

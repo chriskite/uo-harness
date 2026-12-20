@@ -1914,6 +1914,23 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      second at 21-38 % and died again, and Logan walked into the zoa's reach for every channel's finish (about 140 on
      him in those three minutes). Simulator: docs/SIM.md "Tidal Tomb level 3: the regroup after two pet deaths";
      test_sim `test_regroup_after_two_wipes`. `REGROUP_FALLBACK` False keeps only the no-dip part, the pets on guard.
+     **Built, off: the regroup's tile back along our trail, its walk on, and the low raise** (run review
+     hunt-20261219-144506-d5fc finding 3; P9, P12). `REGROUP_CLEAR`: the tile is `Team.regroup_tile`'s, within 36
+     steps and 12+ off the group, ranked by the awake monsters whose reach takes it (`awake_reach`: a shooter's or
+     caster's shot, a melee one's aggro range; every monster in war mode, not the group alone), then the area hits,
+     then on our trail (`Team.trail`, our last 400 tiles walked; within 1 of one: the ground we cleared), then the idle
+     eyes and the steps, reached without stepping within an awake melee monster's swing; the group out of view is no
+     end then (its death is): "regroup: to (x, y), 12+ off the <group>, out of every awake monster's reach, on our
+     trail, …". `REGROUP_ON`: a monster on us, a hit on us or a pet hit with one after it sends it on to a tile 3+ from
+     here ("regroup: <why>; on further"), up to `REGROUP_LEGS` (3) walks, not while a melee monster in war mode stands
+     within its reach and a step of us. `REGROUP_RAISE`: a pet raised below `RAISE_LOW_AT` (50 %) with monsters in war
+     mode within 10 of it worth more than --pull-budget starts the regroup ("<pet> raised at N% beside the <group>:
+     falling back 12+ off it … to heal it out of their reach first"), not 'All Guard Me' back in. Live 2026-12-19
+     15:09:39-48 on level 3: FlUOrencePugh raised at 26 % and sent back, dead in 5 s; the regroup's (7112, 2045) lay 12
+     off an idle drowned buccaneer (its shot 13) and 11 off a giant combustive zoa; the buccaneer came on 3 s later and
+     the regroup ended on it. Off because the simulator's level 3 had more runs with a death with each (docs/SIM.md
+     "Tidal Tomb level 3: the regroup's tile, its walk on and the low raise"); docs/NIGHTLY_TODO.md
+     `regroup-trail-live`. test_sim `test_regroup_trail_clear`, `test_regroup_raise_low` (the rules switched on).
 8. **Kills**: the engaged target, and any mob the pets fought (in war mode next to a pet that was
    hurt, or engaged) that dies within 60 s; their corpses are looted like the mage's. A target that
    leaves the view alive (0x1D without the 0xAF of a death) is no kill: a shade wolf's stealth
@@ -4005,6 +4022,22 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   the loot waits ("… lies in a clearwater grouper's bubbles' reach, every tile within 2 too"); a bubble lasts ~2 s. A
   bubble landing beside us mid-loot steps us out between lifts, keeping the corpse within 2 (live 2026-10-28
   21:13:48-51: Logan looted from beside one, -40).
+  **Out of every awake caster's and shooter's shot, close ones whatever our sight says** (`LOOT_SHOT_ALL`,
+  `Team.loot_shooters`, since 2026-12-19; run review hunt-20261219-144506-d5fc finding 4; P16, P3): the loot tile's
+  shots are every caster and ranged monster in war mode in view, not the shy ones alone, and a tile within
+  `LOOT_SHOT_NEAR` (5) of one counts as in its shot even where our map's line of sight has it blind. Live 2026-12-19
+  15:02:26 a drowned mariner at (6845, 2089, -68) cast at Logan on (6842, 2087), 3 off it and 20 z above it on the
+  ledge, where `los.Sight` saw nothing: -23. **And no walk by a monster in war mode no pet fights**
+  (`LOOT_PAST_AWAKE`, `Team.loot_past`; P6, P3): a monster in war mode that isn't fighting a pet (`pet_attackers`,
+  `pets_hurt`), pacified or provoked onto another, within `SPACING_R` (3) of Logan or of the walk's planned route
+  (`Mover.plan` round the area hits and melee keeps, as the walk goes), holds the walk: "not looting <name> yet: the walk
+  to the corpse at (x, y) passes N off the awake <kind> (M off us), which no pet fights[; the pets on it first]". One on
+  nobody (not on us, not another player's or an ally's fight) gets 'All Kill' first ("not looting yet: …; 'All Kill' at
+  it first", `KILL_REPEAT_S`, `kill_unseen`); a wait for another reason (a shot, an area hit) still sends the pets at
+  such a one beside us. Live 15:02:20-27 the walk "to the corpse: looting from (6842, 2087)" went 10 steps, 1 off a
+  frenzyfin in war mode with FlUOrencePugh on guard beside Logan; it followed (-23, -15) and the mariner's cast came on
+  the tile: 100 -> 39, the run's only dip under half. Simulator: docs/SIM.md "Tidal Tomb level 2: the loot walk by
+  awake monsters"; test_sim `test_loot_walk_awake`.
   **And the loot stops when the tile stops being clear** (`LOOT_AWAKE_STOP`, `HuntLoop.loot_unsafe`, built 2026-12-16,
   off: Ossuary level 3 runs with a death 6 -> 10 in the simulator; P3, P7): before each item, something on us
   (`attackers`), a chaser, a

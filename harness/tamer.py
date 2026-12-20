@@ -231,6 +231,20 @@ WIPE_GROUP_R = 10             # ...the group: the monsters in war mode this clos
 REGROUP_R = 12                # the fall back: to a tile this far from each of them (the zoas' scorch reaches 12)
 REGROUP_MAX_S = 45.0          # back in on guard after this long whatever the pets' hits
 REGROUP_FALLBACK = True       # ...the walk out with the pets on follow (off: only no dip till they are healed)
+# The regroup's tile and its end (run review hunt-20261219-144506-d5fc finding 3, playbook P9, P12). Live 2026-12-19
+# 15:09:44-48 on Tidal Tomb level 3 the regroup walked to (7112, 2045), 12 off the group but 12 off an awake drowned
+# buccaneer (its shot 13) and 11 off an awake giant combustive zoa (12), between the two, and ended 4 s later on "a
+# drowned buccaneer on us"; FlUOrencePugh had been raised at 26 % at 15:09:39 and sent straight back in ('All Guard
+# Me'), dead again at 15:09:44. A player pulls back the way he came onto the ground he cleared, raises and heals there.
+# Built off: the simulator's level 3 had more runs with a death with each (docs/SIM.md "Tidal Tomb level 3: the
+# regroup's tile, its walk on and the low raise"; docs/NIGHTLY_TODO.md regroup-trail-live).
+REGROUP_CLEAR = False         # the tile: out of every awake monster's reach (regroup_tile), back along our trail
+REGROUP_ON = False            # a monster coming on during it (on us, a hit) sends it on further, not over...
+REGROUP_LEGS = 3              # ...at most this many walks in all, then 'All Guard Me'
+REGROUP_RAISE = False         # a pet raised below RAISE_LOW_AT with monsters in war mode by it starts the regroup
+RAISE_LOW_AT = 0.5            # ...(raised at 21-38 % live: the vet supplies' resurrection)
+TRAIL_N = 400                 # our last tiles walked (Team.trail): the ground cleared behind us
+TRAIL_NEAR = 1                # a tile this close to one of them is on it
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
 FLEE_REPEAT_S = 2.0          # ...looked for again this often while it sees one of us
 POISON_S = 10.0               # "*looks violently ill*" over a pet: poisoned for this long (vet supplies cure)
@@ -657,6 +671,8 @@ def shot_sees(v, m: dict, tile) -> bool:
                    for p in v.shot_seen)
     if (m["serial"], tuple(m["pos"][:2]), tuple(tile[:2])) in v.shot_seen:
         return True
+    if m.get("near") is not None and cheb(m["pos"], tile) <= m["near"]:
+        return True               # loot_shooters': this near, in its shot whatever our map's sight says
     r = shot_r(m)
     return v.sees(m, tile, r) if aggro.shot_sight(m["kind"]) else cheb(m["pos"], tile) <= r
 
@@ -1668,6 +1684,17 @@ SHOT_WATCH = True             # Team.shot_watch on (a switch for the simulator)
 # more numbers from it there (-29, -28, -29, -22: a lightning from 5 off, its bolts at all three of us), 100 -> 43:
 # shot_seen was read by the cover only through shy_threats, from shy ones alone. A switch for the simulator.
 SHOT_SEEN_SHY = True
+# The loot walk by awake monsters (run review hunt-20261219-144506-d5fc finding 4; playbook P3, P6, P16). Live 2026-12-19
+# 15:02:20-27 on Tidal Tomb level 2 "to the corpse: looting from (6842, 2087)" walked 10 steps 1 off a frenzyfin in war
+# mode no pet fought (it followed: -23, -15) to a tile 3 off a drowned mariner in war mode at (6845, 2089, -68), the tile
+# 20 z above it, out of its shot by our map's sight; its cast hit there (-23): 100 -> 39, the run's only dip under half.
+# Simulator, level 2, 16 runs (docs/SIM.md "Tidal Tomb level 2: the loot walk by awake monsters"): both on, runs with a
+# death 1 -> 1, value an hour +0.8 %, damage on Logan 375 -> 351 an hour.
+LOOT_SHOT_ALL = True          # the loot tile out of the shot of every caster and ranged monster in war mode
+#                              (loot_shooters)...
+LOOT_SHOT_NEAR = 5            # ...within this of one whatever our map's sight says (a ledge's lip, a corner: not a wall)
+LOOT_PAST_AWAKE = True        # no loot walk while a monster in war mode no pet fights stands within SPACING_R of us or
+#                              of the route (loot_past): 'All Kill' at it when it's on nobody, the walk after
 # A number on us with no monster nearer than FAR_SHOT_R and no caster or ranged monster whose shot our model has
 # reaching us (shot_sees), with one such monster awake in view FAR_SHOT_R or more off: that one's shot reaches us here
 # (Team.far_watch; playbook P2, P24): our tile and its count as in its shot from here on (shot_seen), as a bolt of its
@@ -2246,7 +2273,8 @@ class Team:
         self.said_t = -1e9               # when the last command was said (say: SAY_GAP_S)
         self.ghost_followed = False      # ...said for a ghost (ghost_follow): unfollow once none is left
         self.wipes = []                  # [(monotonic, {serial: type}, pet name)]: pet deaths and their groups (wiped)
-        self.regroup = None              # the regroup under way (wiped): {"group", "what", "t0", "walked"}
+        self.regroup = None              # the regroup under way (wiped): {"group", "what", "t0", "walked", "legs"}
+        self.trail = collections.deque(maxlen=TRAIL_N)  # our tiles walked, the latest last (_pos_snap; regroup_tile)
         self.backspawn = {}              # (x, y) -> stealther type: its spawn spot (seed_backspawn, sightings)
         self.backspawn_pending = []      # [(spot, kind, facet)] collected, not yet within BACKSPAWN_SEED_R
         self.spot_dead = {}              # (x, y) of a STEALTH_CLOSED spawn spot -> monotonic end of its respawn (spot_live)
@@ -2454,6 +2482,7 @@ class Team:
                 self.guard_needed = True
                 self.count("pet_res")
                 log(f"{p['name']} is alive again ({p['frac']:.0%})")
+                self.raised(st, p, now)
         fire = self.fire_tiles(st)
         mv = self.h.mover
         for k in [k for k in mv.danger if isinstance(k, str) and k.startswith("fire:")
@@ -3426,13 +3455,36 @@ class Team:
         group = {**prev[1], **group}
         what = ", ".join(sorted(set(group.values())))
         gap = now - prev[0]
-        self.regroup = {"group": set(group), "what": what, "t0": now, "walked": None}
+        self.regroup = {"group": set(group), "what": what, "t0": now, "walked": None, "legs": 0}
         self.count("regroups")
         log(f"pets wiped twice at the {what} in {gap:.0f} s ({prev[2]}, {pet['name']}): falling back {REGROUP_R}+ off "
             f"it with the pets on 'All Follow Me', no dip; back in once they are healed (--pet-heal-at "
             f"{self.a.pet_heal_at:.0%}) or after {REGROUP_MAX_S:.0f} s")
         self.h.memory.job_event("hunt", "regroup", {"group": sorted(set(group.values())), "pets": [prev[2], pet["name"]],
                                                     "gap_s": round(gap, 1)}, **self.h._where(st))
+
+    def raised(self, st, pet: dict, now: float):
+        """`pet` just came alive again (update) below RAISE_LOW_AT with monsters in war mode within WIPE_GROUP_R of it:
+        the regroup starts (REGROUP_RAISE), not 'All Guard Me' back into them (unfollow): raised and healed out of
+        their reach, then sent in (playbook P9; run review hunt-20261219-144506-d5fc finding 3: FlUOrencePugh raised at
+        26 % at 15:09:39 beside a colossal scourgeon, a giant kelpdweller and a greater frenzyfin, guarding at once, dead
+        again at 15:09:44)."""
+        if not (REGROUP and REGROUP_RAISE) or self.regroup is not None or pet["frac"] >= RAISE_LOW_AT \
+                or pet.get("x") is None:
+            return
+        tile = (pet["x"], pet["y"])
+        near = [m for m in self.view(st).mobs if m["war"] and cheb(m["pos"], tile) <= WIPE_GROUP_R]
+        if not near or sum(m["weight"] for m in near) <= self.a.pull_budget:
+            return                        # none, or a fight within the pull budget (aggro.View.overpull's): theirs
+        group = {m["serial"]: m["kind"] for m in near}
+        what = ", ".join(sorted(set(group.values())))
+        self.regroup = {"group": set(group), "what": what, "t0": now, "walked": None, "legs": 0}
+        self.count("raise_regroups")
+        log(f"{pet['name']} raised at {pet['frac']:.0%} beside the {what}: falling back {REGROUP_R}+ off it with the "
+            f"pets on 'All Follow Me' to heal it out of their reach first; back in once they are healed (--pet-heal-at "
+            f"{self.a.pet_heal_at:.0%}) or after {REGROUP_MAX_S:.0f} s")
+        self.h.memory.job_event("hunt", "regroup", {"group": sorted(set(group.values())), "pets": [pet["name"]],
+                                                    "raised_at": round(pet["frac"], 2)}, **self.h._where(st))
 
     def held_back(self) -> bool:
         """A regroup holds the pets on follow, out of the fight (REGROUP_FALLBACK)."""
@@ -3451,11 +3503,15 @@ class Team:
         h, now = self.h, time.monotonic()
         v = self.view(st)
         live = [m for m in v.mobs if m["serial"] in rg["group"]]
+        at = rg.setdefault("at", {})      # serial -> (x, y) last seen: the walk on further with the group out of view
+        at.update((m["serial"], m["pos"][:2]) for m in live)
         pets = self.pets(st)
         calm = not v.engaged()
         walked = rg["walked"]
-        why = None
-        if not live:
+        why = came = None
+        if not live and (not REGROUP_CLEAR or not at or all(s in h.dead for s in rg["group"])):
+            # with REGROUP_CLEAR the tile may lie out of the group's view (back along our trail): out of view there is no
+            # end, its death is (or the pets healed, REGROUP_MAX_S)
             why = f"the {rg['what']} dead or gone"
         elif now - rg["t0"] >= REGROUP_MAX_S:
             why = f"{REGROUP_MAX_S:.0f} s up"
@@ -3463,15 +3519,30 @@ class Team:
             if not self.dead_since and all(p["frac"] >= self.heal_at(p, (), calm) for p in pets if not p["dead"]):
                 why = "the pets healed"
         elif on := h.attackers(st):
-            why = f"{on[0]['name'] or on[0]['serial']} on us"
+            came = f"{on[0]['name'] or on[0]['serial']} on us"
         elif walked is not None and h.hurt_t.get(h.me(st), -1e9) > walked:
-            why = "a hit on us"
+            came = "a hit on us"
         elif walked is not None and (hit := next(
                 (p for p in pets if not p["dead"] and h.hurt_t.get(p["serial"], -1e9) > walked
                  and any(m["war"] and cheb(m["pos"], (p["x"], p["y"])) <= REGROUP_R for m in v.mobs)), None)):
-            why = f"{hit['name']} hit, a monster after it"
+            came = f"{hit['name']} hit, a monster after it"
         elif not self.dead_since and all(p["frac"] >= self.heal_at(p, (), calm) for p in pets if not p["dead"]):
             why = "the pets healed (" + ", ".join(f"{p['name']} {p['frac']:.0%}" for p in pets if not p["dead"]) + ")"
+        if came is not None:
+            # a monster came on: on further out of every awake one's reach (REGROUP_ON; P12), not back in on guard with
+            # the pets unhealed, while walks are left (REGROUP_LEGS) and no melee one in war mode stands within its
+            # reach and a step of us after the first walk (it follows at our pace: the pets on guard take it); before,
+            # its end. Simulator, level 1's corridor (seed 15): on and on with a mermadon and a bottomfeeder swinging on
+            # us, the pets on follow, back and forth through them, dead
+            swing = any(m["war"] and not (m["shy"] or m["caster"] or m["ranged"])
+                        and cheb(m["pos"], v.pos) <= aggro.melee_reach(m["kind"]) + 1 for m in v.mobs)
+            if REGROUP_ON and rg.get("legs", 0) < REGROUP_LEGS and (walked is None or not swing):
+                if walked is not None:
+                    log(f"regroup: {came}; on further")
+                    self.count("regroup_on")
+                    rg["walked"] = walked = None
+            else:
+                why = came
         if why is not None:
             self.regroup = None
             if not REGROUP_FALLBACK:
@@ -3485,11 +3556,16 @@ class Team:
             return False
         if not self.on_follow:
             return self.say("all follow me")
-        tiles = [m["pos"][:2] for m in live]
-        to = self.retreat_tile(st, tiles, REGROUP_R)
+        tiles = [m["pos"][:2] for m in live] or list(at.values())
+        rg["legs"] = rg.get("legs", 0) + 1
         label = "regroup"
+        if REGROUP_CLEAR:
+            to, note = self.regroup_tile(st, tiles, rg["legs"] > 1)
+        else:
+            to, note = self.retreat_tile(st, tiles, REGROUP_R), ""
         h.doing("retreat", f"Falling back from the {rg['what']} with the pets", to[:2] if to is not None else None)
-        log(f"regroup: to {to[:2]}, {REGROUP_R}+ off the {rg['what']}, the pets on 'All Follow Me'" if to is not None
+        log(f"regroup: to {to[:2]}, {REGROUP_R}+ off the {rg['what']}{note}, the pets on 'All Follow Me'"
+            if to is not None
             else f"regroup: no tile within {2 * REGROUP_R} steps {REGROUP_R}+ off the {rg['what']}; away from it")
         try:
             if to is not None:
@@ -3504,6 +3580,51 @@ class Team:
             log(f"regroup: {e}")
         rg["walked"] = time.monotonic()
         return True
+
+    @staticmethod
+    def awake_reach(v, awake: list, t) -> list[str]:
+        """The `awake` monsters (aggro.View mobs in war mode) whose reach takes tile `t`, by type: a shooter's or
+        caster's shot (shot_sees: aggro.shy, a caster or ranged AI), a melee one's aggro range (`r`: it comes at the
+        nearest of us)."""
+        return [m["kind"] for m in awake
+                if (shot_sees(v, m, t) if m["shy"] or m["caster"] or m["ranged"] else cheb(m["pos"], t) <= m["r"])]
+
+    def regroup_tile(self, st, group: list, further: bool = False) -> tuple:
+        """The regroup's tile (REGROUP_CLEAR) -> ((x, y, z) or None, a note for the log): within 3 x REGROUP_R steps,
+        REGROUP_R from each live monster of the group (`group`, tiles), out of fire (`further`, a walk on after one:
+        SPACING_R or more from here), never by a tile within an awake melee monster's swing on the way, ranked by the
+        awake monsters whose reach takes it (awake_reach: every one in war mode, not the group's alone), the depth in
+        an area hit's reach, on our trail (within TRAIL_NEAR of a tile we walked: the ground we cleared, P12) before
+        off it, the idle eyes (aggro.View.stand_score), the steps. Run review hunt-20261219-144506-d5fc finding 3:
+        retreat_tile's (7112, 2045)
+        lay 12 off an awake drowned buccaneer and 11 off an awake giant combustive zoa; the player's tile was back the
+        way he came, south toward (7118, 2075), cleared minutes before."""
+        v = self.view(st)
+        if v.walk is None:
+            return None, ""
+        zone, fire = self.area_zone(st), self.fire_tiles(st)
+        trail = {(x + dx, y + dy) for x, y in self.trail
+                 for dx in range(-TRAIL_NEAR, TRAIL_NEAR + 1) for dy in range(-TRAIL_NEAR, TRAIL_NEAR + 1)}
+        awake = [m for m in v.mobs if m["war"]]
+        swing = [(m["pos"], aggro.melee_reach(m["kind"])) for m in awake
+                 if not (m["shy"] or m["caster"] or m["ranged"])]
+
+        def past(t) -> bool:              # the walk there never steps within an awake melee monster's swing
+            return all(cheb(t, p) > r for p, r in swing)
+        cands = []
+        for t, k in self.tiles_within(v, 3 * REGROUP_R, through=past).items():
+            if min(cheb(t, a) for a in group) < REGROUP_R or t[:2] in fire or (further and cheb(t, v.pos) < SPACING_R):
+                continue
+            cands.append((len(self.awake_reach(v, awake, t)), self.zone_depth(zone, t),
+                          0 if t[:2] in trail else 1, k, t))
+        if not cands:
+            return None, ""
+        top = min(cands)[:3]
+        best_c = min((c for c in cands if c[:3] == top), key=lambda c: (round(v.stand_score(c[4])), c[3]))
+        best = best_c[4]
+        near = self.awake_reach(v, awake, best)
+        return best, ((", in the reach of the awake " + ", ".join(sorted(set(near)))) if near
+                      else ", out of every awake monster's reach") + (", on our trail" if best_c[2] == 0 else "")
 
     def regroup_hold(self) -> bool:
         """The regroup under way: the tick ends in care (no target, no loot walk, no patrol back into the group)."""
@@ -5447,6 +5568,8 @@ class Team:
 
     def _pos_snap(self, st):
         if (pos := self.h.pos(st)) is not None:
+            if not self.trail or self.trail[-1] != tuple(pos[:2]):
+                self.trail.append(tuple(pos[:2]))
             mobs = st["world"]["mobiles"]
             self.pos_hist.append((time.time(), tuple(pos[:2]),
                                   {serial_of(k): (m["x"], m["y"]) for k, m in mobs.items() if m.get("x") is not None}))
@@ -7034,6 +7157,14 @@ class Team:
                                 melee=True)
 
     def loot_tile(self, st, spot) -> tuple:
+        """_loot_tile's answer, then loot_past's (LOOT_PAST_AWAKE): a walk that goes by a monster in war mode no pet
+        fights waits too, and a wait for another reason still puts the pets on such a one beside us."""
+        t, why = self._loot_tile(st, spot)
+        if LOOT_PAST_AWAKE and (past := self.loot_past(st, self.view(st), t, spot, walk=why is None)):
+            return None, why or past
+        return t, why
+
+    def _loot_tile(self, st, spot) -> tuple:
         """Where to loot the corpse at `spot` from while an area hitter or an awake shy monster (a corpse purger or a
         blightmare in war mode, aggro.shy: it shoots from where it stands) is in view -> (tile, None): walk there;
         (None, None): as before (neither, or here is in reach of the corpse, clear of every area hit and out of every
@@ -7057,7 +7188,7 @@ class Team:
         mz = self.melee_zone(st)
         mclear = ClearOf(mz)
         v = self.view(st)
-        shy = self.shy_awake(v)
+        shy = self.loot_shooters(v) if LOOT_SHOT_ALL else self.shy_awake(v)
         idle_shy = any(m["shy"] and not m["war"] for m in v.mobs)
         lr = combat.LOOT_RANGE
         # an awake monster beside the corpse: a tile within LOOT_RANGE of it and SPACING_R of the monster, as off the tank
@@ -7085,7 +7216,8 @@ class Team:
             return None, (f"the corpse at {spot} lies {self.zone_depth(zone, spot)} into an area hit's reach, every tile "
                           f"within {lr} of it too")
         t = self._reach_tile(st, [spot], lr, min(combat.VIEW_RANGE, cheb(pos, spot) + lr + 1), margin=0, spaced=False,
-                             clear=True, unshot=bool(shy), per_tile=True, melee=True)
+                             clear=True, unshot=bool(shy), per_tile=True, melee=True,
+                             shooters=shy if LOOT_SHOT_ALL else None)
         if t is None and shy:
             return None, (f"the corpse at {spot} lies in the shot of the awake "
                           f"{', '.join(sorted({m['kind'] for m in shy}))}, every tile within {lr} of it too")
@@ -7116,6 +7248,60 @@ class Team:
             return None, (f"the corpse at {spot} lies within {mz.get(m['pos'][:2], 1) - 1} of the awake {m['kind']}, "
                           f"every tile within {lr} of it we reach too")
         return t, None                    # no walkable clear tile found near: the walk as before, round the reach
+
+    @staticmethod
+    def loot_shooters(v) -> list[dict]:
+        """The loot tile's shooters (LOOT_SHOT_ALL): every caster and ranged monster in war mode in view (aggro.View
+        `caster`, `ranged`; aggro.shy's too), not the shy ones alone, each counted in its shot within LOOT_SHOT_NEAR
+        whatever our map's sight says (shot_sees' `near`). Live 2026-12-19 15:02:26 a drowned mariner's cast hit Logan
+        on (6842, 2087), 3 off it and 20 z above it, where our sight model had it blind."""
+        return [{**m, "near": LOOT_SHOT_NEAR} for m in v.mobs if m["war"] and (m["shy"] or m["caster"] or m["ranged"])]
+
+    def loot_past(self, st, v, t, spot, walk: bool = True) -> str | None:
+        """Why the loot walk to the corpse at `spot` (to tile `t`, else to within 1 of the corpse; none when we stand in
+        its reach) waits (LOOT_PAST_AWAKE): a monster in war mode no pet fights (pet_attackers, pets_hurt) within
+        SPACING_R of us or of the walk's planned route (Mover.plan round the area hits and the melee keeps, as the walk
+        goes; `walk` False, a wait already: of us alone). The nearest such one on nobody (not on us, not another
+        player's fight: elsewhere) gets 'All Kill' (KILL_REPEAT_S, kill_unseen); the walk after, once the pets are on it.
+        Run review hunt-20261219-144506-d5fc finding 4: live 15:02:20 a frenzyfin in war mode 3 off Logan,
+        FlUOrencePugh beside him on guard, the walk went 1 off it."""
+        h = self.h
+        pos = tuple(h.pos(st)[:2])
+        if walk and t is None and cheb(pos, spot) <= combat.LOOT_RANGE:
+            return None                   # no walk
+        fought, now = self.pet_attackers(st), time.monotonic()
+        # in war mode, not one the pets fight, nor one pacified or provoked onto another (effects' calm: the bard's)
+        loose = [m for m in v.mobs if m["war"] and m["serial"] not in fought and not self.pets_hurt(st, m["serial"])
+                 and (self.effects.get(m["serial"]) or {}).get("calm", 0) <= now]
+        if not loose:
+            return None
+        path = None
+        if walk:
+            goal = nav.within(t[:2], 0) if t is not None else nav.within(spot, 1)
+            with self.around_areas(st, melee=True):
+                path, _ = h.mover.plan(st, goal, max_steps=2 * cheb(pos, spot) + 8)
+        route = list(path or ()) or [pos]
+        gaps = sorted(((min(cheb(m["pos"], q) for q in route), m) for m in loose), key=lambda dm: dm[0])
+        near = [m for d, m in gaps if d <= SPACING_R]
+        if not near:
+            return None
+        m = near[0]
+        why = (f"the walk to the corpse at {spot} passes {gaps[0][0]} off the awake {m['kind']} "
+               f"({cheb(m['pos'], pos)} off us), which no pet fights")
+        mobiles = st["world"]["mobiles"]
+        on_us = {serial_of(a["serial"]) for a in h.attackers(st)}
+        for o in near:
+            mob = mobiles.get(f"0x{o['serial']:08X}") or {}
+            if o["serial"] in on_us or self.elsewhere(st, mob) is not None or h.ally_fight(st, mob) is not None \
+                    or now - self.kill_t.get(o["serial"], -1e9) < KILL_REPEAT_S or self.kill_unseen(st, o["serial"], now) \
+                    or h.live_target(st, o["serial"])[0] is None:
+                continue
+            self.count("loot_past_kills")
+            log(f"not looting yet: {why}; 'All Kill' at it first")
+            self.fought[o["serial"]] = (mob, now)
+            self.all_kill(o["serial"])
+            return why + "; the pets on it first"
+        return why
 
     @staticmethod
     def shy_awake(v) -> list[dict]:
@@ -7196,7 +7382,8 @@ class Team:
                 mv.danger.pop(k, None)
 
     def _reach_tile(self, st, reach: list, r: int, steps: int, margin: int, spaced: bool, clear: bool,
-                    unshot: bool = False, per_tile: bool = False, far: bool = False, melee: bool = False):
+                    unshot: bool = False, per_tile: bool = False, far: bool = False, melee: bool = False,
+                    shooters: list | None = None):
         """vet_tile's and loot_tile's chooser: a tile within `steps` steps and `r` of every tile in `reach`, out of fire;
         `spaced`: SPACING_R from every live pet and monster in war mode; `clear`: clear of every area hit; `unshot`: out
         of every awake shy monster's shot (shot_at); `melee`: out of every awake melee monster's keep (melee_zone).
@@ -7212,6 +7399,8 @@ class Team:
         # from it counted out of its shot; the loot walk there left the pets, docs/NOTES.md "Tidal Tomb level 2: dead
         # after a loot walk away from the pets")
         shy, pw = (self.shy_awake(v), self.pets_war(st)) if per_tile else (self.shy_on_us(st, v), None)
+        if shooters is not None:
+            shy = shooters                # loot_tile's (loot_shooters: LOOT_SHOT_ALL)
         war = [m["pos"][:2] for m in v.mobs if m["war"]]
         keep = war + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         off = ClearOf(self.melee_zone(st)) if melee else None

@@ -3744,6 +3744,74 @@ wiped twice at one group: the regroup").
   1 run fewer with a death over 128) with 29 more pet deaths; the walk is the player's reset and kept Logan's damage
   lower on the first batch, so it stays the default.
 
+### Tidal Tomb level 3: the regroup's tile, its walk on and the low raise (2026-12-19)
+
+Run review hunt-20261219-144506-d5fc finding 3: live 15:09:39-48 FlUOrencePugh raised at 26 % and sent straight back
+(dead in 5 s), then the regroup walked to (7112, 2045), 12 off an idle drowned buccaneer and 11 off a giant combustive
+zoa, and ended 4 s later on "a drowned buccaneer on us" (the rules: docs/HUNT_LOOP.md "Built, off: the regroup's tile
+back along our trail, its walk on, and the low raise").
+
+- **Tests** (the live 15:09:44 layout, capture 20261219_115610, the trail up the south passage from the log's routes):
+  `test_regroup_trail_clear`: the first walk to (7119, 2067) on our trail, out of the idle buccaneer's shot, then
+  "regroup: a drowned buccaneer on us; on further" and two more walks. Before: (7112, 2045), in its shot, and the
+  regroup over when the group left the view. `test_regroup_raise_low`: "FlUOrencePugh raised at 29% beside the
+  colossal scourgeon, giant kelpdweller, greater frenzyfin", Logan 12+ off them, the first 'All Guard Me' with her at
+  80 % ("the pets healed"). Before: 'All Guard Me' 2 s after the raise, her at 33 %.
+- **Runs** (the level-3 command of "Tidal Tomb level 3: the regroup after two pet deaths" without `--seed` and `--jobs`,
+  `--prior` a frozen copy of the store as in "the loot walk by awake monsters" below; each set back to back on one
+  checkout: other sessions' commits at 18:14-18:22 changed the runner between the two 64-run sets):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | `--runs 16`, 17:40 | before | 4 | 128,707 | 450 | 26 |
+  | same | `REGROUP_CLEAR` + `REGROUP_ON` | 5 | 120,730 | 475 | 27 |
+  | same | the three | 5 | 121,258 | 540 | 31 |
+  | `--runs 64`, 17:56 | before | 18 | 135,918 | 378 | 113 |
+  | same | `REGROUP_CLEAR` + `REGROUP_ON` | 25 | 127,341 | 338 | 117 |
+  | same | `REGROUP_CLEAR` (3 runs lost to MemoryError) | 16 | 134,173 | 334 | 111 |
+  | `--runs 64`, 18:38 | before | 17 | 143,806 | 419 | 115 |
+  | same | `REGROUP_CLEAR` | 21 | 136,381 | 429 | 111 |
+  | same | `REGROUP_CLEAR` + `REGROUP_RAISE` | 22 | 132,940 | 404 | 101 |
+
+  Built, all three off: each set had more runs with a death and less value with them on. The walk on (`REGROUP_ON`)
+  is the clearest loss (18 -> 25 of 64): the simulator's monsters chase the pet they want, so the walks drag the fight
+  along, the pets on follow and not fighting. A first version walked back and forth through a level-1 corridor's
+  group along the trail (seed 15, dead; the walk now never steps within an awake melee monster's swing). The raise's
+  regroup lowers the pet deaths (115 -> 101) but costs value.
+
+### Tidal Tomb level 2: the loot walk by awake monsters (2026-12-19)
+
+Run review hunt-20261219-144506-d5fc finding 4: live 15:02:20-27 "to the corpse: looting from (6842, 2087)" walked 10
+steps 1 off a frenzyfin in war mode no pet fought, to a tile 3 off a war-mode drowned mariner 20 z below it that our
+sight model had blind; -23, -15 from the frenzyfin, -23 from the mariner's cast, 100 -> 39 (the rules: docs/HUNT_LOOP.md
+"Out of every awake caster's and shooter's shot ... And no walk by a monster in war mode no pet fights").
+
+- **Test:** `test_loot_walk_awake`, the live layout (capture 20261219_115610): Logan at (6833, 2083, -18),
+  FlUOrencePugh beside him, the frenzyfin in war mode at (6836, 2082) on nobody, the mariner at (6845, 2089, -68) on
+  ScarletUOhansson, the astral zoa's corpse at (6843, 2089). After: a wait and 'All Kill' at the frenzyfin, both pets
+  on it; with the frenzyfin gone, "lies in the shot of the awake drowned mariner". Before: "looting from (6842, 2087)"
+  both times.
+- **Runs** (`--scenario tidal_tomb --level 2 --runs 16 --compare --minutes 60 --others --prior <prior.db> -- --vet-range
+  5`, each rule on and off by `--set tamer.LOOT_SHOT_ALL=…`, `--set tamer.LOOT_PAST_AWAKE=…`). **The prior is a copy of
+  harness/data/harness.db taken before the batches** (sqlite3's backup API, 11 GB): the live Aegis Keep run writes to
+  the store (its hunt rows seed the crawl's priors and the result cache's key), and other sessions commit runner changes
+  meanwhile. The same switches gave 1 run with a death at 17:29 and 4 at 17:37 on level 3 with `--prior
+  harness/data/harness.db` and a commit between; compare on and off back to back on the copy, and check `git log`
+  between them.
+
+  | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|
+  | both off (the runner before) | 1 | 149,694 | 375 | 2 |
+  | `LOOT_SHOT_ALL` | 0 | 154,818 | 396 | 3 |
+  | `LOOT_PAST_AWAKE` | 0 | 155,799 | 383 | 2 |
+  | **both** | 1 | 150,872 | 351 | 2 |
+  | again at 19:00 on the checkout of then: both off | 1 | 150,621 | 354 | 1 |
+  | same: **both** | 1 | 149,895 | 307 | 0 |
+
+  Both on: deaths the same (at 17:45 seed 4's at 57:50, a patrol by a voidfin and a drowned mariner, no loot walk;
+  seed 5's of the runner before is gone), value an hour +0.8 % and -0.5 %, damage on Logan 24 and 47 an hour less.
+  Each alone passes too (no death, value +3-4 %, damage +8-21). Kept on, both.
+
 ### Tidal Tomb: room in the pack for one kill's gold (2026-12-19)
 
 Run review hunt-20261219-130056-6097 finding 2: live 13:11 on level 3 the pack stood at 437/450 under V\* 102,780 gp,
