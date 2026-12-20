@@ -138,22 +138,29 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
   hook bled Logan standing 5 off it (86 in 5 ticks); the scenario had radius 1.
 - **Where**: tidal_tomb level 3 and marinerbane (drowned buccaneer).
-- **Question**: the hook's radius is 5 from one hit on Logan at 5 and none of ours at 6-9 in 6 hooks (Logan at 6, 6, 7,
-  8, 9): is it 5, or wider and the misses chance or sight? Is the buccaneer's animation 19 (0.40-0.56 s before each hook,
-  and alone 5 of 9 times) its shot, and the 43 on Logan 8 off at 15:09:46.30 that shot's number?
-- **Until then**: `harness/data/sim/tidal_tomb.json` specials "drowned buccaneer" burst "bleed" radius 5 (tamer.AREA_R
-  6: Logan 6+ off an awake one); its shots are the kb's (ai ranged, scenario.creature_spec), no `ranged_observed` entry.
+- **Question**: the hook lands on its target up to 11 off and on each of us within 0 or 1 of that one (29 hooks; the
+  stack on Logan 8 off as its target at 21:00:31 with the pets a step from him spared; the three hooked at 15:10:05
+  within 1 of one another): is the radius round the target 0 or 1, is the reach farther than 11, and does it hook each
+  of its combatants (whoever barded or hit it) rather than its one target? Is the buccaneer's animation 19 (0.40-0.56 s
+  before each hook, and alone 5 of 9 times) its shot, and the 43 on Logan 8 off at 15:09:46.30 that shot's number?
+- **Until then**: `harness/data/sim/tidal_tomb.json` specials "drowned buccaneer" burst "bleed" `center` "target",
+  `reach` 11, `radius` 1 (its `hook_note`; tamer.TARGET_AREA (11, 2): Logan 2+ off the pets within 11 of an awake one);
+  its shots are the kb's (ai ranged, scenario.creature_spec), no `ranged_observed` entry.
 - **Look**: for each Tidal Tomb capture of the night, the buccaneers' animation 14 and the buff 21 (icon) updates on
   Logan and the pets 0.2-0.6 s after it, with each one's distance to the buccaneer then (the replay through
   `world.runtime.WorldRuntime`, as `harness/sim/aoe_scan.py` does; its `buff` rows carry icon 21); and the numbers on
   any of ours within 0.1 s after its animation 19, with the distance and no other monster's swing animation within
   0.3 s before.
-- **Decide**: radius: a stack on one of ours standing 6+ off -> that distance (6 makes tamer.AREA_R 7, past
-  AREA_MAX_R 5: give it `far_r`-style handling or a hand value in `_AREA_HAND`, with a test); 5+ more hooks with Logan
-  at 6-7 and none on him -> close as 5. Shot: 3+ numbers on ours within 0.1 s of its animation 19 with no other swing
+- **Decide**: radius: 3+ hooks with one of ours exactly 1 from the one hooked (not the target's tile) and that one
+  spared -> `radius` 0 (TARGET_AREA's keep 2 -> 1); hit -> keep 1. Reach: a stack 12+ off -> that distance. Combatants:
+  a stack on one 2+ from every other one hooked while that one barded or hit it -> report the pattern (a sim `center`
+  for it). Shot: 3+ numbers on ours within 0.1 s of its animation 19 with no other swing
   -> a `ranged_observed` "drowned buccaneer" entry (cast_action 19, the numbers, every_s from the gaps); else report.
 - **Evidence so far**: 2026-12-19: captures 20261027_220057, 20261218_190918, 20261219_115610: hooks 6; Logan hit 1 of
   6 (at 5; missed at 6, 6, 7, 8, 9), the pets 9 of 9 at 1-4, 0 of 3 at 7-15; animation 19 with a number once (43, 8 off).
+  2026-12-19 21:00 (hunt-20261219-203304-a3c8): the same captures through 21:00, 29 hooks: Logan hit 2 (5 off a tile from
+  the pets; 8 off as its target, the pets a step from him spared), missed 27 at 5-17; the pets hooked up to 11 off it,
+  one alone twice with the other 3-4 from her spared.
 
 ### bedrock-swing-reach: does the ocean bedrock swing from 2 tiles?
 

@@ -6802,6 +6802,9 @@ be modelled? Read from captures 20261024_102346, 20261024_225113, 20261025_21010
     off it with both pets 4 off at once (15:10:05.44, "They strike out with their hook, causing you to bleed!"; his
     ticks 16, 16, 16, 19, 19). None of ours at 6-9 off in 6 hooks over three captures: radius 5 (docs/SIM.md "Tidal
     Tomb: the buccaneer's hook and the nest crab's Dig").
+  - Corrected the same evening (hunt-20261219-203304-a3c8, know #17400): it hooked Logan 8 off at 21:00:31 as its
+    target with the pets a step from him spared, and the pets 11 off it at 19:55:35. Over 29 hooks the stack lands on
+    its target up to 11 off and on each of us within 1 of that one, not round itself.
 - **Biolumen shellpod, Festering Wound:** 65 applications by its barrage. Its animation 4 is followed 0.23-0.75 s
   later by 1-2 numbers on its target and a stack.
   - Numbers: pets 11-30 (median 17), Logan 20-24. Every 7.93 s (median), 0-8 tiles.

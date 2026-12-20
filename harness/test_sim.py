@@ -8098,50 +8098,66 @@ def test_tidal_dig_step():
 
 
 def test_tidal_buccaneer_hook():
-    print("== Tidal Tomb: an awake drowned buccaneer on a pet, Logan 4 off it: he keeps 6+ off it (tamer.AREA_R, its "
-          "hook's radius 5) and its bleed stacks stay off him; the pets bleed ==")
-    # live 2026-12-19 15:10:05.44 (hunt-20261219-144506-d5fc, run review finding 1): its hook bled Logan 5 off and both
-    # pets 4 off at once, 86 in 5 ticks; the scenario had radius 1, so the runner kept 2 off it
+    print("== Tidal Tomb: a drowned buccaneer's hook lands on its target up to 11 off and each of us within 1 of that one, "
+          "not round itself; an awake one on a pet beside Logan: he keeps 2+ off the pets (tamer.TARGET_AREA) and never "
+          "bleeds, the pets do ==")
+    # live 2026-12-19 21:00:31.38 (hunt-20261219-203304-a3c8, run review finding 4): it woke on Logan and hooked him 8 off,
+    # the pets 7 off it not; 19:55:35.68 the pets 11 off it; Logan 5-17 off untouched in 27 hooks on the pets but once a
+    # tile from them (15:10:05.44). Before (e903dd8) it hit everyone within 5 of itself
     from agent_link import cheb
     x, y = TIDAL_L1
+    w = tidal_world(TIDAL_L1, [{"key": "drowned buccaneer", "at": [x + 4, y, -16]}])
+    bc = next(o for o in w.mobs.values() if o.kind == "monster")
+    hook = next(s for s in bc.spec["specials"] if s.get("id") == "bleed")
+    gb, ala = w.pets()
+    w._place(gb, (x + 1, y, -16), d=0)                    # 3 off it, 3 from its target
+    w._place(ala, (x - 2, y, -16), d=0)                   # 2 from its target
+    w._place(w.player, (x - 2, y - 2, -16), d=0)          # its target, 6 off (in its sight there)
+    bc.target = w.player.serial
+    w._burst(bc, hook, w.player)
+    check("on Logan 6 off, its target; none on the pet 3 off it nor the one 2 from him",
+          len(w.player.bleed_stacks) == 1 and not gb.bleed_stacks and not ala.bleed_stacks,
+          f"Logan {w.player.bleed_stacks} {gb.name} {gb.bleed_stacks} {ala.name} {ala.bleed_stacks}")
 
-    def scene(area_r):
+    def scene(on):
         w = tidal_world(TIDAL_L1, [{"key": "drowned buccaneer", "at": [x + 4, y, -16]}])
         m = next(m for m in w.mobs.values() if m.kind == "monster")
-        saved = tamer.AREA_R
-        tamer.AREA_R = area_r
+        saved = tamer.AREA_R, tamer.TARGET_AREA, tamer.TARGET_AREA_FAR
+        if not on:
+            tamer.AREA_R, tamer.TARGET_AREA, tamer.TARGET_AREA_FAR = (
+                {k: v for k, v in t.items() if k != "drowned buccaneer"} for t in saved)
+        hurts, near = [], []
         try:
             loop, clock, store, patched = hurt_loop(w, 100, pets_at=((x + 3, y), (x + 3, y + 1)))
+            _hold_on(w, m, w.pets()[0])
+            m.spec = {**m.spec, "step_s": 1e9}
+            m.next_step = 1e9
+            w._warm(m, True)
+            m.cd["bleed"] = w.t + 3.0                     # its first hook 3 s in
+            w._place(w.player, (x + 2, y, -16), d=0)      # a tile from the pets
+            for p in w.pets():
+                p.mode, p.next_step = "stay", 1e9
+                p.hits = p.hits_max = 100000
+            w.player.hits = w.player.hits_max = 100000
+            hurts = _log_hurts(w)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    for _ in range(100):                  # 20 s: two or three hooks
+                        clock.advance(0.2)
+                        loop.team.stand_off(loop.state())
+                        near.append(min(cheb(w.player.pos, p.pos) for p in w.pets()))
+            finally:
+                store.close()
+                simclock.uninstall(patched)
         finally:
-            tamer.AREA_R = saved
-        _hold_on(w, m, w.pets()[0])
-        m.spec = {**m.spec, "step_s": 1e9}
-        m.next_step = 1e9
-        w._warm(m, True)
-        m.cd["bleed"] = w.t + 3.0                         # its first hook 3 s in: the stand-off walk here is 6 steps
-        for p in w.pets():
-            p.mode, p.next_step = "stay", 1e9
-            p.hits = p.hits_max = 100000
-        w.player.hits = w.player.hits_max = 100000
-        hurts = _log_hurts(w)
-        far = []
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                for _ in range(100):                      # 20 s: two or three hooks
-                    clock.advance(0.2)
-                    loop.team.stand_off(loop.state())
-                    far.append(cheb(w.player.pos, m.pos))
-        finally:
-            store.close()
-            simclock.uninstall(patched)
-        bled = sorted({v.name for _t, v, k, _n in hurts if k == "bleed"})
-        return bled, far
-    bled, far = scene(tamer.AREA_R)
-    check("6+ off it from 2 s on; no bleed on Logan, the pets bleed",
-          min(far[10:]) >= 6 and "Logan Wolf" not in bled and bled, f"bled {bled} dist {far[::5]}")
-    bled, far = scene({**tamer.AREA_R, "drowned buccaneer": 2})
-    check("...keeping 2 off it as radius 1 had it (before): left 4 off it, bled", max(far) <= 5 and "Logan Wolf" in bled,
-          f"bled {bled} dist {far[::5]}")
+            tamer.AREA_R, tamer.TARGET_AREA, tamer.TARGET_AREA_FAR = saved
+        return sorted({v.name for _t, v, k, _n in hurts if k == "bleed"}), near
+    bled, near = scene(True)
+    check("2+ off the pets from 2 s on; no bleed on Logan, the pets bleed",
+          min(near[10:]) >= 2 and "Logan Wolf" not in bled and bled, f"bled {bled} from the pets {near[::5]}")
+    bled, near = scene(False)
+    check("...with no rule for it (before): left a tile from them, bled", max(near) <= 1 and "Logan Wolf" in bled,
+          f"bled {bled} from the pets {near[::5]}")
 
 
 LEAVE_L1 = (6670, 2039, 19)    # Tidal Tomb level 1: Logan's tile at the stop (live 2026-10-28 22:53:01)
@@ -11501,21 +11517,22 @@ def test_tidal_specials5():
         out[d] = (sum(1 for _, s, txt in said if s == sw.serial and txt == "*adventurers rope*"), sim_cheb(sw.pos, gb.pos))
     check("from 6 tiles: one rope, then beside its target; from beside it: none", out[6] == (1, 1) and out[1][0] == 0,
           str(out))
-    # the buccaneer: the pets within 5 bleed (18-20 a tick), no number with it; Logan 8 off doesn't
+    # the buccaneer: its target and the pet beside that one bleed (18-20 a tick), no number with it; Logan 6 off doesn't
     w = tidal_world(TIDAL_L1, [{"key": "drowned buccaneer", "at": [x + 2, y, -16]}])
     bc = next(o for o in w.mobs.values() if o.kind == "monster")
     bleed = next(s for s in bc.spec["specials"] if s.get("id") == "bleed")
     pets = w.pets()
-    for p, xy in zip(pets, ((x + 1, y), (x + 3, y))):
+    for p, xy in zip(pets, ((x + 1, y), (x + 1, y + 1))):
         w._place(p, (xy[0], xy[1], -16), d=0)
     w._place(w.player, (x + 8, y, -16), d=0)
+    bc.target = pets[0].serial
     nums, orig = [], w.hurt
 
     def hurt2(victim, amount, by, kind="melee", *a, **kw):
         nums.append((victim.name, kind))
         orig(victim, amount, by, kind, *a, **kw)
     w.hurt = hurt2
-    w._burst(bc, bleed)
+    w._burst(bc, bleed, pets[0])
     check("both pets a bleed stack of 18-20, Logan none, no number at the cast",
           all(len(p.bleed_stacks) == 1 and 18 <= p.bleed_stacks[0][2] <= 20 for p in pets) and not w.player.bleed_stacks
           and not nums, f"{[(p.name, p.bleed_stacks) for p in pets]} {nums}")
@@ -11647,13 +11664,14 @@ def test_area_hitters():
                                              "giant astral zoa", "giant combustive zoa", "combustive zoa",
                                              "biolumen shellpod", "ossuarian deathbringer", "phantasm", "hierarch",
                                              "mummy", "horned devil", "gargan stoneshaper", "gargan scorcher")}
-    want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": 4, "drowned buccaneer": 6,
+    want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": 4, "drowned buccaneer": None,
             "corpsebride": 3, "oozing noughtilus": 3, "reanimated daemon": 6, "giant astral zoa": None,
             "giant combustive zoa": None, "combustive zoa": None, "biolumen shellpod": None,
             "ossuarian deathbringer": None, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
             "gargan stoneshaper": None, "gargan scorcher": None}
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
     want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
+            "drowned buccaneer": (11, 2),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2), "silicite": (12, 3),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
             "hierarch": (12, 3), "ossuarian deathbringer": (12, 3)}

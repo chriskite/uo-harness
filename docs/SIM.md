@@ -4161,6 +4161,33 @@ Run review hunt-20261219-144506-d5fc findings 1 and 2 (capture 20261219_115610; 
   hit, Logan spared; before, up on him), `test_tidal_dig_step` (the pets on Logan's tile, the crab 6 off: with the marks
   Logan 2 off at the landing and unhit; `DIG_MARK=False` hit), `test_tidal_buccaneer_hook` (Logan 4 off an awake
   buccaneer on the pets: 6+ off from 2 s on and never bled; with radius 1's `AREA_R` 2 he stays 4 off and bleeds).
+- **The hook on its target (the same evening).** Run review hunt-20261219-203304-a3c8 finding 4: live 21:00:31.38 it
+  hooked Logan standing 8 off (19, 19, 19, 19, 16), "beyond radius 5". Over 29 hooks in the three captures (its
+  animation 14, a buff 21 on one of ours 0.2-0.6 s later without a tick's number) the stack fell on its target, not round
+  itself: Logan 8 off as its target (it woke on him, shooting) with the pets 7 off it, a step from him, spared; the
+  pets on one tile 11 off it; one pet 7 off with the other 3 from her spared; Logan untouched 5-17 off in the 27 other
+  hooks but once a tile from the pets (15:10:05). The burst is now `center` "target", `reach` 11, `radius` 1 (its
+  `hook_note`; know #17400), not the review's radius 9 round itself (a radius past `AREA_MAX_R` 5 gives no keep-off).
+  The runner: `tamer.AREA_R` loses it (was 6), `TARGET_AREA` / `TARGET_AREA_FAR` gain (11, 2): 2+ off each pet within 11
+  of an awake one. Logan as its target is hooked wherever he stands in its reach and sight: the shooter rules
+  (aggro.shy, cover) are what keep him out of that.
+- **Runs** (one frozen copy of the main store as `--prior`, the before and after back to back from one snapshot of the
+  working tree, only the hook's lines apart; the level 3 command `--runs 64 --seed 17`; the live-like level 3 batch
+  `--level 3 --at-hunt --runs 64 --seed 17` with PACK_WEIGHT (100, 450), RESUPPLY 140/45):
+
+  | batch | hook | runs with a death | value banked / h | damage on Logan / h | pet deaths | hook on Logan | its shots on Logan |
+  |---|---|---|---|---|---|---|---|
+  | level 3 command | radius 5 round itself | 20 | 136,481 | 402 | 99 | 191 | 86 |
+  | same | **its target, 1 round it** | 19 | 141,069 | 405 | 102 | 122 | 190 |
+  | live-like | radius 5 | 3 | 115,975 | 591 | 24 | 0 | 0 |
+  | same | **its target** | 3 | 115,975 | 591 | 24 | 0 | 0 |
+
+  One run fewer with a death, value +3.4 %, damage on Logan the same (+3 an hour); the hook's share on him 191 -> 122.
+  The live-like batch is identical run for run (no buccaneer reached Logan there either way).
+- **Tests:** `test_tidal_buccaneer_hook` now: the hook on its target 6 off and none on a pet 3 off it nor one 2 from
+  the target (before: the pet 3 off hit, Logan not); Logan placed a tile from the pets it fights keeps 2+ off them
+  and never bleeds (no rule for it: stays and bleeds). `test_tidal_specials5` (its target and the pet beside that one),
+  `test_area_hitters` (no `AREA_R` for it; `TARGET_AREA` (11, 2)).
 
 ### Tidal Tomb level 1: the bottomfeeder's grip, the smallshells' claws, the pincer crab's pinch (2026-12-19)
 

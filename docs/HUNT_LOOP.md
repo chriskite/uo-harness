@@ -1407,8 +1407,9 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    treat all these 'area hitters' the same and avoid standing in their range"): `AREA_R` also takes every type whose
    hit lands on everyone within r of itself in the simulator's scenarios (burst, ooze, wail and bleed_area specials,
    not one centred on its target), at r + 1. That adds the razorfin, voidfin, frenzyfin, greater razorfin and greater
-   frenzyfin 3 (their spins), the colossal scourgeon 3, the tidal sea serpent 4, the drowned buccaneer 6 (its hook bleed
-   reaches 5, since 2026-12-19; 2 before, from a guessed radius 1: live 15:10:05 it bled Logan 5 off), the
+   frenzyfin 3 (their spins), the colossal scourgeon 3, the tidal sea serpent 4 (the drowned buccaneer left it on
+   2026-12-19 21:00: its hook lands on its target up to 11 off and each of us within 1 of that one, so `TARGET_AREA`
+   (11, 2) keeps Logan 2+ off the pets it may hook; live 21:00:31 it hooked him 8 off as its target), the
    corpsebride 3 and the bound soul 2; **its far ring** (since 2026-10-31, `AREA_FAR`: a special's `far_r` hit at
    `far_chance` 0.5+, far_r + 1 round the monster's own tile, its pets' tiles keeping `AREA_R`): the corpsebride 5 (its
    wail hit 47 of 61 of us at 3-4 tiles; live 2026-10-31 11:23 twice on Logan from 4; sim/fight1031.py 1123 wail hits on
