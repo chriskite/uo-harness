@@ -35,6 +35,7 @@ Measured on the user's first run (Hard, capture 20261219_115610, 13:19:39-13:34:
 from __future__ import annotations
 
 import re
+import time
 
 import combat
 
@@ -97,8 +98,12 @@ def gift_unsafe(world: dict, me: int) -> str | None:
         return f"hits {hits}/{top}"
     if s.get("poisoned"):
         return "poisoned"
+    # a buff past its end is stale (the server sends no removal for one that runs out: live 2026-12-20 14:27:30 a bleed
+    # ended 7 min before still on Logan, and he stood on a gift at 100/100 without opening it; user: "not opening gifts
+    # even when he's standing right on top of them")
     buffs = (world.get("buffs") or {}).get(f"0x{me:08X}") or {}
-    if any(int(k) in DOT_ICONS for k in buffs):
+    now = time.time()
+    if any(int(k) in DOT_ICONS and (b.get("ends_t") is None or b["ends_t"] > now) for k, b in buffs.items()):
         return "bleeding"
     return None
 

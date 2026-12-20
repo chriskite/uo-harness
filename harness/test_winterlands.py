@@ -121,6 +121,11 @@ def test_box_and_gifts():
            wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {}}}), ME), wl.gift_unsafe(w(100, poisoned=True), ME)]
     check("a gift only at 100 hits (user: not under 100), not bleeding (the 14:35:43 death), not poisoned",
           got == [None, "hits 99/100", "hits 82/100", "bleeding", "poisoned"], str(got))
+    import time as _t
+    got = [wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {"ends_t": _t.time() - 420}}}), ME),
+           wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {"ends_t": _t.time() + 9}}}), ME)]
+    check("a bleed past its end is stale (live 14:27:30, a gift under Logan unopened): not bleeding; one running is",
+          got == [None, "bleeding"], str(got))
     mobs = {"mobiles": {"0x00065001": {"graphic": 0x512, "x": 6798, "y": 279},                  # 2 off, by body
                         "0x00065002": {"graphic": 0x0C8, "x": 6799, "y": 280},                  # labelled, 1 off
                         "0x00065003": {"graphic": 0x512, "x": 6815, "y": 279},                  # 15 off (REINDEER_R 14)
