@@ -1069,7 +1069,16 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    Pulled at once, so only what we see (`Team.seen`, aggro.View.we_see by the server's targeting rule): `pick_target`
    takes no unseen monster to pull, `fight`'s 'All Kill' at once and `free_threats`' "coming at us" skip one behind a
    wall (live 23:23:18-23:24:14, hunt-20261219-231747-fc08: six 'All Kill's through Santa's workshop's log walls, each
-   "Target cannot be seen."; harness/test_los.py has them). Hard: hoary wyrms are never pulled (`--never-aggro`).
+   "Target cannot be seen."; harness/test_los.py has them). The pets need their own sight too: an 'All Kill' the
+   server takes from our tile is ignored while no pet's tile sees the target (live 00:43:48-00:44:47,
+   hunt-20261220-003701-ceb2: three targets past the workshop's wall ends, the pets a tile off behind them, never
+   moved; know #17408). So before each 'All Kill', with no live pet seeing it, Logan steps up to `WL_SIGHT_STEPS` 4 to
+   the tile that sees it with the most tiles round it seeing it too (`tamer.sight_tile`, `Team.pet_sight_step`: out
+   of area hits and fire, off any other awake monster's melee), then waits up to `WL_SIGHT_WAIT_S` for a pet there.
+   The simulator's pets take an order without sight, so it shows only the steps' cost: 48 seeds from 17, paired
+   against `WL_SIGHT_STEPS=0`, −397 ± 458 points a session over 47 (seed 56 aborted on a circling patrol in the
+   batch and finished clean alone), no death either way, about 12 steps a run.
+   Hard: hoary wyrms are never pulled (`--never-aggro`).
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. The Mover paces mounted

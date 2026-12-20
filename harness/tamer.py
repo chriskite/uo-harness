@@ -194,6 +194,15 @@ WL_INCOMING_R = 4
 WL_KILL_RETRY_S = 3.0         # --winterlands: an 'All Kill' no pet took, again this soon (Team.wl_kill_due) ...
 WL_KILL_TRIES = 3             # ... at most this many within KILL_REPEAT_S
 WL_KILL_RETRY_TILE_S = 0.4    # ... plus this a tile the nearest pet still has to go to it
+# --winterlands: before an 'All Kill', no live pet sees its target -> up to this many steps to a tile that sees it with
+# the tiles round it (where the pets on guard stand), then the command (Team.pet_sight_step). Live 2026-12-20
+# hunt-20261220-003701-ceb2 at Santa's workshop: 00:43:48-57 three 'All Kill' at an overseer at (6732, 220) from
+# (6728, 226), each taken by the server (no "Target cannot be seen.": we saw it past the log walls), the pets a tile
+# off at (6729, 226) behind the wall at (6730, 224) never moved; 00:44:31 and 00:44:47 the same at (6716, 219) from
+# (6728, 223) and (6722, 227), the pets' lines blocked at (6726, 223) and (6721, 224). User: "standing behind walls
+# and columns and trying to all kill things it can't see". 0: off
+WL_SIGHT_STEPS = 4
+WL_SIGHT_WAIT_S = 2.0         # ...then up to this long for a pet's tile to see it (they follow on guard)
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -714,6 +723,25 @@ def shot_r(m: dict) -> int:
     """The reach of a caster's or ranged monster's shot (an aggro.View mob): CASTER_R or RANGED_R, farther for a type
     measured farther (aggro.shot_reach)."""
     return aggro.shot_reach(m["kind"], CASTER_R if m["caster"] else RANGED_R)
+
+
+def sight_tile(tiles: dict, sees, around, ok=lambda t: True):
+    """Team.pet_sight_step's tile: of `tiles` ({(x, y, z): steps}, our own left out) one that `ok` allows, from which
+    we see the target (`sees`(tile)) and the fewest of its walkable neighbours (`around`(tile): where the pets on guard
+    stand round us) don't, each such blind neighbour weighed as 2 steps; None when every tile that sees it has only
+    blind neighbours."""
+    best = None
+    for t, k in tiles.items():
+        if k == 0 or not ok(t) or not sees(t):
+            continue
+        ns = list(around(t))
+        blind = sum(1 for n in ns if not sees(n))
+        if not ns or blind == len(ns):
+            continue
+        c = (2 * blind + k, k)
+        if best is None or c < best[0]:
+            best = (c, t)
+    return None if best is None else best[1]
 
 
 def shot_sees(v, m: dict, tile) -> bool:
@@ -9415,6 +9443,55 @@ class Team:
             left = max(left, SONG_S if ends is None else ends - time.time())
         return left
 
+    def pet_sight_step(self, serial: int) -> None:
+        """--winterlands, before an 'All Kill' at `serial`: no live pet's tile sees it (aggro.View.we_see, the server's
+        targeting rule) while we do (the pets ignore the order: WL_SIGHT_STEPS' evidence) -> walk up to WL_SIGHT_STEPS to
+        the tile sight_tile picks (it sees the target and the most tiles round it do, out of every area hit's reach and
+        fire, off the melee of any other awake monster), then wait up to WL_SIGHT_WAIT_S for a pet to stand where it
+        sees it."""
+        h = self.h
+        st = h.link.last
+        v = self.view(st)
+        m = next((o for o in v.mobs if o["serial"] == serial), None)
+        if not WL_SIGHT_STEPS or v.walk is None or v.sight is None or m is None:
+            return
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None]
+        if not pets or any(v.we_see(m, p, combat.VIEW_RANGE) for p in pets):
+            return
+        clear, fire = ClearOf(self.area_zone(st)), self.fire_tiles(st)
+        awake = [o["pos"][:2] for o in v.mobs if o["war"] and o["serial"] != serial]
+
+        def around(t):
+            for d in range(8):
+                n = v.walk.can_walk(t[0], t[1], t[2], d)
+                if n is not None:
+                    yield n
+        best = sight_tile(self.tiles_within(v, WL_SIGHT_STEPS), lambda t: v.we_see(m, t, combat.VIEW_RANGE), around,
+                          lambda t: clear(t) and t[:2] not in fire and not any(cheb(t, a) <= 1 for a in awake))
+        what = f"{m['kind']} 0x{serial:08X} at {m['pos'][:2]}"
+        if best is None:
+            log(f"no pet sees the {what}, and no tile within {WL_SIGHT_STEPS} steps lets them: 'All Kill' from here")
+            return
+        label = "so the pets see the target"
+        log(f"no pet sees the {what} from where they stand: stepping to {best[:2]} so they do")
+        self.count("pet_sight_moves")
+        h.doing("reposition", f"Stepping to {best[0]},{best[1]} so the pets see {m['kind']}", best[:2])
+        try:
+            h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * WL_SIGHT_STEPS, max_route=2 * WL_SIGHT_STEPS,
+                            mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"pet sight step: {e}")
+
+        def seen(s) -> bool:
+            v2 = self.view(s)
+            m2 = next((o for o in v2.mobs if o["serial"] == serial), None)
+            return m2 is None or any(v2.we_see(m2, (p["x"], p["y"]), combat.VIEW_RANGE)
+                                     for p in self.pets(s) if not p["dead"] and p.get("x") is not None)
+        if h.wait_for(seen, WL_SIGHT_WAIT_S) is None:
+            log(f"pet sight step: still no pet sees the {what} after {WL_SIGHT_WAIT_S:.0f} s")
+
     def all_kill(self, serial: int, player: bool = False, settle: bool = True):
         """'All Kill' and the target cursor answered with `serial` (a mob already on us; `player`: a player attacking
         us, HuntLoop.pets_on_attacker). `settle` False: no wait for a "cannot be seen" answer (area_kill: the walk off
@@ -9432,6 +9509,8 @@ class Team:
                     return
                 log(f"'All Kill' at the {winterlands.BROOD_MAKER[kind]} 0x{maker:08X}, not its {kind} 0x{serial:08X}")
                 serial = maker
+            if settle:
+                self.pet_sight_step(serial)
         now = time.monotonic()
         if now - self.kill_t.get(serial, -1e9) < KILL_REPEAT_S:
             self.kill_tries[serial] = self.kill_tries.get(serial, 1) + 1    # wl_kill_due's retries

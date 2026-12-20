@@ -159,6 +159,39 @@ def capture():
     for name, a, b, seen in CAPTURE:
         got = s.can_see(a, b)
         check(f"{name}: {'seen' if seen else 'blocked'}", got == seen, f"got {got}, blocked_at {s.blocked_at(a, b)}")
+    # tamer.sight_tile (Team.pet_sight_step) at the workshop, live 2026-12-20 00:43:48 (hunt-20261220-003701-ceb2):
+    # Logan at (6728, 226) saw the overseer at (6732, 220) (the server took three 'All Kill'), the pets at (6729, 226)
+    # didn't (the log wall at (6730, 224)) and never moved
+    import tamer
+    walk = s.walk
+
+    def at(x, y, near=40):
+        return (x, y, los.surface_z(walk, x, y, near))
+    target = at(6732, 220, 45)
+
+    def sees(t):
+        return s.can_see((t[0], t[1], t[2]), target)
+
+    def around(t):
+        for d in range(8):
+            n = walk.can_walk(t[0], t[1], t[2], d)
+            if n is not None:
+                yield n
+    start, tiles, frontier = at(6728, 226), {}, None
+    tiles[start], frontier = 0, [start]
+    for k in range(1, tamer.WL_SIGHT_STEPS + 1):
+        nxt = []
+        for t in frontier:
+            for n in around(t):
+                if n not in tiles:
+                    tiles[n] = k
+                    nxt.append(n)
+        frontier = nxt
+    best = tamer.sight_tile(tiles, sees, around)
+    check("workshop: Logan sees the overseer, the pets' tile doesn't", sees(start) and not sees(at(6729, 226)))
+    check("workshop: sight_tile steps to a tile the overseer is seen from, and most tiles round it too",
+          best is not None and sees(best) and sum(map(sees, around(best))) * 2 > len(list(around(best))),
+          f"{best} {tiles.get(best)} {[sees(n) for n in around(best)] if best else ''}")
 
 
 def main():
