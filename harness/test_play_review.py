@@ -73,6 +73,19 @@ def test_positioning():
                                                                     [True] * 4) == [(0, 1), (2, 3)])
 
 
+def test_front_range():
+    print("== in front of the pets only within FRONT_R: a war-mode monster 10 off with the pet 12 off it is no front ==")
+    # run review hunt-20261219-182310-3522: 19:35:27 "in front of the pets: ocean bedrock 10 off him, the nearest pet 12
+    # off it", 16 s, the longest moment of the run
+    bed = "ocean bedrock"
+    fs = [frame(t, hostiles=[mob(1, bed, (100, 110))], pets=[pet((100, 98))]) for t in range(3)]         # 10 off
+    fs += [frame(t, hostiles=[mob(1, bed, (100, 107))], pets=[pet((100, 98))]) for t in range(3, 5)]     # 7 off
+    p = pv.positioning(fs)
+    check("5 fighting seconds, in front only the 2 at 7 off", (p["seconds"], p["front_s"]) == (5, 2), str(p))
+    check("the moment is the 7-off stretch", [(m["t"], m["seconds"]) for m in p["moments"]] == [(3.0, 2)],
+          str(p["moments"]))
+
+
 def test_aggro():
     print("== who is on Logan, by its swings and its bolts; how an episode began ==")
     fs = [frame(t, hostiles=[mob(1, "skeleton", (100, 101)), mob(2, "lich", (100, 108))], pets=[pet((100, 106))])

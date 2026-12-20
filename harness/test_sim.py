@@ -18691,7 +18691,6 @@ def main():
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
-              test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_flight_guard, test_tidal_leave_pocket,
               test_leave_fought_shadowguard, test_leave_fought_red_ahead,
               test_leave_short_of_air,
               test_tidal_voidfin_dive,

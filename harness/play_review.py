@@ -18,8 +18,9 @@ The damage figures are `damage_review.review`'s, not recomputed. Pure functions 
 1. **Scorecard** (`scorecard`): seconds alive by level, damage and its telegraphed part an hour, each time he went
    under 50 % and 30 % with the signatures that took him there, potions, vet channels, deaths, kills.
 2. **Positioning** (`positioning`), over the fighting seconds (a hostile in war mode within 12 of him): his distance
-   to the nearest such hostile and to his nearest living pet, the seconds in front of his pets (nearer to a war-mode
-   hostile than every pet is), the seconds inside a reach the scenario knows of an awake monster (`reaches`), and the
+   to the nearest such hostile and to his nearest living pet, the seconds in front of his pets (a war-mode hostile
+   within 7 of him, and he nearer to it than every pet is), the seconds inside a reach the scenario knows of an awake
+   monster (`reaches`), and the
    seconds still there.
 3. **Aggro** (`aggro_lens`): the monsters on Logan. Outlands sends no swing at us and names no caster of most
    spells, so "on Logan" is read from three signs, each named in the output: **by its swings** (a number on him that
@@ -46,7 +47,7 @@ What the figures can't see (read them with this): no line of sight is computed a
 means "was the nearest of us when it woke"; a swing that misses leaves no number, and a spell that hits every one of
 us at once still reads as a bolt at him; a monster's target is never in a packet, so every "on Logan" is inference
 from the three signs, and a monster standing by a pet is taken to be hitting it; "in front of his pets" counts a
-monster 10 tiles off like one 2 off (the bands and the moments say which); the kills of a `--window` (and of the hand
+monster 7 tiles off like one 2 off (the bands and the moments say which); the kills of a `--window` (and of the hand
 column) are the hostiles that died within 12 of him, whoever killed them; a player standing still among monsters is
 not a dragged pack, and a pack that came into view more than 3 s behind its player is missed; the pets of a gray or
 criminal player read as hostile monsters until the server's "(tame)" line for them arrives; `looting` is his lift
@@ -87,6 +88,8 @@ BEFORE_S = 5.0          # what Logan did this long before an episode began
 WAKE_S = 10.0           # a wake, a first sight or a pet's death this long before an episode is its beginning
 TARGET_CTX_S = 4.0      # the skill or the pet command this long before a target is what the target answers
 BESIDE_R = 2            # Logan this near a pet stands beside it; a monster this near a pet is on it
+FRONT_R = 7             # "in front of his pets": a war-mode hostile this near him, nearer to him than every pet (one
+#                         10 off with the pets 12 off it is a far monster, not a front: run review hunt-20261219-182310-3522)
 ARRIVE_R = 10           # an arrival: first seen this far away or farther...
 ARRIVE_S = 2.0          # ...already in war mode, or within this long...
 ARRIVE_TILES = 4        # ...this many tiles nearer to where Logan stood
@@ -656,7 +659,7 @@ def positioning(frames: list[dict], reach: dict | None = None) -> dict:
         pets = [p for p in f["pets"] if not p["dead"]]
         d_pet = min((dr.cheb(p["at"], f["at"]) for p in pets), default=None)
         to_pet["none in view" if d_pet is None else band(d_pet)] += 1
-        ahead = [(d, h) for d, h in war if all(d < dr.cheb(p["at"], h["at"]) for p in pets)]
+        ahead = [(d, h) for d, h in war if d <= FRONT_R and all(d < dr.cheb(p["at"], h["at"]) for p in pets)]
         if ahead:
             front += 1
             no_pet += not pets
@@ -1094,7 +1097,8 @@ def table_rows(pack: dict) -> dict:
     pos += [(f"nearest war-mode hostile {b} off", share(p["to_hostile"].get(b, 0), n)) for b in labels]
     pos += [(f"nearest living pet {b} off", share(p["to_pet"].get(b, 0), n)) for b in labels]
     pos.append(("no living pet in view", share(p["to_pet"].get("none in view", 0), n)))
-    pos += [("in front of his pets (nearer to a war-mode hostile than every pet)", share(p["front_s"], n)),
+    pos += [(f"in front of his pets (nearer to a war-mode hostile within {FRONT_R} than every pet)",
+             share(p["front_s"], n)),
             ("...of which with no living pet in view", share(p["front_no_pet_s"], n)),
             ("inside a known reach of an awake monster", share(p["reach_s"], n)),
             (f"...standing still there ({STILL_S:g} s+ on the tile)", share(p["still_reach_s"], n))]

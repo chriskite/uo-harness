@@ -157,6 +157,27 @@ LONE_FIGHT_S = 3.0
 # on himself came instead, 90 -> 12 (docs/NOTES.md "Mount Petram: alone with a broodguard"). Guarding, the pets don't
 # turn from their fight to it. A melee pet on it stands within 1-2
 ALONE_R = 3
+# A grip on Logan (a scenario special's `grip` line: Tidal Tomb's bottomfeeder, "The creature grips you and begins to
+# feed!", its feed ticks on him while he is held): 'All Kill' at the gripper at once (grip_kill), before the area peace,
+# the retreat and any step: the monster on Logan goes back onto the pets (playbook P7). Run review
+# hunt-20261219-182310-3522 finding 3: live 2026-12-19 18:58:58.8-19:01 (Tidal Tomb level 1) a potion and an area peace
+# answered the grip, the pets on 'All Guard Me' and no 'All Kill' at it; 16 of 16 feed ticks in the run on Logan (136).
+# The gripper: the nearest of the line's kinds within GRIP_R (its feed reaches 1, but a step off the tank or the
+# stand-off may have taken Logan 2-3 off it by the time the fight tick reads the line: simulator, 2 of 4 seeds), else
+# the nearest monster within 1
+GRIP_KILL = True              # a switch for the simulator
+GRIP_S = 8.0                  # the grip line this recent is answered (once): the fight tick reaches care 2-4 s after it
+GRIP_R = 4
+# ...and the gripper kept GRIP_KEEP_R off as an area hitter (Team.area_r: round it and the pet beside it; the stand-off,
+# the spacing and the walks keep out): its feed reaches 1, so 2 off it is out of its grip. Run review
+# hunt-20261219-203304-a3c8 finding 5: live 2026-12-19 20:50:35 a grip and a lowtide scavenger's large swing, 24/100;
+# the bottomfeeder's feed 81 that run, all 8 numbers taken gripped. 0: off
+GRIP_KEEP_R = 0
+
+
+GRIPPERS = {kind: sp["grip"] for sc in aggro.scenarios() for kind, sps in (sc.get("specials") or {}).items()
+            for sp in (sps if isinstance(sps, list) else ()) if isinstance(sp, dict) and sp.get("grip")}
+#                               creature type -> its grip line
 PIN_S = 15.0                  # loop_hunt's rule: a target neither fighting the pets nor us this long is dropped...
 SKIP_S = 60.0                 # ...and passed over this long
 GUARD_REPEAT_S = 8.0
@@ -2142,6 +2163,7 @@ class Team:
         self.effects = {}                # serial -> {"discord": until, "calm": until, "immune": until, "los": until}
         self.beyond = set()              # (skill, creature type) failed "beyond your skill"
         self.kill_t = {}                 # serial -> our last "All Kill" at it
+        self.grip = None                 # (monotonic time of a GRIPPERS line, its creature types) till grip_kill answers
         self.split_for = set()           # --winterlands: targets whose next one a pet was sent at already (wl_split)
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
@@ -2161,6 +2183,8 @@ class Team:
         self.mark_t = {}                 # (x, y) a GROUND_MARKS effect named -> (monotonic time seen, its name)
         self.area_r = dict(AREA_R)       # creature type -> tiles kept from it: AREA_R, wider where its hit reached
         #                                  farther in this run (reach_watch, DEFAULT_REACH)
+        for k in GRIPPERS if GRIP_KEEP_R else ():
+            self.area_r[k] = max(self.area_r.get(k, 0), GRIP_KEEP_R)   # the grip's keep (GRIP_KEEP_R)
         self.reach = {}                  # creature type -> the radius believed since a hit from beyond it (reach_watch)
         self.cues = {}                   # monster serial -> (event time of its SPECIAL_EMOTES emote, the emote, its type)
         self.clock_t = {}                # CLOCK_AREA monster serial -> monotonic time its cue (the hit) was heard
@@ -2418,6 +2442,8 @@ class Team:
                 elif m := SONG_ENDS.match(text):
                     sid = {v: k for k, v in SONG_NAMES.items()}[m.group(1)]
                     self.songs[sid] = 0.0                   # live: 15 min 4 s after it started
+                elif text in GRIPPERS.values():
+                    self.grip = (now - heard_age(ets[i]), {k for k, g in GRIPPERS.items() if g == text})
             elif kind == "speech_heard" and s is not None:
                 if s in self.roster and text == TEXT_POISONED:
                     self.poisoned_t[s] = now
@@ -2961,7 +2987,8 @@ class Team:
         # tick ahead of it; the pets followed him about and he died in 13 s, then again 11 s after the resurrection
         urgent = calm_pets and self.guard_needed and not self.follow_called and bool(self.h.attackers(st))
         return (self.follow_needed and self.ghost_follow()) or self.out_of_fire(st) or self.flee(st) \
-            or (urgent and self.guard()) or (calm_pets and self.wl_on_us_kill(st)) or self.regroup_step(st) \
+            or (urgent and self.guard()) or (calm_pets and self.wl_on_us_kill(st)) \
+            or (calm_pets and self.grip_kill(st)) or self.regroup_step(st) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
             or (low and self.vet(st, calm=calm)) \
@@ -8972,6 +8999,37 @@ class Team:
         d, s, m = min(free, key=lambda f: f[0])
         log(f"'All Kill' at the {m.get('name') or 'monster'} 0x{s:08X} hitting us {d} off, the pets not on it "
             f"(Winterlands: before any step)")
+        self.all_kill(s)
+        return True
+
+    def grip_kill(self, st) -> bool:
+        """GRIP_KILL: a grip line (GRIPPERS) within GRIP_S: 'All Kill' at the gripper, the nearest monster of the line's
+        kinds within GRIP_R of us, else the nearest attackable monster within 1. Once a grip; not with no live pet
+        within COMMAND_R, nor at one an 'All Kill' went at within KILL_REPEAT_S. True when it went."""
+        if not GRIP_KILL or self.grip is None:
+            return False
+        (t, kinds), self.grip = self.grip, None
+        h, now = self.h, time.monotonic()
+        if now - t > GRIP_S or not any(not p["dead"] and p["dist"] <= COMMAND_R for p in self.pets(st)):
+            return False
+        world, pos = st["world"], h.pos(st)
+        labels = world.get("labels") or {}
+        near = []
+        for key, m in world["mobiles"].items():
+            s = serial_of(key)
+            if s == h.me(st) or s in self.roster or m.get("x") is None or s in h.dead \
+                    or not combat.attackable(world, key)[0]:
+                continue
+            kind, d = type_key(labels.get(key) or m.get("name")), cheb(pos, (m["x"], m["y"]))
+            if d <= (GRIP_R if kind in kinds else 1):
+                near.append((kind not in kinds, d, s, kind))
+        if not near:
+            return False
+        _, d, s, kind = min(near)
+        if now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S:
+            return False
+        log(f"gripped by the {kind or 'monster'} 0x{s:08X} {d} off: 'All Kill' at it")
+        self.count("grip_kills")
         self.all_kill(s)
         return True
 

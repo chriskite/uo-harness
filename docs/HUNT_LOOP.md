@@ -1325,6 +1325,23 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    Time 1) an apostate scout shot Bussin from up to 8 off for over a minute, vet supplies on him every 6-14 s, AlaFlambe
    on guard by Logan, no 'All Kill' until the user sent it by hand ("It needs to 'All Kill' in this case as only 1 pet
    is fighting the mob"); test_sim `test_time_scout_lone_kill`.
+   **A grip on Logan** (`Team.grip_kill`, `tamer.GRIP_KILL`, since 2026-12-19; run review hunt-20261219-182310-3522
+   finding 3): a scenario special's `grip` line (`tamer.GRIPPERS`, from harness/data/sim: Tidal Tomb's bottomfeeder,
+   "The creature grips you and begins to feed!", 4 feed ticks of 7-10 on him while he is held) is answered in the care
+   order after the Winterlands kill and before the regroup, the area peace and any step: 'All Kill' at the gripper, the
+   nearest of the line's types within `GRIP_R` 4 (a step off the tank may have taken him 2-3 off it before the fight tick
+   reads the line), else the nearest monster within 1; once a grip, within `GRIP_S` 8 s of the line, not with no live
+   pet within 12, and 12 s between sends as for every 'All Kill'. Log: "gripped by the bottomfeeder 0x… 1 off: 'All
+   Kill' at it". Live 2026-12-19 18:58:58.8-19:01 (Tidal Tomb level 1) a potion and an area peace answered the grip with
+   the pets on 'All Guard Me' and no 'All Kill' at it: 16 of 16 feed ticks of the run on Logan, 136. test_sim
+   `test_tidal_grip_kill`.
+   **No walk on beside an awake melee monster** (`loop_hunt.WALK_ON_HOLD`, `WALK_ON_MARGIN` 0, since 2026-12-19; the
+   same finding): the walk in's (and a planned walk out's) stand, "attacked on the way in; the pets guard", doesn't end
+   with 'All Follow Me' while an awake melee monster (war mode, no caster or shooter; an area peace's pacified ones too)
+   is within its melee reach (at least 1) of Logan (`HuntLoop.melee_beside`); it waits on, up to `WALK_IN_FIGHT_S`.
+   Log: "<leg>: no walk on yet: the pincer crab 0x… awake 1 off". Live 18:59:08 the stand ended 7 s after the grip
+   with the bottomfeeder and a dungeon-nest crab pacified 3-5 off and a pincer crab coming; 6 s on, "attacked on the
+   way in" by the three again.
 4. **Vet supplies** (graphic `0x6496`, one double-click, no target): every pet within range and us
    at 25 % (patch 2023-08-14); a 5.0–5.3 s channel (43 on the trip) with the range checked at the
    finish, so no step during it. Used for a hurt or poisoned pet in range, or for us below
@@ -4130,7 +4147,13 @@ A scenario special with no emote but an `action` is read by that animation: a nu
 signature, as "boiler: cast (action 4)". A `spray` has no `delay_s`; its delay is from its first ring to its last,
 `telegraph_s` to `telegraph_s` + `ring_s` × (radius − 1). That covers the ocean bedrock's and the white wyrms' breath,
 "white wyrm: spray (action 4)". Before 2026-12-17 the breath's hits read "0 s, not telegraphed"; they read 1.58 s,
-`telegraphed` since (run review hunt-20261216-210157-0554, tools).
+`telegraphed` since (run review hunt-20261216-210157-0554, tools). An `ooze`'s `bursts` `burst_s` apart are its
+repeats from its `action` (the oozing noughtilus' aura: its later bursts read "unknown" or as its melee before). A
+special's art that pops `lifetime_s` after it lands (`graphic`, `hue`: the clearwater grouper's bubbles) names a number
+that comes then with that art within 2 of him, however few its pieces: "clearwater grouper: bubbles (its art popping)",
+never `beyond radius` (its radius is round the art). Since 2026-12-19 (run review hunt-20261219-182310-3522, tools and
+unknowns: 91 unknown -> 32, the bubble's -34 its worst). Logan's own server lines are never a number's cause
+(`OWN_LINES`): the vet supplies' "You are able to resurrect your follower." took a scorch's 43 there.
 
 The table's first line gives damage on Logan an hour and the telegraphed part of it: the figure a fix must move.
 `--detail N` prints the worst incident's timeline for the top N signatures; read it before deciding what a row is.
@@ -4171,7 +4194,9 @@ result. A runner rule's comment and doc paragraph name its principle.
 1. **The pack**, into `logs/reviews/<task_id>/`: the damage review (above) and the play review
    (`harness/play_review.py`): a scorecard (damage on Logan an hour and its announced part, his lowest hits and each
    time under half, potions, vet channels, deaths), positioning (his distance to the awake monsters and to his pets,
-   the seconds in front of the pets and inside a known reach), aggro (when a monster was on him and how that began),
+   the seconds in front of the pets, an awake monster within `FRONT_R` 7 of him and he nearer to it than every pet,
+   since 2026-12-19: before, one 10 off with the pets 12 off it was a "front", and inside a known reach), aggro (when a
+   monster was on him and how that began),
    arrivals (what came from off screen already angry; other players and what they dragged), tempo (fighting, walking,
    looting, idle), each with its moments and, where the user played that level by hand in the last 7 days, his own
    numbers beside the runner's. `--moment HH:MM:SS` prints the seconds round a moment: how the reviewer watches it.

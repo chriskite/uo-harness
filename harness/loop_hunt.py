@@ -489,6 +489,13 @@ WALK_IN_ARRIVED_R = 3         # --enter-via: this close to a teleporter's known 
 WALK_IN_QUIET_S = 5.0         # --enter-via: first wait this long for a lagging pet without a word (it is on follow)
 WALK_IN_FIGHT_S = 90.0        # --enter-via: attacked on the way, stand this long at most while the guarding pets take it
 WALK_IN_CALM_S = 4.0          # ...until nothing attacks us and no hit has come for this long
+# ...and no awake melee monster (war mode, no caster or shooter: an area peace's pacified ones too) within its melee
+# reach (aggro.melee_reach, at least 1) + WALK_ON_MARGIN of us (melee_beside): 'All Follow Me' calls the pets off it and
+# it walks on with us. Run review hunt-20261219-182310-3522 finding 3: live 2026-12-19 18:59:08 (Tidal Tomb level 1)
+# the stand ended 7 s after a bottomfeeder's grip with it and a dungeon-nest crab pacified 3-5 off and a pincer crab
+# coming; 'All Follow Me', and 6 s on "attacked on the way in" by the three again
+WALK_ON_HOLD = True
+WALK_ON_MARGIN = 0
 # A leg of the walk in with no route from where we stand, not one ground items in view shut (agent_link.WalkShut: that is
 # waited out, GATE_SHUT_WAIT_S below), taken while safe (walk_in_safe: hits, nothing on us or the pets, no hostile
 # player): planned again in place WALK_IN_NO_ROUTE_TRIES times WALK_IN_NO_ROUTE_WAIT_S apart before the way counts as
@@ -8234,6 +8241,7 @@ class HuntLoop:
         # left the crab, which came on and pinched Logan 4 times. Until the commands were spaced (tamer.SAY_GAP_S) the
         # server's speech throttle had dropped that follow
         coming_t = time.monotonic() if coming else -1e9
+        held_for = None
         while time.monotonic() < end:
             st = self.state()
             on_it = self.on_tile(st, clear) if clear is not None else None
@@ -8261,6 +8269,12 @@ class HuntLoop:
                 coming_t = time.monotonic()
             if clear is None and not attackers and time.monotonic() - self.walk_hurt_t > WALK_IN_CALM_S \
                     and time.monotonic() - coming_t > WALK_IN_CALM_S:
+                if WALK_ON_HOLD and (near := self.melee_beside(st)) is not None:
+                    if near != held_for:
+                        held_for = near
+                        log(f"{label}: no walk on yet: {near}")
+                    time.sleep(0.3)
+                    continue
                 # short of oxygen on the way out: the corpses stay (user 2026-11-10: "needs to leave")
                 if not (way == "out" and self.leave_short_air) and (c := self.loot_next()) is not None:
                     self.loot(c)
@@ -8269,6 +8283,20 @@ class HuntLoop:
             time.sleep(0.3)
         self.disengage("ended")
         self.team.follow()
+
+    def melee_beside(self, st) -> str | None:
+        """walk_in_fight's hold (WALK_ON_HOLD): the nearest awake melee monster (aggro.View: war mode, no caster or
+        shooter) within its melee reach (at least 1) + WALK_ON_MARGIN of us -> "the <kind> 0x… awake N off", else None."""
+        if self.team is None:
+            return None
+        v = self.team.view(st)
+        best = None
+        for m in v.mobs:
+            d = cheb(m["pos"], v.pos)
+            if m["war"] and not m["caster"] and not m["ranged"] \
+                    and d <= max(1, aggro.melee_reach(m["kind"])) + WALK_ON_MARGIN and (best is None or d < best[0]):
+                best = (d, m)
+        return None if best is None else f"the {best[1]['kind']} 0x{best[1]['serial']:08X} awake {best[0]} off"
 
     def fought_stop(self, st) -> str | None:
         """walk_in_fought's stop: something on us or our hits falling, a monster in reach to pull (pick_target), an

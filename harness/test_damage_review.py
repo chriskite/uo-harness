@@ -350,6 +350,50 @@ def test_trap_effect_elsewhere():
     check("a 0x5683 with no line in Tidal Tomb: no blood trap", "blood trap" not in incs[4]["sig"], incs[4]["sig"])
 
 
+def test_smallshell_claws_and_ooze():
+    print("== Tidal Tomb level 1 by their animations: the smallshells' claws (action 5, 0.5 s) and the oozing "
+          "noughtilus' aura bursts (action 10, 4 bursts 0.3 s apart from 0.5 s) ==")
+    # run review hunt-20261219-182310-3522's unknowns: 18:25:52.55 'A watery strike lowers your defense!' -24 0.47 s after
+    # an aquamarine smallshell's animation 5; 18:58:35.79 -6 1.15 s after an oozing noughtilus' animation 10 (read
+    # "unknown" before: the aura's later bursts out of its one delay's window)
+    sp = dr.specials_of("tidal_tomb")
+    claw = inc(100.0, 24, lines=["A watery strike lowers your defense!"], sc="tidal_tomb",
+               hostiles=[(1, "aquamarine smallshell", False)])
+    claw["acts"] = [{"lead": 0.47, "kind": "aquamarine smallshell", "action": 5, "frames": 8, "dist": 1}]
+    ooze = inc(200.0, 6, sc="tidal_tomb", hostiles=[(1, "oozing noughtilus", True)])
+    ooze["acts"] = [{"lead": 1.15, "kind": "oozing noughtilus", "action": 10, "frames": 8, "dist": 1}]
+    dr.classify([claw, ooze], lambda _sc: sp)
+    check("the watery strike: the aquamarine smallshell's claw by its animation",
+          claw["sig"] == "aquamarine smallshell: claw (action 5)" and claw["known"] is not None, claw["sig"])
+    check("the -6 1.15 s after the noughtilus' animation 10: its ooze", ooze["sig"] == "oozing noughtilus: ooze (action 10)",
+          ooze["sig"])
+    # 19:17:56.31 -34 (read "unknown"): the clearwater grouper 4 off, its bubbles' art 0xDD8F hue 2880 put down on 2
+    # tiles within 2 of him 1.88 s before (they pop 1.88-2.04 s after landing)
+    pop = inc(300.0, 34, sc="tidal_tomb", hostiles=[(4, "clearwater grouper", True)],
+              ground={"n": 2, "lead": 1.88, "art": [0xDD8F, 2880], "own_tile": False})
+    early = inc(400.0, 30, sc="tidal_tomb", hostiles=[(4, "clearwater grouper", True)],
+                ground={"n": 2, "lead": 0.3, "art": [0xDD8F, 2880], "own_tile": False})
+    dr.classify([pop, early], lambda _sc: sp)
+    check("the -34: the grouper's bubbles popping, 4 off; art just landed is not its pop",
+          pop["sig"] == "clearwater grouper: bubbles (its art popping)" and pop["dist"] == 4 and early["cls"] == "unknown",
+          f"{pop['sig']} {pop['dist']} {early['sig']}")
+
+
+def test_own_lines_no_cause():
+    print("== the vet supplies' resurrection and the free cure potion are Logan's own lines, never a number's cause; a "
+          "monster's line still is ==")
+    # run review hunt-20261219-182310-3522: 'line: You are able to resurrect your follower.' took the scorch's 43 at
+    # 19:39:19 (flagged new) and 'You receive a free cure potion consumption (next available in 30 seconds).' a poison
+    # tick's 5 at 18:24:35
+    check("filtered at the capture: the resurrection and the free cure potion",
+          all(s.startswith(dr.OWN_LINES) for s in (
+              "You are able to resurrect your follower.",
+              "You receive a free cure potion consumption (next available in 30 seconds).")))
+    check("...not a monster's lines", not any(s.startswith(dr.OWN_LINES) for s in (
+        "A watery strike lowers your defense!", "The creature grips you and begins to feed!",
+        "The creature scorches you and you become more susceptible to damage from them!")))
+
+
 def test_monster_without_article():
     """Cavernam's frozen dead, frozen remains, winterglass and winter tendrils carry no article; the 20261031_170158 and
     20261217_130323 captures' '*raises frozen remains*' came from 'frozen dead' (notoriety 3-4), and both scans dropped
@@ -375,6 +419,8 @@ def main():
     test_bleed_line_ticks()
     test_dot_ticks()
     test_trap_effect_elsewhere()
+    test_own_lines_no_cause()
+    test_smallshell_claws_and_ooze()
     test_monster_without_article()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

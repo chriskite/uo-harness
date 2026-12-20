@@ -308,20 +308,28 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Added**: 2026-12-19, run review hunt-20261218-234847-ee7b's unknowns ("A watery strike lowers your defense!" on
   level 1; Logan walked into a ruby + aquamarine smallshell pair 3 times). Knowledge #17301.
 - **Where**: tidal_tomb, level 1; aquamarine smallshell (with the ruby smallshell beside it).
-- **Question**: how often the wild one's Water Claw comes, whom it hits (up to 3 of us within 1 of it, the wiki's tamed
-  one), its numbers on Logan and on the pets, and the defense debuff's size and duration (no end line seen yet).
-- **Until then**: not in harness/data/sim/tidal_tomb.json `specials`; the runner keeps off it only as a melee monster
-  (aggro.melee: the pets take it, Logan stands off).
+- **Question**: (settled 2026-12-19: its numbers, cue, period and the ruby smallshell's claw beside it, now in the
+  scenario) the defense debuff's size and duration, the ruby smallshell's pierce's size, how soon after its wake the
+  first claw comes, and whether the 5 of 21 claws with no number on anyone were misses or had none of ours within 1.
+- **Until then**: harness/data/sim/tidal_tomb.json `specials` "aquamarine smallshell" and "ruby smallshell", burst
+  `claw` (animation 5, 0.5 s, radius 1, every 8.2 / 7.75 s, `first_s` [1, 8] a guess, no chance, no debuff); the runner
+  keeps 2+ off an awake one (tamer.AREA_R from the radius) besides its melee keep.
 - **Look**: the store's `speech_heard` rows "A watery strike lowers your defense!" (2 on 2026-12-19, 00:44:45.06 and
   01:54:03.97) and every other one since; for each, the numbers in the same frame and their serials (the session
   capture: `jq.exe -c 'select(.text=="A watery strike lowers your defense!")' logs/session_*.jsonl`, then the 0x0B/0xA1
   damage packets at that time), the nearest aquamarine smallshell's position and its 0x6E animation action; a buff
   0xDF on Logan with its duration if one comes with the line.
-- **Decide**: 8 strikes with their serials and positions: add a `burst` special to the aquamarine smallshell (radius 1,
-  `targets` 3, its period and numbers; `text` the line if it names its victim only), test_sim `test_tidal_*` for it,
-  docs/SIM.md "Tidal Tomb"; if its reach is 1 and no telegraph is found, the melee stand-off already answers it: record
-  that and close.
-- **Evidence so far**: 2026-12-19: 2 lines (hunt-20261218-234847-ee7b), -22/-18/-17 in the first frame.
+  For the open parts: per claw (each aquamarine or ruby smallshell's animation 5 of 8 frames in the store's events),
+  every one of ours' tile against the smallshell's from the capture (`python harness/play_review.py --moment HH:MM:SS
+  --task <id>`), whether each within 1 got a number; its war flag's time and the first claw's; Logan's status AR (0x11)
+  and any buff on him for 30 s after each line.
+- **Decide**: 8 claws with every one of ours' distance: a `chance` from the misses with one of ours within 1, `first_s`
+  from the wakes; a buff or an AR change with the lines: a `debuff` kind for it (sim/world.py), with its test. Nothing
+  more after 8: record "no measurable debuff" and close.
+- **Evidence so far**: 2026-12-19: 2 lines (hunt-20261218-234847-ee7b), -22/-18/-17 in the first frame. 2026-12-19
+  (run review hunt-20261219-182310-3522): 6 lines in sessions 363 and 366; 21 aquamarine claws (16 with numbers,
+  0.47-0.57 s after the animation, Logan 15-24, pets 16-25, every 7.6-13.6 s) and 22 ruby claws (15 with numbers,
+  Logan 21-32, pets 19-25, the pierce 30 s); modelled (knowledge #17393, #17394).
 
 ### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan?
 

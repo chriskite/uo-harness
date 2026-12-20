@@ -4070,6 +4070,46 @@ Run review hunt-20261219-144506-d5fc findings 1 and 2 (capture 20261219_115610; 
   Logan 2 off at the landing and unhit; `DIG_MARK=False` hit), `test_tidal_buccaneer_hook` (Logan 4 off an awake
   buccaneer on the pets: 6+ off from 2 s on and never bled; with radius 1's `AREA_R` 2 he stays 4 off and bleeds).
 
+### Tidal Tomb level 1: the bottomfeeder's grip, the smallshells' claws, the pincer crab's pinch (2026-12-19)
+
+Run review hunt-20261219-182310-3522 finding 3 and its unknowns (with hunt-20261219-203304-a3c8 and
+hunt-20261219-211737-e1ca for the pinch):
+
+- **The grip** (docs/HUNT_LOOP.md rule 3, "A grip on Logan" and "No walk on beside an awake melee monster"):
+  `tamer.GRIP_KILL` and `loop_hunt.WALK_ON_HOLD` **on**. Test `test_tidal_grip_kill` (the live corridor of
+  `test_tidal_transit_pets_first`, the feed's chance 1 and delay 0.3 s so the grip comes before the pets' kill): a pet
+  on the bottomfeeder by 'All Kill' within 1-4 s of the grip line in each gripped seed, before any area peace; before,
+  none in any seed. The simulator's bottomfeeder seldom grips (the pets kill it before its 5-5.9 s feed delay; live
+  its kill took 3,921 in numbers, it heals): 2 grip kills in 64 level-3 runs, none on level 1's hunt. Batches on the
+  frozen prior (`--prior` a sqlite backup of harness/data/harness.db at 20:45), each pair back to back on one tree:
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | level 3 command of "Running", `--runs 16` (seeds 1-16) | off | 5 | 144,900 | 421 | 30 |
+  | same | **on** | 5 | 140,198 | 410 | 28 |
+  | same, `--runs 48 --seed 17` | off | 7 | 155,616 | 346 | 96 |
+  | same | **on** | 7 | 156,131 | 337 | 94 |
+  | level 1 (`--scenario tidal_tomb --runs 16 --minutes 60 --others -- --vet-range 5`) | off / on | 0 / 0 | 89,184 / 89,184 | 85 / 85 | 0 / 0 |
+  | live-like (`--level 3 --at-hunt --runs 32 --seed 17 --others -- --vet-range 5`) | off / on | 2 / 2 | 183,158 / 183,158 | 560 / 560 | 16 / 16 |
+
+  Level 1 and the live-like batch came out identical run for run (no grip, no stand with a melee monster beside him);
+  in the level 3 command 1 of 16 and 3 of 48 runs differed (seed 39 died on level 2 by two ocean bedrocks with it on,
+  seed 54's death to a giant toxic zoa was gone with it on). No more runs with a death and less damage on Logan: kept on.
+- **The smallshells' claws** (`specials` "aquamarine smallshell", "ruby smallshell": burst `claw`, animation 5, 0.5 s,
+  radius 1; know #17393, #17394): the store's events of 2026-12-19, 21 aquamarine and 22 ruby animations 5 (frames 8),
+  16 and 15 with a number on each of ours within 1 at one instant 0.44-0.59 s later; Logan 15-24 (median 20, n=6) and
+  21-32 (median 25, n=5), the pets 16-25 and 19-25; every 7.6-13.6 s. The defense debuff and the pierce stay unmodelled
+  (sizes unmeasured): docs/NIGHTLY_TODO.md `aquamarine-water-claw`. The runner keeps 2+ off an awake one (`AREA_R` from
+  the radius). Audit (`sim/ability_audit.py --scenario tidal_tomb --level 1 --no-captures`): before 0 unmodelled,
+  1 no rule (the bottomfeeder's feed), 6 unseen, 9 with no gap; after 0, 0, 4, 12 (both claws seen and simulated, the
+  feed's row `tamer.GRIPPERS`).
+- **The plain pincer crab's pinch** (`specials` "pincer crab", kind `pressure`, after the giant pincer crab's): 3 on
+  Logan on level 1 (13:37:29.89, 20:49:41.57, 21:20:52.83), the swing's number and the pinch's 6 at once, held 5.5-6.2 s,
+  'Pressure released!' 3 on him 30.05-30.15 s later. Its chance a swing and its numbers on the pets are the giant's
+  ratios [INFERENCE].
+- **The oozing noughtilus' aura** `action` 10: its numbers on Logan came 1.07-1.5 s after its animation 10 (n=5), the
+  damage review's cue for its bursts (the simulator sends none).
+
 ### The ghost run home (2026-11-29)
 
 User 2026-11-29: after a death the runner takes the ghost out by the nearest moongate to Totem, has the healer there

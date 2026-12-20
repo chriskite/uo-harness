@@ -113,6 +113,7 @@ RULES = {
     "tamer.AT_PETS": (("ranged",), False, "its shots taken to go at the pets"),
     "tamer.COVER_UNHELD": (("ranged",), False, "cover from its shot not held by the pets"),
     "tamer.SPRAY_R": (("area",), False, "keep out of its cone"),
+    "tamer.GRIPPERS": (None, False, "its grip line on Logan: 'All Kill' at it (Team.grip_kill, tamer.GRIP_KILL)"),
 }
 # an emote constant -> what the runner does on that emote (else: "the emote is read")
 EMOTE_RULES = {"tamer.TEXT_CHARGES": "2+ off every pet within its jump till it lands (Team.windup_step)"}

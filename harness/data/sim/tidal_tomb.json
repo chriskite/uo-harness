@@ -1255,7 +1255,7 @@
     "tick_s": 0.5,
     "first_tick_s": 0.75,
     "grip": "The creature grips you and begins to feed!",
-    "grip_note": "on Logan (live 2026-11-02 16:28:02.11, hunt-20261102-142649-1bdb): this line and an 'Unable to Move' buff (icon 20) for its ticks; he was held 2.6 s (docs/NOTES.md 'Tidal Tomb: dead dashing for the teleporter')",
+    "grip_note": "on Logan (live 2026-11-02 16:28:02.11, hunt-20261102-142649-1bdb): this line and an 'Unable to Move' buff (icon 20) for its ticks; he was held 2.6 s (docs/NOTES.md 'Tidal Tomb: dead dashing for the teleporter'). Run review hunt-20261219-182310-3522 (2026-12-19 18:39:05, 18:58:58.8, 19:13:46, 19:44:59, level 1): 4 grips, each 4 ticks 0.45-0.7 s apart from 0.76 s after the line, 7-10 on Logan (8, 7, 8, 8 / 7, 9, 10, 7 / 8, 9, 10, 9 / 8, 10, 10, 8; median 8.5, n=16; the simulator's tick x feed_to_player_x 1.2: mean 8.0); the runner answers the line with 'All Kill' at the gripper (tamer.GRIP_KILL)",
     "note": "capture: '*feeds*' at 11:01:33.7 and 11:07:33.6 beside the gravebug, then 4 ticks 0.5 s apart from 0.75 s on it, 8/7/7/7 and 6/5/6/7 (no Song of Discordance up then); its kill took 3,921 in numbers against 3,500 hits (it healed); '*attempts to feed*' once (11:01:43.7, no feed followed). The attempt's delay, cadence and chance are the vampire's [INFERENCE]"
    }
   ],
@@ -1270,6 +1270,8 @@
      7.0,
      12.0
     ],
+    "action": 10,
+    "action_note": "its animation 10 (frames 8) 1.07-1.5 s before 5 of its numbers on Logan (the third and fourth bursts; run review hunt-20261219-182310-3522, 2026-12-19 18:24:35, 18:58:35-36, 19:00:00): the damage review times its bursts by it; the simulator sends no animation for it",
     "delay_s": 0.5,
     "bursts": 4,
     "burst_s": 0.3,
@@ -1285,6 +1287,48 @@
      4
     ],
     "note": "its Ooze Aura (knowledge #14467: 4 staggered bursts on up to 3 targets within 2 tiles; the wild one uses it live): 9 bursts of 4 numbers 0.3 s apart on everyone of us within 2 of a noughtilus, 0.5 s after its animation 10: the gravebug 2-5 (median 4, n=36), Logan 4-7 (median 6, n=12; he stood 2 tiles off at 11:02:04 and 11:08:20); one noughtilus every 7-12 s (11:01:37, :44, :52, 11:02:04; 11:08:09, :19). Live Logan also had '*stumbles around in confusion and pain*' and a free cure potion after 2 of his 3 (its greater poison, cured at once): not modelled"
+   }
+  ],
+  "pincer crab": [
+   {
+    "kind": "pressure",
+    "chance": 0.5,
+    "damage_pet": [10, 10],
+    "damage_player": [3, 3],
+    "seconds": 30.0,
+    "pinch": {"damage_pet": [6, 8, 7], "damage_player": [6, 6], "hold_s": 6.0,
+              "text": "Claws pinch you in place, piercing your armor and applying pressure buildup!"},
+    "note": "the plain pincer crab's pinch (level 1; the giant pincer crab's below is level 2's): the store's events, 3 pinches on Logan on level 1 (2026-12-19 13:37:29.89 at (6646, 2026), 20:49:41.57 at (6644, 2055), 21:20:52.83 at (6644, 2034); run reviews hunt-20261219-203304-a3c8, hunt-20261219-211737-e1ca), each 'Claws pinch you in place, piercing your armor and applying pressure buildup!' with two numbers at the instant, its swing's (7, 9-10, 6) and the pinch's 6 (n=3), buffs 20 'Unable to Move', 11 and 286 'Pressure' at once; 'You are no longer entangled.' 6.18 s later (20:49:47.75), the runner's 'free to move again after 5.5 s' (21:20); 'Pressure released!' with 3 on Logan 30.05-30.15 s after each pinch (n=3; the giant's 10). On the pets and the pinch's chance a swing: not measured; the giant's ratios [INFERENCE]: chance 0.5, the pets' pinch 6-8, their release 10"
+   }
+  ],
+  "aquamarine smallshell": [
+   {
+    "kind": "burst",
+    "id": "claw",
+    "first_s": [1.0, 8.0],
+    "every_s": 8.2,
+    "action": 5,
+    "frames": 8,
+    "delay_s": 0.5,
+    "radius": 1,
+    "damage_player": [15, 24, 20],
+    "damage_pet": [16, 25, 19],
+    "note": "its Water Claw (knowledge #17301; the wiki's tamed one, #12661: up to 3 targets within 1 tile). The store's events of sessions 363 and 366 (captures 20261218_190918, 20261219_115610; 2026-12-19 00:44-20:34), run review hunt-20261219-182310-3522: 21 animations 5 (frames 8) from aquamarine smallshells, 16 with a number on each of ours beside it at one instant 0.47-0.57 s later (median 0.51; once 0.68), on Logan with 'A watery strike lowers your defense!' all 6 times he was 1 off (the damage reviews' incidents): Logan 15-24 (22, 18, 15, 20, 24, 20; median 20, n=6), the pets 16-25 (median 19.5, n=33; FlUOrencePugh 17-25 a little above ScarletUOhansson 16-20: the wiki's first target +50 % [INFERENCE]). One monster's next one 7.6-13.6 s later (7.6, 7.9, 7.9, 8.5, 8.8, 13.6; median 8.2). Five of the 21 put no number on anyone [INFERENCE: none of ours within 1 then, or a miss]. The defense debuff's size and length: no buff, no end line seen; not modelled. first_s: no wake-to-first measured [INFERENCE]"
+   }
+  ],
+  "ruby smallshell": [
+   {
+    "kind": "burst",
+    "id": "claw",
+    "first_s": [1.0, 8.0],
+    "every_s": 7.75,
+    "action": 5,
+    "frames": 8,
+    "delay_s": 0.5,
+    "radius": 1,
+    "damage_player": [21, 32, 25],
+    "damage_pet": [19, 25, 20],
+    "note": "its Pierce Claw (knowledge #14469; the wiki's tamed one: up to 3 targets within 1 tile). The same events as the aquamarine smallshell's claw: 22 animations 5 (frames 8) from ruby smallshells, 15 with a number on each of ours beside it at one instant 0.44-0.59 s later (median 0.51), on Logan with 'A ruby-sharp strike temporarily reduces your armor!' (21, 27, 21, 25, 32; median 25, n=5; once 0.30 s after the animation, 2026-12-19 20:33:55.30; once 2 off by the client's tiles, 18:58:04.77), the pets 19-25 (median 20, n=24; four instants 33-113 came with other hits on them). The next one 7.5-9.2 s later (n=3). The pierce: 'Your armor is no longer pierced.' 30.0-30.1 s after the line (n=4), Logan's status AR unchanged meanwhile: its size unmeasured, not modelled. first_s: no wake-to-first measured [INFERENCE]"
    }
   ],
   "dungeon-nest crab": [
@@ -1860,7 +1904,7 @@
     "note": "Marinerbane's moves (capture 20261030_175703, three fights with the guild, 99, 143 and 117 s; docs/NOTES.md 'Tidal Tomb: Marinerbane's room'): 24 emotes on one timer, the first 5.4, 5.8 and 11.5 s in, then 10.3-22.7 s apart (median 15.1, mean 15.2, n=21): '*stirs deep dwellers*' 13, '*raises a mighty cannon crew*' 4 (none before 87 s in: after_s [INFERENCE: a hits threshold fits as well]), glowing barrels 3, '*sends out a horde of feelers*' 2, '*lashes out*' 2 (once '*furiously lashes out*'). Deep dwellers: 1.25-1.31 s after the emote, 4-8 Tidal Tomb monsters (12 of 13 waves; one 9) 1-12 tiles from it, the pool's weights the 81 seen; every one dies with it (43 of 51 alive in the room died in its death tick). Barrels: 3 or 5 thrown 0.80-1.29 s apart at tiles 5-12 from it where one of us or a guild player stood, each bursting 0.36-0.61 s later (sound 0x8B8, 0x905 around): Bussin and AlaFlambe 75-91 at 0, 3 and 4 tiles (n=6), Logan 19 and 22 at 2, nobody at 5-10 (n=11). Not modelled (no effect on Logan or his pets seen; they stood 5+ tiles off): the cannon crew (1-4 drowned gunners '*rises*' 0.7 s after the emote then one a ~1.1 s, stationary, animation 32 + 10 and sounds 0x5AE/0x5AC every ~8 s, no number on us; not on the wiki), the feelers and the lash (emote only here); its own swings (the wiki's 40-50 melee: no swing of it on us)"
    }
   ],
-  "note": "Seen live, not modelled: the ruby smallshell's 'A ruby-sharp strike temporarily reduces your armor!' (its Pierce Claw, #14469: the tamed one's pierce is control slots x 10 AR for 15 s) on Logan twice, 30 s each ('Your armor is no longer pierced.'; the 0x11 status AR stayed 133 throughout, so the wild one's size is unmeasured and Logan keeps his full AR, docs/SIM.md 'Player armor'), once more on 2026-10-26 (AR 120 throughout); the lowtide scavenger's '*scavenges*' (6; 41; 15 on 2026-10-26, 14 of them idle: an idle emote); an ironscale grouper's '*deflects*' once (2026-10-26 22:45:41, no number near it: a reflected arrow of another player's); the giant kelpdweller's 2-tile reach (3 numbers, capture 20261027_220057). Modelled since 2026-10-26: the lowtide scavenger's '*takes large swing*' and its pincer crabs, the frenzyfin's '*frenzies*'; since 2026-10-27 the astral zoas' Backlash, Pressure (the giant pincer crab, scourgeon, colossal scourgeon, tidal sea serpent), the giant toxic zoa's Lethal Poison, the greater frenzyfin, the swashbuckler's riposte; since 2026-10-28 (docs/NOTES.md 'Five more Tidal Tomb specials') the swashbuckler's rope, the buccaneer's bleed, the fins' spin bleeds (the greater razorfin's old every-hit bleed, 18 every ~1.2 s, was these stacks overlapping), Festering Wound and Glowmark (their entries); since 2026-10-29 the combustive zoas' scorch on everyone within 3 of their target (the giant's was a ring of 12 round it), and later that day (docs/NOTES.md 'Tidal Tomb: the zoas' lightning, the scorch's susceptibility, the shooters' hits') every zoa's lightning on everyone within 4 of its target (the giant astral zoa's 'volley' was it), the scorch's susceptibility, the drowned mariner's and soulcatcher's hits on everyone within 1 of their target (ranged_observed)"
+  "note": "Seen live, not modelled: the ruby smallshell's pierce, 'A ruby-sharp strike temporarily reduces your armor!' (its Pierce Claw, #14469: the tamed one's pierce is control slots x 10 AR for 15 s; the claw's numbers are modelled since 2026-12-19, its `specials`, and the aquamarine smallshell's Water Claw beside it, its defense debuff not) on Logan twice, 30 s each ('Your armor is no longer pierced.'; the 0x11 status AR stayed 133 throughout, so the wild one's size is unmeasured and Logan keeps his full AR, docs/SIM.md 'Player armor'), once more on 2026-10-26 (AR 120 throughout); the lowtide scavenger's '*scavenges*' (6; 41; 15 on 2026-10-26, 14 of them idle: an idle emote); an ironscale grouper's '*deflects*' once (2026-10-26 22:45:41, no number near it: a reflected arrow of another player's); the giant kelpdweller's 2-tile reach (3 numbers, capture 20261027_220057). Modelled since 2026-10-26: the lowtide scavenger's '*takes large swing*' and its pincer crabs, the frenzyfin's '*frenzies*'; since 2026-10-27 the astral zoas' Backlash, Pressure (the giant pincer crab, scourgeon, colossal scourgeon, tidal sea serpent), the giant toxic zoa's Lethal Poison, the greater frenzyfin, the swashbuckler's riposte; since 2026-10-28 (docs/NOTES.md 'Five more Tidal Tomb specials') the swashbuckler's rope, the buccaneer's bleed, the fins' spin bleeds (the greater razorfin's old every-hit bleed, 18 every ~1.2 s, was these stacks overlapping), Festering Wound and Glowmark (their entries); since 2026-10-29 the combustive zoas' scorch on everyone within 3 of their target (the giant's was a ring of 12 round it), and later that day (docs/NOTES.md 'Tidal Tomb: the zoas' lightning, the scorch's susceptibility, the shooters' hits') every zoa's lightning on everyone within 4 of its target (the giant astral zoa's 'volley' was it), the scorch's susceptibility, the drowned mariner's and soulcatcher's hits on everyone within 1 of their target (ranged_observed)"
  },
  "ranged_observed": {
   "drowned mariner": {"damage": [12, 38, 23], "damage_player": [15, 39, 22], "every_s": 4.0, "range": 11, "area_r": 1, "hit_chance": 0.55, "at_player_p": 0.05, "cast_s": [0, 0], "cast_action": 19, "flight_s": [0, 0], "effect": {"graphic": 31173, "speed": 10, "duration": 0, "hue": 0, "render": 0, "explode": 0}, "note": "its shot (docs/NOTES.md 'Tidal Tomb: the zoas' lightning, the scorch's susceptibility, the shooters' hits'; 9 captures 2026-10-24..29, 202 shots): one every 4.0 s (4.00-4.07 p10-p90, n=169 gaps), its animation 12/14/19 and the 0x79C5 effect to its target 0.24 s after the numbers; 112 hit (sound 0x85B, the numbers at once), 90 missed (sound 0x7D1, no number on anyone): hit_chance 0.55. A hit lands on its target, one of us 1-11 from it, and on everyone of us within 1 of that one: 159 of 161 at 0-1, 0 of 132 at 2+ (Logan 13 of 14 at 0-1, 0 of 79 at 2+). Pets 12-38 (median 23, n=146), Logan 15-39 (median 22, n=13): his own numbers, not 1.6x a pet's. Logan its target 3 times in the 96 hits with him within 10 of it: at_player_p 0.05 (the global SHOT_AT_PLAYER_P 0.2 was fitted on the Mausoleum's casters). Its melee swing (action 20, every 1.77 s beside a pet) left no number of its own. Before: every 1.57 s (its swing period), 24-26 a shot from the capture's 3 numbers, 38-42 on Logan, one target"},

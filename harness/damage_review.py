@@ -95,11 +95,13 @@ SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
 WAR_FLAG = 0x40
 # the emote the simulator gives a special of these kinds with no `text` of its own (sim/world.py `_specials`)
 KIND_TEXT = {"charge": "*charges*", "transfix": "*attempts to transfix*", "wail": "*wails*"}
-# the server's lines about what Logan himself did: never a mechanic's
+# the server's lines about what Logan himself did: never a mechanic's. Among them his vet supplies' resurrection and the
+# free cure potion (run review hunt-20261219-182310-3522: "You are able to resurrect your follower." took the 43 of a
+# scorch landing at the same moment, and "You receive a free cure potion consumption ..." a poison tick's 5)
 OWN_LINES = ("You drink", "You begin using", "You finish using", "You play", "What do you wish", "You decide against",
              "You or your nearby", "You must wait", "You are no longer", "You have been healed", "Your ", "You feel",
              "You put", "You cannot", "You can't", "You see", "Target", "That is too far", "You fail", "You estimate",
-             "You attempt", "You successfully", "[")
+             "You attempt", "You successfully", "You are able to resurrect", "You receive a free", "[")
 from aggro import STATE_EMOTES  # noqa: E402  the server's emotes for a monster's state: never a cue
 
 
@@ -376,10 +378,10 @@ def specials_of(scenario: str | None) -> dict:
     hunt-20261216-210157-0554, tools: its hits read "not telegraphed")."""
     path = os.path.join(HERE, "data", "sim", f"{scenario}.json")
     if not scenario or not os.path.exists(path):
-        return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set(), "bleeds": {}}
+        return {"texts": {}, "owner_texts": {}, "actions": {}, "owners": set(), "bleeds": {}, "arts": {}}
     with open(path, encoding="utf-8") as f:
         sc = json.load(f)
-    texts, owner_texts, actions, owners, bleeds = {}, {}, {}, set(), {}
+    texts, owner_texts, actions, owners, bleeds, arts = {}, {}, {}, set(), {}, {}
     for owner, sps in (sc.get("specials") or {}).items():
         for sp in sps if isinstance(sps, list) else ():
             if not isinstance(sp, dict):
@@ -390,8 +392,12 @@ def specials_of(scenario: str | None) -> dict:
                 delay = [sp["telegraph_s"], sp["telegraph_s"] + sp.get("ring_s", 0.0) * ((sp.get("radius") or 1) - 1)]
             k = {"owner": owner, "kind": sp.get("kind"), "delay_s": delay, "radius": sp.get("radius"),
                  "center": sp.get("center")}
-            act = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"), "repeat": sp.get("repeat", 1),
-                   "repeat_s": sp.get("repeat_s", 0.0), "frames": sp.get("frames") if sp.get("frames_only") else None}
+            # an `ooze`'s `bursts` `burst_s` apart are its repeats (the oozing noughtilus' aura: live its numbers on
+            # Logan came 1.07-1.5 s after its animation 10, the third and fourth bursts; run review
+            # hunt-20261219-182310-3522, 5 of its 7 unknowns)
+            act = {**k, "id": sp.get("id") or sp.get("kind"), "reach": sp.get("reach"),
+                   "repeat": sp.get("repeat", sp.get("bursts", 1)), "repeat_s": sp.get("repeat_s", sp.get("burst_s", 0.0)),
+                   "frames": sp.get("frames") if sp.get("frames_only") else None}
             if text := sp.get("text") or KIND_TEXT.get(sp.get("kind")):
                 texts[text] = owner_texts[(owner, text)] = k
             elif sp.get("action") is not None and delay is not None:
@@ -399,7 +405,12 @@ def specials_of(scenario: str | None) -> dict:
             if isinstance(sp.get("bleed"), dict) and sp["bleed"].get("text"):
                 bleeds[sp["bleed"]["text"]] = {**act, "action": sp.get("action"),
                                                "number": sp.get("damage_player") is not None}
-    return {"texts": texts, "owner_texts": owner_texts, "actions": actions, "owners": owners, "bleeds": bleeds}
+            if sp.get("graphic") is not None and sp.get("hue") is not None and sp.get("lifetime_s") is not None:
+                # art that pops `lifetime_s` after it lands (the clearwater grouper's bubbles: run review
+                # hunt-20261219-182310-3522, its worst unknown -34 1.88 s after two of them landed beside Logan)
+                arts[(sp["graphic"], sp["hue"])] = {**act, "delay_s": sp["lifetime_s"], "center": "art"}
+    return {"texts": texts, "owner_texts": owner_texts, "actions": actions, "owners": owners, "bleeds": bleeds,
+            "arts": arts}
 
 
 def _delays(k: dict) -> tuple[float, float]:
@@ -452,6 +463,14 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
             a, k = act
             inc.update(sig=f"{a['kind']}: {k['id']} (action {a['action']})", cls="cue", lead=a["lead"],
                        owner=a["kind"], dist=a["dist"], known=k, firm=True)
+            continue
+        g = inc["ground"]
+        k = (sp.get("arts") or {}).get(tuple(g["art"])) if g and matched is None else None
+        if k is not None and _delays(k)[0] - KNOWN_EARLY_S <= g["lead"] <= _delays(k)[1] + KNOWN_LATE_S:
+            # a known special's art popping beside him (the grouper's bubbles), however few its pieces
+            d = next((h[0] for h in inc["hostiles"] if h[1] == k["owner"]), None)
+            inc.update(sig=f"{k['owner']}: {k['id']} (its art popping)", cls="ground", lead=g["lead"], owner=k["owner"],
+                       dist=d, known=k, firm=True)
             continue
         if matched is None:
             fresh = [c for c in inc["cues"] if c["text"] not in sp["texts"] and CUE_MIN_S <= c["lead"] <= CUE_S]
@@ -627,7 +646,7 @@ def summarize(incidents: list[dict], seconds: dict) -> dict:
         if cls in ("cue", "line", "ground") and not known:
             flags.append("new")
         r = (known or {}).get("radius")
-        if r is not None and (known or {}).get("center") != "target" and dists and max(dists) > r:
+        if r is not None and (known or {}).get("center") not in ("target", "art") and dists and max(dists) > r:
             flags.append(f"beyond radius {r}")
         dmg = sum(i["n"] for i in incs)
         rows.append({"sig": sig, "cls": cls, "hits": len(incs) - len(ticks), "ticks": len(ticks),
