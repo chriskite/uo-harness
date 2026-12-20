@@ -3779,6 +3779,54 @@ back along our trail, its walk on, and the low raise").
   group along the trail (seed 15, dead; the walk now never steps within an awake melee monster's swing). The raise's
   regroup lowers the pet deaths (115 -> 101) but costs value.
 
+### Tidal Tomb level 3: the regroup past the zoa's reach (2026-12-19)
+
+Run review hunt-20261219-182310-3522 finding 1: live 19:39:12-25 a giant combustive zoa at (7152, 2144) killed both
+pets in 6 s; the regroup walked to (7143, 2132), 12 off it (its scorch reaches 12), ScarletUOhansson on follow 1 off
+Logan: its lightning on her -34 on him too, its scorch wound up on her tile, then "stand-off cut short: out of charge
+reach: no route within 6 steps from (7144, 2131)" 13 times with no step, the scorch -43, 23/100 (the rules:
+docs/HUNT_LOOP.md "The regroup past the casters' reach, apart from the pets").
+
+- **Tests** (the live 19:39 layout, capture 20261219_115610: the zoa held, the giant kelpdweller and colossal pincer crab
+  idle to the west): `test_regroup_reach`: "regroup: to (7142, 2131), 13+ off the giant combustive zoa, out of every
+  awake caster's sight". Before: (7143, 2132), 12 off, as live. `test_regroup_apart`: once FlUOrencePugh is raised,
+  "... in the reach of the awake giant combustive zoa beside us on follow: 'All Stay'", then "regroup: 4+ off the pets
+  for the giant combustive zoa's hits on them: to (7143, 2129), 3 step(s)", Logan 4 off them. Before: the stand-off's
+  "no clear tile within 6 steps; to (7149, 2129)" with the pets following, 1 off him to the end, as live.
+  `test_standoff_scorch_hit_only` (19:39:17, the wind-up on (7143, 2133)): "stand-off: no tile within 6 steps out of
+  every area hit's reach; off the scorch on (7143, 2133) alone", 4 off it at once. Before: "no route within 6 steps"
+  every tick, 2 off, as live.
+- **Runs** (the level-3 command of "the regroup after two pet deaths" without `--seed` and `--jobs`, `--prior` a frozen
+  copy of the store (`VACUUM INTO`, 38 s; the backup API restarts on every write of the live run and crawled at 1 MB/s),
+  every batch from a copy of `harness/` taken at 21:26 (other sessions edited tamer.py, world.py and tidal_tomb.json
+  during the first set; the copy's runs with the rules off matched the tree's run for run). `--set tamer.<switch>=True`
+  on the runner where all three were off; the live-like batch: `--level 3 --at-hunt --runs 32 --seed 17 --minutes 60
+  --others -- --vet-range 5`):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | `--runs 16`, seeds 1-16 | before | 5 | 144,900 | 421 | 30 |
+  | same | `REGROUP_REACH` | 4 | 153,853 | 391 | 32 |
+  | same | `REGROUP_APART` | 4 | 151,492 | 387 | 28 |
+  | same | **both** | 3 | 156,067 | 360 | 30 |
+  | same | `STANDOFF_HIT_ONLY` | 6 | 130,057 | 393 | 38 |
+  | `--runs 16 --seed 81` | before | 4 | 162,613 | 441 | 26 |
+  | same | `REGROUP_REACH` | 3 | 170,877 | 442 | 25 |
+  | same | `REGROUP_APART` | 4 | 162,613 | 441 | 26 |
+  | same | **both** | 3 | 170,877 | 442 | 25 |
+  | same | `STANDOFF_HIT_ONLY` | 5 | 156,890 | 416 | 22 |
+  | live-like, 32 runs | before | 1 | 181,050 | 573 | 16 |
+  | same | **both** | 1 | 181,543 | 574 | 14 |
+  | same | `STANDOFF_HIT_ONLY` | 1 | 181,050 | 573 | 16 |
+
+  Both regroup rules on: over the two 16-run sets 9 -> 6 runs with a death, value an hour +7.7 % and +5.1 %, damage on
+  Logan 61 an hour less and the same; the giant combustive zoa's damage on Logan 95 -> 79 and 110 -> 101 an hour. The
+  live-like batch: deaths the same, value +0.3 %, 2 pet deaths fewer. Kept on, both. The regroup fired 9, 3 and 5
+  times in those batches, the 'All Stay' 3 times (the second set's apart batch never met a zoa in a regroup). The
+  hit-only fallback fired 40, 4 and 1 times, with 1 run more with a death in each 16-run set, both at level 2's gate
+  pocket by an ocean bedrock long after its first firing (seed 90: once, at a dungeon-nest crab's dig on level 1 at
+  2:13, the death at 53:01): built, off (docs/NIGHTLY_TODO.md `standoff-hit-only-live`).
+
 ### Tidal Tomb level 2: the loot walk by awake monsters (2026-12-19)
 
 Run review hunt-20261219-144506-d5fc finding 4: live 15:02:20-27 "to the corpse: looting from (6842, 2087)" walked 10

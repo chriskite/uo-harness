@@ -1655,7 +1655,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    off it to (x, y), N step(s), D from it, a scorch landing in S s"; a walk under way stops (`spray_stop`), and none
    starts within 4 of the tile till it has landed (`spray_wait`: "scorch on (x, y): no walk beside its reach till it
    has landed"; the stationary hunt's walk back to its spot too). The pets, its target, take it. test_sim
-   `test_scorch_windup_step`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   `test_scorch_windup_step`. Built, off (`STANDOFF_HIT_ONLY`; run review hunt-20261219-182310-3522 finding 1): with
+   such a spray or ground mark due and no tile within 6 steps clear of every area hit's reach, the stand-off steps off
+   that hit alone (`Team.landing_zone`): "stand-off: no tile within 6 steps out of every area hit's reach; off the
+   scorch on (x, y) alone". Off, the walk to a tile clear of them all is tried every tick and refused ("stand-off cut
+   short: ... no route within 6 steps", 13 times live 19:39:16-20 under a zoa's scorch, -43). Off because the
+   simulator's level 3 had a run more with a death with it (docs/SIM.md "Tidal Tomb level 3: the regroup past the
+   zoa's reach"; docs/NIGHTLY_TODO.md `standoff-hit-only-live`); test_sim `test_standoff_scorch_hit_only`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
    the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
    (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
    its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker
@@ -1948,6 +1954,23 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      the regroup ended on it. Off because the simulator's level 3 had more runs with a death with each (docs/SIM.md
      "Tidal Tomb level 3: the regroup's tile, its walk on and the low raise"); docs/NIGHTLY_TODO.md
      `regroup-trail-live`. test_sim `test_regroup_trail_clear`, `test_regroup_raise_low` (the rules switched on).
+     **The regroup past the casters' reach, apart from the pets** (since 2026-12-19; run review
+     hunt-20261219-182310-3522 finding 1; P2, P9). `REGROUP_REACH`: the regroup's tile (`retreat_tile`, with
+     `REGROUP_CLEAR` off) lies past the reach of every awake caster, shooter and monster with a hit on its target's
+     surroundings in view by a tile (`Team.regroup_reach`: the shot's reach, `shot_r`, or `TARGET_AREA`'s; 13 off a
+     giant combustive zoa, 14 off a drowned buccaneer), out of their sight first after the idle eyes: "regroup: to
+     (x, y), 13+ off the <group>, out of every awake caster's sight, the pets on 'All Follow Me'" (or "in the sight of
+     the awake <types>"); the end on a pet's hit counts a monster within that reach. `REGROUP_APART`: after the walk,
+     or when a stand-off would walk with the pets on follow carrying the zone round them along, a live pet on follow
+     within `TARGET_AREA`'s keep of us and within such a hitter's reach: "regroup: <pets> in the reach of the awake
+     <types> beside us on follow: 'All Stay', then 4+ off the pets within the vet supplies' reach", then "regroup: 4+
+     off the pets for the <type>'s hits on them: to (x, y), N step(s), out of their sight" (`Team.regroup_apart`: a tile
+     within 6 steps that keep or more off each live pet and within --vet-range of them all, out of fire and idle
+     eyes, the fewest such hitters seeing it, the shallowest, the nearest). Once a regroup, not while a pet's ghost
+     waits for its raise. Live 2026-12-19 19:39:12-25 on Tidal Tomb level 3 the regroup's tile lay 12 off a giant
+     combustive zoa, ScarletUOhansson on follow 1 off Logan: its lightning on her -34 on him too, then its scorch,
+     23/100. Simulator: docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"; test_sim
+     `test_regroup_reach`, `test_regroup_apart`.
 8. **Kills**: the engaged target, and any mob the pets fought (in war mode next to a pet that was
    hurt, or engaged) that dies within 60 s; their corpses are looted like the mage's. A target that
    leaves the view alive (0x1D without the 0xAF of a death) is no kill: a shade wolf's stealth

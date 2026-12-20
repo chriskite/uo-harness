@@ -35,6 +35,25 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live?
+
+- **Added**: 2026-12-19, run review hunt-20261219-182310-3522 finding 1: live 19:39:16-20 on Tidal Tomb level 3
+  "stand-off cut short: out of charge reach: no route within 6 steps from (7144, 2131)" 13 times with no step, 2 off a
+  giant combustive zoa's scorch wind-up, the scorch -43. `tamer.STANDOFF_HIT_ONLY` (off the hit due alone when no
+  tile is clear of every reach) had a run more with a death in two simulator batches of three, both long after its
+  firing (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach").
+- **Where**: any dungeon with a scorch, spray or ground mark (Tidal Tomb levels 2-3 first).
+- **Question**: how often does a spray or ground mark come due on Logan with the stand-off logging "no route within
+  6 steps" until it lands, and what does it cost him (numbers in the 5 s after the wind-up)?
+- **Until then**: `STANDOFF_HIT_ONLY = False` (harness/tamer.py); the regroup's `REGROUP_APART` (on) keeps him off the
+  pets on follow during a regroup, where the live case was.
+- **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), each "scorch wind-up on" / "spray" / "wind-up on"
+  line followed within 5 s by 2+ "stand-off cut short: ... no route within" lines; the damage review
+  (`python harness/damage_review.py <task id>`) for the number on Logan from that hit.
+- **Decide**: 5 such loops. 3 or more with a number on Logan from the hit: turn `STANDOFF_HIT_ONLY` on (its test
+  `test_standoff_scorch_hit_only` then without the switch flip; docs/HUNT_LOOP.md, docs/SIM.md). Fewer: report only.
+- **Evidence so far**: 2026-12-19 one loop (19:39:16-20, hunt-20261219-182310-3522), -43.
+
 ### lowtide-scavenger-swing: the lowtide scavenger's '*takes large swing*' reach
 
 - **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 ("Unknown": '*takes large swing*' 29 on Logan 1 off).

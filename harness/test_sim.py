@@ -9492,9 +9492,12 @@ def test_regroup_trail_clear():
           died is None and first is not None and min(cheb(first, o.pos) for o in group) >= tamer.REGROUP_R
           and any(cheb(first, q) <= tamer.TRAIL_NEAR for q in D5FC_TRAIL) and not shot,
           f"{died} {first} shot {first is not None and shot} {walks[:1]}")
-    check("the buccaneer on us: 'regroup: a drowned buccaneer on us; on further' and another walk, no end on it before",
-          bool(further) and len(walks) >= 2 and "on us" in lines[further[0]]
-          and not any("regroup over" in ln and "on us" in ln for ln in lines[:further[0]]),
+    # with REGROUP_APART the pets are on 'All Stay' 2+ off us by then and the buccaneer may take one of them first
+    check("the buccaneer coming on: 'regroup: a drowned buccaneer on us; on further' (or '<pet> hit, a monster after it; "
+          "on further') and another walk, no end on it before",
+          bool(further) and len(walks) >= 2
+          and ("on us" in lines[further[0]] or "a monster after it" in lines[further[0]])
+          and not any("regroup over" in ln and ("on us" in ln or "after it" in ln) for ln in lines[:further[0]]),
           f"{[ln for ln in lines if 'regroup' in ln][:6]} {over!r}")
 
 
@@ -9544,6 +9547,149 @@ def test_regroup_raise_low():
     check(f"the first 'All Guard Me' after the raise with the pet healed ({tamer.CALM_HEAL_AT:.0%}+), the regroup's end "
           f"(before: 2 s after it at 33 %)",
           guard is not None and guard >= tamer.CALM_HEAL_AT and "the pets healed" in over, f"{over!r} at {guard}")
+
+
+ZOA_3522 = (7152, 2144)
+
+
+def _3522_layout(at, pets_at, roster_at=None):
+    """The live 19:39 layout on Tidal Tomb level 3 (hunt-20261219-182310-3522, capture 20261219_115610): the giant
+    combustive zoa held at ZOA_3522 in war mode on ScarletUOhansson, the giant kelpdweller and the colossal pincer crab
+    idle to the west, Logan on `at` and the pets on `pets_at` (FlUOrencePugh, ScarletUOhansson; on `roster_at` for the
+    runner's roster first), everyone but the zoa's spells tough: the walks alone -> (world, zoa, loop, clock, store,
+    patched)."""
+    z = -50
+    w = tidal_world(at, [{"key": "giant combustive zoa", "at": [*ZOA_3522, z]},
+                         {"key": "giant kelpdweller", "at": [7130, 2128, z]},
+                         {"key": "colossal pincer crab", "at": [7127, 2136, z]}], z=z,
+                    team="FlUOrencePugh, ScarletUOhansson")
+    mobs = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+    for o in mobs.values():
+        o.hits = o.hits_max = 10 ** 6
+        o.spec = {**o.spec, "step_s": 999.0}
+        o.next_step = 1e9
+    for k in ("giant kelpdweller", "colossal pincer crab"):
+        mobs[k].calm_until = 1e9
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"), pets_at=roster_at or pets_at)
+    for p, xy in zip(w.pets(), pets_at):
+        w._place(p, (*xy, z), d=0)
+    sca, zoa = w.pets()[1], mobs["giant combustive zoa"]
+    sca.hits = sca.hits_max = 10 ** 6
+    w.player.hits = w.player.hits_max = 10 ** 6
+    zoa.target, zoa.threat = sca.serial, {sca.serial: 1e9}
+    w._warm(zoa, True)
+    return w, zoa, loop, clock, store, patched
+
+
+def test_standoff_scorch_hit_only():
+    print("== the live 19:39:17 scorch wind-up on the pets' tile 2 from Logan, the pets on follow beside him in the giant "
+          "combustive zoa's reach: off the scorch alone, 4+ from it, not the walk clear of every reach refused each tick ==")
+    # run review hunt-20261219-182310-3522 finding 1: live 19:39:16-20 "stand-off cut short: out of charge reach: no route
+    # within 6 steps from (7144, 2131)" 13 times, no step, the scorch -43 at 19:39:19.56. Before: the same here
+    from agent_link import cheb
+    from sim import packets as P
+    tile, z = (7143, 2133), -50
+    w, _zoa, loop, clock, store, patched = _3522_layout((7144, 2131), ((7144, 2132), (7144, 2132)))
+    for p in w.pets():
+        p.mode = "follow"
+    far, was = [], tamer.STANDOFF_HIT_ONLY
+    tamer.STANDOFF_HIT_ONLY = True        # built off (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach")
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            loop.team.on_follow = True
+            clock.advance(0.3)
+            loop.team.update(loop.state())
+            w.send(P.effect(0, 0, 0, tamer.SCORCH_WINDUP_GRAPHIC, *ZOA_3522, z + 15, tile[0] + 1, tile[1] + 1, z + 15,
+                            speed=2, hue=tamer.SCORCH_HUE))
+            for _ in range(4):
+                clock.advance(0.3)
+                st = loop.state()
+                loop.team.spray_watch(st)
+                loop.team.stand_off(st)
+                far.append(cheb(w.player.pos, tile))
+    finally:
+        tamer.STANDOFF_HIT_ONLY = was
+        store.close()
+        simclock.uninstall(patched)
+    log = out.getvalue()
+    check("'stand-off: no tile within 6 steps out of every area hit's reach; off the scorch on (7143, 2133) alone', "
+          "Logan 4+ off it at once, no 'no route within' (before: 2 off, 'no route within 6 steps' every tick)",
+          f"off the scorch on {tile} alone" in log and far[0] >= 4 and min(far) >= 4 and "no route within" not in log,
+          f"{far} {[ln for ln in log.splitlines() if 'stand-off' in ln or 'scorch' in ln][:4]}")
+
+
+def _3522_regroup(sets: dict):
+    """The live 19:39:12 regroup: FlUOrencePugh dies at the zoa 5 s after ScarletUOhansson's death there, Logan at
+    (7149, 2138), the runner's tamer switches `sets` -> (log lines, the regroup's first tile, whether the zoa sees it,
+    [(Logan's tile, the nearest live pet's distance)] from then on to the regroup's end)."""
+    from agent_link import Abort, cheb
+    w, zoa, loop, clock, store, patched = _3522_layout((7149, 2138), ((7151, 2142), (7148, 2138)),
+                                                       roster_at=((7150, 2140), (7148, 2138)))
+    flo, team = w.pets()[0], loop.team
+    first = seen = died = None
+    trail = []
+    was = {k: getattr(tamer, k) for k in sets}
+    for k, val in sets.items():
+        setattr(tamer, k, val)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            clock.advance(0.3)
+            team.update(loop.state())
+            team.wipes = [(tamer.time.monotonic() - 5, {zoa.serial: "giant combustive zoa"}, "ScarletUOhansson")]
+            w.die(flo, zoa)
+            for _ in range(60):
+                clock.advance(0.5)
+                st = loop.state()
+                try:
+                    loop.combat_step(st, loop.attackers(st), False)
+                except Abort as e:
+                    died = str(e)
+                    break
+                if first is None and team.regroup is not None and team.regroup.get("walked") is not None:
+                    first, v = tuple(w.player.pos), team.view(st)
+                    seen = v.sees(next(m for m in v.mobs if m["serial"] == zoa.serial), first, 30)
+                if first is not None:
+                    trail.append((tuple(w.player.pos[:2]),
+                                  min(cheb(w.player.pos, p.pos) for p in w.pets() if not p.ghost)))
+                    if team.regroup is None:
+                        break
+        lines = buf.getvalue().splitlines()
+    finally:
+        for k, val in was.items():
+            setattr(tamer, k, val)
+        store.close()
+        simclock.uninstall(patched)
+    return lines + ([f"ABORT {died}"] if died else []), first, seen, trail
+
+
+def test_regroup_reach():
+    print("== the regroup after two wipes at the live 19:39 giant combustive zoa: to a tile 13+ off it (its scorch reaches "
+          "12) and out of its sight, not 12 off ==")
+    # run review hunt-20261219-182310-3522 finding 1: live 19:39:12 "regroup: to (7143, 2132), 12+ off the giant
+    # combustive zoa", its lightning -34 and scorch -43 there. Before: that tile here too
+    from agent_link import cheb
+    lines, first, seen, _trail = _3522_regroup({})
+    walk = next((ln for ln in lines if "regroup: to (" in ln), "")
+    check("'regroup: to ..., 13+ off the giant combustive zoa, out of every awake caster's sight'; Logan's tile 13+ off "
+          "it, out of its sight (before: (7143, 2132), 12 off)",
+          first is not None and cheb(first, ZOA_3522) >= 13 and seen is False and "13+ off the giant combustive zoa" in walk
+          and "out of every awake caster's sight" in walk, f"{first} seen {seen} {walk!r}")
+
+
+def test_regroup_apart():
+    print("== the regroup at the live 19:39 giant combustive zoa, the pets on follow beside Logan in its reach once "
+          "FlUOrencePugh is raised: 'All Stay' and 4+ off them within the vet supplies' reach, not 1 off ==")
+    # run review hunt-20261219-182310-3522 finding 1: live 19:39:13.57 the zoa's lightning on ScarletUOhansson on follow 1
+    # off Logan, -34 on him too; 19:39:15 its scorch wound up on her tile. Before: the pets 1-2 off him to the regroup's end
+    lines, first, _seen, trail = _3522_regroup({})
+    stay = next((n for n, ln in enumerate(lines) if 'said "All Stay"' in ln), None)
+    apart = next((ln for ln in lines if "off the pets for the giant combustive zoa's hits on them" in ln), "")
+    after = trail[-1] if trail else None
+    check("'regroup: ... in the reach of the awake giant combustive zoa beside us on follow: 'All Stay'', then 'regroup: "
+          "4+ off the pets ...: to ...'; Logan 4-5 off the nearest pet after it (before: 1 off)",
+          stay is not None and bool(apart) and any(4 <= d <= 5 for _t, d in trail) and not any("ABORT" in ln for ln in lines),
+          f"stay {stay} {apart!r} trail {trail[-6:]} last {after}")
 
 
 def test_loot_walk_awake():
@@ -18829,6 +18975,7 @@ def main():
               test_regroup_trail_clear, test_regroup_raise_low, test_loot_walk_awake,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
+              test_standoff_scorch_hit_only, test_regroup_reach, test_regroup_apart,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,

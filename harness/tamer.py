@@ -264,6 +264,18 @@ REGROUP_ON = False            # a monster coming on during it (on us, a hit) sen
 REGROUP_LEGS = 3              # ...at most this many walks in all, then 'All Guard Me'
 REGROUP_RAISE = False         # a pet raised below RAISE_LOW_AT with monsters in war mode by it starts the regroup
 RAISE_LOW_AT = 0.5            # ...(raised at 21-38 % live: the vet supplies' resurrection)
+# The regroup's reach and the pets beside us (run review hunt-20261219-182310-3522 finding 1, playbook P2, P9). Live
+# 2026-12-19 19:39:12-25 on Tidal Tomb level 3 a giant combustive zoa killed both pets in 6 s; the regroup walked to
+# (7143, 2132), 12 off it (REGROUP_R 12 = its scorch's reach 12; a drowned buccaneer shoots 13), in its sight, with
+# ScarletUOhansson on follow 1 off Logan: its lightning on her -34 on him too, its scorch wound up on her tile, -43 on
+# him 3.8 s later, 23/100 by 19:39:25. 5 of the run's 7 regroups ended on "a hit on us". Simulator, level 3 (docs/SIM.md
+# "Tidal Tomb level 3: the regroup past the zoa's reach"): both together 9 -> 6 runs with a death of 32, value +6 %.
+REGROUP_REACH = True          # the tile (retreat_tile): past each awake caster's, shooter's and target-area hitter's
+#                               reach by a tile (regroup_reach: 13 off a giant combustive zoa, 14 off a drowned
+#                               buccaneer), out of their sight first
+REGROUP_APART = True          # a pet on follow beside us in such a hitter's reach after its walk, or carrying the zone
+#                               round it along a stand-off's: 'All Stay' and TARGET_AREA's keep off the pets within
+#                               --vet-range (regroup_apart)
 TRAIL_N = 400                 # our last tiles walked (Team.trail): the ground cleared behind us
 TRAIL_NEAR = 1                # a tile this close to one of them is on it
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
@@ -769,6 +781,15 @@ def turns(origin, path, facing: int | None = -1) -> int:
 
 STANDOFF_MOVES = 6
 STANDOFF_REPEAT_S = 2.0
+# A spray or a ground mark due on us with no tile within STANDOFF_MOVES clear of every area hit's reach: off that hit
+# alone (Team.landing_zone: its cone, its mark's reach + 1), not the walk to a tile clear of them all refused and tried
+# again every tick under it. Run review hunt-20261219-182310-3522 finding 1: live 2026-12-19 19:39:16-20 on Tidal Tomb
+# level 3 "stand-off cut short: out of charge reach: no route within 6 steps from (7144, 2131)" 13 times, Logan still 2
+# off a giant combustive zoa's scorch wind-up on the pets' tile (their volley's reach 7 round them on follow beside
+# him), the scorch -43 3.8 s later (playbook P1). Built off: the simulator's level 3 had a run more with a death with it
+# in two batches of three (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"; docs/NIGHTLY_TODO.md
+# standoff-hit-only-live)
+STANDOFF_HIT_ONLY = False
 # The stand-off and the cover agree (standoff_tile, shallow_tile: cover_shot, each tile judged as the cover would from
 # it): no tile in an awake shy monster's shot, which the cover walks us back out of, while a clear one out of it is in
 # reach; none, and here out of it: we stay (a shallower tile out of it, shallow_tile, else here). Live 2026-12-12
@@ -3551,7 +3572,8 @@ class Team:
             came = "a hit on us"
         elif walked is not None and (hit := next(
                 (p for p in pets if not p["dead"] and h.hurt_t.get(p["serial"], -1e9) > walked
-                 and any(m["war"] and cheb(m["pos"], (p["x"], p["y"])) <= REGROUP_R for m in v.mobs)), None)):
+                 and any(m["war"] and cheb(m["pos"], (p["x"], p["y"])) <= rg.get("r", REGROUP_R) for m in v.mobs)),
+                None)):
             came = f"{hit['name']} hit, a monster after it"
         elif not self.dead_since and all(p["frac"] >= self.heal_at(p, (), calm) for p in pets if not p["dead"]):
             why = "the pets healed (" + ", ".join(f"{p['name']} {p['frac']:.0%}" for p in pets if not p["dead"]) + ")"
@@ -3579,6 +3601,8 @@ class Team:
             log(f"regroup over after {now - rg['t0']:.0f} s: {why}; 'All Guard Me'")
             self.guard_t = -1e9
             return self.guard()
+        if walked is not None and REGROUP_FALLBACK and REGROUP_APART:
+            return self.regroup_apart(st)
         if walked is not None or not REGROUP_FALLBACK:
             return False
         if not self.on_follow:
@@ -3586,26 +3610,102 @@ class Team:
         tiles = [m["pos"][:2] for m in live] or list(at.values())
         rg["legs"] = rg.get("legs", 0) + 1
         label = "regroup"
+        r, unseen = REGROUP_R, None
         if REGROUP_CLEAR:
             to, note = self.regroup_tile(st, tiles, rg["legs"] > 1)
         else:
-            to, note = self.retreat_tile(st, tiles, REGROUP_R), ""
+            if REGROUP_REACH:
+                # past the reach of every awake caster, shooter and target-area hitter in view by a tile, out of their
+                # sight first (their spells begin only with sight; playbook P2, P9)
+                unseen = [m for m in v.mobs if m["war"] and self.regroup_reach(m)]
+                r = max([REGROUP_R] + [self.regroup_reach(m) + 1 for m in unseen])
+                tiles = tiles + [m["pos"][:2] for m in unseen]
+            to, note = self.retreat_tile(st, tiles, r, unseen), ""
+            if unseen and to is not None:
+                eyes = [m["kind"] for m in unseen if v.sees(m, to, 2 * r)]
+                note = (", in the sight of the awake " + ", ".join(sorted(set(eyes)))) if eyes \
+                    else ", out of every awake caster's sight"
+        rg["r"] = r
         h.doing("retreat", f"Falling back from the {rg['what']} with the pets", to[:2] if to is not None else None)
-        log(f"regroup: to {to[:2]}, {REGROUP_R}+ off the {rg['what']}{note}, the pets on 'All Follow Me'"
+        log(f"regroup: to {to[:2]}, {r}+ off the {rg['what']}{note}, the pets on 'All Follow Me'"
             if to is not None
-            else f"regroup: no tile within {2 * REGROUP_R} steps {REGROUP_R}+ off the {rg['what']}; away from it")
+            else f"regroup: no tile within {2 * r} steps {r}+ off the {rg['what']}; away from it")
         try:
             if to is not None:
-                h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * REGROUP_R,
-                                max_route=3 * REGROUP_R, mobile_wait=0)
+                h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * r,
+                                max_route=3 * r, mobile_wait=0)
             else:
-                h.mover.walk_to(None, 0, label, goal_fn=nav.beyond(tiles, REGROUP_R), urgent=True,
-                                max_moves=2 * REGROUP_R, mobile_wait=0)
+                h.mover.walk_to(None, 0, label, goal_fn=nav.beyond(tiles, r), urgent=True,
+                                max_moves=2 * r, mobile_wait=0)
         except Abort as e:
             if not str(e).startswith(label):
                 raise
             log(f"regroup: {e}")
         rg["walked"] = time.monotonic()
+        return True
+
+    @staticmethod
+    def regroup_reach(m: dict) -> int:
+        """REGROUP_REACH: the reach of an aggro.View mob's hits from afar, 0 for none: its shot's (shot_r: a caster's, a
+        shooter's or a shy one's) or that of a hit centred on the pet it targets (TARGET_AREA: the giant combustive zoa's
+        scorch, 12), the wider."""
+        return max(shot_r(m) if m["shy"] or m["caster"] or m["ranged"] else 0, (TARGET_AREA.get(m["kind"]) or (0,))[0])
+
+    def regroup_apart(self, st) -> bool:
+        """REGROUP_APART: the regroup's walk over (regroup_step) or a stand-off due with the pets on follow carrying the
+        zone round them along (stand_off), a live pet on follow within a tile or more of us (TARGET_AREA's keep) and
+        within the reach of an awake monster whose hit lands on the pet it targets and each one round it (the giant
+        combustive zoa's scorch and lightning): 'All Stay', then to a tile that keep or more off each live pet and within
+        --vet-range of them all (the channels reach them), out of fire and the idle monsters' eyes, the fewest of those
+        hitters seeing it, the least deep in an area hit's reach, the fewest steps. Once a regroup, not with a pet's ghost
+        to raise (it follows us to the channel). Run review hunt-20261219-182310-3522 finding 1: live 2026-12-19
+        19:39:13.57 the zoa's lightning on ScarletUOhansson on follow beside Logan, -34 on him too; 19:39:14 the
+        stand-off's walk 6 steps back toward the zoa, the pets following (nothing to gain: the zone comes along). True
+        when it said or stepped."""
+        rg, v = self.regroup, self.view(st)
+        if rg is None or rg.get("apart") == "done" or self.dead_since \
+                or not (self.on_follow or rg.get("apart") == "stay"):
+            return False
+        pets = [p for p in self.pets(st) if not p["dead"]]
+        hitters = [(m, TARGET_AREA[m["kind"]]) for m in v.mobs if m["war"] and m["kind"] in TARGET_AREA]
+        hit = [p for p in pets if any(cheb((p["x"], p["y"]), m["pos"]) <= ta[0] for m, ta in hitters)]
+        keep = max((ta[1] for _m, ta in hitters), default=0)
+        if keep < 2 or not any(p["dist"] < keep for p in hit):
+            return False
+        kinds = ", ".join(sorted({m["kind"] for m, _ta in hitters}))
+        if rg.get("apart") is None:
+            rg["apart"] = "stay"
+            self.count("regroup_apart")
+            log(f"regroup: {', '.join(p['name'] for p in hit)} in the reach of the awake {kinds} beside us on follow: "
+                f"'All Stay', then {keep}+ off the pets within the vet supplies' reach")
+            return self.say("all stay")
+        rg["apart"] = "done"
+        if v.walk is None:
+            return False
+        at = [(p["x"], p["y"]) for p in pets]
+        zone, fire = self.area_zone(st), self.fire_tiles(st)
+        best = None
+        for t, k in self.tiles_within(v, STANDOFF_MOVES).items():
+            if any(cheb(t, p) < keep or cheb(t, p) > self.a.vet_range for p in at) or t[:2] in fire \
+                    or v.first_on_us(t, margin=1):
+                continue
+            c = (sum(1 for m, ta in hitters if v.sees(m, t, ta[0])), self.zone_depth(zone, t), k)
+            if best is None or c < best[0]:
+                best = (c, t)
+        if best is None:
+            log(f"regroup: no tile within {STANDOFF_MOVES} steps {keep}+ off the pets within the vet supplies' reach")
+            return False
+        (seen, _depth, k), tile = best
+        log(f"regroup: {keep}+ off the pets for the {kinds}'s hits on them: to {tile[:2]}, {k} step(s)"
+            + (f", in the sight of {seen} of them" if seen else ", out of their sight"))
+        label = "apart from the pets"
+        try:
+            self.h.mover.walk_to(lambda: tile[:2], 0, label, urgent=True, max_moves=2 * STANDOFF_MOVES,
+                                 max_route=2 * STANDOFF_MOVES, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"regroup: {e}")
         return True
 
     @staticmethod
@@ -5243,6 +5343,18 @@ class Team:
                         zone[t] = max(zone.get(t, 0), CHARGE_R.get(kind, TELEGRAPHED[TEXT_CHARGES][1]) + 1)
             if kind in AREA_FAR and kind not in self.chargers:
                 zone[c] = max(zone[c], AREA_FAR[kind])     # its far ring round itself (the wail's 4 tiles)
+        for tile, r in self.landing_zone(st).items():
+            zone[tile] = max(zone.get(tile, 0), r)
+        return zone
+
+    def landing_zone(self, st, cones: list | None = None) -> dict:
+        """area_zone's hits due within seconds, {(x, y): tiles to keep from it}: an apparition's blink (blink_tiles), a
+        wound-up hit (windup_hits) and a ground mark (mark_tiles) at reach + 1, an unknown or known emote's tiles
+        (emote_tiles, target_emote_tiles); and each tile of `cones` (sprayers' cones: sprayers) at 1."""
+        zone = {}
+        for _s, _mob, _kind, cone in cones or ():
+            for t in cone:
+                zone.setdefault(t, 1)
         for tile, r in self.blink_tiles(st).items():
             zone[tile] = max(zone.get(tile, 0), r)
         for _s, tile, reach, _left, _text in self.windup_hits(st):
@@ -6454,6 +6566,9 @@ class Team:
                                          for p in self.pets(st))
         if not carried:
             self.hops = (0, None, -1e9)
+        if not landing and REGROUP_APART and self.held_back() and (carried or self.regroup.get("apart") == "stay"):
+            # a regroup's pets on follow: a walk takes the zone round them along; 'All Stay' and off them instead
+            return self.regroup_apart(st)
         if not landing and carried and STANDOFF_FOLLOW_GUARD and self.on_follow and self.guard_needed \
                 and not self.follow_called and not self.ghost_followed and not self.flee_seers(st):
             # the pets on 'All Follow Me' come along with us and so does the zone round them: 'All Guard Me' first
@@ -6521,6 +6636,17 @@ class Team:
             to, stay = back[0], None      # after a dip: back where we stood for it, out of the reach
         else:
             to, stay = self.standoff_tile(st, zone, sprayed, scorched)
+        goal = zone                       # the walk's goal when no tile was picked: clear of it
+        if to is None and (sprayed or scorched) and STANDOFF_HIT_ONLY:
+            # no tile within STANDOFF_MOVES clear of every area hit's reach: off the hit due alone (its cone, its mark's
+            # reach + 1), not the same impossible goal again every tick under it (STANDOFF_HIT_ONLY)
+            hit = self.landing_zone(st, self.sprayers(st) if sprayed else None)
+            if hit and hit != zone:
+                what = f"the {sprayed}'s spray" if sprayed else f"the {scorched[1]} on {scorched[0]}"
+                self.count("standoff_hit_only")
+                log(f"stand-off: no tile within {STANDOFF_MOVES} steps out of every area hit's reach; off {what} alone")
+                to, stay = self.standoff_tile(st, hit, sprayed, scorched)
+                goal = hit
         self.dip_from = None
         shallow = False
         if stay and dz and not (sprayed or scorched):
@@ -6593,7 +6719,7 @@ class Team:
                     h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * STANDOFF_MOVES,
                                     max_route=2 * STANDOFF_MOVES, mobile_wait=0, stop=stop)
                 else:
-                    h.mover.walk_to(None, 0, label, goal_fn=ClearOf(zone), urgent=True, max_moves=STANDOFF_MOVES,
+                    h.mover.walk_to(None, 0, label, goal_fn=ClearOf(goal), urgent=True, max_moves=STANDOFF_MOVES,
                                     max_route=STANDOFF_MOVES, mobile_wait=0, stop=stop)
         except Abort as e:
             if not str(e).startswith(label):
@@ -7530,7 +7656,7 @@ class Team:
             log(f"retreat cut short: {e}")
         return True
 
-    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R):
+    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R, unseen: list | None = None):
         """Where to back off to: a tile `r` (RETREAT_R) from every attacker within 2 x `r` steps that the
         fewest idle monsters would see (aggro.View.stand_score, a --never-aggro one above all), out of area
         hits and fire, then one within --vet-range - 1 of a live pet (RETREAT_PET_R, the pets' cover), the nearest of
@@ -7538,7 +7664,9 @@ class Team:
         tiles from a second one, in its sight, and it came straight for him (-49) (user 2026-10-15: while the pets
         fight, a monster that sees us aggroes on us directly). The pets' cover since 2026-10-31 (live 11:49:34: 7 tiles
         north-west from a shade wolf, 10 from the pets, where a hidden second wolf and the forgotten soul that had him
-        as its target took him 46 -> 3 in 2.7 s; sim/fight1031.py 1149: the same tile 7 of 24 seeds, 2 deaths)."""
+        as its target took him 46 -> 3 in 2.7 s; sim/fight1031.py 1149: the same tile 7 of 24 seeds, 2 deaths).
+        `unseen` (aggro.View mobs: the regroup's awake casters, REGROUP_REACH): after the idle eyes, the fewest of them
+        that see it."""
         v = self.view(st)
         if v.walk is None:
             return None
@@ -7549,7 +7677,8 @@ class Team:
         for t, k in self.tiles_within(v, 2 * r).items():
             if min(cheb(t, a) for a in attackers) < r or t[:2] in zone or t[:2] in fire:
                 continue
-            c = (round(v.stand_score(t)), 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
+            c = (round(v.stand_score(t)), sum(1 for m in unseen if v.sees(m, t, 2 * r)) if unseen else 0,
+                 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
             if best_c is None or c < best_c:
                 best, best_c = t, c
         return best
