@@ -1081,7 +1081,9 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    The simulator's pets take an order without sight, so it shows only the steps' cost: 48 seeds from 17, paired
    against `WL_SIGHT_STEPS=0`, −397 ± 458 points a session over 47 (seed 56 aborted on a circling patrol in the
    batch and finished clean alone), no death either way, about 12 steps a run.
-   Hard: hoary wyrms are never pulled (`--never-aggro`).
+   Hard: hoary wyrms are never pulled (`--never-aggro`). Normal's hoary wyrms (the east-tip nests, know #17413) are
+   fought, with Logan kept 12+ off an awake one for its winter storm (`tamer.CLOCK_KEEP_KINDS`, the clock rule: vet
+   channels begun only after a storm ends, `clock_after_s`; know #17414; test_sim `test_winterlands_wyrm_storm`).
    Pay a second (harness/winterlands_efficiency.py, docs/NOTES.md "Winterlands: seconds per point"; user 2026-12-20):
    the south band (`winterlands.SOUTH_BOX`, x 6680-6799 y 240-319) is a second `--crawl-prefer` camp beside the
    workshop (`WL_SOUTH_CAMP`), and an idle tree spirit or miscreant (`winterlands.LOW_PAY`) is pulled only when
