@@ -203,6 +203,11 @@ WL_KILL_RETRY_TILE_S = 0.4    # ... plus this a tile the nearest pet still has t
 # and columns and trying to all kill things it can't see". 0: off
 WL_SIGHT_STEPS = 4
 WL_SIGHT_WAIT_S = 2.0         # ...then up to this long for a pet's tile to see it (they follow on guard)
+# --winterlands: a monster hitting us is held only with a live pet within this of it (free_threats; ALONE_R 3 for the
+# ones coming at us). Live 01:24:47-01:25:15 hunt-20261220-005701-ddc2: a winterlands enforcer carved Logan from 1 off
+# for 28 s (bleed 117 of the 290 that killed him) while the pets fought a minion and a worker 2-3 off it: one 'All
+# Kill' at it at 01:24:48, the next 23 s later
+WL_HELD_R = 1
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -9464,6 +9469,10 @@ class Team:
             return
         clear, fire = ClearOf(self.area_zone(st)), self.fire_tiles(st)
         awake = [o["pos"][:2] for o in v.mobs if o["war"] and o["serial"] != serial]
+        # an awake target: never into its melee nor nearer it than here (live 01:25:11 hunt-20261220-005701-ddc2: the
+        # step went beside the enforcer carving Logan and waited 2 s there; he died at 01:25:15)
+        near_t = min(cheb(v.pos, m["pos"]), 3) if m["war"] else 0
+        on_us = bool(h.attackers(st))
 
         def around(t):
             for d in range(8):
@@ -9471,7 +9480,8 @@ class Team:
                 if n is not None:
                     yield n
         best = sight_tile(self.tiles_within(v, WL_SIGHT_STEPS), lambda t: v.we_see(m, t, combat.VIEW_RANGE), around,
-                          lambda t: clear(t) and t[:2] not in fire and not any(cheb(t, a) <= 1 for a in awake))
+                          lambda t: clear(t) and t[:2] not in fire and not any(cheb(t, a) <= 1 for a in awake)
+                          and cheb(t, m["pos"]) >= max(near_t, 2 if m["war"] else 0))
         what = f"{m['kind']} 0x{serial:08X} at {m['pos'][:2]}"
         if best is None:
             log(f"no pet sees the {what}, and no tile within {WL_SIGHT_STEPS} steps lets them: 'All Kill' from here")
@@ -9493,6 +9503,8 @@ class Team:
             m2 = next((o for o in v2.mobs if o["serial"] == serial), None)
             return m2 is None or any(v2.we_see(m2, (p["x"], p["y"]), combat.VIEW_RANGE)
                                      for p in self.pets(s) if not p["dead"] and p.get("x") is not None)
+        if on_us:
+            return                        # no standing still with a monster on us: the command goes at once
         if h.wait_for(seen, WL_SIGHT_WAIT_S) is None:
             log(f"pet sight step: still no pet sees the {what} after {WL_SIGHT_WAIT_S:.0f} s")
 
@@ -9590,15 +9602,16 @@ class Team:
         pos = h.pos(st)
         out, seen = [], set()
 
-        def free(m) -> bool:
-            return not any(cheb(p, (m["x"], m["y"])) <= ALONE_R for p in pets)
+        def free(m, r=ALONE_R) -> bool:
+            return not any(cheb(p, (m["x"], m["y"])) <= r for p in pets)
         labels = st["world"].get("labels") or {}
         wl = getattr(self.a, "winterlands", None)
         for a in h.attackers(st):
             s = serial_of(a["serial"])
             m = mobs.get(f"0x{s:08X}")
             seen.add(s)
-            if m is None or m.get("x") is None or not free(m) or self.kill_unseen(st, s, now):
+            if m is None or m.get("x") is None or not free(m, WL_HELD_R if wl else ALONE_R) \
+                    or self.kill_unseen(st, s, now):
                 continue
             if wl and type_key(labels.get(f"0x{s:08X}") or m.get("name")) in winterlands.NO_SCORE:
                 continue                  # a brood on us: its maker is the pets' (all_kill redirects any 'All Kill')
