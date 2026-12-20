@@ -1202,7 +1202,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    **Provocation first when two monsters are in the fight** (since 2026-10-26,
    `tamer.PROVOKE_FIRST` "pairs", `Team.provoke_first`: the target onto the one nearest it). The user on Tidal Tomb's
    level 2: "In that area I'm generally able to keep the mobs provo'd onto each other". In the simulator, level 3 runs
-   with a death went 12 -> 5 of 24, level 2's damage on Logan 2,192 -> 1,708 an hour, and Maus 3 was no worse. Then
+   with a death went 12 -> 5 of 24, level 2's damage on Logan 2,192 -> 1,708 an hour, and Maus 3 was no worse.
+   Built, off (--winterlands only, `tamer.PROVOKE_WIDE` "any"/"awake", `PROVOKE_PAIR_R`, `PROVOKE_WIDE_HITS`,
+   `PROVOKE_EARLY`; `Team.provoke_victims`, `Team.provoke_early`; user 2026-12-20: "it's had plenty of opportunities to
+   provoke mobs onto each other"): the victim any monster in our sight within 10 of us and 6 of the target, not only one
+   in the fight; the one on us when one is (it isn't left free); none while the target is dying; `PROVOKE_EARLY` the
+   target onto its neighbour before the pets reach it. The simulator: no gain and 4 runs with a death against 0 in 140
+   (docs/SIM.md "Provoking more: built, off"); in Tidal Tomb level 3 far worse, so never in a dungeon. Then
    Discordance, then **Discordance at every other monster on the pets** (since 2026-11-15, `Team.bard_others` with
    `discord_only`, under its rules below; user: "Discordance on every monster fighting the pets before Peacemaking or
    Provocation on the current target": live Shadowspire 7 of 46 kills waited 9-25 s for a first skill as the second

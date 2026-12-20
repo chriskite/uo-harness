@@ -1335,6 +1335,74 @@ def test_bard_provoke():
           and other.provoke[0] == first.serial, f"others {fighting} bard {bard} provoke {other.provoke}")
 
 
+def test_bard_provoke_wide():
+    print("== Winterlands: the target on the pets, another monster awake beside it but not on them: the target incited "
+          "onto it; with a third on us, onto that one ==")
+    # live 2026-12-19/20 (Winterlands, three tasks): 20 Peacemakings at the target with another monster within 10 of
+    # Logan, 17 of those awake but 2-9 off the pets, never "in the fight" (Team.others), so never a pair; user 2026-12-20:
+    # "it's had plenty of opportunities to provoke mobs onto each other and it's just walking around instead"
+    def scene(on_us: bool):
+        spawns = [{"key": "shade wolf", "at": [5268, 651, 0]} for _ in range(3 if on_us else 2)]
+        w = world_with(spawns, seed=7, start=(5268, 648))
+        wolves = [m for m in w.mobs.values() if m.kind == "monster"]
+        loop, clock, store, patched = hurt_loop(w, 100)
+        loop.args.winterlands = "normal"                    # the rule is Winterlands' (Team.provoke_victims)
+        gb = next(p for p in w.pets() if p.name == "GraveRobber")
+        gb.hits = gb.hits_max = 10 ** 6
+        # the target beside the gravebug, 2 off Logan (not on him); the other 1 off it, 2+ off each pet and on neither;
+        # the third on Logan from 2 (out of its swing's reach: a hit due on our tile cancels the cursor, Team._aim),
+        # 2 off the target
+        for m, xy in zip(wolves, ((gb.x - 1, gb.y), (gb.x - 2, gb.y + 1), (w.player.x - 2, w.player.y - 2))):
+            m.x, m.y = xy
+            m.next_step = 1e9
+            m.hits = m.hits_max = 10 ** 6
+            m.spec = {**m.spec, "difficulty": 20.0}
+            w._warm(m, True)
+        target, other = wolves[:2]
+        target.target, target.threat = gb.serial, {gb.serial: 1e9}
+        other.target, other.threat = None, {}
+        if on_us:
+            wolves[2].target, wolves[2].threat = w.player.serial, {w.player.serial: 1e9}
+        for k in w.sc["bard"]["d"]["median"]:
+            w.sc["bard"]["d"][k]["shade wolf"] = -100.0
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.5)
+                w.hurt(gb, 5, target)
+                if on_us:
+                    w.hurt(w.player, 5, wolves[2])
+                    w.send(bytes([0x2F, 0]) + wolves[2].serial.to_bytes(4, "big")
+                           + w.player.serial.to_bytes(4, "big"))   # its swing at Logan (0x2F): on us
+                clock.advance(0.5)
+                st = loop.state()
+                loop.team.effects[target.serial] = {"discord": tamer.time.monotonic() + 1e6}   # discord done
+                fighting = loop.team.others(st, target.serial)
+                loop.team.bard(st, target.serial, st["world"]["mobiles"][f"0x{target.serial:08X}"])
+                clock.advance(1.0)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return w, wolves, fighting
+
+    saved = tamer.PROVOKE_WIDE
+    tamer.PROVOKE_WIDE = "any"
+    try:
+        w, (target, other), fighting = scene(False)
+        w3, wolves3, fighting3 = scene(True)
+    finally:
+        tamer.PROVOKE_WIDE = saved
+    bard = w.metrics["bard"]
+    check("the other wolf isn't in the fight, yet the target is incited onto it (no Peacemaking at the target)",
+          other.serial not in fighting and bard.get("provoke_ok") == 1 and not bard.get("peace_ok")
+          and target.provoke and target.provoke[0] == other.serial,
+          f"others {fighting} bard {bard} provoke {target.provoke}")
+    (w, (target, other, mine), fighting) = (w3, wolves3, fighting3)
+    bard = w.metrics["bard"]
+    check("a third wolf on Logan: the target incited onto it, not onto the nearer wolf that is on no one",
+          fighting == [mine.serial] and bard.get("provoke_ok") == 1 and target.provoke
+          and target.provoke[0] == mine.serial, f"others {fighting} bard {bard} provoke {target.provoke}")
+
+
 def test_idle_pet():
     print("== a pet standing idle beside the other pet's fight gets 'All Kill' and joins it ==")
     # live 20261015_210709 21:19:51-20:43: AlaFlambe out of a transfix stood 45 s out of war mode while GraveRobber
@@ -19295,7 +19363,7 @@ def main():
               test_leave_pets_fight_in_view, test_gate_dash,
               test_gate_after_vet, test_gate_one_follow,
               test_bard_sight, test_bard_peek, test_bard_peek_corner, test_bard_kill_tile_spot, test_bard_skip_logged,
-              test_bard_other_on_pets, test_bard_provoke, test_rope_sight, test_red_flight,
+              test_bard_other_on_pets, test_bard_provoke, test_bard_provoke_wide, test_rope_sight, test_red_flight,
               test_red_out_of_view, test_red_walled, test_tidal_red_unseen, test_tidal_blocked_flight,
               test_rope_cancel_attacked, test_rope_combat_cooldown, test_rope_ranged, test_red_caster_sight,
               test_red_hamstring, test_red_breaks_recall, test_red_follows_teleporter, test_ossuary_reds,

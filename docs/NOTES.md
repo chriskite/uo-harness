@@ -4506,6 +4506,25 @@ Found before the event (2026-12-18), confirmed by the first run where it says so
   first run saw couriers yellow (body 0x165, notoriety 7), so `threats.identify` already made them scenery.
 - **Still unseen**: death inside, snowballs, a score gift, the Corpse Creek conductor.
 
+## Winterlands: why the runner rarely provokes (2026-12-20)
+
+User 2026-12-20 00:30: "The runner also needs to provo more, it's had plenty of opportunities to provoke mobs onto each
+other and it's just walking around instead". Read over tasks hunt-20261219-233405-b445, -235642-dccf and
+hunt-20261220-001523-cb8c (capture 20261219_230549; the frames of `play_review.scan`, a second each):
+
+- **Opportunities and uses:** 2+ hostiles within 10 of Logan in 376 of 853 s (b445) and 226 of 672 s (cb8c), two of
+  them within 8 of each other in 348 and 200; bard skills there 90 and 67, Provocation 12 and 8 of them.
+- **What blocked it:** at each Discordance or Peacemaking with another monster within 10 of Logan, that other was
+  awake but 2-9 off every pet in 53 of 78 (Discordance) and 17 of 20 (Peacemaking) cases, idle in 15 more. A pair
+  needs both "in the fight" (`Team.others`: on us, or in war mode within `PET_NEAR` 1 of a pet hurt in the last 10 s),
+  so the target got a Peacemaking instead. Two more: the first skill comes 2-4 s after the fast 'All Kill', often
+  before a pet is hurt (00:20:13 cb8c, Discordance at a worker with an engineer and a minion beside it), and the calm
+  timer (10.5 s after any Peacemaking or Provocation success) is shared.
+- **A provoked kill pays full:** 25 kills of a monster in a pair we provoked (incited or victim) paid the kind's full
+  score or more; a kill shared with another player's earth elemental paid 173 of 926 (know #17407).
+- The rule built for it (the target onto a monster beside it, awake or idle, in sight) is off: docs/SIM.md "Provoking
+  more: built, off".
+
 ## Winterlands: the black ice's shards, the shardling's crystal, the kobold's device (2026-12-20)
 
 User 2026-12-20: "keep Logan out of range of the AOE attacks of the black ice and the other mob that drops the crystals

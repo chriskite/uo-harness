@@ -1445,6 +1445,16 @@ PROVOKE_FIRST = "pairs"       # bard(): provocation before the discord when two 
 #                               user on Tidal Tomb's level 2: "I'm generally able to keep the mobs provo'd onto each
 #                               other"; simulator 2026-10-26: level 3 runs with a death 12 -> 5 of 24, Maus 3 5 -> 2 of
 #                               48), or only a sprayer onto its neighbour ("sprayers")
+# ...its victim not only one in the fight (Team.provoke_victims): "any" monster in our sight within BARD_RANGE and
+# PROVOKE_PAIR_R of the incited one, idle or awake; "awake": war mode only; "fight": the fight's alone (before 2026-12-20).
+# User 2026-12-20 (Winterlands): "it's had plenty of opportunities to provoke mobs onto each other and it's just walking
+# around instead". Playbook P20. PROVOKE_EARLY: the target onto its neighbour before the pets reach it (provoke_early).
+# --winterlands only. Built, off: the simulator showed no gain and 4 runs with a Logan death against 0 in 140 (docs/SIM.md
+# "Provoking more: built, off")
+PROVOKE_WIDE = "fight"
+PROVOKE_PAIR_R = 6
+PROVOKE_WIDE_HITS = 0.0       # ...only while the incited one has this share of its hits left (none for a dying one)
+PROVOKE_EARLY = False
 # A fight with --vet-range 4+ (the Healer's Codex "Without Borders"): stand SPACING_R from the pets and from
 # what fights them, every pet within --vet-range - 1 (user 2026-10-15: "Since our healing distance is 5 now I
 # don't see a good reason to be standing next to the tank while it's fighting"; live 20261015_115604 12:08:53
@@ -8698,6 +8708,8 @@ class Team:
                     h.doing("wait", f"{busy}; holding before going toward {name}", (mob["x"], mob["y"]), serial)
                     time.sleep(0.4)
                     return
+                if self.provoke_early(st, serial, mob, now):
+                    return                # the target onto its neighbour before the walk toward it
                 self.approach(serial, mob)    # never toward an idle purger: it shoots from 12, it doesn't come on
                 return
             if not on_us and shy_idle and self.step_in(st, serial):
@@ -8712,6 +8724,8 @@ class Team:
                 return
             if not on_us and self.hold_reason(st) and self.pull_spot(st):
                 return                    # where it comes to the pets, out of the others' sight (sim fight1949)
+            if not on_us and self.provoke_early(st, serial, mob, now):
+                return                    # the target onto its neighbour while it comes on
             if self.bard_others(st, serial, now):
                 return                    # the pets already fight others: a skill at one of them meanwhile
             h.doing("wait", f"Pets on guard; waiting for {name} to come on", (mob["x"], mob["y"]), serial)
@@ -8943,7 +8957,7 @@ class Team:
         if PROVOKE_FIRST == "off":
             return None
         pool = [s for s in [serial] + self.others(st, serial) if self.provokable(st, s, now)]
-        if len(pool) < 2:
+        if not pool:
             return None
         mobiles = st["world"]["mobiles"]
 
@@ -8961,7 +8975,72 @@ class Team:
         if first is None or at(first) is None:
             return None
         rest = [s for s in pool if s != first and at(s) is not None]
+        rest += self.provoke_victims(st, first, now, set(pool))
         return (first, min(rest, key=lambda s: cheb(at(s), at(first)))) if rest else None
+
+    def provoke_victims(self, st, first: int, now: float, skip=frozenset()) -> list[int]:
+        """--winterlands, PROVOKE_WIDE: monsters outside the fight to incite `first` onto, beside the fight's own
+        (others): in our sight within BARD_RANGE, within PROVOKE_PAIR_R of `first`, on our floor, provokable, awake
+        ("awake") or idle too ("any"); never a --never-aggro kind, an ally's fight (any other player's monster is fair
+        game there, playbook P16), one in `skip`; none while `first` has less than PROVOKE_WIDE_HITS of its hits left
+        (live and in the simulator the dying target took the skill and the calm timer with it). None while a monster is
+        on us and neither `first` nor the victim is it: the one on us stays free (the fight's own pairs keep their
+        rules). Live 2026-12-19/20 (Winterlands, three tasks): 20 Peacemakings at a target with another monster within
+        10 of Logan, 17 of those others awake but 2-9 off the pets, not "in the fight" (others: on us, or within
+        PET_NEAR of a hurt pet), so no pair; user 2026-12-20: "it's had plenty of opportunities to provoke mobs onto each
+        other and it's just walking around instead". Not in a dungeon: Tidal Tomb level 3 in the simulator, 48 runs,
+        runs with a death 14 -> 26 (docs/SIM.md "Provoking more: built, off")."""
+        if PROVOKE_WIDE == "fight" or not getattr(self.h.args, "winterlands", None):
+            return []
+        import threats
+        h, world = self.h, st["world"]
+        mobiles, labels = world["mobiles"], world.get("labels") or {}
+        fm = mobiles.get(f"0x{first:08X}") or {}
+        if fm.get("x") is None or h.frac(fm) < PROVOKE_WIDE_HITS:
+            return []
+        on_us = {serial_of(a["serial"]) for a in h.attackers(st)}
+        if on_us and first not in on_us:
+            cand = on_us
+        else:
+            cand = (serial_of(k) for k in mobiles)
+        never = h.args.never_aggro or aggro.NEVER_AGGRO
+        out = []
+        for s in cand:
+            if s == first or s in skip or s in self.roster or s in h.dead:
+                continue
+            key = f"0x{s:08X}"
+            mob = mobiles.get(key)
+            if mob is None or mob.get("x") is None or mob.get("pet") \
+                    or mob.get("notoriety") not in combat.ATTACKABLE_NOTORIETY \
+                    or cheb((fm["x"], fm["y"]), (mob["x"], mob["y"])) > PROVOKE_PAIR_R \
+                    or h.live_target(st, s, BARD_RANGE)[0] is None \
+                    or threats.identify(mob, labels.get(key))[0] != "monster":
+                continue
+            if PROVOKE_WIDE == "awake" and not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+                continue
+            if type_key(labels.get(key) or mob.get("name")) in never or not h.on_our_floor(st, s, mob) \
+                    or h.ally_fight(st, mob) is not None or not self.provokable(st, s, now):
+                continue
+            out.append(s)
+        return out
+
+    def provoke_early(self, st, serial: int, mob: dict, now: float) -> bool:
+        """PROVOKE_EARLY: the target before the pets reach it, not on us, in our sight within BARD_RANGE, incited onto
+        a monster beside it (provoke_victims): the two fight each other while the pets come (playbook P20; a failed
+        provocation draws nothing, docs/NOTES.md "A failed provocation draws nothing": 1 of 132 live). True when the
+        skill went out."""
+        if not (PROVOKE_EARLY and self.a.provoke) or now < self.skill_ready or now < self.calm_ready \
+                or self.no_instrument or cheb(self.h.pos(st), (mob["x"], mob["y"])) > BARD_RANGE \
+                or not self.provokable(st, serial, now):
+            return False
+        rest = self.provoke_victims(st, serial, now)
+        if not rest:
+            return False
+        mobiles = st["world"]["mobiles"]
+        victim = min(rest, key=lambda s: cheb((mobiles[f"0x{s:08X}"]["x"], mobiles[f"0x{s:08X}"]["y"]),
+                                              (mob["x"], mob["y"])))
+        self.count("provoke_early")
+        return self.use(SKILL_PROVO, serial, victim)
 
     def bard_sees(self, st, serial: int, tile=None) -> bool:
         """We'd see `serial` from `tile` (where we stand) within BARD_RANGE by the server's rule (aggro.View.we_see;

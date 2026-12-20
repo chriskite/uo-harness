@@ -9384,6 +9384,42 @@ did not recur when those seeds were rerun alone (done, no death). The black ice 
 spray a run, none on Logan with or without the rule): its rule is proven by test_sim `test_winterlands_black_ice` (Logan as live 4 behind the pets on its line:
 every wave hits him without the rule, none with it); the crystal by `test_winterlands_crystal`.
 
+### Provoking more: built, off (2026-12-20)
+
+User 2026-12-20 00:30: "The runner also needs to provo more, it's had plenty of opportunities to provoke mobs onto each
+other and it's just walking around instead". Why it doesn't (docs/NOTES.md "Winterlands: why the runner rarely
+provokes"): a pair needs two monsters "in the fight" (`Team.others`: on us, or in war mode within `PET_NEAR` 1 of a
+pet hurt lately), and the workshop's other monsters were awake but 2-9 off the pets. Built (`tamer.PROVOKE_WIDE`,
+`PROVOKE_PAIR_R` 6, `PROVOKE_WIDE_HITS`, `PROVOKE_EARLY`; `Team.provoke_victims`, `Team.provoke_early`): the target
+incited onto any monster in our sight within 10 of us and 6 of it, awake ("awake") or idle too ("any"), not while it
+is dying, onto the one on us when one is; `PROVOKE_EARLY` the same before the pets reach the target. Test: test_sim
+`test_bard_provoke_wide`.
+
+Winterlands, `--vet-range 5 --heal-in-place`, one ticket of 18 minutes, each variant paired run for run with the same
+code switched off (`--set "tamer.PROVOKE_WIDE='fight'"`), from one frozen copy of the harness; seeds 17-160 (three
+blocks of 48, runs where either side aborted on the patrol's "going round in circles" left out):
+
+| variant | runs | provocations a session | points a session, paired | on Logan a run, paired | paid kills, paired | runs with a Logan death | pet deaths |
+|---|---|---|---|---|---|---|---|
+| off (HEAD's rule) | 140 | 8.2 | | | | 0 | 2 |
+| "any" + early, not under 50 % hits | 140 | 10.2 | +192 +- 267 | -20 +- 15 | -0.06 +- 0.27 | 4 | 3 |
+| "awake", not under 50 % hits | 141 | 9.3 | -298 +- 237 | -8 +- 14 | -0.14 +- 0.27 | 4 | 7 |
+
+Earlier, seeds 17-64 on the tree before the Winterlands-only gate (0 deaths either side): "any" + early with no hits
+gate -86 +- 467 points, 2 pet deaths against 0 (seed 46: provocations at targets about to die, the skill and the calm
+timer spent: hence `PROVOKE_WIDE_HITS`); "any" -467 +- 647; "awake" -475 +- 603; `PROVOKE_PAIR_R` 3 worse ("any" -803
++- 562). Of the four deaths with "any" three had a gift trap's bleed in the last 15 s, the fourth (seed 18) a worker,
+a mechanical minion and an overseer on Logan after the victim of a provocation broke free (barding break) 3 s in.
+
+Tidal Tomb level 3 (the level-3 command of "Tidal Tomb level 3: the regroup after two pet deaths" with `--runs 48
+--seed 17` and no `--prior`), the rule for every dungeon: "any" runs with a death 14 -> 26, value an hour 307,493 ->
+199,892, on Logan 672 -> 1,022 an hour [INFERENCE: an idle victim wakes its group]; "awake" 14 -> 16, 283,762, 837. So the rule
+is Winterlands' only (`provoke_victims` returns none without `--winterlands`).
+
+Not kept on: more provocations, points and damage on Logan within the noise, 4 runs with a Logan death against 0 in
+both variants (AGENTS.md: no more runs with a death). The simulator's island seldom has a second monster in sight
+beside the target (most targets fought alone), unlike the live workshop; a live trial is the user's call.
+
 Dandori, tried and not kept (2026-12-19, 48 seeds each, paired against the same code without it): stepping Logan
 toward the next monster while the pets finish theirs (a tile seeing it within 12, out of its aggro range, within 8 of
 the pets, at 40 % of the target's hits) -344 +- 546 points and one run with a Logan death against none (seed 18: two
