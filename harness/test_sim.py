@@ -19590,6 +19590,44 @@ def test_winterlands_black_ice():
           len(at) >= 2 and len(on_us) == len(at), f"waves {at} Logan {on_us}")
 
 
+def test_winterlands_storm_strike():
+    print("== Winterlands: a winter storm's area strike (each of ours within 4 every 1.5-2.0 s, no cue): live 00:22:43-"
+          "00:23:06 Logan 4 off it took 213 in 22 s; the runner keeps him 5+ off it (tamer.AREA_R from its radius) ==")
+    # live 2026-12-20 00:22:43 (hunt-20261220-001523-cb8c, run review finding 1, capture 20261219_230549): the storm on
+    # (6663, 254) fighting the pets on (6664, 254) and (6663, 253), Logan on (6663, 250) 4 off: a number every ~1.6 s with
+    # art 0xB23F hue 2875 on his tile (and the pets'), 10-19 each; nothing at 5+ off in the review's 9 fights
+    storm, pets, logan = (6663, 254, 40), ((6664, 254), (6663, 253)), (6663, 250)
+
+    def run(rule):
+        w, m = wl_fight("winter storm", logan, at=storm, pets=pets[0])
+        w._teleport(w.pets()[1], (*pets[1], w.stand_z(*pets[1], storm[2])))
+        hurts = _log_hurts(w)
+        m.cd["ooze"] = w.t + 1.0
+        saved = None if rule else tamer.AREA_R.pop("winter storm", None)
+        w.player.hits_max = 100
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=pets)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 15 and w.player.alive:
+                    loop.tick()
+        finally:
+            if saved is not None:
+                tamer.AREA_R["winter storm"] = saved
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [round(n) for _t, v, k, n in hurts if k == "ooze" and v is w.player]
+        return on_us, sim_cheb(w.player.pos, m.pos)
+    check("the table: the storm's strike radius 4, AREA_R 5", tamer.AREA_R.get("winter storm") == 5,
+          str(tamer.AREA_R.get("winter storm")))
+    on_us, d = run(True)
+    check("with the rule: off to 5+ before its strikes reach him, none on Logan in 15 s", not on_us and d >= 5,
+          f"on Logan {on_us} ends {d} off it")
+    on_us, d = run(False)
+    check("...without it (before: its melee stood for it) he stays 4 off and takes them", len(on_us) >= 3,
+          f"on Logan {on_us} ends {d} off it")
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -19750,7 +19788,8 @@ def main():
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
-              test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice):
+              test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
+              test_winterlands_storm_strike):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

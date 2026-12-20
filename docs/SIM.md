@@ -9592,3 +9592,25 @@ kill rate (37 paid kills against 46): its fights take ~19 s a kill against his ~
 the next target on the patrol. The five deaths: black ice's assumed ranged hit (2, 96 and 156 in 15 s), a gift trap and
 its bleed on an enforcer's (1), a miscreant, a yeti and a shaman together (1), shard bleeds and a serpent's surfacing
 (1); each resurrected at Kineta and the session went on.
+
+### Winterlands: the winter storm's area strike (nightly 2026-12-20)
+
+Run review hunt-20261220-001523-cb8c finding 1 (weight 1,990 an hour, "always"): the winter storm's numbers on Logan
+came with art 0xB23F hue 2875 on his own tile, every 1.5-2.0 s, while he stood 3-4 off an awake one (00:21:55-00:29:19,
+capture 20261219_230549): 38 numbers of 10-19 as seen in the window's damage reviews (the review files them under
+whatever monster was nearest), 213 in 22 s at 00:22:44; at 00:22:46.05 three such arts at once, on Logan 4 off and on
+both pets beside it; nothing at 5+ off in its 9 fights. The scenario had no special for it (its melee stood for it, the
+runner kept "3+ off" as for a melee monster).
+
+- **The scenario**: `specials."winter storm"`, an `ooze` round itself: radius 4, every 1.5-2.0 s from 0.5-1.5 s into its
+  fight, one hit each of ours within 4, `damage_player` 12-23 (as seen / 0.81 for the song the world takes off again),
+  `damage_pet` 0 (the pets' numbers from it are its kb melee, 13-23 every 1.64 s, which this strike is [INFERENCE]: not
+  counted twice). The runner reads it as an area hitter: `tamer.AREA_R` 5, so the vet tile, the dip and the walks keep 5+
+  off it (playbook P2, P8).
+- **Test**: test_sim `test_winterlands_storm_strike`, the 00:22:43 layout (the storm on (6663, 254) fighting the pets on
+  (6664, 254) and (6663, 253), Logan on (6663, 250)): with the rule Logan 6 off and no strike on him in 15 s; without it
+  (AREA_R without the storm) he stays 4 off and takes 8 strikes of 11-17.
+- **Batch** (one ticket of 18 minutes, 96 runs seed 17, `--vet-range 5 --heal-in-place`, the night's Winterlands data,
+  the dig rule of the same night in too): points a session 35,057 -> 35,264, paid kills 41.9 -> 42.0, on Logan 349 ->
+  338 a run (the storm 3.6 of it), runs with a Logan death 0 -> 1 (seed 50, 197 s in: a miscreant and a gift trap), pet
+  deaths 1 -> 2. Live the storm had 11 % of the damage on Logan, the batch 1 %: live ran without the rule.

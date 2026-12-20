@@ -17,7 +17,8 @@
       ]
     ],
     "tags": [
-      "20261219_115610"
+      "20261219_115610",
+      "20261219_230549"
     ],
     "note": "sim/calibrate.py's region: the Normal copy of the island (winterlands.NORMAL_BOX, x 6616-6975, y 64-359 with its open water south). Only the packets with Logan in the box count: in capture 20261219_115610 the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02 and 17:30:42-17:38 (the user took over at 17:31:19). The Hard run (13:19:39-13:34:28, the east copy at +704, +436) is out: calibrate has one region for every tag, and Hard's creatures have 1.5x the hits and other numbers"
   },
@@ -1382,6 +1383,34 @@
         "damage_pet": [70, 110],
         "damage_player": [70, 95],
         "note": "Normal, live 2026-12-20 15:13-15:14 (hunt-20261220-151301-872e, damage_review): '*creates winter storm*' (action 4 and 10), then 8 ticks 0.25 s apart from 1.3-1.8 s with effect 0x232E hue 2902 falling round us, on Logan 8-12 a tick at 4-10 tiles (30 ticks, 583 in all), so one number here for its ~85 a storm. The radius 11 is a guess past the 10 seen hit [INFERENCE]; Hard 'at least 8', 7.6-12.1 s apart (n=9), ~22 a tick on each pet (know #17355): the Normal pet numbers are a guess [INFERENCE]. The live runner keeps 12 off an awake one (tamer.CLOCK_KEEP_KINDS) and begins a vet channel only from the storm's end (clock_after_s)."
+      }
+    ],
+    "winter storm": [
+      {
+        "kind": "ooze",
+        "first_s": [
+          0.5,
+          1.5
+        ],
+        "every_s": [
+          1.5,
+          2.0
+        ],
+        "delay_s": 0.0,
+        "bursts": 1,
+        "burst_s": 0.0,
+        "radius": 4,
+        "damage_player": [
+          12,
+          23,
+          17
+        ],
+        "damage_pet": [
+          0,
+          0,
+          0
+        ],
+        "note": "its area strike (nightly 2026-12-20; run review hunt-20261220-001523-cb8c finding 1, weight 1,990 an hour): a number on each of ours within 4 of it every 1.5-2.0 s, art 0xB23F hue 2875 put down on each victim's tile at that instant (00:22:46.05 three at once, Logan 4 off and both pets beside it), no lead. Logan 3-4 off an awake storm: 38 numbers of 10-19 as seen (median 13-14; the driver's damage reviews of the window, captures 20261219_230549 00:21:55-00:29:19), none at 5+ off in the review's 9 fights; here / 0.81 for the 19.1 % song (the world cuts it again). damage_pet 0: the pets' numbers from it are its melee as the kb measured them (13-23 on the pets every 1.64 s, n=123), which this strike is [INFERENCE], so they are not counted twice. The runner keeps AREA_R 5 off it (tamer._area_r)"
       }
     ],
     "packed snow": [
