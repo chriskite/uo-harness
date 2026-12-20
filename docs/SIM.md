@@ -9355,6 +9355,13 @@ minute; the runner live 16:49-16:58 under the fast rules: 2,216 a minute):
 | ... pulls only what we see (`Team.seen`: `pick_target`, `fight`'s 'All Kill' at once, `free_threats`; shipped) | 24 | **35,847** (sd 3,351) | 43.9 | **2,419** | 0 | 0 |
 | ... gold looted in the fight's spare time (`HuntLoop.wl_loot_ok`; 5,560 gold a session; shipped) | 24 | **36,317** (sd 3,231) | 42.6 | **2,451** | 0 | 0 |
 
+Dandori, tried and not kept (2026-12-19, 48 seeds each, paired against the same code without it): stepping Logan
+toward the next monster while the pets finish theirs (a tile seeing it within 12, out of its aggro range, within 8 of
+the pets, at 40 % of the target's hits) -344 +- 546 points and one run with a Logan death against none (seed 18: two
+enforcers on him with the pets 10 off); leaving out the kill's 'All Guard Me' when the next 'All Kill' is due -837 +-
+539 (40.4 paid kills against 42.3). Live the gap from a kill to the next 'All Kill' was already 2.0 s at the median
+(hunt-20261219-233405-b445).
+
 `crawl.CHAIN` (2026-12-19) saves the live tick between patrol legs (~1 s each), which the simulator barely charges
 (`sim/link.py` `READ_COST_S` 20 ms a state read, computing free): these batches only check the play is no worse.
 Mausoleum level 3, 48 seeds (17-64) x 30 min, `--set crawl.CHAIN=True/False`: value banked 95,694 against 94,714

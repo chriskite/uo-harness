@@ -467,6 +467,7 @@ WL_LOOT_R = 6
 WL_LOOT_FRAC = 0.3
 WL_LOOT_DROP_R = 14
 WL_LOOT_STALE_S = 120.0
+WL_LOOT_ITEMS_FRAC = 0.15     # a corpse's items after its gold while the pets' target has this much left (wl_loot_hurry)
 # Loot rights go to whoever did the most damage; opening another player's kill is refused
 # (captures 20261003_113952/_123614/_125556: all 35 refused opens were blue corpses, all 90
 # opened ones grey). The 0xFF sub 0xDEAD notoriety is on the corpse item (world model).
@@ -2893,6 +2894,18 @@ class HuntLoop:
         return next((c for c in list(self.corpses) if c.get("defer_until", 0.0) <= now
                      and (st is None or not self.args.winterlands or self.wl_loot_ok(st, c))), None)
 
+    def wl_loot_hurry(self, st) -> str | None:
+        """--winterlands, between a corpse's items after its gold: why to stop looting now (the pets' target below
+        WL_LOOT_ITEMS_FRAC, its kill and the next pull due; or no fight and a monster to pull), else None."""
+        if self.engaged is not None:
+            mob = st["world"]["mobiles"].get(key_of(self.engaged))
+            if mob is not None and mob.get("hits") is not None and self.frac(mob) < WL_LOOT_ITEMS_FRAC:
+                return f"the pets' target at {self.frac(mob):.0%}"
+            return None
+        if self.pick_target(st) is not None:
+            return "a monster to pull"
+        return None
+
     def wl_loot_ok(self, st, c) -> bool:
         """--winterlands: loot corpse `c` now only when it costs the score nothing: in reach (combat.LOOT_RANGE, no
         walk), or within WL_LOOT_R while a pet is on our target (within tamer.ALONE_R of it) at WL_LOOT_FRAC of its
@@ -3092,8 +3105,6 @@ class HuntLoop:
         if self.args.xp_farm:
             # the XP is the kill's, looted or not; the pack's room goes to the items (user 2026-12-12)
             items = [(k, it) for k, it in items if it.get("graphic") != combat.GOLD_GRAPHIC]
-        if self.args.winterlands:
-            items = [(k, it) for k, it in items if it.get("graphic") == combat.GOLD_GRAPHIC]   # gold only: no time lost
         if not self.args.loot_all:
             skipped = [combat.item_name(it) for _, it in items if not combat.worth_looting(it, self.loot_keep)]
             items = [(k, it) for k, it in items if combat.worth_looting(it, self.loot_keep)]
@@ -3111,6 +3122,12 @@ class HuntLoop:
                 log("a leave rule fired while looting: leaving the rest")
                 break
             if LOOT_AWAKE_STOP and (unsafe := self.loot_unsafe(st, spot)) is not None:
+                break
+            if self.args.winterlands and it.get("graphic") != combat.GOLD_GRAPHIC \
+                    and (hurry := self.wl_loot_hurry(st)) is not None:
+                # the items only while there's time (user 2026-12-19: "have him take loot items too (e.g. aspect cores)
+                # if there's time"): gold goes first (combat.loot_order), the rest stays when the fight wants us
+                log(f"leaving the rest of {c['name']}'s items: {hurry}")
                 break
             if me.get("hits") is not None and self.frac(me) < self.heal_at_now() and self.heal(st):
                 me = self.state()["world"]["self"]
@@ -9672,9 +9689,10 @@ def winterlands_args(args):
     # walks (the score is the kill's, the train items come to the pack by themselves); tamer.Team.fight sends the pets
     # at once (WL_KILL_R) and the patrol waits for pets only beyond WL_PET_LAG_R
     args.hold_first_sight = False
-    # gold looted only in the time the pets' fight leaves us (HuntLoop.wl_loot_ok; user 2026-12-19: "there is time where
-    # Logan is not busy when he could be looting gold in Winterlands and lose no time"); the event's items and tickets
-    # come to the pack by themselves
+    # looted only in the time the pets' fight leaves us (HuntLoop.wl_loot_ok; user 2026-12-19: "there is time where
+    # Logan is not busy when he could be looting gold in Winterlands and lose no time"), gold first and the items while
+    # there's time (wl_loot_hurry: "have him take loot items too (e.g. aspect cores) if there's time"); the event's items
+    # and tickets come to the pack by themselves
     args.loot = True
     # no look-over at a waypoint and no wait for more where one came (user 2026-12-19: "Hunt where you hunt", the
     # coach's finding: 181 of 528 s from a kill to the next target, a 5 s "depleted" wait after most kills and a 1-2 s

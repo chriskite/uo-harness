@@ -1029,7 +1029,9 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, gold looted
    only in time the fight leaves us (`HuntLoop.wl_loot_ok`: a corpse within `WL_LOOT_R` 6 while a pet is on our target
    at `WL_LOOT_FRAC` 30 % of its hits or more, one in reach at any calm moment, one 14 behind or 120 s old left; gold
-   only, the event's items come to the pack by themselves; user 2026-12-19: "looting gold in Winterlands and lose no
+   first, then the items worth taking while the pets' target has `WL_LOOT_ITEMS_FRAC` 15 % left and, with no fight,
+   while nothing is there to pull (`wl_loot_hurry`; user: "have him take loot items too (e.g. aspect cores) if there's
+   time"); the event's items come to the pack by themselves; user 2026-12-19: "looting gold in Winterlands and lose no
    time"; simulator 24 seeds: 5,560 gold a session, points 36,317 against 35,847), the
    pets sent at a target within `tamer.WL_KILL_R` 12 at once ('All Kill', idle or awake; the pull range not cut to the
    spell range: the pets do the killing), a monster hitting us, or awake and within `tamer.WL_INCOMING_R` 4 coming at

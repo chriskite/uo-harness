@@ -5538,6 +5538,12 @@ gold value; everything carried is blessed inside; ejected to town at the end.
 - *Decided (user 2026-12-19)*: camp Santa's workshop, the south-west compound ("a target rich environment"): its
   waypoints come before every other (`--crawl-prefer`, `winterlands.WORKSHOP_BOX`), other players there or not, and
   rest 120 s once depleted [INFERENCE; `docs/NIGHTLY_TODO.md` `winterlands-workshop-respawn` measures it].
+- *Live 2026-12-19 23:34-23:49* (hunt-20261219-233405-b445, Normal, the first session with the proxy's lean snapshot,
+  the chained patrol and the sight-checked pulls): **46,365 points, 64 kills**, no death, against the user's 41,885 and
+  46 by hand; 2.0 s at the median from a kill to the next 'All Kill'. Dandori tried after it (docs/SIM.md "Winterlands"):
+  stepping toward the next monster during the kill and leaving out the kill's guard both lost points in the simulator;
+  not kept. Kept: the corpse's items after its gold while the pets' target has 15 % left (`wl_loot_hurry`; user: "have
+  him take loot items too (e.g. aspect cores) if there's time").
 - *Found 2026-12-19*: the runner "walks slowly and stops frequently" (user) was mostly the proxy's state reads: 3.5 MB
   a read by evening, 0.3 s a step (docs/NOTES.md "The state snapshot grew all day"). Fixed in the proxy's snapshot
   (live after a proxy restart) and the crawl's seek BFS; every crawl gains, not only Winterlands.
