@@ -1358,6 +1358,10 @@ class HuntLoop:
         if why := self.crawl.interrupt(st) or (self.team.pull_check(st) or self.patrol_hold(st)
                                                if self.team is not None else None):
             return why
+        if self.args.winterlands and (self.reindeer_near(st) is not None or self.gift_near(st) is not None):
+            # the tick takes them up (combat_step: ride_reindeer, open_gift); the patrol walked past both until
+            # 2026-12-20 (user: "reindeer mounts just standing there", "ignoring gifts on the ground at full health")
+            return "a reindeer or a gift in reach"
         return "an eerie corpse to fill a soul jar at" if self.soul_corpse(st) is not None else None
 
     def patrol_hold(self, st) -> str | None:
@@ -3629,7 +3633,9 @@ class HuntLoop:
         it at 82 hits (2026-12-19 14:35:43, docs/PLAN.md "Winterlands")."""
         if not self.args.winterlands or winterlands.gift_unsafe(st["world"], self.me(st)) is not None:
             return None
-        got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried)
+        # the whole GIFT_R with no fight on; mid-fight only within GIFT_FIGHT_R, the pets' fight left no farther
+        r = winterlands.GIFT_R if self.engaged is None and not self.attackers(st) else winterlands.GIFT_FIGHT_R
+        got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried, radius=r)
         return got[0][1:] if got else None
 
     def res_clear(self, spot) -> None:
@@ -3747,20 +3753,32 @@ class HuntLoop:
         return got[0][1:] if got else None
 
     def ride_reindeer(self, k: str, m: dict) -> None:
-        """Beside the reindeer `k` (it stands 2-5 s: the walk stops once it's gone) and the stock double-click on it,
-        as on our own mount (mount.try_mount). One try each (reindeer_tried). A `reindeer` job event."""
-        spot = (m["x"], m["y"])
+        """Beside the reindeer `k` (the walk stops once it's gone) and the stock double-click on it, as on our own
+        mount (mount.try_mount); again from beside where it stands now, up to winterlands.REINDEER_TRIES (live
+        2026-12-20 00:23:38, hunt-20261220-001523-cb8c: "That is too far away." from a tile beside it, and no second
+        try). Then it is tried (reindeer_tried). A `reindeer` job event."""
+        self.doing("mount", f"Mounting a reindeer at {m['x']},{m['y']}", (m["x"], m["y"]), serial_of(k))
+        out, spot = "gone", (m["x"], m["y"])
+        for _ in range(winterlands.REINDEER_TRIES):
+            st = self.state()
+            cur = st["world"]["mobiles"].get(k)
+            if cur is None or cur.get("x") is None:
+                out = "gone"
+                break
+            spot = (cur["x"], cur["y"])
+            if cheb(self.pos(st), spot) > 1:
+                why = self.mover.walk_to(lambda: spot, 1, "to the reindeer",
+                                         stop=lambda s: None if k in s["world"]["mobiles"] else "the reindeer is gone",
+                                         max_route=2 * cheb(self.pos(st), spot) + LOOT_DETOUR_STEPS)
+                if why:
+                    log(f"walk to the reindeer at {spot} stopped: {why}")
+                    out = "gone" if "gone" in why else "stopped"
+                    break
+            out = mount_mod.try_mount(escape_mod.LinkIO(self.link), self.human, serial_of(k), 2.0)
+            if out == "riding" or mount_mod.mounted(self.state()):
+                out = "riding"
+                break
         self.reindeer_tried.add(k)
-        self.doing("mount", f"Mounting a reindeer at {spot[0]},{spot[1]}", spot, serial_of(k))
-        st = self.state()
-        if cheb(self.pos(st), spot) > 1:
-            why = self.mover.walk_to(lambda: spot, 1, "to the reindeer",
-                                     stop=lambda s: None if k in s["world"]["mobiles"] else "the reindeer is gone",
-                                     max_route=2 * cheb(self.pos(st), spot) + LOOT_DETOUR_STEPS)
-            if why:
-                log(f"walk to the reindeer at {spot} stopped: {why}")
-                return
-        out = mount_mod.try_mount(escape_mod.LinkIO(self.link), self.human, serial_of(k), 2.0)
         if out == "riding":
             self.count("reindeer_rides")
         log(f"reindeer at {spot}: {out}")

@@ -63,7 +63,10 @@ GIFT_TRAP = "The gift is a trap!"
 # simulator scenario's score table): the broods of a slush, a wintergrip and a mirror ice. Not a target unless on us
 # (HuntLoop.pick_target), nor met on its way to us (tamer.Team.free_threats)
 NO_SCORE = frozenset(("slush water", "gripping tentacle", "transfixed copy"))
-GIFT_R = 8                                     # a gift this close is worth the walk (docs/PLAN.md "Winterlands")
+# A gift this close is worth the walk: at full hits the whole view's near half (user 2026-12-20: "He's also ignoring
+# gifts on the ground when at full health"; 8 until then, and the patrol walked past them: HuntLoop.patrol_stop now stops)
+GIFT_R = 14
+GIFT_FIGHT_R = 8      # ... and with a fight on (the reach until 2026-12-20)
 # A trap's hit (12-56) can come with a bleed: 18 every 3 s for 4+ ticks (the runner's session 2026-12-19
 # 14:35:31-43), 176 over 8 in the user's Hard run. Logan has 100 hits: the runner opened a second gift 7 s after a
 # first one's bleed, at 82 hits with the potion on its cooldown, and died (docs/NOTES.md "Winterlands"). A gift is
@@ -163,7 +166,11 @@ def healer_at(instance: str) -> tuple:
 
 REINDEER = re.compile(r"\breindeer mount\b", re.IGNORECASE)
 REINDEER_BODY = 0x512
-REINDEER_R = 6        # a reindeer left alone was gone 3-6 s after its outrider died (n=1): only one this close is reached
+# A reindeer mount this close is walked to and ridden. 6 until 2026-12-20 (one left alone was gone 3-6 s after its
+# outrider died, n=1), but they stand: 0x000EBE71 in view from 23:29:07 to 00:24:46 (capture 20261219_230549; user
+# 2026-12-20: "There are reindeer mounts just standing there Logan could have taken and ridden")
+REINDEER_R = 14
+REINDEER_TRIES = 3    # double-clicks on one (HuntLoop.ride_reindeer): "That is too far away." once from a tile beside it
 
 
 def reindeers(world: dict, pos, tried=(), radius: int = REINDEER_R) -> list:

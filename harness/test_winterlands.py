@@ -104,13 +104,16 @@ def test_box_and_gifts():
         "0x41000001": {"graphic": 0x46A2, "x": 7530, "y": 564, "container": None},     # 4 off
         "0x41000002": {"graphic": 0x0EED, "x": 7527, "y": 565, "container": None},     # gold, 1 off
         "0x41000003": {"graphic": 0x9999, "x": 7528, "y": 564, "container": None},     # labelled, 2 off
-        "0x41000004": {"graphic": 0x46A7, "x": 7540, "y": 564, "container": None},     # 14 off
+        "0x41000004": {"graphic": 0x46A7, "x": 7541, "y": 564, "container": None},     # 15 off (GIFT_R 14)
         "0x41000005": {"graphic": 0x232A, "x": 7527, "y": 564, "container": "0x40000001"},   # in a bag
         "0x41000006": {"graphic": 0x232A, "x": 1607, "y": 1532, "container": None}},   # in town
         "labels": {"0x41000003": "mysterious gift"}}
     got = [k for _, k, _ in wl.gifts(world, me)]
-    check("the labelled one 2 off, then the 0x46A2 4 off; none farther, in a bag or in town", got
+    check("the labelled one 2 off, then the 0x46A2 4 off; none past GIFT_R, in a bag or in town", got
           == ["0x41000003", "0x41000001"], str(got))
+    check("mid-fight (GIFT_FIGHT_R 8): not the one 15 off either; with radius 15 it comes last",
+          [k for _, k, _ in wl.gifts(world, me, radius=wl.GIFT_FIGHT_R)] == ["0x41000003", "0x41000001"]
+          and [k for _, k, _ in wl.gifts(world, me, radius=15)][-1] == "0x41000004")
     check("a tried one is left out", [k for _, k, _ in wl.gifts(world, me, {"0x41000003"})] == ["0x41000001"])
     def w(hits, buffs=None, poisoned=False):
         return {"self": {"hits": hits, "hits_max": 100, "poisoned": poisoned}, "buffs": buffs or {}}
@@ -120,11 +123,11 @@ def test_box_and_gifts():
           got == [None, "hits 99/100", "hits 82/100", "bleeding", "poisoned"], str(got))
     mobs = {"mobiles": {"0x00065001": {"graphic": 0x512, "x": 6798, "y": 279},                  # 2 off, by body
                         "0x00065002": {"graphic": 0x0C8, "x": 6799, "y": 280},                  # labelled, 1 off
-                        "0x00065003": {"graphic": 0x512, "x": 6810, "y": 279},                  # 12 off
+                        "0x00065003": {"graphic": 0x512, "x": 6815, "y": 279},                  # 15 off (REINDEER_R 14)
                         "0x00065004": {"graphic": 0x191, "x": 6800, "y": 281}},                 # an outrider
             "labels": {"0x00065002": "a reindeer mount", "0x00065004": "a boreal outrider"}}
     got = [k for _, k, _ in wl.reindeers(mobs, (6800, 280))]
-    check("reindeer: the labelled one 1 off, the 0x512 body 2 off; not one 12 off, nor the outrider", got
+    check("reindeer: the labelled one 1 off, the 0x512 body 2 off; not one 15 off, nor the outrider", got
           == ["0x00065002", "0x00065001"], str(got))
 
 
