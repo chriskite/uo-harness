@@ -1284,7 +1284,8 @@ them; the Telegram bridge on by default, no opt-in. Built: `harness/stack.py up|
 (docs/NOTES.md "Stack supervisor"). Before it, each service was started by hand in its own window
 and nothing restarted one that died (the viz's native live-view crash, NOTES 2026-10-04).
 - **One foreground process, children in their own process groups.** Health is the services'
-  listening ports (read from `netstat`, so the supervisor never connects to the game port) plus
+  listening ports (read from the OS TCP table, iphlpapi `GetExtendedTcpTable` in process since 2026-12-19,
+  netstat before; so the supervisor never connects to the game port) plus
   laya's `/health`. A managed service that exits is restarted with a backoff and posts
   `service_down` (once per outage), `service_up`, `service_flapping`.
 - **Stops go through each service's own Ctrl-C path:** a bootstrap maps SIGBREAK to

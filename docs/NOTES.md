@@ -2217,9 +2217,10 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   MSFT_WmiProvider_ExecQueryAsyncEvent_Pre"` (also `..._CreateInstanceEnumAsyncEvent_Pre`) shows every query the
   providers get (no client pid); `Msft_Providers` maps provider to host pid; the WMI-Activity/Operational log names
   the client pid of failed queries; `strings -el` on the AWCC plugin DLLs gave the exact WQL. The fix is outside the
-  repo (admin): stop/disable `DellTechHub` (or uninstall AWCC). Fewer process spawns from the harness (an in-process
-  TCP table instead of netstat) only help once starts fall under ~3/s; then the load is ~0.8 s of WmiPrvSE CPU per
-  process start. Our own `Get-CimInstance Win32_Process` calls (sim/run.py
+  repo (admin): stop/disable `DellTechHub` (or uninstall AWCC). Fewer process spawns from the harness only help once
+  starts fall under ~3/s; then the load is ~0.8 s of WmiPrvSE CPU per process start. Since 2026-12-19 stack.py's tick
+  starts no process: `listening()` reads iphlpapi `GetExtendedTcpTable` and `pid_alive()` uses `OpenProcess` (was a
+  `netstat` and, for an external portless service, a `tasklist` every second). Our own `Get-CimInstance Win32_Process` calls (sim/run.py
   `other_batches`) pay the same ~0.4 s and wait behind AWCC's queue.
 
 ## Backups (NAS, since 2026-10-01)

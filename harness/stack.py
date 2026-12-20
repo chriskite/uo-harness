@@ -97,30 +97,64 @@ def log(msg):
         f.write(line + "\n")
 
 
+_iphlpapi = _kernel32 = None
+
+
 def listening():
-    """{port: pid} of TCP listeners on this machine (netstat; nothing connects to them)."""
-    try:
-        out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True,
-                             timeout=10).stdout
-    except (OSError, subprocess.TimeoutExpired):
+    """{port: pid} of IPv4 TCP listeners on this machine (iphlpapi GetExtendedTcpTable, in process; nothing connects
+    to them). Never a netstat child: Alienware Command Center queries WMI for every process start, ~0.8 s of WmiPrvSE
+    CPU each, and one netstat a tick kept it at ~2 cores (docs/NOTES.md "Windows shell / tooling gotchas")."""
+    import ctypes
+    from ctypes import wintypes
+    global _iphlpapi
+    if _iphlpapi is None:
+        _iphlpapi = ctypes.WinDLL("iphlpapi")
+        _iphlpapi.GetExtendedTcpTable.argtypes = (ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD), wintypes.BOOL,
+                                                  wintypes.ULONG, ctypes.c_int, wintypes.ULONG)
+        _iphlpapi.GetExtendedTcpTable.restype = wintypes.DWORD
+    size = wintypes.DWORD(0)
+    for _ in range(4):                                  # the table can grow between the size call and the read
+        buf = ctypes.create_string_buffer(size.value or 4)
+        # AF_INET (2), TCP_TABLE_OWNER_PID_LISTENER (3)
+        rc = _iphlpapi.GetExtendedTcpTable(buf, ctypes.byref(size), False, 2, 3, 0)
+        if rc == 0:
+            break
+        if rc != 122:                                   # ERROR_INSUFFICIENT_BUFFER: size now holds what it needs
+            return {}
+    else:
         return {}
+    # MIB_TCPTABLE_OWNER_PID: dwNumEntries, then rows of 6 DWORDs (state, local addr, local port, remote addr,
+    # remote port, owning pid); the port in network byte order in the low 16 bits
+    n = ctypes.cast(buf, ctypes.POINTER(wintypes.DWORD))[0]
+    rows = ctypes.cast(ctypes.addressof(buf) + 4, ctypes.POINTER(wintypes.DWORD * 6))
     ports = {}
-    for line in out.splitlines():
-        f = line.split()
-        if len(f) >= 5 and f[0] == "TCP" and f[3] == "LISTENING":
-            try:
-                ports[int(f[1].rsplit(":", 1)[1])] = int(f[4])
-            except ValueError:
-                pass
+    for i in range(n):
+        r = rows[i]
+        ports[((r[2] & 0xFF) << 8) | ((r[2] >> 8) & 0xFF)] = r[5]
     return ports
 
 
 def pid_alive(pid):
+    """True while the process `pid` runs (OpenProcess, in process: no tasklist child a tick, see listening)."""
     if not pid:
         return False
-    out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
-                         capture_output=True, text=True).stdout
-    return f'"{pid}"' in out
+    import ctypes
+    from ctypes import wintypes
+    global _kernel32
+    if _kernel32 is None:
+        _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        _kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        _kernel32.OpenProcess.restype = wintypes.HANDLE
+        _kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+        _kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    h = _kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5             # access denied: it exists (an elevated one, the NAT)
+    try:
+        code = wintypes.DWORD()
+        return bool(_kernel32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259    # STILL_ACTIVE
+    finally:
+        _kernel32.CloseHandle(h)
 
 
 def kill_tree(pid):
