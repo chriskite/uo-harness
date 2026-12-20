@@ -432,7 +432,12 @@ Paste this (or point the session at this section) to start an overseer.
 >      harvesting, recalls home to the house, converts, stores the boards in the stockpile and
 >      exits 0 there ("break due: boards stored"); then `ctl break`. A run started with the next break
 >      under 15 min away makes no trip at all ("break due in N min: too soon for trip 1", exit 0 at home,
->      since 2026-11-20): `ctl break` too, then plan and run again.
+>      since 2026-11-20): `ctl break` too, then plan and run again. The hunt runner (recall mode) takes the
+>      break by itself and keeps running: on `break_due` it winds the visit down (out with the pets, home),
+>      starts the break there, waits it out and goes back in ("break due: taking it here at home", "break
+>      over: going on"); before a visit, it takes a break due within 25 min of agent time at home first.
+>      Do nothing for a hunt's `break_due` but watch for those lines (2026-12-20; the 14:42 break began in
+>      Tidal Tomb level 3 mid-fight).
 >    - `speech_nearby` (since 2026-12-14 a harvest job holds only for staff: a staff mark in view,
 >      `speakers[0].type` "sighting"; ordinary speech holds nothing): possible staff is watching.
 >      `gm_suspected` and the alarm are already up. Look at him if needed (`act single_click

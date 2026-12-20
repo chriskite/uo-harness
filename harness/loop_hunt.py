@@ -220,6 +220,14 @@ AMULET_TEXT = "You have received a winter amulet"
 # another will not drop"): --until-amulet with the run's dungeon's already ours goes nowhere (held_amulet).
 AMULET_NAME = "winter amulet"
 FINISH_CHECK_S = 2.0          # how often the run looks for a `ctl stop --after-trip` request (a meta read)
+# The agent gate's breaks (harness/agent_gate.py) are taken at home, never in a dungeon (user 2026-12-20: "you can't
+# take a break inside a dungeon, fix that"; live 14:42:42 hunt-20261220-143706-71c4: the break started by itself in
+# Tidal Tomb level 3 with a sea serpent engaged, nothing sent for 4.5 min). Its break_due winds the visit down like a
+# stop request (out with the pets, home), and at home the run starts the break itself, waits it out and goes back in.
+# One due within BREAK_SOON_S of agent time is taken at home before a visit rather than met inside it (a Winterlands
+# session can't be left: 15 min, plus the way there).
+BREAK_SOON_S = 25 * 60.0
+BREAK_POLL_S = 5.0
 STOP_POLL_S = 0.5             # how often watch_stop looks for a `ctl stop` (its own store connection)
 ROPE_COOLDOWN_S = 5.3         # knowledge #13325: 5 s from the use (unless PvP flagged), a margin
 ROPE_RETRY_S = 2.0            # after a try that found no landing or got no cursor
@@ -1045,6 +1053,7 @@ class HuntLoop:
         self.corpse_checked = False  # corpse_start looked at the store's record this run
         self.stranded = None         # corpse_return: no way back to the hunt's floor, the leave (tick) out by a moongate
         self.finish_requested = False  # ctl stop --after-trip asked this run to end at home (finished)
+        self.break_due = False         # the agent gate announced its break: the visit winds down to take it at home
         self.amulet = None           # the server's winter-amulet line, once heard (on_amulet; --until-amulet: finished)
         self._finish_checked = 0.0     # monotonic: the last look at that request
         self.rearm_failed = None     # why the last re-equip couldn't be planned (logged once)
@@ -9130,6 +9139,41 @@ class HuntLoop:
                 log("stop requested: winding down, out with the pets, home, then done")
         return self.finish_requested
 
+    def break_watch(self, st) -> bool:
+        """The agent gate's break is due (its break_due_at, BREAK_GRACE_S before it starts by itself): True, logged once;
+        the visit winds down to take it at home (BREAK_SOON_S' rule)."""
+        gate = st.get("gate") or {}
+        if gate.get("break_due_at") is not None and not self.break_due:
+            self.break_due = True
+            left = gate.get("break_starts_in_s")
+            log("break due" + (f" (it starts by itself in {left:.0f} s)" if left is not None else "")
+                + ": winding down, out with the pets, the break at home, then back in")
+        return self.break_due
+
+    def break_at_home(self, st) -> bool:
+        """At home before a visit: the gate's break when it is due (break_watch) or due within BREAK_SOON_S, started
+        now (the gate's "break" action) and waited out; True when one was taken."""
+        gate = st.get("gate") or {}
+        soon = gate.get("next_break_in_s")
+        if not (self.break_due or gate.get("break_due_at") is not None
+                or (soon is not None and soon <= BREAK_SOON_S)):
+            return False
+        why = "break due" if self.break_due or gate.get("break_due_at") is not None \
+            else f"break due in {soon / 60:.0f} min of agent time"
+        g = self.link.gate("break")
+        until = g.get("break_until")
+        log(f"{why}: taking it here at home" + (f", {until - time.time():.0f} s" if until else ""))
+        self.memory.job_event("hunt", "break", {"why": why, "until": until}, **self._where(st))
+        while True:
+            self.doing("break", "On the agent gate's break at home")
+            g = self.link.gate()
+            if not g.get("break_until") or g.get("state") not in ("break",):
+                break
+            time.sleep(BREAK_POLL_S)
+        self.break_due = False
+        log("break over: going on")
+        return True
+
     def finish_why(self) -> str:
         """The leave's reason when finished(): "done", or why it is (the amulet)."""
         return "done: a winter amulet dropped" if self.args.until_amulet and self.amulet is not None else "done"
@@ -9339,6 +9383,8 @@ class HuntLoop:
         if recall and (self.finished() or self.timed_out()):
             log("the run is over (--kills / --timeout): not resting or going back in")
             return False
+        if recall:
+            self.break_at_home(self.state())
         if (severity == "urgent" and not recall) or self.args.rest_to <= 0 or not self.rest():
             raise Abort(f"left the hunt ({why}); not going back in")
         if self.wait_lag() and (self.finished() or self.timed_out()):
@@ -9472,7 +9518,7 @@ class HuntLoop:
             elif self.corpse_run is not None and self.corpse_age() >= CORPSE_RUN_S:
                 self.corpse_clear(f"given up: {self.corpse_age() / 60:.0f} min since the death", "expired", st)
         attackers = self.attackers(st)
-        winding = self.finished() or self.timed_out()
+        winding = self.finished() or self.timed_out() or self.break_watch(st)
         if winding and self.args.winterlands and self.visit is not None:
             # --winterlands: no way out but the session's end (no recall inside, no gate: winterlands_over), so a stop
             # request, --kills or --timeout plays the session on to its ejection and the run ends at home after it
@@ -9493,7 +9539,8 @@ class HuntLoop:
         if reason is None and self.stranded is not None:
             reason = (self.stranded, "info")
         if reason is None and winding and ((not attackers and not self.corpses) or self.timed_out(60.0)):
-            reason = (self.finish_why() if self.finished() else "time is up", "info")
+            reason = (self.finish_why() if self.finished() else "time is up" if self.timed_out()
+                      else "break due", "info")
         if reason is None and not winding and not attackers and self.engaged is None and not self.corpses:
             reason = self.loot_home(st) or self.oxygen_return(st)
         if self.crawl is not None:
@@ -9749,6 +9796,7 @@ class HuntLoop:
                 # started at home with hurt pets (live 2026-11-10 22:39, after a death: Clicquot 13 %, Borealish 17 %,
                 # below --pet-leave-at): the rest between visits first (rest: the vet supplies to --pet-heal-at)
                 raise Abort(f"the pets aren't healed after {self.args.rest_timeout:.0f} s of rest: not going in")
+            self.break_at_home(st)
             entered = self.enter_by_recall()
             st = self.state()
         elif self.args.enter and not self.at_hunt(st):

@@ -2574,6 +2574,42 @@ def wl_brood_run():
           out["its wintergrip 3 off"] == ([WG], WG) and out["no wintergrip"] == ([], None), str(out))
 
 
+def break_home_run():
+    print("\n== the gate's break: due in a visit winds it down; at home it is started and waited out ==")
+    # user 2026-12-20: "you can't take a break inside a dungeon, fix that" (live 14:42:42 in Tidal Tomb level 3)
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    link = TamerLink()
+    link.feed(login_pkt(), hits_pkt(SELF, 100, 100))
+    calls, answers = [], [{"state": "break", "break_until": time.time() + 1}, {"state": "running", "break_until": None}]
+
+    def gate(action=None):
+        calls.append(action)
+        return answers.pop(0) if answers else {"state": "running"}
+    link.gate = gate
+    args = loop_hunt.arg_parser().parse_args(["--no-loot", "--human", "off", "--no-map", "--spot", str(SPOT[0]),
+                                              str(SPOT[1]), "--memory", db])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    saved = loop_hunt.BREAK_POLL_S
+    loop_hunt.BREAK_POLL_S = 0.01
+    try:
+        st = loop.state()
+        far = loop.break_at_home({**st, "gate": {"next_break_in_s": 3600}})
+        due = loop.break_watch({**st, "gate": {"break_due_at": time.time(), "break_starts_in_s": 600}})
+        taken = loop.break_at_home({**st, "gate": {"break_due_at": time.time()}})
+        soon = loop.break_at_home({**st, "gate": {"next_break_in_s": 600}})
+    finally:
+        loop_hunt.BREAK_POLL_S = saved
+        store.close()
+    check("an hour off: none; due: the visit winds down, at home 'break' sent and waited out (break_due cleared); "
+          "10 min off at home: taken now", (far, due, taken, loop.break_due, soon, calls[0])
+          == (False, True, True, False, True, "break"), str((far, due, taken, loop.break_due, soon, calls)))
+
+
 def wl_low_pay_run():
     print("\n== --winterlands: an idle tree spirit is pulled only when nothing better is in reach ==")
     # user 2026-12-20: "I feel like fighting tree spirits is a trap"; winterlands.LOW_PAY
@@ -2920,6 +2956,7 @@ if __name__ == "__main__":
             wl_brood_run()
             unseen_moved_run()
             wl_low_pay_run()
+            break_home_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

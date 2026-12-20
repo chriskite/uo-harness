@@ -575,6 +575,13 @@ class Link:
         self.since = resp["next"]
         return resp
 
+    def gate(self, action: str | None = None) -> dict:
+        """The proxy's agent gate on the state port ({"op": "gate"}[, action]: "break" starts the break now): its
+        status dict after the action ({} when the proxy answers none)."""
+        self.st.sendall(self._req({"op": "gate", **({"action": action} if action else {})}))
+        resp = json.loads(self.st_file.readline() or b"{}")
+        return resp.get("gate") or {}
+
     def state(self) -> dict:
         """Movement truth, the world model and new events (`last` keeps it)."""
         self.last = self._query(True)

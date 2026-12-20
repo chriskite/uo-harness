@@ -3667,6 +3667,17 @@ before loot and fight):
 
 The lumber runner does the same before each chop (docs/LUMBER_LOOP.md §2).
 
+## The agent gate's breaks (user 2026-12-20: "you can't take a break inside a dungeon, fix that")
+
+The gate's break (harness/agent_gate.py) used to start by itself wherever Logan stood once its 10 min of grace ran
+out. The live 14:42:42 break began in Tidal Tomb level 3 with a sea serpent engaged, and nothing was sent for 4.5 min.
+Now, in recall mode, the run takes it at home itself. Its `break_due` (`break_watch`, read from every state's `gate`)
+winds the visit down like a stop request: the fights on us end, then out with the pets and home (the leave
+"break due"). At home (`ready_to_go_back`, and before the first visit in `run`), `break_at_home` sends the gate's
+"break" action (`Link.gate`), waits the break out, then goes back in. One due within `BREAK_SOON_S` (25 min of agent
+time) is taken at home before a visit rather than met inside it. A Winterlands session can't be left: 15 min, plus
+the way there. Test: test_loop_hunt `break_home_run`.
+
 ## Lag (user 2026-12-16; `harness/lag.py`, `HuntLoop.lag_watch`, `lag_leave`, `lag_hold`)
 
 A player who sees two seconds of lag stops taking fights and gets somewhere safe. Logan died on Ossuary 3 at 20:09:35
