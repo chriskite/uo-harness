@@ -2932,7 +2932,7 @@ class Team:
         # tick ahead of it; the pets followed him about and he died in 13 s, then again 11 s after the resurrection
         urgent = calm_pets and self.guard_needed and not self.follow_called and bool(self.h.attackers(st))
         return (self.follow_needed and self.ghost_follow()) or self.out_of_fire(st) or self.flee(st) \
-            or (urgent and self.guard()) or self.regroup_step(st) \
+            or (urgent and self.guard()) or (calm_pets and self.wl_on_us_kill(st)) or self.regroup_step(st) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
             or (low and self.vet(st, calm=calm)) \
@@ -8758,6 +8758,33 @@ class Team:
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
+
+    def wl_on_us_kill(self, st) -> bool:
+        """--winterlands: a monster hitting us that the pets don't fight gets 'All Kill' at once, before any step
+        (spacing, duck, reposition). Simulator 2026-12-19 seed 24 (the live 17:31 death's layout: the run-out's end by
+        two tree spirits and two tundra shamans): 8 s of "duck", "keeping off the tank" and "to a better tile" with the
+        tree spirits on him and no command at them, dead; in a dungeon fight() waits KILL_AFTER_S for the guarding pets
+        to take it. The nearest such attacker; not one 'All Kill' went at within KILL_REPEAT_S, nor one "cannot be
+        seen" from here."""
+        if not getattr(self.a, "winterlands", None):
+            return False
+        h, now = self.h, time.monotonic()
+        mobs = st["world"]["mobiles"]
+        free = []
+        for a in h.attackers(st):
+            s = serial_of(a["serial"])
+            m = mobs.get(f"0x{s:08X}")
+            if m is None or m.get("x") is None or self.engaged(st, s) \
+                    or now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S or self.kill_unseen(st, s, now):
+                continue
+            free.append((cheb(h.pos(st), (m["x"], m["y"])), s, m))
+        if not free:
+            return False
+        d, s, m = min(free, key=lambda f: f[0])
+        log(f"'All Kill' at the {m.get('name') or 'monster'} 0x{s:08X} hitting us {d} off, the pets not on it "
+            f"(Winterlands: before any step)")
+        self.all_kill(s)
+        return True
 
     def wl_split(self, st, serial: int, mob: dict, now: float) -> bool:
         """--winterlands: the next one pulled while the pets finish this one (user 2026-12-19: "Pull the next one during

@@ -653,6 +653,8 @@ WL_PULL_BUDGET = 6.0          # ... --pull-budget (3)
 WL_PET_LAG_R = 12             # ... a pet farther than this holds the patrol (WALK_IN_LAG_R 8): they keep up, mounted too
 WL_GHOST_MOVES = 400          # ... the ghost's walk to the wandering healer (the island is 276 route steps across)
 WL_OPEN_R = 3                 # ... the run out of the station: this close to its open spot
+WL_RES_CLEAR_R = 8            # ... no resurrection with an awake monster this close to the healer (winterlands_ghost)
+WL_RES_CLEAR_S = 45.0         # ... waited out this long at most, a ghost off her (monsters leave a ghost alone)
 JAR_DEFER_S = tamer.AT_ONCE_S  # --pets: an eerie corpse whose walk stopped on the pull budget waits this long (past the
 #                               "no other way on" memory, so the retry stops at the same place again); a hold ("letting
 #                               it come") only until our next kill, and one within soul_jar.FILL_WALK_R not at all
@@ -962,7 +964,9 @@ class HuntLoop:
         self.floor_seen = {}         # serial -> (its tile, our tile, on our floor?) (on_our_floor's cache)
         self.progress_t = 0.0        # monotonic: the engaged target was last adjacent or hurt
         self.hurt_t = {}             # serial -> monotonic time of its latest damage (event or "-N")
-        if args.pull_range > SPELL_RANGE:
+        # --winterlands: the pets do the killing ('All Kill' reaches the view, tamer.WL_KILL_R), so the pull range isn't
+        # Logan's spells' (simulator 2026-12-19: WL_PULL_RANGE 12 cut to 10 here, "a target in reach" only at 10)
+        if args.pull_range > SPELL_RANGE and not args.winterlands:
             log(f"--pull-range {args.pull_range} is beyond spell range: using {SPELL_RANGE}")
             args.pull_range = SPELL_RANGE
         self.prev_hits = None
@@ -1340,6 +1344,10 @@ class HuntLoop:
         pets are still near him"."""
         if self.team is None:
             return None
+        if self.args.winterlands and (ghost := next((p for p in self.team.pets(st) if p["dead"]), None)) is not None:
+            # no leave there for a pet's death: no patrol till the vet supplies raise it (Team.to_pet, vet; pick_target
+            # pulls nothing meanwhile)
+            return f"{ghost['name']}'s ghost to raise ({ghost['dist']} off)"
         return self.pets_busy(st) or self.pets_lagging(st)
 
     def lag_watch(self, st) -> bool:
@@ -2085,6 +2093,11 @@ class HuntLoop:
         of the anchor (the fight spot; crawling, us). A target dropped as pinned is passed over until its skip ends,
         unless it attacks us; crawling, so is a creature type the crawl avoids (too strong or too slow for us)."""
         world, me, pos = st["world"], self.me(st), self.pos(st)
+        if pull and self.args.winterlands and self.team is not None and any(p["dead"] for p in self.team.pets(st)):
+            # a pet's ghost in view: nothing new pulled till the vet supplies raise it (no leave there for a pet's
+            # death: simulator 2026-12-19 seed 24, FlUOrencePugh's ghost left behind on the next 'All Kill' and Logan
+            # fought on with one pet, then none, dead 8 times)
+            pull = False
         atts = self.attackers(st)
         on_us = {serial_of(a["serial"]) for a in atts}
         beside = {serial_of(a["serial"]) for a in atts if a["dist"] <= max(LOOSE_R, a["reach"])}
@@ -2128,6 +2141,10 @@ class HuntLoop:
                 continue
             if s not in attacking and aggro.type_key((world.get("labels") or {}).get(key) or mob.get("name")) \
                     in (self.args.never_aggro or aggro.NEVER_AGGRO):
+                continue
+            if self.args.winterlands and s not in on_us and kind in winterlands.NO_SCORE:
+                # pays no score (a brood that dies with its maker): not ours unless it hits us (simulator 2026-12-19
+                # seed 21: 14 s on a transfixed copy after its mirror ice died)
                 continue
             if self.live_target(st, s)[0] is None:
                 continue
@@ -3505,8 +3522,26 @@ class HuntLoop:
         Follow Me' from the recall; the hunt (its spot, the crawl's start) begins where the walk ends."""
         spot = winterlands.in_instance(winterlands.OPEN_SPOTS[self.wl_played % len(winterlands.OPEN_SPOTS)], instance)
         self.doing("enter", f"Out of the station to the open snow at {spot}", spot)
+
+        def met(s):
+            # the hunt begins where the first monster off the platform comes within WL_KILL_R or one hits us, not in
+            # its midst with the pets a tile behind (simulator 2026-12-19 seed 24, the live 17:31 death's layout: the
+            # west spot by two tree spirits and two tundra shamans, dead 9 s after the walk's end)
+            if self.attackers(s):
+                return "something on us"
+            if self.team is None:
+                return None
+            here = self.pos(s)
+            for m in self.team.view(s).mobs:
+                fr = winterlands.to_frame(m["pos"][0], m["pos"][1])
+                if not m["never"] and cheb(m["pos"], here) <= tamer.WL_KILL_R \
+                        and not (fr and winterlands.in_station(fr[1:])):
+                    return f"a {m['kind']} {cheb(m['pos'], here)} off"
+            return None
         try:
-            self.mover.walk_to(lambda: spot, WL_OPEN_R, "out of the station")
+            why = self.mover.walk_to(lambda: spot, WL_OPEN_R, "out of the station", stop=met)
+            if why:
+                log(f"out of the station: {why}; hunting from here")
         except WalkFailed as e:
             log(f"out of the station: {e}; hunting from here")
         if self.team is not None:
@@ -3522,6 +3557,31 @@ class HuntLoop:
             return None
         got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried)
         return got[0][1:] if got else None
+
+    def res_clear(self, spot) -> None:
+        """--winterlands, a ghost: not resurrected into a monster's swings. While an awake hostile stands within
+        WL_RES_CLEAR_R of the healer's `spot` (up to WL_RES_CLEAR_S), the ghost waits GHOST_AWAY off her: monsters
+        leave a ghost alone and go back to their spot. Simulator 2026-12-19 seed 24: a tree spirit stood by Kineta
+        and Logan, resurrected beside it with both pets dead, died 13 more times there in 9 minutes."""
+        t0 = time.monotonic()
+        said = False
+        while time.monotonic() - t0 < WL_RES_CLEAR_S:
+            st = self.link.state()
+            near = [m for k, m in st["world"]["mobiles"].items()
+                    if m.get("x") is not None and (m.get("flags") or 0) & threats.FLAG_WARMODE
+                    and cheb((m["x"], m["y"]), spot) <= WL_RES_CLEAR_R and combat.attackable(st["world"], k)[0]
+                    and not m.get("pet") and (self.team is None or serial_of(k) not in self.team.roster)]
+            if not near:
+                return
+            if not said:
+                said = True
+                log(f"ghost: {len(near)} awake monster(s) by the healer ({', '.join(m.get('name') or '?' for m in near[:3])}); "
+                    f"waiting off her for them to leave")
+                if cheb(tuple(self.pos(st)[:2]), spot) < GHOST_AWAY:
+                    self.ghost_away(spot, {}, "ghost: off the healer while it is busy")
+            self.doing("wait", "Dead: waiting for the monsters by the healer to leave", spot)
+            time.sleep(1.0)
+        log(f"ghost: monsters still by the healer after {WL_RES_CLEAR_S:.0f} s; going in all the same")
 
     def winterlands_ghost(self, why: str) -> None:
         """--winterlands, dead in a session (user 2026-12-19: "observe how I resurrected at the healer, the winterlands
@@ -3551,6 +3611,7 @@ class HuntLoop:
                     raise Abort(f"{why}; ejected from the Winterlands a ghost")
                 if n:
                     self.ghost_away(spot, {}, "ghost: off the healer")
+                self.res_clear(spot)
                 self.doing("leave", f"Dead: the ghost to the wandering healer at {spot[0]},{spot[1]}", spot)
                 g = self.walk_for_offer(spot, healer.RESURRECT_GUMP_ID, "ghost: to the wandering healer",
                                         max_moves=WL_GHOST_MOVES)
@@ -7259,7 +7320,10 @@ class HuntLoop:
                 dx, dy = land[0] - spot[0], land[1] - spot[1]
                 k = max(GHOST_AWAY / max(abs(dx), abs(dy)), 1.0)
                 ways.append((spot[0] + round(dx * k), spot[1] + round(dy * k)))
-            ways.append((spot[0] + GHOST_AWAY, spot[1]))
+            # east of him, else any other side a route reaches (the Winterlands' Kineta: east of her is the station's
+            # platform, no route; simulator 2026-12-19 seed 17 "ghost: off the healer: no route from (6790, 141)")
+            ways += [(spot[0] + dx * GHOST_AWAY, spot[1] + dy * GHOST_AWAY)
+                     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1))]
             away = next((w for w in ways if self.mover.plan(st, nav.within(w, 1), mobiles=False)[0]), ways[-1])
             self.mover.walk_to(lambda: away, 1, label, max_moves=GHOST_TOWN_MOVES)
         left = GHOST_OFFER_GAP_S - (time.monotonic() - t0)

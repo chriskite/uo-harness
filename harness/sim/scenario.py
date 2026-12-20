@@ -140,7 +140,8 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
         seen = {k: v for k, v in seen.items() if k not in ("note", "cast_note")}
         if sx != 1.0:
             seen.update({k: [v * sx for v in seen[k]] for k in ("damage", "damage_player") if seen.get(k) is not None})
-        ranged = {**(ranged or {"range": df["ranged_range"], "keep": 1}), **seen}
+        # a type the wiki gives no spells (the Winterlands' tundra shaman, wintergrip, black ice): the engine's cadence
+        ranged = {**(ranged or {"range": df["ranged_range"], "keep": 1, "every_s": df["ranged_every_s"]}), **seen}
     if ranged is not None and ranged.get("shock") and up.get("spell_x", 1.0) != 1.0:
         # the volt wisp's shock (DamageMax x 1.0, knowledge #14486) follows the week's spell damage: its numbers are a
         # normal week's, the Challenger week's measured over spell_x (docs/NOTES.md "Mount Petram: the volt wisp's

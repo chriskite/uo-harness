@@ -8989,3 +8989,62 @@ cut, `World._specials`); before, its hits were plain and level 3's 32 runs saw n
   -> 1.0). Pet deaths on level 4 146 -> 150.
 - **Test:** `test_aegis_chaos_warriors_stair` (the swing's stacks and cut; seeds 6-8 of the replay at the live pace,
   dead walked, alive fought).
+
+## Winterlands (2026-12-19)
+
+User 2026-12-19, after Logan died live 13 s after the run-out (docs/NOTES.md "Winterlands"): "You need to build a
+simulator for Winterlands and prove that your runner actually does a good job before we try again live". The event
+scenario `harness/data/sim/winterlands.json` (`--scenario winterlands`), built from capture `20261219_115610` (the
+user's Normal and Hard runs, the runner's sessions of 14:28, 16:43 and 17:30). The runner is the live one with
+`--winterlands normal --tickets N` (run.py passes them for a scenario with an `event` block and applies
+`loop_hunt.winterlands_args` as `main()` does).
+
+- **The world** (`sim/world.py`, only with the scenario's `event` block, `scenario.check_event`): Gaston the train
+  conductor by the Prevalia bank and his two gumps (the live layouts and lines), the ticket taken, us and the pets on
+  the station platform (z 58), the session's lines (+287 s, +588 s) and its end at 889 s with the ejection by the bank,
+  a score line after each kill by us or a pet (the kind's points; shared kills by the damage share), gifts (trap with
+  its bleed on us and the pets beside us, +3,000, the 10 % damage bonus), Kineta's resurrection on the island. In a
+  session a death keeps the pack (everything is blessed there, know 17286).
+- **The data** (`winterlands.json`, `_kb.json` from `kb_scan.py --location Winterlands` plus 16 rows by hand,
+  `_observed.json` from `calibrate.py --scenario winterlands`): 134 spawns, 23 kinds with their points, 13 specials
+  (the shardling's shards and bleed, the snow serpent's burrow, the broods, the wolfrider's volley, the miscreant's
+  snowballs, the yeti's intimidate, the kobold's device, the arachnid's web, the tree spirit's vines and bleed, the
+  enforcer's bleed, the packed snow's roll), other players. Assumed, not measured: respawn 180-360 s, the shard
+  radius 5, the serpent's surfacing radius 6, black ice's ranged hit on Logan (its pets' 66-77), the gift rate. **The
+  specials are read by the live runner too** (aggro.scenarios: TARGET_AREA and the stand-off).
+- **Run:** `python harness/sim/run.py --scenario winterlands --runs 48 --seed 17 --minutes 18 --tickets 1 --jobs 4 --json
+  -- --vet-range 5 --heal-in-place`; the summaries' `event_points`, `event_points_per_min`, `event_kills_paid`,
+  `event_sessions_detail`. Tests: `test_winterlands_conductor`, `_session`, `_score`, `_gifts`, `_hunt`, `_ghost`.
+
+### What the batches found, and the runner after them
+
+One session a run, seed 17 on, per session (the user's Normal run by hand: 41,885 points, 46 paid kills, 2,830 a
+minute; the runner live 16:49-16:58 under the fast rules: 2,216 a minute):
+
+| runner | runs | points a session | paid kills | points a minute | runs with a Logan death | pet deaths |
+|---|---|---|---|---|---|---|
+| as live at 17:30, with the 17:31 guard fix | 24 | 33,838 (13 finished) | 38.4 | | 1 (4 deaths, seed 24) | 2 |
+| the run-out stops at the first monster; 'All Kill' at one on us before any step | 24 | 32,332 | 36.7 | | 0 | 0 |
+| ... pull range 12 not cut to the spell range; the ghost waits out monsters by Kineta; no pull with a pet's ghost; the pack kept | 24 | 33,703 | 37.3 | | 1 | 2 |
+| ... no-score broods no target (shipped) | 48 | **33,056** (sd 2,812) | 37.2 | **2,231** | 5 (one death each) | 2 |
+
+The first build crashed 10 of 24 runs on a data bug (an observed-only ranged attack with no `every_s`; the loader now
+gives it the engine's) and reproduced the live 17:31 death: seed 24's run-out ended by two tree spirits and two tundra
+shamans, the pets a tile behind, 8 s of "duck", "keeping off the tank" and "to a better tile" with no command at the
+tree spirits, dead; resurrected beside the one camping Kineta with both pets dead and no vet supplies (the corpse took
+the pack), 13 more deaths in 9 minutes. Fixed in the runner: the run-out ends where the first monster off the platform
+comes within 12 (`winterlands_run_out`'s stop), a monster hitting us that the pets don't fight gets 'All Kill' before
+any step (`Team.wl_on_us_kill`), the ghost waits off Kineta while an awake monster stands within 8 of her
+(`res_clear`), nothing is pulled and the patrol holds while a pet's ghost waits for the vet supplies (`pick_target`,
+`patrol_hold`), the walk off a healer tries every side (`ghost_away`).
+
+Tried and not kept: the crawl's waypoint seen from 13 in sight (from SEEN_R 7): -535 +- 593 points on the same 23
+seeds. Not significant either way at 24 runs (+- 700-900 a session): one pet sent at the next monster at once
+(`tamer.WL_SPLIT_FRAC` 1.0, +704 +- 769), the pull range 12 (+1,358 +- 897, kept: the pets do the killing).
+
+The shipped runner plays at its live rate (2,231 a minute against 2,216) and at 79 % of the user's. The gap is the
+kill rate (37 paid kills against 46): its fights take ~19 s a kill against his ~13 (his 69 % of the session fighting,
+16 % of it in front of the pets pulling the next ones; the runner's 2 %), and 24 % of its session goes from a kill to
+the next target on the patrol. The five deaths: black ice's assumed ranged hit (2, 96 and 156 in 15 s), a gift trap and
+its bleed on an enforcer's (1), a miscreant, a yeti and a shaman together (1), shard bleeds and a serpent's surfacing
+(1); each resurrected at Kineta and the session went on.

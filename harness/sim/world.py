@@ -5241,8 +5241,11 @@ class World:
         an empty one stands for the pack's. -> its serial."""
         pl = self.player
         corpse = self.player_corpse((pl.x, pl.y), [], z=pl.z)
-        moved = [s for s, it in self.items.items() if it.get("container") == self.backpack
-                 and it.get("kind") not in BLESSED_KINDS]
+        # in a Winterlands session everything is blessed (know 17286): the pack keeps it all (before, the runner came
+        # back from Kineta with no vet supplies and its pets' ghosts were never raised: seed 24, 2026-12-19)
+        blessed_all = (self.sc.get("event") or {}).get("kind") == "winterlands" and self._wl_where(pl.pos) is not None
+        moved = [] if blessed_all else [s for s, it in self.items.items() if it.get("container") == self.backpack
+                                        and it.get("kind") not in BLESSED_KINDS]
         for s in moved:
             it = self.items[s]
             it["container"] = corpse

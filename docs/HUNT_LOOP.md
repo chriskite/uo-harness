@@ -1018,14 +1018,20 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    station into the open (`winterlands_run_out`; user 2026-12-19: "The first thing it should do is run out into the
    open area before hunting"): every player lands on the platform, so its spawn is fought over; the walk goes to
    `winterlands.OPEN_SPOTS` (west (6764, 144), south (6786, 200): where the user's own sessions ran in their first
-   45 s), the next one each session, and the hunt's spot and the crawl start there. A run started inside a session
-   (the user handing Logan back) hunts from where he stands (`run`), no ticket, no run-out.
+   45 s), the next one each session, and the hunt's spot and the crawl start there. The walk ends early where the first
+   monster off the platform comes within `tamer.WL_KILL_R` or one hits us (its `stop`; simulator seed 24, the live 17:31
+   death's layout), then 'All Guard Me'. A run started inside a session hunts from where Logan stands (`run`), no
+   ticket; on the platform it runs out first.
 3. Inside: the crawl over the island (`--crawl`, `--crawl-box` its land: `winterlands_args`; the floor is ~26,400
    tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` is opened while
    a trap can't kill us (`winterlands.gift_unsafe`: full hits, no bleed or poison; user 2026-12-19) (`gift_near`,
    `open_gift`, a `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, no loot, the
-   pets sent at a target within `tamer.WL_KILL_R` 12 at once ('All Kill', idle or awake), no pets-first step-in or
+   pets sent at a target within `tamer.WL_KILL_R` 12 at once ('All Kill', idle or awake; the pull range not cut to the
+   spell range: the pets do the killing), a monster hitting us that the pets don't fight 'All Kill' before any step
+   (`Team.wl_on_us_kill`), no target of a kind that pays no score (`winterlands.NO_SCORE`: the broods) unless it hits
+   us, nothing pulled and no patrol while a pet's ghost waits for the vet supplies (`pick_target`, `patrol_hold`),
+   no pets-first step-in or
    stop before an idle monster (`Team.front`, `front_stop`, `step_back` off: each cost ~5 s live, 16:47:03-08 and
    16:48:12-17), the patrol held for a pet only beyond `WL_PET_LAG_R` 12, no look-over at a waypoint and no wait
    where one came (`--crawl-dwell 0`, `--crawl-depleted-s 0`: 181 of 528 s went from a kill to the next target in
@@ -1047,7 +1053,8 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    the pets on our tile), the drop-off, then step 1 again until `--tickets` sessions are played (0: until the
    tickets run out). A `winterlands_session` job event per session.
 
-5. Dead in a session (`died` raises `WinterlandsDeath`, caught by `hunt`): the ghost walks to the wandering healer
+5. Dead in a session (`died` raises `WinterlandsDeath`, caught by `hunt`; the ghost first waits off her while an
+   awake monster stands within `WL_RES_CLEAR_R` 8 of her, up to 45 s: `res_clear`): the ghost walks to the wandering healer
    (`winterlands.healer_at`: Kineta at (6789, 142) in Normal, Baxter on the same frame tile in Hard), stops at her
    resurrection offer and accepts (`winterlands_ghost`, `walk_for_offer`), then the session goes on; no corpse run
    (all is blessed there). Ejected a ghost, or no offer after `GHOST_RES_TRIES` walks: Abort. The user's own death
