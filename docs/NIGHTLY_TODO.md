@@ -35,6 +35,38 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### lowtide-scavenger-swing: the lowtide scavenger's '*takes large swing*' reach
+
+- **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 ("Unknown": '*takes large swing*' 29 on Logan 1 off).
+- **Where**: tidal_tomb, level 1, lowtide scavenger.
+- **Question**: does the large swing hit beyond 1 tile (an area swing round the scavenger, or a line), and whom does it
+  hit: only its target, or each of us within some radius?
+- **Until then**: the scavenger is a plain melee monster (reach 1) in harness/data/sim/tidal_tomb_kb.json; no special
+  in harness/data/sim/tidal_tomb.json, so the runner keeps the plain melee keep-off.
+- **Look**: `python harness/damage_review.py --window <day's TT window>` and the capture's speech/emote rows: every
+  '*takes large swing*' by a lowtide scavenger, then the numbers on Logan and the pets within 1.5 s after, with each
+  one's distance from the scavenger at the cue.
+- **Decide**: 6 swings with someone of ours 2+ off at the cue. Hit at 2+ in 2 or more: add a 'large swing' burst
+  special with that radius (tidal_tomb.json, `text` the emote) so tamer.AREA_R keeps off it, a test in harness/test_sim.py,
+  and a `know add` entry. None hit at 2+: record reach 1 in the kb notes and close.
+- **Evidence so far**: 2026-12-19 one swing, 29 on Logan 1 off (20:50:35, hunt-20261219-203304-a3c8).
+
+### tt-level1-loose-31: the unattributed 31 on Logan at 21:20:55.85 on level 1
+
+- **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca ("Unknown": a 31 at 21:20:55.85, maybe a brood pincer
+  crab from 2 off [INFERENCE]).
+- **Where**: tidal_tomb, level 1, the corridor nest by (6644, 2030): dungeon-nest crab broods, pincer crabs.
+- **Question**: which monster dealt the 31, and from how far? A brood pincer crab that emerged ('*emerges*') 2 off, or
+  another special?
+- **Until then**: the brood is modelled as the nest crab's brood in harness/data/sim/tidal_tomb.json; no reach-2 hit
+  for a pincer crab.
+- **Look**: `python harness/damage_review.py --task <TT task id>` on each night's level 1 crossings: numbers on Logan
+  of 25-35 with no named source within 1, the mobiles within 3 at the number, and the last '*emerges*' or animation
+  within 2 s before.
+- **Decide**: 3 such numbers with the same source. A brood pincer crab hitting from 2: give it reach 2 in the kb and a
+  test. Another special: model it as its evidence says. Fewer than 3 in a week: report only and close as rare.
+- **Evidence so far**: 2026-12-19 one number, 31 at 21:20:55.85 (hunt-20261219-211737-e1ca).
+
 ### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn
 
 - **Added**: 2026-12-19, the Winterlands simulator build (docs/SIM.md "Winterlands"; user: "build a simulator for
