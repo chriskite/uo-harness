@@ -68,3 +68,6 @@ models/
 # ore node scan of the map files (harness/ore_nodes.py scan): regenerable
 harness/data/ore_nodes.json
 harness/data/ore_nodes.json.part
+
+# fixer agents' scratch dirs (frozen simulator priors, 11 GB copies of harness.db)
+.scratch*/
