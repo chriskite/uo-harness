@@ -6022,7 +6022,16 @@ class HuntLoop:
             landing = tuple(home["landing"][:2])
             if tuple(self.pos(self.state())[:2]) != landing:
                 self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
-            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, home["dropoff"], bags=bags,
+            plan = home["dropoff"]
+            if self.args.winterlands and not self.finished() and plan.get("to_chest"):
+                # sessions left: the tickets stay in the pack for them (user 2026-12-20: "it needs to not do that between
+                # consecutive Winterlands sessions"; live 00:31:26 the drop-off put the 4 left into the chest)
+                tc = plan["to_chest"]
+                plan = {**plan, "to_chest": {
+                    **tc, "names": [n for n in tc.get("names") or () if not winterlands.TICKET.search(n)],
+                    "graphics": [g for g in tc.get("graphics") or ()
+                                 if str(g).lower() != f"0x{winterlands.TICKET_GRAPHIC:04x}"]}}
+            out = dropoff.run(escape_mod.LinkIO(self.link), self.human, plan, bags=bags,
                               looted=self.loot_items)
         except (dropoff.DropoffError, Abort) as e:
             self.memory.job_event("hunt", "dropoff", {"ok": False, "error": str(e), "carried": before,
