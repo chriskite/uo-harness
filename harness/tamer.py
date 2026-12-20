@@ -1266,6 +1266,14 @@ GROUND_MARKS["unknown"] = (None, None, 0, DEFAULT_GROUND_R, DEFAULT_GROUND_S, f"
 # stood on then, radius 1, reach 16): live (hunt-20261219-144506-d5fc, run review finding 2) it hit Logan 3 of 3 digs.
 DIG_MARK = True               # a switch for the simulator
 DIG_MARGIN_S = 0.3
+# ...and a dig heard once its digger is gone from view, or from one not yet named: it goes under (0x1D) ~0.5 s after its
+# '*digs*', and the tick reads an emote 0.45-0.82 s late (sim.link EMOTE_LAG_S), so the tick often finds no crab to
+# place, and a crab whose name hasn't come (live 2026-12-19 19:29:21 "duck: the idle  0x000C1CCA", -30 on Logan 2 s
+# later) has no kind. Then the marks are the tiles we and the pets stood on at the emote (pos_hist), the kind its label or
+# the widest of that emote's diggers (nightly 2026-12-20: of the window's 7 nest crab digs on Logan since the marks, 3
+# unread live; replayed with today's runner under the live emote lags 1 of 15 avoided at every lag, with this 7:
+# docs/SIM.md "Tidal Tomb: the nest crab's dig read after it went under")
+DIG_GONE = True
 
 
 def _dig_marks() -> dict:
@@ -5700,6 +5708,13 @@ class Team:
             return
         world, key = st["world"], f"0x{s:08X}"
         mob = world["mobiles"].get(key)
+        if DIG_MARK and DIG_GONE and text in DIG_MARKS and s not in self.h.dead and (
+                mob is None or mob.get("x") is None
+                or type_key((world.get("labels") or {}).get(key) or mob.get("name")) not in DIG_MARKS[text]):
+            label = type_key((world.get("labels") or {}).get(key) or (mob or {}).get("name"))
+            kind = label if label in DIG_MARKS[text] else max(DIG_MARKS[text], key=lambda k: DIG_MARKS[text][k][1:])
+            self.dig_mark(st, s, mob if mob and mob.get("x") is not None else None, kind, text, now - heard_age(et), et)
+            return
         if (mob is None or mob.get("x") is None) and TARGET_EMOTE and s not in self.h.dead \
                 and (kind := next((k for tx, k in TARGET_SELF if tx == text), None)) is not None:
             # gone from view by the time the tick reads it (the packed snow rolls off at its '*packs snow*'): the emote
@@ -5715,7 +5730,7 @@ class Team:
         if kind in CLOCK_AREA and text == CLOCK_AREA[kind][1]:
             self.clock_t[s] = now - heard_age(et)
         if DIG_MARK and kind in DIG_MARKS.get(text, {}):
-            self.dig_mark(st, s, mob, kind, text, now - heard_age(et))
+            self.dig_mark(st, s, mob, kind, text, now - heard_age(et), et)
         if TARGET_EMOTE and kind in TARGET_EMOTES.get(text, {}):
             self.target_emotes[s] = (now, text, kind)
             if s not in self.target_emote_seen:
@@ -5737,23 +5752,30 @@ class Team:
                            {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
                             "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
 
-    def dig_mark(self, st, s: int, mob: dict, kind: str, text: str, at: float):
-        """emote_watch's part at a dig's emote (DIG_MARKS: the radiant burrowbug's '*digs*') heard at monotonic `at`:
-        the tile of each of ours within its reach now (ours and each live pet's) a ground mark of its radius (mark_t,
-        mark_tiles) for its lead: it comes up on one of them with its hit."""
+    def dig_mark(self, st, s: int, mob: dict | None, kind: str, text: str, at: float, et: float | None = None):
+        """emote_watch's part at a dig's emote (DIG_MARKS: the radiant burrowbug's '*digs*') heard at monotonic `at`
+        (event time `et`): the tile of each of ours within its reach (ours and each live pet's, now and as we stood at
+        the emote: pos_hist) a ground mark of its radius (mark_t, mark_tiles) for its lead: it comes up on one of them
+        with its hit. `mob` None: gone under before the tick read it (DIG_GONE), every one of those tiles."""
         reach, r, _lead = DIG_MARKS[text][kind]
-        c = (mob["x"], mob["y"])
-        ours = [tuple(self.h.pos(st)[:2])] + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
-        tiles = list(dict.fromkeys(t for t in ours if cheb(t, c) <= reach))
+        me = tuple(self.h.pos(st)[:2])
+        pets = [p for p in self.pets(st) if not p["dead"]]
+        ours = [me] + [(p["x"], p["y"]) for p in pets]
+        if DIG_GONE and et is not None:
+            snaps = [h for h in self.pos_hist if h[0] <= et]
+            then = [h for h in snaps if h[0] >= et - CUE_TILE_BACK_S] + snaps[-1:]
+            ours = [h[1] for h in then] + [h[2][p["serial"]] for h in then for p in pets if p["serial"] in h[2]] + ours
+        c = (mob["x"], mob["y"]) if mob is not None else None
+        tiles = list(dict.fromkeys(t for t in ours if c is None or cheb(t, c) <= reach))
         if not tiles:
             return
         name = f"{kind}'s dig"
         for t in tiles:
             self.mark_t[t] = (at, name)
         self.count("dig_marks")
-        log(f"the {kind} 0x{s:08X} {cheb(c, ours[0])} off digs: it comes up on the tile of the one of us it targets "
-            f"({', '.join(map(str, tiles))}) in {GROUND_MARKS[name][5]}, hitting each of us within {r}; {r + 1}+ off "
-            f"them till then")
+        log(f"the {kind} 0x{s:08X} {'gone, ' if c is None else f'{cheb(c, me)} off '}digs: it comes up on the tile of "
+            f"the one of us it targets ({', '.join(map(str, tiles))}) in {GROUND_MARKS[name][5]}, hitting each of us "
+            f"within {r}; {r + 1}+ off them till then")
 
     def trap_seen(self, st, tile=None):
         """spray_watch's part at a spike trap gone off: `tile` (from the spikes' art), else our own, is a trap's,

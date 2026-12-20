@@ -1885,7 +1885,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    its target stood on at the emote, each of us within 1 hit; reach 16): at the emote the tiles of ours within 16 of it
    are marks of radius 1 for 2.36 s, the stand-off steps 2+ off them, also inside the walk in's "the pets guard" hold
    (`walk_in_fight` runs the stand-off first). Live it hit Logan 3 of 3 digs, twice standing through that hold (-21,
-   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **An item on the ground that goes off**
+   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **A dig read late** (`tamer.DIG_GONE`, since
+   nightly 2026-12-20): a digger goes under (0x1D) ~0.5 s after its emote and the tick reads an emote 0.45-0.82 s late,
+   so the crab is often gone from the world when the emote is read, and an unnamed one has no kind; then the marks are
+   the tiles we and the pets stood on at the emote (`pos_hist`, as `CUE_TILE_THEN`) and the kind its label or the
+   widest digger of that emote. Log: "the dungeon-nest crab 0x... gone, digs: it comes up on ...". test_sim
+   `test_tidal_dig_gone` (the 18:38:37 layout, the damage review's worst dig). **An item on the ground that goes off**
    (`tamer.ITEM_MARKS`, `ITEM_MARK`; since 2026-12-20; user: "keep Logan out of range of ... the other mob that drops
    the crystals that explode"; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the
    kobold's device (2026-12-20)"): a scenario burst whose `art` has `mark_s` (the item's time to the hit) names its

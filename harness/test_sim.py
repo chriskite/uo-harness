@@ -8263,6 +8263,62 @@ def test_tidal_dig_step():
           f"cue {cue} digs {[(t, v.name) for t, v in digs]} dist {d}")
 
 
+def test_tidal_dig_gone():
+    print("== Tidal Tomb: a nest crab's '*digs*' read after it went under (the tick 0.82 s late, the crab gone 0.5 s after "
+          "its emote): the tiles we stood on at the emote are its marks, and Logan is off his before it comes up there ==")
+    # live 2026-12-19 18:38:37.86 (hunt-20261219-182310-3522, the damage review's worst dig: -32 at 18:38:39.68 on
+    # (6643, 2036)): Logan (6644, 2038), the pets (6644, 2040), the crab (6646, 2036) awake on him. Under the live emote lag
+    # the tick read the emote with the crab gone from the world and placed no mark (nightly 2026-12-20: the window's 15
+    # digs on Logan replayed, the runner before the rule read 2-5 of them); tamer.DIG_GONE marks the tiles of the emote's
+    # instant (pos_hist)
+    from sim import link as simlink
+    logan, pets, crab_at = (6644, 2038), ((6644, 2040), (6644, 2040)), (6646, 2036)
+
+    def scene(on):
+        w = tidal_world(logan, [{"key": "dungeon-nest crab", "at": [*crab_at, -16]}], z=-16)
+        w.player.z = w.stand_z(*logan, -16)
+        crab = next(o for o in w.mobs.values() if o.kind == "monster")
+        crab.z = w.stand_z(*crab_at, -16)
+        loop, clock, store, patched = hurt_loop(w, 96, pets_at=pets)
+        for p in w.pets():
+            p.z = w.stand_z(p.x, p.y, -16)
+        _hold_on(w, crab, w.player)
+        crab.spec = {**crab.spec, "step_s": 1e9,
+                     "specials": [{**sp, "max": 0} if sp["kind"] == "brood" else sp for sp in crab.spec["specials"]]}
+        crab.next_step = 1e9
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w._warm(crab, True)
+        crab.cd["brood"] = w.t + 1e9
+        was, simlink.EMOTE_LAG_S = simlink.EMOTE_LAG_S, (0.82,)     # the live emote lag's longest
+        was_gone, tamer.DIG_GONE = tamer.DIG_GONE, on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 3.0:     # the fight on as live: the song up, the pets guarding
+                    loop.tick()
+                w._place(w.player, (*logan, w.stand_z(*logan, -16)), d=0)
+                for p, xy in zip(w.pets(), pets):
+                    w._place(p, (*xy, w.stand_z(*xy, -16)), d=0)
+                hurts = _log_hurts(w)
+                crab.cd["brood"] = w.t + 0.05
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 4.0 and w.player.alive:
+                    loop.tick()
+        finally:
+            simlink.EMOTE_LAG_S, tamer.DIG_GONE = was, was_gone
+            store.close()
+            simclock.uninstall(patched)
+        return [round(n) for _t, v, k, n in hurts if k == "burst" and v is w.player], out.getvalue(), w.player.pos[:2]
+    on_us, said, end = scene(True)
+    check("read once it went under ('gone, digs'), Logan off the tile before it comes up: no dig on him",
+          not on_us and "gone, digs: it comes up" in said, f"on Logan {on_us} ends {end}")
+    on_us, said, end = scene(False)
+    check("...without it (before): no mark, the dig on him as live", on_us, f"on Logan {on_us} ends {end}")
+
+
 def test_tidal_buccaneer_hook():
     print("== Tidal Tomb: a drowned buccaneer's hook lands on its target up to 11 off and each of us within 1 of that one, "
           "not round itself; an awake one on a pet beside Logan: he keeps 2+ off the pets (tamer.TARGET_AREA) and never "
@@ -19601,7 +19657,7 @@ def main():
               test_team_run,
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
-              test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step,
+              test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
               test_tidal_l1_pets_first,

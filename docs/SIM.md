@@ -4317,6 +4317,30 @@ hunt-20261219-211737-e1ca for the pinch):
 - **The oozing noughtilus' aura** `action` 10: its numbers on Logan came 1.07-1.5 s after its animation 10 (n=5), the
   damage review's cue for its bursts (the simulator sends none).
 
+### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
+
+The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on
+level 1, flagged `telegraphed`, `beyond radius 1`): 15 digs on Logan in 6 runs of 2026-12-18/19 (-9 to -32, 8 before
+the dig marks of e903dd8, 7 after). Of the 7 after, the runner's log has the dig line ("... N off digs: it comes up on
+...") for 4 (18:25, 18:38, 18:58, 19:44) and Logan was hit anyway (the step 2+ off came late, or the walk "out of charge
+reach" took him past the mark); 3 have none (19:13, 19:29, 21:20). The crab goes under (0x1D) about 0.5 s after its '*digs*' and the tick
+reads an emote 0.45-0.82 s late (sim.link `EMOTE_LAG_S`), so the tick often finds no crab in the world, and
+`Team.emote_watch` dropped an emote whose speaker had no tile; one more (19:29:20) was a crab not yet named ("duck: the
+idle  0x000C1CCA"), no kind.
+
+- **Replay** (scratch `replay_dig.py`, the night's directory): each of the 15 moments from `play_review.py --moment`
+  (Logan, the pets and the crab at the '*digs*' second, the tile the number landed on), the crab digging at once at the
+  one of ours nearest that tile, the runner warmed 3 s into the fight as live (the song up, the pets guarding), then put
+  back on the cue's tiles; each emote lag of 0.45, 0.64 and 0.82 s. The runner before the rule: Logan hit in 12, 12 and
+  14 of 15, the dig line logged in 2, 2 and 5; avoided at every lag 1 of 15. With `tamer.DIG_GONE` (the marks from the
+  tiles we and the pets stood on at the emote, `pos_hist` as `CUE_TILE_THEN`, the kind its label or the emote's widest
+  digger): hit in 0, 2 and 8 of 15; avoided at every lag 7 of 15. At 0.82 s the read leaves 0.7-1.2 s of the dig's
+  1.52-2.06 s for two steps.
+- **Test**: test_sim `test_tidal_dig_gone`, the damage review's worst dig (18:38:37: Logan (6644, 2038), the pets
+  (6644, 2040), the crab (6646, 2036) awake on him; -32 live) under the 0.82 s lag: with the rule no dig on Logan, without
+  it -18 as live.
+- **Batches**: see the report's Simulator line of the night (the level 1 lag batch before and after).
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate
