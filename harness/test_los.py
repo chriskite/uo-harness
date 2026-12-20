@@ -35,6 +35,14 @@ CAPTURE = [
     ("21:26:24 Discordance shadowguard on the z 25 floor", (5201, 682, 25), (5194, 682, 25), True),
     ("21:27:09 Discordance vampire countess", (5182, 678, 25), (5177, 681, 25), True),
     ("21:30:20 Discordance shadowguard", (5192, 686, 25), (5194, 681, 25), True),
+    # Winterlands' Santa's workshop, session_20261219_230549 (hunt-20261219-231747-fc08): 'All Kill' through its log
+    # walls answered 500237, z the walkable surface's (los.surface_z) as aggro.View reads it
+    ("23:23:18 All Kill winterlands worker: 500237 (log walls, 6726,226)", (6733, 235, 42), (6723, 223, 45), False),
+    ("23:23:33 All Kill winterlands miscreant: 500237 (log wall 0x735D, 6720,229)", (6722, 230, 40), (6716, 228, 45),
+     False),
+    ("23:23:49 All Kill winterlands overseer: 500237 (log wall 0x734F, 6718,231)", (6722, 230, 40), (6716, 231, 45),
+     False),
+    ("23:23:55 All Kill winterlands miscreant, taken (no 500237)", (6722, 230, 40), (6718, 235, 41), True),
 ]
 
 

@@ -2192,6 +2192,12 @@ class HuntLoop:
             return None
         anchor = self.anchor(st)
         near = [(s, m) for s, m in cands if cheb(anchor, (m["x"], m["y"])) <= self.args.pull_range]
+        if self.args.winterlands and near and self.team is not None:
+            # --winterlands pulls at once ('All Kill', no walk up first): only one we see, or the server answers "Target
+            # cannot be seen." (live 2026-12-19 23:23:18-23:24:14, hunt-20261219-231747-fc08: six 'All Kill's at
+            # workshop monsters behind its walls, our sight model blocked on every one; user: "it keeps all killing
+            # things it can't see"). The patrol walks on until one is in sight
+            near = [(s, m) for s, m in near if s == self.engaged or self.team.seen(st, s)]
         if self.walk_rush and near:
             near = [(s, m) for s, m in near if self.in_way(st, s, m)]     # the leave walk, no room for its gold
         return min(near, key=lambda sm: cheb(pos, (sm[1]["x"], sm[1]["y"])))[0] if near else None

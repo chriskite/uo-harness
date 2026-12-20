@@ -8563,7 +8563,7 @@ class Team:
             h.disengage("dropped")
             return
         if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
-                and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R \
+                and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, serial) \
                 and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S and not self.kill_unseen(st, serial, now):
             # --winterlands (user 2026-12-19: "Play more aggressively we gotta go fast"): the pets are sent at the
             # target at once, idle, awake or busy with another player, rather than waiting on guard for it to come on
@@ -9412,16 +9412,26 @@ class Team:
                 continue
             out.append((cheb(pos, (m["x"], m["y"])), s, m, True))
         if getattr(self.a, "winterlands", None):
-            for vm in self.view(st).mobs:
+            v = self.view(st)
+            for vm in v.mobs:
                 s = vm["serial"]
                 if s in seen or not vm["war"] or vm["never"] or vm["kind"] in winterlands.NO_SCORE \
-                        or cheb(vm["pos"], pos) > WL_INCOMING_R:
+                        or cheb(vm["pos"], pos) > WL_INCOMING_R or not v.we_see(vm, v.pos, combat.VIEW_RANGE):
+                    # one behind a wall isn't on its way to us yet, and 'All Kill' at it is "Target cannot be seen."
+                    # (live 23:23:30, a workshop worker 4 off through the wall)
                     continue
                 m = mobs.get(f"0x{s:08X}")
                 if m is None or m.get("x") is None or not free(m) or self.kill_unseen(st, s, now):
                     continue
                 out.append((cheb(pos, (m["x"], m["y"])), s, m, False))
         return out
+
+    def seen(self, st, serial: int) -> bool:
+        """We see `serial` from where we stand by the server's targeting rule (aggro.View.we_see within
+        combat.VIEW_RANGE); True for one not in the view (no sight to judge by)."""
+        v = self.view(st)
+        m = next((m for m in v.mobs if m["serial"] == serial), None)
+        return m is None or v.we_see(m, v.pos, combat.VIEW_RANGE)
 
     def free_stop(self, st) -> str | None:
         """--winterlands: a walk's stop: a monster on us or coming at us that no pet is on (free_threats), so the tick

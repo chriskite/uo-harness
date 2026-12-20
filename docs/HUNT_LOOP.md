@@ -1044,7 +1044,11 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
    (it rolls) included. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
-   Hard: hoary wyrms are never pulled (`--never-aggro`). Not riding, a reindeer mount (a killed boreal outrider's,
+   Pulled at once, so only what we see (`Team.seen`, aggro.View.we_see by the server's targeting rule): `pick_target`
+   takes no unseen monster to pull, `fight`'s 'All Kill' at once and `free_threats`' "coming at us" skip one behind a
+   wall (live 23:23:18-23:24:14, hunt-20261219-231747-fc08: six 'All Kill's through Santa's workshop's log walls, each
+   "Target cannot be seen."; harness/test_los.py has them). Hard: hoary wyrms are never pulled (`--never-aggro`).
+   Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. The Mover paces mounted
    steps by itself (`movement.mounted`).
