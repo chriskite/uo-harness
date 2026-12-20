@@ -283,6 +283,19 @@ REGROUP_APART = True          # a pet on follow beside us in such a hitter's rea
 #                               --vet-range (regroup_apart)
 TRAIL_N = 400                 # our last tiles walked (Team.trail): the ground cleared behind us
 TRAIL_NEAR = 1                # a tile this close to one of them is on it
+# No live pet and a melee monster coming on (playbook P7, P9, P12, P26: alone, a tamer doesn't trade blows). Live
+# 2026-12-19 21:15:06-16.70 on Tidal Tomb level 2 (hunt-20261219-203304-a3c8, docs/NOTES.md "Tidal Tomb: dead on level 2
+# with both pets down"): both pets dead at a combustive zoa and two voidfins, the ghosts not raised under attack, and the
+# stand-off's 4-6 step walks kept Logan 1-3 off the voidfins: their strikes as they came up (-17, -26, -20) and their
+# spins (-20, -19), 100 -> 0 in 5 s. A player peaces it and gets out of its reach first: 12+ off, the cleared ground first
+# (Team.no_pet_tile), or through the moongate or the walk's next teleporter when nearer; raises the pets there; leaves
+# when it keeps coming (Team.no_pet_flee). On since 2026-12-19 (docs/SIM.md "... dead with both pets down").
+NO_PET_FLEE = True            # the rule (a switch for the simulator)
+NO_PET_X = 2                  # one in war mode this far past its reach (its swing, or the area hit round it: AREA_R)
+NO_PET_LEGS = 3               # ...this many walks off it with no pet raised between, then the leave (leave_reason)
+NO_PET_EXIT_STEPS = 12        # a --leave-gate moongate or the walk in's next teleporter this near and nearer: by it
+NO_PET_REPEAT_S = 1.0         # ...a walk no sooner than this after the last
+NO_PET_PEACE = True           # ...Peacemaking on the nearest first (P26), once a walk
 FLEE_STEPS = 16              # Team.flee: a tile out of an awake pontiff's sight within this many steps
 FLEE_REPEAT_S = 2.0          # ...looked for again this often while it sees one of us
 POISON_S = 10.0               # "*looks violently ill*" over a pet: poisoned for this long (vet supplies cure)
@@ -2318,6 +2331,8 @@ class Team:
         self.ghost_followed = False      # ...said for a ghost (ghost_follow): unfollow once none is left
         self.wipes = []                  # [(monotonic, {serial: type}, pet name)]: pet deaths and their groups (wiped)
         self.regroup = None              # the regroup under way (wiped): {"group", "what", "t0", "walked", "legs"}
+        self.no_pet = None               # no live pet with a monster coming on (no_pet_flee): {"t0", "t", "legs"}
+        self.no_pet_stuck = None         # ...and why it can't be got clear of: the leave (leave_reason)
         self.trail = collections.deque(maxlen=TRAIL_N)  # our tiles walked, the latest last (_pos_snap; regroup_tile)
         self.backspawn = {}              # (x, y) -> stealther type: its spawn spot (seed_backspawn, sightings)
         self.backspawn_pending = []      # [(spot, kind, facet)] collected, not yet within BACKSPAWN_SEED_R
@@ -2755,6 +2770,10 @@ class Team:
         now = time.monotonic()
         if self.flee_stuck is not None and self.flee_seers(st):
             return self.flee_stuck + ": leaving", "attention"
+        if self.no_pet_stuck is not None:
+            if self.dead_since and not any(not p["dead"] for p in self.pets(st)):
+                return self.no_pet_stuck + ": leaving", "attention"
+            self.no_pet = self.no_pet_stuck = None          # a pet alive again (raised, or at home): over
         seen = {p["serial"]: p for p in self.pets(st)}
         for s, name in self.roster.items():
             p = seen.get(s)
@@ -3764,6 +3783,176 @@ class Team:
         self.h.doing("vet", f"Healing the pets back up away from the {self.regroup['what']}")
         time.sleep(0.3)
         return True
+
+    # ------------------------------------------------------------ no live pet: out of a melee monster's reach
+    @staticmethod
+    def no_pet_reach(kind: str) -> int:
+        """Tiles from which a melee monster of `kind` hurts us: its swing (aggro.melee_reach) or the area hit round it
+        (AREA_R: the fins' spins 3), the wider."""
+        return max(aggro.melee_reach(kind), AREA_R.get(kind, 0))
+
+    def no_pet_threats(self, st) -> list[dict]:
+        """NO_PET_FLEE: with a pet dead and none alive in view, the awake melee monsters (aggro.View mobs in war mode,
+        not shy, caster or ranged) within their reach (no_pet_reach) + NO_PET_X of us, the nearest first; else []. A
+        live pet in view again (raised) ends the rule's walks and leave."""
+        if not NO_PET_FLEE:
+            return []
+        if not self.dead_since or any(not p["dead"] for p in self.pets(st)):
+            self.no_pet = self.no_pet_stuck = None
+            return []
+        v, now = self.view(st), time.monotonic()
+        near = [(cheb(m["pos"], v.pos), m) for m in v.mobs
+                if m["war"] and not (m["shy"] or m["caster"] or m["ranged"]) and m["serial"] not in self.h.dead
+                and self.effects.get(m["serial"], {}).get("calm", 0) <= now]     # pacified: no hit till it's hurt
+        return [m for d, m in sorted(near, key=lambda o: o[0]) if d <= self.no_pet_reach(m["kind"]) + NO_PET_X]
+
+    def no_pet_peace(self, st, m: dict) -> bool:
+        """--peace: Peacemaking at `m` (no_pet_flee's nearest) when the skill is ready, it is in our sight within
+        BARD_RANGE, not pacified, not immune after a Barding Break and not beyond our skill (playbook P26: both pets down,
+        peace what is on Logan). Once a walk off them (`no_pet` "peace": the leg it went in): it fails or not, the walk
+        goes next. True when the skill went out."""
+        now, s, np = time.monotonic(), m["serial"], self.no_pet
+        fx = self.effects.get(s, {})
+        if not NO_PET_PEACE or not self.a.peace or self.no_instrument or np.get("peace") == np["legs"] \
+                or now < self.skill_ready \
+                or now < self.calm_ready or fx.get("calm", 0) > now or fx.get("immune", 0) > now \
+                or (SKILL_PEACE, m["kind"]) in self.beyond or not self.bard_sees(st, s):
+            return False
+        np["peace"] = np["legs"]
+        log(f"no live pet: Peacemaking on the {m['kind']} 0x{s:08X} {cheb(m['pos'], self.h.pos(st))} off first")
+        self.count("no_pet_peace")
+        return self.use(SKILL_PEACE, s)
+
+    def no_pet_flee(self, st) -> bool:
+        """NO_PET_FLEE: no live pet and an awake melee monster within its reach + NO_PET_X of us (no_pet_threats, a
+        pacified one left out): before anything else but a landing hit's step off (the stand-off's), Peacemaking on the
+        nearest once (no_pet_peace), then out of their reach with the ghosts on 'All Follow Me': to no_pet_tile (REGROUP_R
+        off each of them, the walk never nearer to one in its reach), or by the nearest way off this ground when it is
+        nearer and none of them stands by it (HuntLoop.no_pet_exit: a --leave-gate moongate, the leave; the walk in's
+        next teleporter, through it). Clear of them, the care's vet supplies raise the ghosts. Still coming on after
+        NO_PET_LEGS walks with no pet raised, no tile and no way off, or no vet supplies to raise them: `no_pet_stuck`, the
+        visit's leave (leave_reason). Not on a leave's own walk (walking_out): it takes us away. Playbook P7, P12, P26;
+        live 2026-12-19 21:15 (NO_PET_FLEE above; run review hunt-20261219-203304-a3c8 finding 1). True when it played or
+        walked."""
+        threats = self.no_pet_threats(st)
+        if not threats or self.no_pet_stuck is not None:
+            return False
+        h, now = self.h, time.monotonic()
+        if h.walking_out:
+            return False                  # on the leave's walk: that walk takes us away (simulator: walks off its way)
+        pos = h.pos(st)
+        if self.mark_due(pos) or self.spray_due(st, pos):
+            return False                  # a ground mark or a spray landing on us: the stand-off's step off it first
+        np = self.no_pet
+        if np is None:
+            np = self.no_pet = {"t0": now, "t": -1e9, "legs": 0}
+        if now - np["t"] < NO_PET_REPEAT_S:
+            return False
+        m = threats[0]
+        what = f"the {m['kind']} 0x{m['serial']:08X} {cheb(m['pos'], pos)} off" + (
+            f" (and {len(threats) - 1} more)" if len(threats) > 1 else "")
+        if not healing.in_pack(st["world"], h.me(st), VET_SUPPLIES_GRAPHIC):
+            # nothing to raise them with: no ground to win by walking off it, the leave (simulator, level 2, 64 runs:
+            # three walks with none left, then the leave, dead on it where the run without the rule got out)
+            self.no_pet_stuck = f"no live pet, {what}, no vet supplies to raise them"
+            log(f"no live pet: {what}; no vet supplies to raise them: leaving")
+            self.count("no_pet_leaves")
+            return False
+        if self.no_pet_peace(st, m):
+            return True
+        if np["legs"] >= NO_PET_LEGS:
+            self.no_pet_stuck = f"no live pet, {what} after {np['legs']} walks off it"
+            log(f"no live pet: {what} still coming on after {np['legs']} walks off it; leaving")
+            self.count("no_pet_leaves")
+            return False
+        to, note = self.no_pet_tile(st, threats)
+        ex = h.no_pet_exit(st, NO_PET_EXIT_STEPS)
+        if ex is not None and all(cheb(ex[1], t["pos"]) > self.no_pet_reach(t["kind"]) for t in threats) \
+                and (to is None or ex[2] <= cheb(to, pos)):
+            kind, tile, n = ex
+            if kind == "gate":
+                self.no_pet_stuck = f"no live pet, {what}; the moongate at {tile} {n} steps off"
+                log(f"no live pet: {what}; out by the moongate at {tile}, {n} steps")
+                self.count("no_pet_gates")
+                return False
+            np["legs"], np["t"] = np["legs"] + 1, now
+            log(f"no live pet: {what}; through the teleporter at {tile}, {n} steps, the ghosts on 'All Follow Me'")
+            self.count("no_pet_hops")
+            if not self.on_follow:
+                self.say("all follow me")
+            h.doing("retreat", f"Through the teleporter away from the {m['kind']}", tile)
+            label = "through the teleporter away"
+            try:
+                h.no_pet_hop(tile, label)
+            except Abort as e:
+                if not str(e).startswith(label):
+                    raise
+                log(f"no live pet: {e}")
+            return True
+        if to is None:
+            self.no_pet_stuck = f"no live pet, {what}, no tile {REGROUP_R}+ off it"
+            log(f"no live pet: {what}; no tile within {3 * REGROUP_R} steps {REGROUP_R}+ off it; leaving")
+            self.count("no_pet_leaves")
+            return False
+        np["legs"], np["t"] = np["legs"] + 1, now
+        log(f"no live pet: {what}; out of its reach to {to[:2]}, {REGROUP_R}+ off{note}; the ghosts raised there")
+        self.count("no_pet_walks")
+        if not self.on_follow:
+            self.say("all follow me")     # the ghosts come along to the channel
+        h.doing("retreat", f"Getting out of the {m['kind']}'s reach, no pet alive", to[:2])
+        label = "out of its reach"
+        mv, keys = h.mover, []
+        for t in threats:                 # the route leaves them the far way, not past them (as around_fights)
+            k = f"no-pet:{t['pos'][0]},{t['pos'][1]}"
+            mv.danger[k] = (t["pos"][:2], self.no_pet_reach(t["kind"]))
+            keys.append(k)
+        try:
+            with self.around_melee(st):
+                h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * REGROUP_R,
+                                max_route=3 * REGROUP_R, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"no live pet: {e}")
+        finally:
+            for k in keys:
+                mv.danger.pop(k, None)
+        return True
+
+    def no_pet_tile(self, st, threats: list) -> tuple:
+        """no_pet_flee's tile -> ((x, y, z) or None, a note for the log): as the regroup's (regroup_tile), within 3 x
+        REGROUP_R steps, REGROUP_R from each of `threats`, out of fire, ranked by the awake monsters whose reach takes it
+        (awake_reach), the depth in an area hit's reach, the idle eyes (aggro.View.stand_score), the steps, then on our
+        trail (the ground we cleared, P12) before off it; the walk there never nearer to an awake melee monster within its
+        reach (no_pet_reach: a voidfin's spin 3) than we stand now, so it leaves them the far way. The regroup's tile puts
+        the trail before the steps and its walk keeps only their swing: in the simulator (test_sim test_no_pet_flee) that
+        walked Logan back past the voidfin that had followed him up our trail, 23-25 steps round it, dead."""
+        v = self.view(st)
+        if v.walk is None:
+            return None, ""
+        zone, fire = self.area_zone(st), self.fire_tiles(st)
+        trail = {(x + dx, y + dy) for x, y in self.trail
+                 for dx in range(-TRAIL_NEAR, TRAIL_NEAR + 1) for dy in range(-TRAIL_NEAR, TRAIL_NEAR + 1)}
+        awake = [m for m in v.mobs if m["war"]]
+        keep = [(m["pos"], self.no_pet_reach(m["kind"]), cheb(m["pos"], v.pos)) for m in awake
+                if not (m["shy"] or m["caster"] or m["ranged"])]
+        group = [m["pos"][:2] for m in threats]
+
+        def past(t) -> bool:
+            return all(cheb(t, p) > r or cheb(t, p) >= d for p, r, d in keep)
+        cands = []
+        for t, k in self.tiles_within(v, 3 * REGROUP_R, through=past).items():
+            if min(cheb(t, a) for a in group) < REGROUP_R or t[:2] in fire:
+                continue
+            cands.append((len(self.awake_reach(v, awake, t)), self.zone_depth(zone, t), k,
+                          0 if t[:2] in trail else 1, t))
+        if not cands:
+            return None, ""
+        top = min(cands)[:2]
+        best_c = min((c for c in cands if c[:2] == top), key=lambda c: (round(v.stand_score(c[4])), c[2], c[3]))
+        near = self.awake_reach(v, awake, best_c[4])
+        return best_c[4], ((", in the reach of the awake " + ", ".join(sorted(set(near)))) if near
+                           else ", out of every awake monster's reach") + (", on our trail" if best_c[3] == 0 else "")
 
     # ------------------------------------------------------------ aggro (aggro.py)
     def view(self, st) -> aggro.View:

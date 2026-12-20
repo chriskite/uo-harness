@@ -35,6 +35,24 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
+
+- **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
+  both pets down"): the greater voidfin's dive and spin modelled from capture 20261219_115610, no strike on Logan in it.
+- **Where**: tidal_tomb level 3; greater voidfin.
+- **Question**: the numbers its dive's strike (its animation 5 and one number at once, from up to 2 off, as it comes up)
+  puts on Logan, and on him from its spin (2 seen: 32, 44).
+- **Until then**: harness/data/sim/tidal_tomb.json `specials."greater voidfin"` dive `strike_player` [17, 71, 60] (its
+  pets' 44-186, median 157, times its spin's Logan / pet ratio 38 / 99 [INFERENCE]), spin `damage_player` [32, 44, 38].
+- **Look**: in the night's level-3 captures, each greater voidfin's animation 5 with a number on Logan at the same
+  instant within 2 tiles (the strike), and the splash art 0x8B16-0x8B19 hue 1063 on its own tile with numbers at that
+  instant on Logan within 2 (the spin): `python harness/damage_review.py --task <task_id>` rows "greater voidfin: ..."
+  with their distance, or a replay through replay.timed_packets reading the 0x6E animations, the art items and the
+  numbers as docs/NOTES.md "Tidal Tomb: the voidfin's dive" did.
+- **Decide**: 5 strikes on Logan: set `strike_player` to their [p10, p90, median]; 5 spins on him: `damage_player`
+  the same; note n and the tasks in the entry's note and `know update` #17399.
+- **Evidence so far**: none.
+
 ### winterlands-workshop-respawn: how fast does Santa's workshop respawn?
 
 - **Added**: 2026-12-19, the user: "a target rich environment in the southwest part of the Winterlands area, a Santa's

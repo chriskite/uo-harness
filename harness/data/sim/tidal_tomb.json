@@ -1437,10 +1437,41 @@
     "land_r": [1, 2, 2],
     "strike_r": 2,
     "strike_pet": [33, 67, 51],
-    "strike_player": [32, 45, 39],
+    "strike_player": [17, 45, 29],
+    "strike_player_note": "on Logan 32, 39, 45 (2026-10-24..11-01) and 17, 26, 20 (live 2026-12-19 21:15:11.78, 15.07, 16.12 on Tidal Tomb level 2, hunt-20261219-203304-a3c8: animation 5 and the number at once, 1-2 off; both pets dead, two voidfins on him): n=6",
+    "travel_r": 7,
+    "travel_note": "how far it comes up from where it went under (World._surface): 0-7 tiles, median 2 (capture 20261219_115610: 62 dives of voidfins and greater voidfins under 6 s; docs/NOTES.md 'Tidal Tomb: the voidfin's dive': median 2, p90 5). A target that got farther away meanwhile sees it up within that swim, out of its strike",
     "spin_s": [2.74, 4.89, 4.3],
     "action": 5,
     "note": "its stealth (docs/NOTES.md 'Tidal Tomb: the voidfin's dive'; 13 captures 2026-10-24..11-01, 107 voidfins, all on level 2): a cycle of ~7.8 s in war mode. The spin (0x90A), 0.50 s later (p10-p90 0.47-0.52, n 210) sound 0x657 on its tile and a 0x1D (343 of 343 leaves; never the hidden flag, no text), under 2.92 s (p10 2.85, p90 4.61, n 260: 170 within 3.1 s, hidden_s; 70 at 3.1-5 s and 20 longer, hidden_tail), up 2 tiles from the nearest of ours (p10 1, median 2) and 2 from where it went under (0x20/0x78, sound 0x51D, animation 5), and at once (0.0 s, p90 0.02) one number on one of us: 33-67 (p10-p90, median 51, n 205) on a pet 198 times, on Logan 3 (32, 39, 45: strike_player); the next spin 4.3 s after (p10 2.74, p90 4.89, n 215). Every dive follows a spin (253 of 255); about 0.92 of spins dive (a few stretches spin 2-3 times with no dive between). 2.86 dives a war-minute, the first 2.93 s after its war onset (median, p10 1.65: the spin's first_s); at any health; never idle (1 of 290) and no ambush on first contact (1 of 107 first sightings within 5 of Logan). Under, nothing of ours hit it (median 0 numbers) and the pets held (median 4 from the dive tile). No 0x2F from a voidfin in 506 stretches: no plain melee (melee_observed)"
+   }
+  ],
+  "greater voidfin": [
+   {
+    "kind": "burst",
+    "id": "spin",
+    "first_s": [1.1, 4.0],
+    "every_s": 7.81,
+    "radius": 2,
+    "damage_player": [32, 44, 38],
+    "damage_pet": [53, 113, 99],
+    "note": "its spin, as the voidfin's (capture 20261219_115610, Tidal Tomb level 3, 5 greater voidfins): art 0x8B16-0x8B19 hue 1063 put down on its own tile with a number at that instant on every one of ours within 2 (at 0: 2, at 1: 21, at 2: 9): the pets 53-113 (p10 92, median 99, n=30), Logan 32 and 44 (n=2); one every 7.81 s (median, p10-p90 7.81-9.28, n=13). Modelled since 2026-12-19 (its plain melee before: the wiki's 70-80)"
+   },
+   {
+    "kind": "dive",
+    "after": "spin",
+    "chance": 0.92,
+    "delay_s": [0.47, 0.52],
+    "hidden_s": [2.8, 3.0],
+    "hidden_tail": [0.25, 3.0, 4.5],
+    "land_r": [1, 2, 2],
+    "travel_r": 7,
+    "strike_r": 2,
+    "strike_pet": [44, 186, 157],
+    "strike_player": [17, 71, 60],
+    "spin_s": [3.1, 6.2, 4.8],
+    "action": 5,
+    "note": "its dive, as the voidfin's (capture 20261219_115610, Tidal Tomb level 3: 24 dives, 21 surfaces): a second splash on its tile 0.13-0.34 s after the spin's and the 0x1D, under 2.68-8.87 s (p10 2.82, median 2.88, p90 4.27, n=21), up 2 from the nearest of ours with one number at once on one of them, 0 or 2 off: the pets 17-190 (p10 44, median 157, n=18); the next spin 1.5-8.2 s later (p10 3.1, median 4.8, p90 6.2, n=12). No strike on Logan seen: strike_player is strike_pet times its spin's Logan / pet ratio (38 / 99) [INFERENCE]. No 0x2F swing from one (docs/NOTES.md 'Tidal Tomb: the voidfin's dive' found the same signature in 6 dives in October)"
    }
   ],
   "razorfin": [
@@ -1928,8 +1959,15 @@
   }
  },
  "melee_observed": {
+  "greater voidfin": {
+   "melee": null,
+   "reach": 2,
+   "note": "no plain melee, as the voidfin: no 0x2F from a greater voidfin in capture 20261219_115610 (5 of them, 21 spins, 24 dives on level 3); its numbers are its spin and its dive's strike (specials), from up to 2 (reach: the voidfin's)"
+  },
   "voidfin": {
    "melee": null,
+   "reach": 2,
+   "reach_note": "its spin (radius 2) and its dive's strike as it comes up (strike_r 2) land from 2: the runner keeps its melee keep-off from 2, not 1 (aggro.melee_reach; run review hunt-20261219-203304-a3c8 finding 3: live 2026-12-19 21:15:11.78 and 15.07 -17 and -26 on Logan from 2 off, its animation 5 and the number at once, the dive's strike, the damage review's 'voidfin: melee'; the runner read 'swings from 1; keeping 3+ off it')",
    "note": "no plain melee: no 0x2F from a voidfin in 506 visible stretches (13 captures 2026-10-24..11-01); its numbers are its dive's strike as it comes up and its spin (specials). Animation 10 with a number within 1 tile 0.6 s later: 20 in 89 war-minutes, all on pets (16-63, median 26), left out. calibrate's damage_to_pets for it (23-42, median 33, n 52) held those strikes and spins"
   },
   "pincer crab": {

@@ -15067,3 +15067,36 @@ three monsters' tiles and war flags, Logan's buff timers, his C2S moves).
   runs, seed 17): level 3 runs with a Logan death 0 -> 0, value banked 143,271 -> 133,086 an hour (the leg's fights
   cost ~6 min a run), on Logan 308 -> 155 an hour; level 4 16 -> 7, 155,810 -> 154,464 (docs/SIM.md "Aegis Keep: the
   stair to level 3"). test_sim `test_aegis_chaos_warriors_stair`.
+
+## Tidal Tomb: dead on level 2 with both pets down (2026-12-19 21:15)
+
+Task hunt-20261219-203304-a3c8 (TT3 shift, visit 4's walk in across level 2), capture 20261219_115610; run review
+finding 1 and 3 (logs/reviews/hunt-20261219-203304-a3c8/review.md).
+
+- **What happened:** at the moongate room (6860-6890, 2010-2030) FlUOrencePugh died at 21:14:36, was raised at 30 %
+  and died again at 21:15:07.41; ScarletUOhansson died at 21:15:06. The regroup fired ("pets wiped twice at the
+  combustive zoa, lighthouse shellpod, soulcatcher, voidfin in 30 s ... falling back 12+ off it") but its walk never
+  came: the stand-off ran before the care every tick and walked 6, then 4 steps ((6863, 2023) -> (6857, 2022) ->
+  (6859, 2026)), each still 2 off the voidfin 0x000DA7F8 in war mode on him ("stand-off ... 3 off the monster on us, no
+  pet between"). A second voidfin woke 9 off at 21:15:12.10 and closed to 1. On Logan: the zoa's cast -31 (09.91, a
+  potion 69 -> 100 at 10.68), then the voidfins' strikes as they came up (their animation 5 and the number at once:
+  -17 at 11.78 from 2, -26 at 15.07 from 2, -20 at 16.12 from 1) and their spins (the splash art on their tiles: -20 at
+  16.30, -19 at 16.70): 83 -> 0 in 1.6 s. 'All Follow Me' (the regroup's) went out 0.1 s before the death. Peacemaking
+  was ready and not played (area peace wants two on us).
+- **The voidfin's numbers from 2** (finding 3): the damage review's "voidfin: melee" at 1-2 off are its dive's strike
+  as it comes up (strike_r 2) when the going-under wasn't in view, and "voidfin: dive (action 5)" with the art cue
+  0x8B16-0x8B19 hue 1063 are its spins: that art is the splash on its own tile at each spin (4 pieces, the numbers at
+  that instant on each of ours within 2) and on its tile again 0.13-0.35 s later as it goes under. The capture's scan
+  (17 voidfins, 47 spins, 67 dives; 5 greater voidfins, 21 spins, 24 dives; scratch script, not kept): no 0x2F swing
+  from either; a voidfin comes up 0-7 tiles from where it went under (median 2, n=62), so a target that ran farther is
+  out of its strike. Knowledge #17398 (voidfin), #17399 (greater voidfin).
+- **Fixes:**
+  - The runner: `tamer.NO_PET_FLEE` (docs/HUNT_LOOP.md "No live pet and a melee monster coming on"): with no live pet
+    and an awake melee monster within its reach + 2, Peacemaking on the nearest, then out of its reach 12+ off, before
+    the stand-off; the moongate or the walk in's next teleporter when nearer; the leave after 3 walks if it keeps
+    coming. test_sim `test_no_pet_flee` on the 21:15 layout.
+  - The data (tidal_tomb.json, the runner's and the simulator's): the voidfin's and greater voidfin's `reach` 2 (the
+    runner keeps "swings from 2; keeping 4+ off it"); the voidfin's dive `strike_player` with the three live strikes
+    (17-45, median 29, n=6) and `travel_r` 7 (World._surface: up within 7 of where it went under); the greater voidfin's
+    spin (pets 53-113, median 99) and dive (strike on pets median 157) modelled, its wiki melee 70-80 replaced (none
+    seen). Simulator numbers: docs/SIM.md "Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)".

@@ -3978,7 +3978,9 @@ class World:
     def _surface(self, m: Mob):
         """The dive's end: up on a free floor tile `land_r` (rounded) from its target in the target's sight, the
         nearest such to where it went under (live median 2 from both), else where it went under. The spin's timer
-        starts again (`spin_s`: live return -> spin 4.3 s median)."""
+        starts again (`spin_s`: live return -> spin 4.3 s median). With `travel_r`, never farther than that from where
+        it went under (live 0-7 tiles, median 2, n=62, capture 20261219_115610): a target that got farther away meanwhile
+        sees it up on the tile within that swim nearest to it, out of its strike's reach."""
         sp = m.surface
         tgt = self.mobs.get(m.target) if m.target is not None else None
         if sp.get("after"):
@@ -3986,20 +3988,38 @@ class World:
         if tgt is None or not tgt.alive or tgt.ghost:
             return
         r = max(1, int(round(self.roll(sp["land_r"]))))
+        cap = sp.get("travel_r")
+
+        def free(x, y, near_z):
+            z = self.stand_z(x, y, near_z)
+            if abs(z - near_z) > 15 or self._occupied(x, y, m.serial) \
+                    or not any(self.walk.can_walk(x, y, z, d) for d in TELEPORT_DIRS):
+                return None
+            return z
         best = None
         for dx in range(-r, r + 1):
             for dy in range(-r, r + 1):
                 if max(abs(dx), abs(dy)) != r:
                     continue
                 x, y = tgt.x + dx, tgt.y + dy
-                z = self.stand_z(x, y, tgt.z)
-                if abs(z - tgt.z) > 15 or self._occupied(x, y, m.serial) \
-                        or not any(self.walk.can_walk(x, y, z, d) for d in TELEPORT_DIRS) \
-                        or not self.sight.can_see(tgt.pos, (x, y, z)):
+                if cap is not None and cheb((x, y), m.pos) > cap:
+                    continue
+                z = free(x, y, tgt.z)
+                if z is None or not self.sight.can_see(tgt.pos, (x, y, z)):
                     continue
                 k = (cheb((x, y), m.pos), self.rng.random())
                 if best is None or k < best[0]:
                     best = (k, (x, y, z))
+        if best is None and cap is not None and cheb(m.pos, tgt.pos) > cap + r:
+            for dx in range(-cap, cap + 1):
+                for dy in range(-cap, cap + 1):
+                    x, y = m.x + dx, m.y + dy
+                    z = free(x, y, m.z)
+                    if z is None or not self.sight.can_see(m.pos, (x, y, z)):
+                        continue
+                    k = (cheb((x, y), tgt.pos), self.rng.random())
+                    if best is None or k < best[0]:
+                        best = (k, (x, y, z))
         if best is not None:
             self._teleport(m, best[1])
             self._face(m, tgt)

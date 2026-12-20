@@ -6982,6 +6982,36 @@ class HuntLoop:
                 best = (k, path)
         return best
 
+    def no_pet_exit(self, st, cap: int):
+        """tamer.Team.no_pet_flee's way off this ground within `cap` route steps: (kind, tile, steps) of the nearest of
+        the --leave-gate moongates ("gate": the leave goes by it) and, on the walk in, its next --enter-via teleporter
+        still ahead ("teleporter": through it, walk_in_through), else None."""
+        pos = tuple(self.pos(st)[:2])
+        cands = [("gate", tuple(g[:2])) for g in self.leave_gates]
+        if self.walking_in and self.args.enter_via:
+            tiles = [tuple(t[:2]) for t in self.args.enter_via]
+            if (k := self.walk_in_through(tiles, 0)) < len(tiles):
+                cands.append(("teleporter", tiles[k]))
+        best = None
+        for kind, tile in cands:
+            if cheb(pos, tile) > cap:
+                continue
+            path, _ = self.mover.plan(st, nav.within(tile, 0), mobiles=False)
+            if path and len(path) - 1 <= cap and (best is None or len(path) - 1 < best[2]):
+                best = (kind, tile, len(path) - 1)
+        return best
+
+    def no_pet_hop(self, tile, label: str):
+        """tamer.Team.no_pet_flee through the teleporter `tile`: beside it (urgent, no wait for the pets: their ghosts
+        follow on 'All Follow Me'), then the step onto it (onto)."""
+        path, _ = self.mover.plan(self.link.state(), nav.within(tile, 0), mobiles=False)
+        if not path:
+            raise Abort(f"{label}: no route onto the teleporter at {tile}")
+        if len(path) >= 2:
+            near = tuple(path[-2])
+            self.mover.walk_to(lambda: near, 0, label, urgent=True, max_moves=2 * len(path), mobile_wait=0)
+        self.onto(tile, label)
+
     def escape_by_gold_gate(self, gate, near) -> dict:
         """The escape from the first level: "All Follow Me", the walk-in leave's flight to beside the gold moongate
         `gate` (flee_out: a red's danger zones and ropes when one shows up; another gold gate when his way passes it),
@@ -8269,7 +8299,7 @@ class HuntLoop:
             self.walk_hurt(st)
             attackers = self.attackers(st)
             me = st["world"]["self"]
-            if not self.team.potion_first(st) and self.team.stand_off(st):
+            if not self.team.potion_first(st) and (self.team.no_pet_flee(st) or self.team.stand_off(st)):
                 continue
             if self.cure(st):
                 continue
@@ -9361,7 +9391,7 @@ class HuntLoop:
             return True
         if self.team.unfollow(st):
             return True
-        if not self.team.potion_first(st) and self.team.stand_off(st):
+        if not self.team.potion_first(st) and (self.team.no_pet_flee(st) or self.team.stand_off(st)):
             return True
         if self.cure(st):
             return True
@@ -9385,8 +9415,10 @@ class HuntLoop:
             return True
         if self.team is not None and self.team.unfollow(st):
             return True                   # before any step: on follow the pets come into the area hits with us
-        if self.team is not None and not self.team.potion_first(st) and self.team.stand_off(st):
-            return True                   # out of an area hit first, unless a potion is ready: it goes at once
+        if self.team is not None and not self.team.potion_first(st) \
+                and (self.team.no_pet_flee(st) or self.team.stand_off(st)):
+            return True                   # out of an area hit first (no live pet: out of a melee monster's reach first,
+            #                               Team.no_pet_flee), unless a potion is ready: it goes at once
         if self.cure(st):
             return True
         if me.get("hits") is not None and self.frac(me) < self.heal_at_now() and self.heal(st):

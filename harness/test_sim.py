@@ -9424,6 +9424,106 @@ def test_regroup_after_two_wipes():
           f"{over!r} pets at {fracs}")
 
 
+# Logan's tiles walked into the live 21:15 fight on Tidal Tomb level 2 (hunt-20261219-203304-a3c8): from the moongate's
+# corner at (6880, 2013) west along the fight to (6861, 2025) (the log's routes, a tile a step)
+A3C8_TRAIL = ([(x, 2013) for x in range(6880, 6872, -1)] + [(6873, y) for y in range(2014, 2020)]
+              + [(x, 2020) for x in range(6872, 6866, -1)] + [(6866, 2021), (6865, 2022), (6864, 2023), (6863, 2023),
+                                                             (6862, 2024), (6861, 2025)])
+
+
+def _a3c8_alone(on: bool, seed: int = 1, secs: float = 30.0):
+    """The live 21:15:07.5 layout on Tidal Tomb level 2 (capture 20261219_115610): both pets just dead beside Logan at
+    (6861, 2025), a voidfin in war mode on him 3 off at (6863, 2022) and the combustive zoa 5 off at (6864, 2018) in war
+    mode on him too for the first second (idle from 21:15:08.4 live), a second voidfin coming into view 9 off at (6848, 2023)
+    4.5 s later and onto him (live 21:15:12.10); tamer.NO_PET_FLEE `on` or off -> (died, the share of the ticks with no
+    pet alive within 2 of an awake voidfin not pacified, the farthest from both, the nearest at the first raise, the
+    rule's leave or the end, the log's lines, the damage on him with no pet alive)."""
+    from agent_link import Abort, cheb
+    z = -70
+    w = tidal_world((6861, 2025), [{"key": "voidfin", "at": [6863, 2022, z]}, {"key": "voidfin", "at": [6830, 2023, z]},
+                                   {"key": "combustive zoa", "at": [6864, 2018, z]}], seed=seed, z=z,
+                    team="FlUOrencePugh, ScarletUOhansson")
+    fins = [o for o in w.mobs.values() if o.key == "voidfin"]
+    zoa = next(o for o in w.mobs.values() if o.key == "combustive zoa")
+    for o in fins + [zoa]:
+        o.hits = o.hits_max = 10 ** 6
+    fins[1].calm_until = 1e9                  # out of view till it comes
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6862, 2025), (6861, 2026)))
+    loop.team.trail.extend(A3C8_TRAIL)
+    was = tamer.NO_PET_FLEE
+    tamer.NO_PET_FLEE = on
+    near, far, died, late, taken = [], 0, None, [], []
+    hurt = w.hurt
+
+    def counted(victim, n, *a, **k):
+        if victim is w.player and not any(not p.ghost for p in w.pets()):
+            taken.append(n)
+        return hurt(victim, n, *a, **k)
+    w.hurt = counted
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            for p in w.pets():
+                w.die(p, fins[0])
+            for o in (fins[0], zoa):
+                o.target, o.threat = w.player.serial, {w.player.serial: 1e9}
+                w._warm(o, True)
+            for k in range(int(secs / 0.5)):
+                if k == 2:
+                    zoa.calm_until, zoa.target, zoa.threat = 1e9, None, {}   # idle from 21:15:08.4 live
+                if k == 9:
+                    w._teleport(fins[1], (6848, 2023, z))
+                    fins[1].calm_until = 0
+                    fins[1].target, fins[1].threat = w.player.serial, {w.player.serial: 1e9}
+                    w._warm(fins[1], True)
+                clock.advance(0.5)
+                try:
+                    st = loop.state()
+                    loop.combat_step(st, loop.attackers(st), False)
+                except Abort as e:
+                    died = str(e)
+                    break
+                if not w.player.alive or w.player.ghost:
+                    died = "dead"
+                    break
+                if any(not p.ghost for p in w.pets()) or loop.team.no_pet_stuck is not None:
+                    break                      # a pet raised, or the rule's leave (the tick's survival_reason): over
+                awake = [o for o in fins if o.alive and not o.hidden_until and o.calm_until <= w.t
+                         and (k >= 9 or o is fins[0])]   # not pacified (Peacemaking): no hit till it's hurt
+                near.append(min((cheb(w.player.pos, o.pos) for o in awake), default=99) <= 2)
+                far = max(far, min(cheb(w.player.pos, o.pos) for o in fins[:1 + (k >= 9)]))
+            late.append(min(cheb(w.player.pos, o.pos) for o in fins[:1 + (k >= 9)]))
+        lines = buf.getvalue().splitlines()
+    finally:
+        tamer.NO_PET_FLEE = was
+        store.close()
+        simclock.uninstall(patched)
+    return died, sum(near) / max(1, len(near)), far, min(late, default=None), lines, sum(taken)
+
+
+def test_no_pet_flee():
+    print("== both pets dead beside two voidfins (Tidal Tomb level 2, live 21:15): out of their reach back along our "
+          "trail, not the stand-off's short walks 1-3 off them ==")
+    # live 2026-12-19 21:15:07-16.70 (hunt-20261219-203304-a3c8): the stand-off's 4-6 step walks kept Logan 1-3 off the
+    # voidfins, their strikes as they came up and their spins, 100 -> 0 in 5 s. Before (NO_PET_FLEE off): dead or within
+    # 2 of an awake one most of the time
+    seeds = range(1, 9)
+    before = [_a3c8_alone(False, s) for s in seeds]
+    after = [_a3c8_alone(True, s) for s in seeds]
+    walks = [ln for r in after for ln in r[4] if "no live pet:" in ln and "out of its reach to" in ln]
+    clear = tamer.Team.no_pet_reach("voidfin") + tamer.NO_PET_X + 1
+    share = sum(r[1] for r in before) / len(before), sum(r[1] for r in after) / len(after)
+    dmg = sum(r[5] for r in before), sum(r[5] for r in after)
+    check("before (the stand-off's walks): a death, or within 2 of an awake voidfin (not pacified) 40 % of the time or "
+          "more over the seeds",
+          any(r[0] is not None for r in before) or share[0] >= 0.4,
+          f"share {share[0]:.2f} damage {dmg[0]:.0f} {[(r[0], round(r[1], 2), r[2]) for r in before]}")
+    check(f"after: alive in every seed, {clear}+ off them at some point (past the voidfin's reach + {tamer.NO_PET_X}), "
+          f"within 2 of an awake one half of before's share at most, less damage on him, 'no live pet: ... out of its "
+          f"reach to' logged",
+          all(r[0] is None and r[2] >= clear for r in after) and share[1] <= share[0] / 2 and dmg[1] < dmg[0] and walks,
+          f"share {share[1]:.2f} damage {dmg[1]:.0f} {[(r[0], round(r[1], 2), r[2], r[3]) for r in after]} {walks[:1]}")
+
+
 # Logan's tiles walked into the live 15:09 fight on Tidal Tomb level 3 (hunt-20261219-144506-d5fc): from the greater
 # razorfin's corpse west and up the south passage to the colossal scourgeon's group (the log's routes, a tile a step)
 D5FC_TRAIL = ([(x, 2090) for x in range(7154, 7117, -1)] + [(7117, y) for y in range(2089, 2083, -1)]
@@ -9458,6 +9558,7 @@ def _d5fc_fight(z=-30, at=(7120, 2055), pets_at=((7121, 2055), (7124, 2054)), bu
         o.target, o.threat = sca.serial, {sca.serial: 1e9}
         w._warm(o, True)
     loop.team.trail.extend(D5FC_TRAIL)
+    loop.team.roster.setdefault(sca.serial, sca.name)   # 4 off at setup (its 3-tile look): both pets ours, as live
     return w, group, b, loop, clock, store, patched
 
 
@@ -18986,6 +19087,7 @@ def main():
               test_leave_fought_shadowguard, test_leave_fought_red_ahead,
               test_leave_short_of_air,
               test_tidal_voidfin_dive,
+              test_no_pet_flee,
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,

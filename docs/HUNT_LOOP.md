@@ -1973,6 +1973,28 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      combustive zoa, ScarletUOhansson on follow 1 off Logan: its lightning on her -34 on him too, then its scorch,
      23/100. Simulator: docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"; test_sim
      `test_regroup_reach`, `test_regroup_apart`.
+   - **No live pet and a melee monster coming on: out of its reach** (`Team.no_pet_flee`; `NO_PET_FLEE`, on since
+     2026-12-19; playbook P7, P12, P26; run review hunt-20261219-203304-a3c8 finding 1). With a pet dead and none alive
+     in view, not on a leave's own walk (it takes him away), an awake melee
+     monster (in war mode, not a shooter or caster, not pacified) within its reach + `NO_PET_X` (2) of Logan, its reach
+     the wider of its swing (`aggro.melee_reach`) and the area hit round it (`AREA_R`: a voidfin's spin 3), is answered
+     before the stand-off and the care, unless a landing hit's step off is due: Peacemaking on the nearest first, once a
+     walk (`NO_PET_PEACE`; "no live pet: Peacemaking on the <type> 0x… N off first"), then a walk with the ghosts on
+     'All Follow Me' to `Team.no_pet_tile`: within 36 steps, 12+ (`REGROUP_R`) off each such monster, ranked by the
+     awake monsters whose reach takes it, the area hits, the idle eyes, the steps, then our trail, the walk never nearer
+     to one within its reach than he stands, and the Mover routing round each one's reach ("no live pet: the <type> 0x…
+     N off; out of its reach to (x, y), 12+ off, out of every awake monster's reach[, on our trail]; the ghosts raised
+     there"). A --leave-gate moongate, or on the walk in its next teleporter, within `NO_PET_EXIT_STEPS` (12) route steps
+     with none of them within its reach of it and no farther than that tile goes first: the moongate by the leave ("no
+     live pet: …; out by the moongate at (x, y), N steps"), the teleporter through it at once (`HuntLoop.no_pet_hop`). Clear
+     of them the care's vet supplies raise the ghosts; a live pet in view again ends it. Still coming on after
+     `NO_PET_LEGS` (3) walks, no tile and no way off, or no vet supplies to raise them: the visit's leave ("no live pet:
+     … still coming on after 3 walks off it; leaving", "…; no vet supplies to raise them: leaving",
+     `Team.leave_reason`). Live 2026-12-19 21:15:06-16.70 on Tidal Tomb level 2 both pets died at a
+     combustive zoa and a voidfin; the regroup fired but its walk never came (the stand-off's walks took every tick),
+     and the stand-off's 4-6 step walks kept Logan 1-3 off the voidfin, then a second one: their strikes as they came
+     up and their spins, 83 -> 0 in 1.6 s (docs/NOTES.md "Tidal Tomb: dead on level 2 with both pets down"). Simulator:
+     docs/SIM.md "Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)"; test_sim `test_no_pet_flee`.
 8. **Kills**: the engaged target, and any mob the pets fought (in war mode next to a pet that was
    hurt, or engaged) that dies within 60 s; their corpses are looted like the mage's. A target that
    leaves the view alive (0x1D without the 0xAF of a death) is no kill: a shade wolf's stealth

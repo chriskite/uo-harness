@@ -2884,6 +2884,9 @@ area hits and fire, and walks inside `around_areas` (docs/HUNT_LOOP.md "Out of a
 
 ### Tidal Tomb: the voidfin's dive (2026-11-01)
 
+(Since 2026-12-19 the dive comes up within `travel_r` 7 of where it went under, the greater voidfin has the same spin and
+dive, and both reach 2: "Tidal Tomb level 2: dead with both pets down" below.)
+
 User 2026-11-01: "Add voidfin stealth behavior to the sim". The evidence (13 captures, 107 voidfins, 290 dives) is in
 docs/NOTES.md "Tidal Tomb: the voidfin's dive".
 
@@ -4227,6 +4230,54 @@ hunt-20261219-211737-e1ca for the pinch):
   ratios [INFERENCE].
 - **The oozing noughtilus' aura** `action` 10: its numbers on Logan came 1.07-1.5 s after its animation 10 (n=5), the
   damage review's cue for its bursts (the simulator sends none).
+
+### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
+
+Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate
+room, the stand-off's short walks kept Logan 1-3 off a voidfin, then two, and their strikes as they came up and their
+spins took him 83 -> 0 in 1.6 s (docs/NOTES.md "Tidal Tomb: dead on level 2 with both pets down"; the rule:
+docs/HUNT_LOOP.md "No live pet and a melee monster coming on").
+
+- **The data, both arms of every batch below**: the voidfin's and greater voidfin's `melee_observed` `reach` 2 (the
+  runner's keep-off from 2: "swings from 2; keeping 4+ off it"; in the simulator they close to 2, as live); the voidfin's
+  dive `strike_player` [17, 45, 29] (n=6, the three live strikes added) and `travel_r` 7 (`World._surface`: up within 7
+  of where it went under, live 0-7, median 2, n=62; before, it came up beside its target wherever he had run); the
+  greater voidfin's spin and dive (`specials`, capture 20261219_115610; its wiki melee 70-80 gone: no swing seen).
+- **Test** `test_no_pet_flee`: the 21:15:07.5 layout (both pets just dead, the voidfin 3 off on Logan, the zoa awake
+  on him for a second, a second voidfin coming 4.5 s later), seeds 1-8, the scene to the first raise, the rule's leave
+  or 30 s. Before (`NO_PET_FLEE` off): the stand-off's walk to (6857, 2022) as live, 1 death in 8, within 2 of an awake
+  voidfin (not pacified) 43 % of the ticks, 505 on Logan with no pet alive. After: Peacemaking, then "no live pet: the
+  voidfin 0x… 1 off; out of its reach to (6873, 2017), 12+ off, out of every awake monster's reach, on our trail": no
+  death, 15 % of the ticks within 2, 426 on him, 7-13 off them at the farthest. Two first builds lost: the regroup's
+  tile ranking (the trail before the steps) and its swing-only walk took him back past the voidfin that had followed
+  him up the trail (23-25 steps round it, dead in 2 of 8); a walk first, Peacemaking from the tile after, 64 against 45
+  on him (16 seeds).
+- **Runs** (`--runs N --seed 17 --compare --minutes 60 --others --prior <a frozen copy of the store, 20:45>`, level 2:
+  `--level 2 -- --vet-range 5`; level 3: the level-3 command of "the regroup after two pet deaths"; each pair back to
+  back from one snapshot of harness/ (other sessions' edits between the snapshots moved the baselines), the rule on and
+  off by `--set tamer.NO_PET_FLEE=…`):
+
+  | batch | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | level 2, 16 runs, first build | off | 3 | 133,430 | 404 | 6 |
+  | same | on | 3 | 133,430 | 404 | 6 |
+  | level 3, 16 runs, first build | off | 3 | 144,948 | 425 | 31 |
+  | same | on | 3 | 144,910 | 425 | 31 |
+  | level 2, 64 runs, first build | off | 8 | 144,098 | 502 | 25 |
+  | same | on | 9 | 141,102 | 537 | 28 |
+  | level 3, 64 runs, first build | off | 19 | 141,069 | 405 | 102 |
+  | same | on | 17 | 144,104 | 390 | 99 |
+  | **level 2, 64 runs, kept** | off | 3 | 155,332 | 427 | 15 |
+  | same | **on** | 3 | 155,332 | 427 | 15 |
+  | **level 3, 64 runs, kept** | off | 24 | 133,885 | 372 | 99 |
+  | same | **on** | 23 | 134,290 | 372 | 97 |
+
+  The case is rare in the simulator: the rule acts in 0-7 runs of 64, and a run it never acts in nearly always plays
+  the same in both arms (2 of 64 differed on the first level-3 pair). The first build's extra level-2 death (seed 64)
+  walked off three times with no vet supplies left, then died on the time-up leave it had been on all along; the kept
+  build leaves at once with no supplies to raise them and takes no walks off a leave's own walk. Kept, **on by
+  default**: level 2 the same run for run, level 3 one run fewer with a death (seed 63: dead without it, 152,478 banked
+  with it), value +0.3 %, damage the same.
 
 ### The ghost run home (2026-11-29)
 
