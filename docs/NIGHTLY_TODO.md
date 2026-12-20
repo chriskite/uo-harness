@@ -717,6 +717,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `cpu_budget.SMT = False` (8 workers).
 - **Evidence so far**: 2026-12-18/19: two batches beside hunt-20261218-234847-ee7b (23:53-23:59 at 8 workers,
   00:09:42-00:15:00 at 16), no hold inside either.
+  2026-12-20 (nightly, window 2026-12-18 04:00 to 2026-12-20 04:00): no `lag: ... holding` line in any of the window's
+  35 hunt task logs; of the 223 batches of more than 2 runs that ended in the window (`logs/sim_cache` `created`), 68
+  ended inside a hunt task's span. Holds during batches 0, holds without 0 (2 of 5 days).
 
 ## Done
 
