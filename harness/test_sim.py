@@ -9865,6 +9865,138 @@ def test_loot_walk_awake():
           or (tile is not None and tamer.cheb(tile, (6845, 2089)) > tamer.LOOT_SHOT_NEAR), f"{tile} {why!r}")
 
 
+# The live 21:13-21:14 room on Tidal Tomb level 2 (hunt-20261219-203304-a3c8, capture 20261219_115610): its monsters
+# where the capture had them at 21:13:07
+A3C8_ROOM = {"combustive zoa": (6866, 2017, -70), "lighthouse shellpod": (6866, 2022, -70),
+             "scourgeon": (6871, 2017, -83), "soulcatcher": (6865, 2011, -70), "drowned mariner": (6889, 2025, -90),
+             "biolumen shellpod": (6890, 2012, -90)}
+
+
+def _a3c8_world(at, keys, pets_at):
+    """Logan on `at` with the A3C8_ROOM monsters of `keys`, each idle and held in place, the pets on `pets_at` ->
+    (world, {key: monster}, loop, clock, store, patched)."""
+    import copy
+    w = tidal_world(at[:2], [{"key": k, "at": list(A3C8_ROOM[k])} for k in keys], z=at[2],
+                    team="FlUOrencePugh, ScarletUOhansson")
+    mobs = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+    for o in mobs.values():
+        o.spec = copy.deepcopy(o.spec)
+        o.spec.setdefault("specials", []).append({"kind": "hold"})
+        o.hits = o.hits_max = 10 ** 6
+        o.calm_until = 1e9
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"), pets_at=pets_at)
+    return w, mobs, loop, clock, store, patched
+
+
+def test_loot_walk_pets_fighting():
+    print("== the live 21:14:10 loot walk (Tidal Tomb level 2): FlUOrencePugh at 57 % fighting a woken lighthouse "
+          "shellpod 2 off Logan, the corpse 15 steps off: the corpse waits; looted once she is healed or the fight over ==")
+    # run review hunt-20261219-203304-a3c8 finding 2: "to the corpse: looting from (6890, 2014) ... out of the area hits'
+    # reach", 15 steps and 8 s of looting; FlUOrencePugh 57 % -> 8 % -> dead at 21:14:36, the wipe after. Before: the walk
+    import combat
+    from agent_link import cheb
+    from sim import packets as P
+    out = {}
+    for case in ("off", "on", "healed", "over"):
+        w, mobs, loop, clock, store, patched = _a3c8_world((6875, 2029, -90), ("lighthouse shellpod", "combustive zoa",
+                                                                               "biolumen shellpod"),
+                                                           ((6875, 2027), (6876, 2027)))
+        buf = io.StringIO()
+        was = tamer.LOOT_PETS_CLEAR
+        tamer.LOOT_PETS_CLEAR = case != "off"
+        try:
+            with contextlib.redirect_stdout(buf):
+                flo, sca = sorted(w.pets(), key=lambda p: p.name != "FlUOrencePugh")
+                shell, bio = mobs["lighthouse shellpod"], mobs["biolumen shellpod"]
+                w._place(shell, (6867, 2021, -70), d=0)
+                w.die(bio, None)
+                corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == bio.serial)
+                w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 1063, "container": corpse,
+                                             "kind": "gold"}
+                flo.hits = flo.hits_max * 57 // 100
+                w.send(P.hits(flo.serial, flo.pct(), 100))
+                for p in (flo, sca):
+                    p.mode, p.next_step = "stay", 1e9
+                    w._warm(p, True)
+                shell.calm_until = 0
+                shell.target, shell.threat = flo.serial, {flo.serial: 1e9}
+                w._warm(shell, True)                 # woke on the pets: in war mode 8 off them
+                if case == "healed":
+                    flo.hits = flo.hits_max
+                    w.send(P.hits(flo.serial, flo.pct(), 100))
+                elif case == "over":
+                    w.die(shell, flo)
+                clock.advance(0.5)
+                c = {"mob": bio.serial, "name": "a biolumen shellpod", "x": bio.pos[0], "y": bio.pos[1],
+                     "t": tamer.time.monotonic(), "corpse": corpse}
+                loop.corpses.append(c)
+                loop.args.pull_range = 2 * 8         # the crawl's corpse reach (twice --pets' pull range), 17 off here
+                start = tuple(w.player.pos[:2])
+                loop.loot(c)
+            out[case] = {"moved": cheb(w.player.pos, start), "queued": c in loop.corpses,
+                         "left": sum(1 for it in w.items.values() if it.get("container") == corpse),
+                         "log": [ln for ln in buf.getvalue().splitlines() if "corpse" in ln or "loot" in ln][:4]}
+        finally:
+            tamer.LOOT_PETS_CLEAR = was
+            store.close()
+            simclock.uninstall(patched)
+    off, on = out["off"], out["on"]
+    check("off (as live): the walk to the corpse and its gold taken", off["moved"] >= 10 and off["left"] == 0, str(off))
+    check("on: no walk, the corpse kept queued with its gold ('... fights under 95% ...; the corpse waits till the pets "
+          "are clear')",
+          on["moved"] == 0 and on["queued"] and on["left"] > 0
+          and any("the corpse waits till the pets are clear" in ln for ln in on["log"]), str(on))
+    check("on, FlUOrencePugh healed, or the shellpod dead: the walk and the loot",
+          all(out[k]["moved"] >= 10 and out[k]["left"] == 0 for k in ("healed", "over")),
+          f"{out['healed']} {out['over']}")
+
+
+def test_patrol_refusal_holds():
+    print("== the live 21:13:07 room (Tidal Tomb level 2): the patrol at the combustive zoa refused for the idle "
+          "scourgeon's eyes holds for the drowned mariner past it; the zoa gone, the hold ends ==")
+    # run review hunt-20261219-203304-a3c8 finding 2: 21:13:01 "no 'All Patrol' at the combustive zoa ... in the range
+    # and sight of the idle scourgeon", 21:13:07 'All Patrol' to (6886, 2025) by the drowned mariner, the pets 11 off
+    # Logan, the scourgeon on him at 21:13:15. Before: that patrol here
+    out = {}
+    for case in ("off", "on", "gone"):
+        w, mobs, loop, clock, store, patched = _a3c8_world((6875, 2026, -90), tuple(A3C8_ROOM),
+                                                           ((6874, 2026), (6874, 2027)))
+        buf = io.StringIO()
+        was = tamer.PATROL_HOLD
+        tamer.PATROL_HOLD = case != "off"
+        try:
+            with contextlib.redirect_stdout(buf):
+                clock.advance(0.5)
+                p0 = w.metrics.get("patrol_commands", 0)
+                sent = loop.team.patrol_pull(loop.state())
+                n = w.metrics.get("patrol_commands", 0) - p0
+                if case == "gone":
+                    zoa = mobs["combustive zoa"]
+                    held = zoa.serial in loop.team.patrol_held
+                    w.die(zoa, None)
+                    clock.advance(0.5)
+                    p0 = w.metrics.get("patrol_commands", 0)
+                    sent = loop.team.patrol_pull(loop.state())
+                    n = w.metrics.get("patrol_commands", 0) - p0
+                    out["gone_held"] = (held, zoa.serial in loop.team.patrol_held)
+            out[case] = (sent, n, loop.team.patrol, [ln for ln in buf.getvalue().splitlines() if "Patrol" in ln][:4])
+        finally:
+            tamer.PATROL_HOLD = was
+            store.close()
+            simclock.uninstall(patched)
+    sent, n, patrol, lines = out["off"]
+    check("off (as live): 'All Patrol' at the drowned mariner past the refused zoa",
+          sent and n == 1 and patrol is not None and patrol["kind"] == "drowned mariner", f"{out['off']}")
+    sent, n, patrol, lines = out["on"]
+    check("on: no 'All Patrol' ('no 'All Patrol' at the combustive zoa ... the idle scourgeon')",
+          not sent and n == 0 and patrol is None
+          and any("combustive zoa" in ln and "scourgeon" in ln for ln in lines), f"{out['on']}")
+    (before, after), (sent, n, patrol, lines) = out["gone_held"], out["gone"]
+    check("...the zoa dead (the refusal's cause gone): the hold over, 'All Patrol' at the drowned mariner",
+          before and not after and sent and n == 1 and patrol is not None and patrol["kind"] == "drowned mariner",
+          f"{out['gone_held']} {out['gone']}")
+
+
 def test_scorch_windup_step():
     print("== a scorch's wind-up onto the pets' tile 2 from Logan, no other zone: the stand-off steps him 4+ off it at "
           "once (inside its repeat gap), its tile out of the routes; it lands on the pets only ==")
@@ -19092,7 +19224,8 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_regroup_after_two_wipes,
-              test_regroup_trail_clear, test_regroup_raise_low, test_loot_walk_awake,
+              test_regroup_trail_clear, test_regroup_raise_low, test_loot_walk_awake, test_loot_walk_pets_fighting,
+              test_patrol_refusal_holds,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_standoff_scorch_hit_only, test_regroup_reach, test_regroup_apart,

@@ -2938,9 +2938,10 @@ class HuntLoop:
                     log(f"not looting {corpse.get('name') or c['name']}: held {held:.0f} s ({why}); leaving it")
                     return
                 if c.get("deferred") != why:
-                    log(f"not looting {corpse.get('name') or c['name']} yet: {why}; "
-                        + ("waiting for the pets to stand by" if "'s spawn spot" in why
-                           else "waiting for the area hitter to die or go"))
+                    log(f"not looting {corpse.get('name') or c['name']} yet: {why}"
+                        + ("" if why.endswith("till the pets are clear")
+                           else "; waiting for the pets to stand by" if "'s spawn spot" in why
+                           else "; waiting for the area hitter to die or go"))
                 c["deferred"], c["defer_until"] = why, now + LOOT_DEFER_S
                 return
         c.pop("deferred", None)

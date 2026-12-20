@@ -2477,7 +2477,15 @@ which woke on her and killed both pets and Logan; capture 20261212_135714: her c
 awake monster 53 %). Such a monster: no patrol at that target, "no 'All Patrol' at the ... N tiles off: the pets would
 fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area hitter | a caster | a shooter
 | it swings from R | N worth W, over 9 for the pets)" (`patrol_note`: once a reason, again after 30 s; test_sim
-`test_patrol_spot_ranged_pet`). A lone weak monster the fight would wake too is no bar (simulator: one tormented soul kept
+`test_patrol_spot_ranged_pet`). **Such a refusal holds for every monster until its cause changes** (`PATROL_HOLD`,
+`Team.patrol_hold`, built 2026-12-19, off; run review hunt-20261219-203304-a3c8 finding 2): no patrol at a farther monster
+past it while the refused one is idle within 14 of us and an idle one still sees its fight (`fight_eye` again): "no 'All
+Patrol' at the <kind> 0x… N tiles off: the refusal at the <kind> 0x… holds: the pets would fight it within 5 of it in
+the range and sight of the idle <kind> 0x… (<why>)". It ends when the refused one wakes, dies, falls past 14 or no eye
+sees its fight. Live 21:13:01-07 on Tidal Tomb level 2 the patrol at the combustive zoa was refused for the idle
+scourgeon, then 'All Patrol' went at a drowned mariner 14 off past it, the pets 11 tiles away; the scourgeon came on
+Logan alone 8 s later (59 + 35) and seven monsters woke in the room within 70 s (test_sim `test_patrol_refusal_holds`).
+A lone weak monster the fight would wake too is no bar (simulator: one tormented soul kept
 the patrol off a blightmare, test_sim `test_blightmare_first_sight`). **Nor the corpse purgers and bound souls round
 it** (since 2026-12-13; user: "It's fine for our pets to fight 2 purgers and a bound soul, they can handle it"): an
 eye whose area hit reaches no farther than 3 round it (`tamer.PATROL_EYE_AREA_R`: the purger 3, the bound soul 2) or a
@@ -4120,6 +4128,19 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   frenzyfin in war mode with FlUOrencePugh on guard beside Logan; it followed (-23, -15) and the mariner's cast came on
   the tile: 100 -> 39, the run's only dip under half. Simulator: docs/SIM.md "Tidal Tomb level 2: the loot walk by
   awake monsters"; test_sim `test_loot_walk_awake`.
+  **And no loot away from the pets while they fight hurt** (`LOOT_PETS_CLEAR`, `Team.loot_pets_held`, built 2026-12-19, off;
+  run review hunt-20261219-203304-a3c8 finding 2; P3 "loot once clear", P8, P9): while a live pet under
+  `--pet-heal-at` fights (in war mode, or a monster in war mode beside it, with a monster awake in view), the tile
+  we loot from (the loot tile, else here with the corpse in reach, else the corpse's) must lie within `--vet-range` of
+  every fighting pet; else the corpse waits, kept queued, and is looted once the pets are clear: "not looting <name>
+  yet: FlUOrencePugh fights under 95%[ and ScarletUOhansson fights], beyond --vet-range 5 of the tile we loot from; the
+  corpse waits till the pets are clear". So does a pet's ghost in view with a monster awake ("… is dead with the <kind>
+  awake; the corpse waits till the pets are clear"). Out of the area hits' reach alone is not enough. Live 21:14:10-24
+  on Tidal Tomb level 2 "to the corpse: looting from (6890, 2014)" walked 15 steps and looted 8 s with FlUOrencePugh at
+  57 % in war mode beside Logan on a woken lighthouse shellpod; the soulcatcher, the combustive zoa and a voidfin came
+  on 16+ off him, she was at 8 % when he came back and dead at 21:14:36, the start of the wipe that killed him (1,063
+  gold). Simulator: docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal holds"; test_sim
+  `test_loot_walk_pets_fighting`.
   **And the loot stops when the tile stops being clear** (`LOOT_AWAKE_STOP`, `HuntLoop.loot_unsafe`, built 2026-12-16,
   off: Ossuary level 3 runs with a death 6 -> 10 in the simulator; P3, P7): before each item, something on us
   (`attackers`), a chaser, a

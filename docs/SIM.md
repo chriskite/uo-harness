@@ -3862,6 +3862,51 @@ sight model had blind; -23, -15 from the frenzyfin, -23 from the mariner's cast,
   seed 5's of the runner before is gone), value an hour +0.8 % and -0.5 %, damage on Logan 24 and 47 an hour less.
   Each alone passes too (no death, value +3-4 %, damage +8-21). Kept on, both.
 
+### Tidal Tomb: no loot walk off the hurt pets, a patrol refusal holds (2026-12-19, built, off)
+
+Run review hunt-20261219-203304-a3c8 finding 2: live 21:14:10-24 on level 2 "to the corpse: looting from (6890,
+2014)" walked 15 steps and looted 8 s with FlUOrencePugh at 57 % in war mode on a woken lighthouse shellpod, the pets 16
+off by the end; she died at 21:14:36 and the wipe killed Logan. At 21:13:07 'All Patrol' went at a drowned mariner 6 s
+after the patrol at the combustive zoa was refused for the idle scourgeon's eyes, the pets 11 off; the scourgeon came
+on Logan alone. The rules: docs/HUNT_LOOP.md "And no loot away from the pets while they fight hurt" (`LOOT_PETS_CLEAR`)
+and "Such a refusal holds for every monster until its cause changes" (`PATROL_HOLD`).
+
+- **Tests:** the capture's layouts (20261219_115610). `test_loot_walk_pets_fighting`: Logan at (6875, 2029, -90), both
+  pets 2 off in war mode, FlUOrencePugh at 57 %, the lighthouse shellpod in war mode on her, the biolumen shellpod's
+  corpse at (6890, 2012). Off: "looting from (6890, 2014) ... route 15 steps", as live. On: no walk, the corpse kept;
+  with her healed or the shellpod dead, the walk. `test_patrol_refusal_holds`: the 21:13:07 room. Off: "'All Patrol' to
+  (6886, 2025), 3 from the drowned mariner", as live. On: "no 'All Patrol' at the combustive zoa ... the idle
+  scourgeon"; with the zoa dead the hold ends and the patrol goes.
+- **Runs** (16 runs a set, `--minutes 60 --others --prior <the 20:45 copy of harness.db> -- --vet-range 5`; level 3 as
+  docs/OVERSEER.md's TT3 command). Every pair ran back to back from a copy of the checkout (c5b79d3 plus the working
+  tree), so other sessions' edits could not move the code between off and on. On means both switches unless named.
+
+  | set | runner | runs with a death | value banked / h | damage on Logan / h | pet deaths |
+  |---|---|---|---|---|---|
+  | level 3, seed 1 | off | 3 | 132,548 | 426 | 28 |
+  | | on | 5 | 151,923 | 381 | 32 |
+  | | `LOOT_PETS_CLEAR` alone | 6 | 139,186 | 400 | 31 |
+  | | `PATROL_HOLD` alone | 3 | 142,038 | 411 | 32 |
+  | level 3, seed 17 | off | 6 | 130,785 | 386 | 26 |
+  | | on | 3 | 133,302 | 328 | 26 |
+  | level 2, seed 1 | off | 0 | 154,180 | 369 | 3 |
+  | | on | 0 | 156,087 | 400 | 4 |
+  | level 2, seed 17 | off | 0 | 157,285 | 371 | 0 |
+  | | on | 1 | 154,328 | 452 | 4 |
+  | | `LOOT_PETS_CLEAR` alone | 0 | 156,959 | 457 | 2 |
+  | | `PATROL_HOLD` alone | 1 | 153,082 | 483 | 4 |
+  | level 2, seed 33 | off | 0 | 155,640 | 308 | 1 |
+  | | on | 1 | 149,649 | 429 | 4 |
+  | level 2, seed 49 | off | 2 | 147,402 | 453 | 6 |
+  | | on | 2 | 143,497 | 438 | 4 |
+
+  Pooled: level 3 has 9 -> 8 runs with a death, value an hour +8 % and damage on Logan 406 -> 355 an hour. Level 2 has
+  2 -> 4 runs with a death, value an hour -1.8 % and damage on Logan 375 -> 430 an hour. So both are **built, off**.
+  The holds are rare (0-13 holds a run on level 3), and most deaths either way come in the last minutes, on the leave
+  for low vet supplies. Level 2 seed 23's death with `PATROL_HOLD` came after the patrol at a soulcatcher was held for
+  an idle astral zoa's eyes. The crawl then patrolled 61 steps on and walked 31 steps back to a corpse past the awake
+  soulcatcher and zoa. The hold sends the crawl's walk where the pets would have gone, with Logan on it.
+
 ### Tidal Tomb: room in the pack for one kill's gold (2026-12-19)
 
 Run review hunt-20261219-130056-6097 finding 2: live 13:11 on level 3 the pack stood at 437/450 under V\* 102,780 gp,

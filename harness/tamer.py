@@ -1704,6 +1704,14 @@ PATROL_BACK_IN_RANGE = False  # ...also with us already in its wake range and si
 #                               on, the walk back 8 steps every seed, 119 -> 256 on Logan, the zoa alive 1 -> 4 of 12)
 PATROL_WAIT_S = 10.0          # the pets on it by then (live: 3.5 s for 11 tiles), else called back and passed over
 PATROL_NOTE_S = 30.0          # patrol_note: the same reason for no patrol logged again after this long
+# A patrol refused at an idle monster for an idle one that would see the pets' fight there (patrol_spots' fight_eye)
+# holds for every monster until its cause changes (patrol_hold: the refused one woken, dead, gone past PATROL_R, or no
+# eye on its fight any more). Live 2026-12-19 21:13:01-07 (hunt-20261219-203304-a3c8, run review finding 2, Tidal Tomb
+# level 2): "no 'All Patrol' at the combustive zoa ... in the range and sight of the idle scourgeon", then 'All Patrol'
+# at a drowned mariner 14 off past it, the pets 11 tiles away, Logan left 9 off the zoa, a lighthouse shellpod and the
+# scourgeon, which came on him 8 s later (59 + 35); seven monsters awake in the room within 70 s. Built, off: with
+# LOOT_PETS_CLEAR, level 2 runs with a death 2 -> 4 in 64 simulated runs (docs/SIM.md, as LOOT_PETS_CLEAR's).
+PATROL_HOLD = False
 # ...and a walk to the spot from us at most this many steps longer than its distance (patrol_pull: the pets walk
 # there). Live 2026-11-26 23:04:21 (Mount Petram level 3, hunt-20261126-224331-cc00) the spot (5716, 2817) by a witch
 # harpy was 12 off across a creek in sight, 57 steps round by the walk rules: AlaFlambe stuck at 9 tiles, the patrol
@@ -1756,6 +1764,16 @@ LOOT_SHOT_ALL = True          # the loot tile out of the shot of every caster an
 LOOT_SHOT_NEAR = 5            # ...within this of one whatever our map's sight says (a ledge's lip, a corner: not a wall)
 LOOT_PAST_AWAKE = True        # no loot walk while a monster in war mode no pet fights stands within SPACING_R of us or
 #                              of the route (loot_past): 'All Kill' at it when it's on nobody, the walk after
+# The loot walk away from a fight (run review hunt-20261219-203304-a3c8 finding 2; playbook P3 "loot once clear", P8, P9).
+# Live 2026-12-19 21:14:10-24 on Tidal Tomb level 2 "to the corpse: looting from (6890, 2014) ... out of the area hits'
+# reach" walked 15 steps and looted 8 s while FlUOrencePugh (57 %) and ScarletUOhansson, both in war mode 2 off Logan,
+# took on a woken lighthouse shellpod, then a soulcatcher, the combustive zoa and a voidfin 16+ off the loot tile; she
+# was at 8 % when he came back and dead at 21:14:36, the start of the wipe that killed him (the loot: 1,063 gold). No loot
+# while a live pet below --pet-heal-at fights (in war mode, or one in war mode within PET_NEAR of it, a monster awake in
+# view) unless the tile we loot from lies within --vet-range of every fighting pet (loot_pets_held): the corpse waits.
+# Built, off: simulator, 2 x 16 runs on level 3 and 4 x 16 on level 2 with PATROL_HOLD (docs/SIM.md "Tidal Tomb: no
+# loot walk off the hurt pets, a patrol refusal holds"), level 3 runs with a death 9 -> 8, level 2 2 -> 4.
+LOOT_PETS_CLEAR = False
 # A number on us with no monster nearer than FAR_SHOT_R and no caster or ranged monster whose shot our model has
 # reaching us (shot_sees), with one such monster awake in view FAR_SHOT_R or more off: that one's shot reaches us here
 # (Team.far_watch; playbook P2, P24): our tile and its count as in its shot from here on (shot_seen), as a bolt of its
@@ -2270,6 +2288,7 @@ class Team:
         self.melee_seen = set()          # serials of awake melee monsters whose keep (melee_zone) was logged
         self.war_seen = {}               # serial -> monotonic time last seen in war mode (aggro.View, WAR_HOLD_S)
         self.patrol_eyes = {}            # target serial -> the idle monster that would see the pets' fight (patrol_spots)
+        self.patrol_held = set()         # serials of idle monsters whose patrol refusal holds for all (patrol_hold)
         self.bubble_stay = None          # the bubble no tile out of reach was found from (logged once)
         self.songs = {}                  # song skill -> monotonic time it runs out
         self.at_once_w = 0.0             # idle weight in sight at the last pull_check (its "at once" rule)
@@ -4956,7 +4975,9 @@ class Team:
                 why = f"{len(self.roster) - len(pets)} pet(s) not in view"
             elif far:
                 why = f"{far[0]['name']} at {far[0]['dist']} (--vet-range {self.a.vet_range})"
-        best = None
+            elif PATROL_HOLD and (held := self.patrol_hold(v)) is not None:
+                why = held
+        best, who = None, near[0]
         if why is None:
             reach = {}
             for t, k in self.tiles_within(v, PATROL_MAX_R + PATROL_DETOUR).items():
@@ -4967,8 +4988,14 @@ class Team:
                 if (spot := self.patrol_spot(v, m, reach=reach)) is not None:
                     best = (m, spot)
                     break
+                if PATROL_HOLD and m["serial"] in self.patrol_eyes:
+                    # refused for the eyes on its fight: no patrol past it either (patrol_hold), the pets away would
+                    # leave us by it and the one it would wake
+                    self.patrol_held.add(m["serial"])
+                    who = m
+                    break
             if best is None:
-                m = near[0]
+                m = who
                 d = cheb(m["pos"], v.pos)
                 eye, eye_why = self.patrol_eyes.get(m["serial"]) or (None, None)
                 why = ("a patrol at it refused or timed out lately" if self.patrol_failed.get(m["serial"], 0) > now
@@ -4980,7 +5007,7 @@ class Team:
                        else "no spot beside it in our sight and a short walk away, clear of other monsters and their "
                             "sight of the fight")
         if best is None:
-            self.patrol_note(near[0], cheb(near[0]["pos"], v.pos), why, now)
+            self.patrol_note(who, cheb(who["pos"], v.pos), why, now)
             return False
         if (far := self.patrol_far(best[0])) and cheb(best[0]["pos"], v.pos) < far \
                 and (PATROL_BACK_IN_RANGE or best[0] not in v.wakes(v.pos)) and self.patrol_back(st, v, best[0], far, now):
@@ -5061,6 +5088,22 @@ class Team:
                 raise
             log(f"{label}: {e}")
         return True
+
+    def patrol_hold(self, v) -> str | None:
+        """PATROL_HOLD: why a patrol refused at an idle monster for an idle one seeing the pets' fight there (patrol_held,
+        fight_eye) holds for every monster, else None. It holds while its cause stands: the refused one idle in view
+        within PATROL_R of us and an idle one still with its fight in range and sight (fight_eye again); one that no
+        longer is leaves patrol_held."""
+        for s in list(self.patrol_held):
+            m = next((o for o in v.mobs if o["serial"] == s), None)
+            eye = self.fight_eye(v, m) if m is not None and not m["war"] and cheb(m["pos"], v.pos) <= PATROL_R else None
+            if eye is None:
+                self.patrol_held.discard(s)
+                continue
+            o, ow = eye
+            return (f"the refusal at the {m['kind']} 0x{s:08X} holds: the pets would fight it within {PATROL_FIGHT_R} "
+                    f"of it in the range and sight of the idle {o['kind']} 0x{o['serial']:08X} ({ow})")
+        return None
 
     def patrol_note(self, m, d: int, why: str, now: float):
         """Log why no "All Patrol" goes out at idle shy monster `m`, `d` tiles off (patrol_pull): on a new reason, else
@@ -7506,9 +7549,40 @@ class Team:
         """_loot_tile's answer, then loot_past's (LOOT_PAST_AWAKE): a walk that goes by a monster in war mode no pet
         fights waits too, and a wait for another reason still puts the pets on such a one beside us."""
         t, why = self._loot_tile(st, spot)
+        if LOOT_PETS_CLEAR and why is None and (held := self.loot_pets_held(st, self.view(st), t, spot)):
+            t, why = None, held
         if LOOT_PAST_AWAKE and (past := self.loot_past(st, self.view(st), t, spot, walk=why is None)):
             return None, why or past
         return t, why
+
+    def loot_pets_held(self, st, v, t, spot) -> str | None:
+        """Why the loot of the corpse at `spot` waits for the pets (LOOT_PETS_CLEAR), else None: a live pet below
+        --pet-heal-at fighting (in war mode, or a monster in war mode within PET_NEAR of it; one awake in view either
+        way) with the tile we loot from (`t`, else here with the corpse in reach, else the corpse's) beyond --vet-range
+        of a fighting pet; or a pet dead (a ghost in view) with a monster awake. Looted once the pets are clear (playbook
+        P3), the vet in reach meanwhile (P8)."""
+        awake = [m for m in v.mobs if m["war"]]
+        if not awake:
+            return None
+        pets = self.pets(st)
+        if dead := [p for p in pets if p["dead"]]:
+            # a pet's ghost with a monster awake: the fight isn't over and what comes takes us (simulator, level 3 seed
+            # 2: "to the corpse ... 28 steps" at 51 hits with both pets dead and a giant combustive zoa on us, dead)
+            return (f"{dead[0]['name']} is dead with the {awake[0]['kind']} awake; the corpse waits till the pets are "
+                    f"clear")
+        fighting = [p for p in pets if not p["dead"]
+                    and (p["war"] or any(cheb(m["pos"], (p["x"], p["y"])) <= PET_NEAR for m in awake))]
+        low = [p for p in fighting if p["frac"] < self.a.pet_heal_at]
+        if not low:
+            return None
+        pos = tuple(self.h.pos(st)[:2])
+        end = tuple(t[:2]) if t is not None else pos if cheb(pos, spot) <= combat.LOOT_RANGE else tuple(spot)
+        d, p = max(((cheb(end, (p["x"], p["y"])), p) for p in fighting), key=lambda dp: dp[0])
+        if d <= self.a.vet_range:
+            return None
+        return (f"{low[0]['name']} fights under {self.a.pet_heal_at:.0%}"
+                + ("," if p is low[0] else f" and {p['name']} fights") + f" beyond --vet-range {self.a.vet_range} of "
+                f"the tile we loot from; the corpse waits till the pets are clear")
 
     def _loot_tile(self, st, spot) -> tuple:
         """Where to loot the corpse at `spot` from while an area hitter or an awake shy monster (a corpse purger or a
