@@ -167,6 +167,11 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
             # the wiki's "Poison Resist" ("75%"): its chance to resist each tick of a pet's poison (World._effects)
             "poison_resist": float(str(kb.get("poison_resist") or "0").rstrip("%")) / 100.0,
             "melee_ref": (mo or {}).get("ref"), "melee_reach": (mo or {}).get("reach", 1),
+            # `area_r`: each swing lands on every other one of ours within area_r of it too, Logan's numbers its
+            # `area_player` (measured on him, his armor in them) [the chaos knight's]
+            "melee_area_r": (mo or {}).get("area_r"),
+            "melee_area_player": [v * up.get("melee_x", 1.0) for v in mo["area_player"]]
+            if (mo or {}).get("area_player") else None,
             "melee_player": [kb["melee_damage"][0] * df["player_melee_k"] * up.get("melee_x", 1.0),
                              kb["melee_damage"][1] * df["player_melee_k"] * up.get("melee_x", 1.0)]
             if ai != "mage" and kb.get("melee_damage") else None,

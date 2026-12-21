@@ -19108,6 +19108,127 @@ def test_songs_at_home():
           f"{sung[:3]} recall line {recall}")
 
 
+def test_aegis_chaos_knight_area():
+    print("== Aegis Keep: a chaos knight's swing at a pet lands on Logan too while he stands 2 off it, none at 3 ==")
+    # live (level 3, 2026-12-19/21, the runner's visits): Logan numbered at a swing's instant 27 of 29 times 2 off it, 5 of
+    # 5 at 1, 0 of 173 at 3; 6-18 on him (median 11.5, n=32) as seen under the song
+    w = aegis_world((5979, 423), [{"key": "chaos knight", "at": [5979, 421, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    m.hits = m.hits_max = 10 ** 6
+    m.target, m.threat = pet.serial, {pet.serial: 1e6}
+    m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+        p.hits = p.hits_max = 10 ** 6
+    w._teleport(pet, (5979, 422, 0))
+    w._teleport(w.pets()[1], (5980, 420, 0))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 20.0)
+    at2 = [round(n, 1) for _t, v, _k, n in hurts if v is w.player]
+    w._teleport(w.player, (5979, 424, 0))
+    del hurts[:]
+    w.run_until(w.t + 20.0)
+    at3 = [n for _t, v, _k, n in hurts if v is w.player]
+    check("2 off: most of its ~15 swings land on him too, each 8.8-18.5; 3 off: none",
+          len(at2) >= 9 and all(8.8 <= n <= 18.5 for n in at2) and not at3, f"2 off {at2}, 3 off {at3}")
+
+
+def test_aegis_casters_at_pets():
+    print("== Aegis Keep: a lesser blood daemon casting at a pet every ~1.55 s sends next to none of them at Logan 6 off "
+          "it; a blood sorcerer's bloodstorm round the pet it fights: three numbers 1.0 s apart on Logan 1 off that pet, "
+          "none on him 3 off ==")
+    # live (level 3, 2026-12-19/21, the runner's visits): the lesser blood daemon 1 of 129 casts at Logan within 12, its
+    # casts 1.55 s apart (median, n=115); the sorcerer's bloodstorm on the tiles round its target, 0.0, 1.0, 2.0 s
+    w = aegis_world((5979, 426), [{"key": "lesser blood daemon", "at": [5979, 420, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    m.hits = m.hits_max = 10 ** 6
+    m.target, m.threat = pet.serial, {pet.serial: 1e6}
+    m.spec, m.next_step = {**m.spec, "step_s": 1e9, "melee": None}, 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+        p.hits = p.hits_max = 10 ** 6
+        w._teleport(p, (5982, 420, 0))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 300.0)
+    on_pet = sum(1 for _t, v, k, _n in hurts if v is pet and k == "spell")
+    on_us = sum(1 for _t, v, k, _n in hurts if v is w.player and k == "spell")
+    check("300 s: 150+ spells on the pet, at most 5 on Logan", on_pet >= 150 and on_us <= 5,
+          f"on the pet {on_pet}, on Logan {on_us}")
+
+    def storm(at):
+        w = aegis_world(at, [{"key": "blood sorcerer", "at": [5979, 420, 0]}])
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            p.hits = p.hits_max = 10 ** 6
+            w._teleport(p, (5979, 423, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        hurts = _log_hurts(w)
+        m.cd["bloodstorm"] = w.t + 0.5
+        w.run_until(w.t + 4.0)
+        return [t for t, v, _k, _n in hurts if v is w.player]
+    near, far = storm((5980, 424)), storm((5979, 426))
+    check("1 off the pet: three numbers 1.0 s apart; 3 off: none",
+          len(near) == 3 and abs(near[1] - near[0] - 1.0) < 0.15 and abs(near[2] - near[1] - 1.0) < 0.15 and not far,
+          f"1 off {near}, 3 off {far}")
+
+
+def test_aegis_blood_flow():
+    print("== Aegis Keep: a blood dragon's action 12 bleeds the pets within 6 of it ~1.45 s later and Logan within 6 at "
+          "0.4: 'Your blood begins to flow.', 5 ticks of 12 3.0 s apart; none on him 7 off ==")
+    # live (level 3, 2026-12-20/21, the runner's visits): Logan 4 of 10 casts within 6 of it, 0 of 37 at 7+; the pets 8 of 8
+    def casts(at, n):
+        w = aegis_world(at, [{"key": "blood dragon", "at": [5979, 420, 0]}], seed=3)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            p.hits = p.hits_max = 10 ** 6
+            w._teleport(p, (5979, 422, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        stacks, pets = 0, 0
+        for _ in range(n):
+            m.cd["blood flow"] = w.t + 0.5
+            w.run_until(w.t + 2.2)
+            stacks += len(w.player.bleed_stacks)
+            pets += sum(len(p.bleed_stacks) for p in w.pets())
+            w.player.bleed_stacks, w.player.bleed_until = [], 0.0
+            for p in w.pets():
+                p.bleed_stacks, p.bleed_until = [], 0.0
+        return stacks, pets, w
+    near, pets, _ = casts((5979, 426), 40)
+    far, _, _ = casts((5979, 427), 20)
+    check("6 off: ~16 of 40 casts bleed him, the pets every cast; 7 off: none", 8 <= near <= 26 and pets == 80 and far == 0,
+          f"6 off {near} of 40, pets {pets} of 80, 7 off {far}")
+    w = aegis_world((5979, 424), [{"key": "blood dragon", "at": [5979, 420, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    _hold_on(w, m, w.pets()[0])
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [{**sp, "chance_player": 1.0} for sp in m.spec["specials"]]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+    w.player.hits = w.player.hits_max = 10 ** 6
+    w.player.rooted_until = 1e9
+    hurts = _log_hurts(w)
+    m.cd["blood flow"] = w.t + 0.5
+    w.run_until(w.t + 2.0)
+    m.cd["blood flow"] = w.t + 100.0
+    w.run_until(w.t + 16.0)
+    ticks = [n for _t, v, _k, n in hurts if v is w.player]
+    check("its ticks on him: 5 of 12", len(ticks) == 5 and all(11.5 <= n <= 12.5 for n in ticks), str(ticks))
+
+
 def test_aegis_hunt():
     print("== Aegis Keep hunts level 3 from home (the skill's default): the tome's rune onto level 1, its teleporters down "
           "levels 1 and 2, the crawl on level 3, out by its crimson moongate to Totem and home ==")
@@ -19875,7 +19996,8 @@ def main():
               test_time_leave_reroute, test_time_rift_flee, test_time_surging_tide, test_time_passed_over_patrol,
               test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
-              test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off,
+              test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off, test_aegis_chaos_knight_area,
+              test_aegis_casters_at_pets, test_aegis_blood_flow,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_storm_strike):

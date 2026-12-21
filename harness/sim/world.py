@@ -2482,6 +2482,8 @@ class World:
                     if bs and bs.get("bleed"):
                         self._bleed_stack(tgt, bs["bleed"], m.key)
                     self._specials(m, tgt, spec)
+                if spec.get("melee_area_r"):
+                    self._area_swing(m, tgt, spec)
             if d <= 1 or spec.get("melee_reach", 1) > 1:
                 return
         if t >= m.next_step and not any(sp["kind"] == "hold" for sp in spec.get("specials", [])):
@@ -2489,6 +2491,23 @@ class World:
             # live fights, docs/NOTES.md "Shadowspire Cathedral: level 2 live, ...")
             m.next_step = self._due(m.next_step, spec["step_s"])
             self._step_toward(m, tgt.pos, 1)
+
+    def _area_swing(self, m: Mob, tgt: Mob, spec: dict):
+        """A swing's area (melee_observed `area_r`): every other one of ours within area_r of the monster and in its
+        sight, each its own roll, takes a swing's number too, whether its target's roll hit or not: the chaos knight's,
+        live (level 3, 2026-12-19/21) Logan 27 of 29 times 2 off a swing that landed a number, 5 of 5 at 1, 0 of 173 at
+        3; Logan's numbers `melee_area_player`, a pet's its melee (docs/SIM.md "Aegis Keep: the chaos knight's swing,
+        the blood daemons' casts at Logan (nightly 2026-12-21)")."""
+        r = spec["melee_area_r"]
+        for o in self.team():
+            if o is tgt or not o.alive or o.ghost or cheb(o.pos, m.pos) > r or abs(m.z - o.z) > 15 \
+                    or not (cheb(o.pos, m.pos) <= 1 or self.can_see(m, o)):
+                continue
+            if self.rng.random() >= spec.get("hit_chance", 0.8) - (o.spec.get("defense", 0.0) if o.kind == "pet" else 0.0):
+                continue
+            n = self.roll(spec["melee_area_player"]) if o.kind == "player" and spec.get("melee_area_player") \
+                else self._melee_on(o, spec)
+            self.hurt(o, n, m, ref=spec.get("melee_ref"))
 
     def _shot_sees(self, m: Mob, o: Mob, ranged: dict) -> bool:
         """Whether monster `m`'s ranged attack reaches `o` by sight: our map's line of sight, or always for a type whose

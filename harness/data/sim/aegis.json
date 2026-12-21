@@ -3436,6 +3436,40 @@
         },
         "note": "its Bloodstorm (nightly 2026-12-21: 25 casts, tags 20261219_115610, 20261220_113238, the level 3 runner visits; know #17311): '*summons bloodstorm*' with its action 11, in the same packet ground items 0x6DFF hue 2227 on tiles round the one it fights (the pets on them 0-1 off at 20 of 24 casts; 6-9 of the tiles within 2 of it, a few more 7-13 off round others), a number at once on each of ours on one, then 1.0 and 2.0 s later (pets 64 numbers at 0.0-2.2 s, 14-19, median 16; none later). Every 15.3-16.7 s (median 16.4, n=5), the first 0-45 s after it came into view. Logan on a tile once (12-21 03:02:12, 5 off its target, the pets on guard beside a blue player's fight): 10, 15, 14 (n=3, the sorcerer not discorded); the field here round its target's tile at the cue (cue_tile, radius 1 for the 6-9 tiles) [INFERENCE: the outlying tiles round others not modelled]"
       }
+    ],
+    "blood dragon": [
+      {
+        "kind": "burst",
+        "id": "blood flow",
+        "action": 12,
+        "first_s": [
+          2.0,
+          15.8
+        ],
+        "every_s": 15.8,
+        "delay_s": 1.45,
+        "radius": 6,
+        "chance_player": 0.4,
+        "damage_pet": null,
+        "damage_player": null,
+        "bleed": {
+          "tick_pet": [
+            11,
+            12,
+            11
+          ],
+          "tick_player": [
+            12,
+            12.4,
+            12
+          ],
+          "every_s": 3.0,
+          "seconds": 15.0,
+          "song_pets": false,
+          "text": "Your blood begins to flow."
+        },
+        "note": "nightly 2026-12-21: tags 20261219_115610, 20261220_113238 (the level 3 runner visits; know #17317 had seen none): its action 12 every 15.2-19.7 s (median 15.8, n=11 gaps), 1.32-1.58 s later 'Your blood begins to flow.' on Logan and a bleed (buff 21) on both pets, 5 ticks 3.0 s apart from +3.0 s. Logan 4 of 10 casts with him within 6 of it (1 off 1 of 1, 5 off 1 of 2, 6 off 2 of 6; 0 of 2 at 3-4; 0 of 37 at 7+): chance_player 0.4 within radius 6 [INFERENCE: what picks him]; the pets 8 of 8. Ticks: Logan 12 (n=13, the dragon not discorded), 10 under Logan's discord (n=3, / 0.809 here), 8 (n=2); the pets 11-12 (median 11, n=40), alike discorded or not (song_pets false)"
+      }
     ]
   },
   "melee_observed": {
