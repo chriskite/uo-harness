@@ -1138,6 +1138,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    (`WL_PREFER_UNTOUCHED`); one on us or the pets is fought whatever its hits (user 2026-12-21). The simulator pays
    the square too since then, but its other players fight out of our view (0 of 333 of their kills in view), so it
    can't price the rule: test_loop_hunt `wl_shared_run`, and the live sessions.
+   A depleted waypoint in a `--crawl-prefer` camp rests `crawl.PREFER_REST_S` 276 s before it is chosen again: the
+   workshop kinds' respawn live (2026-12-20, capture 20261220_113238: a new one of the kind within 3 tiles of a kill
+   113-1,279 s later in the same session, median 276 s over 110 gaps; 120 s before, a guess). Simulator, 96 sessions
+   seed 17, 120 -> 276: points a session 34,312 -> 34,116, runs with a Logan death 2 -> 0.
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. Not into a fight for it: no

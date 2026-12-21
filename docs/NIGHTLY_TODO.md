@@ -83,30 +83,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   the same; note n and the tasks in the entry's note and `know update` #17399.
 - **Evidence so far**: none.
 
-### winterlands-workshop-respawn: how fast does Santa's workshop respawn?
-
-- **Added**: 2026-12-19, the user: "a target rich environment in the southwest part of the Winterlands area, a Santa's
-  workshop themed compound". The runner now camps it (`--crawl-prefer`, `winterlands.WORKSHOP_BOX` (6648, 208)-(6745,
-  266) in the Normal copy's frame) and a waypoint there that had a target rests only `crawl.PREFER_REST_S` 120 s
-  before it is chosen again, a guess.
-- **Where**: winterlands (Normal and Hard; the Hard copy is the Normal frame + `winterlands.INSTANCES`' offset);
-  winterlands workers, overseers, enforcers, kobold engineers, mechanical minions.
-- **Question**: after a workshop monster dies, how long until a monster of its kinds appears at the same spot again?
-- **Until then**: `crawl.PREFER_REST_S` 120 s; the simulator's workshop spawns respawn on the scenario's own timers
-  (`harness/data/sim/winterlands.json`).
-- **Look**: in the day's captures with Winterlands time (the proxy's `logs/session_*.jsonl`), every death (0xFF sub
-  0xDEAD, or a 0x1D of a mobile at 0 hits) of a workshop kind inside WORKSHOP_BOX (frame coordinates:
-  `winterlands.to_frame`), then the first 0x78/0x20 of a new serial of the same kind within 3 tiles of its spot;
-  the gaps. `python harness/play_review.py --task <task_id>` lists the runner's sessions' kills.
-- **Decide**: 10 gaps or more: set `crawl.PREFER_REST_S` to their median (at least 30 s), note it in
-  docs/HUNT_LOOP.md "Winterlands", and the scenario's respawn for those kinds if it differs by more than 30 %.
-- **Evidence so far**: 2026-12-21 (nightly, capture 20261220_113238, the 15 Winterlands tasks 2026-12-20 11:40 to
-  2026-12-21 00:19; the kills of the five kinds in the task logs, each one's last tile by a WorldRuntime replay, then the
-  first new serial of the same name within 3 tiles): 344 kills inside WORKSHOP_BOX, 257 re-sighted (median 1,476 s,
-  the long ones after Logan left); within the same stretch 110 gaps, 113-1,279 s, median 276 (worker 45, median 266;
-  overseer 26, 290; enforcer 20, 246; kobold engineer 13, 374; mechanical minion 6, 312). First sight is a bound: a
-  spawn Logan isn't in view of is seen late.
-
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live?
 
 - **Added**: 2026-12-19, run review hunt-20261219-182310-3522 finding 1: live 19:39:16-20 on Tidal Tomb level 3
@@ -683,6 +659,36 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days).
 
 ## Done
+
+### winterlands-workshop-respawn: how fast does Santa's workshop respawn? (done 2026-12-21)
+
+- **Added**: 2026-12-19, the user: "a target rich environment in the southwest part of the Winterlands area, a Santa's
+  workshop themed compound". The runner now camps it (`--crawl-prefer`, `winterlands.WORKSHOP_BOX` (6648, 208)-(6745,
+  266) in the Normal copy's frame) and a waypoint there that had a target rests only `crawl.PREFER_REST_S` 120 s
+  before it is chosen again, a guess.
+- **Where**: winterlands (Normal and Hard; the Hard copy is the Normal frame + `winterlands.INSTANCES`' offset);
+  winterlands workers, overseers, enforcers, kobold engineers, mechanical minions.
+- **Question**: after a workshop monster dies, how long until a monster of its kinds appears at the same spot again?
+- **Until then**: `crawl.PREFER_REST_S` 120 s; the simulator's workshop spawns respawn on the scenario's own timers
+  (`harness/data/sim/winterlands.json`).
+- **Look**: in the day's captures with Winterlands time (the proxy's `logs/session_*.jsonl`), every death (0xFF sub
+  0xDEAD, or a 0x1D of a mobile at 0 hits) of a workshop kind inside WORKSHOP_BOX (frame coordinates:
+  `winterlands.to_frame`), then the first 0x78/0x20 of a new serial of the same kind within 3 tiles of its spot;
+  the gaps. `python harness/play_review.py --task <task_id>` lists the runner's sessions' kills.
+- **Decide**: 10 gaps or more: set `crawl.PREFER_REST_S` to their median (at least 30 s), note it in
+  docs/HUNT_LOOP.md "Winterlands", and the scenario's respawn for those kinds if it differs by more than 30 %.
+- **Evidence so far**: 2026-12-21 (nightly, capture 20261220_113238, the 15 Winterlands tasks 2026-12-20 11:40 to
+  2026-12-21 00:19; the kills of the five kinds in the task logs, each one's last tile by a WorldRuntime replay, then the
+  first new serial of the same name within 3 tiles): 344 kills inside WORKSHOP_BOX, 257 re-sighted (median 1,476 s,
+  the long ones after Logan left); within the same stretch 110 gaps, 113-1,279 s, median 276 (worker 45, median 266;
+  overseer 26, 290; enforcer 20, 246; kobold engineer 13, 374; mechanical minion 6, 312). First sight is a bound: a
+  spawn Logan isn't in view of is seen late.
+- **Answer** (2026-12-21, nightly; 110 same-session gaps, median 276 s): `crawl.PREFER_REST_S` 120 -> 276, noted in
+  docs/HUNT_LOOP.md "Winterlands"; the scenario's `defaults.respawn_s` 180-360 is within 30 %, unchanged. Batch
+  (winterlands normal, 96 runs seed 17, 18 min, 1 ticket, `--heal-in-place --vet-range 5`) 120 -> 276: points a
+  session 34,312 -> 34,116, runs with a Logan death 2 -> 0, kills 49.2 -> 48.8 a run (the 120 arm ran before
+  `GOLD_PILE_Q` 0.9 landed, the 276 arm after).
+
 ### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect (done 2026-12-21)
 
 - **Added**: 2026-12-19, Main on hunt-20261219-144506-d5fc (TT 3 15:10-15:15: past the gold-room leave on an oxygen
@@ -708,7 +714,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   the way home kills more than 0.02 a step. `GOLD_ROOM_HOME_KILLS` 0.02 -> 0.07 (TT's 0.048 raised by half; the Aegis
   leaves, N 122-131, left out of the rate); test_loop_hunt.py `gold_room_leave` at 0.07 (~7.6 more kills, 266 stones at
   228 steps); docs/HUNT_LOOP.md "The way home's kills", docs/SIM.md. No batch.
-
 
 ### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack? (done 2026-12-21)
 

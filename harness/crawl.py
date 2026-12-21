@@ -87,8 +87,9 @@ CROWD_S = 300.0         # players / pets seen at a waypoint put it behind every 
 RESPAWN_S = 600.0       # a depleted area rests this long [INFERENCE: spawn timers unknown]
 # A --crawl-prefer box's waypoints come before every other (choose), and one depleted there rests only this long: a
 # camp where the spawn is dense (user 2026-12-19: "a target rich environment in the southwest part of the Winterlands
-# area, a Santa's workshop themed compound"; winterlands.WORKSHOP_BOX) [INFERENCE: its respawn time unmeasured]
-PREFER_REST_S = 120.0
+# area, a Santa's workshop themed compound"; winterlands.WORKSHOP_BOX): the workshop kinds' respawn measured live
+# 2026-12-20, a new one of the kind within 3 tiles of a kill 113-1,279 s later, median 276 (110 gaps; NIGHTLY_TODO.md)
+PREFER_REST_S = 276.0
 CHAIN = True            # a patrol leg goes on to the next waypoint without a stop (Crawl.chain); the simulator's switch
 CLOSED_WP = True        # no waypoint by a live vampiric consort's spawn spot (closed_wp; the batch's test variant: False)
 AWAKE_SHY_REST_S = 60.0  # a waypoint whose way runs into an awake purger's or blightmare's shot rests this long (one
