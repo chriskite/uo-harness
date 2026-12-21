@@ -1721,6 +1721,24 @@
       "note": "level 3: first seen 20261218_190918 22:13:50 (5967, 264) at 18 tiles, 1 first sighting within 5"
     },
     {
+      "key": "blood sorcerer",
+      "at": [
+        5951,
+        286,
+        0
+      ],
+      "note": "nightly 2026-12-21: aegis_observed.json first_seen (tags 20261218_190918, 20261219_115610, 20261220_113238): 10 of its 61 first sightings at (5949-5952, 284-289), 21+ off both other spawns; sorcerers met live 12.6 an hour against the batch's 6.6"
+    },
+    {
+      "key": "blood sorcerer",
+      "at": [
+        5962,
+        288,
+        0
+      ],
+      "note": "nightly 2026-12-21: as above, 8 first sightings at (5958-5965, 284-290)"
+    },
+    {
       "key": "goblin",
       "at": [
         5940,
