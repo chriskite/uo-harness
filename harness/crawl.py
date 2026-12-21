@@ -1152,10 +1152,12 @@ class Crawl:
             tile = (mob["x"], mob["y"])
             d = cheb(pos, tile)
             if d > SEEK_R or d <= self.a.pull_range or getattr(h, "skip", {}).get(s, 0) > mono \
-                    or self.seek_off.get(s, 0) > mono:
+                    or self.seek_off.get(s, 0) > mono or s in getattr(h, "theirs", ()):
                 # one passed over (out of our sight from its approach, pinned, another player's) isn't sought: until
                 # 2026-10-24 it was, and the patrol went back to the souls in their cells over and over (simulator:
-                # gold an hour +1.5 %, kills +1.4 % without)
+                # gold an hour +1.5 %, kills +1.4 % without). Nor one left to an ally or a hands-off player
+                # (HuntLoop.theirs): live 2026-12-21 16:07:20 the patrol turned straight back toward the tidal sea serpent
+                # it had just left to Lord Semtele, and after the call-off walked to it and off it again for 38 s
                 continue
             name = labels.get(key) or mob.get("name")
             if type_key(name) in never or not h.wanted(world, key, mob) or not combat.attackable(world, key)[0] \

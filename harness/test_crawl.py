@@ -155,6 +155,14 @@ def _value_seek():
     check("the seek walks past the nearer ghoul to the wraith by value a kill (gold coins alone: the ghoul)",
           found[True] is not None and found[True][1] == "wraith" and found[False] is not None
           and found[False][1] == "ghoul", found)
+    crawl.VALUE_ITEMS = True
+    hunt.theirs = {0x101}
+    c = make_crawl(crawl.Model(fights))
+    c.h = hunt
+    theirs = c.seek(st, (2, 5))
+    check("the wraith left to an ally or a hands-off player (HuntLoop.theirs) isn't sought: the ghoul is (live "
+          "2026-12-21 16:07: back to the serpent just left to Lord Semtele)",
+          theirs is not None and theirs[1] == "ghoul", theirs)
 
 
 def test_rush():
