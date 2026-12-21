@@ -1009,6 +1009,7 @@ class HuntLoop:
         self.wl_played = 0           # sessions played to their end (--tickets)
         self.gift_tried = set()      # mysterious gift serial keys double-clicked or given up (open_gift): never again
         self.reindeer_tried = set()  # reindeer mount serial keys tried (ride_reindeer): never again
+        self.pen_empty = False       # --winterlands: the reindeer pen found with none to ride this session (pen_step)
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
         self.walk_trouble = None     # why the hunt goes home: walks kept failing (walk_failed)
         self.engaged = None          # serial we last sent 0x05 for
@@ -3664,8 +3665,11 @@ class HuntLoop:
         standing on the entry train wasting time. The first thing it should do is run out into the open area before
         hunting"). Every player lands on the platform, so what spawns there is fought over; his own sessions ran
         straight off it, west or south (winterlands.OPEN_SPOTS). Each session the next of them, the pets still on 'All
-        Follow Me' from the recall; the hunt (its spot, the crawl's start) begins where the walk ends."""
-        spot = winterlands.in_instance(winterlands.OPEN_SPOTS[self.wl_played % len(winterlands.OPEN_SPOTS)], instance)
+        Follow Me' from the recall; the hunt (its spot, the crawl's start) begins where the walk ends. Not riding, the
+        south one: the reindeer pen is the patrol's first goal (pen_step)."""
+        self.pen_empty = False
+        n = 1 if not mount_mod.mounted(self.state()) else self.wl_played % len(winterlands.OPEN_SPOTS)
+        spot = winterlands.in_instance(winterlands.OPEN_SPOTS[n], instance)
         self.doing("enter", f"Out of the station to the open snow at {spot}", spot)
 
         def met(s):
@@ -3815,6 +3819,34 @@ class HuntLoop:
         self.memory.job_event("hunt", "regear", {"ok": True, "field": True, "done": out["done"],
                                                  "elapsed_s": round(time.monotonic() - t0, 1)},
                               **self._where(self.state()))
+
+    def pen_step(self, st) -> bool:
+        """--winterlands, not riding: the patrol walk to the reindeer pen at the south tip (winterlands.REINDEER_PEN,
+        Crawl.to_goal: the patrol's stops and holds, the tick's fights on the way first, a reindeer in reach ridden by
+        the tick: reindeer_near), ahead of the crawl's waypoints. Within PEN_R with none to ride (or no route), not
+        again this session (pen_empty). True when it walked."""
+        if not self.args.winterlands or self.crawl is None or self.pen_empty or mount_mod.mounted(st):
+            return False
+        pos = self.pos(st)
+        where = winterlands.to_frame(*pos[:2])
+        if where is None:
+            return False
+        pen = winterlands.in_instance(winterlands.REINDEER_PEN, where[0])
+        if cheb(pos, pen) <= winterlands.PEN_R:
+            self.pen_empty = True
+            log(f"reindeer pen at {pen}: none to ride; on with the hunt")
+            self.memory.job_event("hunt", "reindeer_pen", {"at": list(pen), "result": "empty"}, **self._where(st))
+            return False
+        self.crawl.goal = pen
+        try:
+            self.crawl.to_goal(st, winterlands.PEN_R, f"to the reindeer pen at {pen[0]},{pen[1]}")
+        except Abort as e:
+            if "no route" not in str(e):
+                raise
+            self.pen_empty = True
+            log(f"reindeer pen at {pen}: {e}; on with the hunt")
+            return False
+        return True
 
     def reindeer_near(self, st):
         """--winterlands, not riding: (serial key, mobile) of the reindeer mount a boreal outrider left within
@@ -9675,6 +9707,8 @@ class HuntLoop:
         if self.lag_hold(st):
             return False
         if self.corpse_run is not None and self.crawl is not None and self.corpse_step(st):
+            return False
+        if self.pen_step(st):
             return False
         if self.crawl is not None:
             self.crawl.idle(st)

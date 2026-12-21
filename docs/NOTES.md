@@ -4609,6 +4609,18 @@ worst hit and the worst tick together (17 + 5 x 20 = 117) and opens a gift only 
 with his heal potions as the runner drinks them (under --heal-at 0.80, 20 each, the patch's least, every 10 s). That
 works out at 88+ hits with a potion due within ~5 s, never with one potion left or 9 s of cooldown, never in Hard.
 
+## Winterlands: the reindeer at the south tip (2026-12-21)
+
+Every reindeer mount (body 0x512 in 0x20, the graphic of all 14 the runner rode) in the three event captures: 44
+seen. Riderless ones stand at the island's south tip and stay: 6 there from 12-19 23:29 for 58 min (0x0008CA8A,
+0x000F5F6B, 0x000F0D64, 0x000D513B, 0x000DDF9C, 0x00067005, the last a serial from the afternoon), 2 from 12-20 19:22
+for 135 min, each wandering 5-13 tiles round (6688-6701, 303-313). Elsewhere a reindeer shows where a boreal outrider
+dies (the scenario's outriders: (6690, 128), (6797, 282), (6871, 251), (6650, 263)) and is gone within seconds unless
+ridden. The 12 rides: 4 in the west yard, 4 at the south tip, 2 north-west, 2 south-middle, 1 east; all 5-10 min
+into a session, none at its start. [INFERENCE] the south tip ones are outriders' mounts left there; why they gather
+there is unknown (the user saw the same with free mounts in Field of Souls). The runner's rule: docs/HUNT_LOOP.md
+"Winterlands" (`pen_step`).
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:

@@ -1126,7 +1126,13 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. The Mover paces mounted
-   steps by itself (`movement.mounted`).
+   steps by itself (`movement.mounted`). Not riding, the reindeer pen at the south tip (`winterlands.REINDEER_PEN`
+   (6694, 307), where riderless reindeer stand for hours) is the patrol's goal ahead of the waypoints (`pen_step`,
+   `Crawl.to_goal`: the fights on the way first), the run out of the station taking the south open spot for it; there
+   within `PEN_R` 4 with none to ride, not again that session ("reindeer pen at …: none to ride", a `reindeer_pen`
+   job event). After a death's dismount it goes back (user 2026-12-21: "fight through to the reindeer spot at the
+   south tip of the map as our first action"). The simulator has no reindeer: it prices only the walk (48 seeds:
+   −1,808 ± 978 points a session); riding must save ~32 s of a session to pay for it, and the live sessions decide.
 4. No leave but the session's end (`winterlands_over`, from `survival_reason`; `supplies_leave`, `return_reason` and
    the hostile-player look are off in a visit): the server's end line or our position off the island
    (`winterlands.WinterLog`) gives the "return" leave, the recall home from where the ejection put us (1607,1532,

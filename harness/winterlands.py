@@ -243,6 +243,13 @@ REINDEER_BODY = 0x512
 # 2026-12-20: "There are reindeer mounts just standing there Logan could have taken and ridden")
 REINDEER_R = 14
 REINDEER_TRIES = 3    # double-clicks on one (HuntLoop.ride_reindeer): "That is too far away." once from a tile beside it
+# Riderless reindeer stand at the island's south tip and stay (the captures: 6 there from 12-19 23:29 for 58 min, 2 from
+# 12-20 19:22 for 135 min, each wandering 5-13 tiles round (6688-6701, 303-313); 0x00067005 from the afternoon on;
+# docs/NOTES.md "Winterlands: the reindeer at the south tip"). Not riding, the patrol goes there first and takes one
+# (HuntLoop.pen_step; user 2026-12-21: "fight through to the reindeer spot at the south tip of the map as our first
+# action"); arrived within PEN_R with none to ride, not again until the next session
+REINDEER_PEN = (6694, 307)
+PEN_R = 4
 
 
 def reindeers(world: dict, pos, tried=(), radius: int = REINDEER_R) -> list:
