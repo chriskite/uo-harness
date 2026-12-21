@@ -19882,6 +19882,54 @@ def test_winterlands_storm_strike():
           f"on Logan {on_us} ends {d} off it")
 
 
+def test_winterlands_enforcer_carve():
+    print("== Winterlands: the enforcer's carve (live 2026-12-19/20, 53 carves on Logan: 42 of 43 of its hits on him "
+          "carved; each a 15 s stack ticking 5 times 3 s apart) ==")
+    # the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19 (captures 20261219_115610, 20261219_230549,
+    # 20261220_113238): every carve put a 15.0 s timer on his buff 21 (53 of 53), an isolated one ticked 5 times
+    w, m = wl_fight("winterlands enforcer", (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    carves = 0
+    for _ in range(40):
+        n0 = len(w.player.bleed_stacks)
+        w._specials(m, w.player, m.spec)
+        carves += len(w.player.bleed_stacks) > n0
+    w.player.bleed_stacks.clear()
+    check("its hits on Logan carve nearly every time (live 42 of 43)", carves >= 36, f"{carves} of 40")
+    ticks, orig = [], w.hurt
+
+    def hurt(victim, amount, by, kind="melee", *a, **kw):
+        if kind == "bleed" and victim is w.player:
+            ticks.append(round(w.t - t0, 1))
+        orig(victim, amount, by, kind, *a, **kw)
+    w.hurt = hurt
+    t0 = w.t
+    w._bleed_stack(w.player, next(s for s in m.spec["specials"] if s["kind"] == "bleed"), m.key)
+    for _ in range(200):
+        w._effects(w.player)
+        w.t += 0.1
+    check("one carve: 5 ticks 3 s apart, the last 15 s after it (live 9 of 9 isolated carves)",
+          len(ticks) == 5 and abs(ticks[0] - 3.0) < 0.15 and abs(ticks[-1] - 15.0) < 0.15, str(ticks))
+
+
+def test_winterlands_throws_on_its_target():
+    print("== Winterlands: the miscreant's snowballs and the wolfrider's volley land on what it fights (live 2026-12-19/20, "
+          "the runner's stretches: no more numbers on Logan after 368 snowball casts with him within 8 than before them; "
+          "29 of 40 volleys on a pet, 4 on Logan) ==")
+    for key, sid in (("winterlands miscreant", "snowballs"), ("winter wolfrider", "volley")):
+        # it fights a pet beside it, Logan 4 off in its reach and sight
+        w, m = wl_fight(key, (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        hurts = _log_hurts(w)
+        m.cd[sid] = w.t + 0.5
+        t0 = w.t
+        while w.t < t0 + 120:
+            w.run_until(w.t + 0.1)
+        on = collections.Counter("logan" if v is w.player else "pet" for _t, v, k, n in hurts if k == "burst" and n)
+        check(f"{key}: its {sid} on the pet it fights, never on Logan 4 off", on["pet"] >= 10 and not on["logan"],
+              str(dict(on)))
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -20045,7 +20093,7 @@ def main():
               test_aegis_casters_at_pets, test_aegis_blood_flow,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
-              test_winterlands_storm_strike):
+              test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

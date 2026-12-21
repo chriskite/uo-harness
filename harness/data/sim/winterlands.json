@@ -1585,7 +1585,6 @@
           4.0
         ],
         "every_s": 7.7,
-        "target": "random",
         "center": "target",
         "reach": 10,
         "radius": 0,
@@ -1601,7 +1600,7 @@
           14,
           12
         ],
-        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 17 volleys; know #17356. '*fires volley*' every 7.5-9.5 s (median 7.7, n=11), arrows on one of ours 5-8 tiles off: on Logan 4 numbers 0.0-0.9 s after the cue (11, 13, 12, 10 at 14:00:2x; 10-14, n=7), the pets 11-20 (median 13). Its plain shots between are its swings (kb ai ranged; calibrate: 12-19 on the pets, n=30). Its direwolf mount dies with it (a direwolf corpse in the same packet, 11 of 11): not a creature of its own here"
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 17 volleys; know #17356. '*fires volley*' every 7.5-9.5 s (median 7.7, n=11), arrows on one of ours 5-8 tiles off: on Logan 4 numbers 0.0-0.9 s after the cue (11, 13, 12, 10 at 14:00:2x; 10-14, n=7), the pets 11-20 (median 13). Its plain shots between are its swings (kb ai ranged; calibrate: 12-19 on the pets, n=30). Its direwolf mount dies with it (a direwolf corpse in the same packet, 11 of 11): not a creature of its own here. Its target (nightly 2026-12-21: n=40 volleys with Logan within 10 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): a number on a pet of ours 0.0-1.0 s after 29 of 40 (5 of 40 in the same window 6 s earlier), on Logan 4 of 40 (four numbers each, 7-14): on what it fights, not one of ours at random (was `target` \"random\", a guess: a third on Logan)"
       }
     ],
     "winterlands miscreant": [
@@ -1614,7 +1613,6 @@
           5.0
         ],
         "every_s": 5.2,
-        "target": "random",
         "center": "target",
         "reach": 8,
         "radius": 0,
@@ -1629,7 +1627,7 @@
           26,
           24
         ],
-        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 38 casts. '*readies snowballs*' every 5.0-8.4 s (median 5.2, n=23); 3.84 s later (damage_review) a number on one of ours 3-7 tiles off: Logan 19, 24, 26, 26 (n=4), the pets 12-31 (median 18, mixed with swings). The user stood still for 1 of 3 (a step may dodge it [INFERENCE]); its target [INFERENCE: random among ours within 8]"
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 38 casts. '*readies snowballs*' every 5.0-8.4 s (median 5.2, n=23); 3.84 s later (damage_review) a number on one of ours 3-7 tiles off: Logan 19, 24, 26, 26 (n=4), the pets 12-31 (median 18, mixed with swings). The user stood still for 1 of 3 (a step may dodge it [INFERENCE]). Its target (nightly 2026-12-21: n=368 casts with Logan within 8 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): no more numbers on Logan after a cue than before it (2-6 in each half second from 2 s before to 8 s after), the pets' ~1 more a cast 0.75-3.0 s after it (median 1.5 s; 43 a quarter second before the cue, 60-107 then): on what it fights, not one of ours at random (was `target` \"random\" [INFERENCE], a third on Logan); the delay kept for the user's Logan numbers at 3.84 s"
       }
     ],
     "yeti": [
@@ -1818,7 +1816,8 @@
       {
         "kind": "bleed",
         "stack": true,
-        "chance": 0.35,
+        "chance": 0.98,
+        "pet_chance": 0.35,
         "tick_player": [
           8,
           12
@@ -1828,9 +1827,9 @@
           12
         ],
         "every_s": 3.0,
-        "seconds": 9.0,
+        "seconds": 15.0,
         "text": "The creature carves into you, causing you to bleed!",
-        "note": "capture 20261219_115610 17:31:09-18 (the runner's death 13 s after the run-out, several enforcers on Logan): 'The creature carves into you, causing you to bleed!' 6 times in 9 s, his numbers then 10 (5-12) 2-3 a second from the stacks. chance, tick period and length [INFERENCE: n=1 death]; its plain melee on Logan 5-12 (median 10, n=11)"
+        "note": "capture 20261219_115610 17:31:09-18 (the runner's death 13 s after the run-out, several enforcers on Logan): 'The creature carves into you, causing you to bleed!' 6 times in 9 s, his numbers then 10 (5-12) 2-3 a second from the stacks; its plain melee on Logan 5-12 (median 10, n=11). chance and seconds (nightly 2026-12-21: n=53 carves on Logan, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): each carve put a 15.0 s timer on his buff 21 'Damage Every 3 Seconds' (14.8-15.2, 53 of 53) and an isolated one ticked 5 times 3 s apart (9 of 9; 10 a tick, 8 in some: the song's cut [INFERENCE], so the 8-12 here kept); 42 of 43 of its hits on him with no other awake monster within 2 came with the line (was chance 0.35, seconds 9, a guess from one death). pet_chance: the pets' as before [INFERENCE: the line is Logan's only, so a pet's carve isn't seen]"
       }
     ],
     "mirror ice": [

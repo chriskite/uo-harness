@@ -9670,3 +9670,27 @@ runner kept "3+ off" as for a melee monster).
   the dig rule of the same night in too): points a session 35,057 -> 35,264, paid kills 41.9 -> 42.0, on Logan 349 ->
   338 a run (the storm 3.6 of it), runs with a Logan death 0 -> 1 (seed 50, 197 s in: a miscreant and a gift trap), pet
   deaths 1 -> 2. Live the storm had 11 % of the damage on Logan, the batch 1 %: live ran without the rule.
+
+### Winterlands: the enforcer's carve, the throws' targets, the storm's share (nightly 2026-12-21)
+
+The parity gate on the runner's Winterlands stretches 2026-12-19 14:28 to 2026-12-21 00:19 (38 visits, 7.28 h, captures
+20261219_115610, 20261219_230549, 20261220_113238) had the enforcer at 14 % of the damage on Logan live and 2 % in the
+batch, the miscreant 2 % / 14 %, the wolfrider 2 % / 10 %, the winter storm 15 % / 2 %. Measured from the captures:
+
+- **The enforcer's carve**: 53 'The creature carves into you, causing you to bleed!' on Logan, each with a 15.0 s timer
+  on his buff 21 'Damage Every 3 Seconds' (14.8-15.2, 53 of 53); an isolated one ticked 5 times 3 s apart (9 of 9, 10 a
+  tick, 8 in some); 42 of 43 of its hits on him with no other awake monster within 2 came with the line. The scenario
+  had chance 0.35 and 9 s (a guess from one death): now `chance` 0.98, `seconds` 15 (`pet_chance` 0.35 kept: the line
+  is Logan's only). Test: test_sim `test_winterlands_enforcer_carve` (40 hits carve 40 times, 10 before; 5 ticks to 15 s,
+  3 before).
+- **The snowballs and the volley land on what it fights**: after 368 '*readies snowballs*' with Logan within 8 of the
+  miscreant, no more numbers on Logan than before the cue (2-6 a half second from 2 s before to 8 s after), the pets
+  ~1 more a cast 0.75-3.0 s after it; 40 '*fires volley*' with Logan within 10: a pet's number 0.0-1.0 s after 29 (5 in
+  the same window 6 s earlier), Logan's 4. Both had `target` "random" (a third on Logan with all of ours in reach):
+  now on its target. Test: test_sim `test_winterlands_throws_on_its_target` (the miscreant and the wolfrider on a pet,
+  Logan 4 off: 0 on him, 5 and 16 before). ('*readies gifts*' is a throw on the pets too, 0.5-2.5 s after it, 392
+  overseers' and 658 workers', none on Logan: still an emote here, no number on Logan either way.)
+- **The winter storm's strike as modelled**: 171 numbers on Logan with its art 0xB23F on his tile, at 3 (75) and 4
+  (89) off an awake storm (1-2: 5), none at 5+ off over 374 sampled seconds there; 8-19 as seen. Radius 4, every
+  1.5-2.0 s, 12-23 / 0.81 hold. Live ran before ce01cbc (the 2026-12-20 nightly's storm special and so its `AREA_R` 5,
+  carried on tonight's branch; main at 6581af1 hasn't it): the live runner kept 3 off it as from a melee monster.
