@@ -4437,6 +4437,12 @@ class HuntLoop:
                 out.append(e.get("text") or "")
         return out
 
+    def hostile_in_view(self, st) -> bool:
+        """A hostile player (hostile_player: a red, a known PK) in view now (note_hostiles keeps his spot too)."""
+        a = self.watch.update(st, recall_s=0.0, margin_s=0.0)
+        self.note_hostiles(st, a)
+        return any(hostile_player(t) and t.distance >= 0 for t in a.threats)
+
     def hostile_spots(self, st) -> dict:
         """{serial: (x, y)} of the hostile players a flight runs from (note_hostiles): one out of view counts where
         it was last seen for RED_RECENT_S (hostile_seen)."""
@@ -4934,16 +4940,20 @@ class HuntLoop:
             self.team.follow("urgent", wait=False)
 
     def flight_regroup(self, gate):
-        """Beside the gate after a flight that guarded on the way (flight_guard_used): up to FLIGHT_REGROUP_S for every
-        pet within tamer.FOLLOW_R of it (Team.together), on 'All Follow Me' (said again to one now within its reach),
-        while no hostile player is tracked and nothing is on us; then the gate, the pets in view coming through."""
-        if not self.flight_guard_used or self.team is None:
+        """Beside the gate after a flight with a pet not beside it: up to FLIGHT_REGROUP_S for every pet within
+        tamer.FOLLOW_R of it (Team.together), on 'All Follow Me' (said again to one now within its reach), while no
+        hostile player is in view, none is on us and no monster is either; then the gate, the pets in view coming
+        through. Beside the gate the way out is one step: a hostile player seen at the edge of view is 18 tiles off.
+        Until 2026-12-21 only after a flight that guarded on the way, and a remembered hostile player out of view cut it
+        short: live 10:33:54 (hunt-20261221-095202-332d, Aegis Keep 3) Lews Asmadi attacked, the flight with a rope
+        jump left FlUOrencePugh behind, the PK out of view 70 tiles back, and the run ended for the lost pet."""
+        if self.team is None:
             return
-        self.flight_guard_used = False
+        guarded, self.flight_guard_used = self.flight_guard_used, False
         st = self.link.state()
         if self.team.together(st, at=gate[:2]):
             return
-        log(f"to the moongate: the pets guarded on the way and no hostile player is tracked; up to "
+        log(f"to the moongate: {'the pets guarded on the way, ' if guarded else ''}no hostile player in view; up to "
             f"{FLIGHT_REGROUP_S:.0f} s for them beside it ({self.pets_lagging(st) or 'not all beside it'})")
         self.doing("leave", "Waiting a moment for the pets at the gate")
         end, said = time.monotonic() + FLIGHT_REGROUP_S, False
@@ -4953,7 +4963,7 @@ class HuntLoop:
             if self.team.together(st, at=gate[:2]):
                 why = None
                 break
-            if self.hostile_spots(st) or not self.player_calm(st):
+            if self.hostile_in_view(st) or not self.player_calm(st):
                 why = "a hostile player"
                 break
             if self.attackers(st):
