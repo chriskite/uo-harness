@@ -9278,6 +9278,49 @@ other player's fight: they measure the rule on the fight's other pass-overs (out
 way), not the live widow, which the test stands in for. (These batches ran on the 2026-12-19 runner; the branch was
 carried onto 2026-12-20's.)
 
+### Time Dungeon: the air elemental's storm cadence, the missing spawns (nightly 2026-12-21)
+
+The night's parity (live: the runner's eight 2026-12-18 runs, 0.96 h, 2,059 on Logan an hour; the batch 1,237) had the
+greater air elemental at 5 % of the damage on Logan live and 19 % simulated, the greater headless at 25 % and 11 %, the
+greater water elemental at 7 % and 0 %, the apostate soldier at 7 % and 3 %.
+
+- **The storm's cadence** (`specials."greater air elemental"` `storm`). Live its 4 numbers on Logan in the window were
+  all storms (a fireball or lightning at him, 20-28). The four captures (20261217_130323, 20261218_103034,
+  20261218_190918, 20261220_113238) replayed: 31 air elementals awake (war flag) with Logan within 12 of them, 576 s in
+  all (1-30 s each), 15 storms on him from within 12, one in **38.4 s** (two more from 14 and 18 off); one elemental
+  cast two 5.3 s apart, another two 10 s apart, so it is one of its spells, not a fixed cooldown. The simulator measured
+  the same way (32 runs, an in-process probe of `World._burst`): 194 s an hour within 12 of an awake one (live 152), 7.7
+  storms an hour (live 4.2), one in 25.2 s of exposure, its storm 138 of the 146 an hour its bursts put on Logan (the
+  gust 8). `every_s` 26.5 -> 40 (the simulator's 25.2 for its 26.5 scaled to live's 38.4); his 17 numbers 20-28 as seen
+  (median 24) song-corrected: `damage_player` [24.7, 34.6, 29.7]. test_sim `test_time_storm_cadence` (fails before:
+  4 storms in 100 s; live one in 38 s).
+- **Spawns** (time_observed.json first_seen): 14 of the greater headless's 101 first sightings at (7340-7352,
+  1167-1169), z 0, 19-21 off every spawn, inside crawl box 2 (live 22:24:49 two there at once; their slams 262 of the
+  486 headless numbers on Logan in the window): two spawns (7343, 1168, 0), (7350, 1167, 0). 6 of the water elemental's
+  12 at (7411-7419, 1194-1201), crawl box 1's east end (the live tides on Logan 21:12 and 21:21 came from there); its
+  one spawn was south of every box: (7414, 1199, 0). test_sim `test_time_live_spawns_in_view` (fails before: none
+  within 14 of the live tiles).
+
+Level 1, `--heal-in-place --vet-range 5 --until-amulet`, the east boxes, seed 17, the live store as prior; "rules
+off": the runner rules for these monsters that came after the live runs, `crawl.PASSED_KEEP` False and the water
+elemental out of `tamer.TARGET_AREA`, `TARGET_AREA_FAR`, `TARGET_EMOTES` (1947347), `tamer.SPRAY_NEAR` {} (22a6255).
+Shares of the damage on Logan (`parity.py`), live / simulated:
+
+| batch | runs | on Logan an hour | air elemental | headless | water elemental | apostate soldier | met headless an hour | runs with a Logan death |
+|---|---|---|---|---|---|---|---|---|
+| live 2026-12-18 | 8 visits | 2,059 | 0.05 | 0.25 | 0.07 | 0.07 | 32.3 | |
+| before (the night's first batch, before the calibration) | 96 | 1,237 | 0.19 | 0.11 | 0.00 | 0.03 | 19.6 | 52 |
+| after (b019e12) | 96 | 1,424 | 0.12 | 0.14 | 0.02 | 0.03 | 26.1 | 45 |
+| after, rules off | 48 | 1,606 | 0.12 | 0.16 | 0.08 | 0.03 | 26.1 | 23 |
+
+The air elemental on Logan 240 -> 171 an hour (live 103, from 4 storms: 26-250 at its 95 % interval); its storms per
+second of exposure now match, its exposure is 1.3 x live's [INFERENCE: the simulated pets' kills take 1.6 x live's
+time, `parity.py`'s time to kill, so each awake one stays longer]. With the rules off the water elemental has live's
+share (0.08 to 0.07: live's tides fell on Logan before 1947347's step on its cue). The apostate soldier stays at 0.03:
+live's apostate numbers are one fight, the room pulled at 22:55:42 through another player's widow fight on its
+captain (docs/NOTES.md "Time Dungeon: the apostate room pulled at once"), and the scenario has no other players. The
+crawl's time in box 3 (the apostate room) is 0.16 of it to live's 0.33.
+
 ## Aegis Keep (2026-12-19)
 
 User 2026-12-19: "I've crawled the Aegis Keep dungeon a few times yesterday and today. Use that data to build it in the
