@@ -2064,7 +2064,16 @@ OK_SKILL = {"disrupting": SKILL_DISCORD, "pacifying": SKILL_PEACE, "provoking": 
 FAIL_SKILL = {"discord": SKILL_DISCORD, "pacify": SKILL_PEACE, "incite": SKILL_PROVO}
 EFFECT = {SKILL_DISCORD: "discord", SKILL_PEACE: "calm", SKILL_PROVO: "calm"}
 DEFAULT_S = {SKILL_DISCORD: 60.0, SKILL_PEACE: 30.0, SKILL_PROVO: 30.0}   # when the answer names no duration
-SONG_ORDER = (SKILL_DISCORD, SKILL_PEACE, SKILL_PROVO)   # live order; damage taken first
+# Provocation's song first: more damage on every kill (user 2026-12-20: "song of provocation ... should be effectively
+# mandatory for hunt runs"; the Winterlands session of 17:37 had it from 17:48 only, the order and the fights' ticks
+# leaving it last). The live order before: damage taken first (Discordance, Peacemaking, Provocation).
+SONG_PROVO_FIRST = True       # a switch for the simulator: False is the order before, no provocation song mid-fight
+SONG_ORDER = (SKILL_PROVO, SKILL_DISCORD, SKILL_PEACE)
+# At home before a visit every song with less than this left is sung again (HuntLoop.songs_at_home): the visit starts
+# with all three up for most of their 15 min, a Winterlands session (15 min) whole; inside, the fights' ticks reach the
+# song rarely (Team.care: the last of its chain), so only the provocation song is sung there ahead of the reposition
+SONG_HOME_RENEW_S = 12 * 60.0
+SONG_HOME_WAIT_S = 60.0       # ...the home songs at most this long
 SONG_NAMES = {SKILL_DISCORD: "Discordance", SKILL_PEACE: "Peacemaking", SKILL_PROVO: "Provocation"}
 SONG_ON = re.compile(r"^You are now under the effect of a Song of (Discordance|Peacemaking|Provocation)\b")
 TEXT_SONG_WAIT = "You must wait a few moments before performing another barding song."
@@ -3225,7 +3234,7 @@ class Team:
             or (low and self.vet(st, calm=calm)) \
             or self.spacing(st) or self.vet(st, calm=calm) or (calm_pets and self.guard_needed and self.guard()) \
             or self.unlock(st) or (calm_pets and self.lone_fight(st)) or (calm_pets and self.to_pet(st, calm)) \
-            or self.reposition(st) or self.song(st)
+            or (SONG_PROVO_FIRST and self.song(st, only=(SKILL_PROVO,))) or self.reposition(st) or self.song(st)
 
     def flee_seers(self, st) -> list:
         """The awake aggro.FLEE monsters (the spectral pontiff) that see us or a live pet within aggro.FLEE_R."""
@@ -9287,13 +9296,14 @@ class Team:
         self.broke(mark)
         return True
 
-    def song(self, st) -> bool:
-        """--songs: the next barding song due (SONG_ORDER; none running or ending within SONG_RENEW_S, by
-        song_left), the skill at a ground tile beside us. True when the skill went out."""
+    def song(self, st, only=None, renew_s: float = SONG_RENEW_S) -> bool:
+        """--songs: the next barding song due (SONG_ORDER, of `only` when given; none running or ending within
+        `renew_s`, by song_left), the skill at a ground tile beside us. True when the skill went out."""
         now = time.monotonic()
         if not getattr(self.a, "songs", False) or self.no_instrument or now < self.song_ready or now < self.skill_ready:
             return False
-        sid = next((s for s in SONG_ORDER if self.song_left(st, s, now) < SONG_RENEW_S), None)
+        order = SONG_ORDER if SONG_PROVO_FIRST else (SKILL_DISCORD, SKILL_PEACE, SKILL_PROVO)
+        sid = next((s for s in order if (only is None or s in only) and self.song_left(st, s, now) < renew_s), None)
         if sid is None:
             return False
         h = self.h

@@ -1321,7 +1321,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    pets for 15 minutes (live 15.0 % each: less damage taken from creatures, more healing received,
    more damage). One song every 10 s whenever nothing more urgent is due, fights included (a care
    action after the retreat, vet supplies, guard and walk to a hurt pet), each again a minute before
-   it ends. The user sang them mid-fight too.
+   it ends. The user sang them mid-fight too. **Provocation's song first** (`tamer.SONG_ORDER`, user
+   2026-12-20: "song of provocation ... should be effectively mandatory for hunt runs"; the Winterlands
+   session of 17:37 had it from 17:48 only): at home before each visit (`HuntLoop.songs_at_home`, after
+   the break, before the recall in) every song with under 12 min left (`SONG_HOME_RENEW_S`) is sung
+   again, Provocation first, and inside, the provocation song comes ahead of the reposition in
+   `Team.care`. Simulator, Winterlands 48 seeds paired against both off (`SONG_PROVO_FIRST`,
+   `SONGS_AT_HOME`): +316 ± 712 points a session, damage on Logan +65 ± 78 a run, runs with a Logan
+   death 1 to 2 (both a gift trap's bleed and a wolfrider); test_sim `test_songs_at_home`.
   **The song's ground tile** (`Team.song_spot`, since 2026-10-26): the nearest tile 1-3 off with a floor within 10 z
   of ours that we see (los.Sight, eye to the floor). Where that floor is the tile's land and the land is valid: the
   land (graphic 0), as every Mausoleum song live. Graphic 0 is the land at its own height (RunUO LandTarget), out of

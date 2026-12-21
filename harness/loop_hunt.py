@@ -228,6 +228,7 @@ FINISH_CHECK_S = 2.0          # how often the run looks for a `ctl stop --after-
 # session can't be left: 15 min, plus the way there).
 BREAK_SOON_S = 25 * 60.0
 BREAK_POLL_S = 5.0
+SONGS_AT_HOME = True          # HuntLoop.songs_at_home (a switch for the simulator)
 STOP_POLL_S = 0.5             # how often watch_stop looks for a `ctl stop` (its own store connection)
 ROPE_COOLDOWN_S = 5.3         # knowledge #13325: 5 s from the use (unless PvP flagged), a margin
 ROPE_RETRY_S = 2.0            # after a try that found no landing or got no cursor
@@ -9139,6 +9140,27 @@ class HuntLoop:
                 log("stop requested: winding down, out with the pets, home, then done")
         return self.finish_requested
 
+    def songs_at_home(self) -> None:
+        """Before a visit, at home: every barding song with under tamer.SONG_HOME_RENEW_S left sung again (Team.song;
+        SONG_ORDER, the provocation song first), within SONG_HOME_WAIT_S: the visit starts with them up (user
+        2026-12-20: "song of provocation ... should be effectively mandatory for hunt runs")."""
+        if self.team is None or not getattr(self.args, "songs", False) or not SONGS_AT_HOME:
+            return
+        t0, tried = time.monotonic(), {}
+        while time.monotonic() - t0 < tamer.SONG_HOME_WAIT_S:
+            st = self.state()
+            now = time.monotonic()
+            due = [s for s in tamer.SONG_ORDER if tried.get(s, 0) < 2
+                   and self.team.song_left(st, s, now) < tamer.SONG_HOME_RENEW_S]
+            if not due or self.team.no_instrument:
+                return
+            wait = max(self.team.song_ready, self.team.skill_ready) - now
+            if wait > 0:
+                time.sleep(min(wait, 1.0))
+                continue
+            tried[due[0]] = tried.get(due[0], 0) + 1   # twice each at most ("no target cursor", the gap's "wait" once)
+            self.team.song(st, only=(due[0],), renew_s=tamer.SONG_HOME_RENEW_S)
+
     def break_watch(self, st) -> bool:
         """The agent gate's break is due (its break_due_at, BREAK_GRACE_S before it starts by itself): True, logged once;
         the visit winds down to take it at home (BREAK_SOON_S' rule)."""
@@ -9385,6 +9407,7 @@ class HuntLoop:
             return False
         if recall:
             self.break_at_home(self.state())
+            self.songs_at_home()
         if (severity == "urgent" and not recall) or self.args.rest_to <= 0 or not self.rest():
             raise Abort(f"left the hunt ({why}); not going back in")
         if self.wait_lag() and (self.finished() or self.timed_out()):
@@ -9797,6 +9820,7 @@ class HuntLoop:
                 # below --pet-leave-at): the rest between visits first (rest: the vet supplies to --pet-heal-at)
                 raise Abort(f"the pets aren't healed after {self.args.rest_timeout:.0f} s of rest: not going in")
             self.break_at_home(st)
+            self.songs_at_home()
             entered = self.enter_by_recall()
             st = self.state()
         elif self.args.enter and not self.at_hunt(st):

@@ -18803,6 +18803,23 @@ def test_aegis_curdler_keep():
           next((ln for ln in out.getvalue().splitlines() if "to a hurt pet" in ln), ""))
 
 
+def test_songs_at_home():
+    print("== the songs at home before the recall in, the provocation song first (user 2026-12-20: \"song of "
+          "provocation ... should be effectively mandatory for hunt runs\") ==")
+    from sim import run as simrun
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        simrun.run_once(17, ["--vet-range", "5", "--heal-in-place", "--tickets", "1"], scenario="winterlands",
+                        minutes=2)
+    lines = out.getvalue().splitlines()
+    sung = [ln for ln in lines if "Song of" in ln and "playing for" in ln]
+    recall = next((i for i, ln in enumerate(lines) if "recalled to" in ln), None)
+    first = next((i for i, ln in enumerate(lines) if "Song of" in ln and "playing for" in ln), None)
+    check("all three sung before the first recall, Provocation first",
+          len(sung) >= 3 and "Provocation" in sung[0] and first is not None and recall is not None and first < recall,
+          f"{sung[:3]} recall line {recall}")
+
+
 def test_aegis_hunt():
     print("== Aegis Keep hunts level 3 from home (the skill's default): the tome's rune onto level 1, its teleporters down "
           "levels 1 and 2, the crawl on level 3, out by its crimson moongate to Totem and home ==")
