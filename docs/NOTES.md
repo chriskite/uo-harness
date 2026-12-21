@@ -4621,6 +4621,17 @@ into a session, none at its start. [INFERENCE] the south tip ones are outriders'
 there is unknown (the user saw the same with free mounts in Field of Souls). The runner's rule: docs/HUNT_LOOP.md
 "Winterlands" (`pen_step`).
 
+## Winterlands: the winter storm's storm round itself (2026-12-21)
+
+The creature "a winter storm" hits each of us within ~5 of itself every ~1.8 s (its animation, action 10, at each hit;
+no cue before), 8-20 on Logan (mean 12.6, n=95 in the damage review over the whole event: 33 at 3 tiles, 64 at 4, 2 at
+5), its hail (effects 0x45E5-0x45F4 hue 2497, sent from its tile) landing evenly on tiles 0-6 round it, none past 6.
+The runner stood 3-4 off it, the melee keep-off; on 12-21 08:54-08:57 it took 10-18 every 2 s there for minutes (user:
+"he could just stand a couple of tiles further away"). Now a `burst` special of radius 5 in winterlands.json, so
+`tamer.AREA_R` keeps Logan 6 off it and the pet beside it. Simulator, 48 seeds paired with the zone off and on (the
+storm in the world both times): the storm's damage on Logan 4,159 -> 1,884, all damage -43 +- 60 a run, runs with a
+death 2 -> 1, points -484 +- 672. Know #17417.
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:

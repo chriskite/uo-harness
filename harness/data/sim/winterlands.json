@@ -1612,6 +1612,30 @@
         "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 12 casts; know #17359. '*intimidates*' every 15.3-16.5 s (n=4); at the same instant '*intimidated*' over those of ours 1-5 off it (pets 11 times, Logan once at 3), with no number on the pets; on Logan 'The creature's yell cowers you, lowering your defense and armor!' and 17 (16 in the Hard run, 4.7 s after its cue from 7 tiles), 'Your armor is no longer pierced.' 15 s later. Not modelled: the armor and defense cut (15 s) [INFERENCE: no world rider for it]"
       }
     ],
+    "winter storm": [
+      {
+        "kind": "burst",
+        "id": "storm",
+        "text": null,
+        "action": 10,
+        "first_s": [
+          1.0,
+          2.0
+        ],
+        "every_s": 1.8,
+        "radius": 5,
+        "damage_pet": [
+          8,
+          20
+        ],
+        "damage_player": [
+          8,
+          20,
+          12.6
+        ],
+        "note": "the creature 'a winter storm' (18,000 hits, know #17390): damage_review over 2026-12-19 13:00 to 12-21 09:30 (every capture of the event), 'winter storm: cast (by its animation)': 95 numbers on Logan within 5 of it, 8-20 (mean 12.6), its animation (action 10) at each, 1.79 s apart (mean of 69 gaps under 6 s); 33 at 3 tiles, 64 at 4, 2 at 5, 5 at 7-18 (other sources [INFERENCE]): the runner stood 3-4 off it as from any melee monster. Its hail (effects 0x45E5-0x45F4 hue 2497 sent from its own tile, capture 20261221_081633 08:42-09:10) lands on tiles 0-6 from it, evenly (~17-20 a tile per ring), none past 6. Radius 5: the 2 at 5 and the hail's reach [INFERENCE: nobody stood 6+ in reach long enough to show it misses there]. The pet numbers are a guess like Logan's [INFERENCE]; know #17417. User 2026-12-21: 'Logan seems to take a lot of damage from standing close to the winter storm mobs ... he could just stand a couple of tiles further away'"
+      }
+    ],
     "black ice": [
       {
         "kind": "spray",
