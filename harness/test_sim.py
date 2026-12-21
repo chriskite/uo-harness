@@ -19226,6 +19226,24 @@ def test_aegis_casters_at_pets():
           f"1 off {near}, 3 off {far}")
 
 
+def test_aegis_casters_pets_first():
+    print("== Aegis Keep: an awake lesser blood daemon or doppelganger with Logan nearer it than the pets goes for a pet ==")
+    # live (level 3, 2026-12-19/21): 1 spell on Logan of 129 and of 236 casts with him within 12, no melee on him in 4 h
+    got = {}
+    for kind in ("lesser blood daemon", "doppelganger"):
+        w = aegis_world((5979, 423), [{"key": kind, "at": [5979, 420, 0]}])
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            w._teleport(p, (5979, 428, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        w._warm(m, True)
+        w.run_until(w.t + 3.0)
+        got[kind] = w.mobs[m.target].kind if m.target in w.mobs else None
+    check("each targets a pet (Logan 3 off it, the pets 8 off)", all(v == "pet" for v in got.values()), str(got))
+
+
 def test_aegis_blood_flow():
     print("== Aegis Keep: a blood dragon's action 12 bleeds the pets within 6 of it ~1.45 s later and Logan within 6 at "
           "0.4: 'Your blood begins to flow.', 5 ticks of 12 3.0 s apart; none on him 7 off ==")
@@ -20124,7 +20142,7 @@ def main():
               test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off, test_aegis_chaos_knight_area,
-              test_aegis_casters_at_pets, test_aegis_blood_flow,
+              test_aegis_casters_at_pets, test_aegis_blood_flow, test_aegis_casters_pets_first,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,

@@ -95,9 +95,11 @@
       "blood purger",
       "giant blood purger",
       "killer dress",
-      "blood courser"
+      "blood courser",
+      "lesser blood daemon",
+      "doppelganger"
     ],
-    "pets_first_note": "level 4's types that put no melee number on Logan in the 43 minutes by hand (captures 20261218_190918, 20261219_115610; dmg_scan --level 4 and the agents' attribution, know #17345, #17352): of the hundreds of their swings and shots only the bloody dracolisk's (18, and a bleeding hit 26), the decaying dragon's (a bleeding hit 37) and a sinewseeker's backstab out of stealth (52) landed on him; 47 of the 49 monsters that reached the party came pulled by the pets or Logan's barding, or walked up to, with the widows (the tank, aggro on) taking them. So these go for a pet over Logan while one is in reach (World._think `pets_first`); the decaying dragon, the bloody dracolisk and the sinewseeker keep the nearest-seen rule. Without it the simulator's level 4 put 4,700 an hour on Logan (live 2,258), their melee and charges among it, and 29 of 32 runs ended with a death",
+    "pets_first_note": "level 4's types that put no melee number on Logan in the 43 minutes by hand (captures 20261218_190918, 20261219_115610; dmg_scan --level 4 and the agents' attribution, know #17345, #17352): of the hundreds of their swings and shots only the bloody dracolisk's (18, and a bleeding hit 26), the decaying dragon's (a bleeding hit 37) and a sinewseeker's backstab out of stealth (52) landed on him; 47 of the 49 monsters that reached the party came pulled by the pets or Logan's barding, or walked up to, with the widows (the tank, aggro on) taking them. So these go for a pet over Logan while one is in reach (World._think `pets_first`); the decaying dragon, the bloody dracolisk and the sinewseeker keep the nearest-seen rule. Without it the simulator's level 4 put 4,700 an hour on Logan (live 2,258), their melee and charges among it, and 29 of 32 runs ended with a death. Level 3's lesser blood daemon and doppelganger (nightly 2026-12-21, the level 3 runner visits, tags 20261219_115610, 20261220_113238): 1 spell on Logan of 129 and of 236 casts with him within 12, no melee number on him from either in 4.0 hours (50 and 130 seen), every other cast at the pets; with their casts at ~1.55 s and only the redirect cut (ranged_observed at_player_p) the batch still put 39 and 22 an hour of their spells on him (live 11 and 6): the rest were casts at him as their target",
     "pet_ref": {
       "pet": "FlUOrencePugh",
       "bestiary": "Widows",
