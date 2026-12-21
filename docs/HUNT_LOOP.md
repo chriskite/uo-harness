@@ -1114,6 +1114,21 @@ one, the hoary wyrm's storm in the simulator.
 
 ## Pets (`--pets`; `harness/tamer.py`; user request 2026-10-12)
 
+**A monster on us with no pet beside it: 'All Guard Me' first** (`Team.on_us_guard`, `ON_US_GUARD`; dungeons, not
+Winterlands, which has `wl_on_us_kill`). A monster hitting Logan with no live pet within `WL_HELD_R` (1) of it gets
+'All Guard Me' at once, ahead of every step in `Team.care` (retreat, stand-off, the walk to a hurt pet). On guard the
+pets defend him, off any kill order elsewhere. It skips one the pets were sent at within `KILL_REPEAT_S`, and
+`GUARD_REPEAT_S` limits the repeats. The case: live 2026-12-20 18:23:15-29, a greater earth elemental killed Logan
+in Time level 1 while the pets fought another (docs/NOTES.md "Time Dungeon: dead with a greater earth elemental on
+him"). The simulator, Time level 1, 48 seeds, AlaFlambe and Bussin, paired against off:
+
+| | off | on |
+|---|---|---|
+| runs with a Logan death | 32 | 25 |
+| banked a run | 29,299 | 42,843 |
+| pet deaths | 301 | 266 |
+| damage on Logan a run | 431 | 404 |
+
 The user's tamer, **Logan Wolf**, fights with pets; this style is learned from his Mausoleum trip of
 2026-10-12 (capture `20261012_210013`, 21:16–21:31; analysis in docs/NOTES.md "Logan Wolf's tamer
 fighting at the Mausoleum"). He is a tribard tamer (Taming, Lore, Veterinary, Herding 120;

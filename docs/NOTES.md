@@ -15007,6 +15007,21 @@ happens and the iron automaton spawns the runner should just run away to the gat
   us" (the tear line) or "... a time rift spawned an iron automaton 0x001C1229 2 off, a skeletal lord 0x001C122A 3 off"
   (the emerge line). Only Time Dungeon says these lines. The simulator: docs/SIM.md "The time rift".
 
+## Time Dungeon: dead with a greater earth elemental on him and no 'All Guard Me' (live 2026-12-20 18:23:29)
+
+Task hunt-20261220-181235-82bb, the first run with Clicquot (colossal black widow) and Borealish (boreal faerie
+wyrm). Visit 2 met three greater earth elementals by (7384, 1246): the pets died 18:22:30 and 18:22:47 and were
+raised. 'All Kill' went at one at 18:23:08. From 18:23:15 another was on Logan, at 1-2 tiles. Meanwhile "to a hurt
+pet" walked 17 steps and stand-offs moved him 3 tiles at a time ("3 off the monster on us, no pet between"). Two
+heal potions (42 -> 93, 38 -> 87) bought time. Then a crushing fist and melee did 88 -> 35, the retreat walked 8
+steps, and he died at 18:23:29. The user's takeover at 18:23:31 came after the death. Damage review 18:21-18:23:40:
+338 on Logan in 8 numbers, made up of ground slams 152, crushing fists 129 and melee 57.
+
+The runner had no rule for this case outside Winterlands. A monster hitting Logan with the pets on a kill order
+elsewhere got no 'All Guard Me' (user: "Logan was just walking around while being killed by a GEE and didn't say
+'All Guard Me'"). Fix: `tamer.Team.on_us_guard` (docs/HUNT_LOOP.md "Pets"). The simulator has no pet rows for
+Clicquot or Borealish, so the batches ran with AlaFlambe and Bussin.
+
 ## Aegis Keep: levels 1-4 by hand (2026-12-18/19)
 
 The user took Logan Wolf into Aegis Keep four times (capture `20261218_190918` 21:48-22:14 with AlaFlambe and Bussin;

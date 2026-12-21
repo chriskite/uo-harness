@@ -208,6 +208,7 @@ WL_SIGHT_WAIT_S = 2.0         # ...then up to this long for a pet's tile to see 
 # for 28 s (bleed 117 of the 290 that killed him) while the pets fought a minion and a worker 2-3 off it: one 'All
 # Kill' at it at 01:24:48, the next 23 s later
 WL_HELD_R = 1
+ON_US_GUARD = True            # Team.on_us_guard (dungeons): 'All Guard Me' for a monster hitting us with no pet beside it
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -3228,6 +3229,7 @@ class Team:
         urgent = calm_pets and self.guard_needed and not self.follow_called and bool(self.h.attackers(st))
         return self.out_of_fire(st) or self.flee(st) \
             or (urgent and self.guard()) or (calm_pets and self.wl_on_us_kill(st)) \
+            or (calm_pets and self.on_us_guard(st)) \
             or (calm_pets and self.grip_kill(st)) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
@@ -9501,6 +9503,36 @@ class Team:
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
+
+    def on_us_guard(self, st) -> bool:
+        """Not --winterlands (there wl_on_us_kill): a monster hitting us with no live pet beside it (WL_HELD_R) gets the
+        pets by 'All Guard Me' at once, before any step: on guard they defend us, off a kill order elsewhere. Live
+        2026-12-20 18:23:15-29 (hunt-20261220-181235-82bb, Time Dungeon level 1): a greater earth elemental on Logan
+        while the pets fought another on 'All Kill' (18:23:08), the walks to a hurt pet and the stand-offs went on
+        with it at 1-2 off, no 'All Guard Me', 93 -> 0 in 16 s (user: "Logan was just walking around while being killed
+        by a GEE and didn't say 'All Guard Me'"). Not within GUARD_REPEAT_S of the last (guard)."""
+        if not ON_US_GUARD or getattr(self.a, "winterlands", None):
+            return False
+        h = self.h
+        mobs = st["world"]["mobiles"]
+        pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None]
+        if not pets:
+            return False
+        for a in h.attackers(st):
+            s = serial_of(a["serial"])
+            m = mobs.get(f"0x{s:08X}")
+            if m is None or m.get("x") is None or any(cheb(p, (m["x"], m["y"])) <= WL_HELD_R for p in pets):
+                continue
+            now = time.monotonic()
+            if self.kill_order == s and now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S:
+                continue                  # the pets were sent at it just now: on their way
+            if now - self.guard_t < GUARD_REPEAT_S:
+                return False
+            log(f"{m.get('name') or 'a monster'} 0x{s:08X} hitting us {cheb(h.pos(st), (m['x'], m['y']))} off, no pet "
+                f"beside it: 'All Guard Me' before any step")
+            self.count("on_us_guards")
+            return self.guard()
+        return False
 
     def wl_on_us_kill(self, st) -> bool:
         """--winterlands: a monster hitting us or coming at us that no pet is on (free_threats) gets 'All Kill' at once,
