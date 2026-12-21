@@ -6,8 +6,8 @@
   "calibration": {
     "facet": 0,
     "boxes": [[7221, 1061, 7531, 1426]],
-    "tags": ["20261217_130323", "20261218_103034", "20261218_190918"],
-    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18, the observed file not yet recalibrated with it"
+    "tags": ["20261217_130323", "20261218_103034", "20261218_190918", "20261220_113238"],
+    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18; 20261218_190918 (the runner's 2026-12-18 evening runs, nightly 2026-12-19) and 20261220_113238 (the runner's 2026-12-20 18:12-18:52 runs with Clicquot and Borealish, nightly 2026-12-21)"
   },
   "inherit": {
     "from": "mausoleum",
@@ -237,6 +237,11 @@
       "key": "greater fire elemental",
       "at": [7408, 1176, -11],
       "note": "nightly 2026-12-19: time_observed.json first_seen (tag 20261218_190918, the digest's unspawned type): its 3 first sightings at (7408, 1171-1177), z -15 to -10, 18 off each time, never fought"
+    },
+    {
+      "key": "cold one",
+      "at": [7363, 1296, 0],
+      "note": "nightly 2026-12-21: time_observed.json first_seen (tag 20261220_113238, the digest's unspawned type): its one first sighting at (7363, 1296), 18 off, south of the crawl boxes, never fought"
     },
     {
       "key": "crypt wraith",

@@ -74,6 +74,29 @@
      "135": 2525.3,
      "142": 2293.8
     }
+   },
+   {
+    "tag": "20261220_113238",
+    "week": "normal",
+    "character": "Logan Wolf",
+    "serial": "0x00104A60",
+    "in_region": [
+     "18:12:57",
+     "19:09:12"
+    ],
+    "packets_in_region": 100645,
+    "seconds_in_region": 1837.9,
+    "pets": {
+     "Clicquot": "0x000DF914",
+     "Borealish": "0x000E68B5"
+    },
+    "other_players_seen": 9,
+    "red_players_seen": 0,
+    "player_armor_s": {
+     "0": 40.8,
+     "88": 0.0,
+     "135": 1797.1
+    }
    }
   ],
   "scan": null,
@@ -105,12 +128,12 @@
   "respawn": "a monster first seen <= 12 tiles from us (it appeared rather than walked into view) within 3 tiles of where one of its type died earlier."
  },
  "damage_number_hues": {
-  "creature:34": 1,
-  "creature:89": 8487,
-  "creature:2417": 154,
-  "pet:946": 2033,
+  "creature:34": 2,
+  "creature:89": 10003,
+  "creature:2417": 243,
+  "pet:946": 2559,
   "pet:2417": 14,
-  "us:946": 163
+  "us:946": 206
  },
  "levels": {
   "clusters": [
@@ -118,7 +141,7 @@
     "level": 0,
     "x": [
      7265,
-     7439
+     7441
     ],
     "y": [
      1147,
@@ -128,11 +151,44 @@
      -56,
      7
     ],
-    "seconds": 10461.6,
-    "distinct_tiles_stood": 2575
+    "seconds": 12290.2,
+    "distinct_tiles_stood": 2740
    }
   ],
-  "teleports": [],
+  "teleports": [
+   {
+    "tag": "20261220_113238",
+    "clock": "18:23:53",
+    "from": [
+     7381,
+     1242,
+     0
+    ],
+    "to": [
+     7389,
+     1248,
+     2
+    ],
+    "from_level": 0,
+    "to_level": 0
+   },
+   {
+    "tag": "20261220_113238",
+    "clock": "18:25:34",
+    "from": [
+     7396,
+     1247,
+     0
+    ],
+    "to": [
+     7387,
+     1246,
+     0
+    ],
+    "from_level": 0,
+    "to_level": 0
+   }
+  ],
   "note": "Bounding boxes of the tiles our player stood on, split at self position jumps > 5 tiles inside the region (teleporters), merged when boxes touch (2 tiles, z within 5). Only where the player walked: the rooms are larger [INFERENCE]."
  },
  "creatures": {
@@ -145,10 +201,10 @@
     3,
     4
    ],
-   "n_serials": 4,
-   "deaths_seen": 4,
+   "n_serials": 6,
+   "deaths_seen": 5,
    "first_seen": {
-    "n": 4,
+    "n": 6,
     "positions": [
      [
       7389,
@@ -169,56 +225,94 @@
       7389,
       1170,
       0
+     ],
+     [
+      7320,
+      1291,
+      0
+     ],
+     [
+      7387,
+      1172,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 4,
+     "n": 6,
      "median": 18.0,
-     "p10": 13,
+     "p10": 18,
      "p90": 18,
      "min": 13,
      "max": 18,
-     "mean": 16.8
+     "mean": 17.2
     }
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 16,
+     "n": 41,
      "median": 0.333,
-     "p10": 0.312,
-     "p90": 0.361,
-     "min": 0.29,
+     "p10": 0.308,
+     "p90": 0.36,
+     "min": 0.257,
      "max": 1.684,
-     "mean": 0.413
+     "mean": 0.385
     },
     "step_interval_s_peace": {
-     "n": 9,
+     "n": 13,
      "median": 0.659,
      "p10": 0.33,
      "p90": 1.734,
      "min": 0.325,
      "max": 1.983,
-     "mean": 0.936
+     "mean": 0.855
     },
     "tiles_per_s_war": {
-     "n": 16,
-     "value": 2.42
+     "n": 41,
+     "value": 2.6
     },
     "tiles_per_s_peace": {
-     "n": 9,
-     "value": 1.07
+     "n": 13,
+     "value": 1.17
     }
    },
    "damage_to_pets": {
-    "n": 0
+    "n": 18,
+    "median": 56.5,
+    "p10": 45,
+    "p90": 63,
+    "min": 16,
+    "max": 76,
+    "mean": 52.7
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 0
+    "n": 18,
+    "median": 56.5,
+    "p10": 45,
+    "p90": 63,
+    "min": 16,
+    "max": 76,
+    "mean": 52.7
    },
    "damage_to_us": {
-    "n": 0
+    "n": 1,
+    "median": 35,
+    "p10": 35,
+    "p90": 35,
+    "min": 35,
+    "max": 35,
+    "mean": 35.0
    },
-   "damage_to_us_by_ar": {},
+   "damage_to_us_by_ar": {
+    "135": {
+     "n": 1,
+     "median": 35,
+     "p10": 35,
+     "p90": 35,
+     "min": 35,
+     "max": 35,
+     "mean": 35.0
+    }
+   },
    "damage_ranged_sole": {
     "n": 14,
     "median": 12.0,
@@ -230,47 +324,59 @@
    },
    "swing": {
     "period_s": {
-     "n": 0
+     "n": 12,
+     "median": 0.84,
+     "p10": 0.26,
+     "p90": 1.93,
+     "min": 0.25,
+     "max": 4.08,
+     "mean": 1.14
     },
     "damage_per_swing": {
-     "n": 0
+     "n": 16,
+     "median": 52.5,
+     "p10": 35,
+     "p90": 121,
+     "min": 16,
+     "max": 124,
+     "mean": 61.4
     }
    },
    "kill_s": {
-    "n": 1,
-    "median": 34.5,
+    "n": 2,
+    "median": 756.1,
     "p10": 34.5,
-    "p90": 34.5,
+    "p90": 1477.7,
     "min": 34.5,
-    "max": 34.5,
-    "mean": 34.5
+    "max": 1477.7,
+    "mean": 756.1
    },
    "damage_taken_total_killed": {
-    "n": 1,
-    "median": 28001,
-    "p10": 28001,
+    "n": 2,
+    "median": 26814.0,
+    "p10": 25627,
     "p90": 28001,
-    "min": 28001,
+    "min": 25627,
     "max": 28001,
-    "mean": 28001.0
+    "mean": 26814.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 1,
-    "median": 0,
+    "n": 2,
+    "median": 1674.0,
     "p10": 0,
-    "p90": 0,
+    "p90": 3349,
     "min": 0,
-    "max": 0,
-    "mean": 0.0
+    "max": 3349,
+    "mean": 1674.0
    },
    "hurt_rate": {
-    "n": 1,
-    "median": 811.7,
-    "p10": 811.7,
+    "n": 2,
+    "median": 413.7,
+    "p10": 15.7,
     "p90": 811.7,
-    "min": 811.7,
+    "min": 15.7,
     "max": 811.7,
-    "mean": 811.7
+    "mean": 413.7
    },
    "gold": {
     "n": 1,
@@ -282,29 +388,29 @@
     "mean": 1829.0
    },
    "aggro": {
-    "n": 4,
-    "n_switched_in_view": 3,
+    "n": 5,
+    "n_switched_in_view": 4,
     "d_self_at_switch": {
-     "n": 3,
-     "median": 13,
-     "p10": 10,
-     "p90": 18,
-     "min": 10,
-     "max": 18,
-     "mean": 13.7
-    },
-    "d_pet_at_switch": {
-     "n": 3,
-     "median": 11,
+     "n": 4,
+     "median": 11.5,
      "p10": 9,
      "p90": 18,
      "min": 9,
      "max": 18,
-     "mean": 12.7
+     "mean": 12.5
+    },
+    "d_pet_at_switch": {
+     "n": 4,
+     "median": 10.0,
+     "p10": 5,
+     "p90": 18,
+     "min": 5,
+     "max": 18,
+     "mean": 10.8
     },
     "hit_before_switch": 0,
     "toward": {
-     "both": 3,
+     "both": 4,
      "no_update": 1
     },
     "records": [
@@ -353,6 +459,18 @@
       "toward": "both",
       "closed_self": 5,
       "closed_pet": 5
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5FDB",
+      "clock": "18:42:29",
+      "d_self": 9,
+      "d_pet": 5,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "both",
+      "closed_self": 3,
+      "closed_pet": 3
      }
     ]
    }
@@ -366,10 +484,10 @@
     3,
     4
    ],
-   "n_serials": 7,
-   "deaths_seen": 4,
+   "n_serials": 10,
+   "deaths_seen": 6,
    "first_seen": {
-    "n": 7,
+    "n": 10,
     "positions": [
      [
       7319,
@@ -405,11 +523,26 @@
       7390,
       1166,
       0
+     ],
+     [
+      7385,
+      1166,
+      0
+     ],
+     [
+      7397,
+      1160,
+      0
+     ],
+     [
+      7389,
+      1164,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 7,
-     "median": 18,
+     "n": 10,
+     "median": 18.0,
      "p10": 18,
      "p90": 18,
      "min": 18,
@@ -419,37 +552,49 @@
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 11,
-     "median": 0.4,
-     "p10": 0.382,
-     "p90": 0.428,
-     "min": 0.361,
+     "n": 23,
+     "median": 0.392,
+     "p10": 0.372,
+     "p90": 0.419,
+     "min": 0.346,
      "max": 1.188,
-     "mean": 0.472
+     "mean": 0.426
     },
     "step_interval_s_peace": {
-     "n": 10,
-     "median": 0.417,
+     "n": 17,
+     "median": 0.424,
      "p10": 0.394,
-     "p90": 0.802,
-     "min": 0.389,
+     "p90": 1.523,
+     "min": 0.358,
      "max": 1.989,
-     "mean": 0.679
+     "mean": 0.742
     },
     "tiles_per_s_war": {
-     "n": 11,
-     "value": 2.12
+     "n": 23,
+     "value": 2.35
     },
     "tiles_per_s_peace": {
-     "n": 10,
-     "value": 1.47
+     "n": 17,
+     "value": 1.35
     }
    },
    "damage_to_pets": {
-    "n": 0
+    "n": 2,
+    "median": 45.5,
+    "p10": 34,
+    "p90": 57,
+    "min": 34,
+    "max": 57,
+    "mean": 45.5
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 0
+    "n": 2,
+    "median": 45.5,
+    "p10": 34,
+    "p90": 57,
+    "min": 34,
+    "max": 57,
+    "mean": 45.5
    },
    "damage_to_us": {
     "n": 0
@@ -460,51 +605,87 @@
    },
    "swing": {
     "period_s": {
-     "n": 0
+     "n": 1,
+     "median": 0.86,
+     "p10": 0.86,
+     "p90": 0.86,
+     "min": 0.86,
+     "max": 0.86,
+     "mean": 0.86
     },
     "damage_per_swing": {
-     "n": 0
+     "n": 2,
+     "median": 45.5,
+     "p10": 34,
+     "p90": 57,
+     "min": 34,
+     "max": 57,
+     "mean": 45.5
     }
    },
    "kill_s": {
-    "n": 0
+    "n": 1,
+    "median": 69.1,
+    "p10": 69.1,
+    "p90": 69.1,
+    "min": 69.1,
+    "max": 69.1,
+    "mean": 69.1
    },
    "damage_taken_total_killed": {
-    "n": 0
+    "n": 1,
+    "median": 15902,
+    "p10": 15902,
+    "p90": 15902,
+    "min": 15902,
+    "max": 15902,
+    "mean": 15902.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 0
+    "n": 1,
+    "median": 1118,
+    "p10": 1118,
+    "p90": 1118,
+    "min": 1118,
+    "max": 1118,
+    "mean": 1118.0
    },
    "hurt_rate": {
-    "n": 0
+    "n": 1,
+    "median": 213.9,
+    "p10": 213.9,
+    "p90": 213.9,
+    "min": 213.9,
+    "max": 213.9,
+    "mean": 213.9
    },
    "gold": {
     "n": 0
    },
    "aggro": {
-    "n": 2,
-    "n_switched_in_view": 1,
+    "n": 4,
+    "n_switched_in_view": 3,
     "d_self_at_switch": {
-     "n": 1,
-     "median": 16,
-     "p10": 16,
+     "n": 3,
+     "median": 13,
+     "p10": 13,
      "p90": 16,
-     "min": 16,
+     "min": 13,
      "max": 16,
-     "mean": 16.0
+     "mean": 14.0
     },
     "d_pet_at_switch": {
-     "n": 1,
-     "median": 16,
-     "p10": 16,
+     "n": 3,
+     "median": 9,
+     "p10": 8,
      "p90": 16,
-     "min": 16,
+     "min": 8,
      "max": 16,
-     "mean": 16.0
+     "mean": 11.0
     },
     "hit_before_switch": 0,
     "toward": {
-     "no_update": 2
+     "no_update": 4
     },
     "records": [
      {
@@ -526,6 +707,26 @@
       "first_seen_in_war": true,
       "hit_before": false,
       "toward": "no_update"
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5CBC",
+      "clock": "18:42:30",
+      "d_self": 13,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "no_update"
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5FE3",
+      "clock": "18:43:32",
+      "d_self": 13,
+      "d_pet": 8,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "no_update"
      }
     ]
    }
@@ -539,10 +740,10 @@
     3,
     4
    ],
-   "n_serials": 7,
-   "deaths_seen": 5,
+   "n_serials": 11,
+   "deaths_seen": 7,
    "first_seen": {
-    "n": 7,
+    "n": 11,
     "positions": [
      [
       7388,
@@ -578,10 +779,30 @@
       7389,
       1154,
       0
+     ],
+     [
+      7321,
+      1261,
+      0
+     ],
+     [
+      7385,
+      1171,
+      0
+     ],
+     [
+      7385,
+      1154,
+      0
+     ],
+     [
+      7380,
+      1173,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 7,
+     "n": 11,
      "median": 18,
      "p10": 18,
      "p90": 18,
@@ -592,112 +813,128 @@
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 23,
-     "median": 0.395,
-     "p10": 0.379,
-     "p90": 1.156,
-     "min": 0.375,
-     "max": 1.586,
-     "mean": 0.533
+     "n": 44,
+     "median": 0.398,
+     "p10": 0.374,
+     "p90": 1.526,
+     "min": 0.338,
+     "max": 1.921,
+     "mean": 0.579
     },
     "step_interval_s_peace": {
-     "n": 11,
+     "n": 15,
      "median": 1.198,
-     "p10": 0.39,
-     "p90": 1.552,
-     "min": 0.383,
+     "p10": 0.383,
+     "p90": 1.931,
+     "min": 0.379,
      "max": 1.968,
-     "mean": 1.17
+     "mean": 1.167
     },
     "tiles_per_s_war": {
-     "n": 23,
-     "value": 1.87
+     "n": 44,
+     "value": 1.73
     },
     "tiles_per_s_peace": {
-     "n": 11,
-     "value": 0.85
+     "n": 15,
+     "value": 0.86
     }
    },
    "damage_to_pets": {
-    "n": 16,
-    "median": 62.0,
-    "p10": 52,
-    "p90": 67,
-    "min": 46,
-    "max": 67,
-    "mean": 58.9
+    "n": 36,
+    "median": 59.0,
+    "p10": 48,
+    "p90": 81,
+    "min": 33,
+    "max": 87,
+    "mean": 59.7
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 16,
-    "median": 62.0,
-    "p10": 52,
-    "p90": 67,
-    "min": 46,
-    "max": 67,
-    "mean": 58.9
+    "n": 36,
+    "median": 59.0,
+    "p10": 48,
+    "p90": 81,
+    "min": 33,
+    "max": 87,
+    "mean": 59.7
    },
    "damage_to_us": {
-    "n": 0
+    "n": 2,
+    "median": 24.0,
+    "p10": 14,
+    "p90": 34,
+    "min": 14,
+    "max": 34,
+    "mean": 24.0
    },
-   "damage_to_us_by_ar": {},
+   "damage_to_us_by_ar": {
+    "135": {
+     "n": 2,
+     "median": 24.0,
+     "p10": 14,
+     "p90": 34,
+     "min": 14,
+     "max": 34,
+     "mean": 24.0
+    }
+   },
    "damage_ranged_sole": {
     "n": 0
    },
    "swing": {
     "period_s": {
-     "n": 9,
-     "median": 4.05,
-     "p10": 2.01,
+     "n": 24,
+     "median": 3.36,
+     "p10": 1.31,
      "p90": 5.11,
-     "min": 2.0,
+     "min": 0.27,
      "max": 5.43,
-     "mean": 3.57
+     "mean": 3.27
     },
     "damage_per_swing": {
-     "n": 16,
-     "median": 62.0,
-     "p10": 52,
-     "p90": 67,
-     "min": 46,
-     "max": 67,
-     "mean": 58.9
+     "n": 33,
+     "median": 62,
+     "p10": 46,
+     "p90": 101,
+     "min": 14,
+     "max": 146,
+     "mean": 66.6
     }
    },
    "kill_s": {
-    "n": 4,
-    "median": 42.3,
-    "p10": 33.8,
-    "p90": 450.7,
+    "n": 6,
+    "median": 44.4,
+    "p10": 35.8,
+    "p90": 898.3,
     "min": 33.8,
-    "max": 450.7,
-    "mean": 142.2
+    "max": 898.3,
+    "mean": 251.2
    },
    "damage_taken_total_killed": {
-    "n": 4,
-    "median": 29769.0,
+    "n": 6,
+    "median": 25644.0,
     "p10": 22001,
     "p90": 37349,
-    "min": 22001,
+    "min": 62,
     "max": 37349,
-    "mean": 29722.0
+    "mean": 23950.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 4,
+    "n": 6,
     "median": 0.0,
     "p10": 0,
     "p90": 4980,
     "min": 0,
     "max": 4980,
-    "mean": 1245.0
+    "mean": 1345.0
    },
    "hurt_rate": {
-    "n": 4,
-    "median": 646.1,
+    "n": 5,
+    "median": 615.2,
     "p10": 71.8,
     "p90": 786.2,
     "min": 71.8,
     "max": 786.2,
-    "mean": 537.6
+    "mean": 538.2
    },
    "gold": {
     "n": 3,
@@ -709,30 +946,30 @@
     "mean": 1642.0
    },
    "aggro": {
-    "n": 5,
-    "n_switched_in_view": 4,
+    "n": 7,
+    "n_switched_in_view": 6,
     "d_self_at_switch": {
-     "n": 4,
-     "median": 7.5,
-     "p10": 4,
-     "p90": 10,
+     "n": 6,
+     "median": 9.0,
+     "p10": 7,
+     "p90": 13,
      "min": 4,
-     "max": 10,
-     "mean": 7.2
+     "max": 13,
+     "mean": 8.7
     },
     "d_pet_at_switch": {
-     "n": 4,
-     "median": 7.5,
-     "p10": 3,
+     "n": 6,
+     "median": 8.0,
+     "p10": 7,
      "p90": 9,
      "min": 3,
      "max": 9,
-     "mean": 6.8
+     "mean": 7.3
     },
     "hit_before_switch": 0,
     "toward": {
-     "both": 2,
-     "pet": 3
+     "both": 3,
+     "pet": 4
     },
     "records": [
      {
@@ -794,6 +1031,30 @@
       "toward": "pet",
       "closed_self": 1,
       "closed_pet": 2
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5CAF",
+      "clock": "18:42:26",
+      "d_self": 10,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 5,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001DB458",
+      "clock": "18:51:53",
+      "d_self": 13,
+      "d_pet": 8,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "both",
+      "closed_self": 2,
+      "closed_pet": 2
      }
     ]
    }
@@ -807,10 +1068,10 @@
     3,
     4
    ],
-   "n_serials": 27,
-   "deaths_seen": 25,
+   "n_serials": 33,
+   "deaths_seen": 28,
    "first_seen": {
-    "n": 27,
+    "n": 33,
     "positions": [
      [
       7386,
@@ -946,146 +1207,200 @@
       7389,
       1194,
       0
+     ],
+     [
+      7407,
+      1162,
+      -11
+     ],
+     [
+      7325,
+      1286,
+      0
+     ],
+     [
+      7386,
+      1194,
+      0
+     ],
+     [
+      7405,
+      1160,
+      -15
+     ],
+     [
+      7390,
+      1195,
+      0
+     ],
+     [
+      7390,
+      1195,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 27,
+     "n": 33,
      "median": 18,
      "p10": 11,
      "p90": 18,
      "min": 1,
      "max": 18,
-     "mean": 16.3
+     "mean": 16.4
     }
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 136,
+     "n": 179,
      "median": 0.335,
-     "p10": 0.309,
+     "p10": 0.308,
      "p90": 0.361,
      "min": 0.165,
-     "max": 0.957,
-     "mean": 0.35
+     "max": 1.691,
+     "mean": 0.366
     },
     "step_interval_s_peace": {
-     "n": 43,
-     "median": 0.354,
+     "n": 65,
+     "median": 0.366,
      "p10": 0.305,
-     "p90": 1.464,
+     "p90": 1.638,
      "min": 0.176,
-     "max": 1.682,
-     "mean": 0.653
+     "max": 1.979,
+     "mean": 0.705
     },
     "tiles_per_s_war": {
-     "n": 136,
-     "value": 2.86
+     "n": 179,
+     "value": 2.73
     },
     "tiles_per_s_peace": {
-     "n": 43,
-     "value": 1.53
+     "n": 65,
+     "value": 1.42
     }
    },
    "damage_to_pets": {
-    "n": 0
+    "n": 27,
+    "median": 52,
+    "p10": 35,
+    "p90": 58,
+    "min": 35,
+    "max": 59,
+    "mean": 50.3
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 0
+    "n": 27,
+    "median": 52,
+    "p10": 35,
+    "p90": 58,
+    "min": 35,
+    "max": 59,
+    "mean": 50.3
    },
    "damage_to_us": {
     "n": 0
    },
    "damage_to_us_by_ar": {},
    "damage_ranged_sole": {
-    "n": 200,
-    "median": 48.0,
+    "n": 203,
+    "median": 48,
     "p10": 31,
     "p90": 53,
-    "min": 9,
-    "max": 57,
-    "mean": 45.2
+    "min": 1,
+    "max": 62,
+    "mean": 45.1
    },
    "swing": {
     "period_s": {
-     "n": 0
+     "n": 23,
+     "median": 2.04,
+     "p10": 1.44,
+     "p90": 4.41,
+     "min": 1.27,
+     "max": 5.35,
+     "mean": 2.55
     },
     "damage_per_swing": {
-     "n": 0
+     "n": 27,
+     "median": 52,
+     "p10": 35,
+     "p90": 58,
+     "min": 35,
+     "max": 59,
+     "mean": 50.3
     }
    },
    "kill_s": {
-    "n": 21,
-    "median": 25.1,
+    "n": 24,
+    "median": 25.9,
     "p10": 19.0,
     "p90": 81.6,
     "min": 15.6,
     "max": 135.1,
-    "mean": 35.5
+    "mean": 34.8
    },
    "damage_taken_total_killed": {
-    "n": 21,
-    "median": 20001,
+    "n": 24,
+    "median": 20001.0,
     "p10": 17350,
     "p90": 20001,
     "min": 13302,
     "max": 20001,
-    "mean": 19025.0
+    "mean": 19147.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 21,
-    "median": 0,
+    "n": 24,
+    "median": 0.0,
     "p10": 0,
     "p90": 240,
     "min": 0,
     "max": 930,
-    "mean": 67.0
+    "mean": 59.0
    },
    "hurt_rate": {
-    "n": 22,
-    "median": 774.0,
+    "n": 25,
+    "median": 749.6,
     "p10": 219.8,
     "p90": 1053.0,
     "min": 145.6,
     "max": 1172.2,
-    "mean": 728.9
+    "mean": 724.5
    },
    "gold": {
-    "n": 19,
+    "n": 21,
     "median": 1767,
-    "p10": 1674,
+    "p10": 1670,
     "p90": 1863,
     "min": 1586,
     "max": 3242,
-    "mean": 1902.0
+    "mean": 1889.0
    },
    "aggro": {
-    "n": 25,
-    "n_switched_in_view": 22,
+    "n": 28,
+    "n_switched_in_view": 25,
     "d_self_at_switch": {
-     "n": 22,
-     "median": 12.0,
+     "n": 25,
+     "median": 12,
      "p10": 5,
      "p90": 16,
      "min": 1,
      "max": 18,
-     "mean": 11.2
+     "mean": 11.3
     },
     "d_pet_at_switch": {
-     "n": 22,
-     "median": 11.5,
+     "n": 25,
+     "median": 12,
      "p10": 6,
-     "p90": 13,
+     "p90": 15,
      "min": 3,
      "max": 20,
-     "mean": 10.9
+     "mean": 11.2
     },
     "hit_before_switch": 0,
     "toward": {
      "both": 4,
      "neither": 4,
      "no_update": 4,
-     "pet": 11,
-     "player": 2
+     "pet": 13,
+     "player": 3
     },
     "records": [
      {
@@ -1379,6 +1694,42 @@
       "toward": "player",
       "closed_self": 5,
       "closed_pet": 4
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5392",
+      "clock": "18:19:33",
+      "d_self": 14,
+      "d_pet": 15,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": -2,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001DA119",
+      "clock": "18:44:19",
+      "d_self": 11,
+      "d_pet": 13,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "player",
+      "closed_self": 6,
+      "closed_pet": 5
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001DF24F",
+      "clock": "19:07:42",
+      "d_self": 12,
+      "d_pet": 12,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 3,
+      "closed_pet": 11
      }
     ]
    }
@@ -1392,10 +1743,10 @@
     3,
     4
    ],
-   "n_serials": 22,
-   "deaths_seen": 16,
+   "n_serials": 31,
+   "deaths_seen": 21,
    "first_seen": {
-    "n": 22,
+    "n": 31,
     "positions": [
      [
       7295,
@@ -1506,74 +1857,128 @@
       7389,
       1159,
       0
+     ],
+     [
+      7319,
+      1278,
+      0
+     ],
+     [
+      7320,
+      1294,
+      0
+     ],
+     [
+      7388,
+      1181,
+      0
+     ],
+     [
+      7386,
+      1179,
+      0
+     ],
+     [
+      7398,
+      1164,
+      0
+     ],
+     [
+      7392,
+      1154,
+      0
+     ],
+     [
+      7389,
+      1160,
+      0
+     ],
+     [
+      7390,
+      1182,
+      0
+     ],
+     [
+      7382,
+      1179,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 22,
-     "median": 18.0,
+     "n": 31,
+     "median": 18,
      "p10": 18,
      "p90": 18,
      "min": 4,
      "max": 18,
-     "mean": 16.9
+     "mean": 17.2
     }
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 136,
+     "n": 279,
      "median": 0.334,
-     "p10": 0.305,
-     "p90": 0.989,
+     "p10": 0.307,
+     "p90": 1.038,
      "min": 0.248,
-     "max": 1.705,
-     "mean": 0.454
+     "max": 1.965,
+     "mean": 0.48
     },
     "step_interval_s_peace": {
-     "n": 23,
-     "median": 0.689,
-     "p10": 0.321,
-     "p90": 1.652,
+     "n": 45,
+     "median": 0.677,
+     "p10": 0.309,
+     "p90": 1.764,
      "min": 0.296,
-     "max": 1.967,
-     "mean": 0.817
+     "max": 1.99,
+     "mean": 0.835
     },
     "tiles_per_s_war": {
-     "n": 136,
-     "value": 2.2
+     "n": 279,
+     "value": 2.08
     },
     "tiles_per_s_peace": {
-     "n": 23,
-     "value": 1.22
+     "n": 45,
+     "value": 1.2
     }
    },
    "damage_to_pets": {
-    "n": 111,
-    "median": 55,
-    "p10": 48,
+    "n": 150,
+    "median": 55.0,
+    "p10": 47,
     "p90": 67,
-    "min": 45,
+    "min": 28,
     "max": 86,
-    "mean": 55.8
+    "mean": 55.3
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 111,
-    "median": 55,
-    "p10": 48,
+    "n": 150,
+    "median": 55.0,
+    "p10": 47,
     "p90": 67,
-    "min": 45,
+    "min": 28,
     "max": 86,
-    "mean": 55.8
+    "mean": 55.3
    },
    "damage_to_us": {
-    "n": 5,
-    "median": 22,
-    "p10": 18,
-    "p90": 27,
+    "n": 15,
+    "median": 30,
+    "p10": 19,
+    "p90": 38,
     "min": 18,
-    "max": 27,
-    "mean": 22.4
+    "max": 39,
+    "mean": 29.9
    },
    "damage_to_us_by_ar": {
+    "135": {
+     "n": 10,
+     "median": 35.0,
+     "p10": 28,
+     "p90": 38,
+     "min": 23,
+     "max": 39,
+     "mean": 33.6
+    },
     "142": {
      "n": 5,
      "median": 22,
@@ -1595,85 +2000,85 @@
    },
    "swing": {
     "period_s": {
-     "n": 92,
-     "median": 1.5,
-     "p10": 1.01,
-     "p90": 3.71,
+     "n": 121,
+     "median": 1.57,
+     "p10": 0.99,
+     "p90": 3.5,
      "min": 0.26,
      "max": 5.45,
-     "mean": 1.95
+     "mean": 1.93
     },
     "damage_per_swing": {
-     "n": 112,
-     "median": 55.0,
-     "p10": 47,
+     "n": 161,
+     "median": 54,
+     "p10": 40,
      "p90": 68,
      "min": 18,
      "max": 189,
-     "mean": 56.3
+     "mean": 54.3
     }
    },
    "kill_s": {
-    "n": 11,
-    "median": 37.3,
+    "n": 16,
+    "median": 44.5,
     "p10": 32.7,
-    "p90": 406.0,
-    "min": 31.2,
-    "max": 595.2,
-    "mean": 153.6
+    "p90": 595.2,
+    "min": 30.4,
+    "max": 1419.9,
+    "mean": 220.2
    },
    "damage_taken_total_killed": {
-    "n": 11,
-    "median": 25001,
+    "n": 16,
+    "median": 25001.0,
     "p10": 13107,
     "p90": 25001,
-    "min": 4268,
+    "min": 3038,
     "max": 25001,
-    "mean": 21973.0
+    "mean": 21541.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 11,
-    "median": 0,
+    "n": 16,
+    "median": 0.0,
     "p10": 0,
-    "p90": 1059,
+    "p90": 1325,
     "min": 0,
     "max": 2102,
-    "mean": 287.0
+    "mean": 357.0
    },
    "hurt_rate": {
-    "n": 12,
-    "median": 669.3,
+    "n": 17,
+    "median": 668.7,
     "p10": 29.7,
-    "p90": 765.3,
-    "min": 15.5,
-    "max": 800.5,
-    "mean": 517.9
+    "p90": 784.4,
+    "min": 1.2,
+    "max": 802.6,
+    "mean": 477.1
    },
    "gold": {
-    "n": 8,
-    "median": 1850.0,
+    "n": 11,
+    "median": 1908,
     "p10": 1691,
-    "p90": 2007,
+    "p90": 2010,
     "min": 1660,
-    "max": 2010,
-    "mean": 1848.0
+    "max": 2012,
+    "mean": 1876.0
    },
    "aggro": {
-    "n": 16,
-    "n_switched_in_view": 12,
+    "n": 21,
+    "n_switched_in_view": 17,
     "d_self_at_switch": {
-     "n": 12,
-     "median": 9.0,
-     "p10": 5,
-     "p90": 14,
+     "n": 17,
+     "median": 9,
+     "p10": 7,
+     "p90": 13,
      "min": 4,
      "max": 18,
-     "mean": 9.8
+     "mean": 9.6
     },
     "d_pet_at_switch": {
-     "n": 12,
-     "median": 9.0,
-     "p10": 2,
+     "n": 17,
+     "median": 8,
+     "p10": 4,
      "p90": 10,
      "min": 1,
      "max": 19,
@@ -1683,8 +2088,8 @@
     "toward": {
      "both": 6,
      "no_update": 2,
-     "pet": 5,
-     "player": 3
+     "pet": 9,
+     "player": 4
     },
     "records": [
      {
@@ -1874,6 +2279,66 @@
       "toward": "pet",
       "closed_self": 1,
       "closed_pet": 3
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D539B",
+      "clock": "18:41:13",
+      "d_self": 7,
+      "d_pet": 8,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 3,
+      "closed_pet": 7
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5963",
+      "clock": "18:41:16",
+      "d_self": 10,
+      "d_pet": 7,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 5,
+      "closed_pet": 6
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5976",
+      "clock": "18:43:10",
+      "d_self": 12,
+      "d_pet": 10,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 7,
+      "closed_pet": 9
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001DAE75",
+      "clock": "18:48:54",
+      "d_self": 7,
+      "d_pet": 8,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 2,
+      "closed_pet": 7
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001DAE89",
+      "clock": "18:49:08",
+      "d_self": 10,
+      "d_pet": 6,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "player",
+      "closed_self": 7,
+      "closed_pet": 5
      }
     ]
    }
@@ -1999,6 +2464,100 @@
     ]
    }
   },
+  "cold one": {
+   "graphics": [
+    35
+   ],
+   "notorieties": [
+    3
+   ],
+   "n_serials": 1,
+   "deaths_seen": 0,
+   "first_seen": {
+    "n": 1,
+    "positions": [
+     [
+      7363,
+      1296,
+      0
+     ]
+    ],
+    "distance_from_us": {
+     "n": 1,
+     "median": 18,
+     "p10": 18,
+     "p90": 18,
+     "min": 18,
+     "max": 18,
+     "mean": 18.0
+    }
+   },
+   "movement": {
+    "step_interval_s_war": {
+     "n": 0
+    },
+    "step_interval_s_peace": {
+     "n": 0
+    },
+    "tiles_per_s_war": {
+     "n": 0,
+     "value": null
+    },
+    "tiles_per_s_peace": {
+     "n": 0,
+     "value": null
+    }
+   },
+   "damage_to_pets": {
+    "n": 0
+   },
+   "damage_to_pets_victim_not_poisoned": {
+    "n": 0
+   },
+   "damage_to_us": {
+    "n": 0
+   },
+   "damage_to_us_by_ar": {},
+   "damage_ranged_sole": {
+    "n": 0
+   },
+   "swing": {
+    "period_s": {
+     "n": 0
+    },
+    "damage_per_swing": {
+     "n": 0
+    }
+   },
+   "kill_s": {
+    "n": 0
+   },
+   "damage_taken_total_killed": {
+    "n": 0
+   },
+   "damage_taken_other_hue_killed": {
+    "n": 0
+   },
+   "hurt_rate": {
+    "n": 0
+   },
+   "gold": {
+    "n": 0
+   },
+   "aggro": {
+    "n": 0,
+    "n_switched_in_view": 0,
+    "d_self_at_switch": {
+     "n": 0
+    },
+    "d_pet_at_switch": {
+     "n": 0
+    },
+    "hit_before_switch": 0,
+    "toward": {},
+    "records": []
+   }
+  },
   "crypt wraith": {
    "graphics": [
     26
@@ -2007,10 +2566,10 @@
     3,
     4
    ],
-   "n_serials": 15,
+   "n_serials": 18,
    "deaths_seen": 2,
    "first_seen": {
-    "n": 15,
+    "n": 18,
     "positions": [
      [
       7323,
@@ -2086,11 +2645,26 @@
       7321,
       1167,
       0
+     ],
+     [
+      7341,
+      1150,
+      0
+     ],
+     [
+      7322,
+      1166,
+      0
+     ],
+     [
+      7328,
+      1163,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 15,
-     "median": 18,
+     "n": 18,
+     "median": 18.0,
      "p10": 18,
      "p90": 18,
      "min": 18,
@@ -2690,10 +3264,10 @@
     3,
     4
    ],
-   "n_serials": 38,
-   "deaths_seen": 27,
+   "n_serials": 47,
+   "deaths_seen": 33,
    "first_seen": {
-    "n": 38,
+    "n": 47,
     "positions": [
      [
       7451,
@@ -2884,118 +3458,163 @@
       7374,
       1237,
       0
+     ],
+     [
+      7454,
+      1202,
+      -1
+     ],
+     [
+      7374,
+      1236,
+      0
+     ],
+     [
+      7388,
+      1231,
+      0
+     ],
+     [
+      7375,
+      1238,
+      0
+     ],
+     [
+      7453,
+      1212,
+      -20
+     ],
+     [
+      7389,
+      1233,
+      0
+     ],
+     [
+      7454,
+      1204,
+      -9
+     ],
+     [
+      7374,
+      1235,
+      0
+     ],
+     [
+      7373,
+      1235,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 38,
-     "median": 18.0,
+     "n": 47,
+     "median": 18,
      "p10": 18,
      "p90": 18,
-     "min": 11,
+     "min": 3,
      "max": 18,
-     "mean": 17.6
+     "mean": 17.4
     }
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 88,
+     "n": 94,
      "median": 0.33,
      "p10": 0.302,
      "p90": 0.366,
      "min": 0.253,
      "max": 1.998,
-     "mean": 0.387
+     "mean": 0.383
     },
     "step_interval_s_peace": {
-     "n": 92,
-     "median": 0.51,
+     "n": 97,
+     "median": 0.606,
      "p10": 0.313,
      "p90": 1.347,
      "min": 0.23,
      "max": 2.0,
-     "mean": 0.696
+     "mean": 0.707
     },
     "tiles_per_s_war": {
-     "n": 88,
-     "value": 2.58
+     "n": 94,
+     "value": 2.61
     },
     "tiles_per_s_peace": {
-     "n": 92,
-     "value": 1.45
+     "n": 97,
+     "value": 1.43
     }
    },
    "damage_to_pets": {
-    "n": 28,
-    "median": 35.0,
-    "p10": 30,
-    "p90": 37,
-    "min": 27,
-    "max": 42,
-    "mean": 34.6
+    "n": 75,
+    "median": 38,
+    "p10": 33,
+    "p90": 42,
+    "min": 26,
+    "max": 46,
+    "mean": 38.0
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 28,
-    "median": 35.0,
-    "p10": 30,
-    "p90": 37,
-    "min": 27,
-    "max": 42,
-    "mean": 34.6
+    "n": 75,
+    "median": 38,
+    "p10": 33,
+    "p90": 42,
+    "min": 26,
+    "max": 46,
+    "mean": 38.0
    },
    "damage_to_us": {
     "n": 0
    },
    "damage_to_us_by_ar": {},
    "damage_ranged_sole": {
-    "n": 322,
-    "median": 35.0,
-    "p10": 31,
-    "p90": 37,
+    "n": 365,
+    "median": 35,
+    "p10": 30,
+    "p90": 40,
     "min": 6,
     "max": 46,
-    "mean": 34.8
+    "mean": 34.9
    },
    "swing": {
     "period_s": {
-     "n": 11,
-     "median": 1.57,
-     "p10": 0.45,
-     "p90": 3.09,
-     "min": 0.34,
-     "max": 5.05,
-     "mean": 1.65
+     "n": 37,
+     "median": 1.81,
+     "p10": 0.36,
+     "p90": 4.93,
+     "min": 0.29,
+     "max": 5.29,
+     "mean": 2.17
     },
     "damage_per_swing": {
-     "n": 19,
-     "median": 38,
-     "p10": 31,
-     "p90": 74,
+     "n": 53,
+     "median": 42,
+     "p10": 35,
+     "p90": 82,
      "min": 29,
-     "max": 105,
-     "mean": 51.0
+     "max": 123,
+     "mean": 53.7
     }
    },
    "kill_s": {
-    "n": 21,
-    "median": 25.3,
+    "n": 26,
+    "median": 25.4,
     "p10": 22.1,
     "p90": 34.0,
-    "min": 21.1,
+    "min": 17.6,
     "max": 644.0,
-    "mean": 56.9
+    "mean": 50.7
    },
    "damage_taken_total_killed": {
-    "n": 21,
-    "median": 18001,
+    "n": 26,
+    "median": 18001.0,
     "p10": 18001,
     "p90": 18001,
     "min": 1814,
     "max": 18001,
-    "mean": 16676.0
+    "mean": 16930.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 21,
-    "median": 0,
+    "n": 26,
+    "median": 0.0,
     "p10": 0,
     "p90": 0,
     "min": 0,
@@ -3003,50 +3622,50 @@
     "mean": 0.0
    },
    "hurt_rate": {
-    "n": 23,
-    "median": 631.2,
-    "p10": 354.3,
+    "n": 28,
+    "median": 671.9,
+    "p10": 430.3,
     "p90": 815.5,
     "min": 2.8,
-    "max": 852.1,
-    "mean": 615.3
+    "max": 1024.4,
+    "mean": 640.3
    },
    "gold": {
-    "n": 19,
-    "median": 2849,
+    "n": 24,
+    "median": 2935.0,
     "p10": 2629,
     "p90": 3150,
     "min": 1088,
     "max": 6360,
-    "mean": 2970.0
+    "mean": 2981.0
    },
    "aggro": {
-    "n": 28,
-    "n_switched_in_view": 26,
+    "n": 33,
+    "n_switched_in_view": 31,
     "d_self_at_switch": {
-     "n": 26,
-     "median": 10.0,
+     "n": 31,
+     "median": 10,
      "p10": 7,
      "p90": 17,
      "min": 3,
      "max": 18,
-     "mean": 11.1
+     "mean": 10.7
     },
     "d_pet_at_switch": {
-     "n": 26,
-     "median": 9.0,
+     "n": 31,
+     "median": 9,
      "p10": 6,
-     "p90": 17,
+     "p90": 14,
      "min": 2,
      "max": 18,
-     "mean": 9.3
+     "mean": 9.1
     },
     "hit_before_switch": 0,
     "toward": {
      "both": 7,
      "neither": 8,
      "no_update": 2,
-     "pet": 9,
+     "pet": 14,
      "player": 2
     },
     "records": [
@@ -3381,6 +4000,66 @@
       "toward": "neither",
       "closed_self": 0,
       "closed_pet": 0
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D466B",
+      "clock": "18:14:36",
+      "d_self": 10,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 0,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D4A25",
+      "clock": "18:15:17",
+      "d_self": 6,
+      "d_pet": 5,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": -2,
+      "closed_pet": 4
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5CBE",
+      "clock": "18:21:46",
+      "d_self": 10,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 2,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D6344",
+      "clock": "18:34:48",
+      "d_self": 10,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 0,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D7AAD",
+      "clock": "18:35:21",
+      "d_self": 9,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 0,
+      "closed_pet": 1
      }
     ]
    }
@@ -3393,10 +4072,10 @@
     3,
     4
    ],
-   "n_serials": 36,
-   "deaths_seen": 34,
+   "n_serials": 40,
+   "deaths_seen": 37,
    "first_seen": {
-    "n": 36,
+    "n": 40,
     "positions": [
      [
       7398,
@@ -3577,44 +4256,64 @@
       7406,
       1205,
       0
+     ],
+     [
+      7355,
+      1293,
+      1
+     ],
+     [
+      7399,
+      1207,
+      -2
+     ],
+     [
+      7411,
+      1207,
+      0
+     ],
+     [
+      7398,
+      1204,
+      -4
      ]
     ],
     "distance_from_us": {
-     "n": 36,
+     "n": 40,
      "median": 18.0,
      "p10": 13,
      "p90": 18,
      "min": 7,
      "max": 18,
-     "mean": 16.4
+     "mean": 16.6
     }
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 305,
+     "n": 311,
      "median": 0.234,
      "p10": 0.189,
      "p90": 0.28,
      "min": 0.062,
      "max": 1.492,
-     "mean": 0.262
+     "mean": 0.261
     },
     "step_interval_s_peace": {
-     "n": 44,
-     "median": 0.275,
+     "n": 48,
+     "median": 0.345,
      "p10": 0.21,
-     "p90": 1.502,
+     "p90": 1.493,
      "min": 0.189,
      "max": 1.938,
-     "mean": 0.604
+     "mean": 0.632
     },
     "tiles_per_s_war": {
-     "n": 305,
+     "n": 311,
      "value": 4.15
     },
     "tiles_per_s_peace": {
-     "n": 44,
-     "value": 1.65
+     "n": 48,
+     "value": 1.58
     }
    },
    "damage_to_pets": {
@@ -3714,20 +4413,20 @@
     "mean": 2251.0
    },
    "aggro": {
-    "n": 31,
-    "n_switched_in_view": 25,
+    "n": 32,
+    "n_switched_in_view": 26,
     "d_self_at_switch": {
-     "n": 25,
-     "median": 10,
+     "n": 26,
+     "median": 10.0,
      "p10": 8,
      "p90": 18,
      "min": 6,
      "max": 18,
-     "mean": 11.4
+     "mean": 11.3
     },
     "d_pet_at_switch": {
-     "n": 25,
-     "median": 9,
+     "n": 26,
+     "median": 9.0,
      "p10": 7,
      "p90": 20,
      "min": 6,
@@ -3738,7 +4437,7 @@
     "toward": {
      "both": 6,
      "neither": 5,
-     "no_update": 2,
+     "no_update": 3,
      "pet": 16,
      "player": 2
     },
@@ -4110,6 +4809,16 @@
       "toward": "neither",
       "closed_self": 0,
       "closed_pet": 0
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D8ED8",
+      "clock": "18:39:26",
+      "d_self": 10,
+      "d_pet": 11,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "no_update"
      }
     ]
    }
@@ -4122,10 +4831,10 @@
     3,
     4
    ],
-   "n_serials": 59,
-   "deaths_seen": 51,
+   "n_serials": 70,
+   "deaths_seen": 60,
    "first_seen": {
-    "n": 59,
+    "n": 70,
     "positions": [
      [
       7446,
@@ -4421,72 +5130,143 @@
       7377,
       1252,
       0
+     ],
+     [
+      7391,
+      1247,
+      0
+     ],
+     [
+      7360,
+      1253,
+      0
+     ],
+     [
+      7377,
+      1255,
+      0
+     ],
+     [
+      7368,
+      1269,
+      0
+     ],
+     [
+      7374,
+      1270,
+      1
+     ],
+     [
+      7395,
+      1247,
+      0
+     ],
+     [
+      7358,
+      1247,
+      0
+     ],
+     [
+      7378,
+      1257,
+      4
+     ],
+     [
+      7398,
+      1249,
+      1
+     ],
+     [
+      7442,
+      1208,
+      0
+     ],
+     [
+      7401,
+      1222,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 59,
-     "median": 18,
-     "p10": 15,
+     "n": 70,
+     "median": 18.0,
+     "p10": 18,
      "p90": 18,
      "min": 5,
      "max": 19,
-     "mean": 17.2
+     "mean": 17.3
     }
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 749,
+     "n": 909,
      "median": 0.399,
-     "p10": 0.366,
+     "p10": 0.365,
      "p90": 0.46,
      "min": 0.216,
      "max": 1.996,
-     "mean": 0.474
+     "mean": 0.471
     },
     "step_interval_s_peace": {
-     "n": 193,
-     "median": 0.412,
+     "n": 226,
+     "median": 0.413,
      "p10": 0.369,
-     "p90": 1.488,
+     "p90": 1.588,
      "min": 0.29,
      "max": 1.995,
-     "mean": 0.683
+     "mean": 0.708
     },
     "tiles_per_s_war": {
-     "n": 749,
-     "value": 2.12
+     "n": 909,
+     "value": 2.14
     },
     "tiles_per_s_peace": {
-     "n": 193,
-     "value": 1.46
+     "n": 226,
+     "value": 1.41
     }
    },
    "damage_to_pets": {
-    "n": 268,
-    "median": 143.0,
-    "p10": 69,
-    "p90": 235,
+    "n": 336,
+    "median": 144.0,
+    "p10": 71,
+    "p90": 232,
     "min": 16,
     "max": 258,
-    "mean": 137.6
+    "mean": 137.3
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 268,
-    "median": 143.0,
-    "p10": 69,
-    "p90": 235,
+    "n": 336,
+    "median": 144.0,
+    "p10": 71,
+    "p90": 232,
     "min": 16,
     "max": 258,
-    "mean": 137.6
+    "mean": 137.3
    },
    "damage_to_us": {
-    "n": 0
+    "n": 3,
+    "median": 29,
+    "p10": 24,
+    "p90": 33,
+    "min": 24,
+    "max": 33,
+    "mean": 28.7
    },
-   "damage_to_us_by_ar": {},
+   "damage_to_us_by_ar": {
+    "135": {
+     "n": 3,
+     "median": 29,
+     "p10": 24,
+     "p90": 33,
+     "min": 24,
+     "max": 33,
+     "mean": 28.7
+    }
+   },
    "damage_ranged_sole": {
-    "n": 163,
-    "median": 147,
-    "p10": 39,
+    "n": 187,
+    "median": 146,
+    "p10": 40,
     "p90": 169,
     "min": 10,
     "max": 253,
@@ -4494,97 +5274,97 @@
    },
    "swing": {
     "period_s": {
-     "n": 142,
-     "median": 2.49,
-     "p10": 0.65,
+     "n": 174,
+     "median": 2.55,
+     "p10": 0.66,
      "p90": 4.47,
      "min": 0.27,
      "max": 5.97,
-     "mean": 2.38
+     "mean": 2.41
     },
     "damage_per_swing": {
-     "n": 223,
-     "median": 92,
+     "n": 280,
+     "median": 100.5,
      "p10": 74,
-     "p90": 315,
+     "p90": 310,
      "min": 16,
      "max": 482,
-     "mean": 165.3
+     "mean": 165.1
     }
    },
    "kill_s": {
-    "n": 43,
-    "median": 32.1,
-    "p10": 21.7,
-    "p90": 52.1,
+    "n": 52,
+    "median": 32.5,
+    "p10": 21.9,
+    "p90": 54.4,
     "min": 3.1,
     "max": 1428.5,
-    "mean": 70.7
+    "mean": 71.1
    },
    "damage_taken_total_killed": {
-    "n": 43,
-    "median": 21001,
-    "p10": 15768,
+    "n": 52,
+    "median": 21001.0,
+    "p10": 15943,
     "p90": 21001,
     "min": 631,
     "max": 21001,
-    "mean": 19326.0
+    "mean": 19608.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 43,
-    "median": 0,
+    "n": 52,
+    "median": 0.0,
     "p10": 0,
-    "p90": 0,
+    "p90": 244,
     "min": 0,
-    "max": 991,
-    "mean": 63.0
+    "max": 2573,
+    "mean": 144.0
    },
    "hurt_rate": {
-    "n": 46,
-    "median": 622.3,
-    "p10": 384.3,
-    "p90": 854.7,
+    "n": 55,
+    "median": 621.4,
+    "p10": 250.4,
+    "p90": 868.4,
     "min": 14.1,
     "max": 966.7,
     "mean": 596.9
    },
    "gold": {
-    "n": 40,
-    "median": 2548.0,
-    "p10": 2377,
-    "p90": 2777,
+    "n": 49,
+    "median": 2562,
+    "p10": 2380,
+    "p90": 2805,
     "min": 2335,
-    "max": 4952,
-    "mean": 2600.0
+    "max": 5052,
+    "mean": 2657.0
    },
    "aggro": {
-    "n": 54,
-    "n_switched_in_view": 46,
+    "n": 63,
+    "n_switched_in_view": 55,
     "d_self_at_switch": {
-     "n": 46,
-     "median": 11.0,
+     "n": 55,
+     "median": 11,
      "p10": 7,
-     "p90": 17,
+     "p90": 16,
      "min": 4,
      "max": 18,
-     "mean": 11.3
+     "mean": 11.5
     },
     "d_pet_at_switch": {
-     "n": 46,
-     "median": 9.0,
+     "n": 55,
+     "median": 9,
      "p10": 5,
-     "p90": 16,
+     "p90": 14,
      "min": 3,
      "max": 20,
-     "mean": 9.5
+     "mean": 9.4
     },
     "hit_before_switch": 0,
     "toward": {
      "both": 7,
      "neither": 6,
      "no_update": 1,
-     "pet": 33,
-     "player": 7
+     "pet": 40,
+     "player": 9
     },
     "records": [
      {
@@ -5232,6 +6012,114 @@
       "toward": "pet",
       "closed_self": 0,
       "closed_pet": 5
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D3565",
+      "clock": "18:13:25",
+      "d_self": 13,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 3,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D4A22",
+      "clock": "18:21:11",
+      "d_self": 10,
+      "d_pet": 11,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": -3,
+      "closed_pet": 10
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D4D79",
+      "clock": "18:22:25",
+      "d_self": 14,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "player",
+      "closed_self": 7,
+      "closed_pet": 5
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5C9E",
+      "clock": "18:22:29",
+      "d_self": 14,
+      "d_pet": 10,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "player",
+      "closed_self": 1,
+      "closed_pet": 0
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D70EB",
+      "clock": "18:36:14",
+      "d_self": 14,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 5,
+      "closed_pet": 6
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D7E81",
+      "clock": "18:37:06",
+      "d_self": 15,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 6,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D84A1",
+      "clock": "18:37:48",
+      "d_self": 13,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 3,
+      "closed_pet": 6
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D8EA2",
+      "clock": "18:40:14",
+      "d_self": 6,
+      "d_pet": 6,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 1,
+      "closed_pet": 5
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D8ECF",
+      "clock": "18:38:44",
+      "d_self": 11,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 0,
+      "closed_pet": 5
      }
     ]
    }
@@ -5243,10 +6131,10 @@
    "notorieties": [
     3
    ],
-   "n_serials": 3,
-   "deaths_seen": 1,
+   "n_serials": 4,
+   "deaths_seen": 2,
    "first_seen": {
-    "n": 3,
+    "n": 4,
     "positions": [
      [
       7408,
@@ -5262,11 +6150,16 @@
       7408,
       1176,
       -11
+     ],
+     [
+      7408,
+      1176,
+      -11
      ]
     ],
     "distance_from_us": {
-     "n": 3,
-     "median": 18,
+     "n": 4,
+     "median": 18.0,
      "p10": 18,
      "p90": 18,
      "min": 18,
@@ -5279,21 +6172,21 @@
      "n": 0
     },
     "step_interval_s_peace": {
-     "n": 6,
-     "median": 0.414,
-     "p10": 0.402,
-     "p90": 1.99,
+     "n": 10,
+     "median": 0.418,
+     "p10": 0.372,
+     "p90": 1.965,
      "min": 0.364,
      "max": 1.99,
-     "mean": 0.864
+     "mean": 0.837
     },
     "tiles_per_s_war": {
      "n": 0,
      "value": null
     },
     "tiles_per_s_peace": {
-     "n": 6,
-     "value": 1.16
+     "n": 10,
+     "value": 1.2
     }
    },
    "damage_to_pets": {
@@ -5354,10 +6247,10 @@
     3,
     4
    ],
-   "n_serials": 92,
-   "deaths_seen": 87,
+   "n_serials": 101,
+   "deaths_seen": 96,
    "first_seen": {
-    "n": 92,
+    "n": 101,
     "positions": [
      [
       7346,
@@ -5818,63 +6711,108 @@
       7370,
       1206,
       -30
+     ],
+     [
+      7343,
+      1169,
+      0
+     ],
+     [
+      7350,
+      1167,
+      0
+     ],
+     [
+      7370,
+      1206,
+      -30
+     ],
+     [
+      7377,
+      1208,
+      -28
+     ],
+     [
+      7358,
+      1189,
+      -30
+     ],
+     [
+      7346,
+      1190,
+      -30
+     ],
+     [
+      7347,
+      1198,
+      -30
+     ],
+     [
+      7376,
+      1209,
+      -29
+     ],
+     [
+      7380,
+      1207,
+      -25
      ]
     ],
     "distance_from_us": {
-     "n": 92,
-     "median": 18.0,
+     "n": 101,
+     "median": 18,
      "p10": 12,
      "p90": 18,
      "min": 1,
      "max": 18,
-     "mean": 16.2
+     "mean": 16.3
     }
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 901,
+     "n": 923,
      "median": 0.335,
      "p10": 0.303,
      "p90": 0.389,
      "min": 0.161,
      "max": 1.994,
-     "mean": 0.414
+     "mean": 0.415
     },
     "step_interval_s_peace": {
-     "n": 219,
+     "n": 224,
      "median": 0.657,
      "p10": 0.322,
      "p90": 1.648,
      "min": 0.201,
      "max": 1.975,
-     "mean": 0.783
+     "mean": 0.779
     },
     "tiles_per_s_war": {
-     "n": 901,
+     "n": 923,
      "value": 2.42
     },
     "tiles_per_s_peace": {
-     "n": 219,
+     "n": 224,
      "value": 1.28
     }
    },
    "damage_to_pets": {
-    "n": 341,
-    "median": 66,
+    "n": 372,
+    "median": 66.0,
     "p10": 49,
     "p90": 120,
     "min": 31,
     "max": 129,
-    "mean": 81.1
+    "mean": 81.2
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 341,
-    "median": 66,
+    "n": 372,
+    "median": 66.0,
     "p10": 49,
     "p90": 120,
     "min": 31,
     "max": 129,
-    "mean": 81.1
+    "mean": 81.2
    },
    "damage_to_us": {
     "n": 5,
@@ -5897,106 +6835,106 @@
     }
    },
    "damage_ranged_sole": {
-    "n": 62,
-    "median": 45.5,
+    "n": 63,
+    "median": 46,
     "p10": 18,
-    "p90": 57,
+    "p90": 58,
     "min": 6,
     "max": 124,
-    "mean": 44.7
+    "mean": 45.6
    },
    "swing": {
     "period_s": {
-     "n": 164,
-     "median": 2.49,
+     "n": 181,
+     "median": 2.5,
      "p10": 0.94,
      "p90": 4.53,
      "min": 0.25,
      "max": 6.0,
-     "mean": 2.48
+     "mean": 2.51
     },
     "damage_per_swing": {
-     "n": 247,
-     "median": 66,
+     "n": 272,
+     "median": 66.0,
      "p10": 57,
-     "p90": 238,
+     "p90": 237,
      "min": 9,
      "max": 337,
-     "mean": 112.4
+     "mean": 111.6
     }
    },
    "kill_s": {
-    "n": 59,
-    "median": 22.5,
-    "p10": 15.3,
+    "n": 65,
+    "median": 22.2,
+    "p10": 14.8,
     "p90": 33.2,
     "min": 5.0,
     "max": 60.5,
-    "mean": 24.4
+    "mean": 24.1
    },
    "damage_taken_total_killed": {
-    "n": 59,
+    "n": 65,
     "median": 18001,
     "p10": 17385,
     "p90": 18001,
     "min": 6160,
     "max": 18001,
-    "mean": 17016.0
+    "mean": 17107.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 59,
+    "n": 65,
     "median": 0,
     "p10": 0,
     "p90": 465,
     "min": 0,
     "max": 1688,
-    "mean": 118.0
+    "mean": 107.0
    },
    "hurt_rate": {
-    "n": 59,
-    "median": 794.1,
+    "n": 65,
+    "median": 798.5,
     "p10": 542.4,
-    "p90": 979.8,
+    "p90": 1054.9,
     "min": 293.6,
-    "max": 1240.9,
-    "mean": 764.6
+    "max": 1282.1,
+    "mean": 779.6
    },
    "gold": {
-    "n": 53,
-    "median": 1934,
+    "n": 59,
+    "median": 1933,
     "p10": 1785,
-    "p90": 2119,
+    "p90": 2116,
     "min": 1753,
     "max": 4252,
-    "mean": 2042.0
+    "mean": 2028.0
    },
    "aggro": {
-    "n": 85,
-    "n_switched_in_view": 73,
+    "n": 91,
+    "n_switched_in_view": 79,
     "d_self_at_switch": {
-     "n": 73,
+     "n": 79,
      "median": 9,
      "p10": 5,
-     "p90": 18,
+     "p90": 17,
      "min": 1,
      "max": 18,
-     "mean": 9.8
+     "mean": 9.7
     },
     "d_pet_at_switch": {
-     "n": 73,
+     "n": 79,
      "median": 8,
-     "p10": 4,
+     "p10": 5,
      "p90": 19,
      "min": 1,
      "max": 25,
-     "mean": 9.6
+     "mean": 9.5
     },
     "hit_before_switch": 0,
     "toward": {
-     "both": 13,
+     "both": 14,
      "neither": 10,
      "no_update": 5,
-     "pet": 49,
+     "pet": 54,
      "player": 8
     },
     "records": [
@@ -7009,6 +7947,78 @@
       "toward": "pet",
       "closed_self": 3,
       "closed_pet": 5
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D0F1D",
+      "clock": "18:17:01",
+      "d_self": 9,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 5,
+      "closed_pet": 6
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D2505",
+      "clock": "18:16:38",
+      "d_self": 6,
+      "d_pet": 6,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "both",
+      "closed_self": 3,
+      "closed_pet": 3
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5383",
+      "clock": "18:18:33",
+      "d_self": 6,
+      "d_pet": 5,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 1,
+      "closed_pet": 4
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D5390",
+      "clock": "18:19:05",
+      "d_self": 10,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 3,
+      "closed_pet": 8
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D7767",
+      "clock": "18:34:10",
+      "d_self": 5,
+      "d_pet": 6,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 2,
+      "closed_pet": 5
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D7AB9",
+      "clock": "18:33:32",
+      "d_self": 10,
+      "d_pet": 9,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "pet",
+      "closed_self": 5,
+      "closed_pet": 8
      }
     ]
    }
@@ -7021,10 +8031,10 @@
     3,
     4
    ],
-   "n_serials": 10,
-   "deaths_seen": 4,
+   "n_serials": 12,
+   "deaths_seen": 5,
    "first_seen": {
-    "n": 10,
+    "n": 12,
     "positions": [
      [
       7385,
@@ -7075,10 +8085,20 @@
       7384,
       1265,
       0
+     ],
+     [
+      7383,
+      1265,
+      0
+     ],
+     [
+      7413,
+      1199,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 10,
+     "n": 12,
      "median": 18.0,
      "p10": 18,
      "p90": 18,
@@ -7089,128 +8109,152 @@
    },
    "movement": {
     "step_interval_s_war": {
-     "n": 6,
-     "median": 0.339,
+     "n": 7,
+     "median": 0.333,
      "p10": 0.312,
-     "p90": 0.426,
+     "p90": 0.35,
      "min": 0.302,
      "max": 0.426,
-     "mean": 0.345
+     "mean": 0.34
     },
     "step_interval_s_peace": {
-     "n": 11,
-     "median": 0.678,
+     "n": 15,
+     "median": 0.653,
      "p10": 0.334,
      "p90": 1.936,
      "min": 0.315,
      "max": 1.954,
-     "mean": 0.932
+     "mean": 0.837
     },
     "tiles_per_s_war": {
-     "n": 6,
-     "value": 2.9
+     "n": 7,
+     "value": 2.94
     },
     "tiles_per_s_peace": {
-     "n": 11,
-     "value": 1.07
+     "n": 15,
+     "value": 1.19
     }
    },
    "damage_to_pets": {
-    "n": 0
+    "n": 4,
+    "median": 42.0,
+    "p10": 40,
+    "p90": 43,
+    "min": 40,
+    "max": 43,
+    "mean": 41.8
    },
    "damage_to_pets_victim_not_poisoned": {
-    "n": 0
+    "n": 4,
+    "median": 42.0,
+    "p10": 40,
+    "p90": 43,
+    "min": 40,
+    "max": 43,
+    "mean": 41.8
    },
    "damage_to_us": {
     "n": 0
    },
    "damage_to_us_by_ar": {},
    "damage_ranged_sole": {
-    "n": 32,
-    "median": 43.0,
+    "n": 33,
+    "median": 43,
     "p10": 21,
     "p90": 45,
     "min": 20,
     "max": 53,
-    "mean": 38.4
+    "mean": 37.9
    },
    "swing": {
     "period_s": {
-     "n": 0
+     "n": 1,
+     "median": 3.34,
+     "p10": 3.34,
+     "p90": 3.34,
+     "min": 3.34,
+     "max": 3.34,
+     "mean": 3.34
     },
     "damage_per_swing": {
-     "n": 0
+     "n": 3,
+     "median": 43,
+     "p10": 43,
+     "p90": 81,
+     "min": 43,
+     "max": 81,
+     "mean": 55.7
     }
    },
    "kill_s": {
-    "n": 3,
-    "median": 22.7,
+    "n": 4,
+    "median": 22.1,
     "p10": 17.0,
     "p90": 55.0,
     "min": 17.0,
     "max": 55.0,
-    "mean": 31.6
+    "mean": 29.1
    },
    "damage_taken_total_killed": {
-    "n": 3,
-    "median": 19942,
+    "n": 4,
+    "median": 16006.0,
     "p10": 9550,
     "p90": 20001,
     "min": 9550,
     "max": 20001,
-    "mean": 16498.0
+    "mean": 15390.0
    },
    "damage_taken_other_hue_killed": {
-    "n": 3,
-    "median": 0,
+    "n": 4,
+    "median": 0.0,
     "p10": 0,
     "p90": 2283,
     "min": 0,
     "max": 2283,
-    "mean": 761.0
+    "mean": 571.0
    },
    "hurt_rate": {
-    "n": 3,
-    "median": 631.8,
-    "p10": 562.2,
+    "n": 4,
+    "median": 597.0,
+    "p10": 559.7,
     "p90": 881.3,
-    "min": 562.2,
+    "min": 559.7,
     "max": 881.3,
-    "mean": 691.8
+    "mean": 658.7
    },
    "gold": {
-    "n": 3,
-    "median": 2377,
-    "p10": 2316,
+    "n": 4,
+    "median": 2346.0,
+    "p10": 2297,
     "p90": 2479,
-    "min": 2316,
+    "min": 2297,
     "max": 2479,
-    "mean": 2391.0
+    "mean": 2367.0
    },
    "aggro": {
-    "n": 3,
-    "n_switched_in_view": 3,
+    "n": 4,
+    "n_switched_in_view": 4,
     "d_self_at_switch": {
-     "n": 3,
-     "median": 10,
+     "n": 4,
+     "median": 10.0,
      "p10": 10,
-     "p90": 10,
+     "p90": 15,
      "min": 10,
-     "max": 10,
-     "mean": 10.0
+     "max": 15,
+     "mean": 11.2
     },
     "d_pet_at_switch": {
-     "n": 3,
-     "median": 9,
+     "n": 4,
+     "median": 9.5,
      "p10": 9,
-     "p90": 10,
+     "p90": 16,
      "min": 9,
-     "max": 10,
-     "mean": 9.3
+     "max": 16,
+     "mean": 11.0
     },
     "hit_before_switch": 0,
     "toward": {
-     "both": 1,
+     "both": 2,
      "neither": 1,
      "no_update": 1
     },
@@ -7248,6 +8292,18 @@
       "toward": "both",
       "closed_self": 2,
       "closed_pet": 2
+     },
+     {
+      "tag": "20261220_113238",
+      "serial": "0x001D9203",
+      "clock": "18:39:26",
+      "d_self": 15,
+      "d_pet": 16,
+      "first_seen_in_war": false,
+      "hit_before": false,
+      "toward": "both",
+      "closed_self": 3,
+      "closed_pet": 3
      }
     ]
    }
@@ -7617,10 +8673,10 @@
     3,
     4
    ],
-   "n_serials": 12,
+   "n_serials": 13,
    "deaths_seen": 3,
    "first_seen": {
-    "n": 12,
+    "n": 13,
     "positions": [
      [
       7249,
@@ -7681,11 +8737,16 @@
       7397,
       1216,
       -5
+     ],
+     [
+      7328,
+      1168,
+      1
      ]
     ],
     "distance_from_us": {
-     "n": 12,
-     "median": 18.0,
+     "n": 13,
+     "median": 18,
      "p10": 18,
      "p90": 18,
      "min": 8,
@@ -7704,21 +8765,21 @@
      "mean": 0.395
     },
     "step_interval_s_peace": {
-     "n": 55,
-     "median": 0.353,
-     "p10": 0.317,
-     "p90": 1.054,
+     "n": 57,
+     "median": 0.347,
+     "p10": 0.318,
+     "p90": 1.029,
      "min": 0.303,
      "max": 1.689,
-     "mean": 0.612
+     "mean": 0.602
     },
     "tiles_per_s_war": {
      "n": 66,
      "value": 2.53
     },
     "tiles_per_s_peace": {
-     "n": 55,
-     "value": 1.63
+     "n": 57,
+     "value": 1.66
     }
    },
    "damage_to_pets": {
@@ -7921,10 +8982,10 @@
     3,
     4
    ],
-   "n_serials": 6,
+   "n_serials": 7,
    "deaths_seen": 2,
    "first_seen": {
-    "n": 6,
+    "n": 7,
     "positions": [
      [
       7321,
@@ -7955,11 +9016,16 @@
       7320,
       1163,
       0
+     ],
+     [
+      7322,
+      1161,
+      2
      ]
     ],
     "distance_from_us": {
-     "n": 6,
-     "median": 18.0,
+     "n": 7,
+     "median": 18,
      "p10": 18,
      "p90": 18,
      "min": 18,
@@ -8684,10 +9750,10 @@
     3,
     4
    ],
-   "n_serials": 15,
+   "n_serials": 16,
    "deaths_seen": 4,
    "first_seen": {
-    "n": 15,
+    "n": 16,
     "positions": [
      [
       7278,
@@ -8763,12 +9829,17 @@
       7326,
       1189,
       1
+     ],
+     [
+      7328,
+      1186,
+      0
      ]
     ],
     "distance_from_us": {
-     "n": 15,
-     "median": 18,
-     "p10": 14,
+     "n": 16,
+     "median": 18.0,
+     "p10": 17,
      "p90": 18,
      "min": 11,
      "max": 18,
@@ -9597,155 +10668,495 @@
    "damage_dealt_attributed": {
     "n": 0
    }
+  },
+  "Clicquot": {
+   "serials": [
+    "0x000DF914"
+   ],
+   "body": [
+    173
+   ],
+   "seconds_in_war_mode": 958.7,
+   "damage_taken": {
+    "n": 378,
+    "median": 56.0,
+    "p10": 39,
+    "p90": 144,
+    "min": 5,
+    "max": 252,
+    "mean": 69.1
+   },
+   "damage_taken_per_war_minute": {
+    "n": 378,
+    "value": 1635.8
+   },
+   "heals": {
+    "other": {
+     "n": 369,
+     "median": 18,
+     "p10": 0,
+     "p90": 27,
+     "min": 0,
+     "max": 32,
+     "mean": 15.6,
+     "total": 5756
+    },
+    "vet": {
+     "n": 124,
+     "median": 137.0,
+     "p10": 93,
+     "p90": 198,
+     "min": 10,
+     "max": 240,
+     "mean": 140.7,
+     "total": 17449
+    }
+   },
+   "distance_from_us_fighting": {
+    "n": 3116,
+    "counts": {
+     "0": 16,
+     "1": 698,
+     "2": 478,
+     "3": 498,
+     "4": 564,
+     "5": 387,
+     "6": 95,
+     "7": 73,
+     "8": 112,
+     "9": 143,
+     "10": 21,
+     "11": 11,
+     "12": 6,
+     "13": 10,
+     "14": 1,
+     "15": 3
+    }
+   },
+   "distance_from_us_not_fighting": {
+    "n": 559,
+    "counts": {
+     "0": 7,
+     "1": 284,
+     "2": 142,
+     "3": 53,
+     "4": 17,
+     "5": 15,
+     "6": 20,
+     "7": 14,
+     "8": 4,
+     "9": 1,
+     "10": 1,
+     "12": 1
+    }
+   },
+   "distance_not_fighting_by_last_command": {
+    "All Follow Me": {
+     "n": 219,
+     "counts": {
+      "0": 3,
+      "1": 87,
+      "2": 87,
+      "3": 24,
+      "4": 7,
+      "5": 2,
+      "6": 2,
+      "7": 7
+     }
+    },
+    "All Guard Me": {
+     "n": 197,
+     "counts": {
+      "0": 1,
+      "1": 132,
+      "2": 24,
+      "3": 18,
+      "4": 5,
+      "5": 6,
+      "6": 1,
+      "7": 5,
+      "8": 2,
+      "9": 1,
+      "10": 1,
+      "12": 1
+     }
+    },
+    "All Kill": {
+     "n": 103,
+     "counts": {
+      "0": 2,
+      "1": 64,
+      "2": 28,
+      "3": 7,
+      "4": 2
+     }
+    },
+    "All Stay": {
+     "n": 39,
+     "counts": {
+      "1": 1,
+      "2": 3,
+      "3": 4,
+      "4": 3,
+      "5": 7,
+      "6": 17,
+      "7": 2,
+      "8": 2
+     }
+    },
+    "none": {
+     "n": 1,
+     "counts": {
+      "0": 1
+     }
+    }
+   },
+   "step_interval_s_not_fighting": {
+    "n": 586,
+    "median": 0.208,
+    "p10": 0.185,
+    "p90": 0.395,
+    "min": 0.024,
+    "max": 1.464,
+    "mean": 0.249
+   },
+   "attack_animation": {
+    "action": 6,
+    "n_total": 217,
+    "period_s": {
+     "n": 149,
+     "median": 2.9,
+     "p10": 1.46,
+     "p90": 4.53,
+     "min": 1.43,
+     "max": 5.97,
+     "mean": 2.69
+    }
+   },
+   "damage_dealt_attributed": {
+    "n": 0
+   }
+  },
+  "Borealish": {
+   "serials": [
+    "0x000E68B5"
+   ],
+   "body": [
+    1503
+   ],
+   "seconds_in_war_mode": 990.7,
+   "damage_taken": {
+    "n": 148,
+    "median": 51.0,
+    "p10": 27,
+    "p90": 144,
+    "min": 12,
+    "max": 197,
+    "mean": 66.3
+   },
+   "damage_taken_per_war_minute": {
+    "n": 148,
+    "value": 594.2
+   },
+   "heals": {
+    "other": {
+     "n": 188,
+     "median": 13.0,
+     "p10": 0,
+     "p90": 19,
+     "min": 0,
+     "max": 28,
+     "mean": 8.9,
+     "total": 1676
+    },
+    "vet": {
+     "n": 62,
+     "median": 113.0,
+     "p10": 38,
+     "p90": 146,
+     "min": 18,
+     "max": 210,
+     "mean": 107.7,
+     "total": 6679
+    }
+   },
+   "distance_from_us_fighting": {
+    "n": 3166,
+    "counts": {
+     "0": 22,
+     "1": 787,
+     "2": 392,
+     "3": 496,
+     "4": 636,
+     "5": 378,
+     "6": 97,
+     "7": 74,
+     "8": 105,
+     "9": 131,
+     "10": 15,
+     "11": 18,
+     "12": 4,
+     "13": 10,
+     "14": 1
+    }
+   },
+   "distance_from_us_not_fighting": {
+    "n": 510,
+    "counts": {
+     "0": 10,
+     "1": 288,
+     "2": 107,
+     "3": 32,
+     "4": 17,
+     "5": 17,
+     "6": 9,
+     "7": 9,
+     "8": 5,
+     "9": 9,
+     "11": 2,
+     "13": 1,
+     "15": 3,
+     "16": 1
+    }
+   },
+   "distance_not_fighting_by_last_command": {
+    "All Follow Me": {
+     "n": 219,
+     "counts": {
+      "0": 3,
+      "1": 124,
+      "2": 64,
+      "3": 17,
+      "4": 2,
+      "6": 2,
+      "7": 7
+     }
+    },
+    "All Guard Me": {
+     "n": 201,
+     "counts": {
+      "0": 4,
+      "1": 116,
+      "2": 18,
+      "3": 10,
+      "4": 10,
+      "5": 14,
+      "6": 6,
+      "7": 2,
+      "8": 5,
+      "9": 9,
+      "11": 2,
+      "13": 1,
+      "15": 3,
+      "16": 1
+     }
+    },
+    "All Kill": {
+     "n": 75,
+     "counts": {
+      "0": 2,
+      "1": 47,
+      "2": 22,
+      "3": 1,
+      "4": 3
+     }
+    },
+    "All Stay": {
+     "n": 14,
+     "counts": {
+      "1": 1,
+      "2": 3,
+      "3": 4,
+      "4": 2,
+      "5": 3,
+      "6": 1
+     }
+    },
+    "none": {
+     "n": 1,
+     "counts": {
+      "0": 1
+     }
+    }
+   },
+   "step_interval_s_not_fighting": {
+    "n": 569,
+    "median": 0.208,
+    "p10": 0.184,
+    "p90": 0.393,
+    "min": 0.035,
+    "max": 1.303,
+    "mean": 0.245
+   },
+   "attack_animation": {
+    "action": 4,
+    "n_total": 558,
+    "period_s": {
+     "n": 523,
+     "median": 1.52,
+     "p10": 1.49,
+     "p90": 2.09,
+     "min": 1.45,
+     "max": 5.95,
+     "mean": 1.68
+    }
+   },
+   "damage_dealt_attributed": {
+    "n": 0
+   }
   }
  },
  "party_damage_dealt": {
   "other_hue": {
-   "n": 155,
-   "median": 216,
-   "p10": 48,
-   "p90": 387,
+   "n": 245,
+   "median": 206,
+   "p10": 39,
+   "p90": 318,
    "min": 1,
    "max": 784,
-   "mean": 214.5,
-   "total": 33255
+   "mean": 196.6,
+   "total": 48172
   },
   "skipped_other_player_near": {
-   "n": 1512,
-   "median": 252.0,
-   "p10": 78,
-   "p90": 1084,
+   "n": 1535,
+   "median": 256,
+   "p10": 79,
+   "p90": 1078,
    "min": 2,
    "max": 2360,
-   "mean": 411.0,
-   "total": 621480
+   "mean": 410.8,
+   "total": 630624
   },
   "unattributed_gravebug_adjacent_no_anim": {
-   "n": 6975,
-   "median": 258,
-   "p10": 98,
-   "p90": 1104,
+   "n": 8468,
+   "median": 270.0,
+   "p10": 88,
+   "p90": 1008,
    "min": 7,
    "max": 2376,
-   "mean": 418.4,
-   "total": 2918050
+   "mean": 415.9,
+   "total": 3521923
   },
-  "our_hue_total": 3539530
+  "our_hue_total": 4152547
  },
  "player": {
   "engagements": {
-   "n": 108,
+   "n": 127,
    "duration_s": {
-    "n": 108,
-    "median": 36.3,
-    "p10": 19.2,
+    "n": 127,
+    "median": 36.9,
+    "p10": 20.4,
     "p90": 130.1,
     "min": 0.0,
     "max": 420.7,
-    "mean": 58.9
+    "mean": 59.0
    },
    "kills": {
-    "n": 108,
-    "median": 1.0,
+    "n": 127,
+    "median": 1,
     "p10": 1,
     "p90": 3,
     "min": 0,
     "max": 11,
-    "mean": 1.8
+    "mean": 1.7
    },
    "damage_to_us_per_engagement": {
-    "n": 108,
-    "median": 24.0,
+    "n": 127,
+    "median": 24,
     "p10": 0,
-    "p90": 139,
+    "p90": 142,
     "min": 0,
     "max": 401,
-    "mean": 51.0
+    "mean": 54.0
    }
   },
   "damage_to_us_hits": {
-   "n": 163,
-   "median": 28,
-   "p10": 16,
-   "p90": 58,
+   "n": 206,
+   "median": 29.0,
+   "p10": 17,
+   "p90": 57,
    "min": 1,
    "max": 74,
-   "mean": 33.5
+   "mean": 33.2
   },
   "potions": {
-   "drunk": 86,
+   "drunk": 105,
    "satchel_used": 0,
    "heal_amount": {
-    "n": 92,
+    "n": 116,
     "median": 37.0,
     "p10": 21,
     "p90": 48,
     "min": 0,
     "max": 54,
-    "mean": 35.8
+    "mean": 34.5
    }
   },
   "vet_supplies_heal_on_us": {
-   "n": 71,
+   "n": 83,
    "median": 20,
-   "p10": 2,
-   "p90": 32,
+   "p10": 3,
+   "p90": 33,
    "min": 1,
    "max": 39,
-   "mean": 18.3
+   "mean": 18.9
   },
   "other_heals_on_us": {
-   "n": 216,
+   "n": 262,
    "median": 0.0,
    "p10": 0,
-   "p90": 5,
+   "p90": 4,
    "min": 0,
    "max": 5,
-   "mean": 1.1
+   "mean": 1.2
   },
   "walk_steps_per_s": {
-   "n": 659,
-   "median": 4.41,
-   "p10": 3.53,
+   "n": 773,
+   "median": 4.35,
+   "p10": 3.51,
    "p90": 4.99,
    "min": 1.92,
    "max": 7.16,
-   "mean": 4.35
+   "mean": 4.29
   },
   "damage_to_us_per_minute_in_region": {
-   "n": 163,
-   "minutes": 174.44,
-   "value": 31.3
+   "n": 206,
+   "minutes": 205.07,
+   "value": 33.4
   }
  },
  "bard": {
   "Discordance": {
-   "n": 345,
+   "n": 386,
    "outcomes": {
-    "fail": 85,
-    "no_answer": 24,
+    "fail": 93,
+    "no_answer": 27,
     "no_target": 1,
-    "ok": 185,
+    "ok": 214,
     "refused_cannot_see": 4,
     "refused_skill_wait": 43,
-    "refused_too_far": 3
+    "refused_too_far": 4
    },
    "by_type": {
     "apostate captain": {
+     "ok": 2
+    },
+    "apostate mage": {
+     "fail": 1,
      "ok": 1
     },
     "apostate medic": {
-     "fail": 2,
-     "ok": 4,
+     "fail": 3,
+     "ok": 5,
      "refused_cannot_see": 1
     },
     "apostate scout": {
      "fail": 12,
-     "ok": 14
+     "ok": 15
     },
     "apostate soldier": {
      "fail": 8,
-     "ok": 11
+     "ok": 14
     },
     "crypt wraith": {
      "ok": 1
@@ -9755,8 +11166,8 @@
      "refused_cannot_see": 2
     },
     "greater air elemental": {
-     "fail": 6,
-     "ok": 22
+     "fail": 8,
+     "ok": 27
     },
     "greater corpser": {
      "fail": 17,
@@ -9765,20 +11176,20 @@
     "greater earth elemental": {
      "fail": 24,
      "no_answer": 1,
-     "ok": 41,
+     "ok": 51,
      "refused_too_far": 2
     },
     "greater headless": {
-     "fail": 15,
-     "ok": 56,
+     "fail": 19,
+     "ok": 62,
      "refused_cannot_see": 1,
      "refused_too_far": 1
     },
     "greater water elemental": {
-     "ok": 4
+     "ok": 5
     },
     "ground": {
-     "no_answer": 23
+     "no_answer": 26
     },
     "iron automaton": {
      "fail": 1,
@@ -9793,7 +11204,7 @@
    },
    "target_distance_by_outcome": {
     "fail": {
-     "n": 85,
+     "n": 93,
      "median": 6,
      "p10": 3,
      "p90": 10,
@@ -9811,10 +11222,10 @@
      "mean": 6.0
     },
     "ok": {
-     "n": 184,
-     "median": 6.0,
+     "n": 213,
+     "median": 6,
      "p10": 4,
-     "p90": 11,
+     "p90": 10,
      "min": 2,
      "max": 12,
      "mean": 6.6
@@ -9839,34 +11250,36 @@
     }
    },
    "answer_after_target_s": {
-    "n": 276,
+    "n": 313,
     "median": 0.043,
     "p10": 0.04,
-    "p90": 0.072,
+    "p90": 0.069,
     "min": 0.038,
     "max": 3.487,
-    "mean": 0.063
+    "mean": 0.06
    },
    "success_durations_s": {
     "74.0": 3,
     "77.0": 167,
+    "79.0": 25,
     "89.0": 3,
-    "92.0": 12
+    "92.0": 12,
+    "94.0": 4
    },
    "fail_estimates": {
     "easy": 3,
-    "fairly reasonable": 82
+    "fairly reasonable": 90
    },
    "barding_break_avoided": 0
   },
   "Peacemaking": {
-   "n": 319,
+   "n": 350,
    "outcomes": {
-    "fail": 72,
-    "no_answer": 24,
+    "fail": 77,
+    "no_answer": 27,
     "no_target": 1,
-    "ok": 143,
-    "refused_barding_break": 4,
+    "ok": 164,
+    "refused_barding_break": 6,
     "refused_calm_wait": 8,
     "refused_cannot_see": 5,
     "refused_skill_wait": 57,
@@ -9882,40 +11295,41 @@
     },
     "apostate scout": {
      "fail": 5,
-     "ok": 12,
+     "ok": 13,
      "refused_too_far": 1
     },
     "apostate soldier": {
      "fail": 5,
-     "ok": 10
+     "ok": 12
     },
     "feral mongbat": {
      "ok": 1
     },
     "greater air elemental": {
      "fail": 12,
-     "ok": 16
+     "ok": 21
     },
     "greater corpser": {
      "fail": 9,
      "ok": 13
     },
     "greater earth elemental": {
-     "fail": 15,
-     "ok": 40,
-     "refused_barding_break": 4,
+     "fail": 16,
+     "ok": 47,
+     "refused_barding_break": 6,
      "refused_cannot_see": 3
     },
     "greater headless": {
-     "fail": 23,
-     "ok": 40,
+     "fail": 26,
+     "ok": 45,
      "refused_too_far": 1
     },
     "greater water elemental": {
-     "ok": 3
+     "fail": 1,
+     "ok": 4
     },
     "ground": {
-     "no_answer": 24,
+     "no_answer": 27,
      "refused_cannot_see": 2,
      "refused_too_far": 1
     },
@@ -9933,8 +11347,8 @@
    },
    "target_distance_by_outcome": {
     "fail": {
-     "n": 72,
-     "median": 5.0,
+     "n": 77,
+     "median": 5,
      "p10": 3,
      "p90": 8,
      "min": 2,
@@ -9942,22 +11356,22 @@
      "mean": 5.4
     },
     "ok": {
-     "n": 143,
-     "median": 5,
+     "n": 164,
+     "median": 5.0,
      "p10": 3,
      "p90": 8,
      "min": 2,
      "max": 12,
-     "mean": 5.2
+     "mean": 5.1
     },
     "refused_barding_break": {
-     "n": 4,
-     "median": 5.5,
-     "p10": 5,
+     "n": 6,
+     "median": 5.0,
+     "p10": 3,
      "p90": 7,
-     "min": 5,
+     "min": 3,
      "max": 7,
-     "mean": 5.8
+     "mean": 4.8
     },
     "refused_cannot_see": {
      "n": 3,
@@ -9979,39 +11393,47 @@
     }
    },
    "answer_after_target_s": {
-    "n": 229,
+    "n": 257,
     "median": 0.043,
     "p10": 0.04,
-    "p90": 0.066,
+    "p90": 0.065,
     "min": 0.038,
     "max": 3.254,
-    "mean": 0.069
+    "mean": 0.066
    },
    "success_durations_s": {
     "39.0": 4,
     "45.0": 5,
-    "46.0": 134
+    "46.0": 134,
+    "47.0": 21
    },
    "fail_estimates": {
-    "fairly reasonable": 72
+    "fairly reasonable": 77
    },
    "barding_break_avoided": 0
   },
   "Provocation": {
-   "n": 68,
+   "n": 81,
    "outcomes": {
-    "fail": 13,
-    "no_answer": 22,
-    "ok": 17,
-    "refused_barding_break": 2,
-    "refused_calm_wait": 4,
+    "fail": 16,
+    "no_answer": 24,
+    "ok": 23,
+    "refused_barding_break": 3,
+    "refused_calm_wait": 5,
     "refused_cannot_see": 2,
     "refused_skill_wait": 5,
     "refused_too_far": 3
    },
    "by_type": {
-    "apostate medic": {
+    "apostate captain": {
      "ok": 1
+    },
+    "apostate mage": {
+     "fail": 2,
+     "ok": 1
+    },
+    "apostate medic": {
+     "ok": 2
     },
     "apostate scout": {
      "fail": 3,
@@ -10020,7 +11442,7 @@
     "apostate soldier": {
      "fail": 1,
      "no_answer": 1,
-     "ok": 1
+     "ok": 2
     },
     "feral mongbat": {
      "fail": 1,
@@ -10034,9 +11456,9 @@
      "ok": 4
     },
     "greater earth elemental": {
-     "fail": 1,
-     "ok": 2,
-     "refused_barding_break": 2,
+     "fail": 2,
+     "ok": 4,
+     "refused_barding_break": 3,
      "refused_too_far": 2
     },
     "greater headless": {
@@ -10049,7 +11471,7 @@
      "refused_too_far": 1
     },
     "ground": {
-     "no_answer": 18,
+     "no_answer": 20,
      "refused_cannot_see": 1
     },
     "iron automaton": {
@@ -10059,13 +11481,13 @@
    },
    "target_distance_by_outcome": {
     "fail": {
-     "n": 13,
-     "median": 7,
+     "n": 16,
+     "median": 7.0,
      "p10": 4,
      "p90": 10,
-     "min": 4,
+     "min": 3,
      "max": 12,
-     "mean": 7.3
+     "mean": 7.2
     },
     "no_answer": {
      "n": 4,
@@ -10077,22 +11499,22 @@
      "mean": 9.0
     },
     "ok": {
-     "n": 17,
+     "n": 23,
      "median": 5,
      "p10": 4,
-     "p90": 9,
+     "p90": 10,
      "min": 3,
      "max": 11,
      "mean": 5.8
     },
     "refused_barding_break": {
-     "n": 2,
-     "median": 9.0,
-     "p10": 7,
+     "n": 3,
+     "median": 7,
+     "p10": 3,
      "p90": 11,
-     "min": 7,
+     "min": 3,
      "max": 11,
-     "mean": 9.0
+     "mean": 7.0
     },
     "refused_cannot_see": {
      "n": 1,
@@ -10114,28 +11536,30 @@
     }
    },
    "answer_after_target_s": {
-    "n": 37,
+    "n": 47,
     "median": 0.043,
     "p10": 0.039,
-    "p90": 0.056,
+    "p90": 0.061,
     "min": 0.039,
     "max": 0.094,
-    "mean": 0.046
+    "mean": 0.047
    },
    "success_durations_s": {
     "37.0": 2,
     "39.0": 7,
+    "40.0": 4,
     "45.0": 1,
-    "46.0": 7
+    "46.0": 7,
+    "47.0": 2
    },
    "fail_estimates": {
-    "fairly reasonable": 13
+    "fairly reasonable": 16
    },
    "barding_break_avoided": 0
   }
  },
  "respawn": {
-  "first_seen_within_view": 41,
+  "first_seen_within_view": 42,
   "candidates": [
    {
     "tag": "20261217_130323",

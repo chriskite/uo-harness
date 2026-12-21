@@ -18,7 +18,8 @@
     ],
     "tags": [
       "20261219_115610",
-      "20261219_230549"
+      "20261219_230549",
+      "20261220_113238"
     ],
     "note": "sim/calibrate.py's region: the Normal copy of the island (winterlands.NORMAL_BOX, x 6616-6975, y 64-359 with its open water south). Only the packets with Logan in the box count: in capture 20261219_115610 the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02 and 17:30:42-17:38 (the user took over at 17:31:19). The Hard run (13:19:39-13:34:28, the east copy at +704, +436) is out: calibrate has one region for every tag, and Hard's creatures have 1.5x the hits and other numbers"
   },
@@ -214,6 +215,15 @@
         23
       ],
       "note": "first seen 12-19 14:07:43 (6790, 279) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "hoary wyrm",
+      "at": [
+        6935,
+        157,
+        39
+      ],
+      "note": "nightly 2026-12-21: winterlands_observed.json first_seen (tags 20261219_230549, 20261220_113238; the digest's unspawned type): 7 first sightings at (6911-6942, 154-197) by Santa's workshop, 4 of them within 7 of (6935, 157); 7 serials in the captures against the black ice's 18 on 2 spawns, so one spawn"
     },
     {
       "key": "black ice",
