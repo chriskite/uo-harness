@@ -4643,6 +4643,17 @@ Per point of our damage a shared kill pays s times a solo one. The runner's rule
 (`wl_leftover`); the simulator's `_wl_kill` pays the square. Know #17418 (#17354's "lower bounds" reading is wrong:
 the square, not missed poison ticks, made the shares look small).
 
+## Winterlands: dead to a shardling's bleed and a snow serpent (2026-12-21 13:53)
+
+hunt-20261221-134827-15b9, capture 20261221_124038. 13:53:06 a shardling's crystal shard wound up on the corpse tile
+Logan was looting from (6701, 144); the step off it began only after the last item, 13:53:07, 7 steps, and at 13:53:08.9
+"You are impaled by ice shards and begin to bleed!": 26 every 3 s (11.9, 14.9, 18.0, 21.0). The potion at 14.1 took
+him to 100, then the approach walked 9 steps to a snow serpent ("toward a target", 13:53:14-16) with the potion on its
+cooldown; the serpent's -15 and -9 between the ticks: 74, 59, 33, 34, 8, 0 at 13:53:21.05. The ghost went to the
+wandering healer. Fixes: the loot stops for a ground mark due with us in its reach (`HuntLoop.loot`, the rest after),
+and no approach while a bleed's ticks left would leave under 40, or hurt under --heal-at with the potion down
+(`Team.approach_unsafe`). The simulator showed no change (48 seeds identical): its shardling puts no bleed buff on us.
+
 ## Whose fight a monster is: what the server shows of other players' attacks (2026-12-21)
 
 Capture 20261221_081633 (Winterlands and Aegis Keep 3, 08:16-11:55): the server sends the swing packet 0x2F only for

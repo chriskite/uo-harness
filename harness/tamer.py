@@ -69,6 +69,7 @@ from __future__ import annotations
 import collections
 import contextlib
 import json
+import math
 import os
 import re
 import time
@@ -220,6 +221,11 @@ WL_ON_US_GUARD = True         # ...and in Winterlands for one hitting us from it
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
+# approach_unsafe: no walk up to a target while a bleed's ticks left (DOT_BUFF_ICONS' end, one every 3 s, this much each:
+# the Winterlands shardling's ice shards 26-32, the enforcer's 8-12) would leave us under APPROACH_FLOOR hits
+DOT_BUFF_ICONS = frozenset((21,))      # 'Damage Every 3 Seconds' (winterlands.DOT_ICONS, damage_review.DOT_ICONS)
+APPROACH_BLEED_TICK = 30
+APPROACH_FLOOR = 40
 APPROACH_R = 6                # [INFERENCE] aggro range: a target the pets haven't engaged is approached to this
 APPROACH_MOVES = 10
 WALK_TO_PET_S = 5.0
@@ -2493,6 +2499,7 @@ class Team:
         self.stealth_at = {}             # serial -> (type, (x, y)) of a STEALTH_CLOSED monster last seen (its death's spot)
         self.closed_said = None          # closed_step's last stop line (logged once)
         self.closed_hold = None          # approach's hold short of a closed tile (hold_key) while nothing moves
+        self.approach_held = None        # approach_unsafe's last reason, logged once
         self.sighted = set()             # mobiles already looked at for a first sighting
         self.held_pets = {}              # countess copy serial -> [pet serial, monotonic of its '*transfixed*', seen]
         self.rejoin_at = {}              # pet serial -> ((x, y), monotonic) at our last walk back (rejoin)
@@ -8669,6 +8676,14 @@ class Team:
         -46, -29, -39, dead)."""
         h, label = self.h, "toward a target"
         name = mob.get("name") or f"0x{serial:08X}"
+        if (why := self.approach_unsafe(h.link.last)) is not None:
+            if why != self.approach_held:
+                log(f"no approach to {name} 0x{serial:08X}: {why}")
+            self.approach_held = why
+            h.doing("wait", f"Holding back: {why}", (mob["x"], mob["y"]), serial)
+            time.sleep(0.4)
+            return
+        self.approach_held = None
         if self.closed_hold is not None and (st0 := h.link.last) is not None \
                 and self.closed_hold == self.hold_key(st0, serial):   # the fight's own read: no extra guarded one
             h.doing("wait", f"Holding short of {STEALTH_STOP} for the pets ({name})", (mob["x"], mob["y"]), serial)
@@ -8706,6 +8721,37 @@ class Team:
             log(f"passing over {name} 0x{serial:08X}: {blocked[-1]} on the way to it; skipping it for {SKIP_S:.0f} s")
             h.skip[serial] = time.monotonic() + SKIP_S
             h.disengage("dropped")
+
+    def approach_unsafe(self, st) -> str | None:
+        """Why we don't walk up to a target now (approach): a bleed on us whose ticks left (buff 21's end, one every
+        3 s, APPROACH_BLEED_TICK each) would leave us under APPROACH_FLOOR, or hurt under --heal-at with no heal potion
+        ready within HEAL_SOON_S. A player doesn't walk into a monster's reach bleeding out with his potion down: live
+        2026-12-21 13:53:14 (hunt-20261221-134827-15b9, Winterlands) the shardling's ice shards bled Logan 26 every
+        3 s, the potion took him to 100 and the approach walked 9 steps to a snow serpent; its -15, two ticks and -9:
+        dead at 13:53:21."""
+        if st is None:
+            return None
+        me = st["world"]["self"]
+        hits, top = me.get("hits"), me.get("hits_max")
+        if not hits or not top:
+            return None
+        buffs = (st["world"].get("buffs") or {}).get(f"0x{self.h.me(st):08X}") or {}
+        now = time.time()
+        ends = [b["ends_t"] for k, b in buffs.items()
+                if int(k) in DOT_BUFF_ICONS and b.get("ends_t") and b["ends_t"] > now]
+        if ends:
+            left = math.ceil((max(ends) - now) / 3.0) * APPROACH_BLEED_TICK
+            if hits - left < APPROACH_FLOOR:
+                return f"bleeding, ~{left} to come at {hits}/{top}"
+        if hits < self.a.heal_at * top and not self.potion_ready_soon(st):
+            return f"hurt ({hits}/{top}) with no heal potion ready"
+        return None
+
+    def potion_ready_soon(self, st) -> bool:
+        """A heal potion in the pack ready within loop_hunt.HEAL_SOON_S (3 s) of its cooldown."""
+        if not healing.heal_potions(st["world"], self.h.me(st)):
+            return False
+        return (self.h.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic() <= 3.0
 
     def hold_key(self, st, serial: int) -> tuple:
         """approach's hold short of a closed tile: the target and its tile, our tile and the live pets' tiles."""

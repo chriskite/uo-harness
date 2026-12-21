@@ -3370,6 +3370,14 @@ class HuntLoop:
                 break
             if LOOT_AWAKE_STOP and (unsafe := self.loot_unsafe(st, spot)) is not None:
                 break
+            if self.team is not None:
+                # a ground mark due with us in its reach: off it now, the rest after (live 2026-12-21 13:53:06-08,
+                # hunt-20261221-134827-15b9: a shardling's crystal shard wound up on our corpse tile mid-loot, the
+                # step off began after the last item and its shards bled Logan 26 a tick on the way; dead 13 s later)
+                self.team.update(st)
+                if (due := self.team.mark_due(self.pos(st))) is not None:
+                    unsafe = f"{tamer.GROUND_MARKS[due[1]][6]} lands on {due[0]} in {due[2]:.1f} s"
+                    break
             if self.args.winterlands and it.get("graphic") != combat.GOLD_GRAPHIC and not self.wl_prize(it) \
                     and (hurry := self.wl_loot_hurry(st)) is not None:
                 # the items only while there's time (user 2026-12-19: "have him take loot items too (e.g. aspect cores)

@@ -147,8 +147,31 @@ def test_box_and_gifts():
           == ["0x00065002", "0x00065001"], str(got))
 
 
+def test_approach_unsafe():
+    print("== no walk up to a target bleeding out, nor hurt with the potion down (live 12-21 13:53:14) ==")
+    import time as _t
+    import types
+    import tamer
+    potion = [True]
+    team = types.SimpleNamespace(h=types.SimpleNamespace(me=lambda st: ME), a=types.SimpleNamespace(heal_at=0.8),
+                                 potion_ready_soon=lambda st: potion[0])
+
+    def st(hits, bleed_s=None):
+        buffs = {f"0x{ME:08X}": {"21": {"ends_t": _t.time() + bleed_s}}} if bleed_s is not None else {}
+        return {"world": {"self": {"hits": hits, "hits_max": 100}, "buffs": buffs}}
+    why = lambda s: tamer.Team.approach_unsafe(team, s)   # noqa: E731
+    check("100 hits with 9 s of a bleed left (~90 to come): held; with 1 tick left: not; no bleed: not",
+          why(st(100, 8.5)) is not None and why(st(100, 2.0)) is None and why(st(100)) is None,
+          str([why(st(100, 8.5)), why(st(100, 2.0))]))
+    ready = why(st(74))
+    potion[0] = False
+    check("74 hits under --heal-at 0.8: held with the potion down, not with it ready",
+          why(st(74)) is not None and ready is None, "")
+
+
 def main():
-    for t in (test_frame, test_tickets, test_session, test_missed_lines, test_speaker, test_box_and_gifts):
+    for t in (test_frame, test_tickets, test_session, test_missed_lines, test_speaker, test_box_and_gifts,
+              test_approach_unsafe):
         t()
     print("\nALL PASS" if not FAILURES else f"\n{len(FAILURES)} FAILED: {FAILURES}")
     return 1 if FAILURES else 0
