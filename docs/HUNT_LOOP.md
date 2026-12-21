@@ -1123,6 +1123,13 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    a gift trap at the workshop). The simulator's spawns come from where we had played (14 in the south box, 54 round
    the station) and it has no other players taking the station's kills, so the live sessions decide: compare them with
    `winterlands_efficiency.py --who runner`.
+   Somebody else's monster: a kill pays the kind's full score × (our side's damage share)² (know #17418; docs/NOTES.md
+   "Winterlands: a shared kill pays the share squared"). So a monster under `WL_SHARED_MIN_FRAC` 66 % of its hits
+   with no number of ours on it (`hurt_t`) is neither pulled nor patrolled toward (`wl_leftover`, `pick_target`,
+   `Crawl.seek`), and of the rest one at full hits (or ours already) is pulled before one someone else has hurt
+   (`WL_PREFER_UNTOUCHED`); one on us or the pets is fought whatever its hits (user 2026-12-21). The simulator pays
+   the square too since then, but its other players fight out of our view (0 of 333 of their kills in view), so it
+   can't price the rule: test_loop_hunt `wl_shared_run`, and the live sessions.
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. The Mover paces mounted

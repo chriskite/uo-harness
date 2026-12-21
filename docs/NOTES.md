@@ -4632,6 +4632,17 @@ The runner stood 3-4 off it, the melee keep-off; on 12-21 08:54-08:57 it took 10
 storm in the world both times): the storm's damage on Logan 4,159 -> 1,884, all damage -43 +- 60 a run, runs with a
 death 2 -> 1, points -484 +- 672. Know #17417.
 
+## Winterlands: a shared kill pays the share squared (2026-12-21)
+
+Every paid kill in the event's captures (1,735; the winterlands_efficiency decode, each score line matched to the
+death beside it) against the damage numbers we saw on it. Those numbers are only ours and the pets': on 1,287 solo
+kills they sum to exactly the creature's hits + 1. On the 317 shared kills (paid under 95 % of the kind's full score)
+the pay is full × s², s = our numbers / its hits: mean error 0.004 of the full score, against 0.173 for full × s.
+A tree spirit (649) paid 160 at s 0.50, 73 at 0.33, 390 at 0.78. Those 317 kills paid 88,090 of a full 331,560.
+Per point of our damage a shared kill pays s times a solo one. The runner's rule: docs/HUNT_LOOP.md "Winterlands"
+(`wl_leftover`); the simulator's `_wl_kill` pays the square. Know #17418 (#17354's "lower bounds" reading is wrong:
+the square, not missed poison ticks, made the shares look small).
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:

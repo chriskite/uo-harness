@@ -2758,6 +2758,49 @@ def wl_low_pay_run():
           out == {"a worker farther": WK, "the tree spirit alone": TS}, str(out))
 
 
+def wl_shared_run():
+    print("\n== --winterlands: another player's hurt monster is passed over; an untouched one comes first ==")
+    # a kill pays full score x (our damage share)^2 (know #17418); user 2026-12-21: "pass on mobs below 66% that aren't
+    # attacking us or the pets and that we haven't damaged, and prefer untouched mobs"
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    HURT, FULL = 0x00062101, 0x00062102
+    out = {}
+    for case, hurt_hits, full_too, ours in (("40 %, a full one farther", 40, True, False),
+                                            ("40 % alone", 40, False, False),
+                                            ("80 %, a full one farther", 80, True, False),
+                                            ("80 % alone", 80, False, False),
+                                            ("40 % ours already, a full one farther", 40, True, True)):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        pkts = [login_pkt(), hits_pkt(SELF, 100, 100),
+                mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                mobile20(HURT, SPOT[0] + 3, SPOT[1], SHADE_WOLF), name_pkt(HURT, "a winterlands worker"),
+                hits_pkt(HURT, hurt_hits, 100)]
+        if full_too:
+            pkts += [mobile20(FULL, SPOT[0] + 6, SPOT[1], SHADE_WOLF), name_pkt(FULL, "a winterlands worker"),
+                     hits_pkt(FULL, 100, 100)]
+        link.feed(*pkts)
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--no-loot", "--no-songs", "--human",
+                                                  "off", "--no-map", "--spot", str(SPOT[0]), str(SPOT[1]),
+                                                  "--memory", db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            if ours:
+                loop.hurt_t[HURT] = time.monotonic()
+            out[case] = loop.pick_target(loop.state())
+        finally:
+            store.close()
+    want = {"40 %, a full one farther": FULL, "40 % alone": None, "80 %, a full one farther": FULL,
+            "80 % alone": HURT, "40 % ours already, a full one farther": HURT}
+    check("under 66 % and not ours: passed over; over 66 %: only when no untouched one is in reach; ours: kept",
+          out == want, str(out))
+
+
 def unseen_moved_run():
     print("\n== a 'cannot be seen' target that moved into our sight is no longer blocked ==")
     # live 2026-12-20 09:11:25-36: refused behind the workshop wall, it came round and carved Logan 6 s unanswered
@@ -3072,6 +3115,7 @@ if __name__ == "__main__":
             wl_brood_run()
             unseen_moved_run()
             wl_low_pay_run()
+            wl_shared_run()
             break_home_run()
             wl_guard_not_kill_run()
             rejoin_level_run()

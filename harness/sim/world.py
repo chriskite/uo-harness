@@ -5820,11 +5820,12 @@ class World:
 
     def _wl_kill(self, m: Mob, ours: float, theirs: float, others: bool):
         """Our side's kill (or one we hurt) in the session: its kind's points in the instance (`score.<instance>`, else
-        `score.default`); `score.shared` "damage": times our side's share of the damage against other players' (live a
-        shared kill paid 2-26 %, know #17354), else the full points for our kills only. A 0-point kind: no line."""
+        `score.default`); `score.shared` "damage": times our side's share of the damage against other players', squared
+        (live 317 shared kills fit full x share^2 with a mean error of 0.004, know #17418), else the full points for our
+        kills only. A 0-point kind: no line."""
         sc = self.event["score"]
         pts = (sc.get(self.wl["instance"]) or {}).get(m.key, sc["default"])
-        share = ours / (ours + theirs) if sc.get("shared") == "damage" else (0.0 if others else 1.0)
+        share = (ours / (ours + theirs)) ** 2 if sc.get("shared") == "damage" else (0.0 if others else 1.0)
         n = int(round(pts * share))
         if n > 0:
             self._wl_pay(n, kill=True)

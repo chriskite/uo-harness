@@ -480,6 +480,14 @@ LOOT_DETOUR_STEPS = 8         # a loot walk round an area hit's reach: at most t
 # poorest pay (winterlands.LOW_PAY) pulled only when nothing else is in reach (switches for the simulator)
 WL_SOUTH_CAMP = True
 WL_SKIP_LOW_PAY = True
+# --winterlands: a kill pays the kind's full score x (our damage share) squared (know #17418: 317 shared kills, mean
+# error 0.004; half its damage pays a quarter). So a monster under WL_SHARED_MIN_FRAC of its hits that no number of ours
+# has hit (HuntLoop.hurt_t: the overhead numbers are only ours and the pets') and that isn't on us or the pets is
+# passed over, and of the rest one untouched (full hits, or ours already) is pulled before one somebody else has hurt
+# (user 2026-12-21: "pass on mobs below 66% that aren't attacking us or the pets and that we haven't damaged, and prefer
+# untouched mobs")
+WL_SHARED_MIN_FRAC = 0.66
+WL_PREFER_UNTOUCHED = True
 # --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
 # of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
 # calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
@@ -2249,6 +2257,11 @@ class HuntLoop:
             # workshop monsters behind its walls, our sight model blocked on every one; user: "it keeps all killing
             # things it can't see"). The patrol walks on until one is in sight
             near = [(s, m) for s, m in near if s == self.engaged or self.team.seen(st, s)]
+        if self.args.winterlands and near:
+            # another player's leftovers pay our share squared (wl_leftover); on us or the pets they were taken above
+            near = [(s, m) for s, m in near if not self.wl_leftover(s, m)]
+            if WL_PREFER_UNTOUCHED and near:
+                near = [(s, m) for s, m in near if not self.wl_leftover(s, m, 1.0)] or near
         if self.args.winterlands and WL_SKIP_LOW_PAY and near:
             # the poorest pay a second (winterlands.LOW_PAY) only when nothing else is in reach; on us or the pets they
             # were taken above (att)
@@ -2259,6 +2272,13 @@ class HuntLoop:
         if self.walk_rush and near:
             near = [(s, m) for s, m in near if self.in_way(st, s, m)]     # the leave walk, no room for its gold
         return min(near, key=lambda sm: cheb(pos, (sm[1]["x"], sm[1]["y"])))[0] if near else None
+
+    def wl_leftover(self, serial: int, mob: dict, under: float = WL_SHARED_MIN_FRAC) -> bool:
+        """--winterlands: `mob` is under `under` of its hits with no number of ours on it (hurt_t: the overhead numbers
+        are only ours and the pets') and isn't our target: somebody else's fight, paying our damage share squared
+        (WL_SHARED_MIN_FRAC). Not pulled, nor patrolled toward (Crawl.seek); one on us or the pets is still fought."""
+        return bool(self.args.winterlands) and serial != self.engaged and serial not in self.hurt_t \
+            and self.frac(mob) < under
 
     def in_way(self, st, serial: int, mob: dict) -> bool:
         """The leave walk's rush (leave_rush): `mob` (idle, not on us or the pets) is within LEAVE_RUSH_R of a tile of
