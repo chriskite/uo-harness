@@ -9561,6 +9561,14 @@ against live's 12.6). Not modelled: the bloodstorm's outlying tiles round others
 bleeding hit (one on Logan in the window). Tests: `test_aegis_chaos_knight_area`, `test_aegis_casters_at_pets`,
 `test_aegis_casters_pets_first`, `test_aegis_blood_flow`.
 
+After e7d540e (pets_first; 48 runs, seed 17, 269 an hour on Logan, live 391 with its interval 255-541; the pets 7,530
+and 1,965 an hour against live's 8,393 and 2,539, 5,800 and 185 on the data before tonight): the chaos knight 0.29
+(live 0.23), the blood daemon 0.25 (0.31), bleed 0.24 (0.14; the dragon's 64 an hour against live's ~55, the share
+lifted by the smaller total: the blood sorcerer, the malform, the blood scorpion and the live side's 'unknown' and
+'transfixed copy' put little or nothing on him simulated), the blood elemental 0.09 (0.10), the lesser blood daemon
+0.02 (0.03), the doppelganger 0.01 (0.00), the blood sorcerer 0.02 (0.09). The blood dragon's own share is 0 on both
+sides now that the live side names its bleed ticks "bleed" (de3e315).
+
 ## Winterlands (2026-12-19)
 
 User 2026-12-19, after Logan died live 13 s after the run-out (docs/NOTES.md "Winterlands"): "You need to build a
