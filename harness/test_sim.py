@@ -20134,7 +20134,6 @@ def main():
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_headless_slam_round,
-              test_time_earth_slam_round, test_time_headless_slam_round,
               test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
