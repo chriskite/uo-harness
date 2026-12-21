@@ -3660,6 +3660,15 @@ class World:
             inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") else nav.in_cone(d, dx, dy, r)
             # `near_r`: the earth elemental's slam also lands round itself, whatever its facing (live 27 of 27 within 2)
             inside = inside or max(abs(dx), abs(dy)) <= sp.get("near_r", -1)
+            # `wide`: out of that, within its `r` a chance `p` once a wave (the slams: live 3-4 off out of the cone Logan
+            # hit 7 of 21 by the earth elemental, 9 of 32 by the headless; docs/SIM.md "Time Dungeon: the slams round
+            # the slammer")
+            wide = sp.get("wide")
+            if not inside and wide and max(abs(dx), abs(dy)) <= wide["r"] and at <= t < at + window \
+                    and o.serial not in s.setdefault("spared", set()):
+                inside = self.rng.random() < wide["p"]
+                if not inside:
+                    s["spared"].add(o.serial)
             # `sight` false: through walls too (the earth elemental's slam: live 7 of 7 of ours in its shape out of its
             # sight by the map hit)
             if not inside or not at <= t < at + window or (sp.get("sight", True) and not self.can_see(m, o)):

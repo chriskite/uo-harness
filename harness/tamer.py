@@ -1067,7 +1067,13 @@ SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag
 SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
                "walking avalanche": 12, "greater earth elemental": 12,
                "black ice": 12}   # pets this close set an axis (else 1: beside it)
-SPRAY_NEAR = {"greater earth elemental": 3}   # ...and its hit lands round itself too: its own tile a zone of this
+# ...and its hit lands round itself too: its own tile a zone of this (P2: the widest that hit). The slams of Time
+# Dungeon land within 4 of the slammer out of its cone too (nightly 2026-12-21, docs/SIM.md "Time Dungeon: the slams
+# round the slammer"; four captures replayed): Logan out of the earth elemental's cone and its own 2 hit 3 off 5 of 11,
+# 4 off 2 of 10, out of the headless's cone 2-4 off 10 of 33 (5-8 off 0 of 28; 10 of his 18 headless slam numbers).
+# Live 2026-12-20 18:36:37, 18:37:37 and 18:38:19 (hunt-20261220-183151-4635) the vet walk stood him 3-4 off an awake
+# earth elemental beside the pets, out of its cone, for 13-21 s: -53, -43, -40. Was {"greater earth elemental": 3}
+SPRAY_NEAR = {"greater earth elemental": 5, "greater headless": 5}
 SPRAY_BAND = {"crag daemon": (2.0, 0.2),
               "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
 BAND_KEEP = True              # no front walk at a SPRAY_BAND one, the pets sent to it, its band before it wakes and while
@@ -6603,7 +6609,8 @@ class Team:
             mob = world["mobiles"].get(f"0x{s:08X}")
             if mob is not None and mob.get("x") is not None:
                 kind = type_key((world.get("labels") or {}).get(f"0x{s:08X}") or mob.get("name"))
-                if kind in SPRAY_R and tiles & self.spray_cone(st, s, mob, kind, pets):
+                if kind in SPRAY_R and (cone := self.spray_cone(st, s, mob, kind, pets)) and (
+                        tiles & cone or cheb(pos, (mob["x"], mob["y"])) - near < SPRAY_NEAR.get(kind, 0)):
                     return kind
         return None
 

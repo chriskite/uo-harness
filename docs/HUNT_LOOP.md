@@ -1708,9 +1708,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
   greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has a 12-tile cone (11 before
-  2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`), aimed at each
-  pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`, `SPRAY_WARN`
-  1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
+  2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 4 (`SPRAY_NEAR`; the headless's
+  own 4 too: both slams land within 4 of the slammer out of its cone, a third of the time, docs/SIM.md "Time Dungeon:
+  the slams round the slammer"; kept while it is awake, so the vet walk and the stand-offs stand Logan 5+ off it),
+  aimed at each pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`,
+  `SPRAY_WARN` 1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
   vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48; between cues, 25 of 48 against
   16 on 2026-12-18; its 12 along its facing alone won on 41f51fe but lost once the storm's `PLAYER_AREA` came: docs/SIM.md
   "Time Dungeon: the slam still found Logan"). **Its wake is
