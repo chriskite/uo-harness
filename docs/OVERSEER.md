@@ -322,7 +322,7 @@ its trip. Other `info` rows are history (`ctl junctures`, or `wait --include-inf
 | `low_supplies` | attention | runner | Tools, reagents or gold below the trip's needs. `{item, have, need}`. The hunt runner posts `{item: "heal", have: {mana, potions}, need: {mana, reagents}, hits, why}` once per visit when it must heal and can neither drink a heal potion nor cast Heal or Greater Heal (mana, reagents; healing.py). `need.reagents` lists Heal's missing reagents. |
 | `low_supplies` (hunt `--pets`, `item: "veterinary supplies"`) | attention | runner (hunt) | Since 2026-10-12: a pet (or we, with no heal potion ready) needed the vet supplies and none are in the pack. Once per run; the fight goes on, the pets leave at `--pet-leave-at`. `{item, why}`. Next: tell the user; restock before the next run. |
 | `low_supplies` (hunt, `item: "repair bench charges"`) | attention | runner (hunt) | Since 2026-10-27 (`--repair`): at home before a recall in, the house's repair bench answered "That repair bench is out of charges …"; the run ended at home unrepaired. `{item, bench}`. Next: tell the user (a repair kit on the bench adds its uses) and start nothing until they answer; `--no-repair` only if they say so. |
-| `pet_left_behind` | urgent | runner (hunt `--pets`) | Since 2026-10-12: after a recall (`leg` in/home/out) one of our pets isn't in view. `{leg, missing: [names], pets}`. Next: tell the user at once; the pet may be fighting alone where we left. Don't recall back in without it. Since 2026-12-13 the runner's re-gear fetches pets left behind from the stablemaster at home before the next recall in (and at a run's start); its own `pet_left_behind` (`leg: "regear"`, urgent: the run ended at home; `leg: "start"`, attention: the run went on with the pets in view) carries `{why}`: the stable trip failed. Next: tell the user. |
+| `pet_left_behind` | urgent | runner (hunt `--pets`) | Since 2026-10-12: after a recall (`leg` in/home/out) one of our pets isn't in view. `{leg, missing: [names], pets}`. Next: tell the user at once; the pet may be fighting alone where we left. Don't recall back in without it. Since 2026-12-13 the runner's re-gear fetches pets left behind from the stablemaster at home before the next recall in (and at a run's start); its own `pet_left_behind` (`leg: "regear"`, urgent: the run ended at home; `leg: "start"`, attention: the run went on with the pets in view) carries `{why}`: the stable trip failed. Since 2026-12-21 (user: "always go retrieve the lost follower and then continue the runs") the Seer tells the user and starts the next run at once (§5 "A pet left behind"); a failed stable trip: `act regear`, then on. |
 | `low_supplies` (hunt, re-gear: `item: "instrument"`, `"armor <layer>"`, `"arcane essence"`, `"veterinary supplies"`, `"spellbook"`, `"armor aspect"`) | attention | runner (hunt `--regear`) | Since 2026-12-13: at home before a recall in, a re-gear step couldn't put the kit back ("Re-gear: no instrument: no supremely melodious instrument left in the vault …; not going in", an armor layer neither the pack nor the shelf filled, no Arcane Essence for the aspects); the run ended at home. `{item, why}`. Next: tell the user (the vault's instruments, the shelf's loadout and the essence are theirs) and start nothing until they answer; `--no-regear` only if they say so. |
 | `pet_down` | attention | runner (hunt `--pets`) | Since 2026-10-12: the run left the hunt and won't go back in because a pet is dead (a bonded ghost) or not with us. `{why, left, pets}`. Next: the pet needs a resurrection (a healer or stable master; mount.py notes) before another run; tell the user. |
 | `low_supplies` (lumber, `item: "trapped pouch"`) | attention | runner (lumber) | Since 2026-10-04 (docs/PLAN.md "Keep thieves off the logs"): no live trapped pouch (hue 38) in the pack, so the run stopped before the trip (each trip carries its logs in one and uses it up at home, where the spent pouch goes into the chest). Since 2026-10-05 the runner resupplies from the storage shelves at home before every trip (LUMBER_LOOP §13 "Trip" 1a), so this means **the shelves had none**: the house shelf, and the guild shelf when a library trip passed through the guild house (the trip row's `resupply`, `where` home/guild, and the log say what each gave); the run ended at home. `{item, have: 0, need: 1, carry: 3, spent_in_pack, graphic, hue, how}`. Next: tell the user the shelves are out of trapped pouches; meanwhile a provisioner (Errol sells "Trapped Pouch", 25 gp), `act buy <serial> trapped pouch --amount 3` (bank gold is fine), then rerun. `lumber plan` shows `pouches.buy`. |
@@ -1127,8 +1127,17 @@ Paste this (or point the session at this section) to start an overseer.
 >      and exits 0 at home ("--go-home: home at …"). Tell the user what happened while it runs. If it fails too,
 >      `ctl say "@user …"` urgently with his position: walking him out by hand is then the user's.
 >
->    **`death`** (the runner's, or `ctl wait`'s own when no task runs: `data.no_task`), **`pet_left_behind`**
->    or **`pet_down`**: `ctl say "@user …"` at once with the position and the log line. Start nothing until the user
+>    **A pet left behind** (`pet_left_behind` with Logan home alive, the run ended "not going back in: <pet> is not
+>    with us", its `pet_down` with it; since 2026-12-21, user: "In this situation the seer should always go retrieve the lost follower and then
+>    continue the runs"): tell the user (`ctl say "@user …"`, the log line) and at once start the next run of the shift
+>    with its command: its start re-gear fetches the pet from the stablemaster ("re-gear at the start: pets not here:
+>    …", "re-gear: the stablemaster: You retrieve N of your followers."). If the re-gear can't (its `pet_left_behind`
+>    with `leg` "regear" or "start"), run the stablemaster's Retrieve Lost Followers yourself (`act regear`), then go
+>    on; only a pet that can't be had at all stops the shift: tell the parent and the user.
+>
+>    **`death`** (the runner's, or `ctl wait`'s own when no task runs: `data.no_task`) or **`pet_down`** (but a pet left
+>    behind: above): `ctl say
+>    "@user …"` at once with the position and the log line. Start nothing until the user
 >    answers, except after a death whose ghost run came home (below). After a death, decline every Report Murder gump
 >    (button 3; the ghost run declines it itself). **Since 2026-11-29 the
 >    runner brings the ghost home by itself** (user: "when we die on a run, the runner should extract our ghost from
@@ -1147,9 +1156,9 @@ Paste this (or point the session at this section) to start an overseer.
 >    crook) and fetches the pets: pets left in the dungeon alive (fine, user) or not with him come back from the
 >    stablemaster PizzaParty in the DTF guild hall (4134, 1435) by "Retrieve Lost Followers" ("re-gear at the start:
 >    pets not here: …", "re-gear: the stablemaster: You retrieve 2 of your followers."), dead ones by the vet supplies,
->    healed to full. Its `low_supplies` or `pet_left_behind` then (the vault out of instruments, the shelf out of a
->    piece, the stable trip failed): tell the user and start nothing more until they answer; never go back in by hand
->    without every pet the run started with.
+>    healed to full. Its `low_supplies` then (the vault out of instruments, the shelf out of a piece): tell the user
+>    and start nothing more until they answer; its `pet_left_behind` (the stable trip failed): as "A pet left behind"
+>    above; never go back in by hand without every pet the run started with.
 >    **The corpse run** (since 2026-12-13, user: "the next run walks to the corpse first, loots it and hunts on";
 >    docs/HUNT_LOOP.md "The corpse run"): after a death to monsters the dying run logs "corpse run: recorded the death
 >    at (x, y) in <dungeon>, our corpse 0x…"; after one with a red, "corpse run: none (a red at the death)" and no corpse
