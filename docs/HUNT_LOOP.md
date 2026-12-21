@@ -1096,6 +1096,13 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    for `WL_PET_UNSEEN_S` (4 s). User: "I had to keep manually 'All Guard Me'ing since it keeps all killing things the
    pets can't see"; hunt-20261220-212737-ca6e 21:52-21:53 had six hand guards in 7 min. test_loop_hunt
    `wl_guard_not_kill_run`.
+   Loot worth `WL_LOOT_PRIORITY_GP` (3,000) or more by the price table (`hunt_return.price`; a chromatic core is 35k)
+   comes first on a corpse, ahead of the gold. The items rule's "leaving the rest" (`wl_loot_hurry`) never leaves one
+   behind. A corpse seen holding one (its contents known: opened by us or the client) is walked back to from any
+   distance, unless a monster is on us, and never drops out of the queue (`HuntLoop.wl_prize`, `wl_prize_on`,
+   `wl_loot_ok`: "... holds a chromatic core (worth 3000+): looting it first"). User 2026-12-20: "When there's a loot
+   item worth more than 3k on a corpse in winterlands we should loot it as a priority; I went back to get a chromatic
+   core". test_loop_hunt `wl_prize_run`.
    The walk back to a pet on another level ends on its level (`Team.rejoin`: with a pet more than `REJOIN_LEVEL_DZ`
    (10) above or below us, the walk's `z_ok` takes that pet's level; all hunts). Live 2026-12-20 22:01:48-59,
    hunt-20261220-215926-76a0: the pets were at z 1 under the workshop bridge. The walk back ended 4 tiles from them on

@@ -2496,6 +2496,39 @@ def wl_incoming_run():
           and out["coming, a pet beside it"] == (False, []), str(out))
 
 
+def wl_prize_run():
+    print("\n== --winterlands: a corpse seen holding an item worth 3k+ is walked back to and kept queued ==")
+    # user 2026-12-20: "When there's a loot item worth more than 3k on a corpse in winterlands we should loot it as a
+    # priority; I went back to get a chromatic core"
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    CORPSE, CORE, DYE = 0x40EE0001, 0x40EE0002, 0x40EE0003
+    out = {}
+    for case, inside in (("a chromatic core", {CORE: 0x0FB9}), ("a cheap dye", {DYE: 0x0EFF}), ("unopened", {})):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100))
+        args = loop_hunt.arg_parser().parse_args(["--no-loot", "--no-songs", "--human", "off", "--no-map", "--spot",
+                                                  str(SPOT[0]), str(SPOT[1]), "--memory", db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        loop.prices = {"loot:chromatic core": {"price_gp": 9000}, "loot:dye": {"price_gp": 50}}
+        try:
+            st = loop.state()
+            st["world"]["items"].update({f"0x{s:08X}": {"graphic": g, "container": CORPSE, "amount": 1}
+                                         for s, g in inside.items()})
+            c = {"x": SPOT[0] + 20, "y": SPOT[1], "t": time.monotonic(), "corpse": CORPSE, "mob": 1,
+                 "name": "a winterlands worker"}
+            loop.corpses = [c]
+            out[case] = (loop.wl_loot_ok(st, c), c in loop.corpses)
+        finally:
+            store.close()
+    check("20 off: the core's corpse looted (kept queued); a dye's or an unopened one left the queue",
+          out == {"a chromatic core": (True, True), "a cheap dye": (False, False), "unopened": (False, False)}, str(out))
+
+
 def rejoin_level_run():
     print("\n== the walk back to a pet on another level (under a bridge) ends on its level ==")
     # live 2026-12-20 22:01:48-59: the pets at z 1 under the workshop bridge, the walk back ended on the deck at z 46
@@ -3037,6 +3070,7 @@ if __name__ == "__main__":
             break_home_run()
             wl_guard_not_kill_run()
             rejoin_level_run()
+            wl_prize_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

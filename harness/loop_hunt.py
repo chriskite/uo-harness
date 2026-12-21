@@ -481,6 +481,11 @@ WL_LOOT_FRAC = 0.3
 WL_LOOT_DROP_R = 14
 WL_LOOT_STALE_S = 120.0
 WL_LOOT_ITEMS_FRAC = 0.15     # a corpse's items after its gold while the pets' target has this much left (wl_loot_hurry)
+# --winterlands: an item priced this much or more (hunt_return.price) is looted first, gold or fight or not, and a
+# corpse seen holding one is walked back to and kept in the queue (wl_loot_ok; user 2026-12-20: "When there's a loot
+# item worth more than 3k on a corpse in winterlands we should loot it as a priority; I went back to get a chromatic
+# core")
+WL_LOOT_PRIORITY_GP = 3000
 # Loot rights go to whoever did the most damage; opening another player's kill is refused
 # (captures 20261003_113952/_123614/_125556: all 35 refused opens were blue corpses, all 90
 # opened ones grey). The 0xFF sub 0xDEAD notoriety is on the corpse item (world model).
@@ -2942,6 +2947,20 @@ class HuntLoop:
             return "a monster to pull"
         return None
 
+    def wl_prize(self, it: dict) -> bool:
+        """An item worth WL_LOOT_PRIORITY_GP or more by the price table."""
+        gp = hunt_return.price(it, self.prices) if self.prices else None
+        return gp is not None and gp >= WL_LOOT_PRIORITY_GP
+
+    def wl_prize_on(self, st, c) -> str | None:
+        """The name of a WL_LOOT_PRIORITY_GP item seen on corpse `c` (opened before, its contents known), else None."""
+        if c.get("corpse") is None:
+            return None
+        for it in combat.corpse_contents(st["world"], c["corpse"]).values():
+            if self.wl_prize(it) and combat.worth_looting(it, self.loot_keep):
+                return combat.item_name(it)
+        return None
+
     def wl_loot_ok(self, st, c) -> bool:
         """--winterlands: loot corpse `c` now only when it costs the score nothing: in reach (combat.LOOT_RANGE, no
         walk), or within WL_LOOT_R while a pet is on our target (within tamer.ALONE_R of it) at WL_LOOT_FRAC of its
@@ -2951,6 +2970,12 @@ class HuntLoop:
             return False
         pos = self.pos(st)
         d = cheb(pos, (c["x"], c["y"]))
+        if (prize := self.wl_prize_on(st, c)) is not None:
+            if not c.get("prize_logged"):
+                c["prize_logged"] = True
+                log(f"{c['name']}'s corpse at ({c['x']}, {c['y']}) holds a {prize} (worth "
+                    f"{WL_LOOT_PRIORITY_GP}+): looting it first, {d} off")
+            return not self.attackers(st)     # walked back for, but not with a monster on us
         if d > WL_LOOT_DROP_R or time.monotonic() - c["t"] > WL_LOOT_STALE_S:
             self.corpses.remove(c)
             self.count("wl_loot_left")
@@ -3138,6 +3163,8 @@ class HuntLoop:
             self.count("xp", xp)
         taken, rejects = [], 0
         items = combat.loot_order(inside)
+        if self.args.winterlands:
+            items = [x for x in items if self.wl_prize(x[1])] + [x for x in items if not self.wl_prize(x[1])]
         if self.args.xp_farm:
             # the XP is the kill's, looted or not; the pack's room goes to the items (user 2026-12-12)
             items = [(k, it) for k, it in items if it.get("graphic") != combat.GOLD_GRAPHIC]
@@ -3159,7 +3186,7 @@ class HuntLoop:
                 break
             if LOOT_AWAKE_STOP and (unsafe := self.loot_unsafe(st, spot)) is not None:
                 break
-            if self.args.winterlands and it.get("graphic") != combat.GOLD_GRAPHIC \
+            if self.args.winterlands and it.get("graphic") != combat.GOLD_GRAPHIC and not self.wl_prize(it) \
                     and (hurry := self.wl_loot_hurry(st)) is not None:
                 # the items only while there's time (user 2026-12-19: "have him take loot items too (e.g. aspect cores)
                 # if there's time"): gold goes first (combat.loot_order), the rest stays when the fight wants us
