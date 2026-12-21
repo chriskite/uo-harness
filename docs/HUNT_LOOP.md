@@ -525,8 +525,10 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   gold, under one kill's here (31 stones, 3001 gold a kill) (411/450 stones)".
 - **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15, TT 3: the pack passed the gold-room leave on
   an oxygen leg's loot, the leg fought on 2.5 min and the hunt home after it 2 min more, ten kills, seven piles left):
-  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.02 kills a route step beyond `crawl.HOME_R`; live TT 3's eight weight
-    hunts home: 12 kills on 570 steps): 228 route steps off, room for one kill's gold and ~2.2 more, so the leave and
+  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.07 kills a route step beyond `crawl.HOME_R` since 2026-12-21: live TT 3
+    2026-12-20, 64 kills on 1,324 steps of 11 gold-room leaves, 0.048, raised by half for "no room for gold coin" on 12
+    of 15 such visits; 0.02 before, from 12 kills on 570 steps): at 0.02, 228 route steps off, room for one kill's gold
+    and ~2.2 more, so the leave and
     its hunt home start with room for what the way home kills. "taking the loot home: room for 90 stones of gold,
     under one kill's here and ~2.2 more on the 228 route steps home (95 stones, 3001 gold a kill) (350/450 stones)".
     A hunt home for the loot goes on to its own end (inside `HOME_R`, `HOME_MAX_S`, nothing to patrol to) though that

@@ -3976,6 +3976,9 @@ capped at the pack) and the corpses short of the limit still looted for their it
   items now taken from corpses whose gold found no room don't show here.
 - **2026-12-21 (nightly):** `GOLD_PILE_Q` 0.75 -> 0.9: live 2026-12-20/21 (TT and Aegis) "no room for gold coin" on 18
   of 22 full-pack visits, more than the one in three docs/NIGHTLY_TODO.md's gold-room-quantile allowed; no batch.
+  `GOLD_ROOM_HOME_KILLS` 0.02 -> 0.07: live TT 3 2026-12-20, 64 kills on 1,324 route steps past `HOME_R` of 11
+  gold-room leaves (0.048), raised by half for "no room for gold coin" on 12 of 15 such visits (gold-room-home-kills);
+  no batch.
 - **Tests:** test_loop_hunt.py `gold_room_leave` (that run's 11 level-3 piles, at `GOLD_PILE_Q` 0.9: 3,048 gold, 31
   stones kept, no leave at 409/450, home at 437/450, V\* capped at 28,900 from 120 stones; none with `--xp-farm` or
   `--gold-reserve`) and

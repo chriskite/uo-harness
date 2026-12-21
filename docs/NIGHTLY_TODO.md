@@ -392,28 +392,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-21 (nightly, capture 20261220_113238, aoe_scan over 2026-12-20 22:36-22:49 and the Aegis
   runs): 3 screams on Logan (22:39:34, 22:39:49, 22:39:57, by hand), 2 numbers on him within 30 s after (32, 37).
 
-### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect
-
-- **Added**: 2026-12-19, Main on hunt-20261219-144506-d5fc (TT 3 15:10-15:15: past the gold-room leave on an oxygen
-  leg, ten kills on the leg and the hunt home, seven piles left).
-- **Where**: tidal_tomb level 3 first; any crawl whose leave walks to a gate.
-- **Question**: how many kills a route step the way home takes live once the leave is due (loop_hunt
-  `GOLD_ROOM_HOME_KILLS` 0.02, from 12 kills on 570 steps of eight hunts home before the rush), and how often the
-  pack still runs out of room on the way (the rush, `HOME_WEIGHT_RUSH`, and the leg's stop, `OXY_WEIGHT_BAIL`, on).
-- **Until then**: `GOLD_ROOM_HOME_KILLS = 0.02`, `HOME_WEIGHT_RUSH = True`, `OXY_WEIGHT_BAIL = True` (docs/HUNT_LOOP.md
-  "The way home's kills").
-- **Look**: task logs since the commit: for each "taking the loot home: room for ... and ~K more on the N route steps
-  home" leave, the kills ("killed ... (kill n)") and "no room for gold coin" lines until "visit N done", and the route
-  steps walked ("hunting home: N route steps from the way out" at its start, "hunting home: M route steps ... leaving
-  now" at its end); the "hunting home with the pack full for gold" and "oxygen: ... leaving the leg for it" lines.
-- **Decide**: over 10 or more such leaves: kills per step (kills / (N - 120)) outside 0.01-0.03 → set
-  `GOLD_ROOM_HOME_KILLS` to the measured rate, `gold_room_leave` in test_loop_hunt.py to match, docs/HUNT_LOOP.md and
-  docs/SIM.md; "no room for gold coin" on more than one such visit in three → raise it by half. Otherwise record and
-  close.
-- **Evidence so far**: 2026-12-21 (nightly, the TT and Aegis task logs from 2026-12-20 11:59 on): 15 leaves with "and ~K
-  more on the N route steps home"; kills to "visit N done" 89 on 1,348 steps past 120 (0.066 a step); TT alone 64 on
-  1,324 (0.048), Aegis 22 on 24 (N 122-131); "no room for gold coin" on 12 of the 15 visits.
-
 ### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1
 
 - **Added**: 2026-12-19, run review hunt-20261218-234847-ee7b's unknowns ("A watery strike lowers your defense!" on
@@ -705,6 +683,32 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days).
 
 ## Done
+### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect (done 2026-12-21)
+
+- **Added**: 2026-12-19, Main on hunt-20261219-144506-d5fc (TT 3 15:10-15:15: past the gold-room leave on an oxygen
+  leg, ten kills on the leg and the hunt home, seven piles left).
+- **Where**: tidal_tomb level 3 first; any crawl whose leave walks to a gate.
+- **Question**: how many kills a route step the way home takes live once the leave is due (loop_hunt
+  `GOLD_ROOM_HOME_KILLS` 0.02, from 12 kills on 570 steps of eight hunts home before the rush), and how often the
+  pack still runs out of room on the way (the rush, `HOME_WEIGHT_RUSH`, and the leg's stop, `OXY_WEIGHT_BAIL`, on).
+- **Until then**: `GOLD_ROOM_HOME_KILLS = 0.02`, `HOME_WEIGHT_RUSH = True`, `OXY_WEIGHT_BAIL = True` (docs/HUNT_LOOP.md
+  "The way home's kills").
+- **Look**: task logs since the commit: for each "taking the loot home: room for ... and ~K more on the N route steps
+  home" leave, the kills ("killed ... (kill n)") and "no room for gold coin" lines until "visit N done", and the route
+  steps walked ("hunting home: N route steps from the way out" at its start, "hunting home: M route steps ... leaving
+  now" at its end); the "hunting home with the pack full for gold" and "oxygen: ... leaving the leg for it" lines.
+- **Decide**: over 10 or more such leaves: kills per step (kills / (N - 120)) outside 0.01-0.03 → set
+  `GOLD_ROOM_HOME_KILLS` to the measured rate, `gold_room_leave` in test_loop_hunt.py to match, docs/HUNT_LOOP.md and
+  docs/SIM.md; "no room for gold coin" on more than one such visit in three → raise it by half. Otherwise record and
+  close.
+- **Evidence so far**: 2026-12-21 (nightly, the TT and Aegis task logs from 2026-12-20 11:59 on): 15 leaves with "and ~K
+  more on the N route steps home"; kills to "visit N done" 89 on 1,348 steps past 120 (0.066 a step); TT alone 64 on
+  1,324 (0.048), Aegis 22 on 24 (N 122-131); "no room for gold coin" on 12 of the 15 visits.
+- **Answer** (2026-12-21, nightly; 15 leaves, TT 0.048 kills a step past 120, "no room for gold coin" on 12 of 15):
+  the way home kills more than 0.02 a step. `GOLD_ROOM_HOME_KILLS` 0.02 -> 0.07 (TT's 0.048 raised by half; the Aegis
+  leaves, N 122-131, left out of the rate); test_loop_hunt.py `gold_room_leave` at 0.07 (~7.6 more kills, 266 stones at
+  228 steps); docs/HUNT_LOOP.md "The way home's kills", docs/SIM.md. No batch.
+
 
 ### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack? (done 2026-12-21)
 

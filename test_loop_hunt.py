@@ -1869,7 +1869,7 @@ def gold_room_leave():
         # 228+ route steps from the way out, ten kills on the oxygen leg and the hunt home, seven piles left
         import types
         import loop_hunt
-        keep, loop_hunt.GOLD_ROOM_HOME_KILLS = getattr(loop_hunt, "GOLD_ROOM_HOME_KILLS", 0.0), 0.02
+        keep, loop_hunt.GOLD_ROOM_HOME_KILLS = getattr(loop_hunt, "GOLD_ROOM_HOME_KILLS", 0.0), 0.07
         steps = [228]
         me.weight = 350
         st = loop.state()                    # before the stand-in crawl: the state's read updates a real one
@@ -1880,9 +1880,9 @@ def gold_room_leave():
             near = loop.return_reason(st)
         finally:
             loop_hunt.GOLD_ROOM_HOME_KILLS, loop.crawl = keep, None
-        check("350/450 228 route steps from the way out: home, room kept for ~2.2 more kills on the way (98 stones); "
+        check("350/450 228 route steps from the way out: home, room kept for ~7.6 more kills on the way (266 stones); "
               "100 steps off (inside crawl.HOME_R): not yet, one kill's room left",
-              far is not None and "~2.2 more on the 228 route steps home (98 stones" in far[0] and near is None,
+              far is not None and "~7.6 more on the 228 route steps home (266 stones" in far[0] and near is None,
               f"{far} {near}")
     finally:
         store.close()
