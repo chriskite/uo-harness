@@ -48,7 +48,8 @@
     ],
     "tags": [
       "20261218_190918",
-      "20261219_115610"
+      "20261219_115610",
+      "20261220_113238"
     ],
     "note": "sim/calibrate.py's region: each level's flood fill from its arrival padded by 5 (levels 1-4, the boss room (5841-5906, 404-448) and level 3's west passage (5780-5850, 76-150)). Only the packets with Logan in a box count: the trip of 2026-12-18 21:48-22:14 (capture 20261218_190918, the day's Time Dungeon and Tidal Tomb outside it) and the three of 2026-12-19 12:14-12:50 (capture 20261219_115610). Two teams: AlaFlambe and Bussin on 12-18, the widows on 12-19, so damage_to_pets mixes them (pet_ref below)"
   },
@@ -3399,6 +3400,42 @@
         "damage_player": null,
         "note": "capture 20261219_115610, 4 vomits (know #17312): animation 6/8 0.45-0.65 s after the emote, gore thrown onto tiles within 2 of it for ~1 s (ground items hue 1166); no number on us, ours never within 2 [INFERENCE: whether it hurts]: no damage here, only its reach for the runner's keep (AREA_R 3)"
       }
+    ],
+    "blood sorcerer": [
+      {
+        "kind": "burst",
+        "id": "bloodstorm",
+        "text": "*summons bloodstorm*",
+        "action": 11,
+        "first_s": [
+          1.0,
+          16.0
+        ],
+        "every_s": 16.4,
+        "center": "target",
+        "reach": 12,
+        "cue_tile": true,
+        "delay_s": 0.0,
+        "repeat": 3,
+        "repeat_s": 1.0,
+        "radius": 1,
+        "damage_pet": [
+          14,
+          19,
+          16
+        ],
+        "damage_player": [
+          10,
+          15,
+          14
+        ],
+        "art": {
+          "graphic": 28159,
+          "hue": 2227,
+          "s": 0.5
+        },
+        "note": "its Bloodstorm (nightly 2026-12-21: 25 casts, tags 20261219_115610, 20261220_113238, the level 3 runner visits; know #17311): '*summons bloodstorm*' with its action 11, in the same packet ground items 0x6DFF hue 2227 on tiles round the one it fights (the pets on them 0-1 off at 20 of 24 casts; 6-9 of the tiles within 2 of it, a few more 7-13 off round others), a number at once on each of ours on one, then 1.0 and 2.0 s later (pets 64 numbers at 0.0-2.2 s, 14-19, median 16; none later). Every 15.3-16.7 s (median 16.4, n=5), the first 0-45 s after it came into view. Logan on a tile once (12-21 03:02:12, 5 off its target, the pets on guard beside a blue player's fight): 10, 15, 14 (n=3, the sorcerer not discorded); the field here round its target's tile at the cue (cue_tile, radius 1 for the 6-9 tiles) [INFERENCE: the outlying tiles round others not modelled]"
+      }
     ]
   },
   "melee_observed": {
@@ -3455,10 +3492,44 @@
         21.0
       ],
       "swing_s": 1.29,
-      "note": "capture 20261219_115610 12:26:31-33 and 12:47:39-12:48:48, 20261218_190918 21:49:41-59 (know #17314): swings in threes 0.74-0.79 s apart, 1.8-2.7 s between threes (1.29 s a swing on average); on the pets 14-20 (median 17, n=9), Logan -17 (n=1), as seen under the song, / 0.809 here; 2 of 9 numbered swings hit two of ours beside it (not modelled)"
+      "area_r": 2,
+      "area_player": [
+        8.8,
+        18.5,
+        14.2
+      ],
+      "note": "capture 20261219_115610 12:26:31-33 and 12:47:39-12:48:48, 20261218_190918 21:49:41-59 (know #17314): swings in threes 0.74-0.79 s apart, 1.8-2.7 s between threes (1.29 s a swing on average); on the pets 14-20 (median 17, n=9), Logan -17 (n=1), as seen under the song, / 0.809 here. area_r, area_player (nightly 2026-12-21: n=32, tags 20261219_115610, 20261220_113238, the level 3 runner visits): each swing (action 10) lands on every one of ours within 2 of it, its target or not, whether the target's number came or not: Logan numbered at the swing's instant 27 of 29 times 2 off it, 5 of 5 at 1, 0 of 173 at 3; 241 of 665 numbered swings hit two or three of ours (the pets 13-24, median 17, n=851 at 1, 18 at 2, as before); Logan 6-18 (median 11.5, n=32) as seen under the song, / 0.809 here"
     }
   },
   "ranged_observed": {
+    "lesser blood daemon": {
+      "every_s": 1.55,
+      "cast_action": 18,
+      "at_player_p": 0.008,
+      "note": "nightly 2026-12-21: n=129, tags 20261219_115610, 20261220_113238 (the level 3 runner visits): its cast is action 18 (the one spell on Logan, a hue 2226 0x36D4 at 01:02:44.09, came 1.17 s after it, -22 0.52 s later); of 129 casts with Logan within 12 of it 1 went at him, the rest at the pets it fought (the engine's SHOT_AT_PLAYER_P 0.2 before: 87 an hour on Logan simulated against live's 11); its casts 1.51-5.05 s apart (median 1.55, n=115 gaps; the engine's 6 s before)"
+    },
+    "blood sorcerer": {
+      "cast_action": 11,
+      "cast_s": [
+        1.16,
+        1.23,
+        1.2
+      ],
+      "flight_s": [
+        0.48,
+        0.53,
+        0.51
+      ],
+      "every_s": 1.53,
+      "at_player_p": 0.034,
+      "note": "nightly 2026-12-21: tags 20261219_115610, 20261220_113238 (the level 3 runner visits): its action 11 every 0.64-1.87 s (median 1.53, n=165 gaps of 26 sorcerers; the engine's 6 s before), its four fireballs on Logan (0x36D4 hue 2226) 1.16-1.23 s after it, the numbers 0.48-0.53 s after the effect: 21, 27, 17, 27 (the kb's spell x damage_to_player_x 20-28); of 118 casts with Logan within 12 of it 4 went at him, the rest at the pets (n=118; SHOT_AT_PLAYER_P 0.2 before)"
+    },
+    "doppelganger": {
+      "every_s": 1.57,
+      "cast_action": 4,
+      "at_player_p": 0.004,
+      "note": "nightly 2026-12-21: n=236, tags 20261219_115610, 20261220_113238 (the level 3 runner visits): live it takes the name and body of the pet it fights ('FlUOrencePugh' 44 of the 130 seen) and casts as that pet does (action 4, a 0x36D4 1.2 s later); of 236 casts with Logan within 12 of it 1 went at him (-21 at 12-21 02:31:53, as 'FlUOrencePugh'), the rest at the pets (SHOT_AT_PLAYER_P 0.2 before: 35 an hour on Logan simulated against live's 6); its casts 1.51-5.09 s apart (median 1.57, n=187 gaps; the engine's 6 s before)"
+    },
     "blood purger": {
       "range": 10,
       "keep": 1,
