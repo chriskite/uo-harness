@@ -29,7 +29,7 @@ import re
 import time
 
 from . import parsers
-from .state import StateStore, GumpState
+from .state import SHOT_KEEP_S, StateStore, GumpState
 
 # direction constants
 C2S = "c2s"
@@ -57,6 +57,10 @@ MOBILE_SERIAL_MAX = 0x3FFFFFFF
 NEAR_SELF = 2
 EFFECT_AT_LOCATION = 2
 EFFECT_MOVING = 0
+EFFECT_LIGHTNING = 1
+EFFECT_FIXED = 3
+# damage spells fixed on their victim alone: flamestrike's column, explosion's burst (a lightning bolt is its own type)
+STRIKE_GRAPHICS = frozenset((0x3709, 0x36B0, 0x36BD))
 # Moving effects from a location to a location (0xC0 type 0, no source or target) ending within this many tiles of self
 # become events: a combustive zoa's scorch wind-up, aimed at (its tile +1, +1) 3-4 s before it lands on everyone within 3
 # of that tile (docs/NOTES.md "Tidal Tomb: the combustive zoas' spells"); a blightwalker's gore, on the tile it bursts on
@@ -450,6 +454,7 @@ def _h_effect(rt, f):
     me = rt.state.self.serial
     if me is None:
         return
+    _note_shot(rt, f, me)
     located = f["source"] == 0 and f["target"] == 0
     if me not in (f["source"], f["target"]) and not (
             located and f["type"] == EFFECT_AT_LOCATION and _near_self(rt, f["x"], f["y"])) and not (
@@ -458,6 +463,27 @@ def _h_effect(rt, f):
     rt._emit("effect", type=f["type"], source=f["source"], target=f["target"],
              graphic=f["graphic"], x=f["x"], y=f["y"], z=f["z"],
              tx=f["tx"], ty=f["ty"], tz=f["tz"], hue=f["hue"])
+
+
+def _note_shot(rt, f, me):
+    """Others' ranged attacks (State.shots, casts, struck; HuntLoop.ally_fight reads whose fight a monster is): a moving
+    effect from one mobile to another (an arrow 0xF42, a bolt 0x1BFE, a fireball 0x36D4: 265 player -> monster shots in
+    capture 20261221_081633), a cast start (graphic 0 on the caster alone) and a spell fixed on a mobile (on the victim
+    alone: lightning, flamestrike). Not ours (self is an event above)."""
+    src, tgt, now = f["source"], f["target"], rt.state.now
+    if not src or not tgt or me in (src, tgt) or now is None:
+        return
+    if src != tgt and f["type"] == EFFECT_MOVING:
+        if src in rt.state.mobiles and tgt in rt.state.mobiles:
+            shots = rt.state.shots.setdefault(tgt, {})
+            shots[src] = now
+            for a in [a for a, t in shots.items() if now - t > SHOT_KEEP_S]:
+                del shots[a]
+    elif src == tgt:
+        if f["graphic"] == 0:
+            rt.state.casts[src] = now
+        elif (f["type"] == EFFECT_LIGHTNING or f["graphic"] in STRIKE_GRAPHICS) and tgt in rt.state.mobiles:
+            rt.state.struck[tgt] = now
 
 
 def _h_sound(rt, f):

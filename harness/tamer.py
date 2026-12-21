@@ -7000,7 +7000,7 @@ class Team:
             d = cheb(pos, c)
             if not idle or (best is not None and d >= best[0]) or self.engaged(st, s) \
                     or now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S or self.kill_unseen(st, s, now) \
-                    or h.live_target(st, s)[0] is None or h.ally_fight(st, mob) is not None:
+                    or h.live_target(st, s)[0] is None or h.ally_fight(st, mob, s) is not None:
                 continue
             best = (d, s, kind, idle, ta)
         if best is None:
@@ -7722,7 +7722,8 @@ class Team:
         on_us = {serial_of(a["serial"]) for a in h.attackers(st)}
         for o in near:
             mob = mobiles.get(f"0x{o['serial']:08X}") or {}
-            if o["serial"] in on_us or self.elsewhere(st, mob) is not None or h.ally_fight(st, mob) is not None \
+            if o["serial"] in on_us or self.elsewhere(st, mob) is not None \
+                    or h.ally_fight(st, mob, o["serial"]) is not None \
                     or now - self.kill_t.get(o["serial"], -1e9) < KILL_REPEAT_S or self.kill_unseen(st, o["serial"], now) \
                     or h.live_target(st, o["serial"])[0] is None:
                 continue
@@ -8248,7 +8249,7 @@ class Team:
         for s, mob, lone in found:
             if now - self.lone_since[s] < LONE_FIGHT_S or now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S \
                     or self.kill_unseen(st, s, now) or h.live_target(st, s)[0] is None \
-                    or h.ally_fight(st, mob) is not None \
+                    or h.ally_fight(st, mob, s) is not None \
                     or (self.elsewhere(st, mob) is not None and not hurt(lone["serial"])):
                 continue
             self.fought[s] = (mob, now)
@@ -8924,7 +8925,7 @@ class Team:
             if PROVOKE_WIDE == "awake" and not (mob.get("flags") or 0) & threats.FLAG_WARMODE:
                 continue
             if type_key(labels.get(key) or mob.get("name")) in never or not h.on_our_floor(st, s, mob) \
-                    or h.ally_fight(st, mob) is not None or not self.provokable(st, s, now):
+                    or h.ally_fight(st, mob, s) is not None or not self.provokable(st, s, now):
                 continue
             out.append(s)
         return out
@@ -9721,7 +9722,7 @@ class Team:
                 m = mobs.get(f"0x{s:08X}")
                 if m is None or m.get("x") is None or not free(m) or self.kill_unseen(st, s, now):
                     continue
-                if s in getattr(h, "theirs", ()) or h.ally_fight(st, m) is not None:
+                if s in getattr(h, "theirs", ()) or h.ally_fight(st, m, s) is not None:
                     continue              # an ally's or a hands-off player's fight, not on us yet: theirs
                 out.append((cheb(pos, (m["x"], m["y"])), s, m, False))
         return out

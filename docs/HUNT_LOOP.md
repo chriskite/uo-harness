@@ -1274,6 +1274,17 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    is still beside it or not: never our target unless it attacks us or a pet, and under --winterlands never the
    incoming 'All Kill' (`Team.free_threats`); its corpse is never looted. `ctl hands-off list|add NAME…|rm NAME…`;
    runs started afterwards read it. test_loop_hunt `hands_off_courtesy`.
+   **From range, and their pets** (since 2026-12-21; user: "tell if a listed player or their pets are damaging a mob
+   from range > 2"): `ally_fight(st, mob, serial)` also counts, for an ally or a hands-off player at any distance, a
+   shot of his at the monster within `RANGED_S` 10 s (the world model's `shots`: moving effects between two other
+   mobiles, an arrow 0xF42, a bolt 0x1BFE, a fireball, a breath), or a damage spell fixed on it (`struck`: lightning,
+   flamestrike, explosion, which name only the victim) `CAST_STRIKE_S` 3 s or less after he began a cast (`casts`,
+   the graphic-0 effect on the caster) within `CAST_R` 12 of it. A hands-off player's pet: the server names no owner,
+   so `hands_off_pets` takes the tame, bonded or summoned creature that stays within `PET_OWNER_R` 5 of him in 75 % of
+   its once-a-second notes over the last minute (8 notes, 10 s at least): "leaving … to Sylvester's a dragon". Limits:
+   a melee player more than 2 off his monster still isn't seen (the server sends nobody's swings but ours), nor a
+   spell with no effect on the victim. The world-model part (`shots`, `casts`, `struck`) runs in the proxy: live only
+   after a proxy restart.
 2. **Bard skills at a target the pets fight** (`engaged`: hurt within 10 s, a pet within 12
    tiles, the phoenix's reach; when it gets none, at another monster on the pets, "The others on the pets" below).
    **Provocation first when two monsters are in the fight** (since 2026-10-26,

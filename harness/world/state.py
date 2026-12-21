@@ -30,6 +30,7 @@ DEFAULT_VIEW_RANGE = 24
 # (threats.UNSEEN_HIT_S is this; speech_guard judges a speaker the client dropped since it spoke
 # at the next scan; the viz DPS meter re-reads the last 15 s). Town NPCs are kept apart in `npcs`.
 LAST_SEEN_S = 30.0
+SHOT_KEEP_S = 30.0   # others' ranged attacks kept this long (State.shots, casts, struck)
 # Town NPCs: notoriety 7 ("invulnerable" since the 2019-10-16 patch, memory store #9003) without
 # the player flag 0x20 (threats.FLAG_PLAYER_HINT; with it, an invulnerable player is staff)
 NPC_NOTORIETY = 7
@@ -313,6 +314,13 @@ class StateStore:
         self.npcs: dict[int, dict] = {}
         # latest S2C 0x2F per attacker: serial -> {"defender": serial, "t": float}
         self.swings: dict[int, dict] = {}
+        # others' ranged attacks (runtime._h_effect): target -> {source: t} of moving effects (an arrow, a bolt, a
+        # fireball, a magic arrow, a breath) between two other mobiles; source -> t of its last cast start (graphic 0
+        # on itself); target -> t of the last spell fixed on it (lightning, flamestrike, explosion: on the victim
+        # alone). Kept SHOT_KEEP_S (HuntLoop.ally_fight: whose fight a monster is beyond melee reach)
+        self.shots: dict[int, dict] = {}
+        self.casts: dict[int, float] = {}
+        self.struck: dict[int, float] = {}
         # time of the packet being applied (WorldRuntime sets it); stamps Mobile.seen_t
         self.now: float | None = None
         # the layer each item was last worn on by self (S2C 0x2E / 0x78): kept after it
@@ -409,6 +417,9 @@ class StateStore:
         self.containers.discard(serial)
         self.status_requested.discard(serial)
         self.swings.pop(serial, None)
+        self.shots.pop(serial, None)
+        self.struck.pop(serial, None)
+        self.casts.pop(serial, None)
         facet = self.self.map if facet is None else facet
         entry = {**m.to_dict(), "t": self.now, "facet": facet, "why": why}
         self.last_seen.pop(serial, None)     # re-inserted at the end: the dict stays oldest first
@@ -545,6 +556,11 @@ class StateStore:
             "npcs": {_h(s): e for s, e in sorted(self.npcs.items())},
             "swings": {_h(s): {"defender": _h(w["defender"]), "t": w["t"]}
                        for s, w in sorted(self.swings.items())},
+            "shots": {_h(s): {_h(a): t for a, t in v.items() if (self.now or 0) - t <= SHOT_KEEP_S}
+                      for s, v in sorted(self.shots.items())
+                      if any((self.now or 0) - t <= SHOT_KEEP_S for t in v.values())},
+            "casts": {_h(s): t for s, t in sorted(self.casts.items()) if (self.now or 0) - t <= SHOT_KEEP_S},
+            "struck": {_h(s): t for s, t in sorted(self.struck.items()) if (self.now or 0) - t <= SHOT_KEEP_S},
             "view_range": self.view_range,
             "items": {_h(s): it.to_dict()
                       for s, it in sorted(self.items.items())},

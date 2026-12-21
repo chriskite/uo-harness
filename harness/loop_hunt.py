@@ -135,6 +135,7 @@ Run:  python harness/loop_hunt.py [--kills 5] [--enter] [--fight-spot X Y | --cr
 """
 from dataclasses import dataclass, replace
 import argparse
+import collections
 import contextlib
 import json
 import math
@@ -380,6 +381,20 @@ ROPE_AWAKE_CLOSE_R = 0        # ...nor nearer than we stand to an awake melee mo
 #                               closes on it within the rope's cooldown (run review hunt-20261219-133617-976d finding 1:
 #                               live 2026-12-19 13:51:10 the rope landed 4 off an ironscale grouper awake 12 off us and
 #                               walking in, -17 two steps on; 0 to keep only the ROPE_AWAKE_R rule)
+# Whose fight a monster is beyond melee reach (ally_fight): a shot from an ally or a hands-off player (or his pet) at it
+# within RANGED_S (the world's `shots`: 265 player -> monster arrows and bolts in capture 20261221_081633), or a damage
+# spell fixed on it CAST_STRIKE_S or less after one of them within CAST_R began a cast [INFERENCE: a lightning or a
+# flamestrike lands ~1-2 s after its cast starts]. A hands-off player's pet: the creature beside him (PET_OWNER_R) in
+# PET_OWNER_SHARE of its once-a-second notes over PET_OWNER_KEEP_S, PET_OWNER_MIN notes across PET_OWNER_SPAN_S
+# (hands_off_pets; the server names no owner)
+RANGED_S = 10.0
+CAST_STRIKE_S = 3.0
+CAST_R = 12
+PET_OWNER_R = 5
+PET_OWNER_KEEP_S = 60.0
+PET_OWNER_MIN = 8
+PET_OWNER_SPAN_S = 10.0
+PET_OWNER_SHARE = 0.75
 # A flight with no hostile player tracked (hostile_spots: the reds a level away after the leave's teleporter, FLEE_FORGET
 # below) and a monster on us or coming (HuntLoop.coming): 'All Guard Me' and on, no stop (flight_guard; P5, P7); 'All
 # Follow Me' once a hostile player is tracked again, and beside the gate so they come through (the same review's finding
@@ -982,6 +997,9 @@ class HuntLoop:
         # named players whose fights we leave alone, as an ally's (hands_off; user 2026-12-21: "Sylvester [COOL]")
         self.hands_off = frozenset(hands_off.load(memory))
         self.theirs = set()          # serials a hands-off player was seen fighting (ally_seen): not ours while not on us
+        self.pet_notes = {}          # creature serial -> deque of (monotonic, (player serial, name) | None): hands_off_pets
+        self.pet_owners = {}         # ...the last reading: {pet serial: owner name}
+        self.pet_owner_t = -1e9
         self.ev_upto = 0             # kill/death scan cursor into link.events
         self.run_t0 = time.time()    # the run's start (link.event_t's clock): the first scan skips older events
         self.essence = None          # the last home Arcane Essence reading {have, kills (totals' then)}: check_aspect
@@ -2210,7 +2228,7 @@ class HuntLoop:
             # only what we could attack: our own pets, players and allies' pets aren't targets anyway (live 2026-11-11
             # 10:57:55 "leaving Clicquot 0x000DF914 to a decaying dragon (an ally is fighting it)": a guildmate's
             # dragon fighting beside our pets)
-            if combat.attackable(world, key)[0] and (who := self.ally_fight(st, mob)) is not None:
+            if combat.attackable(world, key)[0] and (who := self.ally_fight(st, mob, s)) is not None:
                 self.ally_seen(s, mob, who)     # its corpse is theirs whoever ends up killing it (loot)
                 if s not in attacking:
                     continue                    # an ally's fight: never our target (the tick drops an engaged one)
@@ -2304,36 +2322,96 @@ class HuntLoop:
             self.count("leave_rush_past")
         return False
 
-    def ally_fight(self, st, mob: dict) -> str | None:
+    def ally_fight(self, st, mob: dict, serial: int | None = None) -> str | None:
         """The name of an ally fighting `mob` (threats.ally: green to us, or our guild's tag; or an ally's pet; or a
-        hands-off player, `self.hands_off`): `mob` in war mode with one of them within tamer.ELSEWHERE_R, as
-        Team.elsewhere reads anyone's fight. None when no ally is on it. Our own pets never count."""
+        hands-off player, `self.hands_off`, or his pet, `hands_off_pets`): `mob` in war mode with one of them within
+        tamer.ELSEWHERE_R, as Team.elsewhere reads anyone's fight; or, `serial` given, one of them shooting it from any
+        range (the world's `shots`: an arrow, a bolt, a fireball, a breath from him to it within RANGED_S), or a
+        damage spell fixed on it (`struck`: lightning, flamestrike, explosion) CAST_STRIKE_S or less after one of them
+        within CAST_R of it began a cast (`casts`) (user 2026-12-21: "tell if a listed player or their pets are damaging
+        a mob from range > 2"). None when no ally is on it. Our own pets never count."""
         if not (mob.get("flags") or 0) & threats.FLAG_WARMODE or mob.get("x") is None:
             return None
         world = st["world"]
-        labels, me = world.get("labels") or {}, world["self"]
+        labels, me, mobiles = world.get("labels") or {}, world["self"], world["mobiles"]
         ours = {self.me(st)} | (set(self.team.roster) if self.team is not None else set())
-        best = None
-        for key, o in world["mobiles"].items():
+        owners = self.hands_off_pets(st) if self.hands_off else {}
+
+        def whose(key, o) -> str | None:
             s = serial_of(key)
             if s in ours or o.get("x") is None or o.get("dead"):
-                continue
+                return None
             name = labels.get(key) or o.get("name")
-            off = bool(self.hands_off) and hands_off.key(name) in self.hands_off
-            if not off and not threats.ally(o, me):
+            player = threats.identify(o, labels.get(key))[1]
+            if self.hands_off and hands_off.key(name) in self.hands_off:
+                return name if player else None
+            if s in owners:
+                return f"{owners[s]}'s {name or 'pet'}"
+            return (name or key) if threats.ally(o, me) and (player or o.get("pet")) else None
+        here = (mob["x"], mob["y"])
+        best = None
+        for key, o in mobiles.items():
+            if o.get("x") is None:
                 continue
-            d = cheb((o["x"], o["y"]), (mob["x"], mob["y"]))
-            if d > tamer.ELSEWHERE_R or (best is not None and d >= best[0]):
+            d = cheb((o["x"], o["y"]), here)
+            if d <= tamer.ELSEWHERE_R and (best is None or d < best[0]) and (who := whose(key, o)) is not None:
+                best = (d, who)
+        if best is not None or serial is None:
+            return best[1] if best else None
+        now, key = time.time(), f"0x{serial:08X}"
+        for src, t in ((world.get("shots") or {}).get(key) or {}).items():
+            if now - t <= RANGED_S and (o := mobiles.get(src)) is not None and (who := whose(src, o)) is not None:
+                return who
+        struck = (world.get("struck") or {}).get(key)
+        if struck is not None and now - struck <= RANGED_S:
+            for src, t in (world.get("casts") or {}).items():
+                if 0 <= struck - t <= CAST_STRIKE_S and (o := mobiles.get(src)) is not None and o.get("x") is not None \
+                        and cheb((o["x"], o["y"]), here) <= CAST_R and (who := whose(src, o)) is not None:
+                    return who
+        return None
+
+    def hands_off_pets(self, st) -> dict:
+        """{pet serial: owner name}: the tame, bonded or summoned creatures (not ours) that keep to one hands-off player.
+        The world names no owner (labels say only "(bonded)", "(tame)", "(summoned)"; no tooltips on this server), so
+        it's read from who it stays beside: once a second each such creature's nearest hands-off player within
+        PET_OWNER_R (or none) is noted; the owner is the one beside it in PET_OWNER_SHARE of its notes over the last
+        PET_OWNER_KEEP_S, with PET_OWNER_MIN notes at least PET_OWNER_SPAN_S apart end to end."""
+        now = time.monotonic()
+        if now - self.pet_owner_t < 1.0:
+            return self.pet_owners
+        self.pet_owner_t = now
+        world = st["world"]
+        labels, mobiles = world.get("labels") or {}, world["mobiles"]
+        ours = {self.me(st)} | (set(self.team.roster) if self.team is not None else set())
+        listed = [(serial_of(k), labels.get(k) or o.get("name"), (o["x"], o["y"])) for k, o in mobiles.items()
+                  if o.get("x") is not None and hands_off.key(labels.get(k) or o.get("name")) in self.hands_off
+                  and threats.identify(o, labels.get(k))[1]]
+        for k, o in mobiles.items():
+            s = serial_of(k)
+            if not o.get("pet") or s in ours or o.get("x") is None:
                 continue
-            _, player, _ = threats.identify(o, labels.get(key))
-            if player or (o.get("pet") and not off):
-                best = (d, name or key)
-        return best[1] if best else None
+            near = [(cheb(p, (o["x"], o["y"])), ps, n) for ps, n, p in listed]
+            near = [x for x in near if x[0] <= PET_OWNER_R]
+            notes = self.pet_notes.setdefault(s, collections.deque())
+            notes.append((now, min(near)[1:] if near else None))
+            while notes and now - notes[0][0] > PET_OWNER_KEEP_S:
+                notes.popleft()
+        for s in [s for s, n in self.pet_notes.items() if not n or now - n[-1][0] > PET_OWNER_KEEP_S]:
+            del self.pet_notes[s]
+        out = {}
+        for s, notes in self.pet_notes.items():
+            if len(notes) < PET_OWNER_MIN or notes[-1][0] - notes[0][0] < PET_OWNER_SPAN_S:
+                continue
+            who = collections.Counter(n for _, n in notes if n is not None).most_common(1)
+            if who and who[0][1] >= PET_OWNER_SHARE * len(notes):
+                out[s] = who[0][0][1]
+        self.pet_owners = out
+        return out
 
     def ally_seen(self, serial: int, mob: dict, who: str) -> None:
         """An ally is fighting `serial` (user 2026-10-28: no kill stealing from DTF or an allied guild): remembered in
         `ally_fought`, so it is never our target while they fight it and its corpse is never looted (loot)."""
-        off = hands_off.key(who) in self.hands_off
+        off = hands_off.key(who.split("'s ", 1)[0]) in self.hands_off     # "Sylvester" or "Sylvester's a dragon"
         if serial not in self.ally_fought:
             log(f"leaving {mob.get('name') or 'it'} 0x{serial:08X} to {who} "
                 f"({'a hands-off player is fighting it' if off else 'an ally is fighting it'})")

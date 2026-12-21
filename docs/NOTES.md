@@ -4643,6 +4643,18 @@ Per point of our damage a shared kill pays s times a solo one. The runner's rule
 (`wl_leftover`); the simulator's `_wl_kill` pays the square. Know #17418 (#17354's "lower bounds" reading is wrong:
 the square, not missed poison ticks, made the shares look small).
 
+## Whose fight a monster is: what the server shows of other players' attacks (2026-12-21)
+
+Capture 20261221_081633 (Winterlands and Aegis Keep 3, 08:16-11:55): the server sends the swing packet 0x2F only for
+our own swings (39 of 39 ours), so another player's melee shows only as his position beside the monster. His ranged
+attacks show as graphical effects 0xC0 with both serials: 195 arrows (0xF42) and 70 bolts (0x1BFE) from a player to
+a monster, and the monsters' and pets' moving spells and breaths (fireball 0x36D4) likewise. Lightning (type 1),
+flamestrike (0x3709) and explosion name only the victim (source = target); a cast start is graphic 0 on the caster
+alone. Pets: the labels give "(bonded)", "(tame)", "(summoned)" and no owner, and there are no tooltips (0 packets
+0xD6), so an owner can only be inferred from who the creature keeps beside. Monsters' hits bars do come (0xA1/0x2D
+for others, 18k updates), so a drop in a monster's hits nobody of ours caused shows that someone damages it, not who.
+The runner's use: docs/HUNT_LOOP.md "A hands-off player's fight too".
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:

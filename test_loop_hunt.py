@@ -2056,8 +2056,37 @@ def hands_off_courtesy():
     link.feed(mobile20(sly, SPOT[0] + 12, SPOT[1] - 12, 0x190, noto=1, flags=0x20),      # he steps off, out of war
               delete(other))
     picked = loop.pick_target(loop.state())
-    store.close()
     check("...and with him gone from it, it's still his: not picked", picked is None, f"picked {picked and hex(picked)}")
+    # from range (user 2026-12-21: "tell if a listed player or their pets are damaging a mob from range > 2"): his arrow
+    # at one 10 off him, the other blue's arrow at another; then a bonded pet that keeps beside him fights a third
+    from sim import packets as SP
+    far, free, pet, third = 0x002C7103, 0x002C7104, 0x002C7105, 0x002C7106
+    link.feed(mobile20(far, SPOT[0] + 2, SPOT[1], MONGBAT, noto=3, flags=0x40), name_pkt(far, "a mongbat"),
+              mobile20(free, SPOT[0] - 2, SPOT[1] + 1, MONGBAT, noto=3, flags=0x40), name_pkt(free, "a mongbat"),
+              SP.effect(0, sly, far, 0xF42, SPOT[0] + 12, SPOT[1] - 12, 0, SPOT[0] + 2, SPOT[1], 0),
+              SP.effect(0, stranger, free, 0xF42, SPOT[0] - 5, SPOT[1], 0, SPOT[0] - 2, SPOT[1] + 1, 0))
+    st = loop.state()
+    check("his arrow from 10 off: his fight (the world's shots); the other blue's arrow doesn't make one theirs",
+          loop.ally_fight(st, st["world"]["mobiles"][f"0x{far:08X}"], far) == "Lord Sylvester"
+          and loop.ally_fight(st, st["world"]["mobiles"][f"0x{free:08X}"], free) is None,
+          str((st["world"].get("shots") or {})))
+    link.feed(mobile20(pet, SPOT[0] + 13, SPOT[1] - 12, 0x0C, noto=1, flags=0x40), name_pkt(pet, "a dragon"),
+              mobile20(third, SPOT[0] + 14, SPOT[1] - 12, MONGBAT, noto=3, flags=0x40), name_pkt(third, "a mongbat"))
+    link.rt.state.update_mobile(pet, pet="bonded")
+    clock = [time.monotonic()]
+    real = loop_hunt.time.monotonic
+    try:
+        loop_hunt.time.monotonic = lambda: clock[0]
+        for _ in range(9):                                     # 9 notes over 12 s, the pet 1 off him each time
+            clock[0] += 1.5
+            loop.hands_off_pets(loop.state())
+        st = loop.state()
+        who = loop.ally_fight(st, st["world"]["mobiles"][f"0x{third:08X}"], third)
+    finally:
+        loop_hunt.time.monotonic = real
+    store.close()
+    check("a bonded creature that keeps beside him is his pet: the monster it fights is his",
+          who == "Lord Sylvester's a dragon", f"{who!r} owners {loop.pet_owners}")
 
 
 def empty_corpses():
