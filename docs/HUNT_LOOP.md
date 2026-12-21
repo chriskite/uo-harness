@@ -1285,6 +1285,16 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    a melee player more than 2 off his monster still isn't seen (the server sends nobody's swings but ours), nor a
    spell with no effect on the victim. The world-model part (`shots`, `casts`, `struck`) runs in the proxy: live only
    after a proxy restart.
+   **The pets called off** (since 2026-12-21; user: "for allies and named players let's call off even if they come
+   attack our mob"): a monster seen in an ally's or a hands-off player's fight is `theirs` for the run and is never our
+   target, even on us or the pets, and no rule sends 'All Kill' at it (`Team.all_kill` refuses: "no 'All Kill' at
+   0x…: <who>'s fight"). With a live pet in war mode within `CALL_OFF_R` 2 of it (`HuntLoop.call_off`, ahead of the
+   tick's target pick, once per `CALL_OFF_REPEAT_S` 8 s a monster): 'All Guard Me' doesn't take pets off a monster
+   they attack (user), so 'All Kill' at another monster we may fight ("calling the pets off <it> (<who>'s fight):
+   'All Kill' at 0x…"), else 'All Follow Me' and a walk of up to `CALL_OFF_MOVES` 12 steps to `CALL_OFF_AWAY_R` 8 off
+   it, stopped once no pet is within 3 of it; the pets stay on follow while it still fights one of us
+   (`call_off_hold`; guarding pets fight back a monster on them), then 'All Guard Me' ("0x… fights none of us now").
+   test_sim `test_ally_call_off`.
 2. **Bard skills at a target the pets fight** (`engaged`: hurt within 10 s, a pet within 12
    tiles, the phoenix's reach; when it gets none, at another monster on the pets, "The others on the pets" below).
    **Provocation first when two monsters are in the fight** (since 2026-10-26,

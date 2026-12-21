@@ -2051,6 +2051,44 @@ def test_ally_left_alone():
           f"{corpse and corpse['noto']} opens {w.metrics['ally_corpse_opens']}")
 
 
+def test_ally_call_off():
+    print("== our pets on a monster, then an ally (green) attacks it: the pets called off it, no more damage of ours ==")
+    # user 2026-12-21: "for allies and named players let's call off even if they come attack our mob"; 'All Guard Me'
+    # won't take the pets off a monster they attack: 'All Kill' at another, else 'All Follow Me' and away
+    w = world_with([{"key": "tormented soul", "at": [5236, 677, 0]}], seed=7, start=(5243, 674), others=True)
+    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    m.hits = m.hits_max = 10 ** 6
+    pets = w.pets()
+    for p in pets:
+        p.target = m.serial
+        w._warm(p, True)
+    m.target, m.threat = pets[0].serial, {pets[0].serial: 1e9}
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    out = io.StringIO()
+    ours = lambda: sum(v for s, v in m.damage_by.items() if s in {p.serial for p in pets})   # noqa: E731
+    marks = {}
+    try:
+        with contextlib.redirect_stdout(out):
+            for i in range(120):
+                clock.advance(0.5)
+                if i == 20:                          # 10 s in: Lord Phaze comes and attacks it
+                    marks["joined"] = ours()
+                    phaze = w.add_other(m.x - 1, m.y + 1, w.stand_z(m.x - 1, m.y + 1, w.player.z), name="Lord Phaze",
+                                        stay=1e6, dps=100.0, noto=2)
+                    phaze.target = m.serial
+                if i == 60:
+                    marks["settled"] = ours()
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    lines = [ln for ln in out.getvalue().splitlines() if "calling the pets off" in ln]
+    check("the pets fought it, then were called off once the ally joined: no damage of ours in the last 30 s",
+          marks["joined"] > 0 and bool(lines) and ours() == marks["settled"],
+          f"ours at join {marks['joined']:.0f}, at 30 s {marks['settled']:.0f}, end {ours():.0f}; {lines[:1]}")
+
+
 def daemon_on_elsa(start):
     """Live 2026-10-23 23:29 (hunt-20261023-220741-f118): a reanimated daemon at (5240, 700) fighting LiquidElsa, Logan
     at `start`, the pets beside him held out of it (live they never engaged it)."""
@@ -19554,7 +19592,7 @@ def main():
               test_time_leave_gate_switch,
               test_time_leave_reroute, test_time_rift_flee, test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
-              test_aegis_hunt, test_aegis_chaos_warriors_stair,
+              test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice):
         t()

@@ -395,6 +395,13 @@ PET_OWNER_KEEP_S = 60.0
 PET_OWNER_MIN = 8
 PET_OWNER_SPAN_S = 10.0
 PET_OWNER_SHARE = 0.75
+# The pets called off a monster that is theirs (call_off): a live pet in war mode this close to it is on it; once per
+# CALL_OFF_REPEAT_S a monster; with no other monster to send them at, a walk of up to CALL_OFF_MOVES steps
+# CALL_OFF_AWAY_R off it on 'All Follow Me'
+CALL_OFF_R = 2
+CALL_OFF_REPEAT_S = 8.0
+CALL_OFF_AWAY_R = 8
+CALL_OFF_MOVES = 12
 # A flight with no hostile player tracked (hostile_spots: the reds a level away after the leave's teleporter, FLEE_FORGET
 # below) and a monster on us or coming (HuntLoop.coming): 'All Guard Me' and on, no stop (flight_guard; P5, P7); 'All
 # Follow Me' once a hostile player is tracked again, and beside the gate so they come through (the same review's finding
@@ -1000,6 +1007,8 @@ class HuntLoop:
         self.pet_notes = {}          # creature serial -> deque of (monotonic, (player serial, name) | None): hands_off_pets
         self.pet_owners = {}         # ...the last reading: {pet serial: owner name}
         self.pet_owner_t = -1e9
+        self.call_off_t = {}         # serial -> monotonic of the last call-off from it (call_off)
+        self.call_off_hold = None    # ...the one we walked the pets off on follow, until it fights none of us (call_off)
         self.ev_upto = 0             # kill/death scan cursor into link.events
         self.run_t0 = time.time()    # the run's start (link.event_t's clock): the first scan skips older events
         self.essence = None          # the last home Arcane Essence reading {have, kills (totals' then)}: check_aspect
@@ -2230,10 +2239,11 @@ class HuntLoop:
             # dragon fighting beside our pets)
             if combat.attackable(world, key)[0] and (who := self.ally_fight(st, mob, s)) is not None:
                 self.ally_seen(s, mob, who)     # its corpse is theirs whoever ends up killing it (loot)
-                if s not in attacking:
-                    continue                    # an ally's fight: never our target (the tick drops an engaged one)
-            if s in self.theirs and s not in attacking:
-                continue                        # a hands-off player attacked it: theirs, seen fighting it or not now
+            if s in self.theirs:
+                # an ally's or a hands-off player's fight, seen now or before: never our target, not even on us or the
+                # pets (user 2026-12-21: "for allies and named players let's call off even if they come attack our
+                # mob"); call_off takes the pets off it
+                continue
             if self.crawl is not None and s not in attacking and s != self.engaged \
                     and self.crawl.avoid(st, key, mob):
                 continue
@@ -2416,8 +2426,61 @@ class HuntLoop:
             log(f"leaving {mob.get('name') or 'it'} 0x{serial:08X} to {who} "
                 f"({'a hands-off player is fighting it' if off else 'an ally is fighting it'})")
         self.ally_fought[serial] = who
-        if off:
-            self.theirs.add(serial)
+        self.theirs.add(serial)
+
+    def call_off(self, st) -> bool:
+        """The pets off a monster that is an ally's or a hands-off player's fight (`theirs`), ours first or not (user
+        2026-12-21: "call off even if they come attack our mob"): a live pet in war mode within CALL_OFF_R of it, at most
+        once per CALL_OFF_REPEAT_S a monster. 'All Guard Me' won't take the pets off a monster they attack (user), so
+        'All Kill' at another monster we may fight (pick_target), else 'All Follow Me' and a walk of up to
+        CALL_OFF_MOVES steps CALL_OFF_AWAY_R from it, stopped once no pet is near it; the pets stay on follow (guarding
+        pets fight back a monster on them) until it fights none of us any more (`call_off_hold`), then 'All Guard Me'.
+        True when it acted."""
+        if self.team is None or not self.theirs:
+            return False
+        world, now = st["world"], time.monotonic()
+        pets = [p for p in self.team.pets(st) if not p["dead"]]
+        if (h := self.call_off_hold) is not None:
+            mob = world["mobiles"].get(f"0x{h:08X}")
+            on_us = {serial_of(a["serial"]) for a in self.attackers(st)}
+            if mob is None or mob.get("x") is None or h in self.dead or (
+                    h not in self.team.pet_attackers(st) and h not in on_us):
+                self.call_off_hold = None
+                log(f"0x{h:08X} fights none of us now (their fight): 'All Guard Me'")
+                self.team.guard()
+        for s in list(self.theirs):
+            mob = world["mobiles"].get(f"0x{s:08X}")
+            if mob is None or mob.get("x") is None or s in self.dead:
+                continue
+            tile = (mob["x"], mob["y"])
+            if not any(p["war"] and cheb((p["x"], p["y"]), tile) <= CALL_OFF_R for p in pets) \
+                    or now - self.call_off_t.get(s, -1e9) < CALL_OFF_REPEAT_S:
+                continue
+            self.call_off_t[s] = now
+            self.count("call_offs")
+            who, name = self.ally_fought.get(s, "another player"), mob.get("name") or "a monster"
+            if self.engaged == s:
+                self.disengage("theirs")
+            alt = self.pick_target(st, pull=True)
+            if alt is not None:
+                log(f"calling the pets off {name} 0x{s:08X} ({who}'s fight): 'All Kill' at 0x{alt:08X}")
+                self.call_off_hold = None
+                self.team.all_kill(alt)
+                return True
+            log(f"calling the pets off {name} 0x{s:08X} ({who}'s fight): 'All Follow Me' and away from it")
+            self.team.follow("info", wait=False)
+
+            def clear(s2) -> bool:
+                return all(cheb((p["x"], p["y"]), tile) > CALL_OFF_R + 1 for p in self.team.pets(s2) if not p["dead"])
+            try:
+                self.mover.walk_to(None, 0, "away from their fight", goal_fn=nav.beyond([tile], CALL_OFF_AWAY_R),
+                                   urgent=True, max_moves=CALL_OFF_MOVES, mobile_wait=0,
+                                   stop=lambda s2: "the pets off it" if clear(s2) else None)
+            except (WalkFailed, Abort) as e:
+                log(f"away from their fight: {e}")
+            self.call_off_hold = s
+            return True
+        return False
 
     def on_our_floor(self, st, serial: int, mob: dict) -> bool:
         """At our height (its map surface within FLOOR_Z_TOL of our z), or else a short walk reaches a tile beside
@@ -9920,6 +9983,8 @@ class HuntLoop:
             return True                   # the pets on "All Patrol" at a purger: we stand, then 'All Guard Me'
         if self.team is not None and self.team.step_in_watch(st):
             return True                   # stepped back from an idle shy monster: we hold till its first act lands
+        if self.call_off(st):
+            return True                   # the pets were on an ally's or a hands-off player's monster
         target = self.pick_target(st, pull=not winding and not self.lag.on)
         if target is not None:
             if target != self.engaged and self.engaged is not None:

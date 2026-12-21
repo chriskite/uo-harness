@@ -9522,6 +9522,11 @@ class Team:
         us, HuntLoop.pets_on_attacker). `settle` False: no wait for a "cannot be seen" answer (area_kill: the walk off
         the pets goes at once); kill_order_over reads it in a later tick (kill_answer)."""
         h = self.h
+        if not player and serial in getattr(h, "theirs", ()):
+            # an ally's or a hands-off player's monster (HuntLoop.call_off; user 2026-12-21: "call off even if they come
+            # attack our mob"): no 'All Kill' at it from any rule
+            log(f"no 'All Kill' at 0x{serial:08X}: {getattr(h, 'ally_fought', {}).get(serial, 'another player')}'s fight")
+            return
         if getattr(self.a, "winterlands", None) and not player:
             st0 = h.link.last
             kind = type_key((st0["world"].get("labels") or {}).get(f"0x{serial:08X}")
