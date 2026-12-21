@@ -3748,6 +3748,13 @@ winds the visit down like a stop request: the fights on us end, then out with th
 time) is taken at home before a visit rather than met inside it. A Winterlands session can't be left: 15 min, plus
 the way there. Test: test_loop_hunt `break_home_run`.
 
+The gate's daily budget (`DAILY_CAP_S`, 14 h of agent time) is treated the same way. Once it is spent, the gate
+refuses every act, the escape's included. Live 2026-12-20 23:49:55, hunt-20261220-233448-da5c: "walk refused: ERR
+daily agent budget exhausted" mid-visit on Aegis Keep level 3, and Logan stood in the dungeon until midnight. Now,
+with under `BUDGET_LEAVE_S` (12 min) left, the visit winds down (`budget_watch`, the leave "the daily budget nearly
+spent"). No visit starts with under `BUDGET_SOON_S` (25 min) left: at home the run ends ("the run ends here at home"),
+and before the first visit it aborts ("not going in").
+
 ## Lag (user 2026-12-16; `harness/lag.py`, `HuntLoop.lag_watch`, `lag_leave`, `lag_hold`)
 
 A player who sees two seconds of lag stops taking fights and gets somewhere safe. Logan died on Ossuary 3 at 20:09:35
