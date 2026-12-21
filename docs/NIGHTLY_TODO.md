@@ -306,6 +306,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-19: 9 channels after a dip 5 off, 2 lost, one of them 13:44:41-43 (hunt-20261219-133617-976d).
   2026-12-21 (nightly, the Look's perl over the 32 hunt logs from 2026-12-20 09:00 on, TT and Winterlands): 5 off: ok 23,
   lost 5 (17.9 %); with 2026-12-19's 37 dips, 7 lost (18.9 %). The Decide's 20 dips 5 off are met, lost above 15 %.
+  2026-12-21 (nightly, the switch batched before turning it on: TT level 3, 96 runs seed 17, `--heal-in-place
+  --vet-range 5`, team FlUOrencePugh, ScarletUOhansson, the main store as prior): `--set tamer.DIP_MARGIN=False` runs
+  with a Logan death 8, on Logan 275 an hour, value 170k an hour; `=True` 30, 407, 146k (the on arm ran 10 min after
+  the off arm, other agents' runner commits between). Not switched on (more runs with a death); test_dip_margin_zoa
+  green both ways.
 
 ### aegis-l4-parity: Aegis Keep level 4, the simulator against the user's hand play
 
