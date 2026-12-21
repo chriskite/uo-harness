@@ -18487,45 +18487,42 @@ def test_time_earth_slam_front():
           f"{[l for l in out.getvalue().splitlines() if 'slam' in l or 'spray' in l][:3]}")
 
 
-def _time_round_slam(start, kind, at, pets_at, face, z=0, lag=1.94, other=None):
+def _time_round_slam(start, kind, at, pets_at, face, z=0, lag=1.94, emote_lag=0.82):
     """The layout of a live slam on Logan out of the slammer's cone within 4 of it (docs/SIM.md "Time Dungeon: the slams
     round the slammer"): the `kind` slammer on `at` fighting AlaFlambe on `face` beside it, the pets on `pets_at`, Logan
     on `start`, AlaFlambe hurt (the vet supplies keep him near), its slam's `wide` chance 1 (the live moment hit him);
-    `other`: a second one's tile, awake on Bussin, its slam not due; the runner's tick under the live animation and war
-    lag's longest `lag`, its first slam 3 s in. -> (Logan's slam numbers [(t, n)], the pets' slam times, his tile and
-    tiles off it at the hit)."""
+    the runner's tick under the live animation lag's longest `lag` and the emote lag's `emote_lag` (its cue seen that
+    late), its first slam 3 s in. -> (Logan's slam numbers [(t, n)], the pets' slam times, his tile and tiles off it at
+    the hit)."""
     from sim import link as simlink
-    w = time_world(start, [{"key": kind, "at": [a[0], a[1], z]} for a in (at, other) if a], z=z)
+    w = time_world(start, [{"key": kind, "at": [at[0], at[1], z]}], z=z)
     w.player.z = w.stand_z(*start, z)
-    m = next(o for o in w.mobs.values() if o.kind == "monster" and o.pos[:2] == tuple(at))
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    m.z = w.stand_z(m.x, m.y, z)
     ala = next(p for p in w.pets() if p.name == "AlaFlambe")
-    for o in [o for o in w.mobs.values() if o.kind == "monster"]:
-        o.z = w.stand_z(o.x, o.y, z)
-        _hold_on(w, o, ala if o is m else next(p for p in w.pets() if p.name == "Bussin"))
-        o.spec = {**o.spec, "step_s": 1e9, "specials": [
-            {**sp, "alt": None, "wide": {**sp["wide"], "p": 1.0}} for sp in o.spec["specials"] if sp.get("id") == "slam"]}
-        o.next_step = 1e9
-        o.cd["slam"] = 1e9
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [
+        {**sp, "alt": None, "wide": {**sp["wide"], "p": 1.0}} for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+    m.next_step = 1e9
+    m.cd["slam"] = 1e9
     for p in w.pets():
         p.mode = "stay"
         p.hits = p.hits_max = 100000
         p.rooted_until = 1e9
-    for o in [o for o in w.mobs.values() if o.kind == "monster"]:
-        w._warm(o, True)
+    w._warm(m, True)
     loop, clock, store, patched = hurt_loop(w, 100)    # the pets beside him for the setup, then on their live tiles
     for p, xy in zip(w.pets(), pets_at):
         w._teleport(p, (xy[0], xy[1], w.stand_z(*xy, z)))
-    ala.hits = 40000                     # hurt: the vet supplies' reach of it holds him near (live Clicquot 42-57 %)
-    for o in [o for o in w.mobs.values() if o.kind == "monster"]:
-        loop.team.slam_woke.add(o.serial)    # fighting the pets long since: its wake no cue, its slam's cue alone
-        loop.team.spray_t.pop(o.serial, None)
-        loop.team.spray_cue.pop(o.serial, None)
+    ala.hits = 40000                     # hurt: the vet supplies' reach of it holds him near
+    loop.team.slam_woke.add(m.serial)    # fighting the pets long since: its wake no cue, its slam's cue alone
+    loop.team.spray_t.pop(m.serial, None)
+    loop.team.spray_cue.pop(m.serial, None)
     w._face(m, next(p for p in w.pets() if p.pos[:2] == tuple(face)))
     m.cd["slam"] = w.t + 3.0
     hurts = _log_hurts(w)
     at_hit = []
-    was = simlink.ANIM_LAG_S, simlink.WAR_LAG_S
-    simlink.ANIM_LAG_S = simlink.WAR_LAG_S = (lag,)
+    was = simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S
+    simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = (lag,), (emote_lag,)    # its cue late (awake long since: no war lag)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             t0 = tamer.time.monotonic()
@@ -18534,32 +18531,12 @@ def _time_round_slam(start, kind, at, pets_at, face, z=0, lag=1.94, other=None):
                 if not at_hit and any(k == "spray" for _t, _v, k, _n in hurts):
                     at_hit.append((w.player.pos[:2], cheb_(w.player, m)))
     finally:
-        simlink.ANIM_LAG_S, simlink.WAR_LAG_S = was
+        simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = was
         store.close()
         simclock.uninstall(patched)
     on_us = [(t, n) for t, v, k, n in hurts if k == "spray" and v is w.player]
     on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
     return on_us, on_pets, at_hit
-
-
-def test_time_earth_slam_round():
-    print("== Time Dungeon: an awake greater earth elemental fighting the pets beside it, Logan 3 off it out of its cone "
-          "for the vet supplies: its slam lands within 4 of it too (a chance), so he keeps 5+ off it (SPRAY_NEAR) under "
-          "the live lag's longest; its slam on the pets alone ==")
-    # live 2026-12-20 18:36:37.60 (hunt-20261220-183151-4635): the elemental on (7362, 1248) facing east, the pets on
-    # (7363, 1248), "to a hurt pet: (7364, 1251), 3 from Clicquot (--vet-range 5), 0 into an area hit's reach, 3 off the
-    # awake greater earth elemental"; there 13.5 s, '*raises fists for a ground slam*' 0.89 s before -53 and a wall's -11
-    on_us, on_pets, at_hit = _time_round_slam((7364, 1251), "greater earth elemental", (7362, 1248),
-                                              ((7363, 1248), (7363, 1248)), (7363, 1248))
-    check("its slam on the pets, none of it on Logan (5+ off it when it landed)", on_pets and not on_us,
-          f"Logan {on_us} pets {on_pets[:3]} at the hit {at_hit}")
-    # live 2026-12-20 18:23:11.88 (hunt-20261220-181235-82bb): 0x001D4D79 on (7381, 1243) facing south, a second on
-    # (7381, 1244), the pets on (7381, 1243) and (7382, 1243), Logan on (7378, 1243) 3 off both for 9 s after "stand-off
-    # to (7378, 1243)": its slam 0.88 s after the cue, -58 on him, pushed to (7376, 1243)
-    on_us, on_pets, at_hit = _time_round_slam((7378, 1243), "greater earth elemental", (7381, 1243),
-                                              ((7382, 1243), (7382, 1242)), (7382, 1243), other=(7381, 1244))
-    check("...two of them beside the pets (the run's worst, -58): its slam on the pets alone", on_pets and not on_us,
-          f"Logan {on_us} pets {on_pets[:3]} at the hit {at_hit}")
 
 
 def test_time_headless_slam_round():
@@ -20156,6 +20133,7 @@ def main():
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
+              test_time_headless_slam_round,
               test_time_earth_slam_round, test_time_headless_slam_round,
               test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,

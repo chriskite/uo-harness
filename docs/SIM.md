@@ -9084,7 +9084,7 @@ Not modelled (seen too little): the medic's heal (none seen), what wakes the mon
 (none), the skeletal wizards (never fought), other players.
 
 Tests (`test_sim`): `test_time_recall_rule`, `test_time_slam_knockback`, `test_time_knock_not_teleporter`,
-`test_time_spike_traps`, `test_time_earth_slam_reach`, `test_time_earth_slam_front`, `test_time_corpser_fumes`,
+`test_time_spike_traps`, `test_time_earth_slam_reach`, `test_time_earth_slam_front`, `test_time_headless_slam_round`, `test_time_corpser_fumes`,
 `test_time_leave_gate_switch`, `test_time_hunt`.
 
 ### The earth elemental's reach (2026-12-18)
@@ -9320,6 +9320,50 @@ share (0.08 to 0.07: live's tides fell on Logan before 1947347's step on its cue
 live's apostate numbers are one fight, the room pulled at 22:55:42 through another player's widow fight on its
 captain (docs/NOTES.md "Time Dungeon: the apostate room pulled at once"), and the scenario has no other players. The
 crawl's time in box 3 (the apostate room) is 0.16 of it to live's 0.33.
+
+### Time Dungeon: the slams round the slammer (nightly 2026-12-21)
+
+The damage review's two slam rows over the Time runner stretches (the earth elemental's 809 an hour on Logan, the
+headless's 377). On 2026-12-20 (the runner with every slam rule) the earth elemental's slams on Logan came 3-4 off it,
+'stood 4/4' (hunt-20261220-183151-4635: 18:36:37 -53 and a wall's -11, 18:37:37 -43, 18:38:19 -40; hunt-20261220-181235-82bb
+18:23:12 -58), each time out of its facing cone and its own 2, so the runner's shape read Logan's tile clear ("to a
+hurt pet: (7364, 1251), ... 0 into an area hit's reach, 3 off the awake greater earth elemental"), and he stood there
+for the vet supplies 9-21 s. The headless's 2026-12-18 numbers the same: 23:10:35 "keeping off the tank: (7339, 1175)",
+4 off it, out of its cone, -58 and pushed to 7 off (the review's 'dist 7' is after the push).
+
+- **Measured** (a scratch replay of the four Time captures, 20261217_130323, 20261218_103034, 20261218_190918 and
+  20261220_113238: every slam cue, each of ours on its tile just before the hit against the slammer's 0x77 facing and
+  its cone toward each pet in its aim): the earth elemental's slam on Logan out of that shape 3 off 5 of 11, 4 off 2 of
+  10, 5 off 1 of 8, 6 off 1 of 5, 7-13 off 0 of 9; the headless's 2 off 1 of 1, 3 off 5 of 9, 4 off 4 of 23, 5-8 off 0
+  of 28 (10 of his 18 headless slam numbers out of its cone). A wider cone (120 degrees) or a 3-octant one fits no better
+  than a ring of 4 with a chance; the shape's exact rule is unknown.
+- **The scenario**: each slam's `wide` (`r` 4, `p` 0.33 the earth elemental, 0.3 the headless; `world._spray_step`): out
+  of its cone (and its own 2) within 4 of it, one draw a victim a wave.
+- **The runner**: the headless's own 4 kept while it is awake (`tamer.SPRAY_NEAR` 5: area_zone, so the vet walk and the
+  stand-offs keep Logan 5+ off it; the step-out on its cue counts it). test_sim `test_time_headless_slam_round` (the
+  23:10:35 layout, its `wide` chance 1, the cue seen 1.94 s (animation) and 0.82 s (emote) late: the old runner -45 on
+  him 4 off, pushed to 7; now 5 off, its slam on the pets alone).
+- **The earth elemental's own 4 is not kept**: as `SPRAY_NEAR` 5 (its ring in area_zone, the cue step-out, the front's
+  apart and the knock landing) it put more of its slam on Logan in the lag batch, not less (below); its 2 stays and the
+  key stays open: the 2026-12-20 moments were long stands beside the pets for the vet supplies, and a keep of 5 off it
+  within the vet supplies' reach of the pets that doesn't cost them is not found yet.
+
+The lag batch (level 1, seed 17, `--heal-in-place --vet-range 5 --until-amulet`, the east boxes, AlaFlambe and
+Bussin, the live store as prior, the 32 live animation and war lags, the emote lags; the scenario's `wide` in every
+row), per game hour:
+
+| runner | runs | runs with a Logan death | the earth elemental's slam on Logan | the headless's slam (+ its wall) on Logan | on Logan | pet deaths | value banked |
+|---|---|---|---|---|---|---|---|
+| old (`SPRAY_NEAR` earth elemental 3) | 96 | 47 | 889 | 223 + 19 | 1,798 | 21.9 | 114,687 |
+| both own 4 (earth elemental and headless 5) | 96 | 64 | 1,119 | 101 + 9 | 2,093 | 34.8 | 89,739 |
+| old | 48 | 21 | 875 | 208 + 16 | 1,688 | 21.3 | 116,075 |
+| both own 4 | 48 | 28 | 983 | 108 + 9 | 1,846 | 32.2 | 104,179 |
+| the headless's own 4 alone | 48 | 22 | 903 | 122 + 9 | 1,689 | 18.9 | 114,360 |
+| ... the committed code (shipped) | 48 | 25 | 903 | 132 + 11 | 1,711 | 19.0 | 112,169 |
+
+The headless's slam on Logan 224 -> 143 an hour; runs with a Logan death 21 -> 25 of 48 and value -3 %, within a
+48-run batch's spread (~4 runs), pet deaths 21.3 -> 19.0. Shipped on the measured shape and the replayed moment (P2,
+P8). Last night's batch (the scenario without `wide`): the earth elemental's slam 816 an hour, the headless's 88.
 
 ## Aegis Keep (2026-12-19)
 
