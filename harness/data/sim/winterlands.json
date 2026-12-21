@@ -2288,7 +2288,7 @@
       "per_min": 0.3,
       "near_r": [
         0,
-        4
+        18
       ],
       "lifetime_s": [
         13,
@@ -2304,12 +2304,12 @@
       "outcomes": [
         {
           "kind": "trap",
-          "p": 0.786,
+          "p": 0.594,
           "damage": [
             10,
             56
           ],
-          "bleed_p": 0.18,
+          "bleed_p": 0.366,
           "bleed": {
             "tick": 18,
             "tick_pet": [
@@ -2325,25 +2325,25 @@
           },
           "line": "The gift is a trap!",
           "bleed_line": "Shard fragments cause you to bleed!",
-          "note": "11 of 14 opened (Hard 4, Normal 7): 56, 27, 46, 16, 51, 14, 10, 14, 48, 12, 48 on Logan at the line; a bleed after 2 of 11 (13:28:24: 20 every 3 s, 6 ticks; 14:35:31: 18 every 3 s, 4 ticks till his death 12 s later; FlUOrencePugh 17 and ScarletUOhansson 19 beside him too: pets_r 1 [INFERENCE])"
+          "note": "11 of 14 opened (Hard 4, Normal 7): 56, 27, 46, 16, 51, 14, 10, 14, 48, 12, 48 on Logan at the line; a bleed after 2 of 11 (13:28:24: 20 every 3 s, 6 ticks; 14:35:31: 18 every 3 s, 4 ticks till his death 12 s later; FlUOrencePugh 17 and ScarletUOhansson 19 beside him too: pets_r 1 [INFERENCE]). p and bleed_p (nightly 2026-12-21: n=69 gifts Logan opened, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): 41 traps of 69 (was 0.786), a bleed after 15 of the 41 (was 0.18), 5 ticks of 16-20 (14 of 15, 4 once); the trap's number on Logan 9-60 (n=41: 28 of 9-17, 13 of 39-60, mean 24.5; the range kept)"
         },
         {
           "kind": "score",
-          "p": 0.071,
+          "p": 0.377,
           "points": 3000,
           "line": "The gift contains event score!",
-          "note": "1 of 14 (14:39:05.18, +3,000 in its own score line)"
+          "note": "1 of 14 (14:39:05.18, +3,000 in its own score line); p (nightly 2026-12-21, the same 69 opened): 26 of 69 (was 0.071)"
         },
         {
           "kind": "damage_bonus",
-          "p": 0.143,
+          "p": 0.029,
           "x": 0.1,
           "line": "The gift contains a temporary damage bonus!",
           "system": "You and your followers receive a 10.0% damage bonus in Winterlands for the remainder of your session.",
-          "note": "2 of 14 (14:06:37.36, 14:41:39.60)"
+          "note": "2 of 14 (14:06:37.36, 14:41:39.60); p (nightly 2026-12-21, the same 69 opened): 2 of 69 (was 0.143)"
         }
       ],
-      "note": "'mysterious gift' items 0x46A2, 0x46A7, 0x232A (hues vary) delivered near players by the couriers ('*delivers mysterious gift*'; a courier body 357 notoriety 7). 17 seen on the ground in 54 min inside Normal (0.31 a minute), 8 of them first seen within 8 of Logan, 6 of those 0-4 off (near_r); 10 opened in Normal. A countdown 10..1 over a gift, one a second; gone 13-38 s after first seen when not taken (n=6), within 2-4 s when taken. Logan opened them from 0-2 tiles (use_r 2 [INFERENCE]); per_min [INFERENCE: the in-view rate]"
+      "note": "'mysterious gift' items 0x46A2, 0x46A7, 0x232A (hues vary) delivered near players by the couriers ('*delivers mysterious gift*'; a courier body 357 notoriety 7). 17 seen on the ground in 54 min inside Normal (0.31 a minute), 8 of them first seen within 8 of Logan, 6 of those 0-4 off (near_r); 10 opened in Normal. A countdown 10..1 over a gift, one a second; gone 13-38 s after first seen when not taken (n=6), within 2-4 s when taken. Logan opened them from 0-2 tiles (use_r 2 [INFERENCE]); per_min [INFERENCE: the in-view rate]. near_r (nightly 2026-12-21: n=141 gifts in view in the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19, tags 20261219_115610, 20261219_230549, 20261220_113238, 0.33 a minute as per_min): first seen 0-4 off 40, 5-12 47, 13-18 54 (was 0-4 for all); 69 of the 141 opened"
     },
     "reindeer": {
       "from": "boreal outrider",

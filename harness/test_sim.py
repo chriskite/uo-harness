@@ -20035,6 +20035,36 @@ def test_winterlands_wolfrider_pets_first():
     check("Logan 3 off it, the pets 6 off: it takes a pet every time", picks["pet"] == 12, str(dict(picks)))
 
 
+def test_winterlands_gift_odds():
+    print("== Winterlands: the gifts as the runner met them live (2026-12-19/20, its stretches): 141 in view, 40 first "
+          "seen 0-4 off, 54 at 13-18; of 69 opened 41 traps (15 bled), 26 score, 2 damage bonus ==")
+    real = load("winterlands")["event"]["gifts"]
+    sc = wl_scenario(outcomes=real["outcomes"])
+    sc["event"]["gifts"]["near_r"] = real["near_r"]
+    sc["player"]["start"] = [*WL_ARRIVAL, 58]
+    w = World(sc, seed=1)
+    w.player.hits = w.player.hits_max = 10 ** 6
+    dists = []
+    for _ in range(300):
+        before = set(w.items)
+        w._wl_gift_drop()
+        for s in set(w.items) - before:
+            it = w.items.pop(s)
+            dists.append(sim_cheb((it["x"], it["y"]), w.player.pos))
+    far = sum(d >= 9 for d in dists) / max(1, len(dists))
+    near = sum(d <= 4 for d in dists) / max(1, len(dists))
+    check("dropped 0-18 off: a quarter or so within 4, half 9+ (live 40 and 64 of 141)",
+          0.15 <= near <= 0.4 and far >= 0.35, f"n {len(dists)} within 4 {near:.2f} 9+ {far:.2f}")
+    for _ in range(400):
+        s = w.gift(*w.player.pos[:2])
+        w._wl_open(s)
+        w.wl_dot = None
+    got = w.metrics.get("wl_gifts", {})
+    n = sum(got.get(k, 0) for k in ("trap", "score", "damage_bonus"))
+    check("opened: traps ~0.6, score gifts ~0.38 (live 41 and 26 of 69)",
+          0.5 <= got.get("trap", 0) / n <= 0.7 and 0.28 <= got.get("score", 0) / n <= 0.48, str(got))
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -20201,7 +20231,8 @@ def main():
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
-              test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first):
+              test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
+              test_winterlands_gift_odds):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
