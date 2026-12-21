@@ -1473,6 +1473,7 @@ PROVOKE_EARLY = False
 SPACING_R = 3
 SPACING_STEPS = 4
 SPACING_REPEAT_S = 1.5
+SPACING_HOLD_ON_US = True     # Team.spacing: no step off the tank while a monster hitting us stands in its melee reach
 SEEK_LOOSE_R = 15             # an awake monster no pet is on this close: the step off the tank goes no nearer it (spacing)
 SPACING_ON_US = True          # the step off the tank mid-channel too with a monster on us (Team.spacing); a switch for the
 #                               simulator
@@ -3655,6 +3656,14 @@ class Team:
         if now < self.vet_busy_until and not any(m["war"] and cheb(m["pos"], v.pos) <= aggro.melee_reach(m["kind"])
                                                  for m in v.mobs):
             return False                  # mid-channel: only off a monster on us
+        if SPACING_HOLD_ON_US and now >= self.vet_busy_until:
+            # a monster hitting us from its melee reach follows every step: the step only drags it off the pets' swings
+            # (live 2026-12-20 21:40:53-21:41:06, hunt-20261220-212737-ca6e: four steps "off the tank" in 5 s with a
+            # winterlands enforcer carving Logan at each, the pets chasing it, 16 s to kill it, three bleeds stacked and
+            # 65 -> 0 after it died). Mid-channel the step still goes (SPACING_ON_US, the Ossuary executioner)
+            hitting = {serial_of(a["serial"]) for a in h.attackers(st)}
+            if any(m["serial"] in hitting and cheb(m["pos"], v.pos) <= aggro.melee_reach(m["kind"]) for m in v.mobs):
+                return False
         war = [m["pos"][:2] for m in v.mobs if m["war"]]
         pets = [p for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range + 2]
         for p in pets:                                  # a tank: next to a monster in war mode lately
