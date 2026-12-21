@@ -9687,8 +9687,9 @@ batch, the miscreant 2 % / 14 %, the wolfrider 2 % / 10 %, the winter storm 15 %
   miscreant, no more numbers on Logan than before the cue (2-6 a half second from 2 s before to 8 s after), the pets
   ~1 more a cast 0.75-3.0 s after it; 40 '*fires volley*' with Logan within 10: a pet's number 0.0-1.0 s after 29 (5 in
   the same window 6 s earlier), Logan's 4. Both had `target` "random" (a third on Logan with all of ours in reach):
-  now on its target. Test: test_sim `test_winterlands_throws_on_its_target` (the miscreant and the wolfrider on a pet,
-  Logan 4 off: 0 on him, 5 and 16 before). ('*readies gifts*' is a throw on the pets too, 0.5-2.5 s after it, 392
+  now on its target, and the snowballs (`target` "pet") on a pet in its reach even with it on Logan: none of the 368 on
+  him. Tests: test_sim `test_winterlands_throws_on_its_target` (the miscreant and the wolfrider on a pet, Logan 4 off:
+  0 on him, 5 and 16 before), `test_winterlands_snowballs_never_on_logan` (with it on Logan: 0, 22 before). ('*readies gifts*' is a throw on the pets too, 0.5-2.5 s after it, 392
   overseers' and 658 workers', none on Logan: still an emote here, no number on Logan either way.)
 - **The winter storm's strike as modelled**: 171 numbers on Logan with its art 0xB23F on his tile, at 3 (75) and 4
   (89) off an awake storm (1-2: 5), none at 5+ off over 374 sampled seconds there; 8-19 as seen. Radius 4, every

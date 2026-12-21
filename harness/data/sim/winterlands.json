@@ -1613,6 +1613,7 @@
           5.0
         ],
         "every_s": 5.2,
+        "target": "pet",
         "center": "target",
         "reach": 8,
         "radius": 0,
@@ -1627,7 +1628,7 @@
           26,
           24
         ],
-        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 38 casts. '*readies snowballs*' every 5.0-8.4 s (median 5.2, n=23); 3.84 s later (damage_review) a number on one of ours 3-7 tiles off: Logan 19, 24, 26, 26 (n=4), the pets 12-31 (median 18, mixed with swings). The user stood still for 1 of 3 (a step may dodge it [INFERENCE]). Its target (nightly 2026-12-21: n=368 casts with Logan within 8 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): no more numbers on Logan after a cue than before it (2-6 in each half second from 2 s before to 8 s after), the pets' ~1 more a cast 0.75-3.0 s after it (median 1.5 s; 43 a quarter second before the cue, 60-107 then): on what it fights, not one of ours at random (was `target` \"random\" [INFERENCE], a third on Logan); the delay kept for the user's Logan numbers at 3.84 s"
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 38 casts. '*readies snowballs*' every 5.0-8.4 s (median 5.2, n=23); 3.84 s later (damage_review) a number on one of ours 3-7 tiles off: Logan 19, 24, 26, 26 (n=4), the pets 12-31 (median 18, mixed with swings). The user stood still for 1 of 3 (a step may dodge it [INFERENCE]). Its target (nightly 2026-12-21: n=368 casts with Logan within 8 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): no more numbers on Logan after a cue than before it (2-6 in each half second from 2 s before to 8 s after), the pets' ~1 more a cast 0.75-3.0 s after it (median 1.5 s; 43 a quarter second before the cue, 60-107 then): on what it fights, not one of ours at random (was `target` \"random\" [INFERENCE], a third on Logan); the delay kept for the user's Logan numbers at 3.84 s. `target` \"pet\" (nightly 2026-12-21, the same 368: none on Logan even with it on him): a pet of ours in its reach, never Logan"
       }
     ],
     "yeti": [

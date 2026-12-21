@@ -19930,6 +19930,22 @@ def test_winterlands_throws_on_its_target():
               str(dict(on)))
 
 
+def test_winterlands_snowballs_never_on_logan():
+    print("== Winterlands: the miscreant's snowballs on a pet of ours even with it on Logan (live 2026-12-19/20: no more "
+          "numbers on Logan after 368 casts with him within 8 than before them) ==")
+    w, m = wl_fight("winterlands miscreant", (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
+    _hold_on(w, m, w.player)
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    m.cd["snowballs"] = w.t + 0.5
+    t0 = w.t
+    while w.t < t0 + 120:
+        w.run_until(w.t + 0.1)
+    on = collections.Counter("logan" if v is w.player else "pet" for _t, v, k, n in hurts if k == "burst" and n)
+    check("its snowballs with it on Logan 4 off: on a pet beside it, none on him", on["pet"] >= 10 and not on["logan"],
+          str(dict(on)))
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -20093,7 +20109,8 @@ def main():
               test_aegis_casters_at_pets, test_aegis_blood_flow,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
-              test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target):
+              test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
+              test_winterlands_snowballs_never_on_logan):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
