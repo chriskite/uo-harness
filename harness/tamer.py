@@ -2264,7 +2264,10 @@ def ground_target(walk, tx, ty, top, objs) -> tuple | None:
     cell = walk.m.land(tx, ty)
     if top[4][0] in ("flat", "land") and cell is not None and cell[0] not in los.INVALID_LAND:
         return tz, 0
-    on = {(s.graphic, s.z) for s in walk.m.statics(tx, ty) or ()}
+    # statics, and the walk's ground items: a house's floor is its multi's pieces (pathfind Walkers.get places them), the
+    # only floor at home (live 2026-12-20 18:32:01-52, hunt-20261220-183151-4635: the songs at home all "no floor tile
+    # within 3 tiles in our sight" in the house at (3575, 3251)) [INFERENCE: a click on a multi piece names it as a static]
+    on = {(s.graphic, s.z) for s in walk.m.statics(tx, ty) or ()} | {(g, gz) for g, gz in walk.dynamic(tx, ty)}
     flat = [o for o in objs if o[3] == tz and o[1] == 0 and o[4][0] == "item" and (o[4][1], o[0]) in on]
     if not flat or any(p[0] >= tz and p[1] > 0 and p[2] & pathfind.POF_IMPASSABLE_OR_SURFACE for p in objs):
         return None

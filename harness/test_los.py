@@ -187,6 +187,19 @@ def capture():
                     tiles[n] = k
                     nxt.append(n)
         frontier = nxt
+    # tamer.ground_target at home (live 2026-12-20 18:32:01-52: every song "no floor tile within 3 tiles in our sight"):
+    # the house's floor is its multi's pieces (0x110 at (3575, 3252), capture 20261220_113238), named as a static
+    hw = pathfind.Walkers().get(0, ground=[(3575, 3252, 272, 0, True)])
+    named = []
+    for tx in range(3572, 3579):
+        for ty in range(3248, 3255):
+            if (tx, ty) == (3575, 3251):
+                continue
+            objs = hw.objects(tx, ty)
+            stand = [o for o in objs if o[2] & pathfind.POF_SURFACE and abs(o[3] - 6) <= tamer.SONG_SPOT_DZ]
+            if stand and tamer.ground_target(hw, tx, ty, min(stand, key=lambda o: abs(o[3] - 6)), objs):
+                named.append((tx, ty))
+    check("home: the house floor round Logan's landing names a ground target for a song", len(named) >= 5, str(named))
     best = tamer.sight_tile(tiles, sees, around)
     check("workshop: Logan sees the overseer, the pets' tile doesn't", sees(start) and not sees(at(6729, 226)))
     check("workshop: sight_tile steps to a tile the overseer is seen from, and most tiles round it too",
