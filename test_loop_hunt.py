@@ -2713,9 +2713,14 @@ def break_home_run():
         due = loop.break_watch({**st, "gate": {"break_due_at": time.time(), "break_starts_in_s": 600}})
         taken = loop.break_at_home({**st, "gate": {"break_due_at": time.time()}})
         soon = loop.break_at_home({**st, "gate": {"next_break_in_s": 600}})
+        # the daily budget (live 23:49:55: spent mid-visit on Aegis Keep level 3, every act refused till midnight)
+        budget = (loop.budget_watch({**st, "gate": {"daily_remaining_s": 3600}}),
+                  loop.budget_watch({**st, "gate": {"daily_remaining_s": 600}}), loop.budget_low)
     finally:
         loop_hunt.BREAK_POLL_S = saved
         store.close()
+    check("the daily budget: an hour left goes on; 10 min left winds the visit down",
+          budget == (False, True, True), str(budget))
     check("an hour off: none; due: the visit winds down, at home 'break' sent and waited out (break_due cleared); "
           "10 min off at home: taken now", (far, due, taken, loop.break_due, soon, calls[0])
           == (False, True, True, False, True, "break"), str((far, due, taken, loop.break_due, soon, calls)))

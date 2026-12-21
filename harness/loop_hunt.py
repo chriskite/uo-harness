@@ -229,6 +229,13 @@ FINISH_CHECK_S = 2.0          # how often the run looks for a `ctl stop --after-
 BREAK_SOON_S = 25 * 60.0
 BREAK_POLL_S = 5.0
 SONGS_AT_HOME = True          # HuntLoop.songs_at_home (a switch for the simulator)
+# The agent gate's daily budget (agent_gate.DAILY_CAP_S): once it is spent the gate refuses every act wherever Logan
+# stands (live 2026-12-20 23:49:55, hunt-20261220-233448-da5c: "walk refused: ERR daily agent budget exhausted (14 h)"
+# on Aegis Keep level 3 mid-visit, the escape refused too, Logan left standing in the dungeon till midnight). A visit
+# winds down (out with the pets, home) with under BUDGET_LEAVE_S left, and none starts with under BUDGET_SOON_S left
+# (a Winterlands session can't be left: 15 min plus the way there and back)
+BUDGET_LEAVE_S = 12 * 60.0
+BUDGET_SOON_S = 25 * 60.0
 STOP_POLL_S = 0.5             # how often watch_stop looks for a `ctl stop` (its own store connection)
 ROPE_COOLDOWN_S = 5.3         # knowledge #13325: 5 s from the use (unless PvP flagged), a margin
 ROPE_RETRY_S = 2.0            # after a try that found no landing or got no cursor
@@ -1060,6 +1067,7 @@ class HuntLoop:
         self.stranded = None         # corpse_return: no way back to the hunt's floor, the leave (tick) out by a moongate
         self.finish_requested = False  # ctl stop --after-trip asked this run to end at home (finished)
         self.break_due = False         # the agent gate announced its break: the visit winds down to take it at home
+        self.budget_low = False        # the daily budget nearly spent: the visit winds down, the run ends at home
         self.amulet = None           # the server's winter-amulet line, once heard (on_amulet; --until-amulet: finished)
         self._finish_checked = 0.0     # monotonic: the last look at that request
         self.rearm_failed = None     # why the last re-equip couldn't be planned (logged once)
@@ -9188,6 +9196,22 @@ class HuntLoop:
             tried[due[0]] = tried.get(due[0], 0) + 1   # twice each at most ("no target cursor", the gap's "wait" once)
             self.team.song(st, only=(due[0],), renew_s=tamer.SONG_HOME_RENEW_S)
 
+    def budget_left(self, st) -> float | None:
+        """Seconds of the agent gate's daily budget left (its daily_remaining_s), None when the state has no gate."""
+        left = (st.get("gate") or {}).get("daily_remaining_s")
+        return None if left is None else float(left)
+
+    def budget_watch(self, st) -> bool:
+        """Under BUDGET_LEAVE_S of the daily budget left: True, logged once; the visit winds down to end at home."""
+        left = self.budget_left(st)
+        if left is None or left >= BUDGET_LEAVE_S:
+            return False
+        if not self.budget_low:
+            self.budget_low = True
+            log(f"the agent's daily budget has {left / 60:.0f} min left: winding down, out with the pets, home before "
+                f"it is spent")
+        return True
+
     def break_watch(self, st) -> bool:
         """The agent gate's break is due (its break_due_at, BREAK_GRACE_S before it starts by itself): True, logged once;
         the visit winds down to take it at home (BREAK_SOON_S' rule)."""
@@ -9432,6 +9456,9 @@ class HuntLoop:
         if recall and (self.finished() or self.timed_out()):
             log("the run is over (--kills / --timeout): not resting or going back in")
             return False
+        if recall and (left := self.budget_left(self.state())) is not None and left < BUDGET_SOON_S:
+            log(f"the agent's daily budget has {left / 60:.0f} min left: the run ends here at home")
+            return False
         if recall:
             self.break_at_home(self.state())
             self.songs_at_home()
@@ -9568,7 +9595,7 @@ class HuntLoop:
             elif self.corpse_run is not None and self.corpse_age() >= CORPSE_RUN_S:
                 self.corpse_clear(f"given up: {self.corpse_age() / 60:.0f} min since the death", "expired", st)
         attackers = self.attackers(st)
-        winding = self.finished() or self.timed_out() or self.break_watch(st)
+        winding = self.finished() or self.timed_out() or self.break_watch(st) or self.budget_watch(st)
         if winding and self.args.winterlands and self.visit is not None:
             # --winterlands: no way out but the session's end (no recall inside, no gate: winterlands_over), so a stop
             # request, --kills or --timeout plays the session on to its ejection and the run ends at home after it
@@ -9590,7 +9617,7 @@ class HuntLoop:
             reason = (self.stranded, "info")
         if reason is None and winding and ((not attackers and not self.corpses) or self.timed_out(60.0)):
             reason = (self.finish_why() if self.finished() else "time is up" if self.timed_out()
-                      else "break due", "info")
+                      else "the daily budget nearly spent" if self.budget_low else "break due", "info")
         if reason is None and not winding and not attackers and self.engaged is None and not self.corpses:
             reason = self.loot_home(st) or self.oxygen_return(st)
         if self.crawl is not None:
@@ -9846,6 +9873,8 @@ class HuntLoop:
                 # started at home with hurt pets (live 2026-11-10 22:39, after a death: Clicquot 13 %, Borealish 17 %,
                 # below --pet-leave-at): the rest between visits first (rest: the vet supplies to --pet-heal-at)
                 raise Abort(f"the pets aren't healed after {self.args.rest_timeout:.0f} s of rest: not going in")
+            if (left := self.budget_left(st)) is not None and left < BUDGET_SOON_S:
+                raise Abort(f"the agent's daily budget has {left / 60:.0f} min left: not going in")
             self.break_at_home(st)
             self.songs_at_home()
             entered = self.enter_by_recall()
