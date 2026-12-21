@@ -45,8 +45,10 @@
     "start_note": "the platform tile of the user's Normal arrival (13:56:32.90, z 58): --at-hunt starts here, inside a session (event.arrival)"
   },
   "defaults": {
-    "pets_first": [],
-    "pets_first_note": "no Winterlands type is known to go for the pets first",
+    "pets_first": [
+      "winter wolfrider"
+    ],
+    "pets_first_note": "the winter wolfrider (nightly 2026-12-21: n=40 '*fires volley*' with Logan within 10 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): a number on a pet of ours 0.0-1.0 s after 29 of 40 volleys, on Logan after 4; its plain shots on Logan 5 numbers in the 7.3 h, against ~170 a 96-run batch in the simulator, whose nearest-seen wake took Logan. 4 of 40 on Logan live, 0 here [INFERENCE: with no pet in its reach then]",
     "pet_ref": {
       "pet": "FlUOrencePugh",
       "bestiary": "Widows",

@@ -19946,6 +19946,24 @@ def test_winterlands_snowballs_never_on_logan():
           str(dict(on)))
 
 
+def test_winterlands_wolfrider_pets_first():
+    print("== Winterlands: a winter wolfrider takes a pet of ours over Logan nearer it (live 2026-12-19/20: 29 of 40 "
+          "volleys on a pet, 4 on Logan; 5 plain shots on him in 7.3 h) ==")
+    picks = collections.Counter()
+    for seed in range(12):
+        w, m = wl_fight("winter wolfrider", (6663, 251), at=(6663, 254, 40), pets=(6663, 260))
+        w.rng.seed(seed)
+        m.target, m.threat = None, {}
+        for _ in range(100):
+            w._think(m)
+            if m.target is not None:
+                break
+            w.t += 0.1
+        picks["logan" if m.target == w.player.serial else "pet" if m.target in {p.serial for p in w.pets()}
+              else "none"] += 1
+    check("Logan 3 off it, the pets 6 off: it takes a pet every time", picks["pet"] == 12, str(dict(picks)))
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -20110,7 +20128,7 @@ def main():
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
-              test_winterlands_snowballs_never_on_logan):
+              test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

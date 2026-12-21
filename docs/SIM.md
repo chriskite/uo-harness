@@ -9689,8 +9689,13 @@ batch, the miscreant 2 % / 14 %, the wolfrider 2 % / 10 %, the winter storm 15 %
   the same window 6 s earlier), Logan's 4. Both had `target` "random" (a third on Logan with all of ours in reach):
   now on its target, and the snowballs (`target` "pet") on a pet in its reach even with it on Logan: none of the 368 on
   him. Tests: test_sim `test_winterlands_throws_on_its_target` (the miscreant and the wolfrider on a pet, Logan 4 off:
-  0 on him, 5 and 16 before), `test_winterlands_snowballs_never_on_logan` (with it on Logan: 0, 22 before). ('*readies gifts*' is a throw on the pets too, 0.5-2.5 s after it, 392
-  overseers' and 658 workers', none on Logan: still an emote here, no number on Logan either way.)
+  0 on him, 5 and 16 before), `test_winterlands_snowballs_never_on_logan` (with it on Logan: 0, 22 before).
+  ('*readies gifts*' is a throw on the pets too, 0.5-2.5 s after it, 392 overseers' and 658 workers', none on Logan:
+  still an emote here, no number on Logan either way.)
+- **The wolfrider goes for the pets**: besides the 29 of 40 volleys on a pet, its plain shots put 5 numbers on Logan
+  in the 7.3 h, the batch's ~170 (its nearest-seen wake took Logan): `defaults.pets_first` ["winter wolfrider"].
+  Test: test_sim `test_winterlands_wolfrider_pets_first` (Logan 3 off it, the pets 6: a pet 12 of 12, Logan 12 of 12
+  before).
 - **The winter storm's strike as modelled**: 171 numbers on Logan with its art 0xB23F on his tile, at 3 (75) and 4
   (89) off an awake storm (1-2: 5), none at 5+ off over 374 sampled seconds there; 8-19 as seen. Radius 4, every
   1.5-2.0 s, 12-23 / 0.81 hold. Live ran before ce01cbc (the 2026-12-20 nightly's storm special and so its `AREA_R` 5,
