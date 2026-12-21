@@ -9875,3 +9875,11 @@ nearest-monster reading of its carve's ticks; parity's SCAN_V 7 files them under
   0.02; after the carve and the throws' targets (96 runs) bleed 0.12, miscreant 0.05, wolfrider 0.11; after all four
   (48 runs) bleed 0.14 (the enforcer's ticks 0.11 of it), miscreant 0.01, wolfrider 0.02, enforcer 0.02, overseer 0.03 /
   0.03, storm 0.01. On Logan 1,434 -> 1,315 an hour (live 1,888).
+- **The gifts** (the rate was assumed): in the runner's stretches 141 gifts in view (0.33 a minute, as `per_min`),
+  first seen 0-4 off 40, 5-12 47, 13-18 54; Logan opened 69 (9.8 an hour): 41 traps (15 bled, 5 ticks of 16-20), 26
+  score, 2 damage bonus; the trap's number 9-60 (28 of 9-17, 13 of 39-60, mean 24.5). Now `near_r` 0-18, p 0.594 /
+  0.377 / 0.029, `bleed_p` 0.366 (were 0-4, 0.786 / 0.071 / 0.143, 0.18). Test: test_sim `test_winterlands_gift_odds`.
+  48 runs: opened 14.2 an hour (was 17.9), traps 8.7 (14.1; live 5.8); shares gift trap 0.36 -> 0.25, gift bleed 0.16
+  -> 0.25 (live 0.07 and 0.08): the batch still opens half as many again as live (78 % of those dropped to live's 49 %;
+  other players take gifts live [INFERENCE]), its trap's uniform 10-56 averages 33 to live's 24.5, and its total on
+  Logan is 1,166 an hour to live's 1,888.
