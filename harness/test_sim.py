@@ -12042,6 +12042,36 @@ def test_tidal_level3_bursts():
           f"{dict(fired)} {dict(struck)}")
 
 
+def test_tidal_gcz_spell_on_logan():
+    print("== Tidal Tomb level 3: a giant combustive zoa fighting a pet sends ~6 % of its single spells at Logan, not "
+          "the 20 % default ==")
+    x, y = TIDAL_L3[0], TIDAL_L3[1] - 6
+    w = tidal_world(TIDAL_L3, [{"key": "giant combustive zoa", "at": [x, y, -50]}])
+    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    m.hits = m.hits_max = 10 ** 6
+    m.next_step = 1e9
+    m.spec = {**m.spec, "melee": None, "specials": []}       # its single spells alone, not the scorch, volley, lightning
+    for o in w.team():
+        o.hits = o.hits_max = 10 ** 6
+    for p in w.pets():
+        p.mode = "stay"
+    gb = next(p for p in w.pets() if p.name == "GraveRobber")
+    gb.x, gb.y = x + 1, y
+    m.target, m.threat = gb.serial, {gb.serial: 1e6}
+    on, orig_hurt = {"logan": 0, "pets": 0}, w.hurt
+
+    def hurt(victim, amount, by, kind="melee", song_pets=True, **kw):
+        if kind == "spell" and by is m:
+            on["logan" if victim is w.player else "pets"] += 1
+        orig_hurt(victim, amount, by, kind, song_pets, **kw)
+    w.hurt = hurt
+    w.run_until(2400.0)
+    n = on["logan"] + on["pets"]
+    # live (docs/NOTES.md "Tidal Tomb: the combustive zoas' spells", 15 captures): column 10 of 155, explosion 2 of 56
+    # on Logan, 12 of 211 (0.057); the simulator's default SHOT_AT_PLAYER_P sent 0.2
+    check("its single spells on Logan 2-11 % of 200+", n >= 200 and 0.02 <= on["logan"] / n <= 0.11, str(on))
+
+
 def test_tidal_recall_rule():
     print("== the recall rule knows both dungeons: Tidal Tomb's gold gates, the Mausoleum's still ==")
     import escape
@@ -20077,7 +20107,7 @@ def main():
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,
-              test_tidal_level3_reach,
+              test_tidal_level3_reach, test_tidal_gcz_spell_on_logan,
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
               test_consort_lurk, test_approach_short_of_consort, test_consort_spot_open_after_death,
