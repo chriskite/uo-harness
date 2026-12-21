@@ -2496,6 +2496,49 @@ def wl_incoming_run():
           and out["coming, a pet beside it"] == (False, []), str(out))
 
 
+def wl_guard_not_kill_run():
+    print("\n== --winterlands: no 'All Kill' at a monster already on the pets ('All Guard Me' instead), nor at one no pet "
+          "sees ==")
+    # user 2026-12-20: "If a mob is aggo'd on the pets we don't need to issue a new 'All Kill' for it, we just need 'All
+    # Guard Me'"; "it keeps all killing things the pets can't see"
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    W4 = 0x00061E11
+    out = {}
+    for case in ("on the pets", "no pet sees it", "neither"):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.phase = "after"
+        pet_dx = 4 if case == "on the pets" else 8
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100),
+                  mobile20(GRAVEBUG, SPOT[0] + pet_dx, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"),
+                  mobile20(W4, SPOT[0] + 5, SPOT[1], SHADE_WOLF, flags=0x40), name_pkt(W4, "a shade wolf"))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--no-loot", "--no-songs", "--human",
+                                                  "off", "--no-map", "--spot", str(SPOT[0]), str(SPOT[1]), "--memory",
+                                                  db, "--winterlands", "normal"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        try:
+            loop.team.setup(loop.state())
+            loop.team.arrived()
+            loop.team.guard_t = -1e9
+            if case == "on the pets":
+                loop.hurt_t[GRAVEBUG] = time.monotonic()
+            if case == "no pet sees it":
+                loop.team.pet_sight_step = lambda s: False
+            n = len(link.log)
+            loop.team.all_kill(W4)
+        finally:
+            store.close()
+        out[case] = ([x[2] for x in link.log[n:] if x[1] == "say"],
+                     [x[3] for x in link.log[n:] if x[1] == "target" and x[2] == "kill"])
+    check("on the pets: 'All Guard Me', no 'All Kill'; no pet sees it: nothing said; else 'All Kill' at it",
+          out["on the pets"] == (["All Guard Me"], []) and out["no pet sees it"] == ([], [])
+          and out["neither"] == (["All Kill"], [W4]), str(out))
+
+
 def wl_retry_run():
     print("\n== --winterlands: an 'All Kill' no pet took goes again after 3 s, at most 3 times ==")
     # live 2026-12-20 00:02:07-25 and 00:04:31-50 (hunt-20261219-235642-dccf): 'All Kill' at a workshop overseer and an
@@ -2957,6 +3000,7 @@ if __name__ == "__main__":
             unseen_moved_run()
             wl_low_pay_run()
             break_home_run()
+            wl_guard_not_kill_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

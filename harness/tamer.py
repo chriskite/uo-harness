@@ -203,6 +203,13 @@ WL_KILL_RETRY_TILE_S = 0.4    # ... plus this a tile the nearest pet still has t
 # and columns and trying to all kill things it can't see". 0: off
 WL_SIGHT_STEPS = 4
 WL_SIGHT_WAIT_S = 2.0         # ...then up to this long for a pet's tile to see it (they follow on guard)
+# ...and no 'All Kill' at all when still no pet sees it (all_kill; one hitting us gets 'All Guard Me' instead), not tried
+# again for WL_PET_UNSEEN_S (user 2026-12-20 21:5x: "I had to keep manually 'All Guard Me'ing since it keeps all killing
+# things the pets can't see"; hunt-20261220-212737-ca6e 21:52:19-21:53:36: 'All Kill' after "still no pet sees" and
+# "no tile ... lets them", six hand guards in 7 min)
+WL_PET_SIGHT_ONLY = True
+WL_PET_UNSEEN_S = 4.0
+WL_PETS_FOE_GUARD = True      # --winterlands: one already fighting the pets (Team.on_pets) gets 'All Guard Me', not 'All Kill'
 # --winterlands: a monster hitting us is held only with a live pet within this of it (free_threats; ALONE_R 3 for the
 # ones coming at us). Live 01:24:47-01:25:15 hunt-20261220-005701-ddc2: a winterlands enforcer carved Logan from 1 off
 # for 28 s (bleed 117 of the 290 that killed him) while the pets fought a minion and a worker 2-3 off it: one 'All
@@ -2339,6 +2346,7 @@ class Team:
         self.beyond = set()              # (skill, creature type) failed "beyond your skill"
         self.kill_t = {}                 # serial -> our last "All Kill" at it
         self.kill_tries = {}             # serial -> 'All Kill's at it within KILL_REPEAT_S (wl_kill_due)
+        self.pet_unseen_t = {}           # serial -> when no pet saw it at an 'All Kill' (WL_PET_SIGHT_ONLY)
         self.grip = None                 # (monotonic time of a GRIPPERS line, its creature types) till grip_kill answers
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
@@ -9430,25 +9438,28 @@ class Team:
             left = max(left, SONG_S if ends is None else ends - time.time())
         return left
 
-    def pet_sight_step(self, serial: int) -> None:
+    def pet_sight_step(self, serial: int) -> bool:
         """--winterlands, before an 'All Kill' at `serial`: no live pet's tile sees it (aggro.View.we_see, the server's
-        targeting rule) while we do (the pets ignore the order: WL_SIGHT_STEPS' evidence) -> walk up to WL_SIGHT_STEPS to
-        the tile sight_tile picks (it sees the target and the most tiles round it do, out of every area hit's reach and
-        fire, off the melee of any other awake monster), then wait up to WL_SIGHT_WAIT_S for a pet to stand where it
-        sees it."""
+        targeting rule; a pet beside it counts as seeing it) while we do (the pets ignore the order: WL_SIGHT_STEPS'
+        evidence) -> walk up to WL_SIGHT_STEPS to the tile sight_tile picks (it sees the target and the most tiles round
+        it do, out of every area hit's reach and fire, off the melee of any other awake monster), then wait up to
+        WL_SIGHT_WAIT_S for a pet to stand where it sees it. False when no pet sees it still (all_kill sends no order:
+        WL_PET_SIGHT_ONLY), True otherwise (no judgement possible counts as seen)."""
         h = self.h
         st = h.link.last
         v = self.view(st)
         m = next((o for o in v.mobs if o["serial"] == serial), None)
         if not WL_SIGHT_STEPS or v.walk is None or v.sight is None or m is None:
-            return
+            return True
         live = [p for p in self.pets(st) if not p["dead"] and p.get("x") is not None]
         pets = [(p["x"], p["y"]) for p in live]
-        if not pets or any(v.we_see(m, p, combat.VIEW_RANGE) for p in pets) \
-                or not any(p["dist"] <= ALONE_R for p in live):
+
+        def pet_sees(mm, pp) -> bool:
+            return any(cheb(p, mm["pos"]) <= 1 or v.we_see(mm, p, combat.VIEW_RANGE) for p in pp)
+        if not pets or pet_sees(m, pets) or not any(p["dist"] <= ALONE_R for p in live):
             # a pet sees it, or none is with us to follow the step (live 01:15:08 hunt-20261220-005701-ddc2: the pets
             # 11 off on a packed snow, two steps "so they do" and 2 s waits for nothing)
-            return
+            return True
         clear, fire = ClearOf(self.area_zone(st)), self.fire_tiles(st)
         awake = [o["pos"][:2] for o in v.mobs if o["war"] and o["serial"] != serial]
         # an awake target: never into its melee nor nearer it than here (live 01:25:11 hunt-20261220-005701-ddc2: the
@@ -9466,8 +9477,8 @@ class Team:
                           and cheb(t, m["pos"]) >= max(near_t, 2 if m["war"] else 0))
         what = f"{m['kind']} 0x{serial:08X} at {m['pos'][:2]}"
         if best is None:
-            log(f"no pet sees the {what}, and no tile within {WL_SIGHT_STEPS} steps lets them: 'All Kill' from here")
-            return
+            log(f"no pet sees the {what}, and no tile within {WL_SIGHT_STEPS} steps lets them")
+            return not WL_PET_SIGHT_ONLY
         label = "so the pets see the target"
         log(f"no pet sees the {what} from where they stand: stepping to {best[:2]} so they do")
         self.count("pet_sight_moves")
@@ -9483,12 +9494,16 @@ class Team:
         def seen(s) -> bool:
             v2 = self.view(s)
             m2 = next((o for o in v2.mobs if o["serial"] == serial), None)
-            return m2 is None or any(v2.we_see(m2, (p["x"], p["y"]), combat.VIEW_RANGE)
+            return m2 is None or any(cheb((p["x"], p["y"]), m2["pos"]) <= 1
+                                     or v2.we_see(m2, (p["x"], p["y"]), combat.VIEW_RANGE)
                                      for p in self.pets(s) if not p["dead"] and p.get("x") is not None)
         if on_us:
-            return                        # no standing still with a monster on us: the command goes at once
+            # no standing still with a monster on us: the command goes at once, if a pet sees it now
+            return seen(h.link.last) or not WL_PET_SIGHT_ONLY
         if h.wait_for(seen, WL_SIGHT_WAIT_S) is None:
             log(f"pet sight step: still no pet sees the {what} after {WL_SIGHT_WAIT_S:.0f} s")
+            return not WL_PET_SIGHT_ONLY
+        return True
 
     def all_kill(self, serial: int, player: bool = False, settle: bool = True):
         """'All Kill' and the target cursor answered with `serial` (a mob already on us; `player`: a player attacking
@@ -9507,8 +9522,29 @@ class Team:
                     return
                 log(f"'All Kill' at the {winterlands.BROOD_MAKER[kind]} 0x{maker:08X}, not its {kind} 0x{serial:08X}")
                 serial = maker
+            if WL_PETS_FOE_GUARD and self.on_pets(st0, serial):
+                # already fighting the pets: no new 'All Kill', 'All Guard Me' (user 2026-12-20: "If a mob is aggo'd on
+                # the pets we don't need to issue a new 'All Kill' for it, we just need 'All Guard Me'")
+                if time.monotonic() - self.guard_t >= GUARD_REPEAT_S:
+                    log(f"0x{serial:08X} is on the pets already: 'All Guard Me', no 'All Kill'")
+                    self.count("wl_pets_foe_guards")
+                    self.guard()
+                return
             if settle:
-                self.pet_sight_step(serial)
+                now = time.monotonic()
+                if WL_PET_SIGHT_ONLY and now - self.pet_unseen_t.get(serial, -1e9) < WL_PET_UNSEEN_S:
+                    return                # just found unseen by the pets: no step nor order again yet
+                if not self.pet_sight_step(serial):
+                    self.pet_unseen_t[serial] = time.monotonic()
+                    self.count("wl_unseen_no_kill")
+                    if any(serial_of(a["serial"]) == serial for a in h.attackers(h.link.last)) \
+                            and time.monotonic() - self.guard_t >= GUARD_REPEAT_S:
+                        log(f"no 'All Kill' at 0x{serial:08X}: no pet sees it (they ignore the order); it hits us: "
+                            f"'All Guard Me'")
+                        self.guard()
+                    else:
+                        log(f"no 'All Kill' at 0x{serial:08X}: no pet sees it (they ignore the order)")
+                    return
         now = time.monotonic()
         if now - self.kill_t.get(serial, -1e9) < KILL_REPEAT_S:
             self.kill_tries[serial] = self.kill_tries.get(serial, 1) + 1    # wl_kill_due's retries
@@ -9534,6 +9570,22 @@ class Team:
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
+
+    def on_pets(self, st, serial: int) -> bool:
+        """`serial` fights the pets: in war mode with a live pet within PET_NEAR of it, that pet or it hurt within
+        ENGAGED_S. Not one shooting a pet from range: no pet is at it, and 'All Kill' sends them (lone_fight's ranged
+        case, user 2026-12-18)."""
+        mob = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
+        if mob.get("x") is None or not (mob.get("flags") or 0) & aggro.WAR:
+            return False
+        now = time.monotonic()
+        hurt = self.h.hurt_t
+        at = (mob["x"], mob["y"])
+        if any(not p["dead"] and p.get("x") is not None and cheb((p["x"], p["y"]), at) <= PET_NEAR
+               and (now - hurt.get(p["serial"], -1e9) <= ENGAGED_S or now - hurt.get(serial, -1e9) <= ENGAGED_S)
+               for p in self.pets(st)):
+            return True
+        return False
 
     def on_us_guard(self, st) -> bool:
         """A monster hitting us with no live pet beside it (WL_HELD_R) gets the pets by 'All Guard Me' at once, before any

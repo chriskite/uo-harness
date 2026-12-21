@@ -1087,6 +1087,15 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    21:40:49-21:41:06, hunt-20261220-212737-ca6e: an enforcer carved Logan for 13 s under an 'All Kill' the pets, 2-3
    tiles off it, hadn't finished. Three bleeds stacked and he died. A rule that held him still instead (39d911b) was
    reverted on the user's word.
+   No 'All Kill' at a monster already fighting the pets (`Team.on_pets`: in war mode, a live pet within `PET_NEAR`,
+   either hurt within `ENGAGED_S`). It gets 'All Guard Me' instead (`WL_PETS_FOE_GUARD`; user 2026-12-20: "If a mob
+   is aggo'd on the pets we don't need to issue a new 'All Kill' for it, we just need 'All Guard Me'"). A monster
+   shooting a pet from range still gets 'All Kill' (lone_fight's ranged case). No 'All Kill' at one no pet sees, once
+   the sight step (`pet_sight_step`) found no tile or the pets still didn't see it after it (`WL_PET_SIGHT_ONLY`; a
+   pet beside it counts as seeing it). One hitting Logan gets 'All Guard Me' instead, and the target isn't tried again
+   for `WL_PET_UNSEEN_S` (4 s). User: "I had to keep manually 'All Guard Me'ing since it keeps all killing things the
+   pets can't see"; hunt-20261220-212737-ca6e 21:52-21:53 had six hand guards in 7 min. test_loop_hunt
+   `wl_guard_not_kill_run`.
    Hard: hoary wyrms are never pulled (`--never-aggro`). Normal's hoary wyrms (the east-tip nests, know #17413) are
    fought, with Logan kept 12+ off an awake one for its winter storm (`tamer.CLOCK_KEEP_KINDS`, the clock rule: vet
    channels begun only after a storm ends, `clock_after_s`; know #17414; test_sim `test_winterlands_wyrm_storm`).
