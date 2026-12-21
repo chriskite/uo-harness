@@ -1254,6 +1254,41 @@ monsters' hits on each of us.
 - Of the ~45 rates compared, 2 outside their 95 % interval is what parity itself would give by chance (2.25
   expected); both are 1.1-1.2x.
 
+### Parity: the live side names traps and bleeds (nightly 2026-12-21)
+
+The simulator names the damage on Logan by its cause (`player_damage_by`: the monster, else the kind: "blood trap",
+"spike trap", "gift trap", "gift bleed", "bleed" for a monster's bleed ticks); parity's live side gave each number to
+the nearest monster in war mode within 12, else "unknown". Damage with no monster behind it was "unknown" live and
+named simulated, a one-sided pair every night. Now `parity.live_sources` names each live number as the simulator
+does: a Winterlands gift trap's by its line over Logan ("The gift is a trap!", the number with it), else the damage
+review's reading of the same capture (`damage_review.scan` + `classify`): a DoT tick by what put its stack on (the blood
+trap's pulse, the spike trap's line, "Shard fragments cause you to bleed!" for "gift bleed", any other bleed
+"bleed"), a spike trap's hit by its line, else the monster it reads (a hostile copy of Logan or a pet "transfixed
+copy"); its "unknown" falls back to the nearest monster as before. The scan replays each capture twice (SCAN_V 7).
+Shares of the damage on us, live / sim, on the nightly batches (live 2026-12-18 04:00 to 12-21 04:00):
+
+| time 1 | before | after | sim |
+|---|---|---|---|
+| unknown | 0.09 | 0.00 | 0.00 |
+| blood trap | 0.00 | 0.07 | 0.09 |
+| greater earth elemental | 0.36 | 0.38 | 0.52 |
+| apostate soldier | 0.11 | 0.07 | 0.03 |
+
+| winterlands normal | before | after | sim |
+|---|---|---|---|
+| unknown | 0.20 | 0.03 | 0.00 |
+| ? (a nameless mobile) | 0.04 | 0.00 | 0.00 |
+| gift trap | 0.00 | 0.07 | 0.32 |
+| gift bleed | 0.00 | 0.08 | 0.14 |
+| bleed | 0.00 | 0.19 | 0.04 |
+| winter storm | 0.15 | 0.12 | 0.02 |
+| winterlands enforcer | 0.14 | 0.02 | 0.02 |
+
+What still differs is the simulator's: the gift traps (138 an hour live, 458 simulated), the monsters' bleeds (368
+an hour live, the shardlings' ice shards among them, against 55), the hoary wyrm (0.10 live, none simulated), the winter
+storm, the miscreant (0.01 / 0.14) and wolfrider (0.02 / 0.10); in Time the greater water elemental and apostate
+medic (0.07 and 0.06 live, none simulated).
+
 ## Shoving and stamina (2026-10-22)
 
 User 2026-10-22: "in Outlands I can run through mobs when I have full stamina, and they block me when I don't". Before,

@@ -16,10 +16,11 @@ eerie block counts no eerie corpses.
 Both sides are the runner's own records: the visits (`episodes`, loop hunt, style pets), its `fight`, `death` and
 `leave` job events. Live they come from the memory store (the main checkout's), simulated from run.py's `--json`
 summaries (`visits`, `fights`, `death_events`, `leave_events`). What the runner doesn't record comes live from the
-captures (every overhead "-N" on the pets in the visits' windows, Logan's put on the nearest monster in war mode
-within 12 tiles, each monster's first sighting on the level; cached in <logs>/parity_live_scan.json) and simulated
-from the world's own accounting (`pet_damage_taken`, `player_damage_by`, `met`); the eerie corpses live from the
-proxy's `eerie_corpse` events. The interval is a bootstrap over the live visits (each visit's counts and hours
+captures (every overhead "-N" on the pets in the visits' windows; Logan's by the source the simulator names
+(`live_sources`: the damage review's reading of it, a Winterlands gift trap's by its line, else the nearest monster
+in war mode within 12 tiles); each monster's first sighting on the level; cached in <logs>/parity_live_scan.json) and
+simulated from the world's own accounting (`pet_damage_taken`, `player_damage_by`, `met`); the eerie corpses live from
+the proxy's `eerie_corpse` events. The interval is a bootstrap over the live visits (each visit's counts and hours
 resampled together), widened for a rare count (200 events or fewer) to its exact Poisson interval; a simulated rate
 outside it is marked `<<` or `>>`. Deaths in a visit left for a red or a
 hostile player don't count on either side (the simulator has no such players).
@@ -54,6 +55,8 @@ VIEW = 18          # the client's view range (combat.VIEW_RANGE): a corpse this 
 COUNTS = ["kills", "gold", "hits_lost", "potions", "vet", "standoffs", "retreats", "pull_holds", "soul_jars",
           "lost_kills", "discord_ok", "discord_fail", "calm_ok", "calm_fail"]
 NUM = re.compile(r"^([-+])(\d+)$")
+HOSTILE = (3, 4, 5, 6)   # notorieties of what may hurt us (a courier, 7, or a player in war mode never does)
+GIFT_S = 0.25            # a Winterlands gift trap's number comes with its line (live 20261219_115610: 0-1 ms after)
 
 
 def type_key(name: str | None) -> str:
@@ -162,34 +165,85 @@ def capture_windows(logs: str, visits: list[dict], me_serial: int) -> dict[str, 
     return out
 
 
-SCAN_V = 5         # the capture scan's version: a cached window of another is scanned again (5: the area north to 610)
+# the capture scan's version: a cached window of another is scanned again (5: the area north to 610; 7: Logan's numbers
+# by the source the simulator names, live_sources)
+SCAN_V = 7
 HUMAN_BODIES = (400, 401, 605, 606)
+
+
+def live_source(inc: dict | None, ours: set) -> str | None:
+    """The simulator's `player_damage_by` key for a number on Logan as the damage review read it (damage_review
+    classify), or None where it names nothing. A damage-over-time tick: the trap that put its stack on ('blood trap',
+    'spike trap': the simulator's bleed kinds), a gift trap's bleed by its line ('gift bleed'), any other bleed 'bleed'
+    (the simulator keys a monster's bleed ticks so, not by the monster); a spike trap's hit by its line; else the
+    monster the review gives it to (a hostile copy of one of `ours`, the names of Logan and the pets: 'transfixed copy';
+    a mirror ice's copy of Logan, live 2026-12-20 22:17:03, read 'logan wolf: melee')."""
+    import damage_review as dr
+    from sim.world import WL_BLEED_TEXT
+    if inc is None or inc.get("cls") == "unknown":
+        return None
+    d = inc.get("dot")
+    if d is not None:
+        src = d.get("src") or {}
+        traps = {*dr.DOT_LINES.values(), *(v[0] for v in dr.DOT_FX.values()), *(v[0] for v in dr.DOT_ART.values())}
+        if inc.get("known") is None and inc.get("owner") in traps:
+            return inc["owner"]
+        if src.get("line") == WL_BLEED_TEXT:
+            return "gift bleed"
+        if d.get("what") == "bleed":
+            return "bleed"
+    if trap := next((dr.DOT_LINES[x] for x in inc.get("lines") or () if x in dr.DOT_LINES), None):
+        return trap
+    owner = inc.get("owner")
+    if not owner:
+        return None
+    return "transfixed copy" if owner in {n.lower() for n in ours} else owner
+
+
+def live_sources(nums: list, incidents: list[dict], ours: set) -> dict[str, int]:
+    """{source: damage} of the numbers on Logan, `nums` [(t, n, the nearest monster in war mode within 12 or None, a
+    gift trap's)]: a gift trap's number 'gift trap', else the source the damage review's incident at its instant names
+    (live_source; `ours`: the names of Logan and the pets), else that nearest monster, else 'unknown'."""
+    read = {}
+    for i in incidents:
+        read.setdefault((i["t"], i["n"]), i)
+    out = {}
+    for t, n, near, gift in nums:
+        k = "gift trap" if gift else live_source(read.get((t, n)), ours) or near or "unknown"
+        out[k] = out.get(k, 0) + n
+    return out
 
 
 def _scan(job) -> list[dict]:
     """One capture replayed (replay.timed_packets through WorldRuntime): per window, the overhead "-N" on each pet,
-    Logan's by the nearest monster in war mode within 12 tiles, and the monsters met on the level (each serial's first
-    sighting with us in `area`, by name; a hostile copy of a pet counts as a transfixed copy; a human body only by a
-    creature type of the scenario's, `kinds`: the souls and knights are human-bodied, players too)."""
+    Logan's by source (live_sources: the damage review's reading of the same capture, a gift trap's line, else the
+    nearest monster in war mode within 12 tiles), and the monsters met on the level (each serial's first sighting with
+    us in `area`, by name; a hostile copy of a pet counts as a transfixed copy; a human body only by a creature type of
+    the scenario's, `kinds`: the souls and knights are human-bodied, players too)."""
     import replay
+    from sim.world import WL_GIFT_LINES
     from world.runtime import WorldRuntime
     cap, wins, me_serial, pets, area, kinds = job
     now = [None]
     rt = WorldRuntime(clock=lambda: now[0])
     out = [{"v": SCAN_V, "t0": a, "t1": b, "pets": {n: 0 for n in pets.values()}, "us_by": {}, "met": {}}
            for a, b in wins]
+    nums = [[] for _ in out]          # per window, Logan's numbers: (t, n, the nearest monster or None, a gift trap's)
     met = set()
+    names = {}                        # serial -> the last name it had (a mobile resent with none keeps it)
+    gift_t = None                     # a gift trap's line over us: its number comes with it
     for t, d, _src, p in replay.timed_packets(cap):
         now[0] = t
         rt.feed_packet(d, p)
         evs = rt.drain_events()
-        w = next((o for o in out if o["t0"] <= t <= o["t1"]), None)
-        if w is None:
+        wi = next((i for i, o in enumerate(out) if o["t0"] <= t <= o["t1"]), None)
+        if wi is None:
             continue
+        w = out[wi]
         me = rt.state.self
         if me.x is not None and area[0] <= me.x <= area[2] and area[1] <= me.y <= area[3]:
             for ms, mm in rt.state.mobiles.items():
-                if ms in met or mm.x is None or ms in pets or mm.notoriety not in (3, 4, 5, 6):
+                if ms in met or mm.x is None or ms in pets or mm.notoriety not in HOSTILE:
                     continue
                 name = mm.name or rt.state.labels.get(ms)
                 if name is None:
@@ -200,7 +254,12 @@ def _scan(job) -> list[dict]:
                     continue                  # a player
                 w["met"][k] = w["met"].get(k, 0) + 1
         for e in evs:
-            if e["ev"] != "speech_heard" or not (m := NUM.match(e.get("text") or "")) or m.group(1) != "-":
+            if e["ev"] != "speech_heard":
+                continue
+            if e.get("text") == WL_GIFT_LINES["trap"] and e["serial"] == me_serial:
+                gift_t = t
+                continue
+            if not (m := NUM.match(e.get("text") or "")) or m.group(1) != "-":
                 continue
             s, n = e["serial"], int(m.group(2))
             if s in pets:
@@ -208,14 +267,27 @@ def _scan(job) -> list[dict]:
             elif s == me_serial:
                 me, best = rt.state.self, None
                 for ms, mm in rt.state.mobiles.items():
-                    if mm.x is None or ms == me_serial or ms in pets or mm.notoriety in (1, 2) \
+                    if mm.x is None or ms == me_serial or ms in pets or mm.notoriety not in HOSTILE \
                             or not (mm.flags or 0) & 0x40:
                         continue
+                    if mm.name:
+                        names[ms] = mm.name
+                    name = names.get(ms) or rt.state.labels.get(ms)
                     dd = max(abs(mm.x - me.x), abs(mm.y - me.y))
-                    if dd <= 12 and (best is None or dd < best[0]):
-                        best = (dd, type_key(mm.name))
-                k = best[1] if best else "unknown"
-                w["us_by"][k] = w["us_by"].get(k, 0) + n
+                    if name and dd <= 12 and (best is None or dd < best[0]):
+                        best = (dd, "transfixed copy" if name in pets.values() or name == me.name else type_key(name))
+                gift = gift_t is not None and t - gift_t <= GIFT_S
+                if gift:
+                    gift_t = None             # one number a gift
+                nums[wi].append((t, n, best[1] if best else None, gift))
+    incidents = []
+    if any(nums):
+        import damage_review as dr
+        incidents, _ = dr.scan(cap, min(a for a, _ in wins), max(b for _, b in wins) + 1.0)
+        dr.classify(incidents)
+    ours = {*pets.values(), *([rt.state.self.name] if rt.state.self.name else [])}
+    for w, ns in zip(out, nums):
+        w["us_by"] = live_sources(ns, incidents, ours)
     return out
 
 
@@ -402,8 +474,8 @@ def report(live: list[dict], live_fights: list[dict], scan: list[dict], sim: lis
             line(k, rows, world["met"].get(k[4:], 0) / wh)
         sl, ss = source_shares(scan, world)
         top = sorted(set(sl) | set(ss), key=lambda k: -(sl.get(k, 0) + ss.get(k, 0)))
-        out.append("damage on us by source, share (live: overhead numbers, the nearest monster in war mode; "
-                   "simulated: the world's accounting; the totals are the 'us' row above):")
+        out.append("damage on us by source, share (live: overhead numbers by the damage review's reading, else the "
+                   "nearest monster in war mode; simulated: the world's accounting; the totals are the 'us' row above):")
         out += [f"  {k:<22} {sl.get(k, 0):>9.2f} {'':>19} {ss.get(k, 0):>9.2f}" for k in top[:16]]
     kl, ks = kill_times(live_fights), kill_times(sim_fights)
     out.append("time to kill, median s (n): live / sim")
@@ -419,8 +491,8 @@ def report(live: list[dict], live_fights: list[dict], scan: list[dict], sim: lis
 
 
 def source_shares(scan: list[dict], world: dict) -> tuple[dict, dict]:
-    """({source: share of the damage on us}, the same simulated): live from the capture scan's overhead numbers, the
-    simulator's from its own accounting (`player_damage_by`)."""
+    """({source: share of the damage on us}, the same simulated): live from the capture scan's overhead numbers (named
+    as the simulator names them, live_sources), the simulator's from its own accounting (`player_damage_by`)."""
     by_l, by_s = {}, world["us_by"]
     for w in scan:
         for k, d in w["us_by"].items():
