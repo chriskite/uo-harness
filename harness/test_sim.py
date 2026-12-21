@@ -11965,6 +11965,28 @@ def test_avoid_backlash():
           str(picked))
 
 
+def test_tidal_level3_reach():
+    print("== Tidal Tomb level 3: no time limit as the live runs (they leave on the loot), so 10 min left after the walk "
+          "in doesn't hold the crawl within 150 route steps of the way out ==")
+    import time
+    import types
+    import loop_hunt
+    from sim import run as simrun
+    from sim.scenario import load, select_level
+    sc = load("tidal_tomb")
+    select_level(sc, "3")
+    args = loop_hunt.arg_parser().parse_args(simrun.runner_args(sc, [], 30.0))
+    # live (nightly 2026-12-21, 11 hunt tasks 2026-12-19..20): no --timeout, crawl time 0.30 in zones 4-7 (160-319 route
+    # steps from the arrival), where the greater frenzyfin and voidfin stand; the sim's 30 min, ~20 of it the walk in,
+    # left a bound of 150 and none of its time beyond zone 3
+    h = types.SimpleNamespace(args=args, leave_gates=[tuple(g) for g in args.leave_gate or []],
+                              t0=time.monotonic() - 20 * 60, home_since=None)
+    h.walks_out = types.MethodType(loop_hunt.HuntLoop.walks_out, h)
+    bound = loop_hunt.HuntLoop.out_bound(h, None)
+    check("the leave walks to level 2's gate, with no reach bound 20 min in", h.walks_out() and bound is None,
+          f"timeout {args.timeout} bound {bound}")
+
+
 def test_tidal_level3_bursts():
     print("== Tidal Tomb level 3: a sea serpent's area hit on us within 3 only; a giant astral zoa's two bursts both fire ==")
     import collections
@@ -20078,6 +20100,7 @@ def main():
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,
+              test_tidal_level3_reach,
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
               test_consort_lurk, test_approach_short_of_consort, test_consort_spot_open_after_death,

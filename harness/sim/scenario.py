@@ -296,7 +296,7 @@ LEVEL_RUNNER_KEYS = ("enter_via", "fight_via", "leave_gates", "leave_via", "craw
 
 def levels(sc: dict) -> list[dict]:
     """The dungeon's levels a run can hunt (the runner block's `levels`): each {name, note, default?, area?, start?,
-    enter_via?, fight_via?, leave_gates?, leave_via?, crawl_avoid?, crawl_box?, others?, reds?}."""
+    enter_via?, fight_via?, leave_gates?, leave_via?, crawl_avoid?, crawl_box?, timeout?, others?, reds?}."""
     return (sc.get("runner") or {}).get("levels") or []
 
 
@@ -304,7 +304,8 @@ def select_level(sc: dict, name: str | None) -> None:
     """Hunt the level `name` (run.py --level): its `area` (the per-hour numbers' box), its arrival `start` (where
     --at-hunt starts), the ways in and out it names (`enter_via`, `fight_via`, `leave_gates`, `leave_via`: run.py's
     runner defaults) and its `crawl_avoid` and `crawl_box` boxes instead of the scenario's, a key it
-    lacks staying the scenario's; its `others` keys over the
+    lacks staying the scenario's; its `timeout` (the runner's --timeout in seconds instead of run.py's --minutes; 0:
+    none, as the live runs there); its `others` keys over the
     scenario's `others` block (the level's own crowd: Shadowspire's level 2), its `reds` keys over the scenario's `reds`
     (the reds' fight level, walk-in levels and landing there: the Ossuary's level 2); and its own live `trip` (run.py --compare),
     none if it has none: the scenario's trip is the default level's. None: as it is. ValueError for a level the scenario
@@ -322,6 +323,8 @@ def select_level(sc: dict, name: str | None) -> None:
     for k in LEVEL_RUNNER_KEYS:
         if k in lv:
             sc["runner"][k] = [list(p) for p in lv[k]]
+    if "timeout" in lv:
+        sc["runner"]["timeout"] = lv["timeout"]
     if "others" in lv and "others" in sc:
         sc["others"] = {**sc["others"], **lv["others"]}
     if "reds" in lv and "reds" in sc:
