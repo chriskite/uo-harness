@@ -1081,11 +1081,12 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    The simulator's pets take an order without sight, so it shows only the steps' cost: 48 seeds from 17, paired
    against `WL_SIGHT_STEPS=0`, −397 ± 458 points a session over 47 (seed 56 aborted on a circling patrol in the
    batch and finished clean alone), no death either way, about 12 steps a run.
-   No step "off the tank" while a monster hitting Logan stands in its melee reach (`tamer.SPACING_HOLD_ON_US`, all
-   hunts; mid-channel the `SPACING_ON_US` step still goes). It follows every step, and the step only drags it off the
-   pets' swings. Live 2026-12-20 21:40:53-21:41:06, hunt-20261220-212737-ca6e: four steps in 5 s with an enforcer
-   carving Logan at each, 16 s to kill it, three bleeds stacked, and he died after it did. Simulator, Winterlands, 48
-   seeds paired: runs with a Logan death 2 to 1, damage on Logan −39 ± 82 a run, points +303 ± 811.
+   A monster hitting Logan from its melee reach gets 'All Guard Me' before any step, a pet near it or not
+   (`Team.on_us_guard`, `WL_ON_US_GUARD`; not one a pet beside it is on by our 'All Kill'), and the spacing walks on
+   away from it. User 2026-12-20: "He should 'All Guard Me' and keep moving away from the attacking mob". Live
+   21:40:49-21:41:06, hunt-20261220-212737-ca6e: an enforcer carved Logan for 13 s under an 'All Kill' the pets, 2-3
+   tiles off it, hadn't finished. Three bleeds stacked and he died. A rule that held him still instead (39d911b) was
+   reverted on the user's word.
    Hard: hoary wyrms are never pulled (`--never-aggro`). Normal's hoary wyrms (the east-tip nests, know #17413) are
    fought, with Logan kept 12+ off an awake one for its winter storm (`tamer.CLOCK_KEEP_KINDS`, the clock rule: vet
    channels begun only after a storm ends, `clock_after_s`; know #17414; test_sim `test_winterlands_wyrm_storm`).

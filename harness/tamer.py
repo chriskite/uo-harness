@@ -209,6 +209,7 @@ WL_SIGHT_WAIT_S = 2.0         # ...then up to this long for a pet's tile to see 
 # Kill' at it at 01:24:48, the next 23 s later
 WL_HELD_R = 1
 ON_US_GUARD = True            # Team.on_us_guard (dungeons): 'All Guard Me' for a monster hitting us with no pet beside it
+WL_ON_US_GUARD = True         # ...and in Winterlands for one hitting us from its melee reach (the spacing walks on)
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
 #                               range (loop_hunt.WL_PULL_RANGE); at 10 one at 11 went through front's step-in, 5 s
 #                               (live 2026-12-19 16:47:03-08); front, front_stop and step_back are off there
@@ -1473,7 +1474,6 @@ PROVOKE_EARLY = False
 SPACING_R = 3
 SPACING_STEPS = 4
 SPACING_REPEAT_S = 1.5
-SPACING_HOLD_ON_US = True     # Team.spacing: no step off the tank while a monster hitting us stands in its melee reach
 SEEK_LOOSE_R = 15             # an awake monster no pet is on this close: the step off the tank goes no nearer it (spacing)
 SPACING_ON_US = True          # the step off the tank mid-channel too with a monster on us (Team.spacing); a switch for the
 #                               simulator
@@ -3243,8 +3243,8 @@ class Team:
         # tick ahead of it; the pets followed him about and he died in 13 s, then again 11 s after the resurrection
         urgent = calm_pets and self.guard_needed and not self.follow_called and bool(self.h.attackers(st))
         return self.out_of_fire(st) or self.flee(st) \
-            or (urgent and self.guard()) or (calm_pets and self.wl_on_us_kill(st)) \
-            or (calm_pets and self.on_us_guard(st)) \
+            or (urgent and self.guard()) or (calm_pets and self.on_us_guard(st)) \
+            or (calm_pets and self.wl_on_us_kill(st)) \
             or (calm_pets and self.grip_kill(st)) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
@@ -3656,14 +3656,6 @@ class Team:
         if now < self.vet_busy_until and not any(m["war"] and cheb(m["pos"], v.pos) <= aggro.melee_reach(m["kind"])
                                                  for m in v.mobs):
             return False                  # mid-channel: only off a monster on us
-        if SPACING_HOLD_ON_US and now >= self.vet_busy_until:
-            # a monster hitting us from its melee reach follows every step: the step only drags it off the pets' swings
-            # (live 2026-12-20 21:40:53-21:41:06, hunt-20261220-212737-ca6e: four steps "off the tank" in 5 s with a
-            # winterlands enforcer carving Logan at each, the pets chasing it, 16 s to kill it, three bleeds stacked and
-            # 65 -> 0 after it died). Mid-channel the step still goes (SPACING_ON_US, the Ossuary executioner)
-            hitting = {serial_of(a["serial"]) for a in h.attackers(st)}
-            if any(m["serial"] in hitting and cheb(m["pos"], v.pos) <= aggro.melee_reach(m["kind"]) for m in v.mobs):
-                return False
         war = [m["pos"][:2] for m in v.mobs if m["war"]]
         pets = [p for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range + 2]
         for p in pets:                                  # a tank: next to a monster in war mode lately
@@ -9544,31 +9536,49 @@ class Team:
             self.kill_order, self.kill_mark = serial, None    # the pets on it, guarding no more (kill_order_over)
 
     def on_us_guard(self, st) -> bool:
-        """Not --winterlands (there wl_on_us_kill): a monster hitting us with no live pet beside it (WL_HELD_R) gets the
-        pets by 'All Guard Me' at once, before any step: on guard they defend us, off a kill order elsewhere. Live
+        """A monster hitting us with no live pet beside it (WL_HELD_R) gets the pets by 'All Guard Me' at once, before any
+        step: on guard they defend us, off a kill order elsewhere (--winterlands: one hitting us from its melee reach,
+        a pet near it or not, below). Live
         2026-12-20 18:23:15-29 (hunt-20261220-181235-82bb, Time Dungeon level 1): a greater earth elemental on Logan
         while the pets fought another on 'All Kill' (18:23:08), the walks to a hurt pet and the stand-offs went on
         with it at 1-2 off, no 'All Guard Me', 93 -> 0 in 16 s (user: "Logan was just walking around while being killed
         by a GEE and didn't say 'All Guard Me'"). Not within GUARD_REPEAT_S of the last (guard)."""
-        if not ON_US_GUARD or getattr(self.a, "winterlands", None):
+        if not ON_US_GUARD:
+            return False
+        wl = getattr(self.a, "winterlands", None)
+        if wl and not WL_ON_US_GUARD:
             return False
         h = self.h
         mobs = st["world"]["mobiles"]
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None]
         if not pets:
             return False
+        me = h.pos(st)
         for a in h.attackers(st):
             s = serial_of(a["serial"])
             m = mobs.get(f"0x{s:08X}")
-            if m is None or m.get("x") is None or any(cheb(p, (m["x"], m["y"])) <= WL_HELD_R for p in pets):
+            if m is None or m.get("x") is None:
                 continue
+            beside = any(cheb(p, (m["x"], m["y"])) <= WL_HELD_R for p in pets)
             now = time.monotonic()
-            if self.kill_order == s and now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S:
-                continue                  # the pets were sent at it just now: on their way
+            if wl:
+                # Winterlands: one hitting us from its melee reach gets 'All Guard Me' though a pet is near it, and the
+                # spacing walks on away from it (user 2026-12-20: "He should 'All Guard Me' and keep moving away from
+                # the attacking mob"; live 21:40:49-21:41:06 hunt-20261220-212737-ca6e: an enforcer carved Logan 13 s
+                # under an 'All Kill' the pets 2-3 off it hadn't finished, three bleeds stacked, dead). Not one a pet
+                # beside it is on by our 'All Kill'
+                if cheb(me, (m["x"], m["y"])) > aggro.melee_reach(type_key(m.get("name"))) \
+                        or (beside and self.kill_order == s):
+                    continue
+            else:
+                if beside:
+                    continue
+                if self.kill_order == s and now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S:
+                    continue              # the pets were sent at it just now: on their way
             if now - self.guard_t < GUARD_REPEAT_S:
                 return False
-            log(f"{m.get('name') or 'a monster'} 0x{s:08X} hitting us {cheb(h.pos(st), (m['x'], m['y']))} off, no pet "
-                f"beside it: 'All Guard Me' before any step")
+            log(f"{m.get('name') or 'a monster'} 0x{s:08X} hitting us {cheb(me, (m['x'], m['y']))} off, "
+                f"{'the pets not finishing it' if wl and beside else 'no pet beside it'}: 'All Guard Me' before any step")
             self.count("on_us_guards")
             return self.guard()
         return False
