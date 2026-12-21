@@ -9640,6 +9640,13 @@ lifted by the smaller total: the blood sorcerer, the malform, the blood scorpion
 0.02 (0.03), the doppelganger 0.01 (0.00), the blood sorcerer 0.02 (0.09). The blood dragon's own share is 0 on both
 sides now that the live side names its bleed ticks "bleed" (de3e315).
 
+The blood daemon's spells: live 13 on Logan (8 fireballs, 5 lightnings) of 189 casts with him within 12, 0.069 a cast;
+its `land_p` 0.05 (one cast of 23) put 48 an hour on him simulated against live's ~120, now 0.11 (3b287a0,
+`test_aegis_blood_daemon_land`). After it (48 runs, seed 17, 337 an hour on Logan, with the two sorcerer spawns of
+cfec3be): the blood daemon 0.37 (live 0.31; 123 an hour), the chaos knight 0.26 (0.23), bleed 0.16 (0.14; the
+dragon's 53 an hour, against 86 in the 96-run batch before: few dragons met, a noisy number), the blood elemental 0.07
+(0.10), the blood sorcerer 0.05 (0.09; 15 an hour against live's ~35).
+
 ## Winterlands (2026-12-19)
 
 User 2026-12-19, after Logan died live 13 s after the run-out (docs/NOTES.md "Winterlands"): "You need to build a
