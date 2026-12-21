@@ -342,10 +342,16 @@ def item_name(it: dict) -> str:
     return _MARKUP.sub(lambda m: m.group(0).strip("%").split("/")[1] if "/" in m.group(0) else "", name or "").strip().lower()
 
 
+# Ore piles (0x19B7-0x19BA, any metal's hue): heavy and not ours to sell (user 2026-12-20: "Make the runner stop looting
+# ore from mobs (it's picking it up from greater earth eles)")
+ORE_GRAPHICS = frozenset(range(0x19B7, 0x19BB))
+ORE_NAME = re.compile(r"\bores?\b")
+
+
 def worth_looting(it: dict, keep=()) -> bool:
-    """Everything but reagents, spell scrolls and what's worn other than jewellery (REAGENT_GRAPHICS,
-    SCROLL_GRAPHICS or "scroll" in the name, a tiledata layer outside JEWELRY_LAYERS); a hued item on one
-    of those graphics (an arcane scroll, an aspect core, a skill scroll) or "arcane scroll" / "aspect core"
+    """Everything but ore (ORE_GRAPHICS or "ore" in the name), reagents, spell scrolls and what's worn other than
+    jewellery (REAGENT_GRAPHICS, SCROLL_GRAPHICS or "scroll" in the name, a tiledata layer outside JEWELRY_LAYERS); a
+    hued item on one of those graphics (an arcane scroll, an aspect core, a skill scroll) or "arcane scroll" / "aspect core"
     by name is taken; `keep`: whole words of item_name taken regardless (--loot-keep). The weight cap
     (LOOT_WEIGHT_MARGIN, loop_hunt) still applies."""
     g = it.get("graphic")
@@ -354,6 +360,8 @@ def worth_looting(it: dict, keep=()) -> bool:
     name = item_name(it)
     if any(re.search(rf"\b{re.escape(w)}\b", name) for w in keep):
         return True
+    if g in ORE_GRAPHICS or ORE_NAME.search(name):
+        return False                      # ore, hued or not
     if g is None:
         return True
     unwanted = g in REAGENT_GRAPHICS or any(g in r for r in SCROLL_GRAPHICS) or g in BLANK_SCROLL_GRAPHICS \

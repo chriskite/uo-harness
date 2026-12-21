@@ -2087,7 +2087,8 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    outside ring, talisman, necklace, bracelet, earrings: weapons, shields, spellbooks, armour, clothing)
    and Outlands' own weapon and armour art, which tiledata marks Wearable on layer 0 ("unidentified cestus" in the
    client; since 2026-10-17, the user: "I don't really loot unidentified items much since they're heavy. I just loot
-   the instruments")
+   the instruments"), and ore of any metal (0x19B7-0x19BA or "ore" in the name, hued or not; since 2026-12-20, the
+   user: "stop looting ore from mobs (it's picking it up from greater earth eles)")
    (`combat.worth_looting`; `--loot-keep WORD` takes an item with that word anyway); the rest stays in
    the corpse. **Outlands' hued valuables on those graphics are taken** (user 2026-10-17, all three left live
    in 20261017_110506): an arcane scroll (a pink blank scroll, 0x0EF3 in hue 2609), a blood aspect core (0x0F91,

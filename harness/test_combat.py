@@ -32,6 +32,10 @@ def test_worth_looting():
             "an unidentified cestus (Outlands weapon art: Wearable, layer 0)": {"graphic": 0x79A5, "hue": 0},
             "a bone shield (Outlands armour art)": {"graphic": 0x799A, "hue": 0}}
     taken["a shawm (an instrument: maybe supremely melodious)"] = {"graphic": 0x4E2E, "hue": 0}
+    # user 2026-12-20: "stop looting ore from mobs (it's picking it up from greater earth eles)"
+    left["iron ore"] = {"graphic": 0x19B9, "hue": 0, "name": "iron ore", "amount": 12}
+    left["verite ore (hued)"] = {"graphic": 0x19B7, "hue": 0x89F, "name": "verite ore"}
+    left["ore by name only"] = {"graphic": None, "name": "17 Agapite Ore"}
     for name, it in taken.items():
         check(f"taken: {name}", combat.worth_looting(it))
     for name, it in left.items():
