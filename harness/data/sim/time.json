@@ -355,6 +355,16 @@
     },
     {
       "key": "greater headless",
+      "at": [7343, 1168, 0],
+      "note": "nightly 2026-12-21: time_observed.json first_seen: 14 of its 101 first sightings at (7340-7352, 1167-1169), z 0, 19-21 off every other spawn; live 2026-12-18 22:24:49 two there at once (3 and 12 off Logan), its slams on Logan at (7337-7340, 1169-1175) 262 of the window's 486 headless damage on him"
+    },
+    {
+      "key": "greater headless",
+      "at": [7350, 1167, 0],
+      "note": "nightly 2026-12-21: the second of the two seen there at once (above)"
+    },
+    {
+      "key": "greater headless",
       "at": [7372, 1208, -31],
       "note": "first seen 12-17 21:16:21 (7372, 1208) at 18 tiles, 15 first sightings within 5"
     },
@@ -382,6 +392,11 @@
       "key": "greater water elemental",
       "at": [7385, 1264, 0],
       "note": "first seen 12-17 21:27:00 (7385, 1264) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "greater water elemental",
+      "at": [7414, 1199, 0],
+      "note": "nightly 2026-12-21: time_observed.json first_seen (tags 20261217_130323, 20261218_103034, 20261218_190918, 20261220_113238): 6 of its 12 first sightings at (7411-7419, 1194-1201), crawl box 1's east end (the live tides on Logan 2026-12-18 21:12 and 21:21 came from there); the other 6 at the (7385, 1264) spawn"
     },
     {
       "key": "skeletal lord",
@@ -643,13 +658,13 @@
         "target": "player",
         "center": "target",
         "first_s": [5.0, 26.0],
-        "every_s": 26.5,
+        "every_s": 40.0,
         "delay_s": 0.47,
         "reach": 12,
         "radius": 4,
-        "damage_player": [26.0, 29.7, 27.8],
+        "damage_player": [24.7, 34.6, 29.7],
         "damage_pet": [37.1, 49.4, 45.7],
-        "note": "its spells on Logan (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17269): 4 fireballs (0x36D4 from it to him, landing 0.45-0.50 s) and 2 lightnings (0.24-0.26 s), each with a number on him (21-24) and at the same instant on every pet within 4 of him (30-40, 11 of 11; one 8 off spared), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the elemental 4-9 off him. About one in 5 of its casts while he stood within 12 (6 in ~30 cycles) [INFERENCE: every_s from that]. Both captures (20261218_103034 with it; know #17290): 7 storms on ours, each one fireball at Logan and one at each of ours within 4 of him at one instant (Logan 4-12 off it, 20-27 as seen), Bussin 8 off him and 3 off it spared (21:25:37): centred on him, not round itself; no cue of its own (its cast animation 6 at -2.75 s and -1.2 s comes before its other casts too). The runner keeps 5+ off the pets while one is awake with him in its 12 (tamer.PLAYER_AREA)"
+        "note": "its spells on Logan (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17269): 4 fireballs (0x36D4 from it to him, landing 0.45-0.50 s) and 2 lightnings (0.24-0.26 s), each with a number on him (21-24) and at the same instant on every pet within 4 of him (30-40, 11 of 11; one 8 off spared), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the elemental 4-9 off him. About one in 5 of its casts while he stood within 12 (6 in ~30 cycles) [INFERENCE: every_s from that]. Both captures (20261218_103034 with it; know #17290): 7 storms on ours, each one fireball at Logan and one at each of ours within 4 of him at one instant (Logan 4-12 off it, 20-27 as seen), Bussin 8 off him and 3 off it spared (21:25:37): centred on him, not round itself; no cue of its own (its cast animation 6 at -2.75 s and -1.2 s comes before its other casts too). The runner keeps 5+ off the pets while one is awake with him in its 12 (tamer.PLAYER_AREA). every_s 26.5 -> 40 and damage_player [26.0, 29.7, 27.8] -> [24.7, 34.6, 29.7] (nightly 2026-12-21: n=15 storms and 17 numbers, tags 20261217_130323, 20261218_103034, 20261218_190918, 20261220_113238; docs/SIM.md 'Time Dungeon: the air elemental's storm cadence'): 31 air elementals awake (war flag) with Logan within 12 of them, 576 s of it in all (each 1-30 s), 15 storms on him from within 12 (one in 38.4 s; two more from 14 and 18 off), one elemental twice 5.3 s apart and one 10 s apart (no fixed cooldown: one of its spells); the simulator measured the same way (32 runs) had one in 25.2 s of its 26.5, so 40 for live's 38.4. His 17 numbers as seen 20-28 (median 24), song-corrected (/ 0.809) 24.7-34.6 (median 29.7)"
       }
     ],
     "crypt wraith": [

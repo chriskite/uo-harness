@@ -18591,6 +18591,51 @@ def test_time_storm_keep():
           on_us and not on_pets, f"Logan {on_us} pets {on_pets} ends {w.player.pos}")
 
 
+def test_time_storm_cadence():
+    print("== Time Dungeon: a greater air elemental's storm on Logan about once in 38 s while it is awake with him in its 12, "
+          "as live ==")
+    # live (captures 20261217_130323, 20261218_103034, 20261218_190918, 20261220_113238; nightly 2026-12-21): 31 air
+    # elementals awake with Logan in their 12 for 576 s in all, 15 storms on him from within 12 (one in 38 s); the
+    # simulator's every 26.5 s put 7.7 storms an hour on him in the batch to live's 4.2
+    w = time_world((7391, 1207), [{"key": "greater air elemental", "at": [7386, 1207, -18]}], z=-12)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "storm"]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+        w._teleport(p, (7380, 1207, -14))
+    w._warm(m, True)
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    m.cd["storm"] = w.t + 1.0
+    w.run_until(w.t + 100.0)
+    on_us = [t for t, v, k, _ in hurts if k == "burst" and v is w.player]
+    check("2-3 storms on Logan in 100 s with it awake and him 5 off it in its sight (live one in 38 s)",
+          2 <= len(on_us) <= 3, f"{on_us}")
+
+
+def test_time_live_spawns_in_view():
+    print("== Time Dungeon: the scenario's spawns put the monsters live had there in view: two greater headless at box 2's "
+          "north end, a greater water elemental at box 1's east end ==")
+    # live 2026-12-18 22:24:49 Logan at (7337, 1172): a greater headless 3 off fighting, another 12 off idle (14 of its 101
+    # first sightings at (7340-7352, 1167-1169), 19-21 off the other spawns); 21:12:03 at (7405, 1209): a greater water
+    # elemental 10 off, its tide on him (6 of its 12 first sightings at (7411-7419, 1194-1201))
+    from sim import pets
+    for at, kind, n in (((7337, 1172), "greater headless", 2), ((7405, 1209), "greater water elemental", 1)):
+        sc = load("time")
+        pets.select(sc, TIME_TEAM)
+        sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+        sc["player"]["start"] = [at[0], at[1], 0]
+        w = World(sc, seed=1)
+        near = [m for m in w.mobs.values() if m.key == kind and m.alive and sim_cheb(m.pos, w.player.pos) <= 14]
+        check(f"{n}+ {kind} within 14 of Logan at {at} (the damage review's ring), as live", len(near) >= n,
+              f"{[(m.x, m.y) for m in near]}")
+
+
 def test_time_corpser_fumes():
     print("== a greater corpser's fumes: Greater Poison on a pet with no number, the unpoisoned one first, never Logan, "
           "on while it is pacified ==")
@@ -19989,7 +20034,7 @@ def main():
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_earth_slam_round, test_time_headless_slam_round,
-              test_time_storm_keep,
+              test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,
