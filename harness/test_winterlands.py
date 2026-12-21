@@ -57,6 +57,10 @@ def test_session():
     check("hard, 829 s left, 1,613 from one paid line", s is not None and (s["instance"], s["left_s"], s["gained"],
                                                                             s["paid"], s["score"])
           == ("hard", 829.0, 1613, 1, 5613), str(s))
+    log.feed([say("The gift contains a large amount of event score! "),
+              say("You increase your [EventScore by 6,000. Current score is 11,613")], 100.0, HARD)
+    s = log.status(100.0)
+    check("a gift's score line counts in the points, not as a paid kill", (s["gained"], s["paid"]) == (7613, 1), str(s))
     log.feed([say("You now have 5 minutes left remaining in this realm.")], 600.0, HARD)
     check("the 5-minute line re-anchors the end", log.status(600.0)["left_s"] == 301.0, str(log.status(600.0)))
     log.feed([say(wl.END)], 899.0, HARD)            # the end line, the ejection's teleport not yet in

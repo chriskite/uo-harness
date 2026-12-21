@@ -408,7 +408,8 @@ def _attribute(s: dict) -> list:
     score!" is the gift's; any other a kill, of the creature (not ours, not an innocent) whose death came closest,
     a named one before an unnamed and one that pays before a brood that doesn't (winterlands.NO_SCORE: a
     wintergrip's tentacles die with it)."""
-    gift_ts = [g[1] for g in s["gifts"] if g[2] == "event score"]
+    # "event score" and "large amount of event score" (+6,000; #19, #26, #33 booked it as a kill of an unknown kind)
+    gift_ts = [g[1] for g in s["gifts"] if (g[2] or "").endswith("event score")]
     afs = [a for a in s["afs"] if a[3] not in FRIENDLY]
     used = set()
     out = []

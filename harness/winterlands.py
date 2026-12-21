@@ -49,6 +49,10 @@ LEAVE_GRACE_S = 10.0                           # out of both copies this long, o
 TICKET = re.compile(r"\bwinterlands (?:\d{4} )?ticket\b", re.IGNORECASE)
 TICKET_GRAPHIC = 0xB0CB
 SCORE = re.compile(r"^You increase your \[EventScore by ([\d,]+)\. Current score is ([\d,]+)")
+# a gift's score ("The gift contains event score!", "... a large amount of event score!"): the next SCORE line within
+# GIFT_SCORE_S is the gift's, not a paid kill (the session's "paid kills" counted them: #19, #26, #33)
+GIFT_SCORE = re.compile(r"^The gift contains .*event score!")
+GIFT_SCORE_S = 3.0
 START = "*You now have 15 minutes in this realm*"
 LEFT = re.compile(r"^You now have (\d+) minutes left remaining in this realm\.")
 END = "Your body can no longer sustain itself within the Winterlands."
@@ -247,6 +251,7 @@ class WinterLog:
         self.session: dict | None = None    # {instance, start, ends, out_t, gained, paid}: paid = score lines
         self.score: int | None = None       # the latest "Current score is M"
         self.ended: float | None = None     # when the last session ended
+        self.gift_t = -1e9                  # when "The gift contains ... event score!" came (GIFT_SCORE)
 
     def _open(self, now: float, where) -> dict:
         self.session = {"instance": where[0] if where else None, "start": now, "ends": now + SESSION_S,
@@ -274,11 +279,15 @@ class WinterLog:
                 self._close(now)
             elif (m := LEFT.match(text)) and self.session is not None:
                 self.session["ends"] = now + 60 * int(m.group(1)) + 1
+            elif GIFT_SCORE.search(text):
+                self.gift_t = now           # the next score line is the gift's, not a kill's
             elif m := SCORE.match(text):
                 self.score = _num(m.group(2))
                 if self.session is not None:
                     self.session["gained"] += _num(m.group(1))
-                    self.session["paid"] += 1
+                    if now - self.gift_t > GIFT_SCORE_S:
+                        self.session["paid"] += 1
+                    self.gift_t = -1e9
         s = self.session
         if s is None:
             # inside without the start line (missed it): open by position, not in the moment after an end line,
