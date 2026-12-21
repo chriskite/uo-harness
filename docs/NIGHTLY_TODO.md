@@ -262,39 +262,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   within 0.05 s): 29 swings with a number, all on the pets: 24 from 1, 5 from 2 (movement not checked). 49 in all, 13
   from 2.
 
-### walk-in-pets-first: does the pets-first walk on Tidal Tomb level 1's leg cut its damage live, and do other legs want it?
-
-- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 2: live 13:36:46-49 and 13:37:21-31 the walk to
-  Tidal Tomb level 1's teleporter (6609, 2060) walked Logan into monsters before the pets (a pincer crab awake 1 off,
-  an idle bottomfeeder's grip and feeds), about 115 on him, a third of the run's damage.
-- **Where**: tidal_tomb level 1 (the walk in to (6609, 2060)); any scenario with `--enter-via` walks.
-- **Question**: since 2026-12-19 the walk to (6609, 2060) alone goes pets first (`loop_hunt.PETS_FIRST_VIA`: the
-  coming stop, the leads and their 'All Kill'; level 3 batches 33 -> 33 runs with a death in 144, level 1's damage on
-  Logan -78 %, docs/SIM.md "Tidal Tomb: level 1's leg pets first"). Does live follow: less on Logan a crossing, and
-  no pinch or grip on him in the leads' holds (review hunt-20261219-211737-e1ca's risk: a plain pincer crab's pinch,
-  unmodelled then, roots him 5.5 s)? The other legs keep the walk as before (`WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`
-  off): on all legs the level 3 batches had 6-7 more runs with a death (docs/SIM.md "Tidal Tomb: the transit walks").
-- **Until then**: `PETS_FIRST_VIA = ((6609, 2060),)`, the three global switches off (harness/loop_hunt.py;
-  docs/HUNT_LOOP.md "The transit walks: the pets first").
-- **Look**: `python harness/damage_review.py --task <task_id>` for each of the day's Tidal Tomb level 3 hunt tasks;
-  sum the numbers on Logan on tidal_tomb 1 between the recall's landing and "the teleporter at 6609,2060: teleported",
-  per crossing (the task log's "to the teleporter at 6609,2060: route" lines start one); count the crossings with "for
-  the pets to lead" or "the pets at it from here ('All Kill')" and the pinch or grip lines on Logan inside a lead's hold
-  ("stopping at ... for the pets", then "Claws pinch you in place" / "The creature grips you" within 8 s).
-- **Decide**: at 10+ live crossings on the switch: 30 or under on Logan a crossing on average (before: ~100 a crossing,
-  the four reviews of 2026-12-19) -> close it. Over 30 with the pinches or grips in the leads' holds -> rerun the level
-  3 batches of docs/SIM.md "Tidal Tomb: level 1's leg pets first" with `--fight-via 6609 2060` (the leg fought, the arm
-  that cut level 1's damage most) and switch to it if no worse in runs with a death. Report only otherwise.
-- **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan; 6 crossings in
-  hunt-20261219-182310-3522, ~660 on Logan (35 % of the run's in 12 % of its time); hunt-20261219-203304-a3c8 20:49:37
-  100 -> 20 in 5 s; hunt-20261219-211737-e1ca 94, all of that run's (each on the switch off).
-  2026-12-20 (nightly): hunt-20261220-014358-f821, the first run on the switch: 8 crossings, 47 on Logan on tidal_tomb
-  1 in all (5.9 a crossing: a mermadon's cast 19, an aquamarine smallshell's swing 17, a ruby smallshell's 11), "for the
-  pets to lead" / "the pets at it from here" 35 lines, no pinch or grip on Logan (8 of the 10 crossings the Decide needs).
-  2026-12-21 (nightly, the 9 TT tasks 2026-12-20 11:59-17:56, their reviews' damage.json): 15 crossings, 205 on Logan
-  on tidal_tomb 1 inside them (13.7 a crossing; per task 0/2, 44/3, 59/2, 19/1, 7/1, 7/2, 18/3, 51/1), lead lines 42,
-  no pinch or grip on Logan. With 2026-12-20's: 23 crossings, 252, 11.0 a crossing.
-
 ### walk-in-attacked-latency: 2 s from the first hit on a walk in to the first step away
 
 - **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca finding 2: the nest crab's hit on Logan at 21:20:48.81
@@ -790,6 +757,42 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days).
 
 ## Done
+
+### walk-in-pets-first: does the pets-first walk on Tidal Tomb level 1's leg cut its damage live, and do other legs want it? (done 2026-12-21)
+
+- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 2: live 13:36:46-49 and 13:37:21-31 the walk to
+  Tidal Tomb level 1's teleporter (6609, 2060) walked Logan into monsters before the pets (a pincer crab awake 1 off,
+  an idle bottomfeeder's grip and feeds), about 115 on him, a third of the run's damage.
+- **Where**: tidal_tomb level 1 (the walk in to (6609, 2060)); any scenario with `--enter-via` walks.
+- **Question**: since 2026-12-19 the walk to (6609, 2060) alone goes pets first (`loop_hunt.PETS_FIRST_VIA`: the
+  coming stop, the leads and their 'All Kill'; level 3 batches 33 -> 33 runs with a death in 144, level 1's damage on
+  Logan -78 %, docs/SIM.md "Tidal Tomb: level 1's leg pets first"). Does live follow: less on Logan a crossing, and
+  no pinch or grip on him in the leads' holds (review hunt-20261219-211737-e1ca's risk: a plain pincer crab's pinch,
+  unmodelled then, roots him 5.5 s)? The other legs keep the walk as before (`WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`
+  off): on all legs the level 3 batches had 6-7 more runs with a death (docs/SIM.md "Tidal Tomb: the transit walks").
+- **Until then**: `PETS_FIRST_VIA = ((6609, 2060),)`, the three global switches off (harness/loop_hunt.py;
+  docs/HUNT_LOOP.md "The transit walks: the pets first").
+- **Look**: `python harness/damage_review.py --task <task_id>` for each of the day's Tidal Tomb level 3 hunt tasks;
+  sum the numbers on Logan on tidal_tomb 1 between the recall's landing and "the teleporter at 6609,2060: teleported",
+  per crossing (the task log's "to the teleporter at 6609,2060: route" lines start one); count the crossings with "for
+  the pets to lead" or "the pets at it from here ('All Kill')" and the pinch or grip lines on Logan inside a lead's hold
+  ("stopping at ... for the pets", then "Claws pinch you in place" / "The creature grips you" within 8 s).
+- **Decide**: at 10+ live crossings on the switch: 30 or under on Logan a crossing on average (before: ~100 a crossing,
+  the four reviews of 2026-12-19) -> close it. Over 30 with the pinches or grips in the leads' holds -> rerun the level
+  3 batches of docs/SIM.md "Tidal Tomb: level 1's leg pets first" with `--fight-via 6609 2060` (the leg fought, the arm
+  that cut level 1's damage most) and switch to it if no worse in runs with a death. Report only otherwise.
+- **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan; 6 crossings in
+  hunt-20261219-182310-3522, ~660 on Logan (35 % of the run's in 12 % of its time); hunt-20261219-203304-a3c8 20:49:37
+  100 -> 20 in 5 s; hunt-20261219-211737-e1ca 94, all of that run's (each on the switch off).
+  2026-12-20 (nightly): hunt-20261220-014358-f821, the first run on the switch: 8 crossings, 47 on Logan on tidal_tomb
+  1 in all (5.9 a crossing: a mermadon's cast 19, an aquamarine smallshell's swing 17, a ruby smallshell's 11), "for the
+  pets to lead" / "the pets at it from here" 35 lines, no pinch or grip on Logan (8 of the 10 crossings the Decide needs).
+  2026-12-21 (nightly, the 9 TT tasks 2026-12-20 11:59-17:56, their reviews' damage.json): 15 crossings, 205 on Logan
+  on tidal_tomb 1 inside them (13.7 a crossing; per task 0/2, 44/3, 59/2, 19/1, 7/1, 7/2, 18/3, 51/1), lead lines 42,
+  no pinch or grip on Logan. With 2026-12-20's: 23 crossings, 252, 11.0 a crossing.
+- **Answer** (2026-12-21, nightly; 23 live crossings on the switch, 252 on Logan, 11.0 a crossing against ~100 before,
+  no pinch or grip in the leads' holds): the pets-first walk on level 1's leg holds live. Closed; `PETS_FIRST_VIA`
+  stays `((6609, 2060),)` and the other legs' switches stay off.
 
 ### time-apostate-room: the crawl pulls the whole apostate room on Time Dungeon level 1 (done 2026-12-19)
 
