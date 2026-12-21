@@ -9361,7 +9361,11 @@ for the vet supplies 9-21 s. The headless's 2026-12-18 numbers the same: 23:10:3
 - **The earth elemental's own 4 is not kept**: as `SPRAY_NEAR` 5 (its ring in area_zone, the cue step-out, the front's
   apart and the knock landing) it put more of its slam on Logan in the lag batch, not less (below); its 2 stays and the
   key stays open: the 2026-12-20 moments were long stands beside the pets for the vet supplies, and a keep of 5 off it
-  within the vet supplies' reach of the pets that doesn't cost them is not found yet.
+  within the vet supplies' reach of the pets that doesn't cost them is not found yet. Tried too: its own 4 in area_zone
+  alone (the vet walk and the stand-offs) with its war flag back after a peace no first slam (live 18:36:26-35 seven
+  such wakes, each holding the walks off its cone, none followed by a slam within 1.15 s): the 18:36:37 layout under
+  the longest lags passed only with both, but 48 runs gave its slam 896 an hour (903 without), runs with a Logan death
+  27 (25), pet deaths 25.4 (19.0), value 105,784 (112,169): not shipped.
 
 The lag batch (level 1, seed 17, `--heal-in-place --vet-range 5 --until-amulet`, the east boxes, AlaFlambe and
 Bussin, the live store as prior, the 32 live animation and war lags, the emote lags; the scenario's `wide` in every
