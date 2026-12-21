@@ -4358,6 +4358,21 @@ hunt-20261219-211737-e1ca for the pinch):
 - **The oozing noughtilus' aura** `action` 10: its numbers on Logan came 1.07-1.5 s after its animation 10 (n=5), the
   damage review's cue for its bursts (the simulator sends none).
 
+### Tidal Tomb: level 3's reach without a time limit (nightly 2026-12-21)
+
+Parity on level 3 (11 live hunt tasks 2026-12-19..20, 48 visits, 5.64 h) had the crawl's time by zone (40 route steps
+from the arrival each, crawl.ZONE_BAND) at 0.16 / 0.20 / 0.34 in zones 1-3 and 0.30 in 4-7 live, 0.46 / 0.39 / 0.14 and
+none beyond in the simulator, so the greater frenzyfin, voidfin and drowned buccaneer standing out there were met
+1.8, 0 and 0 an hour against live's 8.3, 5.3 and 5.3. The live tasks pass no `--timeout` and 31 of their 34 level leaves
+were "taking the loot home"; run.py passes `--timeout` from `--minutes` (30), and on level 3 the walk in takes ~20 of
+them, so `loop_hunt.out_bound` (`max(crawl.HOME_R, time left / HOME_S_PER_STEP)`) held every waypoint within 120-150
+route steps of the way out. A runner level may now set `timeout` (seconds; 0: none) over `--minutes`
+(`scenario.select_level`, `run.runner_args`); level 3 sets 0. 48 runs, seed 17: crawl time 0.10 / 0.14 / 0.23 in
+zones 1-3 and 0.53 in 4-8 (zone 5 0.35 against live's 0.10: the sim now overshoots there); met an hour frenzyfin 11.8,
+voidfin 6.4, buccaneer 1.1; damage share on Logan frenzyfin 0.00 -> 0.03 (live 0.11), voidfin 0.00 -> 0.02 (0.08),
+sea serpent 0.09 -> 0.02 (0.00), giant combustive zoa 0.20 -> 0.37 (0.13: 305 an hour on Logan against live's 60, the
+largest gap left), bleed 0.02 -> 0.01 (0.10). `test_sim.test_tidal_level3_reach`.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on
