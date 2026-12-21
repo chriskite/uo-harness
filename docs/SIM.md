@@ -9482,6 +9482,42 @@ cut, `World._specials`); before, its hits were plain and level 3's 32 runs saw n
 - **Test:** `test_aegis_chaos_warriors_stair` (the swing's stacks and cut; seeds 6-8 of the replay at the live pace,
   dead walked, alive fought).
 
+### Aegis Keep: the chaos knight's swing, the casters at the pets, the bloodstorm, the blood dragon's bleed (nightly 2026-12-21)
+
+Level 3's damage on Logan by source, live (18 visits, 4.03 h, the runner's: 391 an hour) against the batch (96 runs,
+seed 17): the chaos knight 0.26 / 0.02, the lesser blood daemon 0.03 / 0.38, the doppelganger 0.00 / 0.15, the blood
+sorcerer 0.10 / 0.00, the blood dragon 0.05 / 0.00. Measured on the four runner visits in captures `20261219_115610`
+and `20261220_113238` (every number on ours with the hostiles' animations, emotes, effects and ground items round it):
+
+- **The chaos knight's swing lands on every one of ours within 2** (`melee_observed` `area_r` 2, `area_player`;
+  `World._area_swing`): Logan numbered at a swing's instant 27 of 29 times 2 off it, 5 of 5 at 1, 0 of 173 at 3,
+  whether its target's number came or not; 6-18 on him (median 11.5, n=32, under the song). The runner keeps 1 +
+  margin off it (aggro.melee_reach reads `reach`, not `area_r`), so the bard sight-step and the loot walks stood him
+  2 off (run review hunt-20261220-233448-da5c finding 1). Simulated 99 an hour on him (live 101 by dmg_scan).
+- **The casters cast at the pets** (`ranged_observed`): the lesser blood daemon, the doppelganger and the blood
+  sorcerer cast every ~1.55 s (medians 1.55, 1.57, 1.53; the engine's 6 s before) and sent 1 of 129, 1 of 236 and 4 of
+  118 casts with Logan within 12 at him (`at_player_p`; the engine's 0.2 redirect before). The doppelganger takes the
+  name and body of the pet it fights live ('FlUOrencePugh'), so its one spell on Logan is named as the pet. With the
+  redirect cut alone the two still put 39 and 22 an hour on him as their target; both now go for a pet over him
+  (`defaults.pets_first`). All three fall under tamer.AT_PETS (at_player_p below 0.04): the runner's shot rules leave
+  them out while a pet stands nearer them than Logan.
+- **The blood sorcerer's bloodstorm** (`specials`, a `cue_tile` burst): '*summons bloodstorm*' with its action 11,
+  0x6DFF hue 2227 on the tiles round the one it fights, a number on each of ours on one at once, 1.0 and 2.0 s later
+  (the pets 14-19, n=64; Logan 10, 15, 14 at 03:02:12, his one stand in it), every 16.4 s (n=5). Its REPEAT_BURSTS
+  entry gives the runner's P24 step off the marked tile.
+- **The blood dragon's bleed** (`specials`, new: know #17317 had seen none): its action 12 every 15.8 s (n=11), 1.45 s
+  later 'Your blood begins to flow.' and 5 ticks 3.0 s apart on both pets (8 of 8) and on Logan 4 of 10 times within 6
+  of it (0 of 37 at 7+): radius 6, `chance_player` 0.4; ticks 12 on him, 11-12 on the pets. Live it was most of the
+  'bleed' source (4 of the 6 bleeds on Logan in the window, ~220 of the damage).
+
+The batch after 8e235d6 (96 runs, seed 17, 347 an hour on Logan): the chaos knight 0.29 (live 0.23 on the calibrated
+live side), bleed 0.24 (0.14; the dragon's 85 an hour against live's ~55, with half live's dragons met: [INFERENCE] Logan
+stands within 6 of one more often in the simulator), the blood daemon 0.15 (0.31), the lesser blood daemon 0.11, the
+doppelganger 0.06, the blood sorcerer 0.01 (0.09: its fireballs 3 an hour against live's 25, sorcerers met 6.6 an hour
+against live's 12.6). Not modelled: the bloodstorm's outlying tiles round others than its target, the blood hunter's
+bleeding hit (one on Logan in the window). Tests: `test_aegis_chaos_knight_area`, `test_aegis_casters_at_pets`,
+`test_aegis_casters_pets_first`, `test_aegis_blood_flow`.
+
 ## Winterlands (2026-12-19)
 
 User 2026-12-19, after Logan died live 13 s after the run-out (docs/NOTES.md "Winterlands"): "You need to build a
