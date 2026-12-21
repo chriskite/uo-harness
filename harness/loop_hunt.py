@@ -3695,14 +3695,20 @@ class HuntLoop:
 
     def gift_near(self, st):
         """--winterlands: (serial key, item) of the mysterious gift to open now, the nearest within winterlands.GIFT_R
-        not tried yet, at full hits with no bleed or poison on us (winterlands.gift_unsafe; user 2026-12-19: "just
-        don't open one when we're under 100 hp"); else None. A trap's bleed killed Logan when a second gift followed
-        it at 82 hits (2026-12-19 14:35:43, docs/PLAN.md "Winterlands")."""
-        if not self.args.winterlands or winterlands.gift_unsafe(st["world"], self.me(st)) is not None:
+        (a fight on or not) not tried yet, while Logan would outlive the worst trap seen with his heal potions
+        (winterlands.gift_unsafe; user 2026-12-21: "open gifts as long as we can survive whatever the strongest trap
+        we've seen so far would do to us"); else None. A trap's bleed killed Logan when a second gift followed it at 82
+        hits with the potion on its cooldown (2026-12-19 14:35:43, docs/PLAN.md "Winterlands")."""
+        if not self.args.winterlands:
             return None
-        # the whole GIFT_R with no fight on; mid-fight only within GIFT_FIGHT_R, the pets' fight left no farther
-        r = winterlands.GIFT_R if self.engaged is None and not self.attackers(st) else winterlands.GIFT_FIGHT_R
-        got = winterlands.gifts(st["world"], self.pos(st), self.gift_tried, radius=r)
+        world = st["world"]
+        have = self.potion_count(st)
+        due = max(0.0, (self.potions.last or -1e9) + healing.POTION_COOLDOWN_S - time.monotonic())
+        where = winterlands.to_frame(*self.pos(st)[:2])
+        if winterlands.gift_unsafe(world, self.me(st), where[0] if where else "normal", due if have else None, have,
+                                   self.heal_at_now()) is not None:
+            return None
+        got = winterlands.gifts(world, self.pos(st), self.gift_tried)
         return got[0][1:] if got else None
 
     def res_clear(self, spot) -> None:

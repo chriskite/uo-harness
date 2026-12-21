@@ -4594,6 +4594,21 @@ results:
   y 200-319) pay 18-20 s per 1,000. The station's surroundings to the north (x 6720-6839, y 120-239) pay 27-31. The
   south-east (x 6840+, y 200+) has under 2 minutes of play, so it isn't known yet.
 
+## Winterlands: gift traps (2026-12-21)
+
+52 "The gift is a trap!" lines on Logan in the captures 20261219_115610, 20261219_230549 and 20261220_113238, each
+with his hits (0xA1) for 30 s after it (a throwaway decode; the damage packets 0x0B carry nothing for him here, so the
+drops are the hits updates). Two kinds:
+- **A plain hit:** 3-60 at once, nothing after. The worst: 60 (12-20 15:10:25), then 55, 49, 48, 46 (n=34).
+- **A bleed trap:** a hit of 5-17 with 'Shard fragments cause you to bleed!' (buff 21), then 4-5 ticks of 16-20 every
+  3.0 s, the same number each tick within one trap (n=18). Totals 67-106; the worst 16 + 5 x 18 = 106 at 12-20 22:24:32,
+  past Logan's 100 hits. In the user's Hard run (12-19 13:28) a 27 hit and 176 over 8 ticks.
+
+The runner's rule since 2026-12-21 (`winterlands.gift_unsafe`/`outlives`, docs/HUNT_LOOP.md "Winterlands") takes the
+worst hit and the worst tick together (17 + 5 x 20 = 117) and opens a gift only if Logan stays 10 above 0 through it
+with his heal potions as the runner drinks them (under --heal-at 0.80, 20 each, the patch's least, every 10 s). That
+works out at 88+ hits with a potion due within ~5 s, never with one potion left or 9 s of cooldown, never in Hard.
+
 ## Hunting Grounds: deer hunting event (2026-11-21 to 11-28)
 
 Rules, measured mechanics and the scoring strategy: docs/research/HUNTING_GROUNDS.md. In `ctl know`:

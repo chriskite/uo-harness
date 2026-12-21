@@ -1023,9 +1023,13 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    death's layout), then 'All Guard Me'. A run started inside a session hunts from where Logan stands (`run`), no
    ticket; on the platform it runs out first.
 3. Inside: the crawl over the island (`--crawl`, `--crawl-box` its land: `winterlands_args`; the floor is ~26,400
-   tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` is opened while
-   a trap can't kill us (`winterlands.gift_unsafe`: full hits, no bleed or poison; user 2026-12-19) (`gift_near`,
-   `open_gift`, a `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
+   tiles, 3 s to build, 276 route steps across). Every mysterious gift within `winterlands.GIFT_R` 16, a fight on or
+   not (user 2026-12-21), is opened while Logan would outlive the worst trap seen (`winterlands.gift_unsafe`,
+   `outlives`: `TRAPS`' 60 hit and 17 + 5 bleed ticks of 20, `TRAP_MARGIN` 10 to spare, his heal potions counted as
+   the runner drinks them under `--heal-at`, 20 each, one every 10 s; a running bleed's ticks left on top; no poison;
+   in practice 88+ hits with a potion due within ~5 s; user 2026-12-21: "open gifts as long as we can survive whatever
+   the strongest trap we've seen so far would do to us"; full hits only until then) (`gift_near`, `open_gift`, a
+   `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, gold looted
    only in time the fight leaves us (`HuntLoop.wl_loot_ok`: a corpse within `WL_LOOT_R` 6 while a pet is on our target
    at `WL_LOOT_FRAC` 30 % of its hits or more, one in reach at any calm moment, one 14 behind or 120 s old left; gold

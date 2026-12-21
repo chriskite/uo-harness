@@ -34,10 +34,12 @@ Measured on the user's first run (Hard, capture 20261219_115610, 13:19:39-13:34:
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 
 import combat
+import healing
 
 FACET = 0
 NORMAL_BOX = (6616, 64, 6976, 360)             # x0, y0, x1, y1 (exclusive): the west island with its water
@@ -72,16 +74,23 @@ NO_SCORE = frozenset(("slush water", "gripping tentacle", "transfixed copy"))
 # wintergrip died in), so 'All Kill' at a brood goes at its maker instead (tamer.Team.all_kill; user 2026-12-20: "don't
 # target the tentacles, only the wintergrip; once it dies so do the tentacles")
 BROOD_MAKER = {"gripping tentacle": "wintergrip", "slush water": "slush", "transfixed copy": "mirror ice"}
-# A gift this close is worth the walk: at full hits the whole view's near half (user 2026-12-20: "He's also ignoring
-# gifts on the ground when at full health"; 8 until then, and the patrol walked past them: HuntLoop.patrol_stop now stops)
-GIFT_R = 14
-GIFT_FIGHT_R = 8      # ... and with a fight on (the reach until 2026-12-20)
-# A trap's hit (12-56) can come with a bleed: 18 every 3 s for 4+ ticks (the runner's session 2026-12-19
-# 14:35:31-43), 176 over 8 in the user's Hard run. Logan has 100 hits: the runner opened a second gift 7 s after a
-# first one's bleed, at 82 hits with the potion on its cooldown, and died (docs/NOTES.md "Winterlands"). A gift is
-# opened only at full hits (user 2026-12-19: "just don't open one when we're under 100 hp"), and not while a bleed or
-# poison is on us (a potion to full mid-bleed was the death's lead-up: the next tick takes 18).
-GIFT_MIN_FRAC = 1.0
+# A gift this close is worth the walk, a fight on or not (user 2026-12-21: "go for gifts during fights up to 16 tiles";
+# 14 with no fight and 8 mid-fight until then: run #33 left 3 of its 8 gifts, and recent sessions ~1.4 a session)
+GIFT_R = 16
+# The worst gift traps seen in Normal (the captures 20261219_115610, 20261219_230549, 20261220_113238: 52 traps on
+# Logan, docs/NOTES.md "Winterlands: gift traps"): a plain hit up to 60 (12-20 15:10:25), or a bleed trap's hit up to
+# 17 with 'Shard fragments cause you to bleed!' and 5 ticks of 16-20 every 3 s (16 + 5 x 18 = 106 at 12-20 22:24:32).
+# TRAPS holds the worst hit and the worst tick seen together (17 + 5 x 20 = 117, past his 100 hits: a heal potion must
+# be ready). Hard's is worse (a 27 hit and 176 over 8 ticks, the user's run 12-19 13:28). A gift is opened only when
+# Logan outlives the worst of them with TRAP_MARGIN to spare, his heal potions counted as the runner drinks them (under
+# --heal-at, every POTION_COOLDOWN_S, the patch's least 20 each: `ctl know get 4909`): user 2026-12-21 "let's open
+# gifts as long as we can survive whatever the strongest trap we've seen so far would do to us" (full hits only
+# until then, after two traps 7 s apart killed him at 82 hits with the potion on its cooldown, 12-19 14:35:43)
+TRAPS = {"normal": ((60, ()), (17, (20,) * 5)), "hard": ((60, ()), (27, (22,) * 8))}   # (hit, bleed ticks)
+TRAP_TICK_S = 3.0
+BLEED_TICK_MAX = 20     # a bleed already on us: each tick left its worst in Normal
+TRAP_MARGIN = 10        # hits to spare: a monster's swing can land in the same seconds
+POTION_MIN_HEAL = 20
 DOT_ICONS = frozenset((21,))                   # buff 21 'Damage Every 3 Seconds' (a bleed; damage_review.DOT_ICONS)
 SYSTEM = (None, 0, 0xFFFFFFFF)                 # the system's speech serials (agent_link.SYSTEM_SERIALS)
 ISLAND_BOX = (6616, 64, 6975, 323)             # the land (inclusive, --crawl-box): NORMAL_BOX less the open water south
@@ -94,11 +103,36 @@ def crawl_box(instance: str) -> tuple:
     return x0 + dx, y0 + dy, x1 + dx, y1 + dy
 
 
-def gift_unsafe(world: dict, me: int) -> str | None:
-    """Why opening a gift now could kill us (GIFT_MIN_FRAC, DOT_ICONS, poison), else None."""
+def outlives(hits: int, top: int, hit: int, ticks: tuple, potion_in: float | None, potions: int, heal_at: float,
+             bleed_left: int = 0, floor: int = 0) -> bool:
+    """Whether `hits` of `top` stay above `floor` through a trap: `hit` now, then each of `ticks` TRAP_TICK_S apart,
+    plus `bleed_left` ticks of BLEED_TICK_MAX of a bleed already on us on the same beat. A heal potion goes in as the
+    runner drinks one: under `heal_at` of `top`, from `potion_in` s (None: none in the pack), then every
+    healing.POTION_COOLDOWN_S, `potions` of them, POTION_MIN_HEAL each, never above `top`."""
+    n = max(len(ticks), bleed_left)
+    events = [(0.0, hit)] + [(TRAP_TICK_S * (i + 1), (ticks[i] if i < len(ticks) else 0)
+                              + (BLEED_TICK_MAX if i < bleed_left else 0)) for i in range(n)]
+    h, due, left, last = hits, potion_in, potions if potion_in is not None else 0, 0.0
+    for t, dmg in events:
+        if left and due <= t and h < heal_at * top:      # ready between the ticks, hurt since the last: drunk then
+            h, due, left = min(top, h + POTION_MIN_HEAL), max(due, last) + healing.POTION_COOLDOWN_S, left - 1
+        h -= dmg
+        if h <= floor:
+            return False
+        if left and due <= t and h < heal_at * top:      # ...or right after this hit
+            h, due, left = min(top, h + POTION_MIN_HEAL), t + healing.POTION_COOLDOWN_S, left - 1
+        last = t
+    return True
+
+
+def gift_unsafe(world: dict, me: int, instance: str = "normal", potion_in: float | None = 0.0, potions: int = 1,
+                heal_at: float = 0.8) -> str | None:
+    """Why opening a gift now could kill us, else None: poison on us, a bleed with no end known, or a trap of TRAPS
+    that `hits` less TRAP_MARGIN wouldn't outlive (outlives: a running bleed's ticks left counted on top; the heal
+    potions as the runner drinks them, `potion_in` s from now, `potions` in the pack, under `heal_at`)."""
     s = world["self"]
     hits, top = s.get("hits"), s.get("hits_max")
-    if not hits or not top or hits < GIFT_MIN_FRAC * top:
+    if not hits or not top:
         return f"hits {hits}/{top}"
     if s.get("poisoned"):
         return "poisoned"
@@ -107,8 +141,17 @@ def gift_unsafe(world: dict, me: int) -> str | None:
     # even when he's standing right on top of them")
     buffs = (world.get("buffs") or {}).get(f"0x{me:08X}") or {}
     now = time.time()
-    if any(int(k) in DOT_ICONS and (b.get("ends_t") is None or b["ends_t"] > now) for k, b in buffs.items()):
-        return "bleeding"
+    left = 0
+    for k, b in buffs.items():
+        if int(k) not in DOT_ICONS or (b.get("ends_t") is not None and b["ends_t"] <= now):
+            continue
+        if b.get("ends_t") is None:
+            return "bleeding"
+        left = max(left, math.ceil((b["ends_t"] - now) / TRAP_TICK_S))
+    for hit, ticks in TRAPS[instance]:
+        if not outlives(hits, top, hit, ticks, potion_in, potions, heal_at, left, TRAP_MARGIN):
+            return f"hits {hits}/{top}" + (f", bleeding {left} tick(s) more" if left else "") + \
+                f": a trap of {hit}" + (f" + {len(ticks)} x {ticks[0]}" if ticks else "") + " could kill us"
     return None
 
 

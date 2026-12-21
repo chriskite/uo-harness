@@ -108,28 +108,35 @@ def test_box_and_gifts():
         "0x41000001": {"graphic": 0x46A2, "x": 7530, "y": 564, "container": None},     # 4 off
         "0x41000002": {"graphic": 0x0EED, "x": 7527, "y": 565, "container": None},     # gold, 1 off
         "0x41000003": {"graphic": 0x9999, "x": 7528, "y": 564, "container": None},     # labelled, 2 off
-        "0x41000004": {"graphic": 0x46A7, "x": 7541, "y": 564, "container": None},     # 15 off (GIFT_R 14)
+        "0x41000004": {"graphic": 0x46A7, "x": 7543, "y": 564, "container": None},     # 17 off (GIFT_R 16)
         "0x41000005": {"graphic": 0x232A, "x": 7527, "y": 564, "container": "0x40000001"},   # in a bag
         "0x41000006": {"graphic": 0x232A, "x": 1607, "y": 1532, "container": None}},   # in town
         "labels": {"0x41000003": "mysterious gift"}}
     got = [k for _, k, _ in wl.gifts(world, me)]
     check("the labelled one 2 off, then the 0x46A2 4 off; none past GIFT_R, in a bag or in town", got
           == ["0x41000003", "0x41000001"], str(got))
-    check("mid-fight (GIFT_FIGHT_R 8): not the one 15 off either; with radius 15 it comes last",
-          [k for _, k, _ in wl.gifts(world, me, radius=wl.GIFT_FIGHT_R)] == ["0x41000003", "0x41000001"]
-          and [k for _, k, _ in wl.gifts(world, me, radius=15)][-1] == "0x41000004")
+    check("with radius 17 the one 17 off comes last",
+          [k for _, k, _ in wl.gifts(world, me, radius=17)][-1] == "0x41000004")
     check("a tried one is left out", [k for _, k, _ in wl.gifts(world, me, {"0x41000003"})] == ["0x41000001"])
     def w(hits, buffs=None, poisoned=False):
         return {"self": {"hits": hits, "hits_max": 100, "poisoned": poisoned}, "buffs": buffs or {}}
-    got = [wl.gift_unsafe(w(100), ME), wl.gift_unsafe(w(99), ME), wl.gift_unsafe(w(82), ME),
-           wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {}}}), ME), wl.gift_unsafe(w(100, poisoned=True), ME)]
-    check("a gift only at 100 hits (user: not under 100), not bleeding (the 14:35:43 death), not poisoned",
-          got == [None, "hits 99/100", "hits 82/100", "bleeding", "poisoned"], str(got))
+    def ok(hits, buffs=None, poisoned=False, potion_in=0.0, potions=40, instance="normal"):
+        return wl.gift_unsafe(w(hits, buffs, poisoned), ME, instance, potion_in, potions, 0.8) is None
+    # the worst trap seen (17, then 5 ticks of 20, 3 s apart): a potion ready under 80, 20 back, another 10 s on
+    check("a potion ready: a gift down to 88 hits (outlives 17 + 5 x 20 with 10 to spare), not at 87",
+          ok(100) and ok(88) and not ok(87))
+    check("...at 100 with the potion 5 s off; not with it 9 s off, one potion left, or none: 117 would kill us",
+          ok(100, potion_in=5.0) and not ok(100, potion_in=9.0) and not ok(100, potions=1)
+          and not ok(100, potion_in=None, potions=0))
+    check("...nor in Hard (27 + 8 x 22), nor poisoned, nor bleeding with no end known",
+          not ok(100, instance="hard") and not ok(100, poisoned=True)
+          and wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {}}}), ME) == "bleeding")
     import time as _t
-    got = [wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {"ends_t": _t.time() - 420}}}), ME),
-           wl.gift_unsafe(w(100, {f"0x{ME:08X}": {"21": {"ends_t": _t.time() + 9}}}), ME)]
-    check("a bleed past its end is stale (live 14:27:30, a gift under Logan unopened): not bleeding; one running is",
-          got == [None, "bleeding"], str(got))
+    check("a bleed past its end is stale (live 14:27:30, a gift under Logan unopened); 3 ticks more of one is too many",
+          ok(100, {f"0x{ME:08X}": {"21": {"ends_t": _t.time() - 420}}})
+          and not ok(100, {f"0x{ME:08X}": {"21": {"ends_t": _t.time() + 9}}}))
+    check("outlives: 60 at 71 leaves 11 over the 10 to spare, at 70 not",
+          wl.outlives(71, 100, 60, (), None, 0, 0.8, 0, 10) and not wl.outlives(70, 100, 60, (), None, 0, 0.8, 0, 10))
     mobs = {"mobiles": {"0x00065001": {"graphic": 0x512, "x": 6798, "y": 279},                  # 2 off, by body
                         "0x00065002": {"graphic": 0x0C8, "x": 6799, "y": 280},                  # labelled, 1 off
                         "0x00065003": {"graphic": 0x512, "x": 6815, "y": 279},                  # 15 off (REINDEER_R 14)
