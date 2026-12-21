@@ -2680,13 +2680,20 @@ def test_instrument():
                        if j[0] == "low_supplies" and "instrument" in (j[1] or "")]
                 out[spare] = (w.played == (0x416ACB89 if spare else lute), any(a[1] in ("ok", "fail") for a in answers),
                               loop.team.no_instrument, refused is not None and "no instrument" in refused, len(low) > 0)
+                if spare is None:
+                    # the re-gear fetches one into the pack (live 2026-12-20 18:48:13): the skills are back on
+                    from sim import packets as simP
+                    w.items[0x416ACB8A] = {"graphic": 0x0EB2, "amount": 1, "container": w.backpack, "kind": "instrument"}
+                    w.send(simP.contained(0x416ACB8A, 0x0EB2, 1, w.backpack))
+                    loop.state()
+                    out["fetched"] = loop.team.no_instrument
         finally:
             store.close()
             simclock.uninstall(patched)
     check("the lap harp, the psaltery, the shawm, the vielle or the hurdy-gurdy picked and the discord answered, the "
           "recall in allowed; with none, the bard skills off and no recall in (low_supplies)",
           out[0x0EB2] == out[0x4E2A] == out[0x4E2E] == out[0x4E30] == out[0x4E28] == (True, True, False, False, False)
-          and out[None] == (True, False, True, True, True),
+          and out[None] == (True, False, True, True, True) and out["fetched"] is False,
           str(out))
 
 

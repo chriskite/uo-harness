@@ -277,6 +277,12 @@ NO_DIP_WIPED = True           # the rule (a switch for the simulator)
 WIPE_WINDOW_S = 60.0          # a second pet death at the same group this soon after the first starts it...
 WIPE_GROUP_R = 10             # ...the group: the monsters in war mode this close to the dead pet (the zoas cast from range)
 NO_DIP_MAX_S = 45.0           # dips again after this long whatever the pets' hits
+# ...and the visit left (Team.leave_reason) while LEAVE_WIPED_N or more of that group are still awake: a fight the team
+# is losing (playbook P9, P26). Live 2026-12-20 Time Dungeon level 1, Clicquot and Borealish: 18:22:47 wiped twice at
+# three greater earth elementals, Logan dead at 18:23:29; 18:44:13 wiped twice at an apostate captain, soldier and two
+# mages, dead at 18:44:25 (docs/NOTES.md "Time Dungeon: dead with a greater earth elemental on him")
+LEAVE_WIPED = True
+LEAVE_WIPED_N = 2
 TRAIL_N = 400                 # our last tiles walked (Team.trail): the ground cleared behind us (no_pet_tile)
 TRAIL_NEAR = 1                # a tile this close to one of them is on it
 # No live pet and a melee monster coming on (playbook P7, P9, P12, P26: alone, a tamer doesn't trade blows). Live
@@ -2325,7 +2331,7 @@ class Team:
         self.vet_busy_until = 0.0        # a channel is running (or a refusal asks us to wait) until then
         self.vet_t = 0.0                 # the last channel's start
         self.no_vet_posted = False
-        self.no_instrument = False       # the instrument prompt came and none is in the pack: no bard skills
+        self._no_instrument = False      # the instrument prompt came and none is in the pack: no bard skills
         self.skill_ready = 0.0           # any bard skill
         self.calm_ready = 0.0            # peace / provoke
         self.effects = {}                # serial -> {"discord": until, "calm": until, "immune": until, "los": until}
@@ -2947,6 +2953,11 @@ class Team:
             if self.dead_since and not any(not p["dead"] for p in self.pets(st)):
                 return self.no_pet_stuck + ": leaving", "attention"
             self.no_pet = self.no_pet_stuck = None          # a pet alive again (raised, or at home): over
+        if LEAVE_WIPED and self.no_dip is not None:
+            awake = [m for m in self.view(st).mobs if m["war"] and m["serial"] in self.no_dip["group"]]
+            if len(awake) >= LEAVE_WIPED_N:
+                return (f"pets wiped twice at the {self.no_dip['what']}, {len(awake)} of it still awake: leaving a "
+                        f"losing fight"), "attention"
         seen = {p["serial"]: p for p in self.pets(st)}
         for s, name in self.roster.items():
             p = seen.get(s)
@@ -9088,6 +9099,22 @@ class Team:
     def instrument(self, st):
         """(serial, item) of an instrument in the pack (pack_instrument), None when there is none."""
         return pack_instrument(st["world"], self.h.me(st), self.h.loot_items)
+
+    @property
+    def no_instrument(self) -> bool:
+        """No instrument (set by _instrument when the prompt found none), until one is in the pack again: the re-gear
+        after a death fetches one from the vault (live 2026-12-20 18:47:39-18:51:08, hunt-20261220-184514-4214: the
+        lap harp 0x499AE90F in the pack from 18:48:13, every bard skill and the songs still "no instrument in the
+        pack" for the whole corpse run)."""
+        last = getattr(self.h.link, "last", None)
+        if self._no_instrument and last is not None and self.instrument(last) is not None:
+            self._no_instrument = False
+            log("an instrument in the pack again: the bard skills and songs are back on")
+        return self._no_instrument
+
+    @no_instrument.setter
+    def no_instrument(self, value: bool) -> None:
+        self._no_instrument = value
 
     def bards(self) -> bool:
         """A bard skill or song is on (--discord, --peace, --provoke, --songs): they need an instrument."""

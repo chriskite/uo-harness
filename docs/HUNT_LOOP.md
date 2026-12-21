@@ -1330,7 +1330,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    fight", "by a lurking stealther's spawn spot", joined by "or"), "no tile within 4 steps sees it",
    "the server's last answer was out of sight or reach; no try for 10 s", "11 tiles off, beyond 10", "shy
    and the pets haven't hurt it yet (our skill would draw it)", "Discordance and Peacemaking beyond our skill at it",
-   "no instrument in the pack". test_sim `test_bard_skip_logged`.
+   "no instrument in the pack". test_sim `test_bard_skip_logged`. That stop ends once an instrument is in the pack
+   again (`Team.no_instrument`, a property that looks at the pack: "an instrument in the pack again: the bard skills
+   and songs are back on"). Before, it lasted the run: live 2026-12-20 18:47:39-18:52, hunt-20261220-184514-4214, the
+   re-gear after a death fetched a lap harp from the vault at 18:48:13 and every skill and song stayed off; test_sim
+   `test_instrument`.
    **Barding songs** (`--songs`; user 2026-10-13, capture 20261013_173449): the same skills at a
    ground tile beside us play the Songs of Discordance, Peacemaking and Provocation on us and the
    pets for 15 minutes (live 15.0 % each: less damage taken from creatures, more healing received,
@@ -2059,6 +2063,20 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      hit (docs/NOTES.md "Tidal Tomb level 3: 1 hit with the pets on follow"). The user overruled the regroup's
      principle (playbook P9). Simulator: docs/SIM.md "Tidal Tomb level 3: no 'All Follow Me' for the pets, the leave
      held (2026-12-20)"; test_sim `test_no_dip_after_two_wipes`.
+     **And the visit is left** while `LEAVE_WIPED_N` (2) or more of that group are still awake (`LEAVE_WIPED`,
+     `Team.leave_reason`: "pets wiped twice at the <types>, N of it still awake: leaving a losing fight"). The cases:
+     live 2026-12-20, Time Dungeon level 1 with Clicquot and Borealish. At 18:22:47 the pets were wiped twice at three
+     greater earth elementals and Logan died at 18:23:29. At 18:44:13 they were wiped twice at an apostate captain, a
+     soldier and two mages, and he died at 18:44:25. Simulator, 48 seeds, paired against off:
+
+     | | off | on |
+     |---|---|---|
+     | Time 1 (AlaFlambe, Bussin): runs with a Logan death | 25 | 20 |
+     | Time 1: banked a run | 42,843 | 50,144 |
+     | Time 1: damage on Logan a run | 404 | 471 |
+     | Time 1: pet deaths | 266 | 286 |
+     | Tidal Tomb 3: runs with a Logan death | 9 | 9 |
+     | Tidal Tomb 3: banked a run | 91,211 | 89,204 |
    - **Pet commands said by hand** (`Team.heard_command`). The server sends our own speech back (the 0xAE from our
      serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s) of the same one said by `say` is its
      echo; any other was typed in the client by the user, and the pet state follows it ("the pets told "All Guard Me" by
