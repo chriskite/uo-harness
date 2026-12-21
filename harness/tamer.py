@@ -9721,6 +9721,8 @@ class Team:
                 m = mobs.get(f"0x{s:08X}")
                 if m is None or m.get("x") is None or not free(m) or self.kill_unseen(st, s, now):
                     continue
+                if s in getattr(h, "theirs", ()) or h.ally_fight(st, m) is not None:
+                    continue              # an ally's or a hands-off player's fight, not on us yet: theirs
                 out.append((cheb(pos, (m["x"], m["y"])), s, m, False))
         return out
 

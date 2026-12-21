@@ -1266,6 +1266,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    the kill credit taken back. A blue player's fight is still taken as above. Limits: an ally fighting from range
    (an archer, a mage) more than 2 tiles off isn't seen until the monster comes to them [INFERENCE: a melee monster
    does]. test_loop_hunt `ally_courtesy`, test_sim `test_ally_left_alone`.
+   **A hands-off player's fight too** (since 2026-12-21; user: "avoid attacking a mob a specific named player has
+   already attacked or is attacking. Start with the player Sylvester [COOL]"): a player named in `ctl hands-off`
+   (`harness/hands_off.py`, the store's `hands_off` job events; matched by name, case-insensitive, without "Lord"/
+   "Lady" and a trailing guild tag) counts as an ally in `ally_fight` (his pets don't: they aren't his by name), with
+   "(a hands-off player is fighting it)". A monster seen in his fight stays his for the run (`theirs`), whether he
+   is still beside it or not: never our target unless it attacks us or a pet, and under --winterlands never the
+   incoming 'All Kill' (`Team.free_threats`); its corpse is never looted. `ctl hands-off list|add NAME…|rm NAME…`;
+   runs started afterwards read it. test_loop_hunt `hands_off_courtesy`.
 2. **Bard skills at a target the pets fight** (`engaged`: hurt within 10 s, a pet within 12
    tiles, the phoenix's reach; when it gets none, at another monster on the pets, "The others on the pets" below).
    **Provocation first when two monsters are in the fight** (since 2026-10-26,

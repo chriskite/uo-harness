@@ -170,6 +170,7 @@ import healer  # noqa: E402
 import moongate  # noqa: E402
 import oxygen  # noqa: E402
 import pouch  # noqa: E402
+import hands_off  # noqa: E402
 import known_pks  # noqa: E402
 import lag as lag_mod  # noqa: E402
 import threats  # noqa: E402
@@ -978,6 +979,9 @@ class HuntLoop:
         # players who attacked us before are hostile on sight, whatever their notoriety (known_pks, user 2026-11-30)
         self.watch = threats.Watch(threats.Params(flee_on_attack=False,
                                                   known_pks=known_pks.keys(known_pks.load(memory))))
+        # named players whose fights we leave alone, as an ally's (hands_off; user 2026-12-21: "Sylvester [COOL]")
+        self.hands_off = frozenset(hands_off.load(memory))
+        self.theirs = set()          # serials a hands-off player was seen fighting (ally_seen): not ours while not on us
         self.ev_upto = 0             # kill/death scan cursor into link.events
         self.run_t0 = time.time()    # the run's start (link.event_t's clock): the first scan skips older events
         self.essence = None          # the last home Arcane Essence reading {have, kills (totals' then)}: check_aspect
@@ -2210,6 +2214,8 @@ class HuntLoop:
                 self.ally_seen(s, mob, who)     # its corpse is theirs whoever ends up killing it (loot)
                 if s not in attacking:
                     continue                    # an ally's fight: never our target (the tick drops an engaged one)
+            if s in self.theirs and s not in attacking:
+                continue                        # a hands-off player attacked it: theirs, seen fighting it or not now
             if self.crawl is not None and s not in attacking and s != self.engaged \
                     and self.crawl.avoid(st, key, mob):
                 continue
@@ -2299,9 +2305,9 @@ class HuntLoop:
         return False
 
     def ally_fight(self, st, mob: dict) -> str | None:
-        """The name of an ally fighting `mob` (threats.ally: green to us, or our guild's tag; or an ally's pet): `mob`
-        in war mode with one of them within tamer.ELSEWHERE_R, as Team.elsewhere reads anyone's fight. None when no
-        ally is on it. Our own pets never count."""
+        """The name of an ally fighting `mob` (threats.ally: green to us, or our guild's tag; or an ally's pet; or a
+        hands-off player, `self.hands_off`): `mob` in war mode with one of them within tamer.ELSEWHERE_R, as
+        Team.elsewhere reads anyone's fight. None when no ally is on it. Our own pets never count."""
         if not (mob.get("flags") or 0) & threats.FLAG_WARMODE or mob.get("x") is None:
             return None
         world = st["world"]
@@ -2310,22 +2316,30 @@ class HuntLoop:
         best = None
         for key, o in world["mobiles"].items():
             s = serial_of(key)
-            if s in ours or o.get("x") is None or o.get("dead") or not threats.ally(o, me):
+            if s in ours or o.get("x") is None or o.get("dead"):
+                continue
+            name = labels.get(key) or o.get("name")
+            off = bool(self.hands_off) and hands_off.key(name) in self.hands_off
+            if not off and not threats.ally(o, me):
                 continue
             d = cheb((o["x"], o["y"]), (mob["x"], mob["y"]))
             if d > tamer.ELSEWHERE_R or (best is not None and d >= best[0]):
                 continue
             _, player, _ = threats.identify(o, labels.get(key))
-            if player or o.get("pet"):
-                best = (d, labels.get(key) or o.get("name") or key)
+            if player or (o.get("pet") and not off):
+                best = (d, name or key)
         return best[1] if best else None
 
     def ally_seen(self, serial: int, mob: dict, who: str) -> None:
         """An ally is fighting `serial` (user 2026-10-28: no kill stealing from DTF or an allied guild): remembered in
         `ally_fought`, so it is never our target while they fight it and its corpse is never looted (loot)."""
+        off = hands_off.key(who) in self.hands_off
         if serial not in self.ally_fought:
-            log(f"leaving {mob.get('name') or 'it'} 0x{serial:08X} to {who} (an ally is fighting it)")
+            log(f"leaving {mob.get('name') or 'it'} 0x{serial:08X} to {who} "
+                f"({'a hands-off player is fighting it' if off else 'an ally is fighting it'})")
         self.ally_fought[serial] = who
+        if off:
+            self.theirs.add(serial)
 
     def on_our_floor(self, st, serial: int, mob: dict) -> bool:
         """At our height (its map surface within FLOOR_Z_TOL of our z), or else a short walk reaches a tile beside

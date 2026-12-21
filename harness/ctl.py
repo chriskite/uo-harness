@@ -901,6 +901,22 @@ def cmd_pk(a, mem):
                                       for d in sorted(pks.values(), key=lambda d: d["t"])]}
 
 
+def cmd_hands_off(a, mem):
+    """Hands-off players (harness/hands_off.py; user 2026-12-21): named players whose fights the hunt runner leaves
+    alone, as an ally's. `list`; `add NAME… [--why W]`; `rm NAME…`. Runs started afterwards read it."""
+    import hands_off
+    name = " ".join(getattr(a, "name", None) or [])
+    if a.ho_op == "add":
+        hands_off.add(mem, name, a.why or "named by the user")
+    elif a.ho_op == "rm":
+        if hands_off.key(name) not in hands_off.load(mem):
+            raise CtlError(f"{name!r} is not a hands-off player")
+        hands_off.clear(mem, name, a.why or "")
+    return {"ok": True, "hands_off": [{"name": d["name"], "why": d.get("why"),
+                                       "since": time.strftime("%Y-%m-%d %H:%M", time.localtime(d["t"]))}
+                                      for d in sorted(hands_off.load(mem).values(), key=lambda d: d["t"])]}
+
+
 def cmd_wait(a, mem):
     jkey = charsel.meta_key(JUNCTURE_CURSOR_KEY, mem.char_serial)
     ckey = charsel.meta_key(CHAT_CURSOR_KEY, mem.char_serial)
@@ -3721,6 +3737,14 @@ def build_parser() -> argparse.ArgumentParser:
                         "where it stands")
     p.set_defaults(fn=cmd_stop)
     sub.add_parser("break").set_defaults(fn=cmd_break)
+    p = sub.add_parser("hands-off", help="hands-off players: their fights left alone, as an ally's")
+    ps = p.add_subparsers(dest="ho_op", required=True)
+    ps.add_parser("list")
+    for name in ("add", "rm"):
+        q = ps.add_parser(name)
+        q.add_argument("name", nargs="+")
+        q.add_argument("--why", default=None)
+    p.set_defaults(fn=cmd_hands_off)
     p = sub.add_parser("pk", help="known PKs: fled on sight by the lumber runner")
     ps = p.add_subparsers(dest="pk_op", required=True)
     ps.add_parser("list")

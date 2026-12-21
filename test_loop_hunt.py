@@ -2028,6 +2028,38 @@ def ally_courtesy():
           f"opened {[hex(o) for o in opened]} totals {loop.totals['kills']}/{loop.totals['lost_kills']}")
 
 
+def hands_off_courtesy():
+    print("\n== a hands-off player's monster (blue, named in `ctl hands-off`): not ours, nor once he steps off it ==")
+    # user 2026-12-21: "avoid attacking a mob a specific named player has already attacked or is attacking. Start with
+    # the player Sylvester [COOL]"
+    import hands_off
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(RightsLink, name, getattr(Link, name))
+    mob, sly, stranger, other = 0x002C7101, 0x0001F1F0, 0x0001F1F1, 0x002C7102
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    hands_off.add(store, "Sylvester [COOL]", "test")
+    link = RightsLink()
+    link.feed(login_pkt(), equip(BACKPACK, 0x0E75, 0x15), contained(PACK_GOLD, combat.GOLD_GRAPHIC, 100, BACKPACK),
+              mobile20(mob, SPOT[0], SPOT[1] - 2, MONGBAT, noto=3, flags=0x40), name_pkt(mob, "a mongbat"),  # in war
+              mobile20(sly, SPOT[0] + 1, SPOT[1] - 3, 0x190, noto=1, flags=0x60),     # mode beside him (blue)
+              name_pkt(sly, "Lord Sylvester"),
+              mobile20(other, SPOT[0] - 4, SPOT[1], MONGBAT, noto=3, flags=0x40), name_pkt(other, "a mongbat"),
+              mobile20(stranger, SPOT[0] - 5, SPOT[1], 0x190, noto=1, flags=0x60))    # ...beside another blue one
+    args = loop_hunt.arg_parser().parse_args(["--human", "off", "--no-map", "--memory", db, "--pull-range", "8"])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    picked = loop.pick_target(loop.state())
+    check("his monster isn't picked (the name matched without the title and the tag); the other blue's still is",
+          picked == other and mob in loop.theirs, f"picked {picked and hex(picked)} theirs {loop.theirs}")
+    link.feed(mobile20(sly, SPOT[0] + 12, SPOT[1] - 12, 0x190, noto=1, flags=0x20),      # he steps off, out of war
+              delete(other))
+    picked = loop.pick_target(loop.state())
+    store.close()
+    check("...and with him gone from it, it's still his: not picked", picked is None, f"picked {picked and hex(picked)}")
+
+
 def empty_corpses():
     print("\n== a pincer crab's kill (a nest crab's broodling, its corpse always empty): never queued for the loot ==")
     # user 2026-10-28: "its corpse cannot be looted, but the runner keeps stopping for a while trying to loot them";
@@ -3103,6 +3135,7 @@ if __name__ == "__main__":
             gold_room_leave()
             leave_walk_rush()
             ally_courtesy()
+            hands_off_courtesy()
             empty_corpses()
             overweight_drop()
         if not only or "pets" in only:
