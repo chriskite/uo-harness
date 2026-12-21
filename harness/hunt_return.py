@@ -65,7 +65,8 @@ OUT_PRIOR_MIN, DROPOFF_PRIOR_MIN, IN_PRIOR_MIN = 1.0, 0.5, 3.0
 V_MIN, V_MAX = 40_000, 250_000
 TILE_CONTAINER = 0x00200000   # tiledata flag (UO TileFlag.Container)
 PLACE_R = 120                 # visit rows and deaths within this many tiles of the spot count as this place
-GOLD_PILE_Q = 0.75            # the gold pile the pack keeps room for: three kills in four here bring no more
+GOLD_PILE_Q = 0.9             # the gold pile the pack keeps room for: nine kills in ten here bring no more (0.75 left
+#                              "no room for gold coin" on 18 of 22 live full-pack visits, docs/NIGHTLY_TODO.md)
 GOLD_PILE_MIN_N = 5           # ...from this many kills with gold at the place, else none
 _COUNT = re.compile(r"\s*:\s*\d+$")
 _ARTICLE = re.compile(r"^(a|an|the)\s+")

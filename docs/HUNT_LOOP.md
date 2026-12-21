@@ -511,7 +511,8 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   to no more corpses ("weight w/max: not looting <name>").
 - **Room for one kill's gold** (run review hunt-20261219-130056-6097, P0/P18): the visit also leaves once the room
   left in the pack (the limit less `LOOT_WEIGHT_MARGIN` less our weight) is under one kill's gold here, before the kill
-  whose gold would stay on its corpse. One kill's gold is `hunt_return.GOLD_PILE_Q` (three in four) of the place's
+  whose gold would stay on its corpse. One kill's gold is `hunt_return.GOLD_PILE_Q` (nine in ten since 2026-12-21:
+  three in four left "no room for gold coin" on 18 of 22 live full-pack visits, docs/NIGHTLY_TODO.md) of the place's
   `loot` events with gold (5 or more, `GOLD_PILE_MIN_N`; refusals and empty corpses don't count), at
   `combat.GOLD_WEIGHT_PER` a coin. Live 2026-12-19 13:11 on Tidal Tomb 3 the pack stood at 437/450 with V\* 102,780 gp,
   and a greater razorfin's ~2,900 gold (29 stones) stayed on its corpse before the leave. Its 69 level-3 kills in the

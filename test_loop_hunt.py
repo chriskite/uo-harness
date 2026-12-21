@@ -1855,15 +1855,15 @@ def gold_room_leave():
         me.weight, me.stats["weight_max"] = 120, 450
         loop.start_visit(loop.state())
         m = loop.return_model
-        check("one kill's gold here: 2914 (three in four of the 11 piles, the refusal not one), 30 stones kept; V* capped "
-              "at the 29,000 gold from 120 to 410 stones",
-              (m.get("gold_pile"), getattr(loop, "gold_room", None), m["v_star"]) == (2914, 30, 29000), m)
-        me.weight = 410
+        check("one kill's gold here: 3048 (nine in ten of the 11 piles, the refusal not one), 31 stones kept; V* capped "
+              "at the 28,900 gold from 120 to 409 stones",
+              (m.get("gold_pile"), getattr(loop, "gold_room", None), m["v_star"]) == (3048, 31, 28900), m)
+        me.weight = 409
         stay = loop.return_reason(loop.state())
         me.weight = 437
         home = loop.return_reason(loop.state())
-        check("410/450 (30 stones of room): no leave; 437/450 (live, 3 stones): home before the next kill",
-              stay is None and home is not None and "under one kill's here (30 stones, 2914 gold a kill)" in home[0],
+        check("409/450 (31 stones of room): no leave; 437/450 (live, 3 stones): home before the next kill",
+              stay is None and home is not None and "under one kill's here (31 stones, 3048 gold a kill)" in home[0],
               f"{stay} {home}")
         # the kills on the way home too (GOLD_ROOM_HOME_KILLS): live hunt-20261219-144506-d5fc 15:10-15:15, from ~344/450
         # 228+ route steps from the way out, ten kills on the oxygen leg and the hunt home, seven piles left
@@ -1880,9 +1880,9 @@ def gold_room_leave():
             near = loop.return_reason(st)
         finally:
             loop_hunt.GOLD_ROOM_HOME_KILLS, loop.crawl = keep, None
-        check("350/450 228 route steps from the way out: home, room kept for ~2.2 more kills on the way (95 stones); "
+        check("350/450 228 route steps from the way out: home, room kept for ~2.2 more kills on the way (98 stones); "
               "100 steps off (inside crawl.HOME_R): not yet, one kill's room left",
-              far is not None and "~2.2 more on the 228 route steps home (95 stones" in far[0] and near is None,
+              far is not None and "~2.2 more on the 228 route steps home (98 stones" in far[0] and near is None,
               f"{far} {near}")
     finally:
         store.close()

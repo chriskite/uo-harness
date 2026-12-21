@@ -3974,8 +3974,11 @@ capped at the pack) and the corpses short of the limit still looted for their it
 
   Gold a weight trip 32.4k -> 33.7k in 17.2 -> 16.8 min. The scenario's level-3 corpses carry no loot items, so the
   items now taken from corpses whose gold found no room don't show here.
-- **Tests:** test_loop_hunt.py `gold_room_leave` (that run's 11 level-3 piles: 2,914 gold, 30 stones kept, no leave at
-  410/450, home at 437/450, V\* capped at 29,000 from 120 stones; none with `--xp-farm` or `--gold-reserve`) and
+- **2026-12-21 (nightly):** `GOLD_PILE_Q` 0.75 -> 0.9: live 2026-12-20/21 (TT and Aegis) "no room for gold coin" on 18
+  of 22 full-pack visits, more than the one in three docs/NIGHTLY_TODO.md's gold-room-quantile allowed; no batch.
+- **Tests:** test_loop_hunt.py `gold_room_leave` (that run's 11 level-3 piles, at `GOLD_PILE_Q` 0.9: 3,048 gold, 31
+  stones kept, no leave at 409/450, home at 437/450, V\* capped at 28,900 from 120 stones; none with `--xp-farm` or
+  `--gold-reserve`) and
   `gold_no_room` (435/450: the next corpse still opened).
 - **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15 on 57ab6e0: past the gold-room leave inside an
   oxygen leg's loot, the leg and the hunt home after it killed ten more, seven piles left; docs/HUNT_LOOP.md "The way

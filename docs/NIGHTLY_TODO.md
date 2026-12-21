@@ -377,32 +377,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   11 times: 4 in one loot walk 20:31:28-33 (hunt-20261220-192904-dd63), 2 at 23:59:29-31 (by hand), 4 at 01:10:54-58
   and 1 at 01:41:05 (hunt-20261221-001930-9f4c).
 
-### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack?
-
-- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 2 (TT 3 at 437/450, ~2,900 gold left on a
-  greater razorfin) and hunt-20261219-133617-976d (413/450, "no room for gold coin (~34 stones)", five corpses on the
-  way out not looted).
-- **Where**: any; first tidal_tomb levels 2-3 (every TT 3 visit leaves on weight).
-- **Question**: with the leave once the room left is under one kill's gold (`hunt_return.GOLD_PILE_Q` 0.75 of the
-  place's piles), how much gold still stays on corpses per full-pack trip, and how much room the leave leaves unused.
-- **Until then**: `hunt_return.GOLD_PILE_Q = 0.75`, `GOLD_PILE_MIN_N = 5`; loop_hunt `return_reason` ("taking the loot
-  home: room for N stones of gold, under one kill's here ..."); docs/HUNT_LOOP.md "Room for one kill's gold".
-- **Look**: the task logs since the commit (`logs/tasks/hunt-*.log` whose first line names the dungeon): per visit
-  ("visit N done"), the "weight w/max: no room for gold coin (~S stones)" lines and their stones (gold left = S x 100),
-  and the leave line's reason; for each "under one kill's here" leave, the room it names. Baseline before the change,
-  Tidal Tomb task logs 2026-12-06..19: 30 logs, 65 "no room for gold coin" lines, 1,143 stones (~114k gold), and 125
-  corpses skipped whole ("weight w/max: not looting the ..."), 119 of them short of the limit less
-  `LOOT_WEIGHT_MARGIN` (looted for their items since the change); level 3 alone 14 lines, 431 stones, 41 corpses
-  skipped, all short of it, in 4 logs (12 lines in hunt-20261218-234847-ee7b's 10 visits).
-- **Decide**: over 10 or more full-pack visits: "no room for gold coin" lines on more than one visit in three → raise
-  `GOLD_PILE_Q` to 0.9; the "under one kill's" leaves leaving on average more than 1.5 piles of room unused → lower it
-  to 0.5. Test `gold_room_leave` in test_loop_hunt.py (its numbers follow the quantile), docs/HUNT_LOOP.md and
-  docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold". Otherwise record the counts and close.
-- **Evidence so far**: 2026-12-21 (nightly, the TT and Aegis task logs from 2026-12-20 11:59 on): 22 full-pack visits
-  (leave "no room for gold" 11, "under one kill's here" 10, "the pack is full" 1; "N gp carried" leaves not counted),
-  18 of them with "no room for gold coin" lines; the "under one kill's" leaves' room 3-72 stones against their pile
-  12-82 (each under one pile).
-
 ### aegis-curdler-defense: what the blood curdler's 'Defense Reduction' does
 
 - **Added**: 2026-12-19, the Aegis Keep build: each '*bloodcurdle*' on Logan brings "A blood curdling scream lowers
@@ -731,6 +705,37 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days).
 
 ## Done
+
+### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack? (done 2026-12-21)
+
+- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 2 (TT 3 at 437/450, ~2,900 gold left on a
+  greater razorfin) and hunt-20261219-133617-976d (413/450, "no room for gold coin (~34 stones)", five corpses on the
+  way out not looted).
+- **Where**: any; first tidal_tomb levels 2-3 (every TT 3 visit leaves on weight).
+- **Question**: with the leave once the room left is under one kill's gold (`hunt_return.GOLD_PILE_Q` 0.75 of the
+  place's piles), how much gold still stays on corpses per full-pack trip, and how much room the leave leaves unused.
+- **Until then**: `hunt_return.GOLD_PILE_Q = 0.75`, `GOLD_PILE_MIN_N = 5`; loop_hunt `return_reason` ("taking the loot
+  home: room for N stones of gold, under one kill's here ..."); docs/HUNT_LOOP.md "Room for one kill's gold".
+- **Look**: the task logs since the commit (`logs/tasks/hunt-*.log` whose first line names the dungeon): per visit
+  ("visit N done"), the "weight w/max: no room for gold coin (~S stones)" lines and their stones (gold left = S x 100),
+  and the leave line's reason; for each "under one kill's here" leave, the room it names. Baseline before the change,
+  Tidal Tomb task logs 2026-12-06..19: 30 logs, 65 "no room for gold coin" lines, 1,143 stones (~114k gold), and 125
+  corpses skipped whole ("weight w/max: not looting the ..."), 119 of them short of the limit less
+  `LOOT_WEIGHT_MARGIN` (looted for their items since the change); level 3 alone 14 lines, 431 stones, 41 corpses
+  skipped, all short of it, in 4 logs (12 lines in hunt-20261218-234847-ee7b's 10 visits).
+- **Decide**: over 10 or more full-pack visits: "no room for gold coin" lines on more than one visit in three → raise
+  `GOLD_PILE_Q` to 0.9; the "under one kill's" leaves leaving on average more than 1.5 piles of room unused → lower it
+  to 0.5. Test `gold_room_leave` in test_loop_hunt.py (its numbers follow the quantile), docs/HUNT_LOOP.md and
+  docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold". Otherwise record the counts and close.
+- **Evidence so far**: 2026-12-21 (nightly, the TT and Aegis task logs from 2026-12-20 11:59 on): 22 full-pack visits
+  (leave "no room for gold" 11, "under one kill's here" 10, "the pack is full" 1; "N gp carried" leaves not counted),
+  18 of them with "no room for gold coin" lines; the "under one kill's" leaves' room 3-72 stones against their pile
+  12-82 (each under one pile).
+- **Answer** (2026-12-21, nightly; 22 full-pack visits, 18 with "no room for gold coin", every "under one kill's" leave
+  under one pile of room): too little room kept. `hunt_return.GOLD_PILE_Q` 0.75 -> 0.9; test_loop_hunt.py
+  `gold_room_leave` at 0.9 (3,048 gold, 31 stones, no leave at 409/450); docs/HUNT_LOOP.md "Room for one kill's gold",
+  docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold".
+
 ### dash-pace: how fast the live runner's dash steps go, against the simulator's run cadence (done 2026-12-21)
 
 - **Added**: 2026-12-19, Logan's death at 17:53:23 (hunt-20261219-174942-66fa; docs/NOTES.md "Aegis Keep: dead dashing
@@ -759,7 +764,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Answer** (2026-12-21, nightly; 13 dashes, the 12 new at a 0.20 s median gap, 3 of 106 gaps over 0.35 s): the live
   dash runs at the simulator's 0.2 s cadence; the 17:53 dash (median 0.42 s) was the exception. Closed, no change: the
   simulator keeps `humanize.STEP_CADENCE_RUN` with no runner latency.
-
 
 ### walk-in-pets-first: does the pets-first walk on Tidal Tomb level 1's leg cut its damage live, and do other legs want it? (done 2026-12-21)
 
