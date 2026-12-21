@@ -9711,7 +9711,8 @@ runner kept "3+ off" as for a melee monster).
 
 The parity gate on the runner's Winterlands stretches 2026-12-19 14:28 to 2026-12-21 00:19 (38 visits, 7.28 h, captures
 20261219_115610, 20261219_230549, 20261220_113238) had the enforcer at 14 % of the damage on Logan live and 2 % in the
-batch, the miscreant 2 % / 14 %, the wolfrider 2 % / 10 %, the winter storm 15 % / 2 %. Measured from the captures:
+batch, the miscreant 2 % / 14 %, the wolfrider 2 % / 10 %, the winter storm 15 % / 2 % (the enforcer's 14 % was the
+nearest-monster reading of its carve's ticks; parity's SCAN_V 7 files them under "bleed"). Measured from the captures:
 
 - **The enforcer's carve**: 53 'The creature carves into you, causing you to bleed!' on Logan, each with a 15.0 s timer
   on his buff 21 'Damage Every 3 Seconds' (14.8-15.2, 53 of 53); an isolated one ticked 5 times 3 s apart (9 of 9, 10 a
@@ -9736,3 +9737,12 @@ batch, the miscreant 2 % / 14 %, the wolfrider 2 % / 10 %, the winter storm 15 %
   (89) off an awake storm (1-2: 5), none at 5+ off over 374 sampled seconds there; 8-19 as seen. Radius 4, every
   1.5-2.0 s, 12-23 / 0.81 hold. Live ran before ce01cbc (the 2026-12-20 nightly's storm special and so its `AREA_R` 5,
   carried on tonight's branch; main at 6581af1 hasn't it): the live runner kept 3 off it as from a melee monster.
+  With the storm out of `tamer.AREA_R` (`--set`, 48 runs) the batch has it at 0.07 of the damage on Logan to live's
+  0.12; the batch meets 6.2-6.8 storms an hour to live's 11.5: live, of 84 first sightings in the runner's stretches,
+  16 were on two spots the scenario has no storm on, about (6685, 282) and (6691, 300) (7 and 9 times), most of the
+  rest on its five.
+- **Batches** (one ticket of 18 minutes, seed 17, `--vet-range 5 --heal-in-place`; parity.py's shares, live / sim):
+  before (96 runs) bleed 0.19 / 0.04, miscreant 0.01 / 0.11, wolfrider 0.02 / 0.13, storm 0.12 / 0.01, enforcer 0.02 /
+  0.02; after the carve and the throws' targets (96 runs) bleed 0.12, miscreant 0.05, wolfrider 0.11; after all four
+  (48 runs) bleed 0.14 (the enforcer's ticks 0.11 of it), miscreant 0.01, wolfrider 0.02, enforcer 0.02, overseer 0.03 /
+  0.03, storm 0.01. On Logan 1,434 -> 1,315 an hour (live 1,888).
