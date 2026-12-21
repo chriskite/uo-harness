@@ -4373,6 +4373,14 @@ voidfin 6.4, buccaneer 1.1; damage share on Logan frenzyfin 0.00 -> 0.03 (live 0
 sea serpent 0.09 -> 0.02 (0.00), giant combustive zoa 0.20 -> 0.37 (0.13: 305 an hour on Logan against live's 60, the
 largest gap left), bleed 0.02 -> 0.01 (0.10). `test_sim.test_tidal_level3_reach`.
 
+The giant combustive zoa's block had no `at_player_p`, so `world.SHOT_AT_PLAYER_P` (0.2) sent its single spells at
+Logan: 212 an hour of its 305. The 15 captures behind docs/NOTES.md "Tidal Tomb: the combustive zoas' spells" had
+both zoas' single spells on him 12 of 211 times (column 10 of 155, explosion 2 of 56); the block now has 0.06
+(`test_sim.test_tidal_gcz_spell_on_logan`: 61 of 349 on Logan before, 15 of 348 after). 48 runs, seed 17: the zoa's
+share 0.37 -> 0.25 (live 0.13; its scorch, volley and lightning on Logan standing within 3-6 of the pets remain), the
+greater voidfin 0.04 and frenzyfin 0.04 (live 0.08 and 0.11), oxygen 0.07 (live none) and the giant toxic zoa 0.08
+(live 0.04) the new gaps of the deeper crawl.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on
