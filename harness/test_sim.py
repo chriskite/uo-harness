@@ -19273,6 +19273,30 @@ def test_aegis_casters_pets_first():
     check("each targets a pet (Logan 3 off it, the pets 8 off)", all(v == "pet" for v in got.values()), str(got))
 
 
+def test_aegis_blood_daemon_land():
+    print("== Aegis Keep: a blood daemon casting at a pet every ~1.55 s lands a spell on Logan 4 off it ~0.07-0.11 of "
+          "its casts ==")
+    # live (level 3, 2026-12-19/21, the runner's visits): 13 spells on Logan of 189 casts with him within 12 (8 fireballs,
+    # 5 lightnings at all of us within 5)
+    w = aegis_world((5979, 424), [{"key": "blood daemon", "at": [5979, 420, 0]}], seed=2)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    m.hits = m.hits_max = 10 ** 7
+    m.target, m.threat = pet.serial, {pet.serial: 1e6}
+    m.spec, m.next_step = {**m.spec, "step_s": 1e9, "melee": None, "specials": []}, 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+        p.hits = p.hits_max = 10 ** 6
+        w._teleport(p, (5982, 420, 0))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    w.player.rooted_until = 1e9
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 300.0)
+    casts = 300.0 / 1.55
+    on_us = sum(1 for _t, v, k, _n in hurts if v is w.player and k == "spell")
+    check("300 s (~190 casts): 14-32 spells on Logan", 14 <= on_us <= 32, f"{on_us} of ~{casts:.0f}")
+
+
 def test_aegis_blood_flow():
     print("== Aegis Keep: a blood dragon's action 12 bleeds the pets within 6 of it ~1.45 s later and Logan within 6 at "
           "0.4: 'Your blood begins to flow.', 5 ticks of 12 3.0 s apart; none on him 7 off ==")
@@ -20173,6 +20197,7 @@ def main():
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off, test_aegis_chaos_knight_area,
               test_aegis_casters_at_pets, test_aegis_blood_flow, test_aegis_casters_pets_first,
+              test_aegis_blood_daemon_land,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,

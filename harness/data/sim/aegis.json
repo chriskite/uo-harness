@@ -3724,7 +3724,7 @@
       "range": 12,
       "all_r": 5,
       "every_s": 1.55,
-      "land_p": 0.05,
+      "land_p": 0.11,
       "damage": [
         37,
         38,
@@ -3736,7 +3736,7 @@
         33
       ],
       "effect": null,
-      "note": "capture 20261219_115610 12:46:36.21-37.65 (n=1; know #17304): its action 12, 1.19 s later lightning on Logan (5 off) and both pets (beside it) at once, numbers 0.25 s later: Logan -27, pets -31 and -30 under the song (/ 0.809 here); all_r 5 [INFERENCE: at least 5, the one cast]; land_p from 1 cast at us of 23 seen (action 12 every 1.52-1.55 s). calibrate's damage_per_swing 61 for it is these two pet numbers summed"
+      "note": "capture 20261219_115610 12:46:36.21-37.65 (n=1; know #17304): its action 12, 1.19 s later lightning on Logan (5 off) and both pets (beside it) at once, numbers 0.25 s later: Logan -27, pets -31 and -30 under the song (/ 0.809 here); all_r 5 [INFERENCE: at least 5, the one cast]; land_p from 1 cast at us of 23 seen (action 12 every 1.52-1.55 s). calibrate's damage_per_swing 61 for it is these two pet numbers summed. land_p (nightly 2026-12-21: n=189, tags 20261219_115610, 20261220_113238, the level 3 runner visits): of 189 casts (action 12) with Logan within 12 of it 13 put a spell on him: 8 fireballs (0x36D4 hue 2226 1.19-1.46 s after it, -27 to -35 0.50-0.55 s after the effect) and 5 lightnings (-26 to -34 0.25 s after, 1.18-1.24 s after its action 12), 0.069 a cast, Logan 1-12 off it (82 of the 189 within 5); the engine's share on him (land_p x (its target him, the 0.2 redirect, all_r 5) ~0.63 x land_p here) puts that at 0.11 (0.05 before: 48 an hour on Logan simulated against live's ~120)"
     },
     "blood elemental": {
       "cast_action": 6,
