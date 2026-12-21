@@ -1096,6 +1096,11 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    for `WL_PET_UNSEEN_S` (4 s). User: "I had to keep manually 'All Guard Me'ing since it keeps all killing things the
    pets can't see"; hunt-20261220-212737-ca6e 21:52-21:53 had six hand guards in 7 min. test_loop_hunt
    `wl_guard_not_kill_run`.
+   The walk back to a pet on another level ends on its level (`Team.rejoin`: with a pet more than `REJOIN_LEVEL_DZ`
+   (10) above or below us, the walk's `z_ok` takes that pet's level; all hunts). Live 2026-12-20 22:01:48-59,
+   hunt-20261220-215926-76a0: the pets were at z 1 under the workshop bridge. The walk back ended 4 tiles from them on
+   the deck at z 46, three times, and each time the patrol went on without them (user: "the runner lost the pets off a
+   bridge"). The map route down was 15 steps. test_loop_hunt `rejoin_level_run`.
    Hard: hoary wyrms are never pulled (`--never-aggro`). Normal's hoary wyrms (the east-tip nests, know #17413) are
    fought, with Logan kept 12+ off an awake one for its winter storm (`tamer.CLOCK_KEEP_KINDS`, the clock rule: vet
    channels begun only after a storm ends, `clock_after_s`; know #17414; test_sim `test_winterlands_wyrm_storm`).

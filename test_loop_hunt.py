@@ -2496,6 +2496,41 @@ def wl_incoming_run():
           and out["coming, a pet beside it"] == (False, []), str(out))
 
 
+def rejoin_level_run():
+    print("\n== the walk back to a pet on another level (under a bridge) ends on its level ==")
+    # live 2026-12-20 22:01:48-59: the pets at z 1 under the workshop bridge, the walk back ended on the deck at z 46
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    out = {}
+    for case, pz in (("45 below", -45), ("same level", 0)):
+        db = os.path.join(tempfile.mkdtemp(), "harness.db")
+        store = memory.Memory(db)
+        link = TamerLink()
+        link.feed(login_pkt(), hits_pkt(SELF, 100, 100),
+                  mobile20(GRAVEBUG, SPOT[0] + 9, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"))
+        args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--no-loot", "--no-songs", "--human",
+                                                  "off", "--no-map", "--spot", str(SPOT[0]), str(SPOT[1]), "--memory",
+                                                  db, "--vet-range", "5"])
+        loop = loop_hunt.HuntLoop(link, store, args)
+        calls = []
+        loop.mover.walk_to = lambda *a, **k: calls.append(k.get("z_ok"))
+        pets = loop.team.pets
+        loop.team.pets = lambda st: [{**p, "z": pz} for p in pets(st)]
+        try:
+            loop.team.setup(loop.state())
+            st = loop.state()
+            st["movement"]["pos"] = [*st["movement"]["pos"][:2], 0, *st["movement"]["pos"][3:]]
+            loop.team.rejoin(st)
+        finally:
+            store.close()
+        z_ok = calls[0] if calls else "no walk"
+        out[case] = None if z_ok is None else "no walk" if z_ok == "no walk" else (z_ok(pz), z_ok(0))
+    check("45 below: the walk's z_ok takes the pet's level, not ours; same level: no z_ok",
+          out == {"45 below": (True, False), "same level": None}, str(out))
+
+
 def wl_guard_not_kill_run():
     print("\n== --winterlands: no 'All Kill' at a monster already on the pets ('All Guard Me' instead), nor at one no pet "
           "sees ==")
@@ -3001,6 +3036,7 @@ if __name__ == "__main__":
             wl_low_pay_run()
             break_home_run()
             wl_guard_not_kill_run()
+            rejoin_level_run()
             guard_first_run()
             step_in_fight_run()
             roster_run()

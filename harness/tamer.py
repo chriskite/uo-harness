@@ -228,6 +228,7 @@ WALK_TO_PET_S = 5.0
 # moves took Logan to (6861, 2025), farther from the pets than before)
 TO_PET_DETOUR_STEPS = 10
 REJOIN_DETOUR_STEPS = 10      # rejoin's walk back to the pets: the same bound (2 x the distance + this)
+REJOIN_LEVEL_DZ = 10          # rejoin: a pet more than this above or below us is on another level (a bridge): the walk ends on it
 FOLLOW_R = 3                  # mount.PET_RANGE: a following pet stays this close
 # "All Follow Me" before a recall: how long to wait for the pets to come within FOLLOW_R, by the leave's
 # severity. A hostile player: not at all. Our own hits low: no standing wait (the simulator, docs/SIM.md:
@@ -8431,10 +8432,20 @@ class Team:
         def where():
             m = h.link.last["world"]["mobiles"].get(f"0x{serial:08X}")
             return (m["x"], m["y"]) if m is not None and m.get("x") is not None else at
+        # a pet on another level (under a bridge, the bridge's deck over it): a walk ending within r of its x, y can end
+        # up there, over it, where it never comes (live 2026-12-20 22:01:48-59, hunt-20261220-215926-76a0: the pets at
+        # (6749, 181) z 1 under the workshop bridge, the walk back ended at (6745, 179) z 46 three times, the patrol off
+        # again each time; user: "the runner lost the pets off a bridge"): to the pet's own tile, the route down to it
+        pz, mz = (seen[serial].get("z") if serial in seen else None), (pos[2] if len(pos) > 2 else None)
+        z_ok = None
+        if to is None and pz is not None and mz is not None and abs(pz - mz) > REJOIN_LEVEL_DZ:
+            z_ok = (lambda z, pz=pz: abs(z - pz) <= REJOIN_LEVEL_DZ)
+            log(f"back to {name}: it stands {abs(pz - mz)} below or above us (z {pz} to our {mz}); the walk ends on "
+                f"its level")
         try:
             with self.around_areas(st, melee=True) if to is not None else contextlib.nullcontext():
                 h.mover.walk_to((lambda: to[:2]) if to is not None else where, 0 if to is not None else r, label,
-                                max_moves=3 * combat.VIEW_RANGE, urgent=True, mobile_wait=0,
+                                max_moves=3 * combat.VIEW_RANGE, urgent=True, mobile_wait=0, z_ok=z_ok,
                                 stop=stop or (lambda s: (why := h.leave_reason(s)) and why[0]),
                                 max_route=2 * dist + REJOIN_DETOUR_STEPS)
         except Abort as e:
