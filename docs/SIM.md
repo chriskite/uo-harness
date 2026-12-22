@@ -4397,6 +4397,32 @@ share 0.37 -> 0.25 (live 0.13; its scorch, volley and lightning on Logan standin
 greater voidfin 0.04 and frenzyfin 0.04 (live 0.08 and 0.11), oxygen 0.07 (live none) and the giant toxic zoa 0.08
 (live 0.04) the new gaps of the deeper crawl.
 
+### Tidal Tomb: the window's calibration and the buccaneer's spawns (nightly 2026-12-22)
+
+Tidal Tomb's calibration had not taken a capture since 2026-12-18: on 2026-12-20 the recalibration broke two tests and
+was reverted. Its one calibration box (x 6600-7430) took in the event ground east of level 3 (x 7320-7395, y
+2075-2170, reached by a teleporter from (7106, 1949); 20261219_115610 15:23-15:39 by hand): 28 bogus types (other
+players, transfixed copies, a vampire, the Undermind, custodians). Now two boxes (x 6600-7300, y 1900-2225, and
+Marinerbane's room x 7340-7430, y 1930-1990), the six tags of 2026-12-19..21 in `calibration.tags`, 50 -> 58 types
+(569537472a). The drowned buccaneer's pooled "swing" (19-72 every 1.57 s, n=256) was its hook's bleed ticks summed on
+both pets and a voidfin's spin: its `melee_observed` block is its shots, 47-56 every 4.45 s (n=46, the bow/crossbow
+animation 18/19); marinerbane's wiki 20-25 is held (calibrate's 84-257 are its barrels and catches). Other types
+without a block moved with the new data unaudited (the ironscale grouper 20-41 -> 28-87, the greater frenzyfin 40-119
+-> 55-122).
+
+Four drowned buccaneer spawns from its first sightings (42 of 66 at (7194, 2075), (7237, 2031), (7226, 2018), (7250,
+2031); one spawn at (7093, 2044) before; e2d0dca). Level 3, 96 runs seed 17, the widows, `--heal-in-place --vet-range
+5` (before: tonight's data before both; after: both), per hour on the level against live (72 visits, 8.30 h):
+
+| | kills | on Logan | deaths | buccaneer met | its share | bleed share | zone 5 crawl time |
+|---|---|---|---|---|---|---|---|
+| live | 81.7 (78.0-85.2) | 414 (285-566) | 0.2 (0-0.9) | 6.6 | 0.05 | 0.10 | 0.11 |
+| before | 74.8 | 821 | 1.5 | 1.1 | 0.01 | 0.01 | 0.38 |
+| after | 76.9 | 772 | 1.7 | 5.1 | 0.07 | 0.02 | 0.31 |
+
+The bleed's share stays low (the hook lands on Logan 5 of ~96 live hooks; most of live's bleed is other monsters'),
+and the sim still crawls zone 5 three times as long as live, whose visits end on a full pack after ~7 minutes.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on
