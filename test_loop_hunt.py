@@ -2721,6 +2721,39 @@ def rejoin_level_run():
           out == {"45 below": (True, False), "same level": None}, str(out))
 
 
+def left_behind_leave_run():
+    print("\n== a leave's teleporter leaves a pet on the level behind: out of the roster for the leave, back at home ==")
+    # live hunt-20261222-091902-e773 09:43:48-09:44:30, TT 3 -> 2: FlUOrencePugh left on level 3, the leave called off
+    # at level 2's gate "the pets aren't with us", walked back among five awake monsters for her, Logan dead
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(TamerLink, name, getattr(Link, name))
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    link = TamerLink()
+    link.phase = "after"
+    link.feed(login_pkt(), hits_pkt(SELF, 100, 100),
+              mobile20(GRAVEBUG, SPOT[0] + 1, SPOT[1], 387, noto=2), name_pkt(GRAVEBUG, "GraveRobber"))
+    args = loop_hunt.arg_parser().parse_args(["--pets", "--pet", "GraveRobber", "--no-loot", "--no-songs", "--human",
+                                              "off", "--no-map", "--spot", str(SPOT[0]), str(SPOT[1]), "--memory", db])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    try:
+        loop.team.setup(loop.state())
+        loop.team.arrived()
+        link.feed(delete(GRAVEBUG))                 # through the teleporter: the pet stayed behind
+        loop.team.landed(loop.state(), "in", leaving=True)
+        on_leave = (dict(loop.team.roster), loop.team.together(loop.state()), loop.team.leave_reason(loop.state()))
+        loop.team.landed(loop.state(), "home")
+        at_home = dict(loop.team.roster)
+        n = store.con.execute("SELECT COUNT(*) FROM junctures WHERE kind = 'pet_left_behind'").fetchone()[0]
+    finally:
+        store.close()
+    check("left on the leave: off the roster (together, no 'out of view' leave for it); home: back on it, one juncture",
+          on_leave[0] == {} and on_leave[1] and on_leave[2] is None and at_home == {GRAVEBUG: "GraveRobber"} and n == 1,
+          f"leave {on_leave} home {at_home} junctures {n}")
+
+
 def wl_guard_not_kill_run():
     print("\n== --winterlands: no 'All Kill' at a monster already on the pets ('All Guard Me' instead), nor at one no pet "
           "sees ==")
@@ -3288,6 +3321,7 @@ if __name__ == "__main__":
             wl_shared_run()
             break_home_run()
             wl_guard_not_kill_run()
+            left_behind_leave_run()
             rejoin_level_run()
             wl_prize_run()
             guard_first_run()

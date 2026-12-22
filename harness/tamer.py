@@ -2347,6 +2347,7 @@ class Team:
     def __init__(self, h):
         self.h, self.a = h, h.args
         self.roster = {}                 # serial -> name
+        self.left_behind = {}            # serial -> name: left on the level behind on a leave (landed), back at home
         self.ev_upto = 0
         self.guard_needed = True
         self.guard_t = -1e9
@@ -3221,15 +3222,27 @@ class Team:
                 raise
             log(f"fall back: {e}")
 
-    def landed(self, st, leg: str):
-        """After a recall: every pet came along, else a `pet_left_behind` juncture."""
-        missing = [n for s, n in self.roster.items() if s not in {p["serial"] for p in self.pets(st)}]
+    def landed(self, st, leg: str, leaving: bool = False):
+        """After a recall: every pet came along, else a `pet_left_behind` juncture. `leaving` (a leave's teleporter
+        leg): one left on the level behind is out of the roster for the rest of the leave (no wait, no walk back, no
+        call-off for it: it isn't coming); home, it is in the roster again (the run start's re-gear fetches it from the
+        stablemaster). Live 09:44:13-30 (hunt-20261222-091902-e773, TT 2): FlUOrencePugh left on level 3, the leave
+        called off at the gate "the pets aren't with us", walked back 11 steps among five awake monsters for her, dead."""
+        here = {p["serial"] for p in self.pets(st)}
+        missing = [n for s, n in self.roster.items() if s not in here]
         self.arrived()
         if missing:
             data = {"leg": leg, "missing": missing, "pets": self.summary()["pets"]}
             self.h.memory.juncture("hunt", "pet_left_behind",
                                    f"Pets not with us after the recall ({leg}): {', '.join(missing)}", "urgent", data)
             log(f"PETS LEFT BEHIND ({leg}): {', '.join(missing)}")
+            if leaving:
+                for s in [s for s in self.roster if s not in here]:
+                    self.left_behind[s] = self.roster.pop(s)
+                log(f"the leave goes on without {', '.join(missing)} (on the level behind; the stablemaster's at home)")
+        if leg == "home" and self.left_behind:
+            self.roster.update(self.left_behind)
+            self.left_behind.clear()
 
     # ------------------------------------------------------------ care: retreat, vet, guard
     def care(self, st) -> bool:

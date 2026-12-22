@@ -3038,6 +3038,16 @@ moongate, and never near a red one).
       moongate: the pets guarded on the way and no hostile player is tracked; up to 8 s for them beside it (…)").
       `ROPE_AWAKE_CLOSE_R` 12 (0 off): no rope landing nearer than we stand to an awake melee monster within 12 of it
       (it closes on the landing within the cooldown). Live 13:51:10 the rope landed 4 off a grouper awake 12 off him.
+      The same wait beside each teleporter of a flight's walk (`walk_in_rush`, since 2026-12-22: "<label>: no hostile
+      player in view; up to 8 s for them beside it (…)"). Live hunt-20261222-091902-e773 09:43:48: the losing fight's
+      leave stepped onto TT 3's 7161,2221 with FlUOrencePugh not beside it and she stayed on level 3.
+    - **A pet left on the level behind is out of the leave** (`Team.landed(leaving=True)`, since 2026-12-22): a leave's
+      teleporter leg (`walk_in_rush`, `walk_in_legs` kind leave) that lands without one drops it from the roster until
+      home ("the leave goes on without <name> (on the level behind; the stablemaster's at home)"): no "out of view"
+      leave for it, no call-off at the gate, no walk back to the pets for it. Home it is on the roster again (one
+      `pet_left_behind` juncture, the run start's re-gear fetches it). Live 09:44:13-30 the same run: at level 2's gate
+      "leave called off ... the pets aren't with us at the gate (FlUOrencePugh out of view); back to the pets", then 11
+      steps back among five awake monsters for her, dead beside the gate. test_loop_hunt `left_behind_leave_run`.
   - **Attacked near the teleporter** (`walk_in_dash`, since 2026-10-20; live 22:57:15-31 Logan stood fighting 13
     steps from 5522,637 until the user walked him through to Maus 3): attacked within `TELE_DASH_R` 15 route steps
     of the teleporter walked to, no stand: "<label>: attacked N steps from it; through it now", "All Follow Me"

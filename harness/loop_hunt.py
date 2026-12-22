@@ -5203,21 +5203,24 @@ class HuntLoop:
             log(f"to the moongate: {why}; 'All Follow Me'")
             self.team.follow("urgent", wait=False)
 
-    def flight_regroup(self, gate):
+    def flight_regroup(self, gate, label: str = "to the moongate"):
         """Beside the gate after a flight with a pet not beside it: up to FLIGHT_REGROUP_S for every pet within
         tamer.FOLLOW_R of it (Team.together), on 'All Follow Me' (said again to one now within its reach), while no
         hostile player is in view, none is on us and no monster is either; then the gate, the pets in view coming
         through. Beside the gate the way out is one step: a hostile player seen at the edge of view is 18 tiles off.
         Until 2026-12-21 only after a flight that guarded on the way, and a remembered hostile player out of view cut it
         short: live 10:33:54 (hunt-20261221-095202-332d, Aegis Keep 3) Lews Asmadi attacked, the flight with a rope
-        jump left FlUOrencePugh behind, the PK out of view 70 tiles back, and the run ended for the lost pet."""
+        jump left FlUOrencePugh behind, the PK out of view 70 tiles back, and the run ended for the lost pet.
+        Beside a --leave-via teleporter on a flight's walk (walk_in_rush, `label` its leg) too: live 09:43:48
+        (hunt-20261222-091902-e773, TT 3) the losing fight's leave stepped onto 7161,2221 with no look back and
+        FlUOrencePugh stayed on level 3."""
         if self.team is None:
             return
         guarded, self.flight_guard_used = self.flight_guard_used, False
         st = self.link.state()
         if self.team.together(st, at=gate[:2]):
             return
-        log(f"to the moongate: {'the pets guarded on the way, ' if guarded else ''}no hostile player in view; up to "
+        log(f"{label}: {'the pets guarded on the way, ' if guarded else ''}no hostile player in view; up to "
             f"{FLIGHT_REGROUP_S:.0f} s for them beside it ({self.pets_lagging(st) or 'not all beside it'})")
         self.doing("leave", "Waiting a moment for the pets at the gate")
         end, said = time.monotonic() + FLIGHT_REGROUP_S, False
@@ -5238,8 +5241,7 @@ class HuntLoop:
                 said = True
                 self.team.follow("urgent", wait=False)
             time.sleep(POLL_S)
-        log("to the moongate: the pets beside it" if why is None else f"to the moongate: {why}; through, the pets in "
-                                                                       f"view follow")
+        log(f"{label}: the pets beside it" if why is None else f"{label}: {why}; through, the pets in view follow")
 
     def flee_hold(self, seconds: float):
         """A flight's stand of `seconds` (flee_out's looks again) that reads the state every 0.1 s, so the guards run
@@ -7240,9 +7242,10 @@ class HuntLoop:
                 if near is None:
                     raise Abort(f"{label}: no route onto it")
                 self.mover.walk_to(lambda: near, 0, label, urgent=True)
+                self.flight_regroup(tile, label)
                 self.onto(tile, label)
                 if self.team is not None:
-                    self.team.landed(self.state(), "in")
+                    self.team.landed(self.state(), "in", leaving=True)
                 if FLEE_FORGET:
                     self.forget_behind(label)
                 i += 1
@@ -8016,7 +8019,7 @@ class HuntLoop:
                     raise
                 log(f"{label}: {e}; but we are through it already (at its arrival)")
             if self.team is not None:
-                self.team.landed(self.state(), "in")
+                self.team.landed(self.state(), "in", leaving=kind == "leave")
             i, tries = i + 1, 0
 
     def walk_in_no_route(self, label, e, tries: int) -> bool:
