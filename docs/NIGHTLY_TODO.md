@@ -217,27 +217,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   24 with a number on ours within 0.1 s, all FlUOrencePugh: 16 at 1-2 off, 8 at 3-10 off (32-54; 13:11:32, 13:12:26,
   13:12:48, 13:15:29, 14:46:07, 14:47:12, 14:47:28, 16:30:01); other monsters' swings before them not checked.
 
-### bedrock-swing-reach: does the ocean bedrock swing from 2 tiles?
-
-- **Added**: 2026-12-19, knowledge #17374 and the run review hunt-20261219-144506-d5fc work: its two swings on Logan
-  (13:51:17.97, 13:51:24.34, capture 20261219_115610) came with him 2 off by the client's tiles, both while he walked.
-- **Where**: tidal_tomb level 2 (ocean bedrock).
-- **Question**: is the bedrock's melee reach 2 (as the frenzyfins' and the ironscale grouper's) or 1 with a step's
-  lag? Over four captures its swing's number came 2 off 8 of 20 times (the pets 6 of 18).
-- **Until then**: `harness/data/sim/tidal_tomb.json` `melee_observed` "ocean bedrock" has no `reach` (1); its note
-  says why.
-- **Look**: the bedrocks' animation 10 with a number on one of ours within 0.05 s, the distance between them then, and
-  whether either moved in the 1 s before (their positions from the replay, as the ironscale grouper's count did:
-  its `melee_observed` note).
-- **Decide**: 10+ swings from 2 with neither moving in the 1 s before -> `"reach": 2` on its `melee_observed` entry
-  (aggro.melee_reach then keeps Logan one tile farther), with its counts in the note and docs/SIM.md "Tidal Tomb";
-  fewer than 3 such in 30+ swings -> close as 1.
-- **Evidence so far**: 2026-12-19: 20 swings with a number in captures 20261024_102346, 20261024_225113,
-  20261025_210102, 20261219_115610: 12 from 1, 8 from 2 (movement not checked).
-  2026-12-21 (nightly, capture 20261220_113238's TT stretches, replay of the bedrocks' animation 10 and numbers on ours
-  within 0.05 s): 29 swings with a number, all on the pets: 24 from 1, 5 from 2 (movement not checked). 49 in all, 13
-  from 2.
-
 ### walk-in-attacked-latency: 2 s from the first hit on a walk in to the first step away
 
 - **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca finding 2: the nest crab's hit on Logan at 21:20:48.81
@@ -664,6 +643,33 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days).
 
 ## Done
+
+### bedrock-swing-reach: does the ocean bedrock swing from 2 tiles? (done 2026-12-22)
+
+- **Added**: 2026-12-19, knowledge #17374 and the run review hunt-20261219-144506-d5fc work: its two swings on Logan
+  (13:51:17.97, 13:51:24.34, capture 20261219_115610) came with him 2 off by the client's tiles, both while he walked.
+- **Where**: tidal_tomb level 2 (ocean bedrock).
+- **Question**: is the bedrock's melee reach 2 (as the frenzyfins' and the ironscale grouper's) or 1 with a step's
+  lag? Over four captures its swing's number came 2 off 8 of 20 times (the pets 6 of 18).
+- **Until then**: `harness/data/sim/tidal_tomb.json` `melee_observed` "ocean bedrock" has no `reach` (1); its note
+  says why.
+- **Look**: the bedrocks' animation 10 with a number on one of ours within 0.05 s, the distance between them then, and
+  whether either moved in the 1 s before (their positions from the replay, as the ironscale grouper's count did:
+  its `melee_observed` note).
+- **Decide**: 10+ swings from 2 with neither moving in the 1 s before -> `"reach": 2` on its `melee_observed` entry
+  (aggro.melee_reach then keeps Logan one tile farther), with its counts in the note and docs/SIM.md "Tidal Tomb";
+  fewer than 3 such in 30+ swings -> close as 1.
+- **Evidence so far**: 2026-12-19: 20 swings with a number in captures 20261024_102346, 20261024_225113,
+  20261025_210102, 20261219_115610: 12 from 1, 8 from 2 (movement not checked).
+  2026-12-21 (nightly, capture 20261220_113238's TT stretches, replay of the bedrocks' animation 10 and numbers on ours
+  within 0.05 s): 29 swings with a number, all on the pets: 24 from 1, 5 from 2 (movement not checked). 49 in all, 13
+  from 2.
+  2026-12-22 (nightly, a WorldRuntime replay of 20261220_113238's and 20261221_124038 / 20261221_154232's TT stretches,
+  each one's last move from its 0x77s): 81 swings with a number, all on the pets, 61 from 1, 20 from 2; with neither
+  moving in the 1 s before 57 from 1 and 10 from 2 (3 on 2026-12-20, 7 on 2026-12-21; 31-45 on FlUOrencePugh).
+- **Answer** (2026-12-22, nightly; 10 still swings from 2): reach 2. `melee_observed."ocean bedrock".reach` 2 with
+  its `reach_note` in harness/data/sim/tidal_tomb.json, docs/SIM.md "Tidal Tomb: the ocean bedrock swings from 2
+  (2026-12-22)"; the change has no batch of its own (the night's Tidal Tomb batches run with it).
 
 ### winterlands-workshop-respawn: how fast does Santa's workshop respawn? (done 2026-12-21)
 

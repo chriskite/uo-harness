@@ -3704,6 +3704,22 @@ Live 14:22:49 Logan died on level 2 to a frenzyfin swinging from 2 tiles and a t
   runner with this world, 0 with the old one). It now allows deprivation hits in one seed of four, at most 5; every
   seed still goes through alive without looting.
 
+### Tidal Tomb: the ocean bedrock swings from 2 (2026-12-22)
+
+The bedrock's swing (its animation 10) puts its number on one of ours from 2 tiles, not only from 1 with a step's lag
+(docs/NIGHTLY_TODO.md bedrock-swing-reach, done 2026-12-22). A replay of captures 20261220_113238 (the Tidal Tomb
+stretches of 2026-12-20) and 20261221_124038 / 20261221_154232 (those of 2026-12-21) read each animation 10 with a
+number on Logan or a pet within 0.05 s, the tiles between them then and when each last moved:
+
+- 81 swings with a number (all on the pets): 61 from 1, 20 from 2;
+- with neither the bedrock nor the one hit moving in the 1 s before: 57 from 1, **10 from 2** (31-45 on FlUOrencePugh;
+  the Decide's 10).
+
+`melee_observed."ocean bedrock".reach` is 2 (its `reach_note`): the simulator's bedrock lands its swings from 2 as the
+frenzyfin's and the ironscale grouper's do ("Tidal Tomb: a frenzyfin's swings from 2"), and the runner's melee keep-off
+from it (`aggro.melee_reach`) is a tile wider. No batch was run with the change on its own; the nightly's Tidal Tomb
+batches of 2026-12-22 run with it.
+
 ### Tidal Tomb: the nook's idle soulcatcher (2026-11-25)
 
 Live 00:07-00:17 an idle soulcatcher on the stairs south of level 2's arrival nook held the crawl in a back-off loop
