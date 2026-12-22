@@ -15345,3 +15345,14 @@ cleared the dead noughtilus's (only `Team.care`'s `kill_order_over`, a fight tic
 `kill_order_over` itself before that check (and asks for 'All Guard Me' as care does). test_sim
 `test_tidal_lead_stale_kill` (the 18:55:51 layout, the stale order set: before, no 'All Kill' and Logan 2 off the idle
 bottomfeeder in seeds 1-4, as live; after, 'All Kill' in 4 of 4, Logan 8+ off it while it was idle).
+
+## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
+
+Capture 20261221_154232 (hunt-20261221-154353-6a3d, 19 Tidal Tomb visits, Logan's 0x11 status weight on entering the
+dungeon and on leaving it): he enters at 36-48 stones (the drop-off empties the pack) and leaves at 356-441 of 450 after
+9-20 minutes in the dungeon (most 10-12), nearly every visit "taking the loot home" on weight. The simulator's
+`sim.world.PACK_WEIGHT` (off by default) can't stand in for it yet: with (100, 450) a level 3 batch's first status is
+436/450 and every visit leaves at once (96 runs, 0.05 h hunted), and a run with (40, 450) died 354 s in on the walk.
+Its weight (`World._status`: base + coins/100 + `pack_stones` + the loot items' stones) puts ~350-400 stones in the pack
+that live doesn't have; found and fixed, it would end the simulated visits on a full pack as live (the batch's visits
+last ~20 min to live's ~7 on level 3, and crawl zone 5 three times as long).
