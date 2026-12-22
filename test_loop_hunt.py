@@ -2777,11 +2777,21 @@ def break_home_run():
         # the daily budget (live 23:49:55: spent mid-visit on Aegis Keep level 3, every act refused till midnight)
         budget = (loop.budget_watch({**st, "gate": {"daily_remaining_s": 3600}}),
                   loop.budget_watch({**st, "gate": {"daily_remaining_s": 600}}), loop.budget_low)
+        # it reopens at midnight (live 2026-12-21 23:17: 49 min left with midnight 43 min off)
+        old_mid = loop_hunt.to_local_midnight
+        try:
+            loop_hunt.to_local_midnight = lambda: 300.0
+            near_mid = (loop.budget_left({**st, "gate": {"daily_remaining_s": 600, "daily_cap_s": 50400}}),
+                        loop.budget_left({**st, "gate": {"daily_remaining_s": 200, "daily_cap_s": 50400}}))
+        finally:
+            loop_hunt.to_local_midnight = old_mid
     finally:
         loop_hunt.BREAK_POLL_S = saved
         store.close()
     check("the daily budget: an hour left goes on; 10 min left winds the visit down",
           budget == (False, True, True), str(budget))
+    check("5 min to midnight: 10 min left can't run out today (midnight + the new cap); 3 min left still can",
+          near_mid == (300.0 + 50400, 200.0), str(near_mid))
     check("an hour off: none; due: the visit winds down, at home 'break' sent and waited out (break_due cleared); "
           "10 min off at home: taken now", (far, due, taken, loop.break_due, soon, calls[0])
           == (False, True, True, False, True, "break"), str((far, due, taken, loop.break_due, soon, calls)))

@@ -137,6 +137,7 @@ from dataclasses import dataclass, replace
 import argparse
 import collections
 import contextlib
+import datetime
 import json
 import math
 import os
@@ -914,6 +915,12 @@ def corpse_run_order(inside: dict, items: dict, value=None) -> list:
             gp = each * n if each else None
         return rank(it), not gp, w / gp if gp else w, serial_of(k)
     return sorted(((k, it) for k, it in inside.items() if layer(it) not in regear_mod.SKIP_LAYERS), key=key)
+
+
+def to_local_midnight() -> float:
+    """Seconds to the next local midnight, when the agent gate's daily budget reopens (agent_gate)."""
+    now = datetime.datetime.now()
+    return (datetime.datetime.combine(now.date() + datetime.timedelta(days=1), datetime.time()) - now).total_seconds()
 
 
 class HuntLoop:
@@ -9463,9 +9470,19 @@ class HuntLoop:
             self.team.song(st, only=(due[0],), renew_s=tamer.SONG_HOME_RENEW_S)
 
     def budget_left(self, st) -> float | None:
-        """Seconds of the agent gate's daily budget left (its daily_remaining_s), None when the state has no gate."""
-        left = (st.get("gate") or {}).get("daily_remaining_s")
-        return None if left is None else float(left)
+        """Seconds of the agent gate's daily budget left (its daily_remaining_s), None when the state has no gate. The
+        budget reopens at local midnight (agent_gate) and active time runs no faster than the clock: with more left than
+        the time to midnight it can't close today, so what's left is the time to midnight plus the new day's cap (live
+        2026-12-21 23:17: 49 min left, midnight 43 min off; the 25 min rule would have ended the Winterlands tickets
+        at 23:41 for nothing)."""
+        gate = st.get("gate") or {}
+        left = gate.get("daily_remaining_s")
+        if left is None:
+            return None
+        to_midnight = to_local_midnight()
+        if left > to_midnight and gate.get("daily_cap_s"):
+            return to_midnight + float(gate["daily_cap_s"])
+        return float(left)
 
     def budget_watch(self, st) -> bool:
         """Under BUDGET_LEAVE_S of the daily budget left: True, logged once; the visit winds down to end at home."""
