@@ -8583,6 +8583,11 @@ class HuntLoop:
             self.count("lead_none")
             why = f"no tile within {LEAD_STEPS} steps where a pet is the nearest of us to it " \
                   f"({'no pet alive in view' if not pets else 'pets ' + ', '.join(f'{n} {p}' for n, p in pets)})"
+            if kill and pets and self.team.kill_order is not None and self.team.kill_order_over(st):
+                # an earlier lead's 'All Kill' target dead or gone on the walk: no fight tick cleared it (Team.care),
+                # and it held this one's 'All Kill' back (live 2026-12-21 18:55:57: the noughtilus's, the bottomfeeder
+                # walked onto and its grip)
+                self.team.guard_needed = True
             if not (kill and pets and self.team.kill_order is None):
                 log(f"{head}; {why}; walking on")
                 return

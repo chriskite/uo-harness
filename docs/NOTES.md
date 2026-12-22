@@ -15332,3 +15332,16 @@ pet commands typed in the client recognised from the server's echo of our speech
 the 0xAD; `Team.heard_command`), and the walk out stops for one. The capture log's hex is cut at 64 bytes, so the
 echo's text shows as "All Guar"; the packet's length (74) fits "All Guard Me". Simulator: docs/SIM.md "Tidal Tomb
 level 3: no 'All Follow Me' for the pets, the leave held (2026-12-20)".
+
+## Tidal Tomb level 1: a dead lead target's 'All Kill' held the next one back (live 2026-12-21 18:55:57)
+
+hunt-20261221-154353-6a3d, capture 20261221_154232, the walk in to the teleporter at (6609, 2060) after a drop-off
+(nightly 2026-12-22; the damage review's `tidal_tomb 1: bottomfeeder: *feeds*` row, its one moment since fe4b361).
+18:55:42 the lead found no step-back tile by an idle oozing noughtilus and sent the pets at it ('All Kill'); it died
+18:55:51 ("the oozing noughtilus gone"). 18:55:57 the same for the corridor's idle bottomfeeder at (6648, 2024): "no
+tile within 4 steps where a pet is the nearest of us to it ...; walking on", and Logan walked to 1 off it: -22 and its
+grip, 4 feed ticks (36). `lead_pets` sends its 'All Kill' only with `Team.kill_order` None, and nothing on the walk
+cleared the dead noughtilus's (only `Team.care`'s `kill_order_over`, a fight tick, does). Now `lead_pets` reads
+`kill_order_over` itself before that check (and asks for 'All Guard Me' as care does). test_sim
+`test_tidal_lead_stale_kill` (the 18:55:51 layout, the stale order set: before, no 'All Kill' and Logan 2 off the idle
+bottomfeeder in seeds 1-4, as live; after, 'All Kill' in 4 of 4, Logan 8+ off it while it was idle).

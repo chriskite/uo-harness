@@ -8842,6 +8842,60 @@ def test_tidal_l1_pets_first():
           f"on Logan first {firsts} their hits on him {round(by_them)} fails {fails}")
 
 
+def test_tidal_lead_stale_kill():
+    print("== Tidal Tomb level 1 (live 2026-12-21 18:55:51-59): the walk in to the teleporter at 6609,2060 after the "
+          "lead's 'All Kill' at an oozing noughtilus that died: the corridor's idle bottomfeeder gets its own 'All Kill', "
+          "seeds 1-4 ==")
+    # hunt-20261221-154353-6a3d, capture 20261221_154232, back in after a drop-off: 18:55:42 the lead's 'All Kill' at the
+    # idle oozing noughtilus 0x000EB94F (no step-back tile), dead 18:55:51 ("the oozing noughtilus gone"); the walk on
+    # from (6649, 2060), and 18:55:57 "the idle bottomfeeder 0x000EB963 at (6648, 2024) reaches step 6 of the route ...;
+    # no tile within 4 steps where a pet is the nearest of us to it ...; walking on": the team's kill_order still the dead
+    # noughtilus (no fight tick on the walk to clear it, Team.kill_order_over), so lead_pets' 'All Kill' was skipped:
+    # -22 and its grip, 4 feed ticks on Logan (36). The noughtilus here a serial no longer in the world
+    import loop_hunt
+    spawns = [("bottomfeeder", (6648, 2024, 19)), ("aquamarine smallshell", (6638, 2036, -18))]
+    firsts, by_it, fails, killed, nearest = [], 0, [], 0, []
+    for seed in range(1, 5):
+        w = tidal_world((6649, 2060), [{"key": k, "at": list(at)} for k, at in spawns], seed=seed, z=-18,
+                        team="phoenix_incubus")
+        pl = w.player
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6647, 2058), (6647, 2058)))
+        loop.team.kill_order = 0x000EB94F             # the noughtilus's 'All Kill', the noughtilus dead and gone
+        hurts, first, tick0, near = _hurts_by(w), {}, clock.on_advance, [99]
+
+        def tick(now, w=w, pl=pl, first=first, tick0=tick0, near=near):
+            tick0(now)
+            for m in w.mobs.values():
+                if m.kind == "monster" and m.target is not None and m.key not in first:
+                    first[m.key] = m.target == pl.serial
+                if m.key == "bottomfeeder" and m.target is None and m.alive:
+                    near[0] = min(near[0], sim_cheb(pl.pos, m.pos))
+        clock.on_advance = tick
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                loop.walk_in_legs([(6609, 2060)])
+        except Exception as e:  # noqa: BLE001
+            fails.append((seed, repr(e)))
+        finally:
+            clock.on_advance = tick0
+            store.close()
+            simclock.uninstall(patched)
+        firsts.append(first.get("bottomfeeder"))
+        nearest.append(near[0])
+        by_it += sum(n for _, v, k, _, n in hurts if v == pl.name and k == "bottomfeeder")
+        killed += "the pets at it from here ('All Kill')" in buf.getvalue()
+        if not (pl.alive and sim_cheb(pl.pos, (6834, 2079)) <= 3):
+            fails.append((seed, pl.pos, round(pl.hits)))
+    check("the bottomfeeder took a pet first in every seed it woke, none of its hits on Logan, through the teleporter "
+          "alive (before: walked on past it)",
+          not any(firsts) and by_it == 0 and not fails, f"on Logan first {firsts} its hits on him {round(by_it)} "
+                                                        f"fails {fails}")
+    check("...'the pets at it from here ('All Kill')' at the bottomfeeder in every seed, Logan never within its reach + 1 "
+          "while it was idle (before: walked on to 1 off it, as live)", killed == 4 and min(nearest) >= 3,
+          f"'All Kill' {killed} of 4, nearest while idle {nearest}")
+
+
 def test_tidal_leave_pocket():
     print("== Tidal Tomb level 2 (live 2026-10-31 15:06:53, the gate pocket): the planned walk out fights its way to "
           "the gate; Logan under 50 hits in at most 1 of seeds 1-6 (the plain walk: 3), alive and through the gate ==")
@@ -20135,7 +20189,7 @@ def main():
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
-              test_tidal_l1_pets_first,
+              test_tidal_l1_pets_first, test_tidal_lead_stale_kill,
               test_tidal_leave_pocket,
               test_leave_fought_shadowguard, test_leave_fought_red_ahead,
               test_leave_short_of_air,
