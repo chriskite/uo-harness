@@ -1109,6 +1109,7 @@ class HuntLoop:
         self.left_why = None         # (why, severity) of the last leave
         self.gather = None           # gather_pets: {"t0", "gave_up"} while a leave waits for the pets
         self.leave_held = None       # leave_hold: {"t0"[, "over"]} while a survival leave waits for the pets' fight
+        self.wipe_regroup = None     # {"visit", "reason", "nd", "over"}: a losing fight's fall back (Team.wipe_fallback)
         self.gathering_leave = False  # leave_by_recall: a leave gather_pets covers, the pets not given up: the walk
         #                               out calls itself off for a pet apart (leave_by_one_gate), back to them
         self.weapon = None           # the item on layer 1/2 at the start: kept in hand (rearm)
@@ -4378,6 +4379,10 @@ class HuntLoop:
         me = st["world"]["self"]
         if self.left_level:
             return None     # off the hunt level by --leave-via: on to the gate (sim 2026-10-25: else the hunt went on a level up)
+        if self.wipe_regroup is not None and self.wipe_regroup["over"] is not None:
+            return None     # a losing fight's leave after its regroup (Team.wipe_fallback): the group may be out of view
+            #                 now, the fight is still lost (sim 2026-12-22, Time 1: 'healed to 100/100; back to the pets',
+            #                 the leave again, a loop to the run's timeout)
         if severity != "attention" or me.get("hits") is None or self.frac(me) < self.args.heal_at:
             return None
         return None if self.leave_reason(st) else f"healed to {me['hits']}/{me['hits_max']}"
@@ -9953,6 +9958,29 @@ class HuntLoop:
         if winding and not self.timed_out() and self.hunt_home(st, self.finish_why()):
             winding = False                                 # done, but far from the way out: the hunt goes on toward it
         reason = self.survival_reason(st)
+        if self.team is not None and tamer.WIPE_FALLBACK:
+            # a losing fight's leave (pets wiped twice): first a fall back to safer ground and a regroup there, the fight
+            # without a pull meanwhile; then on with the leave, walked as a planned one when the pets are up
+            # (Team.wipe_fallback, regroup_over). Another survival reason (a hostile player, our hits) goes first.
+            wr = self.wipe_regroup
+            if wr is not None and wr["visit"] != self.visit_n:
+                wr = self.wipe_regroup = None
+            wiped = reason is None or reason[0].startswith("pets wiped twice")
+            if wr is None and reason is not None and reason[0].startswith("pets wiped twice") \
+                    and self.team.no_dip is not None and not self.team.no_dip.get("fell_back"):
+                self.team.wipe_fallback(st)
+                self.wipe_regroup = {"visit": self.visit_n, "reason": reason, "nd": self.team.no_dip, "over": None}
+                return False
+            if wr is not None and wiped:
+                if wr["over"] is None:
+                    wr["over"] = self.team.regroup_over(st, wr["nd"])
+                if wr["over"] is None:
+                    if not self.combat_step(st, attackers, True):
+                        self.doing("vet", "Regrouping: raising and healing the pets")
+                        time.sleep(POLL_S)
+                    return False
+                up = wr["over"][0]
+                reason = (wr["reason"][0] + ("; regrouped first" if up else ""), wr["reason"][1])
         if reason is None and (low := self.supplies_leave(st)) is not None \
                 and (self.timed_out() or not self.hunt_home(st, low[0])):
             reason = low                                    # low supplies: home now, unless far from the way out
@@ -9988,7 +10016,7 @@ class HuntLoop:
             self.leave_held = None
             if self.leave(st, *reason) == "called off":
                 return False
-            self.gather = None
+            self.gather = self.wipe_regroup = None
             if reason[1] == "info":
                 return True
             return not self.go_back(reason)

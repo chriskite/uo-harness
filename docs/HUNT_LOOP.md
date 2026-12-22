@@ -2171,6 +2171,34 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      | Time 1: pet deaths | 266 | 286 |
      | Tidal Tomb 3: runs with a Logan death | 9 | 9 |
      | Tidal Tomb 3: banked a run | 91,211 | 89,204 |
+
+     **First a fall back and a regroup** (`WIPE_FALLBACK`, `Team.wipe_fallback`, `regroup_over`, since 2026-12-22; user:
+     "the more sane thing to do in that situation would have been to fall back somewhere safer and regroup (res/heal the
+     pets) before continuing on", after the 11:22 leave on TT 3 ran 220 steps past the level with FlUOrencePugh left
+     behind): to `no_pet_tile`'s tile `NO_PET_R` (12) off each of the group still awake, our trail first, the pets on
+     'All Follow Me' ("pets wiped twice: falling back to (x, y), 12+ off the <kinds>…; regrouping there"); then up to
+     `WIPE_FALLBACK_HOLD_S` (45 s) there with the tick's fight and no pull (`combat_step`: the vet supplies raise and heal
+     the pets, a potion, the stand-off out of a scorch, the cover out of a shot), over when every pet is alive at
+     `--pet-heal-at`, the time is up, something is on us, a hit lands on us twice there, or one of the group comes within
+     12 ("pets wiped twice: regrouped, the pets up; the leave goes on with them" / "regroup over (<why>)"; a
+     `wipe_fallback` job event). Then the leave, "…; regrouped first", never called off as healed (`leave_called_off`:
+     the group out of view isn't a fight won; without that the simulator looped leave/call-off to the run's timeout).
+     Another survival reason (a hostile player, our hits) goes first. Simulator, paired against off:
+
+     | | off | on |
+     |---|---|---|
+     | Time 1 (AlaFlambe, Bussin), seed 17: runs with a Logan death | 18 | 13 |
+     | Time 1: damage on Logan a run | 409 | 296 |
+     | Time 1: pet deaths | 234 | 155 |
+     | Time 1: banked a run | 51,209 | 46,671 |
+     | Time 1: runs ended at home with a pet dead ("not going back in") | 0 | 7 |
+     | Tidal Tomb 3, seeds 17 + 117 (96 runs): runs with a Logan death | 11 | 12 |
+     | Tidal Tomb 3: banked a run | 97,826 | 97,882 |
+     | Tidal Tomb 3: fall backs | 0 | 5 |
+
+     The TT 3 death more is seed 136's walk in on level 1 a visit later (a level 1 noughtilus), not the fall back. The 7
+     Time runs ended with a pet dead at home (it died on the leave's walk after a short regroup, its ghost not raised
+     before the recall) are the open issue.
    - **Pet commands said by hand** (`Team.heard_command`). The server sends our own speech back (the 0xAE from our
      serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s) of the same one said by `say` is its
      echo; any other was typed in the client by the user, and the pet state follows it ("the pets told "All Guard Me" by
