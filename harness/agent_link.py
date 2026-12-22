@@ -30,6 +30,7 @@ import guards
 import nav
 import pathfind
 import uomap
+import winterlands
 from uo.gumps import parse_layout
 
 HOST = "127.0.0.1"
@@ -885,6 +886,13 @@ class Mover:
                     return "steered"
                 if facet_after == facet_before and self._knocked(st):
                     log(f"knocked back from {tuple(before[:2])} to {tuple(after[:3])}; not a teleporter")
+                    return "steered"
+                # a Winterlands session's end puts us out of the island from wherever we stand (live
+                # hunt-20261222-081415-616d 08:30:13: (6704, 263) "remembered" as a teleporter to (1570, 1583))
+                if winterlands.to_frame(*before[:2], facet_before) is not None \
+                        and winterlands.to_frame(*after[:2], facet_after) is None:
+                    log(f"put out of the Winterlands at {tuple(after[:3])} from {tuple(before[:2])} (the session's "
+                        f"end); not a teleporter")
                     return "steered"
                 # from a one-way strip's tile (Shadowspire's): the move from it fired it (pathfind.fires), not the tile
                 # it went for, which is floor (level 2's landing, level 1's pocket)

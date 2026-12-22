@@ -213,6 +213,11 @@ takes the exit step there.
   (hunt-20261103-224044-73bd): the user ran Logan north out of the calamities' crossfire on Maus 2 and two of his
   steps went into the table; 12 more such rows from user takeovers since 2026-10-16 (every short hop with n 1, each
   with client walks in the capture around it) were deleted with them. test_mover `test_user_steering`.
+  **Nor a Winterlands session's end** (since 2026-12-22): a step from a tile inside a Winterlands instance
+  (`winterlands.to_frame`) that lands outside every instance is the session putting us out, not a teleporter
+  ("put out of the Winterlands at (x, y, z) from (x, y) (the session's end); not a teleporter", outcome `steered`).
+  Live hunt-20261222-081415-616d 08:30:13 remembered (6704, 263) as one; 9 such island tiles, each a wall for the
+  route planner, were deleted from the table then. test_mover `test_winterlands_ejection`.
   **Nor a crash** (since 2026-11-30): a step whose next look has us more than a tile from where it started (the
   guard drank or healed after it and the user walked meanwhile) remembers no step and replans ("<label>: at (x, y)
   after the step from (x, y), moved by the client too; replanning"); a pet-first step-in path (`Team.step_tiles`) we

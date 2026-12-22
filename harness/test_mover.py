@@ -759,6 +759,32 @@ def test_teleporter():
           str(store2.teleporters(0)))
 
 
+class FacetLink(FakeLink):
+    """FakeLink on facet 0 (Felucca), where the Winterlands instances are."""
+
+    def state(self):
+        st = super().state()
+        st["world"]["self"]["map"] = 0
+        return st
+
+
+def test_winterlands_ejection():
+    print("== a Winterlands session's end puts us out of the island mid-step: not a teleporter ==")
+    # live hunt-20261222-081415-616d 08:30:13: "(6704, 263) put us at (1570, 1583, 40) ... remembered"; 9 such tiles
+    # were walls on the island for the route planner by then
+    import tempfile
+    import memory
+    store = memory.Memory(os.path.join(tempfile.mkdtemp(), "harness.db"))
+    out = (1570, 1583)
+    link = FacetLink((6700, 263), facing=2, teleports={(6702, 263): out})
+    mv = Mover(link, store, Human("off"), use_map=True)
+    mv.walkers.put(0, GridWalk({(x, y) for x in range(6698, 6708) for y in range(261, 266)} | {out}))
+    walk_msg(mv, (6705, 263))
+    check("put out at the session's end: no teleporter counted or remembered",
+          tuple(link.here) == out and mv.teleports == 0 and store.teleporters(0) == {},
+          f"{link.here} {mv.teleports} {store.teleporters(0)}")
+
+
 class SteeredLink(FakeLink):
     """FakeLink whose world log shows a 'walk' event for every walk that goes out, ours and the client's; on our
     `at`-th walk the user, in the client, runs `user_steps` tiles north first (each walk its own event)."""
@@ -1203,6 +1229,7 @@ def main():
     test_height_goal()
     test_not_above()
     test_teleporter()
+    test_winterlands_ejection()
     test_user_steering()
     test_user_steering_during_guard()
     test_step_tiles_steered()
