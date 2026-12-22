@@ -3981,7 +3981,9 @@ class HuntLoop:
                 continue
             d = min(cheb((m["x"], m["y"]), spot), cheb((m["x"], m["y"]), pos))
             if d <= WL_GIFT_CALM_R:
-                return f"a fight on: an awake {aggro.type_key(labels.get(k) or m.get('name')) or 'monster'} {d} off"
+                # no distance in it: gift_near logs a held gift once per reason (live 17:56:53-55, five lines in 2 s)
+                return (f"a fight on: an awake {aggro.type_key(labels.get(k) or m.get('name')) or 'monster'} within "
+                        f"{WL_GIFT_CALM_R}")
         return None
 
     def res_clear(self, spot) -> None:
