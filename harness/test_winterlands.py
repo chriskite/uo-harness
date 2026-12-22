@@ -169,9 +169,43 @@ def test_approach_unsafe():
           why(st(74)) is not None and ready is None, "")
 
 
+def test_reindeer_clear():
+    print("== no reindeer walk into an awake monster's reach or while we mustn't approach (live 12-21 21:11:20) ==")
+    import types
+    import loop_hunt
+    deer, storm = 0x00108001, 0x00108002
+    unsafe = [None]
+    h = types.SimpleNamespace(args=types.SimpleNamespace(winterlands="normal"), reindeer_tried=set(), dead=set(),
+                              reindeer_held=None, pos=lambda st: (6667, 249), me=lambda st: ME,
+                              team=types.SimpleNamespace(roster={}, approach_unsafe=lambda st: unsafe[0]))
+    h.reindeer_unclear = lambda st, spot: loop_hunt.HuntLoop.reindeer_unclear(h, st, spot)
+
+    def st(storm_at=None, war=True):
+        mobs = {f"0x{deer:08X}": {"x": 6654, "y": 259, "graphic": wl.REINDEER_BODY, "name": "a reindeer mount"}}
+        if storm_at is not None:
+            mobs[f"0x{storm:08X}"] = {"x": storm_at[0], "y": storm_at[1], "name": "a winter storm",
+                                      "flags": 0x40 if war else 0}
+        return {"movement": {"self_serial": ME}, "world": {"mobiles": mobs, "items": {}, "labels": {}}}
+    old = loop_hunt.combat.attackable
+    loop_hunt.combat.attackable = lambda world, k: (k != f"0x{deer:08X}", "")
+    try:
+        near = lambda s: loop_hunt.HuntLoop.reindeer_near(h, s)   # noqa: E731
+        clear, by_storm, idle_storm, far_storm = near(st()), near(st((6655, 260))), near(st((6655, 260), war=False)), \
+            near(st((6662, 259)))
+        unsafe[0] = "bleeding, ~90 to come at 100/100"
+        bleeding = near(st())
+    finally:
+        loop_hunt.combat.attackable = old
+    check("a reindeer with nothing awake by it: taken; an awake winter storm 1 off it (reach 6): not; the storm idle: "
+          "taken; the storm 8 off: taken; bleeding out (approach_unsafe): not",
+          clear is not None and by_storm is None and idle_storm is not None and far_storm is not None
+          and bleeding is None, str([clear is not None, by_storm, idle_storm is not None, far_storm is not None,
+                                     bleeding]))
+
+
 def main():
     for t in (test_frame, test_tickets, test_session, test_missed_lines, test_speaker, test_box_and_gifts,
-              test_approach_unsafe):
+              test_approach_unsafe, test_reindeer_clear):
         t()
     print("\nALL PASS" if not FAILURES else f"\n{len(FAILURES)} FAILED: {FAILURES}")
     return 1 if FAILURES else 0

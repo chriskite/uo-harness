@@ -1132,7 +1132,11 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    can't price the rule: test_loop_hunt `wl_shared_run`, and the live sessions.
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
-   `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. The Mover paces mounted
+   `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. Not into a fight for it: no
+   walk while `Team.approach_unsafe` holds (a bleed or hurt with no potion), nor to a reindeer within an awake monster's
+   swing or area hit (`tamer.Team.no_pet_reach`) + `REINDEER_CLEAR_X` 1 ("reindeer at …: not now, …"; live
+   2026-12-21 21:11:20, a 13-step walk to a reindeer 1 off an awake winter storm under a boreal outrider's harpoons
+   killed Logan, `ctl know get 17420`). The Mover paces mounted
    steps by itself (`movement.mounted`). Not riding, the reindeer pen at the south tip (`winterlands.REINDEER_PEN`
    (6694, 307), where riderless reindeer stand for hours) is the patrol's goal ahead of the waypoints (`pen_step`,
    `Crawl.to_goal`: the fights on the way first), the run out of the station taking the south open spot for it; there

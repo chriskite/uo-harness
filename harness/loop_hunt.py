@@ -499,6 +499,9 @@ CONTAINER_WAIT_S = 3.0
 # CONTAINER_WAIT_S wait: ~4-5 s a corpse, live 22:08:47-22:08:56)
 EMPTY_CORPSES = frozenset({"pincer crab"})
 LOOT_DETOUR_STEPS = 8         # a loot walk round an area hit's reach: at most twice the distance plus this many steps
+# --winterlands: a reindeer is walked to only with no awake monster's swing or area hit (tamer.Team.no_pet_reach) + this
+# many tiles over its spot, and not while Team.approach_unsafe holds (reindeer_near; live 2026-12-21 21:11:20 death)
+REINDEER_CLEAR_X = 1
 # --winterlands: the south band (winterlands.SOUTH_BOX) a second --crawl-prefer camp beside the workshop, and the
 # poorest pay (winterlands.LOW_PAY) pulled only when nothing else is in reach (switches for the simulator)
 WL_SOUTH_CAMP = True
@@ -1049,6 +1052,7 @@ class HuntLoop:
         self.gift_tried = set()      # mysterious gift serial keys double-clicked or given up (open_gift): never again
         self.reindeer_tried = set()  # reindeer mount serial keys tried (ride_reindeer): never again
         self.pen_empty = False       # --winterlands: the reindeer pen found with none to ride this session (pen_step)
+        self.reindeer_held = None    # --winterlands: why the last reindeer in reach wasn't walked to (reindeer_near), logged once
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
         self.walk_trouble = None     # why the hunt goes home: walks kept failing (walk_failed)
         self.engaged = None          # serial we last sent 0x05 for
@@ -4038,7 +4042,38 @@ class HuntLoop:
         if not self.args.winterlands or mount_mod.mounted(st):
             return None
         got = winterlands.reindeers(st["world"], self.pos(st), self.reindeer_tried)
-        return got[0][1:] if got else None
+        if not got:
+            return None
+        # not into a fight for it (live 2026-12-21 21:11:09, hunt-20261221-210522-3022: a 13-step walk mid-fight to a
+        # reindeer 1 tile from an awake winter storm, a boreal outrider's harpoons from 4-6 and the shardling's bleed on
+        # us: 100 -> 82 -> 54, the potion, 54 -> 20 -> dead at 21:11:20): none while we mustn't approach a target
+        # (Team.approach_unsafe: a bleed or hurt with no potion), none standing in an awake monster's reach
+        why = self.team.approach_unsafe(st) if self.team is not None else None
+        if why is None:
+            for _, k, m in got:
+                if (why := self.reindeer_unclear(st, (m["x"], m["y"]))) is None:
+                    self.reindeer_held = None
+                    return k, m
+        if why != self.reindeer_held:
+            log(f"reindeer at ({got[0][2]['x']}, {got[0][2]['y']}): not now, {why}")
+        self.reindeer_held = why
+        return None
+
+    def reindeer_unclear(self, st, spot) -> str | None:
+        """Why the reindeer at `spot` is no walk now: an awake monster (war mode, attackable, not ours) whose swing or
+        area hit (tamer.Team.no_pet_reach) + REINDEER_CLEAR_X reaches the spot; else None."""
+        world, me = st["world"], self.me(st)
+        labels = world.get("labels") or {}
+        roster = set(self.team.roster) if self.team is not None else set()
+        for k, m in world["mobiles"].items():
+            s = serial_of(k)
+            if s == me or s in roster or s in self.dead or m.get("x") is None or m.get("pet") \
+                    or not (m.get("flags") or 0) & threats.FLAG_WARMODE or not combat.attackable(world, k)[0]:
+                continue
+            kind = aggro.type_key(labels.get(k) or m.get("name"))
+            if cheb((m["x"], m["y"]), spot) <= tamer.Team.no_pet_reach(kind) + REINDEER_CLEAR_X:
+                return f"an awake {kind or 'monster'} {cheb((m['x'], m['y']), spot)} off it"
+        return None
 
     def ride_reindeer(self, k: str, m: dict) -> None:
         """Beside the reindeer `k` (the walk stops once it's gone) and the stock double-click on it, as on our own
