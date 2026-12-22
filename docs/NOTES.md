@@ -15351,8 +15351,10 @@ bottomfeeder in seeds 1-4, as live; after, 'All Kill' in 4 of 4, Logan 8+ off it
 Capture 20261221_154232 (hunt-20261221-154353-6a3d, 19 Tidal Tomb visits, Logan's 0x11 status weight on entering the
 dungeon and on leaving it): he enters at 36-48 stones (the drop-off empties the pack) and leaves at 356-441 of 450 after
 9-20 minutes in the dungeon (most 10-12), nearly every visit "taking the loot home" on weight. The simulator's
-`sim.world.PACK_WEIGHT` (off by default) can't stand in for it yet: with (100, 450) a level 3 batch's first status is
-436/450 and every visit leaves at once (96 runs, 0.05 h hunted), and a run with (40, 450) died 354 s in on the walk.
-Its weight (`World._status`: base + coins/100 + `pack_stones` + the loot items' stones) puts ~350-400 stones in the pack
-that live doesn't have; found and fixed, it would end the simulated visits on a full pack as live (the batch's visits
-last ~20 min to live's ~7 on level 3, and crawl zone 5 three times as long).
+`sim.world.PACK_WEIGHT` (off by default) can't stand in for it yet: with (100, 450) a level 3 batch reaches level 3
+at 436/450 and every visit leaves at once (96 runs, 0.05 h hunted on level 3). The weight is the gold looted on the
+walk in: in seed 17 the simulated walk through levels 1 and 2 took ~1,100 s, fought and looted all the way (9,287 gold
+by 306 s, a coin 0.01 stone), where a live visit's whole stay in the dungeon, levels 1-3, is 9-20 minutes. So the
+simulated walk in, not the
+weight model, is the gap to close first; with it, PACK_WEIGHT would end the visits on a full pack as live (the batch's
+level 3 visits last ~20 min to live's ~7, and crawl zone 5 three times as long).
