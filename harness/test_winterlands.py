@@ -178,7 +178,8 @@ def test_reindeer_clear():
     h = types.SimpleNamespace(args=types.SimpleNamespace(winterlands="normal"), reindeer_tried=set(), dead=set(),
                               reindeer_held=None, pos=lambda st: (6667, 249), me=lambda st: ME,
                               team=types.SimpleNamespace(roster={}, approach_unsafe=lambda st: unsafe[0],
-                                                         view=lambda st: types.SimpleNamespace(mobs=[])))
+                                                         view=lambda st: types.SimpleNamespace(
+                                                             mobs=[], first_on_us=lambda t, margin=1: [])))
     h.walk_unclear = lambda st, spot: loop_hunt.HuntLoop.walk_unclear(h, st, spot)
 
     def st(storm_at=None, war=True):
@@ -195,18 +196,25 @@ def test_reindeer_clear():
             near(st((6662, 259)))
         grip = {"serial": 0x00108003, "pos": (6646, 259), "war": True, "shy": True, "kind": "wintergrip"}
         h.team.view = lambda st: types.SimpleNamespace(mobs=[grip], shot_seen={(grip["serial"], (6646, 259),
-                                                                                (6654, 259))})
+                                                                                (6654, 259))},
+                                                       first_on_us=lambda t, margin=1: [])
         shot = near(st())
-        h.team.view = lambda st: types.SimpleNamespace(mobs=[], shot_seen=set())
+        # live 12-22 12:31:03-14: two idle winterlands enforcers by a gift woke on Logan there, 10 off the pets, dead
+        enforcer = {"serial": 0x00108004, "pos": (6656, 260), "war": False, "shy": False, "kind": "winterlands enforcer"}
+        h.team.view = lambda st: types.SimpleNamespace(mobs=[enforcer], shot_seen=set(),
+                                                       first_on_us=lambda t, margin=1: [enforcer])
+        woken = near(st())
+        h.team.view = lambda st: types.SimpleNamespace(mobs=[], shot_seen=set(), first_on_us=lambda t, margin=1: [])
         unsafe[0] = "bleeding, ~90 to come at 100/100"
         bleeding = near(st())
     finally:
         loop_hunt.combat.attackable = old
     check("a reindeer with nothing awake by it: taken; an awake winter storm 1 off it (reach 6): not; the storm idle: "
-          "taken; the storm 8 off: taken; in an awake wintergrip's shot 8 off: not; bleeding out (approach_unsafe): not",
+          "taken; the storm 8 off: taken; in an awake wintergrip's shot 8 off: not; an idle enforcer that would take "
+          "us there before a pet: not; bleeding out (approach_unsafe): not",
           clear is not None and by_storm is None and idle_storm is not None and far_storm is not None
-          and shot is None and bleeding is None,
-          str([clear is not None, by_storm, idle_storm is not None, far_storm is not None, shot, bleeding]))
+          and shot is None and woken is None and bleeding is None,
+          str([clear is not None, by_storm, idle_storm is not None, far_storm is not None, shot, woken, bleeding]))
 
 
 def main():

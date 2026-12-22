@@ -4140,6 +4140,12 @@ class HuntLoop:
             for o in v.mobs:
                 if o["war"] and o["shy"] and tamer.shot_sees(v, o, spot):
                     return f"in an awake {o['kind']}'s shot {cheb(o['pos'], spot)} off"
+            # nor where an idle monster would see us before a pet and wake onto us there (live 12:31:03-14,
+            # hunt-20261222-120246-7977: a 14-step walk to a gift 10 off the pets, two winterlands enforcers woke beside
+            # it with the trap's bleed on us, 100 -> 4 in 4 s, dead)
+            if first := v.first_on_us(spot, margin=1):
+                o = first[0]
+                return f"an idle {o['kind']} {cheb(o['pos'], spot)} off it would wake on us there before a pet"
         return None
 
     def ride_reindeer(self, k: str, m: dict) -> None:

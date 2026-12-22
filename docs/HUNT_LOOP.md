@@ -1043,7 +1043,11 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    the strongest trap we've seen so far would do to us"; full hits only until then), and not one whose tile is in an
    awake monster's swing or area hit + 1, or an awake shy caster's shot (`walk_unclear`, shared with the reindeer:
    "mysterious gift at …: not now, …"; run review hunt-20261221-223719-7293 finding 1, a wintergrip's -47 at the end of
-   a gift walk). Nor does the bard step walk into the shot of its own target when that is an awake shy caster, the
+   a gift walk), nor one where an idle monster would see us before a pet (`aggro.View.first_on_us`: "…: not now, an
+   idle <kind> N off it would wake on us there before a pet"; since 2026-12-22: live 12:31:03-14,
+   hunt-20261222-120246-7977, a 14-step walk to a gift 10 off the pets, two winterlands enforcers woke beside it on the
+   trap's bleed, 100 -> 4 in 4 s, dead; the simulator, which places no idle monster by its gifts, 48 seeds: gifts 222
+   -> 215, points 33,553 -> 33,639, no death either way). Nor does the bard step walk into the shot of its own target when that is an awake shy caster, the
    wintergrip (`tamer.BARD_STEP_TARGET_SHY_WL`, refusal "in the wintergrip's own shot"; the same review: 4 of its 9
    casts on Logan came a second after "to see the bard target: arrived") (`gift_near`, `open_gift`, a
    `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
