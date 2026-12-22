@@ -9899,3 +9899,18 @@ nearest-monster reading of its carve's ticks; parity's SCAN_V 7 files them under
   -> 0.25 (live 0.07 and 0.08): the batch still opens half as many again as live (78 % of those dropped to live's 49 %;
   other players take gifts live [INFERENCE]), its trap's uniform 10-56 averages 33 to live's 24.5, and its total on
   Logan is 1,166 an hour to live's 1,888.
+
+### Winterlands: the gift throws, and a melee with no wiki numbers (nightly 2026-12-22)
+
+- **'*readies gifts*'** (the worker and the overseer; four run reviews of 2026-12-21 read it as a thrown hit on Logan:
+  hunt-20261221-000303-34f8, -114328-30f8, -134827-15b9, -213659-4b87). Measured over captures 20261221_081633,
+  20261221_124038 and 20261221_154232 (a WorldRuntime replay, every gift art 0xB23F put down while Logan was on the
+  island, the last cue before it, ours' tiles and the numbers within 0.5 s): the throws are the art hue 2874, 0.76-2.4 s
+  after the cue (median 1.44, n=561), 470 of 576 on or 1 off a pet's tile, 7-53 on the pets (median 19, n=647); on Logan
+  once in 576 (23, 1 off the tile). The hue-2875 art with a number on Logan (139) is the winter storm's strike, already
+  modelled (137 of 139 with a storm within 4 of him). No special: on the pets alone, and a special's shape would add a
+  keep-off round them (`emotes_unmodelled_note`); the worker's note in winterlands.json says so for the next review.
+- **A melee with no wiki numbers** (`World._melee_on`): the gripping tentacle and the slush water have no kb
+  `melee_damage`, so no `melee_player`, and their swing at Logan crashed the run (a run in each 96-run Winterlands batch:
+  2026-12-21 seed 62, tonight seeds 78 and 83). Now Logan takes the type's measured `melee` (live the slush water's
+  5-7 on him, n=3). test_sim `test_winterlands_melee_no_wiki`.
