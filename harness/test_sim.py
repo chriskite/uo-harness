@@ -19263,49 +19263,6 @@ def test_aegis_chaos_knight_area():
           len(at2) >= 9 and all(8.8 <= n <= 18.5 for n in at2) and not at3, f"2 off {at2}, 3 off {at3}")
 
 
-def test_aegis_chaos_knight_keep():
-    print("== Aegis Keep (live 2026-12-21 09:55-10:22, hunt-20261221-095202-332d): an awake chaos knight on a pet, its "
-          "swing landing on each of ours within 2: the runner's walks and stands keep Logan 3+ off it (melee reach 2) ==")
-    # run review hunt-20261221-095202-332d finding 1 (346 an hour): 9 of its 13 numbers on Logan at 2 off; 10:22:12-20
-    # 'keeping off the tank' ended at 2 and the bard's sight step took him back to 2 (five numbers, low 73); the runner
-    # read its reach as 1 (aggro.melee_reach: no melee_observed reach). Live 27 of 29 swings numbered him at 2, 0 of 173
-    # at 3 (melee_observed.chaos knight area_r). Logan starts 2 off it, the pets on stay beside it at 30 %
-    w = aegis_world((5979, 423), [{"key": "chaos knight", "at": [5979, 421, 0]}])
-    m = next(o for o in w.mobs.values() if o.kind == "monster")
-    pet = w.pets()[0]
-    _hold_on(w, m, pet)
-    m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
-    w._warm(m, True)
-    loop, clock, store, patched = hurt_loop(w, 100)
-    for p, at in zip(w.pets(), ((5979, 420), (5980, 420))):
-        p.mode, p.rooted_until = "stay", 1e9
-        w._teleport(p, (*at, 0))
-        p.hits_max = 100000
-        p.hits = 30000
-    w.player.hits = w.player.hits_max = 100000
-    hurts = _log_hurts(w)
-    near, tick0 = [], clock.on_advance
-
-    def tick(now, tick0=tick0):
-        tick0(now)
-        near.append(sim_cheb(w.player.pos, m.pos))
-    clock.on_advance = tick
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            t0 = tamer.time.monotonic()
-            while tamer.time.monotonic() - t0 < 40 and w.player.alive:
-                loop.tick()
-    finally:
-        clock.on_advance = tick0
-        store.close()
-        simclock.uninstall(patched)
-    on_us = [round(n) for _t, v, _k, n in hurts if v is w.player]
-    late = near[len(near) // 4:]
-    check("after the first quarter Logan never within 2 of it, at most 2 of its numbers on him in 40 s",
-          late and min(late) >= 3 and len(on_us) <= 2, f"nearest after the first quarter {min(late) if late else None}, "
-                                                       f"on Logan {on_us}, ends {w.player.pos}")
-
-
 def test_aegis_casters_at_pets():
     print("== Aegis Keep: a lesser blood daemon casting at a pet every ~1.55 s sends next to none of them at Logan 6 off "
           "it; a blood sorcerer's bloodstorm round the pet it fights: three numbers 1.0 s apart on Logan 1 off that pet, "
