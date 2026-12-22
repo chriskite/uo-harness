@@ -1043,7 +1043,11 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    the strongest trap we've seen so far would do to us"; full hits only until then), and not one whose tile is in an
    awake monster's swing or area hit + 1, or an awake shy caster's shot (`walk_unclear`, shared with the reindeer:
    "mysterious gift at …: not now, …"; run review hunt-20261221-223719-7293 finding 1, a wintergrip's -47 at the end of
-   a gift walk), nor one where an idle monster would see us before a pet (`aggro.View.first_on_us`: "…: not now, an
+   a gift walk), nor one with an awake monster within `WL_GIFT_CALM_R` (14) of it or of us (`gift_fight`, since
+   2026-12-22: "…: not now, a fight on: an awake <kind> N off"; three deaths that day to a trap's hit and bleed on top of
+   a fight: 12:31:14, 17:37:52, 17:41:13 (a wintergrip's -54 from 12 off on the gift's tile); this overrules the user's
+   2026-12-21 "go for gifts during fights up to 16 tiles" on Logan's deaths; simulator 48 seeds with the pull hold below:
+   damage on Logan 385 -> 340, points 33,671 -> 33,683, gifts 215 -> 187), nor one where an idle monster would see us before a pet (`aggro.View.first_on_us`: "…: not now, an
    idle <kind> N off it would wake on us there before a pet"; since 2026-12-22: live 12:31:03-14,
    hunt-20261222-120246-7977, a 14-step walk to a gift 10 off the pets, two winterlands enforcers woke beside it on the
    trap's bleed, 100 -> 4 in 4 s, dead; the simulator, which places no idle monster by its gifts, 48 seeds: gifts 222
@@ -1087,7 +1091,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    plus `WL_KILL_RETRY_TILE_S` 0.4 s a tile the nearest pet still has to walk to it (live 00:20:00-06: a worker 9 off
    got two early repeats while they walked), up to `WL_KILL_TRIES` 3 within `KILL_REPEAT_S` ("'All Kill' at 0x... again, N s after the last with no pet on it
    (try N of 3)"; `Team.wl_kill_due`); one hitting us after the third gets 'All Guard Me' ("... brought no pet to it:
-   'All Guard Me'"). No steps off the tank from a monster no pet is on (`spacing` counts only the pets' fights), and a
+   'All Guard Me'"). No fresh 'All Kill' (a target on neither us nor the pets) while `Team.approach_unsafe` holds (a bleed
+   that would take us under its floor, or hurt with no potion ready; since 2026-12-22: "no 'All Kill' at <name>: <why>;
+   the pets on guard till it is over"; live 17:37:08 a snow serpent pulled 12 off on a gift trap's bleed brought a
+   wintergrip, a shardling and an outrider, dead at 17:37:52). No steps off the tank from a monster no pet is on (`spacing` counts only the pets' fights), and a
    passed-over one coming at us has its pass-over ended before the 'All Kill' (live 2026-12-20 00:02:07-25 and
    00:04:31-50, hunt-20261219-235642-dccf: a workshop overseer and an enforcer the pets never went to, seven and ten
    steps off the tank, the second 'All Kill' 14-18 s later; the enforcer killed Logan). A stop request, `--kills` or

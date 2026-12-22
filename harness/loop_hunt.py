@@ -515,6 +515,10 @@ WL_SKIP_LOW_PAY = True
 # untouched mobs")
 WL_SHARED_MIN_FRAC = 0.66
 WL_PREFER_UNTOUCHED = True
+# --winterlands: a mysterious gift only with no awake monster within this of it or of us (HuntLoop.gift_fight; three
+# deaths on 2026-12-22 to a trap's hit and bleed on top of a fight, overruling the user's "go for gifts during fights up
+# to 16 tiles" of 2026-12-21 on Logan's deaths: AGENTS.md "Logan's deaths and the gold decide")
+WL_GIFT_CALM_R = 14
 # --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
 # of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
 # calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
@@ -3953,13 +3957,31 @@ class HuntLoop:
         got = winterlands.gifts(world, self.pos(st), self.gift_tried)
         held = None
         for _, k, it in got:
-            if (why := self.walk_unclear(st, (it["x"], it["y"]))) is None:
+            if (why := self.gift_fight(st, (it["x"], it["y"])) or self.walk_unclear(st, (it["x"], it["y"]))) is None:
                 self.gift_held = None
                 return k, it
             held = held or f"mysterious gift at ({it['x']}, {it['y']}): not now, {why}"
         if held is not None and held != self.gift_held:
             log(held)
         self.gift_held = held
+        return None
+
+    def gift_fight(self, st, spot) -> str | None:
+        """Why a gift at `spot` waits for the fight to end (WL_GIFT_CALM_R): an awake monster (war mode, attackable, not
+        ours) within WL_GIFT_CALM_R of it or of us. A trap's hit and bleed on top of a fight's hits killed Logan three
+        times on 2026-12-22 (12:31:14 two enforcers, 17:37:52 a wintergrip, a shardling and a snow serpent on the bleed,
+        17:41:13 a wintergrip's -54 from 12 off on the gift's tile; hunt-20261222-120246-7977, -171559-6994)."""
+        world, me, pos = st["world"], self.me(st), tuple(self.pos(st)[:2])
+        roster = set(self.team.roster) if self.team is not None else set()
+        labels = world.get("labels") or {}
+        for k, m in world["mobiles"].items():
+            s = serial_of(k)
+            if s == me or s in roster or s in self.dead or m.get("x") is None or m.get("pet") \
+                    or not (m.get("flags") or 0) & threats.FLAG_WARMODE or not combat.attackable(world, k)[0]:
+                continue
+            d = min(cheb((m["x"], m["y"]), spot), cheb((m["x"], m["y"]), pos))
+            if d <= WL_GIFT_CALM_R:
+                return f"a fight on: an awake {aggro.type_key(labels.get(k) or m.get('name')) or 'monster'} {d} off"
         return None
 
     def res_clear(self, spot) -> None:

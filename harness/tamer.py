@@ -2429,6 +2429,7 @@ class Team:
         self.seen_at = {}                # pet serial -> (x, y) where last seen alive (rejoin)
         self.walk_pet_t = 0.0
         self.to_pet_held = None          # to_pet: the pet whose walk waits for our hits (TO_PET_HURT_HOLD), logged once
+        self.pull_held = None            # fight: the Winterlands pull held for approach_unsafe (its reason), logged once
         self.retreat_t = -1e9
         self.flee_t = -1e9               # the last flight from an awake aggro.FLEE monster (flee)
         self.flee_stuck = None           # why no flight tile was found: Team.leave_reason's leave
@@ -8708,6 +8709,17 @@ class Team:
             h.skip[serial] = now + SKIP_S
             h.disengage("dropped")
             return
+        if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
+                and (unsafe := self.approach_unsafe(st)) is not None:
+            # no fresh fight while a bleed would take us under APPROACH_FLOOR or we're hurt with no potion ready (P1):
+            # live 2026-12-22 17:37:08 (hunt-20261222-171559-6994) a gift trap's bleed running, 'All Kill' at a snow
+            # serpent 12 off pulled it and a wintergrip, a shardling and an outrider with it; dips through their reach on
+            # the bleed, 44 -> 100 -> 36 -> 0 with the potion down at 17:37:52
+            if self.pull_held != unsafe.split(",")[0]:
+                self.pull_held = unsafe.split(",")[0]
+                log(f"no 'All Kill' at {name} 0x{serial:08X}: {unsafe}; the pets on guard till it is over")
+            return
+        self.pull_held = None
         if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
                 and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, serial) \
                 and self.wl_kill_due(st, serial, mob, now) and not self.kill_unseen(st, serial, now):
