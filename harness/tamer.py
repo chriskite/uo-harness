@@ -229,6 +229,10 @@ APPROACH_FLOOR = 40
 APPROACH_R = 6                # [INFERENCE] aggro range: a target the pets haven't engaged is approached to this
 APPROACH_MOVES = 10
 WALK_TO_PET_S = 5.0
+# No walk to a hurt pet while we're below --heal-at ourselves (Team.to_pet; P1 our life first, pet deaths don't decide;
+# user 2026-12-16): live 2026-12-22 17:04:56 (hunt-20261222-164001-8c07, Winterlands) "to a hurt pet: route 30 steps" at
+# 67/100 past an awake winter wolfrider, its volley and shots 67 -> 21, the potion, the walk back to the pets 69 -> 0
+TO_PET_HURT_HOLD = True
 # to_pet: a route to a hurt pet longer than twice its distance and this is a detour, not walked (live 2026-10-31
 # 19:14:53, hunt-20261031-184304-5745: "route 156 steps" for AlaFlambe ~16 off round a combustive zoa's reach; its 18
 # moves took Logan to (6861, 2025), farther from the pets than before)
@@ -1066,9 +1070,11 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # three in 17 s on the same tile, 71, 78, 86, and 2026-12-20 00:10:22 (hunt-20261220-001523-cb8c) 74. User 2026-12-20:
 # "keep Logan out of range of the AOE attacks of the black ice".
 # The black ice's reach 15, not 12: run review hunt-20261221-223719-7293 finding 2, 23:21:27 'Ice shards pierce your
-# armor!' -71 (100 -> 29) with it 14 off (P2: the farthest it hit one of us plus a tile)
+# armor!' -71 (100 -> 29) with it 14 off (P2: the farthest it hit one of us plus a tile). 18 since 2026-12-22: live
+# hunt-20261222-164001-8c07 16:55:39 -69 with it 17 off, on the tile the step out of its cone (15) chose, and a second
+# -69 at 17:04:48; the session's death followed at 17:05:15
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
-           "greater headless": 4, "greater earth elemental": 12, "black ice": 15}
+           "greater headless": 4, "greater earth elemental": 12, "black ice": 18}
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
                 "walking avalanche": 6, "greater headless": (5, 12),
                 "greater earth elemental": (6, 10), "black ice": (5, 10)}   # its wind-up's animation (action, or (action, frames))
@@ -2422,6 +2428,7 @@ class Team:
         self.seen_t = {}                 # pet serial -> last seen in view
         self.seen_at = {}                # pet serial -> (x, y) where last seen alive (rejoin)
         self.walk_pet_t = 0.0
+        self.to_pet_held = None          # to_pet: the pet whose walk waits for our hits (TO_PET_HURT_HOLD), logged once
         self.retreat_t = -1e9
         self.flee_t = -1e9               # the last flight from an awake aggro.FLEE monster (flee)
         self.flee_stuck = None           # why no flight tile was found: Team.leave_reason's leave
@@ -8179,6 +8186,14 @@ class Team:
         if not far:
             return False
         p = min(far, key=lambda p: p["frac"])
+        me = st["world"]["self"]
+        if TO_PET_HURT_HOLD and me.get("hits") is not None and h.frac(me) < self.a.heal_at:
+            if self.to_pet_held != p["serial"]:
+                self.to_pet_held = p["serial"]
+                log(f"to a hurt pet: {p['name']} ({'dead' if p['dead'] else format(p['frac'], '.0%')}) {p['dist']} off; "
+                    f"not at {me['hits']}/{me.get('hits_max')} (below --heal-at): us first")
+            return False
+        self.to_pet_held = None
         self.walk_pet_t = now
         label = "to a hurt pet"
         h.doing("vet", f"Going to {p['name']} ({p['frac']:.0%})", (p["x"], p["y"]))

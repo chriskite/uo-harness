@@ -1079,7 +1079,8 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    other finished) is gone (user 2026-12-19: "splitting our dps doesn't help"). The
    packed snow's '*packs snow*' (`harness/data/sim/winterlands.json`, read like a dungeon's specials) can land on
    Logan: his own tile is kept 2 off in its window as the pets' are (`TARGET_SELF`), the packed snow out of view
-   (it rolls) included. The black ice's ice shards are a sprayer's cone (`SPRAY_R` 12), the shardling's crystal shard
+   (it rolls) included. The black ice's ice shards are a sprayer's cone (`SPRAY_R` 18 since 2026-12-22: -69 with it
+   17 off, live hunt-20261222-164001-8c07 16:55:39 and 17:04:48; 12 until 2026-12-21, then 15), the shardling's crystal shard
    and the kobold engineer's ticking device ground marks from the item (`ITEM_MARKS`), both below. A monster
    another player fights is ours unless an ally fights it (`Team.fight` drops its pass-over; `ally_fight` stays).
    An 'All Kill' the pets don't take (no pet within `ALONE_R` 3 of it) goes again after `tamer.WL_KILL_RETRY_S` 3 s
@@ -1535,7 +1536,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    `--heal-at` whatever the potions and the pets' distance (they heal us with no pet in reach: live
    09:16:36-41 on 2026-10-15, +22; the user: "Logan should have vet supply-bandaged himself when he got
    low even though he wasn't close enough to heal the pets"), ahead of the stand-off and spacing steps;
-   a hurt pet out of range is walked to when nothing is on us: without the Healer's Codex "Without Borders"
+   a hurt pet out of range is walked to when nothing is on us and we're at `--heal-at` or more ourselves (since
+   2026-12-22, `TO_PET_HURT_HOLD`: "to a hurt pet: <pet> (P%) N off; not at H/100 (below --heal-at): us first"; live
+   hunt-20261222-164001-8c07 17:04:56 a 30-step walk at 67/100 past an awake winter wolfrider, 67 -> 21, the potion,
+   the walk back 69 -> 0; simulator, Winterlands and TT 3 48 seeds each, unchanged): without the Healer's Codex "Without Borders"
    (`--vet-range` below 4) next to it (1 tile: bandaging reaches 2 only after 5 s stationary); with it to the
    vet tile (`Team.vet_tile`): within `--vet-range` of the pet, 3+ off every pet and monster in war mode (the
    spacing rule), out of fire, the least deep in an area hitter's reach, then within `--vet-range` - 1 (a step
