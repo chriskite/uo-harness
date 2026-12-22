@@ -789,9 +789,12 @@ Paste this (or point the session at this section) to start an overseer.
 >      "Tidal Tomb: the gate pocket's crossfire"). "LEAVING by the moongate at (x, y): ...; the easiest of 2 (...)" names
 >      the one chosen.
 >    - **Tidal Tomb level 3**: `--enter-rune "Tidal Tomb Inside" --enter-via 6609 2060 --enter-via 6884 1929
->      --fight-via 6884 1929 --leave-gate 6897 1992 --leave-via 7161 2221`. Across level 1 to its west strip, level 2
->      fought through to its north strip, the crawl on level 3; out up the arrival strip (7161, 2221) and across level 2,
->      fought, to the crimson gate 0x4003D7B9 at (6897, 1992).
+>      --fight-via 6884 1929 --leave-gate 6897 1992 --leave-via 7161 2221 --crawl-avoid 7188 1993 7257 2072`. Across
+>      level 1 to its west strip, level 2 fought through to its north strip, the crawl on level 3; out up the arrival
+>      strip (7161, 2221) and across level 2, fought, to the crimson gate 0x4003D7B9 at (6897, 1992). The crawl keeps
+>      out of level 3's north-east room (the cave round the dark pool, x 7188-7257, y 1993-2072; user 2026-12-22 "Yes
+>      let's avoid the NE room"): `python harness/tt_heatmap.py` had it at 7 of level 3's 17 pets-wiped-twice in 8 % of
+>      the time, 43 problems an hour against 7.7 elsewhere, both deaths of 2026-12-22 begun there.
 >    **XP farming by the user's word** (since 2026-12-12; docs/HUNT_LOOP.md "XP farming"): the level's command plus
 >    `--xp-farm`. No gold is looted (the user's choice: the XP comes from the kill); the visits end only on a full pack
 >    of items, low supplies ("low supplies: vet supplies …" / "heal potions N left, under M") or a leave rule, so expect
