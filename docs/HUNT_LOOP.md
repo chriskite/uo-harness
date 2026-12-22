@@ -4371,6 +4371,12 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   2 off the corpse and Logan looted on 6 s beside it, -26 and -27; 2026-12-15 11:41:49 (hunt-20261215-113523-b1c8) a
   sightless seer woke during a loot, its plumb -28; 2026-12-16 05:45:03 (hunt-20261216-050641-e6a7) a firestorm's
   '*charges*' came mid-loot, the step after the last item, -27. test_sim `test_loot_awake_stop`.
+  **And no walk to a corpse while a survival leave rule fires** (`HuntLoop.loot`, since 2026-12-22, `--pets`): a
+  corpse out of reach is kept queued ("not looting <name> yet: a leave rule (<why>)") while `leave_reason` gives a
+  survival leave (any severity but the planned ones, `PLANNED`); the leave goes first. Live hunt-20261222-084608-5b36
+  09:17:42 on TT 3: "pets wiped twice ... leaving a losing fight" and "to the corpse: route 21 steps" in the same
+  second, a drowned buccaneer's barding-break shot and bleed 84 -> 40 on the way, Logan dead at 09:17:48.
+  test_loop_hunt `leave_before_loot`.
 - Our open answered by "Players cannot commit aggressive actions in that location." or "You may not
   loot this corpse." (the server's 0xAE system text; the client's Auto Open Corpses got the latter,
   ANTICHEAT.md A14) **stops at once**: no lift. The runner waits for the corpse's `0x24` or such a

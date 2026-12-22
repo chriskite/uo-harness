@@ -3232,6 +3232,16 @@ class HuntLoop:
                 time.sleep(POLL_S)
             return
         loot_at = None
+        if self.team is not None and corpse.get("container") is None and corpse.get("x") is not None \
+                and cheb(self.pos(st), (corpse["x"], corpse["y"])) > combat.LOOT_RANGE \
+                and (leave := self.leave_reason(st)) is not None and leave[1] not in PLANNED:
+            # a leave rule first, the walk to the corpse never (live hunt-20261222-084608-5b36 09:17:42, TT 3: "pets
+            # wiped twice ... leaving a losing fight" and "to the corpse: route 21 steps" in the same second, 84 -> 40
+            # on the way, dead 6 s later); kept queued, as a held one is
+            if c.get("deferred") != "a leave rule":
+                log(f"not looting {corpse.get('name') or c['name']} yet: a leave rule ({leave[0]})")
+            c["deferred"], c["defer_until"] = "a leave rule", time.monotonic() + LOOT_DEFER_S
+            return
         if self.team is not None and corpse.get("container") is None and corpse.get("x") is not None:
             loot_at, why = self.team.loot_tile(st, (corpse["x"], corpse["y"]))
             if why:

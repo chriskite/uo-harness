@@ -1836,6 +1836,46 @@ def gold_no_room_core():
           f"lifted {[hex(s) for s in lifted]} after {after}")
 
 
+def leave_before_loot():
+    print("\n== a survival leave rule firing: no walk to a corpse out of reach; a planned leave doesn't stop it ==")
+    # live hunt-20261222-084608-5b36 09:17:42, TT 3: "pets wiped twice ... leaving a losing fight" and "to the corpse:
+    # route 21 steps" in the same second; 84 -> 40 on the way, Logan dead 6 s later
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(RightsLink, name, getattr(Link, name))
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    link = RightsLink()
+    mob, g, _, noto = RIGHTS[GOOD_C]
+    at = (SPOT[0], SPOT[1] - 6)
+    link.feed(login_pkt(), equip(BACKPACK, 0x0E75, 0x15), mob_pkt(mob, *at),
+              ground_item(GOOD_C, combat.CORPSE_GRAPHIC, MONGBAT, *at),
+              display_death(mob, GOOD_C), delete(mob), corpse_flags(GOOD_C, mob, noto=noto),
+              contained(g, combat.GOLD_GRAPHIC, 300, GOOD_C))
+    args = loop_hunt.arg_parser().parse_args(["--human", "off", "--no-map", "--memory", db, "--leave-recall", "0x1"])
+    loop = loop_hunt.HuntLoop(link, store, args)
+
+    class Team:                       # loot_tile's answer marks that the loot got past the leave check
+        def loot_tile(self, st, spot):
+            return None, "past the leave check"
+
+        def __getattr__(self, name):  # the rest of the team's hooks the look calls: nothing to do
+            return lambda *a, **k: None
+    loop.team = Team()
+    seen = {}
+    for sev in ("attention", "return"):
+        loop.corpses[:] = [{"mob": mob, "name": "a mongbat", "x": at[0], "y": at[1], "t": time.monotonic()}]
+        loop.leave_reason = lambda st, sev=sev: ("pets wiped twice at the x, 2 of it still awake: leaving a losing "
+                                                 "fight", sev)
+        loop.loot(loop.corpses[0])
+        seen[sev] = (loop.corpses[0].get("deferred") if loop.corpses else None, tuple(loop.pos(loop.state())[:2]))
+    store.close()
+    check("a survival leave (attention): kept queued as 'a leave rule', no step; a planned one (return): on to the "
+          "loot walk's own checks",
+          seen["attention"] == ("a leave rule", SPOT) and seen["return"][0] == "past the leave check", str(seen))
+
+
 def gold_room_leave():
     print("\n== room in the pack for less than one kill's gold here: home before the kill, V* capped at the pack ==")
     # run review hunt-20261219-130056-6097 finding 2: TT 3 at 437/450 with V* 102,780 gp, "no room for gold coin (~29
@@ -3171,6 +3211,7 @@ if __name__ == "__main__":
             weight_guard()
             gold_no_room()
             gold_no_room_core()
+            leave_before_loot()
             gold_room_leave()
             leave_walk_rush()
             ally_courtesy()
