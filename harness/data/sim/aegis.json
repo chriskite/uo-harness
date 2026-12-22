@@ -49,7 +49,8 @@
     "tags": [
       "20261218_190918",
       "20261219_115610",
-      "20261220_113238"
+      "20261220_113238",
+      "20261221_081633"
     ],
     "note": "sim/calibrate.py's region: each level's flood fill from its arrival padded by 5 (levels 1-4, the boss room (5841-5906, 404-448) and level 3's west passage (5780-5850, 76-150)). Only the packets with Logan in a box count: the trip of 2026-12-18 21:48-22:14 (capture 20261218_190918, the day's Time Dungeon and Tidal Tomb outside it) and the three of 2026-12-19 12:14-12:50 (capture 20261219_115610). Two teams: AlaFlambe and Bussin on 12-18, the widows on 12-19, so damage_to_pets mixes them (pet_ref below)"
   },

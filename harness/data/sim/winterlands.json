@@ -19,7 +19,10 @@
     "tags": [
       "20261219_115610",
       "20261219_230549",
-      "20261220_113238"
+      "20261220_113238",
+      "20261221_081633",
+      "20261221_124038",
+      "20261221_154232"
     ],
     "note": "sim/calibrate.py's region: the Normal copy of the island (winterlands.NORMAL_BOX, x 6616-6975, y 64-359 with its open water south). Only the packets with Logan in the box count: in capture 20261219_115610 the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02 and 17:30:42-17:38 (the user took over at 17:31:19). The Hard run (13:19:39-13:34:28, the east copy at +704, +436) is out: calibrate has one region for every tag, and Hard's creatures have 1.5x the hits and other numbers"
   },
@@ -2377,7 +2380,7 @@
       {
         "text": "*readies gifts*",
         "every_s": 5.2,
-        "note": "capture 20261219_115610: '*readies gifts*' every 5.0-9.5 s (median 5.2, n=25) by workers and overseers in their fights; no number on Logan within 6 s of any (34 casts), the pets' numbers then their swings: an emote only [INFERENCE]"
+        "note": "capture 20261219_115610: '*readies gifts*' every 5.0-9.5 s (median 5.2, n=25) by workers and overseers in their fights; no number on Logan within 6 s of any (34 casts), the pets' numbers then their swings: an emote only [INFERENCE]. Nightly 2026-12-22 (captures 20261221_081633, 20261221_124038, 20261221_154232, every gift art 0xB23F put down while Logan was on the island): its throws are the art hue 2874, 0.76-2.4 s after the cue (median 1.44, n=561), 470 of 576 on or 1 off a pet's tile, 7-53 on the pets (median 19, n=647 numbers); on Logan once in 576 (23, he stood 1 off the tile). The art hue 2875 on Logan's tile with a number (139) is the winter storm's strike (137 of 139 with a storm within 4 of him): the run reviews' '*readies gifts* hits Logan' (hunt-20261221-000303-34f8, -114328-30f8, -134827-15b9, -213659-4b87) read the storm's art as the gift's. Still not a special: on the pets alone, and a special's shape would add a keep-off rule round the pets (emotes_unmodelled_note)"
       },
       {
         "text": "*mechanical charge*",
@@ -2388,7 +2391,7 @@
       {
         "text": "*readies gifts*",
         "every_s": 5.2,
-        "note": "as the worker's (n=11 gaps, 5.1-8.0 s; 16 casts, no number on Logan)"
+        "note": "as the worker's (n=11 gaps, 5.1-8.0 s; 16 casts, no number on Logan); nightly 2026-12-22: 49 of the 576 hue-2874 throws measured (the worker's note) were an overseer's"
       }
     ],
     "winter storm": [
