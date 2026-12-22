@@ -1028,7 +1028,12 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    `outlives`: `TRAPS`' 60 hit and 17 + 5 bleed ticks of 20, `TRAP_MARGIN` 10 to spare, his heal potions counted as
    the runner drinks them under `--heal-at`, 20 each, one every 10 s; a running bleed's ticks left on top; no poison;
    in practice 88+ hits with a potion due within ~5 s; user 2026-12-21: "open gifts as long as we can survive whatever
-   the strongest trap we've seen so far would do to us"; full hits only until then) (`gift_near`, `open_gift`, a
+   the strongest trap we've seen so far would do to us"; full hits only until then), and not one whose tile is in an
+   awake monster's swing or area hit + 1, or an awake shy caster's shot (`walk_unclear`, shared with the reindeer:
+   "mysterious gift at …: not now, …"; run review hunt-20261221-223719-7293 finding 1, a wintergrip's -47 at the end of
+   a gift walk). Nor does the bard step walk into the shot of its own target when that is an awake shy caster, the
+   wintergrip (`tamer.BARD_STEP_TARGET_SHY_WL`, refusal "in the wintergrip's own shot"; the same review: 4 of its 9
+   casts on Logan came a second after "to see the bard target: arrived") (`gift_near`, `open_gift`, a
    `gift` job event). Fast (user 2026-12-19: "we gotta go fast"; `winterlands_args`): no hold for a
    monster to come on (`--no-hold-first-sight`), targets from `WL_PULL_RANGE` 12, `--pull-budget` 6, gold looted
    only in time the fight leaves us (`HuntLoop.wl_loot_ok`: a corpse within `WL_LOOT_R` 6 while a pet is on our target

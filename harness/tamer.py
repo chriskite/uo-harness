@@ -1057,8 +1057,10 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # each time 4-5 behind the pets on its line; out of it spared 5 of 5. Live 2026-12-19 23:22:41-59 (hunt-20261219-231747-fc08)
 # three in 17 s on the same tile, 71, 78, 86, and 2026-12-20 00:10:22 (hunt-20261220-001523-cb8c) 74. User 2026-12-20:
 # "keep Logan out of range of the AOE attacks of the black ice".
+# The black ice's reach 15, not 12: run review hunt-20261221-223719-7293 finding 2, 23:21:27 'Ice shards pierce your
+# armor!' -71 (100 -> 29) with it 14 off (P2: the farthest it hit one of us plus a tile)
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
-           "greater headless": 4, "greater earth elemental": 12, "black ice": 12}
+           "greater headless": 4, "greater earth elemental": 12, "black ice": 15}
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
                 "walking avalanche": 6, "greater headless": (5, 12),
                 "greater earth elemental": (6, 10), "black ice": (5, 10)}   # its wind-up's animation (action, or (action, frames))
@@ -1568,6 +1570,11 @@ BARD_STEP_CHANNEL = True      # a switch for the simulator
 # zoa (2026-12-19)"); on once the captures settle the turn (docs/NIGHTLY_TODO.md giant-zoa-discord-aggro)
 BARD_STEP_HELD = False        # a switch for the simulator
 BARD_HELD_REACH = 11
+# ...and in Winterlands never into the shot (shot_sees) of the bard target itself when it is an awake shy caster (the
+# wintergrip): the song isn't worth its bolt. Run review hunt-20261221-223719-7293 finding 1: 4 of its 9 casts on Logan
+# (up to -47, 207 an hour, the run's second source) came within a second of "to see the bard target: arrived" 2 tiles
+# into its sight 12 off (22:39:58, 22:56:48, 23:13:18, 23:41:29). BARD_STEP_UNSHOT stays off elsewhere (its Inferno batch)
+BARD_STEP_TARGET_SHY_WL = True
 REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle monster's weight
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
@@ -9068,6 +9075,7 @@ class Team:
             and TARGET_AREA_FAR.get(m["kind"], (0, 0))[0] >= BARD_HELD_REACH and pets_all \
             and all(not p["dead"] and p["frac"] >= TO_PET_CASTER_AT for p in pets_all) \
             and serial in self.pet_attackers(st) else None
+        own = m if BARD_STEP_TARGET_SHY_WL and getattr(self.a, "winterlands", None) and m["war"] and m["shy"] else None
 
         def channel_on(t) -> bool:
             # in the sight of an awake channeller within its reach, while it channels or with no pet nearer it there
@@ -9094,7 +9102,8 @@ class Team:
                 else "stealth" if v.stealth_closed(t, pets=[]) \
                 else "shot" if shy and self.shot_at(v, self.on_us_at(shy, pw, t), t) \
                 else "channel" if chan and channel_on(t) \
-                else "held" if held is not None and shot_sees(v, held, t) else None
+                else "held" if held is not None and shot_sees(v, held, t) \
+                else "own" if own is not None and shot_sees(v, own, t) else None
             if rule is not None:
                 refused.append((t, rule))
                 continue
@@ -9115,7 +9124,8 @@ class Team:
                      "shot": "in an awake shooter's shot",
                      "channel": "in the sight of a channelling hierarch or as its likely target",
                      "held": f"in the shot of the {m['kind']} the pets hold (every pet at "
-                             f"{round(TO_PET_CASTER_AT * 100)} %+)"}
+                             f"{round(TO_PET_CASTER_AT * 100)} %+)",
+                     "own": f"in the {m['kind']}'s own shot"}
             self.step_why = ("+".join(rules), f"the tiles within {steps} steps that see it are "
                                               + " or ".join(texts[r] for r in rules)) if rules \
                 else ("none", f"no tile within {steps} steps sees it")

@@ -1060,6 +1060,7 @@ class HuntLoop:
         self.reindeer_tried = set()  # reindeer mount serial keys tried (ride_reindeer): never again
         self.pen_empty = False       # --winterlands: the reindeer pen found with none to ride this session (pen_step)
         self.reindeer_held = None    # --winterlands: why the last reindeer in reach wasn't walked to (reindeer_near), logged once
+        self.gift_held = None        # --winterlands: why the nearest gift wasn't walked to (gift_near), logged once
         self.walk_fails = []         # monotonic times of the failed walks the hunt carried on from (walk_failed)
         self.walk_trouble = None     # why the hunt goes home: walks kept failing (walk_failed)
         self.engaged = None          # serial we last sent 0x05 for
@@ -3907,7 +3908,16 @@ class HuntLoop:
                                    self.heal_at_now()) is not None:
             return None
         got = winterlands.gifts(world, self.pos(st), self.gift_tried)
-        return got[0][1:] if got else None
+        held = None
+        for _, k, it in got:
+            if (why := self.walk_unclear(st, (it["x"], it["y"]))) is None:
+                self.gift_held = None
+                return k, it
+            held = held or f"mysterious gift at ({it['x']}, {it['y']}): not now, {why}"
+        if held is not None and held != self.gift_held:
+            log(held)
+        self.gift_held = held
+        return None
 
     def res_clear(self, spot) -> None:
         """--winterlands, a ghost: not resurrected into a monster's swings. While an awake hostile stands within
@@ -4058,7 +4068,7 @@ class HuntLoop:
         why = self.team.approach_unsafe(st) if self.team is not None else None
         if why is None:
             for _, k, m in got:
-                if (why := self.reindeer_unclear(st, (m["x"], m["y"]))) is None:
+                if (why := self.walk_unclear(st, (m["x"], m["y"]))) is None:
                     self.reindeer_held = None
                     return k, m
         if why != self.reindeer_held:
@@ -4066,9 +4076,11 @@ class HuntLoop:
         self.reindeer_held = why
         return None
 
-    def reindeer_unclear(self, st, spot) -> str | None:
-        """Why the reindeer at `spot` is no walk now: an awake monster (war mode, attackable, not ours) whose swing or
-        area hit (tamer.Team.no_pet_reach) + REINDEER_CLEAR_X reaches the spot; else None."""
+    def walk_unclear(self, st, spot) -> str | None:
+        """Why a reindeer or a gift at `spot` is no walk now: an awake monster (war mode, attackable, not ours) whose
+        swing or area hit (tamer.Team.no_pet_reach) + REINDEER_CLEAR_X reaches the spot, or an awake shy caster whose
+        shot does (tamer.shot_sees: run review hunt-20261221-223719-7293 finding 1, 23:08:10 "to the mysterious gift:
+        arrived at (6741, 204)" 8 off an awake wintergrip, its bolt -47); else None."""
         world, me = st["world"], self.me(st)
         labels = world.get("labels") or {}
         roster = set(self.team.roster) if self.team is not None else set()
@@ -4080,6 +4092,11 @@ class HuntLoop:
             kind = aggro.type_key(labels.get(k) or m.get("name"))
             if cheb((m["x"], m["y"]), spot) <= tamer.Team.no_pet_reach(kind) + REINDEER_CLEAR_X:
                 return f"an awake {kind or 'monster'} {cheb((m['x'], m['y']), spot)} off it"
+        if self.team is not None:
+            v = self.team.view(st)
+            for o in v.mobs:
+                if o["war"] and o["shy"] and tamer.shot_sees(v, o, spot):
+                    return f"in an awake {o['kind']}'s shot {cheb(o['pos'], spot)} off"
         return None
 
     def ride_reindeer(self, k: str, m: dict) -> None:
