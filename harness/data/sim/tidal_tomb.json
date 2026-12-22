@@ -8,16 +8,22 @@
  },
  "calibration": {
   "facet": 0,
-  "boxes": [[6600, 1900, 7430, 2225]],
+  "boxes": [[6600, 1900, 7300, 2225], [7340, 1930, 7430, 1990]],
   "tags": [
    "20261024_102346",
    "20261024_225113",
    "20261026_183552",
    "20261027_220057",
    "20261212_135714",
-   "20261218_190918"
+   "20261218_190918",
+   "20261219_115610",
+   "20261219_230549",
+   "20261220_113238",
+   "20261221_081633",
+   "20261221_124038",
+   "20261221_154232"
   ],
-  "note": "sim/calibrate.py's region: the three levels Logan walked (map flood fill: level 1 x 6608-6738, y 1932-2109; level 2 x 6817-6967, y 1909-2098; level 3 x 7049-7255, y 1908-2221) and Marinerbane's room (x 7352-7425, y 1938-1979), the dungeon's box. Captures: his first visit (20261024_102346 10:59:55-11:14:06, levels 1-2, pets GraveRobber and AlaFlambe) and the second (20261024_225113, 2026-10-25 11:21:30-11:36:55, levels 1-3, pets NightmareA, NightmareB and a searing imp): the pets differ, so damage_to_pets mixes their armor (docs/NOTES.md 'Tidal Tomb: the second visit'); the user's walk through all of level 1 (20261026_183552 2026-10-26 20:30:34-20:45:36, GraveRobber and AlaFlambe, AR 120) since 2026-10-26. Not the guild's visit to Marinerbane (20261030_175703 21:03-21:31): calibrate.py would take the guild's bonded pets for ours (notoriety 2, bonded) and its green players for nobody, and the volleys on several of us there sum into one 'swing' (the drowned mariner's p90 43 -> 139 with it); its room, boss and spawns came from a scratch pass (docs/NOTES.md 'Tidal Tomb: Marinerbane's room'). Since 2026-12-12 the hunt runner's capture 20261212_135714 (AlaFlambe and LayMore, a lemura; AR 133): the XP-farm run hunt-20261212-145744-25cc on level 2 (14:57:45-16:10:00, 72 min there, 117 kills), the first runner run on level 3 (hunt-20261212-161224-46a8, level 2 16:13:36-16:15:00, level 3 16:15:00-16:25:16, dead there; docs/NOTES.md 'Tidal Tomb level 3: first live run, ...') and the user's hand play after it (16:27:33-16:38:56, levels 1-3, the capture ending mid-fight on level 3). Other players' pets and summons of that day (winter amulet event: ancient mummies, zombies, a bloodworm, a thorn ironbound) show as creature types of a few sightings; no scenario number reads them"
+  "note": "sim/calibrate.py's region: the three levels Logan walked (map flood fill: level 1 x 6608-6738, y 1932-2109; level 2 x 6817-6967, y 1909-2098; level 3 x 7049-7255, y 1908-2221) and Marinerbane's room (x 7352-7425, y 1938-1979), two boxes round them (x 6600-7300, y 1900-2225; x 7340-7430, y 1930-1990) since 2026-12-22: the dungeon's one box (to x 7430) took in the event ground east of level 3 (x 7320-7395, y 2075-2170, by a teleporter from level 3's (7106, 1949); capture 20261219_115610 15:23:45-15:24:10 and 15:29:20-15:39:28 by hand) and gave its other players, transfixed copies, a vampire, custodians and the Undermind as Tidal Tomb types. Captures: his first visit (20261024_102346 10:59:55-11:14:06, levels 1-2, pets GraveRobber and AlaFlambe) and the second (20261024_225113, 2026-10-25 11:21:30-11:36:55, levels 1-3, pets NightmareA, NightmareB and a searing imp): the pets differ, so damage_to_pets mixes their armor (docs/NOTES.md 'Tidal Tomb: the second visit'); the user's walk through all of level 1 (20261026_183552 2026-10-26 20:30:34-20:45:36, GraveRobber and AlaFlambe, AR 120) since 2026-10-26. Not the guild's visit to Marinerbane (20261030_175703 21:03-21:31): calibrate.py would take the guild's bonded pets for ours (notoriety 2, bonded) and its green players for nobody, and the volleys on several of us there sum into one 'swing' (the drowned mariner's p90 43 -> 139 with it); its room, boss and spawns came from a scratch pass (docs/NOTES.md 'Tidal Tomb: Marinerbane's room'). Since 2026-12-12 the hunt runner's capture 20261212_135714 (AlaFlambe and LayMore, a lemura; AR 133): the XP-farm run hunt-20261212-145744-25cc on level 2 (14:57:45-16:10:00, 72 min there, 117 kills), the first runner run on level 3 (hunt-20261212-161224-46a8, level 2 16:13:36-16:15:00, level 3 16:15:00-16:25:16, dead there; docs/NOTES.md 'Tidal Tomb level 3: first live run, ...') and the user's hand play after it (16:27:33-16:38:56, levels 1-3, the capture ending mid-fight on level 3). Other players' pets and summons of that day (winter amulet event: ancient mummies, zombies, a bloodworm, a thorn ironbound) show as creature types of a few sightings; no scenario number reads them. Since 2026-12-22 the runner's Tidal Tomb stretches of 2026-12-19 to 12-21 (20261219_115610, 20261219_230549, 20261220_113238, 20261221_081633, 20261221_124038, 20261221_154232; the widows FlUOrencePugh and ScarletUOhansson), so damage_to_pets mixes the widows' armor with the earlier teams' (the drowned buccaneer's shots: melee_observed). Custodians stood in Marinerbane's room during the hand visit of 2026-12-19 15:25-15:28 (the event's [INFERENCE]); no scenario number reads them"
  },
  "inherit": {
   "from": "mausoleum",
@@ -2050,6 +2056,16 @@
    "melee": [32, 69, 47],
    "swing_s": 3.4,
    "note": "level 3, 2026-10-24 20:59:59-21:00:41: its 6 single numbers on the pets (29-69, median 47; one period 3.4 s); calibrate's swing sums (68-138, n=3) added two numbers in 0.25 s. The wiki's Pinch (entangle, pierce, Pressure; #14472, the tamed version) wasn't seen"
+  },
+  "drowned buccaneer": {
+   "melee": [47, 56, 51.5],
+   "swing_s": 4.45,
+   "ref": {"pet": "FlUOrencePugh", "bestiary": "Widows", "level": 15},
+   "note": "level 3, its shots (nightly 2026-12-22: n=46, tags 20261027_220057, 20261218_190918, 20261219_115610, 20261219_230549, 20261220_113238, 20261221_081633, 20261221_124038, 20261221_154232): a number of 44-59 (median 51.5) on the pet beside it within 0.12 s of its bow or crossbow animation (action 18 or 19), 45 of the 46 on the widows (44 on FlUOrencePugh, the tank), one on GraveRobber (44), none on Logan; those animations 4.45 s apart (median of 43 gaps of 6 s or less, p10 4.12, p90 5.64). calibrate's swing (19-72, median 37, every 1.57 s, n=256; before these tags 36-44 with the default 3.0 s, its 1.49 s period under MIN_SWING_S) is its hook's bleed ticks (specials: 18-19 on both pets at once, two summed into one 'swing' of 36) and a greater voidfin's spin and dive from 2 tiles (91-184 with no shot animation, a voidfin within 12). Its animation 20 (313 of them, a hit taken) and 14 (the hook) carry no number of their own"
+  },
+  "marinerbane": {
+   "melee": [20.0, 25.0, 22.5],
+   "note": "the wiki's 40-50 x kb_melee_to_pet (0.5), as before 2026-12-22, held here (nightly 2026-12-22: n=6, tags 20261219_115610, 20261221_154232): calibrate's first numbers of it (84-257, median 175, n=18 'swings', from the hand visit of 2026-12-19 15:25-15:28 and the visit of 2026-12-21 20:38-20:47) are its specials on both widows at once summed into one swing: the barrels (75-105 on each, 20:47:20-20:47:23 after '*throws a barrage of glowing barrels*'), the catches of the day and week (93-177) and numbers with no animation of it. Its own swings (animation 4 within 0.01 s, one pet): 59, 72, 84, 89, 91, 93 on FlUOrencePugh, n=6, too few to replace the wiki's"
   }
  },
  "trip": {
