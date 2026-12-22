@@ -2519,7 +2519,11 @@ class World:
     def _melee_on(self, tgt: Mob, spec: dict) -> float:
         """One monster melee hit on `tgt`. On the player: `melee_player` (the wiki melee x `player_melee_k`, uniform)
         less his armor, a uniform share of AR/300 to AR/150 (sim/armor.py; docs/SIM.md "Player armor"). On a pet the
-        type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor)."""
+        type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor). A type with
+        no wiki melee (no `melee_player`: the Winterlands gripping tentacle and slush water) hits him its `melee`
+        numbers as measured (live the slush water's 5-7 on him, n=3, inside its 5-9 on the pets)."""
+        if tgt.kind == "player" and spec.get("melee_player") is None:
+            return self.roll(spec["melee"])
         if tgt.kind == "player":
             ar = tgt.ar - (tgt.pierce[1] if tgt.pierce[0] > self.t else 0)   # a pierce (_set_trap_hit, _specials)
             return self.rng.uniform(*spec["melee_player"]) * armor.taken(ar, self.rng)

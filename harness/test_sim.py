@@ -19263,6 +19263,49 @@ def test_aegis_chaos_knight_area():
           len(at2) >= 9 and all(8.8 <= n <= 18.5 for n in at2) and not at3, f"2 off {at2}, 3 off {at3}")
 
 
+def test_aegis_chaos_knight_keep():
+    print("== Aegis Keep (live 2026-12-21 09:55-10:22, hunt-20261221-095202-332d): an awake chaos knight on a pet, its "
+          "swing landing on each of ours within 2: the runner's walks and stands keep Logan 3+ off it (melee reach 2) ==")
+    # run review hunt-20261221-095202-332d finding 1 (346 an hour): 9 of its 13 numbers on Logan at 2 off; 10:22:12-20
+    # 'keeping off the tank' ended at 2 and the bard's sight step took him back to 2 (five numbers, low 73); the runner
+    # read its reach as 1 (aggro.melee_reach: no melee_observed reach). Live 27 of 29 swings numbered him at 2, 0 of 173
+    # at 3 (melee_observed.chaos knight area_r). Logan starts 2 off it, the pets on stay beside it at 30 %
+    w = aegis_world((5979, 423), [{"key": "chaos knight", "at": [5979, 421, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    _hold_on(w, m, pet)
+    m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    for p, at in zip(w.pets(), ((5979, 420), (5980, 420))):
+        p.mode, p.rooted_until = "stay", 1e9
+        w._teleport(p, (*at, 0))
+        p.hits_max = 100000
+        p.hits = 30000
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    near, tick0 = [], clock.on_advance
+
+    def tick(now, tick0=tick0):
+        tick0(now)
+        near.append(sim_cheb(w.player.pos, m.pos))
+    clock.on_advance = tick
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 40 and w.player.alive:
+                loop.tick()
+    finally:
+        clock.on_advance = tick0
+        store.close()
+        simclock.uninstall(patched)
+    on_us = [round(n) for _t, v, _k, n in hurts if v is w.player]
+    late = near[len(near) // 4:]
+    check("after the first quarter Logan never within 2 of it, at most 2 of its numbers on him in 40 s",
+          late and min(late) >= 3 and len(on_us) <= 2, f"nearest after the first quarter {min(late) if late else None}, "
+                                                       f"on Logan {on_us}, ends {w.player.pos}")
+
+
 def test_aegis_casters_at_pets():
     print("== Aegis Keep: a lesser blood daemon casting at a pet every ~1.55 s sends next to none of them at Logan 6 off "
           "it; a blood sorcerer's bloodstorm round the pet it fights: three numbers 1.0 s apart on Logan 1 off that pet, "
@@ -19969,6 +20012,29 @@ def test_winterlands_black_ice():
           len(at) >= 2 and len(on_us) == len(at), f"waves {at} Logan {on_us}")
 
 
+def test_winterlands_melee_no_wiki():
+    print("== Winterlands: a slush water's swing on Logan (no wiki melee for the type: its numbers are the pets') lands "
+          "a number instead of crashing the run ==")
+    # 96-run batches seed 17 (nightly 2026-12-21 seed 62, 2026-12-22 seeds 78 and 83): "TypeError: random.Random.uniform()
+    # argument after * must be an iterable, not NoneType" in World._melee_on: the gripping tentacle and the slush water
+    # have no kb melee_damage, so no melee_player. Live the slush water's swings on Logan 5-7 (n=3, winterlands_observed)
+    w, m = wl_fight("slush water", (6663, 250), at=(6663, 251, 40), pets=(6664, 254))
+    m.spec = {**m.spec, "melee": load("winterlands")["creatures"]["slush water"]["melee"]}    # wl_fight takes it off
+    m.target, m.threat = w.player.serial, {w.player.serial: 1e6}
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    err = None
+    try:
+        for _ in range(40):
+            m.next_swing = 0.0
+            w._attack(m, w.player, m.spec)
+    except TypeError as e:
+        err = repr(e)
+    on_us = [n for _t, v, _k, n in hurts if v is w.player]
+    check("40 swings at Logan: no crash, its numbers in its measured range on him",
+          err is None and on_us and all(0 < n <= 41 for n in on_us), f"error {err} numbers {on_us[:10]}")
+
+
 def test_winterlands_storm_strike():
     print("== Winterlands: a winter storm's area strike (each of ours within 4 every 1.5-2.0 s, no cue): live 00:22:43-"
           "00:23:06 Logan 4 off it took 213 in 22 s; the runner keeps him 5+ off it (tamer.AREA_R from its radius) ==")
@@ -20284,6 +20350,7 @@ def main():
               test_aegis_blood_daemon_land,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
+              test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
               test_winterlands_gift_odds):
