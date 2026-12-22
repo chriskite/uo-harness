@@ -1751,6 +1751,62 @@ def own_corpse():
           order == [0x0E81, 0x0EFA, 0x0EB2, 0x1415, 0x0EED], str([hex(g) for g in order]))
 
 
+def own_corpse_bag():
+    print("\n== the corpse run: a bag of ours the server sends back (the pack's item cap) is opened and emptied, gold "
+          "first ==")
+    # live hunt-20261222-091902-e773 09:29:05: the bag 0x4996A932 (trapped pouches, the visit's gold) lifted off our
+    # corpse and sent back into it ("That container cannot hold more ..."); "took 1 item(s) ... (1 taken, 0 left)"
+    import loop_hunt
+    from agent_link import Link
+    for name in ("wait", "pos", "open_containers"):
+        setattr(RightsLink, name, getattr(Link, name))
+    OURS, BAG, GOLD, BOTTLE = 0x4785FD8B, 0x4996A932, 0x4996B000, 0x478284BC
+
+    class BagLink(RightsLink):
+        def act(self, p):
+            s = int.from_bytes(p[1:5], "big") if len(p) >= 5 else None
+            if p[0] == 0x06 and s == OURS:
+                self.sent.append(p)
+                self.rt.feed_packet("c2s", p)
+                self.feed(open_container(OURS, 0x09))
+            elif p[0] == 0x06 and s == BAG:
+                self.sent.append(p)
+                self.rt.feed_packet("c2s", p)
+                self.feed(open_container(BAG, 0x3C), contained(GOLD, combat.GOLD_GRAPHIC, 9035, BAG))
+            elif p[0] == 0x08 and self.lifted == BAG:
+                self.sent.append(p)
+                self.rt.feed_packet("c2s", p)
+                self.feed(system_text("That container cannot hold more items."), contained(BAG, 0x0E76, 1, OURS))
+            elif p[0] == 0x08 and self.lifted in (GOLD, BOTTLE):
+                self.sent.append(p)
+                self.rt.feed_packet("c2s", p)
+                g = 0x0EED if self.lifted == GOLD else 0x0F0E
+                self.feed(delete(self.lifted), contained(self.lifted, g, 9035 if self.lifted == GOLD else 2, BACKPACK))
+            else:
+                super().act(p)
+    db = os.path.join(tempfile.mkdtemp(), "harness.db")
+    store = memory.Memory(db)
+    link = BagLink()
+    tile = (SPOT[0], SPOT[1] - 1)
+    link.feed(login_pkt(), name_pkt(SELF, "Logan Wolf"), equip(BACKPACK, 0x0E75, 0x15),
+              ground_item(OURS, combat.CORPSE_GRAPHIC, BODY, *tile),
+              corpse_flags(OURS, SELF, "the remains of Logan Wolf", noto=2),
+              contained(BAG, 0x0E76, 1, OURS), contained(BOTTLE, 0x0F0E, 2, OURS))
+    args = loop_hunt.arg_parser().parse_args(["--human", "off", "--no-map", "--memory", db])
+    loop = loop_hunt.HuntLoop(link, store, args)
+    loop.corpse_run = {"t": time.time() - 600, "x": tile[0], "y": tile[1], "corpse": f"0x{OURS:08X}"}
+    st = loop.state()
+    loop.loot_own(OURS, st["world"]["items"][f"0x{OURS:08X}"])
+    rows = [json.loads(d) for (d,) in store.con.execute("SELECT data FROM job_events WHERE kind = 'corpse_run'")]
+    store.close()
+    items = link.state()["world"]["items"]
+    gold = items.get(f"0x{GOLD:08X}") or {}
+    check("the bag sent back: opened, its gold taken into the pack; the bag itself counted left",
+          gold.get("container") is not None and int(gold["container"], 16) == BACKPACK
+          and any("gold" in t for t in rows[-1]["taken"]) and [w for w, _ in rows[-1]["left"]] == ["bag"],
+          f"gold {gold.get('container')} taken {rows[-1].get('taken')} left {rows[-1].get('left')}")
+
+
 def gold_no_room():
     print("\n== a gold pile with no room in the pack short of LOOT_WEIGHT_MARGIN: left, the next corpse still opened for "
           "its items, the leave fires ==")
@@ -3208,6 +3264,7 @@ if __name__ == "__main__":
             rights()
             soul_corpse()
             own_corpse()
+            own_corpse_bag()
             weight_guard()
             gold_no_room()
             gold_no_room_core()

@@ -953,6 +953,13 @@ stuff". docs/PLAN.md has the decision.
    tried. A leave rule stops it. "corpse run: took 4 item(s) from our corpse: shepherd's crook,
    spellbook, gold coin x300, empty bottle x3", "corpse run: left 2: lap harp (weight 434/450, ~10 stones), platemail
    (…)", "corpse run: looted (4 taken, 2 left); hunting on". The drop-off and the next re-gear sort the pack.
+   **A bag the server sends back** (since 2026-12-22, `open_own_bag`): a container of ours that doesn't come whole
+   (the drop bounced back into the corpse, "That container cannot hold more ...": the pack's item cap counts what is
+   in it) is opened (a trapped pouch the way the client does) and its contents go on the list right after it, in the
+   same order, one by one; the bag itself counts as left ("corpse run: bag didn't come whole (the server sent it
+   back): taking its N item(s) one by one"). An item that didn't come for another reason is counted left too ("it
+   didn't come"). Live hunt-20261222-091902-e773 09:29:05: the bag with the trapped pouches and the visit's gold was
+   sent back and stayed on the corpse, "(1 taken, 0 left)". test_loop_hunt `own_corpse_bag`.
 6. **Single use**: taken, given up or gone, the record is cleared and a `corpse_run` job event written (`outcome`
    looted / expired / gone / refused / no_route, the record, `taken`, `left`). The hunt goes on.
 

@@ -1968,7 +1968,11 @@ class HuntLoop:
                                  lambda x: hunt_return.price(x, self.prices))
         taken, left, rejects, stop = [], [], 0, False
         armor = []                          # the armor taken back: spare once the re-gear dressed us (spare_armor)
-        for n, (k, x) in enumerate(items):
+        opened = set()                      # bags of ours that didn't come whole: their contents went on the list
+        n = -1
+        while n + 1 < len(items):
+            n += 1
+            k, x = items[n]
             what = combat.item_name(x) or f"0x{x.get('graphic') or 0:04X}"
             if stop:
                 left += [(combat.item_name(y) or "item", "a leave rule") for _, y in items[n:]]
@@ -1990,12 +1994,18 @@ class HuntLoop:
                 taken.append(what + (f" x{x['amount']}" if (x.get("amount") or 1) > 1 else ""))
                 if regear_mod.tile_layer(x.get("graphic")) in aspects.ARMOR_LAYERS:
                     armor.append(serial_of(k))
-            elif got == "rejected":
-                rejects += 1
-                left.append((what, "lift rejected"))
             elif got == "stop":
                 stop = True
                 left.append((what, "a leave rule"))
+            elif (inner := self.open_own_bag(k, x, opened)) is not None:
+                # a bag that won't come whole (the server sent it back: "That container cannot hold more ...", the
+                # pack's item cap counting what's in it; live hunt-20261222-091902-e773 09:29:05, the bag with the
+                # trapped pouches and the visit's gold left on the corpse): what's in it, one by one, gold first
+                items[n + 1:n + 1] = inner
+                left.append((what, "the server sent it back; what's in it taken one by one"))
+            else:
+                rejects += got == "rejected"
+                left.append((what, "lift rejected" if got == "rejected" else "it didn't come (the server sent it back)"))
         st = self.state()
         if armor:
             key = charsel.meta_key(CORPSE_SPARES_KEY, self.memory.char_serial)
@@ -2006,6 +2016,28 @@ class HuntLoop:
             log(f"corpse run: left {len(left)}: " + ", ".join(f"{w} ({why})" for w, why in left))
         self.corpse_clear(f"looted ({len(taken)} taken, {len(left)} left); hunting on", "looted", st,
                           corpse=key_of(corpse), taken=taken, left=[list(x) for x in left], lift_rejects=rejects)
+
+    def open_own_bag(self, k, x, opened: set) -> list | None:
+        """A container of ours on our corpse that didn't come whole (grab: rejected or sent back): opened (once,
+        pouch.open_container, as the client does: a trapped pouch goes off on the first double-click) and its contents in
+        corpse_run_order, for loot_own to take one by one; None for anything else, or nothing in it."""
+        import uomap
+        s = serial_of(k)
+        t = uomap.tiledata().item(x.get("graphic") or 0)
+        if s in opened or t is None or not t.flags & uomap.TileFlag.CONTAINER:
+            return None
+        opened.add(s)
+        what = combat.item_name(x) or f"0x{x.get('graphic') or 0:04X}"
+        if why := pouch.open_container(escape_mod.LinkIO(self.link), self.human, self.link.state()["world"], s,
+                                       log=log):
+            log(f"corpse run: {what} didn't come whole and won't open ({why})")
+            return None
+        world = self.state()["world"]
+        inner = corpse_run_order(combat.corpse_contents(world, s), world["items"],
+                                 lambda y: hunt_return.price(y, self.prices))
+        log(f"corpse run: {what} didn't come whole (the server sent it back): taking its {len(inner)} item(s) "
+            f"one by one")
+        return inner or None
 
     def state(self):
         st = self.link.state()
