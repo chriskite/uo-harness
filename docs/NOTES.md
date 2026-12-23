@@ -2328,6 +2328,14 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   test_pathfind, test_world_replay and test_viz fail on main too (the client's art data grew to 75,854 records against
   the tests' 71,292; [INFERENCE] the walked-tile and replay failures follow from the same client update), so they
   don't block. Merged and pushed as 46f65a0.
+- **The share keys keep the window open (2026-12-19 to 12-23):** the Mechanics gate (the damage review's flagged rows
+  plus every `parity.py --shares` source off live's share by more than 1.5 x) has blocked every merge since 2026-12-19.
+  The share keys have run 5-19 a night, against 3-8 flagged rows. Most are simulator-calibration gaps: a source the
+  simulator puts more or less of on Logan than live, often with n too small to measure. None of the three verdict forms
+  fits those honestly, and a source near 1.5 x flips in and out between batches of the same code (2026-12-23 Winterlands:
+  gift trap out, gift bleed and winter storm in after a 14 -> 8 s cadence change). Each night re-merges the last
+  branch (2026-12-23: `git merge nightly/20261222`, 62 commits, no conflicts) so the work carries, but none of it reaches
+  `main` or the live runner. The user's call: a verdict form for a simulator gap, or merging a branch by hand.
 
 ## Two computers (memory store handoff, since 2026-10-04)
 
