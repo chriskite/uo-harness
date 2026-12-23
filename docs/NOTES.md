@@ -15346,6 +15346,24 @@ cleared the dead noughtilus's (only `Team.care`'s `kill_order_over`, a fight tic
 `test_tidal_lead_stale_kill` (the 18:55:51 layout, the stale order set: before, no 'All Kill' and Logan 2 off the idle
 bottomfeeder in seeds 1-4, as live; after, 'All Kill' in 4 of 4, Logan 8+ off it while it was idle).
 
+## Winterlands: staying in the black ice's cone (live 2026-12-22/23)
+
+The damage review's `winterlands normal: black ice: ice_shards (action 5)` row (108 an hour on Logan over the window's
+Winterlands runner time, `telegraphed`; nightly 2026-12-23). After b67dd641 (its cone 18 long, 2026-12-22 17:15) the
+shards still hit him six times that evening (-63 to -70). Three of them the same way: 'All Kill' at a black ice 12 off
+(the patrol's "stopped (a target in reach)"), the pets at it, Logan 11-12 behind them in its cone, and the stand-off
+"every clear tile within 6 steps is in an awake melee monster's reach, toward or past it; staying"
+(hunt-20261222-205956-c72e 21:09:10, -63 at 21:09:11; hunt-20261222-233635-3153 23:52:32, -64 at 23:52:35, and
+00:16:37, -64 at 00:16:38 and -65 at 00:16:48 on the same tile, 10 s apart). A 90-degree cone 18 long has no tile out of
+it within 6 steps of a tile 11 down it (the flank is 7-8 steps off, nearer the ice than Logan stood), so the stand-off
+stayed and each wave found him. Now (`tamer.STANDOFF_CONE_MOVES` 12) standing in the cone of an awake sprayer whose cone
+is kept all fight long, with no clear tile within the stand-off's steps, it looks 12 steps out, toward or past a melee
+monster too, the fewest steps first. The other two that evening came on the step-out from its cue walking 3 steps
+through the cone (01:07:24, the hit 0.73 s after the action 5 seen) and on a vet tile 4 off it that the runner read as
+out of every area hit's reach (01:07:35); neither is answered by this. test_sim `test_winterlands_black_ice_far_cone`
+(the 00:16:37 and 23:52:32 layouts under the live animation lag's longest, 1.94 s: before, 2 of 2 waves on him in
+each; after, none).
+
 ## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
 
 Capture 20261221_154232 (hunt-20261221-154353-6a3d, 19 Tidal Tomb visits, Logan's 0x11 status weight on entering the

@@ -1145,6 +1145,9 @@ SLAM_WAKE_CUE = True          # a switch for the simulator
 SPRAY_KNOCK = {"greater headless": 4, "greater earth elemental": 2}
 SPRAY_HIT_S = {"greater headless": (0.5, 0.0), "greater earth elemental": (0.785, 0.023)}   # (after the cue, a tile)
 SPRAY_LAG = 1
+STANDOFF_CONE_MOVES = 12      # standoff_tile: in an awake sprayer's cone with no clear tile nearer, one this many steps off
+#                               (toward or past a melee monster too) beats staying; 0: off (docs/NOTES.md "Winterlands:
+#                               staying in the black ice's cone (live 2026-12-22/23)")
 SLAM_STEP_S = 0.3             # a step of a step-out from a cue: live 10:36:26 the runner's 3 at 0.34, 0.52 and 0.93 s
 KNOCK_LANDING = True          # a switch for the simulator
 # A monster of a whole --pull-budget's weight (aggro.weight 3.0: the earth elementals, difficulty 225) idle beside the
@@ -7613,18 +7616,34 @@ class Team:
         # on us, in the cover's shot, in an awake melee monster's keep or no farther from one on us): out of that keep,
         # farther from one on us, by a route not past them (standoff_keep); a wave or scorch due on us: off it whatever
         # the route, those tiles last
-        cands, melee_cut, landing = [], False, bool(spray or scorch)
         moves = standoff_moves(scorch)
-        for t, k in self.tiles_within(v, moves, through=None if landing else kept[2], parents=par).items():
-            if not clear(t) or t[:2] in fire:
-                continue
-            cut = not self.off_ok(kept, v.pos, t)
-            if cut and not landing:
-                melee_cut = True
-                continue
-            score, near, weight, hit = judged(t)
-            cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
-                          exposed(t), shot is not None and shot(t), cut, weight, hit))
+
+        def candidates(landing: bool, moves: int) -> tuple[list, bool]:
+            cands, melee_cut = [], False
+            for t, k in self.tiles_within(v, moves, through=None if landing else kept[2], parents=par).items():
+                if not clear(t) or t[:2] in fire:
+                    continue
+                cut = not self.off_ok(kept, v.pos, t)
+                if cut and not landing:
+                    melee_cut = True
+                    continue
+                score, near, weight, hit = judged(t)
+                cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
+                              exposed(t), shot is not None and shot(t), cut, weight, hit))
+            return cands, melee_cut
+        cands, melee_cut = candidates(bool(spray or scorch), moves)
+        # in an awake sprayer's cone with no clear tile within those steps (or only toward or past an awake melee
+        # monster): out by up to STANDOFF_CONE_MOVES, the fewest steps first, as for a wave due. Its next wave comes any
+        # time: live 2026-12-22 21:09:10, 23:52:32 and 2026-12-23 00:16:37 (hunt-20261222-205956-c72e,
+        # hunt-20261222-233635-3153) 'All Kill' at a black ice 12 off left Logan 11-12 behind the pets in its cone (18
+        # long, 90 degrees: no tile out of it within 6 steps there), "every clear tile within 6 steps is in an awake melee
+        # monster's reach, toward or past it; staying", its shards -63, -64, -64, and 10-11 s later the next on the same
+        # tile (00:16:38 and 00:16:48, 01:07:24 and 01:07:35); its flank 7-8 steps off was out of it
+        # (a kind whose cone is kept only from its cue, SPRAY_CUE_ONLY, has its own rules between cues: not this)
+        in_cone = False
+        if not cands and STANDOFF_CONE_MOVES > moves and not (spray or scorch) \
+                and self.spray_tiles(st).get(tuple(v.pos[:2])) not in (None, *SPRAY_CUE_ONLY):
+            cands, in_cone = candidates(True, STANDOFF_CONE_MOVES)[0], True
         here_hit = judged(v.pos)
         here = here_hit[:2]
         if not cands:
@@ -7632,14 +7651,14 @@ class Team:
                 return None, (f"every clear tile within {moves} steps is in an awake melee monster's reach, "
                               f"toward or past it; staying")
             return None, None
-        if shot is not None and not (spray or scorch):
+        if shot is not None and not (spray or scorch or in_cone):
             # not a tile the cover walks us back out of (STANDOFF_UNSHOT); none, here out of the shot: we stay
             unshot = [c for c in cands if not c[7]]
             if unshot:
                 cands = unshot
             elif not shot(v.pos):
                 return None, f"every clear tile is in the awake {kept[4]}'s shot, here out of it; staying"
-        if spray or scorch:
+        if spray or scorch or in_cone:
             # by the eyes on the tile and where a slam's hit would leave us no worse than here's; out of every slam in
             # time first, then off the heavy ones' wider eyes, then the fewest steps
             pool = [c for c in cands if (c[0], c[9], c[1]) <= (here[0], here_hit[2], here[1])] or cands

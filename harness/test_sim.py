@@ -19969,6 +19969,53 @@ def test_winterlands_black_ice():
           len(at) >= 2 and len(on_us) == len(at), f"waves {at} Logan {on_us}")
 
 
+def test_winterlands_black_ice_far_cone():
+    print("== Winterlands: 'All Kill' at a black ice from 12 off leaves Logan 7-11 behind the pets in its cone (18 long): "
+          "no clear tile within the stand-off's 6 steps, so it stayed and the shards found him wave after wave; now he "
+          "walks up to STANDOFF_CONE_MOVES to its flank, under the live animation lag's longest ==")
+    import nav
+    from sim import link as simlink
+    # live 2026-12-23 00:16:37 (hunt-20261222-233635-3153): the black ice on (6790, 278), the pets sent at it from 12
+    # off, Logan on (6791, 267): "stand-off: every clear tile within 6 steps is in an awake melee monster's reach,
+    # toward or past it; staying", -64 at 00:16:38 and -65 at 00:16:48 on that tile; 2026-12-22 23:52:32
+    # (hunt-20261222-233635-3153) the one on (6787, 273), Logan on (6781, 267) the same, -64 at 23:52:35
+    layouts = (((6791, 267), (6790, 278), (6790, 277)), ((6781, 267), (6787, 273), (6786, 272)))
+
+    def run(logan, ice, pets):
+        w, m = wl_fight("black ice", logan, at=(*ice, 40), pets=pets)
+        hurts = _log_hurts(w)
+        m.cd["ice_shards"] = w.t + 2.0
+        waves = []
+        w.player.hits_max = 100
+        was = simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S
+        simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = (1.94,), (0.82,)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, pets))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 20 and w.player.alive:
+                    loop.tick()
+                    if m.spray is not None and m.spray["t0"] not in {t for t, _ in waves}:
+                        waves.append((m.spray["t0"], w.player.pos[:2]))
+        finally:
+            simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = was
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [(round(t, 1), n) for t, v, k, n in hurts if k == "spray" and v is w.player]
+        return on_us, [(t, nav.in_cone(m.d, x - m.x, y - m.y, 18)) for t, (x, y) in waves]
+
+    now = [run(*lay) for lay in layouts]
+    check("the shards' waves on the pets, none on Logan (out of the cone at each)",
+          all(waves and not on_us for on_us, waves in now), str(now))
+    saved, tamer.STANDOFF_CONE_MOVES = tamer.STANDOFF_CONE_MOVES, 0
+    try:
+        old = [run(*lay) for lay in layouts]
+    finally:
+        tamer.STANDOFF_CONE_MOVES = saved
+    check("...without the far step (STANDOFF_CONE_MOVES 0) he stays in its cone and its waves hit him, as live",
+          all(len(on_us) >= 2 for on_us, _w in old), str(old))
+
+
 def test_winterlands_melee_no_wiki():
     print("== Winterlands: a slush water's swing on Logan (no wiki melee for the type: its numbers are the pets') lands "
           "a number instead of crashing the run ==")
@@ -20307,6 +20354,7 @@ def main():
               test_aegis_blood_daemon_land,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
+              test_winterlands_black_ice_far_cone,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

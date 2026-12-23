@@ -1744,7 +1744,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   its 90-degree cone toward what it fights, from range too; live every hit on Logan was 4-5 behind the pets on its line.
   A sprayer like the bedrock (`SPRAY_R` 12, `SPRAY_ACTION` (5, 10), `SPRAY_AIM_R` 12): its cone toward each live pet
   within 12 and along its facing is kept all fight long, so Logan stands beside or behind it. test_sim
-  `test_winterlands_black_ice`.
+  `test_winterlands_black_ice`. Its cone is 18 long (since 2026-12-22), so 'All Kill' from 12 off leaves Logan 7-11
+  behind the pets in it with no tile out of it within the stand-off's 6 steps; then the stand-off looks up to
+  `STANDOFF_CONE_MOVES` (12) steps, toward or past an awake melee monster too, the fewest steps first, for its flank
+  (any sprayer whose cone is kept all fight long; not the earth elemental's, `SPRAY_CUE_ONLY`). Before, "every clear tile
+  within 6 steps is in an awake melee monster's reach, toward or past it; staying" and wave after wave on him
+  (docs/NOTES.md "Winterlands: staying in the black ice's cone (live 2026-12-22/23)"). test_sim
+  `test_winterlands_black_ice_far_cone`.
   **Time Dungeon's slams, gusts and traps** (since 2026-12-18; docs/NOTES.md "Time Dungeon: level 1 by hand
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
