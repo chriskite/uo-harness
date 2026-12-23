@@ -516,7 +516,8 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   to no more corpses ("weight w/max: not looting <name>").
 - **Room for one kill's gold** (run review hunt-20261219-130056-6097, P0/P18): the visit also leaves once the room
   left in the pack (the limit less `LOOT_WEIGHT_MARGIN` less our weight) is under one kill's gold here, before the kill
-  whose gold would stay on its corpse. One kill's gold is `hunt_return.GOLD_PILE_Q` (three in four) of the place's
+  whose gold would stay on its corpse. One kill's gold is `hunt_return.GOLD_PILE_Q` (nine in ten since 2026-12-21:
+  three in four left "no room for gold coin" on 18 of 22 live full-pack visits, docs/NIGHTLY_TODO.md) of the place's
   `loot` events with gold (5 or more, `GOLD_PILE_MIN_N`; refusals and empty corpses don't count), at
   `combat.GOLD_WEIGHT_PER` a coin. Live 2026-12-19 13:11 on Tidal Tomb 3 the pack stood at 437/450 with V\* 102,780 gp,
   and a greater razorfin's ~2,900 gold (29 stones) stayed on its corpse before the leave. Its 69 level-3 kills in the
@@ -529,8 +530,10 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   gold, under one kill's here (31 stones, 3001 gold a kill) (411/450 stones)".
 - **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15, TT 3: the pack passed the gold-room leave on
   an oxygen leg's loot, the leg fought on 2.5 min and the hunt home after it 2 min more, ten kills, seven piles left):
-  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.02 kills a route step beyond `crawl.HOME_R`; live TT 3's eight weight
-    hunts home: 12 kills on 570 steps): 228 route steps off, room for one kill's gold and ~2.2 more, so the leave and
+  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.07 kills a route step beyond `crawl.HOME_R` since 2026-12-21: live TT 3
+    2026-12-20, 64 kills on 1,324 steps of 11 gold-room leaves, 0.048, raised by half for "no room for gold coin" on 12
+    of 15 such visits; 0.02 before, from 12 kills on 570 steps): at 0.02, 228 route steps off, room for one kill's gold
+    and ~2.2 more, so the leave and
     its hunt home start with room for what the way home kills. "taking the loot home: room for 90 stones of gold,
     under one kill's here and ~2.2 more on the 228 route steps home (95 stones, 3001 gold a kill) (350/450 stones)".
     A hunt home for the loot goes on to its own end (inside `HOME_R`, `HOME_MAX_S`, nothing to patrol to) though that
@@ -1159,6 +1162,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    (`WL_PREFER_UNTOUCHED`); one on us or the pets is fought whatever its hits (user 2026-12-21). The simulator pays
    the square too since then, but its other players fight out of our view (0 of 333 of their kills in view), so it
    can't price the rule: test_loop_hunt `wl_shared_run`, and the live sessions.
+   A depleted waypoint in a `--crawl-prefer` camp rests `crawl.PREFER_REST_S` 276 s before it is chosen again: the
+   workshop kinds' respawn live (2026-12-20, capture 20261220_113238: a new one of the kind within 3 tiles of a kill
+   113-1,279 s later in the same session, median 276 s over 110 gaps; 120 s before, a guess). Simulator, 96 sessions
+   seed 17, 120 -> 276: points a session 34,312 -> 34,116, runs with a Logan death 2 -> 0.
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. Not into a fight for it: no
@@ -1742,9 +1749,11 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
   greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has a 12-tile cone (11 before
-  2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`), aimed at each
-  pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`, `SPRAY_WARN`
-  1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
+  2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`; the headless's
+  own 4 since 2026-12-21: its slam lands within 4 of it out of its cone too, a third of the time, so while it is awake
+  the vet walk and the stand-offs keep Logan 5+ off it; docs/SIM.md "Time Dungeon: the slams round the slammer"),
+  aimed at each pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`,
+  `SPRAY_WARN` 1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
   vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48; between cues, 25 of 48 against
   16 on 2026-12-18; its 12 along its facing alone won on 41f51fe but lost once the storm's `PLAYER_AREA` came: docs/SIM.md
   "Time Dungeon: the slam still found Logan"). **Its wake is
@@ -1919,7 +1928,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    its target stood on at the emote, each of us within 1 hit; reach 16): at the emote the tiles of ours within 16 of it
    are marks of radius 1 for 2.36 s, the stand-off steps 2+ off them, also inside the walk in's "the pets guard" hold
    (`walk_in_fight` runs the stand-off first). Live it hit Logan 3 of 3 digs, twice standing through that hold (-21,
-   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **An item on the ground that goes off**
+   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **A dig read late** (`tamer.DIG_GONE`, since
+   nightly 2026-12-20): a digger goes under (0x1D) ~0.5 s after its emote and the tick reads an emote 0.45-0.82 s late,
+   so the crab is often gone from the world when the emote is read, and an unnamed one has no kind; then the marks are
+   the tiles we and the pets stood on at the emote (`pos_hist`, as `CUE_TILE_THEN`) and the kind its label or the
+   widest digger of that emote. Log: "the dungeon-nest crab 0x... gone, digs: it comes up on ...". test_sim
+   `test_tidal_dig_gone` (the 18:38:37 layout, the damage review's worst dig). **An item on the ground that goes off**
    (`tamer.ITEM_MARKS`, `ITEM_MARK`; since 2026-12-20; user: "keep Logan out of range of ... the other mob that drops
    the crystals that explode"; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the
    kobold's device (2026-12-20)"): a scenario burst whose `art` has `mark_s` (the item's time to the hit) names its
@@ -2419,7 +2433,14 @@ had cast at Logan from 12 two seconds before, 12 -> 10 tiles, dead). The same fo
 (`tamer.AREA_R`: a reanimated daemon 6, an apparition 3) while it is awake and skipped: its reach is a crawl danger zone
 ("crawl: keeping out of the reach of the passed-over reanimated daemon at …"; live 2026-10-23 23:29:34-23:30:19 the
 patrol went on to a waypoint 3 tiles from a dropped daemon, its bone burst came and the stand-off took Logan back out,
-six rounds; test_sim `test_patrol_off_passed_over_area_hitter`). An approach stopped by such a monster ("would
+six rounds; test_sim `test_patrol_off_passed_over_area_hitter`). Since 2026-12-19 **any awake monster passed over**
+(`crawl.PASSED_KEEP`): one with no area hit is a danger zone of `PASSED_KEEP_R` 3, a patrol toward it drops its goal
+at its tile ("crawl: the monster 0x… we patrolled toward is passed over; not on to (x, y)", that waypoint rested as long
+as the skip), and no monster within `PASSED_NEAR_R` 10 of it is sought (the room round another player's fight is
+theirs, and the walk to it passes that fight). Live 2026-12-18 22:55:42 the patrol went on to the tile of an apostate
+captain another player's widow fought, 2 off it, and the steps off the tank from there woke the room behind it; dead
+22:57:08 (docs/NOTES.md "Time Dungeon: the apostate room pulled at once"; test_sim `test_time_passed_over_patrol`). An
+approach stopped by such a monster ("would
 see us": a shy one before the pets, a never-aggro one) passes its target over for 60 s (`Team.approach`; the
 simulator's runner backed off, approached the same way and held again within 1-3 s, 7 times an hour); one that comes
 on is fought. Never an approach to an idle shy monster, no bard skill on one the pets haven't hurt and that isn't on

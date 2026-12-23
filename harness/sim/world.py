@@ -2482,6 +2482,8 @@ class World:
                     if bs and bs.get("bleed"):
                         self._bleed_stack(tgt, bs["bleed"], m.key)
                     self._specials(m, tgt, spec)
+                if spec.get("melee_area_r"):
+                    self._area_swing(m, tgt, spec)
             if d <= 1 or spec.get("melee_reach", 1) > 1:
                 return
         if t >= m.next_step and not any(sp["kind"] == "hold" for sp in spec.get("specials", [])):
@@ -2489,6 +2491,23 @@ class World:
             # live fights, docs/NOTES.md "Shadowspire Cathedral: level 2 live, ...")
             m.next_step = self._due(m.next_step, spec["step_s"])
             self._step_toward(m, tgt.pos, 1)
+
+    def _area_swing(self, m: Mob, tgt: Mob, spec: dict):
+        """A swing's area (melee_observed `area_r`): every other one of ours within area_r of the monster and in its
+        sight, each its own roll, takes a swing's number too, whether its target's roll hit or not: the chaos knight's,
+        live (level 3, 2026-12-19/21) Logan 27 of 29 times 2 off a swing that landed a number, 5 of 5 at 1, 0 of 173 at
+        3; Logan's numbers `melee_area_player`, a pet's its melee (docs/SIM.md "Aegis Keep: the chaos knight's swing,
+        the blood daemons' casts at Logan (nightly 2026-12-21)")."""
+        r = spec["melee_area_r"]
+        for o in self.team():
+            if o is tgt or not o.alive or o.ghost or cheb(o.pos, m.pos) > r or abs(m.z - o.z) > 15 \
+                    or not (cheb(o.pos, m.pos) <= 1 or self.can_see(m, o)):
+                continue
+            if self.rng.random() >= spec.get("hit_chance", 0.8) - (o.spec.get("defense", 0.0) if o.kind == "pet" else 0.0):
+                continue
+            n = self.roll(spec["melee_area_player"]) if o.kind == "player" and spec.get("melee_area_player") \
+                else self._melee_on(o, spec)
+            self.hurt(o, n, m, ref=spec.get("melee_ref"))
 
     def _shot_sees(self, m: Mob, o: Mob, ranged: dict) -> bool:
         """Whether monster `m`'s ranged attack reaches `o` by sight: our map's line of sight, or always for a type whose
@@ -2500,7 +2519,11 @@ class World:
     def _melee_on(self, tgt: Mob, spec: dict) -> float:
         """One monster melee hit on `tgt`. On the player: `melee_player` (the wiki melee x `player_melee_k`, uniform)
         less his armor, a uniform share of AR/300 to AR/150 (sim/armor.py; docs/SIM.md "Player armor"). On a pet the
-        type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor)."""
+        type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor). A type with
+        no wiki melee (no `melee_player`: the Winterlands gripping tentacle and slush water) hits him its `melee`
+        numbers as measured (live the slush water's 5-7 on him, n=3, inside its 5-9 on the pets)."""
+        if tgt.kind == "player" and spec.get("melee_player") is None:
+            return self.roll(spec["melee"])
         if tgt.kind == "player":
             ar = tgt.ar - (tgt.pierce[1] if tgt.pierce[0] > self.t else 0)   # a pierce (_set_trap_hit, _specials)
             return self.rng.uniform(*spec["melee_player"]) * armor.taken(ar, self.rng)
@@ -3660,6 +3683,15 @@ class World:
             inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") else nav.in_cone(d, dx, dy, r)
             # `near_r`: the earth elemental's slam also lands round itself, whatever its facing (live 27 of 27 within 2)
             inside = inside or max(abs(dx), abs(dy)) <= sp.get("near_r", -1)
+            # `wide`: out of that, within its `r` a chance `p` once a wave (the slams: live 3-4 off out of the cone Logan
+            # hit 7 of 21 by the earth elemental, 9 of 32 by the headless; docs/SIM.md "Time Dungeon: the slams round
+            # the slammer")
+            wide = sp.get("wide")
+            if not inside and wide and max(abs(dx), abs(dy)) <= wide["r"] and at <= t < at + window \
+                    and o.serial not in s.setdefault("spared", set()):
+                inside = self.rng.random() < wide["p"]
+                if not inside:
+                    s["spared"].add(o.serial)
             # `sight` false: through walls too (the earth elemental's slam: live 7 of 7 of ours in its shape out of its
             # sight by the map hit)
             if not inside or not at <= t < at + window or (sp.get("sight", True) and not self.can_see(m, o)):

@@ -87,8 +87,9 @@ CROWD_S = 300.0         # players / pets seen at a waypoint put it behind every 
 RESPAWN_S = 600.0       # a depleted area rests this long [INFERENCE: spawn timers unknown]
 # A --crawl-prefer box's waypoints come before every other (choose), and one depleted there rests only this long: a
 # camp where the spawn is dense (user 2026-12-19: "a target rich environment in the southwest part of the Winterlands
-# area, a Santa's workshop themed compound"; winterlands.WORKSHOP_BOX) [INFERENCE: its respawn time unmeasured]
-PREFER_REST_S = 120.0
+# area, a Santa's workshop themed compound"; winterlands.WORKSHOP_BOX): the workshop kinds' respawn measured live
+# 2026-12-20, a new one of the kind within 3 tiles of a kill 113-1,279 s later, median 276 (110 gaps; NIGHTLY_TODO.md)
+PREFER_REST_S = 276.0
 CHAIN = True            # a patrol leg goes on to the next waypoint without a stop (Crawl.chain); the simulator's switch
 CLOSED_WP = True        # no waypoint by a live vampiric consort's spawn spot (closed_wp; the batch's test variant: False)
 AWAKE_SHY_REST_S = 60.0  # a waypoint whose way runs into an awake purger's or blightmare's shot rests this long (one
@@ -153,6 +154,12 @@ LOOK_ON = True          # a waypoint looked at from SEEN_R (interrupt's stop) wi
 #                         Simulator, 32 runs a seed, off -> on: Aegis 3 (seeds 17, 117) value banked 141.3k -> 143.5k an
 #                         hour, no Logan death in either; Aegis 4 163.2k -> 163.0k, 13 -> 13 runs with one; Ossuary 3
 #                         176.2k -> 183.1k, 3 -> 2 (docs/SIM.md "Aegis Keep")
+PASSED_KEEP = True      # a monster the fight passed over (HuntLoop.skip) while awake: the patrol drops a goal at it (idle)
+PASSED_NEAR_R = 10      # ...and no monster this near it is sought (seek: aggro.AGGRO, the room round their fight)
+PASSED_KEEP_R = 3       # ...and its routes keep this far off it (observe's danger zone; an area hitter: its area). Live
+                        # 2026-12-18 22:55:42 the patrol went on to the tile of an apostate captain another player's pet
+                        # fought, the off-tank steps from there woke the room behind it; dead 22:57:08 (test_sim
+                        # test_time_passed_over_patrol; off: the batch's switch)
 LEFT_R = 15             # a patrol leg to a waypoint LEFT_FAR+ from every monster we passed over or keep off within
 LEFT_FAR = 20           # this many tiles leaves them (left_behind: logged and counted `walk_aways`; live 2026-12-13
 #                         00:04:16, Maus 3, 119 steps from a corpse purger and three bound souls never fought)
@@ -1013,11 +1020,14 @@ class Crawl:
                 self.danger[s] = (tile, now, "awake", reach)
                 continue
             area = (self.h.team.area_r if self.h.team is not None else tamer.AREA_R).get(type_key(name))
+            if PASSED_KEEP and not area:
+                area = PASSED_KEEP_R
             if war and area and getattr(self.h, "skip", {}).get(s, 0) > now:
                 # an awake area hitter the fight passed over (pinned, or out of our sight on another player): its hit's
                 # reach is no-go for the patrol and the routes while it is skipped (live 2026-10-23 23:29:34-23:30:19,
                 # hunt-20261023-220741-f118: the patrol went on to (5243, 698), 3 tiles from a dropped reanimated daemon,
-                # its bone burst came (-34, -41) and the stand-off took Logan back out: six rounds between the two)
+                # its bone burst came (-34, -41) and the stand-off took Logan back out: six rounds between the two);
+                # since 2026-12-19 any awake one passed over, PASSED_KEEP_R round one with no area hit
                 awake.add(s)
                 if self.danger.get(s, (None, 0, None))[2] != "area":
                     log(f"crawl: keeping out of the reach of the passed-over {type_key(name)} at {tile}")
@@ -1145,11 +1155,18 @@ class Crawl:
         here = self.cell_of.get(start)
         home = self.homeward(start)
         found = []           # (waypoint index, name, serial, tiles): the route steps only to these (bfs goals)
+        skip = getattr(h, "skip", {})
+        passed = [(m["x"], m["y"]) for k, m in world["mobiles"].items()
+                  if PASSED_KEEP and m.get("x") is not None and (m.get("flags") or 0) & aggro.WAR
+                  and skip.get(int(k, 16) if isinstance(k, str) else k, 0) > mono]
         for key, mob in world["mobiles"].items():
             s = int(key, 16) if isinstance(key, str) else key
             if s == me or s in roster or s in h.dead or mob.get("x") is None or mob.get("pet"):
                 continue
             tile = (mob["x"], mob["y"])
+            if any(cheb(tile, p) <= PASSED_NEAR_R for p in passed):
+                continue                  # beside an awake one passed over (another player's fight): theirs, and the
+                # walk to it passes that fight (live 2026-12-18 22:55: the room behind an apostate captain they fought)
             d = cheb(pos, tile)
             if d > SEEK_R or d <= self.a.pull_range or getattr(h, "skip", {}).get(s, 0) > mono \
                     or self.seek_off.get(s, 0) > mono or s in getattr(h, "theirs", ()):
@@ -1457,6 +1474,15 @@ class Crawl:
                 time.sleep(0.4)
                 return
             self.move_on(i, productive, far, looked, now)
+        if PASSED_KEEP and self.wp is not None and self.seek_for is not None \
+                and getattr(h, "skip", {}).get(self.seek_for, 0) > now:
+            # the monster patrolled toward was passed over (another player's fight, out of our sight, ...): not on to
+            # its tile (live 2026-12-18 22:55:42 "passing over an apostate captain ... its fight and loot are theirs",
+            # then "patrol to (7388, 1185): route 8 steps", 2 off it, the room behind it woken, dead 22:57:08)
+            log(f"crawl: the monster 0x{self.seek_for:08X} we patrolled toward is passed over; not on to "
+                f"{self.wps[self.wp]}")
+            self.depleted[self.wp] = h.skip[self.seek_for]
+            self.wp, self.arrived_t, self.seek_for = None, None, None
         if self.wp is not None and self.dangerous(self.wp):
             log(f"crawl: {self.wps[self.wp]} is near a creature we avoid now; choosing another")
             self.wp, self.arrived_t = None, None

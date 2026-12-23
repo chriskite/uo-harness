@@ -15093,6 +15093,30 @@ The runner had no rule for this case outside Winterlands. A monster hitting Loga
 elsewhere got no 'All Guard Me' (user: "Logan was just walking around while being killed by a GEE and didn't say
 'All Guard Me'"). Fix: `tamer.Team.on_us_guard` (docs/HUNT_LOOP.md "Pets"). The simulator has no pet rows for
 Clicquot or Borealish, so the batches ran with AlaFlambe and Bussin.
+=======
+## Time Dungeon: the apostate room pulled at once (live 2026-12-18 22:55-22:57)
+
+Task hunt-20261218-225140-f594 (capture `20261218_190918`; docs/NIGHTLY_TODO.md `time-apostate-room`). The log
+22:55:39-22:57:08 with `play_review.py --moment 22:55:44`:
+
+- **How the room woke.** "crawl: apostate captain 0x001BB88A in view at 18 tiles: patrolling toward it ((7388,
+  1185))"; at 8 tiles the fight passed it over ("a giant black widow is fighting it at 44%, its fight and loot are
+  theirs"; the other player 2-7 off Logan), but the patrol kept its goal: "patrol to (7388, 1185): route 8 steps" to
+  (7387, 1186), 2 off the captain in war mode. From there "keeping off the tank" (the pets beside the captain counted as
+  tanks) stepped Logan north five times, (7386, 1185) to (7391, 1176), past "holding here: would wake 2.4 more onto 2.7
+  (budget 3)"; the medic at (7382, 1172) woke at 22:55:50 ("its clock on us"), the soldiers at 22:56:10 and 22:56:56,
+  the walk to a hurt pet at 22:56:48 stopped 3 off an awake soldier; 76 -> 0 at 22:57:08 at (7389, 1177). 22:36:12 the
+  same walk on to the tile of another player's greater headless that the fight had passed over.
+- **The fix** (nightly 2026-12-19; docs/HUNT_LOOP.md, the crawl's danger zones; `crawl.PASSED_KEEP`): a patrol toward a
+  monster that is then passed over drops that goal and rests its waypoint as long as the skip; an awake one passed over
+  is a danger zone of `PASSED_KEEP_R` 3 for the routes; no monster within `PASSED_NEAR_R` 10 of it is sought (the room
+  round another player's fight is theirs, and the walk to it passes that fight). test_sim
+  `test_time_passed_over_patrol` (the 22:55:39 layout, a soldier standing in for the captain, which has no spawn: old,
+  Logan 1 off it and on to (7395, 1172), the medic on us; new, 8 off at the nearest, the medic and soldier never on
+  us). The batch: docs/SIM.md "Time Dungeon: the patrol past another player's fight (nightly 2026-12-19)".
+- **Not fixed by it:** the corpse run of hunt-20261218-225759-c278 walked back into the same room (the second death,
+  ~23:04, the apostate mage's shot and a soldier's '*presses forward!*'); the off-tank step's own choice of a tile
+  nearer idle monsters than its start, which a fight that does start in the room still makes.
 
 ## Aegis Keep: levels 1-4 by hand (2026-12-18/19)
 
@@ -15308,3 +15332,29 @@ pet commands typed in the client recognised from the server's echo of our speech
 the 0xAD; `Team.heard_command`), and the walk out stops for one. The capture log's hex is cut at 64 bytes, so the
 echo's text shows as "All Guar"; the packet's length (74) fits "All Guard Me". Simulator: docs/SIM.md "Tidal Tomb
 level 3: no 'All Follow Me' for the pets, the leave held (2026-12-20)".
+
+## Tidal Tomb level 1: a dead lead target's 'All Kill' held the next one back (live 2026-12-21 18:55:57)
+
+hunt-20261221-154353-6a3d, capture 20261221_154232, the walk in to the teleporter at (6609, 2060) after a drop-off
+(nightly 2026-12-22; the damage review's `tidal_tomb 1: bottomfeeder: *feeds*` row, its one moment since fe4b361).
+18:55:42 the lead found no step-back tile by an idle oozing noughtilus and sent the pets at it ('All Kill'); it died
+18:55:51 ("the oozing noughtilus gone"). 18:55:57 the same for the corridor's idle bottomfeeder at (6648, 2024): "no
+tile within 4 steps where a pet is the nearest of us to it ...; walking on", and Logan walked to 1 off it: -22 and its
+grip, 4 feed ticks (36). `lead_pets` sends its 'All Kill' only with `Team.kill_order` None, and nothing on the walk
+cleared the dead noughtilus's (only `Team.care`'s `kill_order_over`, a fight tick, does). Now `lead_pets` reads
+`kill_order_over` itself before that check (and asks for 'All Guard Me' as care does). test_sim
+`test_tidal_lead_stale_kill` (the 18:55:51 layout, the stale order set: before, no 'All Kill' and Logan 2 off the idle
+bottomfeeder in seeds 1-4, as live; after, 'All Kill' in 4 of 4, Logan 8+ off it while it was idle).
+
+## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
+
+Capture 20261221_154232 (hunt-20261221-154353-6a3d, 19 Tidal Tomb visits, Logan's 0x11 status weight on entering the
+dungeon and on leaving it): he enters at 36-48 stones (the drop-off empties the pack) and leaves at 356-441 of 450 after
+9-20 minutes in the dungeon (most 10-12), nearly every visit "taking the loot home" on weight. The simulator's
+`sim.world.PACK_WEIGHT` (off by default) can't stand in for it yet: with (100, 450) a level 3 batch reaches level 3
+at 436/450 and every visit leaves at once (96 runs, 0.05 h hunted on level 3). The weight is the gold looted on the
+walk in: in seed 17 the simulated walk through levels 1 and 2 took ~1,100 s, fought and looted all the way (9,287 gold
+by 306 s, a coin 0.01 stone), where a live visit's whole stay in the dungeon, levels 1-3, is 9-20 minutes. So the
+simulated walk in, not the
+weight model, is the gap to close first; with it, PACK_WEIGHT would end the visits on a full pack as live (the batch's
+level 3 visits last ~20 min to live's ~7, and crawl zone 5 three times as long).

@@ -1254,6 +1254,41 @@ monsters' hits on each of us.
 - Of the ~45 rates compared, 2 outside their 95 % interval is what parity itself would give by chance (2.25
   expected); both are 1.1-1.2x.
 
+### Parity: the live side names traps and bleeds (nightly 2026-12-21)
+
+The simulator names the damage on Logan by its cause (`player_damage_by`: the monster, else the kind: "blood trap",
+"spike trap", "gift trap", "gift bleed", "bleed" for a monster's bleed ticks); parity's live side gave each number to
+the nearest monster in war mode within 12, else "unknown". Damage with no monster behind it was "unknown" live and
+named simulated, a one-sided pair every night. Now `parity.live_sources` names each live number as the simulator
+does: a Winterlands gift trap's by its line over Logan ("The gift is a trap!", the number with it), else the damage
+review's reading of the same capture (`damage_review.scan` + `classify`): a DoT tick by what put its stack on (the blood
+trap's pulse, the spike trap's line, "Shard fragments cause you to bleed!" for "gift bleed", any other bleed
+"bleed"), a spike trap's hit by its line, else the monster it reads (a hostile copy of Logan or a pet "transfixed
+copy"); its "unknown" falls back to the nearest monster as before. The scan replays each capture twice (SCAN_V 7).
+Shares of the damage on us, live / sim, on the nightly batches (live 2026-12-18 04:00 to 12-21 04:00):
+
+| time 1 | before | after | sim |
+|---|---|---|---|
+| unknown | 0.09 | 0.00 | 0.00 |
+| blood trap | 0.00 | 0.07 | 0.09 |
+| greater earth elemental | 0.36 | 0.38 | 0.52 |
+| apostate soldier | 0.11 | 0.07 | 0.03 |
+
+| winterlands normal | before | after | sim |
+|---|---|---|---|
+| unknown | 0.20 | 0.03 | 0.00 |
+| ? (a nameless mobile) | 0.04 | 0.00 | 0.00 |
+| gift trap | 0.00 | 0.07 | 0.32 |
+| gift bleed | 0.00 | 0.08 | 0.14 |
+| bleed | 0.00 | 0.19 | 0.04 |
+| winter storm | 0.15 | 0.12 | 0.02 |
+| winterlands enforcer | 0.14 | 0.02 | 0.02 |
+
+What still differs is the simulator's: the gift traps (138 an hour live, 458 simulated), the monsters' bleeds (368
+an hour live, the shardlings' ice shards among them, against 55), the hoary wyrm (0.10 live, none simulated), the winter
+storm, the miscreant (0.01 / 0.14) and wolfrider (0.02 / 0.10); in Time the greater water elemental and apostate
+medic (0.07 and 0.06 live, none simulated).
+
 ## Shoving and stamina (2026-10-22)
 
 User 2026-10-22: "in Outlands I can run through mobs when I have full stamina, and they block me when I don't". Before,
@@ -3669,6 +3704,22 @@ Live 14:22:49 Logan died on level 2 to a frenzyfin swinging from 2 tiles and a t
   runner with this world, 0 with the old one). It now allows deprivation hits in one seed of four, at most 5; every
   seed still goes through alive without looting.
 
+### Tidal Tomb: the ocean bedrock swings from 2 (2026-12-22)
+
+The bedrock's swing (its animation 10) puts its number on one of ours from 2 tiles, not only from 1 with a step's lag
+(docs/NIGHTLY_TODO.md bedrock-swing-reach, done 2026-12-22). A replay of captures 20261220_113238 (the Tidal Tomb
+stretches of 2026-12-20) and 20261221_124038 / 20261221_154232 (those of 2026-12-21) read each animation 10 with a
+number on Logan or a pet within 0.05 s, the tiles between them then and when each last moved:
+
+- 81 swings with a number (all on the pets): 61 from 1, 20 from 2;
+- with neither the bedrock nor the one hit moving in the 1 s before: 57 from 1, **10 from 2** (31-45 on FlUOrencePugh;
+  the Decide's 10).
+
+`melee_observed."ocean bedrock".reach` is 2 (its `reach_note`): the simulator's bedrock lands its swings from 2 as the
+frenzyfin's and the ironscale grouper's do ("Tidal Tomb: a frenzyfin's swings from 2"), and the runner's melee keep-off
+from it (`aggro.melee_reach`) is a tile wider. No batch was run with the change on its own; the nightly's Tidal Tomb
+batches of 2026-12-22 run with it.
+
 ### Tidal Tomb: the nook's idle soulcatcher (2026-11-25)
 
 Live 00:07-00:17 an idle soulcatcher on the stairs south of level 2's arrival nook held the crawl in a back-off loop
@@ -3974,8 +4025,14 @@ capped at the pack) and the corpses short of the limit still looted for their it
 
   Gold a weight trip 32.4k -> 33.7k in 17.2 -> 16.8 min. The scenario's level-3 corpses carry no loot items, so the
   items now taken from corpses whose gold found no room don't show here.
-- **Tests:** test_loop_hunt.py `gold_room_leave` (that run's 11 level-3 piles: 2,914 gold, 30 stones kept, no leave at
-  410/450, home at 437/450, V\* capped at 29,000 from 120 stones; none with `--xp-farm` or `--gold-reserve`) and
+- **2026-12-21 (nightly):** `GOLD_PILE_Q` 0.75 -> 0.9: live 2026-12-20/21 (TT and Aegis) "no room for gold coin" on 18
+  of 22 full-pack visits, more than the one in three docs/NIGHTLY_TODO.md's gold-room-quantile allowed; no batch.
+  `GOLD_ROOM_HOME_KILLS` 0.02 -> 0.07: live TT 3 2026-12-20, 64 kills on 1,324 route steps past `HOME_R` of 11
+  gold-room leaves (0.048), raised by half for "no room for gold coin" on 12 of 15 such visits (gold-room-home-kills);
+  no batch.
+- **Tests:** test_loop_hunt.py `gold_room_leave` (that run's 11 level-3 piles, at `GOLD_PILE_Q` 0.9: 3,048 gold, 31
+  stones kept, no leave at 409/450, home at 437/450, V\* capped at 28,900 from 120 stones; none with `--xp-farm` or
+  `--gold-reserve`) and
   `gold_no_room` (435/450: the next corpse still opened).
 - **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15 on 57ab6e0: past the gold-room leave inside an
   oxygen leg's loot, the leg and the hunt home after it killed ten more, seven piles left; docs/HUNT_LOOP.md "The way
@@ -4316,6 +4373,94 @@ hunt-20261219-211737-e1ca for the pinch):
   ratios [INFERENCE].
 - **The oozing noughtilus' aura** `action` 10: its numbers on Logan came 1.07-1.5 s after its animation 10 (n=5), the
   damage review's cue for its bursts (the simulator sends none).
+
+### Tidal Tomb: level 3's reach without a time limit (nightly 2026-12-21)
+
+Parity on level 3 (11 live hunt tasks 2026-12-19..20, 48 visits, 5.64 h) had the crawl's time by zone (40 route steps
+from the arrival each, crawl.ZONE_BAND) at 0.16 / 0.20 / 0.34 in zones 1-3 and 0.30 in 4-7 live, 0.46 / 0.39 / 0.14 and
+none beyond in the simulator, so the greater frenzyfin, voidfin and drowned buccaneer standing out there were met
+1.8, 0 and 0 an hour against live's 8.3, 5.3 and 5.3. The live tasks pass no `--timeout` and 31 of their 34 level leaves
+were "taking the loot home"; run.py passes `--timeout` from `--minutes` (30), and on level 3 the walk in takes ~20 of
+them, so `loop_hunt.out_bound` (`max(crawl.HOME_R, time left / HOME_S_PER_STEP)`) held every waypoint within 120-150
+route steps of the way out. A runner level may now set `timeout` (seconds; 0: none) over `--minutes`
+(`scenario.select_level`, `run.runner_args`); level 3 sets 0. 48 runs, seed 17: crawl time 0.10 / 0.14 / 0.23 in
+zones 1-3 and 0.53 in 4-8 (zone 5 0.35 against live's 0.10: the sim now overshoots there); met an hour frenzyfin 11.8,
+voidfin 6.4, buccaneer 1.1; damage share on Logan frenzyfin 0.00 -> 0.03 (live 0.11), voidfin 0.00 -> 0.02 (0.08),
+sea serpent 0.09 -> 0.02 (0.00), giant combustive zoa 0.20 -> 0.37 (0.13: 305 an hour on Logan against live's 60, the
+largest gap left), bleed 0.02 -> 0.01 (0.10). `test_sim.test_tidal_level3_reach`.
+
+The giant combustive zoa's block had no `at_player_p`, so `world.SHOT_AT_PLAYER_P` (0.2) sent its single spells at
+Logan: 212 an hour of its 305. The 15 captures behind docs/NOTES.md "Tidal Tomb: the combustive zoas' spells" had
+both zoas' single spells on him 12 of 211 times (column 10 of 155, explosion 2 of 56); the block now has 0.06
+(`test_sim.test_tidal_gcz_spell_on_logan`: 61 of 349 on Logan before, 15 of 348 after). 48 runs, seed 17: the zoa's
+share 0.37 -> 0.25 (live 0.13; its scorch, volley and lightning on Logan standing within 3-6 of the pets remain), the
+greater voidfin 0.04 and frenzyfin 0.04 (live 0.08 and 0.11), oxygen 0.07 (live none) and the giant toxic zoa 0.08
+(live 0.04) the new gaps of the deeper crawl.
+
+### Tidal Tomb: the window's calibration and the buccaneer's spawns (nightly 2026-12-22)
+
+Tidal Tomb's calibration had not taken a capture since 2026-12-18: on 2026-12-20 the recalibration broke two tests and
+was reverted. Its one calibration box (x 6600-7430) took in the event ground east of level 3 (x 7320-7395, y
+2075-2170, reached by a teleporter from (7106, 1949); 20261219_115610 15:23-15:39 by hand): 28 bogus types (other
+players, transfixed copies, a vampire, the Undermind, custodians). Now two boxes (x 6600-7300, y 1900-2225, and
+Marinerbane's room x 7340-7430, y 1930-1990), the six tags of 2026-12-19..21 in `calibration.tags`, 50 -> 58 types
+(569537472a). The drowned buccaneer's pooled "swing" (19-72 every 1.57 s, n=256) was its hook's bleed ticks summed on
+both pets and a voidfin's spin: its `melee_observed` block is its shots, 47-56 every 4.45 s (n=46, the bow/crossbow
+animation 18/19); marinerbane's wiki 20-25 is held (calibrate's 84-257 are its barrels and catches). Other types
+without a block moved with the new data unaudited (the ironscale grouper 20-41 -> 28-87, the greater frenzyfin 40-119
+-> 55-122).
+
+Four drowned buccaneer spawns from its first sightings (42 of 66 at (7194, 2075), (7237, 2031), (7226, 2018), (7250,
+2031); one spawn at (7093, 2044) before; e2d0dca). Level 3, 96 runs seed 17, the widows, `--heal-in-place --vet-range
+5` (before: tonight's data before both; after: both), per hour on the level against live (72 visits, 8.30 h):
+
+| | kills | on Logan | deaths | buccaneer met | its share | bleed share | zone 5 crawl time |
+|---|---|---|---|---|---|---|---|
+| live | 81.7 (78.0-85.2) | 414 (285-566) | 0.2 (0-0.9) | 6.6 | 0.05 | 0.10 | 0.11 |
+| before | 74.8 | 821 | 1.5 | 1.1 | 0.01 | 0.01 | 0.38 |
+| after | 76.9 | 772 | 1.7 | 5.1 | 0.07 | 0.02 | 0.31 |
+
+The bleed's share stays low (the hook lands on Logan 5 of ~96 live hooks; most of live's bleed is other monsters'),
+and the sim still crawls zone 5 three times as long as live, whose visits end on a full pack after ~7 minutes.
+
+### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
+
+The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on
+level 1, flagged `telegraphed`, `beyond radius 1`): 15 digs on Logan in 6 runs of 2026-12-18/19 (-9 to -32, 8 before
+the dig marks of e903dd8, 7 after). Of the 7 after, the runner's log has the dig line ("... N off digs: it comes up on
+...") for 4 (18:25, 18:38, 18:58, 19:44) and Logan was hit anyway (the step 2+ off came late, or the walk "out of charge
+reach" took him past the mark); 3 have none (19:13, 19:29, 21:20). The crab goes under (0x1D) about 0.5 s after its '*digs*' and the tick
+reads an emote 0.45-0.82 s late (sim.link `EMOTE_LAG_S`), so the tick often finds no crab in the world, and
+`Team.emote_watch` dropped an emote whose speaker had no tile; one more (19:29:20) was a crab not yet named ("duck: the
+idle  0x000C1CCA"), no kind.
+
+- **Replay** (scratch `replay_dig.py`, the night's directory): each of the 15 moments from `play_review.py --moment`
+  (Logan, the pets and the crab at the '*digs*' second, the tile the number landed on), the crab digging at once at the
+  one of ours nearest that tile, the runner warmed 3 s into the fight as live (the song up, the pets guarding), then put
+  back on the cue's tiles; each emote lag of 0.45, 0.64 and 0.82 s. The runner before the rule: Logan hit in 12, 12 and
+  14 of 15, the dig line logged in 2, 2 and 5; avoided at every lag 1 of 15. With `tamer.DIG_GONE` (the marks from the
+  tiles we and the pets stood on at the emote, `pos_hist` as `CUE_TILE_THEN`, the kind its label or the emote's widest
+  digger): hit in 0, 2 and 8 of 15; avoided at every lag 7 of 15. At 0.82 s the read leaves 0.7-1.2 s of the dig's
+  1.52-2.06 s for two steps.
+- **Test**: test_sim `test_tidal_dig_gone`, the damage review's worst dig (18:38:37: Logan (6644, 2038), the pets
+  (6644, 2040), the crab (6646, 2036) awake on him; -32 live) under the 0.82 s lag: with the rule no dig on Logan, without
+  it -18 as live.
+- **Batches** (the 2026-12-19 Tidal Tomb data; the level 1 pairs from one tree, `--set tamer.DIG_GONE=False` against it,
+  with the night's lag draws `ANIM_LAG_S`, `WAR_LAG_S`, `EMOTE_LAG_S`; the level 3 pair the tree before the rule against
+  the tree with it, nothing else apart):
+
+  | batch | DIG_GONE | runs with a Logan death | on Logan / h | the dig on Logan / h | value banked / h |
+  |---|---|---|---|---|---|
+  | level 1 under lag, 96 runs seed 17 | off | 0 | 233 | 113.1 | 97,019 |
+  | same | **on** | 2 | 122 | 9.8 | 95,269 |
+  | level 1 under lag, 96 runs seed 117 | off | 4 | 249 | 96.7 | 94,405 |
+  | same | **on** | 0 | 139 | 14.9 | 96,111 |
+  | level 3 (the night's parity batch), 96 runs seed 17 | off | 8 | 1,053 (level 3) | | |
+  | same | **on** | 10 | 1,038 (level 3) | | |
+
+  Over the three pairs 12 -> 12 runs with a Logan death of 288, the damage on Logan on level 1 -45 %, value the same
+  (95.7k an hour either way on level 1): kept by AGENTS.md's rule. Winterlands' snow serpent '*submerges*' is a dig too:
+  seed 117, 96 runs, 2 -> 2 runs with a death, points 33,943 -> 33,950.
 
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
@@ -9004,7 +9149,7 @@ Not modelled (seen too little): the medic's heal (none seen), what wakes the mon
 (none), the skeletal wizards (never fought), other players.
 
 Tests (`test_sim`): `test_time_recall_rule`, `test_time_slam_knockback`, `test_time_knock_not_teleporter`,
-`test_time_spike_traps`, `test_time_earth_slam_reach`, `test_time_earth_slam_front`, `test_time_corpser_fumes`,
+`test_time_spike_traps`, `test_time_earth_slam_reach`, `test_time_earth_slam_front`, `test_time_headless_slam_round`, `test_time_corpser_fumes`,
 `test_time_leave_gate_switch`, `test_time_hunt`.
 
 ### The earth elemental's reach (2026-12-18)
@@ -9148,6 +9293,146 @@ Logan, then each spawn on its tile with '*Emerges from another time!*' over it, 
 fires one by itself: two seen in a day (10:36, 23:16), no rate yet, so the batch's numbers are rift-free. The iron
 automaton's one measured swing on a pet (207) is its `melee_observed`; its hits are the wiki's 30,000 (none measured).
 test_sim `test_time_rift_flee` (fails on the old runner: no leave in 90 s).
+
+### Time Dungeon: the greater water elemental's surging tide (nightly 2026-12-19)
+
+Run review hunt-20261218-210505-c482 finding 1 and the damage review's `new`, `telegraphed` row (136 an hour on
+Logan over the day's runner time): live 21:12:00 the front walk ended Logan 1 off the pets 10 off a greater water
+elemental, '*draws in a surging tide*' at 21:12:03.86, -32 and -20 on him 2.95 and 3.67 s later, the pets 41-44 three
+times each; 21:20:58 the same. It had no special in `time.json`, so `pet_keep` read 0 for it and no step went on its cue.
+
+- **Measured** (a scratch replay of the 7 cues heard in captures 20261217_130323 and 20261218_190918): 0x36D4 bolts fly
+  from it from ~1.5 s, 0x3709 bursts and art 0x547F-0x5482 hue 2814 where they land, over the ground round the pets it
+  fights 9 off; numbers on ours 1.94-3.67 s after the cue, two or three each: the pets 31-53 (median 44, n=19), Logan
+  20-32 (median 21, n=6), as seen under the 19.1 % song. Logan hit 0-1 off the pets 3 of 3, 3 off 1 of 2, 2 off 0 of 1,
+  4 off 0 of 1. 15.1-21.4 s apart (median 15.6, n=4).
+- **The scenario**: `specials."greater water elemental"` `tide`, a `burst` centred on its target, reach 12, radius 3
+  (the widest that hit, P2), `delay_s` 2.0, `repeat` 2 0.6 s apart, `every_s` 15.6, the numbers song-corrected
+  (pets 51-66, Logan 25-40), `emote_step` (tamer.TARGET_EMOTES: on the cue each live pet in its reach a zone of 4 for
+  2.9 s) and `area_keep` (tamer.TARGET_AREA: 4 off the pets near an awake one, so `pet_keep` 4 and no front walk at it,
+  as Cavernam's silicite).
+- **Test**: test_sim `test_time_surging_tide`, the 21:12:00 layout under the live emote lag's longest (0.82 s): with
+  the rule its two hits on the pets alone, Logan 5 off them; without it (TARGET_EMOTES and TARGET_AREA without the
+  water elemental) -21 -21 on him 1 off them, as live.
+- **Batch** (level 1, 96 runs seed 17, `--heal-in-place --vet-range 5 --until-amulet`, the east boxes, the live store
+  as prior): with and without the runner's rule the same to the run (62 runs with a Logan death of 96, 1,294 on Logan
+  an hour): the simulated crawl meets a water elemental 2.0 an hour (live 5.2) and its tide never reached Logan in
+  either. The rule ships on the principle (P1, P8) and the replayed moment; the simulator's water elementals are an
+  open gap (their spawns and why the crawl rarely fights them).
+
+### Time Dungeon: the patrol past another player's fight (nightly 2026-12-19)
+
+Live 2026-12-18 22:55:42 (hunt-20261218-225140-f594; docs/NOTES.md "Time Dungeon: the apostate room pulled at once")
+the patrol went on to the tile of an apostate captain the fight had just passed over (another player's widow on it), 2
+off it, and the steps off the tank from there woke the room behind it; dead 22:57:08. `crawl.PASSED_KEEP` (docs/HUNT_LOOP.md):
+the patrol drops a goal at a monster passed over, an awake one passed over is a danger zone of 3, no monster within 10 of
+it is sought. test_sim `test_time_passed_over_patrol`. Level 1, 96 runs a seed, `--heal-in-place --vet-range 5
+--until-amulet`, the east boxes, the live store as prior, the night's data (the apostate captain and mages spawned),
+`--set crawl.PASSED_KEEP=False` against the shipped rule, per game hour:
+
+| seed | runner | runs with a Logan death | on Logan | the apostates on Logan | kills | value banked | pet deaths |
+|---|---|---|---|---|---|---|---|
+| 17 | old | 58 | 1,256 | 118 | 67 | 95,621 | 19.8 |
+| 17 | `PASSED_KEEP` (shipped) | 62 | 1,294 | 103 | 67 | 101,149 | 19.2 |
+| 117 | old | 70 | 1,421 | 118 | 66 | 86,340 | 21.3 |
+| 117 | `PASSED_KEEP` (shipped) | 65 | 1,365 | 76 | 65 | 92,572 | 19.8 |
+
+Over the two seeds runs with a Logan death 128 -> 127 of 192, value 91,217 -> 96,946 an hour (+6 % in each seed), the
+apostates on Logan down in both: kept by AGENTS.md's rule. The scenario has no `others` block, so the batches have no
+other player's fight: they measure the rule on the fight's other pass-overs (out of our sight, pinned, blocked on the
+way), not the live widow, which the test stands in for. (These batches ran on the 2026-12-19 runner; the branch was
+carried onto 2026-12-20's.)
+
+### Time Dungeon: the air elemental's storm cadence, the missing spawns (nightly 2026-12-21)
+
+The night's parity (live: the runner's eight 2026-12-18 runs, 0.96 h, 2,059 on Logan an hour; the batch 1,237) had the
+greater air elemental at 5 % of the damage on Logan live and 19 % simulated, the greater headless at 25 % and 11 %, the
+greater water elemental at 7 % and 0 %, the apostate soldier at 7 % and 3 %.
+
+- **The storm's cadence** (`specials."greater air elemental"` `storm`). Live its 4 numbers on Logan in the window were
+  all storms (a fireball or lightning at him, 20-28). The four captures (20261217_130323, 20261218_103034,
+  20261218_190918, 20261220_113238) replayed: 31 air elementals awake (war flag) with Logan within 12 of them, 576 s in
+  all (1-30 s each), 15 storms on him from within 12, one in **38.4 s** (two more from 14 and 18 off); one elemental
+  cast two 5.3 s apart, another two 10 s apart, so it is one of its spells, not a fixed cooldown. The simulator measured
+  the same way (32 runs, an in-process probe of `World._burst`): 194 s an hour within 12 of an awake one (live 152), 7.7
+  storms an hour (live 4.2), one in 25.2 s of exposure, its storm 138 of the 146 an hour its bursts put on Logan (the
+  gust 8). `every_s` 26.5 -> 40 (the simulator's 25.2 for its 26.5 scaled to live's 38.4); his 17 numbers 20-28 as seen
+  (median 24) song-corrected: `damage_player` [24.7, 34.6, 29.7]. test_sim `test_time_storm_cadence` (fails before:
+  4 storms in 100 s; live one in 38 s).
+- **Spawns** (time_observed.json first_seen): 14 of the greater headless's 101 first sightings at (7340-7352,
+  1167-1169), z 0, 19-21 off every spawn, inside crawl box 2 (live 22:24:49 two there at once; their slams 262 of the
+  486 headless numbers on Logan in the window): two spawns (7343, 1168, 0), (7350, 1167, 0). 6 of the water elemental's
+  12 at (7411-7419, 1194-1201), crawl box 1's east end (the live tides on Logan 21:12 and 21:21 came from there); its
+  one spawn was south of every box: (7414, 1199, 0). test_sim `test_time_live_spawns_in_view` (fails before: none
+  within 14 of the live tiles).
+
+Level 1, `--heal-in-place --vet-range 5 --until-amulet`, the east boxes, seed 17, the live store as prior; "rules
+off": the runner rules for these monsters that came after the live runs, `crawl.PASSED_KEEP` False and the water
+elemental out of `tamer.TARGET_AREA`, `TARGET_AREA_FAR`, `TARGET_EMOTES` (1947347), `tamer.SPRAY_NEAR` {} (22a6255).
+Shares of the damage on Logan (`parity.py`), live / simulated:
+
+| batch | runs | on Logan an hour | air elemental | headless | water elemental | apostate soldier | met headless an hour | runs with a Logan death |
+|---|---|---|---|---|---|---|---|---|
+| live 2026-12-18 | 8 visits | 2,059 | 0.05 | 0.25 | 0.07 | 0.07 | 32.3 | |
+| before (the night's first batch, before the calibration) | 96 | 1,237 | 0.19 | 0.11 | 0.00 | 0.03 | 19.6 | 52 |
+| after (b019e12) | 96 | 1,424 | 0.12 | 0.14 | 0.02 | 0.03 | 26.1 | 45 |
+| after, rules off | 48 | 1,606 | 0.12 | 0.16 | 0.08 | 0.03 | 26.1 | 23 |
+
+The air elemental on Logan 240 -> 171 an hour (live 103, from 4 storms: 26-250 at its 95 % interval); its storms per
+second of exposure now match, its exposure is 1.3 x live's [INFERENCE: the simulated pets' kills take 1.6 x live's
+time, `parity.py`'s time to kill, so each awake one stays longer]. With the rules off the water elemental has live's
+share (0.08 to 0.07: live's tides fell on Logan before 1947347's step on its cue). The apostate soldier stays at 0.03:
+live's apostate numbers are one fight, the room pulled at 22:55:42 through another player's widow fight on its
+captain (docs/NOTES.md "Time Dungeon: the apostate room pulled at once"), and the scenario has no other players. The
+crawl's time in box 3 (the apostate room) is 0.16 of it to live's 0.33.
+
+### Time Dungeon: the slams round the slammer (nightly 2026-12-21)
+
+The damage review's two slam rows over the Time runner stretches (the earth elemental's 809 an hour on Logan, the
+headless's 377). On 2026-12-20 (the runner with every slam rule) the earth elemental's slams on Logan came 3-4 off it,
+'stood 4/4' (hunt-20261220-183151-4635: 18:36:37 -53 and a wall's -11, 18:37:37 -43, 18:38:19 -40; hunt-20261220-181235-82bb
+18:23:12 -58), each time out of its facing cone and its own 2, so the runner's shape read Logan's tile clear ("to a
+hurt pet: (7364, 1251), ... 0 into an area hit's reach, 3 off the awake greater earth elemental"), and he stood there
+for the vet supplies 9-21 s. The headless's 2026-12-18 numbers the same: 23:10:35 "keeping off the tank: (7339, 1175)",
+4 off it, out of its cone, -58 and pushed to 7 off (the review's 'dist 7' is after the push).
+
+- **Measured** (a scratch replay of the four Time captures, 20261217_130323, 20261218_103034, 20261218_190918 and
+  20261220_113238: every slam cue, each of ours on its tile just before the hit against the slammer's 0x77 facing and
+  its cone toward each pet in its aim): the earth elemental's slam on Logan out of that shape 3 off 5 of 11, 4 off 2 of
+  10, 5 off 1 of 8, 6 off 1 of 5, 7-13 off 0 of 9; the headless's 2 off 1 of 1, 3 off 5 of 9, 4 off 4 of 23, 5-8 off 0
+  of 28 (10 of his 18 headless slam numbers out of its cone). A wider cone (120 degrees) or a 3-octant one fits no better
+  than a ring of 4 with a chance; the shape's exact rule is unknown.
+- **The scenario**: each slam's `wide` (`r` 4, `p` 0.33 the earth elemental, 0.3 the headless; `world._spray_step`): out
+  of its cone (and its own 2) within 4 of it, one draw a victim a wave.
+- **The runner**: the headless's own 4 kept while it is awake (`tamer.SPRAY_NEAR` 5: area_zone, so the vet walk and the
+  stand-offs keep Logan 5+ off it; the step-out on its cue counts it). test_sim `test_time_headless_slam_round` (the
+  23:10:35 layout, its `wide` chance 1, the cue seen 1.94 s (animation) and 0.82 s (emote) late: the old runner -45 on
+  him 4 off, pushed to 7; now 5 off, its slam on the pets alone).
+- **The earth elemental's own 4 is not kept**: as `SPRAY_NEAR` 5 (its ring in area_zone, the cue step-out, the front's
+  apart and the knock landing) it put more of its slam on Logan in the lag batch, not less (below); its 2 stays and the
+  key stays open: the 2026-12-20 moments were long stands beside the pets for the vet supplies, and a keep of 5 off it
+  within the vet supplies' reach of the pets that doesn't cost them is not found yet. Tried too: its own 4 in area_zone
+  alone (the vet walk and the stand-offs) with its war flag back after a peace no first slam (live 18:36:26-35 seven
+  such wakes, each holding the walks off its cone, none followed by a slam within 1.15 s): the 18:36:37 layout under
+  the longest lags passed only with both, but 48 runs gave its slam 896 an hour (903 without), runs with a Logan death
+  27 (25), pet deaths 25.4 (19.0), value 105,784 (112,169): not shipped.
+
+The lag batch (level 1, seed 17, `--heal-in-place --vet-range 5 --until-amulet`, the east boxes, AlaFlambe and
+Bussin, the live store as prior, the 32 live animation and war lags, the emote lags; the scenario's `wide` in every
+row), per game hour:
+
+| runner | runs | runs with a Logan death | the earth elemental's slam on Logan | the headless's slam (+ its wall) on Logan | on Logan | pet deaths | value banked |
+|---|---|---|---|---|---|---|---|
+| old (`SPRAY_NEAR` earth elemental 3) | 96 | 47 | 889 | 223 + 19 | 1,798 | 21.9 | 114,687 |
+| both own 4 (earth elemental and headless 5) | 96 | 64 | 1,119 | 101 + 9 | 2,093 | 34.8 | 89,739 |
+| old | 48 | 21 | 875 | 208 + 16 | 1,688 | 21.3 | 116,075 |
+| both own 4 | 48 | 28 | 983 | 108 + 9 | 1,846 | 32.2 | 104,179 |
+| the headless's own 4 alone | 48 | 22 | 903 | 122 + 9 | 1,689 | 18.9 | 114,360 |
+| ... the committed code (shipped) | 48 | 25 | 903 | 132 + 11 | 1,711 | 19.0 | 112,169 |
+
+The headless's slam on Logan 224 -> 143 an hour; runs with a Logan death 21 -> 25 of 48 and value -3 %, within a
+48-run batch's spread (~4 runs), pet deaths 21.3 -> 19.0. Shipped on the measured shape and the replayed moment (P2,
+P8). Last night's batch (the scenario without `wide`): the earth elemental's slam 816 an hour, the headless's 88.
 
 ## Aegis Keep (2026-12-19)
 
@@ -9353,6 +9638,57 @@ cut, `World._specials`); before, its hits were plain and level 3's 32 runs saw n
 - **Test:** `test_aegis_chaos_warriors_stair` (the swing's stacks and cut; seeds 6-8 of the replay at the live pace,
   dead walked, alive fought).
 
+### Aegis Keep: the chaos knight's swing, the casters at the pets, the bloodstorm, the blood dragon's bleed (nightly 2026-12-21)
+
+Level 3's damage on Logan by source, live (18 visits, 4.03 h, the runner's: 391 an hour) against the batch (96 runs,
+seed 17): the chaos knight 0.26 / 0.02, the lesser blood daemon 0.03 / 0.38, the doppelganger 0.00 / 0.15, the blood
+sorcerer 0.10 / 0.00, the blood dragon 0.05 / 0.00. Measured on the four runner visits in captures `20261219_115610`
+and `20261220_113238` (every number on ours with the hostiles' animations, emotes, effects and ground items round it):
+
+- **The chaos knight's swing lands on every one of ours within 2** (`melee_observed` `area_r` 2, `area_player`;
+  `World._area_swing`): Logan numbered at a swing's instant 27 of 29 times 2 off it, 5 of 5 at 1, 0 of 173 at 3,
+  whether its target's number came or not; 6-18 on him (median 11.5, n=32, under the song). The runner keeps 1 +
+  margin off it (aggro.melee_reach reads `reach`, not `area_r`), so the bard sight-step and the loot walks stood him
+  2 off (run review hunt-20261220-233448-da5c finding 1). Simulated 99 an hour on him (live 101 by dmg_scan).
+- **The casters cast at the pets** (`ranged_observed`): the lesser blood daemon, the doppelganger and the blood
+  sorcerer cast every ~1.55 s (medians 1.55, 1.57, 1.53; the engine's 6 s before) and sent 1 of 129, 1 of 236 and 4 of
+  118 casts with Logan within 12 at him (`at_player_p`; the engine's 0.2 redirect before). The doppelganger takes the
+  name and body of the pet it fights live ('FlUOrencePugh'), so its one spell on Logan is named as the pet. With the
+  redirect cut alone the two still put 39 and 22 an hour on him as their target; both now go for a pet over him
+  (`defaults.pets_first`). All three fall under tamer.AT_PETS (at_player_p below 0.04): the runner's shot rules leave
+  them out while a pet stands nearer them than Logan.
+- **The blood sorcerer's bloodstorm** (`specials`, a `cue_tile` burst): '*summons bloodstorm*' with its action 11,
+  0x6DFF hue 2227 on the tiles round the one it fights, a number on each of ours on one at once, 1.0 and 2.0 s later
+  (the pets 14-19, n=64; Logan 10, 15, 14 at 03:02:12, his one stand in it), every 16.4 s (n=5). Its REPEAT_BURSTS
+  entry gives the runner's P24 step off the marked tile.
+- **The blood dragon's bleed** (`specials`, new: know #17317 had seen none): its action 12 every 15.8 s (n=11), 1.45 s
+  later 'Your blood begins to flow.' and 5 ticks 3.0 s apart on both pets (8 of 8) and on Logan 4 of 10 times within 6
+  of it (0 of 37 at 7+): radius 6, `chance_player` 0.4; ticks 12 on him, 11-12 on the pets. Live it was most of the
+  'bleed' source (4 of the 6 bleeds on Logan in the window, ~220 of the damage).
+
+The batch after 8e235d6 (96 runs, seed 17, 347 an hour on Logan): the chaos knight 0.29 (live 0.23 on the calibrated
+live side), bleed 0.24 (0.14; the dragon's 85 an hour against live's ~55, with half live's dragons met: [INFERENCE] Logan
+stands within 6 of one more often in the simulator), the blood daemon 0.15 (0.31), the lesser blood daemon 0.11, the
+doppelganger 0.06, the blood sorcerer 0.01 (0.09: its fireballs 3 an hour against live's 25, sorcerers met 6.6 an hour
+against live's 12.6). Not modelled: the bloodstorm's outlying tiles round others than its target, the blood hunter's
+bleeding hit (one on Logan in the window). Tests: `test_aegis_chaos_knight_area`, `test_aegis_casters_at_pets`,
+`test_aegis_casters_pets_first`, `test_aegis_blood_flow`.
+
+After e7d540e (pets_first; 48 runs, seed 17, 269 an hour on Logan, live 391 with its interval 255-541; the pets 7,530
+and 1,965 an hour against live's 8,393 and 2,539, 5,800 and 185 on the data before tonight): the chaos knight 0.29
+(live 0.23), the blood daemon 0.25 (0.31), bleed 0.24 (0.14; the dragon's 64 an hour against live's ~55, the share
+lifted by the smaller total: the blood sorcerer, the malform, the blood scorpion and the live side's 'unknown' and
+'transfixed copy' put little or nothing on him simulated), the blood elemental 0.09 (0.10), the lesser blood daemon
+0.02 (0.03), the doppelganger 0.01 (0.00), the blood sorcerer 0.02 (0.09). The blood dragon's own share is 0 on both
+sides now that the live side names its bleed ticks "bleed" (de3e315).
+
+The blood daemon's spells: live 13 on Logan (8 fireballs, 5 lightnings) of 189 casts with him within 12, 0.069 a cast;
+its `land_p` 0.05 (one cast of 23) put 48 an hour on him simulated against live's ~120, now 0.11 (3b287a0,
+`test_aegis_blood_daemon_land`). After it (48 runs, seed 17, 337 an hour on Logan, with the two sorcerer spawns of
+cfec3be): the blood daemon 0.37 (live 0.31; 123 an hour), the chaos knight 0.26 (0.23), bleed 0.16 (0.14; the
+dragon's 53 an hour, against 86 in the 96-run batch before: few dragons met, a noisy number), the blood elemental 0.07
+(0.10), the blood sorcerer 0.05 (0.09; 15 an hour against live's ~35).
+
 ## Winterlands (2026-12-19)
 
 User 2026-12-19, after Logan died live 13 s after the run-out (docs/NOTES.md "Winterlands"): "You need to build a
@@ -9519,3 +9855,88 @@ kill rate (37 paid kills against 46): its fights take ~19 s a kill against his ~
 the next target on the patrol. The five deaths: black ice's assumed ranged hit (2, 96 and 156 in 15 s), a gift trap and
 its bleed on an enforcer's (1), a miscreant, a yeti and a shaman together (1), shard bleeds and a serpent's surfacing
 (1); each resurrected at Kineta and the session went on.
+
+### Winterlands: the winter storm's area strike (nightly 2026-12-20)
+
+Run review hunt-20261220-001523-cb8c finding 1 (weight 1,990 an hour, "always"): the winter storm's numbers on Logan
+came with art 0xB23F hue 2875 on his own tile, every 1.5-2.0 s, while he stood 3-4 off an awake one (00:21:55-00:29:19,
+capture 20261219_230549): 38 numbers of 10-19 as seen in the window's damage reviews (the review files them under
+whatever monster was nearest), 213 in 22 s at 00:22:44; at 00:22:46.05 three such arts at once, on Logan 4 off and on
+both pets beside it; nothing at 5+ off in its 9 fights. The scenario had no special for it (its melee stood for it, the
+runner kept "3+ off" as for a melee monster).
+
+- **The scenario**: `specials."winter storm"`, an `ooze` round itself: radius 4, every 1.5-2.0 s from 0.5-1.5 s into its
+  fight, one hit each of ours within 4, `damage_player` 12-23 (as seen / 0.81 for the song the world takes off again),
+  `damage_pet` 0 (the pets' numbers from it are its kb melee, 13-23 every 1.64 s, which this strike is [INFERENCE]: not
+  counted twice). The runner reads it as an area hitter: `tamer.AREA_R` 5, so the vet tile, the dip and the walks keep 5+
+  off it (playbook P2, P8).
+- **Test**: test_sim `test_winterlands_storm_strike`, the 00:22:43 layout (the storm on (6663, 254) fighting the pets on
+  (6664, 254) and (6663, 253), Logan on (6663, 250)): with the rule Logan 6 off and no strike on him in 15 s; without it
+  (AREA_R without the storm) he stays 4 off and takes 8 strikes of 11-17.
+- **Batch** (one ticket of 18 minutes, 96 runs seed 17, `--vet-range 5 --heal-in-place`, the night's Winterlands data,
+  the dig rule of the same night in too): points a session 35,057 -> 35,264, paid kills 41.9 -> 42.0, on Logan 349 ->
+  338 a run (the storm 3.6 of it), runs with a Logan death 0 -> 1 (seed 50, 197 s in: a miscreant and a gift trap), pet
+  deaths 1 -> 2. Live the storm had 11 % of the damage on Logan, the batch 1 %: live ran without the rule.
+
+### Winterlands: the enforcer's carve, the throws' targets, the storm's share (nightly 2026-12-21)
+
+The parity gate on the runner's Winterlands stretches 2026-12-19 14:28 to 2026-12-21 00:19 (38 visits, 7.28 h, captures
+20261219_115610, 20261219_230549, 20261220_113238) had the enforcer at 14 % of the damage on Logan live and 2 % in the
+batch, the miscreant 2 % / 14 %, the wolfrider 2 % / 10 %, the winter storm 15 % / 2 % (the enforcer's 14 % was the
+nearest-monster reading of its carve's ticks; parity's SCAN_V 7 files them under "bleed"). Measured from the captures:
+
+- **The enforcer's carve**: 53 'The creature carves into you, causing you to bleed!' on Logan, each with a 15.0 s timer
+  on his buff 21 'Damage Every 3 Seconds' (14.8-15.2, 53 of 53); an isolated one ticked 5 times 3 s apart (9 of 9, 10 a
+  tick, 8 in some); 42 of 43 of its hits on him with no other awake monster within 2 came with the line. The scenario
+  had chance 0.35 and 9 s (a guess from one death): now `chance` 0.98, `seconds` 15 (`pet_chance` 0.35 kept: the line
+  is Logan's only). Test: test_sim `test_winterlands_enforcer_carve` (40 hits carve 40 times, 10 before; 5 ticks to 15 s,
+  3 before).
+- **The snowballs and the volley land on what it fights**: after 368 '*readies snowballs*' with Logan within 8 of the
+  miscreant, no more numbers on Logan than before the cue (2-6 a half second from 2 s before to 8 s after), the pets
+  ~1 more a cast 0.75-3.0 s after it; 40 '*fires volley*' with Logan within 10: a pet's number 0.0-1.0 s after 29 (5 in
+  the same window 6 s earlier), Logan's 4. Both had `target` "random" (a third on Logan with all of ours in reach):
+  now on its target, and the snowballs (`target` "pet") on a pet in its reach even with it on Logan: none of the 368 on
+  him. Tests: test_sim `test_winterlands_throws_on_its_target` (the miscreant and the wolfrider on a pet, Logan 4 off:
+  0 on him, 5 and 16 before), `test_winterlands_snowballs_never_on_logan` (with it on Logan: 0, 22 before).
+  ('*readies gifts*' is a throw on the pets too, 0.5-2.5 s after it, 392 overseers' and 658 workers', none on Logan:
+  still an emote here, no number on Logan either way.)
+- **The wolfrider goes for the pets**: besides the 29 of 40 volleys on a pet, its plain shots put 5 numbers on Logan
+  in the 7.3 h, the batch's ~170 (its nearest-seen wake took Logan): `defaults.pets_first` ["winter wolfrider"].
+  Test: test_sim `test_winterlands_wolfrider_pets_first` (Logan 3 off it, the pets 6: a pet 12 of 12, Logan 12 of 12
+  before).
+- **The winter storm's strike as modelled**: 171 numbers on Logan with its art 0xB23F on his tile, at 3 (75) and 4
+  (89) off an awake storm (1-2: 5), none at 5+ off over 374 sampled seconds there; 8-19 as seen. Radius 4, every
+  1.5-2.0 s, 12-23 / 0.81 hold. Live ran before ce01cbc (the 2026-12-20 nightly's storm special and so its `AREA_R` 5,
+  carried on tonight's branch; main at 6581af1 hasn't it): the live runner kept 3 off it as from a melee monster.
+  With the storm out of `tamer.AREA_R` (`--set`, 48 runs) the batch has it at 0.07 of the damage on Logan to live's
+  0.12; the batch meets 6.2-6.8 storms an hour to live's 11.5: live, of 84 first sightings in the runner's stretches,
+  16 were on two spots the scenario has no storm on, about (6685, 282) and (6691, 300) (7 and 9 times), most of the
+  rest on its five.
+- **Batches** (one ticket of 18 minutes, seed 17, `--vet-range 5 --heal-in-place`; parity.py's shares, live / sim):
+  before (96 runs) bleed 0.19 / 0.04, miscreant 0.01 / 0.11, wolfrider 0.02 / 0.13, storm 0.12 / 0.01, enforcer 0.02 /
+  0.02; after the carve and the throws' targets (96 runs) bleed 0.12, miscreant 0.05, wolfrider 0.11; after all four
+  (48 runs) bleed 0.14 (the enforcer's ticks 0.11 of it), miscreant 0.01, wolfrider 0.02, enforcer 0.02, overseer 0.03 /
+  0.03, storm 0.01. On Logan 1,434 -> 1,315 an hour (live 1,888).
+- **The gifts** (the rate was assumed): in the runner's stretches 141 gifts in view (0.33 a minute, as `per_min`),
+  first seen 0-4 off 40, 5-12 47, 13-18 54; Logan opened 69 (9.8 an hour): 41 traps (15 bled, 5 ticks of 16-20), 26
+  score, 2 damage bonus; the trap's number 9-60 (28 of 9-17, 13 of 39-60, mean 24.5). Now `near_r` 0-18, p 0.594 /
+  0.377 / 0.029, `bleed_p` 0.366 (were 0-4, 0.786 / 0.071 / 0.143, 0.18). Test: test_sim `test_winterlands_gift_odds`.
+  48 runs: opened 14.2 an hour (was 17.9), traps 8.7 (14.1; live 5.8); shares gift trap 0.36 -> 0.25, gift bleed 0.16
+  -> 0.25 (live 0.07 and 0.08): the batch still opens half as many again as live (78 % of those dropped to live's 49 %;
+  other players take gifts live [INFERENCE]), its trap's uniform 10-56 averages 33 to live's 24.5, and its total on
+  Logan is 1,166 an hour to live's 1,888.
+
+### Winterlands: the gift throws, and a melee with no wiki numbers (nightly 2026-12-22)
+
+- **'*readies gifts*'** (the worker and the overseer; four run reviews of 2026-12-21 read it as a thrown hit on Logan:
+  hunt-20261221-000303-34f8, -114328-30f8, -134827-15b9, -213659-4b87). Measured over captures 20261221_081633,
+  20261221_124038 and 20261221_154232 (a WorldRuntime replay, every gift art 0xB23F put down while Logan was on the
+  island, the last cue before it, ours' tiles and the numbers within 0.5 s): the throws are the art hue 2874, 0.76-2.4 s
+  after the cue (median 1.44, n=561), 470 of 576 on or 1 off a pet's tile, 7-53 on the pets (median 19, n=647); on Logan
+  once in 576 (23, 1 off the tile). The hue-2875 art with a number on Logan (139) is the winter storm's strike, already
+  modelled (137 of 139 with a storm within 4 of him). No special: on the pets alone, and a special's shape would add a
+  keep-off round them (`emotes_unmodelled_note`); the worker's note in winterlands.json says so for the next review.
+- **A melee with no wiki numbers** (`World._melee_on`): the gripping tentacle and the slush water have no kb
+  `melee_damage`, so no `melee_player`, and their swing at Logan crashed the run (a run in each 96-run Winterlands batch:
+  2026-12-21 seed 62, tonight seeds 78 and 83). Now Logan takes the type's measured `melee` (live the slush water's
+  5-7 on him, n=3). test_sim `test_winterlands_melee_no_wiki`.

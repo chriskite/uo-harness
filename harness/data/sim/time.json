@@ -6,8 +6,8 @@
   "calibration": {
     "facet": 0,
     "boxes": [[7221, 1061, 7531, 1426]],
-    "tags": ["20261217_130323", "20261218_103034"],
-    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18, the observed file not yet recalibrated with it"
+    "tags": ["20261217_130323", "20261218_103034", "20261218_190918", "20261220_113238"],
+    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18; 20261218_190918 (the runner's 2026-12-18 evening runs, nightly 2026-12-19) and 20261220_113238 (the runner's 2026-12-20 18:12-18:52 runs with Clicquot and Borealish, nightly 2026-12-21)"
   },
   "inherit": {
     "from": "mausoleum",
@@ -219,6 +219,31 @@
       "note": "first seen 12-17 22:14:08 (7387, 1195) at 18 tiles, 1 first sighting within 5"
     },
     {
+      "key": "apostate captain",
+      "at": [7389, 1171, 0],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tags 20261218_103034, 20261218_190918): 3 of its 4 first sightings at (7389-7390, 1170-1172), the 4th (7389, 1186) one walked down to another player's fight (live 22:55:42); the apostate room north of crawl box 3"
+    },
+    {
+      "key": "apostate mage",
+      "at": [7390, 1166, 0],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tags 20261218_103034, 20261218_190918): 5 of its 7 first sightings at (7388-7395, 1159-1170), the room's north end; one shot Logan from (7387, 1173) on the corpse run, 23:03:57"
+    },
+    {
+      "key": "apostate mage",
+      "at": [7319, 1256, 0],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tags 20261218_103034, 20261218_190918): 2 of its 7 first sightings at (7319, 1256-1257), the west side"
+    },
+    {
+      "key": "greater fire elemental",
+      "at": [7408, 1176, -11],
+      "note": "nightly 2026-12-19: time_observed.json first_seen (tag 20261218_190918, the digest's unspawned type): its 3 first sightings at (7408, 1171-1177), z -15 to -10, 18 off each time, never fought"
+    },
+    {
+      "key": "cold one",
+      "at": [7363, 1296, 0],
+      "note": "nightly 2026-12-21: time_observed.json first_seen (tag 20261220_113238, the digest's unspawned type): its one first sighting at (7363, 1296), 18 off, south of the crawl boxes, never fought"
+    },
+    {
       "key": "crypt wraith",
       "at": [7298, 1178, 5],
       "note": "first seen 12-17 21:11:00 (7298, 1178) at 18 tiles, 1 first sighting within 5"
@@ -330,6 +355,16 @@
     },
     {
       "key": "greater headless",
+      "at": [7343, 1168, 0],
+      "note": "nightly 2026-12-21: time_observed.json first_seen: 14 of its 101 first sightings at (7340-7352, 1167-1169), z 0, 19-21 off every other spawn; live 2026-12-18 22:24:49 two there at once (3 and 12 off Logan), its slams on Logan at (7337-7340, 1169-1175) 262 of the window's 486 headless damage on him"
+    },
+    {
+      "key": "greater headless",
+      "at": [7350, 1167, 0],
+      "note": "nightly 2026-12-21: the second of the two seen there at once (above)"
+    },
+    {
+      "key": "greater headless",
       "at": [7372, 1208, -31],
       "note": "first seen 12-17 21:16:21 (7372, 1208) at 18 tiles, 15 first sightings within 5"
     },
@@ -357,6 +392,11 @@
       "key": "greater water elemental",
       "at": [7385, 1264, 0],
       "note": "first seen 12-17 21:27:00 (7385, 1264) at 18 tiles, 2 first sightings within 5"
+    },
+    {
+      "key": "greater water elemental",
+      "at": [7414, 1199, 0],
+      "note": "nightly 2026-12-21: time_observed.json first_seen (tags 20261217_130323, 20261218_103034, 20261218_190918, 20261220_113238): 6 of its 12 first sightings at (7411-7419, 1194-1201), crawl box 1's east end (the live tides on Logan 2026-12-18 21:12 and 21:21 came from there); the other 6 at the (7385, 1264) spawn"
     },
     {
       "key": "skeletal lord",
@@ -463,6 +503,11 @@
         "telegraph_s": 0.59,
         "radius": 4,
         "ring_s": 0.0,
+        "wide": {
+          "r": 4,
+          "p": 0.3,
+          "note": "out of its cone within 4 of it, a chance (nightly 2026-12-21, docs/SIM.md 'Time Dungeon: the slams round the slammer'): the captures 20261217_130323, 20261218_103034, 20261218_190918 and 20261220_113238 replayed, every '*slams the ground*', each of ours at its tile 0.35 s after the cue against its 0x77 facing and the pets beside it: Logan out of that cone hit 2 off 1 of 1, 3 off 5 of 9, 4 off 4 of 23, 5-8 off 0 of 28; of his 18 headless slam numbers 10 were out of the cone (live 2026-12-18 23:10:35 -58 4 off, (1, 4) from it facing SW)"
+        },
         "damage_pet": [135, 159, 145],
         "damage_player": [52, 56, 53],
         "knockback": {
@@ -503,6 +548,11 @@
         "radius": 12,
         "ring_s": 0.023,
         "near_r": 2,
+        "wide": {
+          "r": 4,
+          "p": 0.33,
+          "note": "out of its cone and its own 2 within 4 of it, a chance (nightly 2026-12-21, docs/SIM.md 'Time Dungeon: the slams round the slammer'): the four captures replayed (20261217_130323, 20261218_103034, 20261218_190918, 20261220_113238), every '*raises fists for a ground slam*', each of ours at its tile 0.6 s after the cue against its facing cone and its cone toward each pet within 12: Logan out of it hit 3 off 5 of 11, 4 off 2 of 10, 5 off 1 of 8, 6 off 1 of 5, 7-13 off 0 of 9; live 2026-12-20 18:36:37.60, 18:37:37.40 and 18:38:19.64 (hunt-20261220-183151-4635) -53, -43, -40 on Logan 3-4 off out of its cone, the runner standing there for the vet supplies"
+        },
         "sight": false,
         "damage_pet": [177, 239, 198],
         "damage_player": [44, 80, 59],
@@ -533,6 +583,26 @@
         "damage_player": [70, 100, 86],
         "debuff": {"kind": "susceptible", "per_stack": 0.09, "duration_s": 12.0, "from": ["greater earth elemental"]},
         "note": "its crushing fist (capture 20261217_130323 (Logan by hand, 21:09-22:31), 40 fists of 17 elementals; know #17281): '*draws stone into a crushing fist*' with its action 6 (8 frames) and sounds 0x10C + 0x11D; 0.22-0.36 s later (median 0.30, n=38) one number on its melee target alone (38 of 38): pets 154-256 (median 231, n=31), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); never on Logan (damage_player [INFERENCE]: the slam's Logan/pet ratio x the pets'). 10.3-23.4 s apart (median 12.3, n=21), the first 3.9-7.8 s after its war flag. Its 'Armor Rating Reduction' 25 for 12 s on the victim (30 of 31) as `susceptible` to its own hits: its next hits on that pet 7-11 % higher"
+      }
+    ],
+    "greater water elemental": [
+      {
+        "kind": "burst",
+        "id": "tide",
+        "text": "*draws in a surging tide*",
+        "first_s": [2.0, 8.0],
+        "every_s": 15.6,
+        "delay_s": 2.0,
+        "repeat": 2,
+        "repeat_s": 0.6,
+        "center": "target",
+        "reach": 12,
+        "radius": 3,
+        "emote_step": true,
+        "area_keep": true,
+        "damage_pet": [51, 66, 54],
+        "damage_player": [25, 40, 26],
+        "note": "nightly 2026-12-19, its surging tide (tags 20261217_130323, 20261218_190918; a scratch replay of the 7 '*draws in a surging tide*' heard, run review hunt-20261218-210505-c482 finding 1): the cue over it, 0x36D4 bolts flying from it from ~1.5 s and 0x3709 bursts and art 0x547F-0x5482 hue 2814 where they land, scattered over the ground round the pets it fights 9 off; '*You are blasted by the water barrage!*', '*The blast leaves your magic resistance weakened!*'. Numbers on ours 1.94-3.67 s after the cue, two or three each 0.4-1.2 s apart: pets 31-53 (median 44, n=19), Logan 20-32 (median 21, n=6), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809). Logan hit 0-1 off the pets 3 of 3 barrages, 3 off 1 of 2, 2 off 0 of 1, 4 off 0 of 1 (radius 3: the widest that hit, P2); repeat 2 (his own numbers per barrage). 15.1-21.4 s apart (median 15.6, n=4). `area_keep`: past TARGET_AREA_EVERY_S, kept off the pets all fight as Cavernam's silicite"
       }
     ],
     "greater corpser": [
@@ -588,13 +658,13 @@
         "target": "player",
         "center": "target",
         "first_s": [5.0, 26.0],
-        "every_s": 26.5,
+        "every_s": 40.0,
         "delay_s": 0.47,
         "reach": 12,
         "radius": 4,
-        "damage_player": [26.0, 29.7, 27.8],
+        "damage_player": [24.7, 34.6, 29.7],
         "damage_pet": [37.1, 49.4, 45.7],
-        "note": "its spells on Logan (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17269): 4 fireballs (0x36D4 from it to him, landing 0.45-0.50 s) and 2 lightnings (0.24-0.26 s), each with a number on him (21-24) and at the same instant on every pet within 4 of him (30-40, 11 of 11; one 8 off spared), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the elemental 4-9 off him. About one in 5 of its casts while he stood within 12 (6 in ~30 cycles) [INFERENCE: every_s from that]. Both captures (20261218_103034 with it; know #17290): 7 storms on ours, each one fireball at Logan and one at each of ours within 4 of him at one instant (Logan 4-12 off it, 20-27 as seen), Bussin 8 off him and 3 off it spared (21:25:37): centred on him, not round itself; no cue of its own (its cast animation 6 at -2.75 s and -1.2 s comes before its other casts too). The runner keeps 5+ off the pets while one is awake with him in its 12 (tamer.PLAYER_AREA)"
+        "note": "its spells on Logan (capture 20261217_130323 (Logan by hand, 21:09-22:31); know #17269): 4 fireballs (0x36D4 from it to him, landing 0.45-0.50 s) and 2 lightnings (0.24-0.26 s), each with a number on him (21-24) and at the same instant on every pet within 4 of him (30-40, 11 of 11; one 8 off spared), as seen under Logan's 19.1 % Song of Discordance, song-corrected here (/ 0.809); the elemental 4-9 off him. About one in 5 of its casts while he stood within 12 (6 in ~30 cycles) [INFERENCE: every_s from that]. Both captures (20261218_103034 with it; know #17290): 7 storms on ours, each one fireball at Logan and one at each of ours within 4 of him at one instant (Logan 4-12 off it, 20-27 as seen), Bussin 8 off him and 3 off it spared (21:25:37): centred on him, not round itself; no cue of its own (its cast animation 6 at -2.75 s and -1.2 s comes before its other casts too). The runner keeps 5+ off the pets while one is awake with him in its 12 (tamer.PLAYER_AREA). every_s 26.5 -> 40 and damage_player [26.0, 29.7, 27.8] -> [24.7, 34.6, 29.7] (nightly 2026-12-21: n=15 storms and 17 numbers, tags 20261217_130323, 20261218_103034, 20261218_190918, 20261220_113238; docs/SIM.md 'Time Dungeon: the air elemental's storm cadence'): 31 air elementals awake (war flag) with Logan within 12 of them, 576 s of it in all (each 1-30 s), 15 storms on him from within 12 (one in 38.4 s; two more from 14 and 18 off), one elemental twice 5.3 s apart and one 10 s apart (no fixed cooldown: one of its spells); the simulator measured the same way (32 runs) had one in 25.2 s of its 26.5, so 40 for live's 38.4. His 17 numbers as seen 20-28 (median 24), song-corrected (/ 0.809) 24.7-34.6 (median 29.7)"
       }
     ],
     "crypt wraith": [
