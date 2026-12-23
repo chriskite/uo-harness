@@ -1546,7 +1546,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    a hurt pet out of range is walked to when nothing is on us and we're at `--heal-at` or more ourselves (since
    2026-12-22, `TO_PET_HURT_HOLD`: "to a hurt pet: <pet> (P%) N off; not at H/100 (below --heal-at): us first"; live
    hunt-20261222-164001-8c07 17:04:56 a 30-step walk at 67/100 past an awake winter wolfrider, 67 -> 21, the potion,
-   the walk back 69 -> 0; simulator, Winterlands and TT 3 48 seeds each, unchanged): without the Healer's Codex "Without Borders"
+   the walk back 69 -> 0; simulator, Winterlands and TT 3 48 seeds each, unchanged). Under `--winterlands` an awake
+   monster that roots one of us from range (`aggro.root_reach`: a `specials` burst with a `root` and a reach of 3+,
+   the arctic arachnid's web, 10) with no pet within 3 of it and us the nearest of us to it is backed off from, to
+   its reach + 2 toward the pets (`Team.wl_root_keep`, since 2026-12-23: "the awake arctic arachnid 0x… N off roots
+   from 10 and no pet is on it: back to (x, y), 12+ off it by the pets"); and held where he stands, a monster hitting
+   Logan gets 'All Guard Me' even under our 'All Kill' at it (live hunt-20261222-233635-3153 01:03:43-56: webbed ~8 off
+   an arachnid no pet was on, it walked up, -40 and -48 bites, 87 -> 0 in 7 s; simulator, Winterlands 48 seeds: 3
+   back-offs, points and damage unchanged). Without the Healer's Codex "Without Borders"
    (`--vet-range` below 4) next to it (1 tile: bandaging reaches 2 only after 5 s stationary); with it to the
    vet tile (`Team.vet_tile`): within `--vet-range` of the pet, 3+ off every pet and monster in war mode (the
    spacing rule), out of fire, the least deep in an area hitter's reach, then within `--vet-range` - 1 (a step

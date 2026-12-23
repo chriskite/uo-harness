@@ -216,6 +216,10 @@ WL_PETS_FOE_GUARD = True      # --winterlands: one already fighting the pets (Te
 # for 28 s (bleed 117 of the 290 that killed him) while the pets fought a minion and a worker 2-3 off it: one 'All
 # Kill' at it at 01:24:48, the next 23 s later
 WL_HELD_R = 1
+WL_ROOT_KEEP = True           # --winterlands: back off beyond an awake rooter's reach (the arachnid's web) none of the pets
+#                               is on (wl_root_keep; live 2026-12-23 01:03 death)
+WL_ROOT_MARGIN = 2            # ...to its reach + this
+WL_ROOT_KEEP_REPEAT_S = 4.0   # ...not again within this
 ON_US_GUARD = True            # Team.on_us_guard (dungeons): 'All Guard Me' for a monster hitting us with no pet beside it
 WL_ON_US_GUARD = True         # ...and in Winterlands for one hitting us from its melee reach (the spacing walks on)
 WL_KILL_R = 12                # --winterlands: a target this close gets 'All Kill' at once (Team.fight): the whole pull
@@ -2431,6 +2435,7 @@ class Team:
         self.to_pet_held = None          # to_pet: the pet whose walk waits for our hits (TO_PET_HURT_HOLD), logged once
         self.pull_held = None            # fight: the Winterlands pull held for approach_unsafe (its reason), logged once
         self.retreat_t = -1e9
+        self.root_keep_t = -1e9          # wl_root_keep's last back-off
         self.flee_t = -1e9               # the last flight from an awake aggro.FLEE monster (flee)
         self.flee_stuck = None           # why no flight tile was found: Team.leave_reason's leave
         self.counts = {}
@@ -3296,7 +3301,7 @@ class Team:
         urgent = calm_pets and self.guard_needed and not self.follow_called and bool(self.h.attackers(st))
         return self.out_of_fire(st) or self.flee(st) \
             or (urgent and self.guard()) or (calm_pets and self.on_us_guard(st)) \
-            or (calm_pets and self.wl_on_us_kill(st)) \
+            or (calm_pets and self.wl_on_us_kill(st)) or self.wl_root_keep(st) \
             or (calm_pets and self.grip_kill(st)) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
             or self.cover(st) or self.duck(st) \
@@ -9818,8 +9823,11 @@ class Team:
                 # the attacking mob"; live 21:40:49-21:41:06 hunt-20261220-212737-ca6e: an enforcer carved Logan 13 s
                 # under an 'All Kill' the pets 2-3 off it hadn't finished, three bleeds stacked, dead). Not one a pet
                 # beside it is on by our 'All Kill'
+                # held where we stand (a web, vines): no step can take us off it, so the guard goes whatever the pets
+                # were sent at (live 2026-12-23 01:03:45-56: webbed beside an arctic arachnid under our 'All Kill', no
+                # guard, 87 -> 0)
                 if cheb(me, (m["x"], m["y"])) > aggro.melee_reach(type_key(m.get("name"))) \
-                        or (beside and self.kill_order == s):
+                        or (beside and self.kill_order == s and not h.mover.held(st)):
                     continue
             else:
                 if beside:
@@ -9869,6 +9877,51 @@ class Team:
         if not hitting:
             self.count("wl_intercepts")
         self.all_kill(s)
+        return True
+
+    def wl_root_keep(self, st) -> bool:
+        """--winterlands: out of the reach of an awake monster that roots one of us at random (aggro.root_reach: the
+        arctic arachnid's web, 10) while no live pet is on it (none within ALONE_R) and we are the nearest of us to it:
+        back off to WL_ROOT_MARGIN beyond its reach, toward the pets (retreat_tile), so it comes to them and a web on
+        us leaves it far off. Not while held (a step would be denied). Live 2026-12-23 01:03:40-56
+        (hunt-20261222-233635-3153): the patrol stopped 12 off an arachnid, 'All Kill' (no pet went), its web held
+        Logan at ~8 off, it walked up and its bites (50-60, kb) took 87 -> 0 in 7 s where he stood."""
+        if not WL_ROOT_KEEP or not getattr(self.a, "winterlands", None):
+            return False
+        h, now = self.h, time.monotonic()
+        if now - self.root_keep_t < WL_ROOT_KEEP_REPEAT_S or h.mover.held(st):
+            return False
+        v = self.view(st)
+        pets = [p for p in v.pets]
+        if not pets:
+            return False
+        near = []
+        for m in v.mobs:
+            reach = aggro.root_reach(m["kind"])
+            if not reach or not m["war"] or m["serial"] in h.dead or m["serial"] in getattr(h, "theirs", ()):
+                continue
+            d = cheb(m["pos"], v.pos)
+            if d >= reach + WL_ROOT_MARGIN or any(cheb(p, m["pos"]) <= ALONE_R for p in pets) \
+                    or min(cheb(p, m["pos"]) for p in pets) < d:
+                continue
+            near.append((d, m, reach))
+        if not near:
+            return False
+        d, m, reach = min(near, key=lambda t: t[0])
+        to = self.retreat_tile(st, [m["pos"]], r=reach + WL_ROOT_MARGIN)
+        if to is None:
+            return False
+        self.root_keep_t = now
+        log(f"the awake {m['kind']} 0x{m['serial']:08X} {d} off roots from {reach} and no pet is on it: back to "
+            f"{to[:2]}, {reach + WL_ROOT_MARGIN}+ off it by the pets")
+        self.count("wl_root_keeps")
+        try:
+            h.mover.walk_to(lambda: to[:2], 0, "off the web's reach", urgent=True, max_moves=3 * (reach + WL_ROOT_MARGIN),
+                            max_route=3 * (reach + WL_ROOT_MARGIN), mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith("off the web's reach"):
+                raise
+            log(f"off the web's reach: {e}")
         return True
 
     def free_threats(self, st) -> list:

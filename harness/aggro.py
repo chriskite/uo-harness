@@ -121,6 +121,9 @@ def shot_reach(kind: str, default: int) -> int:
     return max(default, _SHOT.get(kind, 0))
 
 
+_ROOT = None
+
+
 def shot_holds(kind: str) -> bool:
     """Whether a shot of `kind` holds us where we stand (`ranged_observed.<type>.shock.hold_s`: the volt wisp's shock,
     "You have been shocked and cannot move!" for 3.1 s, then its next spell 3.4 s after the first; live 2026-12-14
@@ -132,6 +135,23 @@ def shot_holds(kind: str) -> bool:
         _HOLDS = {k for sc in scenarios() for k, v in (sc.get("ranged_observed") or {}).items()
                   if isinstance(v, dict) and ((v.get("shock") or {}).get("hold_s") or 0) > 0}
     return kind in _HOLDS
+
+
+def root_reach(kind: str) -> int:
+    """Tiles from which `kind` roots one of us at random (a `specials` burst with a `root` and a `reach` of 3 or more):
+    the arctic arachnid's web, 10 (winterlands.json). 0 for none. Live 2026-12-23 01:03:43.9-56.5
+    (hunt-20261222-233635-3153, Winterlands): '*spins web*' from ~10 off, "You are entangled in an icy web." 1.2 s later,
+    the arachnid walked up while no pet was on it and its bites (50-60 a swing, kb) took Logan 87 -> 0 in 7 s where he
+    stood held."""
+    global _ROOT
+    if _ROOT is None:
+        _ROOT = {}
+        for sc in scenarios():
+            for k, sps in (sc.get("specials") or {}).items():
+                for sp in sps if isinstance(sps, list) else ():
+                    if isinstance(sp, dict) and sp.get("root") and (sp.get("reach") or 0) >= 3:
+                        _ROOT[k] = max(int(sp["reach"]), _ROOT.get(k, 0))
+    return _ROOT.get(kind, 0)
 
 
 def still_area(kind: str) -> bool:
