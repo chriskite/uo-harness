@@ -20,7 +20,9 @@ Dungeon".
 user hunted (the runner's `--crawl-box`es): greater headless, greater earth and air elementals, greater corpsers,
 apostate soldiers and scouts. Its **west part** (the undead; a crypt wraith's gravephase killed Logan there at
 21:11:09) and everything past level 1 are not crawled. By hand the pets died 8 times in 57 minutes there and Logan
-took 1,611 an hour, half of it the earth elementals' ground slams. Watch the first runs closely.
+took 1,611 an hour, half of it the earth elementals' ground slams. Since 2026-12-23 the runner never pulls a greater
+earth elemental (`aggro.NEVER_AGGRO`, playbook P25: its sight is no-go, one that wakes on us is still fought; docs/SIM.md
+"Time Dungeon: the earth elementals never pulled (nightly 2026-12-23)"). Watch the first runs closely.
 
 ## 0. The user's instructions
 
@@ -49,9 +51,10 @@ changes them. None: level 1's east part (below). Map each one before dispatch:
    live; the simulator's runs with a death; the earth elementals' slams; the runebook's charges) in the dispatch line,
    and dispatch: the user's asking for it is their go (user 2026-12-17: "don't ask for my go again in the future. Me
    asking for it is the 'go'").
-2. **A runner setting** ("no songs", "stop after 50 kills", "never pull the earth elementals"): the flag from `python
-   harness/loop_hunt.py --help` added to the command (`--no-songs`, `--kills 50`, `--never-aggro "greater earth
-   elemental"`, a room to keep out of as `--crawl-avoid X0 Y0 X1 Y1`). The flags the command already has stay.
+2. **A runner setting** ("no songs", "stop after 50 kills", "never pull the headless"): the flag from `python
+   harness/loop_hunt.py --help` added to the command (`--no-songs`, `--kills 50`, `--never-aggro "greater headless"
+   --never-aggro "greater earth elemental"` (a `--never-aggro` given replaces the default list, so name the earth
+   elemental too), a room to keep out of as `--crawl-avoid X0 Y0 X1 Y1`). The flags the command already has stay.
 3. **A shift rule** ("three runs", "stop at 23:00"): Seer procedure, written into the dispatch (no new run after the
    Nth; `ctl stop --after-trip` at the time). Pets are the user's to bring: the runner claims the tamed pets beside
    Logan at the start.

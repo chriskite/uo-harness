@@ -9433,6 +9433,39 @@ row), per game hour:
 The headless's slam on Logan 224 -> 143 an hour; runs with a Logan death 21 -> 25 of 48 and value -3 %, within a
 48-run batch's spread (~4 runs), pet deaths 21.3 -> 19.0. Shipped on the measured shape and the replayed moment (P2,
 P8). Last night's batch (the scenario without `wide`): the earth elemental's slam 816 an hour, the headless's 88.
+Superseded on 2026-12-23: the earth elementals are never pulled (below).
+
+### Time Dungeon: the earth elementals never pulled (nightly 2026-12-23)
+
+The earth elemental's slam was the damage review's top row over the Time runner stretches five nights running (809 an
+hour on Logan over 1.3 h of runner time; 6 runner deaths in 1.4 h, the last three on 2026-12-20 with every slam rule of
+the day), and every keep tried (its own 4, its whole cone between cues, the wake as its cue: the sections above) left
+it there under the live lags. The live moments with the latest runner (2026-12-20, hunt-20261220-181235-82bb and
+hunt-20261220-183151-4635): the crawl "patrolling toward" an idle one 11 off and holding for it, its wake on the pets,
+the step-out hit 13 off (18:21:14 -43); then the vet tiles 3-4 off it out of its cone (18:23:12 -58, 18:36:37 -53,
+18:37:37 -43, 18:38:19 -40) and the death 18:23:29 2 off. Playbook P25 ("a room or creature the reviews show killing
+Logan whatever he does is boxed off until someone finds the way"): `aggro.NEVER_AGGRO` takes the greater earth
+elemental, so the crawl keeps out of an idle one's sight and never pulls it; one that wakes on us anyway is fought as
+before, every slam rule with it. The standoff's heavy-monster margin (`STANDOFF_HEAVY`) counts an idle never-aggro one
+too (before, `first_on_us` left it out and a step-out could end 11 off the second elemental in its sight:
+`test_time_earth_slam_reach`). test_sim `test_time_earth_never_pulled` (the 18:21:08 layout under the live lags'
+longest: pulled as before, it woke on the pets and its slam hit Logan 59; never pulled, it stayed asleep, nothing on
+him in 40 s).
+
+Level 1, 96 runs seed 17, `--heal-in-place --vet-range 5 --until-amulet`, the four east boxes, AlaFlambe and Bussin,
+the live store as prior, under the 32 live animation and war lags and the emote lags, per game hour:
+
+| runner | runs with a Logan death | on Logan | the earth elemental's slam | the headless's slam | the air elemental's storm | pet deaths | kills | value banked |
+|---|---|---|---|---|---|---|---|---|
+| the earth elemental pulled | 39 | 1,554 | 810 | 119 | 171 | 15.8 | 66.9 | 111,749 |
+| never pulled (`--never-aggro`, before the heavy margin's change) | 9 | 639 | 51 | 305 | 2 | 4.2 | 69.6 | 119,841 |
+| never pulled (`NEVER_AGGRO`, shipped) | **11** | **636** | 53 | 308 | 2 | 4.2 | 69.7 | **118,251** |
+
+Without the lags (the parity batch, same arguments): runs with a Logan death 45 -> 6, on Logan 1,328 -> 443 an hour,
+the slam 608 -> 17, value banked 106,548 -> 124,215 an hour, kills 67.2 -> 70.7. Fewer runs with a death, less on
+Logan, more value an hour and more kills (the earth elementals' 387 kills in the first batch give way to the rest of
+the boxes'); its slam on Logan is now the ones that wake on us by themselves. The greater headless's slam is the
+largest thing on Logan left in Time Dungeon (308 an hour under the lags: more headless fought).
 
 ## Aegis Keep (2026-12-19)
 

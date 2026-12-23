@@ -18571,6 +18571,55 @@ def test_time_earth_slam_front():
           f"{[l for l in out.getvalue().splitlines() if 'slam' in l or 'spray' in l][:3]}")
 
 
+def test_time_earth_never_pulled():
+    print("== Time Dungeon: the crawl comes on an idle greater earth elemental 11 off: with it never pulled (aggro."
+          "NEVER_AGGRO, P25) the patrol keeps out of its sight and goes elsewhere, it stays asleep and no slam finds "
+          "Logan; before, the patrol held for it, it woke on the pets and its slam hit him, under the live lags ==")
+    # live 2026-12-20 18:21:08-14 (hunt-20261220-181235-82bb, capture 20261220_113238): "crawl: greater earth elemental
+    # 0x001D4A22 in view at 11 tiles: patrolling toward it ((7356, 1249))", "holding here: greater earth elemental in
+    # sight at 10 tiles: letting it come"; it woke at 18:21:11 on (7360, 1253), the step-out of its cone 4 + 2 steps,
+    # -43 at 18:21:14 13 off; 18:23:12 -58 3 off on a vet tile, dead 18:23:29 (docs/NOTES.md "Time Dungeon: dead with a
+    # greater earth elemental on him and no 'All Guard Me' (live 2026-12-20 18:23:29)")
+    import aggro
+    import crawl
+    from sim import link as simlink
+
+    def run(never):
+        saved = aggro.NEVER_AGGRO
+        aggro.NEVER_AGGRO = tuple(k for k in saved if k != "greater earth elemental") \
+            + (("greater earth elemental",) if never else ())
+        w = time_world((7349, 1246), [{"key": "greater earth elemental", "at": [7360, 1253, 0]}], z=0)
+        w.player.z = w.stand_z(7349, 1246, 0)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        m.z = w.stand_z(m.x, m.y, 0)
+        was = simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S
+        simlink.ANIM_LAG_S = simlink.WAR_LAG_S = (1.94,)          # the live lags' longest
+        simlink.EMOTE_LAG_S = (0.82,)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7348, 1246), (7349, 1247)))
+        hurts = _log_hurts(w)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (7356, 1249)))
+                c.seek_for = m.serial                     # "patrolling toward it", as live
+                t0 = w.t
+                while w.t - t0 < 40 and w.player.alive:
+                    loop.tick()
+        finally:
+            simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S = was
+            aggro.NEVER_AGGRO = saved
+            store.close()
+            simclock.uninstall(patched)
+        return [(round(t, 1), n) for t, v, k, n in hurts if v is w.player and k in ("spray", "knockback")], m.warmode
+
+    on_us, woke = run(True)
+    check("never pulled: it stays asleep, no slam on Logan in 40 s", not on_us and not woke, f"{on_us} awake {woke}")
+    on_us, woke = run(False)
+    check("...pulled as before: it woke on the pets and its slam found him, as live", on_us and woke,
+          f"{on_us} awake {woke}")
+
+
 def _time_round_slam(start, kind, at, pets_at, face, z=0, lag=1.94, emote_lag=0.82):
     """The layout of a live slam on Logan out of the slammer's cone within 4 of it (docs/SIM.md "Time Dungeon: the slams
     round the slammer"): the `kind` slammer on `at` fighting AlaFlambe on `face` beside it, the pets on `pets_at`, Logan
@@ -20341,7 +20390,7 @@ def main():
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
-              test_time_headless_slam_round,
+              test_time_headless_slam_round, test_time_earth_never_pulled,
               test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,

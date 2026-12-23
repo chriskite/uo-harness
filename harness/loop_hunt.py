@@ -10569,7 +10569,8 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--never-aggro", action="append", default=None, metavar="TYPE",
                     help="--pets: a creature type (no article) never to wake while alone: its sight is no-go and "
                          "it is never pulled; one that attacks us or the pets is fought (repeat; default "
-                         "aggro.NEVER_AGGRO: the elder vampire and the elder vampire countess, user 2026-10-15)")
+                         "aggro.NEVER_AGGRO: the elder vampire and the elder vampire countess, user 2026-10-15; the "
+                         "spectral pontiff; the greater earth elemental since 2026-12-23)")
     ap.add_argument("--avoid-backlash", action=argparse.BooleanOptionalAction, default=True,
                     help="--pets: when every attack pet casts (data/sim/tamer/<character>.json), add aggro.BACKLASH_TYPES "
                          "(the giant astral zoa: its Backlash fizzles spells) to the never-aggro set (user 2026-10-27: "

@@ -7583,10 +7583,18 @@ class Team:
 
         heavies = any(not m["war"] and m["weight"] >= STANDOFF_HEAVY[0] for m in v.mobs)
 
+        # a --never-aggro one of that weight too (the greater earth elemental since 2026-12-23): first_on_us leaves those
+        # to stand_score's sight test, which ranks every tile of a step-out alike when here is in its sight already
+        heavy_never = [m for m in v.mobs if m["never"] and not m["war"] and m["weight"] >= STANDOFF_HEAVY[0]]
+
         def heavy(t):
             # the idle monsters of a whole pull budget that would see us there before a pet, kept STANDOFF_HEAVY wider
-            return sum(m["weight"] for m in v.first_on_us(t, margin=STANDOFF_HEAVY[1])
-                       if m["weight"] >= STANDOFF_HEAVY[0]) if heavies else 0
+            if not heavies:
+                return 0
+            mg = STANDOFF_HEAVY[1]
+            return sum(m["weight"] for m in v.first_on_us(t, margin=mg) if m["weight"] >= STANDOFF_HEAVY[0]) \
+                + sum(m["weight"] for m in heavy_never
+                      if v.sees(m, t, m["r"] + mg) and v._before_pet(m, t, mg, aggro.FIRST_GAP))
 
         par, slams = {}, self.slam_landings(st) if spray and KNOCK_LANDING else []
 
