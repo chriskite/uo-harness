@@ -1466,7 +1466,8 @@
           2.0,
           6.0
         ],
-        "every_s": 14.0,
+        "every_s": 8.0,
+        "every_s_note": "nightly 2026-12-23: n=83, tags 20261221_154232 (the 2026-12-22 Winterlands tasks; TODO winterlands-assumed-numbers): 128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s, median 8.0 (2026-12-22's sample n=53, captures 20261221_081633/124038/154232: 7.5-12.3 s, median 8.0); was the guess 14",
         "damage_pet": [
           44.0,
           35.0
