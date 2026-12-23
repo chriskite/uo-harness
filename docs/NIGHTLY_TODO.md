@@ -71,6 +71,14 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   "looting from" lines, not classified by the pets' hits and range; a pet death within 30 s after 5 of them in 3
   episodes (124123-7b29 12:51:21; 223719-7293 23:46:15-17 and 23:53:58-23:54:04). The PATROL_HOLD count (5 patrols, 2+
   fights) is met since 2026-12-21; its level 2/3 batches were not run here.
+  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32, TT and Winterlands): 10 "said \"All
+  Patrol\"" within 15 s of a "no 'All Patrol' at" (TT 091902-e773, 095218-64a9, 134734-d3b7 x2, 213233-5933 x4;
+  Winterlands 164001-8c07, 205956-c72e); a patrol or fight at the refused monster within 60 s after 7 of them (09:23:40
+  astral zoa, 11:12:28 astral zoa, 14:04:42 mariner, 17:01:27 wintergrip, 21:14:10 wintergrip, 21:34:15 astral zoa,
+  22:16:55 astral zoa). Loot walks: 451 "looting from" lines, not classified by the pets' hits and range; a pet "is
+  dead:" line within 30 s after one 11 times (084608-5b36 08:52:37, 09:17:42; 095218-64a9 11:06:48, 11:13:52, 11:14:10,
+  11:21:58; 120246-7977 12:36:53; 123859-64b5 13:19:11; 134734-d3b7 13:52:21; 213233-5933 22:47:10-17 both pets). The
+  PATROL_HOLD count is met; its level 2/3 batches not run (no batch over 2 runs tonight).
 
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
@@ -92,6 +100,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261221_081633, 20261221_124038 and
   20261221_154232): 62 greater voidfin animation 5, Logan 3-9 off at every one: strikes on Logan 0, on a pet within 2
   29 (65-86); the hue-1063 splash on a voidfin's tile with a number on Logan within 2: 0 (on a pet 4). 0 of the 5.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 45
+  greater voidfin animation 5 (Logan 2-12 off, 4 at 23 of them); a number on ours within 2 at that instant 22 times,
+  on Logan once: 27 at 11:22:06.40 from 2 off (hunt-20261222-095218-64a9). The hue-1063 splash (0x8B16) on a greater
+  voidfin's tile or the next with a number on Logan within 2: once, 28 at 11:22:06.91 (the pet beside him 93); two
+  more on Logan at 09:44:29.54 (40, 16) were a plain voidfin's. Strikes 1 of 5, spins 1 of 5.
 
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live?
 
@@ -113,6 +126,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-19 one loop (19:39:16-20, hunt-20261219-182310-3522), -43.
   2026-12-22 (nightly, the 18 hunt task logs 2026-12-21 08:42-23:55): 316 wind-up/spray lines, none followed within
   5 s by 2+ "stand-off cut short: ... no route within" (4 such lines in all). 1 loop of the 5.
+  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32): 379 wind-up/spray lines, none
+  followed within 5 s by 2+ "stand-off cut short: ... no route within" (1 such line in all). Still 1 loop of the 5.
 
 ### tt-level1-loose-31: the unattributed 31 on Logan at 21:20:55.85 on level 1
 
@@ -132,6 +147,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-22 (nightly, the damage reviews of the 5 TT runner stretches of 2026-12-21, 2,438 s on level 1): no number of
   25-35 on Logan on level 1 without a named source within 1 (the one 26, 16:46:21, the aquamarine smallshell's claw 1
   off). 1 in the week so far.
+  2026-12-23 (nightly, the damage reviews of the TT runner stretches of 2026-12-22, 32 incidents on level 1): 4 numbers
+  of 25-35 on Logan (27 08:47:50, 27 10:15:12, 31 10:29:46, 31 14:41:10), each with an awake dungeon-nest crab 0-1 off
+  1.7-2.0 s after its '*digs*' (a pincer crab's '*emerges*' 3-4 off): none without a named source within 1. Still 1 in
+  the week.
 
 ### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn
 
@@ -167,6 +186,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   reach is past the 12 guessed. Packed snow: 92 '*packs snow*' by 39 snows, the gaps of one snow under 60 s 7.5-12.3 s
   (n=53, median 8.0; the scenario's `every_s` 14); 'You are bowled over!' on Logan 4 times, 3-13 off the snow at its
   emote (it rolls), its landing tile not read. Serpent surfacings and respawn not run.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 over the 8 Winterlands tasks of 2026-12-22):
+  black ice's cone on Logan 11 times ("Ice shards pierce your armor!" 0.70-0.94 s after its action 5), 63-72 (median
+  67), at 4, 4, 6, 6, 6, 10, 11, 11, 13, 13 and 14 tiles; its action 5 with no line on him 5 times at 9-17. Packed snow:
+  128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s (n=83, median 8.0; `every_s` 14); 'You are
+  bowled over!' on Logan 5 times (30-49), 3-12 off the snow at its emote 1.1-1.6 s before, its landing tile not read.
+  Serpent surfacings and respawn not run.
 
 ### winterlands-mirror-ice-pets: why do the pets turn back from a mirror ice that shows as Logan?
 
@@ -190,6 +215,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-22 (nightly, the 10 Winterlands task logs of 2026-12-21): 1 mirror ice targeted (210522-3022 0x0010A51F,
   21:22:00 'All Kill' at it as "mirror ice" 12 off; it left the client's world at 21:22:06, came back at 21:22:19 named
   "FlUOrencePugh", a pet's look, and the pets killed it at 21:22:23). None showed as Logan.
+  2026-12-23 (nightly, the 8 Winterlands task logs of 2026-12-22): 1 mirror ice targeted (081415-616d 0x00173BF4,
+  08:30:58 'All Kill' at it as "mirror ice" 12 off; from 08:31:03 it showed as "Logan Wolf" and two more 'All Kill' at
+  it 12 and 10 off with no pet on it; dropped after 15 s at 08:31:13; at 08:31:50 it showed as "FlUOrencePugh" 3 off,
+  'All Kill', killed by the pets at 08:31:58). 1 more that showed as us with no pet hit on it under that name.
 
 ### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
 
@@ -231,6 +260,15 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   on ours within 0.1 s, 14 of them with no other monster's animation within 2 of the one hit in the 0.3 s before;
   7 at 3-10 off (6 with no other animation: FlUOrencePugh 55, 56, 58, 48, ScarletUOhansson 53, and Logan 41 3 off at
   12:52:26.05). The shot's 3 numbers are met; the `ranged_observed` entry (every_s from the gaps) not written here.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 55
+  animation 14, 35 with buff 21 on ours 0.2-0.6 s after; hooked up to 7 off; Logan hooked once (6 off, 09:17:33.88, the
+  pet beside him hooked too), spared at 2-18 off 34 times; one of ours exactly 1 from a hooked one: hooked 6, spared 1
+  (Logan 1 from the two hooked pets at 11:22:15.46; a pet's ghost 1 off at 09:17:33.88 left out) (in all now hooked 19,
+  spared 2: the radius stays 1). Animation 19: 45, 25 with a number on ours within 0.1 s, all but one with no other
+  monster's animation within 2 of the one hit in the 0.3 s before; at 3-10 off 7 (FlUOrencePugh 56, 52, 56, 54, 57;
+  Logan 36 8 off at 11:20:57.24, 41 4 off at 11:22:14.97); the gaps of one buccaneer's animation 19 under 30 s 4.0-23.5
+  s (n=26, median 7.0). The shot's count is met; the `ranged_observed` entry not written (its drift batch is over the 2
+  runs allowed tonight).
 
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 
@@ -356,6 +394,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   numbers 2 off once (16:46:20.69, both pets, the claw on Logan 1 off). "A watery strike lowers your defense!" 2 more
   (16:46:21, 17:46:49: 26 and 15 on Logan). The Decide's 8 claws are met; `first_s` from the wakes, the AR and buffs
   after the lines not read, so not acted on.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 34 claws
+  (aquamarine 26, ruby 8), 28 with one of ours within 1: those within 1 got a number 0.3-0.8 s after 54 times and none
+  2 (in all now 128 of 139, a chance ~0.92); 1 claw with ours within 1 and no number at all; numbers 2+ off 2. No "A
+  watery strike lowers your defense!" in the day (store `events`), so no AR or buff to read; the wakes not read.
 
 ### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan?
 
@@ -397,6 +439,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   giant zoas (Discordance 23, Peacemaking 17, Provocation 1); numbers on Logan with a giant zoa's cast, shot or
   animation in the incident: 7 in the 15 s after, 4 in the 15 s before (3 of them in both). Held and sight not checked;
   shot_scan not run.
+  2026-12-23 (nightly, the 5 TT task logs of 2026-12-22 and a WorldRuntime replay of capture 20261221_154232): 69 bard
+  successes on giant zoas (Discordance 43, Peacemaking 22, Provocation 4); a giant zoa's 0x36D4 at Logan with a number
+  on him 1.5 s after: 7 in the 15 s after a success, 4 in the 15 s before. The 0x36D4 from a giant zoa went to Logan 11
+  times (astral 6, combustive 5), each with a number on him and on both pets at the same instant 0.47-0.59 s after
+  (Logan 34-42), and 18 more to each pet: sent to every one of ours it hits at once, an area hit's delivery, not a
+  single spell. Held and sight not checked; shot_scan not run.
 
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
@@ -625,6 +673,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-22 (nightly, 2026-12-21 04:00 to 2026-12-22 04:00): no `lag: ... holding` line in the day's 18 hunt task logs;
   44 batches of more than 2 runs ended in it, 4 inside a hunt task's span. Holds during batches 0, holds without 0 (4
   of 5 days).
+  2026-12-23 (nightly, 2026-12-22 04:00 to 2026-12-23 04:00): no `lag: ... holding` line in the day's 15 hunt task logs;
+  38 batches of more than 2 runs ended in it, 10 inside a hunt task's span. Holds during batches 0, holds without 0 (5
+  of 5 days: no evidence for `cpu_budget.SMT = False`).
 
 ## Done
 
