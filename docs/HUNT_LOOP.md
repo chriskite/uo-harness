@@ -1567,7 +1567,13 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    from 10 and no pet is on it: back to (x, y), 12+ off it by the pets"); and held where he stands, a monster hitting
    Logan gets 'All Guard Me' even under our 'All Kill' at it (live hunt-20261222-233635-3153 01:03:43-56: webbed ~8 off
    an arachnid no pet was on, it walked up, -40 and -48 bites, 87 -> 0 in 7 s; simulator, Winterlands 48 seeds: 3
-   back-offs, points and damage unchanged). Without the Healer's Codex "Without Borders"
+   back-offs, points and damage unchanged). **A mechanical minion's charge on us** (`Team.shock_step`, since
+   2026-12-24): "*mechanical charge*" over Logan, or over a pet with a number on him within 0.5 s, is up to 4 numbers of
+   16-18, 0.58 s apart, on the tile he stands on (knowledge #17429): a step off it at once, ahead of the potion and
+   every order ("mechanical charge on us at (x, y): stepping off it to (x, y)"). Live hunt-20261224-124544-11ae
+   12:52:44-48: 'All Kill', a potion, 'All Guard Me' and the vet supplies on the tile through two of them, 100 -> 0 in
+   3.5 s. Simulator, Winterlands 48 seeds paired: unchanged (rare there); test_sim `test_winterlands_mechanical_charge`:
+   1-2 numbers instead of 4. Without the Healer's Codex "Without Borders"
    (`--vet-range` below 4) next to it (1 tile: bandaging reaches 2 only after 5 s stationary); with it to the
    vet tile (`Team.vet_tile`): within `--vet-range` of the pet, 3+ off every pet and monster in war mode (the
    spacing rule), out of fire, the least deep in an area hitter's reach, then within `--vet-range` - 1 (a step

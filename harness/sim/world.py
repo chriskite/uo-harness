@@ -223,7 +223,7 @@ MANA_REGEN_S = 2.46
 RECALL_MANA = escape.RECALL_MANA
 NO_MANA_CLILOC = 502625
 ROW_HUES = (63, 2655)     # the default row's text hue, other rows'
-ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensnare"}   # scenario specials rolled on a
+ON_HIT = {"bleed", "bleed_area", "poison", "drain", "disease", "pressure", "ensnare", "shock"}   # specials rolled on a
 # monster's hit ("ensnare" on its spell's only)
 TIMED = {"charge", "transfix", "vanish", "wail", "burst", "blink", "feed", "ooze", "brood",
          "large_swing", "spray", "rope", "bubbles", "rotation", "mixture", "traps"}   # ...used on a cooldown while it fights
@@ -403,6 +403,7 @@ class Mob:
     pressure: dict | None = None  # Pressure stacks on one of us: {"due": resolve time, "hits": [damage per stack]}
     bleed_stacks: list = field(default_factory=list)   # stacked bleeds: [[next tick, ticks left, tick, every_s, kind,
     #                                                    caster type, the song on the pets' ticks]]
+    shocks: list = field(default_factory=list)         # a mechanical minion's charges: [[next tick, ticks left, tile, special]]
     festering: list = field(default_factory=list)      # Festering Wound stacks: [[expiry, heal cut]]
     marks: list = field(default_factory=list)          # Glowmark stacks: [[expiry, extra threat share]]
     susceptible: list = field(default_factory=list)    # a combustive zoa's scorch stacks: [[expiry, extra damage share, from]]
@@ -2064,6 +2065,14 @@ class World:
                     m.bleed_stacks.remove(bs)
                     if not m.bleed_stacks and not m.bleed_until and m.kind == "player":
                         self._sys("You are no longer bleeding.")
+        for sh in list(m.shocks):
+            if m.pos[:2] != sh[2] or not m.alive or m.ghost:
+                m.shocks.remove(sh)
+            elif t >= sh[0]:
+                sh[0], sh[1] = sh[0] + sh[3]["every_s"], sh[1] - 1
+                if sh[1] <= 0:
+                    m.shocks.remove(sh)
+                self.hurt(m, self.roll(sh[3]["damage_player"]), None, "shock")
         for dz in list(m.diseases):
             if t >= dz[0]:
                 self.hurt(m, dz[2], None, "disease")
@@ -2711,6 +2720,8 @@ class World:
                 tgt.diseases.append([self.t + sp["every_s"], sp["ticks"], sp["tick"], sp["every_s"]])
                 if tgt.kind == "player":
                     self._sys("You have contracted a foul disease!")
+            elif kind == "shock":
+                self._shock(tgt, sp)
             elif kind == "ensnare":
                 # a shadowguard's spell (docs/NOTES.md "Ensnared on the walk out"): "You have been ensnared and
                 # diseased!", Entangle (buff 20) for `hold_s`, '*looks violently ill*' over the victim, and a disease
@@ -2718,6 +2729,13 @@ class World:
                 self._root(tgt, sp["hold_s"], sp["text"])
                 self._overhead(tgt, tamer.TEXT_POISONED)
                 self._disease(tgt, {**sp, "text": None})
+
+    def _shock(self, o: Mob, sp: dict):
+        """A mechanical minion's charge on `o`: `text` over it, then on Logan `ticks` of `damage_player` every `every_s`
+        while he stands on this tile (tamer.TEXT_SHOCK's evidence); no number of its own on a pet."""
+        self._overhead(o, sp["text"])
+        if o.kind == "player":
+            o.shocks.append([self.t, sp["ticks"], o.pos[:2], sp])
 
     def _pressure(self, o: Mob, sp: dict):
         """A Pressure stack on `o` (`damage_pet` / `damage_player` each, `seconds` after its first stack every stack

@@ -1666,6 +1666,21 @@
         "note": "its ice shards (measured 2026-12-20, captures 20261219_115610 and 20261219_230549: 12 waves, the user's play 13:22, 14:08, 22:28 and the runner's 16:53, 23:22 (hunt-20261219-231747-fc08), 00:10 (hunt-20261220-001523-cb8c); know 'black ice: ice shards'): its animation action 5 (10 frames: 12 of 12 followed by a wave, never otherwise; its other moves 4, 13 and 18 are 8 frames), 0.58-0.62 s later 48-57 pieces of ice art 0x223A-0x2241 hue 2944 put down over 0.4 s from the tile by it outward down its cone toward what it fights, 19-22 tiles long and up to 9 wide (a ring a 0.02 s); each of ours in it hit once as it passes, with 'Ice shards pierce your armor!' on Logan: Logan 61, 66, 71, 78, 86, 74 (n=6) at 5-10 off it, 0.13-0.35 s after the first piece, 2-39 degrees off its axis; spared at 46-140 degrees off it (n=5) and once at 16 off it 12 degrees off (so a 90-degree cone, nav.in_cone; reach 12 [INFERENCE: hit at 10, spared at 16]). The pets 68-78 (Normal, n=14; 92-93 on Hard), hit at 1 and at 9 off it: it aims from range (tamer.SPRAY_AIM_R). Provoked onto a monster it sprays that one (00:10:30, :40: wolfriders 128-648, ours beside untouched). 8.1-10.5 s apart (median 8.4, n=8 gaps); the first 3 s after the pets were sent at it (16:53, n=1; first_s [INFERENCE]). Every Logan hit was standing behind the pets on its line (4-5 off them); the user's 13:22:49 and the runner's 00:10:30-40 beside or behind it spared"
       }
     ],
+    "mechanical minion": [
+      {
+        "kind": "shock",
+        "text": "*mechanical charge*",
+        "chance": 0.16,
+        "ticks": 4,
+        "every_s": 0.58,
+        "damage_player": [
+          16,
+          18,
+          17
+        ],
+        "note": "'*mechanical charge*' over its victim, on a pet every ~8.3 s of its fight (a swing every 1.3 s: the chance [INFERENCE]), no number of its own on a pet; on Logan up to 4 numbers of 16-18, 0.58 s apart, ended by a step off his tile: 9 charges replayed 2026-12-24 from the captures of 2026-12-19..24 (know 'mechanical minion: Mechanical charge'; tamer.TEXT_SHOCK)"
+      }
+    ],
     "kobold engineer": [
       {
         "kind": "burst",
@@ -2319,10 +2334,6 @@
         "text": "*readies gifts*",
         "every_s": 5.2,
         "note": "capture 20261219_115610: '*readies gifts*' every 5.0-9.5 s (median 5.2, n=25) by workers and overseers in their fights; no number on Logan within 6 s of any (34 casts), the pets' numbers then their swings: an emote only [INFERENCE]"
-      },
-      {
-        "text": "*mechanical charge*",
-        "note": "over a pet once (17:39:08-10 '*mechanical charge*' over both pets beside a kobold engineer and a mechanical minion, 14 numbers of 8-48 on the pets in 6 s): the mechanical minion's charge [INFERENCE], killed after the calibration snapshot; n=1"
       }
     ],
     "winterlands overseer": [

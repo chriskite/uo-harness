@@ -182,6 +182,14 @@ GRIPPERS = {kind: sp["grip"] for sc in aggro.scenarios() for kind, sps in (sc.ge
 PIN_S = 15.0                  # loop_hunt's rule: a target neither fighting the pets nor us this long is dropped...
 SKIP_S = 60.0                 # ...and passed over this long
 GUARD_REPEAT_S = 8.0
+# A mechanical minion's charge (Winterlands): this over its victim, then up to 4 numbers of 16-18 on Logan 0.58 s apart, on
+# the tile he stands on: a step off it ends them, beside the minion too (9 charges on him 2026-12-19..24, 10 with the
+# second at his death, replayed: every step off the tile the last number; standing, all 4, the minion 4 off by then).
+# Over a pet beside him it can take him too, with no emote over him (12:52:46.52-48.25 that death)
+TEXT_SHOCK = "*mechanical charge*"
+SHOCK_S = 1.9                 # its last number this long after the emote (3 x 0.58 s, a margin)
+SHOCK_NEAR_S = 0.5            # a number on us this soon after the emote over a pet (live 0.02 s): we are its victim too
+SHOCK_STEPS = 2               # Team.shock_step: a tile within this many steps
 TEXT_TRANSFIXED = "*transfixed*"   # over a countess' hostile copy of a pet, named as the pet, on its tile: the pet held
 PET_HELD_MAX_S = 12.0         # the pet free when its copy is gone (0x1D), at most this long: live copies 9.9-11.1 s (n=31;
 #                               hunt-20261021-091743-38b6 10.1-11.1 s, n=6)
@@ -2398,6 +2406,8 @@ class Team:
         self.pet_attack_t = {}           # serial -> first seen hitting a pet while not on us (this engagement)
         self.blinks = {}                 # apparition serial -> (monotonic time of its "*phases*", target serial)
         self.windups = {}                # monster serial -> (monotonic time of its TELEGRAPHED emote, the emote)
+        self.shock = None                # (monotonic time, tile): a mechanical charge on us there (TEXT_SHOCK)
+        self.shock_pet_t = -1e9          # monotonic time of the last one over a pet
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
         self.spray_t = {}                # sprayer serial -> monotonic time its wave is past (its wind-up + SPRAY_WARN_S)
         self.spray_cue = {}              # knockback sprayer serial -> monotonic time of its cue (SLAM_WAKE: the soonest)
@@ -2656,12 +2666,19 @@ class Team:
             e = evs[i]
             kind, text = e.get("ev"), e.get("text") or ""
             s = serial_of(e["serial"]) if e.get("serial") is not None else None
-            if kind == "speech_heard" and s is not None and s not in self.roster and text.startswith("*"):
+            if kind == "speech_heard" and text == TEXT_SHOCK:
+                if s == self.h.me(st):
+                    self.shock = (now - heard_age(ets[i]), tuple(self.h.pos(st)[:2]))
+                elif s in self.roster:
+                    self.shock_pet_t = now - heard_age(ets[i])
+            elif kind == "speech_heard" and s is not None and s not in self.roster and text.startswith("*"):
                 self.emote_watch(st, s, text, now, ets[i])      # the defaults: an unknown emote, a known one's reach
             elif kind == "effect" and e.get("source") and e.get("target") == self.h.me(st) \
                     and serial_of(e["source"]) not in self.roster:
                 self.shot_watch(st, serial_of(e["source"]), ets[i])
             elif kind == "speech_heard" and s == self.h.me(st) and text.startswith("-") and text[1:].isdigit():
+                if 0 <= now - heard_age(ets[i]) - self.shock_pet_t <= SHOCK_NEAR_S:
+                    self.shock = (self.shock_pet_t, tuple(self.h.pos(st)[:2]))
                 if self.cues:
                     self.reach_watch(st, ets[i], int(text[1:]))
                 self.far_watch(st)
@@ -6804,6 +6821,43 @@ class Team:
         pos = self.h.pos(st)
         return [w for w in self.windup_hits(st) if cheb(pos, w[1]) <= w[2]]
 
+    def shock_step(self, st) -> bool:
+        """A mechanical charge on us (self.shock) and we still stand on its tile: at once a step off it (SHOCK_STEPS), out
+        of fire, the area hits and the melee where a tile is, within --vet-range of the pets near, the nearest. Ahead of
+        the potion and every order (windup_step); not while held. Live 2026-12-24 12:52:44-48
+        (hunt-20261224-124544-11ae, Winterlands): 'All Kill', a potion, 'All Guard Me', the vet supplies and 'All Kill'
+        on the tile through two charges, 21 + 7 x 16, 100 -> 0 in 3.5 s."""
+        if self.shock is None:
+            return False
+        h, (t0, tile) = self.h, self.shock
+        if time.monotonic() - t0 > SHOCK_S or tuple(h.pos(st)[:2]) != tile:
+            self.shock = None
+            return False
+        v = self.view(st)
+        if v.walk is None or h.mover.held(st):
+            return False
+        fire = self.fire_tiles(st)
+        clear = ClearOf(merge_zones(self.area_zone(st), self.melee_zone(st)))
+        keep = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p["dist"] <= self.a.vet_range]
+        ok = [(not clear(t), any(cheb(t, p) > self.a.vet_range for p in keep), k, t)
+              for t, k in self.tiles_within(v, SHOCK_STEPS).items() if k and t[:2] not in fire]
+        self.shock = None
+        if not ok:
+            return False
+        best = min(ok)[-1]
+        label = "off the mechanical charge"
+        h.doing("reposition", f"Stepping off a mechanical charge to {best[0]},{best[1]}", best[:2])
+        self.count("shock_steps")
+        log(f"mechanical charge on us at {tile}: stepping off it to {best[:2]}")
+        try:
+            h.mover.walk_to(lambda: best[:2], 0, label, urgent=True, max_moves=2 * SHOCK_STEPS,
+                            max_route=2 * SHOCK_STEPS, mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"{label}: {e}")
+        return True
+
     def windup_step(self, st) -> bool:
         """A TELEGRAPHED special wound up with us within its reach (the executioner's '*prepares execution*' beside us;
         a '*charges*' with us within 1 of a pet within its jump):
@@ -6816,8 +6870,11 @@ class Team:
         (hunt-20261213-174912-d3df, Ossuary level 2): Logan stood beside an executioner on him through a vet channel,
         a potion and a Provocation's cursor, two executions -46 and -50 and their bleeds, dead (docs/NOTES.md "The
         Ossuary: dead to an executioner's executions, level 2"); 2026-12-15 20:47:44.76 (hunt-20261215-204214-a552,
-        Inferno level 2): a firestorm's Charge landed on the pets one off him, -28 (CHARGE_LAND_S)."""
+        Inferno level 2): a firestorm's Charge landed on the pets one off him, -28 (CHARGE_LAND_S). A mechanical charge
+        on us first (shock_step)."""
         self.update(st)
+        if self.shock_step(st):
+            return True
         hot = self.windup_on_us(st)
         if not hot:
             return False

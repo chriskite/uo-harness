@@ -19568,6 +19568,37 @@ def test_winterlands_black_ice():
           len(at) >= 2 and len(on_us) == len(at), f"waves {at} Logan {on_us}")
 
 
+def test_winterlands_mechanical_charge():
+    print("== Winterlands: a mechanical minion's charge on Logan ticks on the tile he stands on (live 2026-12-24 "
+          "12:52:44-48: two of them, 100 -> 0 in 3.5 s): the runner steps off it at once, on the second with its emote "
+          "over a pet only too ==")
+
+    def run(step=True, over_pet=False):
+        w, m = wl_fight("mechanical minion", (6776, 265))
+        hurts, sp = _log_hurts(w), m.spec["specials"][0]
+        m.spec = {**m.spec, "specials": []}              # none but the test's own
+        done = []
+
+        def watch():
+            if not done and w.t >= t0 + 2.0:
+                done.append(w.t)
+                w._shock(w.pets()[-1] if over_pet else w.player, sp)     # [-1]: the one hurt_loop's run claimed
+                if over_pet:
+                    w.player.shocks.append([w.t, sp["ticks"], w.player.pos[:2], sp])
+        t0, saved = w.t, tamer.Team.shock_step
+        if not step:
+            tamer.Team.shock_step = lambda self, st: False
+        try:
+            wl_run(w, 8, watch)
+        finally:
+            tamer.Team.shock_step = saved
+        return [n for _t, v, k, n in hurts if k == "shock" and v is w.player]
+    on, pet, off = run(), run(over_pet=True), run(step=False)
+    check("its emote over us: off the tile after 2 of its 4 numbers at most", 1 <= len(on) <= 2, str(on))
+    check("...over a pet, a number on us with it: the same", 1 <= len(pet) <= 2, str(pet))
+    check("...without the step all 4", len(off) == 4, str(off))
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -19729,7 +19760,8 @@ def main():
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
-              test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice):
+              test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
+              test_winterlands_mechanical_charge):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
