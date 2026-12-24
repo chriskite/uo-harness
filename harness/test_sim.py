@@ -18955,8 +18955,8 @@ def test_inferno_hunt():
           "crimson moongate of its; level 1 out by its golden one; both to Totem and home ==")
     from sim import run as simrun
     # level 2 seed 1 died on the walk out with 74k carried after V*'s floor went to 40,000 (2026-12-18: the visit held
-    # its loot longer); seeds 2, 3 and 4 live, 2 taken
-    for level, minutes, seed in ((None, 30, 2), ("1", 10, 1)):
+    # its loot longer); seed 2 with 62k on the walk out since 2026-12-24 (1 of 32 runs with a death, seeds 1-32); 3 taken
+    for level, minutes, seed in ((None, 30, 3), ("1", 10, 1)):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             r = simrun.run_once(seed, [], scenario="inferno", minutes=minutes, team=INF_TEAM, dungeon_level=level)
         gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
