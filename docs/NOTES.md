@@ -15402,7 +15402,10 @@ hoary wyrm: 119 over 7 fights), and the patrol keeps off that one (`Crawl.type_a
 
 Simulator, Winterlands normal, 32 runs seed 17, the pad in both: with `SPRAY_PAD`, `SPRAY_ORDER` and `AVOID_TYPES_FLAG`
 off -> on, the black ice on Logan 85 -> 31 an hour (19 -> 5 hits in ~152 waves), points 199,701 -> 200,210 an hour, runs
-with a death 3 -> 4 (four deaths in each batch; the shares of the other sources alike).
+with a death 3 -> 4 (four deaths in each batch; the shares of the other sources alike). The same pair on the night's later
+tree (the storm's and the casters' new data, the pets-first kills): 78 -> 57 an hour (19 -> 13 hits in ~140 waves), points
+194,743 -> 197,708, 2 runs with a death in both. Together 38 -> 18 hits. Left: waves while he is held, hurt or walking to
+a hurt pet inside the cone (seed 36: the ice counted as on the pets 12 off, no 'All Kill').
 
 ## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
 
