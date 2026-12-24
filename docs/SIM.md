@@ -4577,8 +4577,14 @@ since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead'
   within 2 of Logan 2.3 % of its time (1,851 s awake over some 100 crossings, 18 s each). Ten simulated crossings: 11 % of
   129 s each. What is left comes in fights with several of level 1's monsters up at once, Logan stepping from one's reach
   into another's; a keep of 4 for it (`AREA_R`) or a stand-off every 0.4 s changed nothing (48 -> 60, 124 -> 106 an hour,
-  6 and 10 crossings). Why the simulated crossing keeps them up 7 times longer is open.
-- **Tests:** `test_tidal_lead_unseen` (01:41:25), `test_tidal_lead_ooze` (00:16:11), `test_tidal_lead_feed` (the feed's and
+  6 and 10 crossings).
+- **Eleven monsters stood on the walk in that live has not** (`spawns_dropped`): spawn points of one first sighting each
+  in October. 117 visits of 2026-12-19 to 24 (five captures) passed within 12 tiles of each, one of its type within 6 of
+  it at first sight in 0-8 of them; the 18 kept points passed as often had theirs in 25-90 %. First crossings from home
+  under the live lags (24, seeds 17-40; live: 96 crossings, 107 s, 1.7 noughtilus kills, 54 / 31 / 10 / 3 % of the time
+  0 / 1 / 2 / 3 monsters awake within 12): 254 -> 167 s, 3.8 -> 2.7 noughtiluses, 39 / 30 / 17 / 7 -> 47 / 36 / 13 / 3 %;
+  the ooze on Logan 118 -> 83 an hour. The batches above are from before this.
+- **Tests:** `test_tidal_l1_spawns`, `test_tidal_lead_unseen` (01:41:25), `test_tidal_lead_ooze` (00:16:11), `test_tidal_lead_feed` (the feed's and
   the ooze's worst, 2026-12-19 13:37:28 and :42), `test_tidal_dig_tile`.
 - **The red at level 2's arrival (02:34:32):** docs/HUNT_LOOP.md "Back up through the teleporter we came by".
 - `run.py --json` has `player_damage_off_kind`: the damage on Logan off the hunting level by `"<transit box>: <kind>:

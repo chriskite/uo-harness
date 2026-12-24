@@ -8317,6 +8317,20 @@ def _nest_crab_scene(start, crab_at, pets_at):
     return w, crab, loop, clock, store, patched
 
 
+def test_tidal_l1_spawns():
+    print("== Tidal Tomb level 1's walk in: no monster stands where 117 live visits met none of its type ==")
+    # nightly 2026-12-24 (five captures of 2026-12-19 to 24): 11 of the spawns within 12 tiles of every walk had one of
+    # their type within 6 in 0-8 of 115-117 visits, the 18 others in 25-90 %; the simulated crossing killed 23 monsters to
+    # live's 6 and took 254 s to live's 106
+    w = World(load_scenario("tidal_tomb"), seed=1)
+    gone = [("bottomfeeder", 6644, 2036), ("mermadon", 6643, 2030), ("oozing noughtilus", 6641, 2034),
+            ("aquamarine smallshell", 6648, 2054), ("aquamarine smallshell", 6627, 2055),
+            ("aquamarine smallshell", 6664, 2069), ("dungeon-nest crab", 6632, 2054), ("dungeon-nest crab", 6637, 2025),
+            ("pincer crab", 6635, 2039), ("pincer crab", 6639, 2020), ("ruby smallshell", 6656, 2066)]
+    there = [(k, x, y) for k, x, y in gone if any(s["key"] == k and sim_cheb(s["at"], (x, y)) <= 4 for s in w.spawns)]
+    check("no spawn at the 11 points", not there, there)
+
+
 def test_tidal_dig_tile():
     print("== Tidal Tomb: a nest crab's Dig comes up on the tile its target stands on as it goes under, 0.5 s after "
           "'*digs*': stepped 3 off 0.1 s after the emote it follows Logan there, 0.7 s after it he is spared and the pet "
@@ -21662,7 +21676,7 @@ def main():
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
-              test_tidal_lead_unseen, test_tidal_lead_ooze, test_tidal_lead_feed,
+              test_tidal_lead_unseen, test_tidal_lead_ooze, test_tidal_lead_feed, test_tidal_l1_spawns,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
               test_tidal_l1_pets_first, test_tidal_lead_stale_kill,

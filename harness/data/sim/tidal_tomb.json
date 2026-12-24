@@ -533,15 +533,6 @@
   {
    "key": "bottomfeeder",
    "at": [
-    6644,
-    2036,
-    19
-   ],
-   "note": "level 1: first seen 11:01:26 (6644, 2036)"
-  },
-  {
-   "key": "bottomfeeder",
-   "at": [
     6629,
     2001,
     80
@@ -812,15 +803,6 @@
   {
    "key": "mermadon",
    "at": [
-    6643,
-    2030,
-    19
-   ],
-   "note": "level 1: first seen 11:01:28 (6643, 2030)"
-  },
-  {
-   "key": "mermadon",
-   "at": [
     6648,
     1937,
     51
@@ -853,15 +835,6 @@
     -126
    ],
    "note": "level 2: first seen 11:10:02 (6953, 2056)"
-  },
-  {
-   "key": "oozing noughtilus",
-   "at": [
-    6641,
-    2034,
-    19
-   ],
-   "note": "level 1: first seen 11:01:27 (6641, 2034), 11:01:28 (6646, 2031)"
   },
   {
    "key": "oozing noughtilus",
@@ -1119,14 +1092,9 @@
   {"key": "clearwater grouper", "at": [6883, 1946, -126], "note": "level 2: first seen 2026-10-25 11:35:19 (6883, 1946), capture 20261024_225113"},
   {"key": "voidfin", "at": [6882, 1985, -126], "note": "level 2: first seen 2026-10-25 11:36:33 (6882, 1985), capture 20261024_225113"},
   {"key": "biolumen shellpod", "at": [6883, 2001, -106], "note": "level 2: first seen 2026-10-25 11:36:40 (6883, 2001), capture 20261024_225113"},
-  {"key": "aquamarine smallshell", "at": [6648, 2054, -18], "note": "level 1: first seen 2026-10-26 20:30:55 (6648, 2054), 12 tiles from the type's nearest spawn, capture 20261026_183552"},
-  {"key": "dungeon-nest crab", "at": [6632, 2054, 20], "note": "level 1: first seen 2026-10-26 20:30:57 (6632, 2054), 18 tiles from the type's nearest spawn, capture 20261026_183552"},
-  {"key": "aquamarine smallshell", "at": [6627, 2055, 20], "note": "level 1: first seen 2026-10-26 20:31:01 (6627, 2055), 16 tiles from the type's nearest spawn, capture 20261026_183552"},
-  {"key": "pincer crab", "at": [6635, 2039, 20], "note": "level 1: first seen 2026-10-26 20:31:16 (6635, 2039), 10 tiles from the type's nearest spawn, capture 20261026_183552"},
   {"key": "mermadon", "at": [6624, 2044, 29], "note": "level 1: first seen 2026-10-26 20:31:17 (6624, 2044), 19 tiles from the type's nearest spawn, capture 20261026_183552"},
   {"key": "bottomfeeder", "at": [6645, 2023, 19], "note": "level 1: first seen 2026-10-26 20:31:19 (6645, 2023), 13 tiles from the type's nearest spawn, capture 20261026_183552"},
   {"key": "dungeon-nest crab", "at": [6626, 2021, 24], "note": "level 1: first seen 2026-10-26 20:31:19 (6626, 2021), 19 tiles from the type's nearest spawn, capture 20261026_183552"},
-  {"key": "pincer crab", "at": [6639, 2020, 20], "note": "level 1: first seen 2026-10-26 20:31:20 (6639, 2020), 14 tiles from the type's nearest spawn, capture 20261026_183552"},
   {"key": "oozing noughtilus", "at": [6634, 2017, 20], "note": "level 1: first seen 2026-10-26 20:31:21 (6634, 2017), 17 tiles from the type's nearest spawn, capture 20261026_183552; another 144 s after its death on the same tile"},
   {"key": "oozing noughtilus", "at": [6620, 2055, 20], "note": "level 1: first seen 2026-10-26 20:33:27 (6620, 2055), 21 tiles from the type's nearest spawn, capture 20261026_183552"},
   {"key": "bottomfeeder", "at": [6621, 2057, 20], "note": "level 1: first seen 2026-10-26 20:33:28 (6621, 2057), 23 tiles from the type's nearest spawn, capture 20261026_183552"},
@@ -1143,7 +1111,6 @@
   {"key": "flying manta", "at": [6693, 2077, -2], "note": "level 1: first seen 2026-10-26 20:44:02 (6693, 2077), 44 tiles from the type's nearest spawn, capture 20261026_183552; an unnamed manta body (2470) idle at (6693, 2076) on 2026-10-24 19:41:10"},
   {"key": "mermadon", "at": [6692, 2093, 3], "note": "level 1: first seen 2026-10-26 20:44:02 (6692, 2093), 63 tiles from the type's nearest spawn, capture 20261026_183552"},
   {"key": "oozing noughtilus", "at": [6688, 2089, -2], "note": "level 1: first seen 2026-10-26 20:44:03 (6688, 2089), 43 tiles from the type's nearest spawn, capture 20261026_183552"},
-  {"key": "dungeon-nest crab", "at": [6637, 2025, 20], "note": "level 1: first seen 2026-10-24 19:33:47 (6637, 2025), 11 tiles from the type's nearest spawn, capture 20261024_102346 (added 2026-10-26)"},
   {"key": "astral zoa", "at": [6846, 2087, -71], "note": "level 2: first seen 2026-10-24 19:52:11 (6846, 2087), 50 tiles from the type's nearest spawn, idle sightings within 8: 3, capture 20261024_102346 (added 2026-10-26)"},
   {"key": "biolumen shellpod", "at": [6850, 2089, -108], "note": "level 2: first seen 2026-10-24 19:52:11 (6850, 2089), 46 tiles from the type's nearest spawn, idle sightings within 8: 4, capture 20261024_102346 (added 2026-10-26)"},
   {"key": "drowned mariner", "at": [6852, 2072, -86], "note": "level 2: first seen 2026-10-24 19:52:12 (6852, 2072), 48 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261024_102346 (added 2026-10-26)"},
@@ -1160,8 +1127,6 @@
   {"key": "soulcatcher", "at": [6841, 2098, -28], "note": "level 2: first seen 2026-10-24 20:11:28 (6841, 2098), 19 tiles from the type's nearest spawn, idle sightings within 8: 2, capture 20261024_102346 (added 2026-10-26)"},
   {"key": "ironscale grouper", "at": [6931, 2088, -126], "note": "level 2: first seen 2026-10-26 22:39:03 (6931, 2088), 80 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261026_183552 (added 2026-10-26)"},
   {"key": "toxic zoa", "at": [6852, 2010, -56], "note": "level 2: first seen 2026-10-26 22:44:00 (6852, 2010), 13 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261026_183552 (added 2026-10-26)"},
-  {"key": "aquamarine smallshell", "at": [6664, 2069, -18], "note": "level 1: first seen 2026-10-27 22:10:12 (6664, 2069), 12 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261027_220057 (added 2026-10-28)"},
-  {"key": "ruby smallshell", "at": [6656, 2066, -18], "note": "level 1: first seen 2026-10-27 22:10:13 (6656, 2066), 11 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261027_220057 (added 2026-10-28)"},
   {"key": "biolumen shellpod", "at": [6847, 1983, -56], "note": "level 2: first seen 2026-10-27 22:18:12 (6847, 1983), 36 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261027_220057 (added 2026-10-28)"},
   {"key": "frenzyfin", "at": [6842, 1956, -121], "note": "level 2: first seen 2026-10-27 22:18:34 (6842, 1956), 64 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261027_220057 (added 2026-10-28)"},
   {"key": "frenzyfin", "at": [6820, 1920, -103], "note": "level 2: first seen 2026-10-27 22:19:54 (6820, 1920), 96 tiles from the type's nearest spawn, idle sightings within 8: 1, capture 20261027_220057 (added 2026-10-28)"},
@@ -1213,6 +1178,10 @@
   {"key": "tidal krait", "at": [7125, 2115, -50], "note": "level 3's middle: first seen 2026-12-12 16:19:13.15 (7125, 2115), idle, 54 tiles from the type's nearest spawn, 29 from the spawn captures' tiles; another player's giant scorpion had it 16:19:58 (passed over); capture 20261212_135714 (added 2026-12-12)"},
   {"key": "marinerbane", "at": [7373, 1957, 3], "respawn_s": [300, 300], "note": "the mini boss in its room (capture 20261030_175703, the guild's fight): first seen 21:09:33.16 at (7376, 1957, 2) 8 s after Logan's first arrival, then at (7373, 1957, 3) 300.2, 300.4 and 300.1 s after each death (21:11:12.17 -> 21:16:12.33, 21:18:35.37 -> 21:23:35.78, 21:25:32.71 -> 21:30:32.76); it fought within x 7373-7390, y 1953-1975. Its specials: specials.marinerbane"}
  ],
+ "spawns_dropped": {
+  "at": [["bottomfeeder", 6644, 2036], ["mermadon", 6643, 2030], ["oozing noughtilus", 6641, 2034], ["aquamarine smallshell", 6648, 2054], ["aquamarine smallshell", 6627, 2055], ["aquamarine smallshell", 6664, 2069], ["dungeon-nest crab", 6632, 2054], ["dungeon-nest crab", 6637, 2025], ["pincer crab", 6635, 2039], ["pincer crab", 6639, 2020], ["ruby smallshell", 6656, 2066]],
+  "note": "level 1's walk in: spawn points taken from one first sighting each in October that are not there: 117 visits (captures 20261219_115610, 20261220_113238, 20261221_154232, 20261223_174557, 20261223_211309) passed within 12 tiles of each, and one of its type was within 6 of it at first sight in 5, 0, 4, 1, 0, 3, 1, 6, 8, 8 and 6 of them. The 18 kept points passed as often had theirs in 25-90 % of the same visits. The two pincer crabs are a nest crab's emerged ones (its brood)"
+ },
  "spawn_note": "one spawn per cluster of a type's first sightings (sim/calibrate.py creatures; sightings of a type within 5 tiles merged, the earliest kept). The first 68 come from the first visit (2026-10-24 10:59:55-11:14:06, levels 1-2): a first look, not the Mausoleum's 41-visit check. The other 58 come from the later visits (2026-10-24 19:32-21:04 and 2026-10-25 11:21-11:36), only where the first visit couldn't see (a first sighting more than 18 tiles from every tile it stood on), so a spawn it had isn't counted twice: 13 on level 1's middle, 39 on level 2's west and north, 6 on level 3's first part. Most first sightings came at 16-18 tiles (the view's edge): the spawn points are where they stood then. Left out: the pincer crabs that '*emerges*' beside a fight (specials 'dungeon-nest crab' brood; 30 in all), other players and their pets (notoriety 1), the red player (docs/NOTES.md 'Tidal Tomb'), the recovery dolphin (oxygen.dolphins), 5 monsters whose name never came. 2026-10-26: the user walked all of level 1 (capture 20261026_183552, 20:30-20:45, within 12 tiles of 96 % of its floor); 25 spawns added (86 on level 1 now), one per idle first sighting (not war mode, not '*emerges*') more than 8 tiles from every spawn of its type (spawn_spread 4 and the 2-tile wander keep a spawn's own monster within ~6): 24 of today's, mostly the west rooms (x 6620-6648) and the south-east room (x 6688-6723, y 2056-2094) that had none, and a nest crab of 2026-10-24 19:33:47 the old 18-tile rule had left out (the first visit had seen that spot). Two idle pincer crabs far from any nest crab or scavenger are spawns; three within 3 tiles of one are taken for broodlings. 6 of the 61 earlier level 1 spawns met nothing of their type within 6 tiles today, in view 16-97 s each: kept (a respawn or another player's kill explains that). Later on 2026-10-26 the user's run through level 2 and level 3's first part (22:36:47-22:48:27, the same ground the earlier visits walked: every tile within 12 of one they stood on) brought no new type; by the same rule over all three captures 16 level 2 spawns were added (75 on level 2 now): 14 the old 18-tile rule had dropped (the west entry from the strip, x 6840-6872, y 2053-2098, had no astral zoa, soulcatcher, frenzyfin, razorfin, drowned mariner or shellpod spawn; 10 of them seen idle 2-5 times), 2 seen first that day (an ironscale grouper at (6931, 2088), a toxic zoa at (6852, 2010)). Level 3: none (its 6 types met where the spawns stand). 2026-10-27 (capture 20261027_220057, hand play 22:10-22:59): the user's run through level 2's north-west, level 3's west entrance and its north up to the boss approach; by the same rule 35 spawns added (level 1 2, level 2 10 on the north-west route x 6820-6847 y 1911-1983, level 3 23 on its west and north, x 7057-7141 y 1957-2138), 8 types new to the spawns (colossal scourgeon, drowned buccaneer, drowned swashbuckler, giant kelpdweller, giant toxic zoa, greater frenzyfin, greater voidfin, tidal krait); an idle pincer crab 3 tiles from a nest crab's spawn left out (a broodling); and two giant astral zoas outside the rule (one first seen fighting another player, one in 20261025_210102, a capture not in calibration.tags). 2026-10-31 (capture 20261030_175703, with the guild 21:03-21:31): by the same rule 3 spawns on level 3's west wall and its west side (two colossal pincer crabs, a giant kelpdweller; the other idle sightings stood within 8 of a spawn of their type), and Marinerbane in its room (its spawn's note; the room's other monsters are its summons, specials.marinerbane). 2026-12-12 (capture 20261212_135714, the hunt runner's first level 3 run and the user's hand play after it): 27 first sightings of level 3 types on level 3 in 16 clusters; 8 clusters lay more than 18 tiles from every level 3 tile the spawn captures stood on (the four calibration.tags, 20261025_210102, 20261030_175703; 20261028_165135 walked there too but its sightings never became spawns) and more than 8 from every spawn of their type, all in level 3's middle (x 7125-7206, y 2112-2145), which had none: 7 spawns by the idle rule (a tidal sea serpent, a colossal pincer crab, a colossal scourgeon, a greater frenzyfin, a giant combustive zoa, a giant kelpdweller, a tidal krait; the frenzyfin and the zoa at their idle respawns, their first sightings in war mode on another player's pets); a colossal pincer crab at (7131, 2137) left out (in war mode at first sight, never seen idle). The other 8 clusters lay within view of those visits, 1-2 from a spawn of their type but one (a colossal pincer crab at (7197, 2180), 20 from its type's nearest spawn, 3 from their tiles); 215 spawns in all",
  "others": {
   "enabled": false,
