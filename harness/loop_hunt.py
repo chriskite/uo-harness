@@ -6408,7 +6408,10 @@ class HuntLoop:
         if res["ok"]:
             data["out_s"] = round(time.monotonic() - t_fire, 1)     # the way out: the return's T (hunt_return)
         if severity not in PLANNED:
-            self.memory.juncture("hunt", "threat", f"Leaving the hunt by recall: {why}"
+            # the way out the leave took: with --leave-gate the moongate, the recall only after it from where the gate
+            # put us (live hunt-20261223-232703-2cd5 23:37:47 left by the moongate, the juncture said "by recall")
+            way = f"the moongate at {tuple(self.leave_gate)}" if self.leave_gates else "recall"
+            self.memory.juncture("hunt", "threat", f"Leaving the hunt by {way}: {why}"
                                  + ("" if res["ok"] else f" (recall failed: {res['failure']})"), severity, data)
         self.memory.job_event("hunt", "leave", data, **self._where(st))
         self.count("leaves")
@@ -9849,7 +9852,7 @@ class HuntLoop:
             return False
         if recall:
             if self.args.enter_recall is None:
-                raise Abort(f"left the hunt by recall ({why}); no --enter-recall to go back in")
+                raise Abort(f"left the hunt ({why}); no --enter-recall to go back in")
             if not (self.finished() or self.timed_out()):
                 self.wait_pk()
             if self.finished() or self.timed_out():
