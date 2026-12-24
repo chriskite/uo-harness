@@ -1091,6 +1091,16 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # -69 at 17:04:48; the session's death followed at 17:05:15
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
            "greater headless": 4, "greater earth elemental": 12, "black ice": 18}
+SPRAY_PAD = {"black ice": 1}  # its hit reaches this many tiles past its cone's edge (nav.cone_tiles)
+# ...and the kinds kept off from our 'All Kill' at one on, before it wakes: its cone toward where the pets will stand by
+# it (pet_end), Logan out of it by the fewest steps while they run there; never walked up to with the pets sent already
+# (Team.fight). The black ice's first wave comes 1.0-1.5 s after its war flag, its hit 0.6-0.9 s after its cue, sooner
+# than a step-out of more than 2 steps: live 2026-12-23 01:07:21-24 (hunt-20261222-233635-3153) 'All Kill' at one 6 off,
+# Logan 1 behind the pets, the stand-off at its wake 5 steps across its cone, -70 on the third; 14:44:40
+# (hunt-20261223-140109-e67f) "toward a target" 6 steps up to one 12 off the pets were sent at, -73 (P2, P5)
+SPRAY_ORDER = frozenset(("black ice",))
+SPRAY_ORDER_S = 2.5           # ...the pets on their way that long after the order; then its facing and where they stand
+SPRAY_VIEW_S = 10.0           # ...and the order stands this long with it out of view because we stepped back past its cone
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
                 "walking avalanche": 6, "greater headless": (5, 12),
                 "greater earth elemental": (6, 10), "black ice": (5, 10)}   # its wind-up's animation (action, or (action, frames))
@@ -2420,6 +2430,8 @@ class Team:
         self.grip = None                 # (monotonic time of a GRIPPERS line, its creature types) till grip_kill answers
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
+        self.kill_idle = False           # its target was idle then (spray_cone: a SPRAY_ORDER one's cone before it wakes)
+        self.kill_seen = None            # (serial, its tile, when) of a SPRAY_ORDER target in view (kill_order_over)
         self.area_kill_said = None       # (serial, the other awake one) area_kill last logged its no-'All Kill' for
         self.attack_t = {}               # serial -> first seen attacking us (this engagement)
         self.pet_attack_t = {}           # serial -> first seen hitting a pet while not on us (this engagement)
@@ -3187,7 +3199,13 @@ class Team:
         mob = st["world"]["mobiles"].get(f"0x{s:08X}")
         if mob is not None and mob.get("x") is not None and s not in self.h.dead \
                 and self.h.skip.get(s, 0) <= time.monotonic():
+            if type_key(mob.get("name")) in SPRAY_ORDER:
+                self.kill_seen = (s, (mob["x"], mob["y"]), time.monotonic())
             return False
+        if (mob is None or mob.get("x") is None) and self.kill_seen is not None and self.kill_seen[0] == s \
+                and s not in self.h.dead and time.monotonic() - self.kill_seen[2] <= SPRAY_VIEW_S \
+                and cheb(self.kill_seen[1], self.h.pos(st)) >= combat.VIEW_RANGE:
+            return False                  # we stepped out of its 18-long cone and so out of its view: the pets fight on
         why = "dropped" if mob is not None and mob.get("x") is not None and s not in self.h.dead else "gone"
         log(f"'All Kill' target 0x{s:08X} {why}: the pets off guard since; 'All Guard Me' due")
         self.kill_order = None
@@ -6447,8 +6465,10 @@ class Team:
             if s in self.roster or s in self.h.dead or mob.get("x") is None:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
-            if kind not in SPRAY_R or not ((mob.get("flags") or 0) & threats.FLAG_WARMODE or kind in SPRAY_WAKE and (
-                    s == pulled or BAND_KEEP and (self.effects.get(s) or {}).get("calm", 0) > now)):
+            if kind not in SPRAY_R or not (
+                    (mob.get("flags") or 0) & threats.FLAG_WARMODE or kind in SPRAY_ORDER and s == self.kill_order
+                    or kind in SPRAY_WAKE and (
+                        s == pulled or BAND_KEEP and (self.effects.get(s) or {}).get("calm", 0) > now)):
                 continue
             reach = None
             if kind in SPRAY_CUE_ONLY and self.spray_t.get(s, 0.0) <= now:
@@ -6746,10 +6766,25 @@ class Team:
             return {(c[0] + dx, c[1] + dy) for a in lines for dx in range(-r, r + 1) for dy in range(-r, r + 1)
                     if nav.in_band(a, dx, dy, r, band)}
         axes = {nav.facing(c, p) for p in at}
+        if kind in SPRAY_ORDER and s == self.kill_order and now - self.kill_t.get(s, -1e9) <= SPRAY_ORDER_S:
+            # the pets on their way to it: toward where they will stand too; sent at it idle, there alone (its first wave
+            # comes a second and more after they wake it)
+            to = {nav.facing(c, self.pet_end((p["x"], p["y"]), c)) for p in pets if (p["x"], p["y"]) != c}
+            if to and self.kill_idle:
+                axes, mob = set(), {}
+            axes |= to
         if mob.get("direction") is not None:
             axes.add(mob["direction"] & 7)
-        return {(c[0] + dx, c[1] + dy) for d in axes for dx in range(-r, r + 1) for dy in range(-r, r + 1)
-                if nav.in_cone(d, dx, dy, r)}
+        return {(c[0] + dx, c[1] + dy) for d in axes for dx, dy in nav.cone_tiles(d, r, SPRAY_PAD.get(kind, 0))}
+
+    @staticmethod
+    def pet_end(p, c) -> tuple:
+        """The tile beside `c` a pet on `p` sent at it ends on: a step toward it each time, both ways at once while both
+        are left (live 2026-12-23 01:07:23: from (6784, 274) to (6788, 278) by the ice on (6788, 279))."""
+        x, y = p
+        while cheb((x, y), c) > 1:
+            x, y = x + (c[0] > x) - (c[0] < x), y + (c[1] > y) - (c[1] < y)
+        return x, y
 
     def slam_landings(self, st) -> list[tuple]:
         """[(its (x, y), its cone SPRAY_LAG longer with its own ring (SPRAY_NEAR), knockback tiles, the monotonic time
@@ -7016,6 +7051,8 @@ class Team:
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
         if not landing and self.area_kill(st, pos):
             return True                   # the pets guarding by us bring a target-area hit's zone along: 'All Kill' first
+        if not landing and self.sprayer_kill(st, pos):
+            return True                   # the pets by us aim an awake black ice's cone at us: 'All Kill' first
         if now - self.standoff_t < STANDOFF_REPEAT_S and not landing:
             return False
         zone = self.area_zone(st, far=DIP)     # with the reach the dip stands out of (the zoas' volley round its target)
@@ -7246,6 +7283,27 @@ class Team:
         if self.kill_order == s:
             self.guard_needed = False     # not 'All Guard Me' over it: on_kill or kill_order_over asks for it after
         return True
+
+    def sprayer_kill(self, st, pos) -> bool:
+        """--winterlands: in the cone of an awake SPRAY_ORDER sprayer (the black ice) that is ours to fight now
+        (HuntLoop.pick_target) and the pets not sent at it: 'All Kill' at it before the step out. Its cone follows the
+        pets, by us on guard: out of it alone was 8 steps back, out of 'All Kill''s range, and the patrol back in; the
+        pets gone at it, its flank is a few steps off (sprayers). Not while a walk up is unsafe (approach_unsafe)."""
+        h, now = self.h, time.monotonic()
+        if not getattr(self.a, "winterlands", None):
+            return False
+        for s, mob, kind, cone in self.sprayers(st):
+            if kind in SPRAY_ORDER and s != self.kill_order and tuple(pos[:2]) in cone \
+                    and cheb(pos, (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, s) \
+                    and self.wl_kill_due(st, s, mob, now) and not self.kill_unseen(st, s, now) \
+                    and self.approach_unsafe(st) is None and h.pick_target(st) == s:
+                log(f"in the cone of the awake {kind} 0x{s:08X} {cheb(pos, (mob['x'], mob['y']))} off, the pets by us: "
+                    f"'All Kill' at it, then out of it")
+                self.count("sprayer_kills")
+                self.guard_needed = False     # a guard owed from the last kill would call them back; due again after it
+                self.all_kill(s)
+                return True
+        return False
 
     def shallow_tile(self, st, zone: dict, reach: list | None = None, fits=None):
         """stand_off's tile where none within STANDOFF_MOVES is clear of `zone` (or none an idle monster wouldn't see
@@ -7713,9 +7771,12 @@ class Team:
         # monster's reach, toward or past it; staying", its shards -63, -64, -64, and 10-11 s later the next on the same
         # tile (00:16:38 and 00:16:48, 01:07:24 and 01:07:35); its flank 7-8 steps off was out of it
         # (a kind whose cone is kept only from its cue, SPRAY_CUE_ONLY, has its own rules between cues: not this)
+        # ...and out of a SPRAY_ORDER one's cone by the fewest steps whatever tile nearer the pets there is: every step in
+        # it may be the one its wave finds us on (live 2026-12-23 01:07:23: 5 steps across it before 3 out of it)
         in_cone = False
-        if not cands and STANDOFF_CONE_MOVES > moves and not (spray or scorch) \
-                and self.spray_tiles(st).get(tuple(v.pos[:2])) not in (None, *SPRAY_CUE_ONLY):
+        if STANDOFF_CONE_MOVES > moves and not (spray or scorch) \
+                and (cone := self.spray_tiles(st).get(tuple(v.pos[:2]))) is not None and cone not in SPRAY_CUE_ONLY \
+                and (not cands or cone in SPRAY_ORDER):
             cands, in_cone = candidates(True, STANDOFF_CONE_MOVES)[0], True
         here_hit = judged(v.pos)
         here = here_hit[:2]
@@ -8900,6 +8961,14 @@ class Team:
             # unhurt, wasn't `engaged` and "toward a target: route 57 steps" took Logan 12 off them past an idle
             # lighthouse shellpod and combustive zoa, 87 -> 27
             # nor toward one awake and coming at us (coming): it walks into the pets on guard here (the wait below)
+            if not on_us and getattr(h.args, "winterlands", None) and type_key(mob.get("name")) in SPRAY_ORDER \
+                    and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, serial):
+                # the pets sent at it from here: never up to it ourselves (SPRAY_ORDER)
+                if self.bard_others(st, serial, now):
+                    return
+                h.doing("wait", f"The pets go for {name}; keeping out of its cone", (mob["x"], mob["y"]), serial)
+                time.sleep(0.4)
+                return
             if not on_us and not shy_idle and cheb(h.pos(st), (mob["x"], mob["y"])) > APPROACH_R \
                     and not self.hold_reason(st) and not (not on_pets and self.coming(st, serial, mob)):
                 if PETS_BUSY_HOLD and (busy := h.pets_busy(st)) is not None:
@@ -9926,8 +9995,10 @@ class Team:
         if not self._aim(cur, serial, combat.VIEW_RANGE, player=player):
             return
         self.count("kill_commands")
-        if not settle:
+        if not settle or type_key(mob.get("name")) in SPRAY_ORDER:    # a sprayer: out of its cone at once (sprayers)
             self.kill_order, self.kill_mark = serial, (mark, time.monotonic())
+            self.kill_idle = not (mob.get("flags") or 0) & aggro.WAR
+            self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic()) if mob.get("x") is not None else None
             return
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):

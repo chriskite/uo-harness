@@ -29,6 +29,7 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import functools
 import glob
 import heapq
 import itertools
@@ -93,6 +94,18 @@ def in_cone(d: int, dx: int, dy: int, r: int) -> bool:
         return False
     fx, fy = DIR_DELTA[d]
     return (fx * dx + fy * dy) / (math.hypot(fx, fy) * math.hypot(dx, dy)) >= math.cos(math.pi / 4) - 1e-9
+
+
+@functools.lru_cache(maxsize=None)
+def cone_tiles(d: int, r: int, pad: int = 0) -> frozenset:
+    """The (dx, dy) of in_cone's cone for a mobile facing `d`, and with `pad` each other tile within `pad` of one of it, at
+    most `r` off: the Winterlands black ice's shards hit a tile beyond their cone's edge (docs/NOTES.md "Winterlands: the
+    black ice's cone is a tile wider than 90 degrees")."""
+    cone = {(dx, dy) for dx in range(-r, r + 1) for dy in range(-r, r + 1) if in_cone(d, dx, dy, r)}
+    if pad:
+        cone = {(x + a, y + b) for x, y in cone for a in range(-pad, pad + 1) for b in range(-pad, pad + 1)
+                if 1 <= max(abs(x + a), abs(y + b)) <= r}
+    return frozenset(cone)
 
 
 def in_band(aim: tuple, dx: int, dy: int, r: int, width: tuple) -> bool:

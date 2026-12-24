@@ -1756,7 +1756,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   (any sprayer whose cone is kept all fight long; not the earth elemental's, `SPRAY_CUE_ONLY`). Before, "every clear tile
   within 6 steps is in an awake melee monster's reach, toward or past it; staying" and wave after wave on him
   (docs/NOTES.md "Winterlands: staying in the black ice's cone (live 2026-12-22/23)"). test_sim
-  `test_winterlands_black_ice_far_cone`.
+  `test_winterlands_black_ice_far_cone`. **Since 2026-12-24** its cone is kept a tile wider than 90 degrees
+  (`SPRAY_PAD`), and from our own 'All Kill' at one on, before it wakes (`SPRAY_ORDER`): toward the tile the pets will
+  stand on beside it (`Team.pet_end`), Logan out of it by the fewest steps while they run there. One awake with him in
+  its cone and the pets by him gets the 'All Kill' first (`Team.sprayer_kill`), and he never walks up to one within
+  `WL_KILL_R` ("toward a target"). docs/NOTES.md "Winterlands: the black ice's cone is a tile wider than 90 degrees";
+  test_sim `test_winterlands_black_ice_order`.
   **Time Dungeon's slams, gusts and traps** (since 2026-12-18; docs/NOTES.md "Time Dungeon: level 1 by hand
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the

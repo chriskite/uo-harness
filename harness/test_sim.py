@@ -20380,6 +20380,88 @@ def test_winterlands_black_ice_far_cone():
           all(len(on_us) >= 2 for on_us, _w in old), str(old))
 
 
+def _ice_moment(logan, ice, pets, seconds=0.0, awake=False, first=1.1, ask=None):
+    """The black ice on `ice` standing still, its first wave `first` s after it has a target, the next 9.5 s on; both of
+    his Winterlands pets on `pets` on guard, Logan on `logan` at 100. Idle till a pet comes within 4 (`awake`: in war mode
+    at nobody of ours) -> (his shard hits, [(wave, his tile, in its cone or a tile past its edge)], the log, `ask`'s)."""
+    import nav
+    from sim import pets as simpets
+    base = load
+    try:
+        globals()["load"] = lambda name: (sc := base(name), simpets.select(sc, "FlUOrencePugh, ScarletUOhansson", None))[0]
+        w, m = wl_fight("black ice", logan, at=(*ice, 40), pets=pets)
+    finally:
+        globals()["load"] = base
+    hurts = _log_hurts(w)
+    w.player.hits_max = 100
+    for p in w.pets():
+        p.hits = p.hits_max = 100000
+        p.rooted_until, p.mode = 0, "guard"
+    m.spec = {**m.spec, "aggro_range": 1 if awake else 4,
+              "specials": [{**sp, "first_s": [first, first], "every_s": [9.5, 9.5]} for sp in m.spec["specials"]]}
+    if ask is None:
+        w._warm(m, awake)
+        m.target, m.threat = None, {}
+        m.cd.pop("ice_shards", None)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, pets))
+    loop.args.winterlands, loop.args.pull_range = "normal", 12
+    waves, got, out = {}, None, io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            if ask is not None:
+                got = ask(loop)
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < seconds and w.player.alive:
+                loop.spot = loop.fight_spot = tuple(w.player.pos[:2])    # crawling: no spot to walk back to
+                loop.tick()
+                if m.spray is not None:
+                    x, y = w.player.pos[:2]
+                    waves.setdefault(round(m.spray["t0"], 1),
+                                     ((x, y), (x - m.x, y - m.y) in nav.cone_tiles(m.spray["d"], 18, 1)))
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    return [n for _, v, k, n in hurts if k == "spray" and v is w.player], list(waves.values()), out.getvalue(), got
+
+
+def test_winterlands_black_ice_order():
+    print("== Winterlands: the black ice's cone is a tile wider than 90 degrees, and Logan leaves it from our 'All Kill' "
+          "on, never walks up to it: the live 2026-12-23 hits that the far step (fb6ea5d) left ==")
+    import nav
+    # its hits on Logan a tile outside the 90-degree cone: hunt-20261222-233635-3153 01:07:35 (6784, 276) of (6788, 279)
+    # facing north, "0 into an area hit's reach", -66; hunt-20261223-140109-e67f 14:25:42 (6791, 275) of (6788, 277),
+    # -64; hunt-20261223-171047-24f6 17:26:26 and :35 (6807, 271) of (6809, 274) facing west, looting, -81 and -71
+    edge = (((6784, 276), (6788, 279), 0), ((6791, 275), (6788, 277), 0), ((6807, 271), (6809, 274), 6))
+    check("the live tiles hit: out of the 90-degree cone, in the runner's keep",
+          all(not nav.in_cone(d, x - ix, y - iy, 18)
+              and (x - ix, y - iy) in nav.cone_tiles(d, 18, tamer.SPRAY_PAD["black ice"])
+              for (x, y), (ix, iy), d in edge))
+    # 01:07:21-24: 'All Kill' at it idle 6 off, the pets by Logan; at its wake 5 steps across its cone, -70 on the way out,
+    # and on the tile that step-out chose, (6784, 276), -66 at the next wave but one
+    start = ((6784, 273), (6788, 279), (6784, 274))
+    # 14:44:40-44: it awake 11 off on another player's elemental, the pets by Logan: 'All Kill', then "toward a target:
+    # route 6 steps" to (6782, 271), 5 off it, -73 (100 -> 27)
+    awake = ((6776, 265), (6787, 276), (6776, 266))
+    loot = lambda loop: loop.team.loot_tile(loop.state(), (6805, 273))    # noqa: E731
+    hits, waves, log, _ = _ice_moment(*start, seconds=13)
+    check("01:07:21: out of its cone before its first wave and at the second, no shard on him",
+          not hits and len(waves) >= 2 and not any(inside for _, inside in waves), f"{hits} {waves}")
+    hits, waves, log, _ = _ice_moment(*awake, seconds=5, awake=True, first=0.5)
+    check("14:44:40: the pets sent at it, no step toward it, no shard on him",
+          not hits and 'said "All Kill"' in log and "toward a target" not in log, f"{hits} {waves}")
+    at, why = _ice_moment((6806, 278), (6809, 274), (6808, 274), ask=loot)[3]
+    check("17:26:19: no loot walk to the arachnid's corpse beside it: every tile round it is in its cone",
+          at is None and "area hit's reach" in (why or ""), f"{at} {why}")
+    was = tamer.SPRAY_PAD, tamer.SPRAY_ORDER
+    tamer.SPRAY_PAD, tamer.SPRAY_ORDER = {}, frozenset()
+    try:
+        hits, waves, log, _ = _ice_moment(*start, seconds=13)
+    finally:
+        tamer.SPRAY_PAD, tamer.SPRAY_ORDER = was
+    check("...as the runner played it: still in its cone at a wave, hit", hits and any(i for _, i in waves),
+          f"{hits} {waves}")
+
+
 def test_winterlands_pets_unseen_no_spin():
     print("== Winterlands: a target no pet sees: 'All Kill' is decided once, not again every tick for 4 s with nothing "
           "done (run review hunt-20261223-225156-4b7f finding 2); the runner goes on to its other work ==")
@@ -20758,7 +20840,8 @@ def main():
               test_aegis_blood_daemon_land, test_aegis_sorcerer_volley,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
-              test_winterlands_black_ice_far_cone, test_winterlands_pets_unseen_no_spin,
+              test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order,
+              test_winterlands_pets_unseen_no_spin,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

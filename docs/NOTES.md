@@ -15368,9 +15368,31 @@ stayed and each wave found him. Now (`tamer.STANDOFF_CONE_MOVES` 12) standing in
 is kept all fight long, with no clear tile within the stand-off's steps, it looks 12 steps out, toward or past a melee
 monster too, the fewest steps first. The other two that evening came on the step-out from its cue walking 3 steps
 through the cone (01:07:24, the hit 0.73 s after the action 5 seen) and on a vet tile 4 off it that the runner read as
-out of every area hit's reach (01:07:35); neither is answered by this. test_sim `test_winterlands_black_ice_far_cone`
+out of every area hit's reach (01:07:35); neither is answered by this (the next section). test_sim `test_winterlands_black_ice_far_cone`
 (the 00:16:37 and 23:52:32 layouts under the live animation lag's longest, 1.94 s: before, 2 of 2 waves on him in
 each; after, none).
+
+## Winterlands: the black ice's cone is a tile wider than 90 degrees (nightly 2026-12-24)
+
+The same damage-review row, the moments fb6ea5d left. Every black ice wave of the window's captures replayed with its
+facing, Logan's tile when 'Ice shards pierce your armor!' came and the ice art's tiles. Six of the hits found him one tile
+outside the 90-degree cone (`nav.in_cone`), 3-4 off it: (3, -2) and (-4, -3) of one facing north (2026-12-20 11:42:42,
+2026-12-21 00:08:51, 2026-12-23 01:07:35 and 14:25:42), (-2, -3) of one facing west (2026-12-23 17:26:26 and 17:26:35,
+-81 and -71, looting there 11 s). The runner had read those tiles as "0 into an area hit's reach" and as clear of its cone,
+so its step-outs, vet tiles and loot tiles ended on them. Its war flag was there all the time, unlike last night's guess.
+Data: `specials."black ice"` `pad` 1; the runner: `tamer.SPRAY_PAD`; both read `nav.cone_tiles`.
+
+The rest were walks. 01:07:21-24 (hunt-20261222-233635-3153): 'All Kill' at one idle 6 off with the pets beside Logan; at
+its wake 1.1 s later the stand-off set out 5 steps across its cone, its first wave came 1.1 s after the wake, and the
+hit 0.73 s after the cue. The step-out on a cue has time for 2-3 steps, so where he stands when it wakes decides. 14:44:40
+(hunt-20261223-140109-e67f): "toward a target" walked him from 12 to 5 off one the pets had just been sent at, -73, 100 ->
+27. Now its cone counts from the order on, toward where the pets will stand (`SPRAY_ORDER`, `pet_end`), he leaves it by the
+fewest steps, and no walk goes up to one within 'All Kill''s range. One already awake can fire while the pets are still
+running, so its cone toward them counts too; then he may step back past its 18 tiles and lose sight of it, and the order
+stands 10 s (`SPRAY_VIEW_S`) instead of "gone ... 'All Guard Me'" calling the pets back.
+
+14:25:42 (-64) is only half answered: that tile is in the keep now, but the ice had woken on Logan himself, 13 ahead of the
+pets, after "patrol to (6787, 277)" ended 3 off it. test_sim `test_winterlands_black_ice_order` (the live tiles).
 
 ## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
 
