@@ -6,8 +6,8 @@
   "calibration": {
     "facet": 0,
     "boxes": [[7221, 1061, 7531, 1426]],
-    "tags": ["20261217_130323", "20261218_103034", "20261218_190918", "20261220_113238"],
-    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18; 20261218_190918 (the runner's 2026-12-18 evening runs, nightly 2026-12-19) and 20261220_113238 (the runner's 2026-12-20 18:12-18:52 runs with Clicquot and Borealish, nightly 2026-12-21)"
+    "tags": ["20261217_130323", "20261218_103034", "20261218_190918", "20261220_113238", "20261223_211309"],
+    "note": "sim/calibrate.py's region: level 1's flood fill padded by 5. Only the packets with Logan in the box count: the seven trips of 2026-12-17 21:09-22:19 (capture 20261217_130323, the day's Cavernam runner runs outside it); and the runner's first live run 2026-12-18 10:33-10:39 (capture 20261218_103034, its slams' reach: specials' note), in the tags since 2026-12-18; 20261218_190918 (the runner's 2026-12-18 evening runs, nightly 2026-12-19) and 20261220_113238 (the runner's 2026-12-20 18:12-18:52 runs with Clicquot and Borealish, nightly 2026-12-21); 20261223_211309 (the user's hand play 2026-12-23 22:02-22:39, nightly 2026-12-24)"
   },
   "inherit": {
     "from": "mausoleum",

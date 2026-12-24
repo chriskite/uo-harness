@@ -11666,12 +11666,14 @@ def test_spray_loot_wait():
         store.close()
         simclock.uninstall(patched)
     said = [ln for ln in buf.getvalue().splitlines() if "looting" in ln or "corpse" in ln]
-    check("loot_tile: a wait, 'the corpse at (6944, 2060) lies in the ocean bedrock's spray cone, ...'",
-          spot is None and bool(why) and why.startswith("the corpse at (6944, 2060) lies in the ocean bedrock's spray "
-                                                        "cone"), f"{spot} {why}")
-    check("the loot: 'not looting ... yet: the corpse at (6944, 2060) lies in the ocean bedrock's spray cone'; kept "
-          "queued, Logan where he stood, out of the cone",
-          any("not looting" in ln and "spray cone" in ln for ln in said) and c in loop.corpses
+    # the bedrock's swing reaches 2 (nightly 2026-12-22): its area rule names the wait before the cone's does
+    waits = ("lies in the ocean bedrock's spray cone", "into an area hit's reach")
+    check("loot_tile: a wait, the corpse at (6944, 2060) in the ocean bedrock's cone or swing",
+          spot is None and bool(why) and why.startswith("the corpse at (6944, 2060) lies ")
+          and any(t in why for t in waits), f"{spot} {why}")
+    check("the loot: 'not looting ... yet: the corpse at (6944, 2060) lies ...'; kept queued, Logan where he stood, "
+          "out of the cone",
+          any("not looting" in ln and any(t in ln for t in waits) for ln in said) and c in loop.corpses
           and tuple(w.player.pos[:2]) == start and start not in cone, f"{said[:2]} at {w.player.pos}")
 
 

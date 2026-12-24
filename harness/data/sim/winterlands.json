@@ -22,7 +22,9 @@
       "20261220_113238",
       "20261221_081633",
       "20261221_124038",
-      "20261221_154232"
+      "20261221_154232",
+      "20261223_174557",
+      "20261223_211309"
     ],
     "note": "sim/calibrate.py's region: the Normal copy of the island (winterlands.NORMAL_BOX, x 6616-6975, y 64-359 with its open water south). Only the packets with Logan in the box count: in capture 20261219_115610 the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02 and 17:30:42-17:38 (the user took over at 17:31:19). The Hard run (13:19:39-13:34:28, the east copy at +704, +436) is out: calibrate has one region for every tag, and Hard's creatures have 1.5x the hits and other numbers"
   },
