@@ -4505,9 +4505,10 @@ with a full pack: median visits of 27-37 min with 90,000-147,000 gold, where liv
 with 19,400, 106 of them ended by the pack. Live thus starts a visit three times as often an hour, each one past the
 giant astral zoa at (7157, 2195) by the arrival (at least 178 of the window's 521 giant astral tile spells came from there);
 the simulator spent 0.32-0.35 of its hits' damage in crawl zone 5, live 0.13. A parity batch takes
-`--set "sim.world.PACK_WEIGHT=(196,450)"` for Tidal Tomb: the threshold's stones less the gold the pack still holds, in
-the runner's "return threshold" lines at the arrival (median of 123 in the window, 48-410; it counts the gold looted on
-the walk in, which the simulated walk brings too, so the base at home is somewhat lower).
+`--set "sim.world.PACK_WEIGHT=(60,450)"` for Tidal Tomb, Logan's weight at home (a full pack live: 433 stones with 35,000-
+38,000 gold). Not the weight at the arrival (the threshold's stones less the gold the pack still holds, in the runner's
+"return threshold" lines there: median 196 of 123, 48-410): it counts the gold looted on the walk in, which the simulated
+walk brings too, and with 196 every visit of a 64-run batch arrived at 430+ stones and went home at once.
 
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
