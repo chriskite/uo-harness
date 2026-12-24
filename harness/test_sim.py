@@ -9630,6 +9630,50 @@ def test_wipe_regroup_no_leave():
           not left, f"{left[:2]}")
 
 
+def test_wipe_regroup_followed():
+    print("== pets wiped twice, the pair after Logan to his fall back (live 2026-12-24 14:28:18-23, Tidal Tomb level 3): "
+          "once a pet is up 'All Guard Me' and the fight goes on there: no fall back off it, no leave ==")
+    import copy
+    from agent_link import Abort
+    z = -50
+    w = tidal_world((7127, 2138), [{"key": "giant kelpdweller", "at": [7127, 2135, z]},
+                                   {"key": "greater frenzyfin", "at": [7129, 2135, z]}], z=z, team="widows")
+    mons = [o for o in w.mobs.values() if o.kind == "monster"]
+    for o in mons:
+        o.spec = {**copy.deepcopy(o.spec), "specials": [], "melee": [1, 1, 1], "melee_player": [1, 1]}
+        o.hits = o.hits_max = 10 ** 6
+    flo, sca = w.pets()
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord", "--no-provoke"))
+    for o in mons:
+        _hold_on(w, o, w.player)                 # after him for good, as live
+    died, first_up, log_at_up = None, None, 0
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            for k in range(80):
+                if k == 2:
+                    w.die(flo, mons[1])
+                if k == 5:
+                    w.die(sca, mons[0])
+                clock.advance(0.5)
+                try:
+                    loop.tick()
+                except Abort as e:
+                    died = str(e)
+                    break
+                if k > 5 and first_up is None and any(not p.ghost for p in w.pets()):
+                    first_up, log_at_up = k, len(buf.getvalue())
+        text = buf.getvalue()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    after = text[log_at_up:].splitlines()
+    fell = sum("pets wiped twice: falling back to" in ln for ln in text.splitlines())
+    bad = [ln for ln in after if "falling back to" in ln or "LEAVING" in ln or "leaving a losing fight" in ln]
+    check("a fall back, a pet raised there", died is None and fell >= 1 and first_up is not None, f"{died} {fell} {first_up}")
+    check("...then no fall back and no leave with the pair still on him, 'All Guard Me' said",
+          first_up is not None and not bad and any('said "All Guard Me"' in ln for ln in after), f"{bad[:3]}")
+
+
 def test_no_dip_after_two_wipes():
     print("== two pet deaths at the greater frenzyfin + giant combustive zoa pair (Tidal Tomb level 3): no dip into its "
           "reach till the pets are healed, no 'All Follow Me' and no fall back, 'All Guard Me' for each pet raised ==")
@@ -9805,6 +9849,29 @@ def test_hand_command():
           "user_said 'All Guard Me'",
           hand == ("all guard me", False, "All Guard Me") and 'the pets told "All Guard Me" by hand' in out.getvalue(),
           f"{hand} {out.getvalue().splitlines()[-2:]}")
+
+
+def test_own_command_read_late():
+    print("== our own 'All Follow Me' heard back at once, its event read 9 s later (after a walk) and after our 'All Guard "
+          "Me' (live 2026-12-24 14:10:30-40): ours, not the user's; the pets on guard ==")
+    w = world_with([], seed=7)
+    loop, clock, store, patched = hurt_loop(w, 100)
+    team, out = loop.team, io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            team.say("all follow me")
+            clock.advance(0.2)
+            loop.state()                       # its echo in: nobody looks yet (the walk)
+            clock.advance(9.0)
+            team.say("all guard me")
+            clock.advance(0.2)
+            team.update(loop.state())
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("no 'by hand', user_cmd none, the pets not counted on follow",
+          team.user_cmd is None and not team.on_follow and "by hand" not in out.getvalue(),
+          f"{team.user_cmd} {team.on_follow} {out.getvalue().splitlines()[-3:]}")
 
 
 def test_hand_guard_stops_leave():
@@ -19679,8 +19746,9 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
+              test_wipe_regroup_followed,
               test_no_dip_after_two_wipes,
-              test_leave_hold_melee, test_hand_command, test_hand_guard_stops_leave,
+              test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,
               test_patrol_refusal_holds,
               test_standoff_follow_hops,

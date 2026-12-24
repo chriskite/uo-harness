@@ -2764,7 +2764,7 @@ def wl_guard_not_kill_run():
     for name in ("wait", "pos", "open_containers"):
         setattr(TamerLink, name, getattr(Link, name))
     W4 = 0x00061E11
-    out = {}
+    out, sent = {}, {}
     for case in ("on the pets", "no pet sees it", "neither"):
         db = os.path.join(tempfile.mkdtemp(), "harness.db")
         store = memory.Memory(db)
@@ -2788,10 +2788,15 @@ def wl_guard_not_kill_run():
                 loop.team.pet_sight_step = lambda s: False
             n = len(link.log)
             loop.team.all_kill(W4)
+            sent[case] = not loop.team.kill_unseen(loop.state(), W4, time.monotonic())
         finally:
             store.close()
         out[case] = ([x[2] for x in link.log[n:] if x[1] == "say"],
                      [x[3] for x in link.log[n:] if x[1] == "target" and x[2] == "kill"])
+    # live 2026-12-24 14:44:14-33 (hunt-20261224-143106-ff17): fight's 'All Kill' again on every tick, all_kill sending
+    # nothing, Logan standing there 19 s
+    check("...and right after, the rules hold their next 'All Kill' at it (kill_unseen) and go on to something else",
+          sent == {"on the pets": False, "no pet sees it": False, "neither": True}, str(sent))
     check("on the pets: 'All Guard Me', no 'All Kill'; no pet sees it: nothing said; else 'All Kill' at it",
           out["on the pets"] == (["All Guard Me"], []) and out["no pet sees it"] == ([], [])
           and out["neither"] == (["All Kill"], [W4]), str(out))

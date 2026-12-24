@@ -1608,10 +1608,10 @@
     "action": 9,
     "first_s": [0.43, 0.48],
     "range_min": 2,
-    "range_max": 8,
+    "range_max": 9,
     "delay_s": [0.41, 0.43],
     "cooldown_s": 20.0,
-    "note": "capture 20261027_220057, 2 ropes (22:26:58.88, 22:30:40.34), both 0.43-0.48 s after it went to war with its target (GraveRobber) 6-7 tiles off; 0.41-0.43 s later it stood on the tile its target held at the rope, its swings going on (the first number 0-1.8 s after). None while its target was beside it (~45 s of fighting), and never twice: cooldown_s a bound only [INFERENCE: >= 20 s]; range_max [INFERENCE: seen only from 6-7]. The sim lands it beside the target (the charge's landing)"
+    "note": "capture 20261027_220057, 2 ropes (22:26:58.88, 22:30:40.34), both 0.43-0.48 s after it went to war with its target (GraveRobber) 6-7 tiles off; 0.41-0.43 s later it stood on the tile its target held at the rope, its swings going on (the first number 0-1.8 s after). None while its target was beside it (~45 s of fighting), and never twice: cooldown_s a bound only [INFERENCE: >= 20 s]; range_max 9: hunt-20261224-132939-b452 13:38:00, roped to Logan from 9 off 0.5 s after it woke, a hit of 41 0.5 s later (before: seen from 6-7). The sim lands it beside the target (the charge's landing)"
    }
   ],
   "drowned buccaneer": [

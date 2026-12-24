@@ -322,9 +322,12 @@ LEAVE_WIPED_N = 2
 # goes on there, the pets on guard, no dip into the group's reach till they are healed (no_dip). Not a leave (user
 # 2026-12-23, after a 23:37 Tidal Tomb 3 leave: "I thought we fixed it so the runner didn't try to leave the entire
 # dungeon just because pets died a couple of times, it was supposed to just regroup somewhere safe if possible and keep
-# ressing the pets and sending them to fight mobs via 'All Guard Me'"). The group following us there ends the regroup
-# and falls back again (wipe_fallback_due); the leave (LEAVE_WIPED) only once WIPE_FALLBACK_LEGS fall backs at one group
-# have each been followed and it is still on us or within NO_PET_R.
+# ressing the pets and sending them to fight mobs via 'All Guard Me'"). The group following us there with a pet up again:
+# the pets on guard and the fight goes on there (regroup_over). With none up: another fall back (wipe_fallback_due); the
+# leave (LEAVE_WIPED) only once WIPE_FALLBACK_LEGS of them were followed so, still no pet up. Until 2026-12-24 a pet up
+# made no difference: live 14:28:18-23 (hunt-20261224-141006-5bb5, Tidal Tomb 3) both pets raised at 14:28:19, a giant
+# kelpdweller 9 off ended three regroups in 4 s, 'All Follow Me' over each, then the leave 133 steps past the level's
+# monsters (user: "it successfully falls back from a fight and gets the pets ressed, and then runs out past every mob")
 WIPE_FALLBACK = True
 WIPE_FALLBACK_HOLD_S = 45.0
 WIPE_FALLBACK_LEGS = 3
@@ -2683,7 +2686,7 @@ class Team:
                     self.reach_watch(st, ets[i], int(text[1:]))
                 self.far_watch(st)
             elif kind == "speech_heard" and s == self.h.me(st) and text.strip().lower() in COMMANDS:
-                self.heard_command(text.strip().lower(), now)
+                self.heard_command(text.strip().lower(), now - heard_age(ets[i]))
             if kind == "speech_heard" and s in (None, 0, 0xFFFFFFFF):
                 if text in (TEXT_VET_FINISH, TEXT_VET_FAR):
                     self.vet_busy_until = min(self.vet_busy_until, now)
@@ -3031,9 +3034,9 @@ class Team:
             falls = self.no_dip.get("falls", 0)
             if len(awake) >= LEAVE_WIPED_N and (not WIPE_FALLBACK or (
                     falls >= WIPE_FALLBACK_LEGS and (rg := self.no_dip.get("regroup")) is not None
-                    and rg["over"] is not None and self.wipe_chased(st, awake))):
+                    and rg["over"] is not None and not self.pet_up(st) and self.wipe_chased(st, awake))):
                 return (f"pets wiped twice at the {self.no_dip['what']}, {len(awake)} of it still awake"
-                        + (f" and after us through {falls} fall backs" if WIPE_FALLBACK else "")
+                        + (f" and after us through {falls} fall backs, no pet up" if WIPE_FALLBACK else "")
                         + ": leaving a losing fight"), "attention"
         seen = {p["serial"]: p for p in self.pets(st)}
         for s, name in self.roster.items():
@@ -3083,24 +3086,29 @@ class Team:
         log(f'said "{COMMANDS[text.lower()]}"')
         return True
 
-    def heard_command(self, cmd: str, now: float):
-        """Our own pet command `cmd` (a COMMANDS key) heard back from the server (update): the echo of one say() sent
+    def heard_command(self, cmd: str, t_heard: float):
+        """Our own pet command `cmd` (a COMMANDS key) heard back from the server at monotonic `t_heard`, its arrival, not
+        the tick that reads it (update; live hunt-20261224-141006-5bb5 14:10:40: our own 'All Follow Me' of 14:10:30,
+        read after the recall's walk, taken for the user's and the pets counted on follow right after 'All Guard Me'; six
+        times in that run): the echo of one say() sent
         (said_log, within SAY_ECHO_S), else one said by hand in the client (the user, before or instead of pausing the
         agent gate). Our pet state follows it (on_follow, the guard's) and user_cmd keeps it for the leave
         (HuntLoop.leave_hold, leave_by_one_gate's stop). Live hunt-20261220-115911-f669 12:21:43.26 the user's 'All Guard
         Me' with a greater frenzyfin after the pets during the hits leave's walk out: the runner, still counting the pets
         on follow, walked on 15 tiles from them into a giant astral zoa's reach (-43)."""
-        mine = next((i for i, (t, c) in enumerate(self.said_log) if c == cmd and now - t <= SAY_ECHO_S), None)
+        mine = next((i for i, (t, c) in enumerate(self.said_log) if c == cmd and t_heard - t <= SAY_ECHO_S), None)
         if mine is not None:
             del self.said_log[mine]
             return
-        self.user_cmd = (now, cmd)
+        self.user_cmd = (t_heard, cmd)
+        log(f'the pets told "{COMMANDS[cmd]}" by hand')
+        if t_heard < self.said_t:
+            return                        # a command of ours went out after it: that one stands
         self.on_follow = cmd == "all follow me"
         if self.on_follow:
-            self.follow_said_t = now
+            self.follow_said_t = t_heard
         elif cmd == "all guard me":
-            self.guard_t, self.guard_needed, self.kill_order, self.kill_mark = now, False, None, None
-        log(f'the pets told "{COMMANDS[cmd]}" by hand')
+            self.guard_t, self.guard_needed, self.kill_order, self.kill_mark = t_heard, False, None, None
 
     def user_said(self, since: float) -> str | None:
         """The pet command said by hand (heard_command) at or after monotonic `since`, if it isn't 'All Follow Me': the
@@ -4016,10 +4024,14 @@ class Team:
         pos, mine = self.h.pos(st), {serial_of(a["serial"]) for a in self.h.attackers(st)}
         return any(m["serial"] in mine or cheb(m["pos"], pos) < NO_PET_R for m in awake)
 
+    def pet_up(self, st) -> bool:
+        """A pet of ours alive in view."""
+        return any(not p["dead"] for p in self.pets(st))
+
     def wipe_fallback_due(self, st) -> bool:
         """WIPE_FALLBACK: a no_dip (pets wiped twice) with LEAVE_WIPED_N or more of its group awake calls for a fall back
-        (wipe_fallback): the first at once, another once a regroup is over with the group after us (wipe_chased), up to
-        WIPE_FALLBACK_LEGS of them; past those the leave (leave_reason)."""
+        (wipe_fallback): the first at once, another once a regroup is over with the group after us (wipe_chased) and no
+        pet up, up to WIPE_FALLBACK_LEGS of them; past those the leave (leave_reason)."""
         nd = self.no_dip
         if not WIPE_FALLBACK or nd is None or nd.get("falls", 0) >= WIPE_FALLBACK_LEGS:
             return False
@@ -4029,7 +4041,7 @@ class Team:
         rg = nd.get("regroup")
         if rg is None:
             return True
-        return rg["over"] is not None and self.wipe_chased(st, awake)
+        return rg["over"] is not None and not self.pet_up(st) and self.wipe_chased(st, awake)
 
     def regrouping(self) -> bool:
         """A wipe_fallback regroup holds: no step toward the group (bard_step) meanwhile."""
@@ -4080,8 +4092,9 @@ class Team:
     def regroup_over(self, st, nd: dict):
         """wipe_fallback's regroup: None while it holds, else (up, why) once (and after): up when every pet is alive at
         --pet-heal-at or more; over when WIPE_FALLBACK_HOLD_S is up, something is on us, a hit landed on us twice in it
-        (a caster's shot or scorch reaching this tile), or one of the group is awake within NO_PET_R. A `hunt` /
-        `wipe_fallback` job event. `nd`: the no_dip record wipe_fallback started from (no_dip_end may have closed it)."""
+        (a caster's shot or scorch reaching this tile), or one of the group is awake within NO_PET_R: with a pet up,
+        'All Guard Me' and the fight goes on here. A `hunt` / `wipe_fallback` job event. `nd`: the no_dip record
+        wipe_fallback started from (no_dip_end may have closed it)."""
         h = self.h
         rg = nd.get("regroup")
         if rg is None:
@@ -4111,8 +4124,12 @@ class Team:
         else:
             return None
         rg["over"] = (why is None, why)
+        up = self.pet_up(st)
         log("pets wiped twice: regrouped, the pets up; the hunt goes on" if why is None
-            else f"pets wiped twice: regroup over ({why})")
+            else f"pets wiped twice: regroup over ({why})" + ("; a pet up: on guard, the fight goes on here" if up else ""))
+        if up:
+            self.follow_called, self.guard_t = False, -1e9       # called along by the fall back's 'All Follow Me'
+            self.guard()
         h.memory.job_event("hunt", "wipe_fallback", {"group": sorted(set(nd["what"].split(", "))), "to": rg["to"],
                                                      "regrouped": why is None, "why": why}, **h._where(st))
         return rg["over"]
@@ -10188,7 +10205,16 @@ class Team:
         and after it while neither we nor it have moved off the tiles the server refused it from. Live 2026-10-23
         23:29:47 and 23:29:59 (hunt-20261023-220741-f118): a reanimated daemon at (5240, 700) on Logan at (5241, 693)
         behind a wall, refused twice, the second as soon as LOS_BLOCK_S ran out (user: "keeps trying to 'All Kill' a
-        reanimated demon that is not in line of sight")."""
+        reanimated demon that is not in line of sight").
+        --winterlands, also while all_kill would send nothing: no pet saw it within WL_PET_UNSEEN_S, or it is on the pets
+        and their 'All Guard Me' went within GUARD_REPEAT_S. The rules asking go on to something else then (the walk
+        toward it, the wait, a bard skill). Live hunt-20261224-143106-ff17 14:44:14-33: "'All Kill' at a tree spirit"
+        ~40 times a second with nothing sent, Logan standing 12 off it for 19 s till it was dropped; the same spin under
+        four rules' lines in most sessions since 2026-12-22."""
+        if getattr(self.a, "winterlands", None) and (
+                (WL_PET_SIGHT_ONLY and now - self.pet_unseen_t.get(serial, -1e9) < WL_PET_UNSEEN_S)
+                or (WL_PETS_FOE_GUARD and now - self.guard_t < GUARD_REPEAT_S and self.on_pets(st, serial))):
+            return True
         fx = self.effects.get(serial, {})
         at = fx.get("los_at")
         if at is None:

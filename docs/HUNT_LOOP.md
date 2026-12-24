@@ -535,6 +535,10 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     under one kill's here and ~2.2 more on the 228 route steps home (95 stones, 3001 gold a kill) (350/450 stones)".
     A hunt home for the loot goes on to its own end (inside `HOME_R`, `HOME_MAX_S`, nothing to patrol to) though that
     reason lapses as the steps shrink (`loot_home`).
+  - The hunt home's end and its reach are looked at on each step of a patrol walk too (`HuntLoop.patrol_stop`, since
+    2026-12-24), not only at the tick: a walk runs on from waypoint to waypoint without one (`Crawl.chain`). Live
+    hunt-20261224-132939-b452 14:07:37 he was 10 tiles from the exit teleporter, ran a lap of 15 waypoints and left from
+    the same place 57 s later.
   - The pack full for gold on the hunt home (no room for one kill's gold, `HOME_WEIGHT_RUSH`): no seek toward a
     monster in view, no wait at the waypoints, no 'All Patrol' pull: what is on us, the pets or in reach is fought,
     nothing else taken on. "hunting home with the pack full for gold (425/450 stones): no seeking, no waiting at the
@@ -2268,8 +2272,30 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      **Known cost: Time 1.** User decision 2026-12-24: Time Dungeon level 1 is not important and doesn't decide this
      rule, the runner does too poorly there to be used at all today; judge it on the dungeons played, such as Tidal
      Tomb 3. No tuning of `WIPE_FALLBACK_LEGS` against Time 1. Before Time 1 is hunted again, look at this rule first.
+
+     **With a pet up again, the fight goes on where he regrouped** (`Team.pet_up`, since 2026-12-24). User: "it
+     successfully falls back from a fight and gets the pets ressed, and then runs out past every mob on TT3 to leave via
+     the crimson gate anyway". Live hunt-20261224-141006-5bb5 14:28:18-23: both pets raised at 14:28:19, but a giant
+     kelpdweller 9 off (within 12) ended three regroups of 4-5 steps in 4 s, each next fall back's 'All Follow Me' took
+     the pets off guard, and the third was the leave, 133 steps past the level's monsters. Now a group that follows him
+     with a pet alive ends the regroup with 'All Guard Me' ("regroup over (…); a pet up: on guard, the fight goes on
+     here"); another fall back, and after `WIPE_FALLBACK_LEGS` of them the leave, only with no pet up. The other survival
+     leaves (his hits, the vet supplies, a hostile player) stand. test_sim `test_wipe_regroup_followed`. Simulator, Tidal
+     Tomb 3, 96 paired seeds: 7 runs played differently, no Logan death in them before or after; 9 and 9 runs with a
+     Logan death, 104,621 and 104,740 banked, 61 and 65 pet deaths. The simulator meets the case rarely: the next live
+     "regroup over (…); a pet up" is what to look at. The echo by its arrival (next item), the hunt home's end on a
+     patrol walk and the swashbuckler's rope from 9 (the last in both batches), the same 96 seeds: 9 to 8 runs with a
+     Logan death, 104,740 to 106,245 banked, 65 to 64 pet deaths.
+   - **Winterlands: no 'All Kill' rule repeats while the order wouldn't go** (`Team.kill_unseen`, since 2026-12-24).
+     `all_kill` sends nothing at a monster no pet saw within `WL_PET_UNSEEN_S`, nor at one already on the pets after
+     their 'All Guard Me'; the rules asked again every tick and nothing else had its turn. Live
+     hunt-20261224-143106-ff17 14:44:14-33: "'All Kill' at a tree spirit" ~40 times a second, Logan standing 12 off it
+     till it was dropped; the same under four rules' lines in most sessions since 2026-12-22. Now they hold and the walk
+     toward it, the wait or a bard skill goes on. Simulator, 96 paired seeds: 32,720 to 33,161 points a session (+441,
+     95 % interval ±655), 2 to 0 runs with a Logan death.
    - **Pet commands said by hand** (`Team.heard_command`). The server sends our own speech back (the 0xAE from our
-     serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s) of the same one said by `say` is its
+     serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s, by the event's arrival, not the tick
+     that reads it: until 2026-12-24 a walk of more than 5 s made our own commands "by hand") of the same one said by `say` is its
      echo; any other was typed in the client by the user, and the pet state follows it ("the pets told "All Guard Me" by
      hand": on follow no more, the guard fresh). A hurt leave's walk out stops for one that isn't 'All Follow Me'
      ("the pets told "All Guard Me" by hand": called off, no 'All Guard Me' of ours over it), and the leave then holds

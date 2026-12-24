@@ -1451,6 +1451,14 @@ class HuntLoop:
         self.scan_events(st)
         if self.lag_watch(st):
             return f"lag: {self.lag.describe()}"
+        if self.home_since is not None:
+            # hunting home: a walk runs on from waypoint to waypoint (Crawl.chain) without a tick, so its end and its
+            # reach are looked at here too. Live hunt-20261224-132939-b452 14:07:37: 10 tiles from the exit teleporter,
+            # he ran a lap of 15 waypoints and left from the same tile 57 s later
+            self.crawl.bound = self.out_bound(st)
+            steps = self.crawl.route_steps(self.pos(st))
+            if steps is not None and steps <= crawl.HOME_R:
+                return f"hunting home: {steps} route steps from the way out"
         if why := self.crawl.interrupt(st) or (self.team.pull_check(st) or self.patrol_hold(st)
                                                if self.team is not None else None):
             return why

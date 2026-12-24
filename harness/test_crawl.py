@@ -537,6 +537,18 @@ def test_hunt_home():
     lp.home_since -= loop_hunt.HOME_MAX_S + 1
     check("nothing nearer the way out to patrol to for HOME_STALL_S, or HOME_MAX_S of it: the leave from here",
           not stalled and not lp.hunt_home(None, "done"))
+    # a walk on from waypoint to waypoint (Crawl.chain) never comes back to the tick (live hunt-20261224-132939-b452
+    # 14:07:37: a lap of 15 waypoints from 10 tiles off the exit teleporter): the walk's own stop looks too
+    lp = FakeLoop(steps=200)
+    lp.hunt_home(None, "done")
+    lp.scan_events, lp.lag_watch, lp.team = (lambda st: None), (lambda st: False), None
+    lp.args.winterlands, lp.soul_corpse, lp.crawl.interrupt = None, (lambda st: None), (lambda st: None)
+    lp.steps = 160
+    on, bound = loop_hunt.HuntLoop.patrol_stop(lp, None), lp.crawl.bound
+    lp.steps = crawl.HOME_R
+    stop = loop_hunt.HuntLoop.patrol_stop(lp, None)
+    check("hunting home, a patrol walk: 160 steps off it goes on, its reach nearer (159); inside HOME_R it stops",
+          on is None and bound == 159 and stop is not None and "hunting home" in stop, (on, bound, stop))
     # the loot's reason lapsing on the hunt home (GOLD_ROOM_HOME_KILLS: the kills kept for the way home shrink as it
     # nears): the hunt home still ends inside HOME_R with that reason (simulator 2026-12-19: three of 64 runs stood near
     # the way out to --timeout, hunt_home never asked again)
