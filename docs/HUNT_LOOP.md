@@ -594,7 +594,9 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   for the other ore, skinning and lumber maps (2026-10-04), distillations 1k, phylacteries 1.5k, skill scrolls 5k.
   Treasure maps since 2026-12-24 (the user's, buy offers): level 1 4.5k, 2 9.5k, 3 20k, 4 32.5k, 5 58k, 6 80k; level 7
   has no buyers and stays unpriced. A map whose level the client hasn't shown (graphic 0x14EC, "map") counts
-  `loot:treasure map`, 18k: the mean of the 51 maps the store has a level for (9/15/17/7/3 of levels 1-5).
+  `loot:treasure map`, 12k: each level taken as half as common as the one below [INFERENCE] (the user: higher levels are
+  increasingly rarer). The 51 maps the store has a level for (9/15/17/7/3 of levels 1-5) aren't a sample of drops.
+  A skill mastery orb 7k (user 2026-12-24).
   Aspect cores by kind from the Discord posts since September (NOTES "Loot prices for the return rule").
   `ctl lumber price "loot:<name>" <gp>` adds one.
 - **The drop-off** (`--drop-off`, default on; homes.json `dropoff`): home after any recall (since 2026-10-21 Logan
