@@ -9319,6 +9319,7 @@ def test_leave_short_of_air():
                 loop, link, clock, store, patched = _oxygen_loop(
                     w, ["--leave-gate", "6913", "2071", "--leave-gate", "6897", "1992"])
                 clock.sleep(7.0)                    # one 'Oxygen' gump at least: the clock read off it
+                loop.fleeing = True                 # as leave_by_recall sets it on every leave
                 res = loop.leave_by_gate("return")
                 store.close()
         finally:

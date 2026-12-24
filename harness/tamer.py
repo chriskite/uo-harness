@@ -7556,7 +7556,11 @@ class Team:
 
     def shot_on(self, v) -> tuple:
         """The awake monsters in view that shot us within SHOT_ON_S and still stand within SHOT_ON_MOVE of where they shot
-        from (shot_watch) -> (their serials, our tiles they shot us on)."""
+        from (shot_watch) -> (their serials, our tiles they shot us on). None on a leave: the way on is what matters there,
+        and a stand-off off the tile walked him back among them (simulator, the 2026-11-10 fought leave of Tidal Tomb 2,
+        48 seeds: through alive 38 with the tiles kept, 46 without)."""
+        if self.h.fleeing:
+            return set(), set()
         now = time.monotonic()
         at = {m["serial"]: m["pos"] for m in v.mobs if m["war"]} if self.shot_us else {}
         live = [k for k, (frm, t) in self.shot_us.items()
