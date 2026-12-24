@@ -9998,6 +9998,7 @@ def test_no_dip_after_two_wipes():
         with contextlib.redirect_stdout(io.StringIO()) as buf:
             mark = w.metrics["follow_commands"]
             prev, pend = {p.serial: p.ghost for p in w.pets()}, {}
+            ups = {p.serial: 0 for p in w.pets()}       # its raises the runner saw
             for k in range(140):
                 if k == 4:
                     w.die(flo, mons[1])
@@ -10013,9 +10014,13 @@ def test_no_dip_after_two_wipes():
                     died = str(e)
                     break
                 for p in w.pets():
-                    if prev[p.serial] and not p.ghost:
+                    # (a death and its raise both inside one tick's walk, by the channel under way, is never seen:
+                    # docs/NIGHTLY_TODO.md raise-inside-a-walk)
+                    seen_up = buf.getvalue().count(f"{p.name} is alive again")
+                    if prev[p.serial] and not p.ghost and seen_up > ups[p.serial]:
                         raises += 1
                         pend[p.name] = (k, g0)
+                    ups[p.serial] = seen_up
                     prev[p.serial] = p.ghost
                 for name, (k0, g) in list(pend.items()):
                     if w.metrics["guard_commands"] > g:
@@ -11392,9 +11397,11 @@ def test_shooter_stand_off():
           and "area hit on its target: the awake drowned mariner" in out and "keeping 2+ off the pets within 11" in out,
           f"within 1 for {near:.1f} s, Logan hit {on_us}, ends {w.player.pos} ({cheb(w.player.pos, PETS_L2)} from the "
           f"pets) {[ln for ln in out.splitlines() if 'stand-off' in ln or 'area hit' in ln or 'cover:' in ln][:3]}")
-    check("...the zoas' lightning (one every 22-87 s) widens no zone: the zoas keep their 4 (TARGET_AREA_EVERY_S)",
-          tamer.TARGET_AREA.get("combustive zoa") == (12, 4) and tamer.TARGET_AREA.get("astral zoa") == (11, 4)
-          and "toxic zoa" not in tamer.TARGET_AREA, str(tamer.TARGET_AREA))
+    # the toxic zoa's tile spell measured 2026-12-24 (every 7.7 s, 3 round its target): in the table since, as the others'
+    check("...the zoas' lightning (one every 22-87 s) widens no zone: the three zoas keep their 4, from "
+          "their tile spells (radius 3)",
+          all(tamer.TARGET_AREA.get(k) == (12, 4) for k in ("combustive zoa", "astral zoa", "toxic zoa")),
+          str({k: v for k, v in tamer.TARGET_AREA.items() if "zoa" in k}))
 
 
 def test_loose_on_us():

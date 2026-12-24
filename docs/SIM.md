@@ -4498,6 +4498,15 @@ its animations' (27 % of 2,294 with a number). `test_tidal_level3_pet_rates`.
 Logan with them in a third of the runs. Live each landing home restocks to 140, and none of the window's 30 Tidal Tomb
 tasks went under 59 left. A parity batch takes `--set "sim.world.RESUPPLY={'vet':140,'heal_potion':45}"`.
 
+**The batch's pack.** Those batches had no pack weight either (`sim.world.PACK_WEIGHT` None), so Logan never went home
+with a full pack: median visits of 27-37 min with 90,000-147,000 gold, where live's 134 visits last 6.6 min (median)
+with 19,400, 106 of them ended by the pack. Live thus starts a visit three times as often an hour, each one past the
+giant astral zoa at (7157, 2195) by the arrival (at least 178 of the window's 521 giant astral tile spells came from there);
+the simulator spent 0.32-0.35 of its hits' damage in crawl zone 5, live 0.13. A parity batch takes
+`--set "sim.world.PACK_WEIGHT=(196,450)"` for Tidal Tomb: the threshold's stones less the gold the pack still holds, in
+the runner's "return threshold" lines at the arrival (median of 123 in the window, 48-410; it counts the gold looted on
+the walk in, which the simulated walk brings too, so the base at home is somewhat lower).
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on

@@ -35,6 +35,22 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
+### raise-inside-a-walk: a pet dead and raised inside one walk of the runner is never seen as raised
+
+- **Added**: 2026-12-24, the nightly review (test_no_dip_after_two_wipes with the zoas' measured spells, 02:01:34-47).
+- **Where**: any scenario with pets.
+- **Question**: how often does a pet die and come back by the channel already under way inside one blocking walk (a dip,
+  a step out of reach), so `Tamer.update` never sees it dead and `guard_raised` says no 'All Guard Me'? In the simulator
+  1 raise of 3 in that test: the pet stood idle 8 s, till 'All Kill'.
+- **Until then**: only a raise whose death an update saw brings the 'All Guard Me' (harness/tamer.py `update`,
+  `dead_since`); "stands idle beside the fight" is the fallback.
+- **Look**: in the window's captures the pets' dead flag on and off again (harness replay.timed_packets, the pet's
+  serial) against the task log's "is dead:" and "is alive again" lines.
+- **Decide**: 3 unseen raises with 5 s or more without a command after them: keep the time a pet's hits last stood at 0
+  where the walks read the state, and raise the guard from it, with a test. Fewer in 100 raises: close it.
+- **Evidence so far**: 2026-12-24, the window's task logs since 2026-12-20: 111 deaths and 109 raises seen; the unseen
+  ones not counted yet.
+
 ### loot-pets-clear-live: the loot walk off hurt fighting pets (built, off; the patrol hold is on since 2026-12-24)
 
 - **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 finding 2 (the 21:14:10 loot walk 15 steps off while
