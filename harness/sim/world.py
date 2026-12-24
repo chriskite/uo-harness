@@ -392,7 +392,7 @@ class Mob:
     pulse: list | None = None     # an ooze aura under way: [next burst time, bursts left, special]
     brood_at: tuple | None = None  # a nest crab's dig: (time its broodling emerges, special)
     brood_n: int = 0              # broodlings it has called in its life (a brood's `total`: the burn victim's five fragments)
-    dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, its target's tile at the dig)
+    dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, its target, that one's tile at the emote)
     dig_land: tuple | None = None  # a burst's `dig` under way (the radiant burrowbug's Fiery Dig): (time it goes under,
     #                                None once under; the landing tile, where the burst comes up)
     swing_at: tuple | None = None  # a large swing called: (time it lands, target serial, special)
@@ -520,6 +520,14 @@ class MobTable(dict):
         raise TypeError("MobTable: set and delete mobs one at a time")
 
     update = setdefault = popitem = __ior__ = _unsupported
+
+
+# A pet whose own tile has no line of sight to an 'All Kill''s target ignores the order and keeps its mode (know #17408,
+# Winterlands, n=3). Tidal Tomb level 1, captures 20261220_113238 and 20261223_211309 (nightly 2026-12-24): of the walk
+# in's 47 'All Kill' the pets with the line went within 0.22-0.74 s, those without it (the singing noughtilus from
+# (6632, 2024) and (6634, 2022), the oozing one from (6646, 2020) and (6644, 2019)) stood where they were, 7 of 7, their
+# war flag on for 0.07 s; and all 19 of the 137 that ended with the monster on Logan since 2026-12-20 had no pet seeing it
+PETS_NEED_SIGHT = True        # a switch
 
 
 class World:
@@ -1409,6 +1417,8 @@ class World:
             self.level_hits.append((self.t, by.key if by is not None else kind, n))
         elif victim.kind == "player":
             self.count("player_damage_off", self._transit(), n)
+            what = by.key if by is not None else src
+            self.count("player_damage_off_kind", f"{self._transit()}: {kind}" + (f": {what}" if what else ""), n)
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
                                     cheb(by.pos, victim.pos) if by is not None else None,
@@ -2161,8 +2171,11 @@ class World:
                    and o.spec.get("summoner") == m.serial) < sp.get("max", 1):
                 self._emerge(m, sp)
             if m.dig is not None:
-                # its Dig: under now (0x1D), up on its target's tile of the dig at m.dig[0] with its on_blink burst
-                m.hidden_until, m.blink_to = max(m.dig[0], t + 0.05), m.dig[1]
+                # its Dig: under now (0x1D), up at m.dig[0] with its on_blink burst on the tile its target stands on now
+                # (as it goes under, not at the emote: nightly 2026-12-24, 127 of 135 digs; the burst's `lock_note`)
+                on = self.mobs.get(m.dig[1])
+                tile = on.pos if on is not None and on.alive and not on.ghost else m.dig[2]
+                m.hidden_until, m.blink_to = max(m.dig[0], t + 0.05), tile
                 m.dig = None
                 if m.serial in self.viewing:
                     self.send(P.delete(m.serial))
@@ -3471,9 +3484,9 @@ class World:
                     self._overhead(m, sp.get("cue", "*digs*"))   # the Ossuary's summoners show none ("cue": "")
                 m.brood_at = (t + sp.get("delay_s", 0.5), sp)
                 if sp.get("surface_s"):
-                    # up on the tile its target stands on now, wherever that one walks after (live 2026-12-19, 6 digs:
-                    # one of ours that stepped 3+ off it was spared, one a step off still hit; the burst's note)
-                    m.dig = (t + self.rng.uniform(*sp["surface_s"]), tgt.pos)
+                    # up on the tile its target stands on as it goes under (`delay_s` from now), wherever that one walks
+                    # after (the burst's `lock_note`); that one gone by then: where it stands now
+                    m.dig = (t + self.rng.uniform(*sp["surface_s"]), tgt.serial, tgt.pos)
                     self.count("dig", "digs")
             elif kind == "large_swing":
                 # a lowtide scavenger (Tidal Tomb scenario note): '*takes large swing*', 0.5 s later a hit on its
@@ -4816,8 +4829,12 @@ class World:
                 if self.mobs[tgt.target].noto == 2:
                     self.count("kill_on_allies")     # ... an ally (user 2026-10-28: never)
             for m in self.pets():
-                if m.alive and not m.ghost:
-                    m.mode, m.kill, m.target = "kill", serial, serial
+                if not m.alive or m.ghost:
+                    continue
+                if PETS_NEED_SIGHT and cheb(m.pos, tgt.pos) > 1 and not self.can_see(m, tgt):
+                    self.metrics["kill_unseen"] = self.metrics.get("kill_unseen", 0) + 1
+                    continue
+                m.mode, m.kill, m.target = "kill", serial, serial
             if tgt.kind == "red":
                 # a red (or a gray who attacked us) under our pets (the blocked flight, HuntLoop.pets_on_attacker): their
                 # damage on him capped as Outlands caps a follower's on players (hurt, PET_PVP_*)

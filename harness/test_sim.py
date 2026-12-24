@@ -5886,10 +5886,10 @@ def test_tele_occupied():
           f"{err} {[ln for ln in out.splitlines() if 'teleport' in ln][-3:]}")
 
 
-def walk_in_red(start, place, tiles, w=None):
+def walk_in_red(start, place, tiles, w=None, known=()):
     """A --pets runner from `start` on the walk in, a red placed by `place(w)` (None until it places one) as the world
-    ticks; walk_in(tiles). `w`: the world, else the Mausoleum's. -> (exception or None, the runner's log, world,
-    loop)."""
+    ticks; walk_in(tiles). `w`: the world, else the Mausoleum's; `known`: ((x, y), (x, y, z)) teleporters the store
+    knows. -> (exception or None, the runner's log, world, loop)."""
     import tempfile
     import loop_hunt
     import memory
@@ -5903,6 +5903,8 @@ def walk_in_red(start, place, tiles, w=None):
                                              + ["--memory", db, "--seed", "1"])
     patched = simclock.install(clock)
     store = memory.Memory(db)
+    for frm, to in known:
+        store.teleporter_record(0, *frm, 0, *to)
     world_tick, red, err = clock.on_advance, [], None
 
     def tick(now):
@@ -5964,6 +5966,48 @@ def test_walk_in_red_deeper_gate():
           and "LEAVING the walk in by the moongate at (6913, 2071)" in out and "moongate to Totem: arrived" in out,
           f"{err!r} at {w.player.pos}: {[ln for ln in out.splitlines() if 'moongate' in ln][-5:]}")
     check("...not on to the teleporter", "to the teleporter at 6884,1929" not in out.split("LEAVING the walk in")[-1], "")
+
+
+def test_walk_in_red_back_up():
+    print("== a red through the teleporter up on Logan, ahead of him the next seconds (Tidal Tomb 2, live 2026-12-24 "
+          "02:34:32): back up through it to level 1's gold moongate, not on past him to the crimson one, seeds 1-3 ==")
+    # hunt-20261224-001353-5d2f, capture 20261223_211309: KOR KimSatgat up from (6835, 2079) 3 off Logan, past him and on
+    # ahead down the way deeper (his own tiles, 0.2-0.6 s apart), on him from 02:34:43: dead at 02:34:50, 167 steps short
+    # of the next teleporter. The runner of 2dea648d took the crimson gate 90 steps off past him: dead in 4 of 6 seeds
+    import loop_hunt
+    from sim import pets
+    from sim.scenario import select_level
+    start, arrival = (6837, 2082, -22), (6834, 2079, -10)
+    route = [(6835, 2080, .2), (6835, 2081, .2), (6836, 2082, .3), (6837, 2082, .3), (6838, 2083, .5), (6839, 2083, .6),
+             (6840, 2084, .4), (6841, 2085, .2), (6842, 2086, .2), (6843, 2087, .2), (6844, 2088, .2), (6845, 2089, .2),
+             (6846, 2088, .4), (6846, 2087, .3), (6846, 2086, .2), (6846, 2085, .2), (6847, 2084, .3), (6848, 2083, .2),
+             (6849, 2083, .3), (6850, 2083, .2), (6851, 2083, .2), (6852, 2082, .3), (6853, 2081, .2)] \
+        + [(6853, y, .2) for y in range(2080, 2066, -1)]
+    near = [("drowned mariner", (6846, 2089, -68)), ("frenzyfin", (6842, 2087, -48)), ("soulcatcher", (6841, 2097, -28)),
+            ("biolumen shellpod", (6850, 2091, -108)), ("scourgeon", (6855, 2056, -71)),
+            ("lighthouse shellpod", (6860, 2066, -70)), ("combustive zoa", (6848, 2054, -71)),
+            ("razorfin", (6872, 2065, -70))]
+
+    def run(seed, up):
+        sc = load("tidal_tomb")
+        pets.select(sc, "FlUOrencePugh, ScarletUOhansson", None)
+        select_level(sc, "3")
+        sc["spawns"] = [{"key": k, "at": list(at), "respawn_s": [9999, 9999]} for k, at in near]
+        sc["player"]["start"], sc["defaults"]["wander_per_s"] = list(start), 0
+        was, loop_hunt.WALK_IN_UP = loop_hunt.WALK_IN_UP, up
+        try:
+            err, out, w, _loop = walk_in_red(
+                start, lambda w: w.add_red(6835, 2079, name="KOR KimSatgat", route=route) if w.t >= 1.0 else None,
+                [(6609, 2060), (6884, 1929)], World(sc, seed=seed), known=[((6609, 2060), arrival)])
+        finally:
+            loop_hunt.WALK_IN_UP = was
+        return isinstance(err, loop_hunt.WalkInFled) and not w.player.ghost, out
+    got = [run(seed, True) for seed in range(1, 4)]
+    check("WalkInFled in every seed: back up through (6834, 2079), out by level 1's gold moongate, home and alive",
+          all(ok for ok, _ in got) and all("back up through the teleporter at 6834,2079" in out
+                                           and "moongate to Totem: arrived" in out for _, out in got),
+          str([ok for ok, _ in got]))
+    check("...without the way up (before): dead on the way to the crimson gate past him, seed 1", not run(1, False)[0], "")
 
 
 def test_walk_in_red_second_level():
@@ -8210,11 +8254,23 @@ def _nest_crab_scene(start, crab_at, pets_at):
 
 
 def test_tidal_dig_tile():
-    print("== Tidal Tomb: a nest crab's Dig comes up on the tile its target stood on at '*digs*', not where it walked: "
-          "Logan 3 off it by then spared, the pet left beside it hit ==")
-    # live 2026-12-19 (hunt-20261219-144506-d5fc, capture 20261219_115610): 6 digs up on (or beside) the tile of one of
-    # ours at the emote; the pets 4-5 off it by then spared (14:59:17, 15:18:12), Logan a step off still hit (14:47:35,
-    # -30). Before, the simulator brought it up on its target wherever that one had walked
+    print("== Tidal Tomb: a nest crab's Dig comes up on the tile its target stands on as it goes under, 0.5 s after "
+          "'*digs*': stepped 3 off 0.1 s after the emote it follows Logan there, 0.7 s after it he is spared and the pet "
+          "left beside the tile hit ==")
+    # nightly 2026-12-24 (six captures): one of ours stood on the tile it came up on at +0.5 s in 127 of 135 digs, at the
+    # emote in 88; live 2026-12-23 23:41:33.43 Logan on (6631, 2024) at the emote, (6633, 2022) from +0.47 s: up there,
+    # -26. Before, the simulator took the tile of the emote (6 digs of 2026-12-19)
+    for after, moved in ((0.1, True), (0.7, False)):
+        up, hits, at = _dig_tile_scene(after)
+        check(f"stepped 3 off {after} s after '*digs*': " + ("up on the tile he stepped to, on him alone" if moved else
+                                                               "up on the tile he left, the pets beside it hit, he spared"),
+              up == at and hits == ["Logan Wolf"] if moved
+              else up == TIDAL_L1[:2] and hits == ["AlaFlambe", "GraveRobber"], f"up {up} hits {hits} Logan {at}")
+
+
+def _dig_tile_scene(after):
+    """test_tidal_dig_tile: a nest crab 6 off digs at Logan, who stands 3 tiles off `after` seconds after the emote. -> (the
+    tile it came up on, whom its hit took, Logan's tile)."""
     x, y = TIDAL_L1
     w = tidal_world(TIDAL_L1, [{"key": "dungeon-nest crab", "at": [x + 6, y, -16]}])
     hurts, said = _log_hurts(w), _log_overhead(w)
@@ -8234,13 +8290,11 @@ def test_tidal_dig_tile():
     stepped = None
     for _ in range(50):                                     # 5 s
         w.run_until(w.t + 0.1)
-        if stepped is None and any(s == crab.serial and text == "*digs*" for _t, s, text in said):
+        cue = next((t for t, s, text in said if s == crab.serial and text == "*digs*"), None)
+        if stepped is None and cue is not None and w.t >= cue + after - 1e-6:
             stepped = w.t
-            w._place(w.player, (x - 3, y, w.player.z), d=0)  # 3 off the tile at the emote, 0.1 s after it
-    hits = sorted(v.name for _t, v, k, _n in hurts if k == "burst")
-    check("up on Logan's tile of the dig 1.5-2.1 s after it; the pets beside it hit, Logan 3 off spared",
-          stepped is not None and crab.pos[:2] == (x, y) and hits == ["AlaFlambe", "GraveRobber"],
-          f"dig {stepped} up {crab.pos[:2]} hits {hits} Logan {w.player.pos[:2]}")
+            w._place(w.player, (x - 3, y, w.player.z), d=0)
+    return crab.pos[:2], sorted(v.name for _t, v, k, _n in hurts if k == "burst"), w.player.pos[:2]
 
 
 def test_tidal_dig_step():
@@ -8339,6 +8393,102 @@ def test_tidal_dig_gone():
           not on_us and "gone, digs: it comes up" in said, f"on Logan {on_us} ends {end}")
     on_us, said, end = scene(False)
     check("...without it (before): no mark, the dig on him as live", on_us, f"on Logan {on_us} ends {end}")
+
+
+# the live lags of the damage review's lag batch (.omp/skills/nightly-sim-review/SKILL.md section 3)
+LIVE_ANIM_LAG = (0.05, 0.09, 0.19, 0.33, 0.37, 0.45, 0.73, 0.81, 0.86, 0.98, 1.09, 1.14, 1.2, 1.26, 1.31, 1.34, 1.37, 1.37,
+                 1.37, 1.41, 1.47, 1.52, 1.56, 1.61, 1.62, 1.62, 1.74, 1.76, 1.78, 1.91, 1.93, 1.94)
+LIVE_EMOTE_LAG = (0.45, 0.47, 0.48, 0.5, 0.6, 0.62, 0.64, 0.66, 0.72, 0.82)
+
+
+def _lead_scene(me, pets_at, spawns, seconds, seed, was=False):
+    """A live moment of the walk in to Tidal Tomb level 1's teleporter (6609, 2060) from Logan's tile `me` (x, y, z), under
+    the live lags; `was`: the runner before 2026-12-24's hold (loop_hunt.LEAD_EYES, LEAD_GUARD, tamer.DIG_LOCK off).
+    -> ({'<kind>: <monster>': damage on Logan}, the runner's log)."""
+    import collections
+    import loop_hunt
+    from sim import link as simlink
+    w = tidal_world(me[:2], [{"key": k, "at": list(at)} for k, at in spawns], seed=seed, z=me[2],
+                    team="FlUOrencePugh, ScarletUOhansson")
+    pl = w.player
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=pets_at)
+    for p in w.pets():
+        p.z = w.stand_z(p.x, p.y, me[2])
+    hurts, tick0, start = _hurts_by(w), clock.on_advance, w.t
+
+    class Over(Exception):
+        pass
+
+    def tick(now):
+        tick0(now)
+        if w.t - start > seconds:
+            raise Over()
+    clock.on_advance = tick
+    mods = ((simlink, "ANIM_LAG_S", LIVE_ANIM_LAG), (simlink, "WAR_LAG_S", LIVE_ANIM_LAG),
+            (simlink, "EMOTE_LAG_S", LIVE_EMOTE_LAG)) \
+        + (((loop_hunt, "LEAD_EYES", False), (loop_hunt, "LEAD_GUARD", False), (tamer, "DIG_LOCK", {})) if was else ())
+    before = [(m, n, getattr(m, n)) for m, n, _v in mods]
+    buf = io.StringIO()
+    try:
+        for m, n, v in mods:
+            setattr(m, n, v)
+        with contextlib.redirect_stdout(buf):
+            loop.walk_in_legs([(6609, 2060)])
+    except Over:
+        pass
+    finally:
+        for m, n, v in before:
+            setattr(m, n, v)
+        clock.on_advance = tick0
+        store.close()
+        simclock.uninstall(patched)
+    on_us = collections.Counter()
+    for _t, v, k, kind, n in hurts:
+        if v == pl.name and n > 0:
+            on_us[f"{kind}: {k}"] += round(n)
+    return dict(on_us), buf.getvalue()
+
+
+def test_tidal_lead_unseen():
+    print("== Tidal Tomb level 1 (live 2026-12-24 01:41:25-31): the lead's hold for a singing noughtilus no pet sees, a nest "
+          "crab waking beside: the pets on guard, no 'All Kill' they ignore, and off the dig, under the live lags ==")
+    # hunt-20261224-001353-5d2f, capture 20261223_211309, the damage review's '*digs*' row at its worst since the pets-first
+    # walk (22 and 14 on Logan at once): on (6633, 2022), the pets at (6634, 2022), 'All Kill' at the idle singing noughtilus
+    # at (6627, 2030); the pets, whose tile doesn't see it, stood where they were (sim.world.PETS_NEED_SIGHT), and Logan held
+    # 5.5 s deaf to the nest crab's '*digs*' at 01:41:29.03; it came up on his tile 1.78 s later
+    spawns = [("singing noughtilus", (6627, 2030, 24)), ("ruby smallshell", (6631, 2013, 80)),
+              ("mermadon", (6628, 2010, 82)), ("dungeon-nest crab", (6623, 2023, 24)),
+              ("ruby smallshell", (6622, 2030, 24))]
+
+    def run(was):
+        return [_lead_scene((6633, 2022, 20), ((6634, 2022), (6634, 2022)), spawns, 10.0, seed, was)
+                for seed in range(1, 5)]
+    dig = "burst: dungeon-nest crab"
+    now, was = run(False), run(True)
+    check("no dig on Logan in seeds 1-4, 'All Guard Me' for the 'All Kill' the pets ignore",
+          not any(dig in d for d, _ in now) and all("none seeing it (they ignore 'All Kill')" in o for _, o in now),
+          str([d for d, _ in now]))
+    check("...the hold before: the dig on him, and more than three times the damage",
+          any(dig in d for d, _ in was)
+          and sum(sum(d.values()) for d, _ in was) > 3 * sum(sum(d.values()) for d, _ in now), str([d for d, _ in was]))
+
+
+def test_tidal_lead_ooze():
+    print("== Tidal Tomb level 1 (live 2026-12-24 00:16:11-18): the lead's hold for an oozing noughtilus no pet sees: the "
+          "pets on guard take it, Logan off its ooze, under the live lags ==")
+    # hunt-20261224-001353-5d2f, capture 20261223_211309, the damage review's 'ooze (action 10)' row at its worst since the
+    # pets-first walk: on (6645, 2019), the pets at (6646, 2020), 'All Kill' at the idle noughtilus at (6637, 2017) that no
+    # pet saw; it walked up to 2 off him in 4.4 s and oozed, 6, 5, 3 and 5, the hold deaf to it
+    spawns = [("singing noughtilus", (6628, 2027, 24)), ("oozing noughtilus", (6637, 2017, 20)),
+              ("ruby smallshell", (6628, 2010, 82)), ("mermadon", (6628, 2008, 81))]
+
+    def run(was):
+        return [_lead_scene((6645, 2019, 19), ((6646, 2020), (6646, 2020)), spawns, 12.0, seed, was)[0]
+                for seed in range(1, 5)]
+    now, was = run(False), run(True)
+    of = lambda rows: sum(n for d in rows for k, n in d.items() if "oozing noughtilus" in k)     # noqa: E731
+    check("the noughtilus on Logan over seeds 1-4 a third or less of the hold's before",
+          of(was) >= 60 and 3 * of(now) <= of(was), f"now {now} before {was}")
 
 
 def test_tidal_buccaneer_hook():
@@ -20722,7 +20872,8 @@ def main():
               test_rest_hurt_pet, test_after_trip_stop_at_home_waits, test_walk_in, test_walk_in_fetch_pet,
               test_wait_pets_attacked, test_tele_dash, test_tele_dash_blocked, test_tele_occupied,
               test_walk_in_red_first_level,
-              test_walk_in_red_second_level, test_walk_in_red_deeper_gate, test_walk_in_stop_turns_back,
+              test_walk_in_red_second_level, test_walk_in_red_deeper_gate, test_walk_in_red_back_up,
+              test_walk_in_stop_turns_back,
               test_escape_after_walk_in_error, test_go_home,
               test_go_home_tidal_level3,
               test_maus2_steps_out, test_go_home_maus2, test_maus2_gate_from_below,
@@ -20741,6 +20892,7 @@ def main():
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
+              test_tidal_lead_unseen, test_tidal_lead_ooze,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
               test_tidal_l1_pets_first, test_tidal_lead_stale_kill,

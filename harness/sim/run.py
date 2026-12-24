@@ -441,6 +441,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "player_damage_kind": m.get("player_damage_kind", {}),          # {'<kind>: <attacker>': damage}
             # off the hunting level (the walks in and out): Logan's damage and seconds by the scenario's `transit` box
             "player_damage_off": m.get("player_damage_off", {}),
+            "player_damage_off_kind": m.get("player_damage_off_kind", {}),   # {'level 1: <kind>: <attacker>': damage}
             "off_s": {k: round(v, 1) for k, v in m.get("off_s", {}).items()},
             # the worst 4 s windows on Logan on the level, none overlapping, of BURST_HIGH or more: [game s, total, by]
             # (sim/dmg_scan.bursts, as the live scan counts them)

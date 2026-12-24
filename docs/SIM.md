@@ -4462,6 +4462,33 @@ idle  0x000C1CCA"), no kind.
   (95.7k an hour either way on level 1): kept by AGENTS.md's rule. Winterlands' snow serpent '*submerges*' is a dig too:
   seed 117, 96 runs, 2 -> 2 runs with a death, points 33,943 -> 33,950.
 
+### Tidal Tomb: the walk in's hold (nightly 2026-12-24)
+
+Run reviews hunt-20261224-001353-5d2f findings 1 and 2 and hunt-20261223-232703-2cd5 finding 3; the damage review's
+`tidal_tomb 1` rows for the nest crab's `*digs*` and the oozing noughtilus's ooze. Of the 20 digs on Logan on level 1
+since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead's hold (`lead_pets`).
+
+- **Where a dig lands** (`scratch digs.py`; six captures, 148 digs with an up record, 135 beside one of ours): on the
+  tile its target stands on as it goes under, 0.5 s after `*digs*`: one of ours on that very tile at +0.5 s in 127 of
+  135, at the emote in 88, at +0.4 / +0.6 s in 112 / 104, at +1 s in 58; within 1 of it at +0.5 s 135 of 135. `World` took the
+  tile of the emote (n=6). Now `tidal_tomb.json` "dig" `lock_s` 0.5 and the brood reads its target's tile as it goes under.
+  Four of the digs on Logan came up beside the tile the runner's step-off had taken him to.
+- **`All Kill` at one the pets don't see** (`World` `PETS_NEED_SIGHT`): of the walk in's 137 'All Kill' leads of
+  2026-12-20 to 24 (task logs, `los.Sight` from the pets' tile), the monster ended on Logan in 19, no pet seeing it in any
+  of the 19 (the singing noughtilus at (6630, 2028) from (6632, 2024), the oozing one at (6637, 2017) from (6646, 2020));
+  in the captures the pets with the line went within 0.22-0.74 s (30 of 30), without it they stood, their war flag on
+  0.07 s. As know #17408 at the Winterlands (n=3). A pet without the line now ignores the order and keeps its mode.
+- **The runner** (docs/HUNT_LOOP.md "The transit walks", "A dig read late"): `tamer.DIG_LOCK` (the marks at the lock),
+  `loop_hunt.LEAD_GUARD` (no 'All Kill' no pet can take: 'All Guard Me', the walk's fight from its wake), `LEAD_EYES`
+  (the hold steps off a hit due and out of an awake area hitter's reach).
+- **The live moments replayed** (scratch `replay.py`: the capture's tiles, the runner's walk from the hold's start, the
+  live lags; the damage on Logan before -> after): 01:41:25 (12 seeds) 894 -> 71, the dig 208 -> 0; 02:15:47 (12 seeds) 835
+  -> 67, the dig 198 -> 0; 00:16:11 (the ooze) 303 over 8 seeds -> 34 over 6.
+- **Tests:** `test_tidal_lead_unseen` (01:41:25), `test_tidal_lead_ooze` (00:16:11), `test_tidal_dig_tile`.
+- **The red at level 2's arrival (02:34:32):** docs/HUNT_LOOP.md "Back up through the teleporter we came by".
+- `run.py --json` has `player_damage_off_kind`: the damage on Logan off the hunting level by `"<transit box>: <kind>:
+  <attacker>"` (the walks in; `player_damage_kind` counts the level's own only).
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate

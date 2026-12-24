@@ -1370,6 +1370,8 @@
     "dig": true,
     "text": "*digs*",
     "telegraph_s": [1.52, 2.06],
+    "lock_s": 0.5,
+    "lock_note": "it comes up on the tile its target stands on as it goes under (0x1D), 0.5 s after '*digs*', not at the emote (nightly 2026-12-24: captures 20261218_190918, 20261219_115610, 20261220_113238, 20261221_154232, 20261223_174557 and 20261223_211309, level 1, 135 digs up beside one of ours: one of us stood on the very tile at +0.5 s in 127, at the emote in 88, at +0.4 s in 112, at +0.6 s in 104, at +1 s in 58; live 2026-12-23 23:41:33.43 Logan on (6631, 2024) at the emote, (6633, 2022) at +0.47-0.88 s, up there at +1.82: -26 on (6633, 2021)). The runner's marks: those tiles (tamer.DIG_LOCK)",
     "reach": 16,
     "radius": 1,
     "damage_player": [18, 34, 28],

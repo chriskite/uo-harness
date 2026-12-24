@@ -1950,7 +1950,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    so the crab is often gone from the world when the emote is read, and an unnamed one has no kind; then the marks are
    the tiles we and the pets stood on at the emote (`pos_hist`, as `CUE_TILE_THEN`) and the kind its label or the
    widest digger of that emote. Log: "the dungeon-nest crab 0x... gone, digs: it comes up on ...". test_sim
-   `test_tidal_dig_gone` (the 18:38:37 layout, the damage review's worst dig). **An item on the ground that goes off**
+   `test_tidal_dig_gone` (the 18:38:37 layout, the damage review's worst dig). **Since nightly 2026-12-24** the nest
+   crab's marks are the tiles we and the pets stand on as it goes under, `lock_s` 0.5 s after its emote
+   (`tamer.DIG_LOCK`, `Team.dig_watch`, read on every step of a walk too): that is where it comes up, 127 of 135 digs; a
+   step off before then only moved the mark along, so the stand-off waits for it (`dig_hold`). **An item on the ground that goes off**
    (`tamer.ITEM_MARKS`, `ITEM_MARK`; since 2026-12-20; user: "keep Logan out of range of ... the other mob that drops
    the crystals that explode"; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the
    kobold's device (2026-12-20)"): a scenario burst whose `art` has `mark_s` (the item's time to the hit) names its
@@ -3142,9 +3145,16 @@ moongate, and never near a red one).
       follow trail Logan, out of its range while he is in it), 'All Kill' at it from where the walk stopped, short of
       its reach, and a hold up to `LEAD_HOLD_S` for the pets on it: "<label>: the idle bottomfeeder 0x… at (6646,
       2024) reaches step 6 of the route (reach 1) with us in front; no tile within 4 steps where a pet is the nearest
-      of us to it (pets …); the pets at it from here ('All Kill'), holding short of it", then "<label>: the pets on the
-      bottomfeeder after N s" (or "… gone", "… on us", "… not engaged by the pets after 6 s"). Live 13:37:21-31 the
-      walk went past a pincer crab awake 1 off Logan onto that bottomfeeder: its grip, five feeds, 100 -> 63.
+      of us to it (pets …); the pets at it from here ('All Kill'), holding short of it", then "<label>: the
+      bottomfeeder gone" (or "… on us", "… still up after 6 s"). Live 13:37:21-31 the walk went past a pincer crab awake
+      1 off Logan onto that bottomfeeder: its grip, five feeds, 100 -> 63.
+    - `LEAD_GUARD` (since nightly 2026-12-24): no 'All Kill' at one no pet sees, they ignore it (docs/SIM.md "Tidal Tomb:
+      the walk in's hold": 19 of 137 such leads ended with it on Logan, no pet seeing it in all 19). 'All Guard Me',
+      the hold, and from its wake on the walk's fight: "…, none seeing it (they ignore 'All Kill'): 'All Guard Me', here
+      till it comes".
+    - `LEAD_EYES` (since nightly 2026-12-24): every one of the lead's holds (`HuntLoop.lead_wait`) reads the events and
+      steps off a hit due on our tile (a dig, a wind-up) and out of an awake area hitter's reach (the oozing noughtilus's
+      ooze), then holds on for its rest; the walk's fight does so before its 'All Guard Me' too.
     - `FLEE_FORGET`: through each teleporter of a flight (`walk_in_rush`) the hostile players out of view are dropped,
       they are on the level behind: "<label>: <name> last seen at (x, y), on the level behind: not fled from here".
       Live 13:51:11 the flight across level 2 still roped "281 -> 282 tiles from the nearest hostile player".
@@ -3262,6 +3272,14 @@ moongate, and never near a red one).
       won't take us, "on through the teleporters instead". Live hunt-20261224-001353-5d2f 02:34:32 on Tidal Tomb level 2:
       KOR KimSatgat (red) 3 off, the flight ran for the teleporter 171 steps off with the crimson gate (6913, 2071) 88
       off; dead 18 s and 75 steps later. test_sim `test_walk_in_red_deeper_gate`.
+    - **Back up through the teleporter we came by** (`walk_in_up`, `WALK_IN_UP`; since nightly 2026-12-24): to the gold
+      moongate on the level above, when that is at most 120 steps in all and nearer than each of the two above whose way
+      doesn't pass them (the crimson gate's counted `WALK_IN_UP_K` 1.25 times: its way isn't cleared, the way back is the
+      one just walked); not with him standing on it, nor past him unless he is within 3 tiles of us already: "walk in:
+      back up through the teleporter at 6834,2079, 103 steps to the gold moongate at (6642, 2062) there", then the first
+      level's flight. That same death replayed with the red's own path: the crimson gate, 90 steps past him, 4 of 6
+      seeds dead (122 and 152 on Logan in the other two); back up 6 of 6 out alive, 28-58 on him. test_sim
+      `test_walk_in_red_back_up`.
     - **None**: "walk in: no moongate within 120 steps and nearer than the teleporter; on through the teleporters at
       flight pace, then the leave gate". The rest of the teleporters go at flight pace with no stop for
       attackers and no wait for the pets. On Maus 3 the visit's first act is the red's leave by the crimson gate
