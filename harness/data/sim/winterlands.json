@@ -61,10 +61,10 @@
     },
     "pet_ref_note": "the pets in every session of the capture were FlUOrencePugh (giant black widow) and ScarletUOhansson (black widow), the widows team; FlUOrencePugh took 865 of the 1,138 numbers on the pets (the tank), so the measured melee and specials stand for her",
     "respawn_s": [
-      180,
-      360
+      120,
+      240
     ],
-    "respawn_note": "[INFERENCE] a tree spirit back at its spot 361 s after a kill there (n=1); calibrate's candidates are hours (Logan away between). Other players kill most of the island's spawn out of our view (others.unseen), so a spawn's own timer is rarely what we meet; 180-360 s until a re-sighting measure"
+    "respawn_note": "nightly 2026-12-24 (the eight calibration.tags, 20.0 h on the island): of 3,750 deaths of a monster first seen idle, how long until a new one of its kind stood within 3 of its spot while Logan stayed within 16 of it (Kaplan-Meier, his leaving a censoring): none in the first 120 s but a neighbour's, 6 % by 122 s, 33 % by 155 s, half by 176 s, 69 % by 224 s: 120-240 s. (Was 180-360, from a tree spirit back after 361 s; the workshop's median 276 s of 2026-12-21 counted Logan's own absences.)"
   },
   "bard": {
     "note": "no capture_d: the live fit's median and provoke_d stand"
@@ -167,25 +167,27 @@
     ],
     "note": "run.py's defaults with an `event` block: --winterlands normal --tickets <event.ticket.pack>, the recall to 'Prev Bank' (--enter-recall/--enter-rune), no enter_via or leave gates (the conductor in, the session's end out, then the recall home); the runner's own winterlands_args add the fast-crawl flags. extra_args: what the live command adds (--vet-range 5, the Healer's Codex reach the other shifts use) [run.py doesn't read this key yet]"
   },
-  "spawn_note": "one spawn per cluster of a type's first sightings in the Normal island's land box (sightings of a type within 5 tiles merged, the earliest kept; notoriety 3-4, types with a kb row; the broods (slush waters, gripping tentacles), the copies and the wolfriders' direwolves left out) over the Normal sessions of capture 20261219_115610: 134. Other players hunt the island beside us, so some first sightings are of creatures already pulled off their spot; workers and overseers walk the island in groups (their gift caravans) [INFERENCE]",
+  "spawn_note": "nightly 2026-12-24, rebuilt from the eight calibration.tags (20.0 h on the Normal island, 6,954 monsters first seen; one a type's cluster of first sightings within 6, those first seen in war mode left out): `at` the cluster's median, `fill` the share of Logan's arrivals (within 14 of it after 300 s or more away) at which one of its kind stood within 7 of it, two arrivals of the mean 0.46 added (four where he came fewer than 5 times); two spawns where two stood there at once and the share is 0.7 or more. The level's other hunters keep a spawn down the rest of the time (World._unseen_tick). 145 spawns, 67.9 up on average; before, one capture's 137 with a fill of 0.5 each, which lacked the workshop's south (6675-6709, 263-310): a wintergrip, 4 enforcers and workers, an overseer, an outrider. Before that: one spawn per cluster of a type's first sightings in the Normal island's land box (sightings of a type within 5 tiles merged, the earliest kept; notoriety 3-4, types with a kb row; the broods (slush waters, gripping tentacles), the copies and the wolfriders' direwolves left out) over the Normal sessions of capture 20261219_115610: 134. Other players hunt the island beside us, so some first sightings are of creatures already pulled off their spot; workers and overseers walk the island in groups (their gift caravans) [INFERENCE]",
   "spawns": [
     {
       "key": "arctic arachnid",
       "at": [
-        6785,
-        266,
-        39
+        6757,
+        263,
+        40
       ],
-      "note": "first seen 12-19 14:07:35 (6785, 266) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.46,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 32 up at 70 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "arctic arachnid",
       "at": [
-        6756,
-        263,
+        6794,
+        261,
         40
       ],
-      "note": "first seen 12-19 14:07:47 (6756, 263) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.65,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 38 up at 58 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "arctic arachnid",
@@ -194,196 +196,308 @@
         274,
         0
       ],
-      "note": "first seen 12-19 14:08:34 (6806, 274) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.56,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 18 up at 32 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "arctic arachnid",
       "at": [
-        6834,
-        250,
+        6833,
+        248,
         0
       ],
-      "note": "first seen 12-19 14:09:37 (6834, 250) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.73,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 4 up at 4 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "arctic arachnid",
       "at": [
-        6887,
+        6888,
         166,
-        5
+        2
       ],
-      "note": "first seen 12-19 16:52:51 (6887, 166) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.57,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 1 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "black ice",
       "at": [
-        6790,
-        279,
-        23
+        6789,
+        278,
+        27
       ],
-      "note": "first seen 12-19 14:07:43 (6790, 279) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 23 up at 48 arrivals (within 14 after 300+ s away)"
     },
     {
-      "key": "hoary wyrm",
+      "key": "black ice",
       "at": [
-        6935,
-        157,
-        39
+        6824,
+        217,
+        40
       ],
-      "note": "nightly 2026-12-21: winterlands_observed.json first_seen (tags 20261219_230549, 20261220_113238; the digest's unspawned type): 7 first sightings at (6911-6942, 154-197) by Santa's workshop, 4 of them within 7 of (6935, 157); 7 serials in the captures against the black ice's 18 on 2 spawns, so one spawn"
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 4 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "black ice",
       "at": [
         6881,
-        222,
-        12
+        223,
+        14
       ],
-      "note": "first seen 12-19 16:53:30 (6881, 222) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
-      "key": "boreal outrider",
+      "key": "black ice",
       "at": [
-        6690,
-        128,
-        1
-      ],
-      "note": "first seen 12-19 14:01:27 (6690, 128) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "boreal outrider",
-      "at": [
-        6797,
-        282,
-        2
-      ],
-      "note": "first seen 12-19 14:08:20 (6797, 282) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "boreal outrider",
-      "at": [
-        6871,
-        251,
+        6832,
+        194,
         40
       ],
-      "note": "first seen 12-19 14:10:44 (6871, 251) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.47,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 2 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "boreal outrider",
+      "at": [
+        6694,
+        310,
+        0
+      ],
+      "fill": 0.41,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 31 up at 75 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "boreal outrider",
       "at": [
         6650,
-        263,
-        0
+        261,
+        -2
       ],
-      "note": "first seen 12-19 14:42:35 (6650, 263) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.31,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 15 up at 50 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "boreal outrider",
+      "at": [
+        6798,
+        281,
+        1
+      ],
+      "fill": 0.24,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 8 up at 35 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "boreal outrider",
+      "at": [
+        6690,
+        130,
+        -1
+      ],
+      "fill": 0.43,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 6 up at 14 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "hoary wyrm",
+      "at": [
+        6942,
+        168,
+        39
+      ],
+      "fill": 0.57,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 1 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "hoary wyrm",
+      "at": [
+        6934,
+        156,
+        39
+      ],
+      "fill": 0.57,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 1 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "kobold engineer",
       "at": [
-        6697,
-        218,
+        6696,
+        220,
         45
       ],
-      "note": "first seen 12-19 14:34:52 (6697, 218) at 18 tiles, 5 first sightings within 5"
+      "fill": 0.41,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 75 up at 91 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "kobold engineer",
+      "at": [
+        6696,
+        220,
+        45
+      ],
+      "fill": 0.41,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 75 up at 91 arrivals (within 14 after 300+ s away), 2 spawns"
     },
     {
       "key": "kobold engineer",
       "at": [
         6693,
-        244,
+        243,
         45
       ],
-      "note": "first seen 12-19 14:41:37 (6693, 244) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.52,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 42 up at 81 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "kobold engineer",
       "at": [
         6695,
-        253,
+        254,
         46
       ],
-      "note": "first seen 12-19 14:42:13 (6695, 253) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.44,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 37 up at 84 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "mechanical minion",
       "at": [
-        6700,
-        223,
+        6698,
+        250,
         45
       ],
-      "note": "first seen 12-19 14:35:34 (6700, 223) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 49 up at 88 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "mechanical minion",
       "at": [
-        6699,
-        249,
+        6698,
+        224,
         45
       ],
-      "note": "first seen 12-19 14:42:12 (6699, 249) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.58,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 48 up at 83 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "mirror ice",
       "at": [
         6812,
-        117,
-        41
+        116,
+        40
       ],
-      "note": "first seen 12-19 13:56:32 (6812, 117) at 8 tiles, 4 first sightings within 5"
+      "fill": 0.44,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 38 up at 87 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "mirror ice",
       "at": [
-        6814,
-        163,
-        41
+        6812,
+        164,
+        40
       ],
-      "note": "first seen 12-19 16:44:23 (6814, 163) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.5,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 10 up at 20 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "mirror ice",
       "at": [
-        6842,
-        166,
-        42
+        6807,
+        200,
+        40
       ],
-      "note": "first seen 12-19 16:50:20 (6842, 166) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "mirror ice",
-      "at": [
-        6863,
-        155,
-        41
-      ],
-      "note": "first seen 12-19 16:51:22 (6863, 155) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.24,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 10 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "mirror ice",
       "at": [
         6845,
-        190,
-        42
+        166,
+        40
       ],
-      "note": "first seen 12-19 16:52:01 (6845, 190) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 5 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "mirror ice",
       "at": [
-        6870,
-        193,
+        6864,
+        156,
         41
       ],
-      "note": "first seen 12-19 16:52:14 (6870, 193) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 3 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6846,
+        190,
+        42
+      ],
+      "fill": 0.47,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 2 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "mirror ice",
+      "at": [
+        6871,
+        192,
+        40
+      ],
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "packed snow",
       "at": [
-        6742,
+        6741,
         156,
         13
       ],
-      "note": "first seen 12-19 13:57:24 (6742, 156) at 18 tiles, 5 first sightings within 5"
+      "fill": 0.6,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 35 up at 58 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6766,
+        201,
+        1
+      ],
+      "fill": 0.54,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 20 up at 37 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6703,
+        189,
+        0
+      ],
+      "fill": 0.43,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 24 up at 56 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6736,
+        190,
+        22
+      ],
+      "fill": 0.5,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 18 up at 36 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "packed snow",
+      "at": [
+        6703,
+        150,
+        4
+      ],
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 20 up at 48 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "packed snow",
@@ -392,223 +506,218 @@
         106,
         9
       ],
-      "note": "first seen 12-19 13:58:14 (6762, 106) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.64,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 2 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "packed snow",
       "at": [
-        6767,
-        201,
-        3
-      ],
-      "note": "first seen 12-19 14:05:22 (6767, 201) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "packed snow",
-      "at": [
-        6736,
-        191,
-        22
-      ],
-      "note": "first seen 12-19 14:33:30 (6736, 191) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "packed snow",
-      "at": [
-        6852,
+        6851,
         168,
         41
       ],
-      "note": "first seen 12-19 16:50:23 (6852, 168) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.69,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 3 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "packed snow",
       "at": [
-        6876,
+        6877,
         195,
-        41
+        39
       ],
-      "note": "first seen 12-19 16:52:15 (6876, 195) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
-      "key": "packed snow",
+      "key": "shardling",
       "at": [
-        6701,
-        182,
-        0
+        6680,
+        242,
+        16
       ],
-      "note": "first seen 12-19 17:36:30 (6701, 182) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.44,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 34 up at 78 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6745,
+        141,
+        -1
+      ],
+      "fill": 0.68,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 40 up at 58 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "shardling",
       "at": [
         6748,
-        140,
-        1
+        196,
+        42
       ],
-      "note": "first seen 12-19 13:57:03 (6748, 140) at 18 tiles, 5 first sightings within 5"
+      "fill": 0.69,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 35 up at 50 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "shardling",
       "at": [
-        6714,
-        135,
-        -5
+        6785,
+        243,
+        45
       ],
-      "note": "first seen 12-19 14:00:21 (6714, 135) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 34 up at 81 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "shardling",
+      "at": [
+        6715,
+        134,
+        -4
+      ],
+      "fill": 0.58,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 13 up at 22 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "shardling",
       "at": [
         6688,
-        133,
-        -5
+        132,
+        -3
       ],
-      "note": "first seen 12-19 14:01:44 (6688, 133) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.81,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 12 up at 14 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "shardling",
       "at": [
-        6748,
-        195,
-        41
-      ],
-      "note": "first seen 12-19 14:06:19 (6748, 195) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "shardling",
-      "at": [
-        6786,
-        243,
-        44
-      ],
-      "note": "first seen 12-19 14:06:58 (6786, 243) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "shardling",
-      "at": [
-        6681,
-        242,
-        19
-      ],
-      "note": "first seen 12-19 14:41:36 (6681, 242) at 18 tiles, 3 first sightings within 5"
-    },
-    {
-      "key": "shardling",
-      "at": [
-        6890,
+        6894,
         202,
-        25
+        14
       ],
-      "note": "first seen 12-19 16:52:52 (6890, 202) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 4 up at 3 arrivals (within 14 after 300+ s away), 2 spawns"
     },
     {
       "key": "shardling",
       "at": [
-        6897,
-        198,
-        3
+        6894,
+        202,
+        14
       ],
-      "note": "first seen 12-19 16:52:56 (6897, 198) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 4 up at 3 arrivals (within 14 after 300+ s away), 2 spawns"
     },
     {
       "key": "slush",
       "at": [
-        6775,
-        238,
+        6773,
+        250,
         42
       ],
-      "note": "first seen 12-19 14:06:56 (6775, 238) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.3,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 25 up at 83 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "slush",
       "at": [
-        6774,
-        250,
+        6772,
+        239,
         41
       ],
-      "note": "first seen 12-19 14:06:59 (6774, 250) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.33,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 28 up at 85 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "slush",
       "at": [
         6821,
-        264,
-        -1
+        147,
+        41
       ],
-      "note": "first seen 12-19 14:09:33 (6821, 264) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.47,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 7 up at 15 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "slush",
       "at": [
-        6824,
-        145,
-        40
+        6823,
+        264,
+        1
       ],
-      "note": "first seen 12-19 16:43:13 (6824, 145) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.61,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 10 up at 7 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "slush",
+      "at": [
+        6823,
+        264,
+        1
+      ],
+      "fill": 0.61,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 10 up at 7 arrivals (within 14 after 300+ s away), 2 spawns"
     },
     {
       "key": "slush",
       "at": [
         6814,
-        191,
-        40
+        192,
+        41
       ],
-      "note": "first seen 12-19 16:48:09 (6814, 191) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.21,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 12 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "slush",
       "at": [
         6849,
-        150,
+        149,
         40
       ],
-      "note": "first seen 12-19 16:50:21 (6849, 150) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.69,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 3 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "slush",
       "at": [
-        6862,
-        143,
-        43
+        6861,
+        142,
+        44
       ],
-      "note": "first seen 12-19 16:51:16 (6862, 143) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.64,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 2 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "snow serpent",
       "at": [
-        6723,
-        118,
-        -1
+        6678,
+        212,
+        12
       ],
-      "note": "first seen 12-19 14:00:18 (6723, 118) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "snow serpent",
-      "at": [
-        6699,
-        138,
-        0
-      ],
-      "note": "first seen 12-19 14:01:19 (6699, 138) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.47,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 37 up at 79 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "snow serpent",
       "at": [
         6720,
-        156,
+        154,
         23
       ],
-      "note": "first seen 12-19 14:01:27 (6720, 156) at 18 tiles, 3 first sightings within 5"
+      "fill": 0.39,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 22 up at 57 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "snow serpent",
       "at": [
-        6680,
-        209,
-        21
+        6697,
+        138,
+        -1
       ],
-      "note": "first seen 12-19 14:35:18 (6680, 209) at 18 tiles, 3 first sightings within 5"
+      "fill": 0.46,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 12 up at 26 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "snow serpent",
@@ -617,34 +726,68 @@
         154,
         41
       ],
-      "note": "first seen 12-19 16:48:50 (6832, 154) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.74,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 5 up at 6 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "snow serpent",
       "at": [
-        6862,
-        180,
-        38
+        6723,
+        118,
+        -1
       ],
-      "note": "first seen 12-19 16:51:43 (6862, 180) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.69,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 3 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "snow serpent",
       "at": [
-        6897,
+        6898,
         176,
         0
       ],
-      "note": "first seen 12-19 16:52:56 (6897, 176) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.57,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 1 arrivals (within 14 after 300+ s away)"
     },
     {
-      "key": "snow serpent",
+      "key": "tree spirit",
       "at": [
-        6717,
-        127,
-        -1
+        6747,
+        215,
+        40
       ],
-      "note": "first seen 12-19 17:35:08 (6717, 127) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.52,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 43 up at 82 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6679,
+        269,
+        0
+      ],
+      "fill": 0.33,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 25 up at 76 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6759,
+        226,
+        44
+      ],
+      "fill": 0.33,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 27 up at 83 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6779,
+        107,
+        40
+      ],
+      "fill": 0.74,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 8 up at 10 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
@@ -653,7 +796,58 @@
         111,
         41
       ],
-      "note": "first seen 12-19 13:56:32 (6816, 111) at 14 tiles, 4 first sightings within 5"
+      "fill": 0.45,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 33 up at 73 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6758,
+        152,
+        40
+      ],
+      "fill": 0.36,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 27 up at 76 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6768,
+        170,
+        43
+      ],
+      "fill": 0.28,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 20 up at 72 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6778,
+        146,
+        42
+      ],
+      "fill": 0.32,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 30 up at 94 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6695,
+        193,
+        3
+      ],
+      "fill": 0.41,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 23 up at 56 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6796,
+        164,
+        40
+      ],
+      "fill": 0.27,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 10 up at 39 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
@@ -662,169 +856,58 @@
         135,
         41
       ],
-      "note": "first seen 12-19 13:56:32 (6821, 135) at 15 tiles, 2 first sightings within 5"
+      "fill": 0.49,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 18 up at 37 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
       "at": [
-        6777,
-        107,
-        41
-      ],
-      "note": "first seen 12-19 13:56:37 (6777, 107) at 18 tiles, 3 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6779,
-        145,
-        42
-      ],
-      "note": "first seen 12-19 13:56:39 (6779, 145) at 18 tiles, 5 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6798,
-        162,
-        41
-      ],
-      "note": "first seen 12-19 13:56:43 (6798, 162) at 18 tiles, 3 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6766,
-        128,
-        37
-      ],
-      "note": "first seen 12-19 13:56:45 (6766, 128) at 18 tiles, 3 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6756,
-        151,
-        41
-      ],
-      "note": "first seen 12-19 13:56:49 (6756, 151) at 18 tiles, 5 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6749,
-        106,
-        0
-      ],
-      "note": "first seen 12-19 13:59:27 (6749, 106) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6739,
-        110,
-        1
-      ],
-      "note": "first seen 12-19 13:59:30 (6739, 110) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6770,
-        169,
-        46
-      ],
-      "note": "first seen 12-19 14:04:00 (6770, 169) at 18 tiles, 4 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6775,
-        186,
-        39
-      ],
-      "note": "first seen 12-19 14:05:20 (6775, 186) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6790,
-        202,
-        41
-      ],
-      "note": "first seen 12-19 14:05:22 (6790, 202) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6758,
-        227,
-        43
-      ],
-      "note": "first seen 12-19 14:06:14 (6758, 227) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6746,
-        216,
+        6768,
+        126,
         40
       ],
-      "note": "first seen 12-19 14:06:43 (6746, 216) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 14 up at 29 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
       "at": [
-        6820,
-        230,
-        41
+        6774,
+        189,
+        40
       ],
-      "note": "first seen 12-19 14:10:15 (6820, 230) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6770,
-        147,
-        44
-      ],
-      "note": "first seen 12-19 14:36:39 (6770, 147) at 17 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6777,
-        160,
-        41
-      ],
-      "note": "first seen 12-19 14:37:23 (6777, 160) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6679,
-        268,
-        -1
-      ],
-      "note": "first seen 12-19 14:42:47 (6679, 268) at 16 tiles, 1 first sighting within 5"
+      "fill": 0.41,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 16 up at 39 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
       "at": [
         6815,
-        148,
-        42
+        149,
+        41
       ],
-      "note": "first seen 12-19 16:43:13 (6815, 148) at 14 tiles, 2 first sightings within 5"
+      "fill": 0.33,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 10 up at 31 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6788,
+        202,
+        41
+      ],
+      "fill": 0.18,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 5 up at 31 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
       "at": [
         6808,
-        187,
-        40
+        188,
+        41
       ],
-      "note": "first seen 12-19 16:48:04 (6808, 187) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.46,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 6 up at 13 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
@@ -833,7 +916,28 @@
         164,
         40
       ],
-      "note": "first seen 12-19 16:49:46 (6839, 164) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.56,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 3 up at 5 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6737,
+        111,
+        3
+      ],
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 3 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tree spirit",
+      "at": [
+        6820,
+        229,
+        41
+      ],
+      "fill": 0.41,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
@@ -842,7 +946,8 @@
         157,
         41
       ],
-      "note": "first seen 12-19 16:51:25 (6867, 157) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 3 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tree spirit",
@@ -851,43 +956,28 @@
         158,
         40
       ],
-      "note": "first seen 12-19 17:31:01 (6768, 158) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "tree spirit",
-      "at": [
-        6702,
-        184,
-        0
-      ],
-      "note": "first seen 12-19 17:36:30 (6702, 184) at 18 tiles, 1 first sighting within 5"
+      "note": "first seen 12-19 17:31:01 (6768, 158) at 18 tiles, 1 first sighting within 5",
+      "fill": 0.46
     },
     {
       "key": "tundra shaman",
       "at": [
-        6814,
-        105,
+        6813,
+        106,
         40
       ],
-      "note": "first seen 12-19 13:56:34 (6814, 105) at 18 tiles, 4 first sightings within 5"
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 18 up at 43 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tundra shaman",
       "at": [
         6759,
-        148,
-        42
+        149,
+        41
       ],
-      "note": "first seen 12-19 13:56:49 (6759, 148) at 18 tiles, 5 first sightings within 5"
-    },
-    {
-      "key": "tundra shaman",
-      "at": [
-        6743,
-        109,
-        0
-      ],
-      "note": "first seen 12-19 13:59:29 (6743, 109) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.35,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 26 up at 76 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tundra shaman",
@@ -896,70 +986,38 @@
         210,
         40
       ],
-      "note": "first seen 12-19 14:05:24 (6787, 210) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.22,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 7 up at 34 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "tundra shaman",
       "at": [
-        6825,
+        6744,
+        110,
+        0
+      ],
+      "fill": 0.57,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 1 up at 1 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "tundra shaman",
+      "at": [
+        6826,
         224,
-        41
+        40
       ],
-      "note": "first seen 12-19 14:10:40 (6825, 224) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "tundra shaman",
-      "at": [
-        6770,
-        146,
-        46
-      ],
-      "note": "first seen 12-19 14:36:39 (6770, 146) at 17 tiles, 2 first sightings within 5"
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 4 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winter storm",
       "at": [
-        6724,
-        200,
-        3
+        6671,
+        227,
+        2
       ],
-      "note": "first seen 12-19 14:33:45 (6724, 200) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winter storm",
-      "at": [
-        6685,
-        281,
-        3
-      ],
-      "note": "nightly 2026-12-21: winterlands_observed.json first_seen (tags 20261219_115610, 20261219_230549, 20261220_113238): 9 first sightings at (6682-6687, 277-283), no storm spawn there; storms met live 11.5 an hour against the batch's 6.2-6.8"
-    },
-    {
-      "key": "winter storm",
-      "at": [
-        6690,
-        300,
-        0
-      ],
-      "note": "nightly 2026-12-21: as above, 9 first sightings at (6689-6692, 299-301)"
-    },
-    {
-      "key": "winter storm",
-      "at": [
-        6672,
-        225,
-        0
-      ],
-      "note": "first seen 12-19 14:35:35 (6672, 225) at 18 tiles, 3 first sightings within 5"
-    },
-    {
-      "key": "winter storm",
-      "at": [
-        6691,
-        188,
-        0
-      ],
-      "note": "first seen 12-19 14:39:56 (6691, 188) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.45,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 38 up at 84 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winter storm",
@@ -968,52 +1026,98 @@
         251,
         0
       ],
-      "note": "first seen 12-19 14:42:34 (6657, 251) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.47,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 42 up at 90 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winter storm",
       "at": [
-        6657,
-        264,
+        6722,
+        201,
+        0
+      ],
+      "fill": 0.52,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 35 up at 67 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6655,
+        262,
+        -1
+      ],
+      "fill": 0.55,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 44 up at 79 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6685,
+        282,
         2
       ],
-      "note": "first seen 12-19 14:42:34 (6657, 264) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.59,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 43 up at 72 arrivals (within 14 after 300+ s away)"
     },
     {
-      "key": "winter wolfrider",
+      "key": "winter storm",
       "at": [
-        6711,
-        110,
+        6691,
+        300,
+        2
+      ],
+      "fill": 0.51,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 38 up at 74 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6690,
+        188,
         0
       ],
-      "note": "first seen 12-19 14:00:23 (6711, 110) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.45,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 25 up at 55 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winter wolfrider",
       "at": [
-        6707,
-        117,
-        0
-      ],
-      "note": "first seen 12-19 14:00:24 (6707, 117) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winter wolfrider",
-      "at": [
-        6770,
-        267,
+        6774,
+        268,
         40
       ],
-      "note": "first seen 12-19 14:07:42 (6770, 267) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.36,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 47 up at 64 arrivals (within 14 after 300+ s away), 2 spawns"
     },
     {
       "key": "winter wolfrider",
       "at": [
-        6779,
-        271,
-        38
+        6774,
+        268,
+        40
       ],
-      "note": "first seen 12-19 14:07:42 (6779, 271) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.36,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 47 up at 64 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6708,
+        116,
+        1
+      ],
+      "fill": 0.43,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 6 up at 6 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "winter wolfrider",
+      "at": [
+        6708,
+        116,
+        1
+      ],
+      "fill": 0.43,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 6 up at 6 arrivals (within 14 after 300+ s away), 2 spawns"
     },
     {
       "key": "winter wolfrider",
@@ -1022,304 +1126,388 @@
         229,
         2
       ],
-      "note": "first seen 12-19 14:10:14 (6848, 229) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.6,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 3 up at 4 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winter wolfrider",
       "at": [
-        6855,
-        227,
+        6856,
+        226,
         2
       ],
-      "note": "first seen 12-19 14:10:17 (6855, 227) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 4 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winter wolfrider",
       "at": [
         6850,
-        133,
+        134,
         42
       ],
-      "note": "first seen 12-19 16:50:22 (6850, 133) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.64,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 2 up at 2 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "wintergrip",
       "at": [
-        6697,
-        129,
-        0
+        6675,
+        263,
+        1
       ],
-      "note": "first seen 12-19 14:00:26 (6697, 129) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.49,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 39 up at 80 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "wintergrip",
       "at": [
-        6728,
-        170,
-        31
-      ],
-      "note": "first seen 12-19 14:01:46 (6728, 170) at 18 tiles, 4 first sightings within 5"
-    },
-    {
-      "key": "wintergrip",
-      "at": [
-        6748,
-        209,
+        6749,
+        210,
         42
       ],
-      "note": "first seen 12-19 14:06:19 (6748, 209) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.56,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 40 up at 71 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "wintergrip",
-      "at": [
-        6759,
-        185,
-        4
-      ],
-      "note": "first seen 12-19 14:06:19 (6759, 185) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "wintergrip",
-      "at": [
-        6743,
-        203,
-        43
-      ],
-      "note": "first seen 12-19 14:39:00 (6743, 203) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "wintergrip",
-      "at": [
-        6696,
-        164,
-        -1
-      ],
-      "note": "first seen 12-19 17:34:59 (6696, 164) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6780,
-        112,
-        41
-      ],
-      "note": "first seen 12-19 13:56:36 (6780, 112) at 18 tiles, 4 first sightings within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6781,
-        157,
-        41
-      ],
-      "note": "first seen 12-19 13:56:42 (6781, 157) at 18 tiles, 3 first sightings within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6763,
-        141,
-        39
-      ],
-      "note": "first seen 12-19 13:56:48 (6763, 141) at 18 tiles, 5 first sightings within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6753,
-        225,
-        43
-      ],
-      "note": "first seen 12-19 14:06:16 (6753, 225) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6708,
-        220,
-        45
-      ],
-      "note": "first seen 12-19 14:34:28 (6708, 220) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6702,
-        221,
-        45
-      ],
-      "note": "first seen 12-19 14:34:29 (6702, 221) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6744,
-        197,
-        43
-      ],
-      "note": "first seen 12-19 14:39:25 (6744, 197) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6686,
-        235,
-        34
-      ],
-      "note": "first seen 12-19 17:36:48 (6686, 235) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6716,
-        236,
-        42
-      ],
-      "note": "first seen 12-19 17:37:54 (6716, 236) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winterlands enforcer",
-      "at": [
-        6728,
-        227,
-        40
-      ],
-      "note": "first seen 12-19 17:38:14 (6728, 227) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winterlands miscreant",
-      "at": [
-        6775,
-        127,
-        42
-      ],
-      "note": "first seen 12-19 13:56:38 (6775, 127) at 18 tiles, 5 first sightings within 5"
-    },
-    {
-      "key": "winterlands miscreant",
-      "at": [
-        6767,
-        160,
-        38
-      ],
-      "note": "first seen 12-19 13:56:45 (6767, 160) at 18 tiles, 4 first sightings within 5"
-    },
-    {
-      "key": "winterlands miscreant",
       "at": [
         6730,
-        184,
-        26
+        170,
+        33
       ],
-      "note": "first seen 12-19 14:03:28 (6730, 184) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.5,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 32 up at 64 arrivals (within 14 after 300+ s away)"
     },
     {
-      "key": "winterlands miscreant",
+      "key": "wintergrip",
       "at": [
-        6794,
-        174,
-        40
+        6758,
+        187,
+        10
       ],
-      "note": "first seen 12-19 14:04:23 (6794, 174) at 18 tiles, 3 first sightings within 5"
+      "fill": 0.56,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 21 up at 37 arrivals (within 14 after 300+ s away)"
     },
     {
-      "key": "winterlands miscreant",
+      "key": "wintergrip",
       "at": [
-        6780,
-        201,
+        6695,
+        165,
+        0
+      ],
+      "fill": 0.38,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 18 up at 48 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "wintergrip",
+      "at": [
+        6698,
+        130,
+        -1
+      ],
+      "fill": 0.64,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 10 up at 15 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6705,
+        220,
+        46
+      ],
+      "fill": 0.43,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 76 up at 87 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6705,
+        220,
+        46
+      ],
+      "fill": 0.43,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 76 up at 87 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6706,
+        246,
         42
       ],
-      "note": "first seen 12-19 14:05:22 (6780, 201) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.33,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 26 up at 80 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6716,
+        235,
+        40
+      ],
+      "fill": 0.28,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 22 up at 79 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6701,
+        291,
+        0
+      ],
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 71 up at 73 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6701,
+        291,
+        0
+      ],
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 71 up at 73 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6729,
+        227,
+        41
+      ],
+      "fill": 0.27,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 24 up at 90 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6739,
+        249,
+        40
+      ],
+      "fill": 0.26,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 25 up at 96 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6754,
+        226,
+        43
+      ],
+      "fill": 0.33,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 27 up at 82 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6778,
+        111,
+        40
+      ],
+      "fill": 0.6,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 14 up at 23 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6762,
+        140,
+        40
+      ],
+      "fill": 0.4,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 30 up at 76 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands enforcer",
+      "at": [
+        6782,
+        158,
+        38
+      ],
+      "fill": 0.21,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 19 up at 94 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands miscreant",
       "at": [
         6716,
-        213,
+        227,
         45
       ],
-      "note": "first seen 12-19 14:34:11 (6716, 213) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands miscreant",
-      "at": [
-        6715,
-        228,
-        45
-      ],
-      "note": "first seen 12-19 17:37:53 (6715, 228) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.36,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 29 up at 81 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands miscreant",
       "at": [
         6721,
-        241,
-        41
+        240,
+        42
       ],
-      "note": "first seen 12-19 17:38:11 (6721, 241) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.34,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 28 up at 83 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands miscreant",
       "at": [
-        6735,
-        218,
+        6717,
+        213,
         45
       ],
-      "note": "first seen 12-19 17:38:20 (6735, 218) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.48,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 40 up at 84 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6734,
+        219,
+        45
+      ],
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 36 up at 86 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6738,
+        240,
+        40
+      ],
+      "fill": 0.22,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 20 up at 93 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6774,
+        127,
+        42
+      ],
+      "fill": 0.53,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 15 up at 28 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6768,
+        158,
+        40
+      ],
+      "fill": 0.32,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 26 up at 83 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6793,
+        172,
+        39
+      ],
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 17 up at 41 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6729,
+        183,
+        25
+      ],
+      "fill": 0.53,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 16 up at 30 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands miscreant",
+      "at": [
+        6779,
+        203,
+        40
+      ],
+      "fill": 0.3,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 10 up at 35 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6702,
+        235,
+        40
+      ],
+      "fill": 0.37,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 30 up at 81 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6714,
+        220,
+        45
+      ],
+      "fill": 0.42,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 36 up at 86 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6731,
+        221,
+        45
+      ],
+      "fill": 0.41,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 37 up at 90 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands overseer",
+      "at": [
+        6705,
+        293,
+        1
+      ],
+      "fill": 0.57,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 42 up at 73 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands overseer",
       "at": [
         6854,
-        213,
+        214,
         1
       ],
-      "note": "first seen 12-19 14:10:53 (6854, 213) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands overseer",
-      "at": [
-        6730,
-        220,
-        45
-      ],
-      "note": "first seen 12-19 14:34:28 (6730, 220) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands overseer",
-      "at": [
-        6713,
-        221,
-        45
-      ],
-      "note": "first seen 12-19 14:34:28 (6713, 221) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands overseer",
-      "at": [
-        6699,
-        233,
-        41
-      ],
-      "note": "first seen 12-19 14:41:34 (6699, 233) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winterlands overseer",
-      "at": [
-        6687,
-        238,
-        32
-      ],
-      "note": "first seen 12-19 17:36:49 (6687, 238) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.6,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 3 up at 4 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands worker",
       "at": [
-        6847,
-        215,
-        2
+        6696,
+        229,
+        45
       ],
-      "note": "first seen 12-19 14:10:44 (6847, 215) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.59,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 46 up at 77 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6698,
+        243,
+        45
+      ],
+      "fill": 0.53,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 44 up at 83 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6709,
+        236,
+        41
+      ],
+      "fill": 0.43,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 33 up at 77 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands worker",
@@ -1328,79 +1516,108 @@
         221,
         45
       ],
-      "note": "first seen 12-19 14:34:28 (6723, 221) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.39,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 35 up at 91 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands worker",
       "at": [
-        6695,
-        230,
-        45
+        6731,
+        237,
+        41
       ],
-      "note": "first seen 12-19 14:35:36 (6695, 230) at 18 tiles, 2 first sightings within 5"
+      "fill": 0.3,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 26 up at 89 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "winterlands worker",
       "at": [
-        6698,
-        242,
-        45
-      ],
-      "note": "first seen 12-19 14:41:37 (6698, 242) at 18 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "winterlands worker",
-      "at": [
-        6853,
-        219,
-        1
-      ],
-      "note": "first seen 12-19 16:53:56 (6853, 219) at 18 tiles, 1 first sighting within 5"
-    },
-    {
-      "key": "winterlands worker",
-      "at": [
-        6710,
+        6749,
         235,
         42
       ],
-      "note": "first seen 12-19 17:37:27 (6710, 235) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.36,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 34 up at 94 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6709,
+        288,
+        1
+      ],
+      "fill": 0.64,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 48 up at 74 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6701,
+        299,
+        1
+      ],
+      "fill": 0.62,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 46 up at 74 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6851,
+        214,
+        0
+      ],
+      "fill": 0.49,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 6 up at 4 arrivals (within 14 after 300+ s away), 2 spawns"
+    },
+    {
+      "key": "winterlands worker",
+      "at": [
+        6851,
+        214,
+        0
+      ],
+      "fill": 0.49,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 6 up at 4 arrivals (within 14 after 300+ s away), 2 spawns"
     },
     {
       "key": "yeti",
       "at": [
-        6812,
+        6767,
+        165,
+        42
+      ],
+      "fill": 0.33,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 29 up at 89 arrivals (within 14 after 300+ s away)"
+    },
+    {
+      "key": "yeti",
+      "at": [
+        6813,
         133,
         40
       ],
-      "note": "first seen 12-19 13:56:32 (6812, 133) at 8 tiles, 2 first sightings within 5"
-    },
-    {
-      "key": "yeti",
-      "at": [
-        6769,
-        164,
-        40
-      ],
-      "note": "first seen 12-19 13:56:44 (6769, 164) at 18 tiles, 4 first sightings within 5"
+      "fill": 0.32,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 22 up at 69 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "yeti",
       "at": [
         6763,
-        126,
-        40
+        127,
+        41
       ],
-      "note": "first seen 12-19 13:56:48 (6763, 126) at 18 tiles, 3 first sightings within 5"
+      "fill": 0.53,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 16 up at 30 arrivals (within 14 after 300+ s away)"
     },
     {
       "key": "yeti",
       "at": [
-        6815,
-        220,
+        6814,
+        224,
         40
       ],
-      "note": "first seen 12-19 16:54:54 (6815, 220) at 18 tiles, 1 first sighting within 5"
+      "fill": 0.6,
+      "note": "nightly 2026-12-24 (tags in spawn_note): 3 up at 4 arrivals (within 14 after 300+ s away)"
     }
   ],
   "specials": {
@@ -1420,34 +1637,6 @@
         "note": "Normal, live 2026-12-20 15:13-15:14 (hunt-20261220-151301-872e, damage_review): '*creates winter storm*' (action 4 and 10), then 8 ticks 0.25 s apart from 1.3-1.8 s with effect 0x232E hue 2902 falling round us, on Logan 8-12 a tick at 4-10 tiles (30 ticks, 583 in all), so one number here for its ~85 a storm. The radius 11 is a guess past the 10 seen hit [INFERENCE]; Hard 'at least 8', 7.6-12.1 s apart (n=9), ~22 a tick on each pet (know #17355): the Normal pet numbers are a guess [INFERENCE]. The live runner keeps 12 off an awake one (tamer.CLOCK_KEEP_KINDS) and begins a vet channel only from the storm's end (clock_after_s)."
       }
     ],
-    "winter storm": [
-      {
-        "kind": "ooze",
-        "first_s": [
-          0.5,
-          1.5
-        ],
-        "every_s": [
-          1.5,
-          2.0
-        ],
-        "delay_s": 0.0,
-        "bursts": 1,
-        "burst_s": 0.0,
-        "radius": 4,
-        "damage_player": [
-          12,
-          23,
-          17
-        ],
-        "damage_pet": [
-          0,
-          0,
-          0
-        ],
-        "note": "its area strike (nightly 2026-12-20; run review hunt-20261220-001523-cb8c finding 1, weight 1,990 an hour): a number on each of ours within 4 of it every 1.5-2.0 s, art 0xB23F hue 2875 put down on each victim's tile at that instant (00:22:46.05 three at once, Logan 4 off and both pets beside it), no lead. Logan 3-4 off an awake storm: 38 numbers of 10-19 as seen (median 13-14; the driver's damage reviews of the window, captures 20261219_230549 00:21:55-00:29:19), none at 5+ off in the review's 9 fights; here / 0.81 for the 19.1 % song (the world cuts it again). damage_pet 0: the pets' numbers from it are its melee as the kb measured them (13-23 on the pets every 1.64 s, n=123), which this strike is [INFERENCE], so they are not counted twice. The runner keeps AREA_R 5 off it (tamer._area_r)"
-      }
-    ],
     "packed snow": [
       {
         "kind": "burst",
@@ -1456,13 +1645,24 @@
         "emote_step": true,
         "target_self": true,
         "center": "target",
-        "reach": 12,
+        "reach": 13,
         "radius": 1,
-        "delay_s": 1.64,
+        "delay_s": 1.02,
+        "flight_tile_s": 0.065,
+        "roll": {
+          "edge_p": 0.55,
+          "back_s": [
+            1.8,
+            2.2
+          ],
+          "line": "You are bowled over!"
+        },
         "damage_player": [
-          44.0,
-          35.0
+          36.0,
+          61.0,
+          54.0
         ],
+        "roll_note": "nightly 2026-12-24 (the eight calibration.tags): 405 '*packs snow*', the snow gone from view 1.0-1.2 s after 382 and up again 1.8-2.2 s after on the tile its target stood on at the cue (a pet 271, Logan 36, both on it 10, another player's 40; Logan 2-13 off it). It rolls down the line between: 21 'You are bowled over!' on Logan, 1.04 s after the cue beside it, 1.35 at 6 tiles down its line, 1.49 at 7, 1.64-1.75 at 10, 1.84 at 12, the art 0x54F7 hue 23999 on the tile he was hit on. As it passed: on its line hit 7 of 7, 1 off 11 of 22 (edge_p), 2 off 0 of 25, 3+ 1 of 262 (whoever its target). Walking off along its line is no way out: 9 of the 21 were 2-7 tiles nearer it than at the cue. Logan's numbers 29-49 as seen (n=21, median 39-44), / 0.81 for his song; the pets' 42-55 (n=501, median 47)",
         "note": "capture 20261219_115610, hunt-20261219-164906-e860, damage_review: '*packs snow*' with its animation (action 23) from 10 tiles, the packed snow gone from view (it rolls), 1.64 s later 'You are bowled over!' on Logan, -44 (16:51:21.11) and -35; 98 on him in 3 hits (stood still for 2 of them). Its target can be Logan, not only a pet (target_self): his own tile is kept radius + 1 off in the window as the pets' are. The radius 1 and whether a step gets out of it are [INFERENCE] until the next session's damage review (n=3). Simulator cadence first_s 2-6, every_s 14 and damage_pet as damage_player are [INFERENCE] (3 rolls on Logan in one session; the cadence on the pets unmeasured).",
         "first_s": [
           2.0,
@@ -1471,8 +1671,9 @@
         "every_s": 8.0,
         "every_s_note": "nightly 2026-12-23: n=83, tags 20261221_154232 (the 2026-12-22 Winterlands tasks; TODO winterlands-assumed-numbers): 128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s, median 8.0 (2026-12-22's sample n=53, captures 20261221_081633/124038/154232: 7.5-12.3 s, median 8.0); was the guess 14",
         "damage_pet": [
-          44.0,
-          35.0
+          43.0,
+          53.0,
+          47.0
         ]
       }
     ],
@@ -1504,10 +1705,10 @@
             17
           ],
           "tick_player": [
-            22,
-            26,
-            26
+            31.5,
+            32.7
           ],
+          "tick_note": "nightly 2026-12-24 (the eight calibration.tags): 98 ticks on Logan, 26 as seen 68 times (22 from a discorded one 13), / 0.81 for his song (was 22-26, as seen)",
           "every_s": 3.0,
           "seconds": 15.0,
           "text": "You are impaled by ice shards and begin to bleed!"
@@ -1548,16 +1749,20 @@
         "center": "target",
         "reach": 12,
         "radius": 6,
+        "chance": 0.6,
+        "chance_player": 0.58,
+        "reach_note": "radius 6 and the chances (nightly 2026-12-24, the eight calibration.tags; TODO winterlands-assumed-numbers): 80 '*submerges*', 65 with the serpent seen up again (3.7-8.0 s after, median 5.2): Logan hit 18 of 31 times within 6 of it (once at 6, 6 of 9 at 5), 0 of 21 at 7-12; the pets 67 of 112 within 6 (52 of 60 at 1-2, 15 of 52 at 3-6)",
         "damage_pet": [
           56,
           88,
           64
         ],
         "damage_player": [
-          25,
-          58,
-          46
+          38,
+          70,
+          59
         ],
+        "damage_note": "damage_player (nightly 2026-12-24, the eight calibration.tags): 31-56 on Logan as seen, median 48 (n=12, one not discorded), 1-6 off where it came up; / 0.81 for his song (was 25-58, as seen)",
         "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 12 burrows; know 'snow serpent: burrow'. '*submerges*' is said by a 'snow' item 0x54CE hue 2875 put on the serpent's tile (deleted 1.94-2.04 s later); the serpent leaves view and is back 3.8-7.8 s after the cue (median 5.3, by 1 s samples) 0-6 tiles from where it went under, beside its target, and at once one number on each of ours near: Logan 25, 44, 45, 48, 48, 58 (n=6), the pets 56-88 (median 64, n=14). Logan hit 2-6 off its new tile (by 1 s samples) 6 of 7 times, spared once at 4: radius 6 [INFERENCE]. Every ~24 s a serpent (26 s and 22.5 s, n=2 serpents) [INFERENCE: first_s]. Its status label ('*discord 1m 1s*' etc.) comes with the re-add, so the client's labels mark the surfacing"
       }
     ],
@@ -1623,9 +1828,10 @@
         ],
         "damage_player": [
           10,
-          14,
-          12
+          20,
+          16
         ],
+        "damage_note": "damage_player (nightly 2026-12-24, the eight calibration.tags): 102 on Logan, 8-15 as seen (10th-90th), median 13 from one not discorded (n=76); / 0.81 for his song (was 10-14, as seen)",
         "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 17 volleys; know #17356. '*fires volley*' every 7.5-9.5 s (median 7.7, n=11), arrows on one of ours 5-8 tiles off: on Logan 4 numbers 0.0-0.9 s after the cue (11, 13, 12, 10 at 14:00:2x; 10-14, n=7), the pets 11-20 (median 13). Its plain shots between are its swings (kb ai ranged; calibrate: 12-19 on the pets, n=30). Its direwolf mount dies with it (a direwolf corpse in the same packet, 11 of 11): not a creature of its own here. Its target (nightly 2026-12-21: n=40 volleys with Logan within 10 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): a number on a pet of ours 0.0-1.0 s after 29 of 40 (5 of 40 in the same window 6 s earlier), on Logan 4 of 40 (four numbers each, 7-14): on what it fights, not one of ours at random (was `target` \"random\", a guess: a third on Logan)"
       }
     ],
@@ -1687,16 +1893,17 @@
           2.0
         ],
         "every_s": 1.8,
-        "radius": 5,
+        "radius": 4,
         "damage_pet": [
           8,
           20
         ],
         "damage_player": [
-          8,
-          20,
-          12.6
+          12,
+          22,
+          17
         ],
+        "radius_note": "nightly 2026-12-24 (the eight calibration.tags): its strike puts art 0xB23F hue 2875 on the tile of each it hits, at the number's instant: 404 numbers on Logan with it, a winter storm within 4 of him at 402 (the other two: nothing in view yet), none at 5. By his distance from a striking storm: 205 hits in 343 s at 4 off, 138 in 199 s at 3, 0 in 780 s at 5, 0 in 1,415 s at 6. So 4, not 5 (the 2 numbers at 5 of 2026-12-21 were read by animation alone). damage_player: 13.8 on him from one not discorded (n=186), 11.8 from a discorded one (n=172), / 0.81 for his 19.1 % song, which the world takes off again (was 8-20, as seen)",
         "note": "the creature 'a winter storm' (18,000 hits, know #17390): damage_review over 2026-12-19 13:00 to 12-21 09:30 (every capture of the event), 'winter storm: cast (by its animation)': 95 numbers on Logan within 5 of it, 8-20 (mean 12.6), its animation (action 10) at each, 1.79 s apart (mean of 69 gaps under 6 s); 33 at 3 tiles, 64 at 4, 2 at 5, 5 at 7-18 (other sources [INFERENCE]): the runner stood 3-4 off it as from any melee monster. Its hail (effects 0x45E5-0x45F4 hue 2497 sent from its own tile, capture 20261221_081633 08:42-09:10) lands on tiles 0-6 from it, evenly (~17-20 a tile per ring), none past 6. Radius 5: the 2 at 5 and the hail's reach [INFERENCE: nobody stood 6+ in reach long enough to show it misses there]. The pet numbers are a guess like Logan's [INFERENCE]; know #17417. User 2026-12-21: 'Logan seems to take a lot of damage from standing close to the winter storm mobs ... he could just stand a couple of tiles further away'"
       }
     ],
@@ -1725,10 +1932,11 @@
           73
         ],
         "damage_player": [
-          61,
-          86,
-          74
+          78,
+          100,
+          86
         ],
+        "damage_note": "damage_player (nightly 2026-12-24, the eight calibration.tags): 30 on Logan 54-86 as seen, median 70 from one not discorded (n=23); / 0.81 for his 19.1 % song, which the world takes off again (was 61-86, as seen)",
         "note": "its ice shards (measured 2026-12-20, captures 20261219_115610 and 20261219_230549: 12 waves, the user's play 13:22, 14:08, 22:28 and the runner's 16:53, 23:22 (hunt-20261219-231747-fc08), 00:10 (hunt-20261220-001523-cb8c); know 'black ice: ice shards'): its animation action 5 (10 frames: 12 of 12 followed by a wave, never otherwise; its other moves 4, 13 and 18 are 8 frames), 0.58-0.62 s later 48-57 pieces of ice art 0x223A-0x2241 hue 2944 put down over 0.4 s from the tile by it outward down its cone toward what it fights, 19-22 tiles long and up to 9 wide (a ring a 0.02 s); each of ours in it hit once as it passes, with 'Ice shards pierce your armor!' on Logan: Logan 61, 66, 71, 78, 86, 74 (n=6) at 5-10 off it, 0.13-0.35 s after the first piece, 2-39 degrees off its axis; spared at 46-140 degrees off it (n=5) and once at 16 off it 12 degrees off (so a 90-degree cone, nav.in_cone; reach 12 [INFERENCE: hit at 10, spared at 16]). The pets 68-78 (Normal, n=14; 92-93 on Hard), hit at 1 and at 9 off it: it aims from range (tamer.SPRAY_AIM_R). Provoked onto a monster it sprays that one (00:10:30, :40: wolfriders 128-648, ours beside untouched). 8.1-10.5 s apart (median 8.4, n=8 gaps); the first 3 s after the pets were sent at it (16:53, n=1; first_s [INFERENCE]). Every Logan hit was standing behind the pets on its line (4-5 off them); the user's 13:22:49 and the runner's 00:10:30-40 beside or behind it spared"
       }
     ],
@@ -1828,8 +2036,8 @@
         "stack": true,
         "chance": 0.1,
         "tick_player": [
-          5,
-          7
+          7,
+          8
         ],
         "tick_pet": [
           5,
@@ -1848,9 +2056,10 @@
         "chance": 0.98,
         "pet_chance": 0.35,
         "tick_player": [
-          8,
-          12
+          12,
+          12.7
         ],
+        "tick_note": "nightly 2026-12-24 (the eight calibration.tags): 288 ticks on Logan, 10 as seen 202 times, 8 (a discorded one's) 67; / 0.81 for his song (was 8-12, as seen)",
         "tick_pet": [
           8,
           12
@@ -1882,6 +2091,42 @@
       }
     ]
   },
+  "hit_marks": {
+    "winter storm": [
+      {
+        "id": "its strike (art 0xB23F hue 2875)",
+        "art": [
+          45631,
+          2875
+        ],
+        "n": [
+          4,
+          26
+        ]
+      }
+    ],
+    "wintergrip": [
+      {
+        "id": "its spell (hue 2233)",
+        "fx_hue": 2233,
+        "n": [
+          12,
+          36
+        ]
+      }
+    ],
+    "tundra shaman": [
+      {
+        "id": "its spell (hue 2906)",
+        "fx_hue": 2906,
+        "n": [
+          12,
+          36
+        ]
+      }
+    ]
+  },
+  "hit_marks_note": "whose number it was, by what the server sends with it (damage_review._mark_owner; nightly 2026-12-24, the eight calibration.tags): the storm's strike art on the tile of each it hits at the number's instant (404 on Logan, a storm within 4 at 402; only 117 of them were read as its own before, the rest as the worker's or overseer's '*readies gifts*', the tentacle's, the packed snow's or unknown); the wintergrip's and the shaman's spells (0x36D4, 0x374A, 0x3709, 0x36BD) on their victim in their own hues 0.2-0.6 s before the number (114 and 12 on Logan). `n`: the numbers the mark can be (as seen)",
   "ranged_observed": {
     "tundra shaman": {
       "damage": [
@@ -1889,10 +2134,22 @@
         27,
         23
       ],
-      "damage_player": [
-        21,
-        26
+      "every_s": 3.4,
+      "land_p": 0.28,
+      "cast_action": 4,
+      "cast_s": [
+        2.7,
+        2.8
       ],
+      "flight_s": [
+        0.4,
+        0.5
+      ],
+      "damage_player": [
+        27,
+        30
+      ],
+      "land_note": "nightly 2026-12-24 (the eight calibration.tags): a spell is two of its animations (action 4), 1.54 s apart, the next spell's first 1.87 s after the second: 178 spells, one a 3.4 s; an effect in its hue 2906 or a lightning on one of ours 0.3-1.75 s after the second at 49 (Logan 15, a pet 34), else on another player's, on itself or none: land_p 0.28 (was every spell, one a 6 s, the default); the number 1.7 s after the second animation. Logan's 12 numbers: 23 nine times, / 0.81 for his song (was 21-26, as seen)",
       "note": "capture 20261219_115610: its spells (kb MeleeMage) on the pets with no melee beside: 17-27 (median 23, n=6, calibrate damage_ranged_sole); on Logan 'cast (by its animation)' 21, 23, 26 (damage_review, n=3)"
     },
     "wintergrip": {
@@ -1901,10 +2158,25 @@
         27,
         23
       ],
-      "damage_player": [
-        23,
-        23
+      "range": 13,
+      "at_player_p": 0.07,
+      "every_s": 3.4,
+      "land_p": 0.48,
+      "cast_action": 6,
+      "cast_s": [
+        2.7,
+        2.8
       ],
+      "flight_s": [
+        0.4,
+        0.5
+      ],
+      "damage_player": [
+        30.5,
+        34.5,
+        33.3
+      ],
+      "land_note": "nightly 2026-12-24 (the eight calibration.tags): a spell is two of its animations (action 6), 1.54 s apart, the next spell's first 1.87 s after the second (1,860 gaps): 997 spells, one a 3.4 s; an effect in its hue 2233 or a lightning on one of ours 0.3-1.75 s after the second at 477 (Logan 129, a pet 348), on another player's at 40, none at 480 (heavy hits on it or none, the same share): land_p 0.48 (was every spell, one a 6 s, the default); the number 1.7 s after the second animation, 3.2 s after the first. Begun with a pet beside it 11 of 157 landings with Logan within 13 were on him (at_player_p), with none beside it yet 118 of 224: its first target is Logan till the pets reach it, and the spell begun then lands on him. Logan's distance as it cast: 12-13 off 74 times, 14-17 seven times (he stepped off or it did): range 13; our map had the sight 103 of 111 times. Logan's 114 numbers: 25-28 as seen from one not discorded (n=98, median 27), 21 from a discorded one, / 0.81 for his song (was 23)",
       "note": "capture 20261219_115610: its spells (kb Mage) on the pets 14-27 (median 23, n=4, calibrate); on Logan 23 twice (damage_review)"
     },
     "black ice": {
@@ -2293,15 +2565,44 @@
       "note": "'You increase your [EventScore by N. Current score is M' (System) in the packet of the kill (161 lines, 13:20-17:40, matched to the mobile_death at the same instant). Normal: every kind paid the same each full kill (n per kind 1-14), the waters, tentacles and copies nothing (16 waters, 34 tentacles dying with their makers; a copy's [INFERENCE]); Hard from the Hard run and know #17354 (n 1-4 each). A kill shared with other players paid less, as our side's share [INFERENCE: of the damage]: snow serpent 980, 477, 150, 14 (of 1,459), outrider 335, shardling 633, wintergrip 242, winter storm 741, enforcer 695, overseer 9. default: a kind not listed [INFERENCE: the ~910 a kill of know #17379]. start: the character's score before the 17:30 session (141,130 at 16:57:27)"
     },
     "gifts": {
-      "per_min": 0.3,
+      "per_min": 0.43,
       "near_r": [
         0,
         18
       ],
-      "lifetime_s": [
-        13,
-        38
+      "near_w": [
+        [
+          0,
+          4,
+          122
+        ],
+        [
+          5,
+          9,
+          105
+        ],
+        [
+          10,
+          13,
+          65
+        ],
+        [
+          14,
+          17,
+          36
+        ],
+        [
+          18,
+          18,
+          209
+        ]
       ],
+      "lifetime_s": [
+        60,
+        65
+      ],
+      "taken_per_s": 0.012,
+      "rate_note": "nightly 2026-12-24 (the runner's stretches 2026-12-19 14:28 to 2026-12-23 23:23, 20.7 h, the eight calibration.tags): 537 gifts came into view, 0.43 a minute (was 0.3), first seen 0-4 off 122, 5-9 105, 10-13 65, 14-17 36, 18 (the edge of view) 209 (near_w); Logan opened 360 (0.67). One he didn't open, kept in view: 14 % gone after 8 s, 28 % after 18, 39 % after 41, the rest at 60-66 s (Kaplan-Meier, his opening it or leaving a censoring): it lasts 60-65 s and another player opens it first at 0.012 a second (was 13-38 s)",
       "countdown_s": 10,
       "graphics": [
         18082,
@@ -2312,14 +2613,25 @@
       "outcomes": [
         {
           "kind": "trap",
-          "p": 0.594,
+          "p": 0.213,
           "damage": [
-            10,
-            56
+            35,
+            60
           ],
-          "bleed_p": 0.366,
+          "line": "The gift is a trap!",
+          "note": "nightly 2026-12-24 (361 gifts Logan opened in the runner's stretches 2026-12-19 14:28 to 2026-12-23 23:23, the eight calibration.tags): 209 traps, two kinds: 77 hit him for 35-60 (median 45) and never bled him (this row)"
+        },
+        {
+          "kind": "trap",
+          "p": 0.366,
+          "damage": [
+            9,
+            18
+          ],
+          "bleed_p": 0.538,
+          "split_note": "nightly 2026-12-24 (the same 361 opened): ...and 132 for 9-18, 71 of them with the bleed (0.34 of all traps, as before)",
           "bleed": {
-            "tick": 18,
+            "tick": 17,
             "tick_pet": [
               17,
               19
@@ -2337,14 +2649,16 @@
         },
         {
           "kind": "score",
-          "p": 0.377,
+          "p": 0.335,
+          "p_note": "nightly 2026-12-24 (the same 361 opened): 121 (was 0.377); 4 more held an item, not drawn here",
           "points": 3000,
           "line": "The gift contains event score!",
           "note": "1 of 14 (14:39:05.18, +3,000 in its own score line); p (nightly 2026-12-21, the same 69 opened): 26 of 69 (was 0.071)"
         },
         {
           "kind": "damage_bonus",
-          "p": 0.029,
+          "p": 0.075,
+          "p_note": "nightly 2026-12-24 (the same 361 opened): 27 (was 0.029)",
           "x": 0.1,
           "line": "The gift contains a temporary damage bonus!",
           "system": "You and your followers receive a 10.0% damage bonus in Winterlands for the remainder of your session.",

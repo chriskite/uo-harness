@@ -451,6 +451,32 @@ def test_dive_strike():
     check("3 off: no strike", incs[2]["sig"] != "voidfin: dive (action 5)", incs[2]["sig"])
 
 
+def test_hit_marks():
+    print("== the Winterlands' hit_marks: the winter storm's strike art on Logan's tile, the wintergrip's spell on him and a "
+          "gift's trap line name the number, whatever emote is near ==")
+    # live 2026-12-23 18:08:29 (hunt-20261223-174647-13a3): -14 with the storm's art on his tile, read as an overseer's
+    # '*readies gifts*'; 18:16:11 -27 with the effect 0x3709 hue 2233 on him 0.5 s before, read as a winter storm's 9 off
+    cue = [{"lead": 1.06, "kind": "winterlands overseer", "text": "*readies gifts*", "dist": 10}]
+
+    def inc(t, n, marks=(), hostiles=(), cues=(), **kw):
+        return {"t": t, "n": n, "at": [6670, 250], "hits": 80, "scenario": "winterlands", "level": "normal", "still_s": 1.0,
+                "hostiles": [list(h) for h in hostiles], "cues": [dict(c) for c in cues], "lines": [], "ground": None,
+                "fx": [], "melee": [], "shots": [], "casts": [], "acts": [], "ill": [], "said": [],
+                "marks": [list(m) for m in marks], "timeline": [], **kw}
+    storm, grip = (4, "winter storm", True), (14, "wintergrip", True)
+    incs = [inc(100.0, 14, [("art", 0xB23F, 2875)], [storm, (10, "winterlands overseer", True)], cue),
+            inc(200.0, 27, [("fx", 0x3709, 2233)], [(9, "winter storm", True), grip]),
+            inc(300.0, 59, gift=True, hostiles=[(12, "winter storm", False)]),
+            inc(400.0, 14, [("art", 0xB23F, 2874)], [(10, "winterlands overseer", True)], cue),
+            inc(500.0, 70, [("art", 0xB23F, 2875)], [storm])]
+    dr.classify(incs)
+    got = [(i["owner"], i["cls"]) for i in incs]
+    check("the storm's, the wintergrip's, the gift's", got[:3] == [("winter storm", "shot"), ("wintergrip", "shot"),
+                                                                   (None, "gift")], str(got))
+    check("...not another hue's art nor a number the strike can't be", got[3] == ("winterlands overseer", "cue")
+          and "strike" not in incs[4]["sig"], f"{got[3:]} {incs[4]['sig']}")
+
+
 def test_zoa_spell_from_afar():
     print("== a zoa's single spell on Logan, its column on him half a second before the number: the zoa's, though it stands "
           "20 off and nothing is near him ==")
@@ -498,6 +524,7 @@ def main():
     test_own_lines_no_cause()
     test_smallshell_claws_and_ooze()
     test_monster_without_article()
+    test_hit_marks()
     test_zoa_spell_from_afar()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

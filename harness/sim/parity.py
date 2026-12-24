@@ -128,6 +128,29 @@ def capture_char(cap: str) -> int | None:
     return None
 
 
+def last_row_t(path: str) -> float | None:
+    """The time of a capture's last whole row. A PC gone down mid-write leaves NULs after it (20261221_154232: 166 KB of
+    them at the end of 22 h of Logan's play, read as a capture with no last row, so 41 of the window's 88 Winterlands
+    visits had no live damage in the shares)."""
+    with open(path, "rb") as fh:
+        end = fh.seek(0, 2)
+        while end > 0:
+            at = max(0, end - 65536)
+            fh.seek(at)
+            block = fh.read(end - at).rstrip(b"\0")
+            end = at + len(block)
+            if not block:
+                continue
+            for line in reversed(block.decode("utf-8", "ignore").splitlines()[1 if at else 0:]):
+                try:
+                    if t := json.loads(line).get("t"):
+                        return t
+                except json.JSONDecodeError:
+                    continue
+            return None
+    return None
+
+
 def capture_windows(logs: str, visits: list[dict], me_serial: int) -> dict[str, list[list[float]]]:
     """{capture base: [[t_start, t_end], ...]} for the visits: the capture of `me_serial` whose rows span each visit's
     start. Another client's capture can span it too (live 2026-10-18 and 10-19: a second character's day-long
@@ -137,19 +160,7 @@ def capture_windows(logs: str, visits: list[dict], me_serial: int) -> dict[str, 
     for f in sorted(glob.glob(os.path.join(logs, "session_*.jsonl"))):
         with open(f, encoding="utf-8") as fh:
             first = next((json.loads(line).get("t") for line in fh if '"t"' in line), None)
-        with open(f, "rb") as fh:
-            fh.seek(0, 2)
-            fh.seek(max(0, fh.tell() - 20000))
-            tail = fh.read().decode("utf-8", "ignore").splitlines()[1:]
-        last = None
-        for line in reversed(tail):
-            try:
-                last = json.loads(line).get("t")
-            except json.JSONDecodeError:
-                continue
-            if last:
-                break
-        if first and last:
+        if first and (last := last_row_t(f)):
             spans[f[:-len(".jsonl")]] = (first, last)
     out = {}
     chars = {}
@@ -168,8 +179,10 @@ def capture_windows(logs: str, visits: list[dict], me_serial: int) -> dict[str, 
 
 
 # the capture scan's version: a cached window of another is scanned again (5: the area north to 610; 7: Logan's numbers
-# by the source the simulator names, live_sources)
-SCAN_V = 7
+# by the source the simulator names, live_sources; 8: the numbers on us and the pets with Logan in `area` alone, as
+# World.hurt counts them, _on_level: a level 3 visit ends on the walk out through level 2, whose bedrocks and groupers
+# were 7 % of "level 3"'s damage on him)
+SCAN_V = 9          # 9: a number by the art or effect its monster's strike puts on him (damage_review `hit_marks`)
 HUMAN_BODIES = (400, 401, 605, 606)
 
 

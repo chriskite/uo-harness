@@ -12431,7 +12431,9 @@ def test_area_hitters():
             "drowned buccaneer": (11, 2),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2), "silicite": (12, 3),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
-            "hierarch": (12, 3), "ossuarian deathbringer": (12, 3), "greater water elemental": (12, 4)}
+            "hierarch": (12, 3), "ossuarian deathbringer": (12, 3), "greater water elemental": (12, 4),
+            "packed snow": (13, 2), "shardling": (11, 7), "kobold engineer": (12, 2)}
+    never = {"ossuarian firebrand", "biolumen shellpod", "frigid archfiend", "gargan scorcher", "lichenid", "white wyrmling"}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
@@ -12439,12 +12441,14 @@ def test_area_hitters():
           "its target from 10 (every 2.05 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s), the "
           "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); Cavernam's "
           "silicite's shards within 2 of its target (every 15.9 s, `area_keep`); Time Dungeon's greater water "
-          "elemental's surging tide within 3 of its target (every 15.6 s, `area_keep`); nothing else (not "
+          "elemental's surging tide within 3 of its target (every 15.6 s, `area_keep`), the Winterlands' packed snow's roll "
+          "within 1 of its target's line (every 8.0 s), shardling's crystal within 6 and kobold's device within 1; never "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the frigid archfiend's hit, every "
           "15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
           "not the lichenid's vines, radius 0; not the white wyrmling's chill breath, a cone: SPRAY_R)",
-          tamer.TARGET_AREA == want, str(tamer.TARGET_AREA))
+          {k: tamer.TARGET_AREA.get(k) for k in want} == want and not never & set(tamer.TARGET_AREA),
+          str({k: tamer.TARGET_AREA.get(k) for k in {**want, **dict.fromkeys(never)} if tamer.TARGET_AREA.get(k) != want.get(k)}))
 
 
 def test_shy_by_ai():
@@ -20684,7 +20688,7 @@ def test_winterlands_storm_strike():
         w, m = wl_fight("winter storm", logan, at=storm, pets=pets[0])
         w._teleport(w.pets()[1], (*pets[1], w.stand_z(*pets[1], storm[2])))
         hurts = _log_hurts(w)
-        m.cd["ooze"] = w.t + 1.0
+        m.cd["storm"] = w.t + 1.0
         saved = None if rule else tamer.AREA_R.pop("winter storm", None)
         w.player.hits_max = 100
         loop, clock, store, patched = hurt_loop(w, 100, pets_at=pets)
@@ -20698,7 +20702,7 @@ def test_winterlands_storm_strike():
                 tamer.AREA_R["winter storm"] = saved
             store.close()
             simclock.uninstall(patched)
-        on_us = [round(n) for _t, v, k, n in hurts if k == "ooze" and v is w.player]
+        on_us = [round(n) for _t, v, k, n in hurts if k == "burst" and v is w.player]
         return on_us, sim_cheb(w.player.pos, m.pos)
     check("the table: the storm's strike radius 4, AREA_R 5", tamer.AREA_R.get("winter storm") == 5,
           str(tamer.AREA_R.get("winter storm")))
@@ -20708,6 +20712,112 @@ def test_winterlands_storm_strike():
     on_us, d = run(False)
     check("...without it (before: its melee stood for it) he stays 4 off and takes them", len(on_us) >= 3,
           f"on Logan {on_us} ends {d} off it")
+    w, m = wl_fight("winter storm", (6663, 249), at=storm, pets=pets[0])
+    hurts = _log_hurts(w)
+    m.cd["storm"] = w.t + 1.0
+    w.run_until(w.t + 20)
+    got = collections.Counter("us" if v is w.player else "pets" for _t, v, k, _n in hurts if k == "burst")
+    check("its strike never reaches 5 off (live 0 in 780 s there, 205 in 343 s at 4)", got["pets"] >= 10 and not got["us"],
+          str(dict(got)))
+
+
+def test_winterlands_snow_roll():
+    print("== Winterlands: the packed snow rolls down the line to the tile its target stood on at '*packs snow*': each on "
+          "the line as it passes bowled over (live 7 of 7; 1 off 11 of 22; 2+ off 1 of 287), 1.02 s and 0.065 s a tile "
+          "after the cue ==")
+    snow = (6766, 200, 3)
+
+    def roll(logan, on_logan, step=None):
+        w, m = wl_fight("packed snow", logan, at=snow, pets=(6766, 201))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        hurts = _log_hurts(w)
+        if on_logan:
+            _hold_on(w, m, w.player)
+        t0 = w.t
+        m.cd["packs_snow"] = t0
+        while not w.rolls and w.t < t0 + 1:
+            w.run_until(w.t + 0.1)
+        cue, m.cd["packs_snow"] = w.t, 1e9
+        if step is not None:
+            w._teleport(w.player, (*step, w.stand_z(*step, w.player.z)))
+        w.run_until(w.t + 3.0)
+        return [(round(t - cue, 2), round(n)) for t, v, k, n in hurts if k == "burst" and v is w.player], m, w
+    # hunt-20261219-230549's 7 tiles: the snow on (6766, 202), Logan on (6770, 209), -49 1.49 s after the cue
+    got, m, w = roll((6759, 193), True)
+    check("standing on its target's tile 7 off: bowled over once, 1.4-1.7 s after the cue",
+          len(got) == 1 and 1.4 <= got[0][0] <= 1.7, str(got))
+    check("...the snow up again on that tile", not m.hidden_until and sim_cheb(m.pos, (6759, 193)) <= 1, str(m.pos))
+    got, _m, _w = roll((6759, 193), True, step=(6762, 196))
+    check("a walk along its line toward it (live 9 of the 21 hits): bowled over where he walked to, sooner",
+          len(got) == 1 and got[0][0] <= 1.45, str(got))
+    got, _m, _w = roll((6759, 193), True, step=(6757, 195))
+    check("two off its line: spared", not got, str(got))
+    got, _m, _w = roll((6766, 193), False)
+    check("a pet's roll the other way: Logan 7 off spared", not got, str(got))
+
+
+def test_winterlands_spawn_fill():
+    print("== Winterlands: a spawn's `fill`, the share of its time it is up (the level's other hunters take it the rest) ==")
+    sc = load("winterlands")
+    sc.pop("event", None)
+    spots = [(6757, 263, 40), (6680, 242, 19), (6766, 201, 3), (6749, 210, 35)]
+    sc["spawns"] = [{"key": "tree spirit", "at": list(at), "respawn_s": [120, 240], "fill": f}
+                    for at in spots for f in (0.2, 0.8) for _ in range(6)]
+    sc["others"] = {**sc["others"], "arrive_per_h": 0.001}
+    sc["player"]["start"] = [6806, 125, 58]
+    w = World(sc, seed=3)
+    up = collections.Counter()
+    for k in range(120):
+        w.t += 60.0
+        for _ in range(60):
+            w._unseen_tick()
+        due = [i for t, i in w.spawn_due if t <= w.t]
+        w.spawn_due = [(t, i) for t, i in w.spawn_due if t > w.t]
+        for i in due:
+            w._spawn(i)
+        for m in w.mobs.values():
+            if m.kind == "monster" and m.spawn is not None and k >= 20:
+                up[w.spawns[m.spawn]["fill"]] += 1
+    lo, hi = (up[f] / (24 * 100) for f in (0.2, 0.8))
+    check("up about that share of the time", 0.1 <= lo <= 0.32 and 0.68 <= hi <= 0.9, f"0.2: {lo:.2f} 0.8: {hi:.2f}")
+    sc = load("winterlands")
+    n = collections.Counter(s["key"] for s in sc["spawns"])
+    south = {s["key"] for s in sc["spawns"] if 6670 <= s["at"][0] <= 6712 and 262 <= s["at"][1] <= 312}
+    check("the workshop's south has its wintergrip, enforcers, workers and overseer (live 82, 109, 95 and 45 first "
+          "sightings there)", {"wintergrip", "winterlands enforcer", "winterlands worker", "winterlands overseer"} <= south,
+          f"{sorted(south)} {dict(n)}")
+
+
+def test_winterlands_caster_landings():
+    print("== Winterlands: the wintergrip and the tundra shaman begin a spell every ~3.4 s, let go 2.75 s later, and 0.48 "
+          "and 0.28 of them land on us (live 477 of 997 and 49 of 178) ==")
+    for key, share in (("wintergrip", 0.48), ("tundra shaman", 0.28)):
+        w, m = wl_fight(key, (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
+        m.spec = {**m.spec, "ranged": load("winterlands")["creatures"][key]["ranged"], "melee": None}
+        w.player.hits = w.player.hits_max = 10 ** 6
+        hurts = _log_hurts(w)
+        t0, ev, casts = w.t, w._ev, []
+        w._ev = lambda e, **f: (casts.append(e), ev(e, **f))[1]
+        while w.t < t0 + 2400:
+            w.run_until(w.t + 0.5)
+        n0 = casts.count("cast")
+        landed = [v for _t, v, k, n in hurts if k == "spell" and n]
+        got = len(landed) / max(1, n0)
+        check(f"{key}: a spell every ~3.4 s, {share} landing", 640 <= n0 <= 780 and abs(got - share) <= 0.07,
+              f"casts {n0} landed {len(landed)} ({got:.2f})")
+    # its first target keeps the spell begun at him though a pet reaches it meanwhile (live 53 % of the landings of spells
+    # begun with no pet beside it were on Logan, 7 % of the rest)
+    w, m = wl_fight("wintergrip", (6663, 246), at=(6663, 254, 40), pets=(6664, 254))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    m.spec = {**m.spec, "ranged": {**load("winterlands")["creatures"]["wintergrip"]["ranged"], "land_p": 1.0}, "melee": None}
+    hurts = _log_hurts(w)
+    pet = w.pets()[0]
+    m.target, m.threat = w.player.serial, {w.player.serial: 1.0}
+    w.run_until(w.t + 0.3)
+    m.target, m.threat = pet.serial, {pet.serial: 1e9}
+    w.run_until(w.t + 3.2)
+    on = [v is w.player for _t, v, k, n in hurts if k == "spell"]
+    check("a spell begun at Logan lands on him though a pet has it since", on[:1] == [True], str(on))
 
 
 def test_winterlands_enforcer_carve():
@@ -20794,10 +20904,11 @@ def test_winterlands_wolfrider_pets_first():
 
 def test_winterlands_gift_odds():
     print("== Winterlands: the gifts as the runner met them live (2026-12-19/20, its stretches): 141 in view, 40 first "
-          "seen 0-4 off, 54 at 13-18; of 69 opened 41 traps (15 bled), 26 score, 2 damage bonus ==")
+          "seen 0-4 off, 54 at 13-18; of 69 opened 41 traps (15 bled), 26 score, 2 damage bonus; to 2026-12-23 537 in "
+          "view, 122 and 209 at the edge, of 361 opened 209 traps, 121 score, 27 bonus ==")
     real = load("winterlands")["event"]["gifts"]
     sc = wl_scenario(outcomes=real["outcomes"])
-    sc["event"]["gifts"]["near_r"] = real["near_r"]
+    sc["event"]["gifts"].update({k: real[k] for k in ("near_r", "near_w", "lifetime_s", "taken_per_s")})
     sc["player"]["start"] = [*WL_ARRIVAL, 58]
     w = World(sc, seed=1)
     w.player.hits = w.player.hits_max = 10 ** 6
@@ -20810,15 +20921,27 @@ def test_winterlands_gift_odds():
             dists.append(sim_cheb((it["x"], it["y"]), w.player.pos))
     far = sum(d >= 9 for d in dists) / max(1, len(dists))
     near = sum(d <= 4 for d in dists) / max(1, len(dists))
-    check("dropped 0-18 off: a quarter or so within 4, half 9+ (live 40 and 64 of 141)",
-          0.15 <= near <= 0.4 and far >= 0.35, f"n {len(dists)} within 4 {near:.2f} 9+ {far:.2f}")
+    check("dropped 0-18 off: a quarter or so within 4, half 9+ (live 122 and 310+ of 537)",
+          0.15 <= near <= 0.4 and far >= 0.45, f"n {len(dists)} within 4 {near:.2f} 9+ {far:.2f}")
+    lives, big, small, bled = [], [], [], 0
+    hurts = _log_hurts(w)
     for _ in range(400):
         s = w.gift(*w.player.pos[:2])
+        lives.append(w.items[s]["until"] - w.t)
+        k = len(hurts)
         w._wl_open(s)
+        if len(hurts) > k:
+            (big if hurts[-1][3] >= 30 else small).append(w.wl_dot is not None)
         w.wl_dot = None
+    check("a trap hits for 35-60 and never bleeds, or for 9-18 and bleeds half the time (live 77, 132 with 71 bled)",
+          0.25 <= len(big) / (len(big) + len(small)) <= 0.5 and not any(big) and 0.4 <= sum(small) / len(small) <= 0.68,
+          f"big {len(big)} ({sum(big)} bled) small {len(small)} ({sum(small)} bled)")
+    early = sum(v < 41 for v in lives) / len(lives)
+    check("another player takes it first at 0.012 a second (live 39 % gone by 41 s), else it lasts 60-65 s",
+          0.3 <= early <= 0.48 and max(lives) <= 65.0, f"gone by 41 s {early:.2f}, longest {max(lives):.0f}")
     got = w.metrics.get("wl_gifts", {})
     n = sum(got.get(k, 0) for k in ("trap", "score", "damage_bonus"))
-    check("opened: traps ~0.6, score gifts ~0.38 (live 41 and 26 of 69)",
+    check("opened: traps ~0.58, score gifts ~0.34 (live 209 and 121 of 361)",
           0.5 <= got.get("trap", 0) / n <= 0.7 and 0.28 <= got.get("score", 0) / n <= 0.48, str(got))
 
 
@@ -20997,7 +21120,8 @@ def main():
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
-              test_winterlands_gift_odds):
+              test_winterlands_gift_odds, test_winterlands_snow_roll, test_winterlands_spawn_fill,
+              test_winterlands_caster_landings):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

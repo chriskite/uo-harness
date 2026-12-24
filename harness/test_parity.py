@@ -81,9 +81,29 @@ def test_gift_trap_and_bleed():
           str(got))
 
 
+def test_torn_capture():
+    print("== a capture the PC went down on (NULs after its last whole row: live 20261221_154232, 166 KB of them) keeps its "
+          "last row's time, so its visits have their live damage ==")
+    import tempfile
+    rows = b"".join(b'{"dir": "s2c", "id": "0x73", "t": %d.5}\r\n' % (1000 + i) for i in range(3000))
+    with tempfile.TemporaryDirectory() as d:
+        for name, tail, want in (("whole", b"", 3999.5), ("nuls", b"\0" * 166297, 3999.5),
+                                 ("torn", b'{"dir": "s2c", "id"' + b"\0" * 70000, 3999.5)):
+            p = os.path.join(d, name)
+            with open(p, "wb") as f:
+                f.write(rows + tail)
+            got = parity.last_row_t(p)
+            check(f"{name}: the last whole row's time", got == want, str(got))
+        p = os.path.join(d, "empty")
+        with open(p, "wb") as f:
+            f.write(b"\0" * 100)
+        check("nothing but NULs: none", parity.last_row_t(p) is None)
+
+
 def main():
     test_blood_trap()
     test_gift_trap_and_bleed()
+    test_torn_capture()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 
