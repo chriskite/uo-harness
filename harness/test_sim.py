@@ -20773,7 +20773,7 @@ def _ice_moment(logan, ice, pets, seconds=0.0, awake=False, first=1.1, ask=None)
                 if m.spray is not None:
                     x, y = w.player.pos[:2]
                     waves.setdefault(round(m.spray["t0"], 1),
-                                     ((x, y), (x - m.x, y - m.y) in nav.cone_tiles(m.spray["d"], 18, 1)))
+                                     ((x, y), (x - m.x, y - m.y) in nav.cone_tiles(m.spray["d"], 18, 1, 6)))
     finally:
         store.close()
         simclock.uninstall(patched)
@@ -20790,7 +20790,7 @@ def test_winterlands_black_ice_order():
     edge = (((6784, 276), (6788, 279), 0), ((6791, 275), (6788, 277), 0), ((6807, 271), (6809, 274), 6))
     check("the live tiles hit: out of the 90-degree cone, in the runner's keep",
           all(not nav.in_cone(d, x - ix, y - iy, 18)
-              and (x - ix, y - iy) in nav.cone_tiles(d, 18, tamer.SPRAY_PAD["black ice"])
+              and (x - ix, y - iy) in nav.cone_tiles(d, 18, *tamer.SPRAY_PAD["black ice"])
               for (x, y), (ix, iy), d in edge))
     # 01:07:21-24: 'All Kill' at it idle 6 off, the pets by Logan; at its wake 5 steps across its cone, -70 on the way out,
     # and on the tile that step-out chose, (6784, 276), -66 at the next wave but one
@@ -20816,6 +20816,38 @@ def test_winterlands_black_ice_order():
         tamer.SPRAY_PAD, tamer.SPRAY_ORDER = was
     check("...as the runner played it: still in its cone at a wave, hit", hits and any(i for _, i in waves),
           f"{hits} {waves}")
+
+
+def test_winterlands_black_ice_pulled():
+    print("== Winterlands: a black ice is pulled though the store's fights with it cost more than --crawl-max-hits "
+          "(--pets: --no-crawl-avoid-types); refused in silence, the patrol went on to 3 off it and it woke on Logan ==")
+    # live 2026-12-23 14:25:39-42 (hunt-20261223-140109-e67f): "patrol to (6787, 277): arrived at (6786, 276)", the black
+    # ice idle on (6789, 278) since 9 off, never "a target in reach"; it woke 1.2 s later, -64. The store: 30 fights, 55 hits
+    import crawl
+
+    def run(flag):
+        w, m = wl_fight("black ice", (6782, 272), at=(6789, 278, 27), pets=(6781, 271))
+        w._warm(m, False)
+        m.target, m.threat = None, {}
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6781, 271), (6781, 271)))
+        loop.args.winterlands, loop.args.pull_range, loop.args.crawl_avoid_types = "normal", 12, False
+        was, crawl.AVOID_TYPES_FLAG = crawl.AVOID_TYPES_FLAG, flag
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                for _ in range(30):
+                    c.model.add_fight("black ice", 14.0, 60.0, "kill")
+                st = loop.state()
+                return loop.pick_target(st) == m.serial, c.interrupt(st)
+        finally:
+            crawl.AVOID_TYPES_FLAG = was
+            store.close()
+            simclock.uninstall(patched)
+
+    now, was = run(True), run(False)
+    check("9 off, idle, in sight: our target, the patrol stops for it", now == (True, "a target in reach"), str(now))
+    check("...before: no target, the patrol walks on", not was[0] and was[1] != "a target in reach", str(was))
 
 
 def test_winterlands_pets_unseen_no_spin():
@@ -21343,7 +21375,7 @@ def main():
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order,
-              test_winterlands_pets_unseen_no_spin,
+              test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

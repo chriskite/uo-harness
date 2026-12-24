@@ -3722,9 +3722,9 @@ class World:
                 continue
             dx, dy = o.x - c[0], o.y - c[1]
             at = s["t0"] + ring * (max(abs(dx), abs(dy)) - 1)
-            # `pad`: each tile that many past the cone's edge too (the black ice's shards)
+            # `pad`: each tile that many past the cone's edge too, up to `pad_r` off it (the black ice's shards)
             inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") \
-                else (dx, dy) in nav.cone_tiles(d, r, sp.get("pad", 0))
+                else (dx, dy) in nav.cone_tiles(d, r, sp.get("pad", 0), sp.get("pad_r"))
             # `near_r`: the earth elemental's slam also lands round itself, whatever its facing (live 27 of 27 within 2)
             inside = inside or max(abs(dx), abs(dy)) <= sp.get("near_r", -1)
             # `wide`: out of that, within its `r` a chance `p` once a wave (the slams: live 3-4 off out of the cone Logan

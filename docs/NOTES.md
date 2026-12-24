@@ -15375,12 +15375,14 @@ each; after, none).
 ## Winterlands: the black ice's cone is a tile wider than 90 degrees (nightly 2026-12-24)
 
 The same damage-review row, the moments fb6ea5d left. Every black ice wave of the window's captures replayed with its
-facing, Logan's tile when 'Ice shards pierce your armor!' came and the ice art's tiles. Six of the hits found him one tile
-outside the 90-degree cone (`nav.in_cone`), 3-4 off it: (3, -2) and (-4, -3) of one facing north (2026-12-20 11:42:42,
-2026-12-21 00:08:51, 2026-12-23 01:07:35 and 14:25:42), (-2, -3) of one facing west (2026-12-23 17:26:26 and 17:26:35,
--81 and -71, looting there 11 s). The runner had read those tiles as "0 into an area hit's reach" and as clear of its cone,
-so its step-outs, vet tiles and loot tiles ended on them. Its war flag was there all the time, unlike last night's guess.
-Data: `specials."black ice"` `pad` 1; the runner: `tamer.SPRAY_PAD`; both read `nav.cone_tiles`.
+facing, Logan's tile when 'Ice shards pierce your armor!' came and the ice art's tiles (67 waves whose art gave a clear
+axis, six captures 20261219_115610 to 20261223_174557, Logan within 22). Logan in its 90-degree cone (`nav.in_cone`): hit
+24 of 30, five of the six misses 13+ off. One tile outside it: 10 of 11 within 6 off it, 0 of 6 farther. Two outside: 0 of 4; the rest
+0 of 16. So near it the wave is a tile wider: (-4, -3) and (3, -2) of one facing north (2026-12-23 00:16:48, 01:07:35,
+14:25:42), (-2, -3) of one facing west (2026-12-23 17:26:26 and 17:26:35, -81 and -71, looting there 11 s). The runner had
+read those tiles as "0 into an area hit's reach" and as clear of its cone, so its step-outs, vet tiles and loot tiles ended
+on them. Its war flag was there all the time, unlike last night's guess. Data: `specials."black ice"` `pad` 1, `pad_r` 6;
+the runner: `tamer.SPRAY_PAD` (1, 7); both read `nav.cone_tiles`.
 
 The rest were walks. 01:07:21-24 (hunt-20261222-233635-3153): 'All Kill' at one idle 6 off with the pets beside Logan; at
 its wake 1.1 s later the stand-off set out 5 steps across its cone, its first wave came 1.1 s after the wake, and the
@@ -15391,8 +15393,11 @@ fewest steps, and no walk goes up to one within 'All Kill''s range. One already 
 running, so its cone toward them counts too; then he may step back past its 18 tiles and lose sight of it, and the order
 stands 10 s (`SPRAY_VIEW_S`) instead of "gone ... 'All Guard Me'" calling the pets back.
 
-14:25:42 (-64) is only half answered: that tile is in the keep now, but the ice had woken on Logan himself, 13 ahead of the
-pets, after "patrol to (6787, 277)" ended 3 off it. test_sim `test_winterlands_black_ice_order` (the live tiles).
+14:25:42 (-64) had a cause of its own: the ice idle in sight for 11 s was never a target, so the patrol went on to 3 off it,
+13 ahead of the pets, and it woke on Logan. `Crawl.avoid` refused the pull in silence: the store's 30 fights with it cost 55
+hits each, over `--crawl-max-hits` (50), though `--pets` runs with `--no-crawl-avoid-types`; the flag took away only the
+danger zone and the log line. The flag now lets such a type be pulled (`crawl.AVOID_TYPES_FLAG`). test_sim
+`test_winterlands_black_ice_order` (the live tiles), `test_winterlands_black_ice_pulled`.
 
 ## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
 

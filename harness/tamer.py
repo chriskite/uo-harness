@@ -1096,7 +1096,8 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # -69 at 17:04:48; the session's death followed at 17:05:15
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
            "greater headless": 4, "greater earth elemental": 12, "black ice": 18}
-SPRAY_PAD = {"black ice": 1}  # its hit reaches this many tiles past its cone's edge (nav.cone_tiles)
+SPRAY_PAD = {"black ice": (1, 7)}  # its hit reaches (this many) tiles past its cone's edge up to (this) off it: live 10 of 11
+#                               of Logan there within 6 (+ 1, P2), 0 of 6 farther (nav.cone_tiles; the scenario's `pad`)
 # ...and the kinds kept off from our 'All Kill' at one on, before it wakes: its cone toward where the pets will stand by
 # it (pet_end), Logan out of it by the fewest steps while they run there; never walked up to with the pets sent already
 # (Team.fight). The black ice's first wave comes 1.0-1.5 s after its war flag, its hit 0.6-0.9 s after its cue, sooner
@@ -6860,7 +6861,7 @@ class Team:
             axes |= to
         if mob.get("direction") is not None:
             axes.add(mob["direction"] & 7)
-        return {(c[0] + dx, c[1] + dy) for d in axes for dx, dy in nav.cone_tiles(d, r, SPRAY_PAD.get(kind, 0))}
+        return {(c[0] + dx, c[1] + dy) for d in axes for dx, dy in nav.cone_tiles(d, r, *SPRAY_PAD.get(kind, ()))}
 
     @staticmethod
     def pet_end(p, c) -> tuple:

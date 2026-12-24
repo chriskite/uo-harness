@@ -1924,7 +1924,8 @@
         "telegraph_s": 0.6,
         "radius": 18,
         "pad": 1,
-        "pad_note": "nightly 2026-12-24: a tile past the 90-degree cone's edge is hit too: Logan on (3, -2) and (-4, -3) twice of one facing north, (-2, -3) twice of one facing west (2026-12-20 11:42:42 and 2026-12-21 00:08:51, tag 20261220_113238; 2026-12-23 01:07:35, 14:25:42, 17:26:26 and 17:26:35, tag 20261221_154232: 6 hits, 3-4 off it; one 10 off at that edge spared, 2026-12-20 22:09:16). [INFERENCE] at every distance",
+        "pad_r": 6,
+        "pad_note": "nightly 2026-12-24 (six captures 20261219_115610 to 20261223_174557, 67 waves with a clear axis by their art): Logan in the 90-degree cone hit 24 of 30; a tile past its edge 10 of 11 within 6 off it, 0 of 6 farther; two past it 0 of 4, the rest 0 of 16",
         "ring_s": 0.03,
         "damage_pet": [
           68,
