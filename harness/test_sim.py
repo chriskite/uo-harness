@@ -1686,6 +1686,39 @@ def test_loot_lift_gap():
     check("the server's 0.5 s: all 4 items taken, none refused; a slower server: refused, tried again, all taken",
           live[0] == 0 and live[2] == 0 and slow[0] == 0 and slow[2] > 0
           and any("trying again in" in l for l in slow[3]), str(out))
+    # live 2026-12-24 12:45:21 (hunt-20261224-110650-07a4): the Winterlands ticket's lift, sent during a world save right
+    # after the chest's double-click, refused at the save's end with cliloc 500119 and 0x27 05: "rejected: not taken",
+    # the run aborted
+    from sim import packets as P
+    w = world_with([{"key": "shade wolf", "at": [5266, 649, 0]}], seed=7)
+    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    loop, clock, store, patched = hurt_loop(w, 100)
+    refused, lift = [], w._lift
+
+    def busy_lift(s, amount):
+        if not refused or w.t - refused[0] < simworld.ACTION_DELAY_S:
+            refused.append(w.t)
+            w.send(P.cliloc(500119))
+            w.send(b"\x27\x05")
+            return
+        lift(s, amount)
+    w._lift = busy_lift
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            w.die(m, None)
+            corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == m.serial)
+            clock.advance(0.5)
+            c = {"mob": m.serial, "name": "a shade wolf", "x": m.x, "y": m.y, "t": tamer.time.monotonic(),
+                 "corpse": corpse}
+            loop.corpses.append(c)
+            loop.loot(c)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    left = sum(1 for it in w.items.values() if it.get("container") == corpse)
+    check("a lift refused with 500119: one refusal, tried again a gap later, taken", len(refused) == 1 and left == 0,
+          f"refused {refused} left {left} {[l for l in buf.getvalue().splitlines() if 'lift' in l]}")
 
 
 def test_loot_open_pace():

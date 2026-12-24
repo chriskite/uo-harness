@@ -3534,8 +3534,9 @@ class HuntLoop:
         CONTAINER_WAIT_S; "rejected"; "stop" when a leave rule fired between tries. Lifts go combat.LIFT_GAP_S apart at
         least (after the human drag pause; `first`, the corpse's first item: humanize's "find" instead, the gump read,
         as the user's first lift comes 1.27 s after his corpse's open, n 18, TODO loot-faster); one the server refuses
-        with "You must wait another moment ..." is tried again once the gap is over (combat.LIFT_TRIES in all), a heal
-        below --heal-at before each retry."""
+        with "You must wait another moment ..." is tried again once the gap is over (combat.LIFT_TRIES in all; one
+        refused for the action before it, combat.lift_action_refused, a gap after the refusal), a heal below --heal-at
+        before each retry."""
         s, graphic = serial_of(k), it.get("graphic")
         for attempt in range(1, combat.LIFT_TRIES + 1):
             self.human.wait("find" if first and attempt == 1 else "drag")
@@ -3562,6 +3563,8 @@ class HuntLoop:
             if not combat.lift_wait_refused(self.link.events[lift_mark:]) or attempt == combat.LIFT_TRIES:
                 log(f"lift of 0x{s:08X} rejected: not taken")
                 return "rejected"
+            if combat.lift_action_refused(self.link.events[lift_mark:]):
+                self.lift_ok_t = time.monotonic()    # that action went through just now
             log(f"lift of 0x{s:08X}: 'You must wait another moment'; trying again in "
                 f"{max(0.0, self.lift_ok_t + combat.LIFT_GAP_S - time.monotonic()):.1f} s")
             st = self.state()

@@ -4506,7 +4506,10 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   item from here." and `27 05` (the store: 144 refusals 0.06-0.50 s after the last taken lift, two at 0.511 and
   0.571; accepted from 0.387 s once, 0.467 s up; a refusal doesn't restart its clock). Such a refusal is tried
   again once the gap is over, `combat.LIFT_TRIES` 3 lifts in all, the leave rules and a heal below `--heal-at`
-  checked before each retry: "lift of 0x…: 'You must wait another moment'; trying again in N s". Other refusals
+  checked before each retry: "lift of 0x…: 'You must wait another moment'; trying again in N s". So is a lift refused
+  for the action before it (cliloc 500119 "You must wait to perform another action.", `combat.lift_action_refused`), a
+  gap after the refusal: live 2026-12-24 12:45:18-21 a world save held the house chest's double-click and the
+  Winterlands ticket's lift, answered both at its end, and the run aborted with a ticket left. Other refusals
   stay "not taken" at once. User 2026-10-21: "the runner loots items faster than the allowed delay, so we're
   leaving valuable loot behind"; live hunt-20261021-091743-38b6 left 5 items so (lifts 0.41-0.49 s apart).
   `ctl act loot` paces and retries the same way. test_sim `test_loot_lift_gap` (the simulator refuses lifts

@@ -412,6 +412,16 @@ LIFT_TRIES = 3
 TEXT_LIFT_WAIT = "You must wait another moment before you may pick up an item from here."
 
 
+CLILOC_ACTION_WAIT = 500119   # "You must wait to perform another action."
+
+
+def lift_action_refused(events) -> bool:
+    """A lift refused for the action before it (CLILOC_ACTION_WAIT) among these events: live 2026-12-24 12:45:18-21 the
+    chest's double-click and the ticket's lift, both sent during a world save, were answered together at its end."""
+    return any(e.get("ev") == "cliloc" and e.get("cliloc") == CLILOC_ACTION_WAIT for e in events)
+
+
 def lift_wait_refused(events) -> bool:
-    """The server's "must wait" refusal of a lift (TEXT_LIFT_WAIT) among these events."""
-    return any(e.get("ev") == "speech_heard" and (e.get("text") or "").strip() == TEXT_LIFT_WAIT for e in events)
+    """The server's "must wait" refusal of a lift (TEXT_LIFT_WAIT, or lift_action_refused) among these events."""
+    return lift_action_refused(events) or any(
+        e.get("ev") == "speech_heard" and (e.get("text") or "").strip() == TEXT_LIFT_WAIT for e in events)
