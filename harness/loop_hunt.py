@@ -2518,6 +2518,8 @@ class HuntLoop:
             if mob is None or mob.get("x") is None or s in self.dead:
                 continue
             tile = (mob["x"], mob["y"])
+            if tamer.THEIRS_ON_US and any(serial_of(a["serial"]) == s for a in self.attackers(st)):
+                continue                  # hitting Logan: the pets keep it till it is off him (P7)
             if not any(p["war"] and cheb((p["x"], p["y"]), tile) <= CALL_OFF_R for p in pets) \
                     or now - self.call_off_t.get(s, -1e9) < CALL_OFF_REPEAT_S:
                 continue

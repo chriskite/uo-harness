@@ -20591,17 +20591,20 @@ WL_ICE = (6781, 269, 37)      # live 2026-12-19 23:22:41 (hunt-20261219-231747-f
 WL_ICE_PETS = (6780, 269)     # ...beside it, Logan on (6776, 265), 4 behind them on its line: 71, 78, 86 in 17 s
 
 
-def wl_fight(key, logan, at=WL_ICE, pets=WL_ICE_PETS):
+def wl_fight(key, logan, at=WL_ICE, pets=WL_ICE_PETS, idle=()):
     """The Winterlands island (no session) as live 23:22:41: a `key` monster at `at` in war mode on a pet for good (no
     melee or spells, it stands still, its specials not due till a test sets their cd), both pets on `pets` on stay,
-    rooted, Logan on `logan` (x, y), everyone tough."""
+    rooted, Logan on `logan` (x, y), everyone tough. `idle`: ((key, tile), ...) more monsters, idle and standing still."""
     sc = load("winterlands")
     sc.pop("event", None)
-    sc["spawns"] = [{"key": key, "at": list(at), "respawn_s": [9999, 9999]}]
+    sc["spawns"] = [{"key": k, "at": list(t), "respawn_s": [9999, 9999]} for k, t in ((key, at), *idle)]
     sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
     sc["others"] = {**sc["others"], "enabled": False}
     sc["player"]["start"] = [*logan, 40]
     w = World(sc, seed=1)
+    for o in w.mobs.values():
+        if o.kind == "monster" and o.key != key:
+            o.spec, o.calm_until, o.next_step = {**o.spec, "step_s": 1e9}, 1e9, 1e9
     m = next(o for o in w.mobs.values() if o.key == key)
     pet = w.pets()[0]
     _hold_on(w, m, pet)
@@ -20899,6 +20902,89 @@ def test_winterlands_black_ice_order():
         tamer.SPRAY_PAD, tamer.SPRAY_ORDER = was
     check("...as the runner played it: still in its cone at a wave, hit", hits and any(i for _, i in waves),
           f"{hits} {waves}")
+
+
+def test_winterlands_duck_kill():
+    print("== Winterlands: an idle monster 2-5 off with no pet nearer and no tile behind them gets 'All Kill' at once and "
+          "Logan steps away from it (run review hunt-20261223-132432-3976 finding 1: he stood there till it hit him, 3 of 3) ==")
+    # live 2026-12-23 13:33:20: Logan on (6781, 265), the pets on (6785, 261) on an arctic arachnid, a winter wolfrider idle
+    # on (6776, 269); it woke 2 s later, 'All Kill' only after its first shot: 60 on him, 100 -> 40
+
+    def run(r):
+        w, m = wl_fight("arctic arachnid", (6781, 265), at=(6786, 260, 40), pets=(6785, 261),
+                         idle=(("winter wolfrider", (6776, 269, 40)),))
+        rider = next(o for o in w.mobs.values() if o.key == "winter wolfrider")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6785, 261), (6785, 261)))
+        loop.args.winterlands, loop.args.pull_range = "normal", 12
+        was, tamer.DUCK_KILL_R = tamer.DUCK_KILL_R, r
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.guard_needed, loop.team.kill_order = False, m.serial
+                loop.team.update(loop.state())
+                acted = loop.team.duck(loop.state())
+        finally:
+            tamer.DUCK_KILL_R = was
+            store.close()
+            simclock.uninstall(patched)
+        return acted, loop.team.kill_t.get(rider.serial) is not None, sim_cheb(w.player.pos, rider.pos), \
+            [x for x in out.getvalue().splitlines() if "duck" in x or "All Kill" in x][:4]
+
+    acted, sent, off, log = run(tamer.DUCK_KILL_R)
+    check("'All Kill' at the wolfrider while it is idle, Logan farther from it", acted and sent and off > 5, f"{off} {log}")
+    acted, sent, off, log = run(0)
+    check("...before: 'no tile behind the pets', he stays 5 off it", not acted and not sent and off == 5, f"{off} {log}")
+
+
+def test_winterlands_on_us_first():
+    print("== Winterlands: the pets go onto a monster hitting Logan though an ally fights it, and onto one closing on him "
+          "though he is hurt (run reviews hunt-20261223-132432-3976 finding 3, hunt-20261223-140109-e67f finding 3) ==")
+
+    def scene(key, at, act, hits=100):
+        w, m = wl_fight(key, (6697, 289), at=at, pets=(6694, 286))
+        m.threat, m.target = {w.player.serial: 1e6}, w.player.serial
+        loop, clock, store, patched = hurt_loop(w, hits, pets_at=((6694, 286), (6694, 286)))
+        loop.args.winterlands = "normal"
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.guard_needed = False
+                act(loop, m)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return out.getvalue()
+
+    # 13:49:52-56: an enforcer an ally had fought carved Logan from 1 off: the pets called off it, 'All Kill' refused 15 times
+    def ally(on_us):
+        def act(loop, m):
+            loop.theirs.add(m.serial)
+            loop.ally_fought[m.serial] = "Lord Phaze"
+            loop.attackers = lambda st: [{"serial": f"0x{m.serial:08X}", "name": "a winterlands enforcer", "dist": 1,
+                                          "reach": 1}] if on_us else []
+            loop.team.all_kill(m.serial)
+            for p in (st := loop.state())["world"]["mobiles"].values():
+                if p.get("pet"):
+                    p["x"], p["y"] = m.x + 1, m.y       # beside it, in war mode: what the call-off goes by
+            called.append(loop.call_off(st))
+        return act
+    called = []
+    log = scene("winterlands enforcer", (6697, 290, 1), ally(True))
+    check("on Logan: no call-off, 'All Kill' at it", called == [False] and 'said "All Kill"' in log, f"{called} {log[-900:]}")
+    log = scene("winterlands enforcer", (6697, 290, 1), ally(False))
+    check("...not on him: the ally's (user 2026-12-21)", "'s fight" in log and 'said "All Kill"' not in log, log[-300:])
+
+    # 14:19:51: a snow serpent awake 3 off coming at him: "no 'All Kill' ...: hurt (35/100) with no heal potion ready"
+    def hurt(loop, m):
+        loop.team.approach_unsafe = lambda st: "hurt (35/100) with no heal potion ready"
+        loop.attackers = lambda st: []
+        loop.team.fight(m.serial)
+    log = scene("snow serpent", (6697, 292, 1), hurt, hits=35)
+    check("a serpent awake 3 off gets 'All Kill' though he is hurt", 'said "All Kill"' in log, log[-300:])
+    log = scene("snow serpent", (6697, 299, 1), hurt, hits=35)
+    check("...one 10 off waits, as before", 'said "All Kill"' not in log and "no 'All Kill' at" in log, log[-300:])
 
 
 def test_winterlands_black_ice_pulled():
@@ -21460,7 +21546,8 @@ def main():
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order,
-              test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin,
+              test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
+              test_winterlands_on_us_first,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

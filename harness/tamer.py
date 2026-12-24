@@ -144,6 +144,7 @@ KILL_AFTER_BUSY_S = 0.0       # ...while the pets fight another monster: at once
 ELSEWHERE_R = 2               # a monster in war mode this close to another player or a pet not ours fights them (elsewhere)
 KILL_REPEAT_S = 12.0
 KILL_ANSWER_S = 0.6           # an 'All Kill' answered "cannot be seen" within this of its target answer (all_kill)
+KILL_NO_CURSOR_S = 3.0        # ...one that got no target cursor said again this long after
 IDLE_PET_S = 5.0              # a live pet out of war mode this long near a fight the other pet is in: "All Kill"
 # a monster fighting one live pet alone this long, the other pet out of it within our call and nothing on us: "All Kill"
 # at it (lone_fight; live 2026-11-01 11:53:33-11:55:32, hunt-20261101-114614-f76c: GraveRobber 2 min alone on a drowned
@@ -1837,6 +1838,16 @@ DUCK_S = 1.0                  # at most this often
 # stuck 9 off, "to the moongate: route 52 steps", "duck: the idle sand muck ... 9 off, no pet nearer; to (5621, 1110)"
 # and back, 44 ducks in 10 min; the leave timed out (600 s + 180 s)
 DUCK_REPEAT = 3
+# ...and with no tile behind the pets, --winterlands: 'All Kill' at an idle one this close at once, then a step away from it
+# (Team.duck_kill): it takes us in about 2 s, and waiting for its war mode gave it the first shot. Run review
+# hunt-20261223-132432-3976 finding 1: live 2026-12-23 13:33:20 a winter wolfrider 5 off (60 on Logan, the run's low of 40),
+# 13:43:58 an enforcer 3 off (54), 13:49:47 one 2 off (~50): "no tile behind the pets within 4 steps", he stood there each
+# time (P5, P7, P15). Not in a dungeon: 'All Kill' at an idle one there puts it on us (user 2026-10-21). 0: off
+DUCK_KILL_R = 5
+# A monster an ally or a hands-off player fights is theirs (HuntLoop.theirs, user 2026-12-21), but one hitting Logan gets the
+# pets all the same (P7) and no call-off while it does: live 2026-12-23 13:49:52-56 (that review's finding 3) the pets were
+# called off the enforcer carving him, "no 'All Kill' ... fight" 15 times, ~50 on him. A switch for the simulator
+THEIRS_ON_US = True
 # The step-in's hold apart from the pets (Team.apart): at a monster whose hit lands on everyone beside its target
 APART = True
 APART_SETTLE_S = 0.6          # 'All Stay' once the pets closed up on us, or this long into the hold
@@ -3635,7 +3646,7 @@ class Team:
                 self.duck_none = m["serial"]
                 self.count("duck_none")
                 log(f"duck: {what}; no tile behind the pets within {DUCK_STEPS} steps")
-            return False
+            return self.duck_kill(st, v, m)
         self.duck_none = None
         n, k = self.ducked.get(m["serial"], (0, kills))
         self.ducked[m["serial"]] = ((n if k == kills else 0) + 1, kills)
@@ -3651,6 +3662,31 @@ class Team:
             if not str(e).startswith(label):
                 raise
             log(f"duck: {e}")
+        return True
+
+    def duck_kill(self, st, v, m) -> bool:
+        """duck with no tile behind the pets, --winterlands: 'All Kill' at the idle monster `m` within DUCK_KILL_R, then away
+        from it by the pets (retreat_tile). Not one that pays nothing, nor one the pets were just sent at or can't see."""
+        now, d = time.monotonic(), cheb(m["pos"], v.pos)
+        if not getattr(self.a, "winterlands", None) or d > DUCK_KILL_R or m["never"] or m["kind"] in winterlands.NO_SCORE \
+                or m["serial"] in getattr(self.h, "theirs", ()) or not v.we_see(m, v.pos, combat.VIEW_RANGE) \
+                or not self.wl_kill_due(st, m["serial"], {"x": m["pos"][0], "y": m["pos"][1]}, now) \
+                or self.kill_unseen(st, m["serial"], now):
+            return False
+        log(f"duck: 'All Kill' at the idle {m['kind']} 0x{m['serial']:08X} {d} off before it takes us")
+        self.count("duck_kills")
+        self.guard_needed = False             # a guard owed from the last kill would call them back; due again after it
+        self.all_kill(m["serial"])
+        st, label = self.h.link.state(), "away from it"
+        to = None if self.h.mover.held(st) else self.retreat_tile(st, [m["pos"]], r=DUCK_KILL_R + 2)
+        if to is not None:
+            try:
+                self.h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=4 * DUCK_KILL_R,
+                                     max_route=4 * DUCK_KILL_R, mobile_wait=0, stop=self.spray_stop)
+            except Abort as e:
+                if not str(e).startswith(label):
+                    raise
+                log(f"duck: {e}")
         return True
 
     def cover(self, st) -> bool:
@@ -9051,7 +9087,12 @@ class Team:
             h.skip[serial] = now + SKIP_S
             h.disengage("dropped")
             return
-        if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
+        # one in war mode this near is on its way to us, not a fresh fight: held back too, it had Logan at 35 with the pets on
+        # guard (live 2026-12-23 14:19:51, hunt-20261223-140109-e67f finding 3: a snow serpent 3 off, "hurt (35/100) with no
+        # heal potion ready")
+        closing = bool((mob.get("flags") or 0) & aggro.WAR) and self.elsewhere(st, mob) is None \
+            and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_INCOMING_R
+        if not on_us and not on_pets and not engaged and not closing and getattr(h.args, "winterlands", None) \
                 and (unsafe := self.approach_unsafe(st)) is not None:
             # no fresh fight while a bleed would take us under APPROACH_FLOOR or we're hurt with no potion ready (P1):
             # live 2026-12-22 17:37:08 (hunt-20261222-171559-6994) a gift trap's bleed running, 'All Kill' at a snow
@@ -10060,7 +10101,8 @@ class Team:
         us, HuntLoop.pets_on_attacker). `settle` False: no wait for a "cannot be seen" answer (area_kill: the walk off
         the pets goes at once); kill_order_over reads it in a later tick (kill_answer)."""
         h = self.h
-        if not player and serial in getattr(h, "theirs", ()):
+        if not player and serial in getattr(h, "theirs", ()) and not (THEIRS_ON_US and serial in {
+                serial_of(a["serial"]) for a in h.attackers(h.link.last)}):
             # an ally's or a hands-off player's monster (HuntLoop.call_off; user 2026-12-21: "call off even if they come
             # attack our mob"): no 'All Kill' at it from any rule
             log(f"no 'All Kill' at 0x{serial:08X}: {getattr(h, 'ally_fought', {}).get(serial, 'another player')}'s fight")
@@ -10115,6 +10157,7 @@ class Team:
         cur = self._cursor(mark)
         if cur is None:
             log("'All Kill': no target cursor")
+            self.kill_t[serial] = time.monotonic() - KILL_REPEAT_S + KILL_NO_CURSOR_S    # none went out: again soon
             return
         if not self._aim(cur, serial, combat.VIEW_RANGE, player=player):
             return

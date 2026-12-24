@@ -15400,6 +15400,10 @@ danger zone and the log line. With the flag such a type is now pulled, unless a 
 hoary wyrm: 119 over 7 fights), and the patrol keeps off that one (`Crawl.type_avoided`, `crawl.AVOID_TYPES_FLAG`). test_sim
 `test_winterlands_black_ice_order` (the live tiles), `test_winterlands_black_ice_pulled`.
 
+Simulator, Winterlands normal, 32 runs seed 17, the pad in both: with `SPRAY_PAD`, `SPRAY_ORDER` and `AVOID_TYPES_FLAG`
+off -> on, the black ice on Logan 85 -> 31 an hour (19 -> 5 hits in ~152 waves), points 199,701 -> 200,210 an hour, runs
+with a death 3 -> 4 (four deaths in each batch; the shares of the other sources alike).
+
 ## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
 
 Capture 20261221_154232 (hunt-20261221-154353-6a3d, 19 Tidal Tomb visits, Logan's 0x11 status weight on entering the
