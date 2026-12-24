@@ -1247,6 +1247,8 @@
   "oozing noughtilus": [
    {
     "kind": "ooze",
+    "keep_r": 4,
+    "keep_note": "the runner's (tamer.AREA_R), a tile past radius + 1: it comes at a pet by Logan and takes a tile beside it, 2 from him 3 off (docs/SIM.md 'The ooze's keep a tile wider')",
     "first_s": [
      2.0,
      8.0

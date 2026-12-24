@@ -8595,6 +8595,36 @@ def test_tidal_lead_ooze():
           of(was) >= 60 and 3 * of(now) <= of(was), f"now {now} before {was}")
 
 
+def test_tidal_ooze_keep():
+    print("== Tidal Tomb level 1: an awake oozing noughtilus 3 off Logan, coming on at the pets beside him: he steps to 4+ "
+          "(its ooze's `keep_r`), before it takes its tile by them 2 from him ==")
+    # nightly 2026-12-24: 48 crossings under the live lags, the ooze on Logan with a keep of 3 landed at 2 off after a step
+    # to 3
+
+    def scene(keep):
+        w = tidal_world((6642, 2019), [{"key": "oozing noughtilus", "at": [6639, 2019, 20]}], z=20,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6643, 2018), (6643, 2019)))
+        n = next(m for m in w.mobs.values() if m.kind == "monster")
+        n.spec = {**n.spec, "step_s": 1e9, "specials": []}
+        n.next_step = 1e9
+        _hold_on(w, n, w.pets()[0])
+        w._warm(n, True)
+        if keep is not None:
+            loop.team.area_r["oozing noughtilus"] = keep
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.team.stand_off(loop.state())
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return sim_cheb(w.player.pos, n.pos)
+    now, was = scene(None), scene(3)
+    check("stepped to 4+ off it", now >= 4, f"{now} off")
+    check("...with a keep of 3 (before): 3 off it", was == 3, f"{was} off")
+
+
 def test_tidal_buccaneer_hook():
     print("== Tidal Tomb: a drowned buccaneer's hook lands on its target up to 11 off and each of us within 1 of that one, "
           "not round itself; an awake one on a pet beside Logan: he keeps 2+ off the pets (tamer.TARGET_AREA) and never "
@@ -12822,7 +12852,7 @@ def test_area_hitters():
                                              "biolumen shellpod", "ossuarian deathbringer", "phantasm", "hierarch",
                                              "mummy", "horned devil", "gargan stoneshaper", "gargan scorcher")}
     want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": None, "drowned buccaneer": None,
-            "corpsebride": 3, "oozing noughtilus": 3, "reanimated daemon": 6, "giant astral zoa": None,
+            "corpsebride": 3, "oozing noughtilus": 4, "reanimated daemon": 6, "giant astral zoa": None,
             "giant combustive zoa": None, "combustive zoa": None, "biolumen shellpod": None,
             "ossuarian deathbringer": None, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
             "gargan stoneshaper": None, "gargan scorcher": None}
@@ -21688,6 +21718,7 @@ def main():
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
               test_tidal_lead_unseen, test_tidal_lead_ooze, test_tidal_lead_feed, test_tidal_l1_spawns,
+              test_tidal_ooze_keep,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
               test_tidal_l1_pets_first, test_tidal_lead_stale_kill,

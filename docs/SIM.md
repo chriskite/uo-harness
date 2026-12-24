@@ -4587,8 +4587,8 @@ since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead'
   2.9 h on level 1): 52 an hour on Logan (digs 171, feeds 26), 4 of its episodes in a lead's hold; an awake noughtilus
   within 2 of Logan 2.3 % of its time (1,851 s awake over some 100 crossings, 18 s each). Ten simulated crossings: 11 % of
   129 s each. What is left comes in fights with several of level 1's monsters up at once, Logan stepping from one's reach
-  into another's; a keep of 4 for it (`AREA_R`) or a stand-off every 0.4 s changed nothing (48 -> 60, 124 -> 106 an hour,
-  6 and 10 crossings).
+  into another's; a stand-off every 0.4 s changed nothing (124 -> 106 an hour, 10 crossings), nor did a keep of 4 for it
+  over 6 crossings with the eleven monsters below still in (48 -> 60); over 48 without them it did (below).
 - **Eleven monsters stood on the walk in that live has not** (`spawns_dropped`): spawn points of one first sighting each
   in October. 117 visits of 2026-12-19 to 24 (five captures) passed within 12 tiles of each, one of its type within 6 of
   it at first sight in 0-8 of them; the 18 kept points passed as often had theirs in 25-90 %. First crossings from home
@@ -4596,7 +4596,12 @@ since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead'
   0 / 1 / 2 / 3 monsters awake within 12): 254 -> 167 s, 3.8 -> 2.7 noughtiluses, 39 / 30 / 17 / 7 -> 47 / 36 / 13 / 3 %;
   the ooze on Logan 118 -> 83 an hour (70 over 48 crossings, seeds 17-64; the dig 16, the feed 0). The batches above are
   from before this.
-- **What is left of the ooze (open):** 3.3 on Logan a simulated crossing to live's 1.5 (since 2026-12-20). In the traces
+- **The ooze's keep a tile wider** (`keep_r` 4 in its special, `tamer.AREA_R`; 3 before): 48 crossings, seeds 17-64, the
+  same snapshot but for it, the live lags: the ooze on Logan 70 -> 25 an hour (seeds 17-40 83 -> 32, 41-64 58 -> 19), in
+  15 -> 9 of the crossings; all damage 16.6 -> 14.0 a crossing, the dig 16 -> 0 an hour, the feed 0 -> 11; the median
+  crossing 170 -> 176 s, no death in either; one walk in of the 48 given up (the pets not within 3 at the teleporter) to
+  none. First crossings only, no level 3 batch. Test: `test_tidal_ooze_keep`. What follows is with the keep of 3.
+- **What was left of the ooze:** 3.3 on Logan a simulated crossing to live's 1.5 (since 2026-12-20). In the traces
   the noughtilus comes at a pet standing 1 off Logan on 'All Follow Me' or 'All Guard Me': he steps 3 off, the pets come
   up beside him again or it takes its tile beside them, 2 from him, and oozes before his next step. Within 2 of him
   9-11 % of its awake time, live 2.3 %. Tried on the same 24 seeds, neither shown to help (83 an hour without), not kept:
