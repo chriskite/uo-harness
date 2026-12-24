@@ -2788,7 +2788,11 @@ which woke on her and killed both pets and Logan; capture 20261212_135714: her c
 awake monster 53 %). Such a monster: no patrol at that target, "no 'All Patrol' at the ... N tiles off: the pets would
 fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area hitter | a caster | a shooter
 | it swings from R | N worth W, over 9 for the pets)" (`patrol_note`: once a reason, again after 30 s; test_sim
-`test_patrol_spot_ranged_pet`). **Such a refusal holds for every monster until its cause changes** (`PATROL_HOLD`,
+`test_patrol_spot_ranged_pet`). An idle one seen within `PATROL_EYE_KEEP_S` (60 s) whose tile has left the view still
+counts among those eyes, where it stood, until it is seen dead or its tile is in view without it (`Team.idle_seen`,
+since 2026-12-24; live 2026-12-23 23:36:49-54, hunt-20261223-232703-2cd5: refused for a giant toxic zoa 16 off, sent 3
+steps farther back with the zoa out of view, three pet deaths; test_sim `test_patrol_eye_remembered`). **Such a refusal
+holds for every monster until its cause changes** (`PATROL_HOLD`,
 `Team.patrol_hold`, built 2026-12-19, off; run review hunt-20261219-203304-a3c8 finding 2): no patrol at a farther monster
 past it while the refused one is idle within 14 of us and an idle one still sees its fight (`fight_eye` again): "no 'All
 Patrol' at the <kind> 0x… N tiles off: the refusal at the <kind> 0x… holds: the pets would fight it within 5 of it in

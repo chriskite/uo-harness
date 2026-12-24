@@ -10271,6 +10271,52 @@ def test_patrol_refusal_holds():
           f"{out['gone_held']} {out['gone']}")
 
 
+def test_patrol_eye_remembered():
+    print("== the live 23:36:49-54 pull (Tidal Tomb level 3): the patrol at the drowned buccaneer refused for the idle "
+          "giant toxic zoa's eyes stays refused 3 steps back, the zoa out of view ==")
+    # run review hunt-20261223-232703-2cd5 finding 1: refused from (7216, 2022), the zoa 16 off; "back to (7213, 2014)",
+    # the zoa on (7233, 2013) 20 off and gone from view; 'All Patrol' at the same buccaneer 13 off, three pet deaths
+    import copy
+    out = {}
+    for case in ("kept", "off", "seen gone"):
+        w = tidal_world((7216, 2022), [{"key": "drowned buccaneer", "at": [7226, 2017, -30]},
+                                       {"key": "giant toxic zoa", "at": [7233, 2013, -30]}], z=-30,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        mobs = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        for o in mobs.values():
+            o.spec = copy.deepcopy(o.spec)
+            o.spec.setdefault("specials", []).append({"kind": "hold"})
+            o.calm_until = 1e9
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"),
+                                                pets_at=((7215, 2022), (7215, 2022)))
+        was, buf = tamer.PATROL_EYE_KEEP_S, io.StringIO()
+        if case == "off":
+            tamer.PATROL_EYE_KEEP_S = 0
+        try:
+            with contextlib.redirect_stdout(buf):
+                clock.advance(0.5)
+                first = loop.team.patrol_pull(loop.state())
+                w._teleport(w.player, (7213, 2014, w.stand_z(7213, 2014, -30)))
+                for p in w.pets():
+                    w._place(p, (7214, 2014, w.stand_z(7214, 2014, -30)), d=0)
+                if case == "seen gone":
+                    w.die(mobs["giant toxic zoa"], None)
+                    loop.dead.add(mobs["giant toxic zoa"].serial)
+                clock.advance(0.5)
+                view = {m["kind"] for m in loop.team.view(loop.state()).mobs}
+                sent = loop.team.patrol_pull(loop.state(), any_kind=True)
+            out[case] = (first, sorted(view), sent, [ln for ln in buf.getvalue().splitlines() if "Patrol" in ln][:3])
+        finally:
+            tamer.PATROL_EYE_KEEP_S = was
+            store.close()
+            simclock.uninstall(patched)
+    check("refused from both tiles though the zoa has left the view",
+          not out["kept"][0] and out["kept"][1] == ["drowned buccaneer"] and not out["kept"][2], str(out["kept"]))
+    check("...without the memory 'All Patrol' goes out from the second, as live", not out["off"][0] and out["off"][2],
+          str(out["off"]))
+    check("...the zoa seen dead: the patrol goes", out["seen gone"][2], str(out["seen gone"]))
+
+
 def test_scorch_windup_step():
     print("== a scorch's wind-up onto the pets' tile 2 from Logan, no other zone: the stand-off steps him 4+ off it at "
           "once (inside its repeat gap), its tile out of the routes; it lands on the pets only ==")
@@ -20400,7 +20446,7 @@ def main():
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,
-              test_patrol_refusal_holds,
+              test_patrol_refusal_holds, test_patrol_eye_remembered,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_standoff_scorch_hit_only,

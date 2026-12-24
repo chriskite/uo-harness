@@ -1883,6 +1883,12 @@ PATROL_NOTE_S = 30.0          # patrol_note: the same reason for no patrol logge
 # scourgeon, which came on him 8 s later (59 + 35); seven monsters awake in the room within 70 s. Built, off: with
 # LOOT_PETS_CLEAR, level 2 runs with a death 2 -> 4 in 64 simulated runs (docs/SIM.md, as LOOT_PETS_CLEAR's).
 PATROL_HOLD = False
+# ...and an idle monster seen this lately whose tile has left the view (18 tiles) still counts among the eyes on a fight
+# (fight_eyes). Live 2026-12-23 23:36:49-54 (hunt-20261223-232703-2cd5, run review finding 1, Tidal Tomb level 3) "no
+# 'All Patrol' at the drowned buccaneer ... in the range and sight of the idle giant toxic zoa", 4 s later, the zoa 20 off
+# and out of view from 3 steps back, 'All Patrol' at the same buccaneer: both pets fought it 6 off the zoa, three pet
+# deaths, 101 on Logan. 0: only what is in view
+PATROL_EYE_KEEP_S = 60.0
 # ...and a walk to the spot from us at most this many steps longer than its distance (patrol_pull: the pets walk
 # there). Live 2026-11-26 23:04:21 (Mount Petram level 3, hunt-20261126-224331-cc00) the spot (5716, 2817) by a witch
 # harpy was 12 off across a creek in sight, 57 steps round by the walk rules: AlaFlambe stuck at 9 tiles, the patrol
@@ -2482,6 +2488,7 @@ class Team:
         self.war_seen = {}               # serial -> monotonic time last seen in war mode (aggro.View, WAR_HOLD_S)
         self.patrol_eyes = {}            # target serial -> the idle monster that would see the pets' fight (patrol_spots)
         self.patrol_held = set()         # serials of idle monsters whose patrol refusal holds for all (patrol_hold)
+        self.idle_seen = {}              # serial -> (when, monster): idle ones seen at a patrol's look (fight_eyes)
         self.bubble_stay = None          # the bubble no tile out of reach was found from (logged once)
         self.songs = {}                  # song skill -> monotonic time it runs out
         self.at_once_w = 0.0             # idle weight in sight at the last pull_check (its "at once" rule)
@@ -5323,8 +5330,22 @@ class Team:
 
     def fight_eyes(self, v, m) -> list:
         """[monster]: the idle monsters but `m` (not a --never-aggro one: never_near) that see a standable tile within
-        PATROL_FIGHT_R of idle monster `m` within their aggro range: the ones a pet fighting `m` wakes."""
-        others = [o for o in v.mobs if o["serial"] != m["serial"] and not o["war"] and not o["never"]
+        PATROL_FIGHT_R of idle monster `m` within their aggro range: the ones a pet fighting `m` wakes; one we saw idle
+        within PATROL_EYE_KEEP_S and can't see where it stood any more (beyond VIEW_RANGE) too, there."""
+        now, mobs = time.monotonic(), {o["serial"]: o for o in v.mobs}
+        for s, o in mobs.items():
+            if not o["war"] and not o["never"]:
+                self.idle_seen[s] = (now, o)
+            else:
+                self.idle_seen.pop(s, None)
+        gone = []
+        for s, (t, o) in list(self.idle_seen.items()):
+            if now - t > PATROL_EYE_KEEP_S or s in self.h.dead or (
+                    s not in mobs and cheb(o["pos"], v.pos) <= combat.VIEW_RANGE - 1):
+                del self.idle_seen[s]         # its tile in view without it: dead or gone on
+            elif s not in mobs:
+                gone.append(o)
+        others = [o for o in [*v.mobs, *gone] if o["serial"] != m["serial"] and not o["war"] and not o["never"]
                   and cheb(o["pos"], m["pos"]) <= o["r"] + PATROL_FIGHT_R]
         if not others:
             return []
