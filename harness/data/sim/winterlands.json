@@ -17,7 +17,12 @@
       ]
     ],
     "tags": [
-      "20261219_115610"
+      "20261219_115610",
+      "20261219_230549",
+      "20261220_113238",
+      "20261221_081633",
+      "20261221_124038",
+      "20261221_154232"
     ],
     "note": "sim/calibrate.py's region: the Normal copy of the island (winterlands.NORMAL_BOX, x 6616-6975, y 64-359 with its open water south). Only the packets with Logan in the box count: in capture 20261219_115610 the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02 and 17:30:42-17:38 (the user took over at 17:31:19). The Hard run (13:19:39-13:34:28, the east copy at +704, +436) is out: calibrate has one region for every tag, and Hard's creatures have 1.5x the hits and other numbers"
   },
@@ -43,8 +48,10 @@
     "start_note": "the platform tile of the user's Normal arrival (13:56:32.90, z 58): --at-hunt starts here, inside a session (event.arrival)"
   },
   "defaults": {
-    "pets_first": [],
-    "pets_first_note": "no Winterlands type is known to go for the pets first",
+    "pets_first": [
+      "winter wolfrider"
+    ],
+    "pets_first_note": "the winter wolfrider (nightly 2026-12-21: n=40 '*fires volley*' with Logan within 10 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): a number on a pet of ours 0.0-1.0 s after 29 of 40 volleys, on Logan after 4; its plain shots on Logan 5 numbers in the 7.3 h, against ~170 a 96-run batch in the simulator, whose nearest-seen wake took Logan. 4 of 40 on Logan live, 0 here [INFERENCE: with no pet in its reach then]",
     "pet_ref": {
       "pet": "FlUOrencePugh",
       "bestiary": "Widows",
@@ -213,6 +220,15 @@
         23
       ],
       "note": "first seen 12-19 14:07:43 (6790, 279) at 18 tiles, 1 first sighting within 5"
+    },
+    {
+      "key": "hoary wyrm",
+      "at": [
+        6935,
+        157,
+        39
+      ],
+      "note": "nightly 2026-12-21: winterlands_observed.json first_seen (tags 20261219_230549, 20261220_113238; the digest's unspawned type): 7 first sightings at (6911-6942, 154-197) by Santa's workshop, 4 of them within 7 of (6935, 157); 7 serials in the captures against the black ice's 18 on 2 spawns, so one spawn"
     },
     {
       "key": "black ice",
@@ -910,6 +926,24 @@
     {
       "key": "winter storm",
       "at": [
+        6685,
+        281,
+        3
+      ],
+      "note": "nightly 2026-12-21: winterlands_observed.json first_seen (tags 20261219_115610, 20261219_230549, 20261220_113238): 9 first sightings at (6682-6687, 277-283), no storm spawn there; storms met live 11.5 an hour against the batch's 6.2-6.8"
+    },
+    {
+      "key": "winter storm",
+      "at": [
+        6690,
+        300,
+        0
+      ],
+      "note": "nightly 2026-12-21: as above, 9 first sightings at (6689-6692, 299-301)"
+    },
+    {
+      "key": "winter storm",
+      "at": [
         6672,
         225,
         0
@@ -1384,6 +1418,34 @@
         "note": "Normal, live 2026-12-20 15:13-15:14 (hunt-20261220-151301-872e, damage_review): '*creates winter storm*' (action 4 and 10), then 8 ticks 0.25 s apart from 1.3-1.8 s with effect 0x232E hue 2902 falling round us, on Logan 8-12 a tick at 4-10 tiles (30 ticks, 583 in all), so one number here for its ~85 a storm. The radius 11 is a guess past the 10 seen hit [INFERENCE]; Hard 'at least 8', 7.6-12.1 s apart (n=9), ~22 a tick on each pet (know #17355): the Normal pet numbers are a guess [INFERENCE]. The live runner keeps 12 off an awake one (tamer.CLOCK_KEEP_KINDS) and begins a vet channel only from the storm's end (clock_after_s)."
       }
     ],
+    "winter storm": [
+      {
+        "kind": "ooze",
+        "first_s": [
+          0.5,
+          1.5
+        ],
+        "every_s": [
+          1.5,
+          2.0
+        ],
+        "delay_s": 0.0,
+        "bursts": 1,
+        "burst_s": 0.0,
+        "radius": 4,
+        "damage_player": [
+          12,
+          23,
+          17
+        ],
+        "damage_pet": [
+          0,
+          0,
+          0
+        ],
+        "note": "its area strike (nightly 2026-12-20; run review hunt-20261220-001523-cb8c finding 1, weight 1,990 an hour): a number on each of ours within 4 of it every 1.5-2.0 s, art 0xB23F hue 2875 put down on each victim's tile at that instant (00:22:46.05 three at once, Logan 4 off and both pets beside it), no lead. Logan 3-4 off an awake storm: 38 numbers of 10-19 as seen (median 13-14; the driver's damage reviews of the window, captures 20261219_230549 00:21:55-00:29:19), none at 5+ off in the review's 9 fights; here / 0.81 for the 19.1 % song (the world cuts it again). damage_pet 0: the pets' numbers from it are its melee as the kb measured them (13-23 on the pets every 1.64 s, n=123), which this strike is [INFERENCE], so they are not counted twice. The runner keeps AREA_R 5 off it (tamer._area_r)"
+      }
+    ],
     "packed snow": [
       {
         "kind": "burst",
@@ -1404,7 +1466,8 @@
           2.0,
           6.0
         ],
-        "every_s": 14.0,
+        "every_s": 8.0,
+        "every_s_note": "nightly 2026-12-23: n=83, tags 20261221_154232 (the 2026-12-22 Winterlands tasks; TODO winterlands-assumed-numbers): 128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s, median 8.0 (2026-12-22's sample n=53, captures 20261221_081633/124038/154232: 7.5-12.3 s, median 8.0); was the guess 14",
         "damage_pet": [
           44.0,
           35.0
@@ -1546,7 +1609,6 @@
           4.0
         ],
         "every_s": 7.7,
-        "target": "random",
         "center": "target",
         "reach": 10,
         "radius": 0,
@@ -1562,7 +1624,7 @@
           14,
           12
         ],
-        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 17 volleys; know #17356. '*fires volley*' every 7.5-9.5 s (median 7.7, n=11), arrows on one of ours 5-8 tiles off: on Logan 4 numbers 0.0-0.9 s after the cue (11, 13, 12, 10 at 14:00:2x; 10-14, n=7), the pets 11-20 (median 13). Its plain shots between are its swings (kb ai ranged; calibrate: 12-19 on the pets, n=30). Its direwolf mount dies with it (a direwolf corpse in the same packet, 11 of 11): not a creature of its own here"
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 17 volleys; know #17356. '*fires volley*' every 7.5-9.5 s (median 7.7, n=11), arrows on one of ours 5-8 tiles off: on Logan 4 numbers 0.0-0.9 s after the cue (11, 13, 12, 10 at 14:00:2x; 10-14, n=7), the pets 11-20 (median 13). Its plain shots between are its swings (kb ai ranged; calibrate: 12-19 on the pets, n=30). Its direwolf mount dies with it (a direwolf corpse in the same packet, 11 of 11): not a creature of its own here. Its target (nightly 2026-12-21: n=40 volleys with Logan within 10 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): a number on a pet of ours 0.0-1.0 s after 29 of 40 (5 of 40 in the same window 6 s earlier), on Logan 4 of 40 (four numbers each, 7-14): on what it fights, not one of ours at random (was `target` \"random\", a guess: a third on Logan)"
       }
     ],
     "winterlands miscreant": [
@@ -1575,7 +1637,7 @@
           5.0
         ],
         "every_s": 5.2,
-        "target": "random",
+        "target": "pet",
         "center": "target",
         "reach": 8,
         "radius": 0,
@@ -1590,7 +1652,7 @@
           26,
           24
         ],
-        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 38 casts. '*readies snowballs*' every 5.0-8.4 s (median 5.2, n=23); 3.84 s later (damage_review) a number on one of ours 3-7 tiles off: Logan 19, 24, 26, 26 (n=4), the pets 12-31 (median 18, mixed with swings). The user stood still for 1 of 3 (a step may dodge it [INFERENCE]); its target [INFERENCE: random among ours within 8]"
+        "note": "capture 20261219_115610, the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02, 17:30:41-17:40 (the user's from 17:31:19): 38 casts. '*readies snowballs*' every 5.0-8.4 s (median 5.2, n=23); 3.84 s later (damage_review) a number on one of ours 3-7 tiles off: Logan 19, 24, 26, 26 (n=4), the pets 12-31 (median 18, mixed with swings). The user stood still for 1 of 3 (a step may dodge it [INFERENCE]). Its target (nightly 2026-12-21: n=368 casts with Logan within 8 of it, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): no more numbers on Logan after a cue than before it (2-6 in each half second from 2 s before to 8 s after), the pets' ~1 more a cast 0.75-3.0 s after it (median 1.5 s; 43 a quarter second before the cue, 60-107 then): on what it fights, not one of ours at random (was `target` \"random\" [INFERENCE], a third on Logan); the delay kept for the user's Logan numbers at 3.84 s. `target` \"pet\" (nightly 2026-12-21, the same 368: none on Logan even with it on him): a pet of ours in its reach, never Logan"
       }
     ],
     "yeti": [
@@ -1779,7 +1841,8 @@
       {
         "kind": "bleed",
         "stack": true,
-        "chance": 0.35,
+        "chance": 0.98,
+        "pet_chance": 0.35,
         "tick_player": [
           8,
           12
@@ -1789,9 +1852,9 @@
           12
         ],
         "every_s": 3.0,
-        "seconds": 9.0,
+        "seconds": 15.0,
         "text": "The creature carves into you, causing you to bleed!",
-        "note": "capture 20261219_115610 17:31:09-18 (the runner's death 13 s after the run-out, several enforcers on Logan): 'The creature carves into you, causing you to bleed!' 6 times in 9 s, his numbers then 10 (5-12) 2-3 a second from the stacks. chance, tick period and length [INFERENCE: n=1 death]; its plain melee on Logan 5-12 (median 10, n=11)"
+        "note": "capture 20261219_115610 17:31:09-18 (the runner's death 13 s after the run-out, several enforcers on Logan): 'The creature carves into you, causing you to bleed!' 6 times in 9 s, his numbers then 10 (5-12) 2-3 a second from the stacks; its plain melee on Logan 5-12 (median 10, n=11). chance and seconds (nightly 2026-12-21: n=53 carves on Logan, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): each carve put a 15.0 s timer on his buff 21 'Damage Every 3 Seconds' (14.8-15.2, 53 of 53) and an isolated one ticked 5 times 3 s apart (9 of 9; 10 a tick, 8 in some: the song's cut [INFERENCE], so the 8-12 here kept); 42 of 43 of its hits on him with no other awake monster within 2 came with the line (was chance 0.35, seconds 9, a guess from one death). pet_chance: the pets' as before [INFERENCE: the line is Logan's only, so a pet's carve isn't seen]"
       }
     ],
     "mirror ice": [
@@ -2229,7 +2292,7 @@
       "per_min": 0.3,
       "near_r": [
         0,
-        4
+        18
       ],
       "lifetime_s": [
         13,
@@ -2245,12 +2308,12 @@
       "outcomes": [
         {
           "kind": "trap",
-          "p": 0.786,
+          "p": 0.594,
           "damage": [
             10,
             56
           ],
-          "bleed_p": 0.18,
+          "bleed_p": 0.366,
           "bleed": {
             "tick": 18,
             "tick_pet": [
@@ -2266,25 +2329,25 @@
           },
           "line": "The gift is a trap!",
           "bleed_line": "Shard fragments cause you to bleed!",
-          "note": "11 of 14 opened (Hard 4, Normal 7): 56, 27, 46, 16, 51, 14, 10, 14, 48, 12, 48 on Logan at the line; a bleed after 2 of 11 (13:28:24: 20 every 3 s, 6 ticks; 14:35:31: 18 every 3 s, 4 ticks till his death 12 s later; FlUOrencePugh 17 and ScarletUOhansson 19 beside him too: pets_r 1 [INFERENCE])"
+          "note": "11 of 14 opened (Hard 4, Normal 7): 56, 27, 46, 16, 51, 14, 10, 14, 48, 12, 48 on Logan at the line; a bleed after 2 of 11 (13:28:24: 20 every 3 s, 6 ticks; 14:35:31: 18 every 3 s, 4 ticks till his death 12 s later; FlUOrencePugh 17 and ScarletUOhansson 19 beside him too: pets_r 1 [INFERENCE]). p and bleed_p (nightly 2026-12-21: n=69 gifts Logan opened, tags 20261219_115610, 20261219_230549, 20261220_113238, the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19): 41 traps of 69 (was 0.786), a bleed after 15 of the 41 (was 0.18), 5 ticks of 16-20 (14 of 15, 4 once); the trap's number on Logan 9-60 (n=41: 28 of 9-17, 13 of 39-60, mean 24.5; the range kept)"
         },
         {
           "kind": "score",
-          "p": 0.071,
+          "p": 0.377,
           "points": 3000,
           "line": "The gift contains event score!",
-          "note": "1 of 14 (14:39:05.18, +3,000 in its own score line)"
+          "note": "1 of 14 (14:39:05.18, +3,000 in its own score line); p (nightly 2026-12-21, the same 69 opened): 26 of 69 (was 0.071)"
         },
         {
           "kind": "damage_bonus",
-          "p": 0.143,
+          "p": 0.029,
           "x": 0.1,
           "line": "The gift contains a temporary damage bonus!",
           "system": "You and your followers receive a 10.0% damage bonus in Winterlands for the remainder of your session.",
-          "note": "2 of 14 (14:06:37.36, 14:41:39.60)"
+          "note": "2 of 14 (14:06:37.36, 14:41:39.60); p (nightly 2026-12-21, the same 69 opened): 2 of 69 (was 0.143)"
         }
       ],
-      "note": "'mysterious gift' items 0x46A2, 0x46A7, 0x232A (hues vary) delivered near players by the couriers ('*delivers mysterious gift*'; a courier body 357 notoriety 7). 17 seen on the ground in 54 min inside Normal (0.31 a minute), 8 of them first seen within 8 of Logan, 6 of those 0-4 off (near_r); 10 opened in Normal. A countdown 10..1 over a gift, one a second; gone 13-38 s after first seen when not taken (n=6), within 2-4 s when taken. Logan opened them from 0-2 tiles (use_r 2 [INFERENCE]); per_min [INFERENCE: the in-view rate]"
+      "note": "'mysterious gift' items 0x46A2, 0x46A7, 0x232A (hues vary) delivered near players by the couriers ('*delivers mysterious gift*'; a courier body 357 notoriety 7). 17 seen on the ground in 54 min inside Normal (0.31 a minute), 8 of them first seen within 8 of Logan, 6 of those 0-4 off (near_r); 10 opened in Normal. A countdown 10..1 over a gift, one a second; gone 13-38 s after first seen when not taken (n=6), within 2-4 s when taken. Logan opened them from 0-2 tiles (use_r 2 [INFERENCE]); per_min [INFERENCE: the in-view rate]. near_r (nightly 2026-12-21: n=141 gifts in view in the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19, tags 20261219_115610, 20261219_230549, 20261220_113238, 0.33 a minute as per_min): first seen 0-4 off 40, 5-12 47, 13-18 54 (was 0-4 for all); 69 of the 141 opened"
     },
     "reindeer": {
       "from": "boreal outrider",
@@ -2318,7 +2381,7 @@
       {
         "text": "*readies gifts*",
         "every_s": 5.2,
-        "note": "capture 20261219_115610: '*readies gifts*' every 5.0-9.5 s (median 5.2, n=25) by workers and overseers in their fights; no number on Logan within 6 s of any (34 casts), the pets' numbers then their swings: an emote only [INFERENCE]"
+        "note": "capture 20261219_115610: '*readies gifts*' every 5.0-9.5 s (median 5.2, n=25) by workers and overseers in their fights; no number on Logan within 6 s of any (34 casts), the pets' numbers then their swings: an emote only [INFERENCE]. Nightly 2026-12-22 (captures 20261221_081633, 20261221_124038, 20261221_154232, every gift art 0xB23F put down while Logan was on the island): its throws are the art hue 2874, 0.76-2.4 s after the cue (median 1.44, n=561), 470 of 576 on or 1 off a pet's tile, 7-53 on the pets (median 19, n=647 numbers); on Logan once in 576 (23, he stood 1 off the tile). The art hue 2875 on Logan's tile with a number (139) is the winter storm's strike (137 of 139 with a storm within 4 of him): the run reviews' '*readies gifts* hits Logan' (hunt-20261221-000303-34f8, -114328-30f8, -134827-15b9, -213659-4b87) read the storm's art as the gift's. Still not a special: on the pets alone, and a special's shape would add a keep-off rule round the pets (emotes_unmodelled_note)"
       },
       {
         "text": "*mechanical charge*",
@@ -2329,7 +2392,7 @@
       {
         "text": "*readies gifts*",
         "every_s": 5.2,
-        "note": "as the worker's (n=11 gaps, 5.1-8.0 s; 16 casts, no number on Logan)"
+        "note": "as the worker's (n=11 gaps, 5.1-8.0 s; 16 casts, no number on Logan); nightly 2026-12-22: 49 of the 576 hue-2874 throws measured (the worker's note) were an overseer's"
       }
     ],
     "winter storm": [

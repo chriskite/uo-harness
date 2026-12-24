@@ -342,8 +342,9 @@ LEAVE_WEIGHT_RUSH = True      # ...and the leave walk (leave_fought, whatever th
 #                              99,647 / 101,286, runs with a death 19 / 19 (docs/SIM.md "Aegis Keep")
 LEAVE_RUSH_R = 3              # ...the route's reach: an idle monster this near a tile of it ahead is in the walk's way
 LEAVE_RUSH_KILLS = 3          # ...with no gold_room from the store: this visit's gold a kill once it has this many kills
-GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
-#                              (home_kills; live TT 3 hunts home: 12 kills on 570 steps of the 8 weight ones), 0 off
+GOLD_ROOM_HOME_KILLS = 0.07   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
+#                              (home_kills; live TT 3 2026-12-20: 64 kills on 1,324 steps of 11 gold-room leaves, 0.048,
+#                              raised by half for "no room for gold coin" on 12 of 15 such visits), 0 off
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
@@ -8686,6 +8687,11 @@ class HuntLoop:
             self.count("lead_none")
             why = f"no tile within {LEAD_STEPS} steps where a pet is the nearest of us to it " \
                   f"({'no pet alive in view' if not pets else 'pets ' + ', '.join(f'{n} {p}' for n, p in pets)})"
+            if kill and pets and self.team.kill_order is not None and self.team.kill_order_over(st):
+                # an earlier lead's 'All Kill' target dead or gone on the walk: no fight tick cleared it (Team.care),
+                # and it held this one's 'All Kill' back (live 2026-12-21 18:55:57: the noughtilus's, the bottomfeeder
+                # walked onto and its grip)
+                self.team.guard_needed = True
             if not (kill and pets and self.team.kill_order is None):
                 log(f"{head}; {why}; walking on")
                 return
@@ -10584,7 +10590,8 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--never-aggro", action="append", default=None, metavar="TYPE",
                     help="--pets: a creature type (no article) never to wake while alone: its sight is no-go and "
                          "it is never pulled; one that attacks us or the pets is fought (repeat; default "
-                         "aggro.NEVER_AGGRO: the elder vampire and the elder vampire countess, user 2026-10-15)")
+                         "aggro.NEVER_AGGRO: the elder vampire and the elder vampire countess, user 2026-10-15; the "
+                         "spectral pontiff; the greater earth elemental since 2026-12-23)")
     ap.add_argument("--avoid-backlash", action=argparse.BooleanOptionalAction, default=True,
                     help="--pets: when every attack pet casts (data/sim/tamer/<character>.json), add aggro.BACKLASH_TYPES "
                          "(the giant astral zoa: its Backlash fizzles spells) to the never-aggro set (user 2026-10-27: "

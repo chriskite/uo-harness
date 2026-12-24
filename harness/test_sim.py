@@ -8285,6 +8285,62 @@ def test_tidal_dig_step():
           f"cue {cue} digs {[(t, v.name) for t, v in digs]} dist {d}")
 
 
+def test_tidal_dig_gone():
+    print("== Tidal Tomb: a nest crab's '*digs*' read after it went under (the tick 0.82 s late, the crab gone 0.5 s after "
+          "its emote): the tiles we stood on at the emote are its marks, and Logan is off his before it comes up there ==")
+    # live 2026-12-19 18:38:37.86 (hunt-20261219-182310-3522, the damage review's worst dig: -32 at 18:38:39.68 on
+    # (6643, 2036)): Logan (6644, 2038), the pets (6644, 2040), the crab (6646, 2036) awake on him. Under the live emote lag
+    # the tick read the emote with the crab gone from the world and placed no mark (nightly 2026-12-20: the window's 15
+    # digs on Logan replayed, the runner before the rule read 2-5 of them); tamer.DIG_GONE marks the tiles of the emote's
+    # instant (pos_hist)
+    from sim import link as simlink
+    logan, pets, crab_at = (6644, 2038), ((6644, 2040), (6644, 2040)), (6646, 2036)
+
+    def scene(on):
+        w = tidal_world(logan, [{"key": "dungeon-nest crab", "at": [*crab_at, -16]}], z=-16)
+        w.player.z = w.stand_z(*logan, -16)
+        crab = next(o for o in w.mobs.values() if o.kind == "monster")
+        crab.z = w.stand_z(*crab_at, -16)
+        loop, clock, store, patched = hurt_loop(w, 96, pets_at=pets)
+        for p in w.pets():
+            p.z = w.stand_z(p.x, p.y, -16)
+        _hold_on(w, crab, w.player)
+        crab.spec = {**crab.spec, "step_s": 1e9,
+                     "specials": [{**sp, "max": 0} if sp["kind"] == "brood" else sp for sp in crab.spec["specials"]]}
+        crab.next_step = 1e9
+        for p in w.pets():
+            p.mode, p.next_step = "stay", 1e9
+            p.hits = p.hits_max = 100000
+        w._warm(crab, True)
+        crab.cd["brood"] = w.t + 1e9
+        was, simlink.EMOTE_LAG_S = simlink.EMOTE_LAG_S, (0.82,)     # the live emote lag's longest
+        was_gone, tamer.DIG_GONE = tamer.DIG_GONE, on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 3.0:     # the fight on as live: the song up, the pets guarding
+                    loop.tick()
+                w._place(w.player, (*logan, w.stand_z(*logan, -16)), d=0)
+                for p, xy in zip(w.pets(), pets):
+                    w._place(p, (*xy, w.stand_z(*xy, -16)), d=0)
+                hurts = _log_hurts(w)
+                crab.cd["brood"] = w.t + 0.05
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 4.0 and w.player.alive:
+                    loop.tick()
+        finally:
+            simlink.EMOTE_LAG_S, tamer.DIG_GONE = was, was_gone
+            store.close()
+            simclock.uninstall(patched)
+        return [round(n) for _t, v, k, n in hurts if k == "burst" and v is w.player], out.getvalue(), w.player.pos[:2]
+    on_us, said, end = scene(True)
+    check("read once it went under ('gone, digs'), Logan off the tile before it comes up: no dig on him",
+          not on_us and "gone, digs: it comes up" in said, f"on Logan {on_us} ends {end}")
+    on_us, said, end = scene(False)
+    check("...without it (before): no mark, the dig on him as live", on_us, f"on Logan {on_us} ends {end}")
+
+
 def test_tidal_buccaneer_hook():
     print("== Tidal Tomb: a drowned buccaneer's hook lands on its target up to 11 off and each of us within 1 of that one, "
           "not round itself; an awake one on a pet beside Logan: he keeps 2+ off the pets (tamer.TARGET_AREA) and never "
@@ -8806,6 +8862,60 @@ def test_tidal_l1_pets_first():
           "first, 81 on him, seed 1 stuck beside the bottomfeeder; on: 0, 34)",
           not any(firsts) and by_them < 40 and not fails,
           f"on Logan first {firsts} their hits on him {round(by_them)} fails {fails}")
+
+
+def test_tidal_lead_stale_kill():
+    print("== Tidal Tomb level 1 (live 2026-12-21 18:55:51-59): the walk in to the teleporter at 6609,2060 after the "
+          "lead's 'All Kill' at an oozing noughtilus that died: the corridor's idle bottomfeeder gets its own 'All Kill', "
+          "seeds 1-4 ==")
+    # hunt-20261221-154353-6a3d, capture 20261221_154232, back in after a drop-off: 18:55:42 the lead's 'All Kill' at the
+    # idle oozing noughtilus 0x000EB94F (no step-back tile), dead 18:55:51 ("the oozing noughtilus gone"); the walk on
+    # from (6649, 2060), and 18:55:57 "the idle bottomfeeder 0x000EB963 at (6648, 2024) reaches step 6 of the route ...;
+    # no tile within 4 steps where a pet is the nearest of us to it ...; walking on": the team's kill_order still the dead
+    # noughtilus (no fight tick on the walk to clear it, Team.kill_order_over), so lead_pets' 'All Kill' was skipped:
+    # -22 and its grip, 4 feed ticks on Logan (36). The noughtilus here a serial no longer in the world
+    import loop_hunt
+    spawns = [("bottomfeeder", (6648, 2024, 19)), ("aquamarine smallshell", (6638, 2036, -18))]
+    firsts, by_it, fails, killed, nearest = [], 0, [], 0, []
+    for seed in range(1, 5):
+        w = tidal_world((6649, 2060), [{"key": k, "at": list(at)} for k, at in spawns], seed=seed, z=-18,
+                        team="phoenix_incubus")
+        pl = w.player
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6647, 2058), (6647, 2058)))
+        loop.team.kill_order = 0x000EB94F             # the noughtilus's 'All Kill', the noughtilus dead and gone
+        hurts, first, tick0, near = _hurts_by(w), {}, clock.on_advance, [99]
+
+        def tick(now, w=w, pl=pl, first=first, tick0=tick0, near=near):
+            tick0(now)
+            for m in w.mobs.values():
+                if m.kind == "monster" and m.target is not None and m.key not in first:
+                    first[m.key] = m.target == pl.serial
+                if m.key == "bottomfeeder" and m.target is None and m.alive:
+                    near[0] = min(near[0], sim_cheb(pl.pos, m.pos))
+        clock.on_advance = tick
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                loop.walk_in_legs([(6609, 2060)])
+        except Exception as e:  # noqa: BLE001
+            fails.append((seed, repr(e)))
+        finally:
+            clock.on_advance = tick0
+            store.close()
+            simclock.uninstall(patched)
+        firsts.append(first.get("bottomfeeder"))
+        nearest.append(near[0])
+        by_it += sum(n for _, v, k, _, n in hurts if v == pl.name and k == "bottomfeeder")
+        killed += "the pets at it from here ('All Kill')" in buf.getvalue()
+        if not (pl.alive and sim_cheb(pl.pos, (6834, 2079)) <= 3):
+            fails.append((seed, pl.pos, round(pl.hits)))
+    check("the bottomfeeder took a pet first in every seed it woke, none of its hits on Logan, through the teleporter "
+          "alive (before: walked on past it)",
+          not any(firsts) and by_it == 0 and not fails, f"on Logan first {firsts} its hits on him {round(by_it)} "
+                                                        f"fails {fails}")
+    check("...'the pets at it from here ('All Kill')' at the bottomfeeder in every seed, Logan never within its reach + 1 "
+          "while it was idle (before: walked on to 1 off it, as live)", killed == 4 and min(nearest) >= 3,
+          f"'All Kill' {killed} of 4, nearest while idle {nearest}")
 
 
 def test_tidal_leave_pocket():
@@ -11985,6 +12095,28 @@ def test_avoid_backlash():
           str(picked))
 
 
+def test_tidal_level3_reach():
+    print("== Tidal Tomb level 3: no time limit as the live runs (they leave on the loot), so 10 min left after the walk "
+          "in doesn't hold the crawl within 150 route steps of the way out ==")
+    import time
+    import types
+    import loop_hunt
+    from sim import run as simrun
+    from sim.scenario import load, select_level
+    sc = load("tidal_tomb")
+    select_level(sc, "3")
+    args = loop_hunt.arg_parser().parse_args(simrun.runner_args(sc, [], 30.0))
+    # live (nightly 2026-12-21, 11 hunt tasks 2026-12-19..20): no --timeout, crawl time 0.30 in zones 4-7 (160-319 route
+    # steps from the arrival), where the greater frenzyfin and voidfin stand; the sim's 30 min, ~20 of it the walk in,
+    # left a bound of 150 and none of its time beyond zone 3
+    h = types.SimpleNamespace(args=args, leave_gates=[tuple(g) for g in args.leave_gate or []],
+                              t0=time.monotonic() - 20 * 60, home_since=None)
+    h.walks_out = types.MethodType(loop_hunt.HuntLoop.walks_out, h)
+    bound = loop_hunt.HuntLoop.out_bound(h, None)
+    check("the leave walks to level 2's gate, with no reach bound 20 min in", h.walks_out() and bound is None,
+          f"timeout {args.timeout} bound {bound}")
+
+
 def test_tidal_level3_bursts():
     print("== Tidal Tomb level 3: a sea serpent's area hit on us within 3 only; a giant astral zoa's two bursts both fire ==")
     import collections
@@ -12040,6 +12172,36 @@ def test_tidal_level3_bursts():
           f"{dict(fired)} {dict(struck)}")
 
 
+def test_tidal_gcz_spell_on_logan():
+    print("== Tidal Tomb level 3: a giant combustive zoa fighting a pet sends ~6 % of its single spells at Logan, not "
+          "the 20 % default ==")
+    x, y = TIDAL_L3[0], TIDAL_L3[1] - 6
+    w = tidal_world(TIDAL_L3, [{"key": "giant combustive zoa", "at": [x, y, -50]}])
+    m = next(m for m in w.mobs.values() if m.kind == "monster")
+    m.hits = m.hits_max = 10 ** 6
+    m.next_step = 1e9
+    m.spec = {**m.spec, "melee": None, "specials": []}       # its single spells alone, not the scorch, volley, lightning
+    for o in w.team():
+        o.hits = o.hits_max = 10 ** 6
+    for p in w.pets():
+        p.mode = "stay"
+    gb = next(p for p in w.pets() if p.name == "GraveRobber")
+    gb.x, gb.y = x + 1, y
+    m.target, m.threat = gb.serial, {gb.serial: 1e6}
+    on, orig_hurt = {"logan": 0, "pets": 0}, w.hurt
+
+    def hurt(victim, amount, by, kind="melee", song_pets=True, **kw):
+        if kind == "spell" and by is m:
+            on["logan" if victim is w.player else "pets"] += 1
+        orig_hurt(victim, amount, by, kind, song_pets, **kw)
+    w.hurt = hurt
+    w.run_until(2400.0)
+    n = on["logan"] + on["pets"]
+    # live (docs/NOTES.md "Tidal Tomb: the combustive zoas' spells", 15 captures): column 10 of 155, explosion 2 of 56
+    # on Logan, 12 of 211 (0.057); the simulator's default SHOT_AT_PLAYER_P sent 0.2
+    check("its single spells on Logan 2-11 % of 200+", n >= 200 and 0.02 <= on["logan"] / n <= 0.11, str(on))
+
+
 def test_tidal_recall_rule():
     print("== the recall rule knows both dungeons: Tidal Tomb's gold gates, the Mausoleum's still ==")
     import escape
@@ -12071,14 +12233,15 @@ def test_area_hitters():
             "drowned buccaneer": (11, 2),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2), "silicite": (12, 3),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),
-            "hierarch": (12, 3), "ossuarian deathbringer": (12, 3)}
+            "hierarch": (12, 3), "ossuarian deathbringer": (12, 3), "greater water elemental": (12, 4)}
     check("...the zoas' spell and scorch round the pet they target, the shooters' hits on everyone within 1 of theirs, "
           "Shadowspire's stoneshaper's ticks round its pet (every "
           "7.8 s), Petram's fungaloid's spores round its pet (every 7.8 s), Inferno's raw fire's fire rain within 1 of its "
           "target (every 7.9 s), its boiler's cast within 2 of its target (every 7.9 s), its infernal giant's within 1 of "
           "its target from 10 (every 2.05 s), the Ossuary's anubite's blight within 1 of its target (every 7.6 s), the "
           "hierarch's channel and the deathbringer's rain of death within 2 of theirs (every 8.0 and 8.4 s); Cavernam's "
-          "silicite's shards within 2 of its target (every 15.9 s, `area_keep`); nothing else (not "
+          "silicite's shards within 2 of its target (every 15.9 s, `area_keep`); Time Dungeon's greater water "
+          "elemental's surging tide within 3 of its target (every 15.6 s, `area_keep`); nothing else (not "
           "the firebrand's bomb, every 15.5 s; not a shellpod's barrage, radius "
           "0; not the zoas' lightning, one every 22-87 s; not the frigid archfiend's hit, every "
           "15.3 s; not the gargan scorcher's detonation, every 21.2 s; not the stoneshaper's far ticks, radius 11; "
@@ -18174,10 +18337,12 @@ TIME_L1 = (7338, 1220)        # ...level 1's arrival, on a golden moongate's til
 TIME_TEAM = "AlaFlambe, Bussin"
 
 
-def time_world(start, spawns=(), seed=1, z=-20):
+def time_world(start, spawns=(), seed=1, z=-20, others=False):
     from sim import pets
     sc = load("time")
     pets.select(sc, TIME_TEAM)
+    if others:                           # time.json has no others block: the Mausoleum's, the test places its own
+        sc["others"] = {**load()["others"], "enabled": True, "arrive_per_h": 0.0, "unseen": {}}
     sc["spawns"] = [{**s, "respawn_s": [9999, 9999]} for s in spawns]
     sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
     sc["player"]["start"] = [start[0], start[1], z]
@@ -18482,6 +18647,120 @@ def test_time_earth_slam_front():
           f"{[l for l in out.getvalue().splitlines() if 'slam' in l or 'spray' in l][:3]}")
 
 
+def test_time_earth_never_pulled():
+    print("== Time Dungeon: the crawl comes on an idle greater earth elemental 11 off: with it never pulled (aggro."
+          "NEVER_AGGRO, P25) the patrol keeps out of its sight and goes elsewhere, it stays asleep and no slam finds "
+          "Logan; before, the patrol held for it, it woke on the pets and its slam hit him, under the live lags ==")
+    # live 2026-12-20 18:21:08-14 (hunt-20261220-181235-82bb, capture 20261220_113238): "crawl: greater earth elemental
+    # 0x001D4A22 in view at 11 tiles: patrolling toward it ((7356, 1249))", "holding here: greater earth elemental in
+    # sight at 10 tiles: letting it come"; it woke at 18:21:11 on (7360, 1253), the step-out of its cone 4 + 2 steps,
+    # -43 at 18:21:14 13 off; 18:23:12 -58 3 off on a vet tile, dead 18:23:29 (docs/NOTES.md "Time Dungeon: dead with a
+    # greater earth elemental on him and no 'All Guard Me' (live 2026-12-20 18:23:29)")
+    import aggro
+    import crawl
+    from sim import link as simlink
+
+    def run(never):
+        saved = aggro.NEVER_AGGRO
+        aggro.NEVER_AGGRO = tuple(k for k in saved if k != "greater earth elemental") \
+            + (("greater earth elemental",) if never else ())
+        w = time_world((7349, 1246), [{"key": "greater earth elemental", "at": [7360, 1253, 0]}], z=0)
+        w.player.z = w.stand_z(7349, 1246, 0)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        m.z = w.stand_z(m.x, m.y, 0)
+        was = simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S
+        simlink.ANIM_LAG_S = simlink.WAR_LAG_S = (1.94,)          # the live lags' longest
+        simlink.EMOTE_LAG_S = (0.82,)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7348, 1246), (7349, 1247)))
+        hurts = _log_hurts(w)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (7356, 1249)))
+                c.seek_for = m.serial                     # "patrolling toward it", as live
+                t0 = w.t
+                while w.t - t0 < 40 and w.player.alive:
+                    loop.tick()
+        finally:
+            simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S = was
+            aggro.NEVER_AGGRO = saved
+            store.close()
+            simclock.uninstall(patched)
+        return [(round(t, 1), n) for t, v, k, n in hurts if v is w.player and k in ("spray", "knockback")], m.warmode
+
+    on_us, woke = run(True)
+    check("never pulled: it stays asleep, no slam on Logan in 40 s", not on_us and not woke, f"{on_us} awake {woke}")
+    on_us, woke = run(False)
+    check("...pulled as before: it woke on the pets and its slam found him, as live", on_us and woke,
+          f"{on_us} awake {woke}")
+
+
+def _time_round_slam(start, kind, at, pets_at, face, z=0, lag=1.94, emote_lag=0.82):
+    """The layout of a live slam on Logan out of the slammer's cone within 4 of it (docs/SIM.md "Time Dungeon: the slams
+    round the slammer"): the `kind` slammer on `at` fighting AlaFlambe on `face` beside it, the pets on `pets_at`, Logan
+    on `start`, AlaFlambe hurt (the vet supplies keep him near), its slam's `wide` chance 1 (the live moment hit him);
+    the runner's tick under the live animation lag's longest `lag` and the emote lag's `emote_lag` (its cue seen that
+    late), its first slam 3 s in. -> (Logan's slam numbers [(t, n)], the pets' slam times, his tile and tiles off it at
+    the hit)."""
+    from sim import link as simlink
+    w = time_world(start, [{"key": kind, "at": [at[0], at[1], z]}], z=z)
+    w.player.z = w.stand_z(*start, z)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    m.z = w.stand_z(m.x, m.y, z)
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [
+        {**sp, "alt": None, "wide": {**sp["wide"], "p": 1.0}} for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+    m.next_step = 1e9
+    m.cd["slam"] = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100)    # the pets beside him for the setup, then on their live tiles
+    for p, xy in zip(w.pets(), pets_at):
+        w._teleport(p, (xy[0], xy[1], w.stand_z(*xy, z)))
+    ala.hits = 40000                     # hurt: the vet supplies' reach of it holds him near
+    loop.team.slam_woke.add(m.serial)    # fighting the pets long since: its wake no cue, its slam's cue alone
+    loop.team.spray_t.pop(m.serial, None)
+    loop.team.spray_cue.pop(m.serial, None)
+    w._face(m, next(p for p in w.pets() if p.pos[:2] == tuple(face)))
+    m.cd["slam"] = w.t + 3.0
+    hurts = _log_hurts(w)
+    at_hit = []
+    was = simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S
+    simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = (lag,), (emote_lag,)    # its cue late (awake long since: no war lag)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 6 and w.player.alive:
+                loop.tick()
+                if not at_hit and any(k == "spray" for _t, _v, k, _n in hurts):
+                    at_hit.append((w.player.pos[:2], cheb_(w.player, m)))
+    finally:
+        simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = was
+        store.close()
+        simclock.uninstall(patched)
+    on_us = [(t, n) for t, v, k, n in hurts if k == "spray" and v is w.player]
+    on_pets = [t for t, v, k, _ in hurts if k == "spray" and v is not w.player]
+    return on_us, on_pets, at_hit
+
+
+def test_time_headless_slam_round():
+    print("== Time Dungeon: an awake greater headless fighting the pets beside it, Logan 4 off it out of its 4-tile cone: "
+          "its slam lands within 4 of it too (a chance), so he keeps 5+ off it (SPRAY_NEAR) under the live lag's "
+          "longest; its slam on the pets alone ==")
+    # live 2026-12-18 23:10:35.19 (hunt-20261218-230927-91c0, capture 20261218_190918): the headless on (7338, 1171)
+    # facing SW, the pets on (7337, 1172), "keeping off the tank: (7339, 1175), 3+ from the pets and what fights them";
+    # '*slams the ground*' 0.59 s before -58 on him there, pushed to (7339, 1178)
+    on_us, on_pets, at_hit = _time_round_slam((7339, 1175), "greater headless", (7338, 1171),
+                                              ((7337, 1172), (7337, 1172)), (7337, 1172), z=-20)
+    check("its slam on the pets, none of it on Logan (5+ off it when it landed)", on_pets and not on_us,
+          f"Logan {on_us} pets {on_pets[:3]} at the hit {at_hit}")
+
+
 def test_time_storm_keep():
     print("== Time Dungeon: a greater air elemental's storm lands on Logan and on each of ours within 4 of him; while one "
           "is awake with him in its 12 the runner keeps him 5+ off the pets (tamer.PLAYER_AREA), its storms on him "
@@ -18518,6 +18797,51 @@ def test_time_storm_keep():
     on_pets = [t for t, v, k, _ in hurts if k == "burst" and v is not w.player]
     check("its storms in 40 s on Logan (while it saw him), none on the pets (he stood 5+ off them)",
           on_us and not on_pets, f"Logan {on_us} pets {on_pets} ends {w.player.pos}")
+
+
+def test_time_storm_cadence():
+    print("== Time Dungeon: a greater air elemental's storm on Logan about once in 38 s while it is awake with him in its 12, "
+          "as live ==")
+    # live (captures 20261217_130323, 20261218_103034, 20261218_190918, 20261220_113238; nightly 2026-12-21): 31 air
+    # elementals awake with Logan in their 12 for 576 s in all, 15 storms on him from within 12 (one in 38 s); the
+    # simulator's every 26.5 s put 7.7 storms an hour on him in the batch to live's 4.2
+    w = time_world((7391, 1207), [{"key": "greater air elemental", "at": [7386, 1207, -18]}], z=-12)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "storm"]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+        w._teleport(p, (7380, 1207, -14))
+    w._warm(m, True)
+    w.player.hits = w.player.hits_max = 100000
+    hurts = _log_hurts(w)
+    m.cd["storm"] = w.t + 1.0
+    w.run_until(w.t + 100.0)
+    on_us = [t for t, v, k, _ in hurts if k == "burst" and v is w.player]
+    check("2-3 storms on Logan in 100 s with it awake and him 5 off it in its sight (live one in 38 s)",
+          2 <= len(on_us) <= 3, f"{on_us}")
+
+
+def test_time_live_spawns_in_view():
+    print("== Time Dungeon: the scenario's spawns put the monsters live had there in view: two greater headless at box 2's "
+          "north end, a greater water elemental at box 1's east end ==")
+    # live 2026-12-18 22:24:49 Logan at (7337, 1172): a greater headless 3 off fighting, another 12 off idle (14 of its 101
+    # first sightings at (7340-7352, 1167-1169), 19-21 off the other spawns); 21:12:03 at (7405, 1209): a greater water
+    # elemental 10 off, its tide on him (6 of its 12 first sightings at (7411-7419, 1194-1201))
+    from sim import pets
+    for at, kind, n in (((7337, 1172), "greater headless", 2), ((7405, 1209), "greater water elemental", 1)):
+        sc = load("time")
+        pets.select(sc, TIME_TEAM)
+        sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+        sc["player"]["start"] = [at[0], at[1], 0]
+        w = World(sc, seed=1)
+        near = [m for m in w.mobs.values() if m.key == kind and m.alive and sim_cheb(m.pos, w.player.pos) <= 14]
+        check(f"{n}+ {kind} within 14 of Logan at {at} (the damage review's ring), as live", len(near) >= n,
+              f"{[(m.x, m.y) for m in near]}")
 
 
 def test_time_corpser_fumes():
@@ -18783,6 +19107,102 @@ def test_time_rift_flee():
           and out_of_level, str(out[False]))
 
 
+def test_time_surging_tide():
+    print("== Time Dungeon: a greater water elemental's surging tide lands round the pets it fights (radius 3, two hits "
+          "2.0 s after '*draws in a surging tide*'): Logan, left 1 off them by a front walk, is off them before it lands, "
+          "under the live emote lag; the pets take it ==")
+    # live 2026-12-18 21:12:00-07 (hunt-20261218-210505-c482, run review finding 1): "front at the greater water elemental
+    # 0x001A916A at (7415, 1199) (ahead, 11 off): 5 steps to (7405, 1209)", the pets on (7406, 1208); its '*draws in a
+    # surging tide*' at 21:12:03.86, -32 and -20 on Logan at 2.95 and 3.67 s, the pets -41 to -44 three times each
+    from sim import link as simlink
+    w = time_world((7405, 1209), [{"key": "greater water elemental", "at": [7415, 1199, 0]}], z=0)
+    w.player.z = w.stand_z(7405, 1209, 0)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    m.z = w.stand_z(m.x, m.y, 0)
+    ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+    _hold_on(w, m, ala)
+    m.spec = {**m.spec, "step_s": 1e9,
+              "specials": [{**sp, "first_s": [1.0, 1.0]} for sp in m.spec["specials"] if sp.get("id") == "tide"]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode = "stay"
+        p.hits = p.hits_max = 100000
+        p.rooted_until = 1e9
+    w._warm(m, True)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7406, 1208), (7406, 1208)))
+    for p in w.pets():
+        p.z = w.stand_z(p.x, p.y, 0)
+    hurts = _log_hurts(w)
+    was = simlink.EMOTE_LAG_S
+    simlink.EMOTE_LAG_S = (0.82,)        # the live emote lag's longest (docs/SIM.md "Cavernam: the crag daemon's ...")
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < 12 and w.player.alive:
+                loop.tick()
+    finally:
+        simlink.EMOTE_LAG_S = was
+        store.close()
+        simclock.uninstall(patched)
+    on_us = [(t, n) for t, v, k, n in hurts if k == "burst" and v is w.player]
+    on_pets = [t for t, v, k, _ in hurts if k == "burst" and v is not w.player]
+    check("its tide on the pets, none of it on Logan", on_pets and not on_us,
+          f"Logan {on_us} pets {on_pets[:4]} ends {w.player.pos} ({sim_cheb(w.player.pos, (7406, 1208))} off the pets)")
+
+
+def test_time_passed_over_patrol():
+    print("== Time Dungeon: the patrol toward an apostate captain that another player's pet fights: once it is passed "
+          "over (their fight), the patrol drops its goal at the captain's tile and keeps out of its reach; Logan never "
+          "within 3 of it, the room's idle medic and soldier stay asleep ==")
+    # live 2026-12-18 22:55:39-22:56:10 (hunt-20261218-225140-f594, capture 20261218_190918): "crawl: apostate captain
+    # 0x001BB88A in view at 18 tiles: patrolling toward it ((7388, 1185))", at 8 tiles "passing over an apostate captain:
+    # a giant black widow is fighting it at 44%, its fight and loot are theirs", then "patrol to (7388, 1185): route 8
+    # steps" on to (7387, 1186), 2 off the captain; the off-the-tank steps north from there woke the medic (7382, 1172)
+    # and the soldiers; dead 22:57:08 at (7389, 1177) (22:36:12 the same walk on to another player's greater headless)
+    import crawl
+    cap_at, medic_at, soldier_at = (7389, 1186), (7382, 1172), (7387, 1178)
+    w = time_world((7390, 1199), [{"key": "apostate soldier", "at": [*cap_at, 0]},     # the captain (no spawn of its own)
+                                  {"key": "apostate soldier", "at": [*soldier_at, 0]},
+                                  {"key": "apostate medic", "at": [*medic_at, 0]}], z=0, others=True)
+    w.player.z = w.stand_z(7390, 1199, 0)
+    idle = [o for o in w.mobs.values() if o.kind == "monster" and (o.x, o.y) in (medic_at, soldier_at)]
+    for o in w.mobs.values():
+        if o.kind == "monster":
+            o.z = w.stand_z(o.x, o.y, 0)
+    cap = next(o for o in w.mobs.values() if o.kind == "monster" and (o.x, o.y) == cap_at)
+    cap.hits = cap.hits_max = 10 ** 6
+    cap.spec = {**cap.spec, "melee": None, "ranged": None, "specials": [], "step_s": 1e9}
+    cap.next_step = 1e9
+    other = w.add_other(7390, 1185, w.stand_z(7390, 1185, 0), name="Gix of Phyrexia", stay=1e6, dps=1.0)
+    cap.target, cap.threat, other.target = other.serial, {other.serial: 1e9}, cap.serial
+    w._warm(cap, True)
+    loop, clock, store, patched = hurt_loop(w, 100, pets_at=((7389, 1200), (7390, 1200)))
+    world_tick, near, ours, on_us = clock.on_advance, [99], {w.player.serial} | {p.serial for p in w.pets()}, set()
+
+    def watch(now):
+        world_tick(now)
+        near[0] = min(near[0], cheb_(w.player, cap))
+        on_us.update((o.key, o.serial) for o in idle if o.target in ours)
+    clock.on_advance = watch
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+            c.setup(loop.state())
+            c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (7388, 1185)))
+            c.seek_for = cap.serial                       # "patrolling toward it", as live
+            t0 = w.t
+            while w.t - t0 < 25 and w.player.alive:
+                loop.tick()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    passed = "passing over an apostate" in out.getvalue()
+    check("passed over (another player's fight), then Logan never within 3 of the captain",
+          passed and near[0] >= 4, f"passed {passed}, nearest {near[0]}, ends {w.player.pos}")
+    check("...the room's idle medic and soldier never on Logan or a pet (the other player may wake them)", not on_us,
+          f"on us {sorted(on_us)}, awake {[(o.key, o.pos[:2]) for o in idle if o.warmode]}")
+
+
 def test_time_hunt():
     print("== Time Dungeon hunts from home: the rune outside, the entrance teleporter, the crawl inside level 1's east "
           "boxes only, out by a golden gate ((7354, 1212) or the arrival's (7338, 1220)) to Totem and home ==")
@@ -18939,6 +19359,169 @@ def test_songs_at_home():
     check("all three sung before the first recall, Provocation first",
           len(sung) >= 3 and "Provocation" in sung[0] and first is not None and recall is not None and first < recall,
           f"{sung[:3]} recall line {recall}")
+
+
+def test_aegis_chaos_knight_area():
+    print("== Aegis Keep: a chaos knight's swing at a pet lands on Logan too while he stands 2 off it, none at 3 ==")
+    # live (level 3, 2026-12-19/21, the runner's visits): Logan numbered at a swing's instant 27 of 29 times 2 off it, 5 of
+    # 5 at 1, 0 of 173 at 3; 6-18 on him (median 11.5, n=32) as seen under the song
+    w = aegis_world((5979, 423), [{"key": "chaos knight", "at": [5979, 421, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    m.hits = m.hits_max = 10 ** 6
+    m.target, m.threat = pet.serial, {pet.serial: 1e6}
+    m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+        p.hits = p.hits_max = 10 ** 6
+    w._teleport(pet, (5979, 422, 0))
+    w._teleport(w.pets()[1], (5980, 420, 0))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 20.0)
+    at2 = [round(n, 1) for _t, v, _k, n in hurts if v is w.player]
+    w._teleport(w.player, (5979, 424, 0))
+    del hurts[:]
+    w.run_until(w.t + 20.0)
+    at3 = [n for _t, v, _k, n in hurts if v is w.player]
+    check("2 off: most of its ~15 swings land on him too, each 8.8-18.5; 3 off: none",
+          len(at2) >= 9 and all(8.8 <= n <= 18.5 for n in at2) and not at3, f"2 off {at2}, 3 off {at3}")
+
+
+def test_aegis_casters_at_pets():
+    print("== Aegis Keep: a lesser blood daemon casting at a pet every ~1.55 s sends next to none of them at Logan 6 off "
+          "it; a blood sorcerer's bloodstorm round the pet it fights: three numbers 1.0 s apart on Logan 1 off that pet, "
+          "none on him 3 off ==")
+    # live (level 3, 2026-12-19/21, the runner's visits): the lesser blood daemon 1 of 129 casts at Logan within 12, its
+    # casts 1.55 s apart (median, n=115); the sorcerer's bloodstorm on the tiles round its target, 0.0, 1.0, 2.0 s
+    w = aegis_world((5979, 426), [{"key": "lesser blood daemon", "at": [5979, 420, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    m.hits = m.hits_max = 10 ** 6
+    m.target, m.threat = pet.serial, {pet.serial: 1e6}
+    m.spec, m.next_step = {**m.spec, "step_s": 1e9, "melee": None}, 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+        p.hits = p.hits_max = 10 ** 6
+        w._teleport(p, (5982, 420, 0))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 300.0)
+    on_pet = sum(1 for _t, v, k, _n in hurts if v is pet and k == "spell")
+    on_us = sum(1 for _t, v, k, _n in hurts if v is w.player and k == "spell")
+    check("300 s: 150+ spells on the pet, at most 5 on Logan", on_pet >= 150 and on_us <= 5,
+          f"on the pet {on_pet}, on Logan {on_us}")
+
+    def storm(at):
+        w = aegis_world(at, [{"key": "blood sorcerer", "at": [5979, 420, 0]}])
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            p.hits = p.hits_max = 10 ** 6
+            w._teleport(p, (5979, 423, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        hurts = _log_hurts(w)
+        m.cd["bloodstorm"] = w.t + 0.5
+        w.run_until(w.t + 4.0)
+        return [t for t, v, _k, _n in hurts if v is w.player]
+    near, far = storm((5980, 424)), storm((5979, 426))
+    check("1 off the pet: three numbers 1.0 s apart; 3 off: none",
+          len(near) == 3 and abs(near[1] - near[0] - 1.0) < 0.15 and abs(near[2] - near[1] - 1.0) < 0.15 and not far,
+          f"1 off {near}, 3 off {far}")
+
+
+def test_aegis_casters_pets_first():
+    print("== Aegis Keep: an awake lesser blood daemon or doppelganger with Logan nearer it than the pets goes for a pet ==")
+    # live (level 3, 2026-12-19/21): 1 spell on Logan of 129 and of 236 casts with him within 12, no melee on him in 4 h
+    got = {}
+    for kind in ("lesser blood daemon", "doppelganger"):
+        w = aegis_world((5979, 423), [{"key": kind, "at": [5979, 420, 0]}])
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            w._teleport(p, (5979, 428, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        w._warm(m, True)
+        w.run_until(w.t + 3.0)
+        got[kind] = w.mobs[m.target].kind if m.target in w.mobs else None
+    check("each targets a pet (Logan 3 off it, the pets 8 off)", all(v == "pet" for v in got.values()), str(got))
+
+
+def test_aegis_blood_daemon_land():
+    print("== Aegis Keep: a blood daemon casting at a pet every ~1.55 s lands a spell on Logan 4 off it ~0.07-0.11 of "
+          "its casts ==")
+    # live (level 3, 2026-12-19/21, the runner's visits): 13 spells on Logan of 189 casts with him within 12 (8 fireballs,
+    # 5 lightnings at all of us within 5)
+    w = aegis_world((5979, 424), [{"key": "blood daemon", "at": [5979, 420, 0]}], seed=2)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pet = w.pets()[0]
+    m.hits = m.hits_max = 10 ** 7
+    m.target, m.threat = pet.serial, {pet.serial: 1e6}
+    m.spec, m.next_step = {**m.spec, "step_s": 1e9, "melee": None, "specials": []}, 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+        p.hits = p.hits_max = 10 ** 6
+        w._teleport(p, (5982, 420, 0))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    w.player.rooted_until = 1e9
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 300.0)
+    casts = 300.0 / 1.55
+    on_us = sum(1 for _t, v, k, _n in hurts if v is w.player and k == "spell")
+    check("300 s (~190 casts): 14-32 spells on Logan", 14 <= on_us <= 32, f"{on_us} of ~{casts:.0f}")
+
+
+def test_aegis_blood_flow():
+    print("== Aegis Keep: a blood dragon's action 12 bleeds the pets within 6 of it ~1.45 s later and Logan within 6 at "
+          "0.4: 'Your blood begins to flow.', 5 ticks of 12 3.0 s apart; none on him 7 off ==")
+    # live (level 3, 2026-12-20/21, the runner's visits): Logan 4 of 10 casts within 6 of it, 0 of 37 at 7+; the pets 8 of 8
+    def casts(at, n):
+        w = aegis_world(at, [{"key": "blood dragon", "at": [5979, 420, 0]}], seed=3)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        pet = w.pets()[0]
+        _hold_on(w, m, pet)
+        m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            p.hits = p.hits_max = 10 ** 6
+            w._teleport(p, (5979, 422, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        stacks, pets = 0, 0
+        for _ in range(n):
+            m.cd["blood flow"] = w.t + 0.5
+            w.run_until(w.t + 2.2)
+            stacks += len(w.player.bleed_stacks)
+            pets += sum(len(p.bleed_stacks) for p in w.pets())
+            w.player.bleed_stacks, w.player.bleed_until = [], 0.0
+            for p in w.pets():
+                p.bleed_stacks, p.bleed_until = [], 0.0
+        return stacks, pets, w
+    near, pets, _ = casts((5979, 426), 40)
+    far, _, _ = casts((5979, 427), 20)
+    check("6 off: ~16 of 40 casts bleed him, the pets every cast; 7 off: none", 8 <= near <= 26 and pets == 80 and far == 0,
+          f"6 off {near} of 40, pets {pets} of 80, 7 off {far}")
+    w = aegis_world((5979, 424), [{"key": "blood dragon", "at": [5979, 420, 0]}])
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    _hold_on(w, m, w.pets()[0])
+    m.spec = {**m.spec, "step_s": 1e9, "specials": [{**sp, "chance_player": 1.0} for sp in m.spec["specials"]]}
+    m.next_step = 1e9
+    for p in w.pets():
+        p.mode, p.rooted_until = "stay", 1e9
+    w.player.hits = w.player.hits_max = 10 ** 6
+    w.player.rooted_until = 1e9
+    hurts = _log_hurts(w)
+    m.cd["blood flow"] = w.t + 0.5
+    w.run_until(w.t + 2.0)
+    m.cd["blood flow"] = w.t + 100.0
+    w.run_until(w.t + 16.0)
+    ticks = [n for _t, v, _k, n in hurts if v is w.player]
+    check("its ticks on him: 5 of 12", len(ticks) == 5 and all(11.5 <= n <= 12.5 for n in ticks), str(ticks))
 
 
 def test_aegis_hunt():
@@ -19511,6 +20094,226 @@ def test_winterlands_black_ice():
           len(at) >= 2 and len(on_us) == len(at), f"waves {at} Logan {on_us}")
 
 
+def test_winterlands_black_ice_far_cone():
+    print("== Winterlands: 'All Kill' at a black ice from 12 off leaves Logan 7-11 behind the pets in its cone (18 long): "
+          "no clear tile within the stand-off's 6 steps, so it stayed and the shards found him wave after wave; now he "
+          "walks up to STANDOFF_CONE_MOVES to its flank, under the live animation lag's longest ==")
+    import nav
+    from sim import link as simlink
+    # live 2026-12-23 00:16:37 (hunt-20261222-233635-3153): the black ice on (6790, 278), the pets sent at it from 12
+    # off, Logan on (6791, 267): "stand-off: every clear tile within 6 steps is in an awake melee monster's reach,
+    # toward or past it; staying", -64 at 00:16:38 and -65 at 00:16:48 on that tile; 2026-12-22 23:52:32
+    # (hunt-20261222-233635-3153) the one on (6787, 273), Logan on (6781, 267) the same, -64 at 23:52:35
+    layouts = (((6791, 267), (6790, 278), (6790, 277)), ((6781, 267), (6787, 273), (6786, 272)))
+
+    def run(logan, ice, pets):
+        w, m = wl_fight("black ice", logan, at=(*ice, 40), pets=pets)
+        hurts = _log_hurts(w)
+        m.cd["ice_shards"] = w.t + 2.0
+        waves = []
+        w.player.hits_max = 100
+        was = simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S
+        simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = (1.94,), (0.82,)
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, pets))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 20 and w.player.alive:
+                    loop.tick()
+                    if m.spray is not None and m.spray["t0"] not in {t for t, _ in waves}:
+                        waves.append((m.spray["t0"], w.player.pos[:2]))
+        finally:
+            simlink.ANIM_LAG_S, simlink.EMOTE_LAG_S = was
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [(round(t, 1), n) for t, v, k, n in hurts if k == "spray" and v is w.player]
+        return on_us, [(t, nav.in_cone(m.d, x - m.x, y - m.y, 18)) for t, (x, y) in waves]
+
+    now = [run(*lay) for lay in layouts]
+    check("the shards' waves on the pets, none on Logan (out of the cone at each)",
+          all(waves and not on_us for on_us, waves in now), str(now))
+    saved, tamer.STANDOFF_CONE_MOVES = tamer.STANDOFF_CONE_MOVES, 0
+    try:
+        old = [run(*lay) for lay in layouts]
+    finally:
+        tamer.STANDOFF_CONE_MOVES = saved
+    check("...without the far step (STANDOFF_CONE_MOVES 0) he stays in its cone and its waves hit him, as live",
+          all(len(on_us) >= 2 for on_us, _w in old), str(old))
+
+
+def test_winterlands_melee_no_wiki():
+    print("== Winterlands: a slush water's swing on Logan (no wiki melee for the type: its numbers are the pets') lands "
+          "a number instead of crashing the run ==")
+    # 96-run batches seed 17 (nightly 2026-12-21 seed 62, 2026-12-22 seeds 78 and 83): "TypeError: random.Random.uniform()
+    # argument after * must be an iterable, not NoneType" in World._melee_on: the gripping tentacle and the slush water
+    # have no kb melee_damage, so no melee_player. Live the slush water's swings on Logan 5-7 (n=3, winterlands_observed)
+    w, m = wl_fight("slush water", (6663, 250), at=(6663, 251, 40), pets=(6664, 254))
+    m.spec = {**m.spec, "melee": load("winterlands")["creatures"]["slush water"]["melee"]}    # wl_fight takes it off
+    m.target, m.threat = w.player.serial, {w.player.serial: 1e6}
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    err = None
+    try:
+        for _ in range(40):
+            m.next_swing = 0.0
+            w._attack(m, w.player, m.spec)
+    except TypeError as e:
+        err = repr(e)
+    on_us = [n for _t, v, _k, n in hurts if v is w.player]
+    check("40 swings at Logan: no crash, its numbers in its measured range on him",
+          err is None and on_us and all(0 < n <= 41 for n in on_us), f"error {err} numbers {on_us[:10]}")
+
+
+def test_winterlands_storm_strike():
+    print("== Winterlands: a winter storm's area strike (each of ours within 4 every 1.5-2.0 s, no cue): live 00:22:43-"
+          "00:23:06 Logan 4 off it took 213 in 22 s; the runner keeps him 5+ off it (tamer.AREA_R from its radius) ==")
+    # live 2026-12-20 00:22:43 (hunt-20261220-001523-cb8c, run review finding 1, capture 20261219_230549): the storm on
+    # (6663, 254) fighting the pets on (6664, 254) and (6663, 253), Logan on (6663, 250) 4 off: a number every ~1.6 s with
+    # art 0xB23F hue 2875 on his tile (and the pets'), 10-19 each; nothing at 5+ off in the review's 9 fights
+    storm, pets, logan = (6663, 254, 40), ((6664, 254), (6663, 253)), (6663, 250)
+
+    def run(rule):
+        w, m = wl_fight("winter storm", logan, at=storm, pets=pets[0])
+        w._teleport(w.pets()[1], (*pets[1], w.stand_z(*pets[1], storm[2])))
+        hurts = _log_hurts(w)
+        m.cd["ooze"] = w.t + 1.0
+        saved = None if rule else tamer.AREA_R.pop("winter storm", None)
+        w.player.hits_max = 100
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=pets)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 15 and w.player.alive:
+                    loop.tick()
+        finally:
+            if saved is not None:
+                tamer.AREA_R["winter storm"] = saved
+            store.close()
+            simclock.uninstall(patched)
+        on_us = [round(n) for _t, v, k, n in hurts if k == "ooze" and v is w.player]
+        return on_us, sim_cheb(w.player.pos, m.pos)
+    check("the table: the storm's strike radius 4, AREA_R 5", tamer.AREA_R.get("winter storm") == 5,
+          str(tamer.AREA_R.get("winter storm")))
+    on_us, d = run(True)
+    check("with the rule: off to 5+ before its strikes reach him, none on Logan in 15 s", not on_us and d >= 5,
+          f"on Logan {on_us} ends {d} off it")
+    on_us, d = run(False)
+    check("...without it (before: its melee stood for it) he stays 4 off and takes them", len(on_us) >= 3,
+          f"on Logan {on_us} ends {d} off it")
+
+
+def test_winterlands_enforcer_carve():
+    print("== Winterlands: the enforcer's carve (live 2026-12-19/20, 53 carves on Logan: 42 of 43 of its hits on him "
+          "carved; each a 15 s stack ticking 5 times 3 s apart) ==")
+    # the runner's stretches 2026-12-19 14:28 to 2026-12-21 00:19 (captures 20261219_115610, 20261219_230549,
+    # 20261220_113238): every carve put a 15.0 s timer on his buff 21 (53 of 53), an isolated one ticked 5 times
+    w, m = wl_fight("winterlands enforcer", (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    carves = 0
+    for _ in range(40):
+        n0 = len(w.player.bleed_stacks)
+        w._specials(m, w.player, m.spec)
+        carves += len(w.player.bleed_stacks) > n0
+    w.player.bleed_stacks.clear()
+    check("its hits on Logan carve nearly every time (live 42 of 43)", carves >= 36, f"{carves} of 40")
+    ticks, orig = [], w.hurt
+
+    def hurt(victim, amount, by, kind="melee", *a, **kw):
+        if kind == "bleed" and victim is w.player:
+            ticks.append(round(w.t - t0, 1))
+        orig(victim, amount, by, kind, *a, **kw)
+    w.hurt = hurt
+    t0 = w.t
+    w._bleed_stack(w.player, next(s for s in m.spec["specials"] if s["kind"] == "bleed"), m.key)
+    for _ in range(200):
+        w._effects(w.player)
+        w.t += 0.1
+    check("one carve: 5 ticks 3 s apart, the last 15 s after it (live 9 of 9 isolated carves)",
+          len(ticks) == 5 and abs(ticks[0] - 3.0) < 0.15 and abs(ticks[-1] - 15.0) < 0.15, str(ticks))
+
+
+def test_winterlands_throws_on_its_target():
+    print("== Winterlands: the miscreant's snowballs and the wolfrider's volley land on what it fights (live 2026-12-19/20, "
+          "the runner's stretches: no more numbers on Logan after 368 snowball casts with him within 8 than before them; "
+          "29 of 40 volleys on a pet, 4 on Logan) ==")
+    for key, sid in (("winterlands miscreant", "snowballs"), ("winter wolfrider", "volley")):
+        # it fights a pet beside it, Logan 4 off in its reach and sight
+        w, m = wl_fight(key, (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        hurts = _log_hurts(w)
+        m.cd[sid] = w.t + 0.5
+        t0 = w.t
+        while w.t < t0 + 120:
+            w.run_until(w.t + 0.1)
+        on = collections.Counter("logan" if v is w.player else "pet" for _t, v, k, n in hurts if k == "burst" and n)
+        check(f"{key}: its {sid} on the pet it fights, never on Logan 4 off", on["pet"] >= 10 and not on["logan"],
+              str(dict(on)))
+
+
+def test_winterlands_snowballs_never_on_logan():
+    print("== Winterlands: the miscreant's snowballs on a pet of ours even with it on Logan (live 2026-12-19/20: no more "
+          "numbers on Logan after 368 casts with him within 8 than before them) ==")
+    w, m = wl_fight("winterlands miscreant", (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
+    _hold_on(w, m, w.player)
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    m.cd["snowballs"] = w.t + 0.5
+    t0 = w.t
+    while w.t < t0 + 120:
+        w.run_until(w.t + 0.1)
+    on = collections.Counter("logan" if v is w.player else "pet" for _t, v, k, n in hurts if k == "burst" and n)
+    check("its snowballs with it on Logan 4 off: on a pet beside it, none on him", on["pet"] >= 10 and not on["logan"],
+          str(dict(on)))
+
+
+def test_winterlands_wolfrider_pets_first():
+    print("== Winterlands: a winter wolfrider takes a pet of ours over Logan nearer it (live 2026-12-19/20: 29 of 40 "
+          "volleys on a pet, 4 on Logan; 5 plain shots on him in 7.3 h) ==")
+    picks = collections.Counter()
+    for seed in range(12):
+        w, m = wl_fight("winter wolfrider", (6663, 251), at=(6663, 254, 40), pets=(6663, 260))
+        w.rng.seed(seed)
+        m.target, m.threat = None, {}
+        for _ in range(100):
+            w._think(m)
+            if m.target is not None:
+                break
+            w.t += 0.1
+        picks["logan" if m.target == w.player.serial else "pet" if m.target in {p.serial for p in w.pets()}
+              else "none"] += 1
+    check("Logan 3 off it, the pets 6 off: it takes a pet every time", picks["pet"] == 12, str(dict(picks)))
+
+
+def test_winterlands_gift_odds():
+    print("== Winterlands: the gifts as the runner met them live (2026-12-19/20, its stretches): 141 in view, 40 first "
+          "seen 0-4 off, 54 at 13-18; of 69 opened 41 traps (15 bled), 26 score, 2 damage bonus ==")
+    real = load("winterlands")["event"]["gifts"]
+    sc = wl_scenario(outcomes=real["outcomes"])
+    sc["event"]["gifts"]["near_r"] = real["near_r"]
+    sc["player"]["start"] = [*WL_ARRIVAL, 58]
+    w = World(sc, seed=1)
+    w.player.hits = w.player.hits_max = 10 ** 6
+    dists = []
+    for _ in range(300):
+        before = set(w.items)
+        w._wl_gift_drop()
+        for s in set(w.items) - before:
+            it = w.items.pop(s)
+            dists.append(sim_cheb((it["x"], it["y"]), w.player.pos))
+    far = sum(d >= 9 for d in dists) / max(1, len(dists))
+    near = sum(d <= 4 for d in dists) / max(1, len(dists))
+    check("dropped 0-18 off: a quarter or so within 4, half 9+ (live 40 and 64 of 141)",
+          0.15 <= near <= 0.4 and far >= 0.35, f"n {len(dists)} within 4 {near:.2f} 9+ {far:.2f}")
+    for _ in range(400):
+        s = w.gift(*w.player.pos[:2])
+        w._wl_open(s)
+        w.wl_dot = None
+    got = w.metrics.get("wl_gifts", {})
+    n = sum(got.get(k, 0) for k in ("trap", "score", "damage_bonus"))
+    check("opened: traps ~0.6, score gifts ~0.38 (live 41 and 26 of 69)",
+          0.5 <= got.get("trap", 0) / n <= 0.7 and 0.28 <= got.get("score", 0) / n <= 0.48, str(got))
+
+
 def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
@@ -19579,10 +20382,10 @@ def main():
               test_team_run,
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
-              test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step,
+              test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
-              test_tidal_l1_pets_first,
+              test_tidal_l1_pets_first, test_tidal_lead_stale_kill,
               test_tidal_leave_pocket,
               test_leave_fought_shadowguard, test_leave_fought_red_ahead,
               test_leave_short_of_air,
@@ -19609,6 +20412,7 @@ def main():
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,
+              test_tidal_level3_reach, test_tidal_gcz_spell_on_logan,
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
               test_consort_lurk, test_approach_short_of_consort, test_consort_spot_open_after_death,
@@ -19664,15 +20468,24 @@ def main():
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
-              test_time_storm_keep,
+              test_time_headless_slam_round, test_time_earth_never_pulled,
+              test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,
-              test_time_leave_reroute, test_time_rift_flee, test_time_hunt,
+              test_time_leave_reroute, test_time_rift_flee, test_time_surging_tide, test_time_passed_over_patrol,
+              test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
-              test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off,
+              test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off, test_aegis_chaos_knight_area,
+              test_aegis_casters_at_pets, test_aegis_blood_flow, test_aegis_casters_pets_first,
+              test_aegis_blood_daemon_land,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
-              test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice):
+              test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
+              test_winterlands_black_ice_far_cone,
+              test_winterlands_melee_no_wiki,
+              test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
+              test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
+              test_winterlands_gift_odds):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

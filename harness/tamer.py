@@ -1091,7 +1091,15 @@ SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag
 SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
                "walking avalanche": 12, "greater earth elemental": 12,
                "black ice": 12}   # pets this close set an axis (else 1: beside it)
-SPRAY_NEAR = {"greater earth elemental": 3}   # ...and its hit lands round itself too: its own tile a zone of this
+# ...and its hit lands round itself too: its own tile a zone of this (area_zone; the step-out on a cue, slam_landings).
+# The slams of Time Dungeon land within 4 of the slammer out of its cone too, a third of the time (nightly 2026-12-21,
+# docs/SIM.md "Time Dungeon: the slams round the slammer"; four captures replayed): Logan out of the headless's cone
+# 2-4 off hit 10 of 33 (5-8 off 0 of 28; 10 of his 18 headless slam numbers; live 2026-12-18 23:10:35 "keeping off the
+# tank" stood him 4 off one, -58), so its own 4 is kept. Out of the earth elemental's cone and its own 2: 3 off 5 of
+# 11, 4 off 2 of 10 (live 2026-12-20 18:23:12, 18:36:37, 18:37:37, 18:38:19: -58, -53, -43, -40), but its own 4 kept
+# (5) put more of its slam on Logan in the lag batch, not less (48 runs: 875 -> 983 an hour, runs with a death 21 -> 28,
+# pet deaths 21.3 -> 32.2 an hour): its 2 stays (docs/SIM.md)
+SPRAY_NEAR = {"greater earth elemental": 3, "greater headless": 5}
 SPRAY_BAND = {"crag daemon": (2.0, 0.2),
               "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
 BAND_KEEP = True              # no front walk at a SPRAY_BAND one, the pets sent to it, its band before it wakes and while
@@ -1143,6 +1151,9 @@ SLAM_WAKE_CUE = True          # a switch for the simulator
 SPRAY_KNOCK = {"greater headless": 4, "greater earth elemental": 2}
 SPRAY_HIT_S = {"greater headless": (0.5, 0.0), "greater earth elemental": (0.785, 0.023)}   # (after the cue, a tile)
 SPRAY_LAG = 1
+STANDOFF_CONE_MOVES = 12      # standoff_tile: in an awake sprayer's cone with no clear tile nearer, one this many steps off
+#                               (toward or past a melee monster too) beats staying; 0: off (docs/NOTES.md "Winterlands:
+#                               staying in the black ice's cone (live 2026-12-22/23)")
 SLAM_STEP_S = 0.3             # a step of a step-out from a cue: live 10:36:26 the runner's 3 at 0.34, 0.52 and 0.93 s
 KNOCK_LANDING = True          # a switch for the simulator
 # A monster of a whole --pull-budget's weight (aggro.weight 3.0: the earth elementals, difficulty 225) idle beside the
@@ -1290,6 +1301,14 @@ GROUND_MARKS["unknown"] = (None, None, 0, DEFAULT_GROUND_R, DEFAULT_GROUND_S, f"
 # stood on then, radius 1, reach 16): live (hunt-20261219-144506-d5fc, run review finding 2) it hit Logan 3 of 3 digs.
 DIG_MARK = True               # a switch for the simulator
 DIG_MARGIN_S = 0.3
+# ...and a dig heard once its digger is gone from view, or from one not yet named: it goes under (0x1D) ~0.5 s after its
+# '*digs*', and the tick reads an emote 0.45-0.82 s late (sim.link EMOTE_LAG_S), so the tick often finds no crab to
+# place, and a crab whose name hasn't come (live 2026-12-19 19:29:21 "duck: the idle  0x000C1CCA", -30 on Logan 2 s
+# later) has no kind. Then the marks are the tiles we and the pets stood on at the emote (pos_hist), the kind its label or
+# the widest of that emote's diggers (nightly 2026-12-20: of the window's 7 nest crab digs on Logan since the marks, 3
+# unread live; replayed with today's runner under the live emote lags 1 of 15 avoided at every lag, with this 7:
+# docs/SIM.md "Tidal Tomb: the nest crab's dig read after it went under")
+DIG_GONE = True
 
 
 def _dig_marks() -> dict:
@@ -5850,6 +5869,13 @@ class Team:
             return
         world, key = st["world"], f"0x{s:08X}"
         mob = world["mobiles"].get(key)
+        if DIG_MARK and DIG_GONE and text in DIG_MARKS and s not in self.h.dead and (
+                mob is None or mob.get("x") is None
+                or type_key((world.get("labels") or {}).get(key) or mob.get("name")) not in DIG_MARKS[text]):
+            label = type_key((world.get("labels") or {}).get(key) or (mob or {}).get("name"))
+            kind = label if label in DIG_MARKS[text] else max(DIG_MARKS[text], key=lambda k: DIG_MARKS[text][k][1:])
+            self.dig_mark(st, s, mob if mob and mob.get("x") is not None else None, kind, text, now - heard_age(et), et)
+            return
         if (mob is None or mob.get("x") is None) and TARGET_EMOTE and s not in self.h.dead \
                 and (kind := next((k for tx, k in TARGET_SELF if tx == text), None)) is not None:
             # gone from view by the time the tick reads it (the packed snow rolls off at its '*packs snow*'): the emote
@@ -5865,7 +5891,7 @@ class Team:
         if kind in CLOCK_AREA and text == CLOCK_AREA[kind][1]:
             self.clock_t[s] = now - heard_age(et)
         if DIG_MARK and kind in DIG_MARKS.get(text, {}):
-            self.dig_mark(st, s, mob, kind, text, now - heard_age(et))
+            self.dig_mark(st, s, mob, kind, text, now - heard_age(et), et)
         if TARGET_EMOTE and kind in TARGET_EMOTES.get(text, {}):
             self.target_emotes[s] = (now, text, kind)
             if s not in self.target_emote_seen:
@@ -5887,23 +5913,30 @@ class Team:
                            {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
                             "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
 
-    def dig_mark(self, st, s: int, mob: dict, kind: str, text: str, at: float):
-        """emote_watch's part at a dig's emote (DIG_MARKS: the radiant burrowbug's '*digs*') heard at monotonic `at`:
-        the tile of each of ours within its reach now (ours and each live pet's) a ground mark of its radius (mark_t,
-        mark_tiles) for its lead: it comes up on one of them with its hit."""
+    def dig_mark(self, st, s: int, mob: dict | None, kind: str, text: str, at: float, et: float | None = None):
+        """emote_watch's part at a dig's emote (DIG_MARKS: the radiant burrowbug's '*digs*') heard at monotonic `at`
+        (event time `et`): the tile of each of ours within its reach (ours and each live pet's, now and as we stood at
+        the emote: pos_hist) a ground mark of its radius (mark_t, mark_tiles) for its lead: it comes up on one of them
+        with its hit. `mob` None: gone under before the tick read it (DIG_GONE), every one of those tiles."""
         reach, r, _lead = DIG_MARKS[text][kind]
-        c = (mob["x"], mob["y"])
-        ours = [tuple(self.h.pos(st)[:2])] + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
-        tiles = list(dict.fromkeys(t for t in ours if cheb(t, c) <= reach))
+        me = tuple(self.h.pos(st)[:2])
+        pets = [p for p in self.pets(st) if not p["dead"]]
+        ours = [me] + [(p["x"], p["y"]) for p in pets]
+        if DIG_GONE and et is not None:
+            snaps = [h for h in self.pos_hist if h[0] <= et]
+            then = [h for h in snaps if h[0] >= et - CUE_TILE_BACK_S] + snaps[-1:]
+            ours = [h[1] for h in then] + [h[2][p["serial"]] for h in then for p in pets if p["serial"] in h[2]] + ours
+        c = (mob["x"], mob["y"]) if mob is not None else None
+        tiles = list(dict.fromkeys(t for t in ours if c is None or cheb(t, c) <= reach))
         if not tiles:
             return
         name = f"{kind}'s dig"
         for t in tiles:
             self.mark_t[t] = (at, name)
         self.count("dig_marks")
-        log(f"the {kind} 0x{s:08X} {cheb(c, ours[0])} off digs: it comes up on the tile of the one of us it targets "
-            f"({', '.join(map(str, tiles))}) in {GROUND_MARKS[name][5]}, hitting each of us within {r}; {r + 1}+ off "
-            f"them till then")
+        log(f"the {kind} 0x{s:08X} {'gone, ' if c is None else f'{cheb(c, me)} off '}digs: it comes up on the tile of "
+            f"the one of us it targets ({', '.join(map(str, tiles))}) in {GROUND_MARKS[name][5]}, hitting each of us "
+            f"within {r}; {r + 1}+ off them till then")
 
     def trap_seen(self, st, tile=None):
         """spray_watch's part at a spike trap gone off: `tile` (from the spikes' art), else our own, is a trap's,
@@ -7588,10 +7621,18 @@ class Team:
 
         heavies = any(not m["war"] and m["weight"] >= STANDOFF_HEAVY[0] for m in v.mobs)
 
+        # a --never-aggro one of that weight too (the greater earth elemental since 2026-12-23): first_on_us leaves those
+        # to stand_score's sight test, which ranks every tile of a step-out alike when here is in its sight already
+        heavy_never = [m for m in v.mobs if m["never"] and not m["war"] and m["weight"] >= STANDOFF_HEAVY[0]]
+
         def heavy(t):
             # the idle monsters of a whole pull budget that would see us there before a pet, kept STANDOFF_HEAVY wider
-            return sum(m["weight"] for m in v.first_on_us(t, margin=STANDOFF_HEAVY[1])
-                       if m["weight"] >= STANDOFF_HEAVY[0]) if heavies else 0
+            if not heavies:
+                return 0
+            mg = STANDOFF_HEAVY[1]
+            return sum(m["weight"] for m in v.first_on_us(t, margin=mg) if m["weight"] >= STANDOFF_HEAVY[0]) \
+                + sum(m["weight"] for m in heavy_never
+                      if v.sees(m, t, m["r"] + mg) and v._before_pet(m, t, mg, aggro.FIRST_GAP))
 
         par, slams = {}, self.slam_landings(st) if spray and KNOCK_LANDING else []
 
@@ -7621,18 +7662,34 @@ class Team:
         # on us, in the cover's shot, in an awake melee monster's keep or no farther from one on us): out of that keep,
         # farther from one on us, by a route not past them (standoff_keep); a wave or scorch due on us: off it whatever
         # the route, those tiles last
-        cands, melee_cut, landing = [], False, bool(spray or scorch)
         moves = standoff_moves(scorch)
-        for t, k in self.tiles_within(v, moves, through=None if landing else kept[2], parents=par).items():
-            if not clear(t) or t[:2] in fire:
-                continue
-            cut = not self.off_ok(kept, v.pos, t)
-            if cut and not landing:
-                melee_cut = True
-                continue
-            score, near, weight, hit = judged(t)
-            cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
-                          exposed(t), shot is not None and shot(t), cut, weight, hit))
+
+        def candidates(landing: bool, moves: int) -> tuple[list, bool]:
+            cands, melee_cut = [], False
+            for t, k in self.tiles_within(v, moves, through=None if landing else kept[2], parents=par).items():
+                if not clear(t) or t[:2] in fire:
+                    continue
+                cut = not self.off_ok(kept, v.pos, t)
+                if cut and not landing:
+                    melee_cut = True
+                    continue
+                score, near, weight, hit = judged(t)
+                cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
+                              exposed(t), shot is not None and shot(t), cut, weight, hit))
+            return cands, melee_cut
+        cands, melee_cut = candidates(bool(spray or scorch), moves)
+        # in an awake sprayer's cone with no clear tile within those steps (or only toward or past an awake melee
+        # monster): out by up to STANDOFF_CONE_MOVES, the fewest steps first, as for a wave due. Its next wave comes any
+        # time: live 2026-12-22 21:09:10, 23:52:32 and 2026-12-23 00:16:37 (hunt-20261222-205956-c72e,
+        # hunt-20261222-233635-3153) 'All Kill' at a black ice 12 off left Logan 11-12 behind the pets in its cone (18
+        # long, 90 degrees: no tile out of it within 6 steps there), "every clear tile within 6 steps is in an awake melee
+        # monster's reach, toward or past it; staying", its shards -63, -64, -64, and 10-11 s later the next on the same
+        # tile (00:16:38 and 00:16:48, 01:07:24 and 01:07:35); its flank 7-8 steps off was out of it
+        # (a kind whose cone is kept only from its cue, SPRAY_CUE_ONLY, has its own rules between cues: not this)
+        in_cone = False
+        if not cands and STANDOFF_CONE_MOVES > moves and not (spray or scorch) \
+                and self.spray_tiles(st).get(tuple(v.pos[:2])) not in (None, *SPRAY_CUE_ONLY):
+            cands, in_cone = candidates(True, STANDOFF_CONE_MOVES)[0], True
         here_hit = judged(v.pos)
         here = here_hit[:2]
         if not cands:
@@ -7640,14 +7697,14 @@ class Team:
                 return None, (f"every clear tile within {moves} steps is in an awake melee monster's reach, "
                               f"toward or past it; staying")
             return None, None
-        if shot is not None and not (spray or scorch):
+        if shot is not None and not (spray or scorch or in_cone):
             # not a tile the cover walks us back out of (STANDOFF_UNSHOT); none, here out of the shot: we stay
             unshot = [c for c in cands if not c[7]]
             if unshot:
                 cands = unshot
             elif not shot(v.pos):
                 return None, f"every clear tile is in the awake {kept[4]}'s shot, here out of it; staying"
-        if spray or scorch:
+        if spray or scorch or in_cone:
             # by the eyes on the tile and where a slam's hit would leave us no worse than here's; out of every slam in
             # time first, then off the heavy ones' wider eyes, then the fewest steps
             pool = [c for c in cands if (c[0], c[9], c[1]) <= (here[0], here_hit[2], here[1])] or cands

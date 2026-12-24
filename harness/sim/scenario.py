@@ -167,6 +167,11 @@ def creature_spec(key: str, kb: dict, obs: dict | None, sc: dict) -> dict:
             # the wiki's "Poison Resist" ("75%"): its chance to resist each tick of a pet's poison (World._effects)
             "poison_resist": float(str(kb.get("poison_resist") or "0").rstrip("%")) / 100.0,
             "melee_ref": (mo or {}).get("ref"), "melee_reach": (mo or {}).get("reach", 1),
+            # `area_r`: each swing lands on every other one of ours within area_r of it too, Logan's numbers its
+            # `area_player` (measured on him, his armor in them) [the chaos knight's]
+            "melee_area_r": (mo or {}).get("area_r"),
+            "melee_area_player": [v * up.get("melee_x", 1.0) for v in mo["area_player"]]
+            if (mo or {}).get("area_player") else None,
             "melee_player": [kb["melee_damage"][0] * df["player_melee_k"] * up.get("melee_x", 1.0),
                              kb["melee_damage"][1] * df["player_melee_k"] * up.get("melee_x", 1.0)]
             if ai != "mage" and kb.get("melee_damage") else None,
@@ -291,7 +296,7 @@ LEVEL_RUNNER_KEYS = ("enter_via", "fight_via", "leave_gates", "leave_via", "craw
 
 def levels(sc: dict) -> list[dict]:
     """The dungeon's levels a run can hunt (the runner block's `levels`): each {name, note, default?, area?, start?,
-    enter_via?, fight_via?, leave_gates?, leave_via?, crawl_avoid?, crawl_box?, others?, reds?}."""
+    enter_via?, fight_via?, leave_gates?, leave_via?, crawl_avoid?, crawl_box?, timeout?, others?, reds?}."""
     return (sc.get("runner") or {}).get("levels") or []
 
 
@@ -299,7 +304,8 @@ def select_level(sc: dict, name: str | None) -> None:
     """Hunt the level `name` (run.py --level): its `area` (the per-hour numbers' box), its arrival `start` (where
     --at-hunt starts), the ways in and out it names (`enter_via`, `fight_via`, `leave_gates`, `leave_via`: run.py's
     runner defaults) and its `crawl_avoid` and `crawl_box` boxes instead of the scenario's, a key it
-    lacks staying the scenario's; its `others` keys over the
+    lacks staying the scenario's; its `timeout` (the runner's --timeout in seconds instead of run.py's --minutes; 0:
+    none, as the live runs there); its `others` keys over the
     scenario's `others` block (the level's own crowd: Shadowspire's level 2), its `reds` keys over the scenario's `reds`
     (the reds' fight level, walk-in levels and landing there: the Ossuary's level 2); and its own live `trip` (run.py --compare),
     none if it has none: the scenario's trip is the default level's. None: as it is. ValueError for a level the scenario
@@ -317,6 +323,8 @@ def select_level(sc: dict, name: str | None) -> None:
     for k in LEVEL_RUNNER_KEYS:
         if k in lv:
             sc["runner"][k] = [list(p) for p in lv[k]]
+    if "timeout" in lv:
+        sc["runner"]["timeout"] = lv["timeout"]
     if "others" in lv and "others" in sc:
         sc["others"] = {**sc["others"], **lv["others"]}
     if "reds" in lv and "reds" in sc:

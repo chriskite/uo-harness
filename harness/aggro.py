@@ -235,7 +235,14 @@ AWAKE_ENGAGED_R = 1
 # ("we don't need to avoid any mob specifically", 2026-10-15)
 # The spectral pontiff (Shadowspire level 2) since 2026-11-15, after Logan's death to one (hunt-20261115-215726-37e5):
 # "handling pontiffs is beyond what the runner will be capable of, it should just avoid them"
-NEVER_AGGRO = ("elder vampire", "elder vampire countess", "spectral pontiff")
+# The greater earth elemental (Time Dungeon) since 2026-12-23 (playbook P25: a creature the reviews show killing Logan
+# whatever he does is boxed off until someone finds the way): its ground slam was the damage review's top row five
+# nights running (809 an hour on Logan over the runner's 1.3 h there, 6 runner deaths in 1.4 h), and every keep tried
+# (its own 4, its whole cone between cues, the wake as its cue) left it there. Simulator, level 1 under the live lags,
+# 96 runs seed 17: runs with a Logan death 39 -> 11, on Logan 1,554 -> 636 an hour, value banked 111,749 -> 118,251 an
+# hour, pet deaths 15.8 -> 4.2 an hour (docs/SIM.md "Time Dungeon: the earth elementals never pulled (nightly
+# 2026-12-23)"). One that wakes on us anyway is fought as before
+NEVER_AGGRO = ("elder vampire", "elder vampire countess", "spectral pontiff", "greater earth elemental")
 # ...and an awake one is run from, never fought (tamer.Team.flee): the user "I also get away from pontiffs, that big
 # purple ball attack does I think target everyone it can see and is very high damage". Live 22:05:29-40: its orb (sound
 # 0x5D3, 0.5 s after each damaging spell) burst 38-43 on Logan and 47-89 on each pet within 6 of its victim; its spells
