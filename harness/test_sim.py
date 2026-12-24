@@ -10524,14 +10524,17 @@ def test_loot_walk_awake():
             with contextlib.redirect_stdout(io.StringIO()):
                 kills = w.metrics.get("kill_commands", 0)
                 tile, why = loop.team.loot_tile(loop.state(), (6843, 2089))
-            on_fin = fin and all(p.kill == mobs["frenzyfin"].serial for p in w.pets())
+            # FlUOrencePugh, beside Logan: ScarletUOhansson down the ledge doesn't see it (an order at a target a pet
+            # can't see is ignored: world.PETS_NEED_SIGHT, live 2026-12-20 to 24)
+            on_fin = fin and w.pets()[0].kill == mobs["frenzyfin"].serial
             out[fin] = (tile, why, w.metrics.get("kill_commands", 0) - kills, on_fin)
         finally:
             store.close()
             simclock.uninstall(patched)
     tile, why, kills, on_fin = out[True]
     check("the frenzyfin: a wait ('the walk to the corpse at (6843, 2089) passes 1 off the awake frenzyfin (3 off us), "
-          "which no pet fights; the pets on it first', or the mariner's shot's), and 'All Kill' at it, both pets on it",
+          "which no pet fights; the pets on it first', or the mariner's shot's), and 'All Kill' at it, the pet that sees it "
+          "on it",
           tile is None and bool(why) and ("passes 1 off the awake frenzyfin" in why or "drowned mariner" in why)
           and kills == 1 and on_fin, f"{tile} {why!r} kills {kills} on it {on_fin}")
     tile, why, _, _ = out[False]
@@ -20066,12 +20069,13 @@ def test_aegis_flesheater():
     # casts 7.5 s apart with him 3 off, two stacks side by side, 254 in 10 ticks
     w = aegis_world((5979, 425), [{"key": "decaying dragon", "at": [5979, 421, 0]}])
     m = next(o for o in w.mobs.values() if o.kind == "monster")
+    m.hits = m.hits_max = 10 ** 6
     pet = w.pets()[0]
     _hold_on(w, m, pet)
     m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "flesheater"]}
     m.next_step = 1e9
     for p in w.pets():
-        p.mode = "stay"
+        p.mode, p.next_swing = "stay", 1e9      # no Web of theirs: a hindered dragon casts nothing
         w._teleport(p, (5979, 422, 0))
     w.player.hits = w.player.hits_max = 100000
     m.cd["flesheater"] = w.t + 0.5
