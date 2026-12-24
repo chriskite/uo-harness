@@ -10302,6 +10302,62 @@ def test_standoff_scorch_hit_only():
           f"{far} {[ln for ln in log.splitlines() if 'stand-off' in ln or 'scorch' in ln][:4]}")
 
 
+def test_standoff_no_route_scorch():
+    print("== the live 2026-12-23 16:14:23 scorch wind-up 2 off Logan with no tile clear of every reach within the "
+          "stand-off's steps: refused once, then off the scorch alone, not the same refusal 52 times till it lands ==")
+    # run review hunt-20261223-152505-36b8 finding 3 (Tidal Tomb level 2): Logan on (6852, 2049), both pets on (6853, 2047)
+    # fighting a biolumen shellpod on (6852, 2047), the combustive zoa on (6850, 2052), an astral zoa on (6851, 2044);
+    # "stand-off cut short: out of charge reach: no route within 6 steps" 52 times in 4 s, the scorch -35 and its burn -33
+    import copy
+    from agent_link import cheb
+    from sim import packets as P
+    tile, z = (6853, 2047), -71
+
+    def run(stuck_s):
+        w = tidal_world((6852, 2049), [{"key": "combustive zoa", "at": [6850, 2052, z]},
+                                       {"key": "biolumen shellpod", "at": [6852, 2047, z]},
+                                       {"key": "astral zoa", "at": [6851, 2044, z]}], z=z,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        pets = w.pets()
+        for o in [o for o in w.mobs.values() if o.kind == "monster"]:
+            o.spec = {**copy.deepcopy(o.spec), "specials": [{"kind": "hold"}], "ranged": None, "melee": None}
+            o.hits = o.hits_max = 10 ** 6
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"), pets_at=(tile, tile))
+        for o in [o for o in w.mobs.values() if o.kind == "monster"]:
+            o.target, o.threat = pets[0].serial, {pets[0].serial: 1e9}
+            w._warm(o, True)
+        for p in pets:
+            p.mode, p.next_step, p.hits, p.hits_max = "stay", 1e9, 10 ** 6, 10 ** 6
+            w._place(p, (*tile, z), d=0)
+        was, out, far = tamer.STANDOFF_STUCK_S, io.StringIO(), []
+        tamer.STANDOFF_STUCK_S = stuck_s
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                w.send(P.effect(0, 0, 0, tamer.SCORCH_WINDUP_GRAPHIC, 6850, 2052, z + 15, tile[0] + 1, tile[1] + 1, z + 15,
+                                speed=2, hue=tamer.SCORCH_HUE))
+                for _ in range(8):
+                    clock.advance(0.3)
+                    st = loop.state()
+                    loop.team.spray_watch(st)
+                    loop.team.stand_off(st)
+                    far.append(cheb(w.player.pos, tile))
+        finally:
+            tamer.STANDOFF_STUCK_S = was
+            store.close()
+            simclock.uninstall(patched)
+        log = out.getvalue()
+        return far, log.count("no route within"), [x for x in log.splitlines() if "stand-off" in x or "scorch" in x][:6]
+
+    far, refused, log = run(tamer.STANDOFF_STUCK_S)
+    check("refused at most once, then 4+ off the scorch's tile within a second", refused <= 1 and far[2] >= 4 and far[-1] >= 4,
+          f"{far} refused {refused} {log}")
+    far, refused, log = run(0)
+    check("...before: 2 off it till it lands, refused every tick", max(far) < 4 and refused >= 6,
+          f"{far} refused {refused} {log}")
+
+
 def test_loot_walk_awake():
     print("== the live 15:02:20 loot walk (Tidal Tomb level 2): no walk past a frenzyfin in war mode no pet fights, "
           "'All Kill' at it first; no loot tile 3 off a drowned mariner in war mode on a ledge our sight has it blind to ==")
@@ -21205,7 +21261,7 @@ def main():
               test_patrol_refusal_holds, test_patrol_eye_remembered,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
-              test_standoff_scorch_hit_only,
+              test_standoff_scorch_hit_only, test_standoff_no_route_scorch,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,

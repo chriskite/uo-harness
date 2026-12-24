@@ -110,29 +110,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   09:28:26.09, 11:22:06.91): the spin's `damage_player` set to [23, 50, 32]. Strikes on him still 1 of the 5 (27);
   `strike_player` as it was.
 
-### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live?
-
-- **Added**: 2026-12-19, run review hunt-20261219-182310-3522 finding 1: live 19:39:16-20 on Tidal Tomb level 3
-  "stand-off cut short: out of charge reach: no route within 6 steps from (7144, 2131)" 13 times with no step, 2 off a
-  giant combustive zoa's scorch wind-up, the scorch -43. `tamer.STANDOFF_HIT_ONLY` (off the hit due alone when no
-  tile is clear of every reach) had a run more with a death in two simulator batches of three, both long after its
-  firing (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach").
-- **Where**: any dungeon with a scorch, spray or ground mark (Tidal Tomb levels 2-3 first).
-- **Question**: how often does a spray or ground mark come due on Logan with the stand-off logging "no route within
-  6 steps" until it lands, and what does it cost him (numbers in the 5 s after the wind-up)?
-- **Until then**: `STANDOFF_HIT_ONLY = False` (harness/tamer.py). The live case was during a regroup with the pets on
-  follow beside him; the regroup is gone since 2026-12-20 (pets stay on guard), so it should be rarer.
-- **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), each "scorch wind-up on" / "spray" / "wind-up on"
-  line followed within 5 s by 2+ "stand-off cut short: ... no route within" lines; the damage review
-  (`python harness/damage_review.py <task id>`) for the number on Logan from that hit.
-- **Decide**: 5 such loops. 3 or more with a number on Logan from the hit: turn `STANDOFF_HIT_ONLY` on (its test
-  `test_standoff_scorch_hit_only` then without the switch flip; docs/HUNT_LOOP.md, docs/SIM.md). Fewer: report only.
-- **Evidence so far**: 2026-12-19 one loop (19:39:16-20, hunt-20261219-182310-3522), -43.
-  2026-12-22 (nightly, the 18 hunt task logs 2026-12-21 08:42-23:55): 316 wind-up/spray lines, none followed within
-  5 s by 2+ "stand-off cut short: ... no route within" (4 such lines in all). 1 loop of the 5.
-  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32): 379 wind-up/spray lines, none
-  followed within 5 s by 2+ "stand-off cut short: ... no route within" (1 such line in all). Still 1 loop of the 5.
-
 ### tt-level1-loose-31: the unattributed 31 on Logan at 21:20:55.85 on level 1
 
 - **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca ("Unknown": a 31 at 21:20:55.85, maybe a brood pincer
@@ -630,6 +607,36 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days: no evidence for `cpu_budget.SMT = False`).
 
 ## Done
+
+### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live? (done 2026-12-24)
+
+- **Added**: 2026-12-19, run review hunt-20261219-182310-3522 finding 1: live 19:39:16-20 on Tidal Tomb level 3
+  "stand-off cut short: out of charge reach: no route within 6 steps from (7144, 2131)" 13 times with no step, 2 off a
+  giant combustive zoa's scorch wind-up, the scorch -43. `tamer.STANDOFF_HIT_ONLY` (off the hit due alone when no
+  tile is clear of every reach) had a run more with a death in two simulator batches of three, both long after its
+  firing (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach").
+- **Where**: any dungeon with a scorch, spray or ground mark (Tidal Tomb levels 2-3 first).
+- **Question**: how often does a spray or ground mark come due on Logan with the stand-off logging "no route within
+  6 steps" until it lands, and what does it cost him (numbers in the 5 s after the wind-up)?
+- **Until then**: `STANDOFF_HIT_ONLY = False` (harness/tamer.py). The live case was during a regroup with the pets on
+  follow beside him; the regroup is gone since 2026-12-20 (pets stay on guard), so it should be rarer.
+- **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), each "scorch wind-up on" / "spray" / "wind-up on"
+  line followed within 5 s by 2+ "stand-off cut short: ... no route within" lines; the damage review
+  (`python harness/damage_review.py <task id>`) for the number on Logan from that hit.
+- **Decide**: 5 such loops. 3 or more with a number on Logan from the hit: turn `STANDOFF_HIT_ONLY` on (its test
+  `test_standoff_scorch_hit_only` then without the switch flip; docs/HUNT_LOOP.md, docs/SIM.md). Fewer: report only.
+- **Evidence so far**: 2026-12-19 one loop (19:39:16-20, hunt-20261219-182310-3522), -43.
+  2026-12-22 (nightly, the 18 hunt task logs 2026-12-21 08:42-23:55): 316 wind-up/spray lines, none followed within
+  5 s by 2+ "stand-off cut short: ... no route within" (4 such lines in all). 1 loop of the 5.
+  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32): 379 wind-up/spray lines, none
+  followed within 5 s by 2+ "stand-off cut short: ... no route within" (1 such line in all). Still 1 loop of the 5.
+  2026-12-24 (nightly, the 10 hunt task logs 2026-12-23 11:10 to 2026-12-24 02:35, TT and Winterlands): 306 wind-up/spray
+  lines, one loop: 16:14:23-27 (hunt-20261223-152505-36b8, Tidal Tomb level 2), 52 refusals, the scorch -35 and its burn
+  -33. 2 loops of the 5, both with a number.
+- **Answer** (2026-12-24): yes, about one in 500 wind-ups, and it cost him the hit both times. The switch's count of 5 was
+  not met and it stays off, but the loop is gone without it: refused once, the stand-off steps off the hit due alone from
+  the next tick (`tamer.STANDOFF_STUCK_S`), and a stand-off with no way leaves the tick to the rest of care. With that the
+  switch only saves the one refused tick, so there is nothing left to decide. test_sim `test_standoff_no_route_scorch`.
 
 ### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn (done 2026-12-24)
 

@@ -1897,10 +1897,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    `test_scorch_windup_step`. Built, off (`STANDOFF_HIT_ONLY`; run review hunt-20261219-182310-3522 finding 1): with
    such a spray or ground mark due and no tile within 6 steps clear of every area hit's reach, the stand-off steps off
    that hit alone (`Team.landing_zone`): "stand-off: no tile within 6 steps out of every area hit's reach; off the
-   scorch on (x, y) alone". Off, the walk to a tile clear of them all is tried every tick and refused ("stand-off cut
-   short: ... no route within 6 steps", 13 times live 19:39:16-20 under a zoa's scorch, -43). Off because the
-   simulator's level 3 had a run more with a death with it (docs/SIM.md "Tidal Tomb level 3: the regroup past the
-   zoa's reach"; docs/NIGHTLY_TODO.md `standoff-hit-only-live`); test_sim `test_standoff_scorch_hit_only`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   scorch on (x, y) alone". Off because the simulator's level 3 had a run more with a death with it (docs/SIM.md "Tidal
+   Tomb level 3: the regroup past the zoa's reach"); test_sim `test_standoff_scorch_hit_only`. Off, the walk to a tile
+   clear of them all was tried every tick and refused ("stand-off cut short: ... no route within 6 steps", 13 times live
+   2026-12-19 19:39:16-20 under a zoa's scorch, -43; 52 times 2026-12-23 16:14:23-27, -35 and -33). Since 2026-12-24 it
+   is refused once, the hit due alone is stepped off from the next tick on (`STANDOFF_STUCK_S`), and a stand-off with no
+   way at all leaves the tick to the rest of care (test_sim `test_standoff_no_route_scorch`). **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
    the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
    (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
    its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker

@@ -880,6 +880,11 @@ STANDOFF_REPEAT_S = 2.0
 # in two batches of three (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"; docs/NIGHTLY_TODO.md
 # standoff-hit-only-live)
 STANDOFF_HIT_ONLY = False
+# Off, the walk clear of them all is tried once: refused ("no route within"), the hit due alone is stepped off from the next
+# tick on for as long as it may take to land, and a stand-off with no way at all leaves the tick to the rest of care. Run
+# review hunt-20261223-152505-36b8 finding 3: live 2026-12-23 16:14:23-27 on Tidal Tomb level 2 the same refusal 52 times
+# in 4 s, Logan on (6852, 2049) 2 off a scorch wind-up on (6853, 2047): the scorch -35, its burn -33, 38/100 (P1, P19)
+STANDOFF_STUCK_S = 6.0
 # The stand-off and the cover agree (standoff_tile, shallow_tile: cover_shot, each tile judged as the cover would from
 # it): no tile in an awake shy monster's shot, which the cover walks us back out of, while a clear one out of it is in
 # reach; none, and here out of it: we stay (a shallower tile out of it, shallow_tile, else here). Live 2026-12-12
@@ -2517,6 +2522,7 @@ class Team:
         self.spot_for = frozenset()      # the monsters the last pull spot was chosen for
         self.standoff_t = -1e9
         self.standoff_stay = None        # why the last stand-off stayed put (logged once)
+        self.standoff_stuck = None       # (the hit due, when) of the last stand-off with no route (STANDOFF_STUCK_S)
         self.shuttle = (0, None, None, -1e9, frozenset())  # stand-off <-> cover rounds (shuttle_note): rounds, the run's
                                          # kills then, (the last walk's rule, its tile), its monotonic time, the shooters
         self.hops = (0, None, -1e9)      # stand-off walks in a row still in the zone (hop_hold): walks, kills, last time
@@ -7217,7 +7223,10 @@ class Team:
         else:
             to, stay = self.standoff_tile(st, zone, sprayed, scorched)
         goal = zone                       # the walk's goal when no tile was picked: clear of it
-        if to is None and (sprayed or scorched) and STANDOFF_HIT_ONLY:
+        due = scorched[:2] if scorched else sprayed
+        stuck = due is not None and self.standoff_stuck is not None and self.standoff_stuck[0] == due \
+            and now - self.standoff_stuck[1] <= STANDOFF_STUCK_S
+        if to is None and (sprayed or scorched) and (STANDOFF_HIT_ONLY or stuck):
             # no tile within STANDOFF_MOVES clear of every area hit's reach: off the hit due alone (its cone, its mark's
             # reach + 1), not the same impossible goal again every tick under it (STANDOFF_HIT_ONLY)
             hit = self.landing_zone(st, self.sprayers(st) if sprayed else None)
@@ -7305,6 +7314,13 @@ class Team:
         except Abort as e:
             if not str(e).startswith(label):
                 raise
+            if f"{label}: no route" in str(e):
+                # nowhere to go: off the hit due alone on the next tick (stuck), and no step made, so the rest of this one
+                # goes on (the vet supplies, the pets' orders) instead of the same walk refused again and again
+                again, self.standoff_stuck = stuck, (due, now)
+                if not again:
+                    log(f"stand-off cut short: {e}")
+                return False
             log(f"stand-off cut short: {e}")
         return True
 
@@ -7863,7 +7879,7 @@ class Team:
         here_hit = judged(v.pos)
         here = here_hit[:2]
         if not cands:
-            if melee_cut or kept[0] or kept[1]:
+            if (melee_cut or kept[0] or kept[1]) and not (spray or scorch):    # one due: no staying under it (stand_off)
                 return None, (f"every clear tile within {moves} steps is in an awake melee monster's reach, "
                               f"toward or past it; staying")
             return None, None
