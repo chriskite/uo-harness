@@ -64,6 +64,7 @@ OUT_PRIOR_MIN, DROPOFF_PRIOR_MIN, IN_PRIOR_MIN = 1.0, 0.5, 3.0
 # Dungeon run went home 2.5 min in on V* 25,646 from the priors, a 25k research materials over it)
 V_MIN, V_MAX = 40_000, 250_000
 TILE_CONTAINER = 0x00200000   # tiledata flag (UO TileFlag.Container)
+TREASURE_MAP_GRAPHIC = 0x14EC   # resource maps are 0x11204-0x1120D
 PLACE_R = 120                 # visit rows and deaths within this many tiles of the spot count as this place
 GOLD_PILE_Q = 0.75            # the gold pile the pack keeps room for: three kills in four here bring no more
 GOLD_PILE_MIN_N = 5           # ...from this many kills with gold at the place, else none
@@ -90,6 +91,8 @@ def price(it: dict, prices: dict) -> float | None:
         name = "arcane scroll"                      # a hued blank scroll (combat.worth_looting)
     elif g == 0x0FB9 and name in ("chroma core", "core"):
         name = "chromatic core"                     # tiledata 'chroma core'; the client 'a chromatic core'
+    elif g == TREASURE_MAP_GRAPHIC and name == "map":
+        name = "treasure map"                       # its level not shown yet: the levels' mean
     name = ALIASES.get(name, name)
     row = prices.get(f"loot:{name}")
     if row is None:

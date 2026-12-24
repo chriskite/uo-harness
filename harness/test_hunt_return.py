@@ -14,7 +14,8 @@ FAILURES = []
 ME, PACK, BAG = 0x104A60, 0x445E9F92, 0x46E9ABA2
 PRICES = {f"loot:{k}": {"price_gp": v} for k, v in {
     "research materials": 25000, "blood aspect core": 14000, "aspect core": 10000, "chromatic core": 35000,
-    "arcane scroll": 1000, "gold ore map": 12000, "citrine": 20, "amber": 40, "skill scroll": 5000}.items()}
+    "arcane scroll": 1000, "gold ore map": 12000, "citrine": 20, "amber": 40, "skill scroll": 5000,
+    "treasure map": 18000, "cleverly drawn treasure map (level 4)": 32500}.items()}
 
 
 def check(name, cond, extra=""):
@@ -33,7 +34,11 @@ def test_price():
              ({"graphic": 0x1120A, "name": "gold ore map"}, 12000),
              ({"graphic": 0x0F25}, 40),                                                      # 'piece of amber'
              ({"graphic": 0x227A, "hue": 2291, "name": "Alchemy skill mastery scroll"}, 5000),
-             ({"graphic": 0x1120A, "name": "iron ore map"}, None)]
+             ({"graphic": 0x1120A, "name": "iron ore map"}, None),
+             ({"graphic": 0x14EC, "name": "cleverly drawn treasure map (level 4)"}, 32500),
+             ({"graphic": 0x14EC}, 18000),                                                   # its level not shown yet
+             ({"graphic": 0x14EC, "name": "diabolically drawn treasure map (level 7)"}, None),   # no buyers (user)
+             ({"graphic": 0x1120D}, None)]                                                   # a resource map
     for it, want in cases:
         got = hunt_return.price(it, PRICES)
         check(f"{it.get('name') or hex(it['graphic'])}: {want}", got == want, str(got))
