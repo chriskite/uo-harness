@@ -1266,9 +1266,13 @@
    "note": "nightly 2026-12-24: tags 20261216_203857, 20261223_211309: its swing, action 4 (10 numbers on a pet beside it: 26-35, median 30), song-corrected, 3.36-3.52 s apart (n=18 gaps). The observed damage_per_swing (13-70, n=35) mixes in its ruffles (3 numbers 0.25 s apart)"
   },
   "winterglass": {
-   "melee": [61.8, 80.3, 70.5],
-   "swing_s": 3.4,
-   "note": "nightly 2026-12-24: tags 20261216_203857, 20261223_211309: its swing, action 4 (50, 57, 57, 65 on a pet beside it, 57 at 2: n=5 clean ones), song-corrected, 3.38-4.21 s apart (n=24 gaps). The observed damage_per_swing (23-465, median 69, n=22, every 2.16 s) sums the tendrils' pulses beside it"
+   "melee": [
+      65.0,
+      113.0,
+      91.0
+    ],
+    "swing_s": 3.0,
+    "note": "as before capture 20261223_211309 (the observed damage_per_swing of 20261216_203857, n=7, and the default period): the refreshed one (23-465, median 69, n=22, every 2.16 s) sums the tendrils' pulses beside it. Its clean swings so far are too few to take (n=5 of the 10 needed; nightly 2026-12-24, tags 20261216_203857, 20261223_211309): action 4, 50, 57, 57, 65 on a pet beside it, 57 at 2 = 61.8-80.3, median 70.5 song-corrected, 3.38-4.21 s apart (n=24 gaps)"
   },
   "winter tendrils": {
    "melee": null,

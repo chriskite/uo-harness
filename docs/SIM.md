@@ -5690,7 +5690,8 @@ mechanic was in the scenario; the tendril's odds on Logan were a third of live's
 - **Swings the capture mixes up** (`melee_observed`): with the new numbers the calibration read the bonechiller's chill as its
   swing (97 every 1.86 s), the icy sedimental's bleed ticks, the winterwing's ruffles and the tendrils' pulses beside the
   winterglass (up to 465): the bonechiller back at the wiki's 25-30, the icy sedimental 59-83 every 3.4 s (n=12), the
-  winterwing 32-43 every 3.4 s (n=10), the winterglass 62-80 every 3.4 s (n=5).
+  winterwing 32-43 every 3.4 s (n=10). The winterglass's clean swings (62-80, n=5) are too few to take: it keeps the 65-113
+  every 3.0 s it had before that capture.
 
 ## Shadowspire Cathedral (2026-11-08)
 
