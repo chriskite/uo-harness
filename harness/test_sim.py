@@ -20894,6 +20894,17 @@ def test_winterlands_black_ice_order():
     at, why = _ice_moment((6806, 278), (6809, 274), (6808, 274), ask=loot)[3]
     check("17:26:19: no loot walk to the arachnid's corpse beside it: every tile round it is in its cone",
           at is None and "area hit's reach" in (why or ""), f"{at} {why}")
+
+    def sent(loop):
+        s = next(int(k, 16) for k, m in loop.state()["world"]["mobiles"].items() if "black ice" in (m.get("name") or ""))
+        before = loop.patrol_hold(loop.state())
+        loop.team.all_kill(s)
+        for p in (st := loop.state())["world"]["mobiles"].values():
+            if p.get("pet"):
+                p["flags"] = (p.get("flags") or 0) & ~0x40           # not fighting yet
+        return before, loop.patrol_hold(st)
+    before, held = _ice_moment(*start, ask=sent)[3]
+    check("no patrol on past it while the pets run at it", held is not None and "on their way" in held, f"{before} {held}")
     was = tamer.SPRAY_PAD, tamer.SPRAY_ORDER
     tamer.SPRAY_PAD, tamer.SPRAY_ORDER = {}, frozenset()
     try:
@@ -20910,9 +20921,9 @@ def test_winterlands_duck_kill():
     # live 2026-12-23 13:33:20: Logan on (6781, 265), the pets on (6785, 261) on an arctic arachnid, a winter wolfrider idle
     # on (6776, 269); it woke 2 s later, 'All Kill' only after its first shot: 60 on him, 100 -> 40
 
-    def run(r):
+    def run(r, more=()):
         w, m = wl_fight("arctic arachnid", (6781, 265), at=(6786, 260, 40), pets=(6785, 261),
-                         idle=(("winter wolfrider", (6776, 269, 40)),))
+                        idle=(("winter wolfrider", (6776, 269, 40)), *more))
         rider = next(o for o in w.mobs.values() if o.key == "winter wolfrider")
         loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6785, 261), (6785, 261)))
         loop.args.winterlands, loop.args.pull_range = "normal", 12
@@ -20923,18 +20934,27 @@ def test_winterlands_duck_kill():
                 clock.advance(0.3)
                 loop.team.guard_needed, loop.team.kill_order = False, m.serial
                 loop.team.update(loop.state())
+                tiles, walk = [w.player.pos[:2]], w._walk
+                w._walk = lambda p: (walk(p), tiles.append(w.player.pos[:2]))[0]
                 acted = loop.team.duck(loop.state())
         finally:
             tamer.DUCK_KILL_R = was
             store.close()
             simclock.uninstall(patched)
+        path.append(tiles)
         return acted, loop.team.kill_t.get(rider.serial) is not None, sim_cheb(w.player.pos, rider.pos), \
             [x for x in out.getvalue().splitlines() if "duck" in x or "All Kill" in x][:4]
 
+    path = []
     acted, sent, off, log = run(tamer.DUCK_KILL_R)
     check("'All Kill' at the wolfrider while it is idle, Logan farther from it", acted and sent and off > 5, f"{off} {log}")
     acted, sent, off, log = run(0)
     check("...before: 'no tile behind the pets', he stays 5 off it", not acted and not sent and off == 5, f"{off} {log}")
+    # simulator seed 32: the way out led by an overseer idle 3 off, awake at once, dead 6 s later
+    other = (6787, 268, 40)
+    acted, sent, off, log = run(tamer.DUCK_KILL_R, (("winterlands overseer", other),))
+    check("another idle one by that way: round it, 3+ off", sent and min(sim_cheb(t, other) for t in path[0]) < 3
+          <= min(sim_cheb(t, other) for t in path[2]), f"{off} {path} {log}")
 
 
 def test_winterlands_on_us_first():

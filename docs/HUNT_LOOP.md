@@ -1144,6 +1144,8 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    a hands-off player fights it, with no call-off till it is off him (`THEIRS_ON_US`; hunt-20261223-132432-3976
    13:49:52, a carving enforcer, ~50). The user's rule of 2026-12-21 ("call off even if they come attack our mob")
    stands for every other one. test_sim `test_winterlands_duck_kill`, `test_winterlands_on_us_first`.
+   While the pets run at a black ice no patrol goes on past it (`Team.order_out`: "not patrolling yet: the pets are on
+   their way to a monster whose cone we keep out of"), at most `SPRAY_VIEW_S` after the 'All Kill'.
    Loot worth `WL_LOOT_PRIORITY_GP` (3,000) or more by the price table (`hunt_return.price`; a chromatic core is 35k)
    comes first on a corpse, ahead of the gold. The items rule's "leaving the rest" (`wl_loot_hurry`) never leaves one
    behind. A corpse seen holding one (its contents known: opened by us or the client) is walked back to from any

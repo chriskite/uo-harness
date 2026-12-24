@@ -1486,7 +1486,7 @@ class HuntLoop:
             # no leave there for a pet's death: no patrol till the vet supplies raise it (Team.to_pet, vet; pick_target
             # pulls nothing meanwhile)
             return f"{ghost['name']}'s ghost to raise ({ghost['dist']} off)"
-        return self.pets_busy(st) or self.pets_lagging(st)
+        return self.pets_busy(st) or self.pets_lagging(st) or self.team.order_out(st)
 
     def lag_watch(self, st) -> bool:
         """The lag guard (lag.LagGuard) on the proxy's round trips (movement.lag: none from a proxy that predates it):

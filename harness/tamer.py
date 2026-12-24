@@ -3262,6 +3262,16 @@ class Team:
         self.kill_order = None
         return True
 
+    def order_out(self, st) -> str | None:
+        """Why no patrol while the pets run at a SPRAY_ORDER sprayer (the black ice) we said 'All Kill' at: the step out of
+        its cone ends a few tiles off, maybe out of its sight, and no pet shows as fighting yet; the patrol then went on
+        alone past it to the next monster (simulator 2026-12-24, Winterlands seed 32: an arachnid's web, then its shards)."""
+        s, seen = self.kill_order, self.kill_seen
+        if s is None or seen is None or seen[0] != s or s in self.h.dead \
+                or time.monotonic() - self.kill_t.get(s, -1e9) > SPRAY_VIEW_S:
+            return None
+        return "the pets are on their way to a monster whose cone we keep out of"
+
     def arrived(self):
         """After a recall, a teleporter or a dungeon level: guarding stopped (wiki)."""
         self.guard_needed, self.guard_t = True, -1e9
@@ -3679,15 +3689,23 @@ class Team:
         self.guard_needed = False             # a guard owed from the last kill would call them back; due again after it
         self.all_kill(m["serial"])
         st, label = self.h.link.state(), "away from it"
-        to = None if self.h.mover.held(st) else self.retreat_tile(st, [m["pos"]], r=DUCK_KILL_R + 2)
+        # past no other monster on the way (simulator Winterlands seed 32: by an overseer idle 3 off, dead 6 s later)
+        r = DUCK_KILL_R + 2
+        pack = [(tuple(o["pos"][:2]), 2) for o in v.mobs if o["serial"] != m["serial"]
+                and o["serial"] not in self.h.dead and cheb(o["pos"], v.pos) <= 2 * r]
+        to = None if self.h.mover.held(st) else self.retreat_tile(st, [m["pos"]], r=r, pack=pack)
         if to is not None:
+            self.h.mover.avoid["duck"] = {(x + dx, y + dy) for (x, y), k in pack for dx in range(-k, k + 1)
+                                          for dy in range(-k, k + 1)}
             try:
-                self.h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=4 * DUCK_KILL_R,
-                                     max_route=4 * DUCK_KILL_R, mobile_wait=0, stop=self.spray_stop)
+                self.h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * r, max_route=2 * r,
+                                     mobile_wait=0, stop=self.spray_stop)
             except Abort as e:
                 if not str(e).startswith(label):
                     raise
                 log(f"duck: {e}")
+            finally:
+                self.h.mover.avoid.pop("duck", None)
         return True
 
     def cover(self, st) -> bool:
