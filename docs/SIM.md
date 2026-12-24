@@ -9973,10 +9973,11 @@ blood sorcerer, daemon, elemental, lesser daemon and doppelganger with ours' til
   the daemon's cast (all 27 explosions 0x36BD hue 2226 on us and the pets came 3.36-3.48 s after a cast of one within 14), the
   sorcerer's own numbers are 131 of the 147 parity counts (one storm tick given to the daemon): 28 an hour, 0.07.
 - Batches (level 3, seed 17, the widows): 96 runs with the volley, before the widows' damage fix of the same night: the blood
-  sorcerer 0.02 -> 0.04 of the damage on Logan; with that fix (36 runs: kills 151 -> 173 a game hour, on Logan 372 -> 310)
-  **the blood dragon's bleed 0.21 -> 0.11, live's 0.11**: its flow comes every 15.8 s, and a dragon that lived 18 s in the
-  simulator (live 9.1, n=13) let it off twice as often. The bleed's own data is unchanged (14 flows on the pets of the dragons we
-  fought, Logan within 6 of it at 6 of them, hit 4).
+  sorcerer 0.02 -> 0.04 of the damage on Logan; with that fix and the storm's stray tile (36 runs, live's restocks and pack
+  weight) **0.06, live 0.08** (its fireballs 12 an hour, its storm 7). With the fix the blood dragon's bleed 0.21 -> 0.11 and 0.16
+  (two batches of 36, 42 an hour together, 0.14; live 0.11, 45 an hour): its flow comes every 15.8 s, and a dragon that lived
+  18 s in the simulator (12 with the fix; live 9.1, n=13) let it off twice as often. The bleed's own data is unchanged (14 flows
+  on the pets of the dragons we fought, Logan within 6 of it at 6 of them, hit 4).
 
 ## Winterlands (2026-12-19)
 
