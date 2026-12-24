@@ -18986,16 +18986,15 @@ def test_songs_on_walk():
     recall = next((i for i, ln in enumerate(lines) if "recalled to" in ln), None)
     level2 = next((i for i, ln in enumerate(lines) if "teleporter at 6609,2060: teleported" in ln), None)
     level3 = next((i for i, ln in enumerate(lines) if "teleporter at 6884,1929: teleported" in ln), None)
-    walk = [ln for i, ln in sung if None not in (recall, level2) and recall < i < level2]
-    again = [ln for i, ln in sung if None not in (level2, level3) and level2 < i < level3]
+    walk = [ln for i, ln in sung if None not in (recall, level3) and recall < i < level3]
     check("none before the recall in", recall is not None and (not sung or sung[0][0] > recall),
           f"recall line {recall} {sung[:1]}")
-    check("each sung once on level 1, Provocation first",
-          [ln.split("Song of ")[1].split(":")[0] for ln in walk] == ["Provocation", "Discordance", "Peacemaking"],
-          f"{walk}")
-    # the simulated level 2 takes 16 min at this seed: each at most once more, a minute before it ends
-    check("on level 2 none again before its last minute", level3 is not None and len(again) <= 3
-          and all(ln[:8] >= "00:13:30" for ln in again), f"{again}")
+    first = [ln.split("Song of ")[1].split(":")[0] for ln in walk[:3]]
+    check("Provocation on level 1, all three within 2 min of the landing",
+          first and first[0] == "Provocation" and sorted(first) == ["Discordance", "Peacemaking", "Provocation"]
+          and level2 is not None and sung[0][0] < level2 and walk[2][:8] <= "00:02:10", f"{walk[:3]}")
+    # the simulated level 2 takes a good quarter of an hour: each again only a minute before it ends
+    check("on the way none again before its last minute", all(ln[:8] >= "00:13:30" for ln in walk[3:]), f"{walk[3:]}")
 
 
 def test_aegis_hunt():

@@ -58,7 +58,8 @@ When you dispatch, tell the user the plan in one line: the level, the added flag
 2. `./ctl.cmd --char "Logan Wolf" status > /tmp/s.json`, then with `jq.exe … < /tmp/s.json`: `ok`, `pos`, `facet`,
    `hits`, `gate`, `tasks`, `open_junctures`, `corpse_run` (`open`: the first run is the dying dungeon's, its corpse run, before the shift: docs/OVERSEER.md §5 step 7), `overseer_heartbeat`, Logan's pets in `mobiles` within 3 tiles
    (whichever the user brought; usually GraveRobber `0x000DDEFE` and AlaFlambe `0x0026EF56`), `gumps_open`.
-3. **The rune.** Every Tidal Tomb command recalls in by "Tidal Tomb Inside" in the tome 0x444AB1F3 (the library tome
+3. **The rune.** Every Tidal Tomb command recalls in by "Tidal Tomb" in the tome 0x444AB1F3 (since 2026-12-24, beside
+   the golden moongate (6642, 2062); before, "Tidal Tomb Inside"; the library tome
    "Bad Places II" at the guild house isn't one the runner can use). At home with no task running: `./ctl.cmd --char
    "Logan Wolf" act recall 0x444AB1F3 --check` must list that row and 2 charges at least. Missing: tell the user (the
    rune is theirs to add) and start nothing.
@@ -85,7 +86,7 @@ Act as the Seer for Logan Wolf: follow docs/OVERSEER.md §5. Goal: Tidal Tomb cr
 shifts' with its Tidal Tomb commands: 'Tidal Tomb level 1 instead', 'Another hunt level by the user's word') until
 the user says stop.
 State at dispatch (checked by the parent, <HH:MM>): <hits, pos, facet, at home or where, pets and their hits,
-gold, gate, tasks, open junctures; the tome's charges and its "Tidal Tomb Inside" row>.
+gold, gate, tasks, open junctures; the tome's charges and its "Tidal Tomb" row>.
 Runner changes since the last shift (commits <shas>): <what each changes and the log lines it writes>.
 Shift instructions from the user, verbatim: <"…", or "none">.
 Command for every run, a restart inside and the go-home run: <the full ctl run hunt command of the level>.

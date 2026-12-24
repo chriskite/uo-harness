@@ -729,10 +729,11 @@ Paste this (or point the session at this section) to start an overseer.
 >    737` was needed and worked only within 18 tiles of the arrival: run hunt-20261018-212957-c791 tried to
 >    recall from 48 tiles off.)
 >    **Tidal Tomb level 1 instead** (user 2026-10-26, when the user asks for it; the rest of this section holds): with
->    the user's "Tidal Tomb Inside" rune in the tome 0x444AB1F3 (the library tome "Bad Places II" at the guild house
+>    the user's "Tidal Tomb" rune in the tome 0x444AB1F3 (since 2026-12-24, in place of "Tidal Tomb Inside", which
+>    landed at (6653, 2097); the library tome "Bad Places II" at the guild house
 >    isn't one the runner can use), `ctl run hunt --pets --crawl --heal-in-place --vet-range 5
 >    --leave-recall 0x444AB1F3 --leave-gate 6652 2095 --leave-gate 6642 2062 --leave-gate 6685 2064 --gate-dest Totem
->    --enter-recall 0x444AB1F3 --enter-rune "Tidal Tomb Inside"`. In: the recall to the arrival (6653, 2097), no
+>    --enter-recall 0x444AB1F3 --enter-rune "Tidal Tomb"`. In: the recall to the arrival (6641, 2056), no
 >    teleporters; the crawl's floor is level 1 (its teleporters down to level 2 at (6608-6610, 2060) and (6718, 1984),
 >    and the exit at (6656-6657, 2109), are known walls to the walk rules). Out (since 2026-10-31, user: "if its time
 >    to leave it could leave by the easiest gate to get to"): the easiest of level 1's three golden moongates from
@@ -776,10 +777,10 @@ Paste this (or point the session at this section) to start an overseer.
 >      game hour. The first live run on the whole floor died to five reds in the corridor at y 657 (docs/NOTES.md "Maus
 >      2 as a hunt level").
 >    - **Maus 3**: the step 3 command (the default).
->    - **Tidal Tomb level 1**: `--enter-rune "Tidal Tomb Inside" --leave-gate 6652 2095 --leave-gate 6642 2062
+>    - **Tidal Tomb level 1**: `--enter-rune "Tidal Tomb" --leave-gate 6652 2095 --leave-gate 6642 2062
 >      --leave-gate 6685 2064`, the command above (the default for Tidal Tomb): out by the easiest of its three golden
 >      gates.
->    - **Tidal Tomb level 2**: `--enter-rune "Tidal Tomb Inside" --enter-via 6718 1984 --fight-via 6718 1984
+>    - **Tidal Tomb level 2**: `--enter-rune "Tidal Tomb" --enter-via 6718 1984 --fight-via 6718 1984
 >      --leave-gate 6913 2071 --leave-gate 6897 1992`. The walk across level 1 to its teleporter fought through (since
 >      2026-11-13: "to the teleporter at 6718,1984: fought through"; live 16:19:15 Logan died beside it, walked into
 >      seven idle monsters there and the dash into a bottomfeeder's grip; docs/NOTES.md "Tidal Tomb: dead at the
@@ -788,9 +789,9 @@ Paste this (or point the session at this section) to start an overseer.
 >      in the gate pocket's crossfire, or 0x4003D7B9 at (6897, 1992), level 3's way out (since 2026-11-01; docs/SIM.md
 >      "Tidal Tomb: the gate pocket's crossfire"). "LEAVING by the moongate at (x, y): ...; the easiest of 2 (...)" names
 >      the one chosen.
->    - **Tidal Tomb level 3**: `--enter-rune "Tidal Tomb Inside" --enter-via 6609 2060 --enter-via 6884 1929
->      --fight-via 6884 1929 --leave-gate 6897 1992 --leave-via 7161 2221 --crawl-avoid 7188 1993 7257 2072`. Across
->      level 1 to its west strip, level 2 fought through to its north strip, the crawl on level 3; out up the arrival
+>    - **Tidal Tomb level 3**: `--enter-rune "Tidal Tomb" --enter-via 6609 2060 --enter-via 6884 1929
+>      --fight-via 6884 1929 --leave-gate 6897 1992 --leave-via 7161 2221 --crawl-avoid 7188 1993 7257 2072`. 32 steps
+>      over level 1 to its west strip, level 2 fought through to its north strip, the crawl on level 3; out up the arrival
 >      strip (7161, 2221) and across level 2, fought, to the crimson gate 0x4003D7B9 at (6897, 1992). The crawl keeps
 >      out of level 3's north-east room (the cave round the dark pool, x 7188-7257, y 1993-2072; user 2026-12-22 "Yes
 >      let's avoid the NE room"): `python harness/tt_heatmap.py` had it at 7 of level 3's 17 pets-wiped-twice in 8 % of

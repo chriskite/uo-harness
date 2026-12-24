@@ -90,16 +90,16 @@
     ]
    },
    {
-    "name": "Tidal Tomb Inside",
+    "name": "Tidal Tomb",
     "at": [
-     6653,
-     2097,
-     -16
+     6641,
+     2056,
+     24
     ]
    }
   ],
   "pet_range": 3,
-  "note": "the tome is the Mausoleum scenario's (the simulated one); live the 'Tidal Tomb Inside' rune is in the runebook 'Bad Places II' (its gump 0x09F5976B at 10:59:42, button 110), not in Logan's 'A Rune Tome' (11:14:07: no Tidal row), so a live run needs --enter-recall on that book. Arrival (6653, 2097, -16) at 10:59:55, 2 tiles from the gold moongate (6652, 2095)"
+  "note": "since 2026-12-24 the user's rune 'Tidal Tomb' in Logan's rune tome 0x444AB1F3: arrival (6641, 2056, 24) live 13:30:07, beside the gold moongate (6642, 2062), 32 route steps from the teleporter (6609, 2060) (136 from the rune before it). Before: the tome is the Mausoleum scenario's (the simulated one); live the 'Tidal Tomb Inside' rune is in the runebook 'Bad Places II' (its gump 0x09F5976B at 10:59:42, button 110), not in Logan's 'A Rune Tome' (11:14:07: no Tidal row), so a live run needs --enter-recall on that book. Arrival (6653, 2097, -16) at 10:59:55, 2 tiles from the gold moongate (6652, 2095)"
  },
  "dungeon": {
   "name": "Tidal Tomb",
