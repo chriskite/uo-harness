@@ -20189,6 +20189,43 @@ def test_winterlands_black_ice_far_cone():
           all(len(on_us) >= 2 for on_us, _w in old), str(old))
 
 
+def test_winterlands_pets_unseen_no_spin():
+    print("== Winterlands: a target no pet sees: 'All Kill' is decided once, not again every tick for 4 s with nothing "
+          "done (run review hunt-20261223-225156-4b7f finding 2); the runner goes on to its other work ==")
+    # live 2026-12-23 23:05:28-32: Logan on (6706, 248), the pets on (6705, 248), a kobold engineer on (6695, 244, 45)
+    # "'All Kill' at a kobold engineer ... 11 tiles off (Winterlands: no waiting for it)" 268 times, no order sent
+
+    def run(old):
+        w, m = wl_fight("kobold engineer", (6706, 248), at=(6695, 244, 45), pets=(6705, 248))
+        w._warm(m, False)
+        m.target, m.threat, m.spec = None, {}, {**m.spec, "aggro_range": 0}
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6705, 248), (6705, 248)))
+        loop.args.winterlands = "normal"
+        if old:
+            loop.team.kill_unseen = lambda st, s, now: False
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                t0 = tamer.time.monotonic()
+                for _ in range(400):
+                    if tamer.time.monotonic() - t0 > 7:
+                        break
+                    if loop.skip.get(m.serial, 0) > tamer.time.monotonic():
+                        break                 # passed over: the crawl's next target
+                    loop.team.fight(m.serial)
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        lines = out.getvalue().splitlines()
+        return sum("Winterlands: no waiting for it" in x for x in lines), \
+            sum("no pet sees it (they ignore" in x for x in lines)
+
+    now, was = run(False), run(True)
+    check("each 'All Kill' it decides on is an order or a look for a tile the pets see it from",
+          now[1] >= 1 and now[0] <= now[1] + 1, str(now))
+    check("...without the rule the same order is decided over and over", was[0] >= 10, str(was))
+
+
 def test_winterlands_melee_no_wiki():
     print("== Winterlands: a slush water's swing on Logan (no wiki melee for the type: its numbers are the pets') lands "
           "a number instead of crashing the run ==")
@@ -20529,7 +20566,7 @@ def main():
               test_aegis_blood_daemon_land,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
-              test_winterlands_black_ice_far_cone,
+              test_winterlands_black_ice_far_cone, test_winterlands_pets_unseen_no_spin,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

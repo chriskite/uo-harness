@@ -9858,7 +9858,7 @@ class Team:
                 return
             if settle:
                 now = time.monotonic()
-                if WL_PET_SIGHT_ONLY and now - self.pet_unseen_t.get(serial, -1e9) < WL_PET_UNSEEN_S:
+                if self.pets_unseen(st0, serial, now):
                     return                # just found unseen by the pets: no step nor order again yet
                 if not self.pet_sight_step(serial):
                     self.pet_unseen_t[serial] = time.monotonic()
@@ -10189,12 +10189,26 @@ class Team:
         mob = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
         return tuple(self.h.pos(st)[:2]), (mob.get("x"), mob.get("y"))
 
+    def pets_unseen(self, st, serial: int, now: float) -> bool:
+        """--winterlands: no pet saw `serial` at an 'All Kill' (all_kill) within WL_PET_UNSEEN_S, and none does yet (one
+        beside it counts as seeing it): no order at it, the pets ignore it."""
+        if not WL_PET_SIGHT_ONLY or now - self.pet_unseen_t.get(serial, -1e9) >= WL_PET_UNSEEN_S:
+            return False
+        v = self.view(st)
+        m = next((o for o in v.mobs if o["serial"] == serial), None)
+        return m is None or not any(cheb(p, m["pos"]) <= 1 or v.we_see(m, p, combat.VIEW_RANGE) for p in v.pets)
+
     def kill_unseen(self, st, serial: int, now: float) -> bool:
         """'All Kill' at `serial` would be answered "Target cannot be seen." again: within LOS_BLOCK_S of that answer,
         and after it while neither we nor it have moved off the tiles the server refused it from. Live 2026-10-23
         23:29:47 and 23:29:59 (hunt-20261023-220741-f118): a reanimated daemon at (5240, 700) on Logan at (5241, 693)
         behind a wall, refused twice, the second as soon as LOS_BLOCK_S ran out (user: "keeps trying to 'All Kill' a
-        reanimated demon that is not in line of sight")."""
+        reanimated demon that is not in line of sight").
+        Nor one no pet sees (pets_unseen): the caller goes on to its other work. Until 2026-12-24 all_kill alone kept that
+        order back and its callers took the tick for it: live 2026-12-23 23:05:28-32 (hunt-20261223-225156-4b7f, run
+        review finding 2) "'All Kill' at a kobold engineer" 268 times in 4 s, no order, no step, no wait (P19)."""
+        if self.pets_unseen(st, serial, now):
+            return True
         fx = self.effects.get(serial, {})
         at = fx.get("los_at")
         if at is None:

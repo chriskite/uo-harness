@@ -1131,7 +1131,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    pet beside it counts as seeing it). One hitting Logan gets 'All Guard Me' instead, and the target isn't tried again
    for `WL_PET_UNSEEN_S` (4 s). User: "I had to keep manually 'All Guard Me'ing since it keeps all killing things the
    pets can't see"; hunt-20261220-212737-ca6e 21:52-21:53 had six hand guards in 7 min. test_loop_hunt
-   `wl_guard_not_kill_run`.
+   `wl_guard_not_kill_run`. For those 4 s every rule that would say 'All Kill' at it passes it by (`Team.pets_unseen` in
+   `kill_unseen`; over at once when a pet sees it) and the tick goes on: the approach, another target, the wait. Before
+   2026-12-24 the tick ended at the withheld order: hunt-20261223-225156-4b7f 23:05:28-32 "'All Kill' at a kobold
+   engineer" 268 times, Logan idle. test_sim `test_winterlands_pets_unseen_no_spin`.
    Loot worth `WL_LOOT_PRIORITY_GP` (3,000) or more by the price table (`hunt_return.price`; a chromatic core is 35k)
    comes first on a corpse, ahead of the gold. The items rule's "leaving the rest" (`wl_loot_hurry`) never leaves one
    behind. A corpse seen holding one (its contents known: opened by us or the client) is walked back to from any
