@@ -4409,10 +4409,11 @@ class HuntLoop:
         me = st["world"]["self"]
         if self.left_level:
             return None     # off the hunt level by --leave-via: on to the gate (sim 2026-10-25: else the hunt went on a level up)
-        if self.wipe_regroup is not None and self.wipe_regroup["over"] is not None:
-            return None     # a losing fight's leave after its regroup (Team.wipe_fallback): the group may be out of view
-            #                 now, the fight is still lost (sim 2026-12-22, Time 1: 'healed to 100/100; back to the pets',
-            #                 the leave again, a loop to the run's timeout)
+        if self.wipe_regroup is not None and self.wipe_regroup["over"] is not None \
+                and self.wipe_regroup["nd"].get("falls", 0) >= tamer.WIPE_FALLBACK_LEGS:
+            return None     # a losing fight's leave after its fall backs (Team.wipe_fallback): the group may be out of
+            #                 view now, the fight is still lost (sim 2026-12-22, Time 1: 'healed to 100/100; back to the
+            #                 pets', the leave again, a loop to the run's timeout)
         if severity != "attention" or me.get("hits") is None or self.frac(me) < self.args.heal_at:
             return None
         return None if self.leave_reason(st) else f"healed to {me['hits']}/{me['hits_max']}"
@@ -9992,28 +9993,25 @@ class HuntLoop:
             winding = False                                 # done, but far from the way out: the hunt goes on toward it
         reason = self.survival_reason(st)
         if self.team is not None and tamer.WIPE_FALLBACK:
-            # a losing fight's leave (pets wiped twice): first a fall back to safer ground and a regroup there, the fight
-            # without a pull meanwhile; then on with the leave, walked as a planned one when the pets are up
-            # (Team.wipe_fallback, regroup_over). Another survival reason (a hostile player, our hits) goes first.
+            # pets wiped twice at a group still awake: a fall back to safer ground and a regroup there, the fight
+            # without a pull meanwhile (the vet supplies raise and heal the pets), then the hunt goes on with the pets on
+            # guard; the group after us falls back again, the leave only past tamer.WIPE_FALLBACK_LEGS of those
+            # (Team.wipe_fallback_due, regroup_over, leave_reason; user 2026-12-23). Another survival reason (a hostile
+            # player, our hits) goes first.
             wr = self.wipe_regroup
-            if wr is not None and wr["visit"] != self.visit_n:
-                wr = self.wipe_regroup = None
-            wiped = reason is None or reason[0].startswith("pets wiped twice")
-            if wr is None and reason is not None and reason[0].startswith("pets wiped twice") \
-                    and self.team.no_dip is not None and not self.team.no_dip.get("fell_back"):
+            if wr is not None and (wr["visit"] != self.visit_n or wr["nd"] is not self.team.no_dip):
+                wr = self.wipe_regroup = None           # a new visit, or the no dip over (the pets healed, 45 s up)
+            if reason is None and self.team.wipe_fallback_due(st):
                 self.team.wipe_fallback(st)
-                self.wipe_regroup = {"visit": self.visit_n, "reason": reason, "nd": self.team.no_dip, "over": None}
+                self.wipe_regroup = {"visit": self.visit_n, "nd": self.team.no_dip, "over": None}
                 return False
-            if wr is not None and wiped:
-                if wr["over"] is None:
-                    wr["over"] = self.team.regroup_over(st, wr["nd"])
+            if wr is not None and reason is None and wr["over"] is None:
+                wr["over"] = self.team.regroup_over(st, wr["nd"])
                 if wr["over"] is None:
                     if not self.combat_step(st, attackers, True):
                         self.doing("vet", "Regrouping: raising and healing the pets")
                         time.sleep(POLL_S)
                     return False
-                up = wr["over"][0]
-                reason = (wr["reason"][0] + ("; regrouped first" if up else ""), wr["reason"][1])
         if reason is None and (low := self.supplies_leave(st)) is not None \
                 and (self.timed_out() or not self.hunt_home(st, low[0])):
             reason = low                                    # low supplies: home now, unless far from the way out

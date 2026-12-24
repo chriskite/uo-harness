@@ -9521,6 +9521,60 @@ def test_standoff_melee_on_us():
           f"{walked} {path} {[ln for ln in log.splitlines() if 'retreat' in ln]}")
 
 
+def test_wipe_regroup_no_leave():
+    print("== pets wiped twice at a held greater frenzyfin + giant combustive zoa (Tidal Tomb level 3): a fall back 12+ "
+          "off and a regroup there, then the hunt goes on: no leave ==")
+    # user 2026-12-23 after hunt-20261223-232703-2cd5 23:37:47 (a moongate leave after the regroup): "it was supposed to
+    # just regroup somewhere safe if possible and keep ressing the pets and sending them to fight mobs via 'All Guard
+    # Me' to keep Logan from taking damage"
+    import copy
+    from agent_link import Abort, cheb
+    z = -50
+    w = tidal_world((7164, 2146), [{"key": "greater frenzyfin", "at": [7155, 2143, z]},
+                                   {"key": "giant combustive zoa", "at": [7151, 2144, z]}], z=z, team="widows")
+    mons = [o for o in w.mobs.values() if o.kind == "monster"]
+    for o in mons:
+        o.spec = copy.deepcopy(o.spec)
+        o.spec.setdefault("specials", []).append({"kind": "hold"})
+        o.hits = o.hits_max = 10 ** 6
+    flo, sca = w.pets()
+    loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+    w._place(flo, (7156, 2145, z), d=0)
+    w._place(sca, (7153, 2142, z), d=0)
+    for o in mons:
+        o.target, o.threat = sca.serial, {sca.serial: 1e9}
+        w._warm(o, True)
+    died, far = None, []
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            for k in range(120):
+                if k == 2:
+                    w.die(flo, mons[1])
+                if k == 6:
+                    w.die(sca, mons[0])
+                    for o in mons:
+                        o.calm_until = 1e9      # pacified from the second death on: the group stays where it is
+                clock.advance(0.5)
+                try:
+                    loop.tick()
+                except Abort as e:
+                    died = str(e)
+                    break
+                if k > 6:
+                    far.append(min(cheb(w.player.pos, o.pos) for o in mons))
+        lines = buf.getvalue().splitlines()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    fell = next((ln for ln in lines if "pets wiped twice: falling back to" in ln), None)
+    left = [ln for ln in lines if "LEAVING" in ln or "leaving a losing fight" in ln]
+    check("the second death: a fall back 12+ off the pair ('pets wiped twice: falling back to ...; regrouping there')",
+          died is None and fell is not None and bool(far) and max(far) >= tamer.NO_PET_R,
+          f"{died} {fell!r} farthest {max(far, default=None)}")
+    check("no leave: no 'LEAVING' and no 'leaving a losing fight' in 60 s (before 2026-12-23: the leave after the regroup)",
+          not left, f"{left[:2]}")
+
+
 def test_no_dip_after_two_wipes():
     print("== two pet deaths at the greater frenzyfin + giant combustive zoa pair (Tidal Tomb level 3): no dip into its "
           "reach till the pets are healed, no 'All Follow Me' and no fall back, 'All Guard Me' for each pet raised ==")
@@ -19514,7 +19568,8 @@ def main():
               test_tidal_large_swing,
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
-              test_standoff_cover_shuttle, test_standoff_melee_on_us, test_no_dip_after_two_wipes,
+              test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
+              test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,
               test_patrol_refusal_holds,

@@ -310,10 +310,16 @@ LEAVE_WIPED_N = 2
 # on Tidal Tomb level 3 ran 220 steps past the level's monsters with FlUOrencePugh left behind: "the more sane thing to
 # do in that situation would have been to fall back somewhere safer and regroup (res/heal the pets) before continuing
 # on"): to no_pet_tile's tile NO_PET_R off each of the group still awake (our trail first), the pets on 'All Follow
-# Me', then the vet supplies raise and heal them there for up to WIPE_FALLBACK_HOLD_S while nothing comes; then the leave
-# goes on, walked as a planned one (the pets waited for) when they are up, at the flight's pace when not
+# Me', then the vet supplies raise and heal them there for up to WIPE_FALLBACK_HOLD_S while nothing comes; then the hunt
+# goes on there, the pets on guard, no dip into the group's reach till they are healed (no_dip). Not a leave (user
+# 2026-12-23, after a 23:37 Tidal Tomb 3 leave: "I thought we fixed it so the runner didn't try to leave the entire
+# dungeon just because pets died a couple of times, it was supposed to just regroup somewhere safe if possible and keep
+# ressing the pets and sending them to fight mobs via 'All Guard Me'"). The group following us there ends the regroup
+# and falls back again (wipe_fallback_due); the leave (LEAVE_WIPED) only once WIPE_FALLBACK_LEGS fall backs at one group
+# have each been followed and it is still on us or within NO_PET_R.
 WIPE_FALLBACK = True
 WIPE_FALLBACK_HOLD_S = 45.0
+WIPE_FALLBACK_LEGS = 3
 TRAIL_N = 400                 # our last tiles walked (Team.trail): the ground cleared behind us (no_pet_tile)
 TRAIL_NEAR = 1                # a tile this close to one of them is on it
 # No live pet and a melee monster coming on (playbook P7, P9, P12, P26: alone, a tamer doesn't trade blows). Live
@@ -3001,9 +3007,13 @@ class Team:
             self.no_pet = self.no_pet_stuck = None          # a pet alive again (raised, or at home): over
         if LEAVE_WIPED and self.no_dip is not None:
             awake = [m for m in self.view(st).mobs if m["war"] and m["serial"] in self.no_dip["group"]]
-            if len(awake) >= LEAVE_WIPED_N:
-                return (f"pets wiped twice at the {self.no_dip['what']}, {len(awake)} of it still awake: leaving a "
-                        f"losing fight"), "attention"
+            falls = self.no_dip.get("falls", 0)
+            if len(awake) >= LEAVE_WIPED_N and (not WIPE_FALLBACK or (
+                    falls >= WIPE_FALLBACK_LEGS and (rg := self.no_dip.get("regroup")) is not None
+                    and rg["over"] is not None and self.wipe_chased(st, awake))):
+                return (f"pets wiped twice at the {self.no_dip['what']}, {len(awake)} of it still awake"
+                        + (f" and after us through {falls} fall backs" if WIPE_FALLBACK else "")
+                        + ": leaving a losing fight"), "attention"
         seen = {p["serial"]: p for p in self.pets(st)}
         for s, name in self.roster.items():
             p = seen.get(s)
@@ -3980,19 +3990,47 @@ class Team:
                 mv.danger.pop(k, None)
         return True
 
+    def wipe_chased(self, st, awake: list) -> bool:
+        """One of the wiped group (`awake`: its monsters in war mode) is on us or within NO_PET_R: it came after us."""
+        pos, mine = self.h.pos(st), {serial_of(a["serial"]) for a in self.h.attackers(st)}
+        return any(m["serial"] in mine or cheb(m["pos"], pos) < NO_PET_R for m in awake)
+
+    def wipe_fallback_due(self, st) -> bool:
+        """WIPE_FALLBACK: a no_dip (pets wiped twice) with LEAVE_WIPED_N or more of its group awake calls for a fall back
+        (wipe_fallback): the first at once, another once a regroup is over with the group after us (wipe_chased), up to
+        WIPE_FALLBACK_LEGS of them; past those the leave (leave_reason)."""
+        nd = self.no_dip
+        if not WIPE_FALLBACK or nd is None or nd.get("falls", 0) >= WIPE_FALLBACK_LEGS:
+            return False
+        awake = [m for m in self.view(st).mobs if m["war"] and m["serial"] in nd["group"]]
+        if len(awake) < LEAVE_WIPED_N:
+            return False
+        rg = nd.get("regroup")
+        if rg is None:
+            return True
+        return rg["over"] is not None and self.wipe_chased(st, awake)
+
+    def regrouping(self) -> bool:
+        """A wipe_fallback regroup holds: no step toward the group (bard_step) meanwhile."""
+        rg = (self.no_dip or {}).get("regroup")
+        return rg is not None and rg["over"] is None
+
     def wipe_fallback(self, st):
-        """WIPE_FALLBACK, once a no_dip (wiped): out of the reach of its group still awake to no_pet_tile's tile, the pets
-        on 'All Follow Me' (the route leaves them the far way, as no_pet_flee's); then the regroup (regroup_over) holds
-        there for up to WIPE_FALLBACK_HOLD_S, the tick's fight without a pull meanwhile (HuntLoop.combat_step: the vet
-        supplies raise and heal the pets, a potion, the stand-off out of a scorch, the cover out of a shot)."""
+        """WIPE_FALLBACK, a no_dip (wiped) due (wipe_fallback_due): out of the reach of its group still awake to
+        no_pet_tile's tile, the pets on 'All Follow Me' (the route leaves them the far way, as no_pet_flee's); then the
+        regroup (regroup_over) holds there for up to WIPE_FALLBACK_HOLD_S, the tick's fight without a pull meanwhile
+        (HuntLoop.combat_step: the vet supplies raise and heal the pets, a potion, the stand-off out of a scorch, the
+        cover out of a shot). Then the hunt goes on."""
         nd, h = self.no_dip, self.h
-        if nd is None or nd.get("fell_back"):
+        if nd is None:
             return
-        nd["fell_back"] = True
+        nd["falls"] = nd.get("falls", 0) + 1
         group = [m for m in self.view(st).mobs if m["war"] and m["serial"] in nd["group"]]
         to, note = self.no_pet_tile(st, group) if group else (None, "")
+        leg = f" (fall back {nd['falls']} of {WIPE_FALLBACK_LEGS})" if nd["falls"] > 1 else ""
         if to is not None:
-            log(f"pets wiped twice: falling back to {to[:2]}, {NO_PET_R}+ off the {nd['what']}{note}; regrouping there")
+            log(f"pets wiped twice: falling back to {to[:2]}, {NO_PET_R}+ off the {nd['what']}{note}{leg}; "
+                f"regrouping there")
             self.count("wipe_fallbacks")
             self.say("all follow me")
             h.doing("retreat", f"Falling back from the {nd['what']} to regroup", to[:2])
@@ -4052,8 +4090,8 @@ class Team:
         else:
             return None
         rg["over"] = (why is None, why)
-        log("pets wiped twice: regrouped, the pets up; the leave goes on with them" if why is None
-            else f"pets wiped twice: regroup over ({why}); the leave goes on")
+        log("pets wiped twice: regrouped, the pets up; the hunt goes on" if why is None
+            else f"pets wiped twice: regroup over ({why})")
         h.memory.job_event("hunt", "wipe_fallback", {"group": sorted(set(nd["what"].split(", "))), "to": rg["to"],
                                                      "regrouped": why is None, "why": why}, **h._where(st))
         return rg["over"]
@@ -9167,6 +9205,12 @@ class Team:
             return False
         if not BARD_STEP_MID_CHANNEL and now < self.vet_busy_until and not peek:
             self.step_why = ("channel", "out of our sight, and no step mid-channel")
+            return False
+        if self.regrouping():
+            # a regroup holds off the group that wiped the pets: no step back toward it to see a target (live
+            # hunt-20261223-232703-2cd5 23:37:46 "to see the bard target" 2 steps off the fall back's tile, 10 off the
+            # toxic zoa: the regroup over at once, "the giant toxic zoa 10 off")
+            self.step_why = ("regroup", "out of our sight, and regrouping after the pets were wiped: no step")
             return False
         if peek and not PEEK_ON_US and (any(serial_of(a["serial"]) != serial for a in h.attackers(st))
                      or ((ch := h.chaser(st)) is not None and serial_of(ch["serial"]) != serial)):

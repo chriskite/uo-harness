@@ -2180,7 +2180,8 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      principle (playbook P9). Simulator: docs/SIM.md "Tidal Tomb level 3: no 'All Follow Me' for the pets, the leave
      held (2026-12-20)"; test_sim `test_no_dip_after_two_wipes`.
      **And the visit is left** while `LEAVE_WIPED_N` (2) or more of that group are still awake (`LEAVE_WIPED`,
-     `Team.leave_reason`: "pets wiped twice at the <types>, N of it still awake: leaving a losing fight"). The cases:
+     `Team.leave_reason`: "pets wiped twice at the <types>, N of it still awake: leaving a losing fight"); since
+     2026-12-23 only as the last resort, after the fall backs below. The cases:
      live 2026-12-20, Time Dungeon level 1 with Clicquot and Borealish. At 18:22:47 the pets were wiped twice at three
      greater earth elementals and Logan died at 18:23:29. At 18:44:13 they were wiped twice at an apostate captain, a
      soldier and two mages, and he died at 18:44:25. Simulator, 48 seeds, paired against off:
@@ -2221,6 +2222,32 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      The TT 3 death more is seed 136's walk in on level 1 a visit later (a level 1 noughtilus), not the fall back. The 7
      Time runs ended with a pet dead at home (it died on the leave's walk after a short regroup, its ghost not raised
      before the recall) are the open issue.
+
+     **Then the hunt goes on, no leave** (since 2026-12-23; the leave after the regroup above is gone). User, after
+     hunt-20261223-232703-2cd5 left TT 3 at 23:37:47: "it was supposed to just regroup somewhere safe if possible and
+     keep ressing the pets and sending them to fight mobs via "All Guard Me" to keep Logan from taking damage". After the
+     regroup ("pets wiped twice: regrouped, the pets up; the hunt goes on" / "regroup over (<why>)") the hunt goes on
+     from there. The group after us (one of it on us or within 12: `Team.wipe_chased`) calls for another fall back
+     (`wipe_fallback_due`, "(fall back 2 of 3)"). The leave comes only when `WIPE_FALLBACK_LEGS` (3) fall backs at one
+     group were made and it is still after us ("… still awake and after us through 3 fall backs: leaving a losing
+     fight"); that one is never called off as healed. While a regroup holds, no step to see a bard target
+     (`Team.regrouping`, `bard_step`): at 23:37:46 such a step, 2 tiles off the fall back's tile, put Logan 10 from the
+     toxic zoa and ended the regroup after 3 s. test_sim `test_wipe_regroup_no_leave`. Simulator, 48 seeds, paired
+     against the leave after the regroup:
+
+     | | leave after it | hunt goes on |
+     |---|---|---|
+     | Tidal Tomb 3: runs with a Logan death | 9 | 7 |
+     | Tidal Tomb 3: banked a run | 90,308 | 95,974 |
+     | Tidal Tomb 3: damage on Logan a run | 199 | 184 |
+     | Tidal Tomb 3: pet deaths | 43 | 41 |
+     | Time 1 (AlaFlambe, Bussin): runs with a Logan death | 14 | 27 |
+     | Time 1: banked a run | 45,572 | 37,515 |
+     | Time 1: pet deaths | 171 | 212 |
+
+     **Known cost: Time 1.** User decision 2026-12-24: Time Dungeon level 1 is not important and doesn't decide this
+     rule, the runner does too poorly there to be used at all today; judge it on the dungeons played, such as Tidal
+     Tomb 3. No tuning of `WIPE_FALLBACK_LEGS` against Time 1. Before Time 1 is hunted again, look at this rule first.
    - **Pet commands said by hand** (`Team.heard_command`). The server sends our own speech back (the 0xAE from our
      serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s) of the same one said by `say` is its
      echo; any other was typed in the client by the user, and the pet state follows it ("the pets told "All Guard Me" by
