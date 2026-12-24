@@ -3998,6 +3998,12 @@ and "Such a refusal holds for every monster until its cause changes" (`PATROL_HO
   for low vet supplies. Level 2 seed 23's death with `PATROL_HOLD` came after the patrol at a soulcatcher was held for
   an idle astral zoa's eyes. The crawl then patrolled 61 steps on and walked 31 steps back to a corpse past the awake
   soulcatcher and zoa. The hold sends the crawl's walk where the pets would have gone, with Logan on it.
+- **`PATROL_HOLD` on since the nightly 2026-12-24**: live its patrol after a refusal ended in a fight at the refused
+  monster 8 of 13, 7 of 12, 7 of 10 and 5 of 6 times (docs/NIGHTLY_TODO.md `loot-pets-clear-live`), the last one with
+  three pet deaths. New batches, off -> on, both with `PATROL_EYE_KEEP_S`, same seeds from 17 on: level 2 (32 runs)
+  runs with a death 0 -> 0, value 251,933 -> 253,901 an hour, damage on Logan 5,867 -> 4,872; level 3 (48 runs) 13 -> 12,
+  302,101 -> 308,029, 14,432 -> 14,990, pet deaths 9.1 -> 8.7 an hour. With the 16-run sets of it alone above, 16 -> 16
+  runs with a death in 112. `LOOT_PETS_CLEAR` stays off: a pet died within 30 s of 2 of 431 loot walks.
 
 ### Tidal Tomb: room in the pack for one kill's gold (2026-12-19)
 

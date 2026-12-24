@@ -35,7 +35,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
-### loot-pets-clear-live: the loot walk off hurt fighting pets, and a patrol refusal that holds (built, off)
+### loot-pets-clear-live: the loot walk off hurt fighting pets (built, off; the patrol hold is on since 2026-12-24)
 
 - **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 finding 2 (the 21:14:10 loot walk 15 steps off while
   FlUOrencePugh fought at 57 %, dead at 21:14:36, the start of the chain to Logan's death at 21:15:16; 'All Patrol' at
@@ -48,7 +48,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   loot tile (or a pet's ghost lies with a monster awake), and how often does a pet die within 30 s after one? How often
   does an 'All Patrol' go out within 15 s of a "no 'All Patrol' at ..." refusal, and does a fight follow at the refused
   monster?
-- **Until then**: both switches off (harness/tamer.py); the loot walk and the patrol behave as before ac2d533.
+- **Until then**: `LOOT_PETS_CLEAR` off (harness/tamer.py), `PATROL_HOLD` on since 2026-12-24.
 - **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), the "to the corpse: looting from" lines with the pets'
   hits and positions from `python harness/play_review.py --task <id> --moment <HH:MM:SS>` at each; pet deaths ("is
   dead:") within 30 s after; and "no 'All Patrol' at" followed by "said \"All Patrol\"" within 15 s.
@@ -79,6 +79,12 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   dead:" line within 30 s after one 11 times (084608-5b36 08:52:37, 09:17:42; 095218-64a9 11:06:48, 11:13:52, 11:14:10,
   11:21:58; 120246-7977 12:36:53; 123859-64b5 13:19:11; 134734-d3b7 13:52:21; 213233-5933 22:47:10-17 both pets). The
   PATROL_HOLD count is met; its level 2/3 batches not run (no batch over 2 runs tonight).
+  2026-12-24 (nightly, the 10 hunt task logs 2026-12-23 11:10 to 2026-12-24 02:00, TT and Winterlands): 6 such patrols, a
+  fight at the refused monster within 60 s after 5 (11:28:54 astral zoa, 13:03:40 giant astral zoa, 15:29:46 astral zoa,
+  23:36:58 buccaneer with three pet deaths, 23:55:28 mariner). Batches level 2 (32 runs) and 3 (48 runs): with
+  `PATROL_HOLD` 13 -> 12 runs with a death, value an hour up on both; with the sets of 2026-12-19 16 -> 16 in 112. **It is
+  on** (docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal holds"). Loot walks: 431 "looting
+  from" lines, a pet dead within 30 s after 2 (171047-24f6 17:15:09, 001353-5d2f 01:10:08): the loot half stays open.
 
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 

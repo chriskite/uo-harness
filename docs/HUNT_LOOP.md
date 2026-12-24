@@ -2825,7 +2825,7 @@ counts among those eyes, where it stood, until it is seen dead or its tile is in
 since 2026-12-24; live 2026-12-23 23:36:49-54, hunt-20261223-232703-2cd5: refused for a giant toxic zoa 16 off, sent 3
 steps farther back with the zoa out of view, three pet deaths; test_sim `test_patrol_eye_remembered`). **Such a refusal
 holds for every monster until its cause changes** (`PATROL_HOLD`,
-`Team.patrol_hold`, built 2026-12-19, off; run review hunt-20261219-203304-a3c8 finding 2): no patrol at a farther monster
+`Team.patrol_hold`, built 2026-12-19, on since 2026-12-24; run review hunt-20261219-203304-a3c8 finding 2): no patrol at a farther monster
 past it while the refused one is idle within 14 of us and an idle one still sees its fight (`fight_eye` again): "no 'All
 Patrol' at the <kind> 0x… N tiles off: the refusal at the <kind> 0x… holds: the pets would fight it within 5 of it in
 the range and sight of the idle <kind> 0x… (<why>)". It ends when the refused one wakes, dies, falls past 14 or no eye

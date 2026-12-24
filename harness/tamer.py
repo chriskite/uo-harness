@@ -1933,9 +1933,10 @@ PATROL_NOTE_S = 30.0          # patrol_note: the same reason for no patrol logge
 # eye on its fight any more). Live 2026-12-19 21:13:01-07 (hunt-20261219-203304-a3c8, run review finding 2, Tidal Tomb
 # level 2): "no 'All Patrol' at the combustive zoa ... in the range and sight of the idle scourgeon", then 'All Patrol'
 # at a drowned mariner 14 off past it, the pets 11 tiles away, Logan left 9 off the zoa, a lighthouse shellpod and the
-# scourgeon, which came on him 8 s later (59 + 35); seven monsters awake in the room within 70 s. Built, off: with
-# LOOT_PETS_CLEAR, level 2 runs with a death 2 -> 4 in 64 simulated runs (docs/SIM.md, as LOOT_PETS_CLEAR's).
-PATROL_HOLD = False
+# scourgeon, which came on him 8 s later (59 + 35); seven monsters awake in the room within 70 s. Built, off (with
+# LOOT_PETS_CLEAR, level 2 runs with a death 2 -> 4 in 64 simulated runs); on since 2026-12-24: alone, 112 runs off
+# against 112 on (levels 2 and 3), 16 -> 16 with a death and more value an hour (docs/SIM.md, as LOOT_PETS_CLEAR's)
+PATROL_HOLD = True
 # ...and an idle monster seen this lately whose tile has left the view (18 tiles) still counts among the eyes on a fight
 # (fight_eyes). Live 2026-12-23 23:36:49-54 (hunt-20261223-232703-2cd5, run review finding 1, Tidal Tomb level 3) "no
 # 'All Patrol' at the drowned buccaneer ... in the range and sight of the idle giant toxic zoa", 4 s later, the zoa 20 off
