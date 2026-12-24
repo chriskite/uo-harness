@@ -657,6 +657,19 @@ def load_prior(con, spot=None, fights=None) -> Model:
 
 
 # --------------------------------------------------------------------------- the crawl
+def behind_boxes(floor: Floor, wps: list, boxes) -> list:
+    """The waypoints `wps` reached from the way out only through a --crawl-avoid box (x0, y0, x1, y1): walking there is a
+    visit to the box. Live 2026-12-24 13:36:06-37:29 (hunt-20261224-132939-b452) the patrol to (7170, 1914), reached only
+    across Tidal Tomb 3's north-east room, fought in it (a pet at 33 %). None when the way out lies in a box (the
+    Winterlands' station), or when that would leave no waypoint."""
+    boxed = {t for t in floor.adj if any(b[0] <= t[0] <= b[2] and b[1] <= t[1] <= b[3] for b in boxes)}
+    if not boxed or floor.exit in boxed:
+        return []
+    free = floor.bfs(floor.exit, blocked=boxed)
+    behind = [w for w in wps if w not in free]
+    return behind if len(behind) < len(wps) else []
+
+
 class Crawl:
     """Patrol state for one runner. `hunt` is the HuntLoop (its args, mover, human,
     pick_target, attackers, leave_reason); the floor is built on the first `setup`."""
@@ -750,6 +763,9 @@ class Crawl:
             log(f"crawl: keeping out of {len(self.boxes)} box(es)"
                 + (f" and outside {len(self.keep_in)} crawl box(es)" if self.keep_in else "")
                 + f", {len(keep_out)} floor tiles")
+        if behind := behind_boxes(self.floor, self.wps, self.boxes):
+            self.wps = [w for w in self.wps if w not in behind]
+            log(f"crawl: {len(behind)} waypoint(s) reached only through a kept-out box dropped: {behind}")
         self.cell_of = cells(self.floor, self.wps)
         self.zone = [self.floor.dist_exit[w] // ZONE_BAND + 1 for w in self.wps]
         prefer = [tuple(b) for b in (getattr(self.a, "crawl_prefer", None) or [])]

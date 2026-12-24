@@ -341,6 +341,23 @@ def test_locked_door():
     check("the same door twice: nothing more", len(c.wps) == n)
 
 
+def test_behind_boxes():
+    print("== a --crawl-avoid room in the only way to another: the waypoints beyond it go too ==")
+    near = {(x, y) for x in range(0, 12) for y in range(0, 6)}
+    room = {(x, y) for x in range(12, 20) for y in range(0, 6)}
+    far = {(x, y) for x in range(20, 32) for y in range(0, 6)}
+    box = [(12, 0, 19, 5)]
+    floor = grid_floor(near | room | far, (0, 0))
+    wps = [w for w in crawl.waypoints(floor, 4, ()) if w not in room]
+    got = crawl.behind_boxes(floor, wps, box)
+    check("the far room's dropped, the near one's kept", got and set(got) == {w for w in wps if w in far}, got)
+    way_round = {(x, 7) for x in range(0, 32)} | {(0, 6), (31, 6)}
+    floor = grid_floor(near | room | far | way_round, (0, 0))
+    check("a way round the box: none", crawl.behind_boxes(floor, wps, box) == [], crawl.behind_boxes(floor, wps, box))
+    floor = grid_floor(near | room | far, (15, 2))
+    check("the way out in the box (the Winterlands' station): none", crawl.behind_boxes(floor, wps, box) == [], "")
+
+
 def test_zones():
     print("== zones: every one open, closed by its survival leaves ==")
     c = make_crawl(crawl.Model(), crawl_max_hits=5.0)          # hits lost alone never make a type avoided here
@@ -756,6 +773,7 @@ if __name__ == "__main__":
     test_kill_cost()
     test_zones()
     test_locked_door()
+    test_behind_boxes()
     test_hunted()
     test_reach()
     test_hunt_home()

@@ -3687,7 +3687,11 @@ moongate, and never near a red one).
   `DANGER_COST_X` (they keep out where they can; the route steps to the way out are counted round it), and
   a monster standing in it is never pulled or patrolled toward: it is fought only once it attacks
   (`Crawl.avoid`; before 2026-12-14 a target in the box was still taken, and one pulled from the walkway took
-  the fight down into the Ossuary's two-layer room). For the Mausoleum, `5170 690 5188 718` is the
+  the fight down into the Ossuary's two-layer room). A waypoint reached from the way out only through the box is
+  dropped with it (since 2026-12-24: "crawl: 13 waypoint(s) reached only through a kept-out box dropped: [...]"; not
+  for a box the way out lies in, the Winterlands' station): live hunt-20261224-132939-b452 13:36 the patrol crossed
+  Tidal Tomb 3's kept-out north-east room to the loop north of it and fought there; that loop is out of the patrol
+  now too. For the Mausoleum, `5170 690 5188 718` is the
   nightstalker room Logan never went into (user 2026-10-13: stay out for now). For the Ossuary's level 3,
   `5618 1114 5640 1142` is the two-layer room west of the arrival and `5558 985 5605 1046` the big north-west
   room with its two approaches (user 2026-12-14: "super dangerous to human players too"), `5645 1078 5662 1102` the
