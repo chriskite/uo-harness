@@ -7600,6 +7600,11 @@ each put to the widow whose attack animation came within 0.06 s before it and no
   ticks would (90-135) against ~600 expected at Poisoning 27 %, and the numbers shown on a killed monster add up to its hits
   exactly (median ratio 1.00: 39 types in Tidal Tomb, 21 in Winterlands, 24 in Aegis Keep), so none goes unshown. Chance 0.
 
+**Effect** (48 runs, seed 17, against the same live window; before: 96 runs of tonight's base): the kill time, simulated over
+live, 1.40 -> 0.94 (0.92-0.97, 16 types) on Tidal Tomb 3, 0.98 (0.94-1.03, 14 types) on Aegis 3 and 1.04 (1.02-1.06, 19
+types) in Winterlands (1.33-1.40 the nights before). Tidal Tomb 3's kills an hour 77.8 -> 98.7 (live 85.7), Logan's deaths to
+monsters 1.5 -> 0.4 (live 0.4), the damage on him 793 -> 267 (live 372).
+
 Test: `test_widows_disease_ticks`.
 
 **AlaFlambe + Bussin** (`phoenix_incubus`, the user's team from 2026-10-28: Bussin an incubus, utility class, level 11,
