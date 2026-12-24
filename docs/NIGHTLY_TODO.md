@@ -152,74 +152,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   1.7-2.0 s after its '*digs*' (a pincer crab's '*emerges*' 3-4 off): none without a named source within 1. Still 1 in
   the week.
 
-### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn
-
-- **Added**: 2026-12-19, the Winterlands simulator build (docs/SIM.md "Winterlands"; user: "build a simulator for
-  Winterlands and prove that your runner actually does a good job before we try again live").
-- **Where**: winterlands (Normal and Hard islands; shardling, snow serpent, black ice, packed snow, every spawn).
-- **Question**: five numbers the scenario guessed, three of which the live runner reads as keep-off rules: the
-  shardling's shard radius round its target (5), the snow serpent's surfacing radius (6), black ice's ranged hit on
-  Logan (its pets' 66-77 stands in), the packed snow's roll cadence (every 14 s) and radius (1), the respawn (180-360 s).
-- **Until then**: `harness/data/sim/winterlands.json` `specials.shardling[0].radius`, `specials["snow serpent"][0]
-  .radius`, `ranged_observed["black ice"]`, `specials["packed snow"][0]` `every_s`/`radius`, `defaults.respawn_s`;
-  the live runner's TARGET_AREA from the first two (tamer, read from the scenario).
-- **Look**: on a night with Winterlands play: `python harness/damage_review.py --window <the stretch>` for each
-  session in the day's capture; per hit of these kinds, the victim's distance from the landing tile (the shard art,
-  the serpent's surfacing tile, the packed snow's 'You are bowled over!'), and black ice's numbers on Logan with its
-  distance; re-sightings of a spawn point after its kill for the respawn.
-- **Decide**: 10+ shard and surfacing hits each (hit and missed ours within 8 of the landing) set the radius to the
-  largest distance hit; 3+ black ice numbers on Logan set `damage_player`, none in 10+ fights with it in range sets
-  `none`; 5+ re-sightings set `respawn_s`. Change the scenario's numbers and their notes, rerun the docs/SIM.md
-  "Winterlands" batch, record the result there.
-- **Evidence so far**: 2026-12-20 (commit 703d527, captures 20261219_115610 and 20261219_230549): the shard radius
-  is settled at 6, measured from where the victim stood at the burst (17 of 17 hit within 6, 0 of 16 at 7+), and the
-  burst comes 2.92-3.20 s after the crystal 0xA248 lands (know #17404). Black ice has no ranged hit: it sprays a 90°
-  cone 0.58-0.62 s after action 5, hitting 61-86 on Logan (n=6) at 5-10 tiles (know #17403). Its 12-tile reach is a
-  guess: he was hit at 10 and spared at 16. The kobold device reaches 1 (6 of 6 hit at 0-1, 0 of 15 at 2; #17405).
-  Still open: the black ice cone's reach, the serpent's radius 6, the packed snow's cadence and radius, and the respawn.
-  2026-12-21 (nightly): respawn only (see winterlands-workshop-respawn): the workshop kinds re-sighted within 3 tiles of
-  their kill 110 times in the same stretch, 113-1,279 s, median 276 s (`defaults.respawn_s` 180-360). Shard, serpent,
-  black ice and packed snow not run.
-  2026-12-22 (nightly, the damage reviews of the 7 Winterlands runner stretches of 2026-12-21, 4.37 h, and aoe_scan
-  over captures 20261221_081633, 20261221_124038, 20261221_154232): black ice's cone on Logan 5 times ("Ice shards
-  pierce your armor!" 0.65-1.05 s after its action 5), 64-76 (median 71), at 4, 7, 13, 14 and 16 tiles from it: its
-  reach is past the 12 guessed. Packed snow: 92 '*packs snow*' by 39 snows, the gaps of one snow under 60 s 7.5-12.3 s
-  (n=53, median 8.0; the scenario's `every_s` 14); 'You are bowled over!' on Logan 4 times, 3-13 off the snow at its
-  emote (it rolls), its landing tile not read. Serpent surfacings and respawn not run.
-  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 over the 8 Winterlands tasks of 2026-12-22):
-  black ice's cone on Logan 11 times ("Ice shards pierce your armor!" 0.70-0.94 s after its action 5), 63-72 (median
-  67), at 4, 4, 6, 6, 6, 10, 11, 11, 13, 13 and 14 tiles; its action 5 with no line on him 5 times at 9-17. Packed snow:
-  128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s (n=83, median 8.0; `every_s` 14); 'You are
-  bowled over!' on Logan 5 times (30-49), 3-12 off the snow at its emote 1.1-1.6 s before, its landing tile not read.
-  Serpent surfacings and respawn not run.
-
-### winterlands-mirror-ice-pets: why do the pets turn back from a mirror ice that shows as Logan?
-
-- **Added**: 2026-12-20, live hunt-20261220-085944-860d 09:16:24-09:16:40: the mirror ice 0x0015DDA2 showed as "logan
-  wolf" (its name and our look) from 13 tiles; three 'All Kill' at it, each time the pets walked 4-5 tiles toward it
-  and came back to Logan, then "neither fighting the pets nor us for 15 s; skipping it".
-- **Where**: winterlands (mirror ice, both instances).
-- **Question**: do the pets refuse a target that looks like their master (the server's pet AI), lose it on its
-  '*reflects*', or is it range or pathing? Should the runner pull mirror ice at all?
-- **Until then**: it is pulled and skipped after 15 s like any target the pets don't take.
-- **Look**: on a night with Winterlands play, every mirror ice in the day's capture (`play_review --moment` round each
-  'All Kill' at one): its name and body before and after '*reflects*', the pets' path, whether any pet ever hit it,
-  and the kills of mirror ice by our pets with what came first.
-- **Decide**: pets never hit one that shows as us (3+ cases) → `--never-aggro` it in Winterlands while it shows as us
-  (or for good); pets take it when it doesn't → only then; otherwise record what was seen.
-- **Evidence so far**: the one case above.
-  2026-12-21 (nightly, the Winterlands task logs 2026-12-20 09:00 to 2026-12-21 00:19): 7 more mirror ice that showed
-  as "Logan Wolf" (0x0015ED2E, 0x001AD8D0, 0x001C72EE, 0x001CD5B3, 0x001FCFD4, 0x001FE31D, 0x00203ED7); 6 killed by the
-  pets under that name, 2 dropped after 15 s first (0x001C72EE then killed as mirror ice, 0x00203ED7 then killed as us);
-  of the 14 mirror ice targeted in all, 12 killed.
-  2026-12-22 (nightly, the 10 Winterlands task logs of 2026-12-21): 1 mirror ice targeted (210522-3022 0x0010A51F,
-  21:22:00 'All Kill' at it as "mirror ice" 12 off; it left the client's world at 21:22:06, came back at 21:22:19 named
-  "FlUOrencePugh", a pet's look, and the pets killed it at 21:22:23). None showed as Logan.
-  2026-12-23 (nightly, the 8 Winterlands task logs of 2026-12-22): 1 mirror ice targeted (081415-616d 0x00173BF4,
-  08:30:58 'All Kill' at it as "mirror ice" 12 off; from 08:31:03 it showed as "Logan Wolf" and two more 'All Kill' at
-  it 12 and 10 off with no pet on it; dropped after 15 s at 08:31:13; at 08:31:50 it showed as "FlUOrencePugh" 3 off,
-  'All Kill', killed by the pets at 08:31:58). 1 more that showed as us with no pet hit on it under that name.
-
 ### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
 
 - **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
@@ -688,6 +620,90 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Done
 
+### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn (done 2026-12-24)
+
+- **Added**: 2026-12-19, the Winterlands simulator build (docs/SIM.md "Winterlands"; user: "build a simulator for
+  Winterlands and prove that your runner actually does a good job before we try again live").
+- **Where**: winterlands (Normal and Hard islands; shardling, snow serpent, black ice, packed snow, every spawn).
+- **Question**: five numbers the scenario guessed, three of which the live runner reads as keep-off rules: the
+  shardling's shard radius round its target (5), the snow serpent's surfacing radius (6), black ice's ranged hit on
+  Logan (its pets' 66-77 stands in), the packed snow's roll cadence (every 14 s) and radius (1), the respawn (180-360 s).
+- **Until then**: `harness/data/sim/winterlands.json` `specials.shardling[0].radius`, `specials["snow serpent"][0]
+  .radius`, `ranged_observed["black ice"]`, `specials["packed snow"][0]` `every_s`/`radius`, `defaults.respawn_s`;
+  the live runner's TARGET_AREA from the first two (tamer, read from the scenario).
+- **Look**: on a night with Winterlands play: `python harness/damage_review.py --window <the stretch>` for each
+  session in the day's capture; per hit of these kinds, the victim's distance from the landing tile (the shard art,
+  the serpent's surfacing tile, the packed snow's 'You are bowled over!'), and black ice's numbers on Logan with its
+  distance; re-sightings of a spawn point after its kill for the respawn.
+- **Decide**: 10+ shard and surfacing hits each (hit and missed ours within 8 of the landing) set the radius to the
+  largest distance hit; 3+ black ice numbers on Logan set `damage_player`, none in 10+ fights with it in range sets
+  `none`; 5+ re-sightings set `respawn_s`. Change the scenario's numbers and their notes, rerun the docs/SIM.md
+  "Winterlands" batch, record the result there.
+- **Evidence so far**: 2026-12-20 (commit 703d527, captures 20261219_115610 and 20261219_230549): the shard radius
+  is settled at 6, measured from where the victim stood at the burst (17 of 17 hit within 6, 0 of 16 at 7+), and the
+  burst comes 2.92-3.20 s after the crystal 0xA248 lands (know #17404). Black ice has no ranged hit: it sprays a 90°
+  cone 0.58-0.62 s after action 5, hitting 61-86 on Logan (n=6) at 5-10 tiles (know #17403). Its 12-tile reach is a
+  guess: he was hit at 10 and spared at 16. The kobold device reaches 1 (6 of 6 hit at 0-1, 0 of 15 at 2; #17405).
+  Still open: the black ice cone's reach, the serpent's radius 6, the packed snow's cadence and radius, and the respawn.
+  2026-12-21 (nightly): respawn only (see winterlands-workshop-respawn): the workshop kinds re-sighted within 3 tiles of
+  their kill 110 times in the same stretch, 113-1,279 s, median 276 s (`defaults.respawn_s` 180-360). Shard, serpent,
+  black ice and packed snow not run.
+  2026-12-22 (nightly, the damage reviews of the 7 Winterlands runner stretches of 2026-12-21, 4.37 h, and aoe_scan
+  over captures 20261221_081633, 20261221_124038, 20261221_154232): black ice's cone on Logan 5 times ("Ice shards
+  pierce your armor!" 0.65-1.05 s after its action 5), 64-76 (median 71), at 4, 7, 13, 14 and 16 tiles from it: its
+  reach is past the 12 guessed. Packed snow: 92 '*packs snow*' by 39 snows, the gaps of one snow under 60 s 7.5-12.3 s
+  (n=53, median 8.0; the scenario's `every_s` 14); 'You are bowled over!' on Logan 4 times, 3-13 off the snow at its
+  emote (it rolls), its landing tile not read. Serpent surfacings and respawn not run.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 over the 8 Winterlands tasks of 2026-12-22):
+  black ice's cone on Logan 11 times ("Ice shards pierce your armor!" 0.70-0.94 s after its action 5), 63-72 (median
+  67), at 4, 4, 6, 6, 6, 10, 11, 11, 13, 13 and 14 tiles; its action 5 with no line on him 5 times at 9-17. Packed snow:
+  128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s (n=83, median 8.0; `every_s` 14); 'You are
+  bowled over!' on Logan 5 times (30-49), 3-12 off the snow at its emote 1.1-1.6 s before, its landing tile not read.
+  Serpent surfacings and respawn not run.
+  2026-12-24 (nightly, a WorldRuntime replay of the eight tags of `calibration.tags`, 20.0 h on the island): 80
+  '*submerges*', 65 with the serpent seen up again: Logan hit 18 of 31 times within 6 of it, 0 of 21 at 7-12, the pets
+  67 of 112 within 6. 405 '*packs snow*': it rolls down the line to the tile its target stood on at the cue, 1.02 s and
+  0.065 s a tile after it; on the line hit 7 of 7, 1 off it 11 of 22, 2 off 0 of 25, 3+ off 1 of 262. Respawn, of 3,750
+  deaths with Logan staying within 16 of the spot counted till he left (Kaplan-Meier): none in 120 s, half by 176 s, 69 %
+  by 224 s.
+- **Answer** (2026-12-24, nightly): the shard radius 6 (2026-12-20); the serpent's 6, each within it hit with 0.6 (Logan
+  0.58); black ice no ranged hit, its cone 18 long (2026-12-22); the packed snow's roll every 8.0 s down its line, 1
+  wide (`specials."packed snow"[0].roll`); `defaults.respawn_s` 180-360 -> 120-240. docs/SIM.md "Winterlands: the packed
+  snow's roll, the casters' spells, the spawns and the gifts (nightly 2026-12-24)", its batches there.
+
+### winterlands-mirror-ice-pets: why do the pets turn back from a mirror ice that shows as Logan? (done 2026-12-24)
+
+- **Added**: 2026-12-20, live hunt-20261220-085944-860d 09:16:24-09:16:40: the mirror ice 0x0015DDA2 showed as "logan
+  wolf" (its name and our look) from 13 tiles; three 'All Kill' at it, each time the pets walked 4-5 tiles toward it
+  and came back to Logan, then "neither fighting the pets nor us for 15 s; skipping it".
+- **Where**: winterlands (mirror ice, both instances).
+- **Question**: do the pets refuse a target that looks like their master (the server's pet AI), lose it on its
+  '*reflects*', or is it range or pathing? Should the runner pull mirror ice at all?
+- **Until then**: it is pulled and skipped after 15 s like any target the pets don't take.
+- **Look**: on a night with Winterlands play, every mirror ice in the day's capture (`play_review --moment` round each
+  'All Kill' at one): its name and body before and after '*reflects*', the pets' path, whether any pet ever hit it,
+  and the kills of mirror ice by our pets with what came first.
+- **Decide**: pets never hit one that shows as us (3+ cases) → `--never-aggro` it in Winterlands while it shows as us
+  (or for good); pets take it when it doesn't → only then; otherwise record what was seen.
+- **Evidence so far**: the one case above.
+  2026-12-21 (nightly, the Winterlands task logs 2026-12-20 09:00 to 2026-12-21 00:19): 7 more mirror ice that showed
+  as "Logan Wolf" (0x0015ED2E, 0x001AD8D0, 0x001C72EE, 0x001CD5B3, 0x001FCFD4, 0x001FE31D, 0x00203ED7); 6 killed by the
+  pets under that name, 2 dropped after 15 s first (0x001C72EE then killed as mirror ice, 0x00203ED7 then killed as us);
+  of the 14 mirror ice targeted in all, 12 killed.
+  2026-12-22 (nightly, the 10 Winterlands task logs of 2026-12-21): 1 mirror ice targeted (210522-3022 0x0010A51F,
+  21:22:00 'All Kill' at it as "mirror ice" 12 off; it left the client's world at 21:22:06, came back at 21:22:19 named
+  "FlUOrencePugh", a pet's look, and the pets killed it at 21:22:23). None showed as Logan.
+  2026-12-23 (nightly, the 8 Winterlands task logs of 2026-12-22): 1 mirror ice targeted (081415-616d 0x00173BF4,
+  08:30:58 'All Kill' at it as "mirror ice" 12 off; from 08:31:03 it showed as "Logan Wolf" and two more 'All Kill' at
+  it 12 and 10 off with no pet on it; dropped after 15 s at 08:31:13; at 08:31:50 it showed as "FlUOrencePugh" 3 off,
+  'All Kill', killed by the pets at 08:31:58). 1 more that showed as us with no pet hit on it under that name.
+  2026-12-24 (nightly, a WorldRuntime replay of the eight tags of `calibration.tags`): of 21 mirror ice targeted or hit
+  11 showed as "Logan Wolf" at some time; 8 of them the pets killed or fought under that name (12-31 numbers on each),
+  3 (0x0015DDA2, 0x001C72EE, 0x00173BF4) had 'All Kill's and no number for the 31 s they showed so, and were killed after
+  it changed. All 21 died. (A mirror ice shows as other players' pets too: "davebug", an unknown type of the digest.)
+- **Answer** (2026-12-24, nightly): the pets do take one that shows as us, 8 of 11 times; the 3 they turned back from cost
+  the 15 s skip and were killed later. Recorded, no change.
+
 ### lowtide-scavenger-swing: the lowtide scavenger's '*takes large swing*' reach (done 2026-12-22)
 
 - **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 ("Unknown": '*takes large swing*' 29 on Logan 1 off).
@@ -828,6 +844,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   (winterlands normal, 96 runs seed 17, 18 min, 1 ticket, `--heal-in-place --vet-range 5`) 120 -> 276: points a
   session 34,312 -> 34,116, runs with a Logan death 2 -> 0, kills 49.2 -> 48.8 a run (the 120 arm ran before
   `GOLD_PILE_Q` 0.9 landed, the 276 arm after).
+- **Later** (2026-12-24, nightly, the Look over the eight tags of `calibration.tags`): the 276 s counted Logan's own
+  absences (a respawn he wasn't there to see is seen late). With only his stays within 16 of the spot counted, his
+  leaving a censoring (Kaplan-Meier over 3,750 deaths of every kind): none in the first 120 s, half back by 176 s, 69 % by
+  224 s. `defaults.respawn_s` 180-360 -> 120-240; `crawl.PREFER_REST_S` stays 276 until a batch says otherwise.
 
 ### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect (done 2026-12-21)
 

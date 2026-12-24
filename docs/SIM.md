@@ -10083,3 +10083,63 @@ nearest-monster reading of its carve's ticks; parity's SCAN_V 7 files them under
   `melee_damage`, so no `melee_player`, and their swing at Logan crashed the run (a run in each 96-run Winterlands batch:
   2026-12-21 seed 62, tonight seeds 78 and 83). Now Logan takes the type's measured `melee` (live the slush water's
   5-7 on him, n=3). test_sim `test_winterlands_melee_no_wiki`.
+
+### Winterlands: whose number it was (nightly 2026-12-24)
+
+The parity gate's live side gave a number on Logan with no line and no known cue to the latest emote or animation near
+him, so the winter storm's share was 0.08 (sim 0.12) and the worker's, the overseer's and the gripping tentacle's were
+partly its (run reviews hunt-20261223-174647-13a3 finding 2, hunt-20261223-225156-4b7f finding 3). Every number on him in
+the window's captures (2,521 numbers) set beside what the server sent with it:
+
+- **The winter storm's strike** puts art 0xB23F hue 2875 on the tile of each it hits, in the number's packet: 404
+  numbers on Logan (4-18, mean 12.8), a storm within 4 of him at 402. 117 of them were read as the storm's; the rest as
+  the worker's '*readies gifts*' (48), the overseer's (33), the packed snow's (21), the tentacle's (15), unknown (28). So
+  five '*readies gifts*' of 2026-12-23 were the storm's (18:08:29), an enforcer's bleed ticks (18:32:05-17) and one -18
+  (18:14:41) with nothing on his tile;
+  the gift throws' own art (hue 2874) landed 2,370 times, 47 of them within 1 of Logan, a number on him twice (8, 42):
+  they are the pets', as the 2026-12-22 nightly had it, and no rule keeps off them.
+- **The wintergrip's spells** (0x36D4, 0x374A, 0x3709, 0x36BD) carry its hue 2233, **the tundra shaman's** 2906, on
+  their victim 0.2-0.6 s before the number: 114 numbers (17-28) and 12 (16-36). -27 at 18:16:11 was the wintergrip's.
+- **A gift's trap** says "The gift is a trap!" over Logan in the number's packet: 209.
+
+`damage_review` reads them first now (`winterlands.json` `hit_marks`, `_mark_owner`; `gift`), and parity through it.
+Tests: test_damage_review `test_hit_marks`. **A torn capture**: 20261221_154232 (2026-12-21 15:42 to 12-23 17:42) ends in
+166 KB of NULs, and `parity.capture_windows` read no last row in it, so 41 of the window's 88 visits had no live damage
+or monsters met; `parity.last_row_t` steps back over them (test_parity `test_torn_capture`).
+
+### Winterlands: the packed snow's roll, the casters' spells, the spawns and the gifts (nightly 2026-12-24)
+
+Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (20.0 h on the Normal island), into
+`winterlands.json`, each value's note there:
+
+- **The packed snow's roll** (`specials."packed snow"[0].roll`, `World._roll`): 405 '*packs snow*'. The snow goes from
+  view 1.0-1.2 s after it and rolls down the line to the tile its target stood on at the cue (a pet 271 times, Logan 36,
+  both on it 10; Logan 2-13 off), 0.065 s a tile, up again there 1.8-2.2 s after the cue. As it passes, one of ours on
+  the line is bowled over 7 of 7 times, 1 off it 11 of 22, 2 off 0 of 25, 3 or more 1 of 262. 9 of the 21 on Logan came
+  as he walked along the line toward it. It was one hit within 1 of its target 1.64 s after the cue. Test
+  `test_winterlands_snow_roll`.
+- **The casters' spells**: the wintergrip's and the tundra shaman's animation comes twice a spell, 1.54 s apart, the
+  number 1.7 s after the second; a spell every 3.4 s, 0.48 (477 of 997) and 0.28 (49 of 178) of them landing on one of
+  ours (before: one each 6 s, all landing). A spell begun before a pet is beside the wintergrip lands on Logan 118 of 224
+  times, after it 11 of 157 (`at_player_p` 0.07): its first spell is at him, the 'All Kill' from 12 off in its sight.
+  Test `test_winterlands_caster_landings`.
+- **The winter storm's radius 4**: by Logan's distance from a striking storm 205 hits in 343 s at 4, 0 in 780 s at 5, 0
+  in 1,415 s at 6. The scenario held it twice since a merge (an `ooze` of 4 and a `burst` of 5; the reader took the
+  last), now the `burst` once. `AREA_R` 6 -> 5. Tests `test_winterlands_storm_strike`, `test_area_hitters`.
+- **The spawns**: each type's clusters of first sightings (6,954 monsters), each with its `fill`, the share of Logan's
+  arrivals after 300 s or more away at which one stood there (0.46 on average; `World._unseen_tick` keeps it): 137
+  spawns of one capture, each up half the time -> 145. The workshop's south (6675-6709, 263-310) had lacked its wintergrip
+  (82 first sightings), two enforcers (109), two workers (95) and overseer (45). Test `test_winterlands_spawn_fill`.
+- **The respawn** 180-360 -> 120-240 s: of 3,750 deaths, Logan's leaving a censoring (Kaplan-Meier), none in the
+  first 120 s, half by 176 s, 69 % by 224 s.
+- **The gifts**: 537 in view in the runner's 20.7 h, 0.43 a minute (was 0.3), 39 % first seen at the edge of view; of
+  361 opened 209 traps, 121 score, 27 bonus. A trap is one of two: 35-60 and no bleed (77), or 9-18 and a bleed half the
+  time (71 of 132). One left alone lasts 60-65 s, another player opens it first at 0.012 a second. Test
+  `test_winterlands_gift_odds`.
+- **Logan's numbers undone of his song**: the black ice's, the wolfrider's, the serpent's, the shardling's and the
+  enforcer's were entered as seen, under his 19.1 % Song of Discordance, which the world takes off again.
+- **The snow serpent's surfacing**: Logan hit 18 of 31 times within 6, 0 of 21 at 7-12; the pets 67 of 112 within 6
+  (`chance` 0.6, `chance_player` 0.58).
+- Seen, not modelled: a tree spirit steps out of view and strikes from beside its victim with its vines, two numbers of
+  6-30 at once (29 times on Logan, 1,211 in all, 3 % of the damage on him), mostly with none seen near him before; the
+  reindeer Logan rides after an outrider's death (5 % of his steps).
