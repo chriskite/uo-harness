@@ -756,8 +756,13 @@ class World:
         self.spawns = []
         for s in sc["spawns"]:
             self.spawns.append({**s, "mob": None})
-        for i in range(len(self.spawns)):
-            self._spawn(i)
+        for i, s in enumerate(self.spawns):
+            if s.get("first_s"):
+                # not up from the start: a type seen once in hours of play comes at its rate (Time Dungeon's greater
+                # gazer and silver bear, docs/SIM.md "Time Dungeon: the hand play of 2026-12-23 (nightly 2026-12-24)")
+                self.spawn_due.append((self.t + self.rng.uniform(*s["first_s"]), i))
+            else:
+                self._spawn(i)
         if self.others_on:
             self._others_setup()
         for i, h in enumerate(sc.get("healers", [])):
@@ -3450,6 +3455,8 @@ class World:
                 # the dig, its `on_blink` burst on each of us within reach there
                 if kind not in m.cd:
                     m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
+                    if sp.get("chance") is not None and self.rng.random() >= sp["chance"]:
+                        m.cd[kind] = float("inf")        # `chance`: the share of its kind that call any (the frozen dead)
                     continue
                 if m.brood_at is not None or (not sp.get("surface_s") and sum(
                         1 for o in self.mobs.values() if o.alive and o.kind == "monster"

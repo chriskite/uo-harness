@@ -1250,6 +1250,26 @@
    "melee": [24.7, 30.0, 27.6],
    "note": "the wiki's 50-60 x kb_melee_to_pet (a normal week's): its only two capture numbers (77, 85 on the pets) were its '*groans*' (not modelled, n=1)"
   },
+  "bonechiller": {
+   "melee": [25.0, 30.0, 27.5],
+   "swing_s": 3.0,
+   "note": "nightly 2026-12-24: the wiki's 50-60 x kb_melee_to_pet and the default period, as before capture 20261223_211309 (damage_per_swing n=1 then): the observed 42-216 (median 97, n=36, every 1.86 s) is its '*chill of the grave*' (action 6: 96-139 on each pet, a special below), the numbers with its casts (action 5) and a pet's hits on it; of 20 casts of action 5 beside a pet 2 with a number"
+  },
+  "icy sedimental": {
+   "melee": [59.3, 82.8, 71.1],
+   "swing_s": 3.4,
+   "note": "nightly 2026-12-24: tags 20261216_203857, 20261223_211309: its swing, action 10 (a number on a pet beside it in the same packet 12 of 15 times: 48-67, median 57.5), song-corrected (19.1 %), 3.39-4.27 s apart (n=24 gaps, the walks between in them). The observed damage_per_swing (23-130, n=44) mixes in its shards' bleed ticks (23)"
+  },
+  "winterwing": {
+   "melee": [32.1, 43.3, 37.1],
+   "swing_s": 3.4,
+   "note": "nightly 2026-12-24: tags 20261216_203857, 20261223_211309: its swing, action 4 (10 numbers on a pet beside it: 26-35, median 30), song-corrected, 3.36-3.52 s apart (n=18 gaps). The observed damage_per_swing (13-70, n=35) mixes in its ruffles (3 numbers 0.25 s apart)"
+  },
+  "winterglass": {
+   "melee": [61.8, 80.3, 70.5],
+   "swing_s": 3.4,
+   "note": "nightly 2026-12-24: tags 20261216_203857, 20261223_211309: its swing, action 4 (50, 57, 57, 65 on a pet beside it, 57 at 2: n=5 clean ones), song-corrected, 3.38-4.21 s apart (n=24 gaps). The observed damage_per_swing (23-465, median 69, n=22, every 2.16 s) sums the tendrils' pulses beside it"
+  },
   "winter tendrils": {
    "melee": null,
    "note": "level 4 (capture 20261216_203857): no swing of its own: its only animation is action 2 (76 of 76), its pulse (specials); the observed damage_per_swing (n=4, median 23) is the pulse's first number"
@@ -1470,6 +1490,21 @@
     "note": "its chilling area hit (21:17:46.3, 21:18:01.6, 21:32:22.6; two archfiends): its animation 5, 0.58-0.91 s later one number on each of us near its target and '*chilled*' over each pet hit / 'You feel chilled!' on Logan: both pets 3 of 3 (on one tile, 1-6 from it), Logan hit at 1 from them (once), spared at 4-5 (twice). As seen under the Song of Discordance pets 74-88 (n=6), Logan 28 (n=1); song-corrected here. 15.3 s apart (n=1), the first 1.6-2.0 s after it went to war (n=2); radius 2 [INFERENCE: hit at 1, spared at 4]; the chill's size as the white wyrmling's [INFERENCE]. These numbers are in its 'damage_ranged_sole' (n=7, 30-84) in observed.json. Its '*enraged*' (3) had no number after it: not modelled The chill on its victims is not modelled (its size was never measured); the 2026-10-31 Challenger numbers / special_x 1.5 (a normal week's)"
    }
   ],
+  "frozen dead": [
+   {
+    "kind": "brood",
+    "key": "frozen remains",
+    "chance": 0.5,
+    "first_s": [0.4, 4.0],
+    "every_s": [0.1, 0.2],
+    "delay_s": 1.9,
+    "max": 2,
+    "total": 2,
+    "text": "",
+    "cue": "*raises frozen remains*",
+    "note": "nightly 2026-12-24 (tags 20261216_203857, 20261217_130323): '*raises frozen remains*' 11 times, each by another frozen dead, 0-8.0 s after its war flag (median 1.1, 8 of 11 within 1.7), two frozen remains (9 of 11 times; one once, none seen once) 1-5 off it 1.70-2.24 s later (median 1.9); of the 19 that fought us 6 s or more 9 raised any (chance). The pairs seen idle beside an idle one (20261223_211309: (6044, 590) and (6044, 585) at 21:23:47, (5996, 636) and (5998, 646) at 21:31:52) were raised before we came: no spawn of their own. Simulated the second comes 1.9 s after the first (a call each)"
+   }
+  ],
   "winter tendrils": [
    {
     "kind": "burst",
@@ -1478,7 +1513,9 @@
     "first_s": [0.5, 3.2],
     "every_s": 3.2,
     "radius": 8,
-    "chance": 0.31,
+    "chance": 0.48,
+    "chance_player": 0.95,
+    "chance_note": "nightly 2026-12-24: tags 20261216_203857, 20261223_211309 (165 pulses). With no other player's pets near and no pulse of a second tendril at the same instant, Logan within 8: 20 of 21 (15 of 16 on 2026-12-23, two deaths; 5 of 5 on 2026-12-16), our pets 89 of 183 (0.49); left out: 5 pulses of two tendrils provoked onto each other, none on any of us. With another player's four pets there too (2026-12-16 23:32-23:46) Logan 5 of 27, ours 10 of 57: the 0.31 before mixed the two. None of 97 at 9+ off. The numbers as before (Logan's pair 26-50 as seen, median 40, n=15; the pets' 33-154, median 70, n=59)",
     "damage_pet": [64, 100, 80],
     "damage_player": [38, 61, 44],
     "note": "level 4, what killed Logan at 21:16:31 (capture 20261216_203857; docs/NOTES.md \"Cavernam level 4\"): its animation 2 every 3.14-4.27 s (median 3.21, n=62) while awake, and in the same packet two numbers on some of us within 8 of it, the second with '*chilled*' over a pet / 'You feel chilled!' on Logan: Logan 10 of 37 within 8 (29-49 the pair as seen), the pets 40 of 122 (38-92), none of 69 at 9-18; another tendril 8 off it took the pulse too (provoked). One number here (the pair's sum), song-corrected (19.1 %). Logan died standing 5-8 off two tendrils 13 off each other: 49, 34, 49, 42 in 9.4 s with a haunter's hits before"
@@ -1541,6 +1578,24 @@
     "damage_pet": [79, 161, 129],
     "damage_player": [51, 105, 79],
     "note": "level 4 (capture 20261216_203857): '*chill of the grave*' with its animation 6 (5, 3 bonechillers), in the same packet a number on the pets within 2 of it (64-130 as seen, 4 of 4 at 1-2, 0 of 2 at 6-7; Logan at 4 0 of 2), song-corrected; 10.0-10.4 s apart (n=2). Never seen on Logan: damage_player 0.65 x the pets' [INFERENCE: the haunter's 0.78, the tendril's 0.55]"
+   }
+  ],
+  "frostbark": [
+   {
+    "kind": "burst",
+    "id": "frost storm",
+    "first_s": [0.5, 5.5],
+    "every_s": 5.5,
+    "center": "target",
+    "reach": 12,
+    "cue_tile": true,
+    "delay_s": 0.0,
+    "repeat": 4,
+    "repeat_s": 0.51,
+    "radius": 2,
+    "damage_pet": [29.7, 39.6, 33.4],
+    "damage_player": [13.6, 23.5, 18.5],
+    "note": "nightly 2026-12-24 (tags 20261216_203857, 20261223_211309: 67 storms, 48 of them the next of one spot): from the tile its target stands on 20 shards (0x232F hue 2935, one every 0.1 s, no source or target serial) fly up to 4 tiles for 1.95 s, and at 0.0, 0.51, 1.02 and 1.53 s one number on each of ours near that tile: the pets 24-32 as seen (median 27, n=430; 423 of 437 at 0-1 off it), Logan 11-19 (median 15, n=18; 3 of 3 at 1, 14 of 16 at 2, 2 of 24 at 3, 1 of 84 at 4), song-corrected here (19.1 %). No emote, no animation of its own; 4.1-8.2 s apart (median 5.5, n=48), the first 0.6-1.1 s after two woke. The tile stays while its target walks off"
    }
   ],
   "icy sedimental": [

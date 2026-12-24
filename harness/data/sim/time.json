@@ -166,7 +166,7 @@
     "patches_note": "the pools (0x549B, 0x54A4, 0x548F, 0x4F43 in hue 2846) of three gore patches on level 1, each one batch of serials with hue-0 blood (0x122A-0x122F) and bones (0x1CF2-0x1D11) scattered up to 8 round: the junction's south of (7391, 1232) (capture 20261218_190918, seen 21:21:35-21:35:56; Logan's death), the east one round (7470, 1249) (capture 20261212_135714 14:24:48-14:25:53, another player set it off), the south one round (7361, 1267) (20261218_190918 19:34-19:37). They come and go [INFERENCE: spawned; the junction's was not there at 19:37 when the pets stood on (7391, 1238)]",
     "pool_hue": 2846,
     "trigger_r": 2,
-    "trigger_note": "the trap tiles are hidden: the two set off live were 2 from a pool ((7391, 1238) by (7393, 1240) at 21:32:57.84, its pulse 0.08 s after; (7474, 1253) by (7474, 1255) at 14:25:25.01, 0.12 s after); every tile within 2 of a pool here [INFERENCE: (7392, 1238), 2 from one, was crossed in 0.41 s with nothing just before]. Only Logan's step (a player's) sets one off [INFERENCE: as the spike traps]",
+    "trigger_note": "(nightly 2026-12-24, 20261223_211309: a third set off 2 from a pool: (7392, 1237) by (7394, 1238) at 22:26:36.8, Logan's death 12 s later; the junction's patch lay otherwise that day: 0x549B (7382, 1255) (7385, 1246) (7389, 1247) (7392, 1245) (7394, 1238), 0x54A4 (7393, 1242) (7398, 1250), 0x4F43 (7394, 1245)) the trap tiles are hidden: the two set off live were 2 from a pool ((7391, 1238) by (7393, 1240) at 21:32:57.84, its pulse 0.08 s after; (7474, 1253) by (7474, 1255) at 14:25:25.01, 0.12 s after); every tile within 2 of a pool here [INFERENCE: (7392, 1238), 2 from one, was crossed in 0.41 s with nothing just before]. Only Logan's step (a player's) sets one off [INFERENCE: as the spike traps]",
     "first_s": 0.1,
     "every_s": 2.0,
     "active_s": 28.0,
@@ -237,6 +237,20 @@
       "key": "greater fire elemental",
       "at": [7408, 1176, -11],
       "note": "nightly 2026-12-19: time_observed.json first_seen (tag 20261218_190918, the digest's unspawned type): its 3 first sightings at (7408, 1171-1177), z -15 to -10, 18 off each time, never fought"
+    },
+    {
+      "key": "greater gazer",
+      "at": [7415, 1207, 1],
+      "respawn_s": [9000, 13000],
+      "first_s": [0, 22000],
+      "note": "nightly 2026-12-24: tag 20261223_211309 (the digest's unspawned type): seen once, 22:14:46, 18 off, awake and walking W toward another player's pets at 99 %, in 26 passes of the tile (3.1 h on level 1 over the five captures): not up at the start, first at a uniform time over twice the 3.1 h; its spawn's own place unknown [INFERENCE: where first seen]"
+    },
+    {
+      "key": "silver bear",
+      "at": [7421, 1202, 0],
+      "respawn_s": [9000, 13000],
+      "first_s": [0, 22000],
+      "note": "nightly 2026-12-24: tag 20261223_211309 (the digest's unspawned type): seen once, 22:14:59, 18 off, idle at 89 % hits, in 14 passes of the tile; a monster, not a pet: no '(tame)' or '(bonded)' line under its label (123 pets in the capture had one on sight), notoriety 4 as the awake monsters, a Time Dungeon creature in the wiki. First time as the greater gazer's"
     },
     {
       "key": "cold one",

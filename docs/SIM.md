@@ -5502,6 +5502,33 @@ minutes from home (through levels 1-3), against the user's 33.1 minutes there (t
 - Kills and the tendril's share sit on live; the rest of the damage gap is the casters (the frostbark's spells, the
   haunter's haunt and shots): the user stood in their sight, the runner keeps out of it, as on level 3.
 
+### Cavernam: level 4 by hand again (nightly 2026-12-24)
+
+The user's 32 minutes by hand of 2026-12-23 (capture 20261223_211309, 21:23:46-21:56:13, 22 of them on level 4, the widows;
+now in `calibration.tags`), three deaths. What killed him (the 15 s before each): 21:30:38 two winter tendrils' pulses, 8
+off both (-37 -41 -27 -48 in 6.4 s); 21:35:27 an icy sedimental's shards (-38, -42), their bleed (16 a tick, five ticks
+twice) and a swing (-33); 21:46:00 a tendril's pulses 7-8 off (-50 -42 -48 -39) and a winterglass's swing (-41). Each
+mechanic was in the scenario; the tendril's odds on Logan were a third of live's.
+
+- **The winter tendrils' pulse** (`chance` 0.31 -> 0.48, `chance_player` 0.95): alone with one (no other player's pets by it,
+  no second tendril pulsing at the same instant) it hit Logan within 8 of it 20 of 21 times and our pets 89 of 183. The 0.31
+  had mixed in the fights with another player's four pets round it (Logan 5 of 27) and two tendrils provoked onto each other
+  (0 of 5). Test: `test_cavernam_tendril_pulse_on_logan`.
+- **The frostbark's frost storm** (new: a `cue_tile` burst, `center` target, radius 2, 4 numbers 0.51 s apart, every 5.5 s;
+  67 storms in the two captures): 20 shards 0x232F hue 2935 fly from the tile its target stood on, the pets on it 24-32 a
+  number (n=430), Logan 11-19 (17 of 19 within 2 of it, 3 of 108 at 3-4). It was the capture's `swing` of the frostbark (a
+  "swing" of 55 every 0.53 s, n=97) and most of the ~760 an hour the frostbarks put on Logan by hand in 2026-12-16's visit
+  against the batch's 113 ("Cavernam level 4" above) [INFERENCE: with their spells]. The runner reads it: 3 off each pet
+  within 12 of an awake one (`tamer.TARGET_AREA`), off the tile when a number lands there (`REPEAT_BURSTS`). Test:
+  `test_cavernam_frost_storm`.
+- **The frozen dead's frozen remains** (the digest's unspawned type): not a spawn but its `brood`: '*raises frozen remains*'
+  11 times in the captures, two of them 1.7-2.2 s later, 9 of the 19 that fought us 6 s or more (`chance` 0.5, new for a
+  brood: rolled once a monster). Test: `test_cavernam_frozen_remains`.
+- **Swings the capture mixes up** (`melee_observed`): with the new numbers the calibration read the bonechiller's chill as its
+  swing (97 every 1.86 s), the icy sedimental's bleed ticks, the winterwing's ruffles and the tendrils' pulses beside the
+  winterglass (up to 465): the bonechiller back at the wiki's 25-30, the icy sedimental 59-83 every 3.4 s (n=12), the
+  winterwing 32-43 every 3.4 s (n=10), the winterglass 62-80 every 3.4 s (n=5).
+
 ## Shadowspire Cathedral (2026-11-08)
 
 User 2026-11-08: an `ssc-shift` skill for Logan's hunts in Shadowspire Cathedral, the simulator scenario first. The
@@ -9466,6 +9493,19 @@ the slam 608 -> 17, value banked 106,548 -> 124,215 an hour, kills 67.2 -> 70.7.
 Logan, more value an hour and more kills (the earth elementals' 387 kills in the first batch give way to the rest of
 the boxes'); its slam on Logan is now the ones that wake on us by themselves. The greater headless's slam is the
 largest thing on Logan left in Time Dungeon (308 an hour under the lags: more headless fought).
+
+### Time Dungeon: the hand play of 2026-12-23 (nightly 2026-12-24)
+
+37 minutes by hand (capture 20261223_211309, 22:02:17-22:39:45, AlaFlambe and Bussin; now in `calibration.tags`): the
+calibration's numbers hold (the greater headless's 66 on a pet n=372 -> 473, the earth elemental's 144 n=336 -> 433).
+Two types never seen before, once each: a greater gazer (22:14:46, awake at (7415, 1207) after another player's pets) and a
+silver bear (22:14:59, idle at (7421, 1202); a monster: no '(tame)' line). In 26 and 14 passes of those tiles over 3.1 h
+neither was there again, so their spawns come at that rate: a spawn's `first_s` (new: not up at the start, its first
+arrival uniform in it) [0, 22000] s, `respawn_s` 9,000-13,000 (test_sim `test_time_rare_spawns`). The death 22:26:48 at (7392,
+1235): a blood trap's bleed, set off on (7392, 1237) at 22:26:36.8, -40 -40 -40 -21 every 3 s with one potion in between
+(+38), the junction patch that killed the runner on 2026-12-18 21:33:09. The patch had other pools that day ((7394, 1238),
+(7393, 1242), (7392, 1245), ...), the trigger 2 off the nearest again (3 of 3 seen): the scenario's `blood_traps`
+(`trigger_r` 2) and the runner's field round each pool seen (`tamer.BLOOD_TRAP_R` 2) hold.
 
 ### Time Dungeon: the retreat through the apostate pack (nightly 2026-12-24)
 

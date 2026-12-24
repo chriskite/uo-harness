@@ -18892,6 +18892,107 @@ def test_time_live_spawns_in_view():
               f"{[(m.x, m.y) for m in near]}")
 
 
+def test_time_rare_spawns():
+    print("== Time Dungeon: a type live met once in 26 passes (a greater gazer, a silver bear: spawn `first_s`) is not up at "
+          "the start of every run, but comes at its rate ==")
+    # live 2026-12-23 22:14:46 and :59 (capture 20261223_211309), once each in 3.1 h on level 1; up from the start as the
+    # other spawns, each 30-minute run had both: 6 times live
+    from sim import pets
+    up = collections.Counter()
+    for seed in range(1, 41):
+        sc = load("time")
+        pets.select(sc, TIME_TEAM)
+        sc["spawns"] = [s for s in sc["spawns"] if s["key"] in ("greater gazer", "silver bear", "cold one")]
+        w = World(sc, seed=seed)
+        up.update(m.key for m in w.mobs.values() if m.kind == "monster")
+        due = [w.spawns[i]["key"] for t, i in w.spawn_due if t - w.t <= 1800.0]
+        up.update(f"{k} in 30 min" for k in due)
+        check_n = len(w.spawn_due)
+    check("the cold one (a plain spawn) up in each of 40 runs, the two rare ones in none, each due", up["cold one"] == 40
+          and not up["greater gazer"] and not up["silver bear"] and check_n == 2, str(dict(up)))
+    n = up["greater gazer in 30 min"] + up["silver bear in 30 min"]
+    check("due within 30 minutes in 1-14 of the 80 (rate 0.08 a run each)", 1 <= n <= 14, str(n))
+
+
+def test_cavernam_tendril_pulse_on_logan():
+    print("== Cavernam level 4: a winter tendril's pulse on Logan 8 off it: nearly every one, on a pet about half; none 9 "
+          "off ==")
+    # live 2026-12-23 21:30:32-38 (capture 20261223_211309), dead at 21:30:38 8 off two of them: -37, -41, -27, -48 by
+    # four pulses in a row; 20 of the 21 pulses with him within 8 and no other player's pets there, the pets 89 of 183
+    def pulses(at):
+        w = cavernam_world(at, [{"key": "winter tendrils", "at": [5357, 3168, 0]}], z=0)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        tank = w.pets()[0]
+        _hold_on(w, m, tank)
+        m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            p.hits = p.hits_max = 10 ** 6
+            w._teleport(p, (5356, 3168, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        hurts, n = _log_hurts(w), [0]
+        ev = w._ev
+
+        def watch(ev_kind, **f):
+            n[0] += ev_kind == "ability" and f.get("by") == m.serial
+            return ev(ev_kind, **f)
+        w._ev = watch
+        w.run_until(w.t + 320.0)
+        return n[0], sum(v is w.player for _t, v, _k, _n in hurts), sum(v is tank for _t, v, _k, _n in hurts)
+    n, us, pet = pulses((5349, 3163))
+    check("8 off: 85 %+ of its pulses on Logan (before: 31 %), 35-60 % on the pet beside it", n >= 60 and us >= 0.85 * n
+          and 0.35 * n <= pet <= 0.6 * n, f"{n} pulses, Logan {us}, the pet {pet}")
+    n, us, _ = pulses((5348, 3163))
+    check("9 off: none on him", n >= 60 and us == 0, f"{n} pulses, Logan {us}")
+
+
+def test_cavernam_frost_storm():
+    print("== Cavernam level 4: a frostbark's frost storm on the pets' tile: four numbers 0.5 s apart on each of ours within "
+          "2 of it, every ~5.5 s; the runner keeps Logan 3+ off the pets by an awake one ==")
+    # live 2026-12-16 21:24:03.21 (capture 20261216_203857), the pets on (5358, 3218), Logan 2 off them: 27-32 on each pet
+    # and -16, -13, -13 on him at 0.0, 0.5, 1.0 s; 67 storms in two captures, never modelled (its spells alone were)
+    def storm(at):
+        w = cavernam_world(at, [{"key": "frostbark", "at": [5358, 3214, 0]}], z=0)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        tank = w.pets()[0]
+        _hold_on(w, m, tank)
+        m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            p.hits = p.hits_max = 10 ** 6
+            w._teleport(p, (5358, 3218, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        hurts = _log_hurts(w)
+        m.cd["frost storm"] = w.t + 0.5
+        w.run_until(w.t + 4.0)
+        return [t for t, v, k, _n in hurts if v is w.player], [t for t, v, k, _n in hurts if v is tank]
+    us, pet = storm((5358, 3220))
+    check("2 off the pets: four numbers 0.5 s apart on Logan and on the pet", len(us) == len(pet) == 4
+          and all(0.4 <= b - a <= 0.62 for a, b in zip(us, us[1:])), f"Logan {us} pet {pet}")
+    us, pet = storm((5358, 3221))
+    check("3 off: none on him", len(pet) == 4 and not us, f"Logan {us} pet {pet}")
+    check("the runner: 3 off each pet within 12 of an awake frostbark", tamer.TARGET_AREA.get("frostbark") == (12, 3),
+          str(tamer.TARGET_AREA.get("frostbark")))
+
+
+def test_cavernam_frozen_remains():
+    print("== Cavernam level 1: about half the frozen dead raise two frozen remains ('*raises frozen remains*') within "
+          "4 s of waking, once in their life ==")
+    # live (captures 20261216_203857, 20261217_130323): 11 raises, two remains 1.7-2.2 s after 9 of them; 9 of the 19
+    # frozen dead that fought us 6 s or more
+    counts = collections.Counter()
+    for seed in range(1, 31):
+        w = cavernam_world((5995, 646), [{"key": "frozen dead", "at": [5995, 641, -40]}], z=-40, seed=seed)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        _hold_on(w, m, w.pets()[0])
+        w._warm(m, True)
+        w.run_until(w.t + 20.0)
+        counts[sum(o.key == "frozen remains" for o in w.mobs.values())] += 1
+    check("two or none, two in 9-21 of 30", set(counts) <= {0, 2} and 9 <= counts[2] <= 21, str(dict(counts)))
+
+
 def test_time_corpser_fumes():
     print("== a greater corpser's fumes: Greater Poison on a pet with no number, the unpoisoned one first, never Logan, "
           "on while it is pacified ==")
@@ -20610,6 +20711,7 @@ def main():
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_week_status, test_calibrate_week_normalized, test_cavernam_silica_shards,
               test_cavernam_winter_seeds, test_cavernam_crag_spells,
+              test_cavernam_tendril_pulse_on_logan, test_cavernam_frost_storm, test_cavernam_frozen_remains,
               test_cavernam_wyrm_breath,
               test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan,
               test_cavernam_shards_cue_then, test_cavernam_shards_cue_wait, test_cavernam_shards_bard_cursor,
@@ -20644,7 +20746,7 @@ def main():
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
               test_time_headless_slam_round, test_time_earth_never_pulled,
-              test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view,
+              test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view, test_time_rare_spawns,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,
               test_time_leave_gate_switch,

@@ -567,7 +567,13 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   under 10 %), make the special `center` "target" with `radius` matching the spared ones and let the runner keep off
   its target's tile (TARGET_AREA by `area_keep`), batch level 4 (`--week` the night's) 48 runs seed 17 before/after;
   else keep the chance, refit it. Report only for the haunter and bonechiller numbers unless n >= 10 each.
-- **Evidence so far**: none.
+- **Evidence so far**: 2026-12-24 (nightly, tag 20261223_211309, level 4 by hand 21:26-21:55; 89 pulses): Logan within
+  8 of one 16 times, hit 15 (two deaths, 21:30:38 and 21:46:00), whoever it fought: the pets were hit too in 9 of
+  those 15; none of 73 at 9+. 16 of the 30. The first capture replayed the same way: its misses are two tendrils
+  provoked onto each other (5 of 5 pulses spared all of us) and the fights with another player's four pets round it
+  (Logan 5 of 27, ours 10 of 57); alone 5 of 5. The scenario's chance refitted (docs/SIM.md "Cavernam: level 4 by hand
+  again"). The haunter's haunt on Logan 5 of 5 within 10 (22-27, 0.9-1.4 s after its cue by his distance); the
+  bonechiller's chill 0 of 3 on him 4 off it with the pets beside it hit (radius 2 holds).
 
 ### time-air-volley-logan: does a greater air elemental's volley hurt Logan?
 
@@ -592,6 +598,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2 off; -20 -19 -14, the "three ticks" of the time-rift death in docs/NOTES.md). The 8 with a pet 1 off its centre:
   10:59:14 -20 -22, 12-17 21:33:47 -21, the other six none. Aimed at Logan alone: 2 more (4 with 2026-12-17's, both
   0) of the 5; both with numbers.
+  2026-12-24 (nightly, tag 20261223_211309, by hand 22:02-22:39; the same replay over the six Time captures): 61
+  volleys there, 4 centred within 1 of Logan, each at a pet on or 1 off its centre (22:35:45.7 followed AlaFlambe onto
+  his tile), none with a number on him; none aimed at him alone. Still 4 of the 5.
 
 ### time-east-deaths: the simulator's death rate in Time Dungeon's east part against live
 
