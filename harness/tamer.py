@@ -9116,6 +9116,7 @@ class Team:
         # one in war mode this near is on its way to us, not a fresh fight: held back too, it had Logan at 35 with the pets on
         # guard (live 2026-12-23 14:19:51, hunt-20261223-140109-e67f finding 3: a snow serpent 3 off, "hurt (35/100) with no
         # heal potion ready")
+        # (an awake black ice further off too, in its cone's reach: 32 simulated runs, 2 -> 5 with a death, not kept)
         closing = bool((mob.get("flags") or 0) & aggro.WAR) and self.elsewhere(st, mob) is None \
             and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_INCOMING_R
         if not on_us and not on_pets and not engaged and not closing and getattr(h.args, "winterlands", None) \

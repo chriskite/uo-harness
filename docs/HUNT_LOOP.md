@@ -1146,6 +1146,9 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    stands for every other one. test_sim `test_winterlands_duck_kill`, `test_winterlands_on_us_first`.
    While the pets run at a black ice no patrol goes on past it (`Team.order_out`: "not patrolling yet: the pets are on
    their way to a monster whose cone we keep out of"), at most `SPRAY_VIEW_S` after the 'All Kill'.
+   Simulator, 32 runs seed 17, `DUCK_KILL_R` and `THEIRS_ON_US` off -> on: runs with a death 3 -> 2, points 196,379 ->
+   197,708 an hour, damage on Logan 22,485 -> 22,263. The same for an awake black ice 5-12 off (the pets at it though he
+   is hurt) went 2 -> 5 with a death and was not kept.
    Loot worth `WL_LOOT_PRIORITY_GP` (3,000) or more by the price table (`hunt_return.price`; a chromatic core is 35k)
    comes first on a corpse, ahead of the gold. The items rule's "leaving the rest" (`wl_loot_hurry`) never leaves one
    behind. A corpse seen holding one (its contents known: opened by us or the client) is walked back to from any
@@ -1920,7 +1923,9 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    2026-12-23 16:14:10-14, hunt-20261223-152505-36b8: 121 in 4 s on (6852, 2049), 100 -> 10). The cover and the stand-off
    leave it, and no stand-off, step off a scorch or walk back after a dip ends on one while another tile is left (live
    2026-12-24 01:24:02, hunt-20261224-001353-5d2f: back onto a drowned mariner's tile after the dip, -38). test_sim
-   `test_shot_tile_left`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   `test_shot_tile_left`. With the no-route step-off, simulator 32 runs seed 17, off -> on: level 3 runs with a death
+   6 -> 6, value 327,485 -> 341,728 an hour, damage on Logan 298 -> 293; level 2 no death in either, 253,806 ->
+   251,933. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
    the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
    (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
    its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker
