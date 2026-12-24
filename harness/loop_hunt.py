@@ -7154,25 +7154,40 @@ class HuntLoop:
     def walk_in_threat(self, why, tiles):
         """A hostile player on the walk in (user 2026-10-22, after Botan's kill on the second level, 18:53:48): a gold
         moongate within GOLD_GATE_STEPS (the first level's) whose way doesn't pass them if one does: the flight there
-        and the recall home (walk_in_leave, WalkInFled); none (past the first teleporter): on through the rest at
-        flight pace (walk_in_rush), then on the hunt level the leave by the gate at once (to_spot)."""
+        and the recall home (walk_in_leave, WalkInFled); past the first teleporter, any moongate for the living that
+        near and nearer than the next teleporter (a deeper level's crimson ones; live hunt-20261224-001353-5d2f
+        02:34:32, Tidal Tomb level 2, KOR KimSatgat 3 off: the flight ran for the teleporter 171 steps off with a crimson
+        gate 88 off, dead 18 s later); none, or one that won't take us: on through the rest at flight pace
+        (walk_in_rush), then on the hunt level the leave by the gate at once (to_spot)."""
         st = self.link.state()
         log(f"walk in: {why}")
         way = self.gold_gate_way(st)
         if way is not None:
             self.walk_in_leave(why, *way[:2])
-        log(f"walk in: no gold moongate within {GOLD_GATE_STEPS} steps; on through the teleporters at flight pace, "
-            f"then the leave gate")
+        way = self.gold_gate_way(st, living=True) if self.args.gate_dest else None
+        if way is not None:
+            to_gate, _ = self.mover.plan(st, nav.within(way[0], 1), mobiles=False)
+            to_tele, _ = self.mover.plan(st, nav.within(tiles[self.walk_in_i], 1), mobiles=False)
+            if to_gate and to_tele and len(to_tele) <= len(to_gate):
+                way = None              # the teleporter is nearer (Mausoleum 2: 51 steps, its gate 83)
+        if way is not None:
+            self.walk_in_leave(why, *way[:2], living=True)      # returns only when the gate won't take us
+        else:
+            log(f"walk in: no moongate within {GOLD_GATE_STEPS} steps and nearer than the teleporter; on through the "
+                f"teleporters at flight pace, then the leave gate")
         self.walk_in_rush(tiles[self.walk_in_i:])
         self.walk_in_red = f"{why}, on the walk in"
 
-    def gold_gate_way(self, st, quiet: bool = False):
+    def gold_gate_way(self, st, quiet: bool = False, living: bool = False):
         """(gate, the tile beside it to run to, its way clear, the steps of it a hostile player can cut off: exposed) of
         the gold moongate of the dungeon we stand in within GOLD_GATE_STEPS route steps (escape.gold_gates): one whose
         way passes no hostile player (passes_hostile) first, then the fewest steps they can cut off, then the nearest;
-        None without one. `quiet`: no log line (flee_out's look at every leg)."""
-        here = tuple(self.pos(st)[:2])
-        gates, _ = escape_mod.gold_gates(here, st["world"]["self"].get("map"))
+        None without one. `quiet`: no log line (flee_out's look at every leg). `living`: every moongate known that takes
+        the living (known_gates, the --leave-gate ones), the crimson ones of the deeper levels too: a way through a
+        gate only, no recall beside those."""
+        here, facet = tuple(self.pos(st)[:2]), st["world"]["self"].get("map")
+        gates = [g for g in dict.fromkeys([*self.known_gates(here, facet, False), *self.leave_gates])
+                 if g not in self.gate_no_dest] if living else escape_mod.gold_gates(here, facet)[0]
         spots, best, seen = self.hostile_spots(st), None, []
         for g in gates:
             path, _ = self.mover.plan(st, nav.within(g, 1), mobiles=False)
@@ -7187,36 +7202,40 @@ class HuntLoop:
             if best is None or key < best[0]:
                 best = (key, g, tuple(path[-1]))
         if gates and not quiet:
-            log(f"walk in: gold moongates from {here}: {'; '.join(seen)}")
+            log(f"walk in: {'moongates' if living else 'gold moongates'} from {here}: {'; '.join(seen)}")
         return None if best is None else (best[1], best[2], not best[0][0], best[0][1])
 
-    def walk_in_leave(self, why, gate, near):
+    def walk_in_leave(self, why, gate, near, living: bool = False):
         """From a hostile player on the walk in's first level: "All Follow Me" (no wait), the flight to beside the
         gold moongate `gate` (flee_out: away from them first when the way passes them, rope jumps, potions and vet
         supplies on the run, no bard skill), through it to --gate-dest and the recall home from there (gold_gate_out;
         the recall beside it, which a dungeon allows only there, escape.recall_forbidden, only when the gate won't
         take us), the `threat` juncture and `leave` event, the drop-off; then WalkInFled. A recall that doesn't land
-        stops the run."""
+        stops the run. `living`: a deeper level's gate (gold_gate_way), no recall beside it: one that won't take us
+        returns, and the caller goes on through the teleporters."""
         st = self.link.state()
         t_fire = time.monotonic()
         data = {"why": why, "hits": [st["world"]["self"].get("hits"), st["world"]["self"].get("hits_max")],
                 "attackers": self.attackers(st), "visit": self.visit_n, "kills": self.totals["kills"],
                 "walk_in": True, "gold_gate": list(gate)}
-        log(f"LEAVING the walk in by the gold moongate at {gate}: {why}")
+        kind = "moongate" if living else "gold moongate"
+        log(f"LEAVING the walk in by the {kind} at {gate}: {why}")
         self.fleeing = self.walking_out = self.pk_flight = True
         try:
             cancelled = self.drop_cursor()
             self.disengage("fled")
-            self.doing("leave", f"Fleeing to the gold moongate at {gate[0]},{gate[1]}: {why}", gate)
+            self.doing("leave", f"Fleeing to the {kind} at {gate[0]},{gate[1]}: {why}", gate)
             if self.team is not None:
                 self.team.follow("urgent", wait=False)
             data["react_s"] = round(time.monotonic() - t_fire, 2)
-            choose = lambda s: self.gold_gate_way(s, quiet=True)  # noqa: E731
+            choose = lambda s: self.gold_gate_way(s, quiet=True, living=living)  # noqa: E731
             try:
                 gate, near = self.flee_out(gate, near, lambda s: False, choose=choose)
             except WalkFailed as e:
-                log(f"to the gold moongate: {e}")
-            data["gate"] = self.gold_gate_out(gate, near, choose)
+                log(f"to the {kind}: {e}")
+            data["gate"] = self.gold_gate_out(gate, near, choose, living)
+            if living and not data["gate"]["ok"]:
+                return
             res = self.recall_home(True) if data["gate"]["ok"] else self.recall(self.args.leave_recall, None, True, "home")
         finally:
             self.fleeing = self.walking_out = self.pk_flight = False
@@ -7225,18 +7244,18 @@ class HuntLoop:
                                                     "failure")})
         if res["ok"]:
             data["out_s"] = round(time.monotonic() - t_fire, 1)
-        how = f"through a gold moongate to {self.args.gate_dest}" if data["gate"].get("ok") else "a gold moongate's recall"
+        how = f"through a {kind} to {self.args.gate_dest}" if data["gate"].get("ok") else "a gold moongate's recall"
         self.memory.juncture("hunt", "threat", f"Leaving the walk in by {how}: {why}"
                              + ("" if res["ok"] else f" (recall failed: {res['failure']})"), "urgent", data)
         self.memory.job_event("hunt", "leave", data, **self._where(st))
         self.count("leaves")
         self.pk_left_t = time.monotonic()
         if not res["ok"]:
-            raise Abort(f"recall home from the gold moongates' level failed ({res['failure']}) after: {why}")
+            raise Abort(f"recall home after the {kind} failed ({res['failure']}) after: {why}")
         self.home_landed(res)
         raise WalkInFled(why)
 
-    def gold_gate_out(self, gate, near, choose) -> dict:
+    def gold_gate_out(self, gate, near, choose, living: bool = False) -> dict:
         """From a hostile player on the walk in, beside the gold moongate `gate`: through it to --gate-dest (use_gate;
         the recall home from there), not the recall beside it (user 2026-12-15, after the flight from Lady Apocrypha on
         Inferno level 1 at 23:02 ended in a 2.57 s recall cast at the gate: "Recalling at the gold gate when running from
@@ -7252,7 +7271,8 @@ class HuntLoop:
         try:
             res = self.use_gate(gate, near, True, reflee if near is not None else None)
         except (moongate.NoDestination, moongate.GateError, Abort) as e:
-            log(f"the gold moongate at {gate}: {e}; the recall beside it instead")
+            log(f"the moongate at {gate}: {e}; on through the teleporters instead" if living else
+                f"the gold moongate at {gate}: {e}; the recall beside it instead")
             return {"ok": False, "error": str(e), "gate": list(gate)}
         if res.get("ok") and self.team is not None:
             self.team.landed(self.state(), "gate")

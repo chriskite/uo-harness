@@ -3213,8 +3213,15 @@ moongate, and never near a red one).
       extra 2.5s to attack and interrupt the recall cast, the runner should just use the gate to escape"); only when
       the gate won't take us (no `--gate-dest`, no such row, no menu): "the gold moongate at (x, y): …; the recall
       beside it instead".
-    - **None** (past the first teleporter): "walk in: no gold moongate within 120 steps; on through the teleporters
-      at flight pace, then the leave gate". The rest of the teleporters go at flight pace with no stop for
+    - **Past the first teleporter: any moongate for the living within 120 steps, nearer than the next teleporter**
+      (since 2026-12-24; the deeper levels' crimson ones: `gold_gate_way` with `living`, `known_gates`; Mausoleum 2's
+      teleporter is the nearer one, so it still dashes on): "walk in: moongates from (x, y): …", "LEAVING the walk
+      in by the moongate at (x, y): <why>", the same flight and through the gate. No recall works beside those: one that
+      won't take us, "on through the teleporters instead". Live hunt-20261224-001353-5d2f 02:34:32 on Tidal Tomb level 2:
+      KOR KimSatgat (red) 3 off, the flight ran for the teleporter 171 steps off with the crimson gate (6913, 2071) 88
+      off; dead 18 s and 75 steps later. test_sim `test_walk_in_red_deeper_gate`.
+    - **None**: "walk in: no moongate within 120 steps and nearer than the teleporter; on through the teleporters at
+      flight pace, then the leave gate". The rest of the teleporters go at flight pace with no stop for
       attackers and no wait for the pets. On Maus 3 the visit's first act is the red's leave by the crimson gate
       ("LEAVING by the moongate: <why>, on the walk in").
   - **The run's end asked for on the way** (`ctl stop --after-trip`, `--timeout`; since 2026-12-06): the walk in reads

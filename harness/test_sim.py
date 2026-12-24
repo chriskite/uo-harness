@@ -5886,14 +5886,15 @@ def test_tele_occupied():
           f"{err} {[ln for ln in out.splitlines() if 'teleport' in ln][-3:]}")
 
 
-def walk_in_red(start, place, tiles):
+def walk_in_red(start, place, tiles, w=None):
     """A --pets runner from `start` on the walk in, a red placed by `place(w)` (None until it places one) as the world
-    ticks; walk_in(tiles). -> (exception or None, the runner's log, world, loop)."""
+    ticks; walk_in(tiles). `w`: the world, else the Mausoleum's. -> (exception or None, the runner's log, world,
+    loop)."""
     import tempfile
     import loop_hunt
     import memory
     from sim import run as simrun
-    w = world_with([], seed=3, start=start)
+    w = w or world_with([], seed=3, start=start)
     for p, d in zip(w.pets(), ((-1, 1), (1, 1))):
         p.x, p.y = start[0] + d[0], start[1] + d[1]
     link, clock = link_for(w)
@@ -5945,6 +5946,26 @@ def test_walk_in_red_first_level():
           and "area peace" not in out, "")
 
 
+def test_walk_in_red_deeper_gate():
+    print("== a red on the walk in's second level with a crimson gate in reach (Tidal Tomb 2): through it, not on to the "
+          "teleporter ==")
+    # live 2026-12-24 02:34:32 (hunt-20261224-001353-5d2f): KOR KimSatgat 3 off Logan at (6838, 2082); "no gold moongate
+    # within 120 steps; on through the teleporters", 171 steps, dead at 02:34:50; the crimson gate (6913, 2071) was 88 off
+    import loop_hunt
+    from sim.scenario import select_level
+    start = (6838, 2082, -28)
+    sc = load("tidal_tomb")
+    select_level(sc, "3")
+    sc["spawns"], sc["player"]["start"] = [], list(start)
+    err, out, w, _ = walk_in_red(start, lambda w: w.add_red(6835, 2082, name="KOR KimSatgat") if w.t >= 1.0 else None,
+                                 [(6884, 1929)], World(sc, seed=3))
+    check("WalkInFled: through the crimson gate to Totem, home and alive",
+          isinstance(err, loop_hunt.WalkInFled) and not w.player.ghost
+          and "LEAVING the walk in by the moongate at (6913, 2071)" in out and "moongate to Totem: arrived" in out,
+          f"{err!r} at {w.player.pos}: {[ln for ln in out.splitlines() if 'moongate' in ln][-5:]}")
+    check("...not on to the teleporter", "to the teleporter at 6884,1929" not in out.split("LEAVING the walk in")[-1], "")
+
+
 def test_walk_in_red_second_level():
     print("== a red through the first teleporter after us: on through the rest at flight pace, the leave gate next ==")
     # live 2026-10-22 18:53:14-48: Botan came through 5554,700 3 s after Logan, "Botan is attacking you!" at 18:53:17;
@@ -5955,7 +5976,8 @@ def test_walk_in_red_second_level():
                                     [tuple(t) for t in w_enter_via()[1:]])
     check("through to Maus 3 alive, the leave gate's flight next (walk_in_red)",
           err is None and not w.player.ghost and sim_cheb(w.player.pos, (5199, 737)) <= 3
-          and loop.walk_in_red is not None and "on through the teleporters at flight pace" in out,
+          and loop.walk_in_red is not None and "on through the teleporters at flight pace" in out
+          and "LEAVING the walk in" not in out,
           f"{err!r} at {w.player.pos}, walk_in_red {loop.walk_in_red!r}")
     check("...no stand: no 'attacked on the way in', no area peace", "attacked on the way in" not in out
           and "area peace" not in out, "")
@@ -19539,7 +19561,8 @@ def main():
               test_rest_hurt_pet, test_after_trip_stop_at_home_waits, test_walk_in, test_walk_in_fetch_pet,
               test_wait_pets_attacked, test_tele_dash, test_tele_dash_blocked, test_tele_occupied,
               test_walk_in_red_first_level,
-              test_walk_in_red_second_level, test_walk_in_stop_turns_back, test_escape_after_walk_in_error, test_go_home,
+              test_walk_in_red_second_level, test_walk_in_red_deeper_gate, test_walk_in_stop_turns_back,
+              test_escape_after_walk_in_error, test_go_home,
               test_go_home_tidal_level3,
               test_maus2_steps_out, test_go_home_maus2, test_maus2_gate_from_below,
               test_tidal_gate_no_dest, test_tidal_gate_oxygen_gump, test_ghost_sim_tidal, test_ghost_home_tidal,
