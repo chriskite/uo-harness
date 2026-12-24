@@ -4583,7 +4583,14 @@ since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead'
   it at first sight in 0-8 of them; the 18 kept points passed as often had theirs in 25-90 %. First crossings from home
   under the live lags (24, seeds 17-40; live: 96 crossings, 107 s, 1.7 noughtilus kills, 54 / 31 / 10 / 3 % of the time
   0 / 1 / 2 / 3 monsters awake within 12): 254 -> 167 s, 3.8 -> 2.7 noughtiluses, 39 / 30 / 17 / 7 -> 47 / 36 / 13 / 3 %;
-  the ooze on Logan 118 -> 83 an hour. The batches above are from before this.
+  the ooze on Logan 118 -> 83 an hour (70 over 48 crossings, seeds 17-64; the dig 16, the feed 0). The batches above are
+  from before this.
+- **What is left of the ooze (open):** 3.3 on Logan a simulated crossing to live's 1.5 (since 2026-12-20). In the traces
+  the noughtilus comes at a pet standing 1 off Logan on 'All Follow Me' or 'All Guard Me': he steps 3 off, the pets come
+  up beside him again or it takes its tile beside them, 2 from him, and oozes before his next step. Within 2 of him
+  9-11 % of its awake time, live 2.3 %. Tried on the same 24 seeds, neither shown to help (83 an hour without), not kept:
+  'All Kill' at it as it comes on (the boiler's rule, `AREA_KILL`) 68, and in place of the walk's fight's 'All Guard Me'
+  too 84; a lead's hold ending for another awake monster coming on 72.
 - **Tests:** `test_tidal_l1_spawns`, `test_tidal_lead_unseen` (01:41:25), `test_tidal_lead_ooze` (00:16:11), `test_tidal_lead_feed` (the feed's and
   the ooze's worst, 2026-12-19 13:37:28 and :42), `test_tidal_dig_tile`.
 - **The red at level 2's arrival (02:34:32):** docs/HUNT_LOOP.md "Back up through the teleporter we came by".
