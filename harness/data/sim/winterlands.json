@@ -2006,24 +2006,43 @@
     ],
     "tree spirit": [
       {
+        "kind": "blink",
+        "text": null,
+        "first_s": [
+          2.0,
+          10.0
+        ],
+        "cooldown_s": [
+          13.0,
+          18.3
+        ],
+        "hidden_s": [
+          3.4,
+          5.6
+        ],
+        "range": 14,
+        "player_p": 0.07,
+        "note": "its treewalk (nightly 2026-12-24, the eight calibration.tags, 547 spirits, 5,275 s awake in view): out of view with no cue 632 times, 3.4-5.6 s (20th-80th percentile), then up again beside one of ours, the next 13.0-18.3 s after the last, with its vines at that instant (`wintervines`): numbers on a pet at 368 of them, on Logan at 21 (29 with his line over every capture), none at 241"
+      },
+      {
         "kind": "burst",
         "id": "wintervines",
-        "first_s": [
-          3.0,
-          12.0
-        ],
-        "every_s": 20.0,
+        "on_blink": true,
+        "target": "random",
         "center": "target",
         "reach": 1,
         "radius": 0,
+        "numbers": 2,
+        "chance": 0.65,
+        "strike_note": "nightly 2026-12-24 (the same): 0.65 of its returns with a number; with 'You are caught in wintervines!' two numbers at once on Logan 29 times, 6-30 (n=59, median 21), / 0.81 for his song; on a pet 20-29 (n=823, median 22), 2.2 of them",
         "damage_pet": [
-          16,
-          24
+          20,
+          30
         ],
         "damage_player": [
-          16,
-          24,
-          20
+          13,
+          34,
+          27
         ],
         "root": {
           "hold_s": 5.1,

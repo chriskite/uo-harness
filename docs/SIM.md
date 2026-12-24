@@ -10206,6 +10206,10 @@ Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (2
   enforcer's were entered as seen, under his 19.1 % Song of Discordance, which the world takes off again.
 - **The snow serpent's surfacing**: Logan hit 18 of 31 times within 6, 0 of 21 at 7-12; the pets 67 of 112 within 6
   (`chance` 0.6, `chance_player` 0.58).
-- Seen, not modelled: a tree spirit steps out of view and strikes from beside its victim with its vines, two numbers of
-  6-30 at once (29 times on Logan, 1,211 in all, 3 % of the damage on him), mostly with none seen near him before; the
-  reindeer Logan rides after an outrider's death (5 % of his steps).
+- **The tree spirit's treewalk** (`blink`, `player_p`; `wintervines` `on_blink`): out of view with no cue 632 times by 547
+  spirits, 13.0-18.3 s apart, up 3.4-5.6 s later beside one of ours with its vines: 'You are caught in wintervines!' (held
+  5.1 s) and two numbers of 6-30 on Logan 29 times (1,211 in all, 3 % of the damage on him), two of ~22 on a pet 368
+  times, none at 241. It was one number of 16-24 every 20 s on whoever it fought beside it. Test
+  `test_winterlands_treewalk`.
+- Seen, not modelled: the reindeer Logan rides after an outrider's death or from the pen at the south tip (5 % of his
+  steps, twice the pace).

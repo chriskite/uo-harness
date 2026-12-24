@@ -3444,9 +3444,17 @@ class World:
                 if cheb(m.pos, tgt.pos) > sp.get("range", 12):
                     continue
                 m.cd[kind] = t + self.rng.uniform(*sp["cooldown_s"])
-                self._ev("ability", by=m.serial, kind=kind, v=tgt.serial)
-                self._overhead(m, "*phases*")
-                m.hidden_until, m.blink_to = t + self.rng.uniform(*sp["hidden_s"]), tgt.serial
+                on = tgt
+                if sp.get("player_p") is not None:
+                    # the Winterlands' tree spirit: beside Logan `player_p` of the time, else beside a pet, whomever it fights
+                    near = [o for o in self.team() if o.alive and not o.ghost and cheb(o.pos, m.pos) <= sp.get("range", 12)]
+                    me = [o for o in near if o is self.player]
+                    pick = me if me and self.rng.random() < sp["player_p"] else [o for o in near if o is not self.player]
+                    on = self.rng.choice(pick or near or [tgt])
+                self._ev("ability", by=m.serial, kind=kind, v=on.serial)
+                if sp.get("text", "*phases*"):
+                    self._overhead(m, sp.get("text", "*phases*"))
+                m.hidden_until, m.blink_to = t + self.rng.uniform(*sp["hidden_s"]), on.serial
                 if m.serial in self.viewing:
                     self.send(P.delete(m.serial))
                     self.viewing.discard(m.serial)

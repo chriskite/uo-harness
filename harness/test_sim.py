@@ -20902,6 +20902,30 @@ def test_winterlands_snow_roll():
     check("a pet's roll the other way: Logan 7 off spared", not got, str(got))
 
 
+def test_winterlands_treewalk():
+    print("== Winterlands: a tree spirit steps out of view every 13-18 s and comes up 3.4-5.6 s later beside one of ours "
+          "with its vines, two numbers and a hold at 0.65 of them (live 632 times: 368 on a pet, 21 on Logan) ==")
+    w, m = wl_fight("tree spirit", (6663, 249), at=(6663, 254, 40), pets=(6664, 254))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    hurts = _log_hurts(w)
+    m.cd["blink"] = w.t + 1.0
+    t0, gone, held = w.t, 0, 0
+    while w.t < t0 + 3000:
+        w.run_until(w.t + 0.5)
+        gone += bool(m.hidden_until)
+        held += w.player.rooted_until > w.t
+    by = collections.Counter()
+    for t, v, k, n in hurts:
+        if k == "burst":
+            by[("us" if v is w.player else "pet", round(t, 1))] += 1
+    us, pets = [n for (who, _), n in by.items() if who == "us"], [n for (who, _), n in by.items() if who == "pet"]
+    check("it strikes 130-185 times in 3,000 s (both pets on one tile), few of them at Logan, two numbers each",
+          130 <= len(us) + len(pets) <= 185 and 0.01 <= len(us) / (len(us) + len(pets)) <= 0.16 and set(us) == {2},
+          f"us {len(us)} {set(us)} pets {len(pets)}")
+    check("...gone 20-40 % of the time; Logan held after its strikes", 0.2 <= gone / 6000 <= 0.4 and held > 0,
+          f"{gone / 6000:.2f} {held}")
+
+
 def test_winterlands_spawn_fill():
     print("== Winterlands: a spawn's `fill`, the share of its time it is up (the level's other hunters take it the rest) ==")
     sc = load("winterlands")
@@ -21268,7 +21292,7 @@ def main():
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
               test_winterlands_gift_odds, test_winterlands_snow_roll, test_winterlands_spawn_fill,
-              test_winterlands_caster_landings):
+              test_winterlands_caster_landings, test_winterlands_treewalk):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
