@@ -9690,7 +9690,8 @@ def _hops_1834(secs: float, follow_called: bool, hops: int | None = None):
     w = tidal_world((6845, 1996), [{"key": "astral zoa", "at": [6841, 2000, z]}], z=z, team="phoenix_incubus")
     az = next(o for o in w.mobs.values() if o.kind == "monster")
     az.spec = copy.deepcopy(az.spec)
-    az.spec.setdefault("specials", []).append({"kind": "hold"})
+    # its reach round the pets alone: not its spell at a named tile, whose step off (test_tidal_zoa_tile_step) is no hop
+    az.spec["specials"] = [sp for sp in az.spec.get("specials", []) if not sp.get("telegraph_effect")] + [{"kind": "hold"}]
     az.hits = az.hits_max = 10 ** 6
     w.player.hits_max = 60000
     loop, clock, store, patched = hurt_loop(w, 60000, ("--no-peace",))
@@ -10356,6 +10357,88 @@ def test_standoff_no_route_scorch():
     far, refused, log = run(0)
     check("...before: 2 off it till it lands, refused every tick", max(far) < 4 and refused >= 6,
           f"{far} refused {refused} {log}")
+
+
+def test_shot_tile_left():
+    print("== a tile a caster has just shot Logan on: left at once though a pet stands nearer it, and no stand-off, step off "
+          "a scorch or way back after a dip ends there while it lives (live 2026-12-23 16:14:10, 2026-12-24 01:24:01) ==")
+    import copy
+    import time
+    from sim import packets as P
+
+    def scene(logan, z, mobs, pets, act, on):
+        w = tidal_world(logan, [{"key": k, "at": [*at]} for k, at in mobs], z=z, team="FlUOrencePugh, ScarletUOhansson")
+        ms = [o for o in w.mobs.values() if o.kind == "monster"]
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was, out = tamer.SHOT_ON_S, io.StringIO()
+        tamer.SHOT_ON_S = was if on else 0
+        try:
+            for o in ms:
+                o.spec = {**copy.deepcopy(o.spec), "specials": [{"kind": "hold"}], "ranged": None, "melee": None}
+                o.hits = o.hits_max = 10 ** 6
+                o.target, o.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+                w._warm(o, True)
+            for p in w.pets():
+                p.mode, p.next_step, p.hits, p.hits_max = "stay", 1e9, 10 ** 6, 10 ** 6
+                w._place(p, (*pets, w.stand_z(*pets, z)), d=0)
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                loop.team.shot_watch(loop.state(), ms[0].serial, time.time())
+                got = act(w, loop, clock)
+        finally:
+            tamer.SHOT_ON_S = was
+            store.close()
+            simclock.uninstall(patched)
+        return got, [x for x in out.getvalue().splitlines() if "cover" in x or "stand-off" in x or "stepping off" in x][:4]
+
+    # hunt-20261223-152505-36b8 finding 1: the combustive zoa on (6848, 2052) shot Logan on (6852, 2049), "stand-off: every
+    # clear tile is in the awake astral zoa, combustive zoa's shot, here out of it; staying": 121 more in 4 s there
+    room = (("combustive zoa", (6848, 2052, -71)), ("astral zoa", (6849, 2038, -71)))
+
+    def care(w, loop, clock):
+        at = []
+        for _ in range(10):
+            clock.advance(0.4)
+            st = loop.state()
+            loop.team.update(st)
+            loop.team.stand_off(st) or loop.team.cover(st)
+            at.append(tuple(w.player.pos[:2]))
+        return at
+    at, log = scene((6852, 2049), -71, room, (6849, 2052), care, True)
+    check("off the tile within a second, not back on it", (6852, 2049) not in at[2:], f"{at} {log}")
+    at, log = scene((6852, 2049), -71, room, (6849, 2052), care, False)
+    check("...without the rule he stays, as live", at.count((6852, 2049)) >= 8, f"{at} {log}")
+
+    # ...16:14:15: a scorch wind-up on (6856, 2051), "stepping off it to (6852, 2049)", 1 step, from (6853, 2048)
+    def scorch(w, loop, clock):
+        w._teleport(w.player, (6853, 2048, w.stand_z(6853, 2048, -71)))
+        w.send(P.effect(0, 0, 0, tamer.SCORCH_WINDUP_GRAPHIC, 6849, 2053, -56, 6857, 2052, -56, speed=2,
+                        hue=tamer.SCORCH_HUE))
+        clock.advance(0.3)
+        st = loop.state()
+        loop.team.spray_watch(st)
+        loop.team.stand_off(st)
+        return tuple(w.player.pos[:2])
+    to, log = scene((6852, 2049), -71, room, (6853, 2051), scorch, True)
+    check("the scorch's step off it goes elsewhere", to not in ((6852, 2049), (6853, 2048)), f"{to} {log}")
+
+    # hunt-20261224-001353-5d2f finding 4: the drowned mariner on (6885, 2022) shot him on (6875, 2019), a dip to
+    # (6873, 2017), "back where we stood for it", the next bolt -38
+    def dip_back(w, loop, clock):
+        w._teleport(w.player, (6873, 2017, w.stand_z(6873, 2017, -90)))
+        clock.advance(0.2)
+        loop.team.dip_from = ((6875, 2019), tamer.time.monotonic())
+        loop.team.standoff_t = -1e9
+        st = loop.state()
+        loop.team.update(st)
+        loop.team.stand_off(st)
+        return tuple(w.player.pos[:2])
+    hall = (("drowned mariner", (6885, 2022, -85)), ("combustive zoa", (6864, 2018, -84)))
+    to, log = scene((6875, 2019), -90, hall, (6868, 2012), dip_back, True)
+    was_to, was_log = scene((6875, 2019), -90, hall, (6868, 2012), dip_back, False)
+    check("after a dip not back onto it (before: back there)", to != (6875, 2019) and was_to == (6875, 2019),
+          f"{to} {log} before {was_to} {was_log}")
 
 
 def test_loot_walk_awake():
@@ -21295,7 +21378,7 @@ def main():
               test_patrol_refusal_holds, test_patrol_eye_remembered,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
-              test_standoff_scorch_hit_only, test_standoff_no_route_scorch,
+              test_standoff_scorch_hit_only, test_standoff_no_route_scorch, test_shot_tile_left,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,

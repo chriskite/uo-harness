@@ -1902,7 +1902,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    clear of them all was tried every tick and refused ("stand-off cut short: ... no route within 6 steps", 13 times live
    2026-12-19 19:39:16-20 under a zoa's scorch, -43; 52 times 2026-12-23 16:14:23-27, -35 and -33). Since 2026-12-24 it
    is refused once, the hit due alone is stepped off from the next tick on (`STANDOFF_STUCK_S`), and a stand-off with no
-   way at all leaves the tick to the rest of care (test_sim `test_standoff_no_route_scorch`). **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   way at all leaves the tick to the rest of care (test_sim `test_standoff_no_route_scorch`).
+   **A tile a caster has just shot Logan on** (since 2026-12-24; playbook P2, P10, P24) is in its shot for
+   `tamer.SHOT_ON_S` (15 s) while it stands within 2 of where it shot from (`Team.shot_on`), a pet nearer it or not: the
+   zoas mostly shoot the pets (`AT_PETS`), so the stand-off had read such a tile as "here out of it; staying" (live
+   2026-12-23 16:14:10-14, hunt-20261223-152505-36b8: 121 in 4 s on (6852, 2049), 100 -> 10). The cover and the stand-off
+   leave it, and no stand-off, step off a scorch or walk back after a dip ends on one while another tile is left (live
+   2026-12-24 01:24:02, hunt-20261224-001353-5d2f: back onto a drowned mariner's tile after the dip, -38). test_sim
+   `test_shot_tile_left`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
    the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
    (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
    its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker

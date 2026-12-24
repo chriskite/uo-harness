@@ -1961,6 +1961,15 @@ BOILING_POOL_HUE = 1185
 FIRE_MID_CHANNEL = True       # out_of_fire mid vet channel too (playbook P3; a switch for the simulator)
 SHOT_SEEN_S = 0.5             # Team.shot_watch: our and its tiles this near the shot's event time count as where it was sent
 SHOT_WATCH = True             # Team.shot_watch on (a switch for the simulator)
+# A tile a monster has just shot us on: in its shot for this long whatever our map or the pets nearer it say, while it stands
+# within SHOT_ON_MOVE of where it shot from (Team.shot_on); it is ours to keep out of though its kind mostly shoots the pets
+# (AT_PETS), and no stand-off, step off a scorch or way back after a dip ends there while another tile is left. Run review
+# hunt-20261223-152505-36b8 finding 1: live 2026-12-23 16:14:10-16 (Tidal Tomb level 2) a combustive zoa 4 off shot Logan
+# on (6852, 2049), "stand-off: every clear tile is in the ... combustive zoa's shot, here out of it; staying", 121 more in
+# 4 s there (100 -> 10), and the scorch's step off went back to it; hunt-20261224-001353-5d2f finding 4: 01:23:59-01:24:03 a
+# drowned mariner's -34 on (6875, 2019), a dip, the walk back "where we stood for it", its next -38 (P2, P10, P24). 0: off
+SHOT_ON_S = 15.0
+SHOT_ON_MOVE = 2
 # A caster or ranged monster not shy (aggro.shy: a meleemage) whose shot hit us where our model had it out (shot_seen,
 # by shot_watch or far_watch) is one of shy_threats from then on, its shot reaching as far as it hit us from round where
 # it stands, in its sight or not (shot_sees' `seen_only`: our model of its sight was wrong), and the tiles it hit us on:
@@ -2492,6 +2501,7 @@ class Team:
         self.scout_traps = {}            # (x, y) -> monotonic time it is forgotten: a scout's trap marker seen there
         self.blood_pools = {}            # (x, y) -> monotonic time it is forgotten: a blood trap's pool seen there
         self.blood_hits = {}             # (x, y) -> monotonic time it is forgotten: one of ours a blood trap hit there
+        self.shot_us = {}                # (shooter serial, our (x, y)) -> (its (x, y), when): its last shot at us there
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -6208,6 +6218,7 @@ class Team:
         if m is None or v.walk is None or not (m["caster"] or m["ranged"]):
             return
         then = [(h[1], h[2][s]) for h in self.pos_hist if abs(h[0] - et) <= SHOT_SEEN_S and s in h[2]]
+        self.shot_us[(s, tuple(v.pos[:2]))] = (tuple(m["pos"][:2]), time.monotonic())
         if any(shot_sees(v, {**m, "pos": (at[0], at[1], m["pos"][2])}, us) for us, at in then) \
                 or shot_sees(v, m, v.pos):
             return
@@ -7219,6 +7230,7 @@ class Team:
             out = {t[:2] for t, k in steps.items() if fits(t, k, True)}
         back = self.dip_from
         if back is not None and now - back[1] <= DIP_BACK_S and not (sprayed or scorched) and ClearOf(zone)(back[0]) \
+                and tuple(back[0][:2]) not in self.shot_on(self.view(st))[1] \
                 and back[0] not in self.fire_tiles(st) and self.off_ok(self.standoff_keep(st, self.view(st)), pos, back[0]):
             to, stay = back[0], None      # after a dip: back where we stood for it, out of the reach
         else:
@@ -7479,6 +7491,15 @@ class Team:
         live = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None] if on else []
         return lambda t: any(not any(cheb(p, c) < cheb(t, c) and cheb(p, t) < cheb(c, t) for p in live) for c, _ in on)
 
+    def shot_on(self, v) -> tuple:
+        """The awake monsters in view that shot us within SHOT_ON_S and still stand within SHOT_ON_MOVE of where they shot
+        from (shot_watch) -> (their serials, our tiles they shot us on)."""
+        now = time.monotonic()
+        at = {m["serial"]: m["pos"] for m in v.mobs if m["war"]} if self.shot_us else {}
+        live = [k for k, (frm, t) in self.shot_us.items()
+                if now - t <= SHOT_ON_S and k[0] in at and cheb(at[k[0]], frm) <= SHOT_ON_MOVE]
+        return {s for s, _ in live}, {us for _, us in live}
+
     def cover_shot(self, st, v) -> tuple:
         """The cover's predicate for any tile -> (shot, kinds): `shot`(tile) whether an awake shy monster the cover goes by
         (shy_threats less `faced`) shoots there, its pets-side exemption (on_us_at) judged from that tile, as the cover
@@ -7490,10 +7511,11 @@ class Team:
         shy = [m for m in self.shy_threats(st, v, every=True) if self.faced.get(m["serial"]) != kills]
         if not shy:
             return None, ""
-        pw = self.pets_war(st)
+        pw, (at_us, tiles) = self.pets_war(st), self.shot_on(v)
 
         def shot(t) -> bool:
-            return self.shot_at(v, self.on_us_at(shy, pw, t), t) > 0
+            return t[:2] in tiles \
+                or self.shot_at(v, [m for m in shy if m["serial"] in at_us] + self.on_us_at(shy, pw, t), t) > 0
         return shot, ", ".join(sorted({m["kind"] for m in shy}))
 
     def hitter_tiles(self, st) -> list:
@@ -7847,6 +7869,7 @@ class Team:
         # farther from one on us, by a route not past them (standoff_keep); a wave or scorch due on us: off it whatever
         # the route, those tiles last
         moves = standoff_moves(scorch)
+        shot_tiles = self.shot_on(v)[1]       # tiles we were just shot on: only with no other left
 
         def candidates(landing: bool, moves: int) -> tuple[list, bool]:
             cands, melee_cut = [], False
@@ -7860,7 +7883,7 @@ class Team:
                 score, near, weight, hit = judged(t)
                 cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
                               exposed(t), shot is not None and shot(t), cut, weight, hit))
-            return cands, melee_cut
+            return [c for c in cands if c[5][:2] not in shot_tiles] or cands, melee_cut
         cands, melee_cut = candidates(bool(spray or scorch), moves)
         # in an awake sprayer's cone with no clear tile within those steps (or only toward or past an awake melee
         # monster): out by up to STANDOFF_CONE_MOVES, the fewest steps first, as for a wave due. Its next wave comes any
@@ -7912,7 +7935,7 @@ class Team:
         hitters = self.zone_hitters(st)
         stay = (round(v.stand_score(pick[5], hitters)), pick[1])
         stay_here = (round(v.stand_score(v.pos, hitters)), here[1])
-        if stay > stay_here:
+        if stay > stay_here and tuple(v.pos[:2]) not in shot_tiles:       # shot on here just now: no shelter either
             return None, (f"every clear tile is nearer an idle monster that would see us before a pet "
                           f"({stay[0] / 10:g} by weight at {-stay[1]} tiles; here {stay_here[0] / 10:g} at "
                           f"{-stay_here[1]}); staying")
@@ -8166,7 +8189,8 @@ class Team:
         shy = self.shy_awake(v)
         if not shy or not AT_PETS:
             return shy
-        return self.on_us_at(shy, self.pets_war(st), v.pos)
+        got, at_us = self.on_us_at(shy, self.pets_war(st), v.pos), self.shot_on(v)[0]
+        return got + [m for m in shy if m["serial"] in at_us and m not in got]
 
     def shy_threats(self, st, v, every: bool = False) -> list[dict]:
         """shy_on_us less one fighting someone else (another player or his pets, `elsewhere`) and not us or a pet of
