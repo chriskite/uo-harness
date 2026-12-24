@@ -544,6 +544,12 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     nothing else taken on. "hunting home with the pack full for gold (425/450 stones): no seeking, no waiting at the
     waypoints, no pull; fighting only what is on us, the pets or in reach". The hunt home itself stays (user
     2026-12-14: far leaves die more).
+  - Tried and not kept (2026-12-24, run review hunt-20261224-132939-b452 finding 1: seven idle monsters fought with the
+    pack full, their gold left, up to 214 s of three trips): no `front` at an idle monster off the route home, walked
+    past instead. Simulator, Tidal Tomb 3, `--at-hunt --minutes 60 --others`, `PACK_WEIGHT=(100,450)`, 96 paired seeds;
+    front at all / only at those within 3 of the route / only at those on it: value an hour 127,009 / 126,741 /
+    128,744, damage on Logan a run 140 / 151 / 147, 2 runs with a Logan death each, pet deaths 17 / 27 / 19. They wake
+    as he passes and are fought anyway. A batch without `PACK_WEIGHT` never fills the pack and shows none of this.
   - The same on the leave walk, whatever the leave's reason (`LEAVE_WEIGHT_RUSH`, the V* leave too; run review
     hunt-20261219-161551-c22a finding 3: Aegis 3, past one kill's gold at 434/450 on the walk to the gate, a doppelganger
     8 off pulled, a chaos knight's ~1,191 gold left): once the pack has no room for one kill's gold (`gold_full`: the
