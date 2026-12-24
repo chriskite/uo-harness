@@ -4494,8 +4494,9 @@ type's `swing_s` is now its numbers' rate at 0.85, its `melee` FlUOrencePugh's /
 its animations' (27 % of 2,294 with a number). `test_tidal_level3_pet_rates`.
 
 **The batch's supplies.** Every batch of the nightly's command starts with 200 vet supplies and never restocks
-(`sim.world.RESUPPLY` None): in 17 of 22 runs the pets died in the last minutes (t 3200-3480 s, the supplies at 0-8), and
-Logan with them in a third of the runs. Live each landing home restocks to 140, and none of the window's 30 Tidal Tomb
+(`sim.world.RESUPPLY` None): of 22 runs that reached the level (24, main's runner on tonight's data) a pet died from
+t 3200 s on in 14 and Logan in 6 of those; 16 of the 22 ended with the supplies at 0-13. Live each landing home
+restocks to 140, and none of the window's 30 Tidal Tomb
 tasks went under 59 left. A parity batch takes `--set "sim.world.RESUPPLY={'vet':140,'heal_potion':45}"`.
 
 **The batch's pack.** Those batches had no pack weight either (`sim.world.PACK_WEIGHT` None), so Logan never went home
