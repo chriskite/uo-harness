@@ -1214,7 +1214,7 @@
   "hits": 1000,
   "note": "other (non-hostile) players on level 1, measured 2026-10-26 over the three Tidal Tomb captures with Logan on level 1 (20261024_102346, 20261024_225113, 20261026_183552: 1.39 h, 5,001 one-second samples; the Mausoleum's method, docs/NOTES.md 'Other players at the Mausoleum'; a player: a human body whose name has no article, so the human-bodied lowtide scavengers are not; Logan's pets of every visit apart). Off unless enabled (sim/run.py --others). Live in our view: >= 1 other player 8.9 % of the time (Mausoleum 27.4 %), 0.10 on average (1.16 when any); 51 appearances (gaps over 30 s split them), 36 arrivals an hour; in-view stays p25 / median / p75 / p90 2 / 4 / 10 / 44 s (n 43): they mostly run through, to level 2 [INFERENCE]; 32 of the 51 with a pet or summon within 4 tiles (pet_share 0.63; the pets by seconds in view: earth and water elementals summoned, azure wyrmlings and wyrms, widows, ...); notoriety 1 in 504 of 514 player-seconds, a red 5; monsters dying beside another player and away from us: 12 an hour in view. 41 names, the 18 most seen here (a red left out). The Mausoleum's fight rules and damage rates (dps, every_s, reach, step_s, hits) [INFERENCE: not measured here]. arrive_per_h, stay_s, linger_s and engage_r are fitted (24 runs of 20 min, seeds 17-40, --vet-range 5 --crawl-learn-s 180, 2026-10-26): 4/h, stays 120-900 s: 7.2 % / 0.08 / 14 arrivals / stays 3 / 8 / 24 / 50 / their kills in view 8.9; 10/h, 60-600, linger 3-25: 9.0 % / 0.09 / 17 / 4 / 12 / 27 / 47 / 19.8; 30/h, 20-200: 13.7 % / 0.14 / 26 / 4 / 10 / 27 / 50 / 24.6; these (20/h, 30-300 s, linger 1-10, engage_r 5): 8.9 % / 0.10 / 23 arrivals / 2 / 8 / 18 / 46 / 19.5. Short of live: arrivals in view (23 of 36) and the median stay (8 against 4): live players cross the view without stopping, the sim's walk from spawn area to spawn area; their kills in view 1.6x live. Not modelled: hunters out of our view clearing spawns (the Mausoleum's `unseen`; no Tidal Tomb measure of idle monsters at our approach yet)"
  },
- "player_numbers_note": "nightly 2026-12-24: the zoas', the voidfins' spin's, the scourgeon's sweep's and the buccaneer's numbers on Logan, and his bleed ticks, are the numbers over him / 0.81: World.hurt takes his Song of Discordance (19.1 %) off again, and a discorded monster's 17 % (before, as seen, so 19 % too low). As seen in the captures of 2026-12-18 to 12-24, p10 / median / p90 (n): the giant zoas' single spells 30 / 40 / 43 (21), volleys 30 / 34 / 41 (48), lightnings 30 / 35 / 41 (26), tile spells astral 34-49 (6, all captures 35 / 41 / 56, 14), combustive 32 / 40 / 50 (15), toxic 27 / 33 / 39 (8); the plain zoas' 31 / 34 / 35 (22), 28 / 31 / 35 (32), 27 / 33 / 38 (11), 35 / 39 / 43 (16), 34 / 37 / 43 (20), 26 / 30 / 35 (11); the voidfin's spin 21 / 31 / 39 (26), the greater one's 23-50 (5); the sweep 23 and 31; the buccaneer's shot 34-47 (7), its hook's ticks 19, and 16 from a discorded one (23.5 before both). 50 x 0.81 is the wiki's 45-55 spell damage: the giants' single spell is the plain wiki number on him",
+ "player_numbers_note": "nightly 2026-12-24: the zoas', the voidfin's spin's and the buccaneer's numbers on Logan, and its hook's ticks (n=16), are the numbers over him / 0.81: World.hurt takes his Song of Discordance (19.1 %) off again, and a discorded monster's 17 % (before, as seen, so 19 % too low). As seen in the captures of 2026-12-18 to 12-24, p10 / median / p90 (n): the giant zoas' single spells 30 / 40 / 43 (21), volleys 30 / 34 / 41 (48), lightnings 30 / 35 / 41 (26), tile spells astral 34-49 (6, all captures 35 / 41 / 56, 14), combustive 32 / 40 / 50 (15), toxic 27 / 33 / 39 (8); the plain zoas' 31 / 34 / 35 (22), 28 / 31 / 35 (32), 27 / 33 / 38 (11), 35 / 39 / 43 (16), 34 / 37 / 43 (20), 26 / 30 / 35 (11); the voidfin's spin 21 / 31 / 39 (26), the greater one's 23-50 (5) and the sweep's 23 and 31 (too few, not entered); the buccaneer's shot 34-47 (7), its hook's ticks 19, and 16 from a discorded one (23.5 before both). 50 x 0.81 is the wiki's 45-55 spell damage: the giants' single spell is the plain wiki number on him",
  "specials": {
   "bottomfeeder": [
    {
@@ -1443,8 +1443,8 @@
     "first_s": [1.1, 4.0],
     "every_s": 7.81,
     "radius": 2,
-    "damage_player": [28, 62, 40],
-    "player_note": "nightly 2026-12-24: five on Logan now, 32 (2026-12-19 19:55:50.93), 44 (20:59:54.64), 50 (2026-12-20 02:18:26.27), 23 (2026-12-22 09:28:26.09), 28 (11:22:06.91), from 1-2 off with the splash on its tile at once (tags 20261219_115610, 20261219_230549, 20261221_154232); [32, 44, 38] from two before",
+    "damage_player": [32, 44, 38],
+    "player_note": "n=2; not changed on five (under ten): nightly 2026-12-24: five on Logan now, 32 (2026-12-19 19:55:50.93), 44 (20:59:54.64), 50 (2026-12-20 02:18:26.27), 23 (2026-12-22 09:28:26.09), 28 (11:22:06.91), from 1-2 off with the splash on its tile at once (tags 20261219_115610, 20261219_230549, 20261221_154232); [32, 44, 38] from two before",
     "damage_pet": [65, 139, 122],
     "pet_note": "the 53-113 below (median 99, n=30) / 0.81 for his song (nightly 2026-12-24)",
     "note": "its spin, as the voidfin's (capture 20261219_115610, Tidal Tomb level 3, 5 greater voidfins): art 0x8B16-0x8B19 hue 1063 put down on its own tile with a number at that instant on every one of ours within 2 (at 0: 2, at 1: 21, at 2: 9): the pets 53-113 (p10 92, median 99, n=30), Logan 32 and 44 (n=2); one every 7.81 s (median, p10-p90 7.81-9.28, n=13). Modelled since 2026-12-19 (its plain melee before: the wiki's 70-80)"
@@ -1528,8 +1528,8 @@
     "pet_note": "nightly 2026-12-24: FlUOrencePugh 106 / 115 / 125 (p10 / median / p90, n=294), ScarletUOhansson 107 / 116 / 123 (n=292), / 0.81 for his song; 388 of 484 casts landed (`chance`). [85, 126, 114] on the Nightmares before",
     "damage_type_note": "physical, not an area spell: GirthyEarthy's 85-95 against the Nightmares' 106-126 follows their armor (83 vs 54), not their magic resist (112 vs 135-139)",
     "note": "level 3 (2026-10-25 11:31:08-11:32:11; 2026-10-24 20:56:43-20:57:37): every 7.5-8.0 s (n=9 gaps, median 7.7) one number on each pet within 3 tiles of it at once, beside its own swings: NightmareA, NightmareB and a searing imp 106-126 (8 times, all three 3 tiles off), GirthyEarthy 85-95 alone beside it (3 times; the casters at 5 got none); Logan at 4-7 tiles never (11 of 11), so radius 3. Its first 2 s into the fight (11:31:10.5). On Logan: never measured, [INFERENCE: the pets' x 0.45, the giant astral zoa's ratio of Logan's hits to the pets']. Twice a second number with it, 48-53 on all three pets (11:31:56.9, 11:32:04.5): not modelled. Three killed at 20,001 in numbers (the wiki's 20,000 hits + 1), in 56-69 s. Each burst number also puts a Pressure stack on its victim, 67 when it resolves (capture 20261027_220057 22:32:23.25, :31.10, :46.60 on GraveRobber at 1: 71, 76, 99, resolved 22:32:48.72 with the colossal scourgeon's three as 6 x 67) [INFERENCE: Logan's stack as the colossal scourgeon's]",
-    "pressure": {"damage_pet": [67, 67], "damage_player": [13, 13], "seconds": 30.0},
-    "pressure_note": "on Logan none seen; the colossal scourgeon's 13 a stack, the level's (20 [INFERENCE] before 2026-12-24)"
+    "pressure": {"damage_pet": [67, 67], "damage_player": [20, 20], "seconds": 30.0},
+    "pressure_note": "on Logan none seen: 20 [INFERENCE]; the colossal scourgeon's three stacks on him came off as 13 (its cue_note)"
    }
   ],
   "clearwater grouper": [
@@ -1563,9 +1563,9 @@
     "delay_s": 0.5,
     "radius": 2,
     "damage_pet": [40, 69, 62],
-    "damage_player": [28, 38, 33],
-    "pressure": {"damage_pet": [67, 67], "damage_player": [13, 13], "seconds": 30.0},
-    "cue_note": "nightly 2026-12-24 (n=341, tags 20261024_102346 to 20261223_211309, 14 captures): its animation 4 (8 frames), 0.5 s later a number on each of us within 2 of it: 557 of 557 pets, Logan 2 of 2, 0 of 208 at 3-6. Logan's two 23 and 31 (2026-12-21 16:08:56.61 from 2 off, 2026-12-23 16:27:10.06 from 1; the pets' 40-69 stood in for him before [INFERENCE]), each with a Pressure stack that came off as 13 ('Pressure released!' 16:09:26.72, 16:27:40.17; 2026-12-21 20:34:36.47: 13; the inferred 20 before)",
+    "damage_player": [40, 69, 62],
+    "pressure": {"damage_pet": [67, 67], "damage_player": [20, 20], "seconds": 30.0},
+    "cue_note": "nightly 2026-12-24 (n=341, tags 20261024_102346 to 20261223_211309, 14 captures): its animation 4 (8 frames), 0.5 s later a number on each of us within 2 of it: 557 of 557 pets, Logan 2 of 2, 0 of 208 at 3-6. Logan's two 23 and 31 (2026-12-21 16:08:56.61 from 2 off, 2026-12-23 16:27:10.06 from 1; too few to change on: the pets' 40-69 stand in for him [INFERENCE], these two / 0.81 would be 28-38), each with a Pressure stack that came off as 13 ('Pressure released!' 16:09:26.72, 16:27:40.17; 2026-12-21 20:34:36.47: 13; the inferred 20 stands till ten)",
     "note": "level 3 (capture 20261027_220057): every 7.5-7.9 s one number on each pet within 2 at once (AlaFlambe 62-69 n=7, GraveRobber 40-60), each adding a Pressure stack (buff icon 286) that resolved 30.0-30.15 s after the first as 67 a stack (4 on AlaFlambe 22:28:51.71, 3 on GraveRobber 22:28:59.62, 3 + 3 22:33:32.68); its other numbers also from 2 tiles (GraveRobber 34-76, AlaFlambe 60-71) [INFERENCE: its melee reaches 2]. On Logan never within 2: damage_player the pets' [INFERENCE], his stack 20 [INFERENCE: as the giant pincer crab's 10 to the pets' 35, x 2]"
    }
   ],
@@ -1884,9 +1884,9 @@
     "every_s": 7.77,
     "radius": 2,
     "damage_pet": [45, 78, 59],
-    "damage_player": [48, 52, 50],
-    "bleed": {"tick_pet": [18, 18], "tick_player": [16, 17, 16], "every_s": 3.0, "seconds": 15.0},
-    "player_note": "nightly 2026-12-24: two spins on Logan, 42 (2026-12-21 17:44:09) and 40 (2026-12-22 16:16:56), / 0.81 for his song; four stacks on him ticked 13, 11 from a discorded one (13 / 0.81 = 16); [30, 50, 40] and 16-18 were [INFERENCE]",
+    "damage_player": [30, 50, 40],
+    "bleed": {"tick_pet": [18, 18], "tick_player": [16, 18, 17], "every_s": 3.0, "seconds": 15.0},
+    "player_note": "[INFERENCE]; nightly 2026-12-24, too few to change on: two spins on Logan, 42 (2026-12-21 17:44:09) and 40 (2026-12-22 16:16:56), 48-52 / 0.81 for his song; four stacks on him ticked 13, 11 from a discorded one (13 / 0.81 = 16)",
     "note": "level 3: its spin, 7.77 s apart (median, 7.55-8.8, n=11), 45-78 on the pets within 2 (median 59), each hit a stacked bleed (13 of 13: buff 21 value 16, 5 ticks of 18 3.0 s apart; 2026-10-24 20:58:27-20:59:31 GirthyEarthy, 2026-10-26 22:47:41-22:48:05 AlaFlambe and GraveRobber). Before 2026-10-28 modelled as a bleed on every hit, 18 every 1.27 s: that was these stacks overlapping. Logan never within 2: damage_player and tick_player [INFERENCE]"
    },
    {
@@ -1894,7 +1894,7 @@
     "stack": true,
     "chance": 0.06,
     "tick_pet": [18, 18],
-    "tick_player": [16, 17, 16],
+    "tick_player": [16, 18, 17],
     "every_s": 3.0,
     "seconds": 15.0,
     "note": "its plain swings start one rarely: 1 of 17"

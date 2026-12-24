@@ -4468,11 +4468,12 @@ alone: `tamer.GROUND_MARKS` has the two others ("astral", "toxin"), so Logan ste
 on a held giant does not turn it on him (0 of 25 spells after one, 10 of 233 without).
 
 **Also corrected**: melee reach 2 for the colossal pincer crab (128 of 838 still swings from 2), the colossal scourgeon
-(34 of 222), the giant kelpdweller (64 of 156) and the greater razorfin (10 of 255); the scourgeon's sweep on Logan
-23-31 (the pets' 40-69 before), its cue (animation 4, 0.5 s) and his Pressure 13 a stack; the voidfins' spin on him
-19-41 (n=26) and 23-50 (n=5); the drowned buccaneer's shot (every 6.2 s, 0.57 of them a number, 1-12 off) and its hook on
+(34 of 222), the giant kelpdweller (64 of 156) and the greater razorfin (10 of 255); the scourgeon's sweep's cue
+(animation 4, 0.5 s); the voidfin's spin on Logan 19-41 (n=26); the drowned buccaneer's shot (every 6.2 s, 0.57 of them a number, 1-12 off) and its hook on
 him over the pet it fights 3 % of the time; the smallshells' claw chance and first claw. Tests:
-`test_tidal_level3_bursts`, `test_tidal_zoa_tile_step`, `test_tidal_buccaneer_hook`, `test_area_hitters`.
+`test_tidal_level3_bursts`, `test_tidal_zoa_tile_step`, `test_tidal_buccaneer_hook`, `test_area_hitters`. Seen on Logan
+too seldom to change a number (under ten, in the scenario's notes only): the scourgeon's sweep 23 and 31, his Pressure 13
+a stack (3), the greater voidfin's spin 23-50 (5), the greater razorfin's 40 and 42 and its ticks of 13 (4 stacks).
 
 **What they take off the pets.** The numbers on the widows a second with one awake monster alone within 3 of them (live
 2026-12-18 to 12-24; the simulator's in an arena with no song, so ~1.3 is right: / 0.81 and the discorded share):

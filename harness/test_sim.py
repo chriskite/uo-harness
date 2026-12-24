@@ -10014,8 +10014,7 @@ def test_no_dip_after_two_wipes():
                     died = str(e)
                     break
                 for p in w.pets():
-                    # (a death and its raise both inside one tick's walk, by the channel under way, is never seen:
-                    # docs/NIGHTLY_TODO.md raise-inside-a-walk)
+                    # (a death and its raise both inside one tick's walk, by the channel under way, is never seen)
                     seen_up = buf.getvalue().count(f"{p.name} is alive again")
                     if prev[p.serial] and not p.ghost and seen_up > ups[p.serial]:
                         raises += 1
