@@ -9480,10 +9480,10 @@ def test_tidal_scorch():
     gaps = [round(b - a, 2) for a, b in zip(lands, lands[1:])]
     logan = [n for _, v, n in rolled if v is w.player]
     # gaps: its 7.4 s +-10 % and each landing's own 3-4 s after its wind-up (live landing gaps p10-p90 7.1-11.9)
-    check("in 40 s: 4+ scorches 5.6-9.2 s apart, each on both pets and on Logan 3 from them (30-48), 8 from the zoa "
-          "and out of its sight",
+    check("in 40 s: 4+ scorches 5.6-9.2 s apart, each on both pets and on Logan 3 from them (42-53, no song of his), 8 from "
+          "the zoa and out of its sight",
           len(lands) >= 4 and all(5.6 <= g <= 9.2 for g in gaps) and len(rolled) == 3 * len(lands)
-          and len(logan) == len(lands) and all(30 <= n <= 48 for n in logan)
+          and len(logan) == len(lands) and all(42 <= n <= 53 for n in logan)
           and cheb(w.player.pos, z.pos) == 8 and not w.sight.can_see(z.pos, w.player.pos),
           f"lands {lands} gaps {gaps} hits {len(rolled)} Logan {[round(n) for n in logan]}")
     w, z, rolled, _ = _zoa_case((LOGAN_L2[0], LOGAN_L2[1] + 1))
@@ -12603,7 +12603,7 @@ def test_tidal_level3_bursts():
     # live (14 captures, 388 casts): art 0x54F7 on one tile, its target's; 624 of 626 of ours on it struck, 0 of 11 one
     # tile off it, Logan 0 of 9 within 3 of the serpent. Before 2026-12-24 everyone within 3 of the serpent was
     w, m = setup("tidal sea serpent")
-    m.spec = {**m.spec, "melee": None}
+    m.spec = {**m.spec, "melee": None, "specials": [{**s, "chance": 1.0} for s in m.spec["specials"]]}   # 0.8 live
     af = next(p for p in w.pets() if p.name == "AlaFlambe")
     af.x, af.y = x + 2, y                                    # 1 off the tank, 2 off the serpent
     w.player.x, w.player.y = x - 1, y                        # ...Logan beside the serpent, 2 off the tank
@@ -12648,6 +12648,41 @@ def test_tidal_level3_bursts():
           "lightning on its target and everyone within 4 of it (Logan and the pets 6 off spared)",
           fired["astral"] >= 30 and 3 <= fired["lightning"] <= 5 and 3 <= fired["volley"] <= 5
           and struck["lightning"] == {"GraveRobber"}, f"{dict(fired)} {dict(struck)}")
+
+
+def test_tidal_level3_pet_rates():
+    print("== Tidal Tomb level 3: a melee monster alone on the widows takes off them what it does live, over 0.81 for his "
+          "song and a little for the discord ==")
+    # live 2026-12-18..24, alone awake by them within 3: numbers on both widows a second (566-3,925 s a type). The greater
+    # frenzyfin's 1.7 s swing was its animations' (27 % of 2,294 with a number): 111 a second here to live's 44, and most
+    # of level 3's pet deaths; the scourgeon's and the swashbuckler's 2.2 and 2.4 times live's
+    live = {"colossal pincer crab": 14.9, "greater frenzyfin": 43.7, "greater razorfin": 39.1, "colossal scourgeon": 25.2,
+            "giant kelpdweller": 22.8, "drowned swashbuckler": 16.9}
+    got = {}
+    for kind, a_s in live.items():
+        w = tidal_world((7122, 2097), [{"key": kind, "at": [7113, 2097, -35]}], z=-35,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        m.hits = m.hits_max = 10 ** 8
+        m.next_step = 1e9
+        for p in w.pets():
+            w._place(p, (7114, 2097, -35), d=0)
+            p.hits = p.hits_max = 10 ** 8
+            p.mode, p.next_step = "stay", 1e9
+        fl = next(p for p in w.pets() if p.name == "FlUOrencePugh")
+        m.target, m.threat = fl.serial, {fl.serial: 1e12}
+        w._warm(m, True)
+        took, orig = [0], w.hurt
+
+        def hurt(victim, *a, _o=orig, _t=took, **kw):
+            before = victim.hits
+            _o(victim, *a, **kw)
+            _t[0] += before - victim.hits if victim.kind == "pet" else 0
+        w.hurt = hurt
+        w.run_until(w.t + 300.0)
+        got[kind] = round(took[0] / 300 / a_s, 2)
+    check("0.85-1.75 of live's as seen (~1.3: / 0.81 and a discorded share)", all(0.85 <= v <= 1.75 for v in got.values()),
+          str(got))
 
 
 def test_tidal_zoa_tile_step():

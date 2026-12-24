@@ -4460,7 +4460,9 @@ fifth of them at Logan:
 | lightning | a bolt on each within 4 of its target, 0.25 s | 51 | 29-42 | 97 |
 | single | 0x3709 / 0x36BD on one of us | 10.8 | 30-42, 4 % of those with him in its sight | 564 |
 
-The single spells hit him for 72 a time (the pets' numbers x 1.6; live 19-43, median 40). The toxic zoas' tile spell
+His numbers in the table are as seen; the scenario holds them / 0.81, since `World.hurt` takes his Song of Discordance
+(19.1 %) off again (entered as seen before, 19 % too low; the bleed ticks on him too). The single spells hit him for 72 a
+time (the pets' numbers x 1.6; live 19-43, median 40). The toxic zoas' tile spell
 and two giants' volley were missing, the astral zoas' came unannounced. The runner stepped off the combustive zoas' hue
 alone: `tamer.GROUND_MARKS` has the two others ("astral", "toxin"), so Logan steps 4+ off the named tile. A bard success
 on a held giant does not turn it on him (0 of 25 spells after one, 10 of 233 without).
@@ -4471,6 +4473,30 @@ on a held giant does not turn it on him (0 of 25 spells after one, 10 of 233 wit
 19-41 (n=26) and 23-50 (n=5); the drowned buccaneer's shot (every 6.2 s, 0.57 of them a number, 1-12 off) and its hook on
 him over the pet it fights 3 % of the time; the smallshells' claw chance and first claw. Tests:
 `test_tidal_level3_bursts`, `test_tidal_zoa_tile_step`, `test_tidal_buccaneer_hook`, `test_area_hitters`.
+
+**What they take off the pets.** The numbers on the widows a second with one awake monster alone within 3 of them (live
+2026-12-18 to 12-24; the simulator's in an arena with no song, so ~1.3 is right: / 0.81 and the discorded share):
+
+| | live, both widows a second | sim / live before | after |
+|---|---|---|---|
+| greater frenzyfin | 43.7 (2,190 s) | 2.54 | 1.32 |
+| drowned swashbuckler | 16.9 (566 s) | 2.39 | 1.65 |
+| colossal scourgeon | 25.2 (1,884 s) | 2.21 | 1.58 |
+| tidal sea serpent | 30.6 (2,850 s) | 1.86 | 1.56 |
+| greater razorfin | 39.1 (2,147 s) | 1.58 | 1.25 |
+| giant kelpdweller | 22.8 (723 s) | 1.57 | 0.91 |
+| colossal pincer crab | 14.9 (3,925 s) | 1.39 | 1.39 |
+| giant astral zoa | 36.8 (1,891 s) | 1.08 | 1.10 |
+| greater voidfin | 69.9 (833 s) | 0.68 | 0.75 |
+
+A swing animation comes every 3.4 s and 0.5-0.6 of them bring a number, where the world hits 0.85 of the time: each
+type's `swing_s` is now its numbers' rate at 0.85, its `melee` FlUOrencePugh's / 0.81. The greater frenzyfin's 1.7 s was
+its animations' (27 % of 2,294 with a number). `test_tidal_level3_pet_rates`.
+
+**The batch's supplies.** Every batch of the nightly's command starts with 200 vet supplies and never restocks
+(`sim.world.RESUPPLY` None): in 17 of 22 runs the pets died in the last minutes (t 3200-3480 s, the supplies at 0-8), and
+Logan with them in a third of the runs. Live each landing home restocks to 140, and none of the window's 30 Tidal Tomb
+tasks went under 59 left. A parity batch takes `--set "sim.world.RESUPPLY={'vet':140,'heal_potion':45}"`.
 
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 

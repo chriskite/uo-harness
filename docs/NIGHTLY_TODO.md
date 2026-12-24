@@ -141,56 +141,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-24 (nightly, captures 20261223_174557 and 20261223_211309): 2 numbers of 25-35 on Logan on level 1 (26 at
   2026-12-23 23:40:40, 26 at 23:41:35), each with an awake dungeon-nest crab 1 off: none without a source. Still 1.
 
-### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
-
-- **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
-  hook bled Logan standing 5 off it (86 in 5 ticks); the scenario had radius 1.
-- **Where**: tidal_tomb level 3 and marinerbane (drowned buccaneer).
-- **Question**: the hook lands on its target up to 11 off and on each of us within 0 or 1 of that one (29 hooks; the
-  stack on Logan 8 off as its target at 21:00:31 with the pets a step from him spared; the three hooked at 15:10:05
-  within 1 of one another): is the radius round the target 0 or 1, is the reach farther than 11, and does it hook each
-  of its combatants (whoever barded or hit it) rather than its one target? Is the buccaneer's animation 19 (0.40-0.56 s
-  before each hook, and alone 5 of 9 times) its shot, and the 43 on Logan 8 off at 15:09:46.30 that shot's number?
-- **Until then**: `harness/data/sim/tidal_tomb.json` specials "drowned buccaneer" burst "bleed" `center` "target",
-  `reach` 11, `radius` 1 (its `hook_note`; tamer.TARGET_AREA (11, 2): Logan 2+ off the pets within 11 of an awake one);
-  its shots are the kb's (ai ranged, scenario.creature_spec), no `ranged_observed` entry.
-- **Look**: for each Tidal Tomb capture of the night, the buccaneers' animation 14 and the buff 21 (icon) updates on
-  Logan and the pets 0.2-0.6 s after it, with each one's distance to the buccaneer then (the replay through
-  `world.runtime.WorldRuntime`, as `harness/sim/aoe_scan.py` does; its `buff` rows carry icon 21); and the numbers on
-  any of ours within 0.1 s after its animation 19, with the distance and no other monster's swing animation within
-  0.3 s before.
-- **Decide**: radius: 3+ hooks with one of ours exactly 1 from the one hooked (not the target's tile) and that one
-  spared -> `radius` 0 (TARGET_AREA's keep 2 -> 1); hit -> keep 1. Reach: a stack 12+ off -> that distance. Combatants:
-  a stack on one 2+ from every other one hooked while that one barded or hit it -> report the pattern (a sim `center`
-  for it). Shot: 3+ numbers on ours within 0.1 s of its animation 19 with no other swing
-  -> a `ranged_observed` "drowned buccaneer" entry (cast_action 19, the numbers, every_s from the gaps); else report.
-- **Evidence so far**: 2026-12-19: captures 20261027_220057, 20261218_190918, 20261219_115610: hooks 6; Logan hit 1 of
-  6 (at 5; missed at 6, 6, 7, 8, 9), the pets 9 of 9 at 1-4, 0 of 3 at 7-15; animation 19 with a number once (43, 8 off).
-  2026-12-19 21:00 (hunt-20261219-203304-a3c8): the same captures through 21:00, 29 hooks: Logan hit 2 (5 off a tile from
-  the pets; 8 off as its target, the pets a step from him spared), missed 27 at 5-17; the pets hooked up to 11 off it,
-  one alone twice with the other 3-4 from her spared.
-  2026-12-21 (nightly, capture 20261220_113238's TT stretches 2026-12-20 11:59-17:56, a WorldRuntime replay of the
-  buccaneers' 0x6E and buff 21 on ours 0.2-0.6 s after): 50 animation 14, 38 with a hook; hooked up to 10 off, Logan 3
-  (alone once, 8 off at 16:25:57); one of ours exactly 1 from a hooked one: spared 1, hooked too 9. Animation 19: 43,
-  24 with a number on ours within 0.1 s, all FlUOrencePugh: 16 at 1-2 off, 8 at 3-10 off (32-54; 13:11:32, 13:12:26,
-  13:12:48, 13:15:29, 14:46:07, 14:47:12, 14:47:28, 16:30:01); other monsters' swings before them not checked.
-  2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261221_081633, 20261221_124038 and
-  20261221_154232 to 19:41, the manual Marinerbane stretch left out): 40 animation 14, 29 with buff 21 on ours 0.2-0.6 s
-  after; hooked up to 10 off; Logan hooked 0, spared at 1-15 off 29 times (once at 1); one of ours exactly 1 from a
-  hooked one: hooked 4, spared 0 (in all now hooked 13, spared 1: the radius stays 1). Animation 19: 32, 15 with a number
-  on ours within 0.1 s, 14 of them with no other monster's animation within 2 of the one hit in the 0.3 s before;
-  7 at 3-10 off (6 with no other animation: FlUOrencePugh 55, 56, 58, 48, ScarletUOhansson 53, and Logan 41 3 off at
-  12:52:26.05). The shot's 3 numbers are met; the `ranged_observed` entry (every_s from the gaps) not written here.
-  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 55
-  animation 14, 35 with buff 21 on ours 0.2-0.6 s after; hooked up to 7 off; Logan hooked once (6 off, 09:17:33.88, the
-  pet beside him hooked too), spared at 2-18 off 34 times; one of ours exactly 1 from a hooked one: hooked 6, spared 1
-  (Logan 1 from the two hooked pets at 11:22:15.46; a pet's ghost 1 off at 09:17:33.88 left out) (in all now hooked 19,
-  spared 2: the radius stays 1). Animation 19: 45, 25 with a number on ours within 0.1 s, all but one with no other
-  monster's animation within 2 of the one hit in the 0.3 s before; at 3-10 off 7 (FlUOrencePugh 56, 52, 56, 54, 57;
-  Logan 36 8 off at 11:20:57.24, 41 4 off at 11:22:14.97); the gaps of one buccaneer's animation 19 under 30 s 4.0-23.5
-  s (n=26, median 7.0). The shot's count is met; the `ranged_observed` entry not written (its drift batch is over the 2
-  runs allowed tonight).
-
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 
 - **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 1: live 13:51:08-27 a red at Tidal Tomb level
@@ -324,53 +274,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   Written: `chance` 0.87 and 0.85, `first_s` [0.9, 5.3] on both. The line puts buff 3 on Logan at once, 'Defense
   Reduction and takes additional damage from Poison and Disease' (17 of 17 lines): its size and time not read (his
   status AR 0x11 beside it), so no `debuff` yet; the one part left.
-
-### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan?
-
-- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 1 and its unknowns ("The simulator should be
-  checked for whether a Discordance from in sight can make the zoa pick Logan as its target"). Knowledge #17370.
-- **Where**: tidal_tomb, levels 2-3; giant astral zoa, giant combustive zoa, giant toxic zoa (and the plain zoas).
-- **Question**: live 13:06:01 a Discordance on a giant astral zoa the pets held at 88/83 % (Logan 10 off, in its sight)
-  was followed by two of its 0x36D4 bolts on Logan (-36, -35) within 8 s; its single spells otherwise go at the pets.
-  Is it the Discordance (a bard act's aggro after the pets' damage) or only Logan in its sight within its reach that
-  turns its spells on him, and how often? Also: is that bolt its single spell (`ranged_observed`) or its astral burst
-  delivered as a projectile (damage_review labelled the two "shot" and "cast")?
-- **Until then**: the simulator answers neither way. A bard act draws threat only while no pet has hurt the monster
-  (harness/sim/world.py `World._act`, `bard.act_threat`), so a Discordance never turns a held zoa; the giant zoas'
-  single spell goes at Logan instead of the pet at the global `SHOT_AT_PLAYER_P` 0.2 when he is in its sight within
-  its range (tidal_tomb.json `ranged_observed."giant astral zoa"` has no `at_player_p`; the plain zoas' is 0.03). The
-  runner's cover backs away from a shooter the pets stand on (tamer.COVER_NO_NEARER, on); the rule that keeps Logan
-  out of a held burst caster's sight for a song while the pets are at 75 %+ (tamer.BARD_STEP_HELD) is built but off:
-  without the turn the simulator sees only the songs it loses (docs/SIM.md "Tidal Tomb level 3: the bard step and the
-  cover at a held giant zoa (2026-12-19)").
-- **Look**: in the captures, every Discordance/Peacemaking/Provocation success on a zoa (the `bard` lines in the task
-  logs, "Discordance on a giant astral zoa: success") with a pet's damage on it before; for each, Logan's distance and
-  whether he was in its sight (aggro.View.sees), and the zoa's 0xC0 effects (0x36D4 and its fire column) and numbers
-  on Logan in the next 15 s against the same window before the skill. Beside it, the giant zoas' spells on Logan
-  against on the pets with Logan in their sight and no bard act within 15 s (`python harness/sim/shot_scan.py --logs
-  <main checkout>/logs --type "giant astral zoa"`, and the same for the combustive and toxic giants).
-- **Decide**: 15 bard successes on held zoas with Logan in sight: spells on him in 15 s after the skill at 3x or more
-  the rate without one: the Discordance draws them; give `bard.act_threat` a held-target share for the zoas in the
-  simulator (World._act) and a test, then the level 3 batch (docs/SIM.md "Tidal Tomb level 3: the bard step and the
-  cover at a held giant zoa") with `--set tamer.BARD_STEP_HELD=True` against without, and turn it on if it passes
-  AGENTS.md's keep rule; else record the giants' own `at_player_p` from the no-bard windows in tidal_tomb.json
-  `ranged_observed` and close. The 0x36D4 question: name the effect in `ranged_observed."giant astral
-  zoa".effect` or the astral burst's, whichever its numbers match.
-- **Evidence so far**: 2026-12-19: 1 Discordance (hunt-20261219-130056-6097 13:06:01), 2 bolts on Logan after it.
-  2026-12-21 (nightly, the 9 TT task logs 2026-12-20 11:59-17:56 and their reviews' damage.json): 30 bard successes on
-  giant zoas (Discordance 15, Peacemaking 14, Provocation 1); numbers on Logan with a giant zoa's cast, shot or
-  animation in the incident: 6 in the 15 s after, 2 in the 15 s before. Held (pet damage before) and Logan in its sight
-  not checked; shot_scan not run.
-  2026-12-22 (nightly, the 3 TT task logs of 2026-12-21 and their stretches' damage reviews): 41 bard successes on
-  giant zoas (Discordance 23, Peacemaking 17, Provocation 1); numbers on Logan with a giant zoa's cast, shot or
-  animation in the incident: 7 in the 15 s after, 4 in the 15 s before (3 of them in both). Held and sight not checked;
-  shot_scan not run.
-  2026-12-23 (nightly, the 5 TT task logs of 2026-12-22 and a WorldRuntime replay of capture 20261221_154232): 69 bard
-  successes on giant zoas (Discordance 43, Peacemaking 22, Provocation 4); a giant zoa's 0x36D4 at Logan with a number
-  on him 1.5 s after: 7 in the 15 s after a success, 4 in the 15 s before. The 0x36D4 from a giant zoa went to Logan 11
-  times (astral 6, combustive 5), each with a number on him and on both pets at the same instant 0.47-0.59 s after
-  (Logan 34-42), and 18 more to each pet: sent to every one of ours it hits at once, an area hit's delivery, not a
-  single spell. Held and sight not checked; shot_scan not run.
 
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
@@ -727,6 +630,122 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   it changed. All 21 died. (A mirror ice shows as other players' pets too: "davebug", an unknown type of the digest.)
 - **Answer** (2026-12-24, nightly): the pets do take one that shows as us, 8 of 11 times; the 3 they turned back from cost
   the 15 s skip and were killed later. Recorded, no change.
+
+### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot? (done 2026-12-24)
+
+- **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
+  hook bled Logan standing 5 off it (86 in 5 ticks); the scenario had radius 1.
+- **Where**: tidal_tomb level 3 and marinerbane (drowned buccaneer).
+- **Question**: the hook lands on its target up to 11 off and on each of us within 0 or 1 of that one (29 hooks; the
+  stack on Logan 8 off as its target at 21:00:31 with the pets a step from him spared; the three hooked at 15:10:05
+  within 1 of one another): is the radius round the target 0 or 1, is the reach farther than 11, and does it hook each
+  of its combatants (whoever barded or hit it) rather than its one target? Is the buccaneer's animation 19 (0.40-0.56 s
+  before each hook, and alone 5 of 9 times) its shot, and the 43 on Logan 8 off at 15:09:46.30 that shot's number?
+- **Until then**: `harness/data/sim/tidal_tomb.json` specials "drowned buccaneer" burst "bleed" `center` "target",
+  `reach` 11, `radius` 1 (its `hook_note`; tamer.TARGET_AREA (11, 2): Logan 2+ off the pets within 11 of an awake one);
+  its shots are the kb's (ai ranged, scenario.creature_spec), no `ranged_observed` entry.
+- **Look**: for each Tidal Tomb capture of the night, the buccaneers' animation 14 and the buff 21 (icon) updates on
+  Logan and the pets 0.2-0.6 s after it, with each one's distance to the buccaneer then (the replay through
+  `world.runtime.WorldRuntime`, as `harness/sim/aoe_scan.py` does; its `buff` rows carry icon 21); and the numbers on
+  any of ours within 0.1 s after its animation 19, with the distance and no other monster's swing animation within
+  0.3 s before.
+- **Decide**: radius: 3+ hooks with one of ours exactly 1 from the one hooked (not the target's tile) and that one
+  spared -> `radius` 0 (TARGET_AREA's keep 2 -> 1); hit -> keep 1. Reach: a stack 12+ off -> that distance. Combatants:
+  a stack on one 2+ from every other one hooked while that one barded or hit it -> report the pattern (a sim `center`
+  for it). Shot: 3+ numbers on ours within 0.1 s of its animation 19 with no other swing
+  -> a `ranged_observed` "drowned buccaneer" entry (cast_action 19, the numbers, every_s from the gaps); else report.
+- **Evidence so far**: 2026-12-19: captures 20261027_220057, 20261218_190918, 20261219_115610: hooks 6; Logan hit 1 of
+  6 (at 5; missed at 6, 6, 7, 8, 9), the pets 9 of 9 at 1-4, 0 of 3 at 7-15; animation 19 with a number once (43, 8 off).
+  2026-12-19 21:00 (hunt-20261219-203304-a3c8): the same captures through 21:00, 29 hooks: Logan hit 2 (5 off a tile from
+  the pets; 8 off as its target, the pets a step from him spared), missed 27 at 5-17; the pets hooked up to 11 off it,
+  one alone twice with the other 3-4 from her spared.
+  2026-12-21 (nightly, capture 20261220_113238's TT stretches 2026-12-20 11:59-17:56, a WorldRuntime replay of the
+  buccaneers' 0x6E and buff 21 on ours 0.2-0.6 s after): 50 animation 14, 38 with a hook; hooked up to 10 off, Logan 3
+  (alone once, 8 off at 16:25:57); one of ours exactly 1 from a hooked one: spared 1, hooked too 9. Animation 19: 43,
+  24 with a number on ours within 0.1 s, all FlUOrencePugh: 16 at 1-2 off, 8 at 3-10 off (32-54; 13:11:32, 13:12:26,
+  13:12:48, 13:15:29, 14:46:07, 14:47:12, 14:47:28, 16:30:01); other monsters' swings before them not checked.
+  2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261221_081633, 20261221_124038 and
+  20261221_154232 to 19:41, the manual Marinerbane stretch left out): 40 animation 14, 29 with buff 21 on ours 0.2-0.6 s
+  after; hooked up to 10 off; Logan hooked 0, spared at 1-15 off 29 times (once at 1); one of ours exactly 1 from a
+  hooked one: hooked 4, spared 0 (in all now hooked 13, spared 1: the radius stays 1). Animation 19: 32, 15 with a number
+  on ours within 0.1 s, 14 of them with no other monster's animation within 2 of the one hit in the 0.3 s before;
+  7 at 3-10 off (6 with no other animation: FlUOrencePugh 55, 56, 58, 48, ScarletUOhansson 53, and Logan 41 3 off at
+  12:52:26.05). The shot's 3 numbers are met; the `ranged_observed` entry (every_s from the gaps) not written here.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 55
+  animation 14, 35 with buff 21 on ours 0.2-0.6 s after; hooked up to 7 off; Logan hooked once (6 off, 09:17:33.88, the
+  pet beside him hooked too), spared at 2-18 off 34 times; one of ours exactly 1 from a hooked one: hooked 6, spared 1
+  (Logan 1 from the two hooked pets at 11:22:15.46; a pet's ghost 1 off at 09:17:33.88 left out) (in all now hooked 19,
+  spared 2: the radius stays 1). Animation 19: 45, 25 with a number on ours within 0.1 s, all but one with no other
+  monster's animation within 2 of the one hit in the 0.3 s before; at 3-10 off 7 (FlUOrencePugh 56, 52, 56, 54, 57;
+  Logan 36 8 off at 11:20:57.24, 41 4 off at 11:22:14.97); the gaps of one buccaneer's animation 19 under 30 s 4.0-23.5
+  s (n=26, median 7.0). The shot's count is met; the `ranged_observed` entry not written (its drift batch is over the 2
+  runs allowed tonight).
+  2026-12-24 (nightly, a replay of 14 captures' level 3): 192 hooks (animation 14), 142 with a new bleed stack on one
+  of ours; Logan in its sight within 11 at 58 of those: on him alone 2 (8 off it, the pets 1 and 4 from him:
+  2026-12-19 21:00:31, 2026-12-20 16:25:57), with the pets a tile from him 3. Animation 18 or 19: 248, 142 with a
+  number on ours at once, 1-12 off (10 from 10, 2 from 12); one every 6.2 s (n=177 gaps under 30 s, p10 4.3, p90 9.2);
+  pets 47-56 (median 52, n=138), Logan 34-47 (median 41, n=7).
+- **Answer** (2026-12-24, nightly): the hook's radius stays 1 (19 hooked, 2 spared 1 off a hooked one) and its reach 11;
+  now and then it picks Logan over the pet it fights (`at_player_p` 0.03 on the special, `World._burst_target`; test_sim
+  `test_tidal_buccaneer_hook`). Animations 18 and 19 are its shot: `ranged_observed."drowned buccaneer"` (cast_action 19,
+  every 6.2 s, range 12, hit_chance 0.57, 0.13 of them at Logan in its sight).
+
+### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan? (done 2026-12-24)
+
+- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 1 and its unknowns ("The simulator should be
+  checked for whether a Discordance from in sight can make the zoa pick Logan as its target"). Knowledge #17370.
+- **Where**: tidal_tomb, levels 2-3; giant astral zoa, giant combustive zoa, giant toxic zoa (and the plain zoas).
+- **Question**: live 13:06:01 a Discordance on a giant astral zoa the pets held at 88/83 % (Logan 10 off, in its sight)
+  was followed by two of its 0x36D4 bolts on Logan (-36, -35) within 8 s; its single spells otherwise go at the pets.
+  Is it the Discordance (a bard act's aggro after the pets' damage) or only Logan in its sight within its reach that
+  turns its spells on him, and how often? Also: is that bolt its single spell (`ranged_observed`) or its astral burst
+  delivered as a projectile (damage_review labelled the two "shot" and "cast")?
+- **Until then**: the simulator answers neither way. A bard act draws threat only while no pet has hurt the monster
+  (harness/sim/world.py `World._act`, `bard.act_threat`), so a Discordance never turns a held zoa; the giant zoas'
+  single spell goes at Logan instead of the pet at the global `SHOT_AT_PLAYER_P` 0.2 when he is in its sight within
+  its range (tidal_tomb.json `ranged_observed."giant astral zoa"` has no `at_player_p`; the plain zoas' is 0.03). The
+  runner's cover backs away from a shooter the pets stand on (tamer.COVER_NO_NEARER, on); the rule that keeps Logan
+  out of a held burst caster's sight for a song while the pets are at 75 %+ (tamer.BARD_STEP_HELD) is built but off:
+  without the turn the simulator sees only the songs it loses (docs/SIM.md "Tidal Tomb level 3: the bard step and the
+  cover at a held giant zoa (2026-12-19)").
+- **Look**: in the captures, every Discordance/Peacemaking/Provocation success on a zoa (the `bard` lines in the task
+  logs, "Discordance on a giant astral zoa: success") with a pet's damage on it before; for each, Logan's distance and
+  whether he was in its sight (aggro.View.sees), and the zoa's 0xC0 effects (0x36D4 and its fire column) and numbers
+  on Logan in the next 15 s against the same window before the skill. Beside it, the giant zoas' spells on Logan
+  against on the pets with Logan in their sight and no bard act within 15 s (`python harness/sim/shot_scan.py --logs
+  <main checkout>/logs --type "giant astral zoa"`, and the same for the combustive and toxic giants).
+- **Decide**: 15 bard successes on held zoas with Logan in sight: spells on him in 15 s after the skill at 3x or more
+  the rate without one: the Discordance draws them; give `bard.act_threat` a held-target share for the zoas in the
+  simulator (World._act) and a test, then the level 3 batch (docs/SIM.md "Tidal Tomb level 3: the bard step and the
+  cover at a held giant zoa") with `--set tamer.BARD_STEP_HELD=True` against without, and turn it on if it passes
+  AGENTS.md's keep rule; else record the giants' own `at_player_p` from the no-bard windows in tidal_tomb.json
+  `ranged_observed` and close. The 0x36D4 question: name the effect in `ranged_observed."giant astral
+  zoa".effect` or the astral burst's, whichever its numbers match.
+- **Evidence so far**: 2026-12-19: 1 Discordance (hunt-20261219-130056-6097 13:06:01), 2 bolts on Logan after it.
+  2026-12-21 (nightly, the 9 TT task logs 2026-12-20 11:59-17:56 and their reviews' damage.json): 30 bard successes on
+  giant zoas (Discordance 15, Peacemaking 14, Provocation 1); numbers on Logan with a giant zoa's cast, shot or
+  animation in the incident: 6 in the 15 s after, 2 in the 15 s before. Held (pet damage before) and Logan in its sight
+  not checked; shot_scan not run.
+  2026-12-22 (nightly, the 3 TT task logs of 2026-12-21 and their stretches' damage reviews): 41 bard successes on
+  giant zoas (Discordance 23, Peacemaking 17, Provocation 1); numbers on Logan with a giant zoa's cast, shot or
+  animation in the incident: 7 in the 15 s after, 4 in the 15 s before (3 of them in both). Held and sight not checked;
+  shot_scan not run.
+  2026-12-23 (nightly, the 5 TT task logs of 2026-12-22 and a WorldRuntime replay of capture 20261221_154232): 69 bard
+  successes on giant zoas (Discordance 43, Peacemaking 22, Provocation 4); a giant zoa's 0x36D4 at Logan with a number
+  on him 1.5 s after: 7 in the 15 s after a success, 4 in the 15 s before. The 0x36D4 from a giant zoa went to Logan 11
+  times (astral 6, combustive 5), each with a number on him and on both pets at the same instant 0.47-0.59 s after
+  (Logan 34-42), and 18 more to each pet: sent to every one of ours it hits at once, an area hit's delivery, not a
+  single spell. Held and sight not checked; shot_scan not run.
+  2026-12-24 (nightly, a replay of 14 captures, 20261024_102346 to 20261223_211309): 110 bard successes on giant zoas
+  the pets held (a live pet within 3) with Logan in their sight within 12 (los.Sight); their single spells (0x3709 or
+  0x36BD in the family's hue) in the 15 s after one: on Logan 0, on a pet 25; with no bard act in the 15 s before: on
+  Logan 10, on a pet 223 (0.043). The 0x36D4 is the zoas' volley (130 of the giants': on each of us within 6 of its
+  target at once).
+- **Answer** (2026-12-24, nightly; 110 successes, 258 spells): no. After a bard success the held zoa's spells go at him
+  no more often (0 of 25 against 10 of 233): `ranged_observed` `at_player_p` 0.04 for the giant astral and toxic zoas
+  (the default 0.2 before; the combustive's 0.06 stays), their single spell every 10.8 s, `tamer.BARD_STEP_HELD` left
+  off. The 0x36D4 question: neither; it is their volley, now a special of both (docs/SIM.md "Tidal Tomb: the serpent
+  strikes one tile, the giant zoas' four spells (nightly 2026-12-24)").
 
 ### lowtide-scavenger-swing: the lowtide scavenger's '*takes large swing*' reach (done 2026-12-22)
 
