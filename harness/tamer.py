@@ -285,6 +285,12 @@ RETREAT_REPEAT_S = 15.0
 RETREAT_DRY = False           # Team.retreat_from with no heal potion ready: farther (off: docs/SIM.md "The Ossuary:
 #                              four run-review rules (2026-12-16)")
 RETREAT_DRY_X = 2             # ...from one in war mode this far past its melee reach (P2: a number from 2-3 off)
+RETREAT_PACK = 7              # the retreat off the rest of the awake pack too (playbook P7, P9, P12; run review
+#                              hunt-20261220-184514-4214 finding 1): its tile this many off every other monster in war
+#                              mode, reached with no step within a tile of its swing (0: the attackers on us alone).
+#                              4: the 18:52:12 layout still went round the pack to its far side, 8 of 16 seeds dead, as
+#                              with 0; 7: back down the cleared hall, 0 (docs/SIM.md "Time Dungeon: the retreat through
+#                              the apostate pack (nightly 2026-12-24)")
 # Pets wiped twice at one group (playbook P9, P26; run review hunt-20261218-234847-ee7b finding 2): no dip into that
 # group's reach for a channel's finish till the pets are healed (Team.wiped, no_dip_end). Live 2026-12-19 on Tidal Tomb
 # level 3 at a greater frenzyfin + giant combustive zoa pair FlUOrencePugh died 4 times in 30 s at 00:52 while Logan
@@ -8156,13 +8162,17 @@ class Team:
         label = "retreat"
         h.doing("retreat", f"Backing off from {near[0]['name'] or near[0]['serial']} "
                            f"({me.get('hits')}/{me.get('hits_max')} hits)")
-        to = self.retreat_tile(st, tiles)
+        pack = self.retreat_pack(st)
+        to = self.retreat_tile(st, tiles, pack=pack)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         by = f", {min(cheb(to, p) for p in pets)} from the pets" if to is not None and pets else ""
         log(f"retreating {RETREAT_R} tiles from {', '.join(str(a['name']) for a in near)} at "
             f"{me.get('hits')}/{me.get('hits_max')} hits; the pets hold it"
             + (f"; to {to[:2]}, out of sight of idle monsters where it can{by}" if to else ""))
         self.count("retreats")
+        if pack:
+            h.mover.avoid["retreat"] = {(x + dx, y + dy) for (x, y), k in pack for dx in range(-k, k + 1)
+                                        for dy in range(-k, k + 1)}
         try:
             if to is not None:
                 h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * RETREAT_R, max_route=3 * RETREAT_R,
@@ -8174,9 +8184,20 @@ class Team:
             if not str(e).startswith(label):
                 raise
             log(f"retreat cut short: {e}")
+        finally:
+            h.mover.avoid.pop("retreat", None)
         return True
 
-    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R):
+    def retreat_pack(self, st) -> list:
+        """The monsters in war mode within 2 x RETREAT_R of us as (tile, its swing's reach + 1): what a retreat's walk
+        keeps out of (RETREAT_PACK; [] with it off)."""
+        if not RETREAT_PACK:
+            return []
+        v = self.view(st)
+        return [(tuple(m["pos"][:2]), aggro.melee_reach(m["kind"]) + 1) for m in v.mobs
+                if m["war"] and m["serial"] not in self.h.dead and cheb(m["pos"], v.pos) <= 2 * RETREAT_R]
+
+    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R, pack=()):
         """Where to back off to: a tile `r` (RETREAT_R) from every attacker within 2 x `r` steps that the
         fewest idle monsters would see (aggro.View.stand_score, a --never-aggro one above all), out of area
         hits and fire, then one within --vet-range - 1 of a live pet (RETREAT_PET_R, the pets' cover), the nearest of
@@ -8191,14 +8212,29 @@ class Team:
         zone, fire = self.charge_zone(st), self.fire_tiles(st)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         cover = self.a.vet_range - 1
-        best, best_c = None, None
-        for t, k in self.tiles_within(v, 2 * r).items():
-            if min(cheb(t, a) for a in attackers) < r or t[:2] in zone or t[:2] in fire:
-                continue
-            c = (round(v.stand_score(t)), 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
-            if best_c is None or c < best_c:
-                best, best_c = t, c
-        return best
+
+        def best_of(tiles: dict, off: int):
+            best, best_c = None, None
+            for t, k in tiles.items():
+                if min(cheb(t, a) for a in attackers) < r or t[:2] in zone or t[:2] in fire \
+                        or any(cheb(t, p) < off for p, _k in pack):
+                    continue
+                c = (round(v.stand_score(t)), 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
+                if best_c is None or c < best_c:
+                    best, best_c = t, c
+            return best
+        if pack:
+            # a step out of a swing's reach we stand in is free, one into it or nearer its owner is not. Live 2026-12-20
+            # 18:52:12 (hunt-20261220-184514-4214) a retreat from the apostate medic beside him took Logan 9 steps north
+            # past her and the captain to (7390, 1178), -34 and -35 on the way, dead 5 s later
+            def clear(n):
+                return all(cheb(n, p) > k or cheb(n, p) > cheb(v.pos, p) for p, k in pack)
+            around = self.tiles_within(v, 2 * r, through=clear)
+            for off in (RETREAT_PACK, 0):
+                to = best_of(around, off)
+                if to is not None:
+                    return to
+        return best_of(self.tiles_within(v, 2 * r), 0)
 
     def vet_needed(self, st, pets, us_below: float | None = None, calm: bool = False) -> str | None:
         me = st["world"]["self"]

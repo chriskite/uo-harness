@@ -19251,6 +19251,65 @@ def test_time_passed_over_patrol():
           f"on us {sorted(on_us)}, awake {[(o.key, o.pos[:2]) for o in idle if o.warmode]}")
 
 
+def test_time_retreat_off_the_pack():
+    print("== Time Dungeon: a retreat from the apostate medic beside Logan at 39 hits, the captain and a soldier on the "
+          "pets N of him: back down the cleared hall, never past the pack to its far side ==")
+    # live 2026-12-20 18:52:12.5-17 (hunt-20261220-184514-4214, capture 20261220_113238): "retreating 7 tiles from an
+    # apostate medic at 39/100 hits; the pets hold it; to (7390, 1178), out of sight of idle monsters where it can, 4
+    # from the pets", 9 steps by (7386, 1183) and (7389, 1180) past the medic and the captain, -34 and -35 on the way,
+    # dead at 18:52:17 (run review finding 1)
+    def play(seed):
+        w = time_world((7390, 1186), [{"key": "apostate medic", "at": [7389, 1185, 0]},
+                                      {"key": "apostate captain", "at": [7389, 1181, 0]},
+                                      {"key": "apostate soldier", "at": [7390, 1184, 2]},
+                                      {"key": "greater corpser", "at": [7398, 1204, -4]},
+                                      {"key": "greater fire elemental", "at": [7408, 1179, -13]}], z=0, seed=seed)
+        medic, captain, soldier = (next(m for m in w.mobs.values() if m.key == f"apostate {k}")
+                                   for k in ("medic", "captain", "soldier"))
+        loop, clock, store, patched = hurt_loop(w, 39, ("--no-peace", "--no-discord", "--no-provoke"),
+                                                pets_at=((7390, 1187), (7389, 1187)))
+        tank, second = w.pets()
+        for p, xy, share in ((tank, (7390, 1185), 0.25), (second, (7389, 1182), 0.8)):
+            w._place(p, (*xy, w.stand_z(*xy, w.player.z)), d=0)
+            p.hits = p.hits_max * share
+        for m, victim in ((medic, w.player), (soldier, tank), (captain, second)):
+            m.target, m.threat = victim.serial, {victim.serial: 200.0}
+            w._warm(m, True)
+        w.player.hits = 73
+        world_tick, path = clock.on_advance, [w.player.pos[:2]]
+
+        def watch(now):
+            world_tick(now)
+            if w.player.pos[:2] != path[-1]:
+                path.append(w.player.pos[:2])
+        clock.on_advance = watch
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                w.hurt(w.player, 34, medic)
+                clock.advance(0.05)
+                w.player.hits = 39
+                loop.potions.last = clock.monotonic()          # live the potion went 2 s before
+                walked = loop.team.retreat(loop.state())
+                end = w.player.pos[:2]
+                t0 = w.t
+                while w.t - t0 < 10 and w.player.alive:
+                    try:
+                        loop.tick()
+                    except Abort:
+                        break
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return walked, end, path, w.player.alive and not w.player.ghost
+    from agent_link import Abort
+    runs = [play(seed) for seed in range(1, 9)]
+    walked, end, path, _ = runs[0]
+    check("the walk ends S of the pack, no tile of it N of his own (before: (7390, 1178), as live)",
+          walked and end[1] >= 1190 and min(y for _x, y in path[:path.index(end) + 1]) >= 1186, f"{end} {path[:12]}")
+    alive = sum(r[3] for r in runs)
+    check("alive 10 s later in each of 8 seeds (before: 4)", alive == 8, f"{alive} of 8")
+
+
 def test_time_hunt():
     print("== Time Dungeon hunts from home: the rune outside, the entrance teleporter, the crawl inside level 1's east "
           "boxes only, out by a golden gate ((7354, 1212) or the arrival's (7338, 1220)) to Totem and home ==")
@@ -20559,7 +20618,7 @@ def main():
               test_time_locked_cells_known,
               test_time_leave_gate_switch,
               test_time_leave_reroute, test_time_rift_flee, test_time_surging_tide, test_time_passed_over_patrol,
-              test_time_hunt,
+              test_time_retreat_off_the_pack, test_time_hunt,
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off, test_aegis_chaos_knight_area,
               test_aegis_casters_at_pets, test_aegis_blood_flow, test_aegis_casters_pets_first,

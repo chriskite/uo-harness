@@ -9467,6 +9467,27 @@ Logan, more value an hour and more kills (the earth elementals' 387 kills in the
 the boxes'); its slam on Logan is now the ones that wake on us by themselves. The greater headless's slam is the
 largest thing on Logan left in Time Dungeon (308 an hour under the lags: more headless fought).
 
+### Time Dungeon: the retreat through the apostate pack (nightly 2026-12-24)
+
+The share row "apostate medic" (live 0.06 of the damage on Logan over the runner's eight 2026-12-18 runs, the batch
+0.01-0.02) is two live moments. 2026-12-18 22:57:01-08, the apostate room pulled at once through another player's fight,
+is `crawl.PASSED_KEEP`'s ("The patrol past another player's fight" above). The other, 2026-12-20 18:52:10-17
+(hunt-20261220-184514-4214, run review finding 1; capture 20261220_113238), was open: at 39 hits beside the medic
+(7389, 1185), a soldier on (7390, 1184) and the captain on (7389, 1181), "retreating 7 tiles from an apostate medic at
+39/100 hits; the pets hold it; to (7390, 1178), ... 4 from the pets". `Team.retreat_tile` kept 7 off the attackers on
+Logan alone: the walk went W and N round the pack by (7386, 1183) and (7389, 1180), 1-2 off the medic and the captain,
+-34 and -35 on the way, and he died on the far side with the pack between him and the cleared hall.
+
+- **The rule** (`tamer.RETREAT_PACK` 7; P7, P9, P12): the tile also 7 off every other monster in war mode within 14, by
+  tiles out of each one's swing and a tile (a step out of the swing Logan stands in is free), the walk itself routed
+  round them (`mover.avoid` "retreat"); with no such tile, one reached that way 7 off the attackers alone; with none, as
+  before.
+- **Replayed** (test_sim `test_time_retreat_off_the_pack`: the 18:52:12.5 layout, the potion just drunk): before, the
+  same tile (7390, 1178) by the same nine steps as live, and 4 of 8 seeds dead 10 s later; now S down the hall to (7390,
+  1192), 8 of 8 alive. `RETREAT_PACK` 4 still went round to the far side (16 seeds: 8 dead with 0, 8 with 4, 0 with 7).
+- The simulator hardly retreats here (0.2 an hour on level 1 since the earth elementals are left alone, no apostate room
+  pulled at once), so the batches can't show the rule: it ships on the replayed moment and the principle.
+
 ## Aegis Keep (2026-12-19)
 
 User 2026-12-19: "I've crawled the Aegis Keep dungeon a few times yesterday and today. Use that data to build it in the

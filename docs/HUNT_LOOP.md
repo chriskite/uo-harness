@@ -1596,7 +1596,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    the tile 7+ from every attacker within 14 steps that the fewest idle monsters would see
    (`Team.retreat_tile`; live 20261015_090607 the straight-away tile was in a second apparition's
    sight and it came for Logan: user 2026-10-15, a monster that sees us while the pets fight aggroes
-   on us directly). A step away in a fight (the retreat, the stand-off, the back-off, the
+   on us directly). Since 2026-12-24 also 7+ from every other monster in war mode within 14, the walk out of their
+   swings' reach where there is such a way (`RETREAT_PACK`; P7, P9, P12: live 2026-12-20 18:52:12 a retreat from the
+   apostate medic beside him went 1-2 past her pack to its far side, dead there; docs/SIM.md "Time Dungeon: the retreat
+   through the apostate pack (nightly 2026-12-24)"). A step away in a fight (the retreat, the stand-off, the back-off, the
    fall-back, back to the pets, and since 2026-10-22 the spacing off the tank, the pull spot, out of the fire, the
    reposition, the bard step and the cover) whose route only mobiles block gives up at once (`Mover.walk_to`
    `mobile_wait=0`; after a stamina potion when short): the tick goes on to the potion and the vet.
