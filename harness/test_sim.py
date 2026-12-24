@@ -20825,7 +20825,7 @@ def test_winterlands_black_ice_pulled():
     # ice idle on (6789, 278) since 9 off, never "a target in reach"; it woke 1.2 s later, -64. The store: 30 fights, 55 hits
     import crawl
 
-    def run(flag):
+    def run(flag, cost=60.0):
         w, m = wl_fight("black ice", (6782, 272), at=(6789, 278, 27), pets=(6781, 271))
         w._warm(m, False)
         m.target, m.threat = None, {}
@@ -20837,7 +20837,7 @@ def test_winterlands_black_ice_pulled():
                 loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
                 c.setup(loop.state())
                 for _ in range(30):
-                    c.model.add_fight("black ice", 14.0, 60.0, "kill")
+                    c.model.add_fight("black ice", 14.0, cost, "kill")
                 st = loop.state()
                 return loop.pick_target(st) == m.serial, c.interrupt(st)
         finally:
@@ -20848,6 +20848,8 @@ def test_winterlands_black_ice_pulled():
     now, was = run(True), run(False)
     check("9 off, idle, in sight: our target, the patrol stops for it", now == (True, "a target in reach"), str(now))
     check("...before: no target, the patrol walks on", not was[0] and was[1] != "a target in reach", str(was))
+    deadly = run(True, 180.0)
+    check("a type whose fights cost more than his 100 hits stays refused (the hoary wyrm: 119)", not deadly[0], str(deadly))
 
 
 def test_winterlands_pets_unseen_no_spin():

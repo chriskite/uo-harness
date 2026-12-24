@@ -15396,7 +15396,8 @@ stands 10 s (`SPRAY_VIEW_S`) instead of "gone ... 'All Guard Me'" calling the pe
 14:25:42 (-64) had a cause of its own: the ice idle in sight for 11 s was never a target, so the patrol went on to 3 off it,
 13 ahead of the pets, and it woke on Logan. `Crawl.avoid` refused the pull in silence: the store's 30 fights with it cost 55
 hits each, over `--crawl-max-hits` (50), though `--pets` runs with `--no-crawl-avoid-types`; the flag took away only the
-danger zone and the log line. The flag now lets such a type be pulled (`crawl.AVOID_TYPES_FLAG`). test_sim
+danger zone and the log line. With the flag such a type is now pulled, unless a fight costs more than all his hits (the
+hoary wyrm: 119 over 7 fights), and the patrol keeps off that one (`Crawl.type_avoided`, `crawl.AVOID_TYPES_FLAG`). test_sim
 `test_winterlands_black_ice_order` (the live tiles), `test_winterlands_black_ice_pulled`.
 
 ## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)

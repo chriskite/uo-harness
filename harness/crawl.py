@@ -128,11 +128,12 @@ VALUE_ITEMS = True      # a kill's value counts its loot items at their `loot:<n
 #                         simulator's full value banked an hour rose with it on every level and seed block (Maus 3,
 #                         Ossuary 3, Inferno 2 at seed 17; Inferno 2 at 113 and 209: +0.3 to +1.5 %) and runs with a death
 #                         never rose; Inferno 2's pet deaths went 44 -> 54 in 288 runs (docs/SIM.md "Value a kill")
-AVOID_TYPES_FLAG = True # --no-crawl-avoid-types (--pets' default) pulls a type whatever its fights cost (Crawl.avoid). Until
-#                         2026-12-24 the flag only took away its danger zone and the "crawl: avoiding" line, and the pull was
-#                         refused in silence: live 2026-12-23 14:25:31-42 (hunt-20261223-140109-e67f) the black ice, 55 hits a
-#                         fight over the store's 30, was never a target, the patrol went on to 3 off it with the pets 13
-#                         behind, and it woke on Logan, -64
+AVOID_TYPES_FLAG = True # --no-crawl-avoid-types (--pets' default) pulls a type unless a fight with it costs more than all our
+#                         hits, and keeps the patrol off such a one (Crawl.type_avoided). Until 2026-12-24 the flag only took
+#                         away the danger zone and the "crawl: avoiding" line, and the pull was refused in silence: live
+#                         2026-12-23 14:25:31-42 (hunt-20261223-140109-e67f) the black ice, 55 hits a fight over the store's
+#                         30, was never a target, the patrol went on to 3 off it with the pets 13 behind, and it woke on
+#                         Logan, -64. Of the store's types then the hoary wyrm alone stays refused (119 over 7 fights)
 KILL_COST = False       # the seek's value a kill less its cost: the heal potions for its hits lost (POTION_GP a POTION_HEAL
 #                         hits), and a type in DEATH_AVOID_N+ of our monster deaths at this place at a rate a kill over
 #                         the place's avoided (Model.death_avoid). Off: Maus 3 banked 2.1 % less value an hour with it
@@ -1038,8 +1039,7 @@ class Crawl:
                     log(f"crawl: keeping out of the reach of the passed-over {type_key(name)} at {tile}")
                 self.danger[s] = (tile, now, "area", area)
                 continue
-            why = self.model.avoid(name, hits_max, self.a.crawl_max_hits, self.a.crawl_max_fight_s) \
-                if getattr(self.a, "crawl_avoid_types", True) is not False else None
+            why = self.type_avoided(name, hits_max)
             if why:
                 if type_key(name) not in self.avoided:
                     self.avoided[type_key(name)] = why
@@ -1070,15 +1070,25 @@ class Crawl:
     def avoid(self, st, key, mob) -> bool:
         """Don't pull this one: it stands in a --crawl-avoid box or outside the --crawl-boxes (fought only once it
         attacks: simulator 2026-12-14, Ossuary level 3 seed 2014, a cryptwing pulled from the walkway took the fight
-        down into the two-layer room and Logan died there), or its type is too strong or too slow for us (not with
-        --no-crawl-avoid-types, --pets' default: AVOID_TYPES_FLAG)."""
+        down into the two-layer room and Logan died there), or its type is too strong or too slow for us (type_avoided)."""
         if mob.get("x") is not None and self.boxed((mob["x"], mob["y"])):
             return True
         name = (st["world"].get("labels") or {}).get(key) or mob.get("name")
-        if AVOID_TYPES_FLAG and getattr(self.a, "crawl_avoid_types", True) is False:
-            return type_key(name) in self.model.death_avoid if KILL_COST else False
-        return self.model.avoid(name, st["world"]["self"].get("hits_max"),
-                                self.a.crawl_max_hits, self.a.crawl_max_fight_s) is not None
+        hits_max = st["world"]["self"].get("hits_max")
+        if not AVOID_TYPES_FLAG:
+            return self.model.avoid(name, hits_max, self.a.crawl_max_hits, self.a.crawl_max_fight_s) is not None
+        return self.type_avoided(name, hits_max) is not None
+
+    def type_avoided(self, name, hits_max) -> str | None:
+        """Why the type is neither pulled (avoid) nor walked up to (observe's danger zone), or None: the store's fights with
+        it (Model.avoid at --crawl-max-hits, --crawl-max-fight-s); with --no-crawl-avoid-types (--pets' default) only one
+        that costs more than all our hits a fight."""
+        if getattr(self.a, "crawl_avoid_types", True) is not False:
+            return self.model.avoid(name, hits_max, self.a.crawl_max_hits, self.a.crawl_max_fight_s)
+        e = self.model.estimate(name)
+        if AVOID_TYPES_FLAG and e["n"] and hits_max and e["hits"] > hits_max:
+            return f"{e['hits']:.0f} hits lost per fight (est.) > our {hits_max}"
+        return None
 
     # ---- outcomes
     def on_kill(self, pos):
