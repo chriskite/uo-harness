@@ -1925,7 +1925,8 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    2026-12-24 01:24:02, hunt-20261224-001353-5d2f: back onto a drowned mariner's tile after the dip, -38). test_sim
    `test_shot_tile_left`. With the no-route step-off, simulator 32 runs seed 17, off -> on: level 3 runs with a death
    6 -> 6, value 327,485 -> 341,728 an hour, damage on Logan 298 -> 293; level 2 no death in either, 253,806 ->
-   251,933. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   251,933. Not on a leave (`fleeing`): there the way on matters, and a stand-off off the tile walked him back among them
+   (the fought leave of 2026-11-10, 48 seeds: through alive 38 with the rule, 46 without). **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
    the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
    (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
    its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker
