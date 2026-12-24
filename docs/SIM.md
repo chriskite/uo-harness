@@ -9672,8 +9672,8 @@ arrival uniform in it) [0, 22000] s, `respawn_s` 9,000-13,000 (test_sim `test_ti
 
 ### Time Dungeon: the retreat through the apostate pack (nightly 2026-12-24)
 
-The share row "apostate medic" (live 0.06 of the damage on Logan over the runner's eight 2026-12-18 runs, the batch
-0.01-0.02) is two live moments. 2026-12-18 22:57:01-08, the apostate room pulled at once through another player's fight,
+The apostate medic hurt Logan in two live moments (her share row, live 0.06 of the damage on him over the runner's eight
+2026-12-18 runs, the batch 0.01-0.03, counts the first alone: the second's pets were another team). 2026-12-18 22:57:01-08, the apostate room pulled at once through another player's fight,
 is `crawl.PASSED_KEEP`'s ("The patrol past another player's fight" above). The other, 2026-12-20 18:52:10-17
 (hunt-20261220-184514-4214, run review finding 1; capture 20261220_113238), was open: at 39 hits beside the medic
 (7389, 1185), a soldier on (7390, 1184) and the captain on (7389, 1181), "retreating 7 tiles from an apostate medic at
