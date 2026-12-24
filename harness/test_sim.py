@@ -21343,6 +21343,28 @@ def test_winterlands_snow_roll():
     check("a pet's roll the other way: Logan 7 off spared", not got, str(got))
 
 
+def test_winterlands_first_cues():
+    print("== Winterlands: a monster's first cue comes 0.7-1.5 s (median) after its war flag, a yeti's 3.5 (live 1,472 "
+          "fights) ==")
+    # (the miscreant's snowball is logged as it lands, 3.8 s after its cue's 1.5)
+    for key, med in (("packed snow", 1.4), ("shardling", 1.4), ("winter wolfrider", 1.3), ("winterlands miscreant", 5.3),
+                     ("yeti", 3.5), ("black ice", 0.9), ("kobold engineer", 0.9), ("arctic arachnid", 0.7)):
+        w, m = wl_fight(key, (6663, 244), at=(6663, 254, 40), pets=(6664, 254))
+        cues, ev, got = [], w._ev, []
+        w._ev = lambda e, **f: (cues.append(e) if e == "ability" and f.get("by") == m.serial else None, ev(e, **f))[1]
+        for _ in range(40):
+            m.cd.clear()
+            cues.clear()
+            t0 = w.t
+            while not cues and w.t < t0 + 20:
+                w.run_until(w.t + 0.1)
+            got.append(w.t - t0)
+            m.cd = {k: 1e9 for k in m.cd}
+            w.run_until(w.t + 8.0)
+        got.sort()
+        check(f"{key}: median {med} s", abs(got[20] - med) <= 0.5 + 0.1 * med, f"{got[20]:.1f}")
+
+
 def test_winterlands_treewalk():
     print("== Winterlands: a tree spirit steps out of view every 13-18 s and comes up 3.4-5.6 s later beside one of ours "
           "with its vines, two numbers and a hold at 0.65 of them (live 632 times: 368 on a pet, 21 on Logan) ==")
@@ -21748,7 +21770,7 @@ def main():
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
               test_winterlands_gift_odds, test_winterlands_snow_roll, test_winterlands_spawn_fill,
-              test_winterlands_caster_landings, test_winterlands_treewalk):
+              test_winterlands_caster_landings, test_winterlands_treewalk, test_winterlands_first_cues):
         t()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0

@@ -10299,5 +10299,9 @@ Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (2
   5.1 s) and two numbers of 6-30 on Logan 29 times (1,211 in all, 3 % of the damage on him), two of ~22 on a pet 368
   times, none at 241. It was one number of 16-24 every 20 s on whoever it fought beside it. Test
   `test_winterlands_treewalk`.
+- **The first cue after the war flag** (`first_s`), 1,472 fights from idle, those that died first censored, the median:
+  packed snow 1.4 s (was 2-6), shardling 1.4 (1-4), wolfrider 1.3 (1-4), miscreant 1.5 (1-5), yeti 3.5 (1-5), black ice
+  0.9 (1-4), kobold engineer 0.9 (1-5), arctic arachnid 0.7 (1-5). A packed snow lives 4.2 s and a tree spirit 6.0 from
+  the war flag (medians), so a late first cue took most of them away. Test `test_winterlands_first_cues`.
 - Seen, not modelled: the reindeer Logan rides after an outrider's death or from the pen at the south tip (5 % of his
   steps, twice the pace).

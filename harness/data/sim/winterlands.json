@@ -1665,9 +1665,10 @@
         "roll_note": "nightly 2026-12-24 (the eight calibration.tags): 405 '*packs snow*', the snow gone from view 1.0-1.2 s after 382 and up again 1.8-2.2 s after on the tile its target stood on at the cue (a pet 271, Logan 36, both on it 10, another player's 40; Logan 2-13 off it). It rolls down the line between: 21 'You are bowled over!' on Logan, 1.04 s after the cue beside it, 1.35 at 6 tiles down its line, 1.49 at 7, 1.64-1.75 at 10, 1.84 at 12, the art 0x54F7 hue 23999 on the tile he was hit on. As it passed: on its line hit 7 of 7, 1 off 11 of 22 (edge_p), 2 off 0 of 25, 3+ 1 of 262 (whoever its target). Walking off along its line is no way out: 9 of the 21 were 2-7 tiles nearer it than at the cue. Logan's numbers 29-49 as seen (n=21, median 39-44), / 0.81 for his song; the pets' 42-55 (n=501, median 47)",
         "note": "capture 20261219_115610, hunt-20261219-164906-e860, damage_review: '*packs snow*' with its animation (action 23) from 10 tiles, the packed snow gone from view (it rolls), 1.64 s later 'You are bowled over!' on Logan, -44 (16:51:21.11) and -35; 98 on him in 3 hits (stood still for 2 of them). Its target can be Logan, not only a pet (target_self): his own tile is kept radius + 1 off in the window as the pets' are. The radius 1 and whether a step gets out of it are [INFERENCE] until the next session's damage review (n=3). Simulator cadence first_s 2-6, every_s 14 and damage_pet as damage_player are [INFERENCE] (3 rolls on Logan in one session; the cadence on the pets unmeasured).",
         "first_s": [
-          2.0,
-          6.0
+          0.5,
+          2.3
         ],
+        "first_note": "`first_s` of the cues here (nightly 2026-12-24, the eight calibration.tags, war flag to its first cue, those that died first censored; the median kept, from the 10th percentile): packed snow median 1.4 s (n=133, was 2-6), shardling 1.4 (n=193, was 1-4), wolfrider 1.3 (n=90, was 1-4), miscreant 1.5 (n=518, was 1-5), yeti 3.5 (n=62, was 1-5), black ice 0.9 (n=31, was 1-4), kobold engineer 0.9 (n=351, was 1-5), arctic arachnid 0.7 (n=94, was 1-5); a quarter of them later than the range's end",
         "every_s": 8.0,
         "every_s_note": "nightly 2026-12-23: n=83, tags 20261221_154232 (the 2026-12-22 Winterlands tasks; TODO winterlands-assumed-numbers): 128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s, median 8.0 (2026-12-22's sample n=53, captures 20261221_081633/124038/154232: 7.5-12.3 s, median 8.0); was the guess 14",
         "damage_pet": [
@@ -1683,8 +1684,8 @@
         "id": "ice_shards",
         "text": "*crystalizes*",
         "first_s": [
-          1.0,
-          4.0
+          0.4,
+          2.4
         ],
         "every_s": 8.5,
         "target": "random",
@@ -1812,8 +1813,8 @@
         "id": "volley",
         "text": "*fires volley*",
         "first_s": [
-          1.0,
-          4.0
+          0.2,
+          2.4
         ],
         "every_s": 7.7,
         "center": "target",
@@ -1841,8 +1842,8 @@
         "id": "snowballs",
         "text": "*readies snowballs*",
         "first_s": [
-          1.0,
-          5.0
+          0.3,
+          2.7
         ],
         "every_s": 5.2,
         "target": "pet",
@@ -1870,7 +1871,7 @@
         "text": "*intimidates*",
         "first_s": [
           1.0,
-          5.0
+          6.0
         ],
         "every_s": 15.9,
         "radius": 5,
@@ -1918,8 +1919,8 @@
         "action": 5,
         "frames": 10,
         "first_s": [
-          1.0,
-          4.0
+          0.5,
+          1.3
         ],
         "every_s": [
           8.1,
@@ -1951,8 +1952,8 @@
         "id": "ticking_device",
         "text": "*readies ticking device*",
         "first_s": [
-          1.0,
-          5.0
+          0.1,
+          1.7
         ],
         "every_s": 8.0,
         "target": "random",
@@ -1992,8 +1993,8 @@
         "id": "web",
         "text": "*spins web*",
         "first_s": [
-          1.0,
-          5.0
+          0.4,
+          1.0
         ],
         "every_s": 7.9,
         "target": "random",
