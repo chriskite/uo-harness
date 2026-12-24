@@ -10186,13 +10186,16 @@ Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (2
   `test_winterlands_snow_roll`.
 - **The casters' spells**: the wintergrip's and the tundra shaman's animation comes twice a spell, 1.54 s apart, the
   number 1.7 s after the second; a spell every 3.4 s, 0.48 (477 of 997) and 0.28 (49 of 178) of them landing on one of
-  ours (before: one each 6 s, all landing). A spell begun before a pet is beside the wintergrip lands on Logan 118 of 224
+  ours (before: one each 6 s, all landing); the world breaks a third of them itself (a pet's hinder, a death, the reach),
+  so `land_p` is 0.73 and 0.42. A spell begun before a pet is beside the wintergrip lands on Logan 118 of 224
   times, after it 11 of 157 (`at_player_p` 0.07): its first spell is at him, the 'All Kill' from 12 off in its sight.
   Test `test_winterlands_caster_landings`.
 - **The winter storm's radius 4**: by Logan's distance from a striking storm 205 hits in 343 s at 4, 0 in 780 s at 5, 0
   in 1,415 s at 6. The scenario held it twice since a merge (an `ooze` of 4 and a `burst` of 5; the reader took the
   last), now the `burst` once. The runner's keep stays 6 (`keep_r`, `tamer.AREA_R`): with it he was still within 4 for
-  6 % of the time one was awake in view (29 % before b2dc541b). Tests `test_winterlands_storm_strike`,
+  6 % of the time one was awake in view (29 % before b2dc541b). Its strikes 1.69 s apart (2,643 gaps with one storm in
+  view; was 1.8), the first 0-1.7 s after its war flag (n=796; was 1-2 s), and Peacemaking does not stop them: 324 in the
+  522 s after '*looks calmed*', 0.62 a second, against 0.57 uncalmed (`while_calm`). Tests `test_winterlands_storm_strike`,
   `test_area_hitters`.
 - **The spawns**: each type's clusters of first sightings (6,954 monsters), each with its `fill`, the share of Logan's
   arrivals after 300 s or more away at which one stood there (0.46 on average; `World._unseen_tick` keeps it): 137

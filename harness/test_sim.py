@@ -21122,6 +21122,16 @@ def test_winterlands_storm_strike():
     m.cd["storm"] = w.t + 1.0
     w.run_until(w.t + 20)
     got = collections.Counter("us" if v is w.player else "pets" for _t, v, k, _n in hurts if k == "burst")
+    w, m = wl_fight("winter storm", (6663, 247), at=(6663, 254, 40), pets=(6664, 254))
+    hurts = _log_hurts(w)
+    m.aggro_t, m.cd["storm"] = w.t, w.t
+    w.run_until(w.t + 3.0)
+    n0, t0 = len(hurts), w.t
+    while w.t < t0 + 12.0:
+        m.calm_until, m.target = w.t + 5.0, None
+        w.run_until(w.t + 0.5)
+    n = len({round(t, 1) for t, _v, k, _n in hurts[n0:] if k == "burst"})
+    check("Peacemaking does not stop it (live 0.62 strikes a second calmed, 0.57 not)", 5 <= n <= 9, f"{n} in 12 s")
     check("its strike never reaches 5 off (live 0 in 780 s there, 205 in 343 s at 4)", got["pets"] >= 10 and not got["us"],
           str(dict(got)))
 
@@ -21219,8 +21229,8 @@ def test_winterlands_spawn_fill():
 
 def test_winterlands_caster_landings():
     print("== Winterlands: the wintergrip and the tundra shaman begin a spell every ~3.4 s, let go 2.75 s later, and 0.48 "
-          "and 0.28 of them land on us (live 477 of 997 and 49 of 178) ==")
-    for key, share in (("wintergrip", 0.48), ("tundra shaman", 0.28)):
+          "and 0.28 of them land on us (live 477 of 997 and 49 of 178): 0.73 and 0.42 of those nothing breaks ==")
+    for key, share in (("wintergrip", 0.73), ("tundra shaman", 0.42)):
         w, m = wl_fight(key, (6663, 250), at=(6663, 254, 40), pets=(6664, 254))
         m.spec = {**m.spec, "ranged": load("winterlands")["creatures"][key]["ranged"], "melee": None}
         w.player.hits = w.player.hits_max = 10 ** 6

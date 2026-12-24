@@ -1889,10 +1889,12 @@
         "text": null,
         "action": 10,
         "first_s": [
-          1.0,
-          2.0
+          0.0,
+          1.7
         ],
-        "every_s": 1.8,
+        "every_s": 1.7,
+        "while_calm": true,
+        "rate_note": "nightly 2026-12-24 (the eight calibration.tags), one storm in view: 2,643 gaps between its strikes, mean 1.69 s (was 1.8), the first 0-1.65 s after its war flag (10th-80th percentile, median 0.75, n=796; was 1-2 s). Peacemaking does not stop it: 324 strikes in the 522 s after '*looks calmed*' till 6 s on (0.62 a second), 2,670 in 4,666 s of its other fighting (0.57), 17 in 2,326 s idle",
         "radius": 4,
         "keep_r": 6,
         "keep_note": "the runner keeps 6 off it, two past its reach (tamer.AREA_R; user 2026-12-21: 'he could just stand a couple of tiles further away'). Live with that keep (b2dc541b, 2026-12-21 09:05 on: 4,328 s with one awake in view) he stood 5 off it 11 % and 6 off 29 % of the time, and was within 4 for 6 % (162 times, 303 s: 62 times by his own step, 56 by the storm's), before it 29 %: the second tile is what a late step uses up (nightly 2026-12-24)",
@@ -2157,7 +2159,7 @@
         23
       ],
       "every_s": 3.4,
-      "land_p": 0.28,
+      "land_p": 0.42,
       "cast_action": 4,
       "cast_s": [
         2.7,
@@ -2171,7 +2173,7 @@
         27,
         30
       ],
-      "land_note": "nightly 2026-12-24 (the eight calibration.tags): a spell is two of its animations (action 4), 1.54 s apart, the next spell's first 1.87 s after the second: 178 spells, one a 3.4 s; an effect in its hue 2906 or a lightning on one of ours 0.3-1.75 s after the second at 49 (Logan 15, a pet 34), else on another player's, on itself or none: land_p 0.28 (was every spell, one a 6 s, the default); the number 1.7 s after the second animation. Logan's 12 numbers: 23 nine times, / 0.81 for his song (was 21-26, as seen)",
+      "land_note": "nightly 2026-12-24 (the eight calibration.tags): a spell is two of its animations (action 4), 1.54 s apart, the next spell's first 1.87 s after the second: 178 spells, one a 3.4 s; an effect in its hue 2906 or a lightning on one of ours 0.3-1.75 s after the second at 49 (Logan 15, a pet 34), else on another player's, on itself or none: 0.28 of all it began. The world loses a third of them by itself (broken by a pet's hinder, its target dead or out of reach, itself dead: 89 of 262 of the wintergrip's in eight traced runs), so land_p 0.42 for the rest (was every spell, one a 6 s, the default); the number 1.7 s after the second animation. Logan's 12 numbers: 23 nine times, / 0.81 for his song (was 21-26, as seen)",
       "note": "capture 20261219_115610: its spells (kb MeleeMage) on the pets with no melee beside: 17-27 (median 23, n=6, calibrate damage_ranged_sole); on Logan 'cast (by its animation)' 21, 23, 26 (damage_review, n=3)"
     },
     "wintergrip": {
@@ -2183,7 +2185,7 @@
       "range": 13,
       "at_player_p": 0.07,
       "every_s": 3.4,
-      "land_p": 0.48,
+      "land_p": 0.73,
       "cast_action": 6,
       "cast_s": [
         2.7,
@@ -2198,7 +2200,7 @@
         34.5,
         33.3
       ],
-      "land_note": "nightly 2026-12-24 (the eight calibration.tags): a spell is two of its animations (action 6), 1.54 s apart, the next spell's first 1.87 s after the second (1,860 gaps): 997 spells, one a 3.4 s; an effect in its hue 2233 or a lightning on one of ours 0.3-1.75 s after the second at 477 (Logan 129, a pet 348), on another player's at 40, none at 480 (heavy hits on it or none, the same share): land_p 0.48 (was every spell, one a 6 s, the default); the number 1.7 s after the second animation, 3.2 s after the first. Begun with a pet beside it 11 of 157 landings with Logan within 13 were on him (at_player_p), with none beside it yet 118 of 224: its first target is Logan till the pets reach it, and the spell begun then lands on him. Logan's distance as it cast: 12-13 off 74 times, 14-17 seven times (he stepped off or it did): range 13; our map had the sight 103 of 111 times. Logan's 114 numbers: 25-28 as seen from one not discorded (n=98, median 27), 21 from a discorded one, / 0.81 for his song (was 23)",
+      "land_note": "nightly 2026-12-24 (the eight calibration.tags): a spell is two of its animations (action 6), 1.54 s apart, the next spell's first 1.87 s after the second (1,860 gaps): 997 spells, one a 3.4 s; an effect in its hue 2233 or a lightning on one of ours 0.3-1.75 s after the second at 477 (Logan 129, a pet 348), on another player's at 40, none at 480 (heavy hits on it or none, the same share): 0.48 of all it began. The world loses a third of them by itself (broken by a pet's hinder, its target dead or out of reach, itself dead: 89 of 262 in eight traced runs), so land_p 0.73 for the rest (was every spell, one a 6 s, the default); the number 1.7 s after the second animation, 3.2 s after the first. Begun with a pet beside it 11 of 157 landings with Logan within 13 were on him (at_player_p), with none beside it yet 118 of 224: its first target is Logan till the pets reach it, and the spell begun then lands on him. Logan's distance as it cast: 12-13 off 74 times, 14-17 seven times (he stepped off or it did): range 13; our map had the sight 103 of 111 times. Logan's 114 numbers: 25-28 as seen from one not discorded (n=98, median 27), 21 from a discorded one, / 0.81 for his song (was 23)",
       "note": "capture 20261219_115610: its spells (kb Mage) on the pets 14-27 (median 23, n=4, calibrate); on Logan 23 twice (damage_review)"
     },
     "black ice": {
