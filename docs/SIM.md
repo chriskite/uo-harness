@@ -4423,6 +4423,49 @@ Four drowned buccaneer spawns from its first sightings (42 of 66 at (7194, 2075)
 The bleed's share stays low (the hook lands on Logan 5 of ~96 live hooks; most of live's bleed is other monsters'),
 and the sim still crawls zone 5 three times as long as live, whose visits end on a full pack after ~7 minutes.
 
+### Tidal Tomb: the serpent strikes one tile, the giant zoas' four spells (nightly 2026-12-24)
+
+Five share keys stood open on level 3 (live / sim share of the damage on Logan: bleed 0.10 / 0.02, giant toxic zoa 0.02
+/ 0.10, greater voidfin 0.06 / 0.04, ocean bedrock 0.05 / 0, tidal sea serpent 0.00 / 0.07). Every packet of 14
+captures' Tidal Tomb time (20261024_102346 to 20261223_211309) was replayed once into event rows (animations, 0xC0
+effects, tinted art, numbers, buffs, positions) and each mechanic counted over all of them.
+
+**The live side** (sim/parity.py). A level 3 visit ends on the walk out through level 2, and its numbers there were
+"level 3"'s: every ocean bedrock number of the window was taken at x < 6967. The simulator counts no transit damage
+(`World._on_level`), so the scan now takes the numbers with Logan in the level's area alone. Five numbers of 40-42 at
+the west arrival (7161-7164, 2213-2218) read "unknown": a giant astral zoa's single spell from ~20 off, its fire
+column 0x3709 hue 1593 on him 0.5 s before. `damage_review` now names a zoa by that column, by the explosion 0x36BD in
+its hue or by a lightning bolt on him, `parity` a Pressure stack by "Pressure released!". Four such spells had been
+read as a greater voidfin's 4-9 off. Tests: `test_parity_on_level`, test_damage_review `test_zoa_spell_from_afar`.
+
+**The tidal sea serpent.** Its area hit was a ring of 3 round it. Its animation 6 (12 frames) comes 1.53 s before a
+splash (0x54F7 hue 2879) on one tile, its target's, up to 3 from it: 388 of 388 casts on one tile, 624 of 626 of ours
+on it struck, 0 of 11 one tile off it, Logan 0 of 9 within 3 of the serpent. The three pets of the 2026-10-25 fight
+stood on one tile. Logan's numbers from it (23, 34, 30, 29) are its swing, as he walked by one idle 2-3 off: its melee
+reaches 3 (still swings from 3: 20 of 219).
+
+**The giant zoas** cast four spells, and the scenario had the giant astral and toxic zoas' as one shot every 3.5 s, a
+fifth of them at Logan:
+
+| | cue and place | period s | on Logan | n |
+|---|---|---|---|---|
+| tile spell (astral 1987, combustive 1590, toxic 1917) | 0x7B7F in that hue to a pet's tile, 3.1 s before; radius 3 | 5.5 / 5.6 / 6.0 | 35-56, 32-50, 27-39 | 579 / 413 / 102 |
+| volley | 0x36D4 at each of us within 6 of its target, 0.5 s | 47 | 29-42 | 130 |
+| lightning | a bolt on each within 4 of its target, 0.25 s | 51 | 29-42 | 97 |
+| single | 0x3709 / 0x36BD on one of us | 10.8 | 30-42, 4 % of those with him in its sight | 564 |
+
+The single spells hit him for 72 a time (the pets' numbers x 1.6; live 19-43, median 40). The toxic zoas' tile spell
+and two giants' volley were missing, the astral zoas' came unannounced. The runner stepped off the combustive zoas' hue
+alone: `tamer.GROUND_MARKS` has the two others ("astral", "toxin"), so Logan steps 4+ off the named tile. A bard success
+on a held giant does not turn it on him (0 of 25 spells after one, 10 of 233 without).
+
+**Also corrected**: melee reach 2 for the colossal pincer crab (128 of 838 still swings from 2), the colossal scourgeon
+(34 of 222), the giant kelpdweller (64 of 156) and the greater razorfin (10 of 255); the scourgeon's sweep on Logan
+23-31 (the pets' 40-69 before), its cue (animation 4, 0.5 s) and his Pressure 13 a stack; the voidfins' spin on him
+19-41 (n=26) and 23-50 (n=5); the drowned buccaneer's shot (every 6.2 s, 0.57 of them a number, 1-12 off) and its hook on
+him over the pet it fights 3 % of the time; the smallshells' claw chance and first claw. Tests:
+`test_tidal_level3_bursts`, `test_tidal_zoa_tile_step`, `test_tidal_buccaneer_hook`, `test_area_hitters`.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on

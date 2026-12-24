@@ -105,6 +105,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   on Logan once: 27 at 11:22:06.40 from 2 off (hunt-20261222-095218-64a9). The hue-1063 splash (0x8B16) on a greater
   voidfin's tile or the next with a number on Logan within 2: once, 28 at 11:22:06.91 (the pet beside him 93); two
   more on Logan at 09:44:29.54 (40, 16) were a plain voidfin's. Strikes 1 of 5, spins 1 of 5.
+  2026-12-24 (nightly, a replay of 14 captures): spins on Logan 5 now (32, 44, 50, 23, 28; the splash on its tile and
+  his number at once from 1-2 off, 2026-12-19 19:55:50.93, 20:59:54.64, 2026-12-20 02:18:26.27, 2026-12-22
+  09:28:26.09, 11:22:06.91): the spin's `damage_player` set to [23, 50, 32]. Strikes on him still 1 of the 5 (27);
+  `strike_player` as it was.
 
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live?
 
@@ -151,6 +155,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 25-35 on Logan (27 08:47:50, 27 10:15:12, 31 10:29:46, 31 14:41:10), each with an awake dungeon-nest crab 0-1 off
   1.7-2.0 s after its '*digs*' (a pincer crab's '*emerges*' 3-4 off): none without a named source within 1. Still 1 in
   the week.
+  2026-12-24 (nightly, captures 20261223_174557 and 20261223_211309): 2 numbers of 25-35 on Logan on level 1 (26 at
+  2026-12-23 23:40:40, 26 at 23:41:35), each with an awake dungeon-nest crab 1 off: none without a source. Still 1.
 
 ### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
 
@@ -330,6 +336,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   (aquamarine 26, ruby 8), 28 with one of ours within 1: those within 1 got a number 0.3-0.8 s after 54 times and none
   2 (in all now 128 of 139, a chance ~0.92); 1 claw with ours within 1 and no number at all; numbers 2+ off 2. No "A
   watery strike lowers your defense!" in the day (store `events`), so no AR or buff to read; the wakes not read.
+  2026-12-24 (nightly, a replay of 14 captures): 225 claws (ruby 188), a number on 214 of the 247 of ours within 1
+  (ruby 122 of 143); the first 0.9-5.3 s after its war flag (p10-p90, median 2.6, n=169; ruby the same, n=130).
+  Written: `chance` 0.87 and 0.85, `first_s` [0.9, 5.3] on both. The line puts buff 3 on Logan at once, 'Defense
+  Reduction and takes additional damage from Poison and Disease' (17 of 17 lines): its size and time not read (his
+  status AR 0x11 beside it), so no `debuff` yet; the one part left.
 
 ### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan?
 

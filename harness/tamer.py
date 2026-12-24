@@ -1236,6 +1236,12 @@ SCORCH_WINDUP_GRAPHIC = 0x7B7F
 SCORCH_HUE = 1590
 SCORCH_R = 3
 SCORCH_LEAD_S = 4.3
+# The astral and toxic zoas wind up their spell at a pet's tile the same way in their own hues (docs/SIM.md "Tidal Tomb:
+# the serpent strikes one tile, the giant zoas' four spells (nightly 2026-12-24)"; 14 captures, 1,016 and 320 casts,
+# plain and giant): 3.06-3.86 s after the effect on each of us within 3 of the named tile, Logan 48 of 101 there and 2
+# of 843 at 4-9. No rule read them before (their hues are in seen_cues.json, so not the unknown's default either).
+ASTRAL_HUE = 1987
+TOXIN_HUE = 1917
 # The blightwalker's blight (docs/NOTES.md "The Ossuary: the blightwalker's disease (2026-12-15)", 15 volleys in 5
 # captures): five pieces of gore (moving location effects in BLIGHT_HUE, graphics 0x1CDD-0x1CF0 and 0x1D9F-0x1DB2) from
 # its own tile onto tiles within 1 of the one of us it targets, up to 9 tiles off; 2.1-3.0 s later they burst there and
@@ -1256,6 +1262,9 @@ ANUBITE_R = 1
 ANUBITE_LEAD_S = 1.4
 # name -> (graphic or None: any, hue, the effect's offset from the named tile, reach, lead s, when it lands, what it does)
 GROUND_MARKS = {"scorch": (SCORCH_WINDUP_GRAPHIC, SCORCH_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a scorch"),
+                "astral": (SCORCH_WINDUP_GRAPHIC, ASTRAL_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s",
+                           "an astral zoa's spell"),
+                "toxin": (SCORCH_WINDUP_GRAPHIC, TOXIN_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a toxic zoa's spell"),
                 "blight": (None, BLIGHT_HUE, 0, BLIGHT_R, BLIGHT_LEAD_S, "2.1-3.0 s",
                            "the blightwalker's blight, a disease"),
                 "anubite": (ANUBITE_SPRAY_GRAPHIC, ANUBITE_SPRAY_HUE, 0, ANUBITE_R, ANUBITE_LEAD_S, "1.3 s or less",

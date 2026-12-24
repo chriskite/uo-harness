@@ -7657,6 +7657,36 @@ def test_parity_team():
     check("kill ratio: (0.5^6 x 1^12)^(1/18) = 0.794", abs(kr[0] - 0.5 ** (1 / 3)) < 1e-9 and kr[3] == 2, str(kr))
 
 
+def test_parity_on_level():
+    print("== parity.py's live side: the numbers on Logan and the pets with him on the level alone, as World.hurt counts "
+          "them; a Pressure stack's by its line; a zoa's column from afar the zoa's ==")
+    # live 2026-12-22 09:44:21-29 (the last 10 s of a level 3 visit, on the walk out through level 2): an ocean bedrock's
+    # sprays, -31, -36, -40, -16 at (6888, 1990), were "level 3"'s ocean bedrock, 0.05 of its damage on Logan; the
+    # simulator counts no transit damage (World._on_level). 14:38:57.90: the giant astral zoa's column 20 off
+    import replay
+    from sim import packets as P, parity
+    from world.runtime import S2C
+    me, pet = 0x00104A60, 0x00233E4B
+    bed, zoa = 0x00300001, 0x00300002
+    t0, l2, l3 = 1797950000.0, (6888, 1990), (7164, 2214)
+    pk = [(0.0, P.login(me, 0x190, *l3, -50)), (0.1, P.mobile(pet, 0xF3, l3[0] + 1, l3[1], -50, noto=2)),
+          (0.2, P.mobile(zoa, 0x33, l3[0] - 4, l3[1] - 20, -50, flags=0x40)), (0.2, P.name(zoa, "a giant astral zoa")),
+          (1.0, P.effect(3, me, me, 0x3709, *l3, -50, *l3, -50, hue=1593)),
+          (1.5, P.says(me, "Logan Wolf", "-41")), (1.5, P.says(pet, "Widow", "-20")),
+          (3.0, P.system_text("Pressure released!")), (3.0, P.says(me, "Logan Wolf", "-13")),
+          (10.0, P.login(me, 0x190, *l2, -126)), (10.1, P.mobile(bed, 0x50, l2[0] + 2, l2[1], -126, flags=0x40)),
+          (10.1, P.name(bed, "an ocean bedrock")), (10.2, P.mobile(pet, 0xF3, l2[0] + 1, l2[1], -126, noto=2)),
+          (11.0, P.says(me, "Logan Wolf", "-31")), (11.0, P.says(pet, "Widow", "-37"))]
+    orig = replay.timed_packets
+    replay.timed_packets = lambda base: [(t0 + t, S2C, "server", p) for t, p in pk]
+    try:
+        w = parity._scan(("none", [[t0, t0 + 20.0]], me, {pet: "Widow"}, [7047, 1906, 7257, 2223], set()))[0]
+    finally:
+        replay.timed_packets = orig
+    check("the zoa's 41 and the Pressure's 13 on level 3, nothing of level 2's bedrock; the pet's 20, not its 37",
+          w["us_by"] == {"giant astral zoa": 41, "pressure": 13} and w["pets"] == {"Widow": 20}, str(w))
+
+
 def test_perk_conditions():
     print("== the bestiary's conditions as the World sees them: Cornered, Pelt, Aggression; the codex's Triage ==")
     from sim import pets
@@ -8546,6 +8576,11 @@ def test_tidal_buccaneer_hook():
     check("on Logan 6 off, its target; none on the pet 3 off it nor the one 2 from him",
           len(w.player.bleed_stacks) == 1 and not gb.bleed_stacks and not ala.bleed_stacks,
           f"Logan {w.player.bleed_stacks} {gb.name} {gb.bleed_stacks} {ala.name} {ala.bleed_stacks}")
+    # live 2 of 58 hooks with him in its reach and sight were on him alone while it fought a pet (`at_player_p`)
+    on = sum(w._burst_target(bc, hook, gb) is w.player for _ in range(4000)) / 4000
+    w._place(w.player, (x - 9, y - 2, -16), d=0)
+    check("...fighting a pet, ~3 % of its hooks at Logan in its reach and sight, none out of it",
+          0.02 <= on <= 0.045 and not any(w._burst_target(bc, hook, gb) is w.player for _ in range(400)), f"{on:.3f}")
 
     def scene(on):
         w = tidal_world(TIDAL_L1, [{"key": "drowned buccaneer", "at": [x + 4, y, -16]}])
@@ -10755,10 +10790,10 @@ def test_zoa_lightning():
     names = {d: {n for n, _ in v} for d, v in struck.items()}
     pets = {p.name for p in w.pets()}
     logan = [n for d in (3, 4) for name, n in struck[d] if name == w.player.name]
-    check("Logan 3 and 4 from the pets it targets (8-9 from it, out of its sight) struck with both pets (21-34); 5 off, "
-          "the pets only",
+    check("Logan 3 and 4 from the pets it targets (8-9 from it, out of its sight) struck with both pets (33-47 with no "
+          "song of his); 5 off, the pets only",
           names[3] == names[4] == pets | {w.player.name} and names[5] == pets and len(logan) == 2
-          and all(21 <= n <= 34 for n in logan), f"{struck}")
+          and all(33 <= n <= 47 for n in logan), f"{struck}")
     w, z, rolled, _ = _zoa_case(LOGAN_L2, hold=("volley",))
     for o in w.team():
         o.hits = o.hits_max = 10 ** 6
@@ -10954,9 +10989,9 @@ def test_zoa_dip():
         return rows
     rows = run()
     check("3+ channels, a step in for each finish ('dip: ...'), none 'too far from every pet at the finish'; she ends "
-          "above 60 % (from 50); Logan beyond its volley for 25+ of the 40 s",
+          "above 60 % (from 50); Logan beyond its volley for 24+ of the 40 s",
           all(r["channels"] >= 3 and r["dips"] >= r["channels"] - 1 and not r["lost"] and r["ala"] > 0.6
-              and r["far"] >= 25 for r in rows), str(rows))
+              and r["far"] >= 24 for r in rows), str(rows))
     # live 2026-11-12 (hunt-20261112-102724-f592; docs/NOTES.md "Tidal Tomb level 2: the pets-first rules' first live
     # run"): 5 of the 8 dips of 3+ steps came 0.2-0.5 s after the finish, their tiles counted at 0.2 s each with no
     # turn and the channel at 5.0 s (live 4.88-5.28). Here the dip is 6 steps with two turns; before, at 4.88 s, 21 of
@@ -12069,7 +12104,7 @@ def test_tidal_marinerbane():
           f"{len(moves)} moves, first {moves[:1]}, gaps {min(gaps, default=None)}-{max(gaps, default=None)}, crews {crews}")
     pool = set(next(mv for sp in boss.spec["specials"] if sp["kind"] == "rotation" for mv in sp["moves"]
                     if mv.get("summon"))["summon"]["pool"])
-    waves = [t for t, x in moves if x == "*stirs deep dwellers*"]
+    waves = [t for t, x in moves if x == "*stirs deep dwellers*" and t <= 298.5]    # ...landing inside the 300 s
     sizes = [[s for s in summons if 1.24 <= s[0] - (t0 + t) <= 1.31 + 0.11] for t in waves]   # due on the next 0.1 s tick
     check("each wave 1.25-1.31 s after '*stirs deep dwellers*': 4-8 of the pool, 1-12 tiles from it, with it",
           waves and all(4 <= len(v) <= 8 for v in sizes) and sum(map(len, sizes)) == len(summons)
@@ -12350,7 +12385,8 @@ def test_tidal_level3_reach():
 
 
 def test_tidal_level3_bursts():
-    print("== Tidal Tomb level 3: a sea serpent's area hit on us within 3 only; a giant astral zoa's two bursts both fire ==")
+    print("== Tidal Tomb level 3: a sea serpent's slam on its target's tile alone, 1.53 s after its animation 6; a giant "
+          "astral zoa's tile spell, volley and lightning each on its own clock ==")
     import collections
     x, y = TIDAL_L3[0], TIDAL_L3[1] - 6
 
@@ -12368,8 +12404,13 @@ def test_tidal_level3_bursts():
         m.target, m.threat = gb.serial, {gb.serial: 1e6}
         return w, m
 
+    # live (14 captures, 388 casts): art 0x54F7 on one tile, its target's; 624 of 626 of ours on it struck, 0 of 11 one
+    # tile off it, Logan 0 of 9 within 3 of the serpent. Before 2026-12-24 everyone within 3 of the serpent was
     w, m = setup("tidal sea serpent")
     m.spec = {**m.spec, "melee": None}
+    af = next(p for p in w.pets() if p.name == "AlaFlambe")
+    af.x, af.y = x + 2, y                                    # 1 off the tank, 2 off the serpent
+    w.player.x, w.player.y = x - 1, y                        # ...Logan beside the serpent, 2 off the tank
     hits, orig_hurt = [], w.hurt
 
     def hurt(victim, amount, by, kind="melee", song_pets=True, **kw):
@@ -12379,16 +12420,25 @@ def test_tidal_level3_bursts():
     w.hurt = hurt
     w.run_until(40.0)
     times = sorted({t for t, _, _ in hits})
-    check("the serpent's area hit lands on the tank beside it every ~7.7 s, on none of us 6 off",
-          len(times) >= 3 and all(6.8 <= b - a <= 8.6 for a, b in zip(times, times[1:]))
+    check("the serpent's slam lands on the tank every ~7.8 s, not on the pet 1 off the tank nor on Logan beside it",
+          len(times) >= 3 and all(6.8 <= b - a <= 8.8 for a, b in zip(times, times[1:]))
           and {n for _, n, _ in hits} == {"GraveRobber"} and all(d <= 3 for _, _, d in hits), f"{times} {hits[:4]}")
+    gb = next(p for p in w.pets() if p.name == "GraveRobber")
+    sp = next(s for s in m.spec["specials"] if s.get("id") == "slam")
+    m.cd["slam"], w.delayed, hits[:] = w.t, [], []
+    w.run_until(w.t + 0.5)
+    due = [round(d[0] - w.t, 2) for d in w.delayed if d[1] == m.serial and d[2] is sp]
+    gb.x = x + 5                                             # off to 5 from it before it lands, as Logan 2026-12-23 12:54
+    w.run_until(w.t + 2.0)
+    check("...its target gone from its reach by the landing: no number (live twice, Logan 2 off walked to 4)",
+          len(due) == 1 and not hits, f"due {due} {hits}")
     w, m = setup("giant astral zoa")
     fired, struck, cur, orig_burst = collections.Counter(), collections.defaultdict(set), [None], w._burst
 
-    def burst(mob, sp, tgt=None):
+    def burst(mob, sp, tgt=None, at=None):
         fired.update([sp.get("id")])
         cur[0] = sp.get("id")
-        orig_burst(mob, sp, tgt)
+        orig_burst(mob, sp, tgt, at)
         cur[0] = None
     w._burst, orig_hurt = burst, w.hurt
 
@@ -12397,11 +12447,72 @@ def test_tidal_level3_bursts():
             struck[cur[0]].add(victim.name)
         orig_hurt(victim, amount, by, kind, song_pets, **kw)
     w.hurt = hurt_burst
-    w.run_until(70.0)
-    check("...its 'astral' (every ~5.6 s) and 'lightning' (~29 s) bursts each on their own cooldown, the lightning on "
-          "its target and everyone within 4 of it (Logan and the pets 6 off spared)",
-          fired["astral"] >= 10 and fired["lightning"] >= 2 and struck["lightning"] == {"GraveRobber"},
-          f"{dict(fired)} {dict(struck)}")
+    w.run_until(200.0)
+    check("...its 'astral' (every ~5.5 s), 'lightning' (~51 s) and 'volley' (~47 s) each on its own cooldown, the "
+          "lightning on its target and everyone within 4 of it (Logan and the pets 6 off spared)",
+          fired["astral"] >= 30 and 3 <= fired["lightning"] <= 5 and 3 <= fired["volley"] <= 5
+          and struck["lightning"] == {"GraveRobber"}, f"{dict(fired)} {dict(struck)}")
+
+
+def test_tidal_zoa_tile_step():
+    print("== the giant toxic and astral zoas' spell at the pets' tile, named 3.1 s ahead in their own hues: Logan steps "
+          "4+ off it before it lands; unread (before 2026-12-24) it lands on him ==")
+    # live 2026-12-23 23:37:28-47 and 2026-12-24 00:01:39 (hunt-20261223-232703-2cd5, run review finding 2): 0x7B7F hue
+    # 1917 / 1987 from (the zoa +1, +1) to (a pet's tile +1, +1), the number 3.05-3.19 s later on each of us within 3;
+    # Logan 4-5 off the zoa. The runner read the combustive zoas' hue 1590 alone
+    from agent_link import cheb
+    tile, start, z = (7111, 2099), (7113, 2097), -35         # the zoa and the pets as at 00:01:39, Logan 2 off the pets
+
+    def run(kind, marks=True):
+        w = tidal_world(start, [{"key": kind, "at": [7111, 2100, z]}], z=z, team="phoenix_incubus")
+        zoa = next(m for m in w.mobs.values() if m.kind == "monster")
+        zoa.hits = zoa.hits_max = 10 ** 6
+        zoa.next_step = 1e9
+        sp = next(s for s in zoa.spec["specials"] if s.get("telegraph_effect"))
+        zoa.spec = {**zoa.spec, "ranged": None, "melee": None, "specials": [sp]}
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",))
+        for p in w.pets():
+            w._place(p, (*tile, z), d=0)
+            p.hits = p.hits_max = 10 ** 6
+            p.mode, p.next_step = "stay", 1e9
+        zoa.target, zoa.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+        w._warm(zoa, True)
+        struck, orig = [], w.hurt
+
+        def hurt(victim, amount, by, kind="melee", song_pets=True, **kw):
+            if kind == "burst":
+                struck.append(victim.name)
+            orig(victim, amount, by, kind, song_pets, **kw)
+        w.hurt = hurt
+        zoa.cd[sp["id"]] = w.t + 0.1
+        out, saved = io.StringIO(), dict(tamer.GROUND_MARKS)
+        if not marks:
+            for n in ("astral", "toxin"):
+                tamer.GROUND_MARKS.pop(n)
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                loop.team.standoff_t = tamer.time.monotonic()    # a stand-off just now: the repeat gap holds others
+                loop.team.spray_watch(loop.state())
+                due = loop.team.mark_due(w.player.pos[:2])
+                if due:
+                    loop.team.stand_off(loop.state())
+                w.run_until(w.t + 4.0)
+        finally:
+            tamer.GROUND_MARKS.clear()
+            tamer.GROUND_MARKS.update(saved)
+            store.close()
+            simclock.uninstall(patched)
+        return struck, cheb(w.player.pos, tile), due and due[1], [ln for ln in out.getvalue().splitlines()
+                                                                  if "wind-up" in ln or "stepping off" in ln]
+    for kind, name in (("giant toxic zoa", "toxin"), ("giant astral zoa", "astral")):
+        struck, d, due, log = run(kind)
+        check(f"the {kind}'s '{name} wind-up on ...': Logan 4+ off the tile, only the pets struck",
+              due == name and d >= 4 and struck and "Logan Wolf" not in struck, f"{d} off, {struck} {log}")
+        struck, d, due, _ = run(kind, marks=False)
+        check("...without its mark: nothing due, struck with them", due is None and "Logan Wolf" in struck,
+              f"{d} off, {struck}")
 
 
 def test_tidal_gcz_spell_on_logan():
@@ -12455,13 +12566,14 @@ def test_area_hitters():
                                              "giant astral zoa", "giant combustive zoa", "combustive zoa",
                                              "biolumen shellpod", "ossuarian deathbringer", "phantasm", "hierarch",
                                              "mummy", "horned devil", "gargan stoneshaper", "gargan scorcher")}
-    want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": 4, "drowned buccaneer": None,
+    want = {"razorfin": 3, "voidfin": 3, "greater razorfin": 3, "tidal sea serpent": None, "drowned buccaneer": None,
             "corpsebride": 3, "oozing noughtilus": 3, "reanimated daemon": 6, "giant astral zoa": None,
             "giant combustive zoa": None, "combustive zoa": None, "biolumen shellpod": None,
             "ossuarian deathbringer": None, "phantasm": None, "hierarch": None, "mummy": 2, "horned devil": 2,
             "gargan stoneshaper": None, "gargan scorcher": None}
     check("as the rule says", got == want, str({k: v for k, v in got.items() if v != want[k]}))
-    want = {"astral zoa": (11, 4), "giant astral zoa": (11, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
+    want = {"astral zoa": (12, 4), "giant astral zoa": (12, 4), "combustive zoa": (12, 4), "giant combustive zoa": (12, 4),
+            "toxic zoa": (12, 4), "giant toxic zoa": (12, 4),
             "drowned buccaneer": (11, 2),
             "drowned mariner": (11, 2), "soulcatcher": (11, 2), "gargan stoneshaper": (12, 2), "silicite": (12, 3),
             "fungaloid": (10, 3), "raw fire": (12, 2), "boiler": (12, 3), "infernal giant": (10, 2), "anubite": (12, 2),

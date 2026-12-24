@@ -3843,6 +3843,10 @@ class World:
         if sp.get("target") == "pet" and (tgt is None or tgt.kind != "pet" or not ok(tgt)):
             pets = [o for o in team if o.kind == "pet" and ok(o)]
             return min(pets, key=lambda o: cheb(m.pos, o.pos)) if pets else None
+        if sp.get("at_player_p") and self.player in team and ok(self.player) and self.rng.random() < sp["at_player_p"]:
+            # now and then Logan instead of the pet it fights (the drowned buccaneer's hook: alone on him 8 off, the pets
+            # 1 and 4 from him spared, 2 of its 58 with him in its reach and sight)
+            return self.player
         return tgt if tgt is not None and ok(tgt) else None
 
     def _burst(self, m: Mob, sp: dict, tgt: Mob | None = None, at: tuple | None = None):
