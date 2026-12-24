@@ -18,7 +18,8 @@ Both sides are the runner's own records: the visits (`episodes`, loop hunt, styl
 summaries (`visits`, `fights`, `death_events`, `leave_events`). What the runner doesn't record comes live from the
 captures (every overhead "-N" on the pets in the visits' windows; Logan's by the source the simulator names
 (`live_sources`: the damage review's reading of it, a Winterlands gift trap's by its line, else the nearest monster
-in war mode within 12 tiles); each monster's first sighting on the level; cached in <logs>/parity_live_scan.json) and
+in war mode within 12 tiles; the numbers while Logan stands on the level alone, as the simulator's); each monster's
+first sighting on the level; cached in <logs>/parity_live_scan_v<SCAN_V>.json) and
 simulated from the world's own accounting (`pet_damage_taken`, `player_damage_by`, `met`); the eerie corpses live from
 the proxy's `eerie_corpse` events. The interval is a bootstrap over the live visits (each visit's counts and hours
 resampled together), widened for a rare count (200 events or fewer) to its exact Poisson interval; a simulated rate
@@ -57,6 +58,7 @@ COUNTS = ["kills", "gold", "hits_lost", "potions", "vet", "standoffs", "retreats
 NUM = re.compile(r"^([-+])(\d+)$")
 HOSTILE = (3, 4, 5, 6)   # notorieties of what may hurt us (a courier, 7, or a player in war mode never does)
 GIFT_S = 0.25            # a Winterlands gift trap's number comes with its line (live 20261219_115610: 0-1 ms after)
+PRESSURE_LINE = "Pressure released!"   # the server's line as a Pressure stack comes off Logan, with its number
 
 
 def type_key(name: str | None) -> str:
@@ -175,7 +177,8 @@ def live_source(inc: dict | None, ours: set) -> str | None:
     """The simulator's `player_damage_by` key for a number on Logan as the damage review read it (damage_review
     classify), or None where it names nothing. A damage-over-time tick: the trap that put its stack on ('blood trap',
     'spike trap': the simulator's bleed kinds), a gift trap's bleed by its line ('gift bleed'), any other bleed 'bleed'
-    (the simulator keys a monster's bleed ticks so, not by the monster); a spike trap's hit by its line; else the
+    (the simulator keys a monster's bleed ticks so, not by the monster); a Pressure stack coming off, by its line,
+    'pressure' (as the simulator's, whoever's stack it was); a spike trap's hit by its line; else the
     monster the review gives it to (a hostile copy of one of `ours`, the names of Logan and the pets: 'transfixed copy';
     a mirror ice's copy of Logan, live 2026-12-20 22:17:03, read 'logan wolf: melee')."""
     import damage_review as dr
@@ -194,6 +197,8 @@ def live_source(inc: dict | None, ours: set) -> str | None:
             return "bleed"
     if trap := next((dr.DOT_LINES[x] for x in inc.get("lines") or () if x in dr.DOT_LINES), None):
         return trap
+    if PRESSURE_LINE in (inc.get("lines") or ()):
+        return "pressure"
     owner = inc.get("owner")
     if not owner:
         return None
@@ -215,11 +220,12 @@ def live_sources(nums: list, incidents: list[dict], ours: set) -> dict[str, int]
 
 
 def _scan(job) -> list[dict]:
-    """One capture replayed (replay.timed_packets through WorldRuntime): per window, the overhead "-N" on each pet,
-    Logan's by source (live_sources: the damage review's reading of the same capture, a gift trap's line, else the
-    nearest monster in war mode within 12 tiles), and the monsters met on the level (each serial's first sighting with
-    us in `area`, by name; a hostile copy of a pet counts as a transfixed copy; a human body only by a creature type of
-    the scenario's, `kinds`: the souls and knights are human-bodied, players too)."""
+    """One capture replayed (replay.timed_packets through WorldRuntime): per window, with Logan in `area` (the
+    simulator counts no other: World._on_level), the overhead "-N" on each pet, Logan's by source (live_sources: the
+    damage review's reading of the same capture, a gift trap's line, else the nearest monster in war mode within 12
+    tiles), and the monsters met (each serial's first sighting, by name; a hostile copy of a pet counts as a
+    transfixed copy; a human body only by a creature type of the scenario's, `kinds`: the souls and knights are
+    human-bodied, players too)."""
     import replay
     from sim.world import WL_GIFT_LINES
     from world.runtime import WorldRuntime
@@ -241,7 +247,8 @@ def _scan(job) -> list[dict]:
             continue
         w = out[wi]
         me = rt.state.self
-        if me.x is not None and area[0] <= me.x <= area[2] and area[1] <= me.y <= area[3]:
+        on_level = me.x is not None and area[0] <= me.x <= area[2] and area[1] <= me.y <= area[3]
+        if on_level:
             for ms, mm in rt.state.mobiles.items():
                 if ms in met or mm.x is None or ms in pets or mm.notoriety not in HOSTILE:
                     continue
@@ -259,7 +266,7 @@ def _scan(job) -> list[dict]:
             if e.get("text") == WL_GIFT_LINES["trap"] and e["serial"] == me_serial:
                 gift_t = t
                 continue
-            if not (m := NUM.match(e.get("text") or "")) or m.group(1) != "-":
+            if not on_level or not (m := NUM.match(e.get("text") or "")) or m.group(1) != "-":
                 continue
             s, n = e["serial"], int(m.group(2))
             if s in pets:
@@ -293,9 +300,10 @@ def _scan(job) -> list[dict]:
 
 def live_scan(logs: str, visits: list[dict], me_serial: int, pets: dict[int, str], area: list,
               kinds: set) -> list[dict]:
-    """The capture scan for every visit, cached in <logs>/parity_live_scan.json by window; a cached window scanned
-    with other pet names (another team's) is scanned again."""
-    cache_path = os.path.join(logs, "parity_live_scan.json")
+    """The capture scan for every visit, cached in <logs>/parity_live_scan_v<SCAN_V>.json by window (a file a version:
+    main and the night's worktree share the logs); a cached window scanned with other pet names (another team's) is
+    scanned again."""
+    cache_path = os.path.join(logs, f"parity_live_scan_v{SCAN_V}.json")
     cache = json.load(open(cache_path)) if os.path.exists(cache_path) else {}
     cache = {k: r for k, r in cache.items() if r.get("v") == SCAN_V}
     names = set(pets.values())

@@ -90,6 +90,16 @@ DOT_SRC_S = 0.5         # what came this long before a stack went on put it on
 DOT_FX = {0x5683: ("blood trap", "time")}     # the blood trap's pulse (docs/NOTES.md "dead to a blood trap")
 DOT_ART = {(0x7C69, 2227): ("blood trap", "time")}  # ...and its mark one tile south-east of each it hits
 DOT_LINES = {"You trigger a spike trap!": "spike trap"}
+# A zoa's spell on Logan with no source on the wire (docs/SIM.md "Tidal Tomb: the serpent strikes one tile, the giant
+# zoas' four spells (nightly 2026-12-24)", 14 captures): a fire column 0x3709 on him in its family's hue, the number 0.5 s
+# later (687 of 822; 0.1-0.6 s), an explosion 0x36BD in the hue with it (411 of 414), a lightning bolt (effect type 1)
+# 0.2-0.3 s before it (525 of 577), an awake zoa's within LIGHTNING_R. Live 2026-12-22 14:38:57.90 to 2026-12-23
+# 16:08:19.65 five columns of a giant astral zoa ~20 off, -40 to -42 as he walked out at level 3's west arrival, read
+# "unknown" (nothing within CUE_R of him); others read a greater voidfin's 8-9 off (2026-12-20 12:21:09.96)
+SPELL_FX = {0x3709: (0.05, 0.7), 0x36BD: (0.0, 0.15)}   # graphic -> its number this long after
+SPELL_HUES = {1593: "astral zoa", 1590: "combustive zoa", 1917: "toxic zoa"}
+LIGHTNING_S = (0.1, 0.4)
+LIGHTNING_R = 16
 HOSTILE = (3, 4, 5, 6)  # notorieties of what may hurt him
 SYSTEM = (0, 0xFFFFFFFF)   # the serials the server's own lines to us come from
 WAR_FLAG = 0x40
@@ -228,6 +238,16 @@ def scan(base: str, since: float, until: float) -> tuple[list[dict], dict]:
                 seen.append((t, "shot", key(name_of(f["source"], src)), (src.x, src.y), (f["graphic"], f["hue"])))
             elif f["target"] == me.serial:           # an effect on him no monster sent: a trap's pulse (DOT_FX)
                 seen.append((t, "fx_me", None, at, (f["graphic"], f["hue"])))
+                bolt = f["type"] == 1
+                if bolt or f["graphic"] in SPELL_FX and f["hue"] in SPELL_HUES:    # ...a zoa's spell: its nearest in view
+                    tail = "zoa" if bolt else SPELL_HUES[f["hue"]]
+                    near = min(((cheb((o.x, o.y), at), k) for s, o in st.mobiles.items() if hostile(o)
+                                and (k := key(name_of(s, o))).endswith(tail)
+                                and (not bolt or (o.flags or 0) & WAR_FLAG and cheb((o.x, o.y), at) <= LIGHTNING_R)),
+                               default=None)
+                    if near or not bolt:
+                        seen.append((t, "spell", near[1] if near else tail, None,
+                                     (near and near[0], LIGHTNING_S if bolt else SPELL_FX[f["graphic"]])))
             elif f["source"] == 0 and f["target"] == 0 and f["type"] == 0:
                 seen.append((t, "fx_to", None, (f["tx"], f["ty"]), (f["graphic"], f["hue"])))
         for e in rt.drain_events():
@@ -320,6 +340,7 @@ def _incident(t, n, me, st, place, seen, trail, hostile, names=None) -> dict:
     near = sorted((cheb((o.x, o.y), at), key(o.name or names.get(s, "")), bool((o.flags or 0) & WAR_FLAG))
                   for s, o in st.mobiles.items() if hostile(o) and cheb((o.x, o.y), at) <= CUE_R)
     cues, lines, art, fx, melee, shots, casts, acts, ill, said, timeline = [], [], [], [], [], [], [], [], [], [], []
+    spells = []
     emotes, anims, pet_hits = [], [], []         # (t, serial, cue) / (t, serial) / (t, pet, number): whose feed
     flying = collections.defaultdict(list)      # (what, hue) -> [(lead, tiles off, graphic)]: many effects, one line
     for a, kind, text, pos, extra in seen:
@@ -351,6 +372,10 @@ def _incident(t, n, me, st, place, seen, trail, hostile, names=None) -> dict:
             flying[("on", extra[1], round(lead))].append((lead, dist, extra[0]))
         elif kind == "fx_to" and dist is not None and dist <= GROUND_R + 3:
             flying[("flying to", extra[1], round(lead))].append((lead, dist, extra[0]))
+        elif kind == "spell":
+            if extra[1][0] <= lead <= extra[1][1]:
+                spells.append({"lead": round(lead, 2), "kind": text, "dist": extra[0]})
+            timeline.append((lead, f"{text}'s spell on Logan" + (f" from {extra[0]} tiles" if extra[0] is not None else "")))
         elif kind == "shot" and lead <= SHOT_S:
             shots.append({"lead": round(lead, 2), "kind": text})
             timeline.append((lead, f"{text} sends 0x{extra[0]:04X} at Logan from {dist} tiles"))
@@ -494,6 +519,10 @@ def classify(incidents: list[dict], known=specials_of) -> list[dict]:
                    known=None, firm=bool(inc["lines"]))     # firm: the server's own line names it, or a known delay
         if inc.get("dot") is not None:                   # a running DoT's tick before any cue or animation near it
             inc.update(_dot_reading(inc, incidents, sp), cls="tick", firm=True)
+            continue
+        if inc.get("spells"):                            # a zoa's column on him half a second before: its spell
+            c = inc["spells"][-1]
+            inc.update(sig=f"{c['kind']}: spell", cls="shot", lead=c["lead"], owner=c["kind"], dist=c["dist"], firm=True)
             continue
         matched = None
         for c in inc["cues"]:                           # the nearest in time first (seen is in time order)

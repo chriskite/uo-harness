@@ -451,6 +451,23 @@ def test_dive_strike():
     check("3 off: no strike", incs[2]["sig"] != "voidfin: dive (action 5)", incs[2]["sig"])
 
 
+def test_zoa_spell_from_afar():
+    print("== a zoa's single spell on Logan, its column on him half a second before the number: the zoa's, though it stands "
+          "20 off and nothing is near him ==")
+    # live 2026-12-22 14:38:57.90 (hunt-20261222-134734-d3b7): 0x3709 hue 1593 on him at 57.40, -41 as he walked out at
+    # level 3's west arrival (7164, 2214), the giant astral zoa 20 off: read 'unknown', as four more there to 2026-12-23
+    def row(t, n, spells, hostiles=()):
+        return {"t": t, "n": n, "at": [7164, 2214], "hits": 100, "scenario": "tidal_tomb", "level": "3", "still_s": 0.2,
+                "hostiles": [list(h) for h in hostiles], "cues": [], "lines": [], "ground": None, "fx": [], "melee": [],
+                "shots": [], "casts": [], "acts": [], "ill": [], "said": [], "marks": [], "spells": spells, "timeline": []}
+    mine = [{"lead": 0.5, "kind": "giant astral zoa", "dist": 20}]
+    incs = [row(100.0, 41, mine), row(200.0, 40, mine, [(3, "tidal krait", True)]), row(300.0, 41, [])]
+    dr.classify(incs)
+    check("the zoa's, 20 off, whatever is nearer", all((i["sig"], i["owner"], i["dist"]) == (
+        "giant astral zoa: spell", "giant astral zoa", 20) for i in incs[:2]), str([(i["sig"], i["owner"]) for i in incs]))
+    check("...without its column: unknown", incs[2]["sig"] == "unknown", incs[2]["sig"])
+
+
 def test_monster_without_article():
     """Cavernam's frozen dead, frozen remains, winterglass and winter tendrils carry no article; the 20261031_170158 and
     20261217_130323 captures' '*raises frozen remains*' came from 'frozen dead' (notoriety 3-4), and both scans dropped
@@ -481,6 +498,7 @@ def main():
     test_own_lines_no_cause()
     test_smallshell_claws_and_ooze()
     test_monster_without_article()
+    test_zoa_spell_from_afar()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 
