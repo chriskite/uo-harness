@@ -2654,10 +2654,13 @@ class World:
         if vo and self.rng.random() < vo["chance"]:
             # `volley`: at `chance` a cast lands on every one of our side within `radius` of its victim too, in the
             # caster's reach and sight (the spectral pontiff's fireball volleys, docs/NOTES.md "Shadowspire Cathedral:
-            # level 2 live, ..."); its on-hit specials (the orb) follow the victim's hit alone, as live one orb a volley
+            # level 2 live, ..."); its on-hit specials (the orb) follow the victim's hit alone, as live one orb a volley.
+            # `sight` false: behind a wall of our map too (Aegis Keep's blood sorcerer, docs/SIM.md "Aegis Keep: the
+            # blood sorcerer's fireball volley (nightly 2026-12-24)")
             for o in [self.player] + self.pets():
                 if o is victim or not o.alive or o.ghost or cheb(o.pos, victim.pos) > vo["radius"] \
-                        or cheb(o.pos, m.pos) > ranged["range"] or not self._shot_sees(m, o, ranged):
+                        or cheb(o.pos, m.pos) > ranged["range"] \
+                        or not (vo.get("sight") is False or self._shot_sees(m, o, ranged)):
                     continue
                 self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
 

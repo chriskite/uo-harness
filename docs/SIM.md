@@ -9743,6 +9743,28 @@ cfec3be): the blood daemon 0.37 (live 0.31; 123 an hour), the chaos knight 0.26 
 dragon's 53 an hour, against 86 in the 96-run batch before: few dragons met, a noisy number), the blood elemental 0.07
 (0.10), the blood sorcerer 0.05 (0.09; 15 an hour against live's ~35).
 
+### Aegis Keep: the blood sorcerer's fireball volley (nightly 2026-12-24)
+
+The share row "blood sorcerer": live 0.08 of the damage on Logan on level 3 (24 visits, 4.72 h, 32 an hour: its
+fireballs 92 in four numbers, its bloodstorm with an explosion 60 at 03:02:12), the batch 0.02 (7.6 an hour). Measured
+over every capture with one on level 3 (20261219_115610, 20261220_113238, 20261221_081633; every 0x6E and 0xC0 of the
+blood sorcerer, daemon, elemental, lesser daemon and doppelganger with ours' tiles then, and our map's sight):
+
+- **Its fireball is a volley, never a shot at Logan alone.** The scenario had `at_player_p` 0.034 (4 of 118 casts "at
+  him"). Each of the four was one 0x36D4 hue 2226 at every one of ours near its target at one instant: 19:44:24.51,
+  20:36:02.71, 02:09:38.47, 02:53:06.99 on Logan and a pet or both. 8 volleys at ours of the 108 casts with a pet in its
+  reach and sight that were neither its bloodstorm's nor webbed: 0.074 a cast.
+- **Its reach is round the victim, sight or not.** Over the five types' volleys Logan was hit 19 of 20 times within 5 of
+  a pet hit, 0 of 4 at 6-12; 7 of the hits where our map has no sight from the caster to him (3 of the sorcerer's 5).
+  The old share was applied to casts in its sight only, half of those with Logan within 12 in the simulator (16
+  instrumented runs: 17.6 of 32 an hour out of sight), and to the casts let go, not those begun: 0.2 spells on Logan an
+  hour against live's 0.85.
+- **The scenario**: `ranged_observed."blood sorcerer"` `at_player_p` 0.034 -> 0, `volley` {chance 0.074, radius 5, `sight`
+  false} (new in `World._impact`: a volley no wall of our map stops). The live runner reads neither number differently
+  (it stays in `tamer.AT_PETS`). Test: test_sim `test_aegis_sorcerer_volley` (the 20:36:02 layout; fails before).
+- Not modelled: its explosion (0x36BD hue 2226 on the victim ~2.4 s after the cast: 25 on the pets, 2 on Logan, 25 and 31;
+  the blood daemon throws the same) and the bloodstorm's outlying tiles (one storm of 28 on Logan 5 off its target).
+
 ## Winterlands (2026-12-19)
 
 User 2026-12-19, after Logan died live 13 s after the run-out (docs/NOTES.md "Winterlands"): "You need to build a

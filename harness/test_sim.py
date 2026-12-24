@@ -19541,6 +19541,37 @@ def test_aegis_casters_at_pets():
           f"1 off {near}, 3 off {far}")
 
 
+def test_aegis_sorcerer_volley():
+    print("== Aegis Keep: a blood sorcerer's fireball volley at the pets lands on Logan 4 off them behind a corner of our "
+          "map, not on him 6 off them ==")
+    # live 2026-12-20 20:36:02.7 (capture 20261220_113238): the sorcerer on (5958, 252), the pets on (5961, 253), Logan on
+    # (5964, 249), no sight from it to him on our map: a 0x36D4 at each of the three at once, -14, -16 and -27; before, one
+    # shot in 29 went at him alone and only in its sight
+    def volley(at):
+        w = aegis_world(at, [{"key": "blood sorcerer", "at": [5958, 252, 0]}])
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        pet = w.pets()[0]
+        m.hits = m.hits_max = 10 ** 6
+        r = m.spec["ranged"]
+        m.spec = {**m.spec, "melee": None, "specials": [], "ranged": {**r, "volley": {**r["volley"], "chance": 1.0}}}
+        m.target, m.threat, m.next_step = pet.serial, {pet.serial: 1e6}, 1e9
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+            p.hits = p.hits_max = 10 ** 6
+            w._teleport(p, (5961, 253, 0))
+        w.player.hits = w.player.hits_max = 10 ** 6
+        w.player.rooted_until = 1e9
+        sees, hurts = w.can_see(m, w.player), _log_hurts(w)
+        w.run_until(w.t + 10.0)
+        at_pet = [t for t, v, k, _n in hurts if v is pet and k == "spell"]
+        return sees, at_pet, [t for t, v, k, _n in hurts if v is w.player and k == "spell"]
+    sees, at_pet, at_us = volley((5964, 249))
+    check("4 off the pets, out of its sight: a number on him with each on its target", not sees and len(at_pet) >= 4
+          and at_us == at_pet, f"sees {sees}, pet {at_pet}, Logan {at_us}")
+    _, at_pet, at_us = volley((5964, 247))
+    check("6 off the pets: none on him", len(at_pet) >= 4 and not at_us, f"pet {at_pet}, Logan {at_us}")
+
+
 def test_aegis_casters_pets_first():
     print("== Aegis Keep: an awake lesser blood daemon or doppelganger with Logan nearer it than the pets goes for a pet ==")
     # live (level 3, 2026-12-19/21): 1 spell on Logan of 129 and of 236 casts with him within 12, no melee on him in 4 h
@@ -20622,7 +20653,7 @@ def main():
               test_aegis_recall_rule, test_aegis_flesheater, test_aegis_rage_grows, test_aegis_curdler_keep,
               test_aegis_hunt, test_aegis_chaos_warriors_stair, test_ally_call_off, test_aegis_chaos_knight_area,
               test_aegis_casters_at_pets, test_aegis_blood_flow, test_aegis_casters_pets_first,
-              test_aegis_blood_daemon_land,
+              test_aegis_blood_daemon_land, test_aegis_sorcerer_volley,
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_black_ice_far_cone, test_winterlands_pets_unseen_no_spin,
