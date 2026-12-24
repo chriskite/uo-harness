@@ -5624,6 +5624,24 @@ minutes from home (through levels 1-3), against the user's 33.1 minutes there (t
 - Kills and the tendril's share sit on live; the rest of the damage gap is the casters (the frostbark's spells, the
   haunter's haunt and shots): the user stood in their sight, the runner keeps out of it, as on level 3.
 
+### Cavernam: the winter tendrils never pulled (nightly 2026-12-24)
+
+Three of the user's four deaths by hand on level 4 are the winter tendrils' pulses, and with the pulse at live's odds (below) the
+runner dies of them too. Playbook P25: `aggro.NEVER_AGGRO` takes them: the crawl keeps out of an idle one's sight; one that wakes
+on us is fought as before. No stand answers the pulse (radius 8, its number in the cue's own packet, the vet supplies' 5 from a
+pet beside it), and the 9-tile keep of 2026-12-17 cost more than it saved ("Cavernam level 4" above). Level 4, 24 runs seed 17,
+`--heal-in-place --vet-range 5`, the widows (their damage of the same night), a normal week:
+
+| data, runner | runs with a Logan death | on Logan an hour (the tendrils) | potions an hour | kills a game hour | value a game hour |
+|---|---|---|---|---|---|
+| before tonight's data | 1 | 1,495 (708) | 49 | 120.9 | 203,312 |
+| tonight's data | 7 | 2,876 (1,956) | 63 | 121.2 | 182,222 |
+| tonight's data, `tamer.RETREAT_PACK` 0 | 8 | 2,799 (1,916) | 61 | 121.3 | 178,808 |
+| **tonight's data, never pulled (shipped)** | **1** | **882** (35) | 32 | 117.8 | **189,085** |
+
+Live on level 4 by hand: 4,857 on Logan an hour in 0.32 h (2026-12-23), 3,246 in 0.55 h (2026-12-16): the new data stands nearer
+to it than the old. Test: `test_cavernam_tendril_never_pulled` (the 2026-12-23 21:30 layout: pulled, two pulses on him in 40 s).
+
 ### Cavernam: level 4 by hand again (nightly 2026-12-24)
 
 The user's 32 minutes by hand of 2026-12-23 (capture 20261223_211309, 21:23:46-21:56:13, 22 of them on level 4, the widows;

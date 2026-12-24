@@ -19478,6 +19478,61 @@ def test_cavernam_tendril_pulse_on_logan():
     check("9 off: none on him", n >= 60 and us == 0, f"{n} pulses, Logan {us}")
 
 
+def test_cavernam_tendril_never_pulled():
+    print("== Cavernam level 4: the crawl comes on an idle winter tendril: never pulled (aggro.NEVER_AGGRO, P25) it stays "
+          "asleep and no pulse finds Logan in 40 s; pulled as before, its pulses did ==")
+    # the 2026-12-23 21:30 layout (capture 20261223_211309): the tendril on (5357, 3168), Logan on (5347, 3163) after a
+    # kill; its pulses from 8 off, dead at 21:30:38
+    import aggro
+    import crawl
+    from sim import pets
+    from sim.scenario import select_level
+
+    def run(never):
+        saved = aggro.NEVER_AGGRO
+        aggro.NEVER_AGGRO = tuple(k for k in saved if k != "winter tendrils") + (("winter tendrils",) if never else ())
+        sc = load("cavernam")
+        select_level(sc, "4")
+        pets.select(sc, "widows")
+        sc["spawns"] = [{"key": "winter tendrils", "at": [5357, 3168, 0], "respawn_s": [9999, 9999]}]
+        sc["defaults"]["spawn_spread"] = sc["defaults"]["wander_per_s"] = 0
+        sc["player"]["start"] = [5347, 3163, 0]
+        w = World(sc, seed=1)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((5346, 3163), (5347, 3164)))
+        hurts, world_tick, t0 = _log_hurts(w), clock.on_advance, w.t
+
+        class Over(Exception):
+            pass
+
+        def watch(now):
+            world_tick(now)
+            if w.t - t0 > 40:
+                raise Over()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                c.wp = min(range(len(c.wps)), key=lambda i: sim_cheb(c.wps[i], (5355, 3167)))
+                c.seek_for = m.serial
+                clock.on_advance = watch
+                while w.player.alive:
+                    loop.tick()
+        except Over:
+            pass
+        finally:
+            clock.on_advance = world_tick
+            aggro.NEVER_AGGRO = saved
+            store.close()
+            simclock.uninstall(patched)
+        return [round(t, 1) for t, v, k, _n in hurts if v is w.player and k == "burst"], m.warmode
+
+    on_us, woke = run(True)
+    check("never pulled: asleep, no pulse on Logan", not on_us and not woke, f"{on_us} awake {woke}")
+    on_us, woke = run(False)
+    check("...pulled as before: its pulses on him", bool(on_us), f"{on_us} awake {woke}")
+
+
 def test_cavernam_frost_storm():
     print("== Cavernam level 4: a frostbark's frost storm on the pets' tile: four numbers 0.5 s apart on each of ours within "
           "2 of it, every ~5.5 s; the runner keeps Logan 3+ off the pets by an awake one ==")
@@ -21633,7 +21688,8 @@ def main():
               test_ossuary_death_brood, test_ossuary_net_and_blight, test_pets_pass_through, test_ossuary_hunt,
               test_week_status, test_calibrate_week_normalized, test_cavernam_silica_shards,
               test_cavernam_winter_seeds, test_cavernam_crag_spells,
-              test_cavernam_tendril_pulse_on_logan, test_cavernam_frost_storm, test_cavernam_frozen_remains,
+              test_cavernam_tendril_pulse_on_logan, test_cavernam_tendril_never_pulled, test_cavernam_frost_storm,
+              test_cavernam_frozen_remains,
               test_cavernam_wyrm_breath,
               test_cavernam_awake_held, test_cavernam_shards_keep, test_cavernam_shards_on_logan,
               test_cavernam_shards_cue_then, test_cavernam_shards_cue_wait, test_cavernam_shards_bard_cursor,
