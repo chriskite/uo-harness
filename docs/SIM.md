@@ -4504,11 +4504,11 @@ tasks went under 59 left. A parity batch takes `--set "sim.world.RESUPPLY={'vet'
 with a full pack: median visits of 27-37 min with 90,000-147,000 gold, where live's 134 visits last 6.6 min (median)
 with 19,400, 106 of them ended by the pack. Live thus starts a visit three times as often an hour, each one past the
 giant astral zoa at (7157, 2195) by the arrival (at least 178 of the window's 521 giant astral tile spells came from there);
-the simulator spent 0.32-0.35 of its hits' damage in crawl zone 5, live 0.13. A parity batch takes
-`--set "sim.world.PACK_WEIGHT=(60,450)"` for Tidal Tomb, Logan's weight at home (a full pack live: 433 stones with 35,000-
-38,000 gold). Not the weight at the arrival (the threshold's stones less the gold the pack still holds, in the runner's
-"return threshold" lines there: median 196 of 123, 48-410): it counts the gold looted on the walk in, which the simulated
-walk brings too, and with 196 every visit of a 64-run batch arrived at 430+ stones and went home at once.
+the simulator spent 0.32-0.35 of its hits' damage in crawl zone 5, live 0.13. No pack weight fixes that yet: live arrives
+on level 3 at a median 196 stones (the threshold's stones less the gold the pack still holds, 123 "return threshold"
+lines, 48-410), but the simulated walk in loots until the pack is full (seed 17: 437 of 450 after 14 min on levels 1 and 2),
+so with (196, 450), and with Logan's weight at home, (60, 450), every visit of a 64-run batch went home on arriving.
+Tidal Tomb 3's batches run without one. Open: why the simulated walk in kills and loots so much more than live's.
 
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
