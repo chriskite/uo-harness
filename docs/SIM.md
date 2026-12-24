@@ -4533,7 +4533,27 @@ since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead'
 - **The live moments replayed** (scratch `replay.py`: the capture's tiles, the runner's walk from the hold's start, the
   live lags; the damage on Logan before -> after): 01:41:25 (12 seeds) 894 -> 71, the dig 208 -> 0; 02:15:47 (12 seeds) 835
   -> 67, the dig 198 -> 0; 00:16:11 (the ooze) 303 over 8 seeds -> 34 over 6.
-- **Tests:** `test_tidal_lead_unseen` (01:41:25), `test_tidal_lead_ooze` (00:16:11), `test_tidal_dig_tile`.
+- **Batches** (level 3, normal week, the live lags, 36 runs seed 17, the widows' damage of this night in; before =
+  `--set loop_hunt.LEAD_GUARD=False loop_hunt.LEAD_EYES=False tamer.DIG_LOCK={}` on the same tree):
+
+  | | before | after |
+  |---|---|---|
+  | runs with a Logan death | 10 | 8 |
+  | value banked / h | 189,300 | 199,067 |
+  | damage on Logan / h on level 3 | 355 | 292 |
+  | damage on Logan / h on level 1 | 1,004 | 623 |
+  | the nest crab's dig / h on level 1 | 120 | 14 |
+  | the noughtilus's ooze / h on level 1 | 142 | 99 |
+  | the bottomfeeder's feed / h on level 1 | 9 | 0 |
+
+- **The ooze is not gone in the simulator, and its rate there is not live's.** Live since the pets-first walk (2026-12-20,
+  2.9 h on level 1): 52 an hour on Logan (digs 171, feeds 26), 4 of its episodes in a lead's hold; an awake noughtilus
+  within 2 of Logan 2.3 % of its time (1,851 s awake over some 100 crossings, 18 s each). Ten simulated crossings: 11 % of
+  129 s each. What is left comes in fights with several of level 1's monsters up at once, Logan stepping from one's reach
+  into another's; a keep of 4 for it (`AREA_R`) or a stand-off every 0.4 s changed nothing (48 -> 60, 124 -> 106 an hour,
+  6 and 10 crossings). Why the simulated crossing keeps them up 7 times longer is open.
+- **Tests:** `test_tidal_lead_unseen` (01:41:25), `test_tidal_lead_ooze` (00:16:11), `test_tidal_lead_feed` (the feed's and
+  the ooze's worst, 2026-12-19 13:37:28 and :42), `test_tidal_dig_tile`.
 - **The red at level 2's arrival (02:34:32):** docs/HUNT_LOOP.md "Back up through the teleporter we came by".
 - `run.py --json` has `player_damage_off_kind`: the damage on Logan off the hunting level by `"<transit box>: <kind>:
   <attacker>"` (the walks in; `player_damage_kind` counts the level's own only).

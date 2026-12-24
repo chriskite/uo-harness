@@ -8465,9 +8465,10 @@ LIVE_ANIM_LAG = (0.05, 0.09, 0.19, 0.33, 0.37, 0.45, 0.73, 0.81, 0.86, 0.98, 1.0
 LIVE_EMOTE_LAG = (0.45, 0.47, 0.48, 0.5, 0.6, 0.62, 0.64, 0.66, 0.72, 0.82)
 
 
-def _lead_scene(me, pets_at, spawns, seconds, seed, was=False):
+def _lead_scene(me, pets_at, spawns, seconds, seed, was=False, via=None, feed=False):
     """A live moment of the walk in to Tidal Tomb level 1's teleporter (6609, 2060) from Logan's tile `me` (x, y, z), under
-    the live lags; `was`: the runner before 2026-12-24's hold (loop_hunt.LEAD_EYES, LEAD_GUARD, tamer.DIG_LOCK off).
+    the live lags; `was`: the runner before 2026-12-24's hold (loop_hunt.LEAD_EYES, LEAD_GUARD, tamer.DIG_LOCK off);
+    `via`: loop_hunt.PETS_FIRST_VIA for it; `feed`: a bottomfeeder beside its target grips it at once, every time.
     -> ({'<kind>: <monster>': damage on Logan}, the runner's log)."""
     import collections
     import loop_hunt
@@ -8490,7 +8491,12 @@ def _lead_scene(me, pets_at, spawns, seconds, seed, was=False):
     clock.on_advance = tick
     mods = ((simlink, "ANIM_LAG_S", LIVE_ANIM_LAG), (simlink, "WAR_LAG_S", LIVE_ANIM_LAG),
             (simlink, "EMOTE_LAG_S", LIVE_EMOTE_LAG)) \
-        + (((loop_hunt, "LEAD_EYES", False), (loop_hunt, "LEAD_GUARD", False), (tamer, "DIG_LOCK", {})) if was else ())
+        + (((loop_hunt, "LEAD_EYES", False), (loop_hunt, "LEAD_GUARD", False), (tamer, "DIG_LOCK", {})) if was else ()) \
+        + (((loop_hunt, "PETS_FIRST_VIA", via),) if via is not None else ())
+    for m in w.mobs.values() if feed else ():
+        if m.key == "bottomfeeder":
+            m.spec = {**m.spec, "specials": [{**sp, "chance": 1.0, "delay_s": [0.3, 0.3]} if sp["kind"] == "feed" else sp
+                                             for sp in m.spec["specials"]]}
     before = [(m, n, getattr(m, n)) for m, n, _v in mods]
     buf = io.StringIO()
     try:
@@ -8535,6 +8541,26 @@ def test_tidal_lead_unseen():
     check("...the hold before: the dig on him, and more than three times the damage",
           any(dig in d for d, _ in was)
           and sum(sum(d.values()) for d, _ in was) > 3 * sum(sum(d.values()) for d, _ in now), str([d for d, _ in was]))
+
+
+def test_tidal_lead_feed():
+    print("== Tidal Tomb level 1 (live 2026-12-19 13:37:21-31): the walk in onto the corridor's idle bottomfeeder, its grip "
+          "at once: the pets first, none of its feeds nor of the noughtilus's ooze 14 s on on Logan under the live lags ==")
+    # the damage review's 'bottomfeeder: *feeds*' and 'oozing noughtilus: ooze (action 10)' rows at their worst (run review
+    # hunt-20261219-133617-976d finding 2, capture 20261219_115610): 13:37:28 on (6646, 2026) beside the feeder, 8, 7, 6,
+    # 10 and 10 on Logan held in its grip; 13:37:42 on (6646, 2020) 1 off the noughtilus, 6, 6, 6 and 6.
+    # test_tidal_transit_pets_first's layout. Before: loop_hunt.PETS_FIRST_VIA off, the walk of that run
+    spawns = [("dungeon-nest crab", (6644, 2036, -18)), ("pincer crab", (6644, 2034, -18)),
+              ("bottomfeeder", (6646, 2024, 19)), ("aquamarine smallshell", (6633, 2023, 19)),
+              ("oozing noughtilus", (6651, 2017, 19))]
+
+    def run(via):
+        return [_lead_scene((6644, 2051, -18), ((6644, 2050), (6644, 2050)), spawns, 45.0, seed, via=via, feed=True)[0]
+                for seed in range(1, 5)]
+    now, was = run(None), run(())
+    check("no feed and no ooze on Logan in seeds 1-4",
+          not any("feed: bottomfeeder" in d or "ooze: oozing noughtilus" in d for d in now), str(now))
+    check("...the walk before the pets-first leg: fed on", any("feed: bottomfeeder" in d for d in was), str(was))
 
 
 def test_tidal_lead_ooze():
@@ -21488,7 +21514,7 @@ def main():
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
-              test_tidal_lead_unseen, test_tidal_lead_ooze,
+              test_tidal_lead_unseen, test_tidal_lead_ooze, test_tidal_lead_feed,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
               test_tidal_l1_pets_first, test_tidal_lead_stale_kill,
