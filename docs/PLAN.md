@@ -5547,6 +5547,13 @@ gold value; everything carried is blessed inside; ejected to town at the end.
 - *Found 2026-12-19*: the runner "walks slowly and stops frequently" (user) was mostly the proxy's state reads: 3.5 MB
   a read by evening, 0.3 s a step (docs/NOTES.md "The state snapshot grew all day"). Fixed in the proxy's snapshot
   (live after a proxy restart) and the crawl's seek BFS; every crawl gains, not only Winterlands.
+- *Measured, not built 2026-12-24*: a crowd rule (move to the other camp after several kills in a row that pay almost
+  nothing). 81 full runner sessions on Normal, each paid kill against its full value: after 3 of 5 kills in 150 s under
+  30 %, the same camp pays 0.80 of full for the next 90 s, then 1.0 again; elsewhere 0.98 less the walk. 37 such moments
+  in 32 sessions; next 180 s 5,844 points where Logan stayed (25), 6,395 where he moved on by himself (12): some 170
+  points a session at best. In the 10 most crowded sessions the workshop, the south band and the rest pay alike (0.77,
+  0.80, 0.72): the crowd is everywhere. Sharing costs ~6,800 points a session, but the poorly paid kills (under 30 %)
+  only ~45 s of its ~510 s of paid fights.
 - *Done before the event* (2026-12-18): the instances found in map0.uoo, the way to the conductor, the courier rule,
   `harness/winterlands.py` (frame, tickets, session clock, score line; docs/NOTES.md "Winterlands").
 
