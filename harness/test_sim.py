@@ -21277,6 +21277,19 @@ def test_winterlands_caster_landings():
     w.run_until(w.t + 3.2)
     on = [v is w.player for _t, v, k, n in hurts if k == "spell"]
     check("a spell begun at Logan lands on him though a pet has it since", on[:1] == [True], str(on))
+    # stepping out of its range 13 after it has begun does not lose it (live 10 of 20 landed on him at 14, 6 of 16 at 15)
+    w, m = wl_fight("wintergrip", (6663, 242), at=(6663, 254, 40), pets=(6664, 262))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    m.spec = {**m.spec, "ranged": {**load("winterlands")["creatures"]["wintergrip"]["ranged"], "land_p": 1.0}, "melee": None}
+    hurts, casts, ev = _log_hurts(w), [], w._ev
+    w._ev = lambda e, **f: (casts.append(e), ev(e, **f))[1]
+    m.target, m.threat = w.player.serial, {w.player.serial: 1e9}
+    while "cast" not in casts and w.t < 60:
+        w.run_until(w.t + 0.1)
+    w._teleport(w.player, (6663, 239, w.stand_z(6663, 239, 40)))
+    w.run_until(w.t + 3.4)
+    check("...and though he steps out of its range meanwhile", [k for _t, v, k, _n in hurts if v is w.player] == ["spell"],
+          f"{casts} {[(k, n) for _t, v, k, n in hurts if v is w.player]} {sim_cheb(w.player.pos, m.pos)} off")
 
 
 def test_winterlands_enforcer_carve():

@@ -2578,14 +2578,14 @@ class World:
             self._release(m, ranged)
 
     def _release(self, m: Mob, ranged: dict):
-        """A cast's end: lost when its target is gone, out of `range` or out of sight then (the next one
-        `every_s` later), else on its way: the 0xC0 effect, landing `flight_s` later (`_impact`). Damage taken
-        while casting never breaks it."""
+        """A cast's end: lost when its target is gone, out of `range` (`release_r`: the reach then, where stepping out of
+        `range` doesn't lose it) or out of sight then (the next one `every_s` later), else on its way: the 0xC0 effect,
+        landing `flight_s` later (`_impact`). Damage taken while casting never breaks it."""
         t, s = self.t, m.cast[1]
         m.cast = None
         victim = self.mobs.get(s)
         why = ("gone" if victim is None or not victim.alive or victim.ghost
-               else "range" if cheb(m.pos, victim.pos) > ranged["range"]
+               else "range" if cheb(m.pos, victim.pos) > ranged.get("release_r", ranged["range"])
                else "sight" if not self._shot_sees(m, victim, ranged) else None)
         if why is not None:
             self._ev("cast_lost", by=m.serial, v=s, why=why)

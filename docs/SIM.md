@@ -10195,7 +10195,9 @@ Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (2
   ours (before: one each 6 s, all landing); the world breaks a third of them itself (a pet's hinder, a death, the reach),
   so `land_p` is 0.73 and 0.42. A spell begun before a pet is beside the wintergrip lands on Logan 118 of 224
   times, after it 11 of 157 (`at_player_p` 0.07): its first spell is at him, the 'All Kill' from 12 off in its sight.
-  Test `test_winterlands_caster_landings`.
+  Stepping out of its range 13 once begun does not lose it: 10 of 20 landed on Logan 14 off at the release, 6 of 16 at
+  15, 4 of 12 at 16-17, 67 of 124 at 10-12 (`release_r` 17; the world lost 10 of 33 at him by it). Test
+  `test_winterlands_caster_landings`.
 - **The winter storm's radius 4**: by Logan's distance from a striking storm 205 hits in 343 s at 4, 0 in 780 s at 5, 0
   in 1,415 s at 6. The scenario held it twice since a merge (an `ooze` of 4 and a `burst` of 5; the reader took the
   last), now the `burst` once. The runner's keep stays 6 (`keep_r`, `tamer.AREA_R`): with it he was still within 4 for
