@@ -3455,6 +3455,8 @@
           "hue": 2227,
           "s": 0.5
         },
+        "stray_player": 0.077,
+        "stray_note": "nightly 2026-12-24 (tags 20261219_115610, 20261220_113238, 20261221_081633, level 3, 29 casts): its tiles fall round every one of ours in its reach, not its target alone: with Logan within 12 of it the nearest was 0-2 off him in 6 of 13, on his own tile in 1 (12-21 03:02:12.16, 9 off it and 5 off the pets: 10, 15, 14 at 0.0, 1.01, 2.05 s; the -31 between them is a blood daemon's spell); 1 of 13 a cast, all three hits while he stands on it",
         "note": "its Bloodstorm (nightly 2026-12-21: 25 casts, tags 20261219_115610, 20261220_113238, the level 3 runner visits; know #17311): '*summons bloodstorm*' with its action 11, in the same packet ground items 0x6DFF hue 2227 on tiles round the one it fights (the pets on them 0-1 off at 20 of 24 casts; 6-9 of the tiles within 2 of it, a few more 7-13 off round others), a number at once on each of ours on one, then 1.0 and 2.0 s later (pets 64 numbers at 0.0-2.2 s, 14-19, median 16; none later). Every 15.3-16.7 s (median 16.4, n=5), the first 0-45 s after it came into view. Logan on a tile once (12-21 03:02:12, 5 off its target, the pets on guard beside a blue player's fight): 10, 15, 14 (n=3, the sorcerer not discorded); the field here round its target's tile at the cue (cue_tile, radius 1 for the 6-9 tiles) [INFERENCE: the outlying tiles round others not modelled]"
       }
     ],

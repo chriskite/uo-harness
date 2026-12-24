@@ -9689,7 +9689,8 @@ Logan alone: the walk went W and N round the pack by (7386, 1183) and (7389, 118
   same tile (7390, 1178) by the same nine steps as live, and 4 of 8 seeds dead 10 s later; now S down the hall to (7390,
   1192), 8 of 8 alive. `RETREAT_PACK` 4 still went round to the far side (16 seeds: 8 dead with 0, 8 with 4, 0 with 7).
 - The simulator hardly retreats here (0.2 an hour on level 1 since the earth elementals are left alone, no apostate room
-  pulled at once), so the batches can't show the rule: it ships on the replayed moment and the principle.
+  pulled at once), so its batches can't show the rule: it ships on the replayed moment and the principle. Cavernam level 4
+  (24 runs seed 17, more retreats), `RETREAT_PACK` 0 -> 7: runs with a Logan death 8 -> 7, value 178,808 -> 182,222 a game hour.
 
 ## Aegis Keep (2026-12-19)
 
@@ -9965,8 +9966,17 @@ blood sorcerer, daemon, elemental, lesser daemon and doppelganger with ours' til
 - **The scenario**: `ranged_observed."blood sorcerer"` `at_player_p` 0.034 -> 0, `volley` {chance 0.074, radius 5, `sight`
   false} (new in `World._impact`: a volley no wall of our map stops). The live runner reads neither number differently
   (it stays in `tamer.AT_PETS`). Test: test_sim `test_aegis_sorcerer_volley` (the 20:36:02 layout; fails before).
-- Not modelled: its explosion (0x36BD hue 2226 on the victim ~2.4 s after the cast: 25 on the pets, 2 on Logan, 25 and 31;
-  the blood daemon throws the same) and the bloodstorm's outlying tiles (one storm of 28 on Logan 5 off its target).
+- **The bloodstorm falls near every one of ours in its reach**, not round its target alone: with Logan within 12 of it its
+  nearest tile was 0-2 off him in 6 of 13 casts, on his own in one (03:02:12.16: 10, 15, 14 at 0.0, 1.0 and 2.0 s):
+  `stray_player` 0.077 (new on a `cue_tile` burst: at that chance Logan's own tile is one of the cast's; n=1 hit of 13).
+- The live side reads two of the blood daemon's numbers as the sorcerer's: the -31 at 19:44:07.31 is an explosion 3.40 s after
+  the daemon's cast (all 27 explosions 0x36BD hue 2226 on us and the pets came 3.36-3.48 s after a cast of one within 14), the
+  sorcerer's own numbers are 131 of the 147 parity counts (one storm tick given to the daemon): 28 an hour, 0.07.
+- Batches (level 3, seed 17, the widows): 96 runs with the volley, before the widows' damage fix of the same night: the blood
+  sorcerer 0.02 -> 0.04 of the damage on Logan; with that fix (36 runs: kills 151 -> 173 a game hour, on Logan 372 -> 310)
+  **the blood dragon's bleed 0.21 -> 0.11, live's 0.11**: its flow comes every 15.8 s, and a dragon that lived 18 s in the
+  simulator (live 9.1, n=13) let it off twice as often. The bleed's own data is unchanged (14 flows on the pets of the dragons we
+  fought, Logan within 6 of it at 6 of them, hit 4).
 
 ## Winterlands (2026-12-19)
 

@@ -20206,12 +20206,14 @@ def test_aegis_casters_at_pets():
     check("300 s: 150+ spells on the pet, at most 5 on Logan", on_pet >= 150 and on_us <= 5,
           f"on the pet {on_pet}, on Logan {on_us}")
 
-    def storm(at):
+    def storm(at, stray=None):
         w = aegis_world(at, [{"key": "blood sorcerer", "at": [5979, 420, 0]}])
         m = next(o for o in w.mobs.values() if o.kind == "monster")
         pet = w.pets()[0]
         _hold_on(w, m, pet)
         m.spec, m.next_step = {**m.spec, "step_s": 1e9}, 1e9
+        if stray is not None:
+            m.spec["specials"] = [{**s, "stray_player": stray} for s in m.spec["specials"]]
         for p in w.pets():
             p.mode, p.rooted_until = "stay", 1e9
             p.hits = p.hits_max = 10 ** 6
@@ -20222,7 +20224,10 @@ def test_aegis_casters_at_pets():
         m.cd["bloodstorm"] = w.t + 0.5
         w.run_until(w.t + 4.0)
         return [t for t, v, _k, _n in hurts if v is w.player]
-    near, far = storm((5980, 424)), storm((5979, 426))
+    near = storm((5980, 424))
+    far, on = storm((5979, 426), stray=0.0), storm((5979, 426), stray=1.0)
+    check("a cast that puts a tile on Logan's own 3 off the pets (`stray_player`, live 12-21 03:02:12): three on him there",
+          len(on) == 3, str(on))
     check("1 off the pet: three numbers 1.0 s apart; 3 off: none",
           len(near) == 3 and abs(near[1] - near[0] - 1.0) < 0.15 and abs(near[2] - near[1] - 1.0) < 0.15 and not far,
           f"1 off {near}, 3 off {far}")

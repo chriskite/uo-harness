@@ -3406,9 +3406,15 @@ class World:
                         # "Cavernam: the frigid hornbeast's frost blast"); the delayed list's ("aim", serial)
                         self.delayed.append((t + sp["aim_s"], m.serial, sp, ("aim", on.serial)))
                     elif on is not None:
+                        at, pl = ((on.x, on.y),), self.player
+                        if sp.get("stray_player") and pl.alive and not pl.ghost and cheb(m.pos, pl.pos) <= sp["reach"] \
+                                and self.rng.random() < sp["stray_player"]:
+                            # its tiles fall near every one of ours in its reach, now and then on Logan's own (the blood
+                            # sorcerer's bloodstorm)
+                            at += ((pl.x, pl.y),)
                         for i in range(sp.get("repeat", 1)):
                             self.delayed.append((t + sp.get("delay_s", 0.0) + i * sp.get("repeat_s", 0.0), m.serial,
-                                                 sp, ((on.x, on.y),)))
+                                                 sp, at))
                 elif sp.get("delay_s") or sp.get("repeat"):
                     # `repeat` hits `repeat_s` apart (a hierarch's channelled fire): each one checks its reach then;
                     # `flight_tile_s` later by that a tile from its target (the firebrand's bomb). One that picks its
