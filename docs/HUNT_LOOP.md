@@ -2833,7 +2833,9 @@ Patrol' at the <kind> 0x… N tiles off: the refusal at the <kind> 0x… holds: 
 the range and sight of the idle <kind> 0x… (<why>)". It ends when the refused one wakes, dies, falls past 14 or no eye
 sees its fight. Live 21:13:01-07 on Tidal Tomb level 2 the patrol at the combustive zoa was refused for the idle
 scourgeon, then 'All Patrol' went at a drowned mariner 14 off past it, the pets 11 tiles away; the scourgeon came on
-Logan alone 8 s later (59 + 35) and seven monsters woke in the room within 70 s (test_sim `test_patrol_refusal_holds`).
+Logan alone 8 s later (59 + 35) and seven monsters woke in the room within 70 s (test_sim `test_patrol_refusal_holds`). An 'All Guard Me' owed since the last kill waits for the patrol's end
+(`Team.guard`, since 2026-12-24; live 00:10:06-17 it went out 2 s after 'All Patrol' and he stood 10 s for pets already
+back beside him; test_sim `test_patrol_no_guard_over_it`), but not with something on us.
 A lone weak monster the fight would wake too is no bar (simulator: one tormented soul kept
 the patrol off a blightmare, test_sim `test_blightmare_first_sight`). **Nor the corpse purgers and bound souls round
 it** (since 2026-12-13; user: "It's fine for our pets to fight 2 purgers and a bound soul, they can handle it"): an
