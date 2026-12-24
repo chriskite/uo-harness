@@ -890,7 +890,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Later** (2026-12-24, nightly, the Look over the eight tags of `calibration.tags`): the 276 s counted Logan's own
   absences (a respawn he wasn't there to see is seen late). With only his stays within 16 of the spot counted, his
   leaving a censoring (Kaplan-Meier over 3,750 deaths of every kind): none in the first 120 s, half back by 176 s, 69 % by
-  224 s. `defaults.respawn_s` 180-360 -> 120-240; `crawl.PREFER_REST_S` stays 276 until a batch says otherwise.
+  224 s. `defaults.respawn_s` 180-360 -> 120-240. `crawl.PREFER_REST_S` stays 276: at 180 s over 24 paired runs a run's
+  kills 117.5 -> 118.9 (+1.5 +- 1.2), points 94,991 -> 95,155 (+164 +- 1,384), deaths 3 and 3.
 
 ### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect (done 2026-12-21)
 
