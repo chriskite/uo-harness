@@ -2087,7 +2087,10 @@ class World:
                         self._sys("You are no longer bleeding.")
         for dz in list(m.diseases):
             if t >= dz[0]:
-                self.hurt(m, dz[2], None, "disease")
+                if len(dz) > 4:
+                    self._pet_disease_tick(m, dz[4], dz[2])
+                else:
+                    self.hurt(m, dz[2], None, "disease")
                 dz[0], dz[1] = dz[0] + dz[3], dz[1] - 1
                 if dz[1] <= 0 and dz in m.diseases:     # the hit above may have cleared them (a death)
                     m.diseases.remove(dz)
@@ -4467,6 +4470,16 @@ class World:
             self.hurt(victim, amount, m, "spell")
         self._pet_effects(m, victim, eff)
 
+    def _pet_disease_tick(self, tgt: Mob, pet: int, tick: float):
+        """A tick of pet `pet`'s disease on `tgt`: the pet's own number, with its perks' damage bonus as it stands now
+        (Opportunity's while it hindered the target), the Song of Provocation and a discord, unarmored (live, Tidal Tomb
+        2026-12-23: 137-240 and 340-470 of ScarletUOhansson's, docs/SIM.md "The widows' damage against live")."""
+        m = self.mobs.get(pet)
+        if m is None:
+            self.hurt(tgt, tick, None, "disease")
+            return
+        self.hurt(tgt, tick * (1 + pet_rules.damage_bonus(m.spec, self._pet_ctx(m, tgt))), m, "disease")
+
     def _pet_effects(self, m: Mob, tgt: Mob, eff: list):
         """A pet attack's effects (sim/pets.melee_numbers / spell_numbers): its heals (Metabolism, Feed, Carrion), a
         Spellsurge armed; on the target: Disease (its ticks as a monster's disease; Toxic's two at once), its poison (one
@@ -4483,11 +4496,12 @@ class World:
             elif kind == "disease":
                 ticks = p["ticks"]
                 if p["double"]:
+                    # Toxic: the first tick twice at once with the hit, the rest 5 s apart (live: 5, 10 and 15 s later)
                     for _ in range(2):
-                        self.hurt(tgt, p["tick"], None, "disease")
-                    ticks -= 2
+                        self._pet_disease_tick(tgt, m.serial, p["tick"])
+                    ticks -= 1
                 if ticks > 0 and tgt.serial in self.mobs:
-                    tgt.diseases.append([t + p["every_s"], ticks, p["tick"], p["every_s"]])
+                    tgt.diseases.append([t + p["every_s"], ticks, p["tick"], p["every_s"], m.serial])
             elif kind == "poison":
                 if not any(pz[4] == m.serial for pz in tgt.pet_poisons):
                     tgt.pet_poisons.append([t + p["every_s"], p["ticks"], p["tick"], p["every_s"], m.serial])

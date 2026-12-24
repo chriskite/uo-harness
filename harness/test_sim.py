@@ -7757,7 +7757,7 @@ def test_dreamlull():
 
 
 def test_widows_poison_web():
-    print("== the widows: a melee poison on the Guide's Poisoning / 100 of the hits, Lethal ticks of 60 % of the damage "
+    print("== the widows: no melee poison (none seen live); a poison of a given chance: Lethal ticks of 60 % of the damage "
           "max every 5 s for 10, one running a pet, each against the monster's Poison Resist; Web hinders, its chance "
           "cut to 33 % within 15 s of the last ==")
     import random
@@ -7767,11 +7767,13 @@ def test_widows_poison_web():
     flo = next(m for m in w.pets() if m.name == "FlUOrencePugh")
     spec, mon = flo.spec, next(m for m in w.mobs.values() if m.kind == "monster")
     rng, tgt = random.Random(4), {"armor": 25, "magic_resist": 25, "difficulty": 50}
+    check("the widows' own chance of a poison is 0", spec["poison"]["chance"] == 0.0, str(spec["poison"]["chance"]))
+    spec = {**spec, "poison": {**spec["poison"], "chance": 0.364}}
     effs = [pets.melee_numbers(spec, tgt, pets.REF_TANK, rng)[1] for _ in range(20000)]
     poison = [p for e in effs for k, p in e if k == "poison"]
     webs = sum(1 for e in effs for k, _ in e if k == "web")
     want_web = 0.20 * (1 + spec["pv"]["Primal"]["passive"])           # 5 % + 5 % a slot (3), x Primal's
-    check("a poison on 36.4 % of the hits (Poisoning 36.4), a tick of max(25, 60 % of the damage max), 10 ticks 5 s apart",
+    check("a poison on 36.4 % of the hits, a tick of max(25, 60 % of the damage max), 10 ticks 5 s apart",
           abs(len(poison) / 20000 - 0.364) < 0.012 and poison[0] == {"tick": max(25, 0.6 * spec["damage_max"]),
                                                                     "ticks": 10, "every_s": 5},
           f"{len(poison)} of 20000 {poison[:1]}")
@@ -7804,6 +7806,38 @@ def test_widows_poison_web():
     check("Web: the monster hindered 3 s, its time kept for the next Web's chance and Opportunity",
           abs(mon.hinder_until - w.t - 3.0) < 1e-9 and mon.web_t == w.t and flo.hindered[mon.serial] == w.t
           and w._pet_ctx(flo, mon).target_web_t == w.t)
+
+
+def test_widows_disease_ticks():
+    print("== a widow's disease ticks are her own numbers: the song, a discord and Opportunity's bonus as they stand at the "
+          "tick; Toxic's first tick twice with the hit, then 5, 10 and 15 s later ==")
+    # live Tidal Tomb 2026-12-23 (20261223_174557, 20261223_211309): with a hit, two near-equal numbers at once
+    # (ScarletUOhansson's 137-240 and 340-470, FlUOrencePugh's 220-340 and 540-770), more 5, 10 and 15 s later; before,
+    # the ticks were bare (156 and 255), two after the double, and the widows killed 1.4x slower than live
+    w = world_with([{"key": "shade wolf", "at": [FLOOR[0] + 1, FLOOR[1], 0]}], team="widows")
+    sca = next(m for m in w.pets() if m.name == "ScarletUOhansson")
+    mon = next(m for m in w.mobs.values() if m.kind == "monster")
+    for m in w.pets():
+        m.mode, m.target = "stay", None
+        m.x, m.y = w.player.x - 15, w.player.y          # out of the fight
+    mon.hits = mon.hits_max = 100000
+    mon.spec = {**mon.spec, "melee": None}
+    hurts = _log_hurts(w)
+    w.run_until(1.0)
+    tick = sca.spec["damage_max"] * 0.5 * 2.25
+    t0 = w.t
+    w._pet_effects(sca, mon, [("disease", {"tick": tick, "ticks": 4, "every_s": 5, "double": True})])
+    w.run_until(t0 + 7)
+    sca.hindered[mon.serial] = w.t                      # a Web of hers: Opportunity 3's +100 % for 10 s
+    mon.discord_until = w.t + 5
+    w.run_until(t0 + 25)
+    got = [(round(t - t0), n) for t, v, k, n in hurts if v is mon and k == "disease"]
+    x = 1 + w.sc["bard"]["discord_taken"]
+    if w.links["damage_to_barded"]:
+        x *= 1 + w.links["damage_to_barded"]
+    want = [(0, tick), (0, tick), (5, tick), (10, 2 * tick * x), (15, 2 * tick)]
+    check("ticks at 0 (twice), 5, 10 (hindered and discorded: doubled, and the discord's share) and 15 s (hindered)",
+          len(got) == 5 and all(a[0] == b[0] and abs(a[1] - b[1]) <= 1 for a, b in zip(got, want)), f"{got} want {want}")
 
 
 def test_opportunity_punishment():
@@ -21009,6 +21043,7 @@ def main():
               test_pet_mitigation,
               test_pet_cast_reach,
               test_kdmg_barding, test_parity_team, test_perk_conditions, test_dreamlull, test_widows_poison_web,
+              test_widows_disease_ticks,
               test_opportunity_punishment,
               test_vet_codex,
               test_team_run,

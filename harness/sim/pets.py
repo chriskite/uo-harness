@@ -288,10 +288,11 @@ def links(t: dict, chain: dict | None = None) -> dict:
 @functools.lru_cache(maxsize=None)
 def k_speeds(character: str = "logan_wolf") -> dict:
     """Per pet with a live period: that period over the formula's at the pet's level then (the anchor's `level`) and
-    the anchors' Command tier."""
+    the anchors' Command tier (or the anchor's own `tier`, with the chain's Follower Attack Speed then, `chain_speed`)."""
     t = load_tamer(character)
     tier = t["anchors"]["speed_tier"]
-    return {n: a["period_s"] / _period({**t["guide"][n], "level": a["level"]}, "command", tier)
+    return {n: a["period_s"] / _period({**t["guide"][n], "level": a["level"]}, "command", a.get("tier", tier),
+                                       a.get("chain_speed", 0.0))
             for n, a in t["anchors"]["speed"].items()}
 
 
@@ -379,8 +380,8 @@ def build_pet(name: str, t: dict, loadout: dict, aspect, tier, team: list, k: fl
             "threat_x": t["aggro_threat_x"]["on" if _aggro(g, sp) else "off"], "step_s": t["step_s"],
             "follow": t["follow"], "leash": t["leash"], "specials": []}
     if "poison" in sp:
-        # its melee poison: the species' ticks, its chance on a hit the Guide's Poisoning / 100 (sp["poison"] note)
-        spec["poison"] = {**sp["poison"], "chance": (g.get("poisoning") or 0.0) / 100.0}
+        # its melee poison: the species' ticks; its chance on a hit the measured `chance`, else the Guide's Poisoning / 100
+        spec["poison"] = {"chance": (g.get("poisoning") or 0.0) / 100.0, **sp["poison"]}
     if sp["attack"] == "melee":
         spec.update(melee={"lo": lo, "hi": hi}, swing_s=period, hit_chance=t["hit_chance"] + lk["follower_accuracy_defense"])
     else:
@@ -671,7 +672,9 @@ def melee_numbers(spec: dict, tgt_spec: dict, ctx: HitCtx, rng: random.Random) -
     eff, dm = [], spec["damage_max"]
     for a in _passives(spec, ctx, rng):
         if a["name"] == "Disease":
-            tick = dm * a["mult"] * (1 + pv.get("Contagion", {}).get("tick", 0.0))
+            # the wiki's DamageMax x mult, but live the ticks sit on the mean of her damage: without a song or a discord
+            # ScarletUOhansson's 147 (n=474, model 131 x 1.125), FlUOrencePugh's 230 (n=332, 204 x 1.125)
+            tick = (lo + hi) / 2 * a["mult"] * (1 + pv.get("Contagion", {}).get("tick", 0.0))
             double = "Toxic" in pv and rng.random() < pv["Toxic"]["double_first"]
             eff.append(("disease", {"tick": tick, "ticks": int(round(a["seconds"] / a["every_s"])),
                                     "every_s": a["every_s"], "double": double}))

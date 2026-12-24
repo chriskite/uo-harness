@@ -7430,9 +7430,8 @@ mechanics:
 - The melee poison (`poison` in the species): creature vs creature, a tick every 5 s of the pet's damage max x 60 %
   (at least 25) for Lethal (patch 2026-08-12, #4216), 10 ticks (#11284). Each tick can be resisted by the monster's
   wiki Poison Resist (#11286; `poison_resist` in the creature spec). One poison runs per pet on a monster.
-  Its chance on a hit is the Guide's Poisoning / 100 [INFERENCE]: no source gives a creature's melee poison chance.
-  Swamp Breath and Venom Barrage scale with poisoning skill (#7629, #4276), and a pet's poison ticks show no text live
-  (#7080), so the captures can't measure it. `target_poisoned` counts these poisons, for Beast Sting.
+  Its chance on a hit was the Guide's Poisoning / 100 [INFERENCE]; 0 since 2026-12-24, no tick of it is seen live ("The
+  widows' damage against live" below). `target_poisoned` counts these poisons, for Beast Sting.
 
 `tamer_scan.py` now reads the Guide's rows by their labels; a poisoner has an extra Poisoning row. Before, it read
 them by row position, so a poisoner's Poison Resist and Special Resist came out shifted one row. A roster pet's
@@ -7459,6 +7458,30 @@ After = the new defaults (the widows, tier 15, the 19-link chain):
 |---|---|---|---|---|---|---|---|
 | before | 144.2 | 3 of 8 | 0.74 | 135,357 | 107,562 | 411 | 0 |
 | after | 135.2 | 0 of 8 | 0.00 | 191,737 | 191,737 | 249 | 2 |
+
+### The widows' damage against live (nightly 2026-12-24)
+
+Every batch with the widows killed 1.33-1.40x slower than live since they became the default team (parity's kill-time
+line: Tidal Tomb 3, Winterlands, Aegis 3), so fights lasted longer, Logan took more in them, and the shares of every
+source moved. Measured in Tidal Tomb in tags 20261223_174557 and 20261223_211309: 12,066 numbers of ours on monsters,
+each put to the widow whose attack animation came within 0.06 s before it and none of the other's within 0.1 s:
+
+- **Their melee was right**: live over simulated by type, weighted by hits, 1.03 (ScarletUOhansson, 718 hits) and 0.93
+  (FlUOrencePugh, 519).
+- **Disease's ticks were bare.** A proc (0.28 and 0.27 of the hits; the model 0.30) brings two near-equal numbers at once
+  with the hit (Toxic's double first tick, 403 procs), then one 5, 10 and 15 s later (a number there in 0.86, 0.77 and
+  0.43 of the procs against 0.05-0.20 beside those times). They ignore the armor and carry the Song of Provocation, a
+  discord and Opportunity's +100 % as they stand at the tick: ScarletUOhansson's modes 147, 177, 207 and 355, 413, 455,
+  FlUOrencePugh's 233, 285, 335 and 565, 660, 735. The simulator's were a flat 156 and 255, two later ticks. Now
+  `World._pet_disease_tick` deals each as the pet's own number, on the mean of her damage, not the wiki's DamageMax (147 =
+  131 x 0.5 x 2.25 without a song), with three later ones. They count as her threat too [INFERENCE: her own numbers].
+- **Their swing period** is 1.395 and 1.391 s (n=3,922 and 3,966 gaps; 97 % in 1.35-1.45); the other pets' median factor
+  gave 1.55. Their own `anchors.speed` now, at tier 15 with the chain's 2.75 % then.
+- **No melee poison shows live**: of 2,277 numbers with no animation before them about 14 lie where ScarletUOhansson's
+  ticks would (90-135) against ~600 expected at Poisoning 27 %, and the numbers shown on a killed monster add up to its hits
+  exactly (median ratio 1.00: 39 types in Tidal Tomb, 21 in Winterlands, 24 in Aegis Keep), so none goes unshown. Chance 0.
+
+Test: `test_widows_disease_ticks`.
 
 **AlaFlambe + Bussin** (`phoenix_incubus`, the user's team from 2026-10-28: Bussin an incubus, utility class, level 11,
 aggro off; AlaFlambe the tank, aggro on and melee distance; Phoenix/Incubus). Tidal Tomb level 1, 8 runs of 30 min
