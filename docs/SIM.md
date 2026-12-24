@@ -10313,6 +10313,17 @@ Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (2
 - **The first cue after the war flag** (`first_s`), 1,472 fights from idle, those that died first censored, the median:
   packed snow 1.4 s (was 2-6), shardling 1.4 (1-4), wolfrider 1.3 (1-4), miscreant 1.5 (1-5), yeti 3.5 (1-5), black ice
   0.9 (1-4), kobold engineer 0.9 (1-5), arctic arachnid 0.7 (1-5). A packed snow lives 4.2 s and a tree spirit 6.0 from
-  the war flag (medians), so a late first cue took most of them away. Test `test_winterlands_first_cues`.
+  the war flag (medians), so a late first cue took many of them away. Test `test_winterlands_first_cues`.
 - Seen, not modelled: the reindeer Logan rides after an outrider's death or from the pen at the south tip (5 % of his
   steps, twice the pace).
+- **Batches** (seed 17, his flags; before: 96 runs of the scenario at the night's start; after: 24 runs with all of the
+  above and the pets' damage of the same night), an hour, live 2026-12-19 to 12-24 last (88 visits, 19.4 h): kills by
+  parity 156 -> 203, live 195 (time to kill over 19 types 1.35 -> 1.00 of live's); on Logan 1,179 -> 1,361, live 1,944.
+  Share of it, before -> after / live: gift trap 0.20 -> 0.20 / 0.14, gift bleed 0.22 -> 0.17 / 0.13, bleed 0.15 -> 0.16
+  / 0.14, winter storm 0.12 -> 0.08 / 0.14, wintergrip 0.05 -> 0.06 / 0.09, black ice 0.02 -> 0.05 / 0.06, packed snow
+  0.01 -> 0.04 / 0.04, tundra shaman 0.06 -> 0.01 / 0.01. A share moves by a fifth from one 24-run batch to the next
+  (gift trap 0.18-0.20, black ice 0.02-0.05).
+- **The winter storm like with like**: 7.1 of the 18.7 h live came before b2dc541b (2026-12-21 09:05), when Logan stood
+  3-4 off it: 507 an hour on him, 29 % of the time within 4 before, 6 % after. Main's runner in this simulator (24 runs):
+  107 an hour, 0.08; without its keep-off (16 runs) 585, 0.33. Weighted by the live hours 288 an hour and 0.19, live
+  325 and 0.14.
