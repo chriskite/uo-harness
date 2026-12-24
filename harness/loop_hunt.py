@@ -655,6 +655,7 @@ TELE_DASH_R = 15             # --enter-via: attacked this many route steps or fe
 #                               the user walked him through. 13 plus a 2-step margin, ~3 s running against a stand of up
 #                               to WALK_IN_FIGHT_S; GATE_DASH_R's rule for the leave gate)
 SHOT_AT = "shot at"           # walk_in_stop's stop on the way in: an awake shy shooter's shot reaches us (Team.shot_here)
+SONG_DUE = "a song due"       # ...and its last: a barding song to play with nothing else going on (tamer.SONGS_ON_WALK)
 GUARD_FOLLOW_STEPS = 6        # walk_in_guarded: 'All Follow Me' this many route steps from the teleporter; a shot nearer
 #                               goes the dash's way, no guard. Tuned in sim/fight2017.py over 2-12 and a follow on the
 #                               pets' first hit on a shooter (Team.engaged: 0.6 s after the guard, the casters hit from
@@ -960,6 +961,7 @@ class HuntLoop:
         self.ahead = None                        # idle_ahead's find for lead_pets
         self.lead_label = "the walk"             # the planned walk idle_ahead looks along (its log's words)
         self.walking_in = False                  # on the walk in (walk_in): the hostile-player checks are on (look)
+        self.walk_in_t = 0.0                     # ...since (tamer.Team.song_due: the songs the visit starts with)
         self.walk_in_over_seen = False           # walk_in_over looked for a gold moongate on this walk in's end
         self.left_level = False                  # this leave went up through --leave-via teleporters (leave_up)
         self.walk_in_red = None                  # why a hostile player on the walk in sent us on to the leave gate
@@ -7092,12 +7094,14 @@ class HuntLoop:
         teleporter: then on and through it (walk_in_dash). Before each step onto a teleporter, every pet within
         reach of it: caution only (user 2026-10-20: on Outlands pets on 'All Follow Me' come through with us while
         in view). The guard comes on the fight level (landed, then care).
-        --songs: a song due before each leg (live 20261013_204518: all three went up on the first level
-        and on the way in).
+        --songs: a song due before each leg and in the walk's quiet stretches (walk_in_stop's SONG_DUE), every one with
+        under tamer.SONG_VISIT_RENEW_S left (live 20261013_204518: all three went up on the first level and on the way
+        in).
         A hostile player on the way (look, as on the hunt level: player_threat) ends the walk: walk_in_threat.
         The run's end asked for on the way (`ctl stop --after-trip`, --timeout) with a gold moongate in reach: back to it
         and home (walk_in_over, walk_in_end)."""
         self.walking_in, self.walk_in_i, self.walk_in_over_seen = True, 0, False
+        self.walk_in_t = time.monotonic()
         if not self.corpse_checked:
             self.corpse_start(self.link.last or self.link.state())   # our corpse on a floor of the way in (corpse_on_way)
         try:
@@ -8047,6 +8051,9 @@ class HuntLoop:
                             continue
                     if why == SHOT_AT:
                         continue             # its shot no longer reaches us: walk on
+                    if why == SONG_DUE:
+                        self.team.song(self.state())
+                        continue
                     coming = why[len("coming: "):] if why.startswith("coming: ") else None
                     if why == "under attack" or coming:
                         st = self.link.state()
@@ -8230,8 +8237,8 @@ class HuntLoop:
         `tile`) an awake shy shooter's shot reaching us (Team.shot_here) within TELE_DASH_R route steps of it (SHOT_AT),
         else (the walk in's legs) a monster in war mode coming at us (coming; WALK_IN_COMING or pets_first_leg, not
         deprived of oxygen) -> "coming: <kind> in war mode N tiles off", else a lagging pet, else (the walk in's legs:
-        LEAD_IN or pets_first_leg, LEAD_TELE) an idle melee monster by the way ahead with us in front (idle_ahead). The
-        run's end asked for: walk_in_over."""
+        LEAD_IN or pets_first_leg, LEAD_TELE) an idle melee monster by the way ahead with us in front (idle_ahead), else
+        (the walk in's legs) a barding song due (SONG_DUE). The run's end asked for: walk_in_over."""
         self.walk_in_over(st)
         if self.team is not None and (self.walk_hurt(st) or self.attackers(st)):
             return "under attack"
@@ -8243,7 +8250,10 @@ class HuntLoop:
             return f"coming: {who}"
         lead = tile is not None and (LEAD_IN or first or LEAD_TELE and (n := self.steps_to(st, tile)) is not None
                                      and n <= TELE_DASH_R)
-        return self.pets_lagging(st) or (self.idle_ahead(st) if lead else None)
+        if why := self.pets_lagging(st) or (self.idle_ahead(st) if lead else None):
+            return why
+        return SONG_DUE if tamer.SONGS_ON_WALK and tile is not None and self.team is not None \
+            and self.team.song_due(st) is not None else None
 
     @staticmethod
     def pets_first_leg(tile) -> bool:
@@ -9570,17 +9580,19 @@ class HuntLoop:
         return self.finish_requested
 
     def songs_at_home(self) -> None:
-        """Before a visit, at home: every barding song with under tamer.SONG_HOME_RENEW_S left sung again (Team.song;
-        SONG_ORDER, the provocation song first), within SONG_HOME_WAIT_S: the visit starts with them up (user
-        2026-12-20: "song of provocation ... should be effectively mandatory for hunt runs")."""
-        if self.team is None or not getattr(self.args, "songs", False) or not SONGS_AT_HOME:
+        """Before a visit with no walk in to sing on (tamer.SONGS_ON_WALK; the Winterlands), at home: every barding song
+        with under tamer.SONG_VISIT_RENEW_S left sung again (Team.song; SONG_ORDER, the provocation song first), within
+        SONG_HOME_WAIT_S: the visit starts with them up (user 2026-12-20: "song of provocation ... should be effectively
+        mandatory for hunt runs")."""
+        if self.team is None or not getattr(self.args, "songs", False) or not SONGS_AT_HOME \
+                or (tamer.SONGS_ON_WALK and self.args.enter_via):
             return
         t0, tried = time.monotonic(), {}
         while time.monotonic() - t0 < tamer.SONG_HOME_WAIT_S:
             st = self.state()
             now = time.monotonic()
             due = [s for s in tamer.SONG_ORDER if tried.get(s, 0) < 2
-                   and self.team.song_left(st, s, now) < tamer.SONG_HOME_RENEW_S]
+                   and self.team.song_left(st, s, now) < tamer.SONG_VISIT_RENEW_S]
             if not due or self.team.no_instrument:
                 return
             wait = max(self.team.song_ready, self.team.skill_ready) - now
@@ -9588,7 +9600,7 @@ class HuntLoop:
                 time.sleep(min(wait, 1.0))
                 continue
             tried[due[0]] = tried.get(due[0], 0) + 1   # twice each at most ("no target cursor", the gap's "wait" once)
-            self.team.song(st, only=(due[0],), renew_s=tamer.SONG_HOME_RENEW_S)
+            self.team.song(st, only=(due[0],), renew_s=tamer.SONG_VISIT_RENEW_S)
 
     def budget_left(self, st) -> float | None:
         """Seconds of the agent gate's daily budget left (its daily_remaining_s), None when the state has no gate. The

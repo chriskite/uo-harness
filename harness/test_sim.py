@@ -18941,6 +18941,30 @@ def test_songs_at_home():
           f"{sung[:3]} recall line {recall}")
 
 
+def test_songs_on_walk():
+    print("== with a walk in the songs go up on it, none at home (user 2026-12-24: \"go back to playing songs on the run "
+          "in\") ==")
+    from sim import run as simrun
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        simrun.run_once(17, ["--vet-range", "5", "--heal-in-place"], scenario="tidal_tomb", dungeon_level="3", minutes=8)
+    lines = out.getvalue().splitlines()
+    sung = [(i, ln) for i, ln in enumerate(lines) if "Song of" in ln and "playing for" in ln]
+    recall = next((i for i, ln in enumerate(lines) if "recalled to" in ln), None)
+    level2 = next((i for i, ln in enumerate(lines) if "teleporter at 6609,2060: teleported" in ln), None)
+    level3 = next((i for i, ln in enumerate(lines) if "teleporter at 6884,1929: teleported" in ln), None)
+    walk = [ln for i, ln in sung if None not in (recall, level2) and recall < i < level2]
+    again = [ln for i, ln in sung if None not in (level2, level3) and level2 < i < level3]
+    check("none before the recall in", recall is not None and (not sung or sung[0][0] > recall),
+          f"recall line {recall} {sung[:1]}")
+    check("each sung once on level 1, Provocation first",
+          [ln.split("Song of ")[1].split(":")[0] for ln in walk] == ["Provocation", "Discordance", "Peacemaking"],
+          f"{walk}")
+    # the simulated level 2 takes 16 min at this seed: each at most once more, a minute before it ends
+    check("on level 2 none again before its last minute", level3 is not None and len(again) <= 3
+          and all(ln[:8] >= "00:13:30" for ln in again), f"{again}")
+
+
 def test_aegis_hunt():
     print("== Aegis Keep hunts level 3 from home (the skill's default): the tome's rune onto level 1, its teleporters down "
           "levels 1 and 2, the crawl on level 3, out by its crimson moongate to Totem and home ==")
@@ -19555,7 +19579,7 @@ def main():
               test_others_corpse_not_looted,
               test_area_peace, test_audit_mechanics, test_blink_stepoff,
               test_heal_in_place,
-              test_songs, test_songs_tidal_floor, test_cure_potion,
+              test_songs, test_songs_tidal_floor, test_songs_on_walk, test_cure_potion,
               test_pull_budget, test_hold_first_sight, test_unseen_target_passed_over, test_ledge_target_not_picked,
               test_never_aggro_walk_out, test_crawl_seeks_in_view, test_rope,
               test_rest_hurt_pet, test_after_trip_stop_at_home_waits, test_walk_in, test_walk_in_fetch_pet,

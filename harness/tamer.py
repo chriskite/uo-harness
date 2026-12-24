@@ -2122,10 +2122,14 @@ DEFAULT_S = {SKILL_DISCORD: 60.0, SKILL_PEACE: 30.0, SKILL_PROVO: 30.0}   # when
 # leaving it last). The live order before: damage taken first (Discordance, Peacemaking, Provocation).
 SONG_PROVO_FIRST = True       # a switch for the simulator: False is the order before, no provocation song mid-fight
 SONG_ORDER = (SKILL_PROVO, SKILL_DISCORD, SKILL_PEACE)
-# At home before a visit every song with less than this left is sung again (HuntLoop.songs_at_home): the visit starts
-# with all three up for most of their 15 min, a Winterlands session (15 min) whole; inside, the fights' ticks reach the
-# song rarely (Team.care: the last of its chain), so only the provocation song is sung there ahead of the reposition
-SONG_HOME_RENEW_S = 12 * 60.0
+# A visit starts with all three up for most of their 15 min: every song with less than this left is sung again, on the
+# walk in (SONGS_ON_WALK) or at home (HuntLoop.songs_at_home: no walk in; a Winterlands session is 15 min whatever the
+# time at home). Inside, the fights' ticks reach the song rarely (Team.care: the last of its chain), so only the
+# provocation song is sung there ahead of the reposition
+SONG_VISIT_RENEW_S = 12 * 60.0
+# With a walk in (--enter-via) the songs go up on it, none at home (user 2026-12-24: "go back to playing songs on the run
+# in"; at home they took 50 of a Tidal Tomb 3 trip's ~56 s there). False (the simulator's switch): at home always
+SONGS_ON_WALK = True
 SONG_HOME_WAIT_S = 60.0       # ...the home songs at most this long
 SONG_NAMES = {SKILL_DISCORD: "Discordance", SKILL_PEACE: "Peacemaking", SKILL_PROVO: "Provocation"}
 SONG_ON = re.compile(r"^You are now under the effect of a Song of (Discordance|Peacemaking|Provocation)\b")
@@ -9580,14 +9584,24 @@ class Team:
         self.broke(mark)
         return True
 
-    def song(self, st, only=None, renew_s: float = SONG_RENEW_S) -> bool:
-        """--songs: the next barding song due (SONG_ORDER, of `only` when given; none running or ending within
-        `renew_s`, by song_left), the skill at a ground tile beside us. True when the skill went out."""
+    def song_due(self, st, only=None, renew_s: float | None = None) -> int | None:
+        """--songs: the barding song to play now (SONG_ORDER, of `only` when given): one not running or ending within
+        `renew_s` by song_left (None: SONG_RENEW_S, on the walk in those with under SONG_VISIT_RENEW_S left when it
+        began). None: no song due, no instrument, or the skill or the songs' gap not ready."""
         now = time.monotonic()
         if not getattr(self.a, "songs", False) or self.no_instrument or now < self.song_ready or now < self.skill_ready:
-            return False
+            return None
+        if renew_s is None:
+            renew_s = SONG_RENEW_S
+            if SONGS_ON_WALK and getattr(self.h, "walking_in", False):
+                renew_s = max(renew_s, SONG_VISIT_RENEW_S - (now - self.h.walk_in_t))
         order = SONG_ORDER if SONG_PROVO_FIRST else (SKILL_DISCORD, SKILL_PEACE, SKILL_PROVO)
-        sid = next((s for s in order if (only is None or s in only) and self.song_left(st, s, now) < renew_s), None)
+        return next((s for s in order if (only is None or s in only) and self.song_left(st, s, now) < renew_s), None)
+
+    def song(self, st, only=None, renew_s: float | None = None) -> bool:
+        """--songs: the barding song due (song_due), the skill at a ground tile beside us. True when the skill went
+        out."""
+        sid = self.song_due(st, only, renew_s)
         if sid is None:
             return False
         h = self.h
@@ -9630,6 +9644,7 @@ class Team:
             log(f"{what}: " + (f"({gx}, {gy}, {gz}) graphic 0x{graphic:04X} cannot be seen" if unseen else "no answer"))
         elif got[0] == "on":
             self.songs[got[1]] = time.monotonic() + SONG_S
+            self.song_ready = time.monotonic() + SONG_GAP_S      # the server's gap runs from its answer, not our key
             self.count("song_on")
             log(f"{what}: playing for {SONG_S / 60:.0f} min")
         else:

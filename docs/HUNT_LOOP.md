@@ -1453,10 +1453,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    action after the retreat, vet supplies, guard and walk to a hurt pet), each again a minute before
    it ends. The user sang them mid-fight too. **Provocation's song first** (`tamer.SONG_ORDER`, user
    2026-12-20: "song of provocation ... should be effectively mandatory for hunt runs"; the Winterlands
-   session of 17:37 had it from 17:48 only): at home before each visit (`HuntLoop.songs_at_home`, after
-   the break, before the recall in) every song with under 12 min left (`SONG_HOME_RENEW_S`) is sung
-   again, Provocation first, and inside, the provocation song comes ahead of the reposition in
-   `Team.care`. Simulator, Winterlands 48 seeds paired against both off (`SONG_PROVO_FIRST`,
+   session of 17:37 had it from 17:48 only): every visit starts with each song that has under 12 min
+   left (`SONG_VISIT_RENEW_S`) sung again, Provocation first, and inside, the provocation song comes
+   ahead of the reposition in `Team.care`. **Where**: with a walk in (`--enter-via`) on the walk
+   (`tamer.SONGS_ON_WALK`, user 2026-12-24: "go back to playing songs on the run in"): one before each
+   leg, the rest in its quiet stretches (`walk_in_stop`'s last stop, `SONG_DUE`: nothing on us or coming,
+   no pet lagging) and in its fights' care; at home they took 50 of the ~56 s of a Tidal Tomb 3 trip
+   between the drop-off and the recall in. With no walk in (the Winterlands, whose 15 min don't run at
+   home) at home, after the break, before the recall in (`HuntLoop.songs_at_home`). The 10 s between
+   songs run from the server's answer: from our key, every second song got "wait" and lost 10 s (live
+   2026-12-24 00:14:14, 00:27:43, 00:46:28). test_sim `test_songs_on_walk`. Simulator, Tidal Tomb 3 from
+   home, 48 seeds paired, at home against on the walk: banked 99,304 to 111,669 a run, runs with a Logan
+   death 5 to 1, damage on Logan 179 to 195.
+   Simulator for the songs at home, Winterlands 48 seeds paired against both off (`SONG_PROVO_FIRST`,
    `SONGS_AT_HOME`): +316 ± 712 points a session, damage on Logan +65 ± 78 a run, runs with a Logan
    death 1 to 2 (both a gift trap's bleed and a wolfrider); test_sim `test_songs_at_home`.
   **The song's ground tile** (`Team.song_spot`, since 2026-10-26): the nearest tile 1-3 off with a floor within 10 z
