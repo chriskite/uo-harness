@@ -10191,7 +10191,9 @@ Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (2
   Test `test_winterlands_caster_landings`.
 - **The winter storm's radius 4**: by Logan's distance from a striking storm 205 hits in 343 s at 4, 0 in 780 s at 5, 0
   in 1,415 s at 6. The scenario held it twice since a merge (an `ooze` of 4 and a `burst` of 5; the reader took the
-  last), now the `burst` once. `AREA_R` 6 -> 5. Tests `test_winterlands_storm_strike`, `test_area_hitters`.
+  last), now the `burst` once. The runner's keep stays 6 (`keep_r`, `tamer.AREA_R`): with it he was still within 4 for
+  6 % of the time one was awake in view (29 % before b2dc541b). Tests `test_winterlands_storm_strike`,
+  `test_area_hitters`.
 - **The spawns**: each type's clusters of first sightings (6,954 monsters), each with its `fill`, the share of Logan's
   arrivals after 300 s or more away at which one stood there (0.46 on average; `World._unseen_tick` keeps it): 137
   spawns of one capture, each up half the time -> 145. The workshop's south (6675-6709, 263-310) had lacked its wintergrip

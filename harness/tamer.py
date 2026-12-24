@@ -400,7 +400,8 @@ def _area_r() -> dict:
                 r = sp.get("radius")
                 if (sp["kind"] in ("burst", "ooze", "wail", "bleed_area") and sp.get("center") != "target"
                         or sp["kind"] == "large_swing") and r is not None and r <= AREA_MAX_R:
-                    out[kind] = max(out.get(kind, 0), r + 1)
+                    # `keep_r`: farther than a tile past it where the live walks end nearer than they mean to (the winter storm)
+                    out[kind] = max(out.get(kind, 0), r + 1, sp.get("keep_r", 0))
     return out
 
 

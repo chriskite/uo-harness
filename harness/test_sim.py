@@ -21023,8 +21023,8 @@ def test_winterlands_storm_strike():
             simclock.uninstall(patched)
         on_us = [round(n) for _t, v, k, n in hurts if k == "burst" and v is w.player]
         return on_us, sim_cheb(w.player.pos, m.pos)
-    check("the table: the storm's strike radius 4, AREA_R 5", tamer.AREA_R.get("winter storm") == 5,
-          str(tamer.AREA_R.get("winter storm")))
+    check("the table: the storm's strike radius 4, AREA_R 6 (its `keep_r`: live he ends a tile nearer than he keeps)",
+          tamer.AREA_R.get("winter storm") == 6, str(tamer.AREA_R.get("winter storm")))
     on_us, d = run(True)
     check("with the rule: off to 5+ before its strikes reach him, none on Logan in 15 s", not on_us and d >= 5,
           f"on Logan {on_us} ends {d} off it")
