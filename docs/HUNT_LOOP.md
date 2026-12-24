@@ -1138,8 +1138,8 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    Three more since 2026-12-24 for a monster on Logan or about to be (playbook P5, P7, P15). An idle one within
    `DUCK_KILL_R` (5) with no pet nearer and no tile behind the pets (`Team.duck`: "no tile behind the pets within 4
    steps") gets 'All Kill' at once and he steps away from it (`Team.duck_kill`); he had stood there till it hit him, 3 of
-   3 in hunt-20261223-132432-3976, ~160. One in war mode within `WL_INCOMING_R` gets it though he is hurt or bleeding: it
-   is no fresh pull (hunt-20261223-140109-e67f 14:19:51, a snow serpent 3 off, 35/100). An 'All Kill' that got no target
+   3 in hunt-20261223-132432-3976, ~160; the step keeps 3+ off every other monster.
+   One in war mode within `WL_INCOMING_R` gets it though he is hurt or bleeding: it is no fresh pull (hunt-20261223-140109-e67f 14:19:51, a snow serpent 3 off, 35/100). An 'All Kill' that got no target
    cursor may be said again after `KILL_NO_CURSOR_S` (3 s), not 12. And one hitting Logan gets the pets though an ally or
    a hands-off player fights it, with no call-off till it is off him (`THEIRS_ON_US`; hunt-20261223-132432-3976
    13:49:52, a carving enforcer, ~50). The user's rule of 2026-12-21 ("call off even if they come attack our mob")

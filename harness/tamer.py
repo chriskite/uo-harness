@@ -3220,8 +3220,14 @@ class Team:
             and bool(healing.in_pack(st["world"], self.h.me(st), VET_SUPPLIES_GRAPHIC)))
 
     def guard(self) -> bool:
-        """'All Guard Me' (not within GUARD_REPEAT_S of the last)."""
-        if time.monotonic() - self.guard_t < GUARD_REPEAT_S:
+        """'All Guard Me' (not within GUARD_REPEAT_S of the last, nor over a patrol of ours under way with nothing on us:
+        patrol_watch says it at the patrol's end). Live 2026-12-24 00:10:06-17 (hunt-20261223-232703-2cd5, run
+        review finding 5): one owed since a kill went out 2 s after 'All Patrol', the pets were back in 3 s, he stood till
+        "not on it after 10 s"; 6 of 317 patrols since 2026-12-18."""
+        now = time.monotonic()
+        if now - self.guard_t < GUARD_REPEAT_S:
+            return False
+        if self.patrol is not None and now - self.patrol["t"] <= PATROL_WAIT_S and not self.h.attackers(self.h.link.last):
             return False
         self.h.doing("pets", "Telling the pets to guard me")
         self.say("all guard me")
@@ -5563,7 +5569,8 @@ class Team:
                 self.patrol_failed[p["serial"]] = now + SKIP_S
                 self.count("patrol_timeouts")
             log(f"patrol at the {p['kind']} 0x{p['serial']:08X}: {why}; 'All Guard Me'")
-            self.say("all guard me")
+            self.guard_t = -1e9
+            self.guard()
             return True
         h.doing("pets", f"The pets are patrolling to the {p['kind']}", p["spot"], p["serial"])
         time.sleep(0.2)

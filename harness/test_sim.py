@@ -10609,6 +10609,37 @@ def test_loot_walk_pets_fighting():
           f"{out['healed']} {out['over']}")
 
 
+def test_patrol_no_guard_over_it():
+    print("== an 'All Guard Me' owed since the last kill waits for the end of our own 'All Patrol' (run review "
+          "hunt-20261223-232703-2cd5 finding 5, 00:10:06-17: said 2 s after it, the pets back, 10 s lost) ==")
+    import loop_hunt
+    w, mobs, loop, clock, store, patched = _a3c8_world((6875, 2026, -90), ("drowned mariner",),
+                                                       ((6874, 2026), (6874, 2027)))
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            clock.advance(0.5)
+            sent = loop.team.patrol_pull(loop.state())
+            loop.team.guard_needed, loop.team.guard_t = True, -1e9
+            during, attackers = loop.team.guard(), loop.attackers
+            loop.attackers = lambda st: [{"serial": "0x1", "name": "x", "dist": 1}]
+            loop.team.say, say = lambda cmd: None, loop.team.say
+            on_us = loop.team.guard()
+            loop.attackers, loop.team.say = attackers, say
+            loop.team.guard_needed = True
+            st = loop.state()
+            loop.team.patrol["t"] = loop_hunt.time.monotonic() - tamer.PATROL_WAIT_S - 1        # the patrol over
+            n = buf.getvalue().count('said "All Guard Me"')
+            loop.team.patrol_watch(st)
+            after = buf.getvalue().count('said "All Guard Me"') - n
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("patrol out: no 'All Guard Me' over it; at its end one, none owed after it",
+          sent and not during and on_us and n == 0 and after == 1 and not loop.team.guard_needed,
+          f"{sent} {during} {n} {after} {buf.getvalue()[-300:]}")
+
+
 def test_patrol_refusal_holds():
     print("== the live 21:13:07 room (Tidal Tomb level 2): the patrol at the combustive zoa refused for the idle "
           "scourgeon's eyes holds for the drowned mariner past it; the zoa gone, the hold ends ==")
@@ -21530,7 +21561,7 @@ def main():
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,
-              test_patrol_refusal_holds, test_patrol_eye_remembered,
+              test_patrol_no_guard_over_it, test_patrol_refusal_holds, test_patrol_eye_remembered,
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_standoff_scorch_hit_only, test_standoff_no_route_scorch, test_shot_tile_left,
