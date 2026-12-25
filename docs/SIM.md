@@ -10367,6 +10367,32 @@ Tests: test_damage_review `test_hit_marks`. **A torn capture**: 20261221_154232 
 166 KB of NULs, and `parity.capture_windows` read no last row in it, so 41 of the window's 88 visits had no live damage
 or monsters met; `parity.last_row_t` steps back over them (test_parity `test_torn_capture`).
 
+### Winterlands: a ninth capture, the outrider's numbers on Logan (nightly 2026-12-25)
+
+Capture 20261224_105200 (2026-12-24 11:08 to 2026-12-25 03:00: 6.0 h of Winterlands, 6.6 h of Tidal Tomb, all runner, a
+normal week) added to both `calibration.tags`.
+
+- **The boreal outrider on Logan** had been entered as seen, under his Song of Discordance, which `World.hurt` takes off
+  again, and its harpoons' range held its bleed ticks of 11. 26 ticks in this capture 11 or 10, 9 from a discorded one:
+  `tick_player` [11, 11] -> [12.3, 13.6]. 25 harpoons over five captures 15 / 23 / 29 (p10 / median / p90):
+  `damage_player` [11, 31] -> [18.5, 35.8, 28.4]. As he takes them in the simulator: ticks 9 -> 10-11, a harpoon's median
+  18 -> 23. Test `test_winterlands_outrider_numbers`.
+- **What calibrate moved** (`creature_spec`, old -> new): Winterlands' swings by 3 % at most, the slush's low hit 7 ->
+  12. Tidal Tomb: the biolumen shellpod's swing 1.67 -> 1.58 s, the scourgeon's 1.80 -> 1.90, the ironscale grouper's
+  2.39 -> 2.26, the other swings 3 % at most, no melee median more than 4 % but the soulcatcher's 46 -> 38.5 (not used,
+  as below). The outrider's `swing_s` 3.0 -> 1.61 and the Tidal Tomb drowned mariner's 1.56 -> 3.0 are a median of
+  ticks and flinches crossing `MIN_SWING_S` 1.5: neither is used, a ranged type within its range takes its shot's
+  `every_s` (3.3 s and 4.0 s, as their throws came: n=46 and 71 gaps). No other override met n >= 10 outside its range.
+- **Unknown types**: "winterbone" (body 0x1E5) and "decaying dragon" (0x68) are two other players' bonded pets
+  (notoriety 1, "(bonded)" over them); the same names at notoriety 4 for 4 s at (6813, 114) and (6813, 108) beside
+  '*reflects*' are the mirror ice's copies of them. No kb row, no spawn.
+- **Drift** (seed 17, 48 runs each, the data before and after): Winterlands kills an hour 247 -> 244 (paired
+  a run -2.7 +- 4.3), on Logan 1,682 -> 1,748 (+24 +- 89 a run), runs with a death 7 -> 6 (7 deaths in both), pet deaths 7
+  and 7; the parity rates after: kills 206 to live's 195 (190-200), on Logan 1,748 to 1,829 (1,640-2,051), 111 live visits.
+  Tidal Tomb 3 kills 173 -> 174 (-0.8 +- 5.0 a run), on Logan 181 -> 233 (+28 +- 35), runs with a death 5 -> 4, pet deaths
+  59 -> 56, value banked 239k -> 240k. Every paired difference's 95 % interval holds 0. The smallshell's debuff came after
+  the snapshot.
+
 ### Winterlands: the packed snow's roll, the casters' spells, the spawns and the gifts (nightly 2026-12-24)
 
 Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (20.0 h on the Normal island), into

@@ -22448,6 +22448,25 @@ def test_tidal_smallshell_cripple():
     check("a disease's tick a tenth more, then as before", abs(d1 / d0 - 1.1) <= 0.01 and d2 == d0, f"{d0} {d1} {d2}")
 
 
+def test_winterlands_outrider_numbers():
+    print("== Winterlands: the boreal outrider's harpoon and its bleed take off Logan what they took live under his Song "
+          "of Discordance (tag 20261224_105200, 22:09:14-40): ticks of 10-11, 9 from a discorded one, harpoons 15-29 "
+          "(p10-p90, n=25), not a fifth less ==")
+    w, m = wl_fight("boreal outrider", (6663, 250), at=(6663, 258, 40), pets=(6664, 262))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    m.spec = {**m.spec, "ranged": load("winterlands")["creatures"]["boreal outrider"]["ranged"], "melee": None}
+    m.target, m.threat = w.player.serial, {w.player.serial: 1e9}
+    w.songs["discord"] = 1e9
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 300)
+    ticks = sorted(n for _t, v, k, n in hurts if v is w.player and k == "bleed" and n)
+    shots = sorted(n for _t, v, k, n in hurts if v is w.player and k == "spell" and n)
+    check("its ticks 10-11", len(ticks) >= 50 and 9 <= ticks[0] and ticks[-1] <= 11 and 10 <= ticks[len(ticks) // 2],
+          str(collections.Counter(ticks)))
+    check("its harpoons 15-29, the median 19-26", len(shots) >= 50 and 14 <= shots[0] and shots[-1] <= 30
+          and 19 <= shots[len(shots) // 2] <= 26, f"{shots[:1]} {shots[len(shots) // 2:][:1]} {shots[-1:]} n={len(shots)}")
+
+
 def test_winterlands_throws_on_its_target():
     print("== Winterlands: the miscreant's snowballs and the wolfrider's volley land on what it fights (live 2026-12-19/20, "
           "the runner's stretches: no more numbers on Logan after 368 snowball casts with him within 8 than before them; "
@@ -22731,7 +22750,7 @@ def main():
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
-              test_tidal_smallshell_cripple,
+              test_winterlands_outrider_numbers, test_tidal_smallshell_cripple,
               test_winterlands_gift_odds, test_winterlands_snow_roll, test_winterlands_spawn_fill,
               test_winterlands_caster_landings, test_winterlands_treewalk, test_winterlands_first_cues):
         t()

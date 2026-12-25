@@ -24,7 +24,8 @@
       "20261221_124038",
       "20261221_154232",
       "20261223_174557",
-      "20261223_211309"
+      "20261223_211309",
+      "20261224_105200"
     ],
     "note": "sim/calibrate.py's region: the Normal copy of the island (winterlands.NORMAL_BOX, x 6616-6975, y 64-359 with its open water south). Only the packets with Logan in the box count: in capture 20261219_115610 the user's Normal run 13:56:32-14:11:22 and the runner's sessions 14:28:28-14:43:30, 16:43:13-16:58:02 and 17:30:42-17:38 (the user took over at 17:31:19). The Hard run (13:19:39-13:34:28, the east copy at +704, +436) is out: calibrate has one region for every tag, and Hard's creatures have 1.5x the hits and other numbers"
   },
@@ -1631,12 +1632,12 @@
           17
         ],
         "tick_player": [
-          11,
-          11
+          12.3,
+          13.6
         ],
         "every_s": 3.0,
         "seconds": 15.0,
-        "note": "each harpoon of its on Logan 2026-12-24 22:09:14-21 (hunt-20261224-215418-906b) a stack: ticks of 11 every 3 s, 17 on both pets; 'and reduces your ability to heal' not modelled"
+        "note": "each harpoon of its on Logan 2026-12-24 22:09:14-21 (hunt-20261224-215418-906b) a stack: ticks of 11 every 3 s, 17 on both pets; 'and reduces your ability to heal' not modelled. tick_player [11, 11] before, as seen: World.hurt takes his Song of Discordance (19.1 %) off again, so / 0.81 (nightly 2026-12-25: n=26 ticks in tag 20261224_105200, 11 or 10 as seen, 9 from a discorded one)"
       }
     ],
     "hoary wyrm": [
@@ -2194,12 +2195,13 @@
         46
       ],
       "damage_player": [
-        11,
-        31
+        18.5,
+        35.8,
+        28.4
       ],
       "every_s": 3.3,
       "range": 10,
-      "note": "its harpoon, effect 0x257B, 6 captures 2026-12-19..24: at the pets 77 times from 0-8 tiles, 70 numbers 12-68 (median 46); at Logan 12 from 7-10, 12 numbers 11-31 (median 25), 3.3 s apart (live 2026-12-24 22:09:14-21), each 'A serrated harpoon causes bleeding and reduces your ability to heal!' (`specials` bleed)"
+      "note": "its harpoon, effect 0x257B, 6 captures 2026-12-19..24: at the pets 77 times from 0-8 tiles, 70 numbers 12-68 (median 46); at Logan 12 from 7-10, 12 numbers 11-31 (median 25), 3.3 s apart (live 2026-12-24 22:09:14-21), each 'A serrated harpoon causes bleeding and reduces your ability to heal!' (`specials` bleed). damage_player [11, 31] before, as seen and with its bleed ticks of 11 among them (nightly 2026-12-25: n=25 harpoons on him with the ticks out, tags 20261219_230549 to 20261224_105200, 15 / 23 / 29 as seen (p10 / median / p90), / 0.81 for his song). calibrate's swing_s for it (1.61 since tag 20261224_105200) is its ticks on the pets: its throws, animation 26, come 3.33 s apart at the least (n=46), and the world takes `every_s` alone within its range"
     },
     "tundra shaman": {
       "damage": [
