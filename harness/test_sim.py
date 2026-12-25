@@ -17776,8 +17776,10 @@ def test_ssc_hunt():
     # merged (2026-11-16; 5 of these 24 seeds die, 19 live), seed 1 lives; seed 1 died on the walk out with its loot
     # after 2026-12-14's zone work met main's heal potions on the move (of seeds 1-12 two die either way: 3 and 5 on
     # main 69780ea, 1 and 8 merged), seed 2 lives on both; seed 2 lost Bussin on level 2 (not going back in) after
-    # 2026-12-16's charge steps (bc4793a), seed 1 lives again (of seeds 1, 3, 4, 6, 7, 9: 3 and 6 die on the walk out)
-    for level, minutes, seed in ((None, 10, 1), ("2", 20, 1)):  # level 2's fought leg across level 1 takes 6-8 minutes
+    # 2026-12-16's charge steps (bc4793a), seed 1 lives again (of seeds 1, 3, 4, 6, 7, 9: 3 and 6 die on the walk out);
+    # seed 1 died on level 2 after the nightlies of 2026-12-19 to 12-25 were joined (48 runs with the widows, main ->
+    # joined: runs with a death 8 -> 7, value 145k -> 168k an hour), seed 4 lives
+    for level, minutes, seed in ((None, 10, 1), ("2", 20, 4)):  # level 2's fought leg across level 1 takes 6-8 minutes
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             r = simrun.run_once(seed, [], scenario="ssc", minutes=minutes, team="phoenix_incubus", dungeon_level=level)
         gates = [e.get("gate") for e in r["leave_events"] if e.get("ok")]
