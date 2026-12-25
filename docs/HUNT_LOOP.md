@@ -635,6 +635,9 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   has no buyers and stays unpriced. A map whose level the client hasn't shown (graphic 0x14EC, "map") counts
   `loot:treasure map`, 18k: the mean of the 51 maps the store has a level for (9/15/17/7/3 of levels 1-5; the user:
   level 1s really do drop less in higher-level content like Tidal Tomb 2 and 3).
+  A full house chest gives the item back ("That container cannot hold more ..."): the drop-off then logs
+  "drop-off incomplete: not moved into the chest: ..." and the run goes on with it in the pack (`dropoff.REFUSED`,
+  `MERGED_S`; live 2026-12-25 00:53:43 three refused items were logged as stored). The user makes room.
   A skill mastery orb 7k (user 2026-12-24). A bouncing air bubble 550k (user 2026-12-24; Tidal Tomb's rare, graphic
   0xDD8F, valued by it: nobody asks a looted item's name before the drop-off). In homes.json's `to_chest` since that
   day: live 20:12:47 (hunt-20261224-195224-f0e6) the drop-off asked its name, found no rule for it and left it in the

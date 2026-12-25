@@ -53,6 +53,9 @@ LINE_WAIT_S = 1.5             # after the last pick: its line (the server's line
 RANGE = 2                     # every drop-off item stands within 2 tiles of the home landing tile
 NAME_BATCH = 5                # serials in one name query, as the client batches them (actions.item_query)
 NAME_WAIT_S = 1.0             # for a name query's answer (sub 0x15; ~0.05 s live)
+MERGED_S = 1.0                # a dropped item still nowhere this long after its lift is merged into a stack in the chest: on
+#                               the cursor it is nowhere too, and a refused one is back where it was 0.05 s after the drop
+REFUSED = re.compile(r"container cannot hold", re.I)   # the server's line for a full chest
 
 
 class DropoffError(Exception):
@@ -289,7 +292,7 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=(), looted
         done.append({"serial": f"0x{serial:08X}", "name": s["name"], "lines": _lines(got)})
     if done and error is None and not done[-1]["lines"]:     # the last pick's line, unless it came already
         done[-1]["lines"] += _lines(flow.wait(lambda e: bool(_lines([e])), LINE_WAIT_S))
-    moved, left, opened = [], [], []
+    moved, left, kept, opened = [], [], [], []
     if error is None and plan.get("chest") and plan.get("to_chest"):
         chest = _serial(plan["chest"]["serial"])
         st, _ = io.poll()
@@ -336,28 +339,36 @@ def run(io, human, plan: dict, *, timeout: float = EVENT_WAIT_S, bags=(), looted
             human.wait("use")              # a player opens the chest before dragging into it
             flow.send_wait(actions.dclick(chest), lambda e: e.get("ev") == "container_open"
                            and _serial(e.get("serial")) == chest, "opening the chest", timeout)
+        full = None                    # the server's line refusing an item: the chest is full
         for serial, it in todo:
             human.wait("use")
             flow.send_wait(actions.lift(serial, it.get("amount") or 1), lambda e: False, "lifting", 0.0)
             human.wait("drag")
-            flow.send_wait(actions.drop(serial, combat.DROP_AUTO, combat.DROP_AUTO, 0, 0, chest),
-                           lambda e: False, "dropping into the chest", 0.0)
-            deadline = Deadline(timeout, getattr(io, "save_t0", None))
+            evs = flow.send_wait(actions.drop(serial, combat.DROP_AUTO, combat.DROP_AUTO, 0, 0, chest),
+                                 lambda e: False, "dropping into the chest", 0.0)
+            deadline, t0 = Deadline(timeout, getattr(io, "save_t0", None)), time.monotonic()
+            refused = next((x for x in _lines(evs) if REFUSED.search(x)), None)
             while not deadline.over():
                 st, evs = io.poll()
                 deadline.see(evs)
+                refused = refused or next((x for x in _lines(evs) if REFUSED.search(x)), None)
                 now = st["world"]["items"].get(f"0x{serial:08X}")
-                if now is None or _serial(now.get("container") or 0) == chest:
+                if now is None:
+                    if refused is None and time.monotonic() - t0 >= MERGED_S:
+                        break
+                elif refused or _serial(now.get("container") or 0) == chest:
                     break
                 time.sleep(0.1)
-            if now is None or _serial(now.get("container") or 0) == chest:   # gone: merged into a stack there
+            full = full or refused
+            if refused is None and (now is None or _serial(now.get("container") or 0) == chest):   # gone: merged there
                 # a nameless item (moved by graphic, never asked: unnamed) by its tiledata name: live 2026-11-23 the
                 # log said "into the chest: None, None" for runes and hunting permits, and the Seer told the user none
                 moved.append({"serial": f"0x{serial:08X}", "name": combat.item_name(it) or None,
                               "graphic": f"0x{_serial(it.get('graphic') or 0):04X}", "amount": it.get("amount") or 1})
             else:
                 left.append(f"0x{serial:08X}")
+                kept.append(f"{it.get('amount') or 1} {combat.item_name(it) or 'item'}")
         if left and error is None:
-            error = f"not moved into the chest: {', '.join(left)}"
+            error = f"not moved into the chest: {', '.join(kept)}" + (f" ({full})" if full else "")
     return {"ok": error is None, "steps": done, "chest": moved, "left": left, "heard": flow.heard, "opened": opened,
             **({"error": error} if error else {})}

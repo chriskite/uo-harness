@@ -304,6 +304,49 @@ def test_dropoff_air_bubble():
                   f"{out.get('error')} {out['chest']}")
 
 
+class FullChest(Room):
+    """The house chest full (live 2026-12-25 00:53:40): a lifted item is nowhere (0x1D), and after the drop it is back
+    in its container with the server's line; one named in `merges` goes into a stack there and stays nowhere."""
+
+    def __init__(self, plan, extra_items, merges=()):
+        super().__init__(plan, extra_items)
+        self.merges, self.cursor, self.back = merges, {}, None
+
+    def send(self, pkt):
+        items, key = self.state["world"]["items"], f"0x{int.from_bytes(pkt[1:5], 'big'):08X}"
+        if pkt[0] == 0x07:
+            self.sent.append(pkt)
+            self.cursor[key] = items.pop(key)
+        elif pkt[0] == 0x08:
+            self.sent.append(pkt)
+            if key not in self.merges:
+                self.back = (time.monotonic() + 0.05, key)
+        else:
+            super().send(pkt)
+
+    def poll(self):
+        if self.back and time.monotonic() >= self.back[0]:
+            self.state["world"]["items"][self.back[1]] = self.cursor[self.back[1]]
+            self.back = None
+            self.say("That container cannot hold more items.")
+        return super().poll()
+
+
+def test_dropoff_chest_full():
+    print("== a full chest gives an item back: left, with its name and the server's line, not 'into the chest' (live "
+          "2026-12-25 00:53:43: research materials, void orbs and a rune logged as stored, all three back in the pouch) ==")
+    plan = home.for_character("Logan Wolf")["dropoff"]
+    loot = {"0x569745B6": {"graphic": 0x5F72, "amount": 1, "container": f"0x{PACK:08X}", "name": "research materials"},
+            "0x5697F273": {"graphic": 0x5740, "amount": 2, "container": f"0x{PACK:08X}", "name": "void orb"}}
+    out = dropoff.run(FullChest(plan, loot), NoHuman(), plan)
+    check("both refused: left, none called stored, the reason given",
+          sorted(out["left"]) == sorted(loot) and out["chest"] == [] and not out["ok"]
+          and "1 research materials, 2 void orb" in out["error"] and "cannot hold more items" in out["error"], str(out))
+    out = dropoff.run(FullChest(plan, loot, merges=("0x5697F273",)), NoHuman(), plan)
+    check("one merging into a stack there is stored, the other left",
+          out["left"] == ["0x569745B6"] and [c["serial"] for c in out["chest"]] == ["0x5697F273"], str(out))
+
+
 def test_dropoff_loot_bag():
     print("== the loot bag (the user's trapped pouch): the entries take from it closed; what to_chest names is lifted "
           "out after opening it, the trap going off first; nothing left for the chest: never opened ==")
@@ -398,6 +441,7 @@ def test_dropoff_loot_bag():
 def main():
     test_dropoff()
     test_dropoff_air_bubble()
+    test_dropoff_chest_full()
     test_dropoff_loot_bag()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {json.dumps(FAILURES)}"))
     return 1 if FAILURES else 0
