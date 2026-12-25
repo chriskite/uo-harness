@@ -1368,6 +1368,24 @@
     }
   ],
   "specials": {
+    "boreal outrider": [
+      {
+        "kind": "bleed",
+        "stack": true,
+        "chance": 1.0,
+        "tick_pet": [
+          17,
+          17
+        ],
+        "tick_player": [
+          11,
+          11
+        ],
+        "every_s": 3.0,
+        "seconds": 15.0,
+        "note": "each harpoon of its on Logan 2026-12-24 22:09:14-21 (hunt-20261224-215418-906b) a stack: ticks of 11 every 3 s, 17 on both pets; 'and reduces your ability to heal' not modelled"
+      }
+    ],
     "hoary wyrm": [
       {
         "kind": "burst",
@@ -1831,6 +1849,20 @@
     ]
   },
   "ranged_observed": {
+    "boreal outrider": {
+      "damage": [
+        12,
+        68,
+        46
+      ],
+      "damage_player": [
+        11,
+        31
+      ],
+      "every_s": 3.3,
+      "range": 10,
+      "note": "its harpoon, effect 0x257B, 6 captures 2026-12-19..24: at the pets 77 times from 0-8 tiles, 70 numbers 12-68 (median 46); at Logan 12 from 7-10, 12 numbers 11-31 (median 25), 3.3 s apart (live 2026-12-24 22:09:14-21), each 'A serrated harpoon causes bleeding and reduces your ability to heal!' (`specials` bleed)"
+    },
     "tundra shaman": {
       "damage": [
         17,

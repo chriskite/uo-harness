@@ -93,7 +93,7 @@
    "wrestling": 100
   },
   "boreal outrider": {
-   "ai": "melee",
+   "ai": "ranged",
    "armor": 25,
    "attack_speed": null,
    "capture": {
@@ -107,7 +107,7 @@
      "20261219_115610"
     ]
    },
-   "capture_note": "no wiki row: hits 16,001 taken by a kill seen whole (know #17366, #17367; human body 0x191); melee: its numbers on the pets 12-53 (median 17, n=6) [INFERENCE: 30-60 wiki-scale]; Medium [INFERENCE: one war step 0.641 s]. Leaves a reindeer mount (event.reindeer). A kb_scan rerun drops it",
+   "capture_note": "no wiki row: hits 16,001 taken by a kill seen whole (know #17366, #17367; human body 0x191); ai ranged: its swing is a thrown harpoon (0x257B) from up to 10 tiles, winterlands.json `ranged_observed`; melee [INFERENCE: 30-60 wiki-scale]; Medium [INFERENCE: one war step 0.641 s]. Leaves a reindeer mount (event.reindeer). A kb_scan rerun drops it",
    "difficulty": null,
    "gold_value": null,
    "graphic": 400,

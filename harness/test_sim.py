@@ -19754,6 +19754,52 @@ def wl_fight(key, logan, at=WL_ICE, pets=WL_ICE_PETS):
     return w, m
 
 
+def test_shot_at_us_guard():
+    print("== live 2026-12-24 22:09:11-26 (Winterlands): 'All Kill' at a boreal outrider didn't take, the pets back beside "
+          "Logan, its harpoons on him from 8 off every 3.3 s, 100 -> 11 and no 'All Guard Me' till the user said it ==")
+    import aggro
+    import loop_hunt
+    from sim import packets as P
+    out = {}
+    for rule in (False, True):
+        w, m = wl_fight("boreal outrider", (6776, 265), at=(6784, 265, 40), pets=(6775, 265))
+        m.target, m.threat = None, {}
+        m.spec = {**m.spec, "ranged": None, "melee": None, "specials": []}
+        w.player.hits_max = 100
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6775, 265), (6776, 266)))
+        saved, ranged = loop_hunt.SHOT_AT_US, aggro.ranged
+        loop_hunt.SHOT_AT_US, aggro.ranged = rule, lambda kind: False     # by its shots alone, not its data
+        said, team = None, loop.team
+        for p in w.pets():
+            p.mode, p.rooted_until = "stay", 1e9
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                now = tamer.time.monotonic()
+                team.guard_t = now - 3.6
+                team.kill_order, team.kill_t[m.serial] = m.serial, now - 3.0
+                t0, shot = now, now
+                while tamer.time.monotonic() - t0 < 10 and said is None:
+                    if tamer.time.monotonic() >= shot:
+                        shot += 3.3
+                        w.send(P.effect(0, m.serial, w.player.serial, 0x257B, m.x, m.y, m.z, *w.player.pos[:2], 40))
+                        w.hurt(w.player, 11, m, "spell")
+                    w._warm(m, True)
+                    clock.advance(0.2)
+                    st = loop.state()
+                    team.update(st)
+                    team.fight(m.serial)
+                    if 'said "All Guard Me"' in buf.getvalue():
+                        said = round(tamer.time.monotonic() - t0, 1)
+            out[rule] = said, "stand idle beside us" in buf.getvalue()
+        finally:
+            loop_hunt.SHOT_AT_US, aggro.ranged = saved, ranged
+            store.close()
+            simclock.uninstall(patched)
+    check("'All Guard Me' within 1.5 s of its first harpoon, its repeat gap over the 'All Kill' no hindrance; before: none "
+          "in 10 s", out[True][0] is not None and out[True][0] <= 1.5 and out[True][1] and out[False] == (None, False),
+          str(out))
+
+
 def wl_run(w, seconds, watch=None):
     """The runner's ticks for `seconds` with Logan at 100 of 100 (the pets on WL_ICE_PETS); `watch()` after each."""
     w.player.hits_max = 100
@@ -20018,7 +20064,7 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
-              test_astral_mark, test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
+              test_shot_at_us_guard, test_astral_mark, test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
               test_bard_step_hurt, test_patrol_round_one_shot_tile,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,

@@ -143,6 +143,9 @@ KILL_AFTER_S = 4.0            # a mob attacking us that the pets haven't hurt fo
 KILL_AFTER_BUSY_S = 0.0       # ...while the pets fight another monster: at once (fight; simulator level 2, 2026-10-29)
 ELSEWHERE_R = 2               # a monster in war mode this close to another player or a pet not ours fights them (elsewhere)
 KILL_REPEAT_S = 12.0
+KILL_IDLE_S = 2.0             # ...and this long after an 'All Kill', something on us (or a new one held back) and every live
+KILL_IDLE_R = 2               #    pet standing within this of us, none within it of the target: it didn't take, and 'All
+#                               Kill' ended their guarding: 'All Guard Me' at once (Team.kill_idle)
 KILL_ANSWER_S = 0.6           # an 'All Kill' answered "cannot be seen" within this of its target answer (all_kill)
 IDLE_PET_S = 5.0              # a live pet out of war mode this long near a fight the other pet is in: "All Kill"
 # a monster fighting one live pet alone this long, the other pet out of it within our call and nothing on us: "All Kill"
@@ -2688,6 +2691,8 @@ class Team:
                 self.emote_watch(st, s, text, now, ets[i])      # the defaults: an unknown emote, a known one's reach
             elif kind == "effect" and e.get("source") and e.get("target") == self.h.me(st) \
                     and serial_of(e["source"]) not in self.roster:
+                if e.get("type") == 0:
+                    self.h.shot_from[serial_of(e["source"])] = now - heard_age(ets[i])
                 self.shot_watch(st, serial_of(e["source"]), ets[i])
             elif kind == "speech_heard" and s == self.h.me(st) and text.startswith("-") and text[1:].isdigit():
                 if 0 <= now - heard_age(ets[i]) - self.shock_pet_t <= SHOCK_NEAR_S:
@@ -3171,6 +3176,18 @@ class Team:
         self.say("all guard me")
         self.guard_t, self.guard_needed, self.kill_order, self.kill_mark = time.monotonic(), False, None, None
         return True
+
+    def kill_idle(self, st, mob: dict) -> bool:
+        """The pets' last 'All Kill' didn't take (KILL_IDLE_S): they stand beside us, off guard, and nobody fights `mob`.
+        Live 2026-12-24 22:09:11-25 (hunt-20261224-215418-906b): 'All Kill' at a boreal outrider, the pets back at
+        Logan's side 3 s later and idle there under its harpoons till the user said 'All Guard Me'; they killed it
+        then."""
+        now = time.monotonic()
+        if self.kill_order is None or now - self.kill_t.get(self.kill_order, -1e9) < KILL_IDLE_S:
+            return False
+        live, pos = [p for p in self.pets(st) if not p["dead"]], self.h.pos(st)
+        return bool(live) and all(cheb((p["x"], p["y"]), pos) <= KILL_IDLE_R for p in live) \
+            and not any(cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= KILL_IDLE_R for p in live)
 
     def kill_order_over(self, st) -> bool:
         """The pets took 'All Kill' at a target we fight no more: dropped or passed over (HuntLoop.skip), out of view
@@ -8795,6 +8812,12 @@ class Team:
             log(f"{idle} stands idle beside the fight with {name}: 'All Kill' at it")
             self.all_kill(serial)
             return
+        if on_us and not engaged and self.kill_idle(st, mob):
+            log(f"{name} 0x{serial:08X} is on us and the pets stand idle beside us since the last 'All Kill': "
+                f"'All Guard Me'")
+            self.guard_t = -1e9               # an 'All Kill' went out after the last one: no repeat gap
+            self.guard()
+            return
         shy_on = on_us and aggro.shy(type_key(mob.get("name")))
         if on_us and not engaged and not shy_on \
                 and not any(not p["dead"] and p["dist"] <= self.a.vet_range + 2 for p in self.pets(st)) \
@@ -8849,6 +8872,9 @@ class Team:
             if self.pull_held != unsafe.split(",")[0]:
                 self.pull_held = unsafe.split(",")[0]
                 log(f"no 'All Kill' at {name} 0x{serial:08X}: {unsafe}; the pets on guard till it is over")
+            if self.kill_idle(st, mob):
+                self.guard_t = -1e9           # the last 'All Kill' ended their guarding
+                self.guard()
             return
         self.pull_held = None
         if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \

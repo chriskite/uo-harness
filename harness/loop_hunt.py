@@ -264,6 +264,13 @@ ARCHERY_GRAPHICS = frozenset({0x13B1, 0x13B2, 0x0F4F, 0x0F50, 0x13FC, 0x13FD, 0x
                               0x27A5, 0x27F0, 0x2D1E, 0x2D2A, 0x2D1F, 0x2D2B})   # bows, crossbows (tiledata)
 GATE_LEGS_MAX = 30           # walk legs of a planned walk out to the leave gate (a fight or a pet wait between legs)
 SWING_RECENT_S = 10.0         # a mob whose last swing at us is this recent is attacking us
+SHOT_AT_US = True             # ...and one whose last shot (a moving effect from it onto us, 0xC0) is, though its creature
+#                               data say it neither shoots nor casts (shot_from; those that do have their own reach below).
+#                               Six captures 2026-12-19..24: a boreal outrider's harpoon 0x257B at Logan 12 times from
+#                               7-10, 12 hits of 11-31 and a bleed, 'melee' by its data then. For every shooter: 192
+#                               simulated Winterlands sessions, 3 -> 5 with a death, no points
+SHOT_CYCLE_S = 4.5            # ...its war flag off, only this long after it: the flag reads off between shots 3.3-3.5 s
+#                               apart, and one pacified is on nobody
 CASTER_REACH = 10            # a caster in war mode this close while we take damage is attacking us (SPELL_RANGE; 12, as
 #                              the blightmare cast live 2026-10-19 19:54:43, cost the sim 12 more pet-death runs in 144 by
 #                              sending the pets at casters farther off: the reposition reads casters to 12, tamer.CASTER_R)
@@ -1103,6 +1110,7 @@ class HuntLoop:
         self.low_posted = False
         self.potions = healing.PotionClock()
         self.sip = None              # a heal potion on its way between steps (Sip: drink_on_the_move, sip_tick)
+        self.shot_from = {}          # serial -> monotonic of its last shot onto us (Team.update; attackers)
         self.pouch_due = None        # monotonic: a Paralyze on us seen, the pouch's double-click then (pop_pouch)
         self.pouch_none_said = False  # "no trapped pouch" logged (once a run)
         self.refresh_t = -1e9        # monotonic time of our last stamina potion (refresh_potion)
@@ -2179,6 +2187,19 @@ class HuntLoop:
                 # at a toxic zoa beside him at 14:22:37 kept it "on us" 15 tiles off, the target and 'All Kill' at it,
                 # while a frenzyfin hit him from 2
                 found.setdefault(d, ("our own swing is at it", age))
+        for s, t in self.shot_from.items() if SHOT_AT_US else ():
+            # live 2026-12-24 22:09:14-26 (hunt-20261224-215418-906b): a boreal outrider's harpoons from 8 tiles, 100 -> 11,
+            # it on "neither the pets nor us" till dropped (user: "Logan stood there getting attacked ... and did not 'All
+            # Guard Me'")
+            mob, age = world["mobiles"].get(key_of(s)), time.monotonic() - t
+            kind = aggro.type_key(labels.get(key_of(s)) or (mob or {}).get("name"))
+            if mob is not None and mob.get("x") is not None and not mob.get("pet") \
+                    and not aggro.ranged(kind) and not aggro.caster(kind) \
+                    and age <= (SWING_RECENT_S if (mob.get("flags") or 0) & threats.FLAG_WARMODE else SHOT_CYCLE_S) \
+                    and mob.get("notoriety") in combat.ATTACKABLE_NOTORIETY \
+                    and cheb(pos, (mob["x"], mob["y"])) <= RANGED_REACH \
+                    and threats.identify(mob, labels.get(key_of(s)))[0] == "monster":
+                found.setdefault(s, ("shoots at us", age))
         hurt = self.hurt_t.get(me)
         if hurt is not None and time.monotonic() - hurt <= SWING_RECENT_S:
             for key, mob in world["mobiles"].items():

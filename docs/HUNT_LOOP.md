@@ -2337,6 +2337,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      till it was dropped; the same under four rules' lines in most sessions since 2026-12-22. Now they hold and the walk
      toward it, the wait or a bard skill goes on. Simulator, 96 paired seeds: 32,720 to 33,161 points a session (+441,
      95 % interval ±655), 2 to 0 runs with a Logan death.
+   - **Shot from afar with the pets idle beside us** (`HuntLoop.shot_from`, `SHOT_AT_US`; `Team.kill_idle`, since
+     2026-12-24). User: "Logan stood there getting attacked by an arboreal outrider and did not 'All Guard Me' he just kept
+     taking damage standing still". Live hunt-20261224-215418-906b 22:09:11-27: 'All Kill' at a boreal outrider didn't
+     take, the pets came back to his side, off guard since; its harpoons (0x257B, 8 tiles, every 3.3 s, a bleed each) took
+     him 100 -> 11. Three faults: its data said melee, so it was "on neither the pets nor us" and dropped after 15 s; the
+     bleed held a new 'All Kill' and the log claimed the pets on guard; 'All Guard Me' had gone 0.6 s before the 'All Kill',
+     inside its 8 s repeat gap. Now a monster whose shot goes at us is attacking us though its data say it doesn't shoot
+     (10 s in war mode, 4.5 s else); with one on us, or a new 'All Kill' held back, the pets all within 2 of us and none
+     beside it 2 s after an 'All Kill': 'All Guard Me' at once, past the gap ("... is on us and the pets stand idle beside us
+     since the last 'All Kill': 'All Guard Me'"). The outrider's data are ranged now (winterlands_kb.json,
+     `ranged_observed`, its bleed). Simulator, 192 paired Winterlands sessions: 8 played differently, runs with a death
+     3 -> 2, points level (32,681 / 32,685); Tidal Tomb 3, 192 seeds: none differs. Counting every shooter's shot so, known
+     casters too: 3 -> 5, not kept. test_sim `test_shot_at_us_guard`.
    - **Pet commands said by hand** (`Team.heard_command`). The server sends our own speech back (the 0xAE from our
      serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s, by the event's arrival, not the tick
      that reads it: until 2026-12-24 a walk of more than 5 s made our own commands "by hand") of the same one said by `say` is its
