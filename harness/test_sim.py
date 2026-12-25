@@ -9632,6 +9632,81 @@ def test_wipe_regroup_no_leave():
           not left, f"{left[:2]}")
 
 
+def test_patrol_round_awake_shot():
+    print("== live 2026-12-24 19:35:38-55 (Tidal Tomb level 3): another player's giant astral zoa awake at (7110, 2099), "
+          "Logan 15 off out of its sight: nine patrol walks in 13 s, each into its sight and back; dead. Now the walks "
+          "go round its shot ==")
+    import crawl
+
+    def rounds(on):
+        z = -35
+        w = tidal_world((7125, 2095), [{"key": "giant astral zoa", "at": [7110, 2099, z]}], z=z, team="widows")
+        zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+        zoa.spec = {**zoa.spec, "melee": None, "ranged": None, "specials": []}
+        zoa.next_step = 1e9
+        loop, clock, store, patched = hurt_loop(w, 100, ("--crawl",))
+        old, crawl.PATROL_ROUND_SHOT = crawl.PATROL_ROUND_SHOT, on
+        tick, inside = clock.on_advance, [0]
+
+        class Over(Exception):
+            pass
+
+        def watch(now):
+            tick(now)
+            w._warm(zoa, True)                       # awake all along, on nobody of ours
+            inside[0] += tamer.cheb(w.player.pos, zoa.pos) <= tamer.CASTER_R
+            if clock.elapsed - t0 > 15:
+                raise Over                           # a walk runs on from waypoint to waypoint
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                # as live: the south hunted just now, the waypoints left in the north, the short way there past the zoa
+                c.depleted.update({i: 1e12 for i, wp in enumerate(c.wps)
+                                   if not (7095 <= wp[0] <= 7140 and wp[1] <= 2000)})
+                t0 = clock.elapsed
+                clock.on_advance = watch
+                with contextlib.suppress(Over):
+                    while True:
+                        loop.tick()
+        finally:
+            crawl.PATROL_ROUND_SHOT = old
+            clock.on_advance = tick
+            store.close()
+            simclock.uninstall(patched)
+        text = buf.getvalue()
+        return (text.count("stopped (an awake giant astral zoa would see us)"), inside[0], w.player.pos[:2],
+                "shot" in loop.mover.avoid, text[-1500:])
+
+    off, on = rounds(False), rounds(True)
+    check("3+ stops in its sight before, 1 at most now, and he is off elsewhere; no avoid tiles left behind",
+          off[0] >= 3 and on[0] <= 1 and on[1] < off[1] and not on[3], f"off {off[:4]} on {on[:4]}\n{off[4]}\n{on[4]}")
+
+
+def test_bard_step_hurt():
+    print("== live 2026-12-24 19:35:54 (Tidal Tomb level 3): at 57 hits, the potion just drunk, a step from (7121, 2096) "
+          "into the giant astral zoa's sight for a Discordance, -48, dead: no such step hurt, as before at full hits ==")
+    out = {}
+    for hits, rule in ((57, True), (57, False), (100, True)):
+        w = tidal_world((7121, 2096), [{"key": "giant astral zoa", "at": [7110, 2099, -35]}], z=-35, team="widows")
+        zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+        loop, clock, store, patched = hurt_loop(w, hits)
+        for p, xy in zip(w.pets(), ((7111, 2098), (7112, 2100))):
+            w._place(p, (*xy, -35), d=0)
+        old, tamer.BARD_STEP_HURT_UNSHOT = tamer.BARD_STEP_HURT_UNSHOT, rule
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                w._warm(zoa, True)
+                st = loop.state()
+                out[hits, rule] = (loop.team.bard_step(st, zoa.serial, peek=True), w.player.pos[:2], loop.team.step_why)
+        finally:
+            tamer.BARD_STEP_HURT_UNSHOT = old
+            store.close()
+            simclock.uninstall(patched)
+    check("no step at 57 hits; one with the rule off, and at 100",
+          [out[k][0] for k in ((57, True), (57, False), (100, True))] == [False, True, True], str(out))
+
+
 def test_leave_round_idle():
     print("== the leave from Tidal Tomb level 3 past the giant astral zoa idle at (7157, 2195), a passage 20 wide (live "
           "2026-12-24 14:18:20, 14:28:47, 16:29:51, 17:35:59: 1-2 off it each time, -36 to -43): the route swings "
@@ -19786,7 +19861,8 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
-              test_wipe_regroup_followed, test_leave_round_idle,
+              test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
+              test_bard_step_hurt,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,

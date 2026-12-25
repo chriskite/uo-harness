@@ -1610,6 +1610,10 @@ BARD_HELD_REACH = 11
 # (up to -47, 207 an hour, the run's second source) came within a second of "to see the bard target: arrived" 2 tiles
 # into its sight 12 off (22:39:58, 22:56:48, 23:13:18, 23:41:29). BARD_STEP_UNSHOT stays off elsewhere (its Inferno batch)
 BARD_STEP_TARGET_SHY_WL = True
+# Hurt, the same anywhere at one not on our pets: live 2026-12-24 19:35:54 (hunt-20261224-192936-0025, Tidal Tomb 3) at
+# 57 hits, "giant astral zoa out of our sight: stepping to (7120, 2096)" into its sight 10 off for a Discordance: -48,
+# dead. At one on the pets too: 192 simulated runs, 55 played differently, pet deaths 61 -> 74, no gain
+BARD_STEP_HURT_UNSHOT = True
 REPOSITION_GAIN = 1.0         # a caster's sight less, or a tenth of an idle monster's weight
 CASTER_R = 12                 # a caster in war mode this close in sight is casting at us (live 2026-10-19 19:54:43-57 a
 #                              blightmare cast at Logan from 12 tiles, -21..-28 and disease; loop_hunt.CASTER_REACH stays 10)
@@ -9328,7 +9332,11 @@ class Team:
             and TARGET_AREA_FAR.get(m["kind"], (0, 0))[0] >= BARD_HELD_REACH and pets_all \
             and all(not p["dead"] and p["frac"] >= TO_PET_CASTER_AT for p in pets_all) \
             and serial in self.pet_attackers(st) else None
-        own = m if BARD_STEP_TARGET_SHY_WL and getattr(self.a, "winterlands", None) and m["war"] and m["shy"] else None
+        # nor hurt (below --heal-at) into the shot of a caster not on our pets (BARD_STEP_HURT_UNSHOT)
+        own = m if m["war"] and m["shy"] and (
+            (BARD_STEP_TARGET_SHY_WL and getattr(self.a, "winterlands", None))
+            or (BARD_STEP_HURT_UNSHOT and h.frac(st["world"]["self"]) < self.a.heal_at
+                and serial not in self.pet_attackers(st))) else None
 
         def channel_on(t) -> bool:
             # in the sight of an awake channeller within its reach, while it channels or with no pet nearer it there

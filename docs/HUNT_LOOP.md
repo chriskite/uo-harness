@@ -544,6 +544,19 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     nothing else taken on. "hunting home with the pack full for gold (425/450 stones): no seeking, no waiting at the
     waypoints, no pull; fighting only what is on us, the pets or in reach". The hunt home itself stays (user
     2026-12-14: far leaves die more).
+  - **A patrol walk keeps out of the awake shooter's shot its waypoint was chosen clear of** (`Crawl.round_shot`,
+    `PATROL_ROUND_SHOT`, since 2026-12-24). Live hunt-20261224-192936-0025 19:35:38-55, Tidal Tomb 3: another player
+    fought a giant astral zoa 14 off, our pets by it without a fight, 'All Guard Me' after 10 s. `choose` took waypoints
+    with a way round its shot, the walks took the short way through it: nine walks in 13 s, each 3-4 steps into its
+    sight, stopped, the cover back. Spells begun in those moments landed after: 43, 43, then 48 after a step into its
+    sight at 57 hits for a Discordance; dead. That step is refused now below --heal-at at a caster not on our pets
+    (`BARD_STEP_HURT_UNSHOT`). Simulator, Tidal Tomb 3, 192 paired seeds: 8 runs played differently, 6 to 5 with a Logan
+    death, 122,233 to 122,378 an hour; the step's rule never came up. test_sim `test_patrol_round_awake_shot` (the live
+    nine walks on the old code, none on the new), `test_bard_step_hurt`.
+  - Tried and not kept (2026-12-24, run reviews hunt-20261224-141006-5bb5 findings 2-3, -162139-9c0d finding 3), Tidal
+    Tomb 3, 96 paired seeds each, against 3 runs with a Logan death, 124,738 an hour, 117 damage on Logan a run: a bard
+    cursor answered though a potion is due (at 40 % hits or more): 4, 123,553, 122; no loot walk over 2 steps while a
+    fighting pet is under 40 %: 2, 124,401, 124; the loot tile judged again on the way and on arrival: 3, 124,971, 120.
   - Tried and not kept (2026-12-24, run review hunt-20261224-132939-b452 finding 1: seven idle monsters fought with the
     pack full, their gold left, up to 214 s of three trips): no `front` at an idle monster off the route home, walked
     past instead. Simulator, Tidal Tomb 3, `--at-hunt --minutes 60 --others`, `PACK_WEIGHT=(100,450)`, 96 paired seeds;
@@ -3390,7 +3403,7 @@ moongate, and never near a red one).
     walk's `walk_steps` and `walk_s`. Tidal Tomb level 1 gives its three golden gates (docs/OVERSEER.md §5); the
     simulator's level 1 (docs/SIM.md "Tidal Tomb: level 1's three golden gates"): the leave walk 139.5 -> 80 steps
     (median), 108 -> 57 s, banked an hour 111,229 -> 116,711, runs with a death 2 -> 2 of 288.
-  - **Round the idle monsters on the way out** (`HuntLoop.leave_zones`, `LEAVE_IDLE_R` 8, `Mover.aside`, since
+  - **Round the idle monsters on the way out** (`HuntLoop.leave_zones`, `LEAVE_IDLE_R` 12, `Mover.aside`, since
     2026-12-24; run review hunt-20261224-141006-5bb5 finding 1). The leave's walked legs (to the --leave-via teleporter,
     to the gate; planned or hurt) priced no idle monster: on Tidal Tomb 3 four leaves of the day went 0-2 tiles past the
     giant astral zoa idle at (7157, 2195), in a passage 20 wide, for 43, 42, 40 and 36. Now each idle monster seen on
@@ -3407,7 +3420,10 @@ moongate, and never near a red one).
     | pet deaths | 17 / 17 | 71 / 55 |
     | value an hour | 127,009 / 124,737 | 121,193 / 121,261 |
 
-    (The death more at 17's seeds: seed 79, clean on its own.) `FLEE_IDLE_R`, the same for a flight from a hostile
+    (The death more at 17's seeds: seed 79, clean on its own.) 12 since the evening of 2026-12-24: live at 8 he passed
+    the zoa at (7158, 2195) 9-10 off, it woke at 10 and hit him for 43 on the last steps (hunt-20261224-195224-f0e6
+    20:02:23-27). 192 paired seeds from 17, 8 / 12: value an hour 122,045 / 123,642, runs with a Logan death 6 / 5, the
+    giant astral zoa's damage on Logan 11,849 / 11,136, pet deaths 74 / 70. `FLEE_IDLE_R`, the same for a flight from a hostile
     player, stays off. test_sim `test_leave_round_idle`.
   - **The pets first by an idle melee monster** (since 2026-10-30, the user's "narrow rule" after the level 2 death at
     18:29: the walk to the gate took Logan, the pets 1-3 behind on follow, 2 tiles past an idle giant pincer crab; it

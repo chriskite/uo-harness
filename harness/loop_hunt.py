@@ -371,7 +371,7 @@ FLEE_IDLE_R = 0               # >0: a flight's routes keep this far off each idl
 #                               zones 'idle:<serial>'; review hunt-20261216-084456-552f: the flight passed 1 off an idle
 #                               sand muck, which woke). Off: at 3, sim/fight0857.py 4 -> 6 dead of 24 and fight1921.py
 #                               22 -> 24 (docs/SIM.md "The Ossuary: red players")
-LEAVE_IDLE_R = 8              # a leave's walked legs (--leave-via, to the gate; planned or hurt) swing this far round each
+LEAVE_IDLE_R = 12             # a leave's walked legs (--leave-via, to the gate; planned or hurt) swing this far round each
 #                               idle monster seen on them where a short way round lets them (leave_zones; 0: off).
 #                               Simulator, Tidal Tomb 3, 288 paired seeds: damage on Logan on the leaves 9,543 -> 1,868
 LEAVE_SEEN_R = 12             # ...one no longer in view though its tile is this near is gone, not out of view

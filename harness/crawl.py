@@ -93,6 +93,8 @@ CHAIN = True            # a patrol leg goes on to the next waypoint without a st
 CLOSED_WP = True        # no waypoint by a live vampiric consort's spawn spot (closed_wp; the batch's test variant: False)
 AWAKE_SHY_REST_S = 60.0  # a waypoint whose way runs into an awake purger's or blightmare's shot rests this long (one
 #                         on another player's pets is killed or gone within a minute or two [INFERENCE])
+PATROL_ROUND_SHOT = True  # a patrol walk's route keeps out of the awake shooters' shots its waypoint was chosen clear of
+#                           (Crawl.round_shot)
 SHOT_WAIT_S = 60.0      # the most the crawl waits out of an awake shooter's shot that covers every way on, with no kill
 #                         between; then on past it with the pets on guard (Team.waited). Live 2026-11-22 20:07:44-20:17
 #                         (hunt-20261122-190724-5bf4, TT level 2): a soulcatcher on the stairs south of the arrival nook,
@@ -1298,6 +1300,20 @@ class Crawl:
                        if t in self.floor.adj and team.shot_at(v, [m], t))
         return frozenset(out), sorted({m["kind"] for m in shy}), [m["serial"] for m in shy]
 
+    def round_shot(self, tiles):
+        """The Mover's routes keep out of `tiles` (shot_tiles) where they can, till the next call; none: no more. choose
+        takes a waypoint with a way clear of an awake shooter's shot, but the walk took the shortest, through it. Live
+        2026-12-24 19:35:38-55 (hunt-20261224-192936-0025, Tidal Tomb 3), another player's giant astral zoa awake 14 off:
+        nine waypoints in 13 s, each walk 3-4 steps into its sight, stopped, the cover back out; its spells begun in
+        those moments landed after, -43 -43 -48, dead."""
+        mv = getattr(self.h, "mover", None)
+        if mv is None or not hasattr(mv, "avoid"):
+            return
+        if tiles and PATROL_ROUND_SHOT:
+            mv.avoid["shot"] = tiles
+        else:
+            mv.avoid.pop("shot", None)
+
     def kept_tiles(self, st) -> tuple[frozenset, list]:
         """The floor tiles where an idle monster we keep off (tamer.Team.kept_off: back_off stepped out of its sight, or
         a walk stopped a step before it, Team.shy_ahead) would see us, out to its range + 1 (first_on_us's margin): the
@@ -1437,6 +1453,7 @@ class Crawl:
         if nxt is None or self.dangerous(nxt) or self.wps[nxt] in (h.mover.avoid.get("traps") or ()):
             return False
         self.wp, self.seek_for = nxt, (found[3] if found is not None else None)
+        self.round_shot(shot)
         self.leg_t, self.looked, self.nothing_t = now, None, None
         w = self.wps[nxt]
         if found is not None:
@@ -1572,6 +1589,7 @@ class Crawl:
         h.doing("patrol", f"Patrolling to {w[0]},{w[1]} (zone {self.zone[self.wp]})", w)
         h.patrolling = True
         start, hold = tuple(pos[:2]), False
+        self.round_shot(self.shot_tiles(st)[0])
         try:
             around = getattr(team, "around_stealth", None)
             with around() if around is not None else contextlib.nullcontext():   # its route round a consort's spot
@@ -1636,6 +1654,7 @@ class Crawl:
             self.wp = None
         finally:
             h.patrolling = False
+            self.round_shot(None)
         if hold:
             h.doing("hold", f"Holding: {why}", start)
             time.sleep(0.4)
