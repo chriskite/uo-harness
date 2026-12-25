@@ -72,6 +72,30 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   with `--others`, and check that the simulator's other players do shoot from range (else add it first, or it shows nothing).
 - **Evidence so far**: 2026-12-24: 1 death (all 145 damage of it).
 
+### tt2-two-deaths: FIX: the two deaths of 2026-12-25 on Tidal Tomb level 2 (a shuttle in the mariner's shot, a long way round to a dying pet)
+
+- **Added**: 2026-12-25, the main session, on the user's standing word (AGENTS.md: Logan's deaths decide). The first two
+  things to try were measured that night and not kept (below): this wants the cause, not a constant.
+- **Where**: tidal_tomb, level 2; any scenario with --crawl.
+- **Question**: (a) 02:49:58-50:12 (hunt-20261225-023259-8ea5): stand-off to (6875, 2020), cover back to (6871, 2017), three
+  rounds, the drowned mariner's cast 28, 36 and 34 on (6873, 2016) half way each time, then a combustive zoa's bolt at 11.
+  Why does `Team.cover_shot` (`STANDOFF_UNSHOT`) pass (6875, 2020) when the cover leaves it at once ("not held by the
+  pets")? [INFERENCE] the mariner counted as the pets' till it hit Logan: 'All Guard Me' had called them off it at
+  02:49:54, and they fought the soulcatcher 17 off it. (b) 02:30:49-58 (hunt-20261225-012423-c37b): 21 steps round the
+  fight for FlUOrencePugh at 13 %, past the mariner and the razorfin, both pets dead on the way, Logan 100 -> 50, then
+  dead 3 s after ("out of its reach", 12 steps through the frenzyfin's and razorfin's reach).
+- **Until then**: `STANDOFF_COVER_REPEAT` 3; `Team.to_pet` walks a route up to 2 x the distance + `TO_PET_DETOUR_STEPS`.
+- **Look**: `python harness/play_review.py --task <id> --moment 02:50:06` and `--moment 02:30:52`; both scenes rebuilt as
+  test_sim tests (the mobs' and pets' places are in that output). In (a) also the 'All Guard Me' at 02:49:54-57 that
+  left the awake mariner to Logan.
+- **Decide**: already settled that both are wrong play. (a) a stand-off tile, and the way to it, out of the shot of every
+  awake shooter no pet of ours fights now, the state of the fight read at that moment; none: stay in cover. (b) no walk
+  whose steps and channel outlast the pet by the rate it is losing hits. Keep by AGENTS.md's rule, 384 pairs each on
+  levels 2 and 3.
+- **Evidence so far**: 2026-12-25: 2 deaths. Not kept, paired seeds, runs with a Logan death: `STANDOFF_COVER_REPEAT` 1:
+  level 2 1 -> 1, level 3 11 -> 15 (384 pairs each), value level; a route to a live pet in a fight capped at its distance
+  + 5: level 2 1 -> 2, level 3 5 -> 7 (192 pairs each), value -1 %.
+
 ### idle-pets-chased: FIX: a melee monster chases and hits Logan while both pets stand idle beside him
 
 - **Added**: 2026-12-25, the user's word (see astral-volley-keep), and his report of the same evening: "Logan stood there
