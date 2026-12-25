@@ -407,6 +407,14 @@ tome "New Player Locations", 0x57C3DEB6; its default rune is Cambria, by the ban
   `VET_LEAVE_KILLS` kills' worth it leaves with the loot: "LEAVING by the moongate: vet supplies 7 left, under 5
   kills' worth (8 at 1.50 a kill)", one `low_supplies` juncture a visit. The next home check then refuses unless the
   drop-off's Resupply refilled them. test_sim `test_vet_supplies`.
+  **A trapped pouch** (`--pouch-check`, on by default since 2026-12-24; `HuntLoop.check_pouch`, user: refuse to enter a
+  dungeon with no live trapped pouch in the pack): before each recall into a dungeon, after the drop-off and the re-gear,
+  the pack must hold a live one (graphic 0x0E79, hue 38, any bag depth): it breaks a Paralyze (`pop_pouch`). None: one
+  storage shelf Resupply at home ("trapped pouches: none live in the pack; the storage shelf's Resupply: …"). Still
+  none: a `low_supplies` juncture (item `trapped pouch`) and the run ends at home, "ABORTED: trapped pouches: no live
+  trapped pouch in the pack, and the storage shelf's Resupply brought none; not going in (--no-pouch-check to go
+  without)". A corpse run is refused the same way. Not for `--winterlands`, which is no dungeon. test_sim
+  `test_pouch_check`.
   **The repair bench** (`--repair`, on by default since 2026-10-27; `HuntLoop.repair_gear`, user: "double click the
   repair bench before each trip into a dungeon to repair our equipment (instrument and armor)"): first of the checks
   before each recall in, at home with a homes.json `repair_bench` (Logan Wolf's 0x5B3BF0CF, 1 tile off the landing;
@@ -619,7 +627,10 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   has no buyers and stays unpriced. A map whose level the client hasn't shown (graphic 0x14EC, "map") counts
   `loot:treasure map`, 18k: the mean of the 51 maps the store has a level for (9/15/17/7/3 of levels 1-5; the user:
   level 1s really do drop less in higher-level content like Tidal Tomb 2 and 3).
-  A skill mastery orb 7k (user 2026-12-24).
+  A skill mastery orb 7k (user 2026-12-24). A bouncing air bubble 550k (user 2026-12-24; Tidal Tomb's rare, graphic
+  0xDD8F, valued by it: nobody asks a looted item's name before the drop-off). In homes.json's `to_chest` since that
+  day: live 20:12:47 (hunt-20261224-195224-f0e6) the drop-off asked its name, found no rule for it and left it in the
+  pack, unlogged; the user put it away by hand.
   Aspect cores by kind from the Discord posts since September (NOTES "Loot prices for the return rule").
   `ctl lumber price "loot:<name>" <gp>` adds one.
 - **The drop-off** (`--drop-off`, default on; homes.json `dropoff`): home after any recall (since 2026-10-21 Logan

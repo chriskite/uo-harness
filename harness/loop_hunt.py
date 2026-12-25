@@ -6725,6 +6725,7 @@ class HuntLoop:
         if self.args.winterlands:
             self.winterlands_ticket()
         self.regear()
+        self.check_pouch()
         repaired = self.repair_gear()
         if repaired:
             self.shelve_spares()
@@ -6928,6 +6929,43 @@ class HuntLoop:
                              {"item": "instrument"})
         raise Abort("no instrument in the pack: not going in (the bard skills and songs need one; "
                     "--no-discord --no-peace --no-provoke --no-songs to go without)")
+
+    def check_pouch(self):
+        """--pouch-check (on by default; user 2026-12-24: "refuse to enter a dungeon when Logan has no live trapped pouch
+        in his pack"): no recall into a dungeon without one (pouch.live, any depth): it breaks a Paralyze (pop_pouch).
+        None after the drop-off: one storage shelf Resupply at home, then a low_supplies juncture (item `trapped pouch`)
+        and the run ends there. Not for --winterlands, which is no dungeon."""
+        if not self.args.pouch_check or self.args.winterlands:
+            return
+
+        def has():
+            st = self.state()
+            return bool(pouch.live(st["world"], self.backpack(st)))
+        if has():
+            return
+        why = "no live trapped pouch in the pack"
+        st = self.state()
+        me = st["world"].get("self") or {}
+        home = home_mod.for_character(me.get("name"))
+        serial = next((int(s["serial"], 16) for s in ((home or {}).get("dropoff") or {}).get("steps") or []
+                       if "storage shelf" in (s.get("name") or "")), None)
+        if serial is not None and home_mod.at_home(self.pos(st), me.get("map"), home):
+            self.doing("store", "Taking trapped pouches from the shelf")
+            landing = tuple(home["landing"][:2])
+            if tuple(self.pos(st)[:2]) != landing:
+                self.mover.walk_to(lambda: landing, 0, "to the home landing tile")
+            try:
+                res = shelf.resupply(escape_mod.LinkIO(self.link), self.human, serial)
+                got = "; ".join(res["lines"]) or "no line"
+            except shelf.ShelfError as e:
+                got = str(e)
+            log(f"trapped pouches: none live in the pack; the storage shelf's Resupply: {got}")
+            if has():
+                return
+            why += ", and the storage shelf's Resupply brought none"
+        self.memory.juncture("hunt", "low_supplies", f"Trapped pouches: {why}; not going in", "attention",
+                             {"item": "trapped pouch", "have": 0, "need": 1})
+        raise Abort(f"trapped pouches: {why}; not going in (--no-pouch-check to go without)")
 
     def check_vet(self):
         """--pets: no recall in under VET_MIN_KILLS + VET_LEAVE_KILLS kills' worth of vet supplies at vet_rate (a
@@ -10702,6 +10740,9 @@ def arg_parser() -> argparse.ArgumentParser:
                          "crook activated, pets left behind fetched from the stablemaster (also at the run's start), "
                          "dead pets resurrected and healed to full; nothing missing, nothing done. A step that leaves "
                          "the kit short ends the run at home (a low_supplies juncture)")
+    ap.add_argument("--pouch-check", action=argparse.BooleanOptionalAction, default=True,
+                    help="no recall into a dungeon without a live trapped pouch in the pack: one storage shelf Resupply "
+                         "at home, then the run ends there (HuntLoop.check_pouch; user 2026-12-24)")
     ap.add_argument("--soul-jars", action=argparse.BooleanOptionalAction, default=True,
                     help="Field of Souls: with an empty soul jar in the pack, walk to an eerie corpse in view and "
                          "fill the jar there (soul_jar.py; user 2026-10-17)")

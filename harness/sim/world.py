@@ -5527,6 +5527,10 @@ class World:
             self.metrics["gold_banked"] = self.metrics["gold_looted"]
             self.metrics["items_banked_gp"] = self.metrics["items_looted_gp"]    # the loot items too (World._loot)
             self.loot_stones[1] = self.loot_stones[0]
+            if (self.items.get(LOOT_BAG) or {}).get("hue") == 0:
+                # the shelf's trapped pouches: one popped on the trip replaced (HuntLoop.check_pouch goes nowhere without)
+                self.items[LOOT_BAG] = {**self.items[LOOT_BAG], "hue": pouch.TRAPPED_HUE}
+                self.send(P.contained(LOOT_BAG, pouch.POUCH_GRAPHIC, 1, self.backpack, hue=pouch.TRAPPED_HUE))
             for kind, n in (RESUPPLY or {}).items():
                 if kind in self.supply:
                     s, graphic, c = self.supply[kind]

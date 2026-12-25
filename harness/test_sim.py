@@ -2915,6 +2915,74 @@ def test_essence_sim():
           f"{err} {w.essence} {lines[-4:]}")
 
 
+def test_pouch_check():
+    print("== no recall into a dungeon without a live trapped pouch in the pack: one shelf Resupply at home, then the run "
+          "ends there (user 2026-12-24); a pouch in the pack: in ==")
+    import json
+    import loop_hunt
+    from sim import packets as simP
+    from sim import world as simworld
+    out = {}
+    saved = loop_hunt.shelf.resupply, loop_hunt.home_mod.at_home, loop_hunt.home_mod.for_character
+    house = {"landing": [0, 0], "dropoff": {"steps": [{"serial": "0x6CEB65CD", "name": "a storage shelf"}]}}
+    # (the pack's pouch, what the shelf gives): a live one, in a bag, a popped one, none
+    for case, hue, gives, extra in (("live", 38, False, ()), ("none, the shelf out", None, False, ()),
+                                    ("popped, the shelf out", 0, False, ()), ("none, the shelf has one", None, True, ()),
+                                    ("none, --no-pouch-check", None, False, ("--no-pouch-check",)),
+                                    ("none, Winterlands", None, False, ())):
+        w = world_with([], seed=7)
+        if hue is None:
+            del w.items[simworld.LOOT_BAG]
+        else:
+            w.items[simworld.LOOT_BAG]["hue"] = hue
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-regear", "--no-repair", "--no-armor-aspect", *extra))
+        house["landing"] = list(w.player.pos[:2])
+        asked, went = [], []
+
+        def resupply(io, human, serial, w=w, gives=gives, asked=asked):
+            asked.append(serial)
+            if gives:
+                w.items[simworld.LOOT_BAG] = {"graphic": 0x0E79, "amount": 1, "container": w.backpack, "kind": "pouch",
+                                              "hue": 38}
+                w.send(simP.contained(simworld.LOOT_BAG, 0x0E79, 1, w.backpack, hue=38))
+            return {"lines": [] if gives else ["No resupply: Trapped Pouch"]}
+        loop_hunt.shelf.resupply = resupply
+        loop_hunt.home_mod.at_home, loop_hunt.home_mod.for_character = (lambda *a: True), (lambda name: house)
+        loop.args.enter_recall = 0x444AB1F3
+
+        def recall(book, rune, bank, leg, went=went):
+            went.append(leg)
+            return {"ok": False, "failure": "the test ends here"}
+        loop.recall = recall
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.5)
+                try:
+                    if "Winterlands" in case:
+                        loop.args.winterlands = "normal"
+                        loop.check_pouch()
+                        went.append("in")
+                    else:
+                        loop.recall_in()
+                    why = ""
+                except loop_hunt.Abort as e:
+                    why = str(e)
+                low = [json.loads(j[1])["item"] for j in store.con.execute("SELECT kind, data FROM junctures").fetchall()
+                       if j[0] == "low_supplies"]
+            out[case] = (went, len(asked), low, "trapped pouch" in why and "not going in" in why)
+        finally:
+            loop_hunt.shelf.resupply, loop_hunt.home_mod.at_home, loop_hunt.home_mod.for_character = saved
+            store.close()
+            simclock.uninstall(patched)
+    refused = ([], 1, ["trapped pouch"], True)
+    check("a live pouch: in, the shelf not touched; none or a popped one, the shelf out: refused at home, one "
+          "low_supplies 'trapped pouch'; the shelf brings one: in; --no-pouch-check and Winterlands: not asked",
+          out == {"live": (["in"], 0, [], False), "none, the shelf out": refused, "popped, the shelf out": refused,
+                  "none, the shelf has one": (["in"], 1, [], False),
+                  "none, --no-pouch-check": (["in"], 0, [], False), "none, Winterlands": (["in"], 0, [], False)},
+          str(out))
+
+
 def test_vet_supplies():
     print("== vet supplies: no trip in under 15 kills' worth, the leave under 5 kills' worth ==")
     # live hunt-20261208-175504-fd50 (Tidal Tomb 2): 140, 100, 49, 14 at the recalls in (147 uses over 130 kills), the
@@ -19861,7 +19929,7 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
-              test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
+              test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
               test_bard_step_hurt,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,

@@ -679,6 +679,12 @@ Paste this (or point the session at this section) to start an overseer.
 >    `low_supplies` juncture with item `veterinary supplies`), and inside it leaves with the loot under 5 kills' worth
 >    ("vet supplies 7 left, under 5 kills' worth …"). Either: the shelf's Resupply is short of them (that day "No
 >    resupply: Veterinary Supplies"); tell the user (restocking is theirs) and start nothing until they answer.
+>    **The trapped pouches**: since 2026-12-24 (user) the runner won't recall into a dungeon without a live trapped pouch
+>    in the pack. None after the drop-off: it tries one shelf Resupply, then ends at home: "ABORTED: trapped pouches: no
+>    live trapped pouch in the pack, and the storage shelf's Resupply brought none; not going in (--no-pouch-check to go
+>    without)", a `low_supplies` juncture with item `trapped pouch`. Tell the user (stocking the shelf is theirs) and
+>    start nothing until they answer; `--no-pouch-check` only on their word. A corpse run is refused too: tell them at
+>    once, its 15 minutes run. Winterlands isn't checked.
 >    **The repair bench**: since 2026-10-27 the runner double-clicks the house's repair bench (0x5B3BF0CF, by the
 >    landing) before each recall in: the armor and the instruments' uses repaired ("repair bench: Repaired N
 >    items."). Out of charges it won't go ("the repair bench is out of charges …: not going in", a `low_supplies`
