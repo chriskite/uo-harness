@@ -32,6 +32,7 @@ many reach BURST_HIGH.
 import argparse
 import collections
 import datetime
+import glob
 import json
 import os
 import sys
@@ -226,6 +227,21 @@ def window(s):
     return tuple(datetime.datetime.fromisoformat(x).timestamp() for x in (lo, hi))
 
 
+def captures_in(windows, logs) -> list[str]:
+    """The tags of the captures (session_<YYYYmmdd_HHMMSS>.jsonl, open from its tag's time to its last write) that overlap
+    one of `windows`."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(logs, "session_*.jsonl"))):
+        tag = os.path.basename(path)[len("session_"):-len(".jsonl")]
+        try:
+            start = datetime.datetime.strptime(tag, "%Y%m%d_%H%M%S").timestamp()
+        except ValueError:
+            continue
+        if any(start < hi and os.path.getmtime(path) > lo for lo, hi in windows):
+            out.append(tag)
+    return out
+
+
 def print_table(seconds, dmg, nums=None, kinds=None):
     """The attacker table; `nums` and `kinds` None for the simulator's (run.py keeps damage only)."""
     tot = sum(dmg.values())
@@ -250,7 +266,7 @@ def print_bursts(seconds, windows, n, label):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--scenario")
-    ap.add_argument("--tags", help="capture tags, comma-separated")
+    ap.add_argument("--tags", help="capture tags, comma-separated (default: every capture overlapping a --window)")
     ap.add_argument("--window", action="append", default=[], help="ISO start/end, e.g. 2026-11-27T11:19/2026-11-27T12:51")
     ap.add_argument("--area", help="x0,y0,x1,y1 (default: the scenario's area)")
     ap.add_argument("--sim", action="append", default=[],
@@ -281,7 +297,10 @@ def main():
     windows = [window(w) for w in a.window]
     total = [0, collections.Counter(), collections.Counter(), collections.Counter()]
     every = []
-    for tag in a.tags.split(","):
+    tags = a.tags.split(",") if a.tags else captures_in(windows, a.logs)
+    if not tags:
+        ap.error("no capture: give --tags, or a --window that holds one")
+    for tag in tags:
         s, d, n, k, ev = scan(tag, keys, specials_by_action(sc), area, windows, a.logs, casters)
         total[0] += s
         every += ev

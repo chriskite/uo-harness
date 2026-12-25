@@ -440,7 +440,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `challenger`, committing them together.
 - **Evidence so far**: none.
 
-### sim-governor-live: does a 16-worker simulator batch beside a live hunt keep the game's lag down?
+## Done
+
+### sim-governor-live: does a 16-worker simulator batch beside a live hunt keep the game's lag down? (done 2026-12-25)
 
 - **Added**: 2026-12-18, the simulator speed-up (docs/PLAN.md "Simulator speed-up"; user 2026-12-19: 16 workers while
   a live task plays, both threads of the upper half of the cores, 4 from a 150 ms lag median). Checked beside
@@ -473,8 +475,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   2026-12-23 (nightly, 2026-12-22 04:00 to 2026-12-23 04:00): no `lag: ... holding` line in the day's 15 hunt task logs;
   38 batches of more than 2 runs ended in it, 10 inside a hunt task's span. Holds during batches 0, holds without 0 (5
   of 5 days: no evidence for `cpu_budget.SMT = False`).
-
-## Done
+  2026-12-25 (nightly, 2026-12-23 04:00 to 2026-12-25 04:00): no `lag: ... holding` line in the two days' hunt task logs;
+  93 batches of more than 2 runs ended in them, 65 inside a hunt task's span. Holds during batches 0, holds without 0.
+- **Answer** (2026-12-25, nightly): over 7 days of hunts no lag hold, inside a batch's span or out of one, with 174 batches
+  ending beside a hunt since 2026-12-19: 16 workers stay (`cpu_budget.SMT` True).
 
 ### black-ice-second-wave: FIX: the black ice's second wave reaches the tile he stepped out to (done 2026-12-25)
 
