@@ -689,6 +689,9 @@ GUARD_WAIT_S = 0.0            # walk_in_guarded: beside the teleporter, at most 
 DASH_CLEAR_R = 1              # ...unless a monster in war mode not beside us stands within this of the way still ahead:
 #                               then the fight there (dash_blocker; live 2026-11-02 16:28; the live layout's replay
 #                               sim/fight1627.py, the grip on: deaths 22 -> 5 of 24; "round" them found no way 23 of 24)
+# ...or an idle one that grips: live 2026-12-25 00:54:02-05 (hunt-20261225-001254-9dd0) a noughtilus waking 13 steps from
+# Tidal Tomb level 1's teleporter sent Logan past the bottomfeeder asleep beside it: bitten, gripped, fed on (15 + 32)
+DASH_IDLE_GRIP = True
 WALK_FOUGHT_S = 1200.0        # --fight-via: a fought leg not at its teleporter after this long aborts (the escape)
 # A walk in's leg whose way ground items shut (agent_link.WalkShut: Inferno level 1's gateway portcullis, down across
 # (7585-7591, 2103) from 02:17:55 on 2026-12-16, three runs ended "no route" and the escape; at 01:43 two of its seven
@@ -8363,11 +8366,16 @@ class HuntLoop:
         into it: live 2026-11-02 16:27:58-28:07 (hunt-20261102-142649-1bdb) "attacked 11 steps from it; through it now"
         on Tidal Tomb level 1 went in among a dungeon-nest crab, a lowtide scavenger and a bottomfeeder by the
         teleporter; the bottomfeeder's grip held him 2.6 s among them, 74 -> 0 (docs/NOTES.md "Tidal Tomb: dead
-        dashing for the teleporter")."""
+        dashing for the teleporter"). An idle gripper (tamer.GRIPPERS) there the same (DASH_IDLE_GRIP): it wakes on
+        Logan in front and holds him a step short; the stand first, then the walk's lead sends the pets at it."""
         ahead = [tuple(t[:2]) for t in path[1:]]
         for c, kind in self.war_monsters(st):
             if any(cheb(c, t) <= DASH_CLEAR_R for t in ahead):
                 return f"the {kind} at {c}"
+        if DASH_IDLE_GRIP and self.team is not None:
+            for m in self.team.view(st).mobs:
+                if not m["war"] and m["kind"] in tamer.GRIPPERS and any(cheb(m["pos"], t) <= DASH_CLEAR_R for t in ahead):
+                    return f"the idle {m['kind']} at {tuple(m['pos'][:2])}"
         return None
 
     def war_monsters(self, st) -> list:

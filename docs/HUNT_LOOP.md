@@ -3319,7 +3319,10 @@ moongate, and never near a red one).
     crabs by the teleporter, the bottomfeeder's grip held Logan 2.6 s, dead; docs/NOTES.md "Tidal Tomb: dead dashing for
     the teleporter"): a monster in war mode, not one already beside us, within `DASH_CLEAR_R` 1 of the way still ahead
     (`HuntLoop.dash_blocker`): "<label>: attacked N steps from it; no dash: the way there passes the <kind> at (x, y)",
-    and the stand (`walk_in_fight`) instead. **Held on the dash** (`Mover.held`: a grip, a net): the dash ends, "<label>:
+    and the stand (`walk_in_fight`) instead. Nor past an idle gripper there (`DASH_IDLE_GRIP`, nightly 2026-12-25; live
+    00:54:02-05, hunt-20261225-001254-9dd0: a noughtilus woke 13 steps from Tidal Tomb level 1's teleporter, the dash
+    went into the bottomfeeder asleep beside it, 15 and 32 of feeds): the stand, then the pets at it first
+    (test_sim `test_tidal_dash_idle_gripper`). **Held on the dash** (`Mover.held`: a grip, a net): the dash ends, "<label>:
     held on the dash; the pets take what's on us", the stand, then the walk on. sim/fight1627.py replays the live
     layout; test_sim `test_tele_dash_blocked`. **No potion stop on the dash** (since 2026-12-14; live 21:33:55-58 an
     amber elemental woke beside Logan 4 steps from Mount Petram's north strip, the dash's potion stop at 77 held him

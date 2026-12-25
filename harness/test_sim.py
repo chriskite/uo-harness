@@ -8580,10 +8580,11 @@ LIVE_ANIM_LAG = (0.05, 0.09, 0.19, 0.33, 0.37, 0.45, 0.73, 0.81, 0.86, 0.98, 1.0
 LIVE_EMOTE_LAG = (0.45, 0.47, 0.48, 0.5, 0.6, 0.62, 0.64, 0.66, 0.72, 0.82)
 
 
-def _lead_scene(me, pets_at, spawns, seconds, seed, was=False, via=None, feed=False):
+def _lead_scene(me, pets_at, spawns, seconds, seed, was=False, via=None, feed=False, wake=None, sets=()):
     """A live moment of the walk in to Tidal Tomb level 1's teleporter (6609, 2060) from Logan's tile `me` (x, y, z), under
     the live lags; `was`: the runner before 2026-12-24's hold (loop_hunt.LEAD_EYES, LEAD_GUARD, tamer.DIG_LOCK off);
-    `via`: loop_hunt.PETS_FIRST_VIA for it; `feed`: a bottomfeeder beside its target grips it at once, every time.
+    `via`: loop_hunt.PETS_FIRST_VIA for it; `feed`: a bottomfeeder beside its target grips it at once, every time;
+    `wake` (kind, r): one of that kind goes to war with Logan as he comes within r of it; `sets`: ((module, name, value), ...).
     -> ({'<kind>: <monster>': damage on Logan}, the runner's log)."""
     import collections
     import loop_hunt
@@ -8599,12 +8600,19 @@ def _lead_scene(me, pets_at, spawns, seconds, seed, was=False, via=None, feed=Fa
     class Over(Exception):
         pass
 
+    sleeper = next((m for m in w.mobs.values() if m.key == wake[0]), None) if wake else None
+
     def tick(now):
+        nonlocal sleeper
         tick0(now)
+        if sleeper is not None and tamer.cheb(sleeper.pos, pl.pos) <= wake[1]:
+            sleeper.target, sleeper.threat = pl.serial, {pl.serial: 1.0}
+            w._warm(sleeper, True)
+            sleeper = None
         if w.t - start > seconds:
             raise Over()
     clock.on_advance = tick
-    mods = ((simlink, "ANIM_LAG_S", LIVE_ANIM_LAG), (simlink, "WAR_LAG_S", LIVE_ANIM_LAG),
+    mods = (*sets, (simlink, "ANIM_LAG_S", LIVE_ANIM_LAG), (simlink, "WAR_LAG_S", LIVE_ANIM_LAG),
             (simlink, "EMOTE_LAG_S", LIVE_EMOTE_LAG)) \
         + (((loop_hunt, "LEAD_EYES", False), (loop_hunt, "LEAD_GUARD", False), (tamer, "DIG_LOCK", {})) if was else ()) \
         + (((loop_hunt, "PETS_FIRST_VIA", via),) if via is not None else ())
@@ -8694,6 +8702,25 @@ def test_tidal_lead_ooze():
     of = lambda rows: sum(n for d in rows for k, n in d.items() if "oozing noughtilus" in k)     # noqa: E731
     check("the noughtilus on Logan over seeds 1-4 a third or less of the hold's before",
           of(was) >= 60 and 3 * of(now) <= of(was), f"now {now} before {was}")
+
+
+def test_tidal_dash_idle_gripper():
+    print("== Tidal Tomb level 1 (live 2026-12-25 00:54:02-05): a noughtilus waking 13 steps from the teleporter, a "
+          "bottomfeeder asleep beside it: no dash into its grip, the pets at it first, under the live lags ==")
+    # hunt-20261225-001254-9dd0, capture 20261224_105200, from the rune at (6641, 2056): "oozing noughtilus in war mode 6 tiles
+    # off coming 13 steps from it; through it now", the bottomfeeder at (6610, 2057) awake with Logan 2 off: 15, then its grip
+    # and 32 of feeds
+    import loop_hunt
+    spawns = [("oozing noughtilus", (6622, 2050, 24)), ("mermadon", (6624, 2044, 24)), ("bottomfeeder", (6610, 2057, 3))]
+
+    def run(on):
+        return [_lead_scene((6641, 2056, 24), ((6641, 2056), (6641, 2056)), spawns, 45.0, seed, feed=True,
+                            wake=("oozing noughtilus", 6), sets=((loop_hunt, "DASH_IDLE_GRIP", on),)) for seed in range(1, 5)]
+    now, was = run(True), run(False)
+    check("nothing of the bottomfeeder's on Logan in seeds 1-4, and through the teleporter",
+          not any("bottomfeeder" in k for d, _ in now for k in d) and all("teleported to [6834" in log for _, log in now),
+          str([d for d, _ in now]))
+    check("...the dash before: fed on", any("feed: bottomfeeder" in d for d, _ in was), str([d for d, _ in was]))
 
 
 def test_tidal_ooze_keep():
@@ -22189,7 +22216,8 @@ def main():
               test_cast_then_flight, test_cast_lost_out_of_range, test_cast_not_interrupted, test_trace_roundtrip,
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
-              test_tidal_lead_unseen, test_tidal_lead_ooze, test_tidal_lead_feed, test_tidal_l1_spawns,
+              test_tidal_lead_unseen, test_tidal_lead_ooze, test_tidal_lead_feed, test_tidal_dash_idle_gripper,
+              test_tidal_l1_spawns,
               test_tidal_ooze_keep,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
               test_tidal_leave_crab, test_tidal_transit_pets_first, test_tidal_grip_kill, test_tidal_flight_guard,
