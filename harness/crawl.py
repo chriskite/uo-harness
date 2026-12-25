@@ -1715,6 +1715,8 @@ class Crawl:
                 raise
             log(f"patrol to {w}: {e}; skipping it for {RESPAWN_S:.0f} s")
             self.depleted[self.wp] = now + RESPAWN_S
+            if self.seek_for is not None:
+                self.seek_off[self.seek_for] = now + AWAKE_SHY_REST_S    # nor the monster sought there, at once again
             self.wp = None
         finally:
             h.patrolling = False

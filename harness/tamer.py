@@ -5770,12 +5770,15 @@ class Team:
         (pathfind.Walk.can_walk), never onto a known teleporter tile or one beside it (teleporters come in fields: live
         2026-10-18 21:05:41 the step off the tank 3 tiles from the known one at (5522, 637) went onto (5522, 636), unknown
         till then, and out to Maus 3); with `through` (a tile predicate) only by tiles it passes, the start exempt. Never
-        through a known spike trap (Mover.traps) nor onto a tile of a trap field (trap_field: Mover.avoid "traps"): the
+        through a known spike trap (Mover.traps) or a locked door (Mover.locked_walls: the front's walk ended on the cell
+        door (7338, 1166) of Time Dungeon 1, the way on shut: the simulator let him in and every route failed from there)
+        nor onto a tile of a trap field (trap_field: Mover.avoid "traps"): the
         field's tiles are walked through to leave it, never a place to stand (the review of hunt-20261216-084456-552f,
         finding 1: "keeping off the tank" chose (5534, 1102) in the field, 5 traps on the way)."""
         start = tuple(origin) if origin is not None else v.pos
         tele = [t for t in v.h.mover.teleporter_tiles(v.st["world"]["self"].get("map")) if cheb(t, start) <= steps + 1]
-        near = {(x + dx, y + dy) for x, y in tele for dx in (-1, 0, 1) for dy in (-1, 0, 1)} | v.h.mover.traps
+        near = {(x + dx, y + dy) for x, y in tele for dx in (-1, 0, 1) for dy in (-1, 0, 1)} | v.h.mover.traps \
+            | v.h.mover.locked_walls
         field = v.h.mover.avoid.get("traps")
         out, frontier = {start: 0}, [start]
         for k in range(1, steps + 1):

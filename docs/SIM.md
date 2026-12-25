@@ -9850,6 +9850,17 @@ of the 28 hits on Logan came with its target 2-12 off. Now a spray's `after_swin
 that long after its first swing since its war flag (`Mob.swing_from`), its `every_s` running on through a peace. test_sim
 `test_time_headless_slam_beside` (fails before on 5 of 5 seeds).
 
+### Time Dungeon: a locked cell's door is no tile to step onto (nightly 2026-12-25)
+
+A 20-minute simulated run (seed 2, `test_time_hunt` with `SLAM_MEET` below) stood for good at (7339, 1165), "patrol to
+(7353, 1168): no route from (7339, 1165); skipping it for 600 s" thousands of times. The front's walk ("front at the
+greater headless ... at (7347, 1169): 4 steps to (7338, 1166)") had ended on the locked cell's own door, a step aside went on
+into the cell, and the routes, which take the door for the wall it is (`Mover.locked_walls`), found no way out. Now no step
+aside, stand-off or front walk goes onto a locked door's tile (`Team.tiles_within`), and a monster whose patrol has no route
+is not sought again for 60 s (`Crawl.seek_off`; before, `seek` chose the waypoint just skipped again at once). test_sim
+`test_time_locked_cells_known`; the run now ends with 28 kills and 48,181 gold banked. [INFERENCE] The run under the lags that
+did not end on 2026-12-24 (seed 29) may be the same.
+
 ## Aegis Keep (2026-12-19)
 
 User 2026-12-19: "I've crawled the Aegis Keep dungeon a few times yesterday and today. Use that data to build it in the

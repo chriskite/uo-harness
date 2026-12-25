@@ -20577,9 +20577,16 @@ def test_time_locked_cells_known():
         with contextlib.redirect_stdout(io.StringIO()) as out:
             loop.crawl = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
             loop.crawl.setup(loop.state())
+            v = loop.team.view(loop.state())
+            asides = {t[:2] for t in loop.team.tiles_within(v, 7, origin=(7339, 1168, w.stand_z(7339, 1168, 0)))}
     finally:
         store.close()
         simclock.uninstall(patched)
+    # simulator, nightly 2026-12-25: the front's walk at the headless on (7347, 1169) ended on the door's tile, the step
+    # apart from the pets in the cell, and no route from there went anywhere: the patrol spun on "no route" for good
+    check("no step aside, stand-off or front walk ends on the cell's door or behind it",
+          (7340, 1168) in asides and not [t for t in asides if 7336 <= t[0] <= 7340 and 1162 <= t[1] <= 1166],
+          f"{sorted(t for t in asides if 7336 <= t[0] <= 7340 and 1162 <= t[1] <= 1166)}")
     m = loop.mover
     behind = [w_ for w_ in loop.crawl.wps if 7336 <= w_[0] <= 7340 and 1162 <= w_[1] <= 1165]
     check("both cells' doors are walls from the start, no waypoint in the cell, the floor cut there",
