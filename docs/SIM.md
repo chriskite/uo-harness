@@ -9997,8 +9997,8 @@ landing home, seeds 17-80, per hour on the level (value a game hour):
 | ... and no walk to a hurt pet while the slam is due (out) | 64 | 10 | 122 + 11 | 532 | 6.7 | 71.4 | 122,159 |
 
 With its slam where it lands live, the runner of 2026-12-24 takes more of it, not less (live 377 an hour, on an older
-runner). What is left (16 runs read, 46 hits): 18 with the headless on Logan himself, and most of the others a walk or a
-stand-off crossing its ring as it reached the pets. The slam
+runner). What is left (16 runs read, 46 hits): 21 with the headless on Logan himself, 7 on the walk to a hurt pet, the rest
+mostly on another walk or a stand-off begun as it reached the pets. The slam
 is not under the 50 an hour aimed at. Its clock (15.0 s at least) was tried on the walk to a hurt pet beside it: none till
 its first cue, nor from 13 s after its last. Less of the slam, but 3 more of 64 runs with a Logan death and 1.5 % less
 value: left out. Tried before the rule on 8 seeds each (17-24, the corrected simulator, its slam and wall hit on Logan an
@@ -10008,7 +10008,7 @@ an hour, some 78,000 of its 123,000 gold at the live 1,821-2,120 a corpse [INFER
 
 ### Time Dungeon: a locked cell's door is no tile to step onto (nightly 2026-12-25)
 
-A 20-minute simulated run (seed 2, `test_time_hunt` with `SLAM_MEET` below) stood for good at (7339, 1165), "patrol to
+A 20-minute simulated run (seed 2, `test_time_hunt` with `SLAM_MEET` above) stood for good at (7339, 1165), "patrol to
 (7353, 1168): no route from (7339, 1165); skipping it for 600 s" thousands of times. The front's walk ("front at the
 greater headless ... at (7347, 1169): 4 steps to (7338, 1166)") had ended on the locked cell's own door, a step aside went on
 into the cell, and the routes, which take the door for the wall it is (`Mover.locked_walls`), found no way out. Now no step
