@@ -2499,7 +2499,7 @@ class Team:
         self.grip = None                 # (monotonic time of a GRIPPERS line, its creature types) till grip_kill answers
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
-        self.kill_idle = False           # its target was idle then (spray_cone: a SPRAY_ORDER one's cone before it wakes)
+        self.kill_slept = False          # its target was idle then (spray_cone: a SPRAY_ORDER one's cone before it wakes)
         self.kill_seen = None            # (serial, its tile, when) of a SPRAY_ORDER target in view (kill_order_over)
         self.area_kill_said = None       # (serial, the other awake one) area_kill last logged its no-'All Kill' for
         self.attack_t = {}               # serial -> first seen attacking us (this engagement)
@@ -6989,7 +6989,7 @@ class Team:
             # the pets on their way to it: toward where they will stand too; sent at it idle, there alone (its first wave
             # comes a second and more after they wake it)
             to = {nav.facing(c, self.pet_end((p["x"], p["y"]), c)) for p in pets if (p["x"], p["y"]) != c}
-            if to and self.kill_idle:
+            if to and self.kill_slept:
                 axes, mob = set(), {}
             axes |= to
         if mob.get("direction") is not None:
@@ -10318,7 +10318,7 @@ class Team:
         self.count("kill_commands")
         if not settle or type_key(mob.get("name")) in SPRAY_ORDER:    # a sprayer: out of its cone at once (sprayers)
             self.kill_order, self.kill_mark = serial, (mark, time.monotonic())
-            self.kill_idle = not (mob.get("flags") or 0) & aggro.WAR
+            self.kill_slept = not (mob.get("flags") or 0) & aggro.WAR
             self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic()) if mob.get("x") is not None else None
             return
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
