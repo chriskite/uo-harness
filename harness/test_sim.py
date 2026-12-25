@@ -22325,6 +22325,13 @@ def test_tidal_spawn_fill():
     check("a third of the 37 spawns in view of the way through level 2 up at once", 8 <= seen / n <= 16, f"{seen / n:.1f}")
     check("the zoa by the arrival up about half the time", 0.35 <= zoa / n <= 0.72, f"{zoa / n:.2f}")
     check("the combustive zoa none of 38 passes found at its October tile hardly ever", never / n <= 0.08, f"{never / n:.2f}")
+    # places a type was first seen at on 30-70 of the 177 visits to level 3 with no spawn of it there
+    at = [(s["key"], s["at"][:2]) for s in load_scenario("tidal_tomb")["spawns"]]
+    none = [k for k in (("colossal pincer crab", (7127, 2135)), ("giant astral zoa", (7107, 2101)),
+                        ("colossal scourgeon", (7222, 2141)), ("greater frenzyfin", (7194, 2089)),
+                        ("greater voidfin", (7180, 2090)), ("tidal sea serpent", (7118, 2171)))
+            if not any(k[0] == key and sim_cheb(k[1], xy) <= 6 for key, xy in at)]
+    check("a spawn at each of the six places level 3's monsters were seen most without one", not none, f"{none}")
 
 
 def test_winterlands_spawn_fill():
