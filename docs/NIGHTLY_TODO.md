@@ -110,22 +110,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   (docs/HUNT_LOOP.md "Shot from afar with the pets idle beside us"); don't widen that again.
 - **Evidence so far**: 2026-12-24: 2 (22:09:14 the outrider, 100 to 11; 22:57:55 the enforcer, 100 to 17).
 
-### vet-channel-out-of-reach: FIX: a vet channel ends with the pets a tile or two out of reach
-
-- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-202436-f8d4 finding 2.
-- **Where**: tidal_tomb; any scenario with pets and --vet-range.
-- **Question**: none.
-- **Until then**: `Team.dip` alone steps in for a finish, and only for pets inside an area hit wider than the vet range
-  (`Team.wide`); `Team.to_pet` returns while a channel runs. 14 of 309 channels ended "too far from every pet at the finish",
-  5 of them for a pet at 20-57 %; two of the run's three pet deaths came 6-9 s after one.
-- **Look**: the "too far from every pet" lines in hunt-20261224-202436-f8d4, e.g. 20:26:13 (pet 20 %, 6 off, Logan still),
-  20:34:23, 20:42:16 (gone to loot mid-channel), 21:21:49.
-- **Decide**: already settled: the dip serves any channel begun for a pet under its heal threshold that is beyond
-  --vet-range as the finish nears, with the same tile choice, timing and refusals; no corpse walk out of that pet's reach
-  while such a channel runs. Test: a pet drifting from 4 to 6 off in mid-channel: a step in, the channel heals. Batch:
-  Tidal Tomb 3; "too far" lines a run, value/h, runs with a Logan death. Not kept if damage on Logan rises with no value.
-- **Evidence so far**: 2026-12-24: 14 of 309.
-
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
 - **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
@@ -674,6 +658,27 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Answer** (2026-12-25, nightly): 91 such walks (10 asked), a pet death after 1 (3 of 10 asked): `LOOT_PETS_CLEAR` stays
   off, no batches rerun. The patrol half was answered on 2026-12-24 (`PATROL_HOLD` on).
 
+### vet-channel-out-of-reach: FIX: a vet channel ends with the pets a tile or two out of reach (done 2026-12-25)
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-202436-f8d4 finding 2.
+- **Where**: tidal_tomb; any scenario with pets and --vet-range.
+- **Question**: none.
+- **Until then**: `Team.dip` alone steps in for a finish, and only for pets inside an area hit wider than the vet range
+  (`Team.wide`); `Team.to_pet` returns while a channel runs. 14 of 309 channels ended "too far from every pet at the finish",
+  5 of them for a pet at 20-57 %; two of the run's three pet deaths came 6-9 s after one.
+- **Look**: the "too far from every pet" lines in hunt-20261224-202436-f8d4, e.g. 20:26:13 (pet 20 %, 6 off, Logan still),
+  20:34:23, 20:42:16 (gone to loot mid-channel), 21:21:49.
+- **Decide**: already settled: the dip serves any channel begun for a pet under its heal threshold that is beyond
+  --vet-range as the finish nears, with the same tile choice, timing and refusals; no corpse walk out of that pet's reach
+  while such a channel runs. Test: a pet drifting from 4 to 6 off in mid-channel: a step in, the channel heals. Batch:
+  Tidal Tomb 3; "too far" lines a run, value/h, runs with a Logan death. Not kept if damage on Logan rises with no value.
+- **Evidence so far**: 2026-12-24: 14 of 309.
+  2026-12-25 (nightly): 886 of 12,832 over the hunt logs of 2026-12-18 to 12-25 (6.9 %).
+- **Answer** (2026-12-25): built and on (`tamer.DIP_FAR`, `Team.vet_waiting`, `Team.vet_corpse`). Tidal Tomb 3, 32 runs each:
+  "too far" 3.7 -> 1.8 a run, runs with a Logan death 4 -> 2, value 237,203 -> 244,946 an hour, damage on Logan 442 -> 421
+  an hour, pet deaths 47 -> 26. docs/SIM.md "Tidal Tomb: the vet channels that ended out of reach"; test_sim
+  `test_vet_channel_drift`. The next live runs' "too far" share against 6.9 % is the check that it works there.
+
 ### astral-volley-keep: FIX: the giant astral zoa's volley is not in the data, so Logan stands 2 tiles too close (done 2026-12-25)
 
 - **Added**: 2026-12-25, the user's word: "have the nightly agent fix those issues" (the six FIX items here, in this
@@ -696,7 +701,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   14 of the toxic's); 14 more of the giant astral's in 20261224_105200, on Logan in 10.
 - **Answer** (2026-12-25): both have it. `TARGET_AREA_FAR` is (12, 7) for the giant astral and the giant toxic zoa, and
   `Team.dip_zone` holds them at --vet-range 5. The three on Logan of 2026-12-24 fit the radius of 6: he stood 4 off the
-  nearest pet struck with him (4, 5 and 5 off the farther one). docs/SIM.md "Tidal Tomb: the giant zoas' volley against the
+  nearest pet struck with him (4, 5 and 5 off the farther one). The batch of the old keep was cut off by its time
+  limit: no comparison. docs/SIM.md "Tidal Tomb: the giant zoas' volley against the
   evening of 2026-12-24"; test_sim `test_giant_zoa_volley_keep`.
 
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live? (done 2026-12-24)

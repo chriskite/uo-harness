@@ -19513,6 +19513,67 @@ def test_giant_zoa_volley_keep():
     check("...with the lightning's keep alone (before): no zone, a channel lost", not was["zone"] and was["lost"], str(was))
 
 
+def test_vet_channel_drift():
+    print("== a pet at 50 % goes from 4 to 6 off in mid-channel, no area hit about: a step in for the finish (tamer.DIP_FAR), "
+          "the channel heals; without it 'too far from every pet'; no corpse walk out of her reach meanwhile ==")
+    # live 2026-12-24 hunt-20261224-202436-f8d4 (run review finding 2): 14 of 309 channels ended out of reach, 20:26:13
+    # with FlUOrencePugh at 20 % 6 off, Logan still; 20:42:16 he had gone to a corpse in mid-channel
+    from sim import packets as P
+
+    def scene(on):
+        w = tidal_world((6899, 2019), [], seed=3, z=-90, team="phoenix_incubus")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        ala, other = sorted(w.pets(), key=lambda p: p.name != "AlaFlambe")[:2]
+
+        def put(p, x, y):
+            w._teleport(p, (x, y, w.stand_z(x, y, -90)))
+            w._moved(p)
+        for p in w.pets():
+            put(p, 6903, 2019)
+            p.mode, p.next_step = "stay", 1e9
+        ala.hits = int(ala.hits_max * 0.5)
+        w.send(P.hits(ala.serial, ala.pct(), 100))
+        was, tamer.DIP_FAR = tamer.DIP_FAR, on
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                clock.advance(0.3)
+                team = loop.team
+                begun = team.vet(loop.state())
+                t0 = w.t
+                near = {"x": 6901, "y": 2021}
+                beyond = {"x": 6891, "y": 2019}
+                held = [team.vet_corpse(loop.state(), c) for c in (near, beyond)]
+                early = None
+                while w.t - t0 < 5.6:
+                    if early is None and w.t - t0 >= 2.0:
+                        for p in w.pets():
+                            put(p, 6905, 2019)
+                        clock.advance(0.1)
+                        early = team.stand_off(loop.state())
+                    if not team.stand_off(loop.state()):
+                        clock.advance(0.1)
+                team.update(loop.state())
+                after = team.vet_corpse(loop.state(), beyond)
+        finally:
+            tamer.DIP_FAR = was
+            store.close()
+            simclock.uninstall(patched)
+        log = out.getvalue().splitlines()
+        return {"begun": begun, "early": early, "dips": sum(" dip: (" in ln for ln in log),
+                "lost": sum("too far from every pet" in ln for ln in log), "at": sim_cheb(w.player.pos, ala.pos),
+                "ala": round(ala.hits / ala.hits_max, 2), "held": held, "after": after}
+    got = scene(True)
+    check("one step in, 5 off her, not till the finish nears; the channel heals her",
+          got["begun"] and got["dips"] == 1 and got["early"] is False and not got["lost"] and got["at"] == 5
+          and got["ala"] > 0.5, str(got))
+    check("a corpse 8 off her waits for the channel's end, one in reach on every side does not",
+          got["held"] == [False, True] and got["after"] is False, str(got))
+    was = scene(False)
+    check("...without it (before) the channel is lost, no corpse held",
+          was["lost"] == 1 and not was["dips"] and was["held"] == [False, False], str(was))
+
+
 def test_escape_gate_fight():
     print("== the escape home from beside Inferno level 1's gold moongate, a flamehound coming at Logan already angry "
           "(live 02:25:38): the pets take it before the recall; the walk ends in the recall's reach (2 off the gate) ==")
@@ -23151,6 +23212,7 @@ def main():
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
+              test_vet_channel_drift,
               test_loot_awake_stop, test_loot_rejudge, test_loot_idle_near,
               test_tele_dash_idle_gripper, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa,
               test_dip_margin_zoa, test_giant_zoa_volley_keep,

@@ -4019,6 +4019,14 @@ moongate, and never near a red one).
     - A channel begun for a pet above `--standoff-vet-at` before a zoa's zone was there is still left to finish out
       of reach: stepping in for those too was tried (2026-11-12) and cost Logan 41 an hour more in the simulator with
       as many pet deaths.
+    - **For a pet that went out of reach in mid-channel too** (`DIP_FAR`, on since the nightly 2026-12-25; run review
+      hunt-20261224-202436-f8d4 finding 2): the pets the channel was begun for (`Team.vet_for`), still dead, poisoned or
+      below their threshold, get the same step in (tile, clock, refusals) when one is beyond `--vet-range` as the finish
+      nears, wide hit about or not; once stepped in he holds there till the finish. The stand-off stays free meanwhile.
+      No walk to a corpse whose looting tile may be out of such a pet's reach while the channel runs
+      (`Team.vet_corpse`); one already in loot range is taken. Live 2026-12-18 to 12-25, 886 of 12,832 channels ended
+      "too far from every pet at the finish" (6.9 %). `vet_too_far` counts them a visit. docs/SIM.md "Tidal Tomb: the
+      vet channels that ended out of reach"; test_sim `test_vet_channel_drift`.
     - Log: "dip: (x, y), K step(s), a walk of W s, N from <pet> (T s before the channel's finish)".
     - **Within `--vet-range` - 1 of the pets first** (`DIP_MARGIN`, built 2026-12-19, **off**; run review
       hunt-20261219-133617-976d finding 3, P3): the dip's tile ranked by its margin before its depth, so a step of a

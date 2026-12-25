@@ -4531,8 +4531,36 @@ for both giants (the table above); with it both read (12, 7) and `Team.dip_zone`
 - **The three of the review**: effects at 21:37:50.85, 21:48:11.87 and 21:48:15.21, the numbers 0.5 s later (-31, -33,
   -31): he was 4 off the nearest struck pet, 4, 5 and 5 off the farther. The two last are 3.3 s apart, against a mean of 47 s.
 - **The giant toxic zoa**: no volley in this capture; its entry rests on the 14 of the nightly before.
+- **Not run to its end**: the Tidal Tomb 3 batch of the old keep, (12, 5) for both giants with the volley in the world
+  (48 runs, seed 17), was cut off by its time limit; the keep stands on the measured radius alone.
 - **Test**: `test_giant_zoa_volley_keep`: both types, a pet at 50 % beside one: 2 dips, no channel lost, Logan over 6 off
   her for 18.5 of 25 s; with the old (12, 5) no zone and channels ending out of reach.
+
+### Tidal Tomb: the vet channels that ended out of reach (nightly 2026-12-25)
+
+NIGHTLY_TODO `vet-channel-out-of-reach` (run review hunt-20261224-202436-f8d4 finding 2). Live 2026-12-18 to 12-25, 886 of
+the 12,832 channels in the hunt logs ended "too far from every pet at the finish" (6.9 %): a pet that moved on with its
+fight, a stand-off, a bard step or a walk to a corpse in mid-channel. The dip stepped in for a pet inside a wide area hit
+alone; `tamer.DIP_FAR` steps in for every pet the channel was begun for, and `Team.vet_corpse` holds the walk to a corpse out
+of its reach (docs/HUNT_LOOP.md "The dip").
+
+Batch (level 3, normal week, the live restock, one snapshot with `--set tamer.DIP_FAR=False` / `True`; seeds 17-48, 32 runs
+each: the `True` arm had 48, its first 32 are the same seeds in the same careers):
+
+| | off | on |
+|---|---|---|
+| channels ended out of reach | 117 of 5,865 (3.7 a run) | 58 of 5,958 (1.8 a run) |
+| dips | 201 | 349 |
+| runs with a Logan death | 4 | 2 |
+| value banked / h | 237,203 | 244,946 |
+| damage on Logan / h, the walks in too | 442 | 421 |
+| damage on Logan / h on level 3 | 192 | 185 |
+| pet deaths | 47 | 26 |
+
+All 48 runs of the `on` arm: 3 with a Logan death, 239,699 an hour, 437 damage an hour, 87 of 8,857 channels out of reach. Kept.
+The simulator loses 2.0 % of its channels without the rule, live 6.9 %, so it understates the case. No Winterlands batch
+was run. Test: `test_vet_channel_drift` (a pet at 50 % from 4 to 6 off in mid-channel: one step in, healed; a corpse 8 off
+her waits; both fail with the switch off).
 
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 

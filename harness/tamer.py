@@ -764,6 +764,11 @@ DIP_WAIT_S = 1.5              # ...and nothing else begun this long before the s
 DIP_STEPS = 8                 # the dip's tile within this many steps
 DIP_BACK_S = 10.0             # after the finish back to the tile we stepped in from, when it is still clear, this long after
 DIP_OVER = 0.1                # the dip steps in for a pet this far above its vet threshold too (healed since the begin)
+# The dip for a pet that went out of --vet-range in mid-channel, no wide hit round it (NIGHTLY_TODO vet-channel-out-of-
+# reach): the pets the channel was begun for (Team.vet_for) and still under their threshold. Live 2026-12-24 (hunt-
+# 20261224-202436-f8d4) 14 of 309 channels ended "too far from every pet at the finish", 5 for a pet at 20-57 %. And no
+# walk to a corpse beyond their reach while it runs (Team.vet_corpse). A switch for the simulator
+DIP_FAR = True
 DIP_MARGIN = False            # the dip's tile within --vet-range - 1 of the pets first, then the least deep (as vet_tile's
 #                               margin: a step of a pet's before the finish keeps it in reach). Live 2026-12-19 13:44:41-43
 #                               (hunt-20261219-133617-976d, run review finding 3) "dip: (7155, 2137), ..., 5 from
@@ -2647,6 +2652,8 @@ class Team:
         self.pull_why = None
         self.reposition_t = -1e9
         self.cover_t = -1e9               # the last cover (out of an awake purger's or blightmare's shot)
+        self.vet_for = frozenset()        # the pets the last channel was begun for (serials)
+        self.dip_in_t = 0.0              # ...and the vet_t of the last channel a dip stepped in for
         self.dipping = False              # a vet channel runs for a pet in a reach wider than --vet-range (dip)
         self.dip_none = None              # the channel (its begin) the last "no tile" of the dip was logged for
         self.dip_from = None              # ((x, y), monotonic) where the last dip stepped in from: back there after it
@@ -2853,6 +2860,7 @@ class Team:
                 if text in (TEXT_VET_FINISH, TEXT_VET_FAR):
                     self.vet_busy_until = min(self.vet_busy_until, now)
                     if text == TEXT_VET_FAR:
+                        self.count("vet_too_far")
                         log("vet supplies: too far from every pet at the finish")
                 elif text == TEXT_VET_BEGIN:
                     # ours, or his own Razor vet loop's (live 2026-10-18 21:14:14.0 and 21:14:29.1): no try meanwhile
@@ -8005,6 +8013,24 @@ class Team:
             known[to] = n
         return known[to]
 
+    def vet_waiting(self, st, dz: dict) -> list[dict]:
+        """The pets our running channel was begun for (vet_for) that still need it: dead, poisoned or below their
+        threshold (DIP_FAR; [] with it off)."""
+        now = time.monotonic()
+        if not (DIP and DIP_FAR) or not self.vet_for or now >= self.vet_busy_until or now - self.vet_t > VET_BUSY_S:
+            return []
+        zone = self.charge_zone(st)
+        return [p for p in self.pets(st) if p["serial"] in self.vet_for
+                and (p["dead"] or p["frac"] < self.heal_at(p, zone, dz=dz) or p["poisoned"])]
+
+    def vet_corpse(self, st, c: dict) -> bool:
+        """A walk to corpse `c` would take us out of --vet-range of a pet our running channel is for (vet_waiting): its
+        looting tile is within LOOT_RANGE of it on any side. One already in reach is no walk."""
+        if c["x"] is None or cheb(self.h.pos(st), (c["x"], c["y"])) <= combat.LOOT_RANGE:
+            return False
+        return any(cheb((p["x"], p["y"]), (c["x"], c["y"])) + combat.LOOT_RANGE > self.a.vet_range
+                   for p in self.vet_waiting(st, self.dip_zone(st)))
+
     def dip(self, st) -> bool:
         """A vet channel of ours running with a hurt pet in an area hit's reach wider than --vet-range (area_zone: the
         zoas' volley 7 round the pet it targets): on the dip's tile DIP_LEAD_S before the channel's shortest finish
@@ -8015,7 +8041,9 @@ class Team:
         start (DIP_START_S); one that would come after the finish gives way to the most hurt pet's tile when that one
         comes in time (live 2026-11-12: 5 of the 8 dips of 3+ steps came 0.2-0.5 s late, their tiles counted at 0.2 s
         each). Nothing else is begun DIP_WAIT_S before the step in (True: the tick held). `dipping`: such a channel
-        runs (HuntLoop.combat_step loots after it); `dip_reach`: the pets it is for."""
+        runs (HuntLoop.combat_step loots after it); `dip_reach`: the pets it is for. DIP_FAR: a pet the channel was begun
+        for that is beyond --vet-range outside such a reach gets the same step in, the stand-off free meanwhile (`dipping`
+        off)."""
         h, now = self.h, time.monotonic()
         self.dipping, self.dip_reach = False, []
         if now >= self.vet_busy_until or now - self.vet_t > VET_BUSY_S or self.no_dip is not None:
@@ -8029,9 +8057,15 @@ class Team:
         # an hour more in the simulator, 288 runs, with as many pet deaths)
         wide = [p for p in self.pets(st) if p.get("x") is not None and self.wide((p["x"], p["y"]), dz)
                 and (p["dead"] or p["frac"] < self.heal_at(p, (), dz=dz) + DIP_OVER or p["poisoned"])]
+        if wide:
+            self.dipping, self.dip_reach = True, [(p["x"], p["y"]) for p in wide]
+        waiting = self.vet_waiting(st, dz)
+        if self.dip_in_t == self.vet_t or any(p["dist"] > self.a.vet_range for p in waiting):
+            # one beyond our reach, or stepped in for already (held there): the tile serves them all, or the most hurt
+            have = {p["serial"] for p in wide}
+            wide += [p for p in waiting if p["serial"] not in have]
         if not wide:
             return False
-        self.dipping, self.dip_reach = True, [(p["x"], p["y"]) for p in wide]
         finish = self.dip_finish = self.vet_t + VET_CHANNEL_S
         if all(p["dist"] <= self.a.vet_range for p in wide):
             if finish - now > DIP_LEAD_S + DIP_WAIT_S:
@@ -8100,7 +8134,7 @@ class Team:
             f"from {', '.join(p['name'] for p in pets)} ({finish - now:.1f} s before the channel's finish"
             + (f", {depth} into an area hit's reach" if depth else "") + ")")
         h.doing("vet", f"Stepping in for the vet supplies' finish on {pets[0]['name']}", tile[:2])
-        self.dip_from = (tuple(v.pos[:2]), now)
+        self.dip_from, self.dip_in_t = (tuple(v.pos[:2]), now), self.vet_t
         try:
             with self.around_melee(st):
                 h.mover.walk_to(lambda: tile[:2], 0, label, urgent=True, max_moves=2 * DIP_STEPS,
@@ -8774,15 +8808,18 @@ class Team:
                     return to
         return best_of(self.tiles_within(v, 2 * r), 0)
 
+    def vet_pets(self, st, pets, calm: bool = False) -> list[dict]:
+        """Those of `pets` a channel begun now is for: dead, poisoned or below their threshold (heal_at), in reach or in a
+        clock hitter's reach just after its hit (clock_ready: the dip steps in for the finish)."""
+        zone, dz = self.charge_zone(st), self.dip_zone(st)
+        return [p for p in pets if (p["dist"] <= self.a.vet_range or self.clock_ready(st, p))
+                and (p["dead"] or p["frac"] < self.heal_at(p, zone, calm, dz) or p["poisoned"])]
+
     def vet_needed(self, st, pets, us_below: float | None = None, calm: bool = False) -> str | None:
         me = st["world"]["self"]
-        zone, dz = self.charge_zone(st), self.dip_zone(st)
-        # in reach, or in a clock hitter's reach just after its hit (clock_ready: the dip steps in for the finish)
-        ghosts = [p for p in pets if p["dead"] and (p["dist"] <= self.a.vet_range or self.clock_ready(st, p))]
-        if ghosts:
-            return f"{ghosts[0]['name']} is dead (a channel resurrects it)"
-        hurt = [p for p in pets if not p["dead"] and (p["dist"] <= self.a.vet_range or self.clock_ready(st, p))
-                and (p["frac"] < self.heal_at(p, zone, calm, dz) or p["poisoned"])]
+        hurt = self.vet_pets(st, pets, calm)
+        if ghost := next((p for p in hurt if p["dead"]), None):
+            return f"{ghost['name']} is dead (a channel resurrects it)"
         if hurt:
             p = min(hurt, key=lambda p: p["frac"])
             return f"{p['name']} at {p['frac']:.0%}" + (" (poisoned)" if p["poisoned"] else "")
@@ -8834,6 +8871,7 @@ class Team:
         now = time.monotonic()
         if reply == "begin":
             self.vet_t, self.vet_busy_until = now, now + VET_BUSY_S
+            self.vet_for = frozenset(p["serial"] for p in self.vet_pets(st, pets, calm))
             self.count("vet")
             log(f"vet supplies ({it.get('amount')} left): {why}")
         elif reply == "needless":

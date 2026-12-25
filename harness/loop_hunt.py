@@ -10467,6 +10467,7 @@ class HuntLoop:
             self.open_gift(*gift)          # mid-fight too: other players take a gift left 3 s
             return True
         if not attackers and not (self.team is not None and self.team.dipping) and (c := self.loot_next(st)) is not None \
+                and not (self.team is not None and self.team.vet_corpse(st, c)) \
                 and not self.chase_hold(st) and not (self.lag.on and (c["x"] is None or cheb(
                     self.pos(st), (c["x"], c["y"])) > combat.LOOT_RANGE)):
             self.loot(c)                  # lagged: only a corpse in reach, no walk to one (lag_watch)
