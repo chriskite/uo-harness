@@ -531,6 +531,11 @@ WL_PREFER_UNTOUCHED = True
 # deaths on 2026-12-22 to a trap's hit and bleed on top of a fight, overruling the user's "go for gifts during fights up
 # to 16 tiles" of 2026-12-21 on Logan's deaths: AGENTS.md "Logan's deaths and the gold decide")
 WL_GIFT_CALM_R = 14
+# The tile we loot from (Team.loot_tile) is looked at again on the way there (Team.loot_reached): the fight moves meanwhile.
+# Live 2026-12-24 17:17:27 (hunt-20261224-162139-9c0d finding 3) 17 steps to (6854, 2054), "out of the area hits' reach",
+# the pets by then on a combustive zoa 3 from it: -32, a scorch 4 s later; 00:09:45 (hunt-20261223-232703-2cd5 finding 4) 9
+# steps to a tile a voidfin came up beside on his first: 2 s on, its spin -38
+LOOT_REJUDGE = True           # a switch for the simulator
 # --winterlands' gold (HuntLoop.wl_loot_ok): a corpse within WL_LOOT_R looted while a pet is on our target at WL_LOOT_FRAC
 # of its hits or more (a kill there takes the pets 13-19 s: the user's Normal run and the runner's), one in reach at any
 # calm moment; one WL_LOOT_DROP_R behind or WL_LOOT_STALE_S old is left
@@ -3400,11 +3405,15 @@ class HuntLoop:
             # and a hit on us (live 2026-11-17 14:52:45, hunt-20261117-133539-5af1: a vampire bat bit Logan 62 -> 26 on
             # the 6 steps to a corpse and killed him there)
             hits0 = st["world"]["self"].get("hits")
+            judged = LOOT_REJUDGE and loot_at is not None and self.team is not None \
+                and self.team.loot_reached(st, goal) is None
 
             def stop(s):
                 h = s["world"]["self"].get("hits")
                 if hits0 is not None and h is not None and h < hits0:
                     return f"hit on the way, {hits0} -> {h} hits"
+                if judged and (now_in := self.team.loot_reached(s, goal)) is not None:
+                    return f"{now_in} the tile we'd loot from"
                 return (self.team.spray_stop(s) or self.team.front_stop(s)) if self.team is not None else None
             try:
                 try:
@@ -8361,7 +8370,8 @@ class HuntLoop:
         return i
 
     def dash_blocker(self, st, path) -> str | None:
-        """walk_in's dash: a monster in war mode within DASH_CLEAR_R of a tile of the way still ahead (`path`, from
+        """walk_in's dash: a monster in war mode, or an idle gripper (DASH_IDLE_GRIP), within DASH_CLEAR_R of a tile of the
+        way still ahead (`path`, from
         where we stand), not one already beside us -> "the <kind> at (x, y)", else None. Dashing past it is walking
         into it: live 2026-11-02 16:27:58-28:07 (hunt-20261102-142649-1bdb) "attacked 11 steps from it; through it now"
         on Tidal Tomb level 1 went in among a dungeon-nest crab, a lowtide scavenger and a bottomfeeder by the
@@ -8369,18 +8379,16 @@ class HuntLoop:
         dashing for the teleporter"). An idle gripper (tamer.GRIPPERS) there the same (DASH_IDLE_GRIP): it wakes on
         Logan in front and holds him a step short; the stand first, then the walk's lead sends the pets at it."""
         ahead = [tuple(t[:2]) for t in path[1:]]
-        for c, kind in self.war_monsters(st):
+        idle = [(c, kind) for c, kind in self.war_monsters(st, war=False) if kind in tamer.GRIPPERS] \
+            if DASH_IDLE_GRIP else []
+        for c, kind in self.war_monsters(st) + idle:
             if any(cheb(c, t) <= DASH_CLEAR_R for t in ahead):
                 return f"the {kind} at {c}"
-        if DASH_IDLE_GRIP and self.team is not None:
-            for m in self.team.view(st).mobs:
-                if not m["war"] and m["kind"] in tamer.GRIPPERS and any(cheb(m["pos"], t) <= DASH_CLEAR_R for t in ahead):
-                    return f"the idle {m['kind']} at {tuple(m['pos'][:2])}"
         return None
 
-    def war_monsters(self, st) -> list:
-        """[((x, y), kind)] of the monsters in war mode in view, our pets, the dead and those already beside us (a dash
-        leaves those behind) left out."""
+    def war_monsters(self, st, war: bool = True) -> list:
+        """[((x, y), kind)] of the monsters in war mode (`war` False: the idle ones) in view, our pets, the dead and those
+        already beside us (a dash leaves those behind) left out."""
         here = tuple(self.pos(st)[:2])
         world = st["world"]
         labels = world.get("labels") or {}
@@ -8389,7 +8397,7 @@ class HuntLoop:
         for key, mob in world["mobiles"].items():
             s = serial_of(key)
             if s in pets or s in self.dead or mob.get("x") is None or mob.get("pet") \
-                    or not (mob.get("flags") or 0) & threats.FLAG_WARMODE \
+                    or bool((mob.get("flags") or 0) & threats.FLAG_WARMODE) != war \
                     or threats.identify(mob, labels.get(key))[0] != "monster" or cheb((mob["x"], mob["y"]), here) <= 1:
                 continue
             out.append(((mob["x"], mob["y"]), aggro.type_key(labels.get(key) or mob.get("name"))))

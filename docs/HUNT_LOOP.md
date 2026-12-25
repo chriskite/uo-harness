@@ -3353,6 +3353,10 @@ moongate, and never near a red one).
     00:54:02-05, hunt-20261225-001254-9dd0: a noughtilus woke 13 steps from Tidal Tomb level 1's teleporter, the dash
     went into the bottomfeeder asleep beside it, 15 and 32 of feeds): the stand, then the pets at it first
     (test_sim `test_tidal_dash_idle_gripper`). **Held on the dash** (`Mover.held`: a grip, a net): the dash ends, "<label>:
+
+    and the stand (`walk_in_fight`) instead. An idle one that grips too (`DASH_IDLE_GRIP`, since 2026-12-25; live 00:54:02
+    hunt-20261225-001254-9dd0 a bottomfeeder idle beside level 1's teleporter gripped him, 47; `test_tele_dash_idle_gripper`),
+    not every idle one (docs/SIM.md "the crowd at the teleporter down"). **Held on the dash** (`Mover.held`: a grip, a net): the dash ends, "<label>:
     held on the dash; the pets take what's on us", the stand, then the walk on. sim/fight1627.py replays the live
     layout; test_sim `test_tele_dash_blocked`. **No potion stop on the dash** (since 2026-12-14; live 21:33:55-58 an
     amber elemental woke beside Logan 4 steps from Mount Petram's north strip, the dash's potion stop at 77 held him
@@ -4687,7 +4691,12 @@ counted the corpse's gold as xp. Now (`loop_hunt.loot`):
   shots are every caster and ranged monster in war mode in view, not the shy ones alone, and a tile within
   `LOOT_SHOT_NEAR` (5) of one counts as in its shot even where our map's line of sight has it blind. Live 2026-12-19
   15:02:26 a drowned mariner at (6845, 2089, -68) cast at Logan on (6842, 2087), 3 off it and 20 z above it on the
-  ledge, where `los.Sight` saw nothing: -23. **And no walk by a monster in war mode no pet fights**
+  ledge, where `los.Sight` saw nothing: -23. Since 2026-12-25 an idle shy one that near the tile, no pet as near, holds
+  the corpse too (`LOOT_IDLE_NEAR`: "lies N from an idle <kind>, nearer than the pets"; the same ledge again,
+  hunt-20261225-001254-9dd0 00:41:59, -48; `test_loot_idle_near`), and the tile is looked at again on the way
+  (`LOOT_REJUDGE`, `Team.loot_reached`): an area hit's reach or an awake melee monster's come over it ends the walk, the
+  corpse kept (hunt-20261224-162139-9c0d 17:17:27 -32, hunt-20261223-232703-2cd5 00:09:45 -38; `test_loot_rejudge`).
+  **And no walk by a monster in war mode no pet fights**
   (`LOOT_PAST_AWAKE`, `Team.loot_past`; P6, P3): a monster in war mode that isn't fighting a pet (`pet_attackers`,
   `pets_hurt`), pacified or provoked onto another, within `SPACING_R` (3) of Logan or of the walk's planned route
   (`Mover.plan` round the area hits and melee keeps, as the walk goes), holds the walk: "not looting <name> yet: the walk

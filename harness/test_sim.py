@@ -19127,6 +19127,114 @@ def test_loot_awake_stop():
           f"first {first} left {left} events {[(e['gold'], len(e['items'])) for e in evs]} | {lines[:4]}")
 
 
+def test_loot_rejudge():
+    print("== the tile we loot from judged again on the walk there: a reanimated daemon fighting the pets comes up to the "
+          "corpse on Logan's way, the walk ends out of its bone burst and the corpse waits (run reviews "
+          "hunt-20261224-162139-9c0d finding 3, hunt-20261223-232703-2cd5 finding 4) ==")
+    # live 2026-12-24 17:17:27-33 Tidal Tomb level 2: 17 steps to (6854, 2054), the pets by then on a combustive zoa 3 off it
+    import combat
+    import loop_hunt
+
+    def run(rule):
+        w = world_with([{"key": "reanimated daemon", "at": [5235, 675, 0]}, {"key": "shade wolf", "at": [5244, 675, 0]}],
+                       seed=7, start=(5250, 672))
+        d = next(m for m in w.mobs.values() if m.key == "reanimated daemon")
+        wolf = next(m for m in w.mobs.values() if m.key == "shade wolf")
+        d.spec = {**d.spec, "specials": [], "melee": [1, 1], "step_s": 999.0}
+        d.hits = d.hits_max = 10 ** 6
+        loop, clock, store, patched = hurt_loop(w, 100)
+        near, walk = [99], w._walk
+
+        def step(p):                                     # his first step: the fight comes over
+            walk(p)
+            if d.x != 5241:
+                w._teleport(d, (5241, 675, 0))
+                w._moved(d)
+            near[0] = min(near[0], sim_cheb(w.player.pos, d.pos))
+        was, loop_hunt.LOOT_REJUDGE = loop_hunt.LOOT_REJUDGE, rule
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                for p in w.pets():
+                    p.x, p.y, p.mode, p.target = 5234, 674, "stay", None
+                d.target, d.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+                w._warm(d, True)
+                w.die(wolf, None)
+                corpse = next(s for s, it in w.items.items() if it.get("kind") == "corpse" and it["owner"] == wolf.serial)
+                w.items[w._item_serial()] = {"graphic": combat.GOLD_GRAPHIC, "amount": 500, "container": corpse,
+                                             "kind": "gold"}
+                clock.advance(1.0)
+                w._walk = step
+                c = {"mob": wolf.serial, "name": "a shade wolf", "x": wolf.x, "y": wolf.y, "t": tamer.time.monotonic(),
+                     "corpse": corpse}
+                loop.corpses.append(c)
+                loop.loot(c)
+        finally:
+            loop_hunt.LOOT_REJUDGE = was
+            store.close()
+            simclock.uninstall(patched)
+        return near[0], c in loop.corpses, [x for x in buf.getvalue().splitlines() if "to the corpse" in x]
+
+    r = tamer.AREA_R["reanimated daemon"]
+    near, queued, log = run(True)
+    check(f"never within {r - 1} of it, the corpse kept for later", near >= r and queued, f"{near} {queued} {log}")
+    near, queued, log = run(False)
+    check("...before: on into its reach", near < r, f"{near} {queued} {log}")
+
+
+def test_loot_idle_near():
+    print("== Tidal Tomb level 2 (live 2026-12-25 00:41:59): no loot walk to 3 off an idle drowned mariner our sight model "
+          "has blind, no pet as near (run review hunt-20261225-001254-9dd0 finding 3: its first cast -48) ==")
+
+    def run(rule, pets=((6836, 2083), (6836, 2084))):
+        w = tidal_world((6840, 2082), [{"key": "drowned mariner", "at": [6845, 2088, -68]}], z=-18,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        loop, clock, store, patched = hurt_loop(w, 100)
+        for p, at in zip(w.pets(), pets):
+            p.mode, p.rooted_until = "stay", 1e9
+            w._teleport(p, (*at, -28))
+            w._moved(p)
+        was, tamer.LOOT_IDLE_NEAR = tamer.LOOT_IDLE_NEAR, rule
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                loop.team.shy_first = lambda v, tile: []       # by the sight model it doesn't see him there
+                return loop.team.loot_tile(loop.state(), (6841, 2089))
+        finally:
+            tamer.LOOT_IDLE_NEAR = was
+            store.close()
+            simclock.uninstall(patched)
+    tile, why = run(True)
+    check("the corpse waits for the pets to take the mariner", tile is None and "from an idle drowned mariner" in (why or ""),
+          f"{tile} {why}")
+    now = run(False)
+    check("...before: looted at once", now[1] is None, str(now))
+
+
+def test_tele_dash_idle_gripper():
+    print("== Tidal Tomb level 1 (live 2026-12-25 00:54:02): a dash for the teleporter past an idle bottomfeeder beside the "
+          "way is none (run review hunt-20261225-001254-9dd0 finding 2: gripped 3 off it, 47); an idle crab is no hindrance ==")
+    import loop_hunt
+
+    def run(key, rule=True):
+        w = tidal_world((6621, 2056), [{"key": key, "at": [6610, 2057, 0]}], z=0)
+        loop, clock, store, patched = hurt_loop(w, 100)
+        was, loop_hunt.DASH_IDLE_GRIP = loop_hunt.DASH_IDLE_GRIP, rule
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                st = loop.state()
+                path, _ = loop.mover.plan(st, loop_hunt.nav.within((6609, 2060), 0), mobiles=False)
+                return len(path or ()), loop.dash_blocker(st, path or [])
+        finally:
+            loop_hunt.DASH_IDLE_GRIP = was
+            store.close()
+            simclock.uninstall(patched)
+    n, why = run("bottomfeeder")
+    check("no dash: the bottomfeeder", n > 5 and why == "the bottomfeeder at (6610, 2057)", f"{n} {why}")
+    check("...before, and past an idle pincer crab: a dash", run("bottomfeeder", False)[1] is None
+          and run("pincer crab")[1] is None, "")
+
+
 def test_bard_step_shot():
     print("== the live 01:55:56 layout: an infernal mage awake on AlaFlambe 9 off, out of Logan's sight, the pets on the "
           "tile that sees it: no step into its sight to bard (its shot), with tamer.BARD_STEP_UNSHOT off the step ==")
@@ -22118,6 +22226,60 @@ def test_winterlands_pets_unseen_no_spin():
     check("...without the rule the same order is decided over and over", was[0] >= 10, str(was))
 
 
+def test_winterlands_mark_ahead():
+    print("== Winterlands: no step into a shardling's crystal's reach before it bursts: the step to see a bard target goes "
+          "round it, a walk from afar ends short of it (run reviews hunt-20261224-150253-9531 finding 2, "
+          "hunt-20261224-110650-07a4 finding 1) ==")
+    name = tamer.ITEM_MARKS[(0xA248, 2259)]
+
+    def run(rule, logan, mark, act, at=(6679, 243), pets=(6683, 246)):
+        w, m = wl_fight("shardling", logan, at=(*at, 40), pets=pets)
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=(pets, pets))
+        was, tamer.MARK_AHEAD = tamer.MARK_AHEAD, rule
+        tiles, walk = [], w._walk
+        w._walk = lambda p: (walk(p), tiles.append(w.player.pos[:2]))[0]
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                clock.advance(0.3)
+                st = loop.state()
+                loop.team.update(st)
+                loop.team.mark_t[mark] = (tamer.time.monotonic(), name)
+                act(loop, m)
+                due = loop.team.mark_tiles()
+        finally:
+            tamer.MARK_AHEAD = was
+            store.close()
+            simclock.uninstall(patched)
+        return min((sim_cheb(t, mark) for t in tiles), default=99), len(tiles), bool(due)
+
+    # 15:07:56: the crystal on (6669, 246), Logan 7 off it on (6676, 251), "shardling out of our sight: stepping to
+    # (6674, 253)" over (6675, 252), 6 off
+    def step(loop, m):
+        loop.team.tiles_within, real = lambda v, steps, **kw: {
+            t: k for t, k in real(v, steps, **kw).items() if k == 0 or t[:2] == (6674, 253)}, loop.team.tiles_within
+        we_see, aggro_mod.View.we_see = aggro_mod.View.we_see, lambda v, mob, t, r: tuple(t[:2]) == (6674, 253)
+        loop.team.area_zone = lambda st: {(6669, 246): 7}          # the crystal's alone: the pets stood farther off
+        score, aggro_mod.View.fresh_score = aggro_mod.View.fresh_score, lambda v, t: 0.0
+        awake, aggro_mod.View.awake_score = aggro_mod.View.awake_score, lambda v, t: 0.0
+        try:
+            loop.team.bard_step(loop.state(), m.serial, peek=True)
+        finally:
+            aggro_mod.View.we_see, aggro_mod.View.fresh_score, aggro_mod.View.awake_score = we_see, score, awake
+    import aggro as aggro_mod
+    off, n, due = run(True, (6676, 251), (6669, 246), step)
+    check("15:07:56: no tile of the bard step within 6 of the crystal", off > 6, f"{off} {n}")
+    off, n, due = run(False, (6676, 251), (6669, 246), step)
+    check("...before: over one 6 off", off <= 6, f"{off} {n}")
+
+    # 11:43:41: the crystal on (6743, 194), Logan 12 off on (6751, 206), "patrol to (6744, 195)", stopped 6 off: impaled
+    def patrol(loop, m):
+        loop.mover.walk_to(lambda: (6744, 195), 1, "patrol", stop=loop.team.spray_stop)
+    off, n, due = run(True, (6751, 206), (6743, 194), patrol, at=(6765, 215), pets=(6753, 207))
+    check("11:43:41: the patrol walks up to the crystal's reach and no farther", off == 7 and n and due, f"{off} {n} {due}")
+    off, n, due = run(False, (6751, 206), (6743, 194), patrol, at=(6765, 215), pets=(6753, 207))
+    check("...before: onto the first tile inside it", off <= 6, f"{off} {n}")
+
+
 def test_winterlands_melee_no_wiki():
     print("== Winterlands: a slush water's swing on Logan (no wiki melee for the type: its numbers are the pets') lands "
           "a number instead of crashing the run ==")
@@ -22750,8 +22912,9 @@ def main():
               test_inferno_charge_keep,
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
-              test_loot_awake_stop, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa, test_dip_margin_zoa,
-              test_giant_zoa_volley_keep,
+              test_loot_awake_stop, test_loot_rejudge, test_loot_idle_near,
+              test_tele_dash_idle_gripper, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa,
+              test_dip_margin_zoa, test_giant_zoa_volley_keep,
               test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
@@ -22775,6 +22938,7 @@ def main():
               test_winterlands_black_ice_second_wave,
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
               test_winterlands_on_us_first,
+              test_winterlands_mark_ahead,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

@@ -4573,6 +4573,23 @@ idle  0x000C1CCA"), no kind.
   (95.7k an hour either way on level 1): kept by AGENTS.md's rule. Winterlands' snow serpent '*submerges*' is a dig too:
   seed 117, 96 runs, 2 -> 2 runs with a death, points 33,943 -> 33,950.
 
+### Tidal Tomb: the loot tile looked at again, the idle gripper by the teleporter (nightly 2026-12-25)
+
+Three findings of the window's run reviews, each replayed first (docs/HUNT_LOOP.md has the rules):
+
+- `loop_hunt.LOOT_REJUDGE`: the walk to a corpse ends when an area hit's reach or an awake melee monster comes over the
+  tile it goes to (live 2026-12-24 17:17:27 -32, 00:09:45 -38). `test_loot_rejudge`: 9 off the daemon instead of 3.
+- `tamer.LOOT_IDLE_NEAR`: no loot walk to within `LOOT_SHOT_NEAR` 5 of an idle shy monster with no pet as near (live
+  2026-12-25 00:41:59 -48; the same ledge as 2026-12-19 15:02:26). `test_loot_idle_near`.
+- `loop_hunt.DASH_IDLE_GRIP`: no dash for the teleporter past an idle gripper (live 00:54:02, 47 and held).
+  `test_tele_dash_idle_gripper`. The two replays of a crowd there are the same run for run with it on and off
+  (sim/fight1627.py 24 seeds: 7 deaths; sim/fight1619.py: 0).
+
+Batch (Tidal Tomb 3, the avoid box, restocked, 48 runs seed 17, these three and `tamer.MARK_AHEAD` off -> on): runs with a
+Logan death 5 -> 6, value banked 238.9k -> 243.8k an hour, damage on Logan 181 -> 163 an hour, pet deaths 59 -> 65. Paired a
+run: value -3,016 +- 8,444, damage -13 +- 13. Level: one seed's death gone (33), two new (49 a swashbuckler and a
+scourgeon, 61 a pincer crab and a shellpod, minutes after the first step that differed). Kept for the live moments.
+
 ### Tidal Tomb: the walk in's hold (nightly 2026-12-24)
 
 Run reviews hunt-20261224-001353-5d2f findings 1 and 2 and hunt-20261223-232703-2cd5 finding 3; the damage review's

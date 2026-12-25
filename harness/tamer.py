@@ -1372,6 +1372,11 @@ GROUND_MARKS["unknown"] = (None, None, 0, DEFAULT_GROUND_R, DEFAULT_GROUND_S, f"
 # dungeon-nest crab's Dig too since 2026-12-19 (its `dig` burst: up 1.52-2.06 s after '*digs*' on the tile its target
 # stood on then, radius 1, reach 16): live (hunt-20261219-144506-d5fc, run review finding 2) it hit Logan 3 of 3 digs.
 DIG_MARK = True               # a switch for the simulator
+# A walk (spray_stop) ends one step short of a ground mark's reach, not on the first tile inside it, and the step to see
+# a bard target (bard_step) goes round it: live 2026-12-24 11:43:41 (hunt-20261224-110650-07a4 finding 1) out of a
+# shardling's crystal to 12 off it, the patrol ran back in, stopped 6 off with 0.5 s left: impaled, 120; 12:40:43 the
+# same on the walk toward a target, 130
+MARK_AHEAD = True             # a switch for the simulator
 DIG_MARGIN_S = 0.3
 # ...and a dig heard once its digger is gone from view, or from one not yet named: it goes under (0x1D) ~0.5 s after its
 # '*digs*', and the tick reads an emote 0.45-0.82 s late (sim.link EMOTE_LAG_S), so the tick often finds no crab to
@@ -2044,6 +2049,10 @@ SHOT_SEEN_SHY = True
 # death 1 -> 1, value an hour +0.8 %, damage on Logan 375 -> 351 an hour.
 LOOT_SHOT_ALL = True          # the loot tile out of the shot of every caster and ranged monster in war mode
 #                              (loot_shooters)...
+# ...and an idle one that near the tile we'd loot from, no pet as near: the pets on it first, the corpse after (shy_first
+# goes by the sight model alone). Live 2026-12-25 00:41:59 (hunt-20261225-001254-9dd0 finding 3) on the same ledge, 12 steps
+# to 3 off an idle drowned mariner, "seen by 0 idle before a pet": its first cast on Logan, -48
+LOOT_IDLE_NEAR = True         # a switch for the simulator
 LOOT_SHOT_NEAR = 5            # ...within this of one whatever our map's sight says (a ledge's lip, a corner: not a wall)
 LOOT_PAST_AWAKE = True        # no loot walk while a monster in war mode no pet fights stands within SPACING_R of us or
 #                              of the route (loot_past): 'All Kill' at it when it's on nobody, the walk after
@@ -6989,7 +6998,17 @@ class Team:
             return f"the {kind} wound up its spray with us in or beside its cone"
         if due := self.mark_due(self.h.pos(st)):
             return f"{GROUND_MARKS[due[1]][6]} lands on {due[0]} with us within {GROUND_MARKS[due[1]][3]} of it"
+        if MARK_AHEAD and (nxt := self.next_step(st)) is not None and (due := self.mark_due(nxt)):
+            return f"{GROUND_MARKS[due[1]][6]} lands on {due[0]}, the next step within {GROUND_MARKS[due[1]][3]} of it"
         return None
+
+    def next_step(self, st) -> tuple | None:
+        """The next tile of the walk under way (Mover.route) from where we stand, None with none."""
+        route = getattr(self.h.mover, "route", None)
+        try:
+            return route[route.index(tuple(self.h.pos(st)[:2])) + 1] if route else None
+        except (ValueError, IndexError):
+            return None
 
     def spray_wait(self, st) -> str | None:
         """No walk while a sprayer's wave is due with us within a step of its cone (spray_due `near` 1): the stand-off
@@ -8290,6 +8309,13 @@ class Team:
             return None, why or past
         return t, why
 
+    def loot_reached(self, st, tile) -> str | None:
+        """What reaches `tile` now, for the loot walk there (loop_hunt.LOOT_REJUDGE): an area hit (area_zone) or an awake
+        melee monster's keep (melee_zone), as _loot_tile judged it before the walk; None: still clear."""
+        if self.zone_depth(self.area_zone(st), tile):
+            return "an area hit's reach came over"
+        return None if ClearOf(self.melee_zone(st))(tile) else "an awake melee monster came beside"
+
     def loot_pets_held(self, st, v, t, spot) -> str | None:
         """Why the loot of the corpse at `spot` waits for the pets (LOOT_PETS_CLEAR), else None: a live pet below
         --pet-heal-at fighting (in war mode, or a monster in war mode within PET_NEAR of it; one awake in view either
@@ -8397,6 +8423,11 @@ class Team:
             # then "to the corpse" 9 steps into the room woke the master reanimator onto Logan (user: "I don't walk over
             # to other mobs while our pets are fighting (i.e. I avoid being sighted by hostiles)")
             return None, f"the corpse at {spot} lies in an idle {first[0]['kind']}'s sight before the pets'"
+        if LOOT_IDLE_NEAR and idle_shy and cheb(pos, end) > 0 and (first := next(
+                (m for m in v.mobs if m["shy"] and not m["war"] and (d := cheb(m["pos"], end)) <= LOOT_SHOT_NEAR
+                 and d < cheb(m["pos"], pos) and not any(cheb(p, m["pos"]) <= d for p in v.pets)), None)) is not None:
+            return None, (f"the corpse at {spot} lies {cheb(first['pos'], end)} from an idle {first['kind']}, nearer than "
+                          f"the pets")
         if near := beside(end):
             return None, f"the corpse at {spot} lies beside the awake {near[0]['kind']}, every tile within {lr} of it too"
         if not mclear(end) and (m := self.melee_on(st, end)) is not None:
@@ -9952,7 +9983,11 @@ class Team:
         steps = PEEK_STEPS if peek else REPOSITION_STEPS
         here = score(v.pos)
         best, best_s, best_c, refused = None, None, None, []
-        for t, k in self.tiles_within(v, steps).items():
+        # by tiles out of every ground mark's reach, not only onto one: live 2026-12-24 15:07:56 (hunt-20261224-150253-9531
+        # finding 2) off a shardling's crystal to 7 off it, then "stepping to (6674, 253)" for a Peacemaking over a tile 6
+        # off as it burst: five ticks of 26, 23 hits left 0.4 s before the last
+        dry = (lambda n: self.mark_due(n) is None) if MARK_AHEAD and self.mark_tiles() else None
+        for t, k in self.tiles_within(v, steps, through=dry).items():
             if k == 0:
                 continue
             rule = "area" if not clear(t) else "fire" if t[:2] in fire \
@@ -9999,7 +10034,7 @@ class Team:
         log(f"{m['kind']} 0x{serial:08X} out of our sight: stepping to {best[:2]}")
         try:
             h.mover.walk_to(lambda: best[:2], 0, label, max_moves=2 * steps, max_route=2 * steps,
-                            mobile_wait=0)
+                            mobile_wait=0, stop=self.spray_stop if MARK_AHEAD else None)
         except Abort as e:
             if not str(e).startswith(label):
                 raise
