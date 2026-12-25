@@ -95,6 +95,18 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Evidence so far**: 2026-12-25: 2 deaths. Not kept, paired seeds, runs with a Logan death: `STANDOFF_COVER_REPEAT` 1:
   level 2 1 -> 1, level 3 11 -> 15 (384 pairs each), value level; a route to a live pet in a fight capped at its distance
   + 5: level 2 1 -> 2, level 3 5 -> 7 (192 pairs each), value -1 %.
+  2026-12-25 (nightly): the cause of (a): every stand-off tile and the cover's own lay in some shot, a soulcatcher's
+  (at us 3 of 100) counted like the mariner's no pet fought; `tamer.STANDOFF_LOOSE` counts the latter alone, tile and
+  way. 'All Guard Me' left the mariner because `Team.patrol_watch` reads a pet in war mode within 12 as on it (they
+  fought the voidfin 10 off) and the next guard waited out `GUARD_REPEAT_S`; not changed. (b) `tamer.TO_PET_LASTS`.
+  Both live scenes repeat on the merged code and are gone with the switches (test_sim `test_standoff_loose_shooter`,
+  `test_to_pet_too_late`). Tidal Tomb 3 (it fights through level 2), normal week, 24 paired seeds from 17, both rules
+  in one arm: runs with a Logan death 3 -> 3 (the same three, unchanged), value 342,874 -> 339,714 an hour, damage on
+  Logan on level 3 188 -> 157 an hour, pet deaths 32 -> 30; on level 2 on the way
+  6,493 -> 6,472 points in 5.9 -> 5.6 h (level); 18 walks refused; 12 of the 24 runs the same to the point.
+  Level 2 has only its before (48 runs: 3 with a death, 208,998 an hour, 521 damage an hour): its
+  after was stopped for level 3's, not run. Both on. Left: the 384 pairs on levels 2 and 3 (docs/SIM.md "Tidal Tomb: the two deaths on level
+  2").
 
 ### idle-pets-chased: FIX: a melee monster chases and hits Logan while both pets stand idle beside him
 

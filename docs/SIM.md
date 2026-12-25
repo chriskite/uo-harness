@@ -4623,6 +4623,36 @@ since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead'
 - `run.py --json` has `player_damage_off_kind`: the damage on Logan off the hunting level by `"<transit box>: <kind>:
   <attacker>"` (the walks in; `player_damage_kind` counts the level's own only).
 
+### Tidal Tomb: the two deaths on level 2 (nightly 2026-12-25)
+
+TODO `tt2-two-deaths`; docs/HUNT_LOOP.md "A shooter no pet fights", "Nor a walk the pet doesn't outlive".
+
+- **02:49:58-50:12** (hunt-20261225-023259-8ea5), rebuilt from the play review. The merged nightly's code still walked
+  it from the 02:50:04 layout: the stand-off's tiles all lay in some awake shy monster's shot and the cover's (6871,
+  2017) too, judged from itself (the soulcatcher's, at us 3 shots of 100), so any tile was as good and (6875, 2020),
+  in the drowned mariner's shot, was taken; the cover had taken (6871, 2017) as out of every shot, the pets then
+  nearer the soulcatcher than where he stood. `tamer.STANDOFF_LOOSE`: the shooters no pet fights are counted by
+  themselves, the AT_PETS kinds left out till they shoot us, and no stand-off ends on or crosses a tile more of them
+  reach than here. Replay, 6 s: on the mariner's tiles before, never after (`test_standoff_loose_shooter`).
+- **The mariner left to Logan**: `Team.patrol_watch` took the pets as on it at 02:49:54 because a pet in war mode
+  stood within `PET_REACH` (12) of it; they stood 10 off, fighting the voidfin that had met them on the way. 'All
+  Guard Me' at :57 brought them onto the soulcatcher, awake since :55. The mariner's hits on Logan at :57.98 and
+  50:00.13 fell inside `GUARD_REPEAT_S` (8 s), so the guard for them went out at 50:06.88 and took no pet off its
+  fight. Not changed: guarding pets don't leave a monster they fight.
+- **02:30:49-58** (hunt-20261225-012423-c37b), rebuilt: the same 21-step route. `tamer.TO_PET_LASTS`: FlUOrencePugh,
+  64 % to 13 % in 5 s, lasts 1 s, the walk and the channel take 11 s: no walk; and a pet that dies on the way ends the
+  walk (live it went on 4 s to her ghost). A single drop is no rate: without that `test_zoa_dip` lost a channel of 3
+  in one seed of 3 (`test_to_pet_too_late`).
+- **Live, the window's hunt task logs**: 4,765 walks to a hurt pet with a route, 146 of 16 steps or more; 8 of those
+  pets were dead within 12 s (5 %), against 47 of 3,421 (1 %) at 5 steps or fewer. A cover within 3 s of a stand-off's
+  arrival 83 times, 27 of them a drowned mariner's.
+- **Batches**: Tidal Tomb 3 (it fights through level 2), normal week, 24 paired seeds from 17, both rules in one arm:
+  runs with a Logan death 3 -> 3 (the same three, unchanged), value 342,874 -> 339,714 an hour, damage on Logan on
+  level 3 188 -> 157 an hour, pet deaths 32 -> 30; on level 2 on the way
+  6,493 -> 6,472 points in 5.9 -> 5.6 h (level); 18 walks refused; 12 of the 24 runs the same to the point. Level 2
+  has only its before (48 runs: 3 with a death, 208,998 an hour, 521 damage an hour): its
+  after was stopped for level 3's, not run. Both on.
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate

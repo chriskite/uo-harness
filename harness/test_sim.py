@@ -10883,6 +10883,122 @@ def test_shot_tile_left():
           f"{to} {log} before {was_to} {was_log}")
 
 
+def test_standoff_loose_shooter():
+    print("== no stand-off out of cover into, or through, the shot of an awake shooter no pet of ours fights (live 2026-12-25 "
+          "02:50:00-08, Tidal Tomb level 2: three rounds through a drowned mariner's shot) ==")
+    import copy
+
+    def scene(on, mariner_fought=False):
+        # 02:50:04: Logan in cover, the pets 4 off him in the combustive zoa's volley reach, the mariner 13 off
+        spawns = (("combustive zoa", (6866, 2018)), ("soulcatcher", (6866, 2012)), ("lighthouse shellpod", (6867, 2020)),
+                  ("drowned mariner", (6884, 2021)))
+        w = tidal_world((6871, 2017), [{"key": k, "at": [*at, -84]} for k, at in spawns], z=-83,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        ms = {o.key: o for o in w.mobs.values() if o.kind == "monster"}
+        loop, clock, store, patched = hurt_loop(w, 73, ("--no-peace", "--no-discord"))
+        was, out = tamer.STANDOFF_LOOSE, io.StringIO()
+        tamer.STANDOFF_LOOSE = on
+        try:
+            for o in ms.values():
+                o.spec = {**copy.deepcopy(o.spec), "specials": [{"kind": "hold"}], "ranged": None, "melee": None}
+                o.hits = o.hits_max = 10 ** 6
+                o.target, o.threat = w.pets()[0].serial, {w.pets()[0].serial: 1e9}
+                w._warm(o, True)
+            for p, at, foe in zip(w.pets(), ((6867, 2019), (6883, 2021) if mariner_fought else (6867, 2019)),
+                                  ("lighthouse shellpod", "drowned mariner" if mariner_fought else "lighthouse shellpod")):
+                p.mode, p.next_step, p.hits, p.hits_max = "kill", 1e9, 10 ** 6, 10 ** 6
+                p.kill = p.target = ms[foe].serial
+                w._place(p, (*at, w.stand_z(*at, -83)), d=0)
+                w._warm(p, True)
+            walked = []
+            with contextlib.redirect_stdout(out):
+                for _ in range(12):
+                    clock.advance(0.5)
+                    st = loop.state()
+                    loop.team.update(st)
+                    loop.team.stand_off(st) or loop.team.cover(st)
+                    walked.append(tuple(w.player.pos[:2]))
+            st = loop.state()
+            v = loop.team.view(st)
+            m = next(m for m in v.mobs if m["kind"] == "drowned mariner")
+            seen = [t for t in walked if tamer.shot_sees(v, m, (*t, v.z_at(t)))]
+            loose = loop.team.loose_shot(st, v)
+            loose = loose is not None and loose((6875, 2020, v.z_at((6875, 2020))))
+        finally:
+            tamer.STANDOFF_LOOSE = was
+            store.close()
+            simclock.uninstall(patched)
+        return walked, seen, loose, [x for x in out.getvalue().splitlines() if "stand-off" in x or "cover:" in x][:4]
+    walked, seen, loose, log = scene(True)
+    check("never on a tile the mariner reaches, (6875, 2020) one of them", not seen and loose == 1, f"{walked} {log}")
+    walked, seen, _, log = scene(False)
+    check("...without the rule out into its shot, as live", (6875, 2020) in seen, f"{walked} {log}")
+    loose = scene(True, mariner_fought=True)[2]
+    check("a pet of ours in war mode beside the mariner: not counted", not loose, str(loose))
+
+
+def test_to_pet_too_late():
+    print("== no walk to a hurt pet that it doesn't outlive at the rate it loses hits, and none on once it died (live "
+          "2026-12-25 02:30:49-55, Tidal Tomb level 2: 21 steps round the fight for a pet at 13 %) ==")
+    import copy
+    from agent_link import cheb
+    from sim import packets as P
+    spawns = (("razorfin", (6843, 2086)), ("drowned mariner", (6848, 2089)), ("frenzyfin", (6843, 2089)),
+              ("soulcatcher", (6839, 2096)))
+
+    def scene(on, fracs, dies=False):
+        # `fracs`: FlUOrencePugh's hits share a second apart, the last one as the walk is judged
+        w = tidal_world((6842, 2082), [{"key": k, "at": [*at, -18]} for k, at in spawns], z=-18,
+                        team="FlUOrencePugh, ScarletUOhansson")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace", "--no-discord"))
+        was, out = tamer.TO_PET_LASTS, io.StringIO()
+        tamer.TO_PET_LASTS = on
+        try:
+            pugh, other = w.pets()
+            for o in [o for o in w.mobs.values() if o.kind == "monster"]:
+                o.spec = {**copy.deepcopy(o.spec), "specials": [{"kind": "hold"}], "ranged": None, "melee": None}
+                o.hits = o.hits_max = 10 ** 6
+                o.target, o.threat = pugh.serial, {pugh.serial: 1e9}
+                w._warm(o, True)
+            for p, at in ((pugh, (6843, 2088)), (other, (6847, 2089))):
+                p.mode, p.next_step = "stay", 1e9
+                w._place(p, (*at, w.stand_z(*at, -18)), d=0)
+            with contextlib.redirect_stdout(out):
+                for f in fracs:
+                    clock.advance(1.0)
+                    pugh.hits = int(pugh.hits_max * f)
+                    w.send(P.hits(pugh.serial, pugh.pct(), 100))
+                    clock.advance(0.05)
+                    loop.team.update(loop.state())
+                if dies:
+                    tick, at = clock.on_advance, w.t + 1.0
+
+                    def die(now):
+                        tick(now)
+                        if w.t >= at and not pugh.ghost:
+                            w.die(pugh, None)
+                    clock.on_advance = die
+                walked = loop.team.to_pet(loop.state())
+        finally:
+            tamer.TO_PET_LASTS = was
+            store.close()
+            simclock.uninstall(patched)
+        return walked, tuple(w.player.pos[:2]), [x for x in out.getvalue().splitlines() if "hurt pet" in x or "died" in x]
+    live = (0.64, 0.54, 0.40, 0.17, 0.16, 0.13)
+    walked, at, log = scene(True, live)
+    check("13 %, 64 % five seconds before: no step", not walked and at == (6842, 2082)
+          and any("no walk" in x for x in log), f"{at} {log}")
+    walked, at, log = scene(False, live)
+    check("...without the rule the 21-step route, as live", walked and any("route 21 steps" in x for x in log), f"{at} {log}")
+    walked, at, log = scene(True, (0.5, 0.5, 0.5, 0.5, 0.5, 0.48))
+    check("48 %, hardly losing any: the walk", walked and at != (6842, 2082), f"{at} {log}")
+    held, start = (0.5, 0.5, 0.5, 0.5, 0.5, 0.48), (6842, 2082)
+    at = scene(True, held, dies=True)[1]
+    before = scene(False, held, dies=True)[1]
+    check("...it dies a second into the walk: the walk ends there (before: on round the fight)",
+          cheb(at, start) <= 5 and cheb(before, start) >= 9, f"{at} before {before}")
+
+
 def test_loot_walk_awake():
     print("== the live 15:02:20 loot walk (Tidal Tomb level 2): no walk past a frenzyfin in war mode no pet fights, "
           "'All Kill' at it first; no loot tile 3 off a drowned mariner in war mode on a ledge our sight has it blind to ==")
@@ -22430,6 +22546,7 @@ def main():
               test_standoff_follow_hops,
               test_standoff_shallow_gain,
               test_standoff_scorch_hit_only, test_standoff_no_route_scorch, test_shot_tile_left,
+              test_standoff_loose_shooter, test_to_pet_too_late,
               test_scorch_windup_step,
               test_potion_after_vet, test_drink_on_the_move, test_patrol_refused_hold, test_lag_guard,
               test_zoa_lightning, test_scorch_susceptible, test_zoa_volley, test_zoa_on_pets_vet, test_zoa_dip,

@@ -2156,7 +2156,15 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    stand-off holds until a kill or those shooters are gone: "stand-off: the cover took us back out of the awake
    <kind>'s shot 3 times with no kill; holding here out of it" (live 2026-12-12 13:42:03-17 four round trips in 8 s
    between (6848, 2011) in an astral zoa's shot and the cover's (6849, 2014), dead; docs/NOTES.md "Tidal Tomb level 2:
-   dead in a cover/stand-off shuttle by an astral zoa"). **A melee monster** (`tamer.STANDOFF_AWAY`,
+   dead in a cover/stand-off shuttle by an astral zoa"). **A shooter no pet fights** (since 2026-12-25,
+   `tamer.STANDOFF_LOOSE`, `Team.loose_shot`; playbook P2, P24): with every clear tile in some awake shy one's shot and here
+   too, any tile had been as good as here, so a cover in a soulcatcher's sight (at us 3 shots of 100, `AT_PETS`) was left for
+   a tile in a drowned mariner's. Now no stand-off ends on, or goes through, a tile that more loose shooters reach than
+   here: awake, no live pet of ours in war mode within 2 of it now, an `AT_PETS` one only once it has shot us. None left:
+   "stand-off: every clear tile within N steps, or the way there, is in the shot of the awake <kind> no pet fights;
+   staying". Not off a spray or a mark due, nor on a leave (live 2026-12-25 02:49:57-50:12, hunt-20261225-023259-8ea5:
+   three rounds between (6875, 2020) and the cover's (6871, 2017), dead; test_sim `test_standoff_loose_shooter`). **A
+   melee monster** (`tamer.STANDOFF_AWAY`,
    `Team.standoff_keep`): the tiles keep out of an awake one's keep (`melee_zone`, its reach + 2); one on us within its
    reach (`HuntLoop.attackers`): only a tile farther from it than here, one with a live pet between first ("..., N off
    the monster on us, a pet between"), the route never nearer it than its reach + 1 or than here, the dip's shallower
@@ -2880,7 +2888,13 @@ loot walk left the pets and they and then he died (docs/NOTES.md "Tidal Tomb lev
 the pets"); test_sim `test_loot_tile_zoa_per_tile`. **The walk to a hurt pet refuses a detour** (`TO_PET_DETOUR_STEPS`
 10): a route longer than twice the pet's distance + 10 is not walked ("walk to AlaFlambe: to a hurt pet: no route
 within N steps from ... (a longer detour, if any)"); live that walk's "route 156 steps" took 18 moves away from the
-pets; test_sim `test_to_pet_detour`.
+pets; test_sim `test_to_pet_detour`. **Nor a walk the pet doesn't outlive** (since 2026-12-25, `tamer.TO_PET_LASTS`,
+`Team.pet_too_late`; P1): the planned route's steps at 0.28 s each and the 4.85 s channel after them against its hits at the
+rate it lost them over the last 5 s (`PET_RATE_S`; two drops or more, one hit is no rate): "to a hurt pet: FlUOrencePugh
+(13%): 21 steps and the channel take 11 s, it lasts 1 s at the rate it loses hits; no walk". A pet that dies on the way ends
+the walk. Live 2026-12-25 02:30:49-55 (hunt-20261225-012423-c37b, Tidal Tomb level 2): 21 steps round the fight for her, 64 %
+five seconds before; she died after 2 s, the walk went on into a frenzyfin and a razorfin, 100 -> 50, dead 3 s later;
+test_sim `test_to_pet_too_late`.
 **A monster beside us that the pets aren't fighting is the target** (`HuntLoop.pick_target`, `loop_hunt.LOOSE_R` 1, since
 2026-10-29): a monster within 1 (or within its melee reach: the frenzyfin's 2, since 2026-11-24) attacking us that no
 pet has hurt lately, while the current target isn't on us, takes
