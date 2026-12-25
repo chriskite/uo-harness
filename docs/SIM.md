@@ -4510,6 +4510,15 @@ lines, 48-410), but the simulated walk in loots until the pack is full (seed 17:
 so with (196, 450), and with Logan's weight at home, (60, 450), every visit of a 64-run batch went home on arriving.
 Tidal Tomb 3's batches run without one. Open: why the simulated walk in kills and loots so much more than live's.
 
+### Tidal Tomb: the smallshell's Defense Reduction (nightly 2026-12-25)
+
+'A watery strike lowers your defense!' (the aquamarine smallshell's Water Claw, level 1) puts buff 3 on each of ours it
+hits with the value 0.10 and an end 30.0 s after its stamp (14 of 14 lines on Logan, ten captures 20261218_190918 to
+20261224_105200); his status AR stays 135. It is the server's Cripple Effect (knowledge #6488): 0.10 more chance to be hit
+in melee, a tenth more from poison and disease. The claw's `debuff` "cripple" now (`World._cripple`): swings that land on
+Logan 0.86 -> 0.95 for 30 s. The blood curdler's scream puts the same buff on him with 0.25 a stack (know #17347), not
+modelled yet (docs/NIGHTLY_TODO.md `aegis-curdler-defense`). Test `test_tidal_smallshell_cripple`; not in a batch.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on

@@ -148,57 +148,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   second wave doesn't reach him. Batch: Winterlands, the new radius in both arms.
 - **Evidence so far**: 2026-12-24: 1 second wave (75), 136 damage in all.
 
-### loot-pets-clear-live: the loot walk off hurt fighting pets (built, off; the patrol hold is on since 2026-12-24)
-
-- **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 finding 2 (the 21:14:10 loot walk 15 steps off while
-  FlUOrencePugh fought at 57 %, dead at 21:14:36, the start of the chain to Logan's death at 21:15:16; 'All Patrol' at
-  21:13:07 to the drowned mariner 6 s after the zoa's refusal). Built in ac2d533 behind `tamer.LOOT_PETS_CLEAR` and
-  `tamer.PATROL_HOLD`, both off: level 3 batches better (runs with a death 9 -> 8, value/h +8 %), level 2 worse
-  (2 -> 4, damage on Logan 375 -> 430/h; docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal
-  holds").
-- **Where**: tidal_tomb levels 2-3; any scenario with --crawl and pets.
-- **Question**: live, how often does a loot walk start while a pet under --pet-heal-at fights beyond --vet-range of the
-  loot tile (or a pet's ghost lies with a monster awake), and how often does a pet die within 30 s after one? How often
-  does an 'All Patrol' go out within 15 s of a "no 'All Patrol' at ..." refusal, and does a fight follow at the refused
-  monster?
-- **Until then**: `LOOT_PETS_CLEAR` off (harness/tamer.py), `PATROL_HOLD` on since 2026-12-24.
-- **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), the "to the corpse: looting from" lines with the pets'
-  hits and positions from `python harness/play_review.py --task <id> --moment <HH:MM:SS>` at each; pet deaths ("is
-  dead:") within 30 s after; and "no 'All Patrol' at" followed by "said \"All Patrol\"" within 15 s.
-- **Decide**: 10 such loot walks or 5 such patrols. A pet death within 30 s after 3 or more of 10 loot walks: rerun the
-  level 2 and level 3 batches with `--set tamer.LOOT_PETS_CLEAR=True` on a frozen prior and turn it on if the pooled
-  runs with a death don't rise. The same for `PATROL_HOLD` with 2 or more of 5 patrols leading to a fight at the refused
-  monster. Fewer: report only.
-- **Evidence so far**: 2026-12-19 one each (hunt-20261219-203304-a3c8, 21:13:07 and 21:14:10).
-  2026-12-21 (nightly, the 32 hunt task logs from 2026-12-20 09:00 on): 13 "said \"All Patrol\"" within 15 s of a
-  "no 'All Patrol' at" (TT 115911-f669, 124424-292a x2, 135225-1986, 152104-ca40 x2, 160551-c6fa x2, 172347-259a; Aegis
-  192904-dd63 x3, 001930-9f4c); a fight at the refused monster within 60 s after 8 of them (12:14:07 mariner, 12:48:02
-  shellpod, 14:04:28 toxic zoa, 15:31:09 buccaneer, 15:40:15 astral zoa, 16:08:08 mariner, 16:27:28 buccaneer, 19:44:02
-  blood sorcerer). Loot walks: 726 "looting from" lines, not classified by the pets' hits and range (play_review per
-  walk not run); a pet death within 30 s after 3 of them (115911-f669 12:01:34, 132102-03e1 13:44:56 both pets,
-  154959-3959 16:05:09).
-  2026-12-22 (nightly, the 18 hunt task logs 2026-12-21 08:42-23:55, TT, Winterlands and Aegis): 12 "said \"All
-  Patrol\"" within 15 s of a "no 'All Patrol' at" (TT 124123-7b29 x3, 154353-6a3d x8; Winterlands 223719-7293 x1); a
-  patrol or fight at the refused monster within 60 s after 7 of them (13:37:03 toxic zoa, 16:25:05 astral zoa, 18:05:06
-  toxic zoa, 18:06:04 astral zoa, 18:14:58 combustive zoa, 19:14:04 buccaneer, 23:07:50 wintergrip). Loot walks: 504
-  "looting from" lines, not classified by the pets' hits and range; a pet death within 30 s after 5 of them in 3
-  episodes (124123-7b29 12:51:21; 223719-7293 23:46:15-17 and 23:53:58-23:54:04). The PATROL_HOLD count (5 patrols, 2+
-  fights) is met since 2026-12-21; its level 2/3 batches were not run here.
-  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32, TT and Winterlands): 10 "said \"All
-  Patrol\"" within 15 s of a "no 'All Patrol' at" (TT 091902-e773, 095218-64a9, 134734-d3b7 x2, 213233-5933 x4;
-  Winterlands 164001-8c07, 205956-c72e); a patrol or fight at the refused monster within 60 s after 7 of them (09:23:40
-  astral zoa, 11:12:28 astral zoa, 14:04:42 mariner, 17:01:27 wintergrip, 21:14:10 wintergrip, 21:34:15 astral zoa,
-  22:16:55 astral zoa). Loot walks: 451 "looting from" lines, not classified by the pets' hits and range; a pet "is
-  dead:" line within 30 s after one 11 times (084608-5b36 08:52:37, 09:17:42; 095218-64a9 11:06:48, 11:13:52, 11:14:10,
-  11:21:58; 120246-7977 12:36:53; 123859-64b5 13:19:11; 134734-d3b7 13:52:21; 213233-5933 22:47:10-17 both pets). The
-  PATROL_HOLD count is met; its level 2/3 batches not run (no batch over 2 runs tonight).
-  2026-12-24 (nightly, the 10 hunt task logs 2026-12-23 11:10 to 2026-12-24 02:00, TT and Winterlands): 6 such patrols, a
-  fight at the refused monster within 60 s after 5 (11:28:54 astral zoa, 13:03:40 giant astral zoa, 15:29:46 astral zoa,
-  23:36:58 buccaneer with three pet deaths, 23:55:28 mariner). Batches level 2 (32 runs) and 3 (48 runs): with
-  `PATROL_HOLD` 13 -> 12 runs with a death, value an hour up on both; with the sets of 2026-12-19 16 -> 16 in 112. **It is
-  on** (docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal holds"). Loot walks: 431 "looting
-  from" lines, a pet dead within 30 s after 2 (171047-24f6 17:15:09, 001353-5d2f 01:10:08): the loot half stays open.
-
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
 - **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
@@ -228,31 +177,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   his number at once from 1-2 off, 2026-12-19 19:55:50.93, 20:59:54.64, 2026-12-20 02:18:26.27, 2026-12-22
   09:28:26.09, 11:22:06.91): the spin's `damage_player` set to [23, 50, 32]. Strikes on him still 1 of the 5 (27);
   `strike_player` as it was.
-
-### tt-level1-loose-31: the unattributed 31 on Logan at 21:20:55.85 on level 1
-
-- **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca ("Unknown": a 31 at 21:20:55.85, maybe a brood pincer
-  crab from 2 off [INFERENCE]).
-- **Where**: tidal_tomb, level 1, the corridor nest by (6644, 2030): dungeon-nest crab broods, pincer crabs.
-- **Question**: which monster dealt the 31, and from how far? A brood pincer crab that emerged ('*emerges*') 2 off, or
-  another special?
-- **Until then**: the brood is modelled as the nest crab's brood in harness/data/sim/tidal_tomb.json; no reach-2 hit
-  for a pincer crab.
-- **Look**: `python harness/damage_review.py --task <TT task id>` on each night's level 1 crossings: numbers on Logan
-  of 25-35 with no named source within 1, the mobiles within 3 at the number, and the last '*emerges*' or animation
-  within 2 s before.
-- **Decide**: 3 such numbers with the same source. A brood pincer crab hitting from 2: give it reach 2 in the kb and a
-  test. Another special: model it as its evidence says. Fewer than 3 in a week: report only and close as rare.
-- **Evidence so far**: 2026-12-19 one number, 31 at 21:20:55.85 (hunt-20261219-211737-e1ca).
-  2026-12-22 (nightly, the damage reviews of the 5 TT runner stretches of 2026-12-21, 2,438 s on level 1): no number of
-  25-35 on Logan on level 1 without a named source within 1 (the one 26, 16:46:21, the aquamarine smallshell's claw 1
-  off). 1 in the week so far.
-  2026-12-23 (nightly, the damage reviews of the TT runner stretches of 2026-12-22, 32 incidents on level 1): 4 numbers
-  of 25-35 on Logan (27 08:47:50, 27 10:15:12, 31 10:29:46, 31 14:41:10), each with an awake dungeon-nest crab 0-1 off
-  1.7-2.0 s after its '*digs*' (a pincer crab's '*emerges*' 3-4 off): none without a named source within 1. Still 1 in
-  the week.
-  2026-12-24 (nightly, captures 20261223_174557 and 20261223_211309): 2 numbers of 25-35 on Logan on level 1 (26 at
-  2026-12-23 23:40:40, 26 at 23:41:35), each with an awake dungeon-nest crab 1 off: none without a source. Still 1.
+  2026-12-25 (nightly, a WorldRuntime replay of capture 20261224_105200's Tidal Tomb stretches): 67 greater voidfin
+  animation 5, Logan within 2 at 13 of them; a number on a pet within 2 at 57, on Logan 0. The hue-1063 splash with a
+  number on Logan within 2: 0. Strikes 1 of 5, spins 5 as before.
 
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 
@@ -344,49 +271,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `World._burst` if it is not "susceptible") and its test; fewer: report only.
 - **Evidence so far**: 2026-12-21 (nightly, capture 20261220_113238, aoe_scan over 2026-12-20 22:36-22:49 and the Aegis
   runs): 3 screams on Logan (22:39:34, 22:39:49, 22:39:57, by hand), 2 numbers on him within 30 s after (32, 37).
-
-### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1
-
-- **Added**: 2026-12-19, run review hunt-20261218-234847-ee7b's unknowns ("A watery strike lowers your defense!" on
-  level 1; Logan walked into a ruby + aquamarine smallshell pair 3 times). Knowledge #17301.
-- **Where**: tidal_tomb, level 1; aquamarine smallshell (with the ruby smallshell beside it).
-- **Question**: (settled 2026-12-19: its numbers, cue, period and the ruby smallshell's claw beside it, now in the
-  scenario) the defense debuff's size and duration, the ruby smallshell's pierce's size, how soon after its wake the
-  first claw comes, and whether the 5 of 21 claws with no number on anyone were misses or had none of ours within 1.
-- **Until then**: harness/data/sim/tidal_tomb.json `specials` "aquamarine smallshell" and "ruby smallshell", burst
-  `claw` (animation 5, 0.5 s, radius 1, every 8.2 / 7.75 s, `first_s` [1, 8] a guess, no chance, no debuff); the runner
-  keeps 2+ off an awake one (tamer.AREA_R from the radius) besides its melee keep.
-- **Look**: the store's `speech_heard` rows "A watery strike lowers your defense!" (2 on 2026-12-19, 00:44:45.06 and
-  01:54:03.97) and every other one since; for each, the numbers in the same frame and their serials (the session
-  capture: `jq.exe -c 'select(.text=="A watery strike lowers your defense!")' logs/session_*.jsonl`, then the 0x0B/0xA1
-  damage packets at that time), the nearest aquamarine smallshell's position and its 0x6E animation action; a buff
-  0xDF on Logan with its duration if one comes with the line.
-  For the open parts: per claw (each aquamarine or ruby smallshell's animation 5 of 8 frames in the store's events),
-  every one of ours' tile against the smallshell's from the capture (`python harness/play_review.py --moment HH:MM:SS
-  --task <id>`), whether each within 1 got a number; its war flag's time and the first claw's; Logan's status AR (0x11)
-  and any buff on him for 30 s after each line.
-- **Decide**: 8 claws with every one of ours' distance: a `chance` from the misses with one of ours within 1, `first_s`
-  from the wakes; a buff or an AR change with the lines: a `debuff` kind for it (sim/world.py), with its test. Nothing
-  more after 8: record "no measurable debuff" and close.
-- **Evidence so far**: 2026-12-19: 2 lines (hunt-20261218-234847-ee7b), -22/-18/-17 in the first frame. 2026-12-19
-  (run review hunt-20261219-182310-3522): 6 lines in sessions 363 and 366; 21 aquamarine claws (16 with numbers,
-  0.47-0.57 s after the animation, Logan 15-24, pets 16-25, every 7.6-13.6 s) and 22 ruby claws (15 with numbers,
-  Logan 21-32, pets 19-25, the pierce 30 s); modelled (knowledge #17393, #17394).
-  2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261220_113238 and 2026-12-21's three captures to
-  19:41): 57 claws (aquamarine 36, ruby 21) with every one of ours' tile; 45 with one of ours within 1: those within 1
-  got a number 0.3-0.8 s after 74 times and none 9 (a chance ~0.89); 4 claws with ours within 1 and no number at all;
-  numbers 2 off once (16:46:20.69, both pets, the claw on Logan 1 off). "A watery strike lowers your defense!" 2 more
-  (16:46:21, 17:46:49: 26 and 15 on Logan). The Decide's 8 claws are met; `first_s` from the wakes, the AR and buffs
-  after the lines not read, so not acted on.
-  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 34 claws
-  (aquamarine 26, ruby 8), 28 with one of ours within 1: those within 1 got a number 0.3-0.8 s after 54 times and none
-  2 (in all now 128 of 139, a chance ~0.92); 1 claw with ours within 1 and no number at all; numbers 2+ off 2. No "A
-  watery strike lowers your defense!" in the day (store `events`), so no AR or buff to read; the wakes not read.
-  2026-12-24 (nightly, a replay of 14 captures): 225 claws (ruby 188), a number on 214 of the 247 of ours within 1
-  (ruby 122 of 143); the first 0.9-5.3 s after its war flag (p10-p90, median 2.6, n=169; ruby the same, n=130).
-  Written: `chance` 0.87 and 0.85, `first_s` [0.9, 5.3] on both. The line puts buff 3 on Logan at once, 'Defense
-  Reduction and takes additional damage from Poison and Disease' (17 of 17 lines): its size and time not read (his
-  status AR 0x11 beside it), so no `debuff` yet; the one part left.
 
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
@@ -647,6 +531,147 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   the burst now; one put down on the way stops the walk. Winterlands, 48 runs seed 17: runs with a Logan death 8 -> 7,
   damage on him 1,735 -> 1,703 an hour, value 20,921 -> 20,991 an hour (docs/SIM.md "Winterlands: the walk back past a
   crystal"); the hold comes 0.3 times an hour, so the batch says no harm, the test says it works.
+
+### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1 (done 2026-12-25)
+
+- **Added**: 2026-12-19, run review hunt-20261218-234847-ee7b's unknowns ("A watery strike lowers your defense!" on
+  level 1; Logan walked into a ruby + aquamarine smallshell pair 3 times). Knowledge #17301.
+- **Where**: tidal_tomb, level 1; aquamarine smallshell (with the ruby smallshell beside it).
+- **Question**: (settled 2026-12-19: its numbers, cue, period and the ruby smallshell's claw beside it, now in the
+  scenario) the defense debuff's size and duration, the ruby smallshell's pierce's size, how soon after its wake the
+  first claw comes, and whether the 5 of 21 claws with no number on anyone were misses or had none of ours within 1.
+- **Until then**: harness/data/sim/tidal_tomb.json `specials` "aquamarine smallshell" and "ruby smallshell", burst
+  `claw` (animation 5, 0.5 s, radius 1, every 8.2 / 7.75 s, `first_s` [1, 8] a guess, no chance, no debuff); the runner
+  keeps 2+ off an awake one (tamer.AREA_R from the radius) besides its melee keep.
+- **Look**: the store's `speech_heard` rows "A watery strike lowers your defense!" (2 on 2026-12-19, 00:44:45.06 and
+  01:54:03.97) and every other one since; for each, the numbers in the same frame and their serials (the session
+  capture: `jq.exe -c 'select(.text=="A watery strike lowers your defense!")' logs/session_*.jsonl`, then the 0x0B/0xA1
+  damage packets at that time), the nearest aquamarine smallshell's position and its 0x6E animation action; a buff
+  0xDF on Logan with its duration if one comes with the line.
+  For the open parts: per claw (each aquamarine or ruby smallshell's animation 5 of 8 frames in the store's events),
+  every one of ours' tile against the smallshell's from the capture (`python harness/play_review.py --moment HH:MM:SS
+  --task <id>`), whether each within 1 got a number; its war flag's time and the first claw's; Logan's status AR (0x11)
+  and any buff on him for 30 s after each line.
+- **Decide**: 8 claws with every one of ours' distance: a `chance` from the misses with one of ours within 1, `first_s`
+  from the wakes; a buff or an AR change with the lines: a `debuff` kind for it (sim/world.py), with its test. Nothing
+  more after 8: record "no measurable debuff" and close.
+- **Evidence so far**: 2026-12-19: 2 lines (hunt-20261218-234847-ee7b), -22/-18/-17 in the first frame. 2026-12-19
+  (run review hunt-20261219-182310-3522): 6 lines in sessions 363 and 366; 21 aquamarine claws (16 with numbers,
+  0.47-0.57 s after the animation, Logan 15-24, pets 16-25, every 7.6-13.6 s) and 22 ruby claws (15 with numbers,
+  Logan 21-32, pets 19-25, the pierce 30 s); modelled (knowledge #17393, #17394).
+  2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261220_113238 and 2026-12-21's three captures to
+  19:41): 57 claws (aquamarine 36, ruby 21) with every one of ours' tile; 45 with one of ours within 1: those within 1
+  got a number 0.3-0.8 s after 74 times and none 9 (a chance ~0.89); 4 claws with ours within 1 and no number at all;
+  numbers 2 off once (16:46:20.69, both pets, the claw on Logan 1 off). "A watery strike lowers your defense!" 2 more
+  (16:46:21, 17:46:49: 26 and 15 on Logan). The Decide's 8 claws are met; `first_s` from the wakes, the AR and buffs
+  after the lines not read, so not acted on.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 34 claws
+  (aquamarine 26, ruby 8), 28 with one of ours within 1: those within 1 got a number 0.3-0.8 s after 54 times and none
+  2 (in all now 128 of 139, a chance ~0.92); 1 claw with ours within 1 and no number at all; numbers 2+ off 2. No "A
+  watery strike lowers your defense!" in the day (store `events`), so no AR or buff to read; the wakes not read.
+  2026-12-24 (nightly, a replay of 14 captures): 225 claws (ruby 188), a number on 214 of the 247 of ours within 1
+  (ruby 122 of 143); the first 0.9-5.3 s after its war flag (p10-p90, median 2.6, n=169; ruby the same, n=130).
+  Written: `chance` 0.87 and 0.85, `first_s` [0.9, 5.3] on both. The line puts buff 3 on Logan at once, 'Defense
+  Reduction and takes additional damage from Poison and Disease' (17 of 17 lines): its size and time not read (his
+  status AR 0x11 beside it), so no `debuff` yet; the one part left.
+  2026-12-25 (nightly, every packet of the ten captures 20261218_190918 to 20261224_105200, the 14 lines on Logan in
+  it): at each line buff 3 (cliloc 1110008) with the value 0.10 and an end 30.0 s after its stamp; his status AR (0x11)
+  135 before and in the 40 s after, all 14 times. In 20261224_105200 the pets got it too (20 times). Five more claws there,
+  a number on 9 of the 9 of ours within 1.
+- **Answer** (2026-12-25, nightly; 14 of 14 lines): Defense Reduction 0.10 for 30 s, the server's Cripple Effect (knowledge
+  #6488: that much more chance to be hit, that much more damage from melee poison and disease), not armor. In the
+  scenario as the claw's `debuff` "cripple" (sim/world.py `_cripple`; test_sim `test_tidal_smallshell_cripple`).
+
+### tt-level1-loose-31: the unattributed 31 on Logan at 21:20:55.85 on level 1 (done 2026-12-25)
+
+- **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca ("Unknown": a 31 at 21:20:55.85, maybe a brood pincer
+  crab from 2 off [INFERENCE]).
+- **Where**: tidal_tomb, level 1, the corridor nest by (6644, 2030): dungeon-nest crab broods, pincer crabs.
+- **Question**: which monster dealt the 31, and from how far? A brood pincer crab that emerged ('*emerges*') 2 off, or
+  another special?
+- **Until then**: the brood is modelled as the nest crab's brood in harness/data/sim/tidal_tomb.json; no reach-2 hit
+  for a pincer crab.
+- **Look**: `python harness/damage_review.py --task <TT task id>` on each night's level 1 crossings: numbers on Logan
+  of 25-35 with no named source within 1, the mobiles within 3 at the number, and the last '*emerges*' or animation
+  within 2 s before.
+- **Decide**: 3 such numbers with the same source. A brood pincer crab hitting from 2: give it reach 2 in the kb and a
+  test. Another special: model it as its evidence says. Fewer than 3 in a week: report only and close as rare.
+- **Evidence so far**: 2026-12-19 one number, 31 at 21:20:55.85 (hunt-20261219-211737-e1ca).
+  2026-12-22 (nightly, the damage reviews of the 5 TT runner stretches of 2026-12-21, 2,438 s on level 1): no number of
+  25-35 on Logan on level 1 without a named source within 1 (the one 26, 16:46:21, the aquamarine smallshell's claw 1
+  off). 1 in the week so far.
+  2026-12-23 (nightly, the damage reviews of the TT runner stretches of 2026-12-22, 32 incidents on level 1): 4 numbers
+  of 25-35 on Logan (27 08:47:50, 27 10:15:12, 31 10:29:46, 31 14:41:10), each with an awake dungeon-nest crab 0-1 off
+  1.7-2.0 s after its '*digs*' (a pincer crab's '*emerges*' 3-4 off): none without a named source within 1. Still 1 in
+  the week.
+  2026-12-24 (nightly, captures 20261223_174557 and 20261223_211309): 2 numbers of 25-35 on Logan on level 1 (26 at
+  2026-12-23 23:40:40, 26 at 23:41:35), each with an awake dungeon-nest crab 1 off: none without a source. Still 1.
+  2026-12-25 (nightly, the damage reviews of every runner stretch of the window 2026-12-18 to 12-25 with tonight's
+  damage_review, 14,599 s on level 1): 20 numbers of 25-35 on Logan, each with a named source awake 0-1 off (the
+  dungeon-nest crab's dig 14, the smallshells' claws 5, a bottomfeeder's feed 1). The 31 at 21:20:55.85 is one of the 14.
+- **Answer** (2026-12-25, nightly): the dungeon-nest crab's dig. It lay under Logan's tile at the number (0 off), 1.82 s
+  after its '*digs*' with him on the tile for 3.76 s; the first review had not named it, the crab being under ground [INFERENCE] (docs/SIM.md
+  "Tidal Tomb: the nest crab's dig read after it went under"). The pincer crab 2 off had come up 1.49 s before, idle: no
+  reach 2 for it, no change to the data.
+
+### loot-pets-clear-live: the loot walk off hurt fighting pets (built, off; the patrol hold is on since 2026-12-24) (done 2026-12-25)
+
+- **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 finding 2 (the 21:14:10 loot walk 15 steps off while
+  FlUOrencePugh fought at 57 %, dead at 21:14:36, the start of the chain to Logan's death at 21:15:16; 'All Patrol' at
+  21:13:07 to the drowned mariner 6 s after the zoa's refusal). Built in ac2d533 behind `tamer.LOOT_PETS_CLEAR` and
+  `tamer.PATROL_HOLD`, both off: level 3 batches better (runs with a death 9 -> 8, value/h +8 %), level 2 worse
+  (2 -> 4, damage on Logan 375 -> 430/h; docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal
+  holds").
+- **Where**: tidal_tomb levels 2-3; any scenario with --crawl and pets.
+- **Question**: live, how often does a loot walk start while a pet under --pet-heal-at fights beyond --vet-range of the
+  loot tile (or a pet's ghost lies with a monster awake), and how often does a pet die within 30 s after one? How often
+  does an 'All Patrol' go out within 15 s of a "no 'All Patrol' at ..." refusal, and does a fight follow at the refused
+  monster?
+- **Until then**: `LOOT_PETS_CLEAR` off (harness/tamer.py), `PATROL_HOLD` on since 2026-12-24.
+- **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), the "to the corpse: looting from" lines with the pets'
+  hits and positions from `python harness/play_review.py --task <id> --moment <HH:MM:SS>` at each; pet deaths ("is
+  dead:") within 30 s after; and "no 'All Patrol' at" followed by "said \"All Patrol\"" within 15 s.
+- **Decide**: 10 such loot walks or 5 such patrols. A pet death within 30 s after 3 or more of 10 loot walks: rerun the
+  level 2 and level 3 batches with `--set tamer.LOOT_PETS_CLEAR=True` on a frozen prior and turn it on if the pooled
+  runs with a death don't rise. The same for `PATROL_HOLD` with 2 or more of 5 patrols leading to a fight at the refused
+  monster. Fewer: report only.
+- **Evidence so far**: 2026-12-19 one each (hunt-20261219-203304-a3c8, 21:13:07 and 21:14:10).
+  2026-12-21 (nightly, the 32 hunt task logs from 2026-12-20 09:00 on): 13 "said \"All Patrol\"" within 15 s of a
+  "no 'All Patrol' at" (TT 115911-f669, 124424-292a x2, 135225-1986, 152104-ca40 x2, 160551-c6fa x2, 172347-259a; Aegis
+  192904-dd63 x3, 001930-9f4c); a fight at the refused monster within 60 s after 8 of them (12:14:07 mariner, 12:48:02
+  shellpod, 14:04:28 toxic zoa, 15:31:09 buccaneer, 15:40:15 astral zoa, 16:08:08 mariner, 16:27:28 buccaneer, 19:44:02
+  blood sorcerer). Loot walks: 726 "looting from" lines, not classified by the pets' hits and range (play_review per
+  walk not run); a pet death within 30 s after 3 of them (115911-f669 12:01:34, 132102-03e1 13:44:56 both pets,
+  154959-3959 16:05:09).
+  2026-12-22 (nightly, the 18 hunt task logs 2026-12-21 08:42-23:55, TT, Winterlands and Aegis): 12 "said \"All
+  Patrol\"" within 15 s of a "no 'All Patrol' at" (TT 124123-7b29 x3, 154353-6a3d x8; Winterlands 223719-7293 x1); a
+  patrol or fight at the refused monster within 60 s after 7 of them (13:37:03 toxic zoa, 16:25:05 astral zoa, 18:05:06
+  toxic zoa, 18:06:04 astral zoa, 18:14:58 combustive zoa, 19:14:04 buccaneer, 23:07:50 wintergrip). Loot walks: 504
+  "looting from" lines, not classified by the pets' hits and range; a pet death within 30 s after 5 of them in 3
+  episodes (124123-7b29 12:51:21; 223719-7293 23:46:15-17 and 23:53:58-23:54:04). The PATROL_HOLD count (5 patrols, 2+
+  fights) is met since 2026-12-21; its level 2/3 batches were not run here.
+  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32, TT and Winterlands): 10 "said \"All
+  Patrol\"" within 15 s of a "no 'All Patrol' at" (TT 091902-e773, 095218-64a9, 134734-d3b7 x2, 213233-5933 x4;
+  Winterlands 164001-8c07, 205956-c72e); a patrol or fight at the refused monster within 60 s after 7 of them (09:23:40
+  astral zoa, 11:12:28 astral zoa, 14:04:42 mariner, 17:01:27 wintergrip, 21:14:10 wintergrip, 21:34:15 astral zoa,
+  22:16:55 astral zoa). Loot walks: 451 "looting from" lines, not classified by the pets' hits and range; a pet "is
+  dead:" line within 30 s after one 11 times (084608-5b36 08:52:37, 09:17:42; 095218-64a9 11:06:48, 11:13:52, 11:14:10,
+  11:21:58; 120246-7977 12:36:53; 123859-64b5 13:19:11; 134734-d3b7 13:52:21; 213233-5933 22:47:10-17 both pets). The
+  PATROL_HOLD count is met; its level 2/3 batches not run (no batch over 2 runs tonight).
+  2026-12-24 (nightly, the 10 hunt task logs 2026-12-23 11:10 to 2026-12-24 02:00, TT and Winterlands): 6 such patrols, a
+  fight at the refused monster within 60 s after 5 (11:28:54 astral zoa, 13:03:40 giant astral zoa, 15:29:46 astral zoa,
+  23:36:58 buccaneer with three pet deaths, 23:55:28 mariner). Batches level 2 (32 runs) and 3 (48 runs): with
+  `PATROL_HOLD` 13 -> 12 runs with a death, value an hour up on both; with the sets of 2026-12-19 16 -> 16 in 112. **It is
+  on** (docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal holds"). Loot walks: 431 "looting
+  from" lines, a pet dead within 30 s after 2 (171047-24f6 17:15:09, 001353-5d2f 01:10:08): the loot half stays open.
+  2026-12-25 (nightly, the 19 hunt task logs 2026-12-24 11:06 to 2026-12-25 03:00, each "looting from" line set beside the
+  pets' hits and tiles in a WorldRuntime replay of capture 20261224_105200): 633 loot walks, 91 of them ones the rule
+  would have held (a pet under 95 % fighting, or a ghost, and a fighting pet beyond 5 of the loot tile, or a monster awake
+  by the ghost: Tidal Tomb 40, Winterlands 51); a pet dead within 30 s after 1 of the 91 (230239-3db4 23:26:34,
+  ScarletUOhansson at 88 % 6 off, dead at 23:26:48). Any loot walk: 4 episodes (132939-b452 13:39:23, 141006-5bb5 14:28:14
+  both pets, 202436-f8d4 21:36:44, and that one).
+- **Answer** (2026-12-25, nightly): 91 such walks (10 asked), a pet death after 1 (3 of 10 asked): `LOOT_PETS_CLEAR` stays
+  off, no batches rerun. The patrol half was answered on 2026-12-24 (`PATROL_HOLD` on).
 
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live? (done 2026-12-24)
 

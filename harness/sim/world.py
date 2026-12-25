@@ -410,6 +410,7 @@ class Mob:
     festering: list = field(default_factory=list)      # Festering Wound stacks: [[expiry, heal cut]]
     marks: list = field(default_factory=list)          # Glowmark stacks: [[expiry, extra threat share]]
     susceptible: list = field(default_factory=list)    # a combustive zoa's scorch stacks: [[expiry, extra damage share, from]]
+    crippled: list = field(default_factory=list)       # Defense Reduction stacks: [[expiry, share]] (_cripple)
     seen_since: float | None = None   # idle with one of us in its range and sight: it takes a target at this time
     seen_onset: float | None = None   # ...since when (the wake's onset: one of us came into its range and sight)
     wake_rec: dict | None = None      # a shy monster's wake record (metrics `wakes`; sim/wake_scan.py --sim)
@@ -1376,6 +1377,8 @@ class World:
             # lightning, the scorch's susceptibility, the shooters' hits")
             victim.susceptible = [s for s in victim.susceptible if s[0] > self.t]
             amount *= 1 + sum(v for _, v, keys in victim.susceptible if by.key in keys or "*" in keys)
+        if victim.crippled and kind in ("poison", "disease"):
+            amount *= 1 + self._cripple(victim)
         if victim.kind == "monster" and by is not None and by.kind in ("player", "pet") and self.links["damage_to_barded"] \
                 and (victim.discord_until > self.t or victim.calm_until > self.t or victim.provoke):
             amount *= 1 + self.links["damage_to_barded"]   # the chain's Damage to Barded Creatures
@@ -1535,7 +1538,7 @@ class World:
         self._ev("die", m=m.serial, by=by.serial if by is not None else None)
         self._cancel_cast(m, "gone")
         m.diseases, m.pressure, m.backlash, m.bleed_stacks, m.festering, m.marks = [], None, [], [], [], []
-        m.susceptible, m.pet_poisons = [], []
+        m.susceptible, m.crippled, m.pet_poisons = [], [], []
         if m.kind == "player":
             m.hits, m.ghost = 0, True
             self.metrics["deaths"] += 1
@@ -2519,7 +2522,8 @@ class World:
             if t >= m.next_swing and spec.get("melee"):
                 buff_x = m.buff.get("swing_x", 1.0) if m.buff_until > t else 1.0    # a soldier's after its bash
                 m.next_swing = self._due(m.next_swing, spec["swing_s"] * buff_x * self.rng.uniform(0.9, 1.1))
-                hit = self.rng.random() < spec.get("hit_chance", 0.8) - (tgt.spec.get("defense", 0.0) if tgt.kind == "pet" else 0.0)
+                hit = self.rng.random() < spec.get("hit_chance", 0.8) + self._cripple(tgt) \
+                    - (tgt.spec.get("defense", 0.0) if tgt.kind == "pet" else 0.0)
                 self._ev("swing", by=m.serial, v=tgt.serial, hit=hit)
                 if m.wake_rec is not None:
                     self._wake_act(m, tgt, t)
@@ -2553,11 +2557,18 @@ class World:
             if o is tgt or not o.alive or o.ghost or cheb(o.pos, m.pos) > r or abs(m.z - o.z) > 15 \
                     or not (cheb(o.pos, m.pos) <= 1 or self.can_see(m, o)):
                 continue
-            if self.rng.random() >= spec.get("hit_chance", 0.8) - (o.spec.get("defense", 0.0) if o.kind == "pet" else 0.0):
+            if self.rng.random() >= spec.get("hit_chance", 0.8) + self._cripple(o) \
+                    - (o.spec.get("defense", 0.0) if o.kind == "pet" else 0.0):
                 continue
             n = self.roll(spec["melee_area_player"]) if o.kind == "player" and spec.get("melee_area_player") \
                 else self._melee_on(o, spec)
             self.hurt(o, n, m, ref=spec.get("melee_ref"))
+
+    def _cripple(self, o: Mob) -> float:
+        """The Defense Reduction on one of us (a burst's `debuff` "cripple", the aquamarine smallshell's claw): added to a
+        monster's chance to hit it, and the share its poison and disease ticks grow by (knowledge #6488: "An 8% Cripple
+        Effect ... a 50% chance to hit the creature will now have a 58% chance")."""
+        return sum(v for exp, v in o.crippled if exp > self.t)
 
     def _shot_sees(self, m: Mob, o: Mob, ranged: dict) -> bool:
         """Whether monster `m`'s ranged attack reaches `o` by sight: our map's line of sight, or always for a type whose
@@ -3911,7 +3922,7 @@ class World:
         (_pool_drop: ground that burns Logan standing on it after, round its centre or under each victim). A `debuff`, a
         stack of `per_stack` for `duration_s` on each victim: "backlash" a fizzle chance (`_fizzles`), "festering" a heal cut
         (`heal`), "glowmark" extra threat drawn (`hurt`), "susceptible" more damage taken from the `from` types (`hurt`;
-        each stack's time refreshed by the next, the combustive zoas' scorch)."""
+        each stack's time refreshed by the next, the combustive zoas' scorch), "cripple" less defense (`_cripple`)."""
         if at is not None:
             hit = [o for o in self.team() if any(cheb(o.pos, a) <= sp["radius"] for a in at)]
             if sp.get("art") and not sp["art"].get("mark_s"):
@@ -3992,6 +4003,8 @@ class World:
                     o.festering = [b for b in o.festering if b[0] > self.t] + [stack]
                 elif db["kind"] == "glowmark":
                     o.marks = [b for b in o.marks if b[0] > self.t] + [stack]
+                elif db["kind"] == "cripple":
+                    o.crippled = [b for b in o.crippled if b[0] > self.t] + [stack]
                 elif db["kind"] == "susceptible":
                     o.susceptible = [[stack[0], v, keys] for exp, v, keys in o.susceptible if exp > self.t] \
                         + [stack + [tuple(db["from"])]]

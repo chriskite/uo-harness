@@ -22151,6 +22151,41 @@ def test_winterlands_enforcer_carve():
           len(ticks) == 5 and abs(ticks[0] - 3.0) < 0.15 and abs(ticks[-1] - 15.0) < 0.15, str(ticks))
 
 
+def test_tidal_smallshell_cripple():
+    print("== Tidal Tomb level 1: the aquamarine smallshell's Water Claw puts Defense Reduction 0.10 on each it hits for "
+          "30 s (live 2026-12-24 13:16:19.80: Logan 22, buff 3 on him and both pets): a tenth more swings land ==")
+    x, y = 6648, 2054
+    w = tidal_world((x + 1, y), [{"key": "aquamarine smallshell", "at": [x, y, 19]}], z=19)
+    m = next(o for o in w.mobs.values() if o.kind == "monster")
+    pl = w.player
+    pl.hits = pl.hits_max = 10 ** 6
+    sp = {**m.spec["specials"][0], "chance": 1.0}
+    m.target, m.threat = pl.serial, {pl.serial: 1e9}
+    m.spec = {**m.spec, "swing_s": 0.0, "specials": []}
+
+    def share(n=4000):
+        hits, ev = [], w._ev
+        w._ev = lambda e, **f: (hits.append(f["hit"]) if e == "swing" else None, ev(e, **f))[1]
+        for _ in range(n):
+            m.next_swing = 0.0
+            w._attack(m, pl, m.spec)
+        w._ev = ev
+        return sum(hits) / max(1, len(hits))
+
+    def tick():
+        before = pl.hits
+        w.hurt(pl, 1000, None, "disease")
+        return before - pl.hits
+    before, d0 = share(), tick()
+    w._burst(m, sp, pl)
+    during, d1 = share(), tick()
+    w.t += 30.1
+    after, d2 = share(), tick()
+    check("0.10 more of its swings land for 30 s, then as before", abs(during - before - 0.1) <= 0.03
+          and abs(after - before) <= 0.03, f"{before:.2f} {during:.2f} {after:.2f}")
+    check("a disease's tick a tenth more, then as before", abs(d1 / d0 - 1.1) <= 0.01 and d2 == d0, f"{d0} {d1} {d2}")
+
+
 def test_winterlands_throws_on_its_target():
     print("== Winterlands: the miscreant's snowballs and the wolfrider's volley land on what it fights (live 2026-12-19/20, "
           "the runner's stretches: no more numbers on Logan after 368 snowball casts with him within 8 than before them; "
@@ -22430,6 +22465,7 @@ def main():
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
+              test_tidal_smallshell_cripple,
               test_winterlands_gift_odds, test_winterlands_snow_roll, test_winterlands_spawn_fill,
               test_winterlands_caster_landings, test_winterlands_treewalk, test_winterlands_first_cues):
         t()
