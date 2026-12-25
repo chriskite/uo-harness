@@ -146,6 +146,29 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Decide**: a source with 10 or more live numbers still off by more than 1.5 x: fix its rate or damage in the
   scenario. Fewer: only the count goes here.
 
+### test-sim-old-failures: FIX: the 13 test_sim tests that fail on main
+
+- **Added**: 2026-12-25, the main session, on the user's word ("yes put them on the list"). After the FIX items above: none
+  of these is known to cost Logan anything, but each hides what its test was written to catch.
+- **Where**: harness/test_sim.py. The full run is 11 min; one test alone takes seconds.
+- **Question**: for each, is the test out of date, or is the runner or the simulator wrong?
+- **Until then**: they fail on main and on every branch, so the gate lets them through by name (docs/NOTES.md "Gate").
+  - The run never ends, "overall timeout (600s + 180s to leave)": `test_walk_past_purger_on_another`,
+    `test_pets_stuck_off_fight`, `test_pets_locked_off_floor`, `test_lag_guard`, `test_cavernam_theirs_silicite`,
+    `test_cavernam_patrol_pace`. Six alike: look for one cause first.
+  - `test_petram_dash_melee` crashes on its own reading of the log: no line has "through it now" any more.
+  - A check fails: `test_walk_in_shut` (exit 1, planned again 3 times), `test_essence_sim` (left by "time is up", not the
+    essence rule), `test_patrol_purger_cluster`, `test_approach_short_of_consort` (no bite taken),
+    `test_cavernam_shards_cue_wait` (its "before" arm: one crash on him, three wanted), `test_firebrand_bomb_step` (the
+    emote table has entries its list doesn't name).
+- **Look**: `git log -S` on each test's name for the live moment it was written for, then the commit that broke it
+  (`git bisect` with that test alone).
+- **Decide**: a test whose live moment the runner still handles, by another way now: brought in line with it. One whose
+  moment comes back: the runner fixed, by AGENTS.md's rule for a runner change. One that pins a number changed on
+  purpose: the number, or the check deleted. Never a check loosened till it passes. Any part of the 13 is progress: list
+  the rest here.
+- **Evidence so far**: 2026-12-25: all 13 fail on a9602931 (before that day's merge) too, each run there by name.
+
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
 - **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
