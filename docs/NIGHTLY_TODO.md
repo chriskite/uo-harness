@@ -75,6 +75,27 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   either comes back in the next Tidal Tomb runs (their run reviews, "stand-off" and "to a hurt pet" lines); close it
   after 10 trips without.
 
+### black-ice-order-from-the-edge: FIX: 'All Kill' at an idle black ice from inside the cone it is about to fire down
+
+- **Added**: 2026-12-25, the main session, from the Seer's report of hunt-20261225-113638-d3eb 11:59:28 (-72, 100 -> 28).
+- **Where**: winterlands; black ice (`SPRAY_ORDER`).
+- **Question**: none on the cause; which order tile costs least.
+- **Until then**: `Team.spray_cone` takes the cone of one sent at idle (`kill_slept`) toward `Team.pet_end` alone. Wrong
+  twice. (a) The direction: the order wakes it at once, the first cue comes 0.9-1.3 s later (15 of 20), the pets still
+  running; it faces where they are then (40 first waves with the nearest pet 2+ off: 21 on that bearing, 0 on
+  `pet_end`'s alone). (b) The time: he starts ~0.2 s after the order and the shards land ~1.5 s after that, 7-8 steps;
+  from 11-12 off on the pets' line the way out is 9-12. Live 13 of 21 orders cost him 60-87 within 5 s.
+- **Look**: `python logs/nightly/ice_order/replay.py`: the 18 live layouts through `test_sim._ice_moment`. 16 of 18 hit
+  now. The cone toward the pets' own tiles instead of `pet_end`: 15; both together: 14. So the direction alone is no fix.
+- **Decide**: already settled that he walks first and orders then. The ice asleep, no other fight on: a tile he can walk to
+  from which the step out of the cone toward the pets (they trail him: their bearing is about his) is 5 steps or fewer,
+  then 'All Kill' and on out of it. The cone is one of 8 directions, 45 degrees to each side: the way out is shortest where
+  the bearing lies between two of them (22.5 degrees off an axis: 5-6 steps at 12 off, 4 at 8 off, 3 at 6). Not nearer
+  than what wakes it on Logan; no such tile within ~8 steps: as now. The first wave's direction by the pets' own tiles.
+  Keep: the replay well under 16 of 18, and 192 or more Winterlands pairs with no more runs with a Logan death and the
+  points level.
+- **Evidence so far**: 2026-12-25: 13 hits in 21 orders over 101 sessions, about one in eight sessions.
+
 ### tt1-noughtilus-ooze: FIX: the oozing noughtilus's ooze on Tidal Tomb level 1's walk in
 
 - **Added**: 2026-12-25, left open by the nightly review of that day (its report, "Mechanics").
