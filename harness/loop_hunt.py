@@ -349,9 +349,12 @@ LEAVE_WEIGHT_RUSH = True      # ...and the leave walk (leave_fought, whatever th
 #                              99,647 / 101,286, runs with a death 19 / 19 (docs/SIM.md "Aegis Keep")
 LEAVE_RUSH_R = 3              # ...the route's reach: an idle monster this near a tile of it ahead is in the walk's way
 LEAVE_RUSH_KILLS = 3          # ...with no gold_room from the store: this visit's gold a kill once it has this many kills
-GOLD_ROOM_HOME_KILLS = 0.07   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
-#                              (home_kills; live TT 3 2026-12-20: 64 kills on 1,324 steps of 11 gold-room leaves, 0.048,
-#                              raised by half for "no room for gold coin" on 12 of 15 such visits), 0 off
+GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
+#                              (home_kills), each at the gold GOLD_PILE_Q (0.9) of the kills here stay under, 0 off. Not
+#                              the kills a step themselves (live TT 3 0.048): a pile on the way home is about half that
+#                              gold. Live 84 ways home 2026-12-22 to 25: 6.3 kills, ~110 stones' worth; this keeps ~90 at
+#                              200 steps, 0.07 ~220: home at 245/450 and 128/450 on 2026-12-25, other players having
+#                              emptied the way (docs/HUNT_LOOP.md "The way home's kills")
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)

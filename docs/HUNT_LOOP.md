@@ -538,20 +538,21 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   gold, under one kill's here (31 stones, 3001 gold a kill) (411/450 stones)".
 - **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15, TT 3: the pack passed the gold-room leave on
   an oxygen leg's loot, the leg fought on 2.5 min and the hunt home after it 2 min more, ten kills, seven piles left):
-  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.07 kills a route step beyond `crawl.HOME_R` since 2026-12-21: live TT 3
-    2026-12-20, 64 kills on 1,324 steps of 11 gold-room leaves, 0.048, raised by half for "no room for gold coin" on 12
-    of 15 such visits; 0.02 before, from 12 kills on 570 steps): at 0.02, 228 route steps off, room for one kill's gold
-    and ~2.2 more, so the leave and
+  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.02 kills a route step beyond `crawl.HOME_R`, each at the gold nine in ten
+    kills here stay under): 228 route steps off, room for one kill's gold and ~2.2 more, so the leave and
     its hunt home start with room for what the way home kills. "taking the loot home: room for 90 stones of gold,
     under one kill's here and ~2.2 more on the 228 route steps home (95 stones, 3001 gold a kill) (350/450 stones)".
     A hunt home for the loot goes on to its own end (inside `HOME_R`, `HOME_MAX_S`, nothing to patrol to) though that
     reason lapses as the steps shrink (`loot_home`).
-    **Measured 2026-12-25** (live only since that day's merge): it looks early and pays. Tidal Tomb 3, 192 paired seeds,
-    0.02 -> 0.07: gold banked a trip 33,080 -> 32,991, a trip 13.3 -> 10.9 min, banked an hour of trip 149,192 -> 181,998
-    (95 % interval of the gain 27,985 to 38,036), damage on Logan 24 -> 17 a run, runs with a death 3 -> 2: the walk home
-    fills the pack. Live, gold an hour from drop-off to drop-off: 87 trips at 0.02 (2026-12-22 to 25) 168,342, the first
-    three at 0.07 209,473. It can miss: hunt-20261225-153133-56f1 15:38:59 left 231 steps off at 245/450 and banked
-    28,047; the next trip left at 377/450 and banked 38,590.
+    **0.07 (nightly 2026-12-21, no batch; live for four trips on 2026-12-25) is undone.** The simulator likes it: 192
+    paired seeds, the same gold a trip in 10.9 min for 13.3, banked an hour 149,192 -> 181,998. But its level 3 is nearly
+    empty of players (one in view 2 % of the time; its rates are level 1's of October), live over the five runs of
+    2026-12-24/25 another player is in view 21-36 % of the time on level 3, 11-45 % on level 2, 6-11 of them a run on
+    level 3 (user: "TT is somewhat crowded now so I'd expect fewer mobs to be up on the walk to the gate"). Live the way
+    home brought 6.3 kills (84 trips at 0.02, ~110 stones' worth, 3.4
+    piles left), on 2026-12-25 3.7; 0.07 kept 290 stones 231 steps off and 325 at 246: home at 245/450 with 28,047 gold
+    banked and at 128/450 with 13,098. Don't settle a rule about how many monsters stand somewhere in the simulator before
+    its crowd is the level's (docs/NIGHTLY_TODO.md tt3-crowd).
   - The hunt home's end and its reach are looked at on each step of a patrol walk too (`HuntLoop.patrol_stop`, since
     2026-12-24), not only at the tick: a walk runs on from waypoint to waypoint without one (`Crawl.chain`). Live
     hunt-20261224-132939-b452 14:07:37 he was 10 tiles from the exit teleporter, ran a lap of 15 waypoints and left from
