@@ -4,8 +4,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x2d7"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 24.5,
       "gold_value": 245,
+      "graphic": 727,
       "hits": 2000,
       "knowledge_ids": [
         10480,
@@ -42,8 +54,21 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0x190",
+          "0x191"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 148.7,
       "gold_value": 1487,
+      "graphic": 400,
       "hits": 18000,
       "knowledge_ids": [
         10692,
@@ -76,8 +101,20 @@
       "ai": "mage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x2b1"
+        ],
+        "serials": 3,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 39.4,
       "gold_value": 395,
+      "graphic": 689,
       "hits": 3500,
       "knowledge_ids": [
         10695,
@@ -110,8 +147,21 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0x190",
+          "0x191"
+        ],
+        "serials": 8,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 141.1,
       "gold_value": 1411,
+      "graphic": 400,
       "hits": 14000,
       "knowledge_ids": [
         10679,
@@ -181,8 +231,20 @@
       "ai": "mage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 5,
+        "graphics": [
+          "0x4a"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 22.3,
       "gold_value": 223,
+      "graphic": 74,
       "hits": 1500,
       "knowledge_ids": [
         10480,
@@ -222,8 +284,21 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 4,
+        "graphics": [
+          "0x190",
+          "0x191"
+        ],
+        "serials": 15,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 60.9,
       "gold_value": 610,
+      "graphic": 400,
       "hits": 6000,
       "knowledge_ids": [
         10708,
@@ -256,8 +331,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x2dc"
+        ],
+        "serials": 12,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 39.7,
       "gold_value": 397,
+      "graphic": 732,
       "hits": 3000,
       "knowledge_ids": [
         10480,
@@ -296,8 +383,20 @@
       "ai": "mage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 1,
+        "graphics": [
+          "0x18"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 67.9,
       "gold_value": 679,
+      "graphic": 24,
       "hits": 4000,
       "knowledge_ids": [
         10819,
@@ -333,8 +432,20 @@
       "ai": "mage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x308"
+        ],
+        "serials": 4,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 22.2,
       "gold_value": 223,
+      "graphic": 776,
       "hits": 1500,
       "knowledge_ids": [
         10480,
@@ -374,8 +485,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 1,
+        "graphics": [
+          "0x27"
+        ],
+        "serials": 1,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 25.6,
       "gold_value": 257,
+      "graphic": 39,
       "hits": 2500,
       "knowledge_ids": [
         10481,
@@ -412,8 +535,21 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x190",
+          "0x191"
+        ],
+        "serials": 13,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 35.0,
       "gold_value": 350,
+      "graphic": 400,
       "hits": 4000,
       "knowledge_ids": [
         10701,
@@ -446,8 +582,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0xd7"
+        ],
+        "serials": 1,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 16.9,
       "gold_value": 169,
+      "graphic": 215,
       "hits": 1500,
       "knowledge_ids": [
         10481,
@@ -486,8 +634,20 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x2cd"
+        ],
+        "serials": 7,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 31.4,
       "gold_value": 314,
+      "graphic": 717,
       "hits": 2500,
       "knowledge_ids": [
         10481,
@@ -524,8 +684,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x33"
+        ],
+        "serials": 4,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 17.8,
       "gold_value": 178,
+      "graphic": 51,
       "hits": 1500,
       "knowledge_ids": [
         10481,
@@ -565,8 +737,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 1,
+        "graphics": [
+          "0x2cc"
+        ],
+        "serials": 5,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 34.6,
       "gold_value": 346,
+      "graphic": 716,
       "hits": 2500,
       "knowledge_ids": [
         10482,
@@ -605,8 +789,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 9,
+        "graphics": [
+          "0x1d"
+        ],
+        "serials": 15,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 33.9,
       "gold_value": 340,
+      "graphic": 29,
       "hits": 2500,
       "knowledge_ids": [
         10482,
@@ -645,8 +841,20 @@
       "ai": "mage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 7,
+        "graphics": [
+          "0xe2"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 65.0,
       "gold_value": 650,
+      "graphic": 226,
       "hits": 4000,
       "knowledge_ids": [
         10482,
@@ -686,8 +894,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 8,
+        "graphics": [
+          "0x52"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 314.9,
       "gold_value": 3150,
+      "graphic": 82,
       "hits": 20000,
       "knowledge_ids": [
         10638,
@@ -720,8 +940,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 4,
+        "graphics": [
+          "0x4b"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 111.7,
       "gold_value": 1118,
+      "graphic": 75,
       "hits": 8000,
       "knowledge_ids": [
         10745,
@@ -754,8 +986,20 @@
       "ai": "meleemage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 9,
+        "graphics": [
+          "0x9"
+        ],
+        "serials": 15,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 217.5,
       "gold_value": 2175,
+      "graphic": 9,
       "hits": 16000,
       "knowledge_ids": [
         10630,
@@ -791,8 +1035,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 4,
+        "graphics": [
+          "0x3b"
+        ],
+        "serials": 10,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 143.8,
       "gold_value": 1438,
+      "graphic": 59,
       "hits": 10000,
       "knowledge_ids": [
         10482,
@@ -831,8 +1087,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x3d"
+        ],
+        "serials": 2,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 89.3,
       "gold_value": 893,
+      "graphic": 61,
       "hits": 6000,
       "knowledge_ids": [
         10483,
@@ -871,8 +1139,20 @@
       "ai": "meleemage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 10,
+        "graphics": [
+          "0x10"
+        ],
+        "serials": 15,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 118.2,
       "gold_value": 1182,
+      "graphic": 16,
       "hits": 8000,
       "knowledge_ids": [
         10650,
@@ -908,8 +1188,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0x12f"
+        ],
+        "serials": 10,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 109.8,
       "gold_value": 1099,
+      "graphic": 303,
       "hits": 8000,
       "knowledge_ids": [
         10630,
@@ -942,8 +1234,20 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 8,
+        "graphics": [
+          "0x132"
+        ],
+        "serials": 14,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 116.8,
       "gold_value": 1169,
+      "graphic": 306,
       "hits": 8000,
       "knowledge_ids": [
         10625,
@@ -976,8 +1280,20 @@
       "ai": "melee",
       "armor": 100,
       "attack_speed": null,
+      "capture": {
+        "deaths": 4,
+        "graphics": [
+          "0x2c1"
+        ],
+        "serials": 4,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 251.1,
       "gold_value": 2511,
+      "graphic": 705,
       "hits": 20000,
       "knowledge_ids": [
         10660,
@@ -1010,8 +1326,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 7,
+        "graphics": [
+          "0x175"
+        ],
+        "serials": 7,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 253.7,
       "gold_value": 2538,
+      "graphic": 373,
       "hits": 20000,
       "knowledge_ids": [
         10483,
@@ -1052,8 +1380,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x1e"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 48.6,
       "gold_value": 486,
+      "graphic": 30,
       "hits": 3500,
       "knowledge_ids": [
         10743,
@@ -1086,8 +1426,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0xf1"
+        ],
+        "serials": 15,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 49.5,
       "gold_value": 496,
+      "graphic": 241,
       "hits": 3500,
       "knowledge_ids": [
         10628,
@@ -1120,8 +1472,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 5,
+        "graphics": [
+          "0x2da"
+        ],
+        "serials": 7,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 76.4,
       "gold_value": 764,
+      "graphic": 730,
       "hits": 5000,
       "knowledge_ids": [
         10483,
@@ -1160,8 +1524,20 @@
       "ai": "meleemage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x1"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 64.1,
       "gold_value": 641,
+      "graphic": 1,
       "hits": 4500,
       "knowledge_ids": [
         10733,
@@ -1197,8 +1573,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x11"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 42.3,
       "gold_value": 423,
+      "graphic": 17,
       "hits": 3000,
       "knowledge_ids": [
         10772,
@@ -1231,8 +1619,20 @@
       "ai": "ranged",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0x2d0"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 201.0,
       "gold_value": 2010,
+      "graphic": 720,
       "hits": 16000,
       "knowledge_ids": [
         10483,
@@ -1273,8 +1673,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x13a"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 113.6,
       "gold_value": 1136,
+      "graphic": 314,
       "hits": 8000,
       "knowledge_ids": [
         10636,
@@ -1307,8 +1719,20 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 5,
+        "graphics": [
+          "0x30"
+        ],
+        "serials": 10,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 83.9,
       "gold_value": 839,
+      "graphic": 48,
       "hits": 6000,
       "knowledge_ids": [
         10484,
@@ -1347,8 +1771,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 5,
+        "graphics": [
+          "0x15"
+        ],
+        "serials": 10,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 82.6,
       "gold_value": 827,
+      "graphic": 21,
       "hits": 6000,
       "knowledge_ids": [
         10484,
@@ -1387,8 +1823,20 @@
       "ai": "mage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x2d1"
+        ],
+        "serials": 5,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 110.0,
       "gold_value": 1101,
+      "graphic": 721,
       "hits": 6000,
       "knowledge_ids": [
         10742,
@@ -1424,8 +1872,21 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x35",
+          "0x37"
+        ],
+        "serials": 10,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 79.6,
       "gold_value": 797,
+      "graphic": 53,
       "hits": 5000,
       "knowledge_ids": [
         10775,
@@ -1458,8 +1919,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x2a"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 39.2,
       "gold_value": 392,
+      "graphic": 42,
       "hits": 3000,
       "knowledge_ids": [
         10753,
@@ -1492,8 +1965,20 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x12c"
+        ],
+        "serials": 3,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 242.3,
       "gold_value": 2424,
+      "graphic": 300,
       "hits": 14000,
       "knowledge_ids": [
         10655,
@@ -1526,8 +2011,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 7,
+        "graphics": [
+          "0x176"
+        ],
+        "serials": 7,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 183.6,
       "gold_value": 1836,
+      "graphic": 374,
       "hits": 12000,
       "knowledge_ids": [
         10484,
@@ -1566,8 +2063,20 @@
       "ai": "melee",
       "armor": 100,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x25"
+        ],
+        "serials": 1,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 225.5,
       "gold_value": 2255,
+      "graphic": 37,
       "hits": 16000,
       "knowledge_ids": [
         10658,
@@ -1600,8 +2109,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x42d"
+        ],
+        "serials": 11,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 81.8,
       "gold_value": 819,
+      "graphic": 1069,
       "hits": 5000,
       "knowledge_ids": [
         10484,
@@ -1642,8 +2163,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 8,
+        "graphics": [
+          "0x11f"
+        ],
+        "serials": 10,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 104.0,
       "gold_value": 1041,
+      "graphic": 287,
       "hits": 8000,
       "knowledge_ids": [
         10485,
@@ -1684,8 +2217,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x180"
+        ],
+        "serials": 3,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 298.8,
       "gold_value": 2988,
+      "graphic": 384,
       "hits": 20000,
       "knowledge_ids": [
         10747,
@@ -1718,8 +2263,20 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x17"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 38.8,
       "gold_value": 388,
+      "graphic": 23,
       "hits": 3000,
       "knowledge_ids": [
         10646,
@@ -1752,8 +2309,20 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 24,
+        "graphics": [
+          "0x1b"
+        ],
+        "serials": 27,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 108.3,
       "gold_value": 1084,
+      "graphic": 27,
       "hits": 8000,
       "knowledge_ids": [
         10624,
@@ -1786,8 +2355,20 @@
       "ai": "melee",
       "armor": 75,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x19"
+        ],
+        "serials": 5,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 97.3,
       "gold_value": 974,
+      "graphic": 25,
       "hits": 6000,
       "knowledge_ids": [
         10638,
@@ -1820,8 +2401,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x30b"
+        ],
+        "serials": 12,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 45.8,
       "gold_value": 458,
+      "graphic": 779,
       "hits": 4000,
       "knowledge_ids": [
         10783,
@@ -1854,8 +2447,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x307"
+        ],
+        "serials": 4,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 54.2,
       "gold_value": 542,
+      "graphic": 775,
       "hits": 4000,
       "knowledge_ids": [
         10594,
@@ -1888,8 +2493,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 5,
+        "graphics": [
+          "0x130"
+        ],
+        "serials": 5,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 393.8,
       "gold_value": 3939,
+      "graphic": 304,
       "hits": 16000,
       "knowledge_ids": [
         10596,
@@ -1922,8 +2539,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 8,
+        "graphics": [
+          "0x41"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 250.5,
       "gold_value": 2506,
+      "graphic": 65,
       "hits": 16000,
       "knowledge_ids": [
         10620,
@@ -1956,8 +2585,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0x68"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 376.9,
       "gold_value": 3769,
+      "graphic": 104,
       "hits": 24000,
       "knowledge_ids": [
         10485,
@@ -1996,8 +2637,20 @@
       "ai": "meleemage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x309"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 96.5,
       "gold_value": 965,
+      "graphic": 777,
       "hits": 6000,
       "knowledge_ids": [
         10792,
@@ -2033,8 +2686,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 1,
+        "graphics": [
+          "0x1f"
+        ],
+        "serials": 1,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 20.1,
       "gold_value": 201,
+      "graphic": 31,
       "hits": 2000,
       "knowledge_ids": [
         10595,
@@ -2067,8 +2732,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 3,
+        "graphics": [
+          "0x9a"
+        ],
+        "serials": 4,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 55.5,
       "gold_value": 555,
+      "graphic": 154,
       "hits": 5000,
       "knowledge_ids": [
         10815,
@@ -2101,8 +2778,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 1,
+        "graphics": [
+          "0x2d5"
+        ],
+        "serials": 1,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 218.4,
       "gold_value": 2184,
+      "graphic": 725,
       "hits": 14000,
       "knowledge_ids": [
         10599,
@@ -2135,8 +2824,20 @@
       "ai": "ranged",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 8,
+        "graphics": [
+          "0x4ff"
+        ],
+        "serials": 8,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 267.3,
       "gold_value": 2673,
+      "graphic": 1279,
       "hits": 18000,
       "knowledge_ids": [
         10485,
@@ -2177,8 +2878,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 1,
+        "graphics": [
+          "0x2d3"
+        ],
+        "serials": 5,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 16.9,
       "gold_value": 169,
+      "graphic": 723,
       "hits": 1500,
       "knowledge_ids": [
         10743,
@@ -2211,8 +2924,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 7,
+        "graphics": [
+          "0x2a0"
+        ],
+        "serials": 7,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 329.9,
       "gold_value": 3299,
+      "graphic": 672,
       "hits": 24000,
       "knowledge_ids": [
         10485,
@@ -2251,8 +2976,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x14e"
+        ],
+        "serials": 7,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 15.4,
       "gold_value": 155,
+      "graphic": 334,
       "hits": 1500,
       "knowledge_ids": [
         10746,
@@ -2285,8 +3022,20 @@
       "ai": "mage",
       "armor": 0,
       "attack_speed": null,
+      "capture": {
+        "deaths": 10,
+        "graphics": [
+          "0x1bf"
+        ],
+        "serials": 11,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 253.2,
       "gold_value": 2533,
+      "graphic": 447,
       "hits": 14000,
       "knowledge_ids": [
         10821,
@@ -2356,8 +3105,20 @@
       "ai": "meleemage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0x28"
+        ],
+        "serials": 11,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 133.9,
       "gold_value": 1339,
+      "graphic": 40,
       "hits": 8000,
       "knowledge_ids": [
         10623,
@@ -2393,8 +3154,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 22,
+        "graphics": [
+          "0x103"
+        ],
+        "serials": 28,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 95.6,
       "gold_value": 957,
+      "graphic": 259,
       "hits": 8000,
       "knowledge_ids": [
         10831,
@@ -2427,8 +3200,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 4,
+        "graphics": [
+          "0x138"
+        ],
+        "serials": 4,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 280.0,
       "gold_value": 2800,
+      "graphic": 312,
       "hits": 20000,
       "knowledge_ids": [
         10732,
@@ -2461,8 +3246,20 @@
       "ai": "meleemage",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 7,
+        "graphics": [
+          "0x40"
+        ],
+        "serials": 9,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 421.3,
       "gold_value": 4214,
+      "graphic": 64,
       "hits": 30000,
       "knowledge_ids": [
         10626,
@@ -2498,8 +3295,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 8,
+        "graphics": [
+          "0xe6"
+        ],
+        "serials": 8,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 276.0,
       "gold_value": 2761,
+      "graphic": 230,
       "hits": 20000,
       "knowledge_ids": [
         10602,
@@ -2532,8 +3341,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 6,
+        "graphics": [
+          "0x9e"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 275.0,
       "gold_value": 2750,
+      "graphic": 158,
       "hits": 16000,
       "knowledge_ids": [
         10601,
@@ -2600,8 +3421,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 11,
+        "graphics": [
+          "0x12e"
+        ],
+        "serials": 11,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 283.9,
       "gold_value": 2839,
+      "graphic": 302,
       "hits": 14000,
       "knowledge_ids": [
         10486,
@@ -2643,8 +3476,20 @@
       "ai": "melee",
       "armor": 50,
       "attack_speed": null,
+      "capture": {
+        "deaths": 2,
+        "graphics": [
+          "0x12e"
+        ],
+        "serials": 6,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 49.3,
       "gold_value": 494,
+      "graphic": 302,
       "hits": 3000,
       "knowledge_ids": [
         10486,
@@ -2685,8 +3530,20 @@
       "ai": "meleemage",
       "armor": 0,
       "attack_speed": null,
+      "capture": {
+        "deaths": 1,
+        "graphics": [
+          "0xc7"
+        ],
+        "serials": 5,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 85.2,
       "gold_value": 853,
+      "graphic": 199,
       "hits": 5000,
       "knowledge_ids": [
         10660,
@@ -2722,8 +3579,20 @@
       "ai": "melee",
       "armor": 25,
       "attack_speed": null,
+      "capture": {
+        "deaths": 0,
+        "graphics": [
+          "0x2e3"
+        ],
+        "serials": 2,
+        "tags": [
+          "20261218_190918",
+          "20261219_115610"
+        ]
+      },
       "difficulty": 32.6,
       "gold_value": 326,
+      "graphic": 739,
       "hits": 2500,
       "knowledge_ids": [
         10486,
@@ -2794,6 +3663,55 @@
       "wrestling": null,
       "capture": {
         "note": "added by hand 2026-12-19: no wiki row; a corpus sheds them in its fight and they die with it (know #17327). Melee: 20-21 on the pets (n=3, as seen; song-corrected here); hits [INFERENCE: 1,000, none killed on its own]; no gold [INFERENCE]. A kb_scan rerun drops this row: put it back",
+        "tags": [
+          "20261218_190918"
+        ]
+      }
+    },
+    "custodian": {
+      "ai": "ranged",
+      "armor": null,
+      "attack_speed": null,
+      "difficulty": null,
+      "gold_value": 0,
+      "hits": 100000,
+      "knowledge_ids": [
+        11504,
+        9500,
+        9188
+      ],
+      "location": "Aegis Keep",
+      "magery": null,
+      "magic_resist": null,
+      "melee_damage": null,
+      "missing": [
+        "armor",
+        "attack_speed",
+        "difficulty",
+        "hits",
+        "magic_resist",
+        "melee_damage",
+        "spell_damage",
+        "speed"
+      ],
+      "name": "a custodian",
+      "parry": null,
+      "poison": null,
+      "poison_resist": null,
+      "poisoning": null,
+      "slayer": null,
+      "specials": [],
+      "speed": null,
+      "spell_damage": [
+        35,
+        45
+      ],
+      "stealth": false,
+      "unique_scaler": null,
+      "wrestling": null,
+      "graphic": 22,
+      "capture": {
+        "note": "added by hand (nightly 2026-12-20): no wiki row. The boss room's patrol creature while its boss is not up: it searches the room for players and removes them, no loot, no experience (know #11504, #9500, #9188). One sighting in Aegis Keep, capture 20261218_190918 21:48-22:14 (body 22, notoriety 3, at (5887, 422, 0), 18 off Logan, never fought), west of level 4's box. Its numbers are the Mausoleum 3 custodian's of 2026-11-04 (sim/fight2136.py: 35-45 on Logan every 3-11 s within 14, the pets never hurt it) [INFERENCE: the same creature here; its hits 100,000 a stand-in]. A kb_scan rerun drops this row: put it back",
         "tags": [
           "20261218_190918"
         ]

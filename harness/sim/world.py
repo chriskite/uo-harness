@@ -392,7 +392,7 @@ class Mob:
     pulse: list | None = None     # an ooze aura under way: [next burst time, bursts left, special]
     brood_at: tuple | None = None  # a nest crab's dig: (time its broodling emerges, special)
     brood_n: int = 0              # broodlings it has called in its life (a brood's `total`: the burn victim's five fragments)
-    dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, its target's tile at the dig)
+    dig: tuple | None = None      # ...with its Dig (`surface_s`): (time it comes up, its target, that one's tile at the emote)
     dig_land: tuple | None = None  # a burst's `dig` under way (the radiant burrowbug's Fiery Dig): (time it goes under,
     #                                None once under; the landing tile, where the burst comes up)
     swing_at: tuple | None = None  # a large swing called: (time it lands, target serial, special)
@@ -523,6 +523,14 @@ class MobTable(dict):
     update = setdefault = popitem = __ior__ = _unsupported
 
 
+# A pet whose own tile has no line of sight to an 'All Kill''s target ignores the order and keeps its mode (know #17408,
+# Winterlands, n=3). Tidal Tomb level 1, captures 20261220_113238 and 20261223_211309 (nightly 2026-12-24): of the walk
+# in's 47 'All Kill' the pets with the line went within 0.22-0.74 s, those without it (the singing noughtilus from
+# (6632, 2024) and (6634, 2022), the oozing one from (6646, 2020) and (6644, 2019)) stood where they were, 7 of 7, their
+# war flag on for 0.07 s; and all 19 of the 137 that ended with the monster on Logan since 2026-12-20 had no pet seeing it
+PETS_NEED_SIGHT = True        # a switch
+
+
 class World:
     def __init__(self, scenario: dict, seed: int = 0, walkers: pathfind.Walkers | None = None):
         self.sc = scenario
@@ -641,6 +649,7 @@ class World:
         self.intent_log = collections.deque() # (time, kind, text): the runner's intents (SimLink.intent), the last 15 s
         self.flights = []                     # ranged attacks released, on their way: (land time, attacker Mob, victim serial)
         self.delayed = []                     # bursts due later: (time, attacker serial, special, target serial)
+        self.rolls = []                       # packed snows rolling (a burst's `roll`, _roll_step)
         self.fx_due = []                      # telegraph effects sent later: (time, attacker serial, [packets])
         self.art_due = []                     # a burst's mark art put down later: (time, special, tiles, its landing)
         self.boss_due = []                    # a boss's rotation in hand (_boss_due): (time, what, boss serial, special, tile)
@@ -757,8 +766,13 @@ class World:
         self.spawns = []
         for s in sc["spawns"]:
             self.spawns.append({**s, "mob": None})
-        for i in range(len(self.spawns)):
-            self._spawn(i)
+        for i, s in enumerate(self.spawns):
+            if s.get("first_s"):
+                # not up from the start: a type seen once in hours of play comes at its rate (Time Dungeon's greater
+                # gazer and silver bear, docs/SIM.md "Time Dungeon: the hand play of 2026-12-23 (nightly 2026-12-24)")
+                self.spawn_due.append((self.t + self.rng.uniform(*s["first_s"]), i))
+            else:
+                self._spawn(i)
         if self.others_on:
             self._others_setup()
         for i, h in enumerate(sc.get("healers", [])):
@@ -852,7 +866,7 @@ class World:
         fill = o.get("unseen", {}).get("start_fill", 1.0)
         for i, sp in enumerate(self.spawns):
             m = self.mobs.get(sp["mob"])
-            if m is not None and self.orng.random() >= fill and not m.spec.get("passive"):
+            if m is not None and self.orng.random() >= sp.get("fill", fill) and not m.spec.get("passive"):
                 self._unseen_kill(m, due=self.orng.uniform(0, self._respawn_s(i)[1]))
 
     def _respawn_s(self, i) -> list:
@@ -860,14 +874,17 @@ class World:
 
     def _unseen_tick(self):
         """Once a second: each idle spawned monster out of our view goes to the level's other hunters at
-        1 / `others.unseen.life_s` a second (scenario note)."""
+        1 / `others.unseen.life_s` a second (scenario note); a spawn with its own `fill` (the measured share of its time
+        it is up) at the rate that keeps it there: fill / (1 - fill) x its mean respawn."""
         life = self.sc["others"].get("unseen", {}).get("life_s")
         if not life:
             return
         pl = self.player
         for m in [m for m in self.mobs.values() if m.kind == "monster" and m.alive and m.spawn is not None
                   and m.target is None and not m.warmode and not m.spec.get("passive") and cheb(m.pos, pl.pos) > VIEW]:
-            if self.orng.random() < 1.0 / life:
+            fill = self.spawns[m.spawn].get("fill")
+            mine = life if fill is None else fill / max(1.0 - fill, 1e-6) * sum(self._respawn_s(m.spawn)) / 2
+            if self.orng.random() < 1.0 / mine:
                 self._unseen_kill(m)
 
     def _unseen_kill(self, m: Mob, due: float | None = None):
@@ -1405,6 +1422,8 @@ class World:
             self.level_hits.append((self.t, by.key if by is not None else kind, n))
         elif victim.kind == "player":
             self.count("player_damage_off", self._transit(), n)
+            what = by.key if by is not None else src
+            self.count("player_damage_off_kind", f"{self._transit()}: {kind}" + (f": {what}" if what else ""), n)
         if victim.kind == "player":
             self.player_log.append((self.t, by.key if by is not None else kind, n, int(victim.hits), kind,
                                     cheb(by.pos, victim.pos) if by is not None else None,
@@ -1835,6 +1854,8 @@ class World:
                             self._burst(m, sp, at=ts)                     # a telegraphed one: on its named tiles
                         else:
                             self._burst(m, sp, self.mobs.get(ts))
+        if self.rolls:
+            self._roll_step()
         if self.fx_due:
             due = [f for f in self.fx_due if f[0] <= t + 1e-6]
             if due:
@@ -2075,7 +2096,10 @@ class World:
                 self.hurt(m, self.roll(sh[3]["damage_player"]), None, "shock")
         for dz in list(m.diseases):
             if t >= dz[0]:
-                self.hurt(m, dz[2], None, "disease")
+                if len(dz) > 4:
+                    self._pet_disease_tick(m, dz[4], dz[2])
+                else:
+                    self.hurt(m, dz[2], None, "disease")
                 dz[0], dz[1] = dz[0] + dz[3], dz[1] - 1
                 if dz[1] <= 0 and dz in m.diseases:     # the hit above may have cleared them (a death)
                     m.diseases.remove(dz)
@@ -2165,8 +2189,11 @@ class World:
                    and o.spec.get("summoner") == m.serial) < sp.get("max", 1):
                 self._emerge(m, sp)
             if m.dig is not None:
-                # its Dig: under now (0x1D), up on its target's tile of the dig at m.dig[0] with its on_blink burst
-                m.hidden_until, m.blink_to = max(m.dig[0], t + 0.05), m.dig[1]
+                # its Dig: under now (0x1D), up at m.dig[0] with its on_blink burst on the tile its target stands on now
+                # (as it goes under, not at the emote: nightly 2026-12-24, 127 of 135 digs; the burst's `lock_note`)
+                on = self.mobs.get(m.dig[1])
+                tile = on.pos if on is not None and on.alive and not on.ghost else m.dig[2]
+                m.hidden_until, m.blink_to = max(m.dig[0], t + 0.05), tile
                 m.dig = None
                 if m.serial in self.viewing:
                     self.send(P.delete(m.serial))
@@ -2491,6 +2518,8 @@ class World:
                     if bs and bs.get("bleed"):
                         self._bleed_stack(tgt, bs["bleed"], m.key)
                     self._specials(m, tgt, spec)
+                if spec.get("melee_area_r"):
+                    self._area_swing(m, tgt, spec)
             if d <= 1 or spec.get("melee_reach", 1) > 1:
                 return
         if t >= m.next_step and not any(sp["kind"] == "hold" for sp in spec.get("specials", [])):
@@ -2498,6 +2527,23 @@ class World:
             # live fights, docs/NOTES.md "Shadowspire Cathedral: level 2 live, ...")
             m.next_step = self._due(m.next_step, spec["step_s"])
             self._step_toward(m, tgt.pos, 1)
+
+    def _area_swing(self, m: Mob, tgt: Mob, spec: dict):
+        """A swing's area (melee_observed `area_r`): every other one of ours within area_r of the monster and in its
+        sight, each its own roll, takes a swing's number too, whether its target's roll hit or not: the chaos knight's,
+        live (level 3, 2026-12-19/21) Logan 27 of 29 times 2 off a swing that landed a number, 5 of 5 at 1, 0 of 173 at
+        3; Logan's numbers `melee_area_player`, a pet's its melee (docs/SIM.md "Aegis Keep: the chaos knight's swing,
+        the blood daemons' casts at Logan (nightly 2026-12-21)")."""
+        r = spec["melee_area_r"]
+        for o in self.team():
+            if o is tgt or not o.alive or o.ghost or cheb(o.pos, m.pos) > r or abs(m.z - o.z) > 15 \
+                    or not (cheb(o.pos, m.pos) <= 1 or self.can_see(m, o)):
+                continue
+            if self.rng.random() >= spec.get("hit_chance", 0.8) - (o.spec.get("defense", 0.0) if o.kind == "pet" else 0.0):
+                continue
+            n = self.roll(spec["melee_area_player"]) if o.kind == "player" and spec.get("melee_area_player") \
+                else self._melee_on(o, spec)
+            self.hurt(o, n, m, ref=spec.get("melee_ref"))
 
     def _shot_sees(self, m: Mob, o: Mob, ranged: dict) -> bool:
         """Whether monster `m`'s ranged attack reaches `o` by sight: our map's line of sight, or always for a type whose
@@ -2509,7 +2555,11 @@ class World:
     def _melee_on(self, tgt: Mob, spec: dict) -> float:
         """One monster melee hit on `tgt`. On the player: `melee_player` (the wiki melee x `player_melee_k`, uniform)
         less his armor, a uniform share of AR/300 to AR/150 (sim/armor.py; docs/SIM.md "Player armor"). On a pet the
-        type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor)."""
+        type's `melee` numbers, measured on the reference pet (`hurt` takes them through this pet's armor). A type with
+        no wiki melee (no `melee_player`: the Winterlands gripping tentacle and slush water) hits him its `melee`
+        numbers as measured (live the slush water's 5-7 on him, n=3, inside its 5-9 on the pets)."""
+        if tgt.kind == "player" and spec.get("melee_player") is None:
+            return self.roll(spec["melee"])
         if tgt.kind == "player":
             ar = tgt.ar - (tgt.pierce[1] if tgt.pierce[0] > self.t else 0)   # a pierce (_set_trap_hit, _specials)
             return self.rng.uniform(*spec["melee_player"]) * armor.taken(ar, self.rng)
@@ -2537,14 +2587,14 @@ class World:
             self._release(m, ranged)
 
     def _release(self, m: Mob, ranged: dict):
-        """A cast's end: lost when its target is gone, out of `range` or out of sight then (the next one
-        `every_s` later), else on its way: the 0xC0 effect, landing `flight_s` later (`_impact`). Damage taken
-        while casting never breaks it."""
+        """A cast's end: lost when its target is gone, out of `range` (`release_r`: the reach then, where stepping out of
+        `range` doesn't lose it) or out of sight then (the next one `every_s` later), else on its way: the 0xC0 effect,
+        landing `flight_s` later (`_impact`). Damage taken while casting never breaks it."""
         t, s = self.t, m.cast[1]
         m.cast = None
         victim = self.mobs.get(s)
         why = ("gone" if victim is None or not victim.alive or victim.ghost
-               else "range" if cheb(m.pos, victim.pos) > ranged["range"]
+               else "range" if cheb(m.pos, victim.pos) > ranged.get("release_r", ranged["range"])
                else "sight" if not self._shot_sees(m, victim, ranged) else None)
         if why is not None:
             self._ev("cast_lost", by=m.serial, v=s, why=why)
@@ -2640,10 +2690,13 @@ class World:
         if vo and self.rng.random() < vo["chance"]:
             # `volley`: at `chance` a cast lands on every one of our side within `radius` of its victim too, in the
             # caster's reach and sight (the spectral pontiff's fireball volleys, docs/NOTES.md "Shadowspire Cathedral:
-            # level 2 live, ..."); its on-hit specials (the orb) follow the victim's hit alone, as live one orb a volley
+            # level 2 live, ..."); its on-hit specials (the orb) follow the victim's hit alone, as live one orb a volley.
+            # `sight` false: behind a wall of our map too (Aegis Keep's blood sorcerer, docs/SIM.md "Aegis Keep: the
+            # blood sorcerer's fireball volley (nightly 2026-12-24)")
             for o in [self.player] + self.pets():
                 if o is victim or not o.alive or o.ghost or cheb(o.pos, victim.pos) > vo["radius"] \
-                        or cheb(o.pos, m.pos) > ranged["range"] or not self._shot_sees(m, o, ranged):
+                        or cheb(o.pos, m.pos) > ranged["range"] \
+                        or not (vo.get("sight") is False or self._shot_sees(m, o, ranged)):
                     continue
                 self.hurt(o, self._shot_damage(ranged, o), m, "spell", ref=ranged.get("ref"))
 
@@ -3314,7 +3367,9 @@ class World:
                 if sp.get("action") is not None and m.serial in self.viewing:
                     # Cavernam's: no emote, only its cast animation (the silicite's action 12, the charoite's 11)
                     self.send(P.animation(m.serial, sp["action"], frames=sp.get("frames", 5)))
-                if sp.get("telegraph_s"):
+                if sp.get("roll"):
+                    self._roll(m, sp, tgt)
+                elif sp.get("telegraph_s"):
                     # the combustive zoas' scorch: its wind-up names its target's tile 3-4 s ahead, and it lands
                     # there on everyone of ours within its radius then (docs/NOTES.md "Tidal Tomb: the combustive
                     # zoas' spells"); the blightwalker's blight: `pieces` of gore onto tiles within `scatter` of its
@@ -3369,9 +3424,15 @@ class World:
                         # "Cavernam: the frigid hornbeast's frost blast"); the delayed list's ("aim", serial)
                         self.delayed.append((t + sp["aim_s"], m.serial, sp, ("aim", on.serial)))
                     elif on is not None:
+                        at, pl = ((on.x, on.y),), self.player
+                        if sp.get("stray_player") and pl.alive and not pl.ghost and cheb(m.pos, pl.pos) <= sp["reach"] \
+                                and self.rng.random() < sp["stray_player"]:
+                            # its tiles fall near every one of ours in its reach, now and then on Logan's own (the blood
+                            # sorcerer's bloodstorm)
+                            at += ((pl.x, pl.y),)
                         for i in range(sp.get("repeat", 1)):
                             self.delayed.append((t + sp.get("delay_s", 0.0) + i * sp.get("repeat_s", 0.0), m.serial,
-                                                 sp, ((on.x, on.y),)))
+                                                 sp, at))
                 elif sp.get("delay_s") or sp.get("repeat"):
                     # `repeat` hits `repeat_s` apart (a hierarch's channelled fire): each one checks its reach then;
                     # `flight_tile_s` later by that a tile from its target (the firebrand's bomb). One that picks its
@@ -3407,9 +3468,17 @@ class World:
                 if cheb(m.pos, tgt.pos) > sp.get("range", 12):
                     continue
                 m.cd[kind] = t + self.rng.uniform(*sp["cooldown_s"])
-                self._ev("ability", by=m.serial, kind=kind, v=tgt.serial)
-                self._overhead(m, "*phases*")
-                m.hidden_until, m.blink_to = t + self.rng.uniform(*sp["hidden_s"]), tgt.serial
+                on = tgt
+                if sp.get("player_p") is not None:
+                    # the Winterlands' tree spirit: beside Logan `player_p` of the time, else beside a pet, whomever it fights
+                    near = [o for o in self.team() if o.alive and not o.ghost and cheb(o.pos, m.pos) <= sp.get("range", 12)]
+                    me = [o for o in near if o is self.player]
+                    pick = me if me and self.rng.random() < sp["player_p"] else [o for o in near if o is not self.player]
+                    on = self.rng.choice(pick or near or [tgt])
+                self._ev("ability", by=m.serial, kind=kind, v=on.serial)
+                if sp.get("text", "*phases*"):
+                    self._overhead(m, sp.get("text", "*phases*"))
+                m.hidden_until, m.blink_to = t + self.rng.uniform(*sp["hidden_s"]), on.serial
                 if m.serial in self.viewing:
                     self.send(P.delete(m.serial))
                     self.viewing.discard(m.serial)
@@ -3442,6 +3511,8 @@ class World:
                 # the dig, its `on_blink` burst on each of us within reach there
                 if kind not in m.cd:
                     m.cd[kind] = t + self.rng.uniform(*sp["first_s"])
+                    if sp.get("chance") is not None and self.rng.random() >= sp["chance"]:
+                        m.cd[kind] = float("inf")        # `chance`: the share of its kind that call any (the frozen dead)
                     continue
                 if m.brood_at is not None or (not sp.get("surface_s") and sum(
                         1 for o in self.mobs.values() if o.alive and o.kind == "monster"
@@ -3456,9 +3527,9 @@ class World:
                     self._overhead(m, sp.get("cue", "*digs*"))   # the Ossuary's summoners show none ("cue": "")
                 m.brood_at = (t + sp.get("delay_s", 0.5), sp)
                 if sp.get("surface_s"):
-                    # up on the tile its target stands on now, wherever that one walks after (live 2026-12-19, 6 digs:
-                    # one of ours that stepped 3+ off it was spared, one a step off still hit; the burst's note)
-                    m.dig = (t + self.rng.uniform(*sp["surface_s"]), tgt.pos)
+                    # up on the tile its target stands on as it goes under (`delay_s` from now), wherever that one walks
+                    # after (the burst's `lock_note`); that one gone by then: where it stands now
+                    m.dig = (t + self.rng.uniform(*sp["surface_s"]), tgt.serial, tgt.pos)
                     self.count("dig", "digs")
             elif kind == "large_swing":
                 # a lowtide scavenger (Tidal Tomb scenario note): '*takes large swing*', 0.5 s later a hit on its
@@ -3675,9 +3746,20 @@ class World:
                 continue
             dx, dy = o.x - c[0], o.y - c[1]
             at = s["t0"] + ring * (max(abs(dx), abs(dy)) - 1)
-            inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") else nav.in_cone(d, dx, dy, r)
+            # `pad`: each tile that many past the cone's edge too, up to `pad_r` off it (the black ice's shards)
+            inside = nav.in_band(s["aim"], dx, dy, r, sp["width"]) if sp.get("width") \
+                else (dx, dy) in nav.cone_tiles(d, r, sp.get("pad", 0), sp.get("pad_r"))
             # `near_r`: the earth elemental's slam also lands round itself, whatever its facing (live 27 of 27 within 2)
             inside = inside or max(abs(dx), abs(dy)) <= sp.get("near_r", -1)
+            # `wide`: out of that, within its `r` a chance `p` once a wave (the slams: live 3-4 off out of the cone Logan
+            # hit 7 of 21 by the earth elemental, 9 of 32 by the headless; docs/SIM.md "Time Dungeon: the slams round
+            # the slammer")
+            wide = sp.get("wide")
+            if not inside and wide and max(abs(dx), abs(dy)) <= wide["r"] and at <= t < at + window \
+                    and o.serial not in s.setdefault("spared", set()):
+                inside = self.rng.random() < wide["p"]
+                if not inside:
+                    s["spared"].add(o.serial)
             # `sight` false: through walls too (the earth elemental's slam: live 7 of 7 of ours in its shape out of its
             # sight by the map hit)
             if not inside or not at <= t < at + window or (sp.get("sight", True) and not self.can_see(m, o)):
@@ -3793,6 +3875,10 @@ class World:
         if sp.get("target") == "pet" and (tgt is None or tgt.kind != "pet" or not ok(tgt)):
             pets = [o for o in team if o.kind == "pet" and ok(o)]
             return min(pets, key=lambda o: cheb(m.pos, o.pos)) if pets else None
+        if sp.get("at_player_p") and self.player in team and ok(self.player) and self.rng.random() < sp["at_player_p"]:
+            # now and then Logan instead of the pet it fights (the drowned buccaneer's hook: alone on him 8 off, the pets
+            # 1 and 4 from him spared, 2 of its 58 with him in its reach and sight)
+            return self.player
         return tgt if tgt is not None and ok(tgt) else None
 
     def _burst(self, m: Mob, sp: dict, tgt: Mob | None = None, at: tuple | None = None):
@@ -3898,6 +3984,62 @@ class World:
                 if o.kind == "player" and db.get("text"):
                     self._sys(db["text"])
                 self.count(db["kind"], o.name)
+
+    def _roll(self, m: Mob, sp: dict, tgt: Mob):
+        """A burst's `roll` (the packed snow's '*packs snow*', docs/SIM.md "Winterlands: the packed snow's roll"): from its
+        tile down the line to the tile its target stands on at the cue, `delay_s` after it, `flight_tile_s` a tile."""
+        on = self._burst_target(m, sp, tgt)
+        if on is None:
+            return
+        n = max(cheb(m.pos, on.pos), 1)
+        path = [(round(m.x + (on.x - m.x) * i / n), round(m.y + (on.y - m.y) * i / n)) for i in range(n + 1)]
+        self._ev("ability", by=m.serial, kind="roll", v=on.serial)
+        start = self.t + sp["delay_s"]
+        m.rooted_until = max(m.rooted_until, start)
+        self.rolls.append({"m": m.serial, "sp": sp, "path": path, "to": on.pos, "t0": start, "done": set(),
+                           "back": self.t + max(self.rng.uniform(*sp["roll"]["back_s"]),
+                                                sp["delay_s"] + n * sp["flight_tile_s"])})
+
+    def _roll_step(self):
+        """The rolls under way: gone from view as it starts, each of ours on a tile of its line as it passes bowled over, one
+        beside it (1 off) with `roll.edge_p`, once a roll; up again on the line's last tile at `back`. None from one
+        dead, calmed or gone before it starts."""
+        t, keep = self.t, []
+        for r in self.rolls:
+            m, sp = self.mobs.get(r["m"]), r["sp"]
+            if m is None or not m.alive or (t < r["t0"] and m.calm_until > t):
+                continue
+            if t >= r["t0"] - 1e-6:
+                if not m.hidden_until:
+                    m.hidden_until = float("inf")
+                    if m.serial in self.viewing:
+                        self.send(P.delete(m.serial))
+                        self.viewing.discard(m.serial)
+                i = int((t - r["t0"] + 1e-6) / sp["flight_tile_s"])
+                for o in self.team():
+                    if o.serial in r["done"]:
+                        continue
+                    d = min(cheb(o.pos, p) for p in r["path"][max(0, i - 1):i + 1] or r["path"][-1:])
+                    if i > len(r["path"]) or d > sp["radius"]:
+                        continue
+                    if d and (o.serial, "edge") in r["done"]:
+                        continue
+                    if d and self.rng.random() >= sp["roll"]["edge_p"]:
+                        r["done"].add((o.serial, "edge"))        # spared beside it: only its own tile hits now
+                        continue
+                    r["done"].add(o.serial)
+                    if o.kind == "player":
+                        self._sys(sp["roll"]["line"])
+                    self.hurt(o, self.roll(sp["damage_player" if o.kind == "player" else "damage_pet"]), m, "burst",
+                              dtype=sp.get("damage_type"), ref=sp.get("ref"))
+                if t >= r["back"]:
+                    x, y = r["path"][-1]
+                    self._teleport(m, (x, y, r["to"][2]))
+                    m.hidden_until, m.next_swing = 0.0, max(m.next_swing, t)
+                    self._moved(m)
+                    continue
+            keep.append(r)
+        self.rolls = keep
 
     def _dig_up(self, m: Mob):
         """A dig's landing (`dig_land`): up on the tile its target stood on at the emote (live 7 of 7, on a pet or
@@ -4364,6 +4506,16 @@ class World:
             self.hurt(victim, amount, m, "spell")
         self._pet_effects(m, victim, eff)
 
+    def _pet_disease_tick(self, tgt: Mob, pet: int, tick: float):
+        """A tick of pet `pet`'s disease on `tgt`: the pet's own number, with its perks' damage bonus as it stands now
+        (Opportunity's while it hindered the target), the Song of Provocation and a discord, unarmored (live, Tidal Tomb
+        2026-12-23: 137-240 and 340-470 of ScarletUOhansson's, docs/SIM.md "The widows' damage against live")."""
+        m = self.mobs.get(pet)
+        if m is None:
+            self.hurt(tgt, tick, None, "disease")
+            return
+        self.hurt(tgt, tick * (1 + pet_rules.damage_bonus(m.spec, self._pet_ctx(m, tgt))), m, "disease")
+
     def _pet_effects(self, m: Mob, tgt: Mob, eff: list):
         """A pet attack's effects (sim/pets.melee_numbers / spell_numbers): its heals (Metabolism, Feed, Carrion), a
         Spellsurge armed; on the target: Disease (its ticks as a monster's disease; Toxic's two at once), its poison (one
@@ -4380,11 +4532,12 @@ class World:
             elif kind == "disease":
                 ticks = p["ticks"]
                 if p["double"]:
+                    # Toxic: the first tick twice at once with the hit, the rest 5 s apart (live: 5, 10 and 15 s later)
                     for _ in range(2):
-                        self.hurt(tgt, p["tick"], None, "disease")
-                    ticks -= 2
+                        self._pet_disease_tick(tgt, m.serial, p["tick"])
+                    ticks -= 1
                 if ticks > 0 and tgt.serial in self.mobs:
-                    tgt.diseases.append([t + p["every_s"], ticks, p["tick"], p["every_s"]])
+                    tgt.diseases.append([t + p["every_s"], ticks, p["tick"], p["every_s"], m.serial])
             elif kind == "poison":
                 if not any(pz[4] == m.serial for pz in tgt.pet_poisons):
                     tgt.pet_poisons.append([t + p["every_s"], p["ticks"], p["tick"], p["every_s"], m.serial])
@@ -4790,8 +4943,12 @@ class World:
                 if self.mobs[tgt.target].noto == 2:
                     self.count("kill_on_allies")     # ... an ally (user 2026-10-28: never)
             for m in self.pets():
-                if m.alive and not m.ghost:
-                    m.mode, m.kill, m.target = "kill", serial, serial
+                if not m.alive or m.ghost:
+                    continue
+                if PETS_NEED_SIGHT and cheb(m.pos, tgt.pos) > 1 and not self.can_see(m, tgt):
+                    self.metrics["kill_unseen"] = self.metrics.get("kill_unseen", 0) + 1
+                    continue
+                m.mode, m.kill, m.target = "kill", serial, serial
             if tgt.kind == "red":
                 # a red (or a gray who attacked us) under our pets (the blocked flight, HuntLoop.pets_on_attacker): their
                 # damage on him capped as Outlands caps a follower's on players (hurt, PET_PVP_*)
@@ -5858,8 +6015,13 @@ class World:
         g = self.event["gifts"]
         s = self._item_serial()
         z = self.stand_z(x, y, self.player.z if z is None else z)
+        if until is None:
+            life = self._wl_roll(g["lifetime_s"])
+            if g.get("taken_per_s"):                # another player opens it first at this rate a second
+                life = min(life, self.grng.expovariate(g["taken_per_s"]))
+            until = self.t + life
         self.items[s] = {"kind": "gift", "graphic": self.grng.choice(g["graphics"]), "x": x, "y": y, "z": z,
-                         "until": self.t + self._wl_roll(g["lifetime_s"]) if until is None else until}
+                         "until": until}
         self.count("wl_gifts", "dropped")
         self._view()
         return s
@@ -5868,8 +6030,10 @@ class World:
         """A gift `near_r` tiles from us on a walkable tile at about our height (12 draws, else none) [INFERENCE: where a
         courier puts it; live they landed 2-6 off]."""
         g, pl = self.event["gifts"], self.player
+        rings = g.get("near_w")                    # [[lo, hi, weight], ...]: how far off they are first seen
         for _ in range(12):
-            d = self.grng.randint(*g["near_r"])
+            d = self.grng.randint(*(self.grng.choices(rings, weights=[r[2] for r in rings])[0][:2] if rings
+                                    else g["near_r"]))
             k = self.grng.randint(-d, d)           # a tile on the ring d tiles off (Chebyshev), its side drawn
             dx, dy = self.grng.choice(((k, -d), (k, d), (-d, k), (d, k)))
             x, y = pl.x + dx, pl.y + dy
@@ -5893,7 +6057,7 @@ class World:
             self.send(P.cliloc(500446))
             return
         self._wl_gift_gone(s)
-        outs = g["outcomes"]
+        outs = g["outcomes"]                       # (a kind may have more than one row: the trap's big and small hits)
         r = self.grng.random() * sum(o["p"] for o in outs)
         o = outs[-1]
         for c in outs:

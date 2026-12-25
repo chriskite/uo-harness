@@ -67,7 +67,8 @@ TILE_CONTAINER = 0x00200000   # tiledata flag (UO TileFlag.Container)
 TREASURE_MAP_GRAPHIC = 0x14EC   # resource maps are 0x11204-0x1120D
 AIR_BUBBLE_GRAPHIC = 0xDD8F     # the bouncing air bubble (Tidal Tomb's rare), 'bubbles' in the tiledata
 PLACE_R = 120                 # visit rows and deaths within this many tiles of the spot count as this place
-GOLD_PILE_Q = 0.75            # the gold pile the pack keeps room for: three kills in four here bring no more
+GOLD_PILE_Q = 0.9             # the gold pile the pack keeps room for: nine kills in ten here bring no more (0.75 left
+#                              "no room for gold coin" on 18 of 22 live full-pack visits, docs/NIGHTLY_TODO.md)
 GOLD_PILE_MIN_N = 5           # ...from this many kills with gold at the place, else none
 _COUNT = re.compile(r"\s*:\s*\d+$")
 _ARTICLE = re.compile(r"^(a|an|the)\s+")

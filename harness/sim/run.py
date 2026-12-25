@@ -81,10 +81,12 @@ def runner_args(sc: dict, extra: list[str], minutes: float, at_hunt: bool = Fals
     hunt_row = sc["recall"]["rows"][1]["name"]
     have = set(a for a in extra if a.startswith("--"))
     out = list(extra)
-    defaults = [("--pets", []), ("--leave-recall", [tome]), ("--timeout", [str(minutes * 60)]),
+    rn = sc.get("runner") or {}
+    # a level's own `timeout` (scenario.select_level) over --minutes: 0 runs as the live runs there, leaving on the
+    # runner's other rules (the time limit fences the crawl's reach: loop_hunt out_bound)
+    defaults = [("--pets", []), ("--leave-recall", [tome]), ("--timeout", [str(rn.get("timeout", minutes * 60))]),
                 ("--no-drop-off", []),   # no home in the scenario
                 ("--no-armor-aspect", [])]   # no Aspect Mastery menu: the suit's aspect is the scenario's armor.suit
-    rn = sc.get("runner") or {}
     ev = sc.get("event")
     if ev is not None:
         # the Winterlands: in by the train conductor (the instance's), out by the session's end, no leave gate; the
@@ -439,6 +441,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             "player_damage_kind": m.get("player_damage_kind", {}),          # {'<kind>: <attacker>': damage}
             # off the hunting level (the walks in and out): Logan's damage and seconds by the scenario's `transit` box
             "player_damage_off": m.get("player_damage_off", {}),
+            "player_damage_off_kind": m.get("player_damage_off_kind", {}),   # {'level 1: <kind>: <attacker>': damage}
             "off_s": {k: round(v, 1) for k, v in m.get("off_s", {}).items()},
             # the worst 4 s windows on Logan on the level, none overlapping, of BURST_HIGH or more: [game s, total, by]
             # (sim/dmg_scan.bursts, as the live scan counts them)

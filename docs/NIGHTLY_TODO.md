@@ -161,7 +161,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   second wave doesn't reach him. Batch: Winterlands, the new radius in both arms.
 - **Evidence so far**: 2026-12-24: 1 second wave (75), 136 damage in all.
 
-### loot-pets-clear-live: the loot walk off hurt fighting pets, and a patrol refusal that holds (built, off)
+### loot-pets-clear-live: the loot walk off hurt fighting pets (built, off; the patrol hold is on since 2026-12-24)
 
 - **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 finding 2 (the 21:14:10 loot walk 15 steps off while
   FlUOrencePugh fought at 57 %, dead at 21:14:36, the start of the chain to Logan's death at 21:15:16; 'All Patrol' at
@@ -174,7 +174,7 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   loot tile (or a pet's ghost lies with a monster awake), and how often does a pet die within 30 s after one? How often
   does an 'All Patrol' go out within 15 s of a "no 'All Patrol' at ..." refusal, and does a fight follow at the refused
   monster?
-- **Until then**: both switches off (harness/tamer.py); the loot walk and the patrol behave as before ac2d533.
+- **Until then**: `LOOT_PETS_CLEAR` off (harness/tamer.py), `PATROL_HOLD` on since 2026-12-24.
 - **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), the "to the corpse: looting from" lines with the pets'
   hits and positions from `python harness/play_review.py --task <id> --moment <HH:MM:SS>` at each; pet deaths ("is
   dead:") within 30 s after; and "no 'All Patrol' at" followed by "said \"All Patrol\"" within 15 s.
@@ -183,6 +183,34 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   runs with a death don't rise. The same for `PATROL_HOLD` with 2 or more of 5 patrols leading to a fight at the refused
   monster. Fewer: report only.
 - **Evidence so far**: 2026-12-19 one each (hunt-20261219-203304-a3c8, 21:13:07 and 21:14:10).
+  2026-12-21 (nightly, the 32 hunt task logs from 2026-12-20 09:00 on): 13 "said \"All Patrol\"" within 15 s of a
+  "no 'All Patrol' at" (TT 115911-f669, 124424-292a x2, 135225-1986, 152104-ca40 x2, 160551-c6fa x2, 172347-259a; Aegis
+  192904-dd63 x3, 001930-9f4c); a fight at the refused monster within 60 s after 8 of them (12:14:07 mariner, 12:48:02
+  shellpod, 14:04:28 toxic zoa, 15:31:09 buccaneer, 15:40:15 astral zoa, 16:08:08 mariner, 16:27:28 buccaneer, 19:44:02
+  blood sorcerer). Loot walks: 726 "looting from" lines, not classified by the pets' hits and range (play_review per
+  walk not run); a pet death within 30 s after 3 of them (115911-f669 12:01:34, 132102-03e1 13:44:56 both pets,
+  154959-3959 16:05:09).
+  2026-12-22 (nightly, the 18 hunt task logs 2026-12-21 08:42-23:55, TT, Winterlands and Aegis): 12 "said \"All
+  Patrol\"" within 15 s of a "no 'All Patrol' at" (TT 124123-7b29 x3, 154353-6a3d x8; Winterlands 223719-7293 x1); a
+  patrol or fight at the refused monster within 60 s after 7 of them (13:37:03 toxic zoa, 16:25:05 astral zoa, 18:05:06
+  toxic zoa, 18:06:04 astral zoa, 18:14:58 combustive zoa, 19:14:04 buccaneer, 23:07:50 wintergrip). Loot walks: 504
+  "looting from" lines, not classified by the pets' hits and range; a pet death within 30 s after 5 of them in 3
+  episodes (124123-7b29 12:51:21; 223719-7293 23:46:15-17 and 23:53:58-23:54:04). The PATROL_HOLD count (5 patrols, 2+
+  fights) is met since 2026-12-21; its level 2/3 batches were not run here.
+  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32, TT and Winterlands): 10 "said \"All
+  Patrol\"" within 15 s of a "no 'All Patrol' at" (TT 091902-e773, 095218-64a9, 134734-d3b7 x2, 213233-5933 x4;
+  Winterlands 164001-8c07, 205956-c72e); a patrol or fight at the refused monster within 60 s after 7 of them (09:23:40
+  astral zoa, 11:12:28 astral zoa, 14:04:42 mariner, 17:01:27 wintergrip, 21:14:10 wintergrip, 21:34:15 astral zoa,
+  22:16:55 astral zoa). Loot walks: 451 "looting from" lines, not classified by the pets' hits and range; a pet "is
+  dead:" line within 30 s after one 11 times (084608-5b36 08:52:37, 09:17:42; 095218-64a9 11:06:48, 11:13:52, 11:14:10,
+  11:21:58; 120246-7977 12:36:53; 123859-64b5 13:19:11; 134734-d3b7 13:52:21; 213233-5933 22:47:10-17 both pets). The
+  PATROL_HOLD count is met; its level 2/3 batches not run (no batch over 2 runs tonight).
+  2026-12-24 (nightly, the 10 hunt task logs 2026-12-23 11:10 to 2026-12-24 02:00, TT and Winterlands): 6 such patrols, a
+  fight at the refused monster within 60 s after 5 (11:28:54 astral zoa, 13:03:40 giant astral zoa, 15:29:46 astral zoa,
+  23:36:58 buccaneer with three pet deaths, 23:55:28 mariner). Batches level 2 (32 runs) and 3 (48 runs): with
+  `PATROL_HOLD` 13 -> 12 runs with a death, value an hour up on both; with the sets of 2026-12-19 16 -> 16 in 112. **It is
+  on** (docs/SIM.md "Tidal Tomb: no loot walk off the hurt pets, a patrol refusal holds"). Loot walks: 431 "looting
+  from" lines, a pet dead within 30 s after 2 (171047-24f6 17:15:09, 001353-5d2f 01:10:08): the loot half stays open.
 
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
@@ -201,41 +229,18 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Decide**: 5 strikes on Logan: set `strike_player` to their [p10, p90, median]; 5 spins on him: `damage_player`
   the same; note n and the tasks in the entry's note and `know update` #17399.
 - **Evidence so far**: none.
-
-### winterlands-workshop-respawn: how fast does Santa's workshop respawn?
-
-- **Added**: 2026-12-19, the user: "a target rich environment in the southwest part of the Winterlands area, a Santa's
-  workshop themed compound". The runner now camps it (`--crawl-prefer`, `winterlands.WORKSHOP_BOX` (6648, 208)-(6745,
-  266) in the Normal copy's frame) and a waypoint there that had a target rests only `crawl.PREFER_REST_S` 120 s
-  before it is chosen again, a guess.
-- **Where**: winterlands (Normal and Hard; the Hard copy is the Normal frame + `winterlands.INSTANCES`' offset);
-  winterlands workers, overseers, enforcers, kobold engineers, mechanical minions.
-- **Question**: after a workshop monster dies, how long until a monster of its kinds appears at the same spot again?
-- **Until then**: `crawl.PREFER_REST_S` 120 s; the simulator's workshop spawns respawn on the scenario's own timers
-  (`harness/data/sim/winterlands.json`).
-- **Look**: in the day's captures with Winterlands time (the proxy's `logs/session_*.jsonl`), every death (0xFF sub
-  0xDEAD, or a 0x1D of a mobile at 0 hits) of a workshop kind inside WORKSHOP_BOX (frame coordinates:
-  `winterlands.to_frame`), then the first 0x78/0x20 of a new serial of the same kind within 3 tiles of its spot;
-  the gaps. `python harness/play_review.py --task <task_id>` lists the runner's sessions' kills.
-- **Decide**: 10 gaps or more: set `crawl.PREFER_REST_S` to their median (at least 30 s), note it in
-  docs/HUNT_LOOP.md "Winterlands", and the scenario's respawn for those kinds if it differs by more than 30 %.
-- **Evidence so far**: none.
-
-### lowtide-scavenger-swing: the lowtide scavenger's '*takes large swing*' reach
-
-- **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 ("Unknown": '*takes large swing*' 29 on Logan 1 off).
-- **Where**: tidal_tomb, level 1, lowtide scavenger.
-- **Question**: does the large swing hit beyond 1 tile (an area swing round the scavenger, or a line), and whom does it
-  hit: only its target, or each of us within some radius?
-- **Until then**: the scavenger is a plain melee monster (reach 1) in harness/data/sim/tidal_tomb_kb.json; no special
-  in harness/data/sim/tidal_tomb.json, so the runner keeps the plain melee keep-off.
-- **Look**: `python harness/damage_review.py --window <day's TT window>` and the capture's speech/emote rows: every
-  '*takes large swing*' by a lowtide scavenger, then the numbers on Logan and the pets within 1.5 s after, with each
-  one's distance from the scavenger at the cue.
-- **Decide**: 6 swings with someone of ours 2+ off at the cue. Hit at 2+ in 2 or more: add a 'large swing' burst
-  special with that radius (tidal_tomb.json, `text` the emote) so tamer.AREA_R keeps off it, a test in harness/test_sim.py,
-  and a `know add` entry. None hit at 2+: record reach 1 in the kb notes and close.
-- **Evidence so far**: 2026-12-19 one swing, 29 on Logan 1 off (20:50:35, hunt-20261219-203304-a3c8).
+  2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261221_081633, 20261221_124038 and
+  20261221_154232): 62 greater voidfin animation 5, Logan 3-9 off at every one: strikes on Logan 0, on a pet within 2
+  29 (65-86); the hue-1063 splash on a voidfin's tile with a number on Logan within 2: 0 (on a pet 4). 0 of the 5.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 45
+  greater voidfin animation 5 (Logan 2-12 off, 4 at 23 of them); a number on ours within 2 at that instant 22 times,
+  on Logan once: 27 at 11:22:06.40 from 2 off (hunt-20261222-095218-64a9). The hue-1063 splash (0x8B16) on a greater
+  voidfin's tile or the next with a number on Logan within 2: once, 28 at 11:22:06.91 (the pet beside him 93); two
+  more on Logan at 09:44:29.54 (40, 16) were a plain voidfin's. Strikes 1 of 5, spins 1 of 5.
+  2026-12-24 (nightly, a replay of 14 captures): spins on Logan 5 now (32, 44, 50, 23, 28; the splash on its tile and
+  his number at once from 1-2 off, 2026-12-19 19:55:50.93, 20:59:54.64, 2026-12-20 02:18:26.27, 2026-12-22
+  09:28:26.09, 11:22:06.91): the spin's `damage_player` set to [23, 50, 32]. Strikes on him still 1 of the 5 (27);
+  `strike_player` as it was.
 
 ### tt-level1-loose-31: the unattributed 31 on Logan at 21:20:55.85 on level 1
 
@@ -252,142 +257,15 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Decide**: 3 such numbers with the same source. A brood pincer crab hitting from 2: give it reach 2 in the kb and a
   test. Another special: model it as its evidence says. Fewer than 3 in a week: report only and close as rare.
 - **Evidence so far**: 2026-12-19 one number, 31 at 21:20:55.85 (hunt-20261219-211737-e1ca).
-
-### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn
-
-- **Added**: 2026-12-19, the Winterlands simulator build (docs/SIM.md "Winterlands"; user: "build a simulator for
-  Winterlands and prove that your runner actually does a good job before we try again live").
-- **Where**: winterlands (Normal and Hard islands; shardling, snow serpent, black ice, packed snow, every spawn).
-- **Question**: five numbers the scenario guessed, three of which the live runner reads as keep-off rules: the
-  shardling's shard radius round its target (5), the snow serpent's surfacing radius (6), black ice's ranged hit on
-  Logan (its pets' 66-77 stands in), the packed snow's roll cadence (every 14 s) and radius (1), the respawn (180-360 s).
-- **Until then**: `harness/data/sim/winterlands.json` `specials.shardling[0].radius`, `specials["snow serpent"][0]
-  .radius`, `ranged_observed["black ice"]`, `specials["packed snow"][0]` `every_s`/`radius`, `defaults.respawn_s`;
-  the live runner's TARGET_AREA from the first two (tamer, read from the scenario).
-- **Look**: on a night with Winterlands play: `python harness/damage_review.py --window <the stretch>` for each
-  session in the day's capture; per hit of these kinds, the victim's distance from the landing tile (the shard art,
-  the serpent's surfacing tile, the packed snow's 'You are bowled over!'), and black ice's numbers on Logan with its
-  distance; re-sightings of a spawn point after its kill for the respawn.
-- **Decide**: 10+ shard and surfacing hits each (hit and missed ours within 8 of the landing) set the radius to the
-  largest distance hit; 3+ black ice numbers on Logan set `damage_player`, none in 10+ fights with it in range sets
-  `none`; 5+ re-sightings set `respawn_s`. Change the scenario's numbers and their notes, rerun the docs/SIM.md
-  "Winterlands" batch, record the result there.
-- **Evidence so far**: 2026-12-20 (commit 703d527, captures 20261219_115610 and 20261219_230549): the shard radius
-  is settled at 6, measured from where the victim stood at the burst (17 of 17 hit within 6, 0 of 16 at 7+), and the
-  burst comes 2.92-3.20 s after the crystal 0xA248 lands (know #17404). Black ice has no ranged hit: it sprays a 90°
-  cone 0.58-0.62 s after action 5, hitting 61-86 on Logan (n=6) at 5-10 tiles (know #17403). Its 12-tile reach is a
-  guess: he was hit at 10 and spared at 16. The kobold device reaches 1 (6 of 6 hit at 0-1, 0 of 15 at 2; #17405).
-  Still open: the black ice cone's reach, the serpent's radius 6, the packed snow's cadence and radius, and the respawn.
-
-### winterlands-mirror-ice-pets: why do the pets turn back from a mirror ice that shows as Logan?
-
-- **Added**: 2026-12-20, live hunt-20261220-085944-860d 09:16:24-09:16:40: the mirror ice 0x0015DDA2 showed as "logan
-  wolf" (its name and our look) from 13 tiles; three 'All Kill' at it, each time the pets walked 4-5 tiles toward it
-  and came back to Logan, then "neither fighting the pets nor us for 15 s; skipping it".
-- **Where**: winterlands (mirror ice, both instances).
-- **Question**: do the pets refuse a target that looks like their master (the server's pet AI), lose it on its
-  '*reflects*', or is it range or pathing? Should the runner pull mirror ice at all?
-- **Until then**: it is pulled and skipped after 15 s like any target the pets don't take.
-- **Look**: on a night with Winterlands play, every mirror ice in the day's capture (`play_review --moment` round each
-  'All Kill' at one): its name and body before and after '*reflects*', the pets' path, whether any pet ever hit it,
-  and the kills of mirror ice by our pets with what came first.
-- **Decide**: pets never hit one that shows as us (3+ cases) → `--never-aggro` it in Winterlands while it shows as us
-  (or for good); pets take it when it doesn't → only then; otherwise record what was seen.
-- **Evidence so far**: the one case above.
-
-### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot?
-
-- **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
-  hook bled Logan standing 5 off it (86 in 5 ticks); the scenario had radius 1.
-- **Where**: tidal_tomb level 3 and marinerbane (drowned buccaneer).
-- **Question**: the hook lands on its target up to 11 off and on each of us within 0 or 1 of that one (29 hooks; the
-  stack on Logan 8 off as its target at 21:00:31 with the pets a step from him spared; the three hooked at 15:10:05
-  within 1 of one another): is the radius round the target 0 or 1, is the reach farther than 11, and does it hook each
-  of its combatants (whoever barded or hit it) rather than its one target? Is the buccaneer's animation 19 (0.40-0.56 s
-  before each hook, and alone 5 of 9 times) its shot, and the 43 on Logan 8 off at 15:09:46.30 that shot's number?
-- **Until then**: `harness/data/sim/tidal_tomb.json` specials "drowned buccaneer" burst "bleed" `center` "target",
-  `reach` 11, `radius` 1 (its `hook_note`; tamer.TARGET_AREA (11, 2): Logan 2+ off the pets within 11 of an awake one);
-  its shots are the kb's (ai ranged, scenario.creature_spec), no `ranged_observed` entry.
-- **Look**: for each Tidal Tomb capture of the night, the buccaneers' animation 14 and the buff 21 (icon) updates on
-  Logan and the pets 0.2-0.6 s after it, with each one's distance to the buccaneer then (the replay through
-  `world.runtime.WorldRuntime`, as `harness/sim/aoe_scan.py` does; its `buff` rows carry icon 21); and the numbers on
-  any of ours within 0.1 s after its animation 19, with the distance and no other monster's swing animation within
-  0.3 s before.
-- **Decide**: radius: 3+ hooks with one of ours exactly 1 from the one hooked (not the target's tile) and that one
-  spared -> `radius` 0 (TARGET_AREA's keep 2 -> 1); hit -> keep 1. Reach: a stack 12+ off -> that distance. Combatants:
-  a stack on one 2+ from every other one hooked while that one barded or hit it -> report the pattern (a sim `center`
-  for it). Shot: 3+ numbers on ours within 0.1 s of its animation 19 with no other swing
-  -> a `ranged_observed` "drowned buccaneer" entry (cast_action 19, the numbers, every_s from the gaps); else report.
-- **Evidence so far**: 2026-12-19: captures 20261027_220057, 20261218_190918, 20261219_115610: hooks 6; Logan hit 1 of
-  6 (at 5; missed at 6, 6, 7, 8, 9), the pets 9 of 9 at 1-4, 0 of 3 at 7-15; animation 19 with a number once (43, 8 off).
-  2026-12-19 21:00 (hunt-20261219-203304-a3c8): the same captures through 21:00, 29 hooks: Logan hit 2 (5 off a tile from
-  the pets; 8 off as its target, the pets a step from him spared), missed 27 at 5-17; the pets hooked up to 11 off it,
-  one alone twice with the other 3-4 from her spared.
-
-### bedrock-swing-reach: does the ocean bedrock swing from 2 tiles?
-
-- **Added**: 2026-12-19, knowledge #17374 and the run review hunt-20261219-144506-d5fc work: its two swings on Logan
-  (13:51:17.97, 13:51:24.34, capture 20261219_115610) came with him 2 off by the client's tiles, both while he walked.
-- **Where**: tidal_tomb level 2 (ocean bedrock).
-- **Question**: is the bedrock's melee reach 2 (as the frenzyfins' and the ironscale grouper's) or 1 with a step's
-  lag? Over four captures its swing's number came 2 off 8 of 20 times (the pets 6 of 18).
-- **Until then**: `harness/data/sim/tidal_tomb.json` `melee_observed` "ocean bedrock" has no `reach` (1); its note
-  says why.
-- **Look**: the bedrocks' animation 10 with a number on one of ours within 0.05 s, the distance between them then, and
-  whether either moved in the 1 s before (their positions from the replay, as the ironscale grouper's count did:
-  its `melee_observed` note).
-- **Decide**: 10+ swings from 2 with neither moving in the 1 s before -> `"reach": 2` on its `melee_observed` entry
-  (aggro.melee_reach then keeps Logan one tile farther), with its counts in the note and docs/SIM.md "Tidal Tomb";
-  fewer than 3 such in 30+ swings -> close as 1.
-- **Evidence so far**: 2026-12-19: 20 swings with a number in captures 20261024_102346, 20261024_225113,
-  20261025_210102, 20261219_115610: 12 from 1, 8 from 2 (movement not checked).
-
-### walk-in-pets-first: does the pets-first walk on Tidal Tomb level 1's leg cut its damage live, and do other legs want it?
-
-- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 2: live 13:36:46-49 and 13:37:21-31 the walk to
-  Tidal Tomb level 1's teleporter (6609, 2060) walked Logan into monsters before the pets (a pincer crab awake 1 off,
-  an idle bottomfeeder's grip and feeds), about 115 on him, a third of the run's damage.
-- **Where**: tidal_tomb level 1 (the walk in to (6609, 2060)); any scenario with `--enter-via` walks.
-- **Question**: since 2026-12-19 the walk to (6609, 2060) alone goes pets first (`loop_hunt.PETS_FIRST_VIA`: the
-  coming stop, the leads and their 'All Kill'; level 3 batches 33 -> 33 runs with a death in 144, level 1's damage on
-  Logan -78 %, docs/SIM.md "Tidal Tomb: level 1's leg pets first"). Does live follow: less on Logan a crossing, and
-  no pinch or grip on him in the leads' holds (review hunt-20261219-211737-e1ca's risk: a plain pincer crab's pinch,
-  unmodelled then, roots him 5.5 s)? The other legs keep the walk as before (`WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`
-  off): on all legs the level 3 batches had 6-7 more runs with a death (docs/SIM.md "Tidal Tomb: the transit walks").
-- **Until then**: `PETS_FIRST_VIA = ((6609, 2060),)`, the three global switches off (harness/loop_hunt.py;
-  docs/HUNT_LOOP.md "The transit walks: the pets first").
-- **Look**: `python harness/damage_review.py --task <task_id>` for each of the day's Tidal Tomb level 3 hunt tasks;
-  sum the numbers on Logan on tidal_tomb 1 between the recall's landing and "the teleporter at 6609,2060: teleported",
-  per crossing (the task log's "to the teleporter at 6609,2060: route" lines start one); count the crossings with "for
-  the pets to lead" or "the pets at it from here ('All Kill')" and the pinch or grip lines on Logan inside a lead's hold
-  ("stopping at ... for the pets", then "Claws pinch you in place" / "The creature grips you" within 8 s).
-- **Decide**: at 10+ live crossings on the switch: 30 or under on Logan a crossing on average (before: ~100 a crossing,
-  the four reviews of 2026-12-19) -> close it. Over 30 with the pinches or grips in the leads' holds -> rerun the level
-  3 batches of docs/SIM.md "Tidal Tomb: level 1's leg pets first" with `--fight-via 6609 2060` (the leg fought, the arm
-  that cut level 1's damage most) and switch to it if no worse in runs with a death. Report only otherwise.
-- **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan; 6 crossings in
-  hunt-20261219-182310-3522, ~660 on Logan (35 % of the run's in 12 % of its time); hunt-20261219-203304-a3c8 20:49:37
-  100 -> 20 in 5 s; hunt-20261219-211737-e1ca 94, all of that run's (each on the switch off).
-
-### walk-in-attacked-latency: 2 s from the first hit on a walk in to the first step away
-
-- **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca finding 2: the nest crab's hit on Logan at 21:20:48.81
-  on (6644, 2032), the agent silent till 'All Guard Me' at 50.24 (capture 20261219_115610: the last step out at
-  48.47, acked with the hit at 48.81, so no step queued after it), the first step away at 50.95; the pincer crab's pinch
-  at 52.82 caught him one tile into the walk back, 5.5 s held, 44/100.
-- **Where**: any walk in's stand (loop_hunt `walk_in_legs` "under attack" -> `walk_in_fight`, tamer `stand_off`).
-- **Question**: where do the live 1.43 s before the guard and 0.71 s before the step go? The simulator's same path
-  (test_sim `test_tidal_l1_pets_first`'s layout with `PETS_FIRST_VIA` off) takes 0.1 game s to the guard and starts the
-  step at once, and its decision code costs under 0.05 s of CPU, so the time is in the live link (state reads, intents)
-  or the humanized waits (the test runs with `--human off`).
-- **Until then**: the order as it is: 'All Guard Me' (humanize "hotkey" 0.25 s), then the stand-off's step.
-- **Look**: the captures' C2S around each "attacked on the way in; the pets guard" line of the day's tasks: the time
-  from the S2C 0xA1 that lowered Logan's hits to the agent's next 0xAD (the guard) and next 0x02 (a step); the
-  harness/replay.py `timed_packets` loop of this item's numbers (src "agent").
-- **Decide**: at 10+ stands: median hit -> step over 1 s -> profile the live path (wall-clock marks around
-  `walk_in_stop`, `guard_shooters`, the route plan, `doing`, `Team.say`, `Team.stand_off`) and remove what the time is
-  spent on; under 1 s -> close it. Report only otherwise.
-- **Evidence so far**: 2026-12-19: 1 stand, hit -> guard 1.43 s, -> step 2.14 s.
+  2026-12-22 (nightly, the damage reviews of the 5 TT runner stretches of 2026-12-21, 2,438 s on level 1): no number of
+  25-35 on Logan on level 1 without a named source within 1 (the one 26, 16:46:21, the aquamarine smallshell's claw 1
+  off). 1 in the week so far.
+  2026-12-23 (nightly, the damage reviews of the TT runner stretches of 2026-12-22, 32 incidents on level 1): 4 numbers
+  of 25-35 on Logan (27 08:47:50, 27 10:15:12, 31 10:29:46, 31 14:41:10), each with an awake dungeon-nest crab 0-1 off
+  1.7-2.0 s after its '*digs*' (a pincer crab's '*emerges*' 3-4 off): none without a named source within 1. Still 1 in
+  the week.
+  2026-12-24 (nightly, captures 20261223_174557 and 20261223_211309): 2 numbers of 25-35 on Logan on level 1 (26 at
+  2026-12-23 23:40:40, 26 at 23:41:35), each with an awake dungeon-nest crab 1 off: none without a source. Still 1.
 
 ### flight-guard-a-level-down: the pets guard on a flight once the reds are a level behind
 
@@ -409,28 +287,9 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Decide**: at 5+ such leaves: 3 or more with 40+ on Logan from monsters and no red on level 2 -> switch the three
   on, with the counts in docs/SIM.md "Tidal Tomb: the transit walks"; fewer -> close it, they stay off.
 - **Evidence so far**: 2026-12-19: 1 leave (hunt-20261219-133617-976d), 103 on Logan, no red on level 2.
-
-### dip-edge-lost: do live dips to a tile at exactly --vet-range lose the channel to a pet's step?
-
-- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 3 ("the first dip ended out of vet range and paid
-  a channel for nothing"): live 13:44:41-43 "dip: (7155, 2137), 4 step(s), a walk of 1.2 s, 5 from ScarletUOhansson,
-  FlUOrencePugh", a second dip as they moved, then "vet supplies: too far from every pet at the finish".
-- **Where**: tidal_tomb levels 2-3 (the zoas' far reach, the dip's zone); any scenario where "dip:" lines show.
-- **Question**: how often does a live channel end "too far from every pet at the finish" after a dip to a tile 5 off
-  the pets (exactly `--vet-range` 5) against one 4 or fewer off? The simulator lost 6 % after dips (21 of 384 at 5 off
-  on level 3, 7 of 73 on level 2); the margin (`tamer.DIP_MARGIN`) cut that to 5 % but cost runs with a death.
-- **Until then**: `tamer.DIP_MARGIN = False`: the dip's tile is the least deep in the zoas' far reach, which is the
-  edge of `--vet-range` (docs/HUNT_LOOP.md "Within `--vet-range` - 1 of the pets first"; docs/SIM.md "Tidal Tomb: the
-  walk back to the pets out of a zoa's shot (2026-12-19)").
-- **Look**: over the day's hunt task logs, the outcome after each dip by its distance: `cat logs/tasks/hunt-*.log |
-  tr -d '\r' | perl -ne 'if (/ dip: \(.*?, (\d+) from /) {$p=$1; next} if (defined $p && /too far from every pet at
-  the finish/) {$l{$p}++; undef $p; next} if (defined $p && /vet supplies \(/) {$o{$p}++; undef $p} END {%k = (%o,
-  %l); printf "%s off: ok %d lost %d\n", $_, $o{$_}||0, $l{$_}||0 for sort keys %k}'` (only the logs of the day's
-  tasks).
-- **Decide**: at 20+ live dips 5 off: lost above 15 % (the simulator's 6 % 2.5 times over) -> `tamer.DIP_MARGIN = True`,
-  the docs' "off" turned to "on" with the counts, `test_dip_margin_zoa` unchanged (it sets the switch both ways). 15 %
-  or under -> close it, the switch stays off.
-- **Evidence so far**: 2026-12-19: 9 channels after a dip 5 off, 2 lost, one of them 13:44:41-43 (hunt-20261219-133617-976d).
+  2026-12-22 (nightly, the TT task logs of 2026-12-21): 1 leave through the teleporter (154353-6a3d 16:47:53, a red at
+  level 3 on the walk in; level 2 16:47:54 to the moongate 16:48:06): 0 on Logan, a red on level 2 within 18 by the
+  gate (16:48:04-06). 2 of the 5 leaves.
 
 ### aegis-l4-parity: Aegis Keep level 4, the simulator against the user's hand play
 
@@ -453,6 +312,10 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   on Logan differ. Commit each with its batch before and after (seed 17, 48 runs).
 - **Evidence so far**: 2026-12-19 build: live 2,258 an hour on Logan (curdler 809, the dragon's bleeds 540), 92 kills
   an hour; the simulator, see docs/SIM.md "Aegis Keep".
+  2026-12-21 (nightly, `dmg_scan --scenario aegis --level 4 --tags 20261218_190918,20261219_115610,20261220_113238`):
+  3,441 s (0.96 h) of level 4, 2,060 an hour on Logan (blood curdler 731, decaying dragon 410, unknown 297, rage daemon
+  266); new since the build only the 2026-12-20 22:36-22:48 hand stretch and the runner's 33 s. 0.96 of the 2 hours;
+  the 48-run batch not run.
 
 ### aegis-mud: Aegis Keep level 2's mud on the way down
 
@@ -468,52 +331,17 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   hue-2415 splats as soft-avoid tiles in the Mover (agent_link) if any walk was held twice in one crossing; else
   record the counts and leave it.
 - **Evidence so far**: 2026-12-19: 1 patch, 2 holds (capture 20261219_115610).
-
-### dash-pace: how fast the live runner's dash steps go, against the simulator's run cadence
-
-- **Added**: 2026-12-19, Logan's death at 17:53:23 (hunt-20261219-174942-66fa; docs/NOTES.md "Aegis Keep: dead dashing
-  for the level 3 teleporter (2026-12-19 17:53)"): the dash's 16 steps from the first swing to the step onto level 2's
-  teleporter went out 0.20-1.90 s apart (median 0.42; 1.16 s after the swing, 1.41 s round the potion, 1.90 s beside
-  the teleporter), 10.0 s from the wake to the teleport; the simulator's runner, its thinking free of game time, runs the
-  same dash on the 0.2 s cadence in 4.3-4.5 s, and the replay died 0 of 24 that way, 10 of 24 with the live gaps.
-- **Where**: any; first aegis level 2, tidal_tomb level 1, mausoleum level 2 (the dungeons with `--enter-via` dashes).
-- **Question**: whether the live dash (and the urgent walks in general) is that slow every time or only in a crowd
-  (many mobiles and corpses in view: a bigger state to read each step [INFERENCE]), and so whether the simulator's
-  batches are optimistic on every rule that runs from danger.
-- **Until then**: the simulator steps on `humanize.STEP_CADENCE_RUN` with no runner latency; `sim/fight1753.py
-  --live-pace` draws its steps' delays from the 17:53 dash's gaps.
-- **Look**: every "steps from it; through it now" line in the night's `logs/tasks/hunt-*.log` (and the days' since
-  2026-12-01), the capture covering it (`logs/session_<tag>.jsonl`, `jq.exe -c 'select(.dir=="c2s" and .id=="0x02")'`):
-  the move requests' times from the line's second to Logan's jump of 30+ tiles (the teleport), with the count of
-  mobiles and ground items in view then (`sim/burst_scan.py --window`). The gaps' median and the share over 0.35 s.
-- **Decide**: 10+ dashes: a median gap over 0.3 s → give the simulator's runner a step delay drawn from the measured
-  gaps (sim/link.py's move handling, a scenario-free constant beside `RUN_CADENCE_S`), rerun sim/fight1627.py,
-  fight2133.py and fight1753.py and the dash levels' batches, and report; a median at the cadence with only crowded
-  dashes slow → the same delay scaled by what was in view; else record the counts and close.
-- **Evidence so far**: 2026-12-19: 1 dash, 16 gaps, median 0.42 s (capture 20261219_115610 17:53:11-20).
-
-### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack?
-
-- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 2 (TT 3 at 437/450, ~2,900 gold left on a
-  greater razorfin) and hunt-20261219-133617-976d (413/450, "no room for gold coin (~34 stones)", five corpses on the
-  way out not looted).
-- **Where**: any; first tidal_tomb levels 2-3 (every TT 3 visit leaves on weight).
-- **Question**: with the leave once the room left is under one kill's gold (`hunt_return.GOLD_PILE_Q` 0.75 of the
-  place's piles), how much gold still stays on corpses per full-pack trip, and how much room the leave leaves unused.
-- **Until then**: `hunt_return.GOLD_PILE_Q = 0.75`, `GOLD_PILE_MIN_N = 5`; loop_hunt `return_reason` ("taking the loot
-  home: room for N stones of gold, under one kill's here ..."); docs/HUNT_LOOP.md "Room for one kill's gold".
-- **Look**: the task logs since the commit (`logs/tasks/hunt-*.log` whose first line names the dungeon): per visit
-  ("visit N done"), the "weight w/max: no room for gold coin (~S stones)" lines and their stones (gold left = S x 100),
-  and the leave line's reason; for each "under one kill's here" leave, the room it names. Baseline before the change,
-  Tidal Tomb task logs 2026-12-06..19: 30 logs, 65 "no room for gold coin" lines, 1,143 stones (~114k gold), and 125
-  corpses skipped whole ("weight w/max: not looting the ..."), 119 of them short of the limit less
-  `LOOT_WEIGHT_MARGIN` (looted for their items since the change); level 3 alone 14 lines, 431 stones, 41 corpses
-  skipped, all short of it, in 4 logs (12 lines in hunt-20261218-234847-ee7b's 10 visits).
-- **Decide**: over 10 or more full-pack visits: "no room for gold coin" lines on more than one visit in three → raise
-  `GOLD_PILE_Q` to 0.9; the "under one kill's" leaves leaving on average more than 1.5 piles of room unused → lower it
-  to 0.5. Test `gold_room_leave` in test_loop_hunt.py (its numbers follow the quantile), docs/HUNT_LOOP.md and
-  docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold". Otherwise record the counts and close.
-- **Evidence so far**: none.
+  2026-12-21 (nightly, capture 20261220_113238, aoe_scan over the Aegis runs 2026-12-20 19:29 to 2026-12-21 03:03):
+  495 hue-2415 splats in 21 sightings, all on x 5885-5901, y 292-319 (the clay men's ground by the level 2 walk); at
+  19:30:24 seen before the first clay man died there (19:30:36), so not (only) from deaths. "Your feet sink in mud!"
+  11 times: 4 in one loot walk 20:31:28-33 (hunt-20261220-192904-dd63), 2 at 23:59:29-31 (by hand), 4 at 01:10:54-58
+  and 1 at 01:41:05 (hunt-20261221-001930-9f4c).
+  2026-12-22 (nightly, capture 20261221_081633, aoe_scan over the Aegis runs 2026-12-21 09:52-11:27): 210 hue-2415
+  splats in 5 sightings, on x 5885-5903, y 294-322; each seen 7-23 s before the first clay man died there (09:53:32 /
+  09:53:41, 10:07:31 / 10:07:54, 10:24:48 / 10:25:11, 11:21:53 / 11:22:00), so not from their deaths. "Your feet sink in
+  mud!" 15 times: the walk to the teleporter held 4 times in one crossing (09:53:56-09:54:00, hunt-20261221-095202-332d),
+  3 in another (10:24:56-59), once at 10:48:50 (104732-f31a); a corpse walk twice (09:53:43-44), a fight's steps 4
+  times (10:48:34-40). The source is still unknown.
 
 ### aegis-curdler-defense: what the blood curdler's 'Defense Reduction' does
 
@@ -527,27 +355,8 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   type's numbers on him with no stack running (buff 3 absent).
 - **Decide**: 20+ numbers under a stack: a `debuff` of the measured share on the scream in aegis.json (a new kind in
   `World._burst` if it is not "susceptible") and its test; fewer: report only.
-- **Evidence so far**: none.
-
-### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect
-
-- **Added**: 2026-12-19, Main on hunt-20261219-144506-d5fc (TT 3 15:10-15:15: past the gold-room leave on an oxygen
-  leg, ten kills on the leg and the hunt home, seven piles left).
-- **Where**: tidal_tomb level 3 first; any crawl whose leave walks to a gate.
-- **Question**: how many kills a route step the way home takes live once the leave is due (loop_hunt
-  `GOLD_ROOM_HOME_KILLS` 0.02, from 12 kills on 570 steps of eight hunts home before the rush), and how often the
-  pack still runs out of room on the way (the rush, `HOME_WEIGHT_RUSH`, and the leg's stop, `OXY_WEIGHT_BAIL`, on).
-- **Until then**: `GOLD_ROOM_HOME_KILLS = 0.02`, `HOME_WEIGHT_RUSH = True`, `OXY_WEIGHT_BAIL = True` (docs/HUNT_LOOP.md
-  "The way home's kills").
-- **Look**: task logs since the commit: for each "taking the loot home: room for ... and ~K more on the N route steps
-  home" leave, the kills ("killed ... (kill n)") and "no room for gold coin" lines until "visit N done", and the route
-  steps walked ("hunting home: N route steps from the way out" at its start, "hunting home: M route steps ... leaving
-  now" at its end); the "hunting home with the pack full for gold" and "oxygen: ... leaving the leg for it" lines.
-- **Decide**: over 10 or more such leaves: kills per step (kills / (N - 120)) outside 0.01-0.03 → set
-  `GOLD_ROOM_HOME_KILLS` to the measured rate, `gold_room_leave` in test_loop_hunt.py to match, docs/HUNT_LOOP.md and
-  docs/SIM.md; "no room for gold coin" on more than one such visit in three → raise it by half. Otherwise record and
-  close.
-- **Evidence so far**: none.
+- **Evidence so far**: 2026-12-21 (nightly, capture 20261220_113238, aoe_scan over 2026-12-20 22:36-22:49 and the Aegis
+  runs): 3 screams on Logan (22:39:34, 22:39:49, 22:39:57, by hand), 2 numbers on him within 30 s after (32, 37).
 
 ### aquamarine-water-claw: the aquamarine smallshell's Water Claw on Tidal Tomb level 1
 
@@ -576,39 +385,21 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   (run review hunt-20261219-182310-3522): 6 lines in sessions 363 and 366; 21 aquamarine claws (16 with numbers,
   0.47-0.57 s after the animation, Logan 15-24, pets 16-25, every 7.6-13.6 s) and 22 ruby claws (15 with numbers,
   Logan 21-32, pets 19-25, the pierce 30 s); modelled (knowledge #17393, #17394).
-
-### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan?
-
-- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 1 and its unknowns ("The simulator should be
-  checked for whether a Discordance from in sight can make the zoa pick Logan as its target"). Knowledge #17370.
-- **Where**: tidal_tomb, levels 2-3; giant astral zoa, giant combustive zoa, giant toxic zoa (and the plain zoas).
-- **Question**: live 13:06:01 a Discordance on a giant astral zoa the pets held at 88/83 % (Logan 10 off, in its sight)
-  was followed by two of its 0x36D4 bolts on Logan (-36, -35) within 8 s; its single spells otherwise go at the pets.
-  Is it the Discordance (a bard act's aggro after the pets' damage) or only Logan in its sight within its reach that
-  turns its spells on him, and how often? Also: is that bolt its single spell (`ranged_observed`) or its astral burst
-  delivered as a projectile (damage_review labelled the two "shot" and "cast")?
-- **Until then**: the simulator answers neither way. A bard act draws threat only while no pet has hurt the monster
-  (harness/sim/world.py `World._act`, `bard.act_threat`), so a Discordance never turns a held zoa; the giant zoas'
-  single spell goes at Logan instead of the pet at the global `SHOT_AT_PLAYER_P` 0.2 when he is in its sight within
-  its range (tidal_tomb.json `ranged_observed."giant astral zoa"` has no `at_player_p`; the plain zoas' is 0.03). The
-  runner's cover backs away from a shooter the pets stand on (tamer.COVER_NO_NEARER, on); the rule that keeps Logan
-  out of a held burst caster's sight for a song while the pets are at 75 %+ (tamer.BARD_STEP_HELD) is built but off:
-  without the turn the simulator sees only the songs it loses (docs/SIM.md "Tidal Tomb level 3: the bard step and the
-  cover at a held giant zoa (2026-12-19)").
-- **Look**: in the captures, every Discordance/Peacemaking/Provocation success on a zoa (the `bard` lines in the task
-  logs, "Discordance on a giant astral zoa: success") with a pet's damage on it before; for each, Logan's distance and
-  whether he was in its sight (aggro.View.sees), and the zoa's 0xC0 effects (0x36D4 and its fire column) and numbers
-  on Logan in the next 15 s against the same window before the skill. Beside it, the giant zoas' spells on Logan
-  against on the pets with Logan in their sight and no bard act within 15 s (`python harness/sim/shot_scan.py --logs
-  <main checkout>/logs --type "giant astral zoa"`, and the same for the combustive and toxic giants).
-- **Decide**: 15 bard successes on held zoas with Logan in sight: spells on him in 15 s after the skill at 3x or more
-  the rate without one: the Discordance draws them; give `bard.act_threat` a held-target share for the zoas in the
-  simulator (World._act) and a test, then the level 3 batch (docs/SIM.md "Tidal Tomb level 3: the bard step and the
-  cover at a held giant zoa") with `--set tamer.BARD_STEP_HELD=True` against without, and turn it on if it passes
-  AGENTS.md's keep rule; else record the giants' own `at_player_p` from the no-bard windows in tidal_tomb.json
-  `ranged_observed` and close. The 0x36D4 question: name the effect in `ranged_observed."giant astral
-  zoa".effect` or the astral burst's, whichever its numbers match.
-- **Evidence so far**: 2026-12-19: 1 Discordance (hunt-20261219-130056-6097 13:06:01), 2 bolts on Logan after it.
+  2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261220_113238 and 2026-12-21's three captures to
+  19:41): 57 claws (aquamarine 36, ruby 21) with every one of ours' tile; 45 with one of ours within 1: those within 1
+  got a number 0.3-0.8 s after 74 times and none 9 (a chance ~0.89); 4 claws with ours within 1 and no number at all;
+  numbers 2 off once (16:46:20.69, both pets, the claw on Logan 1 off). "A watery strike lowers your defense!" 2 more
+  (16:46:21, 17:46:49: 26 and 15 on Logan). The Decide's 8 claws are met; `first_s` from the wakes, the AR and buffs
+  after the lines not read, so not acted on.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 34 claws
+  (aquamarine 26, ruby 8), 28 with one of ours within 1: those within 1 got a number 0.3-0.8 s after 54 times and none
+  2 (in all now 128 of 139, a chance ~0.92); 1 claw with ours within 1 and no number at all; numbers 2+ off 2. No "A
+  watery strike lowers your defense!" in the day (store `events`), so no AR or buff to read; the wakes not read.
+  2026-12-24 (nightly, a replay of 14 captures): 225 claws (ruby 188), a number on 214 of the 247 of ours within 1
+  (ruby 122 of 143); the first 0.9-5.3 s after its war flag (p10-p90, median 2.6, n=169; ruby the same, n=130).
+  Written: `chance` 0.87 and 0.85, `first_s` [0.9, 5.3] on both. The line puts buff 3 on Logan at once, 'Defense
+  Reduction and takes additional damage from Poison and Disease' (17 of 17 lines): its size and time not read (his
+  status AR 0x11 beside it), so no `debuff` yet; the one part left.
 
 ### bonfire-wisp-sight: does a wall keep a bonfire wisp's spell off us?
 
@@ -731,7 +522,13 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   under 10 %), make the special `center` "target" with `radius` matching the spared ones and let the runner keep off
   its target's tile (TARGET_AREA by `area_keep`), batch level 4 (`--week` the night's) 48 runs seed 17 before/after;
   else keep the chance, refit it. Report only for the haunter and bonechiller numbers unless n >= 10 each.
-- **Evidence so far**: none.
+- **Evidence so far**: 2026-12-24 (nightly, tag 20261223_211309, level 4 by hand 21:26-21:55; 89 pulses): Logan within
+  8 of one 16 times, hit 15 (two deaths, 21:30:38 and 21:46:00), whoever it fought: the pets were hit too in 9 of
+  those 15; none of 73 at 9+. 16 of the 30. The first capture replayed the same way: its misses are two tendrils
+  provoked onto each other (5 of 5 pulses spared all of us) and the fights with another player's four pets round it
+  (Logan 5 of 27, ours 10 of 57); alone 5 of 5. The scenario's chance refitted (docs/SIM.md "Cavernam: level 4 by hand
+  again"). The haunter's haunt on Logan 5 of 5 within 10 (22-27, 0.9-1.4 s after its cue by his distance); the
+  bonechiller's chill 0 of 3 on him 4 off it with the pets beside it hit (radius 2 holds).
 
 ### time-air-volley-logan: does a greater air elemental's volley hurt Logan?
 
@@ -748,6 +545,17 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   numbers, song-corrected), batch `--scenario time` 48 runs seed 17 before/after and report the runs with a death;
   none of 5: keep it and record the count in the entry's note.
 - **Evidence so far**: 2026-12-17: 0 of 2 (capture 20261217_130323).
+  2026-12-19 (nightly, tags 20261217_130323, 20261218_103034, 20261218_190918; a scratch replay of every 0xC0 0x5476
+  hue 2498, source 0, grouped per 0.5 s and given to the nearest air elemental; the volley's centre the bolts' mean
+  tile): 10 volleys centred within 1 of Logan and nearer him than either pet, 4 with numbers on him within 1.5 s; the
+  two with both pets 2+ off its centre both numbered him three times, as the volley numbers a pet: 2026-12-18 11:08:25
+  (Logan (7403, 1221) on its centre, the pets 4 off; -19 -17 -18) and 23:16:15.9 (Logan (7398, 1218) 1 off it, the pets
+  2 off; -20 -19 -14, the "three ticks" of the time-rift death in docs/NOTES.md). The 8 with a pet 1 off its centre:
+  10:59:14 -20 -22, 12-17 21:33:47 -21, the other six none. Aimed at Logan alone: 2 more (4 with 2026-12-17's, both
+  0) of the 5; both with numbers.
+  2026-12-24 (nightly, tag 20261223_211309, by hand 22:02-22:39; the same replay over the six Time captures): 61
+  volleys there, 4 centred within 1 of Logan, each at a pet on or 1 off its centre (22:35:45.7 followed AlaFlambe onto
+  his tile), none with a number on him; none aimed at him alone. Still 4 of the 5.
 
 ### time-east-deaths: the simulator's death rate in Time Dungeon's east part against live
 
@@ -766,6 +574,16 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   cause (spawn density, wake reach) and fix it, rerun the batch. Live deaths at the simulator's rate or above: batch
   `SPRAY_IDLE_R` 5 and 9 and a `--never-aggro "greater earth elemental"` run, ship the fewest runs with a death.
 - **Evidence so far**: none (the runner has not run there).
+  2026-12-19 (nightly, tags 20261218_103034, 20261218_190918; the runner's 8 tasks, 0.90-0.96 h on the level, 57 min
+  in its stretches): dmg_scan over the runner's windows 2,166 on Logan an hour, the earth elemental 793 of it (ranged 675,
+  special 40 by its reading); 3 deaths (3.1 an hour, parity 0.0-9.5), none to the slam: a blood trap's bleed (21:33:09)
+  and the apostate room twice (22:57:08, ~23:04). The night's batch (96 runs seed 17, `--heal-in-place --vet-range 5
+  --until-amulet`, the boxes, 30.6 h): the earth elemental 684 an hour of 1,294 on Logan, deaths 2.5 an hour on the level
+  (parity), 62 of 96 runs with a death. Pet deaths, concurrency (play_review) not read. 0.96 of the 2 live hours.
+  2026-12-21 (nightly, tag 20261220_113238, the runner's 3 tasks 2026-12-20 18:12-18:52): dmg_scan over their windows
+  1,435 s (0.40 h) on the level, 3,166 an hour on Logan, the earth elemental 1,109 of it (ranged 356, melee 57, special
+  29 of its 442), apostate soldier 918; 3 deaths (18:23:29, 18:44:24, 18:52:17: 7.5 an hour). Batch not rerun. 1.36 of
+  the 2 live hours.
 
 ### week-special-x: do every special and every measured shot scale by the Challenger week's factors?
 
@@ -810,8 +628,519 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   `cpu_budget.SMT = False` (8 workers).
 - **Evidence so far**: 2026-12-18/19: two batches beside hunt-20261218-234847-ee7b (23:53-23:59 at 8 workers,
   00:09:42-00:15:00 at 16), no hold inside either.
+  2026-12-20 (nightly, window 2026-12-18 04:00 to 2026-12-20 04:00): no `lag: ... holding` line in any of the window's
+  35 hunt task logs; of the 223 batches of more than 2 runs that ended in the window (`logs/sim_cache` `created`), 68
+  ended inside a hunt task's span. Holds during batches 0, holds without 0 (2 of 5 days).
+  2026-12-21 (nightly, 2026-12-20 04:00 to 2026-12-21 04:00): no `lag: ... holding` line in the day's 32 hunt task logs;
+  55 batches of more than 2 runs ended in it, 27 inside a hunt task's span. Holds during batches 0, holds without 0 (3
+  of 5 days).
+  2026-12-22 (nightly, 2026-12-21 04:00 to 2026-12-22 04:00): no `lag: ... holding` line in the day's 18 hunt task logs;
+  44 batches of more than 2 runs ended in it, 4 inside a hunt task's span. Holds during batches 0, holds without 0 (4
+  of 5 days).
+  2026-12-23 (nightly, 2026-12-22 04:00 to 2026-12-23 04:00): no `lag: ... holding` line in the day's 15 hunt task logs;
+  38 batches of more than 2 runs ended in it, 10 inside a hunt task's span. Holds during batches 0, holds without 0 (5
+  of 5 days: no evidence for `cpu_budget.SMT = False`).
 
-### time-apostate-room: the crawl pulls the whole apostate room on Time Dungeon level 1
+## Done
+
+### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live? (done 2026-12-24)
+
+- **Added**: 2026-12-19, run review hunt-20261219-182310-3522 finding 1: live 19:39:16-20 on Tidal Tomb level 3
+  "stand-off cut short: out of charge reach: no route within 6 steps from (7144, 2131)" 13 times with no step, 2 off a
+  giant combustive zoa's scorch wind-up, the scorch -43. `tamer.STANDOFF_HIT_ONLY` (off the hit due alone when no
+  tile is clear of every reach) had a run more with a death in two simulator batches of three, both long after its
+  firing (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach").
+- **Where**: any dungeon with a scorch, spray or ground mark (Tidal Tomb levels 2-3 first).
+- **Question**: how often does a spray or ground mark come due on Logan with the stand-off logging "no route within
+  6 steps" until it lands, and what does it cost him (numbers in the 5 s after the wind-up)?
+- **Until then**: `STANDOFF_HIT_ONLY = False` (harness/tamer.py). The live case was during a regroup with the pets on
+  follow beside him; the regroup is gone since 2026-12-20 (pets stay on guard), so it should be rarer.
+- **Look**: over the night's task logs (`logs/tasks/hunt-*.log`), each "scorch wind-up on" / "spray" / "wind-up on"
+  line followed within 5 s by 2+ "stand-off cut short: ... no route within" lines; the damage review
+  (`python harness/damage_review.py <task id>`) for the number on Logan from that hit.
+- **Decide**: 5 such loops. 3 or more with a number on Logan from the hit: turn `STANDOFF_HIT_ONLY` on (its test
+  `test_standoff_scorch_hit_only` then without the switch flip; docs/HUNT_LOOP.md, docs/SIM.md). Fewer: report only.
+- **Evidence so far**: 2026-12-19 one loop (19:39:16-20, hunt-20261219-182310-3522), -43.
+  2026-12-22 (nightly, the 18 hunt task logs 2026-12-21 08:42-23:55): 316 wind-up/spray lines, none followed within
+  5 s by 2+ "stand-off cut short: ... no route within" (4 such lines in all). 1 loop of the 5.
+  2026-12-23 (nightly, the 15 hunt task logs 2026-12-22 08:14 to 2026-12-23 01:32): 379 wind-up/spray lines, none
+  followed within 5 s by 2+ "stand-off cut short: ... no route within" (1 such line in all). Still 1 loop of the 5.
+  2026-12-24 (nightly, the 10 hunt task logs 2026-12-23 11:10 to 2026-12-24 02:35, TT and Winterlands): 306 wind-up/spray
+  lines, one loop: 16:14:23-27 (hunt-20261223-152505-36b8, Tidal Tomb level 2), 52 refusals, the scorch -35 and its burn
+  -33. 2 loops of the 5, both with a number.
+- **Answer** (2026-12-24): yes, about one in 500 wind-ups, and it cost him the hit both times. The switch's count of 5 was
+  not met and it stays off, but the loop is gone without it: refused once, the stand-off steps off the hit due alone from
+  the next tick (`tamer.STANDOFF_STUCK_S`), and a stand-off with no way leaves the tick to the rest of care. With that the
+  switch only saves the one refused tick, so there is nothing left to decide. test_sim `test_standoff_no_route_scorch`.
+
+### winterlands-assumed-numbers: the Winterlands simulator's guessed reaches, cadences and respawn (done 2026-12-24)
+
+- **Added**: 2026-12-19, the Winterlands simulator build (docs/SIM.md "Winterlands"; user: "build a simulator for
+  Winterlands and prove that your runner actually does a good job before we try again live").
+- **Where**: winterlands (Normal and Hard islands; shardling, snow serpent, black ice, packed snow, every spawn).
+- **Question**: five numbers the scenario guessed, three of which the live runner reads as keep-off rules: the
+  shardling's shard radius round its target (5), the snow serpent's surfacing radius (6), black ice's ranged hit on
+  Logan (its pets' 66-77 stands in), the packed snow's roll cadence (every 14 s) and radius (1), the respawn (180-360 s).
+- **Until then**: `harness/data/sim/winterlands.json` `specials.shardling[0].radius`, `specials["snow serpent"][0]
+  .radius`, `ranged_observed["black ice"]`, `specials["packed snow"][0]` `every_s`/`radius`, `defaults.respawn_s`;
+  the live runner's TARGET_AREA from the first two (tamer, read from the scenario).
+- **Look**: on a night with Winterlands play: `python harness/damage_review.py --window <the stretch>` for each
+  session in the day's capture; per hit of these kinds, the victim's distance from the landing tile (the shard art,
+  the serpent's surfacing tile, the packed snow's 'You are bowled over!'), and black ice's numbers on Logan with its
+  distance; re-sightings of a spawn point after its kill for the respawn.
+- **Decide**: 10+ shard and surfacing hits each (hit and missed ours within 8 of the landing) set the radius to the
+  largest distance hit; 3+ black ice numbers on Logan set `damage_player`, none in 10+ fights with it in range sets
+  `none`; 5+ re-sightings set `respawn_s`. Change the scenario's numbers and their notes, rerun the docs/SIM.md
+  "Winterlands" batch, record the result there.
+- **Evidence so far**: 2026-12-20 (commit 703d527, captures 20261219_115610 and 20261219_230549): the shard radius
+  is settled at 6, measured from where the victim stood at the burst (17 of 17 hit within 6, 0 of 16 at 7+), and the
+  burst comes 2.92-3.20 s after the crystal 0xA248 lands (know #17404). Black ice has no ranged hit: it sprays a 90°
+  cone 0.58-0.62 s after action 5, hitting 61-86 on Logan (n=6) at 5-10 tiles (know #17403). Its 12-tile reach is a
+  guess: he was hit at 10 and spared at 16. The kobold device reaches 1 (6 of 6 hit at 0-1, 0 of 15 at 2; #17405).
+  Still open: the black ice cone's reach, the serpent's radius 6, the packed snow's cadence and radius, and the respawn.
+  2026-12-21 (nightly): respawn only (see winterlands-workshop-respawn): the workshop kinds re-sighted within 3 tiles of
+  their kill 110 times in the same stretch, 113-1,279 s, median 276 s (`defaults.respawn_s` 180-360). Shard, serpent,
+  black ice and packed snow not run.
+  2026-12-22 (nightly, the damage reviews of the 7 Winterlands runner stretches of 2026-12-21, 4.37 h, and aoe_scan
+  over captures 20261221_081633, 20261221_124038, 20261221_154232): black ice's cone on Logan 5 times ("Ice shards
+  pierce your armor!" 0.65-1.05 s after its action 5), 64-76 (median 71), at 4, 7, 13, 14 and 16 tiles from it: its
+  reach is past the 12 guessed. Packed snow: 92 '*packs snow*' by 39 snows, the gaps of one snow under 60 s 7.5-12.3 s
+  (n=53, median 8.0; the scenario's `every_s` 14); 'You are bowled over!' on Logan 4 times, 3-13 off the snow at its
+  emote (it rolls), its landing tile not read. Serpent surfacings and respawn not run.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 over the 8 Winterlands tasks of 2026-12-22):
+  black ice's cone on Logan 11 times ("Ice shards pierce your armor!" 0.70-0.94 s after its action 5), 63-72 (median
+  67), at 4, 4, 6, 6, 6, 10, 11, 11, 13, 13 and 14 tiles; its action 5 with no line on him 5 times at 9-17. Packed snow:
+  128 '*packs snow*' by 45 snows, the gaps of one snow under 60 s 7.5-15.0 s (n=83, median 8.0; `every_s` 14); 'You are
+  bowled over!' on Logan 5 times (30-49), 3-12 off the snow at its emote 1.1-1.6 s before, its landing tile not read.
+  Serpent surfacings and respawn not run.
+  2026-12-24 (nightly, a WorldRuntime replay of the eight tags of `calibration.tags`, 20.0 h on the island): 80
+  '*submerges*', 65 with the serpent seen up again: Logan hit 18 of 31 times within 6 of it, 0 of 21 at 7-12, the pets
+  67 of 112 within 6. 405 '*packs snow*': it rolls down the line to the tile its target stood on at the cue, 1.02 s and
+  0.065 s a tile after it; on the line hit 7 of 7, 1 off it 11 of 22, 2 off 0 of 25, 3+ off 1 of 262. Respawn, of 3,750
+  deaths with Logan staying within 16 of the spot counted till he left (Kaplan-Meier): none in 120 s, half by 176 s, 69 %
+  by 224 s.
+- **Answer** (2026-12-24, nightly): the shard radius 6 (2026-12-20); the serpent's 6, each within it hit with 0.6 (Logan
+  0.58); black ice no ranged hit, its cone 18 long (2026-12-22); the packed snow's roll every 8.0 s down its line, 1
+  wide (`specials."packed snow"[0].roll`); `defaults.respawn_s` 180-360 -> 120-240. docs/SIM.md "Winterlands: the packed
+  snow's roll, the casters' spells, the spawns and the gifts (nightly 2026-12-24)", its batches there.
+
+### winterlands-mirror-ice-pets: why do the pets turn back from a mirror ice that shows as Logan? (done 2026-12-24)
+
+- **Added**: 2026-12-20, live hunt-20261220-085944-860d 09:16:24-09:16:40: the mirror ice 0x0015DDA2 showed as "logan
+  wolf" (its name and our look) from 13 tiles; three 'All Kill' at it, each time the pets walked 4-5 tiles toward it
+  and came back to Logan, then "neither fighting the pets nor us for 15 s; skipping it".
+- **Where**: winterlands (mirror ice, both instances).
+- **Question**: do the pets refuse a target that looks like their master (the server's pet AI), lose it on its
+  '*reflects*', or is it range or pathing? Should the runner pull mirror ice at all?
+- **Until then**: it is pulled and skipped after 15 s like any target the pets don't take.
+- **Look**: on a night with Winterlands play, every mirror ice in the day's capture (`play_review --moment` round each
+  'All Kill' at one): its name and body before and after '*reflects*', the pets' path, whether any pet ever hit it,
+  and the kills of mirror ice by our pets with what came first.
+- **Decide**: pets never hit one that shows as us (3+ cases) → `--never-aggro` it in Winterlands while it shows as us
+  (or for good); pets take it when it doesn't → only then; otherwise record what was seen.
+- **Evidence so far**: the one case above.
+  2026-12-21 (nightly, the Winterlands task logs 2026-12-20 09:00 to 2026-12-21 00:19): 7 more mirror ice that showed
+  as "Logan Wolf" (0x0015ED2E, 0x001AD8D0, 0x001C72EE, 0x001CD5B3, 0x001FCFD4, 0x001FE31D, 0x00203ED7); 6 killed by the
+  pets under that name, 2 dropped after 15 s first (0x001C72EE then killed as mirror ice, 0x00203ED7 then killed as us);
+  of the 14 mirror ice targeted in all, 12 killed.
+  2026-12-22 (nightly, the 10 Winterlands task logs of 2026-12-21): 1 mirror ice targeted (210522-3022 0x0010A51F,
+  21:22:00 'All Kill' at it as "mirror ice" 12 off; it left the client's world at 21:22:06, came back at 21:22:19 named
+  "FlUOrencePugh", a pet's look, and the pets killed it at 21:22:23). None showed as Logan.
+  2026-12-23 (nightly, the 8 Winterlands task logs of 2026-12-22): 1 mirror ice targeted (081415-616d 0x00173BF4,
+  08:30:58 'All Kill' at it as "mirror ice" 12 off; from 08:31:03 it showed as "Logan Wolf" and two more 'All Kill' at
+  it 12 and 10 off with no pet on it; dropped after 15 s at 08:31:13; at 08:31:50 it showed as "FlUOrencePugh" 3 off,
+  'All Kill', killed by the pets at 08:31:58). 1 more that showed as us with no pet hit on it under that name.
+  2026-12-24 (nightly, a WorldRuntime replay of the eight tags of `calibration.tags`): of 21 mirror ice targeted or hit
+  11 showed as "Logan Wolf" at some time; 8 of them the pets killed or fought under that name (12-31 numbers on each),
+  3 (0x0015DDA2, 0x001C72EE, 0x00173BF4) had 'All Kill's and no number for the 31 s they showed so, and were killed after
+  it changed. All 21 died. (A mirror ice shows as other players' pets too: "davebug", an unknown type of the digest.)
+- **Answer** (2026-12-24, nightly): the pets do take one that shows as us, 8 of 11 times; the 3 they turned back from cost
+  the 15 s skip and were killed later. Recorded, no change.
+
+### buccaneer-hook-reach: how far does the drowned buccaneer's hook bleed reach, and is its animation 19 a shot? (done 2026-12-24)
+
+- **Added**: 2026-12-19, run review hunt-20261219-144506-d5fc finding 1: live 15:10:05.44 on Tidal Tomb level 3 the
+  hook bled Logan standing 5 off it (86 in 5 ticks); the scenario had radius 1.
+- **Where**: tidal_tomb level 3 and marinerbane (drowned buccaneer).
+- **Question**: the hook lands on its target up to 11 off and on each of us within 0 or 1 of that one (29 hooks; the
+  stack on Logan 8 off as its target at 21:00:31 with the pets a step from him spared; the three hooked at 15:10:05
+  within 1 of one another): is the radius round the target 0 or 1, is the reach farther than 11, and does it hook each
+  of its combatants (whoever barded or hit it) rather than its one target? Is the buccaneer's animation 19 (0.40-0.56 s
+  before each hook, and alone 5 of 9 times) its shot, and the 43 on Logan 8 off at 15:09:46.30 that shot's number?
+- **Until then**: `harness/data/sim/tidal_tomb.json` specials "drowned buccaneer" burst "bleed" `center` "target",
+  `reach` 11, `radius` 1 (its `hook_note`; tamer.TARGET_AREA (11, 2): Logan 2+ off the pets within 11 of an awake one);
+  its shots are the kb's (ai ranged, scenario.creature_spec), no `ranged_observed` entry.
+- **Look**: for each Tidal Tomb capture of the night, the buccaneers' animation 14 and the buff 21 (icon) updates on
+  Logan and the pets 0.2-0.6 s after it, with each one's distance to the buccaneer then (the replay through
+  `world.runtime.WorldRuntime`, as `harness/sim/aoe_scan.py` does; its `buff` rows carry icon 21); and the numbers on
+  any of ours within 0.1 s after its animation 19, with the distance and no other monster's swing animation within
+  0.3 s before.
+- **Decide**: radius: 3+ hooks with one of ours exactly 1 from the one hooked (not the target's tile) and that one
+  spared -> `radius` 0 (TARGET_AREA's keep 2 -> 1); hit -> keep 1. Reach: a stack 12+ off -> that distance. Combatants:
+  a stack on one 2+ from every other one hooked while that one barded or hit it -> report the pattern (a sim `center`
+  for it). Shot: 3+ numbers on ours within 0.1 s of its animation 19 with no other swing
+  -> a `ranged_observed` "drowned buccaneer" entry (cast_action 19, the numbers, every_s from the gaps); else report.
+- **Evidence so far**: 2026-12-19: captures 20261027_220057, 20261218_190918, 20261219_115610: hooks 6; Logan hit 1 of
+  6 (at 5; missed at 6, 6, 7, 8, 9), the pets 9 of 9 at 1-4, 0 of 3 at 7-15; animation 19 with a number once (43, 8 off).
+  2026-12-19 21:00 (hunt-20261219-203304-a3c8): the same captures through 21:00, 29 hooks: Logan hit 2 (5 off a tile from
+  the pets; 8 off as its target, the pets a step from him spared), missed 27 at 5-17; the pets hooked up to 11 off it,
+  one alone twice with the other 3-4 from her spared.
+  2026-12-21 (nightly, capture 20261220_113238's TT stretches 2026-12-20 11:59-17:56, a WorldRuntime replay of the
+  buccaneers' 0x6E and buff 21 on ours 0.2-0.6 s after): 50 animation 14, 38 with a hook; hooked up to 10 off, Logan 3
+  (alone once, 8 off at 16:25:57); one of ours exactly 1 from a hooked one: spared 1, hooked too 9. Animation 19: 43,
+  24 with a number on ours within 0.1 s, all FlUOrencePugh: 16 at 1-2 off, 8 at 3-10 off (32-54; 13:11:32, 13:12:26,
+  13:12:48, 13:15:29, 14:46:07, 14:47:12, 14:47:28, 16:30:01); other monsters' swings before them not checked.
+  2026-12-22 (nightly, a WorldRuntime replay of the TT stretches of 20261221_081633, 20261221_124038 and
+  20261221_154232 to 19:41, the manual Marinerbane stretch left out): 40 animation 14, 29 with buff 21 on ours 0.2-0.6 s
+  after; hooked up to 10 off; Logan hooked 0, spared at 1-15 off 29 times (once at 1); one of ours exactly 1 from a
+  hooked one: hooked 4, spared 0 (in all now hooked 13, spared 1: the radius stays 1). Animation 19: 32, 15 with a number
+  on ours within 0.1 s, 14 of them with no other monster's animation within 2 of the one hit in the 0.3 s before;
+  7 at 3-10 off (6 with no other animation: FlUOrencePugh 55, 56, 58, 48, ScarletUOhansson 53, and Logan 41 3 off at
+  12:52:26.05). The shot's 3 numbers are met; the `ranged_observed` entry (every_s from the gaps) not written here.
+  2026-12-23 (nightly, a WorldRuntime replay of capture 20261221_154232 2026-12-22 04:00 to 2026-12-23 04:00): 55
+  animation 14, 35 with buff 21 on ours 0.2-0.6 s after; hooked up to 7 off; Logan hooked once (6 off, 09:17:33.88, the
+  pet beside him hooked too), spared at 2-18 off 34 times; one of ours exactly 1 from a hooked one: hooked 6, spared 1
+  (Logan 1 from the two hooked pets at 11:22:15.46; a pet's ghost 1 off at 09:17:33.88 left out) (in all now hooked 19,
+  spared 2: the radius stays 1). Animation 19: 45, 25 with a number on ours within 0.1 s, all but one with no other
+  monster's animation within 2 of the one hit in the 0.3 s before; at 3-10 off 7 (FlUOrencePugh 56, 52, 56, 54, 57;
+  Logan 36 8 off at 11:20:57.24, 41 4 off at 11:22:14.97); the gaps of one buccaneer's animation 19 under 30 s 4.0-23.5
+  s (n=26, median 7.0). The shot's count is met; the `ranged_observed` entry not written (its drift batch is over the 2
+  runs allowed tonight).
+  2026-12-24 (nightly, a replay of 14 captures' level 3): 192 hooks (animation 14), 142 with a new bleed stack on one
+  of ours; Logan in its sight within 11 at 58 of those: on him alone 2 (8 off it, the pets 1 and 4 from him:
+  2026-12-19 21:00:31, 2026-12-20 16:25:57), with the pets a tile from him 3. Animation 18 or 19: 248, 142 with a
+  number on ours at once, 1-12 off (10 from 10, 2 from 12); one every 6.2 s (n=177 gaps under 30 s, p10 4.3, p90 9.2);
+  pets 47-56 (median 52, n=138), Logan 34-47 (median 41, n=7).
+- **Answer** (2026-12-24, nightly): the hook's radius stays 1 (19 hooked, 2 spared 1 off a hooked one) and its reach 11;
+  now and then it picks Logan over the pet it fights (`at_player_p` 0.03 on the special, `World._burst_target`; test_sim
+  `test_tidal_buccaneer_hook`). Animations 18 and 19 are its shot: `ranged_observed."drowned buccaneer"` (cast_action 19,
+  every 6.2 s, range 12, hit_chance 0.57, 0.13 of them at Logan in its sight).
+
+### giant-zoa-discord-aggro: does a Discordance from in its sight turn a held giant zoa onto Logan? (done 2026-12-24)
+
+- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 1 and its unknowns ("The simulator should be
+  checked for whether a Discordance from in sight can make the zoa pick Logan as its target"). Knowledge #17370.
+- **Where**: tidal_tomb, levels 2-3; giant astral zoa, giant combustive zoa, giant toxic zoa (and the plain zoas).
+- **Question**: live 13:06:01 a Discordance on a giant astral zoa the pets held at 88/83 % (Logan 10 off, in its sight)
+  was followed by two of its 0x36D4 bolts on Logan (-36, -35) within 8 s; its single spells otherwise go at the pets.
+  Is it the Discordance (a bard act's aggro after the pets' damage) or only Logan in its sight within its reach that
+  turns its spells on him, and how often? Also: is that bolt its single spell (`ranged_observed`) or its astral burst
+  delivered as a projectile (damage_review labelled the two "shot" and "cast")?
+- **Until then**: the simulator answers neither way. A bard act draws threat only while no pet has hurt the monster
+  (harness/sim/world.py `World._act`, `bard.act_threat`), so a Discordance never turns a held zoa; the giant zoas'
+  single spell goes at Logan instead of the pet at the global `SHOT_AT_PLAYER_P` 0.2 when he is in its sight within
+  its range (tidal_tomb.json `ranged_observed."giant astral zoa"` has no `at_player_p`; the plain zoas' is 0.03). The
+  runner's cover backs away from a shooter the pets stand on (tamer.COVER_NO_NEARER, on); the rule that keeps Logan
+  out of a held burst caster's sight for a song while the pets are at 75 %+ (tamer.BARD_STEP_HELD) is built but off:
+  without the turn the simulator sees only the songs it loses (docs/SIM.md "Tidal Tomb level 3: the bard step and the
+  cover at a held giant zoa (2026-12-19)").
+- **Look**: in the captures, every Discordance/Peacemaking/Provocation success on a zoa (the `bard` lines in the task
+  logs, "Discordance on a giant astral zoa: success") with a pet's damage on it before; for each, Logan's distance and
+  whether he was in its sight (aggro.View.sees), and the zoa's 0xC0 effects (0x36D4 and its fire column) and numbers
+  on Logan in the next 15 s against the same window before the skill. Beside it, the giant zoas' spells on Logan
+  against on the pets with Logan in their sight and no bard act within 15 s (`python harness/sim/shot_scan.py --logs
+  <main checkout>/logs --type "giant astral zoa"`, and the same for the combustive and toxic giants).
+- **Decide**: 15 bard successes on held zoas with Logan in sight: spells on him in 15 s after the skill at 3x or more
+  the rate without one: the Discordance draws them; give `bard.act_threat` a held-target share for the zoas in the
+  simulator (World._act) and a test, then the level 3 batch (docs/SIM.md "Tidal Tomb level 3: the bard step and the
+  cover at a held giant zoa") with `--set tamer.BARD_STEP_HELD=True` against without, and turn it on if it passes
+  AGENTS.md's keep rule; else record the giants' own `at_player_p` from the no-bard windows in tidal_tomb.json
+  `ranged_observed` and close. The 0x36D4 question: name the effect in `ranged_observed."giant astral
+  zoa".effect` or the astral burst's, whichever its numbers match.
+- **Evidence so far**: 2026-12-19: 1 Discordance (hunt-20261219-130056-6097 13:06:01), 2 bolts on Logan after it.
+  2026-12-21 (nightly, the 9 TT task logs 2026-12-20 11:59-17:56 and their reviews' damage.json): 30 bard successes on
+  giant zoas (Discordance 15, Peacemaking 14, Provocation 1); numbers on Logan with a giant zoa's cast, shot or
+  animation in the incident: 6 in the 15 s after, 2 in the 15 s before. Held (pet damage before) and Logan in its sight
+  not checked; shot_scan not run.
+  2026-12-22 (nightly, the 3 TT task logs of 2026-12-21 and their stretches' damage reviews): 41 bard successes on
+  giant zoas (Discordance 23, Peacemaking 17, Provocation 1); numbers on Logan with a giant zoa's cast, shot or
+  animation in the incident: 7 in the 15 s after, 4 in the 15 s before (3 of them in both). Held and sight not checked;
+  shot_scan not run.
+  2026-12-23 (nightly, the 5 TT task logs of 2026-12-22 and a WorldRuntime replay of capture 20261221_154232): 69 bard
+  successes on giant zoas (Discordance 43, Peacemaking 22, Provocation 4); a giant zoa's 0x36D4 at Logan with a number
+  on him 1.5 s after: 7 in the 15 s after a success, 4 in the 15 s before. The 0x36D4 from a giant zoa went to Logan 11
+  times (astral 6, combustive 5), each with a number on him and on both pets at the same instant 0.47-0.59 s after
+  (Logan 34-42), and 18 more to each pet: sent to every one of ours it hits at once, an area hit's delivery, not a
+  single spell. Held and sight not checked; shot_scan not run.
+  2026-12-24 (nightly, a replay of 14 captures, 20261024_102346 to 20261223_211309): 110 bard successes on giant zoas
+  the pets held (a live pet within 3) with Logan in their sight within 12 (los.Sight); their single spells (0x3709 or
+  0x36BD in the family's hue) in the 15 s after one: on Logan 0, on a pet 25; with no bard act in the 15 s before: on
+  Logan 10, on a pet 223 (0.043). The 0x36D4 is the zoas' volley (130 of the giants': on each of us within 6 of its
+  target at once).
+- **Answer** (2026-12-24, nightly; 110 successes, 258 spells): no. After a bard success the held zoa's spells go at him
+  no more often (0 of 25 against 10 of 233): `ranged_observed` `at_player_p` 0.04 for the giant astral and toxic zoas
+  (the default 0.2 before; the combustive's 0.06 stays), their single spell every 10.8 s, `tamer.BARD_STEP_HELD` left
+  off. The 0x36D4 question: neither; it is their volley, now a special of both (docs/SIM.md "Tidal Tomb: the serpent
+  strikes one tile, the giant zoas' four spells (nightly 2026-12-24)").
+
+### lowtide-scavenger-swing: the lowtide scavenger's '*takes large swing*' reach (done 2026-12-22)
+
+- **Added**: 2026-12-19, run review hunt-20261219-203304-a3c8 ("Unknown": '*takes large swing*' 29 on Logan 1 off).
+- **Where**: tidal_tomb, level 1, lowtide scavenger.
+- **Question**: does the large swing hit beyond 1 tile (an area swing round the scavenger, or a line), and whom does it
+  hit: only its target, or each of us within some radius?
+- **Until then**: the scavenger is a plain melee monster (reach 1) in harness/data/sim/tidal_tomb_kb.json; no special
+  in harness/data/sim/tidal_tomb.json, so the runner keeps the plain melee keep-off.
+- **Look**: `python harness/damage_review.py --window <day's TT window>` and the capture's speech/emote rows: every
+  '*takes large swing*' by a lowtide scavenger, then the numbers on Logan and the pets within 1.5 s after, with each
+  one's distance from the scavenger at the cue.
+- **Decide**: 6 swings with someone of ours 2+ off at the cue. Hit at 2+ in 2 or more: add a 'large swing' burst
+  special with that radius (tidal_tomb.json, `text` the emote) so tamer.AREA_R keeps off it, a test in harness/test_sim.py,
+  and a `know add` entry. None hit at 2+: record reach 1 in the kb notes and close.
+- **Evidence so far**: 2026-12-19 one swing, 29 on Logan 1 off (20:50:35, hunt-20261219-203304-a3c8).
+  2026-12-22 (nightly, a WorldRuntime replay of capture 20261221_154232, the emotes with ours' tiles and the numbers
+  over ours): 10 swings, all in the hand stretch in Marinerbane's room 20:39-20:48 (none on level 1's runner walks),
+  each with one of ours 2+ off at the cue: 23 times one of ours stood 2-11 off (3 at 2), never a number within 1.5 s;
+  at 1 a number 5 of 8 times.
+- **Answer** (2026-12-22, nightly; 10 swings with ours 2+ off, 0 hit at 2+): reach 1. Recorded in the lowtide
+  scavenger's kb row (`note`, harness/data/sim/tidal_tomb_kb.json); no special. The kb's `note` is lost if kb_scan
+  rewrites the file; this entry keeps the counts.
+
+### walk-in-attacked-latency: 2 s from the first hit on a walk in to the first step away (done 2026-12-22)
+
+- **Added**: 2026-12-19, run review hunt-20261219-211737-e1ca finding 2: the nest crab's hit on Logan at 21:20:48.81
+  on (6644, 2032), the agent silent till 'All Guard Me' at 50.24 (capture 20261219_115610: the last step out at
+  48.47, acked with the hit at 48.81, so no step queued after it), the first step away at 50.95; the pincer crab's pinch
+  at 52.82 caught him one tile into the walk back, 5.5 s held, 44/100.
+- **Where**: any walk in's stand (loop_hunt `walk_in_legs` "under attack" -> `walk_in_fight`, tamer `stand_off`).
+- **Question**: where do the live 1.43 s before the guard and 0.71 s before the step go? The simulator's same path
+  (test_sim `test_tidal_l1_pets_first`'s layout with `PETS_FIRST_VIA` off) takes 0.1 game s to the guard and starts the
+  step at once, and its decision code costs under 0.05 s of CPU, so the time is in the live link (state reads, intents)
+  or the humanized waits (the test runs with `--human off`).
+- **Until then**: the order as it is: 'All Guard Me' (humanize "hotkey" 0.25 s), then the stand-off's step.
+- **Look**: the captures' C2S around each "attacked on the way in; the pets guard" line of the day's tasks: the time
+  from the S2C 0xA1 that lowered Logan's hits to the agent's next 0xAD (the guard) and next 0x02 (a step); the
+  harness/replay.py `timed_packets` loop of this item's numbers (src "agent").
+- **Decide**: at 10+ stands: median hit -> step over 1 s -> profile the live path (wall-clock marks around
+  `walk_in_stop`, `guard_shooters`, the route plan, `doing`, `Team.say`, `Team.stand_off`) and remove what the time is
+  spent on; under 1 s -> close it. Report only otherwise.
+- **Evidence so far**: 2026-12-19: 1 stand, hit -> guard 1.43 s, -> step 2.14 s.
+  2026-12-21 (nightly, capture 20261220_113238, 12 "attacked on the way in" lines in 5 tasks; the last S2C 0xA1 lowering
+  Logan's hits within 4 s before the line, then the agent's next 0xAD/0x03 and 0x02): 6 stands measured (6 with no
+  lowering 0xA1 found): hit -> step 0.08, 0.79, 4.66, 0.07, 1.00, 0.06 s (median 0.43); hit -> guard 8.8, 0.76, 4.63,
+  0.03, 0.25, 8.35 s (the long ones a step already going out). 7 of the 10 stands.
+  2026-12-22 (nightly, the same measure over 11 "attacked on the way in" lines of 2026-12-21 in captures 20261221_081633,
+  20261221_124038, 20261221_154232; Aegis 095202-332d x2, TT 124123-7b29 x1, 154353-6a3d x8): 7 stands measured (4 with
+  no lowering 0xA1): hit -> step 0.09, 0.34, 6.14 (17:43:55, the colossal pincer crab's pinch holding him), 0.75, 1.78,
+  0.12, 0.27 s; hit -> guard 0.45, 0.31, 13.4, 0.16, 1.77, 0.56, 0.25 s.
+- **Answer** (2026-12-22, nightly; 14 stands): median hit -> step 0.55 s (0.06-6.14), under 1 s: closed, nothing to
+  profile. The long ones are a pinch's hold or a step already going out.
+
+### dip-edge-lost: do live dips to a tile at exactly --vet-range lose the channel to a pet's step? (done 2026-12-22)
+
+- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 3 ("the first dip ended out of vet range and paid
+  a channel for nothing"): live 13:44:41-43 "dip: (7155, 2137), 4 step(s), a walk of 1.2 s, 5 from ScarletUOhansson,
+  FlUOrencePugh", a second dip as they moved, then "vet supplies: too far from every pet at the finish".
+- **Where**: tidal_tomb levels 2-3 (the zoas' far reach, the dip's zone); any scenario where "dip:" lines show.
+- **Question**: how often does a live channel end "too far from every pet at the finish" after a dip to a tile 5 off
+  the pets (exactly `--vet-range` 5) against one 4 or fewer off? The simulator lost 6 % after dips (21 of 384 at 5 off
+  on level 3, 7 of 73 on level 2); the margin (`tamer.DIP_MARGIN`) cut that to 5 % but cost runs with a death.
+- **Until then**: `tamer.DIP_MARGIN = False`: the dip's tile is the least deep in the zoas' far reach, which is the
+  edge of `--vet-range` (docs/HUNT_LOOP.md "Within `--vet-range` - 1 of the pets first"; docs/SIM.md "Tidal Tomb: the
+  walk back to the pets out of a zoa's shot (2026-12-19)").
+- **Look**: over the day's hunt task logs, the outcome after each dip by its distance: `cat logs/tasks/hunt-*.log |
+  tr -d '\r' | perl -ne 'if (/ dip: \(.*?, (\d+) from /) {$p=$1; next} if (defined $p && /too far from every pet at
+  the finish/) {$l{$p}++; undef $p; next} if (defined $p && /vet supplies \(/) {$o{$p}++; undef $p} END {%k = (%o,
+  %l); printf "%s off: ok %d lost %d\n", $_, $o{$_}||0, $l{$_}||0 for sort keys %k}'` (only the logs of the day's
+  tasks).
+- **Decide**: at 20+ live dips 5 off: lost above 15 % (the simulator's 6 % 2.5 times over) -> `tamer.DIP_MARGIN = True`,
+  the docs' "off" turned to "on" with the counts, `test_dip_margin_zoa` unchanged (it sets the switch both ways). 15 %
+  or under -> close it, the switch stays off.
+- **Evidence so far**: 2026-12-19: 9 channels after a dip 5 off, 2 lost, one of them 13:44:41-43 (hunt-20261219-133617-976d).
+  2026-12-21 (nightly, the Look's perl over the 32 hunt logs from 2026-12-20 09:00 on, TT and Winterlands): 5 off: ok 23,
+  lost 5 (17.9 %); with 2026-12-19's 37 dips, 7 lost (18.9 %). The Decide's 20 dips 5 off are met, lost above 15 %.
+  2026-12-21 (nightly, the switch batched before turning it on: TT level 3, 96 runs seed 17, `--heal-in-place
+  --vet-range 5`, team FlUOrencePugh, ScarletUOhansson, the main store as prior): `--set tamer.DIP_MARGIN=False` runs
+  with a Logan death 8, on Logan 275 an hour, value 170k an hour; `=True` 30, 407, 146k (the on arm ran 10 min after
+  the off arm, other agents' runner commits between). Not switched on (more runs with a death); test_dip_margin_zoa
+  green both ways.
+  2026-12-22 (nightly, the Look's perl over the 18 hunt logs of 2026-12-21 08:42-23:55): 5 off: ok 30, lost 3 (9.1 %).
+- **Answer** (2026-12-22, nightly; 70 live dips 5 off since 2026-12-19, 10 lost, 14.3 %): 15 % or under, closed;
+  `tamer.DIP_MARGIN` stays off (its batch of 2026-12-21 had 8 -> 30 runs with a death with it on).
+
+### bedrock-swing-reach: does the ocean bedrock swing from 2 tiles? (done 2026-12-22)
+
+- **Added**: 2026-12-19, knowledge #17374 and the run review hunt-20261219-144506-d5fc work: its two swings on Logan
+  (13:51:17.97, 13:51:24.34, capture 20261219_115610) came with him 2 off by the client's tiles, both while he walked.
+- **Where**: tidal_tomb level 2 (ocean bedrock).
+- **Question**: is the bedrock's melee reach 2 (as the frenzyfins' and the ironscale grouper's) or 1 with a step's
+  lag? Over four captures its swing's number came 2 off 8 of 20 times (the pets 6 of 18).
+- **Until then**: `harness/data/sim/tidal_tomb.json` `melee_observed` "ocean bedrock" has no `reach` (1); its note
+  says why.
+- **Look**: the bedrocks' animation 10 with a number on one of ours within 0.05 s, the distance between them then, and
+  whether either moved in the 1 s before (their positions from the replay, as the ironscale grouper's count did:
+  its `melee_observed` note).
+- **Decide**: 10+ swings from 2 with neither moving in the 1 s before -> `"reach": 2` on its `melee_observed` entry
+  (aggro.melee_reach then keeps Logan one tile farther), with its counts in the note and docs/SIM.md "Tidal Tomb";
+  fewer than 3 such in 30+ swings -> close as 1.
+- **Evidence so far**: 2026-12-19: 20 swings with a number in captures 20261024_102346, 20261024_225113,
+  20261025_210102, 20261219_115610: 12 from 1, 8 from 2 (movement not checked).
+  2026-12-21 (nightly, capture 20261220_113238's TT stretches, replay of the bedrocks' animation 10 and numbers on ours
+  within 0.05 s): 29 swings with a number, all on the pets: 24 from 1, 5 from 2 (movement not checked). 49 in all, 13
+  from 2.
+  2026-12-22 (nightly, a WorldRuntime replay of 20261220_113238's and 20261221_124038 / 20261221_154232's TT stretches,
+  each one's last move from its 0x77s): 81 swings with a number, all on the pets, 61 from 1, 20 from 2; with neither
+  moving in the 1 s before 57 from 1 and 10 from 2 (3 on 2026-12-20, 7 on 2026-12-21; 31-45 on FlUOrencePugh).
+- **Answer** (2026-12-22, nightly; 10 still swings from 2): reach 2. `melee_observed."ocean bedrock".reach` 2 with
+  its `reach_note` in harness/data/sim/tidal_tomb.json, docs/SIM.md "Tidal Tomb: the ocean bedrock swings from 2
+  (2026-12-22)"; the change has no batch of its own (the night's Tidal Tomb batches run with it).
+
+### winterlands-workshop-respawn: how fast does Santa's workshop respawn? (done 2026-12-21)
+
+- **Added**: 2026-12-19, the user: "a target rich environment in the southwest part of the Winterlands area, a Santa's
+  workshop themed compound". The runner now camps it (`--crawl-prefer`, `winterlands.WORKSHOP_BOX` (6648, 208)-(6745,
+  266) in the Normal copy's frame) and a waypoint there that had a target rests only `crawl.PREFER_REST_S` 120 s
+  before it is chosen again, a guess.
+- **Where**: winterlands (Normal and Hard; the Hard copy is the Normal frame + `winterlands.INSTANCES`' offset);
+  winterlands workers, overseers, enforcers, kobold engineers, mechanical minions.
+- **Question**: after a workshop monster dies, how long until a monster of its kinds appears at the same spot again?
+- **Until then**: `crawl.PREFER_REST_S` 120 s; the simulator's workshop spawns respawn on the scenario's own timers
+  (`harness/data/sim/winterlands.json`).
+- **Look**: in the day's captures with Winterlands time (the proxy's `logs/session_*.jsonl`), every death (0xFF sub
+  0xDEAD, or a 0x1D of a mobile at 0 hits) of a workshop kind inside WORKSHOP_BOX (frame coordinates:
+  `winterlands.to_frame`), then the first 0x78/0x20 of a new serial of the same kind within 3 tiles of its spot;
+  the gaps. `python harness/play_review.py --task <task_id>` lists the runner's sessions' kills.
+- **Decide**: 10 gaps or more: set `crawl.PREFER_REST_S` to their median (at least 30 s), note it in
+  docs/HUNT_LOOP.md "Winterlands", and the scenario's respawn for those kinds if it differs by more than 30 %.
+- **Evidence so far**: 2026-12-21 (nightly, capture 20261220_113238, the 15 Winterlands tasks 2026-12-20 11:40 to
+  2026-12-21 00:19; the kills of the five kinds in the task logs, each one's last tile by a WorldRuntime replay, then the
+  first new serial of the same name within 3 tiles): 344 kills inside WORKSHOP_BOX, 257 re-sighted (median 1,476 s,
+  the long ones after Logan left); within the same stretch 110 gaps, 113-1,279 s, median 276 (worker 45, median 266;
+  overseer 26, 290; enforcer 20, 246; kobold engineer 13, 374; mechanical minion 6, 312). First sight is a bound: a
+  spawn Logan isn't in view of is seen late.
+- **Answer** (2026-12-21, nightly; 110 same-session gaps, median 276 s): `crawl.PREFER_REST_S` 120 -> 276, noted in
+  docs/HUNT_LOOP.md "Winterlands"; the scenario's `defaults.respawn_s` 180-360 is within 30 %, unchanged. Batch
+  (winterlands normal, 96 runs seed 17, 18 min, 1 ticket, `--heal-in-place --vet-range 5`) 120 -> 276: points a
+  session 34,312 -> 34,116, runs with a Logan death 2 -> 0, kills 49.2 -> 48.8 a run (the 120 arm ran before
+  `GOLD_PILE_Q` 0.9 landed, the 276 arm after).
+- **Later** (2026-12-24, nightly, the Look over the eight tags of `calibration.tags`): the 276 s counted Logan's own
+  absences (a respawn he wasn't there to see is seen late). With only his stays within 16 of the spot counted, his
+  leaving a censoring (Kaplan-Meier over 3,750 deaths of every kind): none in the first 120 s, half back by 176 s, 69 % by
+  224 s. `defaults.respawn_s` 180-360 -> 120-240. `crawl.PREFER_REST_S` stays 276: at 180 s over 24 paired runs a run's
+  kills 117.5 -> 118.9 (+1.5 +- 1.2), points 94,991 -> 95,155 (+164 +- 1,384), deaths 3 and 3.
+
+### gold-room-home-kills: the kills a route step on the way home, and the rush's live effect (done 2026-12-21)
+
+- **Added**: 2026-12-19, Main on hunt-20261219-144506-d5fc (TT 3 15:10-15:15: past the gold-room leave on an oxygen
+  leg, ten kills on the leg and the hunt home, seven piles left).
+- **Where**: tidal_tomb level 3 first; any crawl whose leave walks to a gate.
+- **Question**: how many kills a route step the way home takes live once the leave is due (loop_hunt
+  `GOLD_ROOM_HOME_KILLS` 0.02, from 12 kills on 570 steps of eight hunts home before the rush), and how often the
+  pack still runs out of room on the way (the rush, `HOME_WEIGHT_RUSH`, and the leg's stop, `OXY_WEIGHT_BAIL`, on).
+- **Until then**: `GOLD_ROOM_HOME_KILLS = 0.02`, `HOME_WEIGHT_RUSH = True`, `OXY_WEIGHT_BAIL = True` (docs/HUNT_LOOP.md
+  "The way home's kills").
+- **Look**: task logs since the commit: for each "taking the loot home: room for ... and ~K more on the N route steps
+  home" leave, the kills ("killed ... (kill n)") and "no room for gold coin" lines until "visit N done", and the route
+  steps walked ("hunting home: N route steps from the way out" at its start, "hunting home: M route steps ... leaving
+  now" at its end); the "hunting home with the pack full for gold" and "oxygen: ... leaving the leg for it" lines.
+- **Decide**: over 10 or more such leaves: kills per step (kills / (N - 120)) outside 0.01-0.03 → set
+  `GOLD_ROOM_HOME_KILLS` to the measured rate, `gold_room_leave` in test_loop_hunt.py to match, docs/HUNT_LOOP.md and
+  docs/SIM.md; "no room for gold coin" on more than one such visit in three → raise it by half. Otherwise record and
+  close.
+- **Evidence so far**: 2026-12-21 (nightly, the TT and Aegis task logs from 2026-12-20 11:59 on): 15 leaves with "and ~K
+  more on the N route steps home"; kills to "visit N done" 89 on 1,348 steps past 120 (0.066 a step); TT alone 64 on
+  1,324 (0.048), Aegis 22 on 24 (N 122-131); "no room for gold coin" on 12 of the 15 visits.
+- **Answer** (2026-12-21, nightly; 15 leaves, TT 0.048 kills a step past 120, "no room for gold coin" on 12 of 15):
+  the way home kills more than 0.02 a step. `GOLD_ROOM_HOME_KILLS` 0.02 -> 0.07 (TT's 0.048 raised by half; the Aegis
+  leaves, N 122-131, left out of the rate); test_loop_hunt.py `gold_room_leave` at 0.07 (~7.6 more kills, 266 stones at
+  228 steps); docs/HUNT_LOOP.md "The way home's kills", docs/SIM.md. No batch.
+
+### gold-room-quantile: is one kill's gold (three in four) the right room to keep in the pack? (done 2026-12-21)
+
+- **Added**: 2026-12-19, run review hunt-20261219-130056-6097 finding 2 (TT 3 at 437/450, ~2,900 gold left on a
+  greater razorfin) and hunt-20261219-133617-976d (413/450, "no room for gold coin (~34 stones)", five corpses on the
+  way out not looted).
+- **Where**: any; first tidal_tomb levels 2-3 (every TT 3 visit leaves on weight).
+- **Question**: with the leave once the room left is under one kill's gold (`hunt_return.GOLD_PILE_Q` 0.75 of the
+  place's piles), how much gold still stays on corpses per full-pack trip, and how much room the leave leaves unused.
+- **Until then**: `hunt_return.GOLD_PILE_Q = 0.75`, `GOLD_PILE_MIN_N = 5`; loop_hunt `return_reason` ("taking the loot
+  home: room for N stones of gold, under one kill's here ..."); docs/HUNT_LOOP.md "Room for one kill's gold".
+- **Look**: the task logs since the commit (`logs/tasks/hunt-*.log` whose first line names the dungeon): per visit
+  ("visit N done"), the "weight w/max: no room for gold coin (~S stones)" lines and their stones (gold left = S x 100),
+  and the leave line's reason; for each "under one kill's here" leave, the room it names. Baseline before the change,
+  Tidal Tomb task logs 2026-12-06..19: 30 logs, 65 "no room for gold coin" lines, 1,143 stones (~114k gold), and 125
+  corpses skipped whole ("weight w/max: not looting the ..."), 119 of them short of the limit less
+  `LOOT_WEIGHT_MARGIN` (looted for their items since the change); level 3 alone 14 lines, 431 stones, 41 corpses
+  skipped, all short of it, in 4 logs (12 lines in hunt-20261218-234847-ee7b's 10 visits).
+- **Decide**: over 10 or more full-pack visits: "no room for gold coin" lines on more than one visit in three → raise
+  `GOLD_PILE_Q` to 0.9; the "under one kill's" leaves leaving on average more than 1.5 piles of room unused → lower it
+  to 0.5. Test `gold_room_leave` in test_loop_hunt.py (its numbers follow the quantile), docs/HUNT_LOOP.md and
+  docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold". Otherwise record the counts and close.
+- **Evidence so far**: 2026-12-21 (nightly, the TT and Aegis task logs from 2026-12-20 11:59 on): 22 full-pack visits
+  (leave "no room for gold" 11, "under one kill's here" 10, "the pack is full" 1; "N gp carried" leaves not counted),
+  18 of them with "no room for gold coin" lines; the "under one kill's" leaves' room 3-72 stones against their pile
+  12-82 (each under one pile).
+- **Answer** (2026-12-21, nightly; 22 full-pack visits, 18 with "no room for gold coin", every "under one kill's" leave
+  under one pile of room): too little room kept. `hunt_return.GOLD_PILE_Q` 0.75 -> 0.9; test_loop_hunt.py
+  `gold_room_leave` at 0.9 (3,048 gold, 31 stones, no leave at 409/450); docs/HUNT_LOOP.md "Room for one kill's gold",
+  docs/SIM.md "Tidal Tomb: room in the pack for one kill's gold".
+
+### dash-pace: how fast the live runner's dash steps go, against the simulator's run cadence (done 2026-12-21)
+
+- **Added**: 2026-12-19, Logan's death at 17:53:23 (hunt-20261219-174942-66fa; docs/NOTES.md "Aegis Keep: dead dashing
+  for the level 3 teleporter (2026-12-19 17:53)"): the dash's 16 steps from the first swing to the step onto level 2's
+  teleporter went out 0.20-1.90 s apart (median 0.42; 1.16 s after the swing, 1.41 s round the potion, 1.90 s beside
+  the teleporter), 10.0 s from the wake to the teleport; the simulator's runner, its thinking free of game time, runs the
+  same dash on the 0.2 s cadence in 4.3-4.5 s, and the replay died 0 of 24 that way, 10 of 24 with the live gaps.
+- **Where**: any; first aegis level 2, tidal_tomb level 1, mausoleum level 2 (the dungeons with `--enter-via` dashes).
+- **Question**: whether the live dash (and the urgent walks in general) is that slow every time or only in a crowd
+  (many mobiles and corpses in view: a bigger state to read each step [INFERENCE]), and so whether the simulator's
+  batches are optimistic on every rule that runs from danger.
+- **Until then**: the simulator steps on `humanize.STEP_CADENCE_RUN` with no runner latency; `sim/fight1753.py
+  --live-pace` draws its steps' delays from the 17:53 dash's gaps.
+- **Look**: every "steps from it; through it now" line in the night's `logs/tasks/hunt-*.log` (and the days' since
+  2026-12-01), the capture covering it (`logs/session_<tag>.jsonl`, `jq.exe -c 'select(.dir=="c2s" and .id=="0x02")'`):
+  the move requests' times from the line's second to Logan's jump of 30+ tiles (the teleport), with the count of
+  mobiles and ground items in view then (`sim/burst_scan.py --window`). The gaps' median and the share over 0.35 s.
+- **Decide**: 10+ dashes: a median gap over 0.3 s → give the simulator's runner a step delay drawn from the measured
+  gaps (sim/link.py's move handling, a scenario-free constant beside `RUN_CADENCE_S`), rerun sim/fight1627.py,
+  fight2133.py and fight1753.py and the dash levels' batches, and report; a median at the cadence with only crowded
+  dashes slow → the same delay scaled by what was in view; else record the counts and close.
+- **Evidence so far**: 2026-12-19: 1 dash, 16 gaps, median 0.42 s (capture 20261219_115610 17:53:11-20).
+  2026-12-21 (nightly, 12 Tidal Tomb dashes: 6 in capture 20261220_113238, 3 in 20261219_230549, 3 in 20261218_190918;
+  the agent's 0x02 gaps from the line's second over the line's "N steps from it"): 13 dashes in all; tonight's 12 have
+  106 gaps, median 0.20 s, 3 over 0.35 s (0.37, 0.39, 0.45, all in 20261218_190918); each dash's median 0.20-0.26 s.
+- **Answer** (2026-12-21, nightly; 13 dashes, the 12 new at a 0.20 s median gap, 3 of 106 gaps over 0.35 s): the live
+  dash runs at the simulator's 0.2 s cadence; the 17:53 dash (median 0.42 s) was the exception. Closed, no change: the
+  simulator keeps `humanize.STEP_CADENCE_RUN` with no runner latency.
+
+### walk-in-pets-first: does the pets-first walk on Tidal Tomb level 1's leg cut its damage live, and do other legs want it? (done 2026-12-21)
+
+- **Added**: 2026-12-19, run review hunt-20261219-133617-976d finding 2: live 13:36:46-49 and 13:37:21-31 the walk to
+  Tidal Tomb level 1's teleporter (6609, 2060) walked Logan into monsters before the pets (a pincer crab awake 1 off,
+  an idle bottomfeeder's grip and feeds), about 115 on him, a third of the run's damage.
+- **Where**: tidal_tomb level 1 (the walk in to (6609, 2060)); any scenario with `--enter-via` walks.
+- **Question**: since 2026-12-19 the walk to (6609, 2060) alone goes pets first (`loop_hunt.PETS_FIRST_VIA`: the
+  coming stop, the leads and their 'All Kill'; level 3 batches 33 -> 33 runs with a death in 144, level 1's damage on
+  Logan -78 %, docs/SIM.md "Tidal Tomb: level 1's leg pets first"). Does live follow: less on Logan a crossing, and
+  no pinch or grip on him in the leads' holds (review hunt-20261219-211737-e1ca's risk: a plain pincer crab's pinch,
+  unmodelled then, roots him 5.5 s)? The other legs keep the walk as before (`WALK_IN_COMING`, `LEAD_IN`, `LEAD_KILL`
+  off): on all legs the level 3 batches had 6-7 more runs with a death (docs/SIM.md "Tidal Tomb: the transit walks").
+- **Until then**: `PETS_FIRST_VIA = ((6609, 2060),)`, the three global switches off (harness/loop_hunt.py;
+  docs/HUNT_LOOP.md "The transit walks: the pets first").
+- **Look**: `python harness/damage_review.py --task <task_id>` for each of the day's Tidal Tomb level 3 hunt tasks;
+  sum the numbers on Logan on tidal_tomb 1 between the recall's landing and "the teleporter at 6609,2060: teleported",
+  per crossing (the task log's "to the teleporter at 6609,2060: route" lines start one); count the crossings with "for
+  the pets to lead" or "the pets at it from here ('All Kill')" and the pinch or grip lines on Logan inside a lead's hold
+  ("stopping at ... for the pets", then "Claws pinch you in place" / "The creature grips you" within 8 s).
+- **Decide**: at 10+ live crossings on the switch: 30 or under on Logan a crossing on average (before: ~100 a crossing,
+  the four reviews of 2026-12-19) -> close it. Over 30 with the pinches or grips in the leads' holds -> rerun the level
+  3 batches of docs/SIM.md "Tidal Tomb: level 1's leg pets first" with `--fight-via 6609 2060` (the leg fought, the arm
+  that cut level 1's damage most) and switch to it if no worse in runs with a death. Report only otherwise.
+- **Evidence so far**: 2026-12-19: 2 crossings in hunt-20261219-133617-976d, about 115 on Logan; 6 crossings in
+  hunt-20261219-182310-3522, ~660 on Logan (35 % of the run's in 12 % of its time); hunt-20261219-203304-a3c8 20:49:37
+  100 -> 20 in 5 s; hunt-20261219-211737-e1ca 94, all of that run's (each on the switch off).
+  2026-12-20 (nightly): hunt-20261220-014358-f821, the first run on the switch: 8 crossings, 47 on Logan on tidal_tomb
+  1 in all (5.9 a crossing: a mermadon's cast 19, an aquamarine smallshell's swing 17, a ruby smallshell's 11), "for the
+  pets to lead" / "the pets at it from here" 35 lines, no pinch or grip on Logan (8 of the 10 crossings the Decide needs).
+  2026-12-21 (nightly, the 9 TT tasks 2026-12-20 11:59-17:56, their reviews' damage.json): 15 crossings, 205 on Logan
+  on tidal_tomb 1 inside them (13.7 a crossing; per task 0/2, 44/3, 59/2, 19/1, 7/1, 7/2, 18/3, 51/1), lead lines 42,
+  no pinch or grip on Logan. With 2026-12-20's: 23 crossings, 252, 11.0 a crossing.
+- **Answer** (2026-12-21, nightly; 23 live crossings on the switch, 252 on Logan, 11.0 a crossing against ~100 before,
+  no pinch or grip in the leads' holds): the pets-first walk on level 1's leg holds live. Closed; `PETS_FIRST_VIA`
+  stays `((6609, 2060),)` and the other legs' switches stay off.
+
+### time-apostate-room: the crawl pulls the whole apostate room on Time Dungeon level 1 (done 2026-12-19)
 
 - **Added**: 2026-12-18, the user after the live run hunt-20261218-225140-f594: "the runner managed to pull aggro
   from that entire room of apostates so that would be a good one for the nightly agent to try to fix". Logan died
@@ -856,8 +1185,18 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   about 2 s later; the captain 0x001BF182 at (7390, 1173) awake. Check the mage's sight there (los vs live) too. Until
   the fix the live command carries `--crawl-avoid 7381 1170 7396 1190` (the user's word); the corpse run goes into
   the room anyway (a corpse inside an avoid box): say in the report whether it should.
-
-## Done
+  2026-12-19 (nightly, closed): the replay (`play_review.py --moment 22:55:44`, the task log) shows the cause: the
+  patrol kept its goal at the captain's tile after the fight passed the captain over (another player's widow on it),
+  walked Logan 2 off it, and the off-the-tank steps from there went north into the room (the medic awake 22:55:50, the
+  soldiers 22:56:10 and 22:56:56). Done: `crawl.PASSED_KEEP` (the goal dropped, the passed-over one a danger zone of 3,
+  no seek within 10 of it), test_sim `test_time_passed_over_patrol` (the 22:55:39 layout: old, Logan 1 off and on to
+  (7395, 1172), the medic on us; new, 8 off at the nearest, neither on us), the apostate captain and mages spawned.
+  Batches (level 1, 96 runs, seeds 17 and 117): runs with a Logan death 128 -> 127 of 192, value an hour +6 % in each,
+  the apostates on Logan 118 -> 103 and 118 -> 76. Docs: HUNT_LOOP.md (the crawl's danger zones), SIM.md "Time
+  Dungeon: the patrol past another player's fight (nightly 2026-12-19)", NOTES.md "Time Dungeon: the apostate room pulled
+  at once". Not done: the mage's sight check (los against live) and the corpse run into the room (the report says it
+  should not walk in while its killers are awake); the off-tank step's own tile choice; the medic's surgery and support.
+  (Delivered 2026-12-20: the 2026-12-19 nightly branch was not merged; carried onto the 2026-12-20 branch.)
 
 ### regroup-trail-live: does a regroup back along the trail, walking on when a shooter comes on, save the pets live? (done 2026-12-20)
 

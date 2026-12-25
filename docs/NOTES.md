@@ -2332,6 +2332,14 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   test_pathfind, test_world_replay and test_viz fail on main too (the client's art data grew to 75,854 records against
   the tests' 71,292; [INFERENCE] the walked-tile and replay failures follow from the same client update), so they
   don't block. Merged and pushed as 46f65a0.
+- **The share keys keep the window open (2026-12-19 to 12-23):** the Mechanics gate (the damage review's flagged rows
+  plus every `parity.py --shares` source off live's share by more than 1.5 x) has blocked every merge since 2026-12-19.
+  The share keys have run 5-19 a night, against 3-8 flagged rows. Most are simulator-calibration gaps: a source the
+  simulator puts more or less of on Logan than live, often with n too small to measure. None of the three verdict forms
+  fits those honestly, and a source near 1.5 x flips in and out between batches of the same code (2026-12-23 Winterlands:
+  gift trap out, gift bleed and winter storm in after a 14 -> 8 s cadence change). Each night re-merges the last
+  branch (2026-12-23: `git merge nightly/20261222`, 62 commits, no conflicts) so the work carries, but none of it reaches
+  `main` or the live runner. The user's call: a verdict form for a simulator gap, or merging a branch by hand.
 
 ## Two computers (memory store handoff, since 2026-10-04)
 
@@ -15097,6 +15105,30 @@ The runner had no rule for this case outside Winterlands. A monster hitting Loga
 elsewhere got no 'All Guard Me' (user: "Logan was just walking around while being killed by a GEE and didn't say
 'All Guard Me'"). Fix: `tamer.Team.on_us_guard` (docs/HUNT_LOOP.md "Pets"). The simulator has no pet rows for
 Clicquot or Borealish, so the batches ran with AlaFlambe and Bussin.
+=======
+## Time Dungeon: the apostate room pulled at once (live 2026-12-18 22:55-22:57)
+
+Task hunt-20261218-225140-f594 (capture `20261218_190918`; docs/NIGHTLY_TODO.md `time-apostate-room`). The log
+22:55:39-22:57:08 with `play_review.py --moment 22:55:44`:
+
+- **How the room woke.** "crawl: apostate captain 0x001BB88A in view at 18 tiles: patrolling toward it ((7388,
+  1185))"; at 8 tiles the fight passed it over ("a giant black widow is fighting it at 44%, its fight and loot are
+  theirs"; the other player 2-7 off Logan), but the patrol kept its goal: "patrol to (7388, 1185): route 8 steps" to
+  (7387, 1186), 2 off the captain in war mode. From there "keeping off the tank" (the pets beside the captain counted as
+  tanks) stepped Logan north five times, (7386, 1185) to (7391, 1176), past "holding here: would wake 2.4 more onto 2.7
+  (budget 3)"; the medic at (7382, 1172) woke at 22:55:50 ("its clock on us"), the soldiers at 22:56:10 and 22:56:56,
+  the walk to a hurt pet at 22:56:48 stopped 3 off an awake soldier; 76 -> 0 at 22:57:08 at (7389, 1177). 22:36:12 the
+  same walk on to the tile of another player's greater headless that the fight had passed over.
+- **The fix** (nightly 2026-12-19; docs/HUNT_LOOP.md, the crawl's danger zones; `crawl.PASSED_KEEP`): a patrol toward a
+  monster that is then passed over drops that goal and rests its waypoint as long as the skip; an awake one passed over
+  is a danger zone of `PASSED_KEEP_R` 3 for the routes; no monster within `PASSED_NEAR_R` 10 of it is sought (the room
+  round another player's fight is theirs, and the walk to it passes that fight). test_sim
+  `test_time_passed_over_patrol` (the 22:55:39 layout, a soldier standing in for the captain, which has no spawn: old,
+  Logan 1 off it and on to (7395, 1172), the medic on us; new, 8 off at the nearest, the medic and soldier never on
+  us). The batch: docs/SIM.md "Time Dungeon: the patrol past another player's fight (nightly 2026-12-19)".
+- **Not fixed by it:** the corpse run of hunt-20261218-225759-c278 walked back into the same room (the second death,
+  ~23:04, the apostate mage's shot and a soldier's '*presses forward!*'); the off-tank step's own choice of a tile
+  nearer idle monsters than its start, which a fight that does start in the room still makes.
 
 ## Aegis Keep: levels 1-4 by hand (2026-12-18/19)
 
@@ -15312,3 +15344,82 @@ pet commands typed in the client recognised from the server's echo of our speech
 the 0xAD; `Team.heard_command`), and the walk out stops for one. The capture log's hex is cut at 64 bytes, so the
 echo's text shows as "All Guar"; the packet's length (74) fits "All Guard Me". Simulator: docs/SIM.md "Tidal Tomb
 level 3: no 'All Follow Me' for the pets, the leave held (2026-12-20)".
+
+## Tidal Tomb level 1: a dead lead target's 'All Kill' held the next one back (live 2026-12-21 18:55:57)
+
+hunt-20261221-154353-6a3d, capture 20261221_154232, the walk in to the teleporter at (6609, 2060) after a drop-off
+(nightly 2026-12-22; the damage review's `tidal_tomb 1: bottomfeeder: *feeds*` row, its one moment since fe4b361).
+18:55:42 the lead found no step-back tile by an idle oozing noughtilus and sent the pets at it ('All Kill'); it died
+18:55:51 ("the oozing noughtilus gone"). 18:55:57 the same for the corridor's idle bottomfeeder at (6648, 2024): "no
+tile within 4 steps where a pet is the nearest of us to it ...; walking on", and Logan walked to 1 off it: -22 and its
+grip, 4 feed ticks (36). `lead_pets` sends its 'All Kill' only with `Team.kill_order` None, and nothing on the walk
+cleared the dead noughtilus's (only `Team.care`'s `kill_order_over`, a fight tick, does). Now `lead_pets` reads
+`kill_order_over` itself before that check (and asks for 'All Guard Me' as care does). test_sim
+`test_tidal_lead_stale_kill` (the 18:55:51 layout, the stale order set: before, no 'All Kill' and Logan 2 off the idle
+bottomfeeder in seeds 1-4, as live; after, 'All Kill' in 4 of 4, Logan 8+ off it while it was idle).
+
+## Winterlands: staying in the black ice's cone (live 2026-12-22/23)
+
+The damage review's `winterlands normal: black ice: ice_shards (action 5)` row (108 an hour on Logan over the window's
+Winterlands runner time, `telegraphed`; nightly 2026-12-23). After b67dd641 (its cone 18 long, 2026-12-22 17:15) the
+shards still hit him six times that evening (-63 to -70). Three of them the same way: 'All Kill' at a black ice 12 off
+(the patrol's "stopped (a target in reach)"), the pets at it, Logan 11-12 behind them in its cone, and the stand-off
+"every clear tile within 6 steps is in an awake melee monster's reach, toward or past it; staying"
+(hunt-20261222-205956-c72e 21:09:10, -63 at 21:09:11; hunt-20261222-233635-3153 23:52:32, -64 at 23:52:35, and
+00:16:37, -64 at 00:16:38 and -65 at 00:16:48 on the same tile, 10 s apart). A 90-degree cone 18 long has no tile out of
+it within 6 steps of a tile 11 down it (the flank is 7-8 steps off, nearer the ice than Logan stood), so the stand-off
+stayed and each wave found him. Now (`tamer.STANDOFF_CONE_MOVES` 12) standing in the cone of an awake sprayer whose cone
+is kept all fight long, with no clear tile within the stand-off's steps, it looks 12 steps out, toward or past a melee
+monster too, the fewest steps first. The other two that evening came on the step-out from its cue walking 3 steps
+through the cone (01:07:24, the hit 0.73 s after the action 5 seen) and on a vet tile 4 off it that the runner read as
+out of every area hit's reach (01:07:35); neither is answered by this (the next section). test_sim `test_winterlands_black_ice_far_cone`
+(the 00:16:37 and 23:52:32 layouts under the live animation lag's longest, 1.94 s: before, 2 of 2 waves on him in
+each; after, none).
+
+## Winterlands: the black ice's cone is a tile wider than 90 degrees (nightly 2026-12-24)
+
+The same damage-review row, the moments fb6ea5d left. Every black ice wave of the window's captures replayed with its
+facing, Logan's tile when 'Ice shards pierce your armor!' came and the ice art's tiles (67 waves whose art gave a clear
+axis, six captures 20261219_115610 to 20261223_174557, Logan within 22). Logan in its 90-degree cone (`nav.in_cone`): hit
+24 of 30, five of the six misses 13+ off. One tile outside it: 10 of 11 within 6 off it, 0 of 6 farther. Two outside: 0 of 4; the rest
+0 of 16. So near it the wave is a tile wider: (-4, -3) and (3, -2) of one facing north (2026-12-23 00:16:48, 01:07:35,
+14:25:42), (-2, -3) of one facing west (2026-12-23 17:26:26 and 17:26:35, -81 and -71, looting there 11 s). The runner had
+read those tiles as "0 into an area hit's reach" and as clear of its cone, so its step-outs, vet tiles and loot tiles ended
+on them. Its war flag was there all the time, unlike last night's guess. Data: `specials."black ice"` `pad` 1, `pad_r` 6;
+the runner: `tamer.SPRAY_PAD` (1, 7); both read `nav.cone_tiles`.
+
+The rest were walks. 01:07:21-24 (hunt-20261222-233635-3153): 'All Kill' at one idle 6 off with the pets beside Logan; at
+its wake 1.1 s later the stand-off set out 5 steps across its cone, its first wave came 1.1 s after the wake, and the
+hit 0.73 s after the cue. The step-out on a cue has time for 2-3 steps, so where he stands when it wakes decides. 14:44:40
+(hunt-20261223-140109-e67f): "toward a target" walked him from 12 to 5 off one the pets had just been sent at, -73, 100 ->
+27. Now its cone counts from the order on, toward where the pets will stand (`SPRAY_ORDER`, `pet_end`), he leaves it by the
+fewest steps, and no walk goes up to one within 'All Kill''s range. One already awake can fire while the pets are still
+running, so its cone toward them counts too; then he may step back past its 18 tiles and lose sight of it, and the order
+stands 10 s (`SPRAY_VIEW_S`) instead of "gone ... 'All Guard Me'" calling the pets back.
+
+14:25:42 (-64) had a cause of its own: the ice idle in sight for 11 s was never a target, so the patrol went on to 3 off it,
+13 ahead of the pets, and it woke on Logan. `Crawl.avoid` refused the pull in silence: the store's 30 fights with it cost 55
+hits each, over `--crawl-max-hits` (50), though `--pets` runs with `--no-crawl-avoid-types`; the flag took away only the
+danger zone and the log line. With the flag such a type is now pulled, unless a fight costs more than all his hits (the
+hoary wyrm: 119 over 7 fights), and the patrol keeps off that one (`Crawl.type_avoided`, `crawl.AVOID_TYPES_FLAG`). test_sim
+`test_winterlands_black_ice_order` (the live tiles), `test_winterlands_black_ice_pulled`.
+
+Simulator, Winterlands normal, 32 runs seed 17, the pad in both: with `SPRAY_PAD`, `SPRAY_ORDER` and `AVOID_TYPES_FLAG`
+off -> on, the black ice on Logan 85 -> 31 an hour (19 -> 5 hits in ~152 waves), points 199,701 -> 200,210 an hour, runs
+with a death 3 -> 4 (four deaths in each batch; the shares of the other sources alike). The same pair on the night's later
+tree (the storm's and the casters' new data, the pets-first kills): 78 -> 57 an hour (19 -> 13 hits in ~140 waves), points
+194,743 -> 197,708, 2 runs with a death in both. Together 38 -> 18 hits. Left: waves while he is held, hurt or walking to
+a hurt pet inside the cone (seed 36: the ice counted as on the pets 12 off, no 'All Kill').
+
+## Logan's pack weight in Tidal Tomb, and the simulator's PACK_WEIGHT (nightly 2026-12-22)
+
+Capture 20261221_154232 (hunt-20261221-154353-6a3d, 19 Tidal Tomb visits, Logan's 0x11 status weight on entering the
+dungeon and on leaving it): he enters at 36-48 stones (the drop-off empties the pack) and leaves at 356-441 of 450 after
+9-20 minutes in the dungeon (most 10-12), nearly every visit "taking the loot home" on weight. The simulator's
+`sim.world.PACK_WEIGHT` (off by default) can't stand in for it yet: with (100, 450) a level 3 batch reaches level 3
+at 436/450 and every visit leaves at once (96 runs, 0.05 h hunted on level 3). The weight is the gold looted on the
+walk in: in seed 17 the simulated walk through levels 1 and 2 took ~1,100 s, fought and looted all the way (9,287 gold
+by 306 s, a coin 0.01 stone), where a live visit's whole stay in the dungeon, levels 1-3, is 9-20 minutes. So the
+simulated walk in, not the
+weight model, is the gap to close first; with it, PACK_WEIGHT would end the visits on a full pack as live (the batch's
+level 3 visits last ~20 min to live's ~7, and crawl zone 5 three times as long).

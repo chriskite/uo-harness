@@ -524,7 +524,8 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   to no more corpses ("weight w/max: not looting <name>").
 - **Room for one kill's gold** (run review hunt-20261219-130056-6097, P0/P18): the visit also leaves once the room
   left in the pack (the limit less `LOOT_WEIGHT_MARGIN` less our weight) is under one kill's gold here, before the kill
-  whose gold would stay on its corpse. One kill's gold is `hunt_return.GOLD_PILE_Q` (three in four) of the place's
+  whose gold would stay on its corpse. One kill's gold is `hunt_return.GOLD_PILE_Q` (nine in ten since 2026-12-21:
+  three in four left "no room for gold coin" on 18 of 22 live full-pack visits, docs/NIGHTLY_TODO.md) of the place's
   `loot` events with gold (5 or more, `GOLD_PILE_MIN_N`; refusals and empty corpses don't count), at
   `combat.GOLD_WEIGHT_PER` a coin. Live 2026-12-19 13:11 on Tidal Tomb 3 the pack stood at 437/450 with V\* 102,780 gp,
   and a greater razorfin's ~2,900 gold (29 stones) stayed on its corpse before the leave. Its 69 level-3 kills in the
@@ -537,8 +538,10 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
   gold, under one kill's here (31 stones, 3001 gold a kill) (411/450 stones)".
 - **The way home's kills** (live hunt-20261219-144506-d5fc 15:10-15:15, TT 3: the pack passed the gold-room leave on
   an oxygen leg's loot, the leg fought on 2.5 min and the hunt home after it 2 min more, ten kills, seven piles left):
-  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.02 kills a route step beyond `crawl.HOME_R`; live TT 3's eight weight
-    hunts home: 12 kills on 570 steps): 228 route steps off, room for one kill's gold and ~2.2 more, so the leave and
+  - Room for them too (`GOLD_ROOM_HOME_KILLS` 0.07 kills a route step beyond `crawl.HOME_R` since 2026-12-21: live TT 3
+    2026-12-20, 64 kills on 1,324 steps of 11 gold-room leaves, 0.048, raised by half for "no room for gold coin" on 12
+    of 15 such visits; 0.02 before, from 12 kills on 570 steps): at 0.02, 228 route steps off, room for one kill's gold
+    and ~2.2 more, so the leave and
     its hunt home start with room for what the way home kills. "taking the loot home: room for 90 stones of gold,
     under one kill's here and ~2.2 more on the 228 route steps home (95 stones, 3001 gold a kill) (350/450 stones)".
     A hunt home for the loot goes on to its own end (inside `HOME_R`, `HOME_MAX_S`, nothing to patrol to) though that
@@ -1178,7 +1181,24 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    pet beside it counts as seeing it). One hitting Logan gets 'All Guard Me' instead, and the target isn't tried again
    for `WL_PET_UNSEEN_S` (4 s). User: "I had to keep manually 'All Guard Me'ing since it keeps all killing things the
    pets can't see"; hunt-20261220-212737-ca6e 21:52-21:53 had six hand guards in 7 min. test_loop_hunt
-   `wl_guard_not_kill_run`.
+   `wl_guard_not_kill_run`. For those 4 s every rule that would say 'All Kill' at it passes it by (`Team.pets_unseen` in
+   `kill_unseen`; over at once when a pet sees it) and the tick goes on: the approach, another target, the wait. Before
+   2026-12-24 the tick ended at the withheld order: hunt-20261223-225156-4b7f 23:05:28-32 "'All Kill' at a kobold
+   engineer" 268 times, Logan idle. test_sim `test_winterlands_pets_unseen_no_spin`.
+   Three more since 2026-12-24 for a monster on Logan or about to be (playbook P5, P7, P15). An idle one within
+   `DUCK_KILL_R` (5) with no pet nearer and no tile behind the pets (`Team.duck`: "no tile behind the pets within 4
+   steps") gets 'All Kill' at once and he steps away from it (`Team.duck_kill`); he had stood there till it hit him, 3 of
+   3 in hunt-20261223-132432-3976, ~160; the step keeps 3+ off every other monster.
+   One in war mode within `WL_INCOMING_R` gets it though he is hurt or bleeding: it is no fresh pull (hunt-20261223-140109-e67f 14:19:51, a snow serpent 3 off, 35/100). An 'All Kill' that got no target
+   cursor may be said again after `KILL_NO_CURSOR_S` (3 s), not 12. And one hitting Logan gets the pets though an ally or
+   a hands-off player fights it, with no call-off till it is off him (`THEIRS_ON_US`; hunt-20261223-132432-3976
+   13:49:52, a carving enforcer, ~50). The user's rule of 2026-12-21 ("call off even if they come attack our mob")
+   stands for every other one. test_sim `test_winterlands_duck_kill`, `test_winterlands_on_us_first`.
+   While the pets run at a black ice no patrol goes on past it (`Team.order_out`: "not patrolling yet: the pets are on
+   their way to a monster whose cone we keep out of"), at most `SPRAY_VIEW_S` after the 'All Kill'.
+   Simulator, 32 runs seed 17, `DUCK_KILL_R` and `THEIRS_ON_US` off -> on: runs with a death 3 -> 2, points 196,379 ->
+   197,708 an hour, damage on Logan 22,485 -> 22,263. The same for an awake black ice 5-12 off (the pets at it though he
+   is hurt) went 2 -> 5 with a death and was not kept.
    Loot worth `WL_LOOT_PRIORITY_GP` (3,000) or more by the price table (`hunt_return.price`; a chromatic core is 35k)
    comes first on a corpse, ahead of the gold. The items rule's "leaving the rest" (`wl_loot_hurry`) never leaves one
    behind. A corpse seen holding one (its contents known: opened by us or the client) is walked back to from any
@@ -1209,6 +1229,10 @@ The holiday event (2026-12-19 to 12-26; docs/PLAN.md "Winterlands", docs/NOTES.m
    (`WL_PREFER_UNTOUCHED`); one on us or the pets is fought whatever its hits (user 2026-12-21). The simulator pays
    the square too since then, but its other players fight out of our view (0 of 333 of their kills in view), so it
    can't price the rule: test_loop_hunt `wl_shared_run`, and the live sessions.
+   A depleted waypoint in a `--crawl-prefer` camp rests `crawl.PREFER_REST_S` 276 s before it is chosen again: the
+   workshop kinds' respawn live (2026-12-20, capture 20261220_113238: a new one of the kind within 3 tiles of a kill
+   113-1,279 s later in the same session, median 276 s over 110 gaps; 120 s before, a guess). Simulator, 96 sessions
+   seed 17, 120 -> 276: points a session 34,312 -> 34,116, runs with a Logan death 2 -> 0.
    Not riding, a reindeer mount (a killed boreal outrider's,
    `winterlands.reindeers`) within `REINDEER_R` is walked to and double-clicked (`reindeer_near`, `ride_reindeer`, a
    `reindeer` job event), mid-fight too: the ride lasts the session, at twice the pace. Not into a fight for it: no
@@ -1651,7 +1675,10 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    the tile 7+ from every attacker within 14 steps that the fewest idle monsters would see
    (`Team.retreat_tile`; live 20261015_090607 the straight-away tile was in a second apparition's
    sight and it came for Logan: user 2026-10-15, a monster that sees us while the pets fight aggroes
-   on us directly). A step away in a fight (the retreat, the stand-off, the back-off, the
+   on us directly). Since 2026-12-24 also 7+ from every other monster in war mode within 14, the walk out of their
+   swings' reach where there is such a way (`RETREAT_PACK`; P7, P9, P12: live 2026-12-20 18:52:12 a retreat from the
+   apostate medic beside him went 1-2 past her pack to its far side, dead there; docs/SIM.md "Time Dungeon: the retreat
+   through the apostate pack (nightly 2026-12-24)"). A step away in a fight (the retreat, the stand-off, the back-off, the
    fall-back, back to the pets, and since 2026-10-22 the spacing off the tank, the pull spot, out of the fire, the
    reposition, the bard step and the cover) whose route only mobiles block gives up at once (`Mover.walk_to`
    `mobile_wait=0`; after a stamina potion when short): the tick goes on to the potion and the vet.
@@ -1802,14 +1829,27 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   its 90-degree cone toward what it fights, from range too; live every hit on Logan was 4-5 behind the pets on its line.
   A sprayer like the bedrock (`SPRAY_R` 12, `SPRAY_ACTION` (5, 10), `SPRAY_AIM_R` 12): its cone toward each live pet
   within 12 and along its facing is kept all fight long, so Logan stands beside or behind it. test_sim
-  `test_winterlands_black_ice`.
+  `test_winterlands_black_ice`. Its cone is 18 long (since 2026-12-22), so 'All Kill' from 12 off leaves Logan 7-11
+  behind the pets in it with no tile out of it within the stand-off's 6 steps; then the stand-off looks up to
+  `STANDOFF_CONE_MOVES` (12) steps, toward or past an awake melee monster too, the fewest steps first, for its flank
+  (any sprayer whose cone is kept all fight long; not the earth elemental's, `SPRAY_CUE_ONLY`). Before, "every clear tile
+  within 6 steps is in an awake melee monster's reach, toward or past it; staying" and wave after wave on him
+  (docs/NOTES.md "Winterlands: staying in the black ice's cone (live 2026-12-22/23)"). test_sim
+  `test_winterlands_black_ice_far_cone`. **Since 2026-12-24** its cone is kept a tile wider than 90 degrees
+  (`SPRAY_PAD`), and from our own 'All Kill' at one on, before it wakes (`SPRAY_ORDER`): toward the tile the pets will
+  stand on beside it (`Team.pet_end`), Logan out of it by the fewest steps while they run there. One awake with him in
+  its cone and the pets by him gets the 'All Kill' first (`Team.sprayer_kill`), and he never walks up to one within
+  `WL_KILL_R` ("toward a target"). docs/NOTES.md "Winterlands: the black ice's cone is a tile wider than 90 degrees";
+  test_sim `test_winterlands_black_ice_order`.
   **Time Dungeon's slams, gusts and traps** (since 2026-12-18; docs/NOTES.md "Time Dungeon: level 1 by hand
   (2026-12-17)", docs/SIM.md "Time Dungeon"): the greater headless's '*slams the ground*' (action 5, 12 frames) is the
   same rule with a 4-tile 90-degree cone (`SPRAY_R` 4), kept before it wakes as a band sprayer's (`SPRAY_WAKE`); the
   greater earth elemental's '*raises fists for a ground slam*' (action 6, 10 frames) has a 12-tile cone (11 before
-  2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`), aimed at each
-  pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`, `SPRAY_WARN`
-  1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
+  2026-12-18: docs/NOTES.md "Time Dungeon: first live run (2026-12-18)") and its own 2 (`SPRAY_NEAR`; the headless's
+  own 4 since 2026-12-21: its slam lands within 4 of it out of its cone too, a third of the time, so while it is awake
+  the vet walk and the stand-offs keep Logan 5+ off it; docs/SIM.md "Time Dungeon: the slams round the slammer"),
+  aimed at each pet within 12 (`SPRAY_AIM_R`), but kept so only from its cue until its wave is past (`SPRAY_CUE_ONLY`,
+  `SPRAY_WARN` 1.4 s), and its first 7 tiles between cues (`SPRAY_IDLE_R`). Its whole cone kept all fight long put Logan beyond the
   vet supplies' reach of the pets (19 of 24 simulated runs with a death against 14 of 48; between cues, 25 of 48 against
   16 on 2026-12-18; its 12 along its facing alone won on 41f51fe but lost once the storm's `PLAYER_AREA` came: docs/SIM.md
   "Time Dungeon: the slam still found Logan"). **Its wake is
@@ -1945,7 +1985,17 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    short: ... no route within 6 steps", 13 times live 19:39:16-20 under a zoa's scorch, -43). Off until then (a run more
    with a death in two batches of three on level 3, docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach");
    with the astral mark 2 of 384 paired runs differ, none in a death; test_sim `test_standoff_scorch_hit_only`,
-   `test_standoff_follow_hops`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   `test_standoff_follow_hops`. 
+   **A tile a caster has just shot Logan on** (since 2026-12-24; playbook P2, P10, P24) is in its shot for
+   `tamer.SHOT_ON_S` (15 s) while it stands within 2 of where it shot from (`Team.shot_on`), a pet nearer it or not: the
+   zoas mostly shoot the pets (`AT_PETS`), so the stand-off had read such a tile as "here out of it; staying" (live
+   2026-12-23 16:14:10-14, hunt-20261223-152505-36b8: 121 in 4 s on (6852, 2049), 100 -> 10). The cover and the stand-off
+   leave it, and no stand-off, step off a scorch or walk back after a dip ends on one while another tile is left (live
+   2026-12-24 01:24:02, hunt-20261224-001353-5d2f: back onto a drowned mariner's tile after the dip, -38). test_sim
+   `test_shot_tile_left`. With the no-route step-off, simulator 32 runs seed 17, off -> on: level 3 runs with a death
+   6 -> 6, value 327,485 -> 341,728 an hour, damage on Logan 298 -> 293; level 2 no death in either, 253,806 ->
+   251,933. Not on a leave (`fleeing`): there the way on matters, and a stand-off off the tile walked him back among them
+   (the fought leave of 2026-11-10, 48 seeds: through alive 38 with the rule, 46 without). **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
    the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
    (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
    its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker
@@ -1990,7 +2040,15 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    its target stood on at the emote, each of us within 1 hit; reach 16): at the emote the tiles of ours within 16 of it
    are marks of radius 1 for 2.36 s, the stand-off steps 2+ off them, also inside the walk in's "the pets guard" hold
    (`walk_in_fight` runs the stand-off first). Live it hit Logan 3 of 3 digs, twice standing through that hold (-21,
-   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **An item on the ground that goes off**
+   -18) and once a step off the tile (-30). test_sim `test_tidal_dig_step`. **A dig read late** (`tamer.DIG_GONE`, since
+   nightly 2026-12-20): a digger goes under (0x1D) ~0.5 s after its emote and the tick reads an emote 0.45-0.82 s late,
+   so the crab is often gone from the world when the emote is read, and an unnamed one has no kind; then the marks are
+   the tiles we and the pets stood on at the emote (`pos_hist`, as `CUE_TILE_THEN`) and the kind its label or the
+   widest digger of that emote. Log: "the dungeon-nest crab 0x... gone, digs: it comes up on ...". test_sim
+   `test_tidal_dig_gone` (the 18:38:37 layout, the damage review's worst dig). **Since nightly 2026-12-24** the nest
+   crab's marks are the tiles we and the pets stand on as it goes under, `lock_s` 0.5 s after its emote
+   (`tamer.DIG_LOCK`, `Team.dig_watch`, read on every step of a walk too): that is where it comes up, 127 of 135 digs; a
+   step off before then only moved the mark along, so the stand-off waits for it (`dig_hold`). **An item on the ground that goes off**
    (`tamer.ITEM_MARKS`, `ITEM_MARK`; since 2026-12-20; user: "keep Logan out of range of ... the other mob that drops
    the crystals that explode"; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the
    kobold's device (2026-12-20)"): a scenario burst whose `art` has `mark_s` (the item's time to the hit) names its
@@ -2552,7 +2610,14 @@ had cast at Logan from 12 two seconds before, 12 -> 10 tiles, dead). The same fo
 (`tamer.AREA_R`: a reanimated daemon 6, an apparition 3) while it is awake and skipped: its reach is a crawl danger zone
 ("crawl: keeping out of the reach of the passed-over reanimated daemon at …"; live 2026-10-23 23:29:34-23:30:19 the
 patrol went on to a waypoint 3 tiles from a dropped daemon, its bone burst came and the stand-off took Logan back out,
-six rounds; test_sim `test_patrol_off_passed_over_area_hitter`). An approach stopped by such a monster ("would
+six rounds; test_sim `test_patrol_off_passed_over_area_hitter`). Since 2026-12-19 **any awake monster passed over**
+(`crawl.PASSED_KEEP`): one with no area hit is a danger zone of `PASSED_KEEP_R` 3, a patrol toward it drops its goal
+at its tile ("crawl: the monster 0x… we patrolled toward is passed over; not on to (x, y)", that waypoint rested as long
+as the skip), and no monster within `PASSED_NEAR_R` 10 of it is sought (the room round another player's fight is
+theirs, and the walk to it passes that fight). Live 2026-12-18 22:55:42 the patrol went on to the tile of an apostate
+captain another player's widow fought, 2 off it, and the steps off the tank from there woke the room behind it; dead
+22:57:08 (docs/NOTES.md "Time Dungeon: the apostate room pulled at once"; test_sim `test_time_passed_over_patrol`). An
+approach stopped by such a monster ("would
 see us": a shy one before the pets, a never-aggro one) passes its target over for 60 s (`Team.approach`; the
 simulator's runner backed off, approached the same way and held again within 1-3 s, 7 times an hour); one that comes
 on is fought. Never an approach to an idle shy monster, no bard skill on one the pets haven't hurt and that isn't on
@@ -2867,14 +2932,20 @@ which woke on her and killed both pets and Logan; capture 20261212_135714: her c
 awake monster 53 %). Such a monster: no patrol at that target, "no 'All Patrol' at the ... N tiles off: the pets would
 fight it within 5 of it in the range and sight of the idle <kind> 0x... at (x, y) (an area hitter | a caster | a shooter
 | it swings from R | N worth W, over 9 for the pets)" (`patrol_note`: once a reason, again after 30 s; test_sim
-`test_patrol_spot_ranged_pet`). **Such a refusal holds for every monster until its cause changes** (`PATROL_HOLD`,
-`Team.patrol_hold`, built 2026-12-19, off; run review hunt-20261219-203304-a3c8 finding 2): no patrol at a farther monster
+`test_patrol_spot_ranged_pet`). An idle one seen within `PATROL_EYE_KEEP_S` (60 s) whose tile has left the view still
+counts among those eyes, where it stood, until it is seen dead or its tile is in view without it (`Team.idle_seen`,
+since 2026-12-24; live 2026-12-23 23:36:49-54, hunt-20261223-232703-2cd5: refused for a giant toxic zoa 16 off, sent 3
+steps farther back with the zoa out of view, three pet deaths; test_sim `test_patrol_eye_remembered`). **Such a refusal
+holds for every monster until its cause changes** (`PATROL_HOLD`,
+`Team.patrol_hold`, built 2026-12-19, on since 2026-12-24; run review hunt-20261219-203304-a3c8 finding 2): no patrol at a farther monster
 past it while the refused one is idle within 14 of us and an idle one still sees its fight (`fight_eye` again): "no 'All
 Patrol' at the <kind> 0x… N tiles off: the refusal at the <kind> 0x… holds: the pets would fight it within 5 of it in
 the range and sight of the idle <kind> 0x… (<why>)". It ends when the refused one wakes, dies, falls past 14 or no eye
 sees its fight. Live 21:13:01-07 on Tidal Tomb level 2 the patrol at the combustive zoa was refused for the idle
 scourgeon, then 'All Patrol' went at a drowned mariner 14 off past it, the pets 11 tiles away; the scourgeon came on
-Logan alone 8 s later (59 + 35) and seven monsters woke in the room within 70 s (test_sim `test_patrol_refusal_holds`).
+Logan alone 8 s later (59 + 35) and seven monsters woke in the room within 70 s (test_sim `test_patrol_refusal_holds`). An 'All Guard Me' owed since the last kill waits for the patrol's end
+(`Team.guard`, since 2026-12-24; live 00:10:06-17 it went out 2 s after 'All Patrol' and he stood 10 s for pets already
+back beside him; test_sim `test_patrol_no_guard_over_it`), but not with something on us.
 A lone weak monster the fight would wake too is no bar (simulator: one tormented soul kept
 the patrol off a blightmare, test_sim `test_blightmare_first_sight`). **Nor the corpse purgers and bound souls round
 it** (since 2026-12-13; user: "It's fine for our pets to fight 2 purgers and a bound soul, they can handle it"): an
@@ -2920,9 +2991,9 @@ changed (user 2026-10-22: "the overseer did not use the --patrol-flag").
 | Argument | Default | Meaning |
 |---|---|---|
 | `--pull-budget` | `3.0` | While the pets fight monsters worth E, an advance (patrol, approach) stops where more would wake (W, idle monsters that would see us within 15 tiles) when E + W is above it. With nothing fighting, a step that shows us to two or more idle monsters worth more than it together stops the patrol and rests the waypoints within 15 tiles (`crawl`: "patrolling elsewhere"); walking out of such a spot goes on. The pull spot puts us where they don't all wake together. A patrol walk refused again before its first step for the same reason (the first, "would wake 0.4 more onto 3.0 (budget 3)", logged once) holds 0.4 s a time (`Crawl.stop_last`, since 2026-10-29: live 12:35:39-42 and 12:36:42-43 the tick walked again at once, 329 and 100 "stopped" lines). 0 = off. |
-| `--never-aggro TYPE` | the elder vampire, the elder vampire countess, the spectral pontiff | Never wake it alone (repeat for other types; any given replaces the default). The vampiric consort until 2026-10-15; the user then: "we don't need to avoid any mob specifically, we should be able to handle everything on Maus 3 with enough care. The consort and elder vampires areas can get a little sketchy but it's all doable" (the code still avoided the consort by default until the next change); after the eleventh live run (an elder vampire countess froze both pets and killed Logan): "I suppose the runner can avoid the elder vampires for now". One that attacks us or the pets is fought like any other (run from until 2026-10-24), except a flee type (`aggro.FLEE`, the spectral pontiff since 2026-11-15: "Never-aggro monsters" below). |
+| `--never-aggro TYPE` | the elder vampire, the elder vampire countess, the spectral pontiff, the greater earth elemental, the winter tendrils | Never wake it alone (repeat for other types; any given replaces the default). The winter tendrils (Cavernam level 4) since 2026-12-24 (P25; docs/SIM.md "Cavernam: the winter tendrils never pulled (nightly 2026-12-24)"). The greater earth elemental (Time Dungeon) since 2026-12-23 (playbook P25; its slam the damage review's top row five nights running, every keep tried leaving it there; docs/SIM.md "Time Dungeon: the earth elementals never pulled (nightly 2026-12-23)"). The vampiric consort until 2026-10-15; the user then: "we don't need to avoid any mob specifically, we should be able to handle everything on Maus 3 with enough care. The consort and elder vampires areas can get a little sketchy but it's all doable" (the code still avoided the consort by default until the next change); after the eleventh live run (an elder vampire countess froze both pets and killed Logan): "I suppose the runner can avoid the elder vampires for now". One that attacks us or the pets is fought like any other (run from until 2026-10-24), except a flee type (`aggro.FLEE`, the spectral pontiff since 2026-11-15: "Never-aggro monsters" below). |
 | `--avoid-backlash` / `--no-avoid-backlash` | on | When every attack pet of the team casts (`tamer.casters_only` from `harness/data/sim/tamer/<character>.json`: the phoenix team, the nightmares, the imp and fire minion; not the mantis team), the giant astral zoa (`aggro.BACKLASH_TYPES`) joins the never-aggro set: never pulled, its sight no-go, fought only if it attacks. Its spell stacks Backlash, a 0.3 chance a stack to fizzle each spellcast for 30 s; under it AlaFlambe lost 54 of 140 casts, and the giant's fight took 111 s against 47 (user 2026-10-27: "Maybe we should just avoid it when our pet team relies on caster(s)"; docs/NOTES.md "Backlash"). |
-| `--crawl-avoid-types` / `--no-crawl-avoid-types` | on (`--pets` off) | The crawl avoids creature types the store's fights say cost too much or were fled from (live 20261015_171928 it set the vampire countess aside after one leave). |
+| `--crawl-avoid-types` / `--no-crawl-avoid-types` | on (`--pets` off) | The crawl avoids creature types the store's fights say cost too much or were fled from (live 20261015_171928 it set the vampire countess aside after one leave). Off, only a type whose fights cost more than all our hits is (until 2026-12-24 every one's pull was still refused, in silence: docs/NOTES.md "Winterlands: the black ice's cone is a tile wider than 90 degrees"). |
 | `--reposition` / `--no-reposition` | on | In a fight, step to a better tile for line of sight. A caster in war mode within 12 (`tamer.CASTER_R`; a blightmare cast from 12 live) or a ranged monster within 13 with sight of us: up to 4 steps to a tile fewer of them see, that no more idle monsters see first, and that keeps the pets in vet range; out of a caster's sight is worth the steps by itself (before 2026-10-19 one caster's sight never beat a step's cost: live 19:54:39-57 a blightmare 12 off cast at Logan 18 s, 100 -> 4, dead). From a shy one (a purger, a blightmare: they don't come on) out of its reach counts as out of its sight (before 2026-10-21 a tile it still saw counted as an eye more: live 18:20:51-18:21:07 a blightmare 12 off cast at Logan 16 s while the step to 13 was refused; for the casters that come on the sim lost 43 runs to a death in 144 against 33, so not for them); logged "reposition: blightmare 0x… 12 tiles off can cast at us here; to (x, y) (1 -> 0 in reach)". Mid vet channel only while the channel heals us (our share of hits no higher than the pets': a step cuts its reach to the pets to 1). Since 2026-12-16 (`tamer.CASTER_CLOSE` 2; run review hunt-20261216-143248-b5b5 finding 1) a meleemage in war mode (it walks at us as it casts: the embalmer) is also counted from 2 steps nearer us along the walkable tiles (`tamer.closer`): of the tiles out of the casters' reach now, those out of its reach from there too come first ("..., N with a meleemage 2 steps nearer" in the log when none is); live 14:38:28-31 the reposition walked 4 steps to (5640, 1336), out of an embalmer's sight where it stood, while it closed 8 -> 6, and its spell landed at the arrival (-20). test_sim `test_embalmer_unseen_steps`. |
 | `--hold-first-sight` / `--no-hold-first-sight` | on | Nothing fighting: stop where an idle monster sees us within its aggro range (its type's, 10 or 13; it was 14, the user's 13 plus a tile: live 21:34:05 a shadowguard 14 tiles off held the patrol 10 s and never woke), and let it come; the pull spot must stay in its sight. |
 
@@ -3206,9 +3277,16 @@ moongate, and never near a red one).
       follow trail Logan, out of its range while he is in it), 'All Kill' at it from where the walk stopped, short of
       its reach, and a hold up to `LEAD_HOLD_S` for the pets on it: "<label>: the idle bottomfeeder 0x… at (6646,
       2024) reaches step 6 of the route (reach 1) with us in front; no tile within 4 steps where a pet is the nearest
-      of us to it (pets …); the pets at it from here ('All Kill'), holding short of it", then "<label>: the pets on the
-      bottomfeeder after N s" (or "… gone", "… on us", "… not engaged by the pets after 6 s"). Live 13:37:21-31 the
-      walk went past a pincer crab awake 1 off Logan onto that bottomfeeder: its grip, five feeds, 100 -> 63.
+      of us to it (pets …); the pets at it from here ('All Kill'), holding short of it", then "<label>: the
+      bottomfeeder gone" (or "… on us", "… still up after 6 s"). Live 13:37:21-31 the walk went past a pincer crab awake
+      1 off Logan onto that bottomfeeder: its grip, five feeds, 100 -> 63.
+    - `LEAD_GUARD` (since nightly 2026-12-24): no 'All Kill' at one no pet sees, they ignore it (docs/SIM.md "Tidal Tomb:
+      the walk in's hold": 19 of 137 such leads ended with it on Logan, no pet seeing it in all 19). 'All Guard Me',
+      the hold, and from its wake on the walk's fight: "…, none seeing it (they ignore 'All Kill'): 'All Guard Me', here
+      till it comes".
+    - `LEAD_EYES` (since nightly 2026-12-24): every one of the lead's holds (`HuntLoop.lead_wait`) reads the events and
+      steps off a hit due on our tile (a dig, a wind-up) and out of an awake area hitter's reach (the oozing noughtilus's
+      ooze), then holds on for its rest; the walk's fight does so before its 'All Guard Me' too.
     - `FLEE_FORGET`: through each teleporter of a flight (`walk_in_rush`) the hostile players out of view are dropped,
       they are on the level behind: "<label>: <name> last seen at (x, y), on the level behind: not fled from here".
       Live 13:51:11 the flight across level 2 still roped "281 -> 282 tiles from the nearest hostile player".
@@ -3326,6 +3404,14 @@ moongate, and never near a red one).
       won't take us, "on through the teleporters instead". Live hunt-20261224-001353-5d2f 02:34:32 on Tidal Tomb level 2:
       KOR KimSatgat (red) 3 off, the flight ran for the teleporter 171 steps off with the crimson gate (6913, 2071) 88
       off; dead 18 s and 75 steps later. test_sim `test_walk_in_red_deeper_gate`.
+    - **Back up through the teleporter we came by** (`walk_in_up`, `WALK_IN_UP`; since nightly 2026-12-24): to the gold
+      moongate on the level above, when that is at most 120 steps in all and nearer than each of the two above whose way
+      doesn't pass them (the crimson gate's counted `WALK_IN_UP_K` 1.25 times: its way isn't cleared, the way back is the
+      one just walked); not with him standing on it, nor past him unless he is within 3 tiles of us already: "walk in:
+      back up through the teleporter at 6834,2079, 103 steps to the gold moongate at (6642, 2062) there", then the first
+      level's flight. That same death replayed with the red's own path: the crimson gate, 90 steps past him, 4 of 6
+      seeds dead (122 and 152 on Logan in the other two); back up 6 of 6 out alive, 28-58 on him. test_sim
+      `test_walk_in_red_back_up`.
     - **None**: "walk in: no moongate within 120 steps and nearer than the teleporter; on through the teleporters at
       flight pace, then the leave gate". The rest of the teleporters go at flight pace with no stop for
       attackers and no wait for the pets. On Maus 3 the visit's first act is the red's leave by the crimson gate

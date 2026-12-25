@@ -349,8 +349,9 @@ LEAVE_WEIGHT_RUSH = True      # ...and the leave walk (leave_fought, whatever th
 #                              99,647 / 101,286, runs with a death 19 / 19 (docs/SIM.md "Aegis Keep")
 LEAVE_RUSH_R = 3              # ...the route's reach: an idle monster this near a tile of it ahead is in the walk's way
 LEAVE_RUSH_KILLS = 3          # ...with no gold_room from the store: this visit's gold a kill once it has this many kills
-GOLD_ROOM_HOME_KILLS = 0.02   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
-#                              (home_kills; live TT 3 hunts home: 12 kills on 570 steps of the 8 weight ones), 0 off
+GOLD_ROOM_HOME_KILLS = 0.07   # the gold-room leave keeps room for this many more kills a route step beyond crawl.HOME_R
+#                              (home_kills; live TT 3 2026-12-20: 64 kills on 1,324 steps of 11 gold-room leaves, 0.048,
+#                              raised by half for "no room for gold coin" on 12 of 15 such visits), 0 off
 LEAVE_OXY_MARGIN_S = 60.0     # under water the fought leg ends once the gate's route at OXY_STEP_S a step would end
 #                              less than this before the deprivation (live 2026-11-10 10:44:06-10:47:16: from 531 s
 #                              under water 2.5 min of fighting and 148-step detours, the deprivation 66 steps short)
@@ -642,6 +643,15 @@ LEAD_TELE = True
 LEAD_STEPS = 4                # tamer.STEP_IN_WALK
 LEAD_CLOSE_S = 2.0            # no step-back tile with a pet more than a tile off: this long for them to close up (a tile
 #                               each 0.21 s on follow), then planned again
+# The hold's eyes: a hit due on our tile and an awake area hitter's reach stepped off in it (HuntLoop.lead_wait). Live
+# 2026-12-20 to 24 the hold read only attackers and our hits: 10 of the 20 digs on Logan on Tidal Tomb level 1 came up on
+# him standing in one, heard 1.5-2.0 s before (run reviews hunt-20261224-001353-5d2f finding 2, hunt-20261223-232703-2cd5
+# finding 3), and an oozing noughtilus walked up to 2 off him and oozed (00:16:16, -19; 14:38:41, -19)
+LEAD_EYES = True              # a switch for the simulator
+# ...and no 'All Kill' at one no pet sees: they ignore it (sim.world PETS_NEED_SIGHT's evidence) and Logan stood 3-6 s as
+# its bait: 19 of the 137 'All Kill' leads of 2026-12-20 to 24 ended with it on him, no pet seeing it in any of the 19.
+# 'All Guard Me' instead, and the walk's fight from its wake on (lead_pets)
+LEAD_GUARD = True             # a switch for the simulator
 LEAD_HOLD_S = 6.0             # the wake's 1.9-2.55 s in the simulator (live p90 3.2 s for the shy ones), a margin
 # No step-back tile (the pets on follow trail us, out of its range while we are in it): 'All Kill' at it from where we
 # stopped, short of its reach, and held up to LEAD_HOLD_S for the pets on it (Team.engaged), instead of walking on into
@@ -711,6 +721,12 @@ OXY_DOLPHIN_WAIT_S = 12.0     # by a dolphin: its refill line within this (every
 OXY_LEG_STEP_S = 2.2          # a leg's pace for its cost in oxygen_return: the store's refilled legs (live 2026-12-08:
 OXY_LEG_PRIOR_STEPS = 100     # 233, 1.3 s a step) with this prior worth this many route steps (simulator median 2.2)
 RETURN_KINDS = hunt_return.MODEL_KINDS + ("oxygen",)    # the hunt job events a visit's start reads (start_visit)
+WALK_IN_UP = True            # --enter-via: ... past the first teleporter back up through it when that is the nearest way out
+#                              not past them (HuntLoop.walk_in_up); a switch for the simulator. The death of 2026-12-24
+#                              02:34:32 replayed with the red's own path (test_sim test_walk_in_red_back_up)
+WALK_IN_UP_K = 1.25          # ...the deeper level's gate counted this much longer: its way goes through monsters nobody has
+#                              cleared, the way back up is the one we just walked (P12)
+WALK_IN_UP_R = 3             # ...a hostile player this near is on us whichever way we run: his being by that way too is no reason
 GOLD_GATE_STEPS = 120        # --enter-via: a hostile player on the walk in: flee to a gold moongate this many route steps
 #                               off at most and recall home (walk_in_threat; user 2026-10-22 after Botan's kill: "Flee to a
 #                               gold gate, recall home"); none that near (past the first teleporter: gold gates are on a
@@ -1492,7 +1508,7 @@ class HuntLoop:
             # no leave there for a pet's death: no patrol till the vet supplies raise it (Team.to_pet, vet; pick_target
             # pulls nothing meanwhile)
             return f"{ghost['name']}'s ghost to raise ({ghost['dist']} off)"
-        return self.pets_busy(st) or self.pets_lagging(st)
+        return self.pets_busy(st) or self.pets_lagging(st) or self.team.order_out(st)
 
     def lag_watch(self, st) -> bool:
         """The lag guard (lag.LagGuard) on the proxy's round trips (movement.lag: none from a proxy that predates it):
@@ -2537,6 +2553,8 @@ class HuntLoop:
             if mob is None or mob.get("x") is None or s in self.dead:
                 continue
             tile = (mob["x"], mob["y"])
+            if tamer.THEIRS_ON_US and any(serial_of(a["serial"]) == s for a in self.attackers(st)):
+                continue                  # hitting Logan: the pets keep it till it is off him (P7)
             if not any(p["war"] and cheb((p["x"], p["y"]), tile) <= CALL_OFF_R for p in pets) \
                     or now - self.call_off_t.get(s, -1e9) < CALL_OFF_REPEAT_S:
                 continue
@@ -7263,19 +7281,30 @@ class HuntLoop:
         and the recall home (walk_in_leave, WalkInFled); past the first teleporter, any moongate for the living that
         near and nearer than the next teleporter (a deeper level's crimson ones; live hunt-20261224-001353-5d2f
         02:34:32, Tidal Tomb level 2, KOR KimSatgat 3 off: the flight ran for the teleporter 171 steps off with a crimson
-        gate 88 off, dead 18 s later); none, or one that won't take us: on through the rest at flight pace
-        (walk_in_rush), then on the hunt level the leave by the gate at once (to_spot)."""
+        gate 88 off, dead 18 s later); nearer than each of the two whose way doesn't pass them (the crimson gate's counted
+        WALK_IN_UP_K longer), back up through the teleporter we came by to the gold moongate there (walk_in_up: at that
+        moment 103 steps, the crimson gate's 90 past him); none, or one that won't take us: on through the rest at flight
+        pace (walk_in_rush), then on the hunt level the leave by the gate at once (to_spot)."""
         st = self.link.state()
         log(f"walk in: {why}")
         way = self.gold_gate_way(st)
         if way is not None:
             self.walk_in_leave(why, *way[:2])
         way = self.gold_gate_way(st, living=True) if self.args.gate_dest else None
-        if way is not None:
-            to_gate, _ = self.mover.plan(st, nav.within(way[0], 1), mobiles=False)
-            to_tele, _ = self.mover.plan(st, nav.within(tiles[self.walk_in_i], 1), mobiles=False)
-            if to_gate and to_tele and len(to_tele) <= len(to_gate):
-                way = None              # the teleporter is nearer (Mausoleum 2: 51 steps, its gate 83)
+        to_gate = self.mover.plan(st, nav.within(way[0], 1), mobiles=False)[0] if way is not None else None
+        to_tele, _ = self.mover.plan(st, nav.within(tiles[self.walk_in_i], 1), mobiles=False)
+        up, spots, here = self.walk_in_up(st, tiles), self.hostile_spots(st), tuple(self.pos(st)[:2])
+        if up is not None and all(up[1] < k * (len(p) - 1) for p, k in ((to_gate, WALK_IN_UP_K), (to_tele, 1.0))
+                                  if p and self.passes_hostile(p, spots, here) is None):
+            log(f"walk in: back up through the teleporter at {up[0][0]},{up[0][1]}, {up[1]} steps to the gold moongate at "
+                f"{up[2]} there")
+            self.walk_in_rush([up[0]])
+            if (back := self.gold_gate_way(self.link.state())) is not None:
+                self.walk_in_leave(why, *back[:2])
+            self.walk_in_i -= 1                 # no way to it from there after all: down again and on
+            way = None
+        if way is not None and to_gate and to_tele and len(to_tele) <= len(to_gate):
+            way = None                  # the teleporter is nearer (Mausoleum 2: 51 steps, its gate 83)
         if way is not None:
             self.walk_in_leave(why, *way[:2], living=True)      # returns only when the gate won't take us
         else:
@@ -7283,6 +7312,31 @@ class HuntLoop:
                 f"teleporters at flight pace, then the leave gate")
         self.walk_in_rush(tiles[self.walk_in_i:])
         self.walk_in_red = f"{why}, on the walk in"
+
+    def walk_in_up(self, st, tiles):
+        """(the teleporter back up, the steps through it to beside a gold moongate on the level above, that moongate) of
+        the fewest steps, at most GOLD_GATE_STEPS, past the walk in's first teleporter: the known one that puts us
+        beside the --enter-via tile we came by. None without one, with a hostile player standing on it, or when he can
+        cut its way off before us (passes_hostile) and isn't on us already (WALK_IN_UP_R: no way is clear of him)."""
+        if not WALK_IN_UP or not self.walk_in_i:
+            return None
+        facet, here, came = st["world"]["self"].get("map"), tuple(self.pos(st)[:2]), tuple(tiles[self.walk_in_i - 1][:2])
+        spots, best = self.hostile_spots(st), None
+        for t, to in self.mover.landings(facet).items():
+            if None in to[1:4] or (to[0] or 0) != (facet or 0) or cheb(to[1:3], came) > WALK_IN_ARRIVED_R \
+                    or cheb(here, t) > GOLD_GATE_STEPS or t in spots.values():
+                continue
+            path, _ = self.mover.plan(st, nav.within(t, 0), mobiles=False)
+            if not path or (self.passes_hostile(path, spots, here) is not None
+                            and min(cheb(here, xy) for xy in spots.values()) > WALK_IN_UP_R):
+                continue
+            above = {**st, "movement": {**st["movement"], "pos": list(to[1:4])}}
+            for g in escape_mod.gold_gates(tuple(to[1:3]), facet)[0]:
+                on, _ = self.mover.plan(above, nav.within(g, 1), mobiles=False)
+                n = len(path) + len(on) - 2 if on else None
+                if n is not None and n <= GOLD_GATE_STEPS and (best is None or n < best[1]):
+                    best = (t, n, g)
+        return best
 
     def gold_gate_way(self, st, quiet: bool = False, living: bool = False):
         """(gate, the tile beside it to run to, its way clear, the steps of it a hostile player can cut off: exposed) of
@@ -8787,7 +8841,7 @@ class HuntLoop:
             log(f"{head}; stopping at {tuple(v.pos[:2])} for the pets to close up")
             self.doing("hold", f"Letting the pets close up by the {m['kind']}", tuple(v.pos[:2]), serial)
             t0 = time.monotonic()
-            s = self.link.wait(lambda s: done(s) or all(p["dist"] <= 1 for p in self.team.pets(s) if not p["dead"]),
+            s = self.lead_wait(lambda s: done(s) or all(p["dist"] <= 1 for p in self.team.pets(s) if not p["dead"]),
                                LEAD_CLOSE_S)
             st = self.link.state()
             if s is not None and done(s):
@@ -8800,6 +8854,26 @@ class HuntLoop:
             self.count("lead_none")
             why = f"no tile within {LEAD_STEPS} steps where a pet is the nearest of us to it " \
                   f"({'no pet alive in view' if not pets else 'pets ' + ', '.join(f'{n} {p}' for n, p in pets)})"
+            if kill and pets and self.team.kill_order is not None and self.team.kill_order_over(st):
+                # an earlier lead's 'All Kill' target dead or gone on the walk: no fight tick cleared it (Team.care),
+                # and it held this one's 'All Kill' back (live 2026-12-21 18:55:57: the noughtilus's, the bottomfeeder
+                # walked onto and its grip)
+                self.team.guard_needed = True
+            if kill and LEAD_GUARD and pets and not any(cheb(p, m["pos"]) <= 1 or v.we_see(m, p, combat.VIEW_RANGE)
+                                                        for _n, p in pets):
+                log(f"{head}; {why}, none seeing it (they ignore 'All Kill'): 'All Guard Me', here till it comes")
+                self.doing("hold", f"The pets on guard for the {m['kind']} ahead", tuple(v.pos[:2]), serial)
+                self.count("lead_guards")
+                self.team.guard_t = -1e9
+                self.team.guard()
+                t0 = time.monotonic()
+                st = self.lead_wait(done, LEAD_HOLD_S)
+                self.lead_end(label, m["kind"], st, key, time.monotonic() - t0, None)
+                if st is not None and (key in st["world"]["mobiles"] or self.attackers(st)):
+                    self.walk_in_fight(label, coming=m["kind"])
+                else:
+                    self.team.follow()
+                return
             if not (kill and pets and self.team.kill_order is None):
                 log(f"{head}; {why}; walking on")
                 return
@@ -8809,16 +8883,10 @@ class HuntLoop:
             self.doing("hold", f"Sending the pets at the {m['kind']} ahead", tuple(v.pos[:2]), serial)
             self.count("lead_kills")
             self.team.all_kill(serial)
-            t0 = time.monotonic()
-            st = self.link.wait(lambda s: bool(self.attackers(s)) or self.team.engaged(s, serial)
-                                or key not in s["world"]["mobiles"], LEAD_HOLD_S)
-            took = time.monotonic() - t0
-            if st is not None and key in st["world"]["mobiles"] and self.team.engaged(st, serial):
-                log(f"{label}: the pets on the {m['kind']} after {took:.1f} s")
-            else:
-                log(f"{label}: the {m['kind']} " + ("on us" if st is not None and self.attackers(st) else
-                                                    "gone" if st is not None else
-                                                    f"not engaged by the pets after {LEAD_HOLD_S:.0f} s"))
+            st = self.lead_wait(lambda s: bool(self.attackers(s)) or key not in s["world"]["mobiles"], LEAD_HOLD_S)
+            log(f"{label}: the {m['kind']} " + ("on us" if st is not None and self.attackers(st) else
+                                                "gone" if st is not None else
+                                                f"still up after {LEAD_HOLD_S:.0f} s"))
             return
         tile, path, pet, gap = plan
         self.count("leads")
@@ -8829,7 +8897,7 @@ class HuntLoop:
             self.team.step_tiles(path, None)
         apart = self.lead_apart(label, m, serial) if apart else None
         t0 = time.monotonic()
-        st = self.link.wait(done, LEAD_HOLD_S)
+        st = self.lead_wait(done, LEAD_HOLD_S)
         self.lead_end(label, m["kind"], st, key, time.monotonic() - t0, pet)
         if apart is not None:
             mob = None if st is None else st["world"]["mobiles"].get(key)
@@ -8841,6 +8909,33 @@ class HuntLoop:
                 self.link.wait(lambda s: bool(self.attackers(s)) or (s["world"]["self"].get("hits") or 0) < (hits1 or 0),
                                wake_s)
             self.team.follow("info", wait=False)
+
+    def lead_wait(self, pred, seconds: float):
+        """lead_pets' link.wait with his eyes open (LEAD_EYES; P1): each state it reads goes through Team.update, and a hit
+        due on our tile (a wind-up, a dig's mark: Team.landing, windup_on_us, digs) or an awake area hitter within its
+        reach of us (Team.area_zone: the oozing noughtilus's ooze, 2) is stepped off as in a fight (Team.windup_step,
+        stand_off), then the hold goes on for the rest of its time."""
+        end, team = time.monotonic() + seconds, self.team
+        hot = False
+
+        def look(s):
+            nonlocal hot
+            hot = False
+            if pred(s):
+                return True
+            team.update(s)
+            pos = self.pos(s)
+            hot = bool(team.digs) or team.landing(s, pos) or bool(team.windup_on_us(s)) \
+                or any(cheb(pos, t) < r for t, r in team.area_zone(s).items())
+            return hot
+        while True:
+            st = self.link.wait(look if LEAD_EYES else pred, max(0.0, end - time.monotonic()))
+            if st is None or not hot:
+                return st
+            if time.monotonic() >= end:
+                return None
+            if not (team.windup_step(st) or team.stand_off(st)):
+                time.sleep(0.1)
 
     def lead_apart(self, label, m, serial) -> dict | None:
         """lead_pets at a monster whose hit lands on everyone within a tile or more of the one it takes (tamer.
@@ -9007,6 +9102,11 @@ class HuntLoop:
             log(f"{label}: {f'{coming} coming' if coming else 'attacked'} on the way {way}; the pets guard")
         self.doing("enter" if way == "in" else "leave", f"{'Something coming' if coming else 'Attacked'} on the way "
                                                         f"{way}: the pets take it")
+        if LEAD_EYES:
+            st = self.link.state()
+            self.team.update(st)
+            if self.team.landing(st, self.pos(st)):      # a hit due on our tile: off it before the command
+                _ = self.team.windup_step(st) or self.team.stand_off(st)
         self.team.guard_t = -1e9
         self.team.guard()
         end = time.monotonic() + WALK_IN_FIGHT_S
@@ -10700,7 +10800,8 @@ def arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--never-aggro", action="append", default=None, metavar="TYPE",
                     help="--pets: a creature type (no article) never to wake while alone: its sight is no-go and "
                          "it is never pulled; one that attacks us or the pets is fought (repeat; default "
-                         "aggro.NEVER_AGGRO: the elder vampire and the elder vampire countess, user 2026-10-15)")
+                         "aggro.NEVER_AGGRO: the elder vampire and the elder vampire countess, user 2026-10-15; the "
+                         "spectral pontiff; the greater earth elemental since 2026-12-23)")
     ap.add_argument("--avoid-backlash", action=argparse.BooleanOptionalAction, default=True,
                     help="--pets: when every attack pet casts (data/sim/tamer/<character>.json), add aggro.BACKLASH_TYPES "
                          "(the giant astral zoa: its Backlash fizzles spells) to the never-aggro set (user 2026-10-27: "

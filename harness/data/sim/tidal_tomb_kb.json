@@ -1039,6 +1039,7 @@
     "attack_speed"
    ],
    "name": "a lowtide scavenger",
+   "note": "its '*takes large swing*' reaches 1 (nightly 2026-12-22, docs/NIGHTLY_TODO.md lowtide-scavenger-swing): 10 swings in capture 20261221_154232 (Marinerbane's room 20:39-20:48), each with one of ours 2+ off: 23 times one of ours stood 2-11 off at the emote, never a number within 1.5 s; at 1 a number 5 of 8 times (2026-12-19: 29 on Logan 1 off)",
    "parry": null,
    "poison": null,
    "poison_resist": null,

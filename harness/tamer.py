@@ -147,6 +147,7 @@ KILL_IDLE_S = 2.0             # ...and this long after an 'All Kill', something 
 KILL_IDLE_R = 2               #    pet standing within this of us, none within it of the target: it didn't take, and 'All
 #                               Kill' ended their guarding: 'All Guard Me' at once (Team.kill_idle)
 KILL_ANSWER_S = 0.6           # an 'All Kill' answered "cannot be seen" within this of its target answer (all_kill)
+KILL_NO_CURSOR_S = 3.0        # ...one that got no target cursor said again this long after
 IDLE_PET_S = 5.0              # a live pet out of war mode this long near a fight the other pet is in: "All Kill"
 # a monster fighting one live pet alone this long, the other pet out of it within our call and nothing on us: "All Kill"
 # at it (lone_fight; live 2026-11-01 11:53:33-11:55:32, hunt-20261101-114614-f76c: GraveRobber 2 min alone on a drowned
@@ -296,6 +297,12 @@ RETREAT_REPEAT_S = 15.0
 RETREAT_DRY = False           # Team.retreat_from with no heal potion ready: farther (off: docs/SIM.md "The Ossuary:
 #                              four run-review rules (2026-12-16)")
 RETREAT_DRY_X = 2             # ...from one in war mode this far past its melee reach (P2: a number from 2-3 off)
+RETREAT_PACK = 7              # the retreat off the rest of the awake pack too (playbook P7, P9, P12; run review
+#                              hunt-20261220-184514-4214 finding 1): its tile this many off every other monster in war
+#                              mode, reached with no step within a tile of its swing (0: the attackers on us alone).
+#                              4: the 18:52:12 layout still went round the pack to its far side, 8 of 16 seeds dead, as
+#                              with 0; 7: back down the cleared hall, 0 (docs/SIM.md "Time Dungeon: the retreat through
+#                              the apostate pack (nightly 2026-12-24)")
 # Pets wiped twice at one group (playbook P9, P26; run review hunt-20261218-234847-ee7b finding 2): no dip into that
 # group's reach for a channel's finish till the pets are healed (Team.wiped, no_dip_end). Live 2026-12-19 on Tidal Tomb
 # level 3 at a greater frenzyfin + giant combustive zoa pair FlUOrencePugh died 4 times in 30 s at 00:52 while Logan
@@ -408,7 +415,8 @@ def _area_r() -> dict:
                 r = sp.get("radius")
                 if (sp["kind"] in ("burst", "ooze", "wail", "bleed_area") and sp.get("center") != "target"
                         or sp["kind"] == "large_swing") and r is not None and r <= AREA_MAX_R:
-                    out[kind] = max(out.get(kind, 0), r + 1)
+                    # `keep_r`: farther than a tile past it where the live walks end nearer than they mean to (the winter storm)
+                    out[kind] = max(out.get(kind, 0), r + 1, sp.get("keep_r", 0))
     return out
 
 
@@ -888,6 +896,11 @@ STANDOFF_REPEAT_S = 2.0
 # three, docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"); on with the astral mark, which has the same
 # loop (test_standoff_follow_hops: 94 refusals in 4 s, 3 off the mark): 2 of 384 paired runs differ, none in a death
 STANDOFF_HIT_ONLY = True
+# With it off, the walk clear of them all is tried once: refused ("no route within"), the hit due alone is stepped off from the next
+# tick on for as long as it may take to land, and a stand-off with no way at all leaves the tick to the rest of care. Run
+# review hunt-20261223-152505-36b8 finding 3: live 2026-12-23 16:14:23-27 on Tidal Tomb level 2 the same refusal 52 times
+# in 4 s, Logan on (6852, 2049) 2 off a scorch wind-up on (6853, 2047): the scorch -35, its burn -33, 38/100 (P1, P19)
+STANDOFF_STUCK_S = 6.0
 # The stand-off and the cover agree (standoff_tile, shallow_tile: cover_shot, each tile judged as the cover would from
 # it): no tile in an awake shy monster's shot, which the cover walks us back out of, while a clear one out of it is in
 # reach; none, and here out of it: we stay (a shallower tile out of it, shallow_tile, else here). Live 2026-12-12
@@ -1099,13 +1112,32 @@ SWING_FRESH_S = 10.0          # a swing this recent names its target (world.swin
 # -69 at 17:04:48; the session's death followed at 17:05:15
 SPRAY_R = {"ocean bedrock": 8, "white wyrm": 6, "white wyrmling": 6, "crag daemon": 13, "walking avalanche": 13,
            "greater headless": 4, "greater earth elemental": 12, "black ice": 18}
+SPRAY_PAD = {"black ice": (1, 7)}  # its hit reaches (this many) tiles past its cone's edge up to (this) off it: live 10 of 11
+#                               of Logan there within 6 (+ 1, P2), 0 of 6 farther (nav.cone_tiles; the scenario's `pad`)
+# ...and the kinds kept off from our 'All Kill' at one on, before it wakes: its cone toward where the pets will stand by
+# it (pet_end), Logan out of it by the fewest steps while they run there; never walked up to with the pets sent already
+# (Team.fight). The black ice's first wave comes 1.0-1.5 s after its war flag, its hit 0.6-0.9 s after its cue, sooner
+# than a step-out of more than 2 steps: live 2026-12-23 01:07:21-24 (hunt-20261222-233635-3153) 'All Kill' at one 6 off,
+# Logan 1 behind the pets, the stand-off at its wake 5 steps across its cone, -70 on the third; 14:44:40
+# (hunt-20261223-140109-e67f) "toward a target" 6 steps up to one 12 off the pets were sent at, -73 (P2, P5)
+SPRAY_ORDER = frozenset(("black ice",))
+SPRAY_ORDER_S = 2.5           # ...the pets on their way that long after the order; then its facing and where they stand
+SPRAY_VIEW_S = 10.0           # ...and the order stands this long with it out of view because we stepped back past its cone
 SPRAY_ACTION = {"ocean bedrock": 18, "white wyrm": 4, "white wyrmling": 5, "crag daemon": 13,
                 "walking avalanche": 6, "greater headless": (5, 12),
                 "greater earth elemental": (6, 10), "black ice": (5, 10)}   # its wind-up's animation (action, or (action, frames))
 SPRAY_AIM_R = {"white wyrm": 6, "white wyrmling": 6, "crag daemon": 12,
                "walking avalanche": 12, "greater earth elemental": 12,
                "black ice": 12}   # pets this close set an axis (else 1: beside it)
-SPRAY_NEAR = {"greater earth elemental": 3}   # ...and its hit lands round itself too: its own tile a zone of this
+# ...and its hit lands round itself too: its own tile a zone of this (area_zone; the step-out on a cue, slam_landings).
+# The slams of Time Dungeon land within 4 of the slammer out of its cone too, a third of the time (nightly 2026-12-21,
+# docs/SIM.md "Time Dungeon: the slams round the slammer"; four captures replayed): Logan out of the headless's cone
+# 2-4 off hit 10 of 33 (5-8 off 0 of 28; 10 of his 18 headless slam numbers; live 2026-12-18 23:10:35 "keeping off the
+# tank" stood him 4 off one, -58), so its own 4 is kept. Out of the earth elemental's cone and its own 2: 3 off 5 of
+# 11, 4 off 2 of 10 (live 2026-12-20 18:23:12, 18:36:37, 18:37:37, 18:38:19: -58, -53, -43, -40), but its own 4 kept
+# (5) put more of its slam on Logan in the lag batch, not less (48 runs: 875 -> 983 an hour, runs with a death 21 -> 28,
+# pet deaths 21.3 -> 32.2 an hour): its 2 stays (docs/SIM.md)
+SPRAY_NEAR = {"greater earth elemental": 3, "greater headless": 5}
 SPRAY_BAND = {"crag daemon": (2.0, 0.2),
               "walking avalanche": (2.0, 0.2)}   # a band (nav.in_band width), not a 90-degree cone: the measured 1.0 + 1 (P2)
 BAND_KEEP = True              # no front walk at a SPRAY_BAND one, the pets sent to it, its band before it wakes and while
@@ -1157,6 +1189,9 @@ SLAM_WAKE_CUE = True          # a switch for the simulator
 SPRAY_KNOCK = {"greater headless": 4, "greater earth elemental": 2}
 SPRAY_HIT_S = {"greater headless": (0.5, 0.0), "greater earth elemental": (0.785, 0.023)}   # (after the cue, a tile)
 SPRAY_LAG = 1
+STANDOFF_CONE_MOVES = 12      # standoff_tile: in an awake sprayer's cone with no clear tile nearer, one this many steps off
+#                               (toward or past a melee monster too) beats staying; 0: off (docs/NOTES.md "Winterlands:
+#                               staying in the black ice's cone (live 2026-12-22/23)")
 SLAM_STEP_S = 0.3             # a step of a step-out from a cue: live 10:36:26 the runner's 3 at 0.34, 0.52 and 0.93 s
 KNOCK_LANDING = True          # a switch for the simulator
 # A monster of a whole --pull-budget's weight (aggro.weight 3.0: the earth elementals, difficulty 225) idle beside the
@@ -1223,10 +1258,12 @@ SCORCH_WINDUP_GRAPHIC = 0x7B7F
 SCORCH_HUE = 1590
 SCORCH_R = 3
 SCORCH_LEAD_S = 4.3
-# The astral zoas' burst (plain and giant), the same effect in ASTRAL_HUE: 479 marks in 6 captures 2026-12-12..24, a
-# Backlash on 712 of ours 3.06-3.69 s later (p5-p95), 702 of them within 3 of the tile. Live 2026-12-24 19:35:51.9
-# (hunt-20261224-192936-0025) it named (7119, 2093); the cover and a step for a song took Logan to tiles 3 off, 57 -> 9.
+# The astral and toxic zoas wind up their spell at a pet's tile the same way in their own hues (docs/SIM.md "Tidal Tomb:
+# the serpent strikes one tile, the giant zoas' four spells (nightly 2026-12-24)"; 14 captures, 1,016 and 320 casts,
+# plain and giant): 3.06-3.86 s after the effect on each of us within 3 of the named tile, Logan 48 of 101 there and 2
+# of 843 at 4-9. No rule read them before (their hues are in seen_cues.json, so not the unknown's default either).
 ASTRAL_HUE = 1987
+TOXIN_HUE = 1917
 ASTRAL_LEAD_S = 4.0
 # The blightwalker's blight (docs/NOTES.md "The Ossuary: the blightwalker's disease (2026-12-15)", 15 volleys in 5
 # captures): five pieces of gore (moving location effects in BLIGHT_HUE, graphics 0x1CDD-0x1CF0 and 0x1D9F-0x1DB2) from
@@ -1249,6 +1286,7 @@ ANUBITE_LEAD_S = 1.4
 # name -> (graphic or None: any, hue, the effect's offset from the named tile, reach, lead s, when it lands, what it does)
 GROUND_MARKS = {"scorch": (SCORCH_WINDUP_GRAPHIC, SCORCH_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a scorch"),
                 "astral": (SCORCH_WINDUP_GRAPHIC, ASTRAL_HUE, 1, SCORCH_R, ASTRAL_LEAD_S, "3.1-3.7 s", "an astral burst"),
+                "toxin": (SCORCH_WINDUP_GRAPHIC, TOXIN_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a toxic zoa's spell"),
                 "blight": (None, BLIGHT_HUE, 0, BLIGHT_R, BLIGHT_LEAD_S, "2.1-3.0 s",
                            "the blightwalker's blight, a disease"),
                 "anubite": (ANUBITE_SPRAY_GRAPHIC, ANUBITE_SPRAY_HUE, 0, ANUBITE_R, ANUBITE_LEAD_S, "1.3 s or less",
@@ -1310,6 +1348,21 @@ GROUND_MARKS["unknown"] = (None, None, 0, DEFAULT_GROUND_R, DEFAULT_GROUND_S, f"
 # stood on then, radius 1, reach 16): live (hunt-20261219-144506-d5fc, run review finding 2) it hit Logan 3 of 3 digs.
 DIG_MARK = True               # a switch for the simulator
 DIG_MARGIN_S = 0.3
+# ...and a dig heard once its digger is gone from view, or from one not yet named: it goes under (0x1D) ~0.5 s after its
+# '*digs*', and the tick reads an emote 0.45-0.82 s late (sim.link EMOTE_LAG_S), so the tick often finds no crab to
+# place, and a crab whose name hasn't come (live 2026-12-19 19:29:21 "duck: the idle  0x000C1CCA", -30 on Logan 2 s
+# later) has no kind. Then the marks are the tiles we and the pets stood on at the emote (pos_hist), the kind its label or
+# the widest of that emote's diggers (nightly 2026-12-20: of the window's 7 nest crab digs on Logan since the marks, 3
+# unread live; replayed with today's runner under the live emote lags 1 of 15 avoided at every lag, with this 7:
+# docs/SIM.md "Tidal Tomb: the nest crab's dig read after it went under")
+DIG_GONE = True
+# ...and a dig that lands on the tile its target stands on as it goes under, `lock_s` after the emote (the nest crab's
+# 0.5 s: 127 of 135 digs on that very tile, on the tile at the emote 88): its marks are the tiles we and the pets
+# stand on then, DIG_LOCK_PAD either side (pos_hist), placed at that moment (Team.dig_watch, each tick and each step of a
+# walk). A step off before it only moves the mark along: live 2026-12-21 16:59:07, 17:47:14, 2026-12-22 15:24:42 and
+# 2026-12-23 23:41:35 Logan had stepped 2 off his tile of the emote and it came up beside the one he stepped to, -18, -20,
+# -20, -26; the stand-off waits for it instead (dig_hold)
+DIG_LOCK_PAD = 0.15
 
 
 def _dig_marks() -> dict:
@@ -1327,6 +1380,9 @@ def _dig_marks() -> dict:
 
 
 DIG_MARKS = _dig_marks()      # {emote: {kind: (reach, radius, seconds the marks last)}}
+DIG_LOCK = {(sp["text"], kind): sp["lock_s"] for sc in aggro.scenarios()      # {(emote, kind): `lock_s`}
+            for kind, sps in (sc.get("specials") or {}).items() for sp in (sps if isinstance(sps, list) else ())
+            if isinstance(sp, dict) and sp.get("dig") and sp.get("lock_s")}
 # An item put down where an area hit lands a few seconds later (a scenario `burst`'s `art` with `mark_s`, the seconds
 # from the item to the hit; docs/NOTES.md "Winterlands: the black ice's shards, the shardling's crystal, the kobold's
 # device (2026-12-20)", captures 20261219_115610 and 20261219_230549): the Winterlands shardling's 'crystal shard'
@@ -1800,6 +1856,16 @@ DUCK_S = 1.0                  # at most this often
 # stuck 9 off, "to the moongate: route 52 steps", "duck: the idle sand muck ... 9 off, no pet nearer; to (5621, 1110)"
 # and back, 44 ducks in 10 min; the leave timed out (600 s + 180 s)
 DUCK_REPEAT = 3
+# ...and with no tile behind the pets, --winterlands: 'All Kill' at an idle one this close at once, then a step away from it
+# (Team.duck_kill): it takes us in about 2 s, and waiting for its war mode gave it the first shot. Run review
+# hunt-20261223-132432-3976 finding 1: live 2026-12-23 13:33:20 a winter wolfrider 5 off (60 on Logan, the run's low of 40),
+# 13:43:58 an enforcer 3 off (54), 13:49:47 one 2 off (~50): "no tile behind the pets within 4 steps", he stood there each
+# time (P5, P7, P15). Not in a dungeon: 'All Kill' at an idle one there puts it on us (user 2026-10-21). 0: off
+DUCK_KILL_R = 5
+# A monster an ally or a hands-off player fights is theirs (HuntLoop.theirs, user 2026-12-21), but one hitting Logan gets the
+# pets all the same (P7) and no call-off while it does: live 2026-12-23 13:49:52-56 (that review's finding 3) the pets were
+# called off the enforcer carving him, "no 'All Kill' ... fight" 15 times, ~50 on him. A switch for the simulator
+THEIRS_ON_US = True
 # The step-in's hold apart from the pets (Team.apart): at a monster whose hit lands on everyone beside its target
 APART = True
 APART_SETTLE_S = 0.6          # 'All Stay' once the pets closed up on us, or this long into the hold
@@ -1885,9 +1951,16 @@ PATROL_NOTE_S = 30.0          # patrol_note: the same reason for no patrol logge
 # eye on its fight any more). Live 2026-12-19 21:13:01-07 (hunt-20261219-203304-a3c8, run review finding 2, Tidal Tomb
 # level 2): "no 'All Patrol' at the combustive zoa ... in the range and sight of the idle scourgeon", then 'All Patrol'
 # at a drowned mariner 14 off past it, the pets 11 tiles away, Logan left 9 off the zoa, a lighthouse shellpod and the
-# scourgeon, which came on him 8 s later (59 + 35); seven monsters awake in the room within 70 s. Built, off: with
-# LOOT_PETS_CLEAR, level 2 runs with a death 2 -> 4 in 64 simulated runs (docs/SIM.md, as LOOT_PETS_CLEAR's).
-PATROL_HOLD = False
+# scourgeon, which came on him 8 s later (59 + 35); seven monsters awake in the room within 70 s. Built, off (with
+# LOOT_PETS_CLEAR, level 2 runs with a death 2 -> 4 in 64 simulated runs); on since 2026-12-24: alone, 112 runs off
+# against 112 on (levels 2 and 3), 16 -> 16 with a death and more value an hour (docs/SIM.md, as LOOT_PETS_CLEAR's)
+PATROL_HOLD = True
+# ...and an idle monster seen this lately whose tile has left the view (18 tiles) still counts among the eyes on a fight
+# (fight_eyes). Live 2026-12-23 23:36:49-54 (hunt-20261223-232703-2cd5, run review finding 1, Tidal Tomb level 3) "no
+# 'All Patrol' at the drowned buccaneer ... in the range and sight of the idle giant toxic zoa", 4 s later, the zoa 20 off
+# and out of view from 3 steps back, 'All Patrol' at the same buccaneer: both pets fought it 6 off the zoa, three pet
+# deaths, 101 on Logan. 0: only what is in view
+PATROL_EYE_KEEP_S = 60.0
 # ...and a walk to the spot from us at most this many steps longer than its distance (patrol_pull: the pets walk
 # there). Live 2026-11-26 23:04:21 (Mount Petram level 3, hunt-20261126-224331-cc00) the spot (5716, 2817) by a witch
 # harpy was 12 off across a creek in sight, 57 steps round by the walk rules: AlaFlambe stuck at 9 tiles, the patrol
@@ -1919,6 +1992,15 @@ BOILING_POOL_HUE = 1185
 FIRE_MID_CHANNEL = True       # out_of_fire mid vet channel too (playbook P3; a switch for the simulator)
 SHOT_SEEN_S = 0.5             # Team.shot_watch: our and its tiles this near the shot's event time count as where it was sent
 SHOT_WATCH = True             # Team.shot_watch on (a switch for the simulator)
+# A tile a monster has just shot us on: in its shot for this long whatever our map or the pets nearer it say, while it stands
+# within SHOT_ON_MOVE of where it shot from (Team.shot_on); it is ours to keep out of though its kind mostly shoots the pets
+# (AT_PETS), and no stand-off, step off a scorch or way back after a dip ends there while another tile is left. Run review
+# hunt-20261223-152505-36b8 finding 1: live 2026-12-23 16:14:10-16 (Tidal Tomb level 2) a combustive zoa 4 off shot Logan
+# on (6852, 2049), "stand-off: every clear tile is in the ... combustive zoa's shot, here out of it; staying", 121 more in
+# 4 s there (100 -> 10), and the scorch's step off went back to it; hunt-20261224-001353-5d2f finding 4: 01:23:59-01:24:03 a
+# drowned mariner's -34 on (6875, 2019), a dip, the walk back "where we stood for it", its next -38 (P2, P10, P24). 0: off
+SHOT_ON_S = 15.0
+SHOT_ON_MOVE = 2
 # A caster or ranged monster not shy (aggro.shy: a meleemage) whose shot hit us where our model had it out (shot_seen,
 # by shot_watch or far_watch) is one of shy_threats from then on, its shot reaching as far as it hit us from round where
 # it stands, in its sight or not (shot_sees' `seen_only`: our model of its sight was wrong), and the tiles it hit us on:
@@ -2417,6 +2499,8 @@ class Team:
         self.grip = None                 # (monotonic time of a GRIPPERS line, its creature types) till grip_kill answers
         self.kill_order = None           # the target of an 'All Kill' the pets took: off guard till 'All Guard Me'
         self.kill_mark = None            # (link event index, time) of an 'All Kill' sent with no wait for its answer
+        self.kill_idle = False           # its target was idle then (spray_cone: a SPRAY_ORDER one's cone before it wakes)
+        self.kill_seen = None            # (serial, its tile, when) of a SPRAY_ORDER target in view (kill_order_over)
         self.area_kill_said = None       # (serial, the other awake one) area_kill last logged its no-'All Kill' for
         self.attack_t = {}               # serial -> first seen attacking us (this engagement)
         self.pet_attack_t = {}           # serial -> first seen hitting a pet while not on us (this engagement)
@@ -2433,6 +2517,8 @@ class Team:
         self.shot_hold = None            # (kinds, since): the shooters the rejoin holds out of (REJOIN_SHOT)
         self.spray_upto = 0              # link.events scanned for those (spray_watch)
         self.mark_t = {}                 # (x, y) a GROUND_MARKS effect named -> (monotonic time seen, its name)
+        self.digs = {}                   # digger serial -> its DIG_LOCK dig till its marks are all placed (dig_watch)
+        self.kind_seen = {}              # mobile key -> its type once named (_pos_snap): the state drops it with the mobile
         self.area_r = dict(AREA_R)       # creature type -> tiles kept from it: AREA_R, wider where its hit reached
         #                                  farther in this run (reach_watch, DEFAULT_REACH)
         for k in GRIPPERS if GRIP_KEEP_R else ():
@@ -2452,6 +2538,7 @@ class Team:
         self.scout_traps = {}            # (x, y) -> monotonic time it is forgotten: a scout's trap marker seen there
         self.blood_pools = {}            # (x, y) -> monotonic time it is forgotten: a blood trap's pool seen there
         self.blood_hits = {}             # (x, y) -> monotonic time it is forgotten: one of ours a blood trap hit there
+        self.shot_us = {}                # (shooter serial, our (x, y)) -> (its (x, y), when): its last shot at us there
         self.shot_seen = set()           # (shooter serial, its (x, y), our (x, y)): a shot of its hit us there though our
         #                                  sight model said it couldn't (shot_watch); aggro.View reads it (shot_sees)
         self.ground_known = set()        # ground item serials seen and not deleted (ground_event: a piece is a new one)
@@ -2483,6 +2570,7 @@ class Team:
         self.spot_for = frozenset()      # the monsters the last pull spot was chosen for
         self.standoff_t = -1e9
         self.standoff_stay = None        # why the last stand-off stayed put (logged once)
+        self.standoff_stuck = None       # (the hit due, when) of the last stand-off with no route (STANDOFF_STUCK_S)
         self.shuttle = (0, None, None, -1e9, frozenset())  # stand-off <-> cover rounds (shuttle_note): rounds, the run's
                                          # kills then, (the last walk's rule, its tile), its monotonic time, the shooters
         self.hops = (0, None, -1e9)      # stand-off walks in a row still in the zone (hop_hold): walks, kills, last time
@@ -2493,6 +2581,7 @@ class Team:
         self.war_seen = {}               # serial -> monotonic time last seen in war mode (aggro.View, WAR_HOLD_S)
         self.patrol_eyes = {}            # target serial -> the idle monster that would see the pets' fight (patrol_spots)
         self.patrol_held = set()         # serials of idle monsters whose patrol refusal holds for all (patrol_hold)
+        self.idle_seen = {}              # serial -> (when, monster): idle ones seen at a patrol's look (fight_eyes)
         self.bubble_stay = None          # the bubble no tile out of reach was found from (logged once)
         self.songs = {}                  # song skill -> monotonic time it runs out
         self.at_once_w = 0.0             # idle weight in sight at the last pull_check (its "at once" rule)
@@ -3169,8 +3258,14 @@ class Team:
             and bool(healing.in_pack(st["world"], self.h.me(st), VET_SUPPLIES_GRAPHIC)))
 
     def guard(self) -> bool:
-        """'All Guard Me' (not within GUARD_REPEAT_S of the last)."""
-        if time.monotonic() - self.guard_t < GUARD_REPEAT_S:
+        """'All Guard Me' (not within GUARD_REPEAT_S of the last, nor over a patrol of ours under way with nothing on us:
+        patrol_watch says it at the patrol's end). Live 2026-12-24 00:10:06-17 (hunt-20261223-232703-2cd5, run
+        review finding 5): one owed since a kill went out 2 s after 'All Patrol', the pets were back in 3 s, he stood till
+        "not on it after 10 s"; 6 of 317 patrols since 2026-12-18."""
+        now = time.monotonic()
+        if now - self.guard_t < GUARD_REPEAT_S:
+            return False
+        if self.patrol is not None and now - self.patrol["t"] <= PATROL_WAIT_S and not self.h.attackers(self.h.link.last):
             return False
         self.h.doing("pets", "Telling the pets to guard me")
         self.say("all guard me")
@@ -3211,11 +3306,27 @@ class Team:
         mob = st["world"]["mobiles"].get(f"0x{s:08X}")
         if mob is not None and mob.get("x") is not None and s not in self.h.dead \
                 and self.h.skip.get(s, 0) <= time.monotonic():
+            if type_key(mob.get("name")) in SPRAY_ORDER:
+                self.kill_seen = (s, (mob["x"], mob["y"]), time.monotonic())
             return False
+        if (mob is None or mob.get("x") is None) and self.kill_seen is not None and self.kill_seen[0] == s \
+                and s not in self.h.dead and time.monotonic() - self.kill_seen[2] <= SPRAY_VIEW_S \
+                and cheb(self.kill_seen[1], self.h.pos(st)) >= combat.VIEW_RANGE:
+            return False                  # we stepped out of its 18-long cone and so out of its view: the pets fight on
         why = "dropped" if mob is not None and mob.get("x") is not None and s not in self.h.dead else "gone"
         log(f"'All Kill' target 0x{s:08X} {why}: the pets off guard since; 'All Guard Me' due")
         self.kill_order = None
         return True
+
+    def order_out(self, st) -> str | None:
+        """Why no patrol while the pets run at a SPRAY_ORDER sprayer (the black ice) we said 'All Kill' at: the step out of
+        its cone ends a few tiles off, maybe out of its sight, and no pet shows as fighting yet; the patrol then went on
+        alone past it to the next monster (simulator 2026-12-24, Winterlands seed 32: an arachnid's web, then its shards)."""
+        s, seen = self.kill_order, self.kill_seen
+        if s is None or seen is None or seen[0] != s or s in self.h.dead \
+                or time.monotonic() - self.kill_t.get(s, -1e9) > SPRAY_VIEW_S:
+            return None
+        return "the pets are on their way to a monster whose cone we keep out of"
 
     def arrived(self):
         """After a recall, a teleporter or a dungeon level: guarding stopped (wiki)."""
@@ -3602,7 +3713,7 @@ class Team:
                 self.duck_none = m["serial"]
                 self.count("duck_none")
                 log(f"duck: {what}; no tile behind the pets within {DUCK_STEPS} steps")
-            return False
+            return self.duck_kill(st, v, m)
         self.duck_none = None
         n, k = self.ducked.get(m["serial"], (0, kills))
         self.ducked[m["serial"]] = ((n if k == kills else 0) + 1, kills)
@@ -3618,6 +3729,39 @@ class Team:
             if not str(e).startswith(label):
                 raise
             log(f"duck: {e}")
+        return True
+
+    def duck_kill(self, st, v, m) -> bool:
+        """duck with no tile behind the pets, --winterlands: 'All Kill' at the idle monster `m` within DUCK_KILL_R, then away
+        from it by the pets (retreat_tile). Not one that pays nothing, nor one the pets were just sent at or can't see."""
+        now, d = time.monotonic(), cheb(m["pos"], v.pos)
+        if not getattr(self.a, "winterlands", None) or d > DUCK_KILL_R or m["never"] or m["kind"] in winterlands.NO_SCORE \
+                or m["serial"] in getattr(self.h, "theirs", ()) or not v.we_see(m, v.pos, combat.VIEW_RANGE) \
+                or not self.wl_kill_due(st, m["serial"], {"x": m["pos"][0], "y": m["pos"][1]}, now) \
+                or self.kill_unseen(st, m["serial"], now):
+            return False
+        log(f"duck: 'All Kill' at the idle {m['kind']} 0x{m['serial']:08X} {d} off before it takes us")
+        self.count("duck_kills")
+        self.guard_needed = False             # a guard owed from the last kill would call them back; due again after it
+        self.all_kill(m["serial"])
+        st, label = self.h.link.state(), "away from it"
+        # past no other monster on the way (simulator Winterlands seed 32: by an overseer idle 3 off, dead 6 s later)
+        r = DUCK_KILL_R + 2
+        pack = [(tuple(o["pos"][:2]), 2) for o in v.mobs if o["serial"] != m["serial"]
+                and o["serial"] not in self.h.dead and cheb(o["pos"], v.pos) <= 2 * r]
+        to = None if self.h.mover.held(st) else self.retreat_tile(st, [m["pos"]], r=r, pack=pack)
+        if to is not None:
+            self.h.mover.avoid["duck"] = {(x + dx, y + dy) for (x, y), k in pack for dx in range(-k, k + 1)
+                                          for dy in range(-k, k + 1)}
+            try:
+                self.h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=2 * r, max_route=2 * r,
+                                     mobile_wait=0, stop=self.spray_stop)
+            except Abort as e:
+                if not str(e).startswith(label):
+                    raise
+                log(f"duck: {e}")
+            finally:
+                self.h.mover.avoid.pop("duck", None)
         return True
 
     def cover(self, st) -> bool:
@@ -5369,8 +5513,22 @@ class Team:
 
     def fight_eyes(self, v, m) -> list:
         """[monster]: the idle monsters but `m` (not a --never-aggro one: never_near) that see a standable tile within
-        PATROL_FIGHT_R of idle monster `m` within their aggro range: the ones a pet fighting `m` wakes."""
-        others = [o for o in v.mobs if o["serial"] != m["serial"] and not o["war"] and not o["never"]
+        PATROL_FIGHT_R of idle monster `m` within their aggro range: the ones a pet fighting `m` wakes; one we saw idle
+        within PATROL_EYE_KEEP_S and can't see where it stood any more (beyond VIEW_RANGE) too, there."""
+        now, mobs = time.monotonic(), {o["serial"]: o for o in v.mobs}
+        for s, o in mobs.items():
+            if not o["war"] and not o["never"]:
+                self.idle_seen[s] = (now, o)
+            else:
+                self.idle_seen.pop(s, None)
+        gone = []
+        for s, (t, o) in list(self.idle_seen.items()):
+            if now - t > PATROL_EYE_KEEP_S or s in self.h.dead or (
+                    s not in mobs and cheb(o["pos"], v.pos) <= combat.VIEW_RANGE - 1):
+                del self.idle_seen[s]         # its tile in view without it: dead or gone on
+            elif s not in mobs:
+                gone.append(o)
+        others = [o for o in [*v.mobs, *gone] if o["serial"] != m["serial"] and not o["war"] and not o["never"]
                   and cheb(o["pos"], m["pos"]) <= o["r"] + PATROL_FIGHT_R]
         if not others:
             return []
@@ -5470,7 +5628,8 @@ class Team:
                 self.patrol_failed[p["serial"]] = now + SKIP_S
                 self.count("patrol_timeouts")
             log(f"patrol at the {p['kind']} 0x{p['serial']:08X}: {why}; 'All Guard Me'")
-            self.say("all guard me")
+            self.guard_t = -1e9
+            self.guard()
             return True
         h.doing("pets", f"The pets are patrolling to the {p['kind']}", p["spot"], p["serial"])
         time.sleep(0.2)
@@ -5929,8 +6088,6 @@ class Team:
             self.cues[s] = (et, text, kind)
         if kind in CLOCK_AREA and text == CLOCK_AREA[kind][1]:
             self.clock_t[s] = now - heard_age(et)
-        if DIG_MARK and kind in DIG_MARKS.get(text, {}):
-            self.dig_mark(st, s, mob, kind, text, now - heard_age(et))
         if TARGET_EMOTE and kind in TARGET_EMOTES.get(text, {}):
             self.target_emotes[s] = (now, text, kind)
             if s not in self.target_emote_seen:
@@ -5952,23 +6109,88 @@ class Team:
                            {"default": "emote", "type": kind, "emote": aggro.emote_key(text), "dist": d,
                             "radius": DEFAULT_EMOTE_R, "seconds": DEFAULT_EMOTE_S})
 
-    def dig_mark(self, st, s: int, mob: dict, kind: str, text: str, at: float):
-        """emote_watch's part at a dig's emote (DIG_MARKS: the radiant burrowbug's '*digs*') heard at monotonic `at`:
-        the tile of each of ours within its reach now (ours and each live pet's) a ground mark of its radius (mark_t,
-        mark_tiles) for its lead: it comes up on one of them with its hit."""
-        reach, r, _lead = DIG_MARKS[text][kind]
-        c = (mob["x"], mob["y"])
-        ours = [tuple(self.h.pos(st)[:2])] + [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
-        tiles = list(dict.fromkeys(t for t in ours if cheb(t, c) <= reach))
-        if not tiles:
+    def dig_heard(self, st, s: int, text: str, et: float, now: float):
+        """spray_watch's part at a hostile creature's dig emote (DIG_MARKS) of event time `et`: its marks (dig_mark). Gone
+        from view or not yet named by the time it is read (DIG_GONE): the kind its label or the emote's widest digger."""
+        world, key = st["world"], f"0x{s:08X}"
+        mob = world["mobiles"].get(key)
+        there = mob is not None and mob.get("x") is not None
+        label = type_key((world.get("labels") or {}).get(key) or (mob or {}).get("name")) or self.kind_seen.get(key)
+        known = label in DIG_MARKS[text]
+        if s in self.h.dead or (there and not combat.attackable(world, key)[0]) or not ((there and known) or DIG_GONE):
             return
-        name = f"{kind}'s dig"
+        kind = label if known else max(DIG_MARKS[text], key=lambda k: DIG_MARKS[text][k][1:])
+        self.dig_mark(st, s, mob if there else None, kind, text, now - heard_age(et), et)
+
+    def dig_watch(self, st):
+        """spray_watch's part for a DIG_LOCK dig: once it has gone under (its `lock_s` after the emote) a ground mark on
+        each tile of ours within its reach as we stood at that moment, DIG_LOCK_PAD either side (pos_hist)."""
+        now = time.time()
+        for s, d in list(self.digs.items()):
+            lock = d["et"] + d["lock"]
+            if s in self.h.dead:
+                del self.digs[s]
+                continue
+            if now < lock:
+                continue
+            snaps = list(self.pos_hist)
+            then = [h for h in snaps if h[0] < lock - DIG_LOCK_PAD][-1:]
+            near = [h for h in snaps if abs(h[0] - lock) <= DIG_LOCK_PAD]
+            then += near or [h for h in snaps if h[0] > lock][:1]
+            pets = [p["serial"] for p in self.pets(st) if not p["dead"]]
+            ours = [h[1] for h in then] + [h[2][p] for h in then for p in pets if p in h[2]]
+            fresh = [t for t in dict.fromkeys(ours) if t not in d["tiles"]
+                     and (d["c"] is None or cheb(t, d["c"]) <= d["reach"])]
+            if fresh:
+                self.dig_place(st, s, d["kind"], d["c"], fresh, d["at"], quiet=bool(d["tiles"]))
+                d["tiles"] += fresh
+            if now > lock + DIG_LOCK_PAD:
+                del self.digs[s]
+
+    def dig_hold(self, st) -> bool:
+        """stand_off's wait for a dig heard whose digger has not gone under yet (DIG_LOCK, half a second at most): a step
+        off before that only moves its mark along. Not with another hit due on us (landing). True when we waited."""
+        left = min((d["et"] + d["lock"] - time.time() for d in self.digs.values()), default=0.0)
+        if left <= 0 or self.landing(st, self.h.pos(st)):
+            return False
+        time.sleep(left + 0.01)
+        return True
+
+    def dig_mark(self, st, s: int, mob: dict | None, kind: str, text: str, at: float, et: float | None = None):
+        """dig_heard's part at a dig's emote (DIG_MARKS: the radiant burrowbug's '*digs*') heard at monotonic `at`
+        (event time `et`): the tile of each of ours within its reach (ours and each live pet's, now and as we stood at
+        the emote: pos_hist) a ground mark of its radius (mark_t, mark_tiles) for its lead: it comes up on one of them
+        with its hit. `mob` None: gone under before the tick read it (DIG_GONE), every one of those tiles. A DIG_LOCK
+        kind's: the tiles we stand on as it goes under instead (dig_watch)."""
+        reach, r, _lead = DIG_MARKS[text][kind]
+        if (lock := DIG_LOCK.get((text, kind))) is not None:
+            self.digs[s] = {"et": et or time.time(), "at": at, "lock": lock, "kind": kind, "reach": reach, "tiles": [],
+                            "c": (mob["x"], mob["y"]) if mob is not None else None}
+            return
+        me = tuple(self.h.pos(st)[:2])
+        pets = [p for p in self.pets(st) if not p["dead"]]
+        ours = [me] + [(p["x"], p["y"]) for p in pets]
+        if DIG_GONE and et is not None:
+            snaps = [h for h in self.pos_hist if h[0] <= et]
+            then = [h for h in snaps if h[0] >= et - CUE_TILE_BACK_S] + snaps[-1:]
+            ours = [h[1] for h in then] + [h[2][p["serial"]] for h in then for p in pets if p["serial"] in h[2]] + ours
+        c = (mob["x"], mob["y"]) if mob is not None else None
+        tiles = list(dict.fromkeys(t for t in ours if c is None or cheb(t, c) <= reach))
+        if tiles:
+            self.dig_place(st, s, kind, c, tiles, at)
+
+    def dig_place(self, st, s: int, kind: str, c: tuple | None, tiles: list, at: float, quiet: bool = False):
+        """The ground marks of a dig heard at monotonic `at` on `tiles`, logged once a dig (`quiet`: its later ones)."""
+        name, me = f"{kind}'s dig", tuple(self.h.pos(st)[:2])
+        r = GROUND_MARKS[name][3]
         for t in tiles:
             self.mark_t[t] = (at, name)
+        if quiet:
+            return
         self.count("dig_marks")
-        log(f"the {kind} 0x{s:08X} {cheb(c, ours[0])} off digs: it comes up on the tile of the one of us it targets "
-            f"({', '.join(map(str, tiles))}) in {GROUND_MARKS[name][5]}, hitting each of us within {r}; {r + 1}+ off "
-            f"them till then")
+        log(f"the {kind} 0x{s:08X} {'gone, ' if c is None else f'{cheb(c, me)} off '}digs: it comes up on the tile of "
+            f"the one of us it targets ({', '.join(map(str, tiles))}) in {GROUND_MARKS[name][5]}, hitting each of us "
+            f"within {r}; {r + 1}+ off them till then")
 
     def trap_seen(self, st, tile=None):
         """spray_watch's part at a spike trap gone off: `tile` (from the spikes' art), else our own, is a trap's,
@@ -6118,6 +6340,7 @@ class Team:
         if m is None or v.walk is None or not (m["caster"] or m["ranged"]):
             return
         then = [(h[1], h[2][s]) for h in self.pos_hist if abs(h[0] - et) <= SHOT_SEEN_S and s in h[2]]
+        self.shot_us[(s, tuple(v.pos[:2]))] = (tuple(m["pos"][:2]), time.monotonic())
         if any(shot_sees(v, {**m, "pos": (at[0], at[1], m["pos"][2])}, us) for us, at in then) \
                 or shot_sees(v, m, v.pos):
             return
@@ -6169,6 +6392,10 @@ class Team:
             if not self.trail or self.trail[-1] != tuple(pos[:2]):
                 self.trail.append(tuple(pos[:2]))
             mobs = st["world"]["mobiles"]
+            labels = st["world"].get("labels") or {}
+            for k, m in mobs.items():
+                if k not in self.kind_seen and (kind := type_key(labels.get(k) or m.get("name"))):
+                    self.kind_seen[k] = kind
             self.pos_hist.append((time.time(), tuple(pos[:2]),
                                   {serial_of(k): (m["x"], m["y"]) for k, m in mobs.items() if m.get("x") is not None}))
 
@@ -6452,8 +6679,10 @@ class Team:
             if s in self.roster or s in self.h.dead or mob.get("x") is None:
                 continue
             kind = type_key(labels.get(key) or mob.get("name"))
-            if kind not in SPRAY_R or not ((mob.get("flags") or 0) & threats.FLAG_WARMODE or kind in SPRAY_WAKE and (
-                    s == pulled or BAND_KEEP and (self.effects.get(s) or {}).get("calm", 0) > now)):
+            if kind not in SPRAY_R or not (
+                    (mob.get("flags") or 0) & threats.FLAG_WARMODE or kind in SPRAY_ORDER and s == self.kill_order
+                    or kind in SPRAY_WAKE and (
+                        s == pulled or BAND_KEEP and (self.effects.get(s) or {}).get("calm", 0) > now)):
                 continue
             reach = None
             if kind in SPRAY_CUE_ONLY and self.spray_t.get(s, 0.0) <= now:
@@ -6534,6 +6763,9 @@ class Team:
             elif e.get("ev") == "speech_heard" and s in (None, 0, 0xFFFFFFFF) and e.get("text") == TEXT_TRAP \
                     and self.h.link.event_t[i] - self.trap_art_t > TRAP_ART_S:
                 self.trap_seen(st)        # no art with it: our tile
+            if DIG_MARK and e.get("ev") == "speech_heard" and s is not None and s not in self.roster \
+                    and e.get("text") in DIG_MARKS:
+                self.dig_heard(st, s, e["text"], self.h.link.event_t[i], now)
             if DEFAULT_P24 and e.get("ev") in ("item_seen", "speech_heard") and s is not None:
                 self.p24_event(st, e, s, self.h.link.event_t[i], now)
             if DEFAULT_GROUND and e.get("ev") in ("item_seen", "delete", "prune", "speech_heard"):
@@ -6562,6 +6794,8 @@ class Team:
                     fresh.setdefault(name, []).append(tile)
                 self.mark_t[tile] = (now, name)
         self.spray_upto = len(evs)
+        if self.digs:
+            self.dig_watch(st)
         self.spray_wake_watch(st, now)
         if DEFAULT_GROUND:
             self.ground_judge(st, now)
@@ -6751,10 +6985,25 @@ class Team:
             return {(c[0] + dx, c[1] + dy) for a in lines for dx in range(-r, r + 1) for dy in range(-r, r + 1)
                     if nav.in_band(a, dx, dy, r, band)}
         axes = {nav.facing(c, p) for p in at}
+        if kind in SPRAY_ORDER and s == self.kill_order and now - self.kill_t.get(s, -1e9) <= SPRAY_ORDER_S:
+            # the pets on their way to it: toward where they will stand too; sent at it idle, there alone (its first wave
+            # comes a second and more after they wake it)
+            to = {nav.facing(c, self.pet_end((p["x"], p["y"]), c)) for p in pets if (p["x"], p["y"]) != c}
+            if to and self.kill_idle:
+                axes, mob = set(), {}
+            axes |= to
         if mob.get("direction") is not None:
             axes.add(mob["direction"] & 7)
-        return {(c[0] + dx, c[1] + dy) for d in axes for dx in range(-r, r + 1) for dy in range(-r, r + 1)
-                if nav.in_cone(d, dx, dy, r)}
+        return {(c[0] + dx, c[1] + dy) for d in axes for dx, dy in nav.cone_tiles(d, r, *SPRAY_PAD.get(kind, ()))}
+
+    @staticmethod
+    def pet_end(p, c) -> tuple:
+        """The tile beside `c` a pet on `p` sent at it ends on: a step toward it each time, both ways at once while both
+        are left (live 2026-12-23 01:07:23: from (6784, 274) to (6788, 278) by the ice on (6788, 279))."""
+        x, y = p
+        while cheb((x, y), c) > 1:
+            x, y = x + (c[0] > x) - (c[0] < x), y + (c[1] > y) - (c[1] < y)
+        return x, y
 
     def slam_landings(self, st) -> list[tuple]:
         """[(its (x, y), its cone SPRAY_LAG longer with its own ring (SPRAY_NEAR), knockback tiles, the monotonic time
@@ -7050,6 +7299,9 @@ class Team:
         (out_of_pops; an embalmer's puddle the same)."""
         h, now = self.h, time.monotonic()
         self.update(st)                   # a "*phases*" just heard: act on it in this tick, before a song or a channel
+        if self.dig_hold(st):
+            st, now = h.link.state(), time.monotonic()
+            self.update(st)
         if self.out_of_pops(st):
             return True
         if self.spray_t:
@@ -7061,6 +7313,8 @@ class Team:
             return True                   # a channel running for a pet in a reach wider than the supplies': in for its finish
         if not landing and self.area_kill(st, pos):
             return True                   # the pets guarding by us bring a target-area hit's zone along: 'All Kill' first
+        if not landing and self.sprayer_kill(st, pos):
+            return True                   # the pets by us aim an awake black ice's cone at us: 'All Kill' first
         if now - self.standoff_t < STANDOFF_REPEAT_S and not landing:
             return False
         zone = self.area_zone(st, far=DIP)     # with the reach the dip stands out of (the zoas' volley round its target)
@@ -7138,12 +7392,16 @@ class Team:
             out = {t[:2] for t, k in steps.items() if fits(t, k, True)}
         back = self.dip_from
         if back is not None and now - back[1] <= DIP_BACK_S and not (sprayed or scorched) and ClearOf(zone)(back[0]) \
+                and tuple(back[0][:2]) not in self.shot_on(self.view(st))[1] \
                 and back[0] not in self.fire_tiles(st) and self.off_ok(self.standoff_keep(st, self.view(st)), pos, back[0]):
             to, stay = back[0], None      # after a dip: back where we stood for it, out of the reach
         else:
             to, stay = self.standoff_tile(st, zone, sprayed, scorched)
         goal = zone                       # the walk's goal when no tile was picked: clear of it
-        if to is None and (sprayed or scorched) and STANDOFF_HIT_ONLY:
+        due = scorched[:2] if scorched else sprayed
+        stuck = due is not None and self.standoff_stuck is not None and self.standoff_stuck[0] == due \
+            and now - self.standoff_stuck[1] <= STANDOFF_STUCK_S
+        if to is None and (sprayed or scorched) and (STANDOFF_HIT_ONLY or stuck):
             # no tile within STANDOFF_MOVES clear of every area hit's reach: off the hit due alone (its cone, its mark's
             # reach + 1), not the same impossible goal again every tick under it (STANDOFF_HIT_ONLY)
             hit = self.landing_zone(st, self.sprayers(st) if sprayed else None)
@@ -7231,6 +7489,13 @@ class Team:
         except Abort as e:
             if not str(e).startswith(label):
                 raise
+            if f"{label}: no route" in str(e):
+                # nowhere to go: off the hit due alone on the next tick (stuck), and no step made, so the rest of this one
+                # goes on (the vet supplies, the pets' orders) instead of the same walk refused again and again
+                again, self.standoff_stuck = stuck, (due, now)
+                if not again:
+                    log(f"stand-off cut short: {e}")
+                return False
             log(f"stand-off cut short: {e}")
         return True
 
@@ -7291,6 +7556,27 @@ class Team:
         if self.kill_order == s:
             self.guard_needed = False     # not 'All Guard Me' over it: on_kill or kill_order_over asks for it after
         return True
+
+    def sprayer_kill(self, st, pos) -> bool:
+        """--winterlands: in the cone of an awake SPRAY_ORDER sprayer (the black ice) that is ours to fight now
+        (HuntLoop.pick_target) and the pets not sent at it: 'All Kill' at it before the step out. Its cone follows the
+        pets, by us on guard: out of it alone was 8 steps back, out of 'All Kill''s range, and the patrol back in; the
+        pets gone at it, its flank is a few steps off (sprayers). Not while a walk up is unsafe (approach_unsafe)."""
+        h, now = self.h, time.monotonic()
+        if not getattr(self.a, "winterlands", None):
+            return False
+        for s, mob, kind, cone in self.sprayers(st):
+            if kind in SPRAY_ORDER and s != self.kill_order and tuple(pos[:2]) in cone \
+                    and cheb(pos, (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, s) \
+                    and self.wl_kill_due(st, s, mob, now) and not self.kill_unseen(st, s, now) \
+                    and self.approach_unsafe(st) is None and h.pick_target(st) == s:
+                log(f"in the cone of the awake {kind} 0x{s:08X} {cheb(pos, (mob['x'], mob['y']))} off, the pets by us: "
+                    f"'All Kill' at it, then out of it")
+                self.count("sprayer_kills")
+                self.guard_needed = False     # a guard owed from the last kill would call them back; due again after it
+                self.all_kill(s)
+                return True
+        return False
 
     def shallow_tile(self, st, zone: dict, reach: list | None = None, fits=None):
         """stand_off's tile where none within STANDOFF_MOVES is clear of `zone` (or none an idle monster wouldn't see
@@ -7367,6 +7653,19 @@ class Team:
         live = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"] and p.get("x") is not None] if on else []
         return lambda t: any(not any(cheb(p, c) < cheb(t, c) and cheb(p, t) < cheb(c, t) for p in live) for c, _ in on)
 
+    def shot_on(self, v) -> tuple:
+        """The awake monsters in view that shot us within SHOT_ON_S and still stand within SHOT_ON_MOVE of where they shot
+        from (shot_watch) -> (their serials, our tiles they shot us on). None on a leave: the way on is what matters there,
+        and a stand-off off the tile walked him back among them (simulator, the 2026-11-10 fought leave of Tidal Tomb 2,
+        48 seeds: through alive 38 with the tiles kept, 46 without)."""
+        if self.h.fleeing:
+            return set(), set()
+        now = time.monotonic()
+        at = {m["serial"]: m["pos"] for m in v.mobs if m["war"]} if self.shot_us else {}
+        live = [k for k, (frm, t) in self.shot_us.items()
+                if now - t <= SHOT_ON_S and k[0] in at and cheb(at[k[0]], frm) <= SHOT_ON_MOVE]
+        return {s for s, _ in live}, {us for _, us in live}
+
     def cover_shot(self, st, v) -> tuple:
         """The cover's predicate for any tile -> (shot, kinds): `shot`(tile) whether an awake shy monster the cover goes by
         (shy_threats less `faced`) shoots there, its pets-side exemption (on_us_at) judged from that tile, as the cover
@@ -7378,10 +7677,11 @@ class Team:
         shy = [m for m in self.shy_threats(st, v, every=True) if self.faced.get(m["serial"]) != kills]
         if not shy:
             return None, ""
-        pw = self.pets_war(st)
+        pw, (at_us, tiles) = self.pets_war(st), self.shot_on(v)
 
         def shot(t) -> bool:
-            return self.shot_at(v, self.on_us_at(shy, pw, t), t) > 0
+            return t[:2] in tiles \
+                or self.shot_at(v, [m for m in shy if m["serial"] in at_us] + self.on_us_at(shy, pw, t), t) > 0
         return shot, ", ".join(sorted({m["kind"] for m in shy}))
 
     def hitter_tiles(self, st) -> list:
@@ -7693,10 +7993,18 @@ class Team:
 
         heavies = any(not m["war"] and m["weight"] >= STANDOFF_HEAVY[0] for m in v.mobs)
 
+        # a --never-aggro one of that weight too (the greater earth elemental since 2026-12-23): first_on_us leaves those
+        # to stand_score's sight test, which ranks every tile of a step-out alike when here is in its sight already
+        heavy_never = [m for m in v.mobs if m["never"] and not m["war"] and m["weight"] >= STANDOFF_HEAVY[0]]
+
         def heavy(t):
             # the idle monsters of a whole pull budget that would see us there before a pet, kept STANDOFF_HEAVY wider
-            return sum(m["weight"] for m in v.first_on_us(t, margin=STANDOFF_HEAVY[1])
-                       if m["weight"] >= STANDOFF_HEAVY[0]) if heavies else 0
+            if not heavies:
+                return 0
+            mg = STANDOFF_HEAVY[1]
+            return sum(m["weight"] for m in v.first_on_us(t, margin=mg) if m["weight"] >= STANDOFF_HEAVY[0]) \
+                + sum(m["weight"] for m in heavy_never
+                      if v.sees(m, t, m["r"] + mg) and v._before_pet(m, t, mg, aggro.FIRST_GAP))
 
         par, slams = {}, self.slam_landings(st) if spray and KNOCK_LANDING else []
 
@@ -7726,33 +8034,53 @@ class Team:
         # on us, in the cover's shot, in an awake melee monster's keep or no farther from one on us): out of that keep,
         # farther from one on us, by a route not past them (standoff_keep); a wave or scorch due on us: off it whatever
         # the route, those tiles last
-        cands, melee_cut, landing = [], False, bool(spray or scorch)
         moves = standoff_moves(scorch)
-        for t, k in self.tiles_within(v, moves, through=None if landing else kept[2], parents=par).items():
-            if not clear(t) or t[:2] in fire:
-                continue
-            cut = not self.off_ok(kept, v.pos, t)
-            if cut and not landing:
-                melee_cut = True
-                continue
-            score, near, weight, hit = judged(t)
-            cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
-                          exposed(t), shot is not None and shot(t), cut, weight, hit))
+        shot_tiles = self.shot_on(v)[1]       # tiles we were just shot on: only with no other left
+
+        def candidates(landing: bool, moves: int) -> tuple[list, bool]:
+            cands, melee_cut = [], False
+            for t, k in self.tiles_within(v, moves, through=None if landing else kept[2], parents=par).items():
+                if not clear(t) or t[:2] in fire:
+                    continue
+                cut = not self.off_ok(kept, v.pos, t)
+                if cut and not landing:
+                    melee_cut = True
+                    continue
+                score, near, weight, hit = judged(t)
+                cands.append((score, near, t[:2] in ahead, k, any(cheb(t, p) > self.a.vet_range for p in keep), t,
+                              exposed(t), shot is not None and shot(t), cut, weight, hit))
+            return [c for c in cands if c[5][:2] not in shot_tiles] or cands, melee_cut
+        cands, melee_cut = candidates(bool(spray or scorch), moves)
+        # in an awake sprayer's cone with no clear tile within those steps (or only toward or past an awake melee
+        # monster): out by up to STANDOFF_CONE_MOVES, the fewest steps first, as for a wave due. Its next wave comes any
+        # time: live 2026-12-22 21:09:10, 23:52:32 and 2026-12-23 00:16:37 (hunt-20261222-205956-c72e,
+        # hunt-20261222-233635-3153) 'All Kill' at a black ice 12 off left Logan 11-12 behind the pets in its cone (18
+        # long, 90 degrees: no tile out of it within 6 steps there), "every clear tile within 6 steps is in an awake melee
+        # monster's reach, toward or past it; staying", its shards -63, -64, -64, and 10-11 s later the next on the same
+        # tile (00:16:38 and 00:16:48, 01:07:24 and 01:07:35); its flank 7-8 steps off was out of it
+        # (a kind whose cone is kept only from its cue, SPRAY_CUE_ONLY, has its own rules between cues: not this)
+        # ...and out of a SPRAY_ORDER one's cone by the fewest steps whatever tile nearer the pets there is: every step in
+        # it may be the one its wave finds us on (live 2026-12-23 01:07:23: 5 steps across it before 3 out of it)
+        in_cone = False
+        if STANDOFF_CONE_MOVES > moves and not (spray or scorch) \
+                and (cone := self.spray_tiles(st).get(tuple(v.pos[:2]))) is not None and cone not in SPRAY_CUE_ONLY \
+                and (not cands or cone in SPRAY_ORDER):
+            cands, in_cone = candidates(True, STANDOFF_CONE_MOVES)[0], True
         here_hit = judged(v.pos)
         here = here_hit[:2]
         if not cands:
-            if melee_cut or kept[0] or kept[1]:
+            if (melee_cut or kept[0] or kept[1]) and not (spray or scorch):    # one due: no staying under it (stand_off)
                 return None, (f"every clear tile within {moves} steps is in an awake melee monster's reach, "
                               f"toward or past it; staying")
             return None, None
-        if shot is not None and not (spray or scorch):
+        if shot is not None and not (spray or scorch or in_cone):
             # not a tile the cover walks us back out of (STANDOFF_UNSHOT); none, here out of the shot: we stay
             unshot = [c for c in cands if not c[7]]
             if unshot:
                 cands = unshot
             elif not shot(v.pos):
                 return None, f"every clear tile is in the awake {kept[4]}'s shot, here out of it; staying"
-        if spray or scorch:
+        if spray or scorch or in_cone:
             # by the eyes on the tile and where a slam's hit would leave us no worse than here's; out of every slam in
             # time first, then off the heavy ones' wider eyes, then the fewest steps
             pool = [c for c in cands if (c[0], c[9], c[1]) <= (here[0], here_hit[2], here[1])] or cands
@@ -7773,7 +8101,7 @@ class Team:
         hitters = self.zone_hitters(st)
         stay = (round(v.stand_score(pick[5], hitters)), pick[1])
         stay_here = (round(v.stand_score(v.pos, hitters)), here[1])
-        if stay > stay_here:
+        if stay > stay_here and tuple(v.pos[:2]) not in shot_tiles:       # shot on here just now: no shelter either
             return None, (f"every clear tile is nearer an idle monster that would see us before a pet "
                           f"({stay[0] / 10:g} by weight at {-stay[1]} tiles; here {stay_here[0] / 10:g} at "
                           f"{-stay_here[1]}); staying")
@@ -8027,7 +8355,8 @@ class Team:
         shy = self.shy_awake(v)
         if not shy or not AT_PETS:
             return shy
-        return self.on_us_at(shy, self.pets_war(st), v.pos)
+        got, at_us = self.on_us_at(shy, self.pets_war(st), v.pos), self.shot_on(v)[0]
+        return got + [m for m in shy if m["serial"] in at_us and m not in got]
 
     def shy_threats(self, st, v, every: bool = False) -> list[dict]:
         """shy_on_us less one fighting someone else (another player or his pets, `elsewhere`) and not us or a pet of
@@ -8183,13 +8512,17 @@ class Team:
         label = "retreat"
         h.doing("retreat", f"Backing off from {near[0]['name'] or near[0]['serial']} "
                            f"({me.get('hits')}/{me.get('hits_max')} hits)")
-        to = self.retreat_tile(st, tiles)
+        pack = self.retreat_pack(st)
+        to = self.retreat_tile(st, tiles, pack=pack)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         by = f", {min(cheb(to, p) for p in pets)} from the pets" if to is not None and pets else ""
         log(f"retreating {RETREAT_R} tiles from {', '.join(str(a['name']) for a in near)} at "
             f"{me.get('hits')}/{me.get('hits_max')} hits; the pets hold it"
             + (f"; to {to[:2]}, out of sight of idle monsters where it can{by}" if to else ""))
         self.count("retreats")
+        if pack:
+            h.mover.avoid["retreat"] = {(x + dx, y + dy) for (x, y), k in pack for dx in range(-k, k + 1)
+                                        for dy in range(-k, k + 1)}
         try:
             if to is not None:
                 h.mover.walk_to(lambda: to[:2], 0, label, urgent=True, max_moves=3 * RETREAT_R, max_route=3 * RETREAT_R,
@@ -8201,9 +8534,20 @@ class Team:
             if not str(e).startswith(label):
                 raise
             log(f"retreat cut short: {e}")
+        finally:
+            h.mover.avoid.pop("retreat", None)
         return True
 
-    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R):
+    def retreat_pack(self, st) -> list:
+        """The monsters in war mode within 2 x RETREAT_R of us as (tile, its swing's reach + 1): what a retreat's walk
+        keeps out of (RETREAT_PACK; [] with it off)."""
+        if not RETREAT_PACK:
+            return []
+        v = self.view(st)
+        return [(tuple(m["pos"][:2]), aggro.melee_reach(m["kind"]) + 1) for m in v.mobs
+                if m["war"] and m["serial"] not in self.h.dead and cheb(m["pos"], v.pos) <= 2 * RETREAT_R]
+
+    def retreat_tile(self, st, attackers: list, r: int = RETREAT_R, pack=()):
         """Where to back off to: a tile `r` (RETREAT_R) from every attacker within 2 x `r` steps that the
         fewest idle monsters would see (aggro.View.stand_score, a --never-aggro one above all), out of area
         hits and fire, then one within --vet-range - 1 of a live pet (RETREAT_PET_R, the pets' cover), the nearest of
@@ -8218,14 +8562,29 @@ class Team:
         zone, fire = self.charge_zone(st), self.fire_tiles(st)
         pets = [(p["x"], p["y"]) for p in self.pets(st) if not p["dead"]]
         cover = self.a.vet_range - 1
-        best, best_c = None, None
-        for t, k in self.tiles_within(v, 2 * r).items():
-            if min(cheb(t, a) for a in attackers) < r or t[:2] in zone or t[:2] in fire:
-                continue
-            c = (round(v.stand_score(t)), 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
-            if best_c is None or c < best_c:
-                best, best_c = t, c
-        return best
+
+        def best_of(tiles: dict, off: int):
+            best, best_c = None, None
+            for t, k in tiles.items():
+                if min(cheb(t, a) for a in attackers) < r or t[:2] in zone or t[:2] in fire \
+                        or any(cheb(t, p) < off for p, _k in pack):
+                    continue
+                c = (round(v.stand_score(t)), 0 if any(cheb(t, p) <= cover for p in pets) else 1, k)
+                if best_c is None or c < best_c:
+                    best, best_c = t, c
+            return best
+        if pack:
+            # a step out of a swing's reach we stand in is free, one into it or nearer its owner is not. Live 2026-12-20
+            # 18:52:12 (hunt-20261220-184514-4214) a retreat from the apostate medic beside him took Logan 9 steps north
+            # past her and the captain to (7390, 1178), -34 and -35 on the way, dead 5 s later
+            def clear(n):
+                return all(cheb(n, p) > k or cheb(n, p) > cheb(v.pos, p) for p, k in pack)
+            around = self.tiles_within(v, 2 * r, through=clear)
+            for off in (RETREAT_PACK, 0):
+                to = best_of(around, off)
+                if to is not None:
+                    return to
+        return best_of(self.tiles_within(v, 2 * r), 0)
 
     def vet_needed(self, st, pets, us_below: float | None = None, calm: bool = False) -> str | None:
         me = st["world"]["self"]
@@ -8863,7 +9222,13 @@ class Team:
             h.skip[serial] = now + SKIP_S
             h.disengage("dropped")
             return
-        if not on_us and not on_pets and not engaged and getattr(h.args, "winterlands", None) \
+        # one in war mode this near is on its way to us, not a fresh fight: held back too, it had Logan at 35 with the pets on
+        # guard (live 2026-12-23 14:19:51, hunt-20261223-140109-e67f finding 3: a snow serpent 3 off, "hurt (35/100) with no
+        # heal potion ready")
+        # (an awake black ice further off too, in its cone's reach: 32 simulated runs, 2 -> 5 with a death, not kept)
+        closing = bool((mob.get("flags") or 0) & aggro.WAR) and self.elsewhere(st, mob) is None \
+            and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_INCOMING_R
+        if not on_us and not on_pets and not engaged and not closing and getattr(h.args, "winterlands", None) \
                 and (unsafe := self.approach_unsafe(st)) is not None:
             # no fresh fight while a bleed would take us under APPROACH_FLOOR or we're hurt with no potion ready (P1):
             # live 2026-12-22 17:37:08 (hunt-20261222-171559-6994) a gift trap's bleed running, 'All Kill' at a snow
@@ -8900,6 +9265,14 @@ class Team:
             # unhurt, wasn't `engaged` and "toward a target: route 57 steps" took Logan 12 off them past an idle
             # lighthouse shellpod and combustive zoa, 87 -> 27
             # nor toward one awake and coming at us (coming): it walks into the pets on guard here (the wait below)
+            if not on_us and getattr(h.args, "winterlands", None) and type_key(mob.get("name")) in SPRAY_ORDER \
+                    and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_KILL_R and self.seen(st, serial):
+                # the pets sent at it from here: never up to it ourselves (SPRAY_ORDER)
+                if self.bard_others(st, serial, now):
+                    return
+                h.doing("wait", f"The pets go for {name}; keeping out of its cone", (mob["x"], mob["y"]), serial)
+                time.sleep(0.4)
+                return
             if not on_us and not shy_idle and cheb(h.pos(st), (mob["x"], mob["y"])) > APPROACH_R \
                     and not self.hold_reason(st) and not (not on_pets and self.coming(st, serial, mob)):
                 if PETS_BUSY_HOLD and (busy := h.pets_busy(st)) is not None:
@@ -9882,7 +10255,8 @@ class Team:
         us, HuntLoop.pets_on_attacker). `settle` False: no wait for a "cannot be seen" answer (area_kill: the walk off
         the pets goes at once); kill_order_over reads it in a later tick (kill_answer)."""
         h = self.h
-        if not player and serial in getattr(h, "theirs", ()):
+        if not player and serial in getattr(h, "theirs", ()) and not (THEIRS_ON_US and serial in {
+                serial_of(a["serial"]) for a in h.attackers(h.link.last)}):
             # an ally's or a hands-off player's monster (HuntLoop.call_off; user 2026-12-21: "call off even if they come
             # attack our mob"): no 'All Kill' at it from any rule
             log(f"no 'All Kill' at 0x{serial:08X}: {getattr(h, 'ally_fought', {}).get(serial, 'another player')}'s fight")
@@ -9909,7 +10283,7 @@ class Team:
                 return
             if settle:
                 now = time.monotonic()
-                if WL_PET_SIGHT_ONLY and now - self.pet_unseen_t.get(serial, -1e9) < WL_PET_UNSEEN_S:
+                if self.pets_unseen(st0, serial, now):
                     return                # just found unseen by the pets: no step nor order again yet
                 if not self.pet_sight_step(serial):
                     self.pet_unseen_t[serial] = time.monotonic()
@@ -9937,12 +10311,15 @@ class Team:
         cur = self._cursor(mark)
         if cur is None:
             log("'All Kill': no target cursor")
+            self.kill_t[serial] = time.monotonic() - KILL_REPEAT_S + KILL_NO_CURSOR_S    # none went out: again soon
             return
         if not self._aim(cur, serial, combat.VIEW_RANGE, player=player):
             return
         self.count("kill_commands")
-        if not settle:
+        if not settle or type_key(mob.get("name")) in SPRAY_ORDER:    # a sprayer: out of its cone at once (sprayers)
             self.kill_order, self.kill_mark = serial, (mark, time.monotonic())
+            self.kill_idle = not (mob.get("flags") or 0) & aggro.WAR
+            self.kill_seen = (serial, (mob["x"], mob["y"]), time.monotonic()) if mob.get("x") is not None else None
             return
         h.wait_for(lambda s: any(e.get("ev") == "cliloc" for e in h.link.events[mark:]), KILL_ANSWER_S)
         if not self.kill_answer(serial, mark):
@@ -10240,20 +10617,28 @@ class Team:
         mob = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
         return tuple(self.h.pos(st)[:2]), (mob.get("x"), mob.get("y"))
 
+    def pets_unseen(self, st, serial: int, now: float) -> bool:
+        """--winterlands: no pet saw `serial` at an 'All Kill' (all_kill) within WL_PET_UNSEEN_S, and none does yet (one
+        beside it counts as seeing it): no order at it, the pets ignore it."""
+        if not WL_PET_SIGHT_ONLY or now - self.pet_unseen_t.get(serial, -1e9) >= WL_PET_UNSEEN_S:
+            return False
+        v = self.view(st)
+        m = next((o for o in v.mobs if o["serial"] == serial), None)
+        return m is None or not any(cheb(p, m["pos"]) <= 1 or v.we_see(m, p, combat.VIEW_RANGE) for p in v.pets)
+
     def kill_unseen(self, st, serial: int, now: float) -> bool:
         """'All Kill' at `serial` would be answered "Target cannot be seen." again: within LOS_BLOCK_S of that answer,
         and after it while neither we nor it have moved off the tiles the server refused it from. Live 2026-10-23
         23:29:47 and 23:29:59 (hunt-20261023-220741-f118): a reanimated daemon at (5240, 700) on Logan at (5241, 693)
         behind a wall, refused twice, the second as soon as LOS_BLOCK_S ran out (user: "keeps trying to 'All Kill' a
         reanimated demon that is not in line of sight").
-        --winterlands, also while all_kill would send nothing: no pet saw it within WL_PET_UNSEEN_S, or it is on the pets
+        --winterlands, also while all_kill would send nothing: no pet sees it (pets_unseen), or it is on the pets
         and their 'All Guard Me' went within GUARD_REPEAT_S. The rules asking go on to something else then (the walk
         toward it, the wait, a bard skill). Live hunt-20261224-143106-ff17 14:44:14-33: "'All Kill' at a tree spirit"
         ~40 times a second with nothing sent, Logan standing 12 off it for 19 s till it was dropped; the same spin under
         four rules' lines in most sessions since 2026-12-22."""
-        if getattr(self.a, "winterlands", None) and (
-                (WL_PET_SIGHT_ONLY and now - self.pet_unseen_t.get(serial, -1e9) < WL_PET_UNSEEN_S)
-                or (WL_PETS_FOE_GUARD and now - self.guard_t < GUARD_REPEAT_S and self.on_pets(st, serial))):
+        if self.pets_unseen(st, serial, now) or (getattr(self.a, "winterlands", None) and WL_PETS_FOE_GUARD
+                                                 and now - self.guard_t < GUARD_REPEAT_S and self.on_pets(st, serial)):
             return True
         fx = self.effects.get(serial, {})
         at = fx.get("los_at")
