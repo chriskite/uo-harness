@@ -1,5 +1,5 @@
 {
- "note": "What the captures have shown by Logan in a dungeon: the hues of tinted ground art put down and of moving location effects ending within 3 tiles of him, and hostile creatures' emotes within 14 (a victim's name as <name>). tamer's defaults for the unknown (DEFAULT_GROUND, DEFAULT_EMOTE) fire only on what is not here. Written by `python harness/sim/default_scan.py --write`.",
+ "note": "What the captures have shown by Logan in a dungeon: the hues of tinted ground art put down and of moving location effects ending within 3 tiles of him, and hostile creatures' emotes within 14 (a victim's name as <name>). tamer's defaults for the unknown (DEFAULT_GROUND, DEFAULT_EMOTE) fire only on what is not here. Written by `python harness/sim/default_scan.py --write`. fx 2497 by hand (nightly 2026-12-25): the winter storm's hail (winterlands.json `specials`), 30 of the 31 defaults of 2026-12-23 to 25, no number of it on Logan; a rewrite needs a Winterlands capture among its captures.",
  "captures": [
   "20261012_102435",
   "20261012_135452",
@@ -565,6 +565,7 @@
   2437,
   2451,
   2458,
+  2497,
   2498,
   2499,
   2502,

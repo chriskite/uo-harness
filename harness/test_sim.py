@@ -22280,6 +22280,80 @@ def test_winterlands_mark_ahead():
     check("...before: onto the first tile inside it", off <= 6, f"{off} {n}")
 
 
+def test_winterlands_burrow_item():
+    print("== Winterlands: a snow serpent's '*submerges*' is said by a snow item on its tile, not the serpent (live 2026-12-24 "
+          "23:12:03, no rule heard it: -54 at 23:12:10): each of ours a ground mark till it comes up ==")
+    from sim import packets as P
+    w, m = wl_fight("snow serpent", (6684, 262), at=(6689, 262, 40), pets=(6686, 262))
+    loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6686, 262), (6686, 262)))
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            clock.advance(0.3)
+            loop.team.update(loop.state())
+            before = loop.team.mark_tiles()
+            w.send(P.says(0x5444B23A, "snow", "*submerges*", body=0x54CE), P.delete(m.serial))
+            loop.team.update(loop.state())
+            marks = loop.team.mark_tiles()
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    r = tamer.DIG_MARKS["*submerges*"]["snow serpent"][1]
+    check("Logan's tile and the pets' marked, its radius", not before and any(sim_cheb(t, (6684, 262)) <= 1 for t in marks)
+          and all(v[0] == r for v in marks.values()), f"{before} {marks}")
+
+
+def test_winterlands_hail_known():
+    print("== Winterlands: a winter storm's hail (effects in hue 2497) over Logan 6 off it is no unknown ground: he stays in "
+          "the vet supplies' reach of the pets (run review hunt-20261224-143106-ff17 finding 3: 3 of 3 stepped out of it "
+          "mid-channel, ScarletUOhansson dead) ==")
+    # live 14:51:52: on (6707, 297), 5 from the pets, a channel running; the hail's pieces round him, a step to 7 off them
+    from sim import packets as P
+
+    def run(hue):
+        w, m = wl_fight("winter storm", (6697, 289), at=(6691, 286, 1), pets=(6693, 286))
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6693, 286), (6693, 286)))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                for _ in range(8):                           # past the look after the arrival (DEFAULT_JUMP_S)
+                    clock.advance(0.5)
+                    w._warm(m, True)
+                    loop.team.update(loop.state())
+                for g, dx, dy in ((0x45EC, 0, 0), (0x45F2, 1, 0), (0x45E5, 0, 1), (0x45F3, -1, 0)):
+                    w.send(P.effect(0, 0, 0, g, m.x, m.y, m.z + 15, 6697 + dx, 289 + dy, 5, speed=2, hue=hue))
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                clock.advance(0.6)
+                loop.team.update(loop.state())
+        finally:
+            store.close()
+            simclock.uninstall(patched)
+        return "default (P1): unknown moving effects" in buf.getvalue()
+    check("the hail: no default; the same pieces in a hue no capture has: the default", (run(2497), run(2942)) == (False, True),
+          str((run(2497), run(2942))))
+
+
+def test_raised_mid_walk_guard():
+    print("== a pet that dies and is raised within one of Logan's walks gets 'All Guard Me' like any raised one (it is on "
+          "follow then; the tick between the two never saw its ghost) ==")
+    w = tidal_world((6840, 2082), [], z=-28, team="FlUOrencePugh, ScarletUOhansson")
+    loop, clock, store, patched = hurt_loop(w, 100)
+    flu = f"0x{w.pets()[0].serial:08X}"
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            clock.advance(0.3)
+            loop.team.update(st := loop.state())
+            loop.team.guard_needed = False
+            st["world"]["mobiles"][flu]["dead"] = True
+            loop.check_guards(st)                             # a step of the walk with its ghost in view
+            st["world"]["mobiles"][flu]["dead"] = False
+            loop.check_guards(st)
+            loop.team.update(st)                              # the tick after the walk
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    check("'All Guard Me' due", loop.team.guard_needed and loop.team.raise_guard, "")
+
+
 def test_winterlands_melee_no_wiki():
     print("== Winterlands: a slush water's swing on Logan (no wiki melee for the type: its numbers are the pets') lands "
           "a number instead of crashing the run ==")
@@ -22939,6 +23013,7 @@ def main():
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
               test_winterlands_on_us_first,
               test_winterlands_mark_ahead,
+              test_winterlands_burrow_item, test_winterlands_hail_known, test_raised_mid_walk_guard,
               test_winterlands_melee_no_wiki,
               test_winterlands_storm_strike, test_winterlands_enforcer_carve, test_winterlands_throws_on_its_target,
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,

@@ -6799,6 +6799,9 @@ class Team:
         if not self.roster:
             return                        # before setup: the events so far are history
         evs, now = self.h.link.events, time.monotonic()
+        for s in self.roster:             # dead and raised within one walk: on follow, update never saw the ghost (raise_guard)
+            if (st["world"]["mobiles"].get(f"0x{s:08X}") or {}).get("dead"):
+                self.dead_since.setdefault(s, now)
         fresh = {}                        # name -> the tiles newly named in these events, logged once a volley
         self._pos_snap(st)
         if self.scout_traps:
