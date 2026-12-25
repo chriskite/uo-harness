@@ -1923,6 +1923,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   they are on it, and the walk back went to 4 off a pet on it; now the walk back's tile is out of the band where one is
   within reach, and it waits on the stand-off's tile while the first wave is due. test_sim `test_cavernam_crag_rejoin`
   (that layout: the walk and -57 before, the hold after).
+  **...and past a hit about to land** (`REJOIN_MARK`, `Team.rejoin_landing`, nightly 2026-12-25; run review
+  hunt-20261224-215418-906b, finding 2): while a ground mark, a wound-up hit or an emote's landing (`landing_zone`)
+  covers the pet's tile or the straight way to it, the walk back waits on its tile, logged once a hit: "back to
+  ScarletUOhansson at (x, y) (9 tiles): held on (x, y), a hit is about to land on (x, y), 7+ off it is clear"; one that
+  comes on the way stops the walk ("a hit is about to land on (x, y) on the way"). With him in one already the
+  stand-off steps out first. Live 2026-12-24 22:48:01 he had just stepped 7 off a shardling's crystal and went back past
+  it to the pets; its shards 1.3 s later took 130 by their bleed, lowest 23. test_sim
+  `test_winterlands_crystal_rejoin` (docs/SIM.md "Winterlands: the walk back past a crystal").
   **An apparition's blink**
    (since 2026-10-17; user: "when an apparition vanishes we know its going to pop out on the player/pet it
    was aggro'd on ... right now we just wait there to get hit for like -47"): on its "*phases*" the pet it

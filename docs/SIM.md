@@ -10352,3 +10352,24 @@ Measured by a WorldRuntime replay of the eight captures of `calibration.tags` (2
   3-4 off it: 507 an hour on him, 29 % of the time within 4 before, 6 % after. Main's runner in this simulator (24 runs):
   107 an hour, 0.08; without its keep-off (16 runs) 585, 0.33. Weighted by the live hours 288 an hour and 0.19, live
   325 and 0.14.
+
+### Winterlands: the walk back past a crystal (nightly 2026-12-25)
+
+Live 2026-12-24 22:48:01 (hunt-20261224-215418-906b, run review finding 2; docs/NIGHTLY_TODO.md `rejoin-into-crystal`):
+a shardling's crystal on (6747, 177), Logan stepped to (6740, 179), 7 off it, and in the same second "back to
+ScarletUOhansson at (6749, 180)" walked him past it; its shards at 22:48:02.27, 130 by their bleed, lowest 23.
+`Team.rejoin` asked no ground mark. Now it waits while a hit due within seconds (`landing_zone`) covers the pet's tile or
+the straight way there, and stops for a new one (`tamer.REJOIN_MARK`, `Team.rejoin_landing`). test_sim
+`test_winterlands_crystal_rejoin`: those tiles, back 1.3 s before the burst: 4 off it and impaled before, 7 off till it has
+burst and then back now. 48 runs, Winterlands normal, seed 17 (the black ice's radius 22 in both arms):
+
+| | `REJOIN_MARK` off | on |
+|---|---|---|
+| runs with a Logan death | 8 | 7 |
+| value banked an hour | 20,921 | 20,991 |
+| damage on Logan an hour | 1,735 | 1,703 |
+| the shardling's bleed on him an hour | 30 | 38 |
+| pet deaths an hour | 0.30 | 0.30 |
+
+The hold came 0.3 times an hour (7 in 23.6 h), so the batch shows only that it costs nothing; the bleed's difference is not
+its doing as far as 7 holds can say.

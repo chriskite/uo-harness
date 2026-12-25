@@ -133,19 +133,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   Tidal Tomb 3; "too far" lines a run, value/h, runs with a Logan death. Not kept if damage on Logan rises with no value.
 - **Evidence so far**: 2026-12-24: 14 of 309.
 
-### rejoin-into-crystal: FIX: the walk back to the pets goes into a crystal he just stepped out of
-
-- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-215418-906b finding 2.
-- **Where**: winterlands (shardling); any ground mark that lands later.
-- **Question**: none.
-- **Until then**: `Team.rejoin` (harness/tamer.py) asks no ground mark: 22:48:01 "back to ScarletUOhansson at (6749,180)"
-  went past the crystal on (6747,177) he had left a second before; it burst at 22:48:02.27, 130 damage by its bleed, lowest 23.
-- **Look**: that moment in session_20261224_105200.
-- **Decide**: already settled: rejoin waits while a mark about to land (`landing_zone`, `mark_tiles`) covers the pet's tile
-  or the way to it, as `rejoin_spray` does for a sprayer's line, and the walk stops for a new one. Test: a crystal between
-  Logan and the pets: no step into its reach till it has burst, then he goes back. Batch: Winterlands.
-- **Evidence so far**: 2026-12-24: 1.
-
 ### black-ice-second-wave: FIX: the black ice's second wave reaches the tile he stepped out to
 
 - **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-215418-906b finding 3.
@@ -642,6 +629,24 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   of 5 days: no evidence for `cpu_budget.SMT = False`).
 
 ## Done
+
+### rejoin-into-crystal: FIX: the walk back to the pets goes into a crystal he just stepped out of (done 2026-12-25)
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-215418-906b finding 2.
+- **Where**: winterlands (shardling); any ground mark that lands later.
+- **Question**: none.
+- **Until then**: `Team.rejoin` (harness/tamer.py) asks no ground mark: 22:48:01 "back to ScarletUOhansson at (6749,180)"
+  went past the crystal on (6747,177) he had left a second before; it burst at 22:48:02.27, 130 damage by its bleed, lowest 23.
+- **Look**: that moment in session_20261224_105200.
+- **Decide**: already settled: rejoin waits while a mark about to land (`landing_zone`, `mark_tiles`) covers the pet's tile
+  or the way to it, as `rejoin_spray` does for a sprayer's line, and the walk stops for a new one. Test: a crystal between
+  Logan and the pets: no step into its reach till it has burst, then he goes back. Batch: Winterlands.
+- **Evidence so far**: 2026-12-24: 1.
+- **Answer (nightly 2026-12-25)**: built as decided (`tamer.REJOIN_MARK`, `Team.rejoin_landing`; docs/HUNT_LOOP.md "...and
+  past a hit about to land"). test_sim `test_winterlands_crystal_rejoin`: the live tiles, impaled before, held 7 off till
+  the burst now; one put down on the way stops the walk. Winterlands, 48 runs seed 17: runs with a Logan death 8 -> 7,
+  damage on him 1,735 -> 1,703 an hour, value 20,921 -> 20,991 an hour (docs/SIM.md "Winterlands: the walk back past a
+  crystal"); the hold comes 0.3 times an hour, so the batch says no harm, the test says it works.
 
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live? (done 2026-12-24)
 

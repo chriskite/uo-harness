@@ -21415,6 +21415,78 @@ def test_winterlands_crystal():
           c is not None and len(c) == 4 and sim_cheb(c[3], c[0]) <= 6 and on_us, f"crystal {crystal} bleeds {on_us}")
 
 
+def test_winterlands_crystal_rejoin():
+    print("== Winterlands: the walk back to the pets waits for a shardling's crystal between Logan and them to burst, and "
+          "stops for one put down on the way (live 2026-12-24 22:48:01, back past the crystal he had just left: 130) ==")
+    # hunt-20261224-215418-906b, capture 20261224_105200: the crystal on (6747, 177) at 22:47:59, his tile; "stepping off
+    # it to (6740, 179)", there at 22:48:01, "back to ScarletUOhansson at (6749, 180) (9 tiles)" in that second, its
+    # shards at 22:48:02.27, five ticks of 26
+    from agent_link import cheb
+    crystal, off, pets = (6747, 177), (6740, 179), (6749, 180)
+
+    def run(rule, left_s):
+        """He starts back `left_s` before the burst (None: from 14 off, a crystal on a pet at his second step)."""
+        w, m = wl_fight("shardling", crystal, at=(6738, 179, 40), pets=pets)
+        sp = next(s for s in m.spec["specials"] if s.get("id") == "ice_shards")
+        m.spec = {**m.spec, "melee": None, "specials": [{**sp, "target": "player" if left_s is not None else "pet",
+                                                    "target_sight": False}]}
+        w.player.hits_max = 100
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=(pets, pets))
+        art = lambda: next((it for it in w.items.values() if it.get("kind") == "art"    # noqa: E731
+                            and it["graphic"] == 0xA248), None)
+        bled, orig, near = [], w._bleed_stack, []
+        w._bleed_stack = lambda o, s, src=None: (bled.append(o.name), orig(o, s, src))[1]
+        was, tamer.REJOIN_MARK = tamer.REJOIN_MARK, rule
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                if left_s is not None:
+                    m.cd["ice_shards"] = w.t
+                    while art() is None:
+                        clock.advance(0.1)
+                    m.cd["ice_shards"], until = 1e9, art()["until"]
+                    clock.advance(until - w.t - left_s)
+                    w._teleport(w.player, (*off, w.stand_z(*off, 46)))
+                else:
+                    w._teleport(w.player, (6735, 180, w.stand_z(6735, 180, 46)))
+                    walk, steps, until = w._walk, [], None
+
+                    def stepped(p):
+                        walk(p)
+                        steps.append(w.player.pos[:2])
+                        if len(steps) == 2:
+                            m.cd["ice_shards"] = w.t
+                    w._walk = stepped
+                clock.advance(0.3)
+                t0 = tamer.time.monotonic()
+                while tamer.time.monotonic() - t0 < 6 and w.player.alive:
+                    it = art()
+                    if it is not None:
+                        until = it["until"]
+                        m.cd["ice_shards"] = 1e9
+                        near.append(cheb(w.player.pos, (it["x"], it["y"])))
+                    loop.team.update(loop.state())
+                    if not loop.team.rejoin(loop.state()):
+                        clock.advance(0.2)
+        finally:
+            tamer.REJOIN_MARK = was
+            store.close()
+            simclock.uninstall(patched)
+        return w.player.name in bled, near, cheb(w.player.pos, pets), out.getvalue()
+
+    bled, near, end, log = run(True, 1.3)
+    check("the crystal between him and the pets: no step into its 6 till it has burst, then back to them, not impaled",
+          not bled and near and min(near) >= 7 and end <= 4 and "a hit is about to land" in log,
+          f"bled {bled} off it {near} ends {end} off the pets")
+    bled, near, end, log = run(False, 1.3)
+    check("...before (tamer.REJOIN_MARK off): he walks into it and is impaled, as live", bled, f"off it {near}")
+    bled, near, end, log = run(True, None)
+    check("one put down on the way stops the walk out of its reach till it has burst",
+          not bled and near and min(near) >= 7 and end < 7 and "held on" in log, f"{near} {end} {log[-900:]}")
+    bled, near, end, log = run(False, None)
+    check("...before: on to the pets into it", bled, f"{near} {end} {log[-300:]}")
+
+
 def test_winterlands_black_ice():
     print("== Winterlands: a black ice's ice shards (its action 5, 0.6 s later down its 90-degree cone at what it "
           "fights, 12 tiles): live 23:22:41-59 Logan 4 behind the pets on its line hit 3 of 3; the runner keeps him out "
@@ -22322,7 +22394,7 @@ def main():
               test_winterlands_conductor, test_winterlands_session, test_winterlands_score, test_winterlands_gifts,
               test_winterlands_hunt, test_winterlands_ghost, test_winterlands_crystal, test_winterlands_black_ice,
               test_winterlands_mechanical_charge,
-              test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order,
+              test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order, test_winterlands_crystal_rejoin,
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
               test_winterlands_on_us_first,
               test_winterlands_melee_no_wiki,

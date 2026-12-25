@@ -1244,6 +1244,11 @@ def spray_cue(kind: str, ev: dict) -> bool:
 
 
 REJOIN_SPRAY = True           # a switch for the simulator
+# The walk back to the pets (rejoin) waits while a hit due within seconds (landing_zone: a ground mark, a wound-up hit)
+# covers the pet's tile or the straight way to it, and stops for one that comes on the way (rejoin_landing; P1). Live
+# 2026-12-24 22:48:01 (hunt-20261224-215418-906b) it went back past a shardling's crystal he had just stepped 7 off; its
+# shards 1.3 s later, 130 by their bleed, lowest 23 (docs/HUNT_LOOP.md)
+REJOIN_MARK = True            # a switch for the simulator
 SPRAY_AHEAD = 2               # standoff_tile: a tile this much farther down a cone ranks below one beside or behind it (the
 #                               bedrock walks at its target and turns with it: live 2026-10-28 22:04:40-48 and 22:18:01-05
 #                               two came on 5-7 tiles; the user stood beside it 56 % of the time, in front beyond 8 only 8 %)
@@ -2509,6 +2514,7 @@ class Team:
         self.shock = None                # (monotonic time, tile): a mechanical charge on us there (TEXT_SHOCK)
         self.shock_pet_t = -1e9          # monotonic time of the last one over a pet
         self.windup_stuck = None         # (serial, emote, time) of the wind-up last logged with no tile out of its reach
+        self.mark_held = None            # rejoin's wait for a hit about to land: (its tile, tiles to keep), logged once
         self.spray_t = {}                # sprayer serial -> monotonic time its wave is past (its wind-up + SPRAY_WARN_S)
         self.spray_cue = {}              # knockback sprayer serial -> monotonic time of its cue (SLAM_WAKE: the soonest)
         self.slam_woke = set()           # SLAM_WAKE sprayers seen in war mode, till out of it or out of view
@@ -8998,6 +9004,18 @@ class Team:
         if serial in seen and dist <= self.a.vet_range + COVER_STILL_X and (still := self.still_cover(st)) \
                 and not self.shot_at(v := self.view(st), still, v.pos):
             return False                  # out of a still area hitter's sight, the pets well (COVER_STILL_X)
+        due = self.rejoin_landing(st, pos, at) if REJOIN_MARK else None
+        if due is not None:
+            self.rejoin_at = {}           # a pet standing through the wait isn't stuck, nor by a walk back cut short for it
+            if self.mark_held != due:
+                self.mark_held = due
+                self.count("rejoin_mark_holds")
+                log(f"back to {name} at {at} ({dist} tiles): held on {tuple(pos[:2])}, a hit is about to land on "
+                    f"{due[0]}, {due[1]}+ off it is clear")
+            h.doing("hold", f"Waiting for the hit on {due[0][0]},{due[0][1]} before going back to {name}", tuple(pos[:2]))
+            time.sleep(0.2)
+            return True
+        self.mark_held = None
         stood = self.rejoin_at.get(serial)
         self.rejoin_at = {s: ((p["x"], p["y"]), now) for s, p in seen.items() if not p["dead"]}
         if serial in seen and dist <= COMMAND_R and stood is not None and stood[0] == at \
@@ -9079,12 +9097,19 @@ class Team:
             z_ok = (lambda z, pz=pz: abs(z - pz) <= REJOIN_LEVEL_DZ)
             log(f"back to {name}: it stands {abs(pz - mz)} below or above us (z {pz} to our {mz}); the walk ends on "
                 f"its level")
+        halt = stop or (lambda s: (why := h.leave_reason(s)) and why[0])
+        under = {t for t, keep in self.landing_zone(st).items() if cheb(t, pos) < keep}    # on us already: walked out of
+
+        def landing_stop(s):
+            if why := halt(s):
+                return why
+            hit = self.rejoin_landing(s, h.pos(s), where(), under) if REJOIN_MARK else None
+            return None if hit is None else f"a hit is about to land on {hit[0]} on the way"
         try:
             with self.around_areas(st, melee=True) if to is not None else contextlib.nullcontext():
                 h.mover.walk_to((lambda: to[:2]) if to is not None else where, 0 if to is not None else r, label,
                                 max_moves=3 * combat.VIEW_RANGE, urgent=True, mobile_wait=0, z_ok=z_ok,
-                                stop=stop or (lambda s: (why := h.leave_reason(s)) and why[0]),
-                                max_route=2 * dist + REJOIN_DETOUR_STEPS)
+                                stop=landing_stop, max_route=2 * dist + REJOIN_DETOUR_STEPS)
         except Abort as e:
             if not str(e).startswith(label):
                 raise
@@ -9095,6 +9120,20 @@ class Team:
                 self.say("all follow me")
                 self.follow_until, self.follow_called = time.monotonic() + STUCK_FOLLOW_S, True
         return True
+
+    def rejoin_landing(self, st, pos, at, under=None) -> tuple | None:
+        """REJOIN_MARK: (tile, tiles to keep from it) of a hit due within seconds (landing_zone) that covers the pet's tile
+        `at` or the straight way there from `pos`, else None. `under` None: before the walk, None too with us in one
+        already (the stand-off's to step out of); else on the walk, those tiles left out."""
+        zone = {t: keep for t, keep in self.landing_zone(st).items() if not under or t not in under}
+        if not zone or (under is None and self.zone_depth(zone, pos)):
+            return None
+        t, end = tuple(pos[:2]), tuple(at[:2])
+        way = [t]
+        while t != end:
+            t = nav.step(t, nav.facing(t, end))    # not nav.direction: the pet is steps away
+            way.append(t)
+        return next(((c, keep) for c, keep in zone.items() if any(cheb(c, t) < keep for t in way)), None)
 
     def rejoin_shot(self, st, pet: dict, dist: int, r: int):
         """REJOIN_SHOT: rejoin's walk to `pet` (a pets() entry `dist` off; the walk ends within `r` of it) from out of
