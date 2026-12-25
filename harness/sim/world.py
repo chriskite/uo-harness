@@ -95,6 +95,9 @@ PACK_WEIGHT = None        # (base, max) stones: the pack weighs base + 0.01 a go
 RESUPPLY = None           # {loadout kind: amount}: at each landing home the pack's stacks of those kinds are set to the
 #                           amount (live the drop-off's shelf Resupply, and XP farming's top-up: loop_hunt --carry-vet /
 #                           --carry-heal); None: never refilled. --set "sim.world.RESUPPLY={'vet':400,'heal_potion':90}"
+UNSEEN_FILL = True        # run.py: a scenario with `unseen_fill` keeps each spawn with a `fill` up that share of the time though
+#                           no other player is shown (`others` off): the level's other hunters, out of our view. A switch
+#                           for the batches (--set sim.world.UNSEEN_FILL=False: every spawn up at the start, as before)
 POUCHES = 0               # live trapped pouches (pouch 0x0E79, hue 38) in Logan's pack at the start beside the loot bag
 #                           (LOOT_BAG): not in his live loadout (docs/SIM.md "The Ossuary: red players"); a double-click
 #                           sets one off, its 1 hit breaks a Paralyze (knowledge #1260, #9808). --set sim.world.POUCHES=3
@@ -573,6 +576,7 @@ class World:
         self.left_pets = set()                # serials of pets a moongate or a recall left (pets_left)
         oth = scenario.get("others") or {}
         self.others_on = bool(oth.get("enabled"))
+        self.unseen_on = self.others_on or bool(scenario.get("unseen_on"))   # run.py, by the scenario's `unseen_fill`
         self.orng = random.Random(seed * 7919 + 17)  # the other players' own draws: the rest of the world's stay put
         self.wrng = random.Random(seed * 104729 + 3)  # spawn spread and idle wander: the rest of the world's stay put
         self.next_other_t = None              # the next other player's arrival on the level
@@ -775,6 +779,8 @@ class World:
                 self._spawn(i)
         if self.others_on:
             self._others_setup()
+        elif self.unseen_on:
+            self._unseen_start(None)
         for i, h in enumerate(sc.get("healers", [])):
             # a town healer (its offers: _healer_offers); serials of their own, so the monsters' stay as they were
             x, y = h["at"][:2]
@@ -863,10 +869,14 @@ class World:
         for _ in range(n):
             self._other_arrive(stay=self.orng.random() * self._oroll(st))
         self.next_other_t = self.orng.expovariate(rate) if rate > 0 else None
-        fill = o.get("unseen", {}).get("start_fill", 1.0)
+        self._unseen_start(o.get("unseen", {}).get("start_fill", 1.0))
+
+    def _unseen_start(self, fill: float | None):
+        """The spawns the level's other hunters have down at the start: each up at its own `fill`, else at `fill` (None:
+        up)."""
         for i, sp in enumerate(self.spawns):
-            m = self.mobs.get(sp["mob"])
-            if m is not None and self.orng.random() >= sp.get("fill", fill) and not m.spec.get("passive"):
+            m, f = self.mobs.get(sp["mob"]), sp.get("fill", fill)
+            if m is not None and f is not None and self.orng.random() >= f and not m.spec.get("passive"):
                 self._unseen_kill(m, due=self.orng.uniform(0, self._respawn_s(i)[1]))
 
     def _respawn_s(self, i) -> list:
@@ -875,14 +885,17 @@ class World:
     def _unseen_tick(self):
         """Once a second: each idle spawned monster out of our view goes to the level's other hunters at
         1 / `others.unseen.life_s` a second (scenario note); a spawn with its own `fill` (the measured share of its time
-        it is up) at the rate that keeps it there: fill / (1 - fill) x its mean respawn."""
-        life = self.sc["others"].get("unseen", {}).get("life_s")
-        if not life:
+        it is up) at the rate that keeps it there: fill / (1 - fill) x its mean respawn. With `others` off those spawns
+        alone (`unseen_on`)."""
+        life = self.sc["others"].get("unseen", {}).get("life_s") if self.others_on else None
+        if not life and self.others_on:
             return
         pl = self.player
         for m in [m for m in self.mobs.values() if m.kind == "monster" and m.alive and m.spawn is not None
                   and m.target is None and not m.warmode and not m.spec.get("passive") and cheb(m.pos, pl.pos) > VIEW]:
             fill = self.spawns[m.spawn].get("fill")
+            if fill is None and not life:
+                continue
             mine = life if fill is None else fill / max(1.0 - fill, 1e-6) * sum(self._respawn_s(m.spawn)) / 2
             if self.orng.random() < 1.0 / mine:
                 self._unseen_kill(m)
@@ -1917,6 +1930,7 @@ class World:
                 self.reds.act(m)
         if self.others_on and int(round(t / TICK_S)) % 10 == 0:
             self._others_sample()
+        if self.unseen_on and int(round(t / TICK_S)) % 10 == 0:
             self._unseen_tick()
         if self.eerie_on:
             self._eerie_tick()

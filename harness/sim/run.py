@@ -325,6 +325,7 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
     from sim.link import SimLink
     from sim import chain, pets
     from sim.scenario import bard_eff, load, play, select_level
+    from sim import world as world_mod
     from sim.world import World
 
     for s in sets:
@@ -345,6 +346,8 @@ def run_once(seed: int, extra: list[str], scenario: str = "mausoleum", minutes: 
             if flag not in sc:
                 raise ValueError(f"--{flag}: scenario {scenario} has no `{flag}` block")
             sc[flag]["enabled"] = True
+    if world_mod.UNSEEN_FILL and sc.get("unseen_fill") and others is not False:
+        sc["unseen_on"] = True               # the other hunters' kills out of our view (World._unseen_tick)
     if others is False and "others" in sc:
         sc["others"]["enabled"] = False
     if reds is not True and reds:

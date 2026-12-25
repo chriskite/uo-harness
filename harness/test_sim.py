@@ -22015,6 +22015,35 @@ def test_winterlands_treewalk():
           f"{gone / 6000:.2f} {held}")
 
 
+def test_tidal_spawn_fill():
+    print("== Tidal Tomb: half the spawns up (live 2026-12-18 to 12-25: the giant astral zoa by level 3's arrival up at 85 "
+          "of 159 arrivals; 18.8 monsters seen on the walk in through level 2, n=173, respawns in its 213 s among them, "
+          "where 45 spawns lie in view of it) ==")
+    path = [(6834, 2079), (6850, 2060), (6866, 2040), (6880, 2010), (6884, 1980), (6884, 1950), (6884, 1929)]
+    seen, zoa, never, n = 0, 0, 0, 0
+    for seed in (3, 4):
+        sc = load_scenario("tidal_tomb")
+        sc["unseen_on"] = True               # as run.py does for a scenario with `unseen_fill`
+        w = World(sc, seed=seed)
+        for k in range(60):
+            for _ in range(60):
+                w.t += 1.0
+                w._unseen_tick()
+                due = [i for t, i in w.spawn_due if t <= w.t]
+                w.spawn_due = [(t, i) for t, i in w.spawn_due if t > w.t]
+                for i in due:
+                    w._spawn(i)
+            up = [(m.key, tuple(w.spawns[m.spawn]["at"][:2])) for m in w.mobs.values()
+                  if m.kind == "monster" and m.spawn is not None]
+            n += 1
+            seen += sum(any(sim_cheb(at, p) <= 18 for p in path) for _, at in up)
+            zoa += ("giant astral zoa", (7158, 2195)) in up
+            never += ("giant combustive zoa", (7116, 2057)) in up
+    check("a third of the 37 spawns in view of the way through level 2 up at once", 8 <= seen / n <= 16, f"{seen / n:.1f}")
+    check("the zoa by the arrival up about half the time", 0.35 <= zoa / n <= 0.72, f"{zoa / n:.2f}")
+    check("the combustive zoa none of 38 passes found at its October tile hardly ever", never / n <= 0.08, f"{never / n:.2f}")
+
+
 def test_winterlands_spawn_fill():
     print("== Winterlands: a spawn's `fill`, the share of its time it is up (the level's other hunters take it the rest) ==")
     sc = load("winterlands")
@@ -22322,6 +22351,7 @@ def main():
               test_tidal_bedrock_spray, test_spray_stand_off,
               test_spray_windup_fewest_steps, test_spray_loot_wait, test_spray_hold_awake,
               test_tidal_bubbles, test_tidal_marinerbane, test_bubbles_step_off, test_tidal_level3_bursts,
+              test_tidal_spawn_fill,
               test_tidal_level3_reach, test_tidal_gcz_spell_on_logan,
               test_tidal_recall_rule, test_tidal_backlash, test_tidal_pressure, test_tidal_specials5, test_avoid_backlash,
               test_area_hitters, test_shy_by_ai, test_backspawn_on_arrival, test_retreat_by_the_pets, test_wail_far_reach,
