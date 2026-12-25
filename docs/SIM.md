@@ -4798,6 +4798,11 @@ since 2026-12-20 (the pets-first walk on), 10 came up on him standing in a lead'
   15 -> 9 of the crossings; all damage 16.6 -> 14.0 a crossing, the dig 16 -> 0 an hour, the feed 0 -> 11; the median
   crossing 170 -> 176 s, no death in either; one walk in of the 48 given up (the pets not within 3 at the teleporter) to
   none. First crossings only, no level 3 batch. Test: `test_tidal_ooze_keep`. What follows is with the keep of 3.
+- **A keep of 5, tried and left out (nightly 2026-12-25):** Tidal Tomb 3 under the live lags on that night's joined runner,
+  96 runs (seeds 17-64 and 65-112), 4 -> 5: the ooze on Logan 51 -> 33 an hour on level 1, but the halves went 55 -> 3 and
+  47 -> 62; all damage there 496 -> 307, runs with a Logan death 7 -> 3, value an hour level. Two replays got worse with it:
+  `test_tidal_lead_ooze` (12 of ooze on him in seed 2, none before) and `test_tidal_grip_kill` (no 'All Kill' at the gripper
+  in seed 1). Worth another look with those two solved.
 - **What was left of the ooze:** 3.3 on Logan a simulated crossing to live's 1.5 (since 2026-12-20). In the traces
   the noughtilus comes at a pet standing 1 off Logan on 'All Follow Me' or 'All Guard Me': he steps 3 off, the pets come
   up beside him again or it takes its tile beside them, 2 from him, and oozes before his next step. Within 2 of him
