@@ -22992,6 +22992,14 @@ def test_winterlands_outrider_numbers():
           str(collections.Counter(ticks)))
     check("its harpoons 15-29, the median 19-26", len(shots) >= 50 and 14 <= shots[0] and shots[-1] <= 30
           and 19 <= shots[len(shots) // 2] <= 26, f"{shots[:1]} {shots[len(shots) // 2:][:1]} {shots[-1:]} n={len(shots)}")
+    # once on a pet its harpoons stay on them (live 1 of 126 at Logan within 10 of it after one at another)
+    w, m = wl_fight("boreal outrider", (6663, 250), at=(6663, 258, 40), pets=(6664, 262))
+    w.player.hits = w.player.hits_max = 10 ** 6
+    m.spec = {**m.spec, "ranged": load("winterlands")["creatures"]["boreal outrider"]["ranged"], "melee": None}
+    hurts = _log_hurts(w)
+    w.run_until(w.t + 300)
+    on = collections.Counter("logan" if v is w.player else "pet" for _t, v, k, n in hurts if k == "spell" and n)
+    check("fighting a pet, at most 5 of its ~90 harpoons at Logan 8 off", on["pet"] >= 60 and on["logan"] <= 5, str(dict(on)))
 
 
 def test_winterlands_throws_on_its_target():

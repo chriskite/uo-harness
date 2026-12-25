@@ -2201,6 +2201,8 @@
       ],
       "every_s": 3.3,
       "range": 10,
+      "at_player_p": 0.01,
+      "at_player_p_note": "nightly 2026-12-25 (the nine calibration.tags, its 258 harpoons 0x257B in view): with Logan within 10 of it the harpoon after one at a pet or another player's side was at him 1 of 126 times (0 of 59 after one at our pets); the other 15 at him opened its fight or followed such a one. world.SHOT_AT_PLAYER_P's 0.2 before",
       "note": "its harpoon, effect 0x257B, 6 captures 2026-12-19..24: at the pets 77 times from 0-8 tiles, 70 numbers 12-68 (median 46); at Logan 12 from 7-10, 12 numbers 11-31 (median 25), 3.3 s apart (live 2026-12-24 22:09:14-21), each 'A serrated harpoon causes bleeding and reduces your ability to heal!' (`specials` bleed). damage_player [11, 31] before, as seen and with its bleed ticks of 11 among them (nightly 2026-12-25: n=25 harpoons on him with the ticks out, tags 20261219_230549 to 20261224_105200, 15 / 23 / 29 as seen (p10 / median / p90), / 0.81 for his song). calibrate's swing_s for it (1.61 since tag 20261224_105200) is its ticks on the pets: its throws, animation 26, come 3.33 s apart at the least (n=46), and the world takes `every_s` alone within its range"
     },
     "tundra shaman": {

@@ -10449,6 +10449,12 @@ normal week) added to both `calibration.tags`.
   `tick_player` [11, 11] -> [12.3, 13.6]. 25 harpoons over five captures 15 / 23 / 29 (p10 / median / p90):
   `damage_player` [11, 31] -> [18.5, 35.8, 28.4]. As he takes them in the simulator: ticks 9 -> 10-11, a harpoon's median
   18 -> 23. Test `test_winterlands_outrider_numbers`.
+- **Whom it throws at**: of 258 harpoons in view over the nine captures 16 went at Logan, 15 of them opening its fight; with
+  him within 10 of it the one after a harpoon at another was at him 1 of 126 times (0 of 59 after one at our pets).
+  `at_player_p` 0.01 (`SHOT_AT_PLAYER_P`'s 0.2 before gave it and its bleed 340 an hour on Logan in the batch below).
+  After it (32 runs, seed 17, the same seeds): the outrider and its bleed 343 -> 213 an hour (live 45), on Logan 1,708 ->
+  1,564 (-70 +- 87 a run; live 1,829, 1,640-2,051), kills 246 -> 243, runs with a death 4 -> 3. Still open: it opens on
+  him oftener than live, and the simulator meets 5.7 an hour to live's 3.9.
 - **What calibrate moved** (`creature_spec`, old -> new): Winterlands' swings by 3 % at most, the slush's low hit 7 ->
   12. Tidal Tomb: the biolumen shellpod's swing 1.67 -> 1.58 s, the scourgeon's 1.80 -> 1.90, the ironscale grouper's
   2.39 -> 2.26, the other swings 3 % at most, no melee median more than 4 % but the soulcatcher's 46 -> 38.5 (not used,
