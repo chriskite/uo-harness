@@ -2509,7 +2509,10 @@ class World:
         d = cheb(m.pos, tgt.pos)
         if ranged and d <= ranged["range"] and self._shot_sees(m, tgt, ranged):
             if ranged.get("first_s") and "shot" not in m.cd:
-                m.cd["shot"] = t + self.rng.uniform(*ranged["first_s"])     # its first shot a while into the fight
+                # its first shot a while into the fight, with `first_early`'s `p` `s` after the war flag (as a burst's)
+                early = ranged.get("first_early")
+                m.cd["shot"] = t + self.rng.uniform(*(early["s"] if early and self.rng.random() < early["p"]
+                                                      else ranged["first_s"]))
             if t >= m.next_swing and t >= m.cd.get("shot", 0.0):
                 m.next_swing = self._due(m.next_swing, ranged["every_s"] * self.rng.uniform(0.85, 1.15))
                 self._cast(m, tgt, ranged)

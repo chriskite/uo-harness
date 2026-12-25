@@ -22796,12 +22796,13 @@ def test_tidal_zoa_first_single():
         for _ in range(200):
             m.cd, m.cast, m.next_swing, t0 = {}, None, w.t, w.t
             shots.clear()
-            while not shots and w.t - t0 < 30.0:
+            while not shots and w.t - t0 < 35.0:
                 w._attack(m, w.player, m.spec)
                 w.t += 0.1
             first.append(shots[0] - t0)
         in4, in10 = (sum(f <= s for f in first) / len(first) for s in (4.0, 10.0))
-        check(f"the {key}'s", min(first) >= 2.4 and in4 <= 0.25 and 0.2 <= in10 <= 0.65, f"{in4:.2f} {in10:.2f} {min(first):.1f}")
+        check(f"the {key}'s", min(first) >= 2.4 and 0.08 <= in4 <= 0.32 and 0.24 <= in10 <= 0.63,
+              f"{in4:.2f} {in10:.2f} {min(first):.1f}")
 
 
 def test_tidal_spawn_fill():
