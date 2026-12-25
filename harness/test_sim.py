@@ -19565,7 +19565,7 @@ def test_time_recall_rule():
 def _time_slam(w, m, facing_to, delay=0.5):
     """`m` (a greater headless) slams at once at `facing_to`'s side: its other specials off, its slam due in `delay`."""
     m.spec = {**m.spec, "step_s": 1e9, "specials": [sp for sp in m.spec["specials"] if sp.get("id") == "slam"]}
-    m.spec["specials"] = [{**sp, "alt": None} for sp in m.spec["specials"]]
+    m.spec["specials"] = [{**sp, "alt": None, "after_swing_s": None} for sp in m.spec["specials"]]    # (held: no swing)
     m.next_step = 1e9
     m.cd["slam"] = w.t + delay
     w._face(m, facing_to)
@@ -19909,7 +19909,8 @@ def _time_round_slam(start, kind, at, pets_at, face, z=0, lag=1.94, emote_lag=0.
     ala = next(p for p in w.pets() if p.name == "AlaFlambe")
     _hold_on(w, m, ala)
     m.spec = {**m.spec, "step_s": 1e9, "specials": [
-        {**sp, "alt": None, "wide": {**sp["wide"], "p": 1.0}} for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+        {**sp, "alt": None, "after_swing_s": None, "wide": {**sp["wide"], "p": 1.0}}    # (held: no swing)
+        for sp in m.spec["specials"] if sp.get("id") == "slam"]}
     m.next_step = 1e9
     m.cd["slam"] = 1e9
     for p in w.pets():
@@ -19957,6 +19958,47 @@ def test_time_headless_slam_round():
                                               ((7337, 1172), (7337, 1172)), (7337, 1172), z=-20)
     check("its slam on the pets, none of it on Logan (5+ off it when it landed)", on_pets and not on_us,
           f"Logan {on_us} pets {on_pets[:3]} at the hit {at_hit}")
+
+
+def test_time_headless_slam_beside():
+    print("== Time Dungeon: a greater headless slams only what stands beside it, 0.3-1.0 s after its first swing since its "
+          "war flag, never on its way there; a peace doesn't restart its 15 s clock ==")
+    # live (five captures 2026-12-18 to 12-23, 103 slams, nightly 2026-12-25): one of ours or another's pets 0-1 off it
+    # at 95 of the 98 with anyone in view; the first of a waking 0.30-1.01 s after its first swing 40 of 50; after a
+    # Peacemaking the next 15.0+ s after the last slam (8 of 8), 0.4-1.9 s after its war flag came back (7 of 8)
+    for seed in range(1, 6):
+        w = time_world((7350, 1197), [{"key": "greater headless", "at": [7359, 1187, -20]}], seed=seed)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        m.z = w.stand_z(m.x, m.y, -20)
+        m.hits = m.hits_max = 100000
+        m.spec = {**m.spec, "specials": [{**sp, "alt": None} for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        for p in w.pets():
+            p.mode, p.hits, p.hits_max = "stay", 100000, 100000
+            w._teleport(p, (7356, 1196, w.stand_z(7356, 1196, -20)))
+        m.target, m.threat = ala.serial, {ala.serial: 1e6}
+        w._warm(m, True)
+        cues, swings, orig = [], [], w._ev
+
+        def ev(name, /, **f):
+            if f.get("by") == m.serial and name in ("ability", "swing"):
+                (cues if name == "ability" else swings).append((w.t, sim_cheb(m.pos, ala.pos)))
+            return orig(name, **f)
+        w._ev = ev
+        while w.t < 20 and not cues:
+            w.run_until(w.t + 0.1)
+        first = cues[0] if cues else (None, None)
+        gap = first[0] - swings[0][0] if cues and swings else None
+        w.run_until(w.t + 1.5)
+        m.calm_until, m.target = w.t + 6.0, None           # pacified 6 s: its clock runs on
+        w.run_until(w.t + 6.1)
+        m.target, m.threat = ala.serial, {ala.serial: 1e6}
+        while w.t < 60 and len(cues) < 2:
+            w.run_until(w.t + 0.1)
+        again = cues[1][0] - cues[0][0] if len(cues) > 1 else None
+        check(f"seed {seed}: the first with the pet beside it 0.3-1.1 s after the first swing, the next 15-17.5 s after it",
+              first[1] is not None and first[1] <= 1 and gap is not None and 0.25 <= gap <= 1.15
+              and again is not None and 14.9 <= again <= 17.5, f"first {first} gap {gap} again {again}")
 
 
 def test_time_storm_keep():
@@ -22667,7 +22709,8 @@ def main():
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
-              test_time_headless_slam_round, test_time_earth_never_pulled,
+              test_time_headless_slam_round, test_time_headless_slam_beside,
+              test_time_earth_never_pulled,
               test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view, test_time_rare_spawns,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,
               test_time_locked_cells_known,

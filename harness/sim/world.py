@@ -364,6 +364,7 @@ class Mob:
     next_think: float = 0.0
     next_step: float = 0.0
     next_swing: float = 0.0
+    swing_from: float | None = None   # its first swing since its war flag came on (a spray's `after_swing_s`)
     seen_target_t: float = 0.0
     home: tuple = (0, 0, 0)
     spawn: int | None = None
@@ -1312,6 +1313,7 @@ class World:
     def _warm(self, m: Mob, on: bool):
         if m.warmode != on:
             m.warmode = on
+            m.swing_from = None
             if m.serial in self.viewing:
                 self.send(P.mobile(m.serial, m.body, m.x, m.y, m.z, noto=m.noto, flags=self._flags(m, on), d=m.d))
 
@@ -2522,6 +2524,8 @@ class World:
             if t >= m.next_swing and spec.get("melee"):
                 buff_x = m.buff.get("swing_x", 1.0) if m.buff_until > t else 1.0    # a soldier's after its bash
                 m.next_swing = self._due(m.next_swing, spec["swing_s"] * buff_x * self.rng.uniform(0.9, 1.1))
+                if m.swing_from is None:
+                    m.swing_from = t
                 hit = self.rng.random() < spec.get("hit_chance", 0.8) + self._cripple(tgt) \
                     - (tgt.spec.get("defense", 0.0) if tgt.kind == "pet" else 0.0)
                 self._ev("swing", by=m.serial, v=tgt.serial, hit=hit)
@@ -3587,6 +3591,13 @@ class World:
                 # an ocean bedrock (Tidal Tomb scenario note): animation 18, 0.71 s later a wave down its 90-degree
                 # frontal cone, one tile ring a 0.1 s, aimed at what it fights; a white wyrm's chill breath (Cavernam):
                 # action 4 (the wyrmling's 5), 1.33 s later, 6 tiles, a ring a 0.05 s
+                after = sp.get("after_swing_s")
+                if after and (cheb(m.pos, tgt.pos) > 1 or m.swing_from is None):
+                    continue                 # the greater headless's: only at what stands beside it, from its first swing on
+                if after and m.cd.get(key + " swing") != m.swing_from:
+                    m.cd[key + " swing"] = m.swing_from           # (since its war flag; its cooldown runs on through a peace)
+                    m.cd[key] = max(m.cd.get(key, 0.0), m.swing_from + self.rng.uniform(*after))
+                    continue
                 if key not in m.cd:
                     m.cd[key] = t + self.rng.uniform(*sp["first_s"])
                     continue

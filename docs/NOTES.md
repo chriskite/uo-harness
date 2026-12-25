@@ -14644,7 +14644,8 @@ through `WorldRuntime`; every mechanic below has its knowledge-store entry (#172
     90-degree frontal cone 4 tiles long (pets 109-129, Logan 42-45; in it 68 of 69, out of it 0 of 23), each pushed 4
     tiles straight away from it and held ('Unable to Move or Take Actions', icon 19; '*you are knocked off your
     feet!*' to Logan), a wall that stops the push one more number (pets 42-53, Logan 6-7); every 15.0-16.2 s, none
-    while pacified. '*enraged*' at its first damage: +25 % melee damage and attack speed for 30 s (its swings 2.54 s
+    while pacified. Only at what stands beside it, the first 0.3-1.0 s after its first swing (40 of 50); a peace doesn't restart its
+    clock (docs/SIM.md "Time Dungeon: the headless slams what stands beside it (nightly 2026-12-25)"). '*enraged*' at its first damage: +25 % melee damage and attack speed for 30 s (its swings 2.54 s
     apart). '*prepares to cleave*' (3 of 43 turns): its foes in front within 2, 53-58 on the pets. '*potion stuck*'
     over one is another player's sticky explosion potion.
   - **greater earth elemental**: '*raises fists for a ground slam*' (action 6, 10 frames), 0.73-1.09 s later (0.785 +

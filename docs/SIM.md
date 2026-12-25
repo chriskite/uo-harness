@@ -9782,6 +9782,29 @@ Logan alone: the walk went W and N round the pack by (7386, 1183) and (7389, 118
   pulled at once), so its batches can't show the rule: it ships on the replayed moment and the principle. Cavernam level 4
   (24 runs seed 17, more retreats), `RETREAT_PACK` 0 -> 7: runs with a Logan death 8 -> 7, value 178,808 -> 182,222 a game hour.
 
+### Time Dungeon: the headless slams what stands beside it (nightly 2026-12-25)
+
+The greater headless's slam was the damage review's last open mechanic here (377 an hour on Logan live, 280-309 under the
+live lags on the last two nights' runner). The question left open was whether a headless that wakes again after a
+Peacemaking restarts its first slam. It doesn't. The five captures with Time Dungeon in them (20261218_103034,
+20261218_190918, 20261219_115610, 20261220_113238, 20261223_211309) replayed, every '*slams the ground*' (103) with its
+war flags, its swings and each of ours:
+
+- **It slams only what stands beside it**: one of ours or another's pets was 0-1 off it at 95 of the 98 cues with anyone
+  in view, 3 off at the other three.
+- **The first of a waking comes right after its first swing**: 0.30-1.01 s after it in 40 of 50 (no cleave before it),
+  1.6-7.6 s in the rest; from the war flag that is 0.95-7.6 s, the time it takes to walk up to the pets.
+- **Its clock is 15.0 s at least and runs on through a peace**: 39 of 39 repeats 15.0 s or more after the last. Of the 8 that
+  had slammed before a Peacemaking, 7 slammed again 15.0-21.3 s after that slam, 0.4-1.9 s after their war flag came
+  back, the eighth 49 s after it.
+- **On Logan 15 times**, 9 of them its first slam ever and 13 the first since its war flag: 3 off it at the cue 9, 4 off 4,
+  5 and 6 off once each. The pets stood 1 off it, Logan 2-4 off the pets.
+
+The simulator slammed 0.7-5.7 s after the war flag wherever its target was: 83 of 373 cues (8 runs under the lags) and 13
+of the 28 hits on Logan came with its target 2-12 off. Now a spray's `after_swing_s` ([0.3, 1.0]): its target within 1 and
+that long after its first swing since its war flag (`Mob.swing_from`), its `every_s` running on through a peace. test_sim
+`test_time_headless_slam_beside` (fails before on 5 of 5 seeds).
+
 ## Aegis Keep (2026-12-19)
 
 User 2026-12-19: "I've crawled the Aegis Keep dungeon a few times yesterday and today. Use that data to build it in the
