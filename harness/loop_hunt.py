@@ -415,6 +415,11 @@ CALL_OFF_R = 2
 CALL_OFF_REPEAT_S = 8.0
 CALL_OFF_AWAY_R = 8
 CALL_OFF_MOVES = 12
+# ...but not one whose hit lands on everyone near it (Team.area_r: the winter storm) while that takes Logan: ours to fight
+# too until this long after its last one (leave_to_them). Called off, the pets came back to him with it: live 2026-12-25
+# 12:28:20-12:29:12 (hunt-20261225-113638-d3eb) six call-offs from two storms an ally had fought and an outrider, no 'All
+# Kill' at them, the storms 2 off him for 10 s wherever he stepped, 13 strikes, dead through a potion. 0: off
+THEIRS_STRIKE_S = 10.0
 # A flight with no hostile player tracked (hostile_spots: the reds a level away after the leave's teleporter, FLEE_FORGET
 # below) and a monster on us or coming (HuntLoop.coming): 'All Guard Me' and on, no stop (flight_guard; P5, P7); 'All
 # Follow Me' once a hostile player is tracked again, and beside the gate so they come through (the same review's finding
@@ -1076,6 +1081,7 @@ class HuntLoop:
         # named players whose fights we leave alone, as an ally's (hands_off; user 2026-12-21: "Sylvester [COOL]")
         self.hands_off = frozenset(hands_off.load(memory))
         self.theirs = set()          # serials a hands-off player was seen fighting (ally_seen): not ours while not on us
+        self.theirs_hit = {}         # ...serial -> monotonic of its last hit round itself on us (THEIRS_STRIKE_S)
         self.pet_notes = {}          # creature serial -> deque of (monotonic, (player serial, name) | None): hands_off_pets
         self.pet_owners = {}         # ...the last reading: {pet serial: owner name}
         self.pet_owner_t = -1e9
@@ -2371,10 +2377,10 @@ class HuntLoop:
             # dragon fighting beside our pets)
             if combat.attackable(world, key)[0] and (who := self.ally_fight(st, mob, s)) is not None:
                 self.ally_seen(s, mob, who)     # its corpse is theirs whoever ends up killing it (loot)
-            if s in self.theirs:
+            if self.leave_to_them(s):
                 # an ally's or a hands-off player's fight, seen now or before: never our target, not even on us or the
                 # pets (user 2026-12-21: "for allies and named players let's call off even if they come attack our
-                # mob"); call_off takes the pets off it
+                # mob"); call_off takes the pets off it. Unless its hits round itself take us (THEIRS_STRIKE_S)
                 continue
             if self.crawl is not None and s not in attacking and s != self.engaged \
                     and self.crawl.avoid(st, key, mob):
@@ -2569,6 +2575,26 @@ class HuntLoop:
         self.ally_fought[serial] = who
         self.theirs.add(serial)
 
+    def leave_to_them(self, serial: int) -> bool:
+        """An ally's or a hands-off player's monster (`theirs`) that isn't hitting us with everyone near it
+        (THEIRS_STRIKE_S)."""
+        return serial in self.theirs and time.monotonic() - self.theirs_hit.get(serial, -1e9) >= THEIRS_STRIKE_S
+
+    def theirs_strikes(self, st) -> None:
+        """theirs_hit: each of `theirs` in war mode whose hit on everyone near it reaches us (Team.strikes_us), with a hit
+        on us within tamer.HIT_ON_US_S."""
+        now, world = time.monotonic(), st["world"]
+        if not THEIRS_STRIKE_S or now - self.hurt_t.get(self.me(st), -1e9) > tamer.HIT_ON_US_S:
+            return
+        for s in self.theirs:
+            if s not in self.dead and self.team.strikes_us(st, s):
+                if self.leave_to_them(s):
+                    log(f"the {(world['mobiles'][key_of(s)].get('name') or 'monster')} 0x{s:08X} "
+                        f"({self.ally_fought.get(s, 'another player')}'s fight) hits us with everyone near it: ours too "
+                        f"till {THEIRS_STRIKE_S:.0f} s after its last hit")
+                    self.count("theirs_strikes")
+                self.theirs_hit[s] = now
+
     def call_off(self, st) -> bool:
         """The pets off a monster that is an ally's or a hands-off player's fight (`theirs`), ours first or not (user
         2026-12-21: "call off even if they come attack our mob"): a live pet in war mode within CALL_OFF_R of it, at most
@@ -2579,12 +2605,15 @@ class HuntLoop:
         True when it acted."""
         if self.team is None or not self.theirs:
             return False
+        self.theirs_strikes(st)
         world, now = st["world"], time.monotonic()
         pets = [p for p in self.team.pets(st) if not p["dead"]]
         if (h := self.call_off_hold) is not None:
             mob = world["mobiles"].get(f"0x{h:08X}")
             on_us = {serial_of(a["serial"]) for a in self.attackers(st)}
-            if mob is None or mob.get("x") is None or h in self.dead or (
+            if not self.leave_to_them(h):
+                self.call_off_hold = None       # ours to fight now (theirs_strikes): the 'All Kill' that follows
+            elif mob is None or mob.get("x") is None or h in self.dead or (
                     h not in self.team.pet_attackers(st) and h not in on_us):
                 self.call_off_hold = None
                 log(f"0x{h:08X} fights none of us now (their fight): 'All Guard Me'")
@@ -2594,7 +2623,8 @@ class HuntLoop:
             if mob is None or mob.get("x") is None or s in self.dead:
                 continue
             tile = (mob["x"], mob["y"])
-            if tamer.THEIRS_ON_US and any(serial_of(a["serial"]) == s for a in self.attackers(st)):
+            if not self.leave_to_them(s) \
+                    or tamer.THEIRS_ON_US and any(serial_of(a["serial"]) == s for a in self.attackers(st)):
                 continue                  # hitting Logan: the pets keep it till it is off him (P7)
             if not any(p["war"] and cheb((p["x"], p["y"]), tile) <= CALL_OFF_R for p in pets) \
                     or now - self.call_off_t.get(s, -1e9) < CALL_OFF_REPEAT_S:

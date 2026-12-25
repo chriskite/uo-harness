@@ -22452,6 +22452,62 @@ def test_winterlands_on_us_first():
     check("...one 10 off waits, as before", 'said "All Kill"' not in log and "no 'All Kill' at" in log, log[-300:])
 
 
+def _their_storms(seconds=20.0):
+    """Live 2026-12-25 12:28:57 (hunt-20261225-113638-d3eb): Logan on (6684, 273) at 69, two winter storms Lord Lutabor had
+    fought on the pets 5 off him, those at 47 and 30 %. -> (Logan's hits at the end, the storms' damage on him, call-offs,
+    'All Kill's sent, the log)."""
+    w, m = wl_fight("winter storm", (6684, 273), at=(6683, 279, 40), pets=(6683, 278),
+                    idle=(("winter storm", (6682, 279, 40)),))
+    storms = [o for o in w.mobs.values() if o.kind == "monster"]
+    loop, clock, store, patched = hurt_loop(w, 69, pets_at=((6683, 278), (6683, 278)))
+    pets = w.pets()
+    for o, pet in zip(storms, pets):
+        o.spec = {**o.spec, "step_s": 0.45}           # as live: 8 tiles in 3.5 s after the pets
+        o.calm_until, o.next_step, o.hits, o.hits_max = 0, 0, 10 ** 6, 10 ** 6
+        o.target, o.threat = pet.serial, {pet.serial: 1e9}
+        w._warm(o, True)
+        for sp in o.spec.get("specials", []):
+            o.cd[sp.get("id", sp["kind"])] = w.t + 0.5
+        loop.theirs.add(o.serial)
+        loop.ally_fought[o.serial] = "Lord Lutabor"
+    for p in pets:
+        p.rooted_until, p.hits_max, p.hits, p.target = 0, 10 ** 5, 45000, storms[0].serial
+        w._warm(p, True)
+    w.player.hits_max = 100
+    loop.args.winterlands, loop.args.pull_range = "normal", 12
+    hurts, out, k0 = _log_hurts(w), io.StringIO(), w.metrics["kill_commands"]
+    try:
+        with contextlib.redirect_stdout(out):
+            t0 = tamer.time.monotonic()
+            while tamer.time.monotonic() - t0 < seconds and w.player.alive:
+                loop.spot = loop.fight_spot = tuple(w.player.pos[:2])
+                loop.tick()
+                clock.advance(0.1)
+    finally:
+        store.close()
+        simclock.uninstall(patched)
+    log = out.getvalue()
+    took = sum(n for _, v, _k, n in hurts if v is w.player)
+    return w.player.hits if w.player.alive else 0, took, log.count("calling the pets off"), \
+        w.metrics["kill_commands"] - k0, log
+
+
+def test_winterlands_their_storms():
+    print("== Winterlands: two winter storms an ally fights, on our pets: once their strikes take Logan they are ours too, "
+          "'All Kill' at one and off them, not the pets called off and back with the storms (live 2026-12-25 12:29:12, "
+          "dead) ==")
+    import loop_hunt
+    hits, took, off, kills, log = _their_storms()
+    was, loop_hunt.THEIRS_STRIKE_S = loop_hunt.THEIRS_STRIKE_S, 0
+    try:
+        before = _their_storms()
+    finally:
+        loop_hunt.THEIRS_STRIKE_S = was
+    check("'All Kill' at a storm, less damage on him than with the pets called off", kills >= 1 and hits > 0
+          and took < before[1] and before[3] == 0, f"hits {hits} took {took} call-offs {off} kills {kills}; before "
+          f"{before[:4]}")
+
+
 def test_winterlands_black_ice_pulled():
     print("== Winterlands: a black ice is pulled though the store's fights with it cost more than --crawl-max-hits "
           "(--pets: --no-crawl-avoid-types); refused in silence, the patrol went on to 3 off it and it woke on Logan ==")

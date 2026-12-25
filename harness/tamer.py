@@ -235,6 +235,10 @@ WL_SIGHT_WAIT_S = 2.0         # ...then up to this long for a pet's tile to see 
 WL_PET_SIGHT_ONLY = True
 WL_PET_UNSEEN_S = 4.0
 WL_PETS_FOE_GUARD = True      # --winterlands: one already fighting the pets (Team.on_pets) gets 'All Guard Me', not 'All Kill'
+STRIKE_KILL = True            # ...but one an ally fought whose hit on everyone near it reaches us (Team.their_strike: the winter
+#                               storm) 'All Kill' at once: called off it the pets are on guard by us and bring it along (live
+#                               2026-12-25 12:28:57-12:29:12, hunt-20261225-113638-d3eb, dead). At every such monster, 384
+#                               simulated sessions: runs with a Logan death 16 -> 23, points level; not kept
 # --winterlands: a monster hitting us is held only with a live pet within this of it (free_threats; ALONE_R 3 for the
 # ones coming at us). Live 01:24:47-01:25:15 hunt-20261220-005701-ddc2: a winterlands enforcer carved Logan from 1 off
 # for 28 s (bleed 117 of the 290 that killed him) while the pets fought a minion and a worker 2-3 off it: one 'All
@@ -9601,6 +9605,15 @@ class Team:
         engaged = self.engaged(st, serial)
         if engaged or on_us:
             self.fought[serial] = (mob, now)
+        if STRIKE_KILL and getattr(self.a, "winterlands", None) and (engaged or on_pets) and self.kill_order != serial \
+                and self.their_strike(st, serial) and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S \
+                and not self.kill_unseen(st, serial, now):
+            log(f"{name} 0x{serial:08X} fights the pets on guard by us and its hit on everyone near it reaches us: 'All "
+                f"Kill' at it, then off it")
+            self.count("strike_kills")
+            self.guard_needed = False         # a guard owed from the last kill would call them back; due again after it
+            self.all_kill(serial)
+            return
         if engaged and (idle := self.idle_pet(st, mob, now)) \
                 and now - self.kill_t.get(serial, -1e9) >= KILL_REPEAT_S and not self.kill_unseen(st, serial, now):
             log(f"{idle} stands idle beside the fight with {name}: 'All Kill' at it")
@@ -10697,10 +10710,22 @@ class Team:
 
     def not_ours(self, serial: int) -> bool:
         """An ally's or a hands-off player's monster (HuntLoop.call_off; user 2026-12-21: "call off even if they come
-        attack our mob"), not hitting Logan (THEIRS_ON_US): no 'All Kill' at it from any rule."""
+        attack our mob"), not hitting Logan (THEIRS_ON_US; HuntLoop.leave_to_them): no 'All Kill' at it from any rule."""
         h = self.h
-        return serial in getattr(h, "theirs", ()) and not (THEIRS_ON_US and serial in {
+        return serial in getattr(h, "theirs", ()) and h.leave_to_them(serial) and not (THEIRS_ON_US and serial in {
             serial_of(a["serial"]) for a in h.attackers(h.link.last)})
+
+    def strikes_us(self, st, serial: int) -> bool:
+        """`serial` is awake and we stand in the reach of its hit on everyone near it (area_r)."""
+        mob = st["world"]["mobiles"].get(f"0x{serial:08X}") or {}
+        if mob.get("x") is None or not (mob.get("flags") or 0) & aggro.WAR:
+            return False
+        r = self.area_r.get(type_key((st["world"].get("labels") or {}).get(f"0x{serial:08X}") or mob.get("name")))
+        return r is not None and cheb(self.h.pos(st), (mob["x"], mob["y"])) < r
+
+    def their_strike(self, st, serial: int) -> bool:
+        """strikes_us by one an ally or a hands-off player fought (HuntLoop.theirs_strikes makes it ours meanwhile)."""
+        return serial in getattr(self.h, "theirs", ()) and self.strikes_us(st, serial)
 
     def all_kill(self, serial: int, player: bool = False, settle: bool = True):
         """'All Kill' and the target cursor answered with `serial` (a mob already on us; `player`: a player attacking
@@ -10722,7 +10747,8 @@ class Team:
                     return
                 log(f"'All Kill' at the {winterlands.BROOD_MAKER[kind]} 0x{maker:08X}, not its {kind} 0x{serial:08X}")
                 serial = maker
-            if WL_PETS_FOE_GUARD and self.on_pets(st0, serial):
+            if WL_PETS_FOE_GUARD and self.on_pets(st0, serial) and not self.their_strike(st0, serial):
+                # (STRIKE_KILL's gets the 'All Kill': the pets hold it where it is while the stand-off takes us off)
                 # already fighting the pets: no new 'All Kill', 'All Guard Me' (user 2026-12-20: "If a mob is aggo'd on
                 # the pets we don't need to issue a new 'All Kill' for it, we just need 'All Guard Me'")
                 if time.monotonic() - self.guard_t >= GUARD_REPEAT_S:
@@ -11126,7 +11152,8 @@ class Team:
             if kind in winterlands.NO_SCORE and self.brood_maker(st, serial, kind) is None:
                 return True
         if self.pets_unseen(st, serial, now) or (getattr(self.a, "winterlands", None) and WL_PETS_FOE_GUARD
-                                                 and now - self.guard_t < GUARD_REPEAT_S and self.on_pets(st, serial)):
+                                                 and now - self.guard_t < GUARD_REPEAT_S and self.on_pets(st, serial)
+                                                 and not self.their_strike(st, serial)):
             return True
         fx = self.effects.get(serial, {})
         at = fx.get("los_at")

@@ -1431,6 +1431,14 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    it, stopped once no pet is within 3 of it; the pets stay on follow while it still fights one of us
    (`call_off_hold`; guarding pets fight back a monster on them), then 'All Guard Me' ("0x… fights none of us now").
    test_sim `test_ally_call_off`.
+   **Not one whose hit on everyone near it takes Logan** (the winter storm; `HuntLoop.leave_to_them`, `THEIRS_STRIKE_S` 10,
+   `Team.their_strike`, `STRIKE_KILL`; since 2026-12-25): ours to fight too until 10 s after its last hit, 'All Kill' at it
+   at once under --winterlands, and he steps off it. Live hunt-20261225-113638-d3eb 12:28:20-12:29:12: six call-offs from
+   two storms and an outrider an ally had fought; the pets came back on guard with the storms behind them, 2 off him
+   wherever he stepped, 'All Kill' refused as the ally's: 13 strikes in 10 s, dead. test_sim
+   `test_winterlands_their_storms` (that layout: 249 damage in 20 s before, 56 after). 'All Kill' at once at every storm on
+   the pets, an ally's or not: 384 paired sessions, runs with a Logan death 16 -> 23, points level, not kept; an ally's
+   alone changes none of them (the simulator has no allies there).
 2. **Bard skills at a target the pets fight** (`engaged`: hurt within 10 s, a pet within 12
    tiles, the phoenix's reach; when it gets none, at another monster on the pets, "The others on the pets" below).
    **Provocation first when two monsters are in the fight** (since 2026-10-26,
