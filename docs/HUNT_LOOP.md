@@ -1899,7 +1899,12 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
   "step-in: out of the greater earth elemental's first slam toward the pets (its cone 13 long, its own 2): to (x, y), n
   step(s), d off it, the pets on 'All Stay'", and 'All Guard Me' once its first slam is past (its latest 1.15 s after the
   war flag and its hit 12 off). Out of its sight is no shelter: the slam goes through walls (the simulator's `sight`
-  false). test_sim `test_time_earth_slam_front`. **The step out on a
+  false). test_sim `test_time_earth_slam_front`. **The front's hold at a greater headless**
+  (`SLAM_MEET`, `Team.slam_apart`, since 2026-12-25; docs/SIM.md "Time Dungeon: the headless slams what stands beside
+  it"): it slams only what stands beside it, 0.3-1.0 s after its first swing, so where the pets wait: 'All Stay', Logan 6
+  off the tile it will stand on beside them ("step-in: out of the greater headless's first slam beside the pets: to (x,
+  y), n step(s), 6 off where it will stand"), 'All Kill' at it from its war flag on ("awake: the pets sent to meet it"),
+  and the hold there till that slam is past. test_sim `test_time_headless_slam_apart`. **The step out on a
   slam's cue judges where its hit would leave us** (`SPRAY_KNOCK`, `SPRAY_HIT_S`, `SPRAY_LAG`, `SLAM_STEP_S`,
   `Team.slam_landings`, `knock_tile`): from 9 off on its line no tile out of its 12 is in time (4 steps; its hit
   reaches 12 off 1.06 s after the cue), so each tile's route is walked against the hit's ring (0.785 s + 0.023 s a

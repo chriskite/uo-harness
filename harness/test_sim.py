@@ -20264,6 +20264,56 @@ def test_time_headless_slam_beside():
               and again is not None and 14.9 <= again <= 17.5, f"first {first} gap {gap} again {again}")
 
 
+def test_time_headless_slam_apart():
+    print("== Time Dungeon: the front's hold at an idle greater headless, the pets on guard beside Logan: its first slam "
+          "comes where the pets stand, so 'All Stay', Logan 6 off that tile, 'All Kill' at it once it wakes; that slam on "
+          "the pets alone, under the live lags ==")
+    # live 2026-12-18 (capture 20261218_190918) 22:25:22: the headless on (7350, 1167) woke with Logan on (7344, 1169), the
+    # pets a tile W of him, came to (7344, 1169) and slammed 3.0 s after its war flag, Logan 3 off, -58; (capture
+    # 20261218_103034) 11:07:09: it on (7377, 1208), Logan (7387, 1208), the pets beside him, 4.05 s after, -38
+    from sim import link as simlink
+
+    def run(start, at, pets_at, lag, emote):
+        w = time_world(start, [{"key": "greater headless", "at": [at[0], at[1], -20]}])
+        w.player.z = w.stand_z(*start, -20)
+        m = next(o for o in w.mobs.values() if o.kind == "monster")
+        m.z = w.stand_z(m.x, m.y, -20)
+        m.spec = {**m.spec, "specials": [{**sp, "alt": None, "wide": {**sp["wide"], "p": 1.0}}
+                                         for sp in m.spec["specials"] if sp.get("id") == "slam"]}
+        for p in w.pets():
+            p.hits = p.hits_max = 100000
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=pets_at)
+        for p, xy in zip(w.pets(), pets_at):
+            w._teleport(p, (*xy, w.stand_z(*xy, -20)))
+        hurts, at_hit = _log_hurts(w), []
+        was = simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S
+        simlink.ANIM_LAG_S = simlink.WAR_LAG_S = (lag,)
+        simlink.EMOTE_LAG_S = (emote,)
+        loop.team.stepin = {"serial": m.serial, "kind": m.key, "tile": start, "t": tamer.time.monotonic(),
+                            "pet": "Bussin"}  # the front's walk just ended (Team.front): its hold (step_in_watch)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                t0 = w.t
+                while w.t - t0 < 14 and w.player.alive:
+                    loop.tick()
+                    if not at_hit and any(k == "spray" for _t, _v, k, _n in hurts):
+                        at_hit.append(cheb_(w.player, m))
+        finally:
+            simlink.ANIM_LAG_S, simlink.WAR_LAG_S, simlink.EMOTE_LAG_S = was
+            store.close()
+            simclock.uninstall(patched)
+        return [n for _, v, k, n in hurts if k == "spray" and v is w.player], \
+            sum(1 for _, v, k, _ in hurts if k == "spray" and v is not w.player), at_hit
+
+    for hm, start, at, pets_at, lag, emote in (
+            ("22:25:22", (7344, 1169), (7350, 1167), ((7343, 1169), (7343, 1169)), 1.37, 0.62),
+            ("22:25:22", (7344, 1169), (7350, 1167), ((7343, 1169), (7343, 1169)), 1.94, 0.82),
+            ("11:07:09", (7387, 1208), (7377, 1208), ((7387, 1209), (7387, 1209)), 0.45, 0.47)):
+        on_us, on_pets, at_hit = run(start, at, pets_at, lag, emote)
+        check(f"the {hm} layout, its war flag seen {lag} s late: its first slam on the pets, none on Logan",
+              on_pets and not on_us, f"Logan {on_us} pets {on_pets} off it at the hit {at_hit}")
+
+
 def test_time_storm_keep():
     print("== Time Dungeon: a greater air elemental's storm lands on Logan and on each of ours within 4 of him; while one "
           "is awake with him in its 12 the runner keeps him 5+ off the pets (tamer.PLAYER_AREA), its storms on him "
@@ -23397,7 +23447,7 @@ def main():
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
               test_time_blood_trap, test_time_earth_slam_reach, test_time_earth_slam_front,
-              test_time_headless_slam_round, test_time_headless_slam_beside,
+              test_time_headless_slam_round, test_time_headless_slam_beside, test_time_headless_slam_apart,
               test_time_earth_never_pulled,
               test_time_storm_keep, test_time_storm_cadence, test_time_live_spawns_in_view, test_time_rare_spawns,
               test_time_corpser_fumes, test_time_scout_uphill_fight, test_time_scout_lone_kill,

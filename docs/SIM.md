@@ -9972,6 +9972,34 @@ of the 28 hits on Logan came with its target 2-12 off. Now a spray's `after_swin
 that long after its first swing since its war flag (`Mob.swing_from`), its `every_s` running on through a peace. test_sim
 `test_time_headless_slam_beside` (fails before on 5 of 5 seeds).
 
+**The rule** (`tamer.SLAM_MEET`, `Team.slam_apart`; P2, P5). With the cue where the pets are, the cause shows: the front's
+walk (`Team.front`) ends with Logan a tile from the pets on guard, who wait there for it and trail his step-out, so it
+comes up beside them 1-4 off him and slams within a second, sooner than the war flag's lag and his steps. Now, in the
+hold after the front's walk: 'All Stay', Logan to a tile 6 off the one it will stand on beside the pets and within
+`--vet-range` of them where there is one (`meet_step`, 7 steps at most), 'All Kill' at it from its war flag on, and the
+hold there till that slam is past (its cue, 1.8 s after its first number on a pet, 7 s after its war flag at the latest).
+test_sim `test_time_headless_slam_apart` (three layouts; all three -54 or -55 on him before).
+
+**Replayed**: the 15 live slams on Logan in the window, his, the pets' and its tiles put into the simulator, each under
+three pairs of lags (0.45 / 0.47, 1.37 / 0.62 and 1.94 / 0.82 s, war flag and animation / emote), its chance to reach out of
+its cone 1. The 7 that came up to the pets from 3+ off start from its waking, the other 8 with it beside the pets 3 s
+before the cue. Still hit with the rule 0 of 15; without it 7 of 15 under one or more of the lags (8 of 45 runs, all of them
+from its waking): `SPRAY_NEAR` 5, in the runner since 2026-12-21 and so after 11 of the 15, already kept him off the other 8.
+
+Level 1, the live lags, `--heal-in-place --vet-range 5 --until-amulet`, AlaFlambe and Bussin, the packs restocked at each
+landing home, seeds 17-80, per hour on the level (value a game hour):
+
+| runner | runs | runs with a Logan death | the slam on Logan (+ its wall) | on Logan | pet deaths | kills | value banked |
+|---|---|---|---|---|---|---|---|
+| the simulator before the correction, no rule (seeds 17-64) | 48 | 9 | 309 + 26 | 777 | 6.7 | 69.2 | 116,998 |
+| corrected, no rule | 64 | 9 | 496 + 47 | 896 | 6.0 | 71.9 | 122,979 |
+| the rule (shipped) | 64 | 7 | **163 + 15** | **572** | 7.7 | 71.9 | 123,993 |
+
+With its slam where it lands live, the runner of 2026-12-24 takes more of it, not less (live 377 an hour, on an older
+runner). What is left (16 runs read, 46 hits): 18 with the headless on Logan himself, and most of the others a walk or a
+stand-off crossing its ring as it reached the pets. Never pulling it (P25) wasn't batched: it is 39 of the crawl's 68 kills
+an hour, some 78,000 of its 123,000 gold at the live 1,821-2,120 a corpse [INFERENCE].
+
 ### Time Dungeon: a locked cell's door is no tile to step onto (nightly 2026-12-25)
 
 A 20-minute simulated run (seed 2, `test_time_hunt` with `SLAM_MEET` below) stood for good at (7339, 1165), "patrol to

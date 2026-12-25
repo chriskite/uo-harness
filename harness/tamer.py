@@ -1930,6 +1930,18 @@ APART_FAR = True              # ...for a type only TARGET_AREA_FAR has too (its 
 # the pets on its line, 9-11 off it, and its first slam comes 0.3-1.15 s after its war flag, 1.0 s more at 12 (docs/NOTES.md
 # "Time Dungeon: the slam still found Logan (live 2026-12-18 19:34-19:36)")
 SLAM_APART_STEPS = 6
+# ...and at a greater headless, whose first slam comes where the pets stand: only at what stands beside it, 0.3-1.0 s after
+# its first swing, 0.59 s to the hit (nightly 2026-12-25, docs/SIM.md "Time Dungeon: the headless slams what stands beside
+# it"; five captures, 103 slams: 95 of the 98 with anyone in view at one 0-1 off it). The front left Logan a tile from the
+# pets on guard, who wait for it there and trail his step-out: 13 of its 15 slams on him live, 35 of 43 simulated, were
+# the first since it woke, nearly all 1-4 off it. So (Team.slam_apart; P2, P5): 'All Stay', Logan MEET_KEEP off the tile it will stand on
+# beside the pets, 'All Kill' at it once it wakes, and the hold there till that slam is past: its cue seen, MEET_HIT_S
+# after its first number on a pet, MEET_WAIT_S after its war flag at the latest
+SLAM_MEET = frozenset(("greater headless",))   # empty: off (64 runs under the live lags: its slam on Logan 542 -> 178 an hour)
+MEET_KEEP = 6                 # its own 4, a tile of lag, a tile for the pet it takes shifting
+MEET_STEPS = 7
+MEET_HIT_S = 1.8
+MEET_WAIT_S = 7.0
 # bard_others: no skill at a monster on the pets that hasn't been hurt lately (engaged) unless it is on us. Our skill
 # at one no pet has hurt yet puts it on us (user 2026-10-12: an aggressive act of ours puts the mob on us; the first
 # trip: of 14 monsters our act reached after the pets had damaged them none hit Logan, of 7 it reached first, 3 did;
@@ -5308,6 +5320,8 @@ class Team:
             log(f"step-in: {name} on us after {dt:.1f} s")
             self.count("step_in_logan")
             return self.step_in_end()
+        if s["kind"] in SLAM_MEET:
+            return self.slam_apart(st, s, mob, name)
         hurt = [p["name"] for p in self.pets(st) if h.hurt_t.get(p["serial"], -1e9) > s["t"]]
         if hurt and (mob.get("flags") or 0) & aggro.WAR:
             log(f"step-in: {name} took {hurt[0]} {dt:.1f} s after the step-in")
@@ -5354,6 +5368,82 @@ class Team:
         if s is not None and s.get("apart") and not s.get("guarded"):
             self.guard_needed, self.guard_t = True, -1e9
         return False
+
+    def slam_apart(self, st, s, mob, name: str) -> bool:
+        """The step-in's hold at a SLAM_MEET slammer: the pets on 'All Stay', Logan off the tile it will stand on beside
+        them (meet_step), 'All Kill' at it from its war flag on (a stayed pet it hits fights back anyway), held till its
+        first slam is past. The live moments (docs/SIM.md): 12-18 22:25:22 it woke 6 off him beside the pets, slammed 3.0 s
+        later 3 off him, -58. True while it holds the tick."""
+        h, now = self.h, time.monotonic()
+        war = bool((mob.get("flags") or 0) & aggro.WAR)
+        pets = [p for p in self.pets(st) if not p["dead"]]
+        dt = now - s["t"]
+        if s.get("apart") is None and not war:
+            since = s.setdefault("held_t", now)
+            if any(p["dist"] > 1 for p in pets) and now - since < APART_SETTLE_S:
+                time.sleep(0.1)
+                return True
+            s["apart"] = "stay"
+            return self.say("all stay")
+        if war and not s.get("sent") and not self.kill_unseen(st, s["serial"], now):
+            s["sent"] = True
+            log(f"step-in: {name} awake: the pets sent to meet it")
+            self.count("slam_met")
+            self.all_kill(s["serial"])
+            return True
+        if s.get("stepped") is None:
+            s["stepped"] = True
+            if self.meet_step(st, s, mob, pets):
+                return True
+        hurt = max((h.hurt_t.get(p["serial"], -1e9) for p in pets), default=-1e9)
+        past = war and (self.spray_cue.get(s["serial"], -1e9) > s["t"]
+                        or hurt > s["t"] and now - s.setdefault("hurt_t", hurt) > MEET_HIT_S
+                        or now - s.setdefault("woke", now) > MEET_WAIT_S)
+        if past or not war and dt > STEP_IN_WAIT_S \
+                or any(serial_of(a["serial"]) != s["serial"] for a in h.attackers(st)):
+            log(f"step-in: {name} {'awake' if war else 'still idle'} {dt:.1f} s after the step-in; the hold ends")
+            self.stepin = None
+            if not s.get("sent"):
+                self.guard_needed, self.guard_t = True, -1e9
+            return False
+        h.doing("hold", f"Holding apart from the pets: {name} to take {s['pet']}", s["tile"], s["serial"])
+        time.sleep(0.1)
+        return True
+
+    def meet_step(self, st, s, mob, pets) -> bool:
+        """Logan to the nearest tile MEET_KEEP off a SLAM_MEET slammer and off the tile it will stand on beside each pet
+        (else the farthest off within MEET_STEPS), within --vet-range of a pet when one is. True when he stepped."""
+        h, v = self.h, self.view(st)
+        if v.walk is None or not pets:
+            return False
+        c = (mob["x"], mob["y"])
+        at = [(p["x"], p["y"]) for p in pets]
+        stand = [tuple(a + (b > a) - (b < a) for a, b in zip(p, c)) for p in at]
+        zone, fire = self.charge_zone(st), self.fire_tiles(st)
+        best = None
+        for t, k in self.tiles_within(v, MEET_STEPS).items():
+            if t[:2] in zone or t[:2] in fire or v.never_near(t) or cheb(t, c) < MEET_KEEP \
+                    or any(o["serial"] != s["serial"] for o in v.first_on_us(t, margin=1)):
+                continue
+            off = min(cheb(t, q) for q in stand)
+            score = (max(0, MEET_KEEP - off), max(0, min(cheb(t, p) for p in at) - self.a.vet_range), k)
+            if best is None or score < best[1]:
+                best = (t, score)
+        if best is None or best[1][2] == 0:
+            return False
+        tile, (short, _far, k) = best
+        log(f"step-in: out of the {s['kind']}'s first slam beside the pets: to {tile[:2]}, {k} step(s), "
+            f"{MEET_KEEP - short} off where it will stand")
+        label = "apart from the pets"
+        try:
+            h.mover.walk_to(lambda: tile[:2], 0, label, urgent=True, max_moves=2 * MEET_STEPS, max_route=2 * MEET_STEPS,
+                            mobile_wait=0)
+        except Abort as e:
+            if not str(e).startswith(label):
+                raise
+            log(f"step-in: {e}")
+        s["tile"] = tile[:2]
+        return True
 
     def apart(self, st, s) -> bool:
         """The step-in's hold at a monster whose hit lands on everyone within a tile or more of its target
