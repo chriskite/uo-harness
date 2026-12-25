@@ -103,6 +103,10 @@ DETOUR_POLL_S = 0.25
 # tile inside one costs DANGER_COST_X normal steps, so routes bend around monster groups
 # when a way around exists (live 2026-10-03: a straight map route through a harpy nest).
 DANGER_COST_X = 30.0
+# Zones worth a short swing and no more (Mover.aside: an idle monster by a leave's way): this many extra steps for a tile
+# at the zone's centre, falling to the rim. Across the middle of one of radius 7 that is ~55 steps, the longest detour
+# taken round it (DANGER_COST_X took ones of 200, and corridors shut by it another way out altogether)
+ASIDE_COST_X = 7.0
 # A change of direction costs a walk this many steps on top of the step (the planners' `turn_cost`): a walk in a new
 # direction is a turn first, and the server takes a move slot for it. Measured in Dan's PK flight (capture
 # session_20261102_174945, 2026-11-02 20:59:30-21:00:10): a move after a direction change came 0.228 s after the last
@@ -714,6 +718,7 @@ class Mover:
         self.step_mark = 0           # len(link.events) when the last walk went out
         self._after = None           # (full state, monotonic time) fetched at the end of the last step
         self.danger = {}             # key -> ((x, y), radius): tiles to route around (danger_cost)
+        self.aside = {}              # key -> ((x, y), radius): zones the routes swing round for a few steps (ASIDE_COST_X)
         self.sticky = set()          # tiles of the route a danger replan left: cost STICKY_X (walk_to)
         self.route = None            # walk_to's planned route, (x, y) tiles from its start (the walks' stops look ahead)
         self.walks = 0               # walk_to calls under way (a walk inside a walk's stop or guard counts too)
@@ -803,6 +808,10 @@ class Mover:
             d = cheb(tile, c)
             if d <= r:
                 f += DANGER_COST_X * (0.5 + 0.5 * (r + 1 - d) / (r + 1))
+        for c, r in self.aside.values():
+            d = cheb(tile, c)
+            if d <= r:
+                f += ASIDE_COST_X * (r + 1 - d) / (r + 1)
         return f
 
     def step(self, d: int, run: bool = True, st=None) -> str:
@@ -1359,7 +1368,7 @@ class Mover:
 
         def cost(a, b):
             return ((MOBILE_COST_X if b in occ else 1.0)
-                    * (self.danger_cost(b) if self.danger or self.danger_tiles or self.avoid else 1.0)
+                    * (self.danger_cost(b) if self.danger or self.danger_tiles or self.avoid or self.aside else 1.0)
                     * (STICKY_X if sticky and b not in sticky else 1.0))
 
         facet = st["world"]["self"].get("map")
@@ -1380,7 +1389,8 @@ class Mover:
                 del self.denied_t[edge]
             start = (pos[0], pos[1], pos[2])
             moves = self.denied if refused else self.denied - self.denied_t.keys()
-            expand = DANGER_MAX_EXPAND if self.danger or self.danger_tiles or self.avoid else pathfind.MAX_EXPAND
+            expand = DANGER_MAX_EXPAND if self.danger or self.danger_tiles or self.avoid or self.aside \
+                else pathfind.MAX_EXPAND
             path = pathfind.plan(walk, start, goal,
                                  blocked_moves=moves, occupied=hard, cost_scale=cost, max_steps=max_steps,
                                  tick=lambda: self.guard(self.link.state()), max_expand=expand,
@@ -1757,7 +1767,9 @@ class Mover:
                     if self.replan_requested:
                         zone_moved, self.replan_requested = True, False
                     ahead = DANGER_NEXT if self.steps < committed_until else DANGER_LOOKAHEAD
-                    if zone_moved and new == nxt and any(self.in_danger(t) for t in path[i + 1:i + 1 + ahead]):
+                    if zone_moved and new == nxt and any(
+                            self.in_danger(t) or any(cheb(t, c) <= r for c, r in self.aside.values())
+                            for t in path[i + 1:i + 1 + ahead]):
                         self.replan_requested = True      # a zone that moved since the plan is close ahead
                     if new != nxt or self.replan_requested:
                         if self.replan_requested:

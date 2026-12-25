@@ -3390,6 +3390,25 @@ moongate, and never near a red one).
     walk's `walk_steps` and `walk_s`. Tidal Tomb level 1 gives its three golden gates (docs/OVERSEER.md §5); the
     simulator's level 1 (docs/SIM.md "Tidal Tomb: level 1's three golden gates"): the leave walk 139.5 -> 80 steps
     (median), 108 -> 57 s, banked an hour 111,229 -> 116,711, runs with a death 2 -> 2 of 288.
+  - **Round the idle monsters on the way out** (`HuntLoop.leave_zones`, `LEAVE_IDLE_R` 8, `Mover.aside`, since
+    2026-12-24; run review hunt-20261224-141006-5bb5 finding 1). The leave's walked legs (to the --leave-via teleporter,
+    to the gate; planned or hurt) priced no idle monster: on Tidal Tomb 3 four leaves of the day went 0-2 tiles past the
+    giant astral zoa idle at (7157, 2195), in a passage 20 wide, for 43, 42, 40 and 36. Now each idle monster seen on
+    the leg has a zone of 8 the route swings round. The zone is cheap (`ASIDE_COST_X` 7 at its centre): a detour of ~55
+    steps at most, else through. It is kept once the monster is out of view, to the leg's end. The first try, danger
+    zones (`DANGER_COST_X` 30) only while in view, sent 7 of 96 leaves round in circles. Never a stop. Simulator, Tidal
+    Tomb 3, `--at-hunt --minutes 60 --others`, `PACK_WEIGHT=(100,450)`, paired seeds, off / on:
+
+    | | 96 from 17 | 192 from 113 |
+    |---|---|---|
+    | damage on Logan on the leaves | 2,757 / 666 | 6,786 / 1,202 |
+    | damage on Logan a run | 140 / 117 | 148 / 120 |
+    | runs with a Logan death | 2 / 3 | 10 / 8 |
+    | pet deaths | 17 / 17 | 71 / 55 |
+    | value an hour | 127,009 / 124,737 | 121,193 / 121,261 |
+
+    (The death more at 17's seeds: seed 79, clean on its own.) `FLEE_IDLE_R`, the same for a flight from a hostile
+    player, stays off. test_sim `test_leave_round_idle`.
   - **The pets first by an idle melee monster** (since 2026-10-30, the user's "narrow rule" after the level 2 death at
     18:29: the walk to the gate took Logan, the pets 1-3 behind on follow, 2 tiles past an idle giant pincer crab; it
     struck from 2, pinched him in place 6 s, and a drowned mariner and a voidfin killed him in the hold; docs/NOTES.md

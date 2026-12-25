@@ -8536,7 +8536,9 @@ def test_tidal_leave_crab():
     # fought leg's GATE_FOUGHT_S: 0 here, the plain walk from the start
     import loop_hunt
     wakes, pinched, fails, led, dmg = [], [], [], 0, 0
+    # nor round it (LEAVE_IDLE_R, since 2026-12-24): the lead rule is for where no way round is
     saved, loop_hunt.GATE_FOUGHT_S = loop_hunt.GATE_FOUGHT_S, 0.0
+    aside, loop_hunt.LEAVE_IDLE_R = loop_hunt.LEAVE_IDLE_R, 0
     for seed in range(1, 25):
         w = tidal_world(TT2_LEAVE[:2], TT2_SPAWNS, seed=seed, z=TT2_LEAVE[2], team="phoenix_incubus")
         crab = next(m for m in w.mobs.values() if m.key == "giant pincer crab")
@@ -8564,7 +8566,7 @@ def test_tidal_leave_crab():
         led += "for the pets to lead" in buf.getvalue()
         if not (res.get("ok") and w.player.alive and not w.player.ghost):
             fails.append((seed, res.get("error"), round(w.player.hits)))
-    loop_hunt.GATE_FOUGHT_S = saved
+    loop_hunt.GATE_FOUGHT_S, loop_hunt.LEAVE_IDLE_R = saved, aside
     on_pet = sum(1 for s in wakes if s is not None and not s[0])
     check(f"'... with us in front; stopping at ... for the pets to lead' in every seed; the crab woke on a pet in each "
           f"(LEAD {loop_hunt.LEAD}); Logan never pinched, alive and through the gate (before: on Logan 22 of 24, "
@@ -9628,6 +9630,44 @@ def test_wipe_regroup_no_leave():
           f"{died} {fell!r} farthest {max(far, default=None)}")
     check("no leave: no 'LEAVING' and no 'leaving a losing fight' in 60 s (before 2026-12-23: the leave after the regroup)",
           not left, f"{left[:2]}")
+
+
+def test_leave_round_idle():
+    print("== the leave from Tidal Tomb level 3 past the giant astral zoa idle at (7157, 2195), a passage 20 wide (live "
+          "2026-12-24 14:18:20, 14:28:47, 16:29:51, 17:35:59: 1-2 off it each time, -36 to -43): the route swings "
+          "round it, and again once it is out of view ==")
+    import loop_hunt
+
+    def nearest(r):
+        w = tidal_world((7170, 2174), [{"key": "giant astral zoa", "at": [7157, 2195, -50]}], z=-50, team="widows")
+        zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+        zoa.calm_until = 1e9                     # it stays idle: the route alone is under test
+        loop, clock, store, patched = hurt_loop(w, 100)
+        old, loop_hunt.LEAVE_IDLE_R = loop_hunt.LEAVE_IDLE_R, r
+        world_tick, near = clock.on_advance, []
+
+        def watch(now):
+            world_tick(now)
+            if w.player.pos[1] > 2150:           # not the level it lands on
+                near.append(max(abs(w.player.pos[0] - zoa.pos[0]), abs(w.player.pos[1] - zoa.pos[1])))
+        clock.on_advance = watch
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                loop.team.follow()
+                while loop.walk_leg("to the teleporter", (7162, 2219), loop.walk_in_stop, shut_out=False):
+                    loop.wait_pets("to the teleporter", None)      # a lagging pet stops it, as walk_in_legs has it
+                there, zones = tuple(w.player.pos[:2]), len(loop.mover.aside)
+                loop.leave_zones(None)
+        finally:
+            loop_hunt.LEAVE_IDLE_R = old
+            store.close()
+            simclock.uninstall(patched)
+        return min(near), there, zones, len(loop.mover.aside)
+
+    off, on = nearest(0), nearest(loop_hunt.LEAVE_IDLE_R)
+    check("nearest to it 3 or less with no zone, 6 or more with it; both there; its zone kept once it is out of view, "
+          "gone with the leg", off[0] <= 3 and on[0] >= 6 and off[1] == on[1] == (7162, 2219) and off[2:] == (0, 0)
+          and on[2:] == (1, 0), f"off {off} on {on}")
 
 
 def test_wipe_regroup_followed():
@@ -19746,7 +19786,7 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
-              test_wipe_regroup_followed,
+              test_wipe_regroup_followed, test_leave_round_idle,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,

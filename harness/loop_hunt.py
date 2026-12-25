@@ -371,6 +371,10 @@ FLEE_IDLE_R = 0               # >0: a flight's routes keep this far off each idl
 #                               zones 'idle:<serial>'; review hunt-20261216-084456-552f: the flight passed 1 off an idle
 #                               sand muck, which woke). Off: at 3, sim/fight0857.py 4 -> 6 dead of 24 and fight1921.py
 #                               22 -> 24 (docs/SIM.md "The Ossuary: red players")
+LEAVE_IDLE_R = 8              # a leave's walked legs (--leave-via, to the gate; planned or hurt) swing this far round each
+#                               idle monster seen on them where a short way round lets them (leave_zones; 0: off).
+#                               Simulator, Tidal Tomb 3, 288 paired seeds: damage on Logan on the leaves 9,543 -> 1,868
+LEAVE_SEEN_R = 12             # ...one no longer in view though its tile is this near is gone, not out of view
 POUCH_PARALYZE = True         # a Paralyze on us (buff PARALYZE_ICON): set off a live trapped pouch in the pack, its hit
 #                               breaks it (pop_pouch; the 2026-12-14 19:21 death held 5.6 s by one)
 PARALYZE_ICON = 135           # the Paralyze buff ("You cannot move!"; agent_link.HOLD_ICONS)
@@ -4843,6 +4847,27 @@ class HuntLoop:
                 mv.danger[k] = (xy, FLEE_IDLE_R)
                 mv.replan_requested = True
 
+    def leave_zones(self, st):
+        """A leave's walked leg, on each step (walk_in_stop, leave_by_one_gate, walk_in_rush): a zone of LEAVE_IDLE_R
+        round each idle monster on it (Mover.aside), so the route swings round one it would wake beside us (P2, P6; run
+        review hunt-20261224-141006-5bb5 finding 1, Tidal Tomb 3: 1-2 tiles past a giant astral zoa idle at (7157, 2195)
+        in a passage 20 wide, -43 and -42 on two leaves of that run, -40 and -36 on two of the next). Never stops the
+        walk. One out of view keeps its zone to the leg's end (dropped with it, the route turned back toward it: round
+        in circles, 7 of 96 leaves), one awake or gone from near us loses it. `st` None: the leg's end, all gone."""
+        aside = self.mover.aside
+        if st is None or LEAVE_IDLE_R <= 0:
+            aside.clear()
+            return
+        v = self.team.view(st) if self.team is not None else aggro.View(self, st)
+        idle = {m["serial"]: tuple(m["pos"][:2]) for m in v.mobs if not m["war"] and not m["never"]}
+        seen = {m["serial"] for m in v.mobs}
+        for s in [s for s, (xy, _) in aside.items() if s not in idle and (s in seen or cheb(xy, v.pos) <= LEAVE_SEEN_R)]:
+            del aside[s]
+        for s, xy in idle.items():
+            if s not in aside or cheb(aside[s][0], xy) >= 2:
+                aside[s] = (xy, LEAVE_IDLE_R)
+                self.mover.replan_requested = True
+
     def passes_hostile(self, path, spots: dict, here, aged: bool = True):
         """The serial of a hostile player the route `path` passes (comes within RED_PASS_R of, nearer than we
         stand now) and that can cut it off there (cut_step: be on one of its tiles before we are), else None. One out of
@@ -5753,6 +5778,7 @@ class HuntLoop:
                 def stop(s):
                     if through(s):
                         return "through the gate"
+                    self.leave_zones(s)
                     if severity not in PLANNED:
                         self.team.update(s)         # our speech heard back since (Team.heard_command)
                         if said := self.team.user_said(t_walk):
@@ -5864,6 +5890,7 @@ class HuntLoop:
             return {"ok": False, "from": list(self.pos(self.link.state())[:2]), "error": str(e),
                     "dest": self.args.gate_dest}
         finally:
+            self.leave_zones(None)
             self.walking_out = self.pk_flight = self.left_level = self.walk_out_fought = False
             self.leave_short_air = None
 
@@ -6053,11 +6080,14 @@ class HuntLoop:
                 raise Abort(f"to {what}: no route to it nor onto a --leave-via teleporter from "
                             f"{tuple(self.pos(st)[:2])}")
             log(f"to {what}: on another level, through the teleporters from {tiles[k][0]},{tiles[k][1]}")
-        if severity in PLANNED:
-            self.walk_in_legs(tiles[k:], kind="leave")
-        else:
-            self.walk_in_rush(tiles[k:], "Leaving")
-            self.fleeing = True                      # walk_in_rush turns the threat checks back on at its end
+        try:
+            if severity in PLANNED:
+                self.walk_in_legs(tiles[k:], kind="leave")
+            else:
+                self.walk_in_rush(tiles[k:], "Leaving")
+                self.fleeing = True                  # walk_in_rush turns the threat checks back on at its end
+        finally:
+            self.leave_zones(None)
         self.left_level = True                       # off the hunt level: a healed leave goes on to the gate
         st = self.link.state()
         if not any(self.mover.plan(st, nav.within(g, 0), mobiles=False)[0] for g in gates):
@@ -7315,7 +7345,7 @@ class HuntLoop:
                 near = tuple(path[-2]) if path and len(path) >= 2 else tuple(tile[:2]) if path else None
                 if near is None:
                     raise Abort(f"{label}: no route onto it")
-                self.mover.walk_to(lambda: near, 0, label, urgent=True)
+                self.mover.walk_to(lambda: near, 0, label, urgent=True, stop=self.leave_zones)
                 self.flight_regroup(tile, label)
                 self.onto(tile, label)
                 if self.team is not None:
@@ -8251,6 +8281,8 @@ class HuntLoop:
         LEAD_IN or pets_first_leg, LEAD_TELE) an idle melee monster by the way ahead with us in front (idle_ahead), else
         (the walk in's legs) a barding song due (SONG_DUE). The run's end asked for: walk_in_over."""
         self.walk_in_over(st)
+        if tile is None:
+            self.leave_zones(st)
         if self.team is not None and (self.walk_hurt(st) or self.attackers(st)):
             return "under attack"
         if tile is not None and self.team is not None and self.team.shot_here(st) \
