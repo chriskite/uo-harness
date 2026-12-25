@@ -35,25 +35,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
-### astral-volley-keep: FIX: the giant astral zoa's volley is not in the data, so Logan stands 2 tiles too close
-
-- **Added**: 2026-12-25, the user's word: "have the nightly agent fix those issues" (the six FIX items here, in this
-  order; each is a job to do on the first night, its evidence already in). Run review hunt-20261224-202436-f8d4 finding 1.
-- **Where**: tidal_tomb, levels 2-3; giant astral zoa (and the giant toxic zoa, if the captures show it).
-- **Question**: none on the astral: it has the volley. Does the giant toxic zoa have one too?
-- **Until then**: `specials."giant astral zoa"` in harness/data/sim/tidal_tomb.json has no "volley" (the giant combustive
-  zoa's has: radius 6, every 20 s), so `tamer.TARGET_AREA_FAR["giant astral zoa"]` is (12, 5), not (12, 7), and
-  `Team.dip_zone` is empty at --vet-range 5: he stays 4-5 off the pets instead of dipping in for the finish.
-- **Look**: a 0x36D4 effect from the zoa at two or more of us in one instant, in session_20261224_105200 and the captures
-  docs/NOTES.md "The zoas' volley" names; the interval, the farthest of us hit from the target, the numbers on Logan and
-  on the pets. The three on Logan: 21:37:51.35 (-31), 21:48:12.38 (-33), 21:48:15.72 (-31), each 4-5 off the pets. The
-  same scan for the giant toxic zoa.
-- **Decide**: already settled for the astral: add the volley with the measured numbers. For the toxic: add it on 3 or more
-  volleys, else write "not seen, n fights" in its note. Test: `TARGET_AREA_FAR["giant astral zoa"]` is (12, 7) and a hurt
-  pet beside one gets a dip, not a stay. Batch: Tidal Tomb 3, the volley in both arms, the old keep against the new. Keep
-  by AGENTS.md's rule (runs with a Logan death, value/h, damage on Logan). `know add` with entity "giant astral zoa".
-- **Evidence so far**: 2026-12-24: 3 on Logan, 95 of the run's 211 damage; the 2026-10-31 scan had 20 volleys in 454 s.
-
 ### ranged-elsewhere: FIX: a monster another player fights from range is taken for ours
 
 - **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-192936-0025 finding 2.
@@ -692,6 +673,31 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   both pets, 202436-f8d4 21:36:44, and that one).
 - **Answer** (2026-12-25, nightly): 91 such walks (10 asked), a pet death after 1 (3 of 10 asked): `LOOT_PETS_CLEAR` stays
   off, no batches rerun. The patrol half was answered on 2026-12-24 (`PATROL_HOLD` on).
+
+### astral-volley-keep: FIX: the giant astral zoa's volley is not in the data, so Logan stands 2 tiles too close (done 2026-12-25)
+
+- **Added**: 2026-12-25, the user's word: "have the nightly agent fix those issues" (the six FIX items here, in this
+  order; each is a job to do on the first night, its evidence already in). Run review hunt-20261224-202436-f8d4 finding 1.
+- **Where**: tidal_tomb, levels 2-3; giant astral zoa (and the giant toxic zoa, if the captures show it).
+- **Question**: none on the astral: it has the volley. Does the giant toxic zoa have one too?
+- **Until then**: `specials."giant astral zoa"` in harness/data/sim/tidal_tomb.json has no "volley" (the giant combustive
+  zoa's has: radius 6, every 20 s), so `tamer.TARGET_AREA_FAR["giant astral zoa"]` is (12, 5), not (12, 7), and
+  `Team.dip_zone` is empty at --vet-range 5: he stays 4-5 off the pets instead of dipping in for the finish.
+- **Look**: a 0x36D4 effect from the zoa at two or more of us in one instant, in session_20261224_105200 and the captures
+  docs/NOTES.md "The zoas' volley" names; the interval, the farthest of us hit from the target, the numbers on Logan and
+  on the pets. The three on Logan: 21:37:51.35 (-31), 21:48:12.38 (-33), 21:48:15.72 (-31), each 4-5 off the pets. The
+  same scan for the giant toxic zoa.
+- **Decide**: already settled for the astral: add the volley with the measured numbers. For the toxic: add it on 3 or more
+  volleys, else write "not seen, n fights" in its note. Test: `TARGET_AREA_FAR["giant astral zoa"]` is (12, 7) and a hurt
+  pet beside one gets a dip, not a stay. Batch: Tidal Tomb 3, the volley in both arms, the old keep against the new. Keep
+  by AGENTS.md's rule (runs with a Logan death, value/h, damage on Logan). `know add` with entity "giant astral zoa".
+- **Evidence so far**: 2026-12-24: 3 on Logan, 95 of the run's 211 damage; the 2026-10-31 scan had 20 volleys in 454 s.
+  2026-12-25 (nightly): the data had it already, from the nightly of 2026-12-24 (65 volleys of the astral's in 14 captures,
+  14 of the toxic's); 14 more of the giant astral's in 20261224_105200, on Logan in 10.
+- **Answer** (2026-12-25): both have it. `TARGET_AREA_FAR` is (12, 7) for the giant astral and the giant toxic zoa, and
+  `Team.dip_zone` holds them at --vet-range 5. The three on Logan of 2026-12-24 fit the radius of 6: he stood 4 off the
+  nearest pet struck with him (4, 5 and 5 off the farther one). docs/SIM.md "Tidal Tomb: the giant zoas' volley against the
+  evening of 2026-12-24"; test_sim `test_giant_zoa_volley_keep`.
 
 ### standoff-hit-only-live: does the stand-off's "no route within 6 steps" loop under a wind-up still happen live? (done 2026-12-24)
 

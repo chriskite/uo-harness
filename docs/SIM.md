@@ -4519,6 +4519,21 @@ in melee, a tenth more from poison and disease. The claw's `debuff` "cripple" no
 Logan 0.86 -> 0.95 for 30 s. The blood curdler's scream puts the same buff on him with 0.25 a stack (know #17347), not
 modelled yet (docs/NIGHTLY_TODO.md `aegis-curdler-defense`). Test `test_tidal_smallshell_cripple`; not in a batch.
 
+### Tidal Tomb: the giant zoas' volley against the evening of 2026-12-24 (nightly 2026-12-25)
+
+NIGHTLY_TODO `astral-volley-keep` (run review hunt-20261224-202436-f8d4 finding 1): Logan stood 4-5 off the pets by a giant
+astral zoa, as `TARGET_AREA_FAR` had only its lightning (12, 5) on `main`. The nightly of 2026-12-24 had put the volley in
+for both giants (the table above); with it both read (12, 7) and `Team.dip_zone` holds their target at --vet-range 5.
+
+- **Every zoa volley of 20261224_105200** (0x36D4 in a zoa's hue from it to ours at once; the effect holds both tiles, so
+  the distances are the server's): 54 with two or more of ours, 14 of them a giant astral's, 7 a giant combustive's. 28
+  struck Logan, 28-43 (median 33). He stood 1-6 off the nearest pet struck with him (4: 10, 5: 10, 6: 5), none at 7+.
+- **The three of the review**: effects at 21:37:50.85, 21:48:11.87 and 21:48:15.21, the numbers 0.5 s later (-31, -33,
+  -31): he was 4 off the nearest struck pet, 4, 5 and 5 off the farther. The two last are 3.3 s apart, against a mean of 47 s.
+- **The giant toxic zoa**: no volley in this capture; its entry rests on the 14 of the nightly before.
+- **Test**: `test_giant_zoa_volley_keep`: both types, a pet at 50 % beside one: 2 dips, no channel lost, Logan over 6 off
+  her for 18.5 of 25 s; with the old (12, 5) no zone and channels ending out of reach.
+
 ### Tidal Tomb: the nest crab's dig read after it went under (nightly 2026-12-20)
 
 The damage review's `tidal_tomb 1: dungeon-nest crab: *digs*` row (355 an hour on Logan over the window's runner time on

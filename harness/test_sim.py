@@ -19355,6 +19355,56 @@ def test_dip_margin_zoa():
           stepped and max(off) == 5 and max(after) > 5, f"{stepped} at {at} off {off} after {after} {said}")
 
 
+def test_giant_zoa_volley_keep():
+    print("== the giant astral and toxic zoas' volley (radius 6) in the table: Logan keeps 7 off their target, and a hurt "
+          "pet beside one gets a dip for the channel's finish ==")
+    # live 2026-12-24 21:37:51 and 21:48:12-15 (hunt-20261224-202436-f8d4): three volleys of a giant astral zoa's on
+    # Logan 4-5 off the pets (-31, -33, -31); the table had only its lightning (12, 5), no wider than --vet-range 5
+    from agent_link import cheb
+    check("TARGET_AREA_FAR: (12, 7) for both giants, as the combustive's",
+          all(tamer.TARGET_AREA_FAR[k] == (12, 7) for k in ("giant astral zoa", "giant toxic zoa")),
+          str({k: tamer.TARGET_AREA_FAR[k] for k in ("giant astral zoa", "giant toxic zoa")}))
+    old = {**tamer.TARGET_AREA_FAR, "giant astral zoa": (12, 5), "giant toxic zoa": (12, 5)}
+
+    def run(kind, table):
+        w = tidal_world((6899, 2019), [{"key": kind, "at": [6909, 2024, -90]}], seed=1, z=-90, team="phoenix_incubus")
+        z = next(m for m in w.mobs.values() if m.kind == "monster")
+        z.hits = z.hits_max = 10 ** 6
+        z.spec = {**z.spec, "step_s": 999.0, "specials": []}      # the place alone: no hit moves him or her
+        was, tamer.TARGET_AREA_FAR = tamer.TARGET_AREA_FAR, table
+        loop, clock, store, patched = hurt_loop(w, 100)
+        ala = next(p for p in w.pets() if p.name == "AlaFlambe")
+        for p in w.pets():
+            p.x, p.y = 6910, 2022
+            p.mode, p.kill, p.target, p.next_step = "kill", z.serial, z.serial, 1e9
+            w._warm(p, True)
+        ala.hits = int(ala.hits_max * 0.5)
+        z.target, z.threat = ala.serial, {ala.serial: 1e9}
+        w._warm(z, True)
+        out, t0, last, far = io.StringIO(), w.t, w.t, 0.0
+        try:
+            with contextlib.redirect_stdout(out):
+                zone = bool(loop.team.dip_zone(loop.state()))
+                while w.t - t0 < 25.0 and w.player.alive:
+                    loop.tick()
+                    if cheb(w.player.pos, ala.pos) > 6:
+                        far += w.t - last
+                    last = w.t
+        finally:
+            tamer.TARGET_AREA_FAR = was
+            store.close()
+            simclock.uninstall(patched)
+        log = out.getvalue().splitlines()
+        return {"zone": zone, "far": round(far, 1), "dips": sum(" dip: (" in ln for ln in log),
+                "lost": sum("too far from every pet" in ln for ln in log), "channels": w.metrics["vet_uses"]}
+    for kind in ("giant astral zoa", "giant toxic zoa"):
+        got = run(kind, tamer.TARGET_AREA_FAR)
+        check(f"{kind}: dip_zone at --vet-range 5, 2+ dips, no channel lost, out of the volley for most of 25 s",
+              got["zone"] and got["dips"] >= 2 and not got["lost"] and got["far"] >= 12.5, str(got))
+    was = run("giant astral zoa", old)
+    check("...with the lightning's keep alone (before): no zone, a channel lost", not was["zone"] and was["lost"], str(was))
+
+
 def test_escape_gate_fight():
     print("== the escape home from beside Inferno level 1's gold moongate, a flamehound coming at Logan already angry "
           "(live 02:25:38): the pets take it before the recall; the walk ends in the recall's reach (2 off the gate) ==")
@@ -22612,6 +22662,7 @@ def main():
               test_inferno_ash_tree_volley, test_inferno_ash_tree_cover, test_inferno_boiler_cast,
               test_inferno_boiler_keep_off, test_inferno_boiler_loot, test_far_shot, test_inferno_area_casts,
               test_loot_awake_stop, test_bard_step_shot, test_bard_step_held_zoa, test_rejoin_shot_zoa, test_dip_margin_zoa,
+              test_giant_zoa_volley_keep,
               test_escape_gate_fight,
               test_inferno_hunt,
               test_time_recall_rule, test_time_slam_knockback, test_time_knock_not_teleporter, test_time_spike_traps,
