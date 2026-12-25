@@ -10023,6 +10023,10 @@ landing home, seeds 17-80, per hour on the level (value a game hour):
 | corrected, no rule | 64 | 9 | 496 + 47 | 896 | 6.0 | 71.9 | 122,979 |
 | the rule (shipped) | 64 | 7 | **163 + 15** | **572** | 7.7 | 71.9 | 123,993 |
 | ... and no walk to a hurt pet while the slam is due (out) | 64 | 10 | 122 + 11 | 532 | 6.7 | 71.4 | 122,159 |
+| the rule, a run from one that comes at Logan with its slam due (out) | 64 | 9 | 147 + 15 | 540 | 6.8 | 71.8 | 121,055 |
+| ... from one that takes a pet too, 'All Kill' first, no walk to a hurt pet meanwhile (out) | 64 | 13 | 96 + 9 | 462 | 6.9 | 71.1 | 114,963 |
+| ... both runs, never into another monster's sight or reach, the walks to a pet as before (out) | 64 | 8 | 114 + 11 | 514 | 7.5 | 71.3 | 119,565 |
+| the rule, the headless never pulled (`aggro.NEVER_AGGRO`, P25; out) | 64 | 30 | 92 + 9 | 1,155 | 13.6 | 34.7 | 42,816 |
 
 With its slam where it lands live, the runner of 2026-12-24 takes more of it, not less (live 377 an hour, on an older
 runner). What is left (16 runs read, 46 hits): 21 with the headless on Logan himself, 7 on the walk to a hurt pet, the rest
@@ -10031,8 +10035,15 @@ is not under the 50 an hour aimed at. Its clock (15.0 s at least) was tried on t
 its first cue, nor from 13 s after its last. Less of the slam, but 3 more of 64 runs with a Logan death and 1.5 % less
 value: left out. Tried before the rule on 8 seeds each (17-24, the corrected simulator, its slam and wall hit on Logan an
 hour, 429 without): a keep of 5 round where it will meet the pets 377, 'All Kill' at its waking 474, both 407, the pets sent
-alone by 'All Patrol' and Logan 7 off 336 with a Logan death in 3 of the 8. Never pulling it (P25) wasn't batched: it is 39 of the crawl's 68 kills
-an hour, some 78,000 of its 123,000 gold at the live 1,821-2,120 a corpse [INFERENCE].
+alone by 'All Patrol' and Logan 7 off 336 with a Logan death in 3 of the 8. The 21 with the headless on him were tried last:
+it steps once in 0.33 s and he runs one in 0.2 s, so with its slam due (none cued yet, or 12 s since the last) he ran to a
+tile 8 off before it was beside him, the pets sent or on guard. Each version took less of the slam (178 an hour with the wall
+-> 162, 105, 126), none kept the runs with a Logan death at 7 of 64 (9, 13, 8) and each cost value (2, 7 and 4 %): six of the
+second's 13 deaths were to scouts, soldiers and earth elementals, and the third kept clear of those. The 1-2 runs more are within the
+batches' spread; the lost value decided it. So a way to run from it exists (8 seeds of the layout 5 off it: 7 hit without, 1
+with), its price in the crawl is the open part. Never pulling it (P25) costs two thirds of
+the value and four times the runs with a Logan death: it is 39 of the crawl's 68 kills an hour, and the rest of the boxes
+hurts him more.
 
 ### Time Dungeon: a locked cell's door is no tile to step onto (nightly 2026-12-25)
 
