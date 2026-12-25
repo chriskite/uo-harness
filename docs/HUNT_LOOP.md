@@ -561,6 +561,14 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     (`BARD_STEP_HURT_UNSHOT`). Simulator, Tidal Tomb 3, 192 paired seeds: 8 runs played differently, 6 to 5 with a Logan
     death, 122,233 to 122,378 an hour; the step's rule never came up. test_sim `test_patrol_round_awake_shot` (the live
     nine walks on the old code, none on the new), `test_bard_step_hurt`.
+    **A way round through a kept-out room is none** once two walks stopped in such a shot within 15 s (`SHOT_BOX_N`,
+    `SHOT_BOX_S`, `Crawl.shot_tiles`, for 75 s): the crawl takes a waypoint on this side or waits out of the shot. Live
+    hunt-20261224-202436-f8d4 20:30:54-20:31:22: the only way round a giant combustive zoa led through the --crawl-avoid
+    room; the planner counted it, the walk (the room's tiles cost 30 each) crossed one tile of the shot instead and was
+    stopped on it, ten rounds in 28 s. test_sim `test_patrol_round_one_shot_tile`: 10 stops to 2. Simulator, Tidal Tomb 3,
+    384 paired seeds: 18 runs played differently, 11 and 11 with a Logan death, 122,301 to 122,143 an hour, damage on
+    Logan 432 to 429 an hour. Not kept: the room closed from the first (50 runs in 192 differ, 12 with a death) and a shot tile
+    priced at 1,000 (13).
   - Tried and not kept (2026-12-24, run reviews hunt-20261224-141006-5bb5 findings 2-3, -162139-9c0d finding 3), Tidal
     Tomb 3, 96 paired seeds each, against 3 runs with a Logan death, 124,738 an hour, 117 damage on Logan a run: a bard
     cursor answered though a potion is due (at 40 % hits or more): 4, 123,553, 122; no loot walk over 2 steps while a

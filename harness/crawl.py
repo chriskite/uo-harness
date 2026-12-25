@@ -95,6 +95,8 @@ AWAKE_SHY_REST_S = 60.0  # a waypoint whose way runs into an awake purger's or b
 #                         on another player's pets is killed or gone within a minute or two [INFERENCE])
 PATROL_ROUND_SHOT = True  # a patrol walk's route keeps out of the awake shooters' shots its waypoint was chosen clear of
 #                           (Crawl.round_shot)
+SHOT_BOX_N = 2            # ...and once patrol walks stopped this many times in an awake one's shot within SHOT_BOX_S, a
+SHOT_BOX_S = 15.0         #    way round through a --crawl-avoid box counts as none (Crawl.shot_tiles); N 0: never so
 SHOT_WAIT_S = 60.0      # the most the crawl waits out of an awake shooter's shot that covers every way on, with no kill
 #                         between; then on past it with the pets on guard (Team.waited). Live 2026-11-22 20:07:44-20:17
 #                         (hunt-20261122-190724-5bf4, TT level 2): a soulcatcher on the stairs south of the arrival nook,
@@ -683,6 +685,9 @@ class Crawl:
         self.floor = None
         self.wps, self.cell_of, self.zone = [], {}, []    # waypoints, tile -> waypoint, waypoint -> zone
         self.boxes = []              # --crawl-avoid: (x0, y0, x1, y1) never patrolled into, nothing in them pulled
+        self.box_tiles = frozenset()  # the floor tiles in them: no way round a shooter's shot (shot_tiles)
+        self.shot_stops = []         # monotonic: patrol walks stopped in an awake shooter's shot (shot_tiles)
+        self.shot_boxed_until = -1e9
         self.keep_in = []            # --crawl-box: (x0, y0, x1, y1) the crawl's bounds; a tile outside all is as boxed
         self.prefer = set()          # --crawl-prefer: the waypoints in those boxes, chosen before the rest (choose)
         self.closed = set()          # zones closed this run (--crawl-max-leaves survival leaves from them)
@@ -765,6 +770,8 @@ class Crawl:
             log(f"crawl: keeping out of {len(self.boxes)} box(es)"
                 + (f" and outside {len(self.keep_in)} crawl box(es)" if self.keep_in else "")
                 + f", {len(keep_out)} floor tiles")
+        self.box_tiles = frozenset(t for t in keep_out if any(b[0] <= t[0] <= b[2] and b[1] <= t[1] <= b[3]
+                                                              for b in self.boxes))
         if behind := behind_boxes(self.floor, self.wps, self.boxes):
             self.wps = [w for w in self.wps if w not in behind]
             log(f"crawl: {len(behind)} waypoint(s) reached only through a kept-out box dropped: {behind}")
@@ -1286,7 +1293,11 @@ class Crawl:
         """(the floor tiles an awake corpse purger or blightmare in view shoots, tamer.Team.shot_at, their kinds, their
         serials): not one fighting someone else (Team.shy_threats; user 2026-10-24: "We can just walk past when one is
         fighting someone else"). The patrol chooses only waypoints it reaches without stepping on one (user 2026-10-21:
-        "stay out of their aggro range")."""
+        "stay out of their aggro range"). After SHOT_BOX_N stops in a shot within SHOT_BOX_S the --crawl-avoid boxes' tiles
+        too (we outside them): no way round through a kept-out room. Live 2026-12-24 20:30:54-20:31:22
+        (hunt-20261224-202436-f8d4, Tidal Tomb 3): the way round a giant combustive zoa led through the north-east room,
+        the waypoints beyond counted as reached clear of its shot, and the walk, the room's tiles dear, crossed one tile
+        of the shot: stopped on it ten times in 28 s."""
         team = getattr(self.h, "team", None)
         if team is None:
             return frozenset(), [], []
@@ -1298,6 +1309,13 @@ class Crawl:
             cx, cy = m["pos"][:2]
             out.update(t for t in ((x, y) for x in range(cx - r, cx + r + 1) for y in range(cy - r, cy + r + 1))
                        if t in self.floor.adj and team.shot_at(v, [m], t))
+        now = time.monotonic()
+        if SHOT_BOX_N and self.shot_boxed_until <= now:
+            self.shot_stops = [t for t in self.shot_stops if now - t <= SHOT_BOX_S]
+            if len(self.shot_stops) >= SHOT_BOX_N:
+                self.shot_boxed_until = now + SHOT_WAIT_S + SHOT_BOX_S      # past the wait out of its shot (shot_wait_over)
+        if out and self.shot_boxed_until > now and v.pos[:2] not in self.box_tiles:
+            out |= self.box_tiles
         return frozenset(out), sorted({m["kind"] for m in shy}), [m["serial"] for m in shy]
 
     def round_shot(self, tiles):
@@ -1624,6 +1642,8 @@ class Crawl:
                     # the way to it goes nearer a --never-aggro monster in sight (Team.pull_check): another waypoint
                     # (live 2026-10-17 21:12-21:16 the patrol to the same one stopped thousands of times); past an awake
                     # purger's or blightmare's shot only while it fights there (live 2026-10-24 19:01:21-19:02:07)
+                    if why.startswith("an awake "):
+                        self.shot_stops.append(time.monotonic())
                     self.depleted[self.wp] = now + (AWAKE_SHY_REST_S if why.startswith("an awake ") or " ahead " in why
                                                     else RESPAWN_S)
                     if " ahead " in why and h.team is not None:

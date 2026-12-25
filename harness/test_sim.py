@@ -9751,6 +9751,59 @@ def test_patrol_round_awake_shot():
           off[0] >= 3 and on[0] <= 1 and on[1] < off[1] and not on[3], f"off {off[:4]} on {on[:4]}\n{off[4]}\n{on[4]}")
 
 
+def test_patrol_round_one_shot_tile():
+    print("== live 2026-12-24 20:30:54-20:31:22 (Tidal Tomb level 3): Logan at (7168, 2134), 16 off an awake giant "
+          "combustive zoa at (7152, 2143), one tile of the short way north in its shot, the way round through the kept-out "
+          "north-east room: ten walks onto that tile and back; now two, then a wait out of its shot ==")
+    import crawl
+    box = (7188, 1993, 7257, 2072)
+
+    def rounds(n):
+        w = tidal_world((7168, 2134), [{"key": "giant combustive zoa", "at": [7152, 2143, -50]}], z=-50, team="widows")
+        zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+        zoa.spec = {**zoa.spec, "melee": None, "ranged": None, "specials": []}
+        zoa.next_step = 1e9
+        loop, clock, store, patched = hurt_loop(w, 100, ("--crawl", "--crawl-avoid", *map(str, box)))
+        loop.spot = loop.fight_spot = (7162, 2221)
+        loop.out_bound = lambda st: None             # as live then: the north within reach of the way out
+        tick, seen = clock.on_advance, set()
+        old, crawl.SHOT_BOX_N = crawl.SHOT_BOX_N, n
+
+        class Over(Exception):
+            pass
+
+        def watch(now):
+            tick(now)
+            w._warm(zoa, True)                       # awake all along, on nobody of ours
+            seen.add(w.player.pos[:2])
+            if clock.elapsed - t0 > 30:
+                raise Over
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                loop.crawl = c = crawl.Crawl(loop, crawl.load_prior(store.con, loop.spot))
+                c.setup(loop.state())
+                c.depleted.update({i: 1e12 for i, wp in enumerate(c.wps)
+                                   if not (7095 <= wp[0] <= 7140 and wp[1] <= 2000)})
+                t0 = clock.elapsed
+                clock.on_advance = watch
+                with contextlib.suppress(Over):
+                    while True:
+                        loop.tick()
+        finally:
+            crawl.SHOT_BOX_N = old
+            clock.on_advance = tick
+            store.close()
+            simclock.uninstall(patched)
+        text = buf.getvalue()
+        return (text.count("stopped (an awake giant combustive zoa would see us)"),
+                any(box[0] <= x <= box[2] and box[1] <= y <= box[3] for x, y in seen), text[-1200:])
+
+    off, on = rounds(0), rounds(crawl.SHOT_BOX_N)
+    check("30 s: 5+ stops in its shot before, 2 now, then 'waiting out of it'; never into the room",
+          off[0] >= 5 and on[0] == 2 and "waiting out of it" in on[2] and not off[1] and not on[1],
+          f"off {off[:2]} on {on[:2]}\n{on[2]}")
+
+
 def test_bard_step_hurt():
     print("== live 2026-12-24 19:35:54 (Tidal Tomb level 3): at 57 hits, the potion just drunk, a step from (7121, 2096) "
           "into the giant astral zoa's sight for a Discordance, -48, dead: no such step hurt, as before at full hits ==")
@@ -19930,7 +19983,7 @@ def main():
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
               test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
-              test_bard_step_hurt,
+              test_bard_step_hurt, test_patrol_round_one_shot_tile,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,
               test_loot_walk_awake, test_loot_walk_pets_fighting,
