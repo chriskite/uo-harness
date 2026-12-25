@@ -2456,6 +2456,17 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
      `ranged_observed`, its bleed). Simulator, 192 paired Winterlands sessions: 8 played differently, runs with a death
      3 -> 2, points level (32,681 / 32,685); Tidal Tomb 3, 192 seeds: none differs. Counting every shooter's shot so, known
      casters too: 3 -> 5, not kept. test_sim `test_shot_at_us_guard`.
+   - **Chased with the pets idle beside us** (`Team.idle_pets`, `IDLE_PETS_GUARD`, nightly 2026-12-25; the melee half of
+     the above, run review hunt-20261224-215418-906b finding 1). Live 22:57:55-22:58:18 'All Kill' at a winterlands
+     enforcer 10 off didn't take: the pets went into war mode for 0.2 s, out of it again, and came on to Logan's side; it
+     hit him at 22:57:59, 58:02 and 58:06, a bleed each, 100 -> 17, the next command at 58:10. `kill_idle` took the pets
+     within 2 of it for being on it, but they stood by him and so did it. Now only a blow counts (`pets_idle`: a number on
+     it, or on a pet beside it, since the order), and the look comes before every step, also at one he has just stepped
+     off (`HuntLoop.chaser`): 'All Guard Me' 0.2 s after its first hit in the replay, before: nothing in 7 s. Not a shooter
+     or caster known by its type alone (the 3 -> 5 above). Simulator,
+     Winterlands, 48 paired seeds: 17 differ, runs with a death 7 -> 6, value an hour 20,362 -> 21,011, event points 4.60 M
+     -> 4.57 M, damage on Logan an hour 1,631 -> 1,667, pet deaths 7 -> 7, 19 such guards. Tidal Tomb 3, 48 runs: none
+     came up. test_sim `test_idle_pets_chased`.
    - **Pet commands said by hand** (`Team.heard_command`). The server sends our own speech back (the 0xAE from our
      serial ~40 ms after the 0xAD): a pet command heard so within `SAY_ECHO_S` (5 s, by the event's arrival, not the tick
      that reads it: until 2026-12-24 a walk of more than 5 s made our own commands "by hand") of the same one said by `say` is its

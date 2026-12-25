@@ -144,8 +144,9 @@ KILL_AFTER_BUSY_S = 0.0       # ...while the pets fight another monster: at once
 ELSEWHERE_R = 2               # a monster in war mode this close to another player or a pet not ours fights them (elsewhere)
 KILL_REPEAT_S = 12.0
 KILL_IDLE_S = 2.0             # ...and this long after an 'All Kill', something on us (or a new one held back) and every live
-KILL_IDLE_R = 2               #    pet standing within this of us, none within it of the target: it didn't take, and 'All
+KILL_IDLE_R = 2               #    pet standing within this of us, no blow between them and it since: it didn't take, and 'All
 #                               Kill' ended their guarding: 'All Guard Me' at once (Team.kill_idle)
+IDLE_PETS_GUARD = True        # ...before any step, one we just stepped off too (Team.idle_pets)
 KILL_ANSWER_S = 0.6           # an 'All Kill' answered "cannot be seen" within this of its target answer (all_kill)
 KILL_NO_CURSOR_S = 3.0        # ...one that got no target cursor said again this long after
 IDLE_PET_S = 5.0              # a live pet out of war mode this long near a fight the other pet is in: "All Kill"
@@ -3338,17 +3339,51 @@ class Team:
         self.guard_t, self.guard_needed, self.kill_order, self.kill_mark = time.monotonic(), False, None, None
         return True
 
-    def kill_idle(self, st, mob: dict) -> bool:
-        """The pets' last 'All Kill' didn't take (KILL_IDLE_S): they stand beside us, off guard, and nobody fights `mob`.
+    def kill_idle(self, st, mob: dict, serial: int) -> bool:
+        """The pets' last 'All Kill' didn't take (KILL_IDLE_S): they stand beside us, off guard, no blow between them and
+        `mob` (`serial`) since. How near they stand to it says nothing: they stand by us, and so does what hits us.
         Live 2026-12-24 22:09:11-25 (hunt-20261224-215418-906b): 'All Kill' at a boreal outrider, the pets back at
         Logan's side 3 s later and idle there under its harpoons till the user said 'All Guard Me'; they killed it
         then."""
         now = time.monotonic()
-        if self.kill_order is None or now - self.kill_t.get(self.kill_order, -1e9) < KILL_IDLE_S:
+        t = self.kill_t.get(self.kill_order, -1e9)
+        return self.kill_order is not None and now - t >= KILL_IDLE_S and self.pets_idle(st, mob, serial, t)
+
+    def pets_idle(self, st, mob: dict, serial: int, since: float) -> bool:
+        """Every live pet within KILL_IDLE_R of us and no blow between them and `mob` since `since`: no number on it (one
+        with our own swing at it, no pet in war mode, is ours), none on a pet beside it."""
+        live, pos, hurt = [p for p in self.pets(st) if not p["dead"]], self.h.pos(st), self.h.hurt_t
+        if not live or any(cheb((p["x"], p["y"]), pos) > KILL_IDLE_R for p in live):
             return False
-        live, pos = [p for p in self.pets(st) if not p["dead"]], self.h.pos(st)
-        return bool(live) and all(cheb((p["x"], p["y"]), pos) <= KILL_IDLE_R for p in live) \
-            and not any(cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= KILL_IDLE_R for p in live)
+        if hurt.get(serial, -1e9) > since and (any(p["war"] for p in live) or not self.own_swing_at(st, serial)):
+            return False
+        return not any(hurt.get(p["serial"], -1e9) > since
+                       and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= PET_NEAR for p in live)
+
+    def idle_pets(self, st) -> bool:
+        """'All Guard Me' before any step at something hitting us while the pets stand idle beside us since an 'All Kill'
+        that didn't take (kill_idle): what is on us (HuntLoop.attackers), else, a hit on us within HIT_ON_US_S, the
+        nearest awake monster by us (HuntLoop.chaser: a step off it took it out of the attackers). Not a shooter or
+        caster off us that only might be hitting us (known by its type alone: runs with a death 3 -> 5 of 192 when each
+        counted, docs/HUNT_LOOP.md "Shot from afar"). Live 2026-12-24 22:57:55-22:58:18
+        (hunt-20261224-215418-906b): 'All Kill' at a winterlands enforcer 10 off, the pets back 1 off Logan, its hits at
+        22:57:59, 58:02 and 58:06 with a bleed each, 100 -> 17, nothing said till 58:10."""
+        if not IDLE_PETS_GUARD or self.kill_order is None or self.follow_called:
+            return False
+        h = self.h
+        on = h.attackers(st) or [a for a in (h.chaser(st),) if a is not None]
+        for a in on:
+            s, kind = serial_of(a["serial"]), type_key(a["name"])
+            mob = st["world"]["mobiles"].get(f"0x{s:08X}")
+            if mob is None or (a["dist"] > a.get("reach", 1) and (aggro.ranged(kind) or aggro.caster(kind))) \
+                    or not self.kill_idle(st, mob, s):
+                continue
+            log(f"{a['name'] or 'a monster'} 0x{s:08X} hits us and the pets stand idle beside us since the last 'All "
+                f"Kill': 'All Guard Me'")
+            self.count("idle_pets_guards")
+            self.guard_t = -1e9               # an 'All Kill' went out after the last one: no repeat gap
+            return self.guard()
+        return False
 
     def kill_order_over(self, st) -> bool:
         """The pets took 'All Kill' at a target we fight no more: dropped or passed over (HuntLoop.skip), out of view
@@ -3552,7 +3587,7 @@ class Team:
         # tick ahead of it; the pets followed him about and he died in 13 s, then again 11 s after the resurrection
         urgent = calm_pets and self.guard_needed and not self.follow_called and bool(self.h.attackers(st))
         return self.out_of_fire(st) or self.flee(st) \
-            or (urgent and self.guard()) or (calm_pets and self.on_us_guard(st)) \
+            or (urgent and self.guard()) or (calm_pets and self.idle_pets(st)) or (calm_pets and self.on_us_guard(st)) \
             or (calm_pets and self.wl_on_us_kill(st)) or self.wl_root_keep(st) \
             or (calm_pets and self.grip_kill(st)) \
             or self.to_floor(st) or self.area_peace(st) or self.retreat(st) or (calm_pets and self.alone_kill(st)) \
@@ -9465,7 +9500,7 @@ class Team:
             log(f"{idle} stands idle beside the fight with {name}: 'All Kill' at it")
             self.all_kill(serial)
             return
-        if on_us and not engaged and self.kill_idle(st, mob):
+        if on_us and not engaged and self.kill_idle(st, mob, serial):
             log(f"{name} 0x{serial:08X} is on us and the pets stand idle beside us since the last 'All Kill': "
                 f"'All Guard Me'")
             self.guard_t = -1e9               # an 'All Kill' went out after the last one: no repeat gap
@@ -9531,7 +9566,7 @@ class Team:
             if self.pull_held != unsafe.split(",")[0]:
                 self.pull_held = unsafe.split(",")[0]
                 log(f"no 'All Kill' at {name} 0x{serial:08X}: {unsafe}; the pets on guard till it is over")
-            if self.kill_idle(st, mob):
+            if self.kill_idle(st, mob, serial):
                 self.guard_t = -1e9           # the last 'All Kill' ended their guarding
                 self.guard()
             return

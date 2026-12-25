@@ -21719,6 +21719,72 @@ def test_shot_at_us_guard():
           str(out))
 
 
+def test_idle_pets_chased():
+    print("== live 2026-12-24 22:57:55-22:58:18 (Winterlands): 'All Kill' at an enforcer didn't take, the pets idle 1 off "
+          "Logan, it hits him every 3.2 s with a bleed each, 100 -> 17, no command for 11 s ==")
+
+    def chase(rule, order=True, blows=False, away=False):
+        """The seconds from its first hit to each pet command within 7 s."""
+        w, m = wl_fight("winterlands enforcer", (6738, 224), at=(6736, 225, 42), pets=(6738, 223))
+        m.target, m.threat = None, {}
+        bleed = next(s for s in m.spec["specials"] if s["kind"] == "bleed")
+        w.player.hits_max = 100
+        loop, clock, store, patched = hurt_loop(w, 100, ("--winterlands", "normal"), pets_at=((6738, 223), (6738, 223)))
+        team, pets = loop.team, w.pets()
+        tick, first, swing, step = clock.on_advance, [], [0.0], [0.0]
+
+        def advance(now):
+            tick(now)
+            w._warm(m, True)
+            for p in pets:                               # at his side wherever he goes, out of war mode
+                w._warm(p, False)
+                if sim_cheb(p.pos, w.player.pos) > 1:
+                    w._place(p, (w.player.x, w.player.y + (1 if m.y > w.player.y else -1), w.player.z), d=0)
+            if sim_cheb(m.pos, w.player.pos) > 1:
+                if w.t >= step[0]:
+                    step[0] = w.t + 0.4
+                    w._step_toward(m, w.player.pos, 1)
+            elif w.t >= swing[0]:
+                swing[0] = w.t + 3.2
+                first.append(tamer.time.monotonic())
+                w.hurt(w.player, 8, m, "melee")
+                w._bleed_stack(w.player, bleed, m.key)
+                if away and len(first) == 1:             # he steps off it as it hits, before the runner looks again
+                    w._teleport(m, (6735, 226, w.stand_z(6735, 226, 42)))
+            if blows:
+                loop.hurt_t[m.serial] = tamer.time.monotonic()
+        clock.on_advance = advance
+        said = []
+        say = team.say
+        team.say = lambda text: (said.append((text, tamer.time.monotonic())), say(text))[1]
+        old, tamer.IDLE_PETS_GUARD = tamer.IDLE_PETS_GUARD, rule
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                now = tamer.time.monotonic()
+                team.guard_t, team.guard_needed = now - 13.0, False
+                if order:
+                    team.kill_order, team.kill_t[m.serial] = m.serial, now - 4.0
+                while tamer.time.monotonic() - now < 7:
+                    loop.tick()
+        finally:
+            tamer.IDLE_PETS_GUARD = old
+            clock.on_advance = tick
+            store.close()
+            simclock.uninstall(patched)
+        return [(text, round(t - first[0], 1)) for text, t in said if first and t >= first[0]]
+
+    now = chase(True)
+    check("'All Guard Me' within 1.5 s of its first hit, bleeding (before kill_idle read blows: nothing in 7 s)",
+          now and now[0][0] == "all guard me" and now[0][1] <= 1.5, str(now))
+    off, on = chase(False, away=True), chase(True, away=True)
+    check("...he is off it before the runner looks: the same; the rule off, only once it is beside him again",
+          on and on[0][0] == "all guard me" and on[0][1] <= 0.5 < off[0][1], f"off {off} on {on}")
+    guard = chase(True, order=False)
+    check("the pets idle though on guard: a command within 1.5 s", guard and guard[0][1] <= 1.5, str(guard))
+    fight = chase(True, blows=True)
+    check("the pets' numbers on it: they are on it, no 'All Guard Me' for them", fight == [], str(fight))
+
+
 def wl_run(w, seconds, watch=None):
     """The runner's ticks for `seconds` with Logan at 100 of 100 (the pets on WL_ICE_PETS); `watch()` after each."""
     w.player.hits_max = 100
@@ -23192,7 +23258,7 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
-              test_shot_at_us_guard, test_astral_mark, test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
+              test_shot_at_us_guard, test_idle_pets_chased, test_astral_mark, test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
               test_bard_step_hurt, test_patrol_round_one_shot_tile,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,

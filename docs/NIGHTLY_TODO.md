@@ -89,27 +89,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   after was stopped for level 3's, not run. Both on. Left: the 384 pairs on levels 2 and 3 (docs/SIM.md "Tidal Tomb: the two deaths on level
   2").
 
-### idle-pets-chased: FIX: a melee monster chases and hits Logan while both pets stand idle beside him
-
-- **Added**: 2026-12-25, the user's word (see astral-volley-keep), and his report of the same evening: "Logan stood there
-  getting attacked by an arboreal outrider and did not 'All Guard Me' he just kept taking damage standing still". Run
-  review hunt-20261224-215418-906b finding 1. a6a74152 fixed the shooter's case; this is the melee one.
-- **Where**: winterlands; any scenario with pets.
-- **Question**: does a6a74152 (`Team.kill_idle`) already answer the enforcer's case, and which part is left?
-- **Until then**: live 22:57:55-22:58:18: 'All Kill' at a winterlands enforcer didn't take, the pets stood 1 off Logan, it hit
-  him at 22:57:59, 22:58:02 and 22:58:06 with a bleed each, 100 to 17, while the log said "no 'All Kill' ...: bleeding ...; the
-  pets on guard". `Team.kill_idle` wants every pet more than `KILL_IDLE_R` 2 off the target, and the enforcer stood within 2
-  of them; `HuntLoop.attackers` drops a melee monster once he steps off it; `Team.approach_unsafe` holds an 'All Kill' at a
-  target already on him; `Team.free_threats` takes a pet glued to Logan as holding it.
-- **Look**: replay that moment first, on a6a74152's code, as `test_sim.test_shot_at_us_guard` does for the outrider: an
-  enforcer chasing Logan, the pets idle at his side after an 'All Kill' that didn't take, a bleed running. Also why the
-  order didn't take, here and at 22:09:11 (both in session_20261224_105200): open since that evening.
-- **Decide**: already settled: whatever hits Logan while no pet has traded a blow with it gets 'All Guard Me' or 'All Kill'
-  within ~1.5 s, bleeding or not. The smallest change that does it in the replay; a pet holds a monster only when one has hit
-  the other. Batches: Winterlands and Tidal Tomb 3. Mind: counting every shooter as on us raised deaths 3 -> 5 in 192
-  (docs/HUNT_LOOP.md "Shot from afar with the pets idle beside us"); don't widen that again.
-- **Evidence so far**: 2026-12-24: 2 (22:09:14 the outrider, 100 to 11; 22:57:55 the enforcer, 100 to 17).
-
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 
 - **Added**: 2026-12-19, the death fix of hunt-20261219-203304-a3c8 (docs/NOTES.md "Tidal Tomb: dead on level 2 with
@@ -479,6 +458,37 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   93 batches of more than 2 runs ended in them, 65 inside a hunt task's span. Holds during batches 0, holds without 0.
 - **Answer** (2026-12-25, nightly): over 7 days of hunts no lag hold, inside a batch's span or out of one, with 174 batches
   ending beside a hunt since 2026-12-19: 16 workers stay (`cpu_budget.SMT` True).
+
+### idle-pets-chased: FIX: a melee monster chases and hits Logan while both pets stand idle beside him (done 2026-12-25)
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep), and his report of the same evening: "Logan stood there
+  getting attacked by an arboreal outrider and did not 'All Guard Me' he just kept taking damage standing still". Run
+  review hunt-20261224-215418-906b finding 1. a6a74152 fixed the shooter's case; this is the melee one.
+- **Where**: winterlands; any scenario with pets.
+- **Question**: does a6a74152 (`Team.kill_idle`) already answer the enforcer's case, and which part is left?
+- **Until then**: live 22:57:55-22:58:18: 'All Kill' at a winterlands enforcer didn't take, the pets stood 1 off Logan, it hit
+  him at 22:57:59, 22:58:02 and 22:58:06 with a bleed each, 100 to 17, while the log said "no 'All Kill' ...: bleeding ...; the
+  pets on guard". `Team.kill_idle` wants every pet more than `KILL_IDLE_R` 2 off the target, and the enforcer stood within 2
+  of them; `HuntLoop.attackers` drops a melee monster once he steps off it; `Team.approach_unsafe` holds an 'All Kill' at a
+  target already on him; `Team.free_threats` takes a pet glued to Logan as holding it.
+- **Look**: replay that moment first, on a6a74152's code, as `test_sim.test_shot_at_us_guard` does for the outrider: an
+  enforcer chasing Logan, the pets idle at his side after an 'All Kill' that didn't take, a bleed running. Also why the
+  order didn't take, here and at 22:09:11 (both in session_20261224_105200): open since that evening.
+- **Decide**: already settled: whatever hits Logan while no pet has traded a blow with it gets 'All Guard Me' or 'All Kill'
+  within ~1.5 s, bleeding or not. The smallest change that does it in the replay; a pet holds a monster only when one has hit
+  the other. Batches: Winterlands and Tidal Tomb 3. Mind: counting every shooter as on us raised deaths 3 -> 5 in 192
+  (docs/HUNT_LOOP.md "Shot from afar with the pets idle beside us"); don't widen that again.
+- **Evidence so far**: 2026-12-24: 2 (22:09:14 the outrider, 100 to 11; 22:57:55 the enforcer, 100 to 17).
+  2026-12-25 (nightly): done. On the code as it was the enforcer's replay had no command in 7 s: `kill_idle` took a pet
+  within 2 of it for being on it, and a6a74152 crashed after the merge (an attribute of the same name, fixed apart).
+  Now `Team.pets_idle` (a blow since the order, not the distance) and `Team.idle_pets` before every step: 'All Guard Me'
+  0.2 s after its first hit; test_sim `test_idle_pets_chased`. Why the order didn't take: both times the pets were still
+  walking back to him. Over session_20261224_105200's 868 'All Kill's with the pets 3+ off the target, no pet came
+  within 2 of it in 6 s: 46 of 299 when a pet had stepped in the last 0.3 s before the target click, 13 of 569 when
+  they stood [INFERENCE: the order is lost to the walk]. Their war mode going off again at once is no sign of it: it
+  does within 0.5 s after 678 of the 809 orders that took too. An 'All Kill' held till they stand is untried.
+  Batches: Winterlands, 48 paired seeds, runs with a death 7 -> 6, value an hour 20,362 -> 21,011, damage on Logan an
+  hour 1,631 -> 1,667, event points 4.60 M -> 4.57 M, 19 such guards; Tidal Tomb 3, 48 runs: the rule never fired.
 
 ### black-ice-second-wave: FIX: the black ice's second wave reaches the tile he stepped out to (done 2026-12-25)
 
