@@ -79,6 +79,7 @@ PY = sys.executable
 sys.path.insert(0, f"{ROOT}/harness")
 
 import actions  # noqa: E402
+import aggro  # noqa: E402
 import combat  # noqa: E402
 import tamer  # noqa: E402
 import escape as escape_mod  # noqa: E402
@@ -2765,7 +2766,7 @@ def wl_guard_not_kill_run():
     for name in ("wait", "pos", "open_containers"):
         setattr(TamerLink, name, getattr(Link, name))
     W4 = 0x00061E11
-    out, sent = {}, {}
+    out, sent, we_see = {}, {}, aggro.View.we_see
     for case in ("on the pets", "no pet sees it", "neither"):
         db = os.path.join(tempfile.mkdtemp(), "harness.db")
         store = memory.Memory(db)
@@ -2787,10 +2788,12 @@ def wl_guard_not_kill_run():
                 loop.hurt_t[GRAVEBUG] = time.monotonic()
             if case == "no pet sees it":
                 loop.team.pet_sight_step = lambda s: False
+                aggro.View.we_see = lambda *a: False
             n = len(link.log)
             loop.team.all_kill(W4)
             sent[case] = not loop.team.kill_unseen(loop.state(), W4, time.monotonic())
         finally:
+            aggro.View.we_see = we_see
             store.close()
         out[case] = ([x[2] for x in link.log[n:] if x[1] == "say"],
                      [x[3] for x in link.log[n:] if x[1] == "target" and x[2] == "kill"])

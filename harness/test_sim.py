@@ -10745,8 +10745,8 @@ def test_standoff_no_route_scorch():
         for p in pets:
             p.mode, p.next_step, p.hits, p.hits_max = "stay", 1e9, 10 ** 6, 10 ** 6
             w._place(p, (*tile, z), d=0)
-        was, out, far = tamer.STANDOFF_STUCK_S, io.StringIO(), []
-        tamer.STANDOFF_STUCK_S = stuck_s
+        was, out, far = (tamer.STANDOFF_STUCK_S, tamer.STANDOFF_HIT_ONLY), io.StringIO(), []
+        tamer.STANDOFF_STUCK_S, tamer.STANDOFF_HIT_ONLY = stuck_s, False
         try:
             with contextlib.redirect_stdout(out):
                 clock.advance(0.3)
@@ -10760,7 +10760,7 @@ def test_standoff_no_route_scorch():
                     loop.team.stand_off(st)
                     far.append(cheb(w.player.pos, tile))
         finally:
-            tamer.STANDOFF_STUCK_S = was
+            tamer.STANDOFF_STUCK_S, tamer.STANDOFF_HIT_ONLY = was
             store.close()
             simclock.uninstall(patched)
         log = out.getvalue()
