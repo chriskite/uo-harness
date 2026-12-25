@@ -664,6 +664,10 @@ Wolf's house"; data: `harness/data/homes.json`, `harness/home.py`.
   (1095566) after the aspect tome. Live 2026-12-11: "24 rare cloth added to tome." (every 0x175D stack, incl.
   "rare cloth : 8") and "11 maps added to tome." (avarwood, rosewood, goldenwood, bronzewood, valewood lumber
   maps, graphic 0x11207), so `to_chest` took nothing; it still covers cloth and resource maps these tomes refuse.
+- **The arcane rune tome** 0x56A661FF (graphic 0x1120E) on the same shelf (user, 2026-12-25: "click 'Add all in
+  backpack' like it does for the other tomes"): homes.json `dropoff` step 7, after the lumber map tome. The user's own
+  pick that night (popup entry 1095566, index 0) took the rune 0x5698450C out of a closed pouch in the pack ("1 arcane
+  rune ..."). `to_chest` still covers a rune it refuses.
 - **Runes:** Outland Dan's runebook 0x49865F8F (9 charges): Prev Bank, Cambria MG, Terran MG,
   Cambria Bank, Anchor's Rest, Ossuary, Anchor's Rest MG, SSC, Shelter Stairs, **"DTF Loot Chest"
   (4134,1429) = the default**, **"Logan's House" (3575,3251)**; Khal Draco was removed. So Dan's

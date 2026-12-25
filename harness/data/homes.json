@@ -33,6 +33,7 @@
           {"serial": "0x62657BB3", "name": "an aspect item tome", "entry": 1095566, "in": "0x5656B661"},
           {"serial": "0x672B4633", "name": "a rare cloth tome", "entry": 1095566, "in": "0x5656B661"},
           {"serial": "0x672BAA2B", "name": "a lumber map tome", "entry": 1095566, "in": "0x5656B661"},
+          {"serial": "0x56A661FF", "name": "an arcane rune tome", "entry": 1095566, "in": "0x5656B661"},
           {"serial": "0x62645C82", "name": "a resource stockpile", "entry": 3006349, "target": "pack"},
           {"serial": "0x431E86F5", "name": "a bank deposit safe", "entry": 1095566},
           {"serial": "0x6264BB54", "name": "magic item recycler", "entry": 1095568},
