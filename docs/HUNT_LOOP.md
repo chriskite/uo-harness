@@ -1930,13 +1930,19 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    off it to (x, y), N step(s), D from it, a scorch landing in S s"; a walk under way stops (`spray_stop`), and none
    starts within 4 of the tile till it has landed (`spray_wait`: "scorch on (x, y): no walk beside its reach till it
    has landed"; the stationary hunt's walk back to its spot too). The pets, its target, take it. test_sim
-   `test_scorch_windup_step`. Built, off (`STANDOFF_HIT_ONLY`; run review hunt-20261219-182310-3522 finding 1): with
+   `test_scorch_windup_step`. **The astral zoas' burst the same** (since 2026-12-24, `GROUND_MARKS` "astral"): 0x7B7F in
+   hue 1987, 479 marks in 6 captures, a Backlash on 712 of ours 3.06-3.69 s later (p5-p95), 702 within 3 of the tile.
+   Unread until then: live 19:35:51.9 (hunt-20261224-192936-0025) the cover and a step for a song took Logan 3 off a
+   marked tile, 57 -> 9, dead 2 s on. Simulator, Tidal Tomb 3 with its burst marked, 384 paired seeds: runs with a Logan
+   death 16 -> 10, pet deaths 177 -> 149, value an hour 121,348 -> 121,231. test_sim `test_astral_mark`.
+   On since 2026-12-24 (`STANDOFF_HIT_ONLY`; run review hunt-20261219-182310-3522 finding 1): with
    such a spray or ground mark due and no tile within 6 steps clear of every area hit's reach, the stand-off steps off
    that hit alone (`Team.landing_zone`): "stand-off: no tile within 6 steps out of every area hit's reach; off the
-   scorch on (x, y) alone". Off, the walk to a tile clear of them all is tried every tick and refused ("stand-off cut
-   short: ... no route within 6 steps", 13 times live 19:39:16-20 under a zoa's scorch, -43). Off because the
-   simulator's level 3 had a run more with a death with it (docs/SIM.md "Tidal Tomb level 3: the regroup past the
-   zoa's reach"; docs/NIGHTLY_TODO.md `standoff-hit-only-live`); test_sim `test_standoff_scorch_hit_only`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
+   scorch on (x, y) alone". Without it the walk to a tile clear of them all is tried every tick and refused ("stand-off cut
+   short: ... no route within 6 steps", 13 times live 19:39:16-20 under a zoa's scorch, -43). Off until then (a run more
+   with a death in two batches of three on level 3, docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach");
+   with the astral mark 2 of 384 paired runs differ, none in a death; test_sim `test_standoff_scorch_hit_only`,
+   `test_standoff_follow_hops`. **A blightwalker's gore** (since 2026-12-15; user: "Logan just stood in the disease shot
    the blightwalker puts out and got diseased which is bad"; docs/NOTES.md "The Ossuary: the blightwalker's disease
    (2026-12-15)"): the same rule, a second row of `tamer.GROUND_MARKS` (each row: the effect's graphic or any, its hue,
    its offset from the named tile, the reach, how long the tile is kept): five pieces in hue 2910 from the blightwalker

@@ -9508,13 +9508,17 @@ def test_standoff_follow_hops():
           "keeping 7+ off them; their zone came along with every stand-off walk, 14 hops in 26 s round the zoa, 1 off it "
           "twice, 100 -> 12. Now 'All Guard Me' first, and a run of STANDOFF_HOPS walks still in the zone holds ==")
     walks, near, log = _hops_1834(26.0, False)
-    check("'All Guard Me' due: \"'All Guard Me' first\", one walk, Logan never beside the zoa (before: 5 walks, 1 off it)",
-          "'All Guard Me' first" in log and walks <= 1 and near >= 2, f"walks {walks} nearest {near}")
+    # more since its burst is marked ahead (GROUND_MARKS "astral", 2026-12-24): off each tile named
+    marked = log.count("astral wind-up on")
+    check("'All Guard Me' due: \"'All Guard Me' first\", one walk, a mark's step-off cutting it short and the rest of it, "
+          "Logan never beside the zoa (before: 5 walks, 1 off it); no walk refused tick after tick under a mark",
+          "'All Guard Me' first" in log and walks <= 1 + 2 * marked and near >= 2 and log.count("cut short") <= 2,
+          f"walks {walks} marks {marked} nearest {near} refused {log.count('cut short')}")
     # the shallower walks' own rule (STANDOFF_SHALLOW_STEPS) ends the run after the first walk here: the hold at 1
     walks, near, log = _hops_1834(tamer.STANDOFF_HOP_S, True, hops=1)
-    check("still on follow (closing up), STANDOFF_HOPS 1: one walk, then 'holding here' through STANDOFF_HOP_S "
-          "(before: 5 walks)",
-          walks == 1 and "walks in a row and the area hit's reach round the pets beside us still on us" in log,
+    check("still on follow (closing up), STANDOFF_HOPS 1: one walk and a step off each mark, then 'holding here' through "
+          "STANDOFF_HOP_S (before: 5 walks)",
+          walks == 1 + log.count("astral wind-up on") and "walks in a row and the area hit's reach round the pets beside us still on us" in log,
           f"walks {walks} nearest {near} {[ln for ln in log.splitlines() if 'stand-off' in ln]}")
 
 
@@ -10283,7 +10287,7 @@ def test_standoff_scorch_hit_only():
     for p in w.pets():
         p.mode = "follow"
     far, was = [], tamer.STANDOFF_HIT_ONLY
-    tamer.STANDOFF_HIT_ONLY = True        # built off (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach")
+    tamer.STANDOFF_HIT_ONLY = True
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
@@ -10533,6 +10537,38 @@ def test_scorch_windup_step():
           walked and cheb(w.player.pos, tile) >= 4 and f"scorch wind-up on {tile}" in log
           and f"scorch on {tile}: stepping off it" in log and tile in avoid and (tile[0] + 3, tile[1]) in avoid,
           f"walked {walked} at {w.player.pos} {[ln for ln in log.splitlines() if 'scorch' in ln]}")
+
+
+def test_astral_mark():
+    print("== live 2026-12-24 19:35:51.93-55.61 (Tidal Tomb level 3): a giant astral zoa's mark on (7119, 2093), Logan at "
+          "(7121, 2096), 3 off it: he stands clear of it when it lands (before: there still, -48, 57 -> 9) ==")
+    from agent_link import cheb
+    from sim import packets as P
+    tile, z, out = (7119, 2093), -35, {}
+    marks = tamer.GROUND_MARKS
+    for case in ("before", "now"):
+        w = tidal_world((7121, 2096), [], z=z, team="widows")
+        loop, clock, store, patched = hurt_loop(w, 100, ("--no-peace",))
+        tamer.GROUND_MARKS = marks if case == "now" else {k: v for k, v in marks.items() if k != "astral"}
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                clock.advance(0.3)
+                loop.team.update(loop.state())
+                w.send(P.effect(0, 0, 0, 0x7B7F, 7111, 2100, z + 15, tile[0] + 1, tile[1] + 1, z + 15, speed=2, hue=1987))
+                t0 = clock.elapsed
+                while clock.elapsed - t0 < 3.06:
+                    clock.advance(0.2)
+                    st = loop.state()
+                    loop.team.spray_watch(st)
+                    loop.team.stand_off(st)
+                out[case] = cheb(w.player.pos, tile), f"astral on {tile}: stepping off it" in buf.getvalue()
+        finally:
+            tamer.GROUND_MARKS = marks
+            store.close()
+            simclock.uninstall(patched)
+    check("4+ off the mark 3.06 s after it, the line logged; without the rule 3 off", out["now"][0] >= 4 and out["now"][1]
+          and out["before"] == (3, False), str(out))
 
 
 def test_potion_after_vet():
@@ -12357,10 +12393,10 @@ def test_tidal_level3_bursts():
     w, m = setup("giant astral zoa")
     fired, struck, cur, orig_burst = collections.Counter(), collections.defaultdict(set), [None], w._burst
 
-    def burst(mob, sp, tgt=None):
+    def burst(mob, sp, tgt=None, **kw):
         fired.update([sp.get("id")])
         cur[0] = sp.get("id")
-        orig_burst(mob, sp, tgt)
+        orig_burst(mob, sp, tgt, **kw)
         cur[0] = None
     w._burst, orig_hurt = burst, w.hurt
 
@@ -19982,7 +20018,7 @@ def main():
               test_tidal_scorch, test_scorch_telegraph, test_scorch_stand_off, test_standoff_war_sight,
               test_scorch_mid_dip,
               test_standoff_cover_shuttle, test_standoff_melee_on_us, test_wipe_regroup_no_leave,
-              test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
+              test_astral_mark, test_pouch_check, test_wipe_regroup_followed, test_leave_round_idle, test_patrol_round_awake_shot,
               test_bard_step_hurt, test_patrol_round_one_shot_tile,
               test_no_dip_after_two_wipes,
               test_leave_hold_melee, test_hand_command, test_own_command_read_late, test_hand_guard_stops_leave,

@@ -3827,7 +3827,7 @@ docs/HUNT_LOOP.md "The regroup past the casters' reach, apart from the pets").
   times in those batches, the 'All Stay' 3 times (the second set's apart batch never met a zoa in a regroup). The
   hit-only fallback fired 40, 4 and 1 times, with 1 run more with a death in each 16-run set, both at level 2's gate
   pocket by an ocean bedrock long after its first firing (seed 90: once, at a dungeon-nest crab's dig on level 1 at
-  2:13, the death at 53:01): built, off (docs/NIGHTLY_TODO.md `standoff-hit-only-live`).
+  2:13, the death at 53:01): built, off then; on since 2026-12-24 with the astral mark (docs/HUNT_LOOP.md "The astral zoas' burst the same").
 
 ### Tidal Tomb level 3: no 'All Follow Me' for the pets, the leave held (2026-12-20)
 

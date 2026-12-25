@@ -881,10 +881,10 @@ STANDOFF_REPEAT_S = 2.0
 # again every tick under it. Run review hunt-20261219-182310-3522 finding 1: live 2026-12-19 19:39:16-20 on Tidal Tomb
 # level 3 "stand-off cut short: out of charge reach: no route within 6 steps from (7144, 2131)" 13 times, Logan still 2
 # off a giant combustive zoa's scorch wind-up on the pets' tile (their volley's reach 7 round them on follow beside
-# him), the scorch -43 3.8 s later (playbook P1). Built off: the simulator's level 3 had a run more with a death with it
-# in two batches of three (docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"; docs/NIGHTLY_TODO.md
-# standoff-hit-only-live)
-STANDOFF_HIT_ONLY = False
+# him), the scorch -43 3.8 s later (playbook P1). Off until 2026-12-24 (a run more with a death in two simulator batches of
+# three, docs/SIM.md "Tidal Tomb level 3: the regroup past the zoa's reach"); on with the astral mark, which has the same
+# loop (test_standoff_follow_hops: 94 refusals in 4 s, 3 off the mark): 2 of 384 paired runs differ, none in a death
+STANDOFF_HIT_ONLY = True
 # The stand-off and the cover agree (standoff_tile, shallow_tile: cover_shot, each tile judged as the cover would from
 # it): no tile in an awake shy monster's shot, which the cover walks us back out of, while a clear one out of it is in
 # reach; none, and here out of it: we stay (a shallower tile out of it, shallow_tile, else here). Live 2026-12-12
@@ -1220,6 +1220,11 @@ SCORCH_WINDUP_GRAPHIC = 0x7B7F
 SCORCH_HUE = 1590
 SCORCH_R = 3
 SCORCH_LEAD_S = 4.3
+# The astral zoas' burst (plain and giant), the same effect in ASTRAL_HUE: 479 marks in 6 captures 2026-12-12..24, a
+# Backlash on 712 of ours 3.06-3.69 s later (p5-p95), 702 of them within 3 of the tile. Live 2026-12-24 19:35:51.9
+# (hunt-20261224-192936-0025) it named (7119, 2093); the cover and a step for a song took Logan to tiles 3 off, 57 -> 9.
+ASTRAL_HUE = 1987
+ASTRAL_LEAD_S = 4.0
 # The blightwalker's blight (docs/NOTES.md "The Ossuary: the blightwalker's disease (2026-12-15)", 15 volleys in 5
 # captures): five pieces of gore (moving location effects in BLIGHT_HUE, graphics 0x1CDD-0x1CF0 and 0x1D9F-0x1DB2) from
 # its own tile onto tiles within 1 of the one of us it targets, up to 9 tiles off; 2.1-3.0 s later they burst there and
@@ -1240,6 +1245,7 @@ ANUBITE_R = 1
 ANUBITE_LEAD_S = 1.4
 # name -> (graphic or None: any, hue, the effect's offset from the named tile, reach, lead s, when it lands, what it does)
 GROUND_MARKS = {"scorch": (SCORCH_WINDUP_GRAPHIC, SCORCH_HUE, 1, SCORCH_R, SCORCH_LEAD_S, "3-4 s", "a scorch"),
+                "astral": (SCORCH_WINDUP_GRAPHIC, ASTRAL_HUE, 1, SCORCH_R, ASTRAL_LEAD_S, "3.1-3.7 s", "an astral burst"),
                 "blight": (None, BLIGHT_HUE, 0, BLIGHT_R, BLIGHT_LEAD_S, "2.1-3.0 s",
                            "the blightwalker's blight, a disease"),
                 "anubite": (ANUBITE_SPRAY_GRAPHIC, ANUBITE_SPRAY_HUE, 0, ANUBITE_R, ANUBITE_LEAD_S, "1.3 s or less",
