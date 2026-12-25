@@ -15,7 +15,7 @@ ME, PACK, BAG = 0x104A60, 0x445E9F92, 0x46E9ABA2
 PRICES = {f"loot:{k}": {"price_gp": v} for k, v in {
     "research materials": 25000, "blood aspect core": 14000, "aspect core": 10000, "chromatic core": 35000,
     "arcane scroll": 1000, "gold ore map": 12000, "citrine": 20, "amber": 40, "skill scroll": 5000,
-    "treasure map": 18000, "cleverly drawn treasure map (level 4)": 32500}.items()}
+    "treasure map": 18000, "bouncing air bubble": 550000, "cleverly drawn treasure map (level 4)": 32500}.items()}
 
 
 def check(name, cond, extra=""):
@@ -32,6 +32,8 @@ def test_price():
              ({"graphic": 0x0FB9}, 35000),                                                   # tiledata 'chroma core'
              ({"graphic": 0x0EF3, "hue": 2609}, 1000),                                       # a pink blank scroll
              ({"graphic": 0x1120A, "name": "gold ore map"}, 12000),
+             ({"graphic": 0xDD8F}, 550000),                                                  # tiledata 'bubbles' (user)
+             ({"graphic": 0xDD8F, "name": "bouncing air bubble"}, 550000),
              ({"graphic": 0x0F25}, 40),                                                      # 'piece of amber'
              ({"graphic": 0x227A, "hue": 2291, "name": "Alchemy skill mastery scroll"}, 5000),
              ({"graphic": 0x1120A, "name": "iron ore map"}, None),

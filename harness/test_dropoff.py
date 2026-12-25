@@ -287,6 +287,23 @@ def test_dropoff():
           and len([p for p in room.sent if p[0] == 0xBF and p[4] == 0x15]) == len(plan["steps"]), out.get("error"))
 
 
+def test_dropoff_air_bubble():
+    print("== a bouncing air bubble (~550k, user 2026-12-24) goes into the chest, named or not, from the pack or a loot "
+          "bag; live 2026-12-24 20:12:47 the drop-off had its name and left it in the pack ==")
+    plan = home.for_character("Logan Wolf")["dropoff"]
+    pouch_s = 0x4C302375
+    for where, at in (("the pack", PACK), ("the trapped loot pouch", pouch_s)):
+        for name in ("bouncing air bubble", None):
+            it = {"graphic": 0xDD8F, "amount": 1, "container": f"0x{at:08X}", **({"name": name} if name else {})}
+            room = Room(plan, {"0x5595F907": it, f"0x{pouch_s:08X}": {"graphic": 0x0E79, "hue": 38, "amount": 1,
+                                                                    "container": f"0x{PACK:08X}"}})
+            out = dropoff.run(room, NoHuman(), plan, timeout=0.3, bags=[pouch_s])
+            check(f"in {where}, {'named' if name else 'nameless'}: lifted into the chest, nothing left",
+                  out["ok"] and [c["serial"] for c in out["chest"]] == ["0x5595F907"] and not out["left"]
+                  and actions.drop(0x5595F907, combat.DROP_AUTO, combat.DROP_AUTO, 0, 0, CHEST) in room.sent,
+                  f"{out.get('error')} {out['chest']}")
+
+
 def test_dropoff_loot_bag():
     print("== the loot bag (the user's trapped pouch): the entries take from it closed; what to_chest names is lifted "
           "out after opening it, the trap going off first; nothing left for the chest: never opened ==")
@@ -380,6 +397,7 @@ def test_dropoff_loot_bag():
 
 def main():
     test_dropoff()
+    test_dropoff_air_bubble()
     test_dropoff_loot_bag()
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {json.dumps(FAILURES)}"))
     return 1 if FAILURES else 0
