@@ -4511,6 +4511,34 @@ so with (196, 450), and with Logan's weight at home, (60, 450), every visit of a
 That night's batches ran without one. The cause, half the spawns down live, and (60, 450) in use: "Tidal Tomb: half the
 spawns up (nightly 2026-12-25)" below.
 
+### Tidal Tomb: the night's rules together against the live hours (nightly 2026-12-25)
+
+The joined branch, `--level 3 --week normal --seed 17`, `--set "sim.world.RESUPPLY={'vet':140,'heal_potion':45}"`,
+`--set "sim.world.PACK_WEIGHT=(60,450)"`, `-- --heal-in-place --vet-range 5 --timeout 3000 --crawl-avoid 7188 1993 7257 2072`;
+"old": the same tree with the rules newer than most of the live hours off by `--set` (the astral and toxic marks, the
+volley keep, the shot tile, DIP_FAR, STANDOFF_LOOSE, TO_PET_LASTS, LOOT_REJUDGE and the others with a switch). Live
+2026-12-18T04:00 to 12-25T04:00, 170 visits, 19.1 h on the level.
+
+| | live | old rules (64 runs) | tonight's (96 runs) |
+|---|---|---|---|
+| on Logan an hour on the level | 365 (290-446) | 253 | 141 |
+| kills an hour on the level | 88.5 | 103.7 | 101.1 |
+| stand-offs an hour | 29.0 | 112.1 | 107.0 |
+| runs with a Logan death, seeds 17-64 | | 7 of 48 | 1 of 48 |
+| runs with a Logan death, all | | 7 of 64 | 5 of 96 |
+| value banked a game hour | | 197,151 | 197,461 |
+| share on Logan: giant astral zoa | 0.46 | 0.34 | 0.15 |
+| giant combustive zoa | 0.14 | 0.11 | 0.07 |
+| bleed | 0.10 | 0.09 | 0.19 |
+| greater frenzyfin | 0.05 | 0.07 | 0.15 |
+| greater razorfin | 0.02 | 0.07 | 0.16 |
+| colossal pincer crab | 0.02 | 0.07 | 0.09 |
+| colossal scourgeon | 0.01 | 0.11 | 0.06 |
+
+With the old rules the zoas' and the bleed's shares are within 1.5 x of live's: that part of the gap is the rules. The
+razorfin, the pincer crab and the scourgeon hit Logan more often than live with either set, on 1-5 live numbers each, and
+the frenzyfin's share is 1.58 x at live's rate (19 an hour to 17): open, as the stand-offs are, 3.7 x live's.
+
 ### Tidal Tomb: half the spawns up (nightly 2026-12-25)
 
 Left open the night before (above, "The batch's pack"): the simulated walk in kills and loots far more than live's, so
