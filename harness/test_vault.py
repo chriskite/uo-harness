@@ -118,7 +118,8 @@ class Vault:
                 self.queue.append({"ev": "item_seen", "serial": DRUM, "graphic": row["graphic"], "container": PACK})
             self.cur = self.after_row
         else:
-            self.cur = self.pages.get((self.cur, button), self.cur)
+            if isinstance(self.cur, str):        # a page given whole stays: another filter shows no rows either
+                self.cur = self.pages.get((self.cur, button), self.cur)
         self.gump(self.cur)
 
     def poll(self):
@@ -182,8 +183,8 @@ def test_errors():
         vault.withdraw_instrument(s, Human(), want=(0x0E9C,))
         check("no drum among the rows: VaultError", False)
     except vault.VaultError as e:
-        check("the drum gone (the flute and vielle only): VaultError listing what is there",
-              "0x2805 x1" in str(e) and "0x4E30 x1" in str(e) and s.sent == ["dclick", 0], f"{e} {s.sent}")
+        check("the drum gone (the flute and vielle only), Exceedingly (1004) tried: VaultError listing what is there",
+              "0x2805 x1" in str(e) and "0x4E30 x1" in str(e) and s.sent == ["dclick", 1004, 0], f"{e} {s.sent}")
     s = Vault(vault_at=(3590, 3249))
     try:
         vault.withdraw_instrument(s, Human(), VAULT)

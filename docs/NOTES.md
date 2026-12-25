@@ -2268,14 +2268,19 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   `logs/`. The 30 tracked fixture files under `logs/` are marked `skip-worktree` in the worktree first, so nothing
   there records them deleted; teardown removes the junction with `os.rmdir` (the link only) and refuses to remove a
   worktree whose `logs` isn't a junction; a branch that deletes anything under `logs/` is never merged.
-- **Gate:** a test file failing on the branch is rerun once, then run on the branch's base in a second detached
-  worktree; failing there too is "pre-existing" and doesn't block.
+- **Gate:** the test files failing on the branch are rerun once, then run on the branch's base in a second detached
+  worktree. Since 2026-12-25 (user: "tighten the test check") it goes by the single check, not the file
+  (`failing_checks`, `same_check`, `gate_result`): each `FAIL` line of a file's output under its `== … ==` heading, its
+  numbers ignored, and a crash by its type and heading. One failing in both branch runs and in neither base run (the
+  base runs twice when something would block) is new and blocks; the post names it. Until then a file failing on main
+  was let through whole: ten were, three of them crashing at their first check since runner changes had broken the test
+  (test_attackers, test_gold_reserve, test_vault) and test_sim.py stopping at a crash a third of the way in. Those are
+  repaired, test_sim.py runs on past a crash (it takes 11 min now) and runs every `test_` function in the file (13 were on
+  no list), and run_tests.py gives the files UTF-8 output (test_loop_lumber crashed on a character).
 - **What a merge asks** (`merge_block`, since 2026-12-25; user: "fix the merge check so the nightly stops getting
   blocked"): the agent's report (none: it was cut off), the test gate, no deleted captures. Not the Mechanics check: from
   2026-12-19 to 12-25 that alone blocked seven finished nights and kept a week of tested fixes from the live runner.
-  An unsolved mechanic says nothing about whether the night's commits are safe. The weak spot left: the test gate reads
-  whole files, and test_sim.py, test_loop_hunt.py and eight others fail on main too, so a new failure inside them
-  doesn't block; the agent runs test_sim's tests one by one itself and reports them against main's.
+  An unsolved mechanic says nothing about whether the night's commits are safe.
 - **The Mechanics check** (since 2026-12-17; user approval of the proposal after the crag daemon's wave: the 12-17 night
   listed it at 417 an hour telegraphed, called it "fixed" by f2c85c7 because a commit named it, and parked its parity
   gap, 38 % live against 18 % sim, under "Open"; the first wave at the wake was still in the runner, docs/NOTES.md

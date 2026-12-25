@@ -276,8 +276,9 @@ every `S L: share <source>` your `shares_*.json` files give (section 3). Each ge
   missing. `<todo id>` is an item under "Open" in docs/NIGHTLY_TODO.md on your branch: the one already on it, else add
   one (several shares of one level can go in one item). An honest `open` costs nothing: never word an unsolved key as
   one of the others. A flagged row that was `open` the night before comes first among tonight's gaps.
-Your commits are merged when the report is there and the tests are no worse than main's; unsolved keys don't hold them
-back. So every commit must be safe to go live by itself: a runner change whose batches don't meet AGENTS.md's rule
+Your commits are merged when the report is there and no test check fails that passes on main, also in a file that fails
+there already (each failed check is compared by name, a crash by its test; test_sim.py runs on past a crash); unsolved
+keys don't hold them back. So every commit must be safe to go live by itself: a runner change whose batches don't meet AGENTS.md's rule
 ("Keeping a runner change") is committed switched off or not at all. A key with no line, two lines or anything else is
 listed in the post, and the next night takes the same window again. Check before you end:
 `python harness/nightly_review.py --check-mechanics "$UO_NIGHTLY_OUT"` (in the

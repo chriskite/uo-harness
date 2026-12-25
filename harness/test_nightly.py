@@ -126,16 +126,35 @@ def test_window():
 
 
 def test_gate():
-    print("== the gate: a file failing on the base too doesn't block; one passing its rerun is flaky ==")
-    g = nr.gate_result(["harness/test_a.py", "harness/test_b.py", "test_c.py"],
-                       ["harness/test_a.py", "test_c.py"], ["test_c.py"])
-    check("test_a new, test_c pre-existing, test_b flaky",
-          g == {"passed": False, "new_failures": ["harness/test_a.py"], "preexisting": ["test_c.py"],
-                "flaky": ["harness/test_b.py"]}, str(g))
-    check("only pre-existing failures pass", nr.gate_result(["x.py"], ["x.py"], ["x.py"])["passed"])
+    print("== the gate: a check failing on the base too doesn't block, a new one in the same file does; one passing its "
+          "rerun is flaky ==")
+    hunt, storm = ("== the hunt ==", "the runner came home exit 1 at (1911, 2556)"), ("== storms ==", "off the storm took 249")
+    g = nr.gate_result({"a.py": [hunt, storm], "b.py": [hunt], "c.py": [storm]}, {"a.py": [hunt, storm], "b.py": [hunt]},
+                       {"a.py": [hunt], "b.py": [hunt]})
+    check("a.py failed on the base as well: its new check blocks (before: the file was let through)",
+          not g["passed"] and g["new_failures"] == {"a.py": ["== storms ==: off the storm took 249"]}, str(g))
+    check("...the check failing there too is pre-existing, the one passing its rerun flaky",
+          set(g["preexisting"]) == {"a.py", "b.py"} and set(g["flaky"]) == {"c.py"}, str(g))
+    other = ("== the hunt ==", "the runner came home exit 1 at (1702, 2411)")
+    check("the same check with other numbers: pre-existing", nr.gate_result({"a.py": [hunt]}, {"a.py": [other]},
+                                                                           {"a.py": [other]})["passed"])
+    crash, later = ("== the hunt ==", "crashed: KeyError"), ("== storms ==", "crashed: KeyError")
+    check("a crash in another test than the base's: new, the tests after it never ran",
+          not nr.gate_result({"a.py": [crash]}, {"a.py": [crash]}, {"a.py": [later]})["passed"]
+          and nr.gate_result({"a.py": [crash]}, {"a.py": [crash]}, {"a.py": [crash]})["passed"])
+    text = ("== one ==\n  [OK] fine 1\n  [FAIL] first check: 12 off {'x': 1}\n== two ==\n  PASS  good\n  FAIL second one\n"
+            "Traceback (most recent call last):\n  File \"x.py\", line 3, in f\n    go()\n    ~~^^\n"
+            "agent_link.Abort: overall timeout (600s)\nFAILED: ['first check', 'second one']\n")
+    got = nr.failing_checks(text)
+    check("a file's output read: both forms of a failed check and the crash, each under its test",
+          got == [("== one ==", "first check: 12 off {'x': 1}"), ("== two ==", "second one"),
+                  ("== two ==", "crashed: agent_link.Abort")], str(got))
+    check("...failing without a word: its exit code; a timeout besides what it had",
+          nr.failing_checks("== one ==\n  [OK] fine\n", "3") == [("", "rc 3")]
+          and nr.failing_checks("  [FAIL] slow\n", "TIMEOUT") == [("", "slow"), ("", "rc TIMEOUT")])
     out = ("3 test files, 3 at a time\nok      1.0s  harness/test_a.py\n\n2/3 files passed in 9.0s\n"
            "FAILED harness/test_b.py (rc 1): logs/tests/test_b.py.txt\n")
-    check("run_tests.py's output parsed", nr.parse_tests(out) == (3, ["harness/test_b.py"]), str(nr.parse_tests(out)))
+    check("run_tests.py's output parsed", nr.parse_tests(out) == (3, {"harness/test_b.py": "1"}), str(nr.parse_tests(out)))
     check("durations", [nr.parse_duration(s) for s in ("3h", "90m", "600")] == [10800, 5400, 600])
 
 

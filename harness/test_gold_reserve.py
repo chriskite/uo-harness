@@ -26,7 +26,7 @@ def reason(carried_now, cut_ago_s, cut_total, cycle_ago_s=600.0, cycle_total=0, 
     recall in `cycle_ago_s` ago with `cycle_total`, the hunt level reached `visit_ago_s` ago with `floor` carried."""
     now = time.monotonic()
     h = object.__new__(loop_hunt.HuntLoop)
-    h.args = SimpleNamespace(leave_recall=0x444AB1F3, return_at="auto", xp_farm=False)
+    h.args = SimpleNamespace(leave_recall=0x444AB1F3, return_at="auto", xp_farm=False, winterlands=None)
     h.gold_no_room = None
     h.prices = {}
     h.loot_bags = lambda st: ()

@@ -7,7 +7,7 @@ report goes to the Seer chat and its commits into main once the test suite passe
 Run at 04:00 by the scheduled task "uo-harness nightly review" (register_nightly_task.ps1), from the main checkout.
 In order: the digest of the window's dungeon stretches (harness/dungeon_day.py); `omp -p` in a fresh worktree on
 branch nightly/YYYYMMDD following the skill nightly-sim-review (.omp/skills/nightly-sim-review/SKILL.md); the test
-gate on the branch (a file failing on the branch's base too doesn't block); the report as a `system` chat row (the viz
+gate on the branch (a check failing on the branch's base too doesn't block); the report as a `system` chat row (the viz
 Seer chat; Telegram silently); the merge into main and the push once no task runs. The window runs from the last
 review's end (meta `nightly_review_until`, at most 7 days back) to now. The worktree's `logs` is a junction to the
 main checkout's live captures; teardown removes the junction before the worktree and refuses a `logs` that isn't one.
@@ -58,7 +58,11 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # the task runs under p
 LOCAL_FMT = "%Y-%m-%dT%H:%M:%S"
 SQLITE_MAGIC = b"SQLite format 3\x00"
 DB_SIDECARS = ("-wal", "-shm", "-journal")
-FAILED_LINE = re.compile(r"^FAILED (\S+) \(rc")
+FAILED_LINE = re.compile(r"^FAILED (\S+) \(rc (\w+)\)")
+CHECK_FAILED = re.compile(r"^\s*\[?FAIL\]?:?\s+(?P<what>\S.*)")    # a check's line in a test file's output
+SECTION = re.compile(r"^== .*")                                    # a test's heading there
+RAISED = re.compile(r"^(?P<exc>[A-Za-z_][\w.]*(?:Error|Exception|Abort|Failed|Interrupt|Exit))\b")
+SAME_CHECK = 40               # two failing checks alike this far are one: a check's numbers follow its name
 PASSED_LINE = re.compile(r"^(\d+)/(\d+) files passed")
 PROMPT = ("Nightly simulator review for {day}. Read the skill nightly-sim-review (skill://nightly-sim-review, file "
           ".omp/skills/nightly-sim-review/SKILL.md) and follow it exactly. Inputs are in the UO_NIGHTLY_* and UO_MAIN* "
@@ -123,31 +127,76 @@ def window(since_meta, since_arg: str | None, until_arg: str | None, now: float)
     return max(since, until - MAX_WINDOW_S), until
 
 
-def gate_result(failed_wt: list[str], failed_again: list[str], failed_base: list[str]) -> dict:
-    """The gate from the test files failing on the branch, again on a rerun there, and on the branch's base: a file
-    failing on the base too is pre-existing, one passing its rerun flaky; the rest block."""
-    again, base = set(failed_again), set(failed_base)
-    new = [f for f in failed_wt if f in again and f not in base]
-    return {"passed": not new, "new_failures": new, "preexisting": [f for f in failed_wt if f in again and f in base],
-            "flaky": [f for f in failed_wt if f not in again]}
+def failing_checks(text: str, rc: str = "1") -> list[tuple[str, str]]:
+    """[(section, check)] of a failing test file's output: each failed check's line under its "== ... ==" heading, and
+    an uncaught exception as "crashed: <type>" there (the checks after it never ran). A file failing with neither line:
+    ("", "rc <rc>")."""
+    out, section, trace = [], "", False
+    for ln in text.splitlines():
+        if SECTION.match(ln):
+            section, trace = ln.strip(), False
+        elif m := CHECK_FAILED.match(ln):
+            out.append((section, m["what"].strip()))
+            trace = False
+        elif ln.startswith("Traceback (most recent call last)"):
+            trace = True
+        elif trace and (m := RAISED.match(ln)):
+            out.append((section, f"crashed: {m['exc']}"))
+            trace = False
+    return list(dict.fromkeys(out)) if out and rc != "TIMEOUT" else [*out, ("", f"rc {rc}")]
 
 
-def parse_tests(text: str) -> tuple[int, list[str]]:
-    """(files run, the files that failed) from run_tests.py's output."""
-    files, failed = 0, []
+def same_check(a: tuple[str, str], b: tuple[str, str]) -> bool:
+    """Two failures of one check, whatever their numbers: alike for SAME_CHECK characters, or, a shorter one under the
+    same heading, for its first word and more (its name; what follows it differs from run to run)."""
+    x, y = (re.sub(r"\d+", "#", c[1]) for c in (a, b))
+    if x.startswith("crashed: ") or y.startswith("crashed: "):
+        return a[0] == b[0] and x == y
+    n = len(os.path.commonprefix([x, y]))
+    return n >= SAME_CHECK or (a[0] == b[0] and (x == y or n >= max(8, len(x.split(" ", 1)[0]) + 1)))
+
+
+def gate_result(branch: dict, again: dict, base: dict) -> dict:
+    """The gate from {test file: its failing checks (failing_checks)} on the branch, on a rerun of those files there and on
+    the branch's base: a check failing in both branch runs and not on the base blocks, whatever else fails in its file on
+    the base (before 2026-12-25 a file failing there was let through whole: ten files, test_sim.py among them). One
+    passing its rerun is flaky, one failing on the base too pre-existing."""
+    def among(check, checks) -> bool:
+        return any(same_check(check, c) for c in checks)
+    new, old, flaky = {}, {}, {}
+    for f, checks in branch.items():
+        for c in checks:
+            to = flaky if not among(c, again.get(f, ())) else old if among(c, base.get(f, ())) else new
+            to.setdefault(f, []).append(": ".join(x for x in c if x))
+    return {"passed": not new, "new_failures": new, "preexisting": old, "flaky": flaky}
+
+
+def parse_tests(text: str) -> tuple[int, dict]:
+    """(files run, {the files that failed: their exit code}) from run_tests.py's output."""
+    files, failed = 0, {}
     for ln in text.splitlines():
         if m := PASSED_LINE.match(ln.strip()):
             files = int(m.group(2))
         elif m := FAILED_LINE.match(ln.strip()):
-            failed.append(m.group(1))
+            failed[m.group(1)] = m.group(2)
     return files, failed
 
 
-def run_tests(cwd: str, patterns: list[str], log_path: str) -> tuple[int, list[str]]:
+def run_tests(cwd: str, patterns: list[str], log_path: str) -> tuple[int, dict]:
+    """(files run, {failing file: its failing checks}). The files' outputs are read at once: every checkout's go to the
+    same logs/tests (the worktrees' `logs` is a junction)."""
     r = run([python_exe(), "harness/run_tests.py", "-j", str(GATE_JOBS), *patterns], cwd=cwd, timeout=3 * 3600)
     with open(log_path, "a", encoding="utf-8") as f:
         f.write(f"== {cwd}: run_tests.py {' '.join(patterns)} (rc {r.returncode})\n{r.stdout}{r.stderr}\n")
-    return parse_tests(r.stdout)
+    files, failed = parse_tests(r.stdout)
+    if not files:
+        raise RuntimeError(f"run_tests.py in {cwd} gave no result: {last_line(r.stderr) or last_line(r.stdout)}")
+    out = {}
+    for rel, rc in failed.items():
+        with open(os.path.join(cwd, "logs", "tests", os.path.basename(rel) + ".txt"), encoding="utf-8",
+                  errors="replace") as f:
+            out[rel] = failing_checks(f.read(), rc)
+    return files, out
 
 
 # ------------------------------------------------------------------ worktrees
@@ -539,20 +588,28 @@ def run_agent(omp: str, day: str, out: str, digest_path: str, since: float, unti
             return None, sid
 
 
+def checks_text(checks: dict, most: int = 4, width: int = 110) -> str:
+    """{file: [check]} for a post: each file with its first `most` checks, cut to `width`."""
+    return "; ".join(f"{os.path.basename(f)}: " + " | ".join(c[:width] for c in cs[:most])
+                     + (f" | {len(cs) - most} more" if len(cs) > most else "") for f, cs in sorted(checks.items()))
+
+
 def gate(base: str, out: str) -> dict:
-    """The test suite on the branch; its failures rerun once, then on the base in a second worktree."""
+    """The test suite on the branch; its failing files rerun once, then on the base in a second worktree, there twice
+    when a check would block (one that fails there now and then is no new failure)."""
     log_path = os.path.join(out, "tests.log")
     files, failed = run_tests(WT, [], log_path)
-    again = []
+    again, on_base = {}, {}
     if failed:
         _, again = run_tests(WT, [os.path.basename(f) for f in failed], log_path)
-        again = [f for f in again if f in failed]
-    on_base = []
     if again:
         teardown(BASE_WT)
         make_worktree(BASE_WT, ["--detach", BASE_WT, base])
         try:
             _, on_base = run_tests(BASE_WT, [os.path.basename(f) for f in again], log_path)
+            if new := gate_result(failed, again, on_base)["new_failures"]:
+                _, more = run_tests(BASE_WT, [os.path.basename(f) for f in new], log_path)
+                on_base = {f: [*on_base.get(f, ()), *more.get(f, ())] for f in {*on_base, *more}}
         finally:
             teardown_logged(BASE_WT)
     return {**gate_result(failed, again, on_base), "files": files}
@@ -721,12 +778,12 @@ def review(a) -> int:
     if result is None:
         tests = "Tests: not run (no commits)"
     else:
-        failing = len(result["new_failures"]) + len(result["preexisting"])
+        failing = len({*result["new_failures"], *result["preexisting"]})
         tests = f"Tests: {result['files'] - failing}/{result['files']} files passed"
-        if result["preexisting"]:
-            tests += f"; failing on main too: {', '.join(result['preexisting'])}"
         if result["new_failures"]:
-            tests += f"; new failures: {', '.join(result['new_failures'])}"
+            tests += f"\nNew failures (these block): {checks_text(result['new_failures'])}"
+        if result["preexisting"]:
+            tests += f"\nFailing on main too: {checks_text(result['preexisting'], 2, 70)}"
     shown = status or f"merging after {', '.join(running)} finish"
     text += (f"\n\n{tests}\nBranch {branch}: {commits} commits — {shown}\n{todos}\n"
              f"Transcript: omp --session-dir \"{os.path.join(NIGHTLY_DIR, 'sessions')}\" --resume {sid}")

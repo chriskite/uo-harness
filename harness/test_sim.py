@@ -12,6 +12,7 @@ import io
 import os
 import re
 import sys
+import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -22452,6 +22453,61 @@ def test_winterlands_on_us_first():
     check("...one 10 off waits, as before", 'said "All Kill"' not in log and "no 'All Kill' at" in log, log[-300:])
 
 
+def test_winterlands_finish_ours():
+    print("== Winterlands: a monster we fought before the ally came is ours to finish, one he had first stays his; a "
+          "hands-off player's is his either way (user 2026-12-25) ==")
+    import loop_hunt
+
+    def run(first, name="Lord Lutabor", rule=True, off=()):
+        """`first`: ours fight it 6 s before the ally joins, else he is on it from the start."""
+        w, m = wl_fight("yeti", (6690, 285), at=(6690, 279, 40), pets=(6690, 284))
+        w.next_other_serial, w.metrics["others_arrived"] = 0x00200000, 0     # wl_fight has the other players off
+        m.hits = m.hits_max = 10 ** 6
+        loop, clock, store, patched = hurt_loop(w, 100, pets_at=((6690, 284), (6691, 284)))
+        pets = w.pets()
+        for p in pets:
+            p.rooted_until, p.hits_max, p.hits = 0, 10 ** 6, 10 ** 6
+        if not first:
+            m.target, m.threat = None, {}
+        loop.args.winterlands, loop.args.pull_range = "normal", 12
+        loop.hands_off = frozenset(off)
+        ours = lambda: sum(v for s, v in m.damage_by.items() if s in {p.serial for p in pets})   # noqa: E731
+        was, loop_hunt.WL_FINISH_OURS = loop_hunt.WL_FINISH_OURS, rule
+        out, at = io.StringIO(), None
+        try:
+            with contextlib.redirect_stdout(out):
+                for i in range(100):                      # 30 s
+                    if i == (20 if first else 0):
+                        o = w.add_other(m.x + 1, m.y - 1, w.stand_z(m.x + 1, m.y - 1, 40), name=name, stay=1e6, dps=100.0,
+                                        noto=2)
+                        o.target = m.serial
+                        w._warm(o, True)
+                        if not first:
+                            m.target, m.threat = o.serial, {o.serial: 1e9}
+                    if i == 60:
+                        at = ours()
+                    loop.spot = loop.fight_spot = tuple(w.player.pos[:2])
+                    loop.tick()
+                    clock.advance(0.3)
+        finally:
+            loop_hunt.WL_FINISH_OURS = was
+            store.close()
+            simclock.uninstall(patched)
+        log = out.getvalue()
+        return log.count("calling the pets off"), ours() - at, "joins our fight" in log, m.serial in loop.theirs
+    off, late, said, theirs = run(True)
+    check("ours first: no call-off, the pets fight on", off == 0 and late > 0 and said and not theirs,
+          f"{off} {late:.0f} {said} {theirs}")
+    off, late, said, theirs = run(True, rule=False)
+    check("...before: called off, his", off >= 1 and theirs and not said, f"{off} {late:.0f} {said} {theirs}")
+    off, late, said, theirs = run(False)
+    check("he had it first: his, no damage of ours", late == 0 and theirs and not said, f"{off} {late:.0f} {said} {theirs}")
+    import hands_off
+    off, late, said, theirs = run(True, name="Sylvester", off=(hands_off.key("Sylvester"),))
+    check("a hands-off player: called off though ours was first", off >= 1 and theirs and not said,
+          f"{off} {late:.0f} {said} {theirs}")
+
+
 def _their_storms(seconds=20.0):
     """Live 2026-12-25 12:28:57 (hunt-20261225-113638-d3eb): Logan on (6684, 273) at 69, two winter storms Lord Lutabor had
     fought on the pets 5 off him, those at 47 and 30 %. -> (Logan's hits at the end, the storms' damage on him, call-offs,
@@ -23357,7 +23413,7 @@ def main():
     if pathfind.Walkers().get(0) is None:
         print("SKIP: no map files (install dir)")
         return 0
-    for t in (test_clock, test_geometry, test_shove, test_aggro, test_aggro_rules, test_shy_wake, test_bard_and_vet, test_specials,
+    order = (test_clock, test_geometry, test_shove, test_aggro, test_aggro_rules, test_shy_wake, test_bard_and_vet, test_specials,
               test_hunt,
               test_standoff, test_fire, test_pet_res, test_guard_after_res, test_retreat_sight, test_spacing, test_no_spacing_after_fight,
               test_vet_tile_off_tank, test_calm_heal,
@@ -23540,7 +23596,7 @@ def main():
               test_winterlands_black_ice_far_cone, test_winterlands_black_ice_order, test_winterlands_crystal_rejoin,
               test_winterlands_black_ice_second_wave,
               test_winterlands_black_ice_pulled, test_winterlands_pets_unseen_no_spin, test_winterlands_duck_kill,
-              test_winterlands_on_us_first,
+              test_winterlands_on_us_first, test_winterlands_their_storms, test_winterlands_finish_ours,
               test_winterlands_kill_wait, test_winterlands_mark_ahead, test_winterlands_gift_recheck,
               test_winterlands_closing, test_winterlands_patrol_unsafe,
               test_winterlands_burrow_item, test_winterlands_hail_known,
@@ -23550,8 +23606,16 @@ def main():
               test_winterlands_snowballs_never_on_logan, test_winterlands_wolfrider_pets_first,
               test_winterlands_outrider_numbers, test_tidal_smallshell_cripple,
               test_winterlands_gift_odds, test_winterlands_snow_roll, test_winterlands_spawn_fill,
-              test_winterlands_caster_landings, test_winterlands_treewalk, test_winterlands_first_cues):
-        t()
+              test_winterlands_caster_landings, test_winterlands_treewalk, test_winterlands_first_cues)
+    # ...and every test defined here that the list forgot (13 on 2026-12-25)
+    for t in (*order, *(f for n, f in list(globals().items()) if n.startswith("test_") and callable(f) and f not in order)):
+        try:
+            t()
+        except Exception:  # noqa: BLE001 - one test's crash is its own failure: the ones after it run all the same
+            traceback.print_exc(file=sys.stdout)
+            check(f"{t.__name__} ran to its end", False)
+            simclock.uninstall([m for m in list(sys.modules.values())
+                                if isinstance(getattr(m, "time", None), simclock.SimTime)])
     print("\n" + ("ALL PASS" if not FAILURES else f"FAILED: {FAILURES}"))
     return 1 if FAILURES else 0
 

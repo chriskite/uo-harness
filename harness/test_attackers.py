@@ -29,7 +29,7 @@ class FakeLink:
 
 def hunt(hurt_ago=1.0):
     h = object.__new__(loop_hunt.HuntLoop)
-    h.link, h.dead = FakeLink(), set()
+    h.link, h.dead, h.shot_from = FakeLink(), set(), {}
     h.hurt_t = {ME: time.monotonic() - hurt_ago} if hurt_ago is not None else {}
     return h
 

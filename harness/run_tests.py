@@ -84,7 +84,9 @@ def main() -> int:
     files.sort(key=lambda f: -times.get(f, 60.0))     # unknown: assume slow, start early
     os.makedirs(OUT_DIR, exist_ok=True)
     print(f"{len(files)} test files, {min(a.jobs, len(files))} at a time")
-    env = {**os.environ, "UO_TEST_WORKERS": str(max(2, cpu_budget.workers() // max(1, a.jobs)))}
+    # their output goes to a file: UTF-8, not the console's code page (test_loop_lumber crashed printing a U+FFFD)
+    env = {**os.environ, "UO_TEST_WORKERS": str(max(2, cpu_budget.workers() // max(1, a.jobs))),
+           "PYTHONIOENCODING": "utf-8:replace"}
     t0 = time.monotonic()
     failed = []
     with ThreadPoolExecutor(max_workers=a.jobs) as pool:
