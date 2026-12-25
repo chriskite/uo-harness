@@ -4812,6 +4812,26 @@ TODO `tt2-two-deaths`; docs/HUNT_LOOP.md "A shooter no pet fights", "Nor a walk 
   has only its before (48 runs: 3 with a death, 208,998 an hour, 521 damage an hour): its
   after was stopped for level 3's, not run. Both on.
 
+### Tidal Tomb: other players shoot from range (nightly 2026-12-25)
+
+Run review hunt-20261224-192936-0025 finding 2, `docs/NIGHTLY_TODO.md` `ranged-elsewhere`. The scenario's other players
+(`--others`) already fought from up to `reach` 8 tiles, but nothing showed it: no effect was sent, so the runner could only
+see the ones the monster had walked up to. `World._other` now sends an arrow (0xF42) with each of his hits from more than
+1 off.
+
+- **Live**: moving effects at a monster by players and pets not ours (notoriety 2 pets left out), all dungeons:
+  capture 20261224_105200: players 1,329, 943 of them (71 %) from beyond 2 tiles, 111 from 9 or more; pets 338, 176
+  beyond 2; 281 monsters traded shots beyond 2. 20261223_211309: 165 of 196 by players beyond 2; 36 monsters. From one
+  shooter at one monster a shot every 1.4-1.6 s (median), 26 of 1,458 gaps over 8 s: `RANGED_S` 8.
+- **The death** (19:35:26-55, giant astral zoa 0x3B1698): bolts at it from 7-9 off every 3.6 s by a blue player, two more
+  by a pet beside him; at 19:35:49 its volley at him, two pets there, both of ours and Logan.
+- **Simulator**, Tidal Tomb 3 (level 2 on the way), `--others`, before -> with `ELSEWHERE_RANGED` and
+  `IDLE_PETS_GUARD`: 32 paired seeds, 11 played differently: runs with a Logan death
+  5 -> 4 (seeds 34 and 43 lived, 48 died to a greater frenzyfin), value an hour 224,441 -> 239,035 (paired difference
+  +7,564, 95 % -15,829 to +33,629: no loss shown, a gain not proven), damage on Logan an hour 165 -> 174, pet deaths 24 ->
+  18, seconds spent waiting on another player's monster 34 -> 1. `idle_pets` never fired, so the difference is the reading's.
+  The with arm ran 48 seeds; the before arm's 48 were cut off by a time limit and 32 of them run again.
+
 ### Tidal Tomb level 2: dead with both pets down (2026-12-19 21:15)
 
 Live 2026-12-19 21:15:06-16.70 (hunt-20261219-203304-a3c8, run review findings 1 and 3): both pets dead at the moongate

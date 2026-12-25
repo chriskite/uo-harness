@@ -286,6 +286,7 @@ FLAG_PLAYER = 0x20               # live: every other player's 0x20/0x77 carries 
 FLAG_BLESSED = 0x08              # the yellow bar (threats.FLAG_YELLOW_BAR): a kb `flags` with it takes no damage
 FLAG_FROZEN = 0x01               # ...with this too it never steps (live: Inferno's demolition oxen, flags 0x09)
 ATTACKED_TEXT = " is attacking you!"   # the server's line over us when a player makes us its target (loop_hunt.ATTACKED_BY)
+ARROW_GRAPHIC = 0xF42      # another player's bow shot, S2C 0xC0 type 0 (265 arrows and bolts in capture 20261221_081633)
 # Our side of a red's specials (docs/NOTES.md "Hinder, Hamstring and the rope"; the reds themselves: sim/reds.py)
 HAMSTRING_ICON, HAMSTRING_GUMP = 53, 4523      # "Can Only Walk and Cannot Regain Stamina": 3 s at stamina 0
 HAMSTRING_STEP_S = 0.38   # hamstrung, a step at a walk's pace only: live confirms ~0.41 s apart
@@ -994,6 +995,9 @@ class World:
                 if t >= m.next_swing:
                     m.next_swing = self._due(m.next_swing, o["every_s"])
                     share = 1.0 - o["pet_part"] if m.owner in self.mobs else 1.0
+                    if d > 1 and (m.serial in self.viewing or tgt.serial in self.viewing):
+                        # his arrow, as live (0xF42): what HuntLoop.fighters reads his fight by beyond 2 tiles
+                        self.send(P.effect(0, m.serial, tgt.serial, ARROW_GRAPHIC, m.x, m.y, m.z, tgt.x, tgt.y, tgt.z, 18, 1))
                     self.hurt(tgt, m.dps * o["every_s"] * share * self.orng.uniform(0.8, 1.2), m, "other")
             elif t >= m.next_step:
                 m.next_step = self._due(m.next_step, o["step_s"])

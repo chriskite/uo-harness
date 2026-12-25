@@ -35,24 +35,6 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 
 ## Open
 
-### ranged-elsewhere: FIX: a monster another player fights from range is taken for ours
-
-- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-192936-0025 finding 2.
-- **Where**: tidal_tomb, levels 2-3; any scenario with other players.
-- **Question**: none; the rule misses every ranged player.
-- **Until then**: `Team.elsewhere_at` (harness/tamer.py) has a monster fight someone else only with that player or pet
-  within `ELSEWHERE_R` 2. Live 19:35 an archer 9-12 off shot the giant astral zoa; it stayed "ours", and Logan died to it at
-  19:35:55, the evening's one death. `HuntLoop.ally_fight` already reads an ally shooting it from any distance (its
-  `serial` argument, `state.shots`); there is no such reading for strangers.
-- **Look**: the 0xC0 effects and swings between the zoa and others at 19:34:30-19:35:55 in session_20261224_105200; then
-  over the window's Tidal Tomb captures, how often a monster in our view trades shots with a player or pet not ours beyond 2.
-- **Decide**: already settled: a player or pet not ours who shot, cast at or swung at the monster, or was shot by it, in
-  the last ~8 s is its opponent at any distance; our own pets' real fight keeps today's rule. A monster hitting Logan
-  still counts as on us. One reading for allies and strangers, not two. Test: an archer 10 off shooting an awake giant
-  zoa: no 'All Patrol', no target, 5+ tiles kept from the archer; without him all three as before. Batch: Tidal Tomb 3
-  with `--others`, and check that the simulator's other players do shoot from range (else add it first, or it shows nothing).
-- **Evidence so far**: 2026-12-24: 1 death (all 145 damage of it).
-
 ### tt2-two-deaths: FIX: the two deaths of 2026-12-25 on Tidal Tomb level 2 (a shuttle in the mariner's shot, a long way round to a dying pet)
 
 - **Added**: 2026-12-25, the main session, on the user's standing word (AGENTS.md: Logan's deaths decide). The first two
@@ -458,6 +440,30 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   93 batches of more than 2 runs ended in them, 65 inside a hunt task's span. Holds during batches 0, holds without 0.
 - **Answer** (2026-12-25, nightly): over 7 days of hunts no lag hold, inside a batch's span or out of one, with 174 batches
   ending beside a hunt since 2026-12-19: 16 workers stay (`cpu_budget.SMT` True).
+
+### ranged-elsewhere: FIX: a monster another player fights from range is taken for ours (done 2026-12-25)
+
+- **Added**: 2026-12-25, the user's word (see astral-volley-keep). Run review hunt-20261224-192936-0025 finding 2.
+- **Where**: tidal_tomb, levels 2-3; any scenario with other players.
+- **Question**: none; the rule misses every ranged player.
+- **Until then**: `Team.elsewhere_at` (harness/tamer.py) has a monster fight someone else only with that player or pet
+  within `ELSEWHERE_R` 2. Live 19:35 an archer 9-12 off shot the giant astral zoa; it stayed "ours", and Logan died to it at
+  19:35:55, the evening's one death. `HuntLoop.ally_fight` already reads an ally shooting it from any distance (its
+  `serial` argument, `state.shots`); there is no such reading for strangers.
+- **Look**: the 0xC0 effects and swings between the zoa and others at 19:34:30-19:35:55 in session_20261224_105200; then
+  over the window's Tidal Tomb captures, how often a monster in our view trades shots with a player or pet not ours beyond 2.
+- **Decide**: already settled: a player or pet not ours who shot, cast at or swung at the monster, or was shot by it, in
+  the last ~8 s is its opponent at any distance; our own pets' real fight keeps today's rule. A monster hitting Logan
+  still counts as on us. One reading for allies and strangers, not two. Test: an archer 10 off shooting an awake giant
+  zoa: no 'All Patrol', no target, 5+ tiles kept from the archer; without him all three as before. Batch: Tidal Tomb 3
+  with `--others`, and check that the simulator's other players do shoot from range (else add it first, or it shows nothing).
+- **Evidence so far**: 2026-12-24: 1 death (all 145 damage of it).
+  2026-12-25 (nightly): done, `HuntLoop.fighters`, `ELSEWHERE_RANGED` on (harness/tamer.py), `RANGED_S` 10 -> 8; test_sim
+  `test_theirs_from_range`. The look: a blue player 7-9 off shot the zoa every 3.6 s from 19:35:26, its volley at him at
+  19:35:49. Moving effects at monsters by players not ours: 943 of 1,329 from beyond 2 (session_20261224_105200, all
+  dungeons), 165 of 196 (20261223_211309). The simulator's others did fight from up to 8 off but showed no shot: added.
+  Batch, Tidal Tomb 3 with `--others`, 32 paired seeds: runs with a death 5 -> 4, value an hour 224,441 -> 239,035,
+  damage on Logan an hour 165 -> 174, pet deaths 24 -> 18 (docs/SIM.md "Tidal Tomb: other players shoot from range").
 
 ### idle-pets-chased: FIX: a melee monster chases and hits Logan while both pets stand idle beside him (done 2026-12-25)
 

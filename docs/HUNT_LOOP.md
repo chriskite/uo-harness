@@ -1378,6 +1378,16 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    hits up (user 2026-10-17 and 2026-11-05) and Logan walked round a wall to see it (`walk_to_see`); the lone-pet "All
    Kill" (`lone_fight`) likewise goes at one another player fights only while it hits that pet. test_sim
    `test_theirs_passed_over`, `test_cavernam_theirs_prowler` (the live layout).
+   **...from range too** (nightly 2026-12-25, `ELSEWHERE_RANGED`; run review hunt-20261224-192936-0025 finding 2): one
+   reading, `HuntLoop.fighters`, for strangers (`Team.elsewhere`) and allies (`ally_fight`): whoever stands within 2 of
+   the monster in war mode, else whoever traded a shot, a spell or a swing with it, either way, in the last `RANGED_S`
+   8 s at any distance. Live 2026-12-24 19:35:26-55 a crossbowman 7-9 off shot a giant astral zoa every 3.6 s; it stayed
+   ours, 'All Patrol' went at it, and Logan died to it. Now it is passed over, no 'All Patrol' goes at it (one under way
+   ends with 'All Guard Me' when somebody else turns out to fight it), and its volley's reach is kept round him. Still
+   ours: one our pets hurt or that fights beside them (`pets_fight`: a volley at them that also hits a passer-by isn't
+   his fight), one on Logan or that shot at him in those 8 s (its reach round the other player is kept all the same),
+   and every stranger's ranged fight in Winterlands (P16: fair game there). How common: docs/SIM.md "Tidal Tomb: other
+   players shoot from range". test_sim `test_theirs_from_range`.
    **What their monster throws is kept off** (since 2026-12-17, playbook P16; run review hunt-20261216-213850-725a
    finding 3): a monster in war mode on another player whose type has a hit round its target (any scenario `burst`
    with `center` "target", `TARGET_AREA_FAR`, however rare) makes the one it fights and its own tile zones of that
@@ -1391,9 +1401,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    `pick_target`) unless it attacks us or a pet of ours, so no "All Kill", no bard skill, no approach: "leaving <it>
    0x… to <ally> (an ally is fighting it)". The serial is remembered (`ally_fought`) and its corpse is never looted,
    whoever killed it and whatever the server allows: "corpse of <it>: <ally> (an ally) was fighting it; not looted",
-   the kill credit taken back. A blue player's fight is still taken as above. Limits: an ally fighting from range
-   (an archer, a mage) more than 2 tiles off isn't seen until the monster comes to them [INFERENCE: a melee monster
-   does]. test_loop_hunt `ally_courtesy`, test_sim `test_ally_left_alone`.
+   the kill credit taken back. A blue player's fight is still taken as above. test_loop_hunt `ally_courtesy`, test_sim `test_ally_left_alone`.
    **A hands-off player's fight too** (since 2026-12-21; user: "avoid attacking a mob a specific named player has
    already attacked or is attacking. Start with the player Sylvester [COOL]"): a player named in `ctl hands-off`
    (`harness/hands_off.py`, the store's `hands_off` job events; matched by name, case-insensitive, without "Lord"/
@@ -1404,7 +1412,7 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    runs started afterwards read it. test_loop_hunt `hands_off_courtesy`.
    **From range, and their pets** (since 2026-12-21; user: "tell if a listed player or their pets are damaging a mob
    from range > 2"): `ally_fight(st, mob, serial)` also counts, for an ally or a hands-off player at any distance, a
-   shot of his at the monster within `RANGED_S` 10 s (the world model's `shots`: moving effects between two other
+   shot between him and the monster within `RANGED_S` 8 s (`fighters`, above; 10 s until 2026-12-25; the world model's `shots`: moving effects between two other
    mobiles, an arrow 0xF42, a bolt 0x1BFE, a fireball, a breath), or a damage spell fixed on it (`struck`: lightning,
    flamestrike, explosion, which name only the victim) `CAST_STRIKE_S` 3 s or less after he began a cast (`casts`,
    the graphic-0 effect on the caster) within `CAST_R` 12 of it. A hands-off player's pet: the server names no owner,

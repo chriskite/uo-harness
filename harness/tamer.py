@@ -142,6 +142,7 @@ PET_NEAR = 1                  # a war-mode monster this close to a pet that took
 KILL_AFTER_S = 4.0            # a mob attacking us that the pets haven't hurt for this long: "All Kill"
 KILL_AFTER_BUSY_S = 0.0       # ...while the pets fight another monster: at once (fight; simulator level 2, 2026-10-29)
 ELSEWHERE_R = 2               # a monster in war mode this close to another player or a pet not ours fights them (elsewhere)
+ELSEWHERE_RANGED = True       # ...and one that trades shots, spells or swings with one from further off (HuntLoop.fighters)
 KILL_REPEAT_S = 12.0
 KILL_IDLE_S = 2.0             # ...and this long after an 'All Kill', something on us (or a new one held back) and every live
 KILL_IDLE_R = 2               #    pet standing within this of us, no blow between them and it since: it didn't take, and 'All
@@ -3108,40 +3109,50 @@ class Team:
                 self.fought[s] = (mob, now)
         return out
 
-    def elsewhere(self, st, mob: dict) -> str | None:
-        """Who `mob` fights when it's someone else's fight: in war mode with another player, or a pet not ours,
+    def elsewhere(self, st, mob: dict, serial: int) -> str | None:
+        """Who `mob` (`serial`) fights when it's someone else's fight: in war mode with another player, or a pet not ours,
         within ELSEWHERE_R (user 2026-10-17: "The runner seems not to have a concept of mobs that are fighting
         other players (and their pets). It 'waits for them to come on' but the mob is already aggro'd on something
-        else"). The name of the nearest such mobile, else None."""
-        got = self.elsewhere_at(st, mob)
-        return got[0] if got else None
-
-    def elsewhere_at(self, st, mob: dict) -> tuple | None:
-        """elsewhere's (name, (x, y)) of the one `mob` fights, else None."""
-        import threats
-        if not (mob.get("flags") or 0) & threats.FLAG_WARMODE or mob.get("x") is None:
+        else"), or trading shots, spells or swings with one at any distance (HuntLoop.fighters; ELSEWHERE_RANGED), unless
+        it is on us (HuntLoop.attackers, or a shot of its at us within loop_hunt.RANGED_S). The name of the nearest such
+        mobile, else None."""
+        got = self.elsewhere_at(st, mob, serial)
+        if got is None:
             return None
-        world, me = st["world"], self.h.me(st)
-        labels = world.get("labels") or {}
-        best = None
-        for key, o in world["mobiles"].items():
-            s = serial_of(key)
-            if s == me or s in self.roster or o.get("x") is None or o.get("dead"):
-                continue
-            d = cheb((o["x"], o["y"]), (mob["x"], mob["y"]))
-            if d > ELSEWHERE_R or (best is not None and d >= best[0]):
-                continue
-            kind, player, _ = threats.identify(o, labels.get(key))
-            if player or o.get("pet"):
-                best = (d, labels.get(key) or o.get("name") or f"0x{s:08X}", (o["x"], o["y"]))
-        return best[1:] if best else None
+        if got[2]:
+            from loop_hunt import RANGED_S
+            if time.monotonic() - self.h.shot_from.get(serial, -1e9) <= RANGED_S \
+                    or any(serial_of(a["serial"]) == serial for a in self.h.attackers(st)):
+                return None
+        return got[0]
+
+    def elsewhere_at(self, st, mob: dict, serial: int) -> tuple | None:
+        """(name, (x, y), from range) of the one `mob` fights: beside it, else one it trades blows with from further off
+        while our pets don't fight it (pets_fight). Not from range in --winterlands, where other players' monsters are
+        fair game (playbook P16) and most stand in somebody's shot. None when nobody does."""
+        import threats
+        ranged = ELSEWHERE_RANGED and not getattr(self.a, "winterlands", None)
+        labels = st["world"].get("labels") or {}
+        for key, o in self.h.fighters(st, mob, serial if ranged else None):
+            if threats.identify(o, labels.get(key))[1] or o.get("pet"):
+                near = (mob.get("flags") or 0) & threats.FLAG_WARMODE \
+                    and cheb((o["x"], o["y"]), (mob["x"], mob["y"])) <= ELSEWHERE_R
+                if near or not self.pets_fight(st, serial):
+                    return labels.get(key) or o.get("name") or key, (o["x"], o["y"]), not near
+                return None
+        return None
+
+    def pets_fight(self, st, serial: int) -> bool:
+        """Our pets are in a real fight with `serial`: they hurt it lately (engaged) or it fights one beside it
+        (pet_attackers)."""
+        return self.engaged(st, serial) or serial in self.pet_attackers(st)
 
     def our_fight(self, st, v) -> bool:
         """A fight of ours is on: a monster in war mode on us or the pets, or within reach (aggro.View.engaged) and not
         on someone else's side (elsewhere: another player's fight beside us is none of ours; front and duck go by this)."""
         mobiles = st["world"]["mobiles"]
         return any(m["serial"] in v.attacking
-                   or self.elsewhere(st, mobiles.get(f"0x{m['serial']:08X}") or {"flags": aggro.WAR}) is None
+                   or self.elsewhere(st, mobiles.get(f"0x{m['serial']:08X}") or {"flags": aggro.WAR}, m["serial"]) is None
                    for m in v.engaged())
 
     def others(self, st, serial: int) -> list[int]:
@@ -3181,7 +3192,7 @@ class Team:
             r = max(PROVOKE_ON_PETS_R, aggro.melee_reach(type_key(labels.get(key) or mob.get("name"))) + 1)
             if not any(cheb(p, xy) <= r for p in pets) or h.live_target(st, s, BARD_RANGE)[0] is None \
                     or threats.identify(mob, labels.get(key))[0] != "monster" or not h.on_our_floor(st, s, mob) \
-                    or self.elsewhere(st, mob) is not None:
+                    or self.elsewhere(st, mob, s) is not None:
                 continue
             extra.append((cheb(pos, xy), s))
         if not extra:
@@ -4601,7 +4612,7 @@ class Team:
                 seen.append((cheb(m["pos"], v.pos), f"{what} in sight at {cheb(m['pos'], v.pos)} tiles"))
         for s, mob, kind, _ in self.sprayers(st):
             d = cheb((mob["x"], mob["y"]), v.pos)
-            if d <= HOLD_R and self.elsewhere(st, mob) is None and self.hold_until.setdefault(s, now + HOLD_S) > now:
+            if d <= HOLD_R and self.elsewhere(st, mob, s) is None and self.hold_until.setdefault(s, now + HOLD_S) > now:
                 seen.append((d, f"an awake {kind} at {d} tiles, out of its spray cone"))
         if COMING_HOLD:
             mobiles = st["world"]["mobiles"]
@@ -4625,7 +4636,7 @@ class Team:
         if not (war if war is not None else flags & aggro.WAR):
             return False
         if aggro.shy(type_key((st["world"].get("labels") or {}).get(f"0x{serial:08X}") or mob.get("name"))) \
-                or self.elsewhere(st, {**mob, "flags": flags | aggro.WAR}) is not None:
+                or self.elsewhere(st, {**mob, "flags": flags | aggro.WAR}, serial) is not None:
             return False
         tile, now, me = (mob["x"], mob["y"]), time.monotonic(), self.h.pos(st)[:2]
         last = self.coming_t.get(serial)
@@ -5431,7 +5442,8 @@ class Team:
             return False
         near = [m for m in sorted(v.mobs, key=lambda m: cheb(m["pos"], v.pos))
                 if (m["shy"] or any_kind) and not m["war"] and (serial is None or m["serial"] == serial)
-                and cheb(m["pos"], v.pos) <= PATROL_R]
+                and cheb(m["pos"], v.pos) <= PATROL_R
+                and self.elsewhere(st, st["world"]["mobiles"].get(f"0x{m['serial']:08X}") or {}, m["serial"]) is None]
         if not near:
             return False
         why = None
@@ -5730,11 +5742,13 @@ class Team:
         on_it = awake and any(q["war"] and not q["dead"] and cheb((q["x"], q["y"]), (mob["x"], mob["y"])) <= PET_REACH
                               for q in self.pets(st))
         late = now - p["t"] > PATROL_WAIT_S
-        if h.attackers(st) or gone or on_it or late:
+        theirs = None if gone or self.pets_fight(st, p["serial"]) else self.elsewhere(st, mob, p["serial"])
+        if h.attackers(st) or gone or on_it or late or theirs:
             self.patrol = None
-            why = ("something on us" if h.attackers(st) else "it's gone" if gone else "the pets are on it" if on_it
+            why = ("something on us" if h.attackers(st) else "it's gone" if gone
+                   else f"{theirs} is fighting it, no pet of ours has" if theirs else "the pets are on it" if on_it
                    else f"the pets not on it after {PATROL_WAIT_S:.0f} s")
-            if late and not on_it:
+            if late and not on_it and not theirs:
                 self.patrol_failed[p["serial"]] = now + SKIP_S
                 self.count("patrol_timeouts")
             log(f"patrol at the {p['kind']} 0x{p['serial']:08X}: {why}; 'All Guard Me'")
@@ -6745,7 +6759,7 @@ class Team:
             kind = type_key(labels.get(key) or mob.get("name"))
             c = (mob["x"], mob["y"])
             if THEIRS_KEEP and (wide := TARGET_AREA_FAR.get(kind)) is not None \
-                    and (theirs := self.elsewhere_at(st, mob)) is not None:
+                    and (theirs := self.elsewhere_at(st, mob, s)) is not None:
                 if s not in self.theirs_seen:
                     self.theirs_seen.add(s)
                     log(f"their fight: the {kind} 0x{s:08X} at {c} fights {theirs[0]} and hits each one within "
@@ -8579,7 +8593,7 @@ class Team:
         on_us = {serial_of(a["serial"]) for a in h.attackers(st)}
         for o in near:
             mob = mobiles.get(f"0x{o['serial']:08X}") or {}
-            if o["serial"] in on_us or self.elsewhere(st, mob) is not None \
+            if o["serial"] in on_us or self.elsewhere(st, mob, o["serial"]) is not None \
                     or h.ally_fight(st, mob, o["serial"]) is not None \
                     or now - self.kill_t.get(o["serial"], -1e9) < KILL_REPEAT_S or self.kill_unseen(st, o["serial"], now) \
                     or h.live_target(st, o["serial"])[0] is None:
@@ -8638,7 +8652,7 @@ class Team:
         kills = self.kills()
         return [m for m in shy if m["serial"] in ours
                 or (self.waited.get(m["serial"]) != kills
-                    and self.elsewhere(st, mobiles.get(f"0x{m['serial']:08X}") or {}) is None)]
+                    and self.elsewhere(st, mobiles.get(f"0x{m['serial']:08X}") or {}, m["serial"]) is None)]
 
     def shot_here(self, st) -> list[dict]:
         """The awake shy monsters ours to keep out of (shy_threats) whose shot reaches us where we stand (CASTER_R,
@@ -9182,7 +9196,7 @@ class Team:
             if now - self.lone_since[s] < LONE_FIGHT_S or now - self.kill_t.get(s, -1e9) < KILL_REPEAT_S \
                     or self.kill_unseen(st, s, now) or h.live_target(st, s)[0] is None \
                     or h.ally_fight(st, mob, s) is not None \
-                    or (self.elsewhere(st, mob) is not None and not hurt(lone["serial"])):
+                    or (self.elsewhere(st, mob, s) is not None and not hurt(lone["serial"])):
                 continue
             self.fought[s] = (mob, now)
             self.count("lone_kills")
@@ -9534,7 +9548,7 @@ class Team:
             self.all_kill(serial)
             return
         if not on_us and not on_pets and not getattr(h.args, "winterlands", None) \
-                and (who := self.elsewhere(st, mob)) is not None \
+                and (who := self.elsewhere(st, mob, serial)) is not None \
                 and not any(p["war"] and not p["dead"] and cheb((p["x"], p["y"]), (mob["x"], mob["y"])) <= ELSEWHERE_R
                             for p in self.pets(st)):
             # --winterlands: kills are scored, not looted, and only allies' fights are theirs (user 2026-12-18: "for
@@ -9555,7 +9569,7 @@ class Team:
         # guard (live 2026-12-23 14:19:51, hunt-20261223-140109-e67f finding 3: a snow serpent 3 off, "hurt (35/100) with no
         # heal potion ready")
         # (an awake black ice further off too, in its cone's reach: 32 simulated runs, 2 -> 5 with a death, not kept)
-        closing = bool((mob.get("flags") or 0) & aggro.WAR) and self.elsewhere(st, mob) is None \
+        closing = bool((mob.get("flags") or 0) & aggro.WAR) and self.elsewhere(st, mob, serial) is None \
             and cheb(h.pos(st), (mob["x"], mob["y"])) <= WL_INCOMING_R
         if not on_us and not on_pets and not engaged and not closing and getattr(h.args, "winterlands", None) \
                 and (unsafe := self.approach_unsafe(st)) is not None:
@@ -9578,7 +9592,7 @@ class Team:
             # target at once, idle, awake or busy with another player, rather than waiting on guard for it to come on
             # (the runner's first session waited 27 s for a mirror ice that never came and scored half the user's
             # points a second); everything we carry is blessed there
-            who = self.elsewhere(st, mob)
+            who = self.elsewhere(st, mob, serial)
             log(f"'All Kill' at {name} 0x{serial:08X} {cheb(h.pos(st), (mob['x'], mob['y']))} tiles off"
                 + (f", fighting {who}" if who else "") + " (Winterlands: no waiting for it)")
             self.all_kill(serial)

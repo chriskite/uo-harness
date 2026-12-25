@@ -1,7 +1,7 @@
 """Hands-off players: named players whose fights we leave alone, as an ally's (user 2026-12-21: "avoid attacking a mob a
 specific named player has already attacked or is attacking. Start with the player Sylvester [COOL]").
 
-A monster one of them is fighting (HuntLoop.ally_fight: in war mode, one of them within tamer.ELSEWHERE_R) is never our
+A monster one of them is fighting (HuntLoop.ally_fight: one of them beside it, or trading shots with it) is never our
 target or the pets' while it isn't on us or the pets, and once seen in such a fight it stays theirs for the run, its
 corpse too (HuntLoop.ally_seen). Kept in the memory store as job events of job "hands_off": `add` {name, why} and
 `clear` {name, why}; the newest event per name wins. Names match by `key`: threats.pk_key (case-insensitive, without

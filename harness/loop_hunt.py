@@ -394,13 +394,13 @@ ROPE_AWAKE_CLOSE_R = 0        # ...nor nearer than we stand to an awake melee mo
 #                               closes on it within the rope's cooldown (run review hunt-20261219-133617-976d finding 1:
 #                               live 2026-12-19 13:51:10 the rope landed 4 off an ironscale grouper awake 12 off us and
 #                               walking in, -17 two steps on; 0 to keep only the ROPE_AWAKE_R rule)
-# Whose fight a monster is beyond melee reach (ally_fight): a shot from an ally or a hands-off player (or his pet) at it
-# within RANGED_S (the world's `shots`: 265 player -> monster arrows and bolts in capture 20261221_081633), or a damage
+# Whose fight a monster is beyond melee reach (fighters: an ally's, a hands-off player's or a stranger's): a shot either
+# way within RANGED_S (the world's `shots`: 265 player -> monster arrows and bolts in capture 20261221_081633), or a damage
 # spell fixed on it CAST_STRIKE_S or less after one of them within CAST_R began a cast [INFERENCE: a lightning or a
 # flamestrike lands ~1-2 s after its cast starts]. A hands-off player's pet: the creature beside him (PET_OWNER_R) in
 # PET_OWNER_SHARE of its once-a-second notes over PET_OWNER_KEEP_S, PET_OWNER_MIN notes across PET_OWNER_SPAN_S
 # (hands_off_pets; the server names no owner)
-RANGED_S = 10.0
+RANGED_S = 8.0
 CAST_STRIKE_S = 3.0
 CAST_R = 12
 PET_OWNER_R = 5
@@ -1656,7 +1656,7 @@ class HuntLoop:
                 and serial_of(k) not in self.dead and (m.get("flags") or 0) & threats.FLAG_WARMODE
                 and m.get("notoriety") in combat.ATTACKABLE_NOTORIETY
                 and (self.on_our_floor(st, serial_of(k), m) or self.team.pets_hurt(st, serial_of(k)))
-                and (serial_of(k) in ours or self.team.elsewhere(st, m) is None)]
+                and (serial_of(k) in ours or self.team.elsewhere(st, m, serial_of(k)) is None)]
 
     def pet_reaches(self, st, pet: dict, mob: dict) -> bool:
         """`pet` (a Team.pets row) on `mob`'s floor: the map surface under the pet (nearest its z) within FLOOR_Z_TOL
@@ -2354,7 +2354,7 @@ class HuntLoop:
                 continue                        # its fight would bring the pets into a pontiff's sight (it woke so)
             if self.skip.get(s, 0) > mono:
                 if s not in attacking and not (self.team is not None and (mob.get("flags") or 0) & threats.FLAG_WARMODE
-                                               and self.team.elsewhere(st, mob) is None
+                                               and self.team.elsewhere(st, mob, s) is None
                                                and self.pet_on(st, s, mob) is not None):
                     continue
                 # on us or the pets now: the pass-over is void. Kept, Team.kill_order_over read every 'All Kill' at it
@@ -2464,25 +2464,54 @@ class HuntLoop:
             self.count("leave_rush_past")
         return False
 
+    def fighters(self, st, mob: dict, serial: int | None = None, traded: bool = True):
+        """The mobiles not ours (no monster ruled out: the caller says whom it wants) `mob` is in a fight with, as
+        [(key, mobile)]: in war mode, each within tamer.ELSEWHERE_R of it, the nearest first; then (`serial` given and
+        `traded`), whatever its war flag, those it traded blows with within RANGED_S at any distance: a shot (the
+        world's `shots`) or a swing (`swings`) either way, or a damage spell fixed on it (`struck`: lightning,
+        flamestrike, explosion) CAST_STRIKE_S or less after one within CAST_R of it began a cast (`casts`); the ones it
+        shot last first (not while our pets fight it, Team.pets_fight: a zoa's volley at them hits a passer-by). The one reading for allies (ally_fight) and strangers (Team.elsewhere_at): an
+        archer 9-12 off a giant astral zoa was nobody's fight, and Logan died to it (live 2026-12-24 19:35:55,
+        hunt-20261224-192936-0025; user 2026-12-21: "tell if a listed player or their pets are damaging a mob from
+        range > 2")."""
+        if mob.get("x") is None:
+            return []
+        world = st["world"]
+        mobiles, here = world["mobiles"], (mob["x"], mob["y"])
+        ours = {self.me(st)} | (set(self.team.roster) if self.team is not None else set())
+        out = []
+        if (mob.get("flags") or 0) & threats.FLAG_WARMODE:
+            near = sorted((d, k) for k, o in mobiles.items() if o.get("x") is not None
+                          and (d := cheb((o["x"], o["y"]), here)) <= tamer.ELSEWHERE_R)
+            out = [k for _, k in near]
+        if traded and serial is not None:
+            now, key = time.time(), key_of(serial)
+            shots, swings = world.get("shots") or {}, world.get("swings") or {}
+            if self.team is None or not self.team.pets_fight(st, serial):
+                its = sorted(((by[key], t) for t, by in shots.items() if key in by), reverse=True)
+                out += [t for at, t in its if now - at <= RANGED_S]
+            if (sw := swings.get(key)) is not None and now - (sw.get("t") or 0) <= RANGED_S:
+                out.append(sw.get("defender"))
+            out += [src for src, t in (shots.get(key) or {}).items() if now - t <= RANGED_S]
+            out += [a for a, sw in swings.items() if sw.get("defender") == key and now - (sw.get("t") or 0) <= RANGED_S]
+            struck = (world.get("struck") or {}).get(key)
+            if struck is not None and now - struck <= RANGED_S:
+                out += [src for src, t in (world.get("casts") or {}).items() if 0 <= struck - t <= CAST_STRIKE_S
+                        and (o := mobiles.get(src)) is not None and o.get("x") is not None
+                        and cheb((o["x"], o["y"]), here) <= CAST_R]
+        return [(k, o) for k in dict.fromkeys(out) if (o := mobiles.get(k)) is not None and o.get("x") is not None
+                and serial_of(k) not in ours and not o.get("dead")]
+
     def ally_fight(self, st, mob: dict, serial: int | None = None) -> str | None:
         """The name of an ally fighting `mob` (threats.ally: green to us, or our guild's tag; or an ally's pet; or a
-        hands-off player, `self.hands_off`, or his pet, `hands_off_pets`): `mob` in war mode with one of them within
-        tamer.ELSEWHERE_R, as Team.elsewhere reads anyone's fight; or, `serial` given, one of them shooting it from any
-        range (the world's `shots`: an arrow, a bolt, a fireball, a breath from him to it within RANGED_S), or a
-        damage spell fixed on it (`struck`: lightning, flamestrike, explosion) CAST_STRIKE_S or less after one of them
-        within CAST_R of it began a cast (`casts`) (user 2026-12-21: "tell if a listed player or their pets are damaging
-        a mob from range > 2"). None when no ally is on it. Our own pets never count."""
-        if not (mob.get("flags") or 0) & threats.FLAG_WARMODE or mob.get("x") is None:
-            return None
+        hands-off player, `self.hands_off`, or his pet, `hands_off_pets`), by `fighters`. None when no ally is on it.
+        Our own pets never count."""
         world = st["world"]
-        labels, me, mobiles = world.get("labels") or {}, world["self"], world["mobiles"]
-        ours = {self.me(st)} | (set(self.team.roster) if self.team is not None else set())
+        labels, me = world.get("labels") or {}, world["self"]
         owners = self.hands_off_pets(st) if self.hands_off else {}
 
         def whose(key, o) -> str | None:
             s = serial_of(key)
-            if s in ours or o.get("x") is None or o.get("dead"):
-                return None
             name = labels.get(key) or o.get("name")
             player = threats.identify(o, labels.get(key))[1]
             if self.hands_off and hands_off.key(name) in self.hands_off:
@@ -2490,27 +2519,7 @@ class HuntLoop:
             if s in owners:
                 return f"{owners[s]}'s {name or 'pet'}"
             return (name or key) if threats.ally(o, me) and (player or o.get("pet")) else None
-        here = (mob["x"], mob["y"])
-        best = None
-        for key, o in mobiles.items():
-            if o.get("x") is None:
-                continue
-            d = cheb((o["x"], o["y"]), here)
-            if d <= tamer.ELSEWHERE_R and (best is None or d < best[0]) and (who := whose(key, o)) is not None:
-                best = (d, who)
-        if best is not None or serial is None:
-            return best[1] if best else None
-        now, key = time.time(), f"0x{serial:08X}"
-        for src, t in ((world.get("shots") or {}).get(key) or {}).items():
-            if now - t <= RANGED_S and (o := mobiles.get(src)) is not None and (who := whose(src, o)) is not None:
-                return who
-        struck = (world.get("struck") or {}).get(key)
-        if struck is not None and now - struck <= RANGED_S:
-            for src, t in (world.get("casts") or {}).items():
-                if 0 <= struck - t <= CAST_STRIKE_S and (o := mobiles.get(src)) is not None and o.get("x") is not None \
-                        and cheb((o["x"], o["y"]), here) <= CAST_R and (who := whose(src, o)) is not None:
-                    return who
-        return None
+        return next((who for key, o in self.fighters(st, mob, serial) if (who := whose(key, o)) is not None), None)
 
     def hands_off_pets(self, st) -> dict:
         """{pet serial: owner name}: the tame, bonded or summoned creatures (not ours) that keep to one hands-off player.
@@ -5483,7 +5492,7 @@ class HuntLoop:
         # the awake ones that close on a landing within the rope's cooldown: melee (not shy), no fight elsewhere
         closing = [m["pos"] for m in v.mobs if m["war"] and not m["shy"] and ROPE_AWAKE_CLOSE_R > 0
                    and (self.team is None or not self.team.elsewhere(st, st["world"]["mobiles"].get(
-                       key_of(m["serial"])) or {}))]
+                       key_of(m["serial"])) or {}, m["serial"]))]
 
         def quiet(t) -> bool:
             return not ROPE_CLEAR or (not any(cheb(xy, t) <= ROPE_AWAKE_R for xy in awake)
@@ -8656,7 +8665,7 @@ class HuntLoop:
         for m in v.mobs:
             d = cheb(m["pos"], v.pos)
             if not m["war"] or m["shy"] or m["serial"] == but or d > COMING_R or not v.sees(m, v.pos, COMING_R) \
-                    or self.team.elsewhere(st, world["mobiles"].get(key_of(m["serial"])) or {}):
+                    or self.team.elsewhere(st, world["mobiles"].get(key_of(m["serial"])) or {}, m["serial"]):
                 continue
             t, least = self.coming_seen.get(m["serial"], (now, d))
             if d < least:

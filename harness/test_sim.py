@@ -2185,6 +2185,61 @@ def test_theirs_passed_over():
     check("full hits and half: passed over, no 'All Kill'", out[1.0] == (0, True) and out[0.5] == (0, True), str(out))
 
 
+def test_theirs_from_range():
+    print("== live 2026-12-24 19:35:26-55 (Tidal Tomb level 3): an archer 10 off a giant astral zoa shoots it: his fight, no "
+          "'All Patrol' at it, passed over, 5+ off him; before it was ours and Logan died to it ==")
+    # hunt-20261224-192936-0025: nobody within 2 of it, so 'All Patrol' at it at 19:35:26, six covers out of its shot, then
+    # "target a giant astral zoa" and dead at 19:35:55 (playbook P16)
+    from sim import packets as P
+    at, archer = (7110, 2099, -35), (7120, 2099)
+
+    def scene(shoots, rule=True, awake=True, hits_us=False, pet_on=False, wl=False):
+        w = tidal_world((7122, 2094), [{"key": "giant astral zoa", "at": list(at)}], z=-35, team="widows", others=True)
+        zoa = next(o for o in w.mobs.values() if o.kind == "monster")
+        zoa.spec = {**zoa.spec, "melee": None, "ranged": None, "specials": []}
+        zoa.next_step = 1e9
+        him = w.add_other(*archer, w.stand_z(*archer, -35), name="Skuli", stay=1e6, dps=1.0)
+        him.linger_until = 1e9                          # he stands there
+        old, tamer.ELSEWHERE_RANGED = tamer.ELSEWHERE_RANGED, rule
+        loop, clock, store, patched = hurt_loop(w, 100, ("--patrol-pull", *(("--winterlands", "normal") if wl else ())))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as buf:
+                if awake:
+                    w._warm(zoa, True)
+                if shoots:
+                    w.send(P.effect(0, him.serial, zoa.serial, 0xF42, *him.pos, *zoa.pos))
+                if hits_us:
+                    w.send(P.effect(0, zoa.serial, w.player.serial, 0x36D4, *zoa.pos, *w.player.pos))
+                if pet_on:
+                    p = w.pets()[0]
+                    w._place(p, (at[0] + 1, at[1], at[2]), d=0)
+                    loop.hurt_t[zoa.serial] = tamer.time.monotonic()
+                st = loop.state()
+                loop.team.update(st)
+                mob = st["world"]["mobiles"][f"0x{zoa.serial:08X}"]
+                who, zone = loop.team.elsewhere(st, mob, zoa.serial), loop.team.target_zone(st).get(archer, 0)
+                if awake:
+                    loop.team.fight(zoa.serial)
+                else:
+                    loop.team.patrol_pull(st)
+            return who, zone, "Skuli is fighting it" in buf.getvalue(), "'All Patrol' to" in buf.getvalue()
+        finally:
+            tamer.ELSEWHERE_RANGED = old
+            store.close()
+            simclock.uninstall(patched)
+    got = {"archer": scene(True), "alone": scene(False), "rule off": scene(True, rule=False)}
+    check("awake: his fight, passed over, 5+ kept from him; nobody shooting, or the rule off: ours, as before",
+          got["archer"][0] == "Skuli" and got["archer"][1] >= 5 and got["archer"][2]
+          and all(got[k][:3] == (None, 0, False) for k in ("alone", "rule off")), str(got))
+    idle = {"archer": scene(True, awake=False), "alone": scene(False, awake=False)}
+    check("not in war mode yet: no 'All Patrol' at it while he shoots it, one without him",
+          not idle["archer"][3] and idle["alone"][3], str(idle))
+    kept = {"it shoots Logan": scene(True, hits_us=True), "our pet fights it": scene(True, pet_on=True),
+            "Winterlands": scene(True, wl=True)}
+    check("a shot of its at Logan, our pet's fight with it, and Winterlands: not his alone; its reach round him kept in the "
+          "first", all(v[0] is None and not v[2] for v in kept.values()) and kept["it shoots Logan"][1] >= 5, str(kept))
+
+
 def test_patrol_off_passed_over_area_hitter():
     print("== the patrol stays out of a passed-over reanimated daemon's bone burst: no patrol/stand-off ping-pong ==")
     # live 23:29:34-23:30:19: dropped (pinned 15 s), the patrol went on to (5243, 698) 3 tiles from it, the bone burst
@@ -8145,8 +8200,10 @@ TIDAL_L2 = (6943, 2004)       # ...level 2's arrival (under water: the scenario'
 TIDAL_L3 = (7162, 2221)       # ...level 3's arrival, 11 tiles from its Recovery Dolphin (7164, 2210)
 
 
-def tidal_world(start, spawns=(), seed=1, z=None, team=None):
+def tidal_world(start, spawns=(), seed=1, z=None, team=None, others=False):
     sc = load("tidal_tomb")
+    if others:                           # the block on, nobody on the level but whom a test adds (add_other)
+        sc["others"] = {**sc["others"], "enabled": True, "arrive_per_h": 1e-9}
     if team:
         from sim import pets
         pets.select(sc, team, None)
@@ -23209,7 +23266,7 @@ def main():
               test_loot_open_pace,
               test_loot_bag, test_loot_bag_popped,
               test_loot_off_area_hitter, test_loot_chased, test_ally_left_alone, test_kill_unseen_once,
-              test_theirs_passed_over,
+              test_theirs_passed_over, test_theirs_from_range,
               test_patrol_off_passed_over_area_hitter, test_walk_past_purger_on_another, test_pets_stuck_off_fight,
               test_pets_locked_off_floor, test_to_pets_floor, test_passed_over_then_on_us,
               test_others_corpse_not_looted,
