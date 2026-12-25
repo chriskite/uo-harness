@@ -153,10 +153,11 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
 - **Question**: how many players are on each level now, how long they stay, what they kill, and how many monsters that
   leaves standing on the walk home (3 -> 2 -> the gate)?
 - **Until then**: `others` was fitted on level 1 on 2026-10-26 (20 arrivals an hour). Simulated on level 3 another player
-  is in view 2 % of the time (384 runs); live 21-36 % on level 3 and 11-45 % on level 2 (five runs of 2026-12-24/25,
-  one human body in view nearly all the time not counted: find out what it is).
+  is in view 2 % of the time (384 runs); live 7 % on level 3 (0-16 % a run) and 15 % on level 2 (8-24 %), five runs of
+  2026-12-24/25.
 - **Look**: the `others` note's method (blue and green human bodies, 0x20/0x77/0x1D) per level over the captures since
-  2026-12-22; the kills and gold from the leave to the drop-off per trip in the task logs.
+  2026-12-22. A player we walk away from gets no 0x1D: drop each one over 24 tiles off us, or the count climbs all day
+  (a first count here had 21-36 % for that). Then the kills and gold from the leave to the drop-off per trip in the task logs.
 - **Decide**: already settled that each level gets its own `others` (rates by level), fitted till the share in view and the
   kills on the way home are the live ones. Then `GOLD_ROOM_HOME_KILLS` 0.02 against 0.03, 0.045 and 0.07, 192 pairs: over
   0.02 only with more banked an hour of trip AND no live trip in the window that left under ~300/450. And name in

@@ -547,8 +547,8 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     **0.07 (nightly 2026-12-21, no batch; live for four trips on 2026-12-25) is undone.** The simulator likes it: 192
     paired seeds, the same gold a trip in 10.9 min for 13.3, banked an hour 149,192 -> 181,998. But its level 3 is nearly
     empty of players (one in view 2 % of the time; its rates are level 1's of October), live over the five runs of
-    2026-12-24/25 another player is in view 21-36 % of the time on level 3, 11-45 % on level 2, 6-11 of them a run on
-    level 3 (user: "TT is somewhat crowded now so I'd expect fewer mobs to be up on the walk to the gate"). Live the way
+    2026-12-24/25 another player is in view 7 % of the time on level 3 (0-16 % a run, 13 % on 2026-12-25) and 15 % on
+    level 2 (8-24 %) (user: "TT is somewhat crowded now so I'd expect fewer mobs to be up on the walk to the gate"). Live the way
     home brought 6.3 kills (84 trips at 0.02, ~110 stones' worth, 3.4
     piles left), on 2026-12-25 3.7; 0.07 kept 290 stones 231 steps off and 325 at 246: home at 245/450 with 28,047 gold
     banked and at 128/450 with 13,098. Don't settle a rule about how many monsters stand somewhere in the simulator before
@@ -1437,6 +1437,8 @@ run hunt --pets --pet GraveRobber --pet AlaFlambe --enter-recall <TOME> --enter-
    One an ally had first stays his, a hands-off player's his either way, and in a dungeon nothing changes. Why: over 100
    sessions 10 or more monsters left to allies went with 32,162 points a session, fewer than 5 with 41,669. test_sim
    `test_winterlands_finish_ours`; the simulator's Winterlands has no allies, so no batch shows it.
+   Other players cost points anyway: over 31 sessions of 2026-12-24/25 the points fall with the players in view on average
+   (0.24-0.97 of them, correlation -0.57).
    **The pets called off** (since 2026-12-21; user: "for allies and named players let's call off even if they come
    attack our mob"): a monster seen in an ally's or a hands-off player's fight is `theirs` for the run and is never our
    target, even on us or the pets, and no rule sends 'All Kill' at it (`Team.all_kill` refuses: "no 'All Kill' at
