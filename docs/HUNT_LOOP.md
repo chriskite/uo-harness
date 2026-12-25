@@ -546,6 +546,12 @@ loot exceeds the risk/reward of being killed by reds or mobs, like the lumber ru
     under one kill's here and ~2.2 more on the 228 route steps home (95 stones, 3001 gold a kill) (350/450 stones)".
     A hunt home for the loot goes on to its own end (inside `HOME_R`, `HOME_MAX_S`, nothing to patrol to) though that
     reason lapses as the steps shrink (`loot_home`).
+    **Measured 2026-12-25** (live only since that day's merge): it looks early and pays. Tidal Tomb 3, 192 paired seeds,
+    0.02 -> 0.07: gold banked a trip 33,080 -> 32,991, a trip 13.3 -> 10.9 min, banked an hour of trip 149,192 -> 181,998
+    (95 % interval of the gain 27,985 to 38,036), damage on Logan 24 -> 17 a run, runs with a death 3 -> 2: the walk home
+    fills the pack. Live, gold an hour from drop-off to drop-off: 87 trips at 0.02 (2026-12-22 to 25) 168,342, the first
+    three at 0.07 209,473. It can miss: hunt-20261225-153133-56f1 15:38:59 left 231 steps off at 245/450 and banked
+    28,047; the next trip left at 377/450 and banked 38,590.
   - The hunt home's end and its reach are looked at on each step of a patrol walk too (`HuntLoop.patrol_stop`, since
     2026-12-24), not only at the tick: a walk runs on from waypoint to waypoint without one (`Crawl.chain`). Live
     hunt-20261224-132939-b452 14:07:37 he was 10 tiles from the exit teleporter, ran a lap of 15 waypoints and left from
