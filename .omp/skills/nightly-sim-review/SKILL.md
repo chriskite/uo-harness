@@ -271,9 +271,16 @@ every `S L: share <source>` your `shares_*.json` files give (section 3). Each ge
 - `fixed by <sha>: replayed <n> moments, <k> now avoided; under lag <x>/h`: an earlier commit on the branch, the
   row's live moments replayed against today's runner (`<k>` of `<n>` no longer hit Logan), and `<x>` the mechanic's
   damage on Logan an hour in the lag batch, under 50;
-- `unavoidable: <why>`: why no position or timing keeps Logan out of it (the reason, with its numbers).
-A key with no line, two lines or anything else blocks the merge: the post lists it and the next night takes the same
-window again. Check before you end: `python harness/nightly_review.py --check-mechanics "$UO_NIGHTLY_OUT"` (in the
+- `unavoidable: <why>`: why no position or timing keeps Logan out of it (the reason, with its numbers);
+- `open <todo id>: <why>`: not solved tonight, or a share the simulator still has wrong: what was measured, what is
+  missing. `<todo id>` is an item under "Open" in docs/NIGHTLY_TODO.md on your branch: the one already on it, else add
+  one (several shares of one level can go in one item). An honest `open` costs nothing: never word an unsolved key as
+  one of the others. A flagged row that was `open` the night before comes first among tonight's gaps.
+Your commits are merged when the report is there and the tests are no worse than main's; unsolved keys don't hold them
+back. So every commit must be safe to go live by itself: a runner change whose batches don't meet AGENTS.md's rule
+("Keeping a runner change") is committed switched off or not at all. A key with no line, two lines or anything else is
+listed in the post, and the next night takes the same window again. Check before you end:
+`python harness/nightly_review.py --check-mechanics "$UO_NIGHTLY_OUT"` (in the
 worktree, after your last commit and the report; exit 0 when every key has its verdict).
 
 The orchestrator appends the test, branch, open-TODO and transcript lines; don't write them.

@@ -155,7 +155,7 @@ def test_todos():
 
 
 def test_mechanics_gate():
-    print("== the Mechanics gate: each flagged row at 100+/h and each off parity share needs one verdict line ==")
+    print("== the Mechanics check: each flagged row at 100+/h and each off parity share needs one verdict line ==")
     inc = lambda sig, n, lvl="3": {"scenario": "cavernam", "level": lvl, "sig": sig, "n": n}   # noqa: E731
     reviews = [{"by_place": {"cavernam 3": 1800, "cavernam 2": 3600},
                 "rows": [{"sig": "crag daemon: cast (action 13)", "flags": ["telegraphed", "stood 6/12"]},
@@ -185,6 +185,7 @@ def test_mechanics_gate():
     tonight = lambda sha: sha == "aaa9415"                     # noqa: E731
     ancestor = lambda sha: sha in ("aaa9415", "f2c85c7")       # noqa: E731
     has_file = lambda path: path == "harness/test_sim.py"      # noqa: E731
+    checks = (tonight, ancestor, has_file, lambda todo: todo == "avalanche-reach")
 
     def report(*lines):
         return "Runner: x\nMechanics:\n" + "\n".join(lines) + "\nOpen:\n- cavernam 2: avalanche => unavoidable: x\n"
@@ -194,38 +195,49 @@ def test_mechanics_gate():
                   "- cavernam 3: share bleed => unavoidable: the simulator's bleed is Logan's own; live counts it "
                   "under the hitter",
                   "- cavernam 2: avalanche => unavoidable: it lands on its target's tile from 12 off")
-    check("one good line of each form: no problem", nr.mechanics_problems(required, good, tonight, ancestor, has_file)
-          == [], str(nr.mechanics_problems(required, good, tonight, ancestor, has_file)))
+    check("one good line of each form: no problem", nr.mechanics_problems(required, good, *checks) == [],
+          str(nr.mechanics_problems(required, good, *checks)))
+    for todo, want in (("avalanche-reach", []),
+                       ("made-up", ["cavernam 2: avalanche: no open TODO made-up in the branch's docs/NIGHTLY_TODO.md"])):
+        p = nr.mechanics_problems(required, good.replace("avalanche => unavoidable:", f"avalanche => open {todo}:"),
+                                  *checks)
+        check(f"an unsolved one, 'open {todo}: <why>': " + ("answered by its open TODO" if not want else "no such TODO"),
+              p == want, str(p))
+    p = nr.mechanics_problems(required, good.replace("avalanche => unavoidable:", "avalanche => open:"), *checks)
+    check("'open' naming no TODO", len(p) == 1 and "avalanche: not a verdict" in p[0], str(p))
     missing = good.replace("- cavernam 2: avalanche => unavoidable: it lands on its target's tile from 12 off\n", "")
     check("a row with no line (the same key under another section doesn't count)",
-          nr.mechanics_problems(required, missing, tonight, ancestor, has_file) == ["cavernam 2: avalanche: no line"],
-          str(nr.mechanics_problems(required, missing, tonight, ancestor, has_file)))
-    p = nr.mechanics_problems(required, good.replace("=> unavoidable: the sim", "=> left: the sim"), tonight, ancestor,
-                              has_file)
+          nr.mechanics_problems(required, missing, *checks) == ["cavernam 2: avalanche: no line"],
+          str(nr.mechanics_problems(required, missing, *checks)))
+    p = nr.mechanics_problems(required, good.replace("=> unavoidable: the sim", "=> left: the sim"), *checks)
     check("a malformed verdict", len(p) == 1 and p[0].startswith("cavernam 3: share bleed: not a verdict"), str(p))
-    p = nr.mechanics_problems(required, good.replace("tonight aaa9415", "tonight f2c85c7"), tonight, ancestor,
-                              has_file)
+    p = nr.mechanics_problems(required, good.replace("tonight aaa9415", "tonight f2c85c7"), *checks)
     check("'fixed tonight' with a commit not of tonight's branch",
           p == ["cavernam 3: crag daemon wave: f2c85c7 is not a commit of tonight's branch"], str(p))
-    p = nr.mechanics_problems(required, good.replace("fixed by f2c85c7", "fixed by 1234567"), tonight, ancestor,
-                              has_file)
+    p = nr.mechanics_problems(required, good.replace("fixed by f2c85c7", "fixed by 1234567"), *checks)
     check("'fixed by' a commit not on the branch", p == ["cavernam 3: silicite shards: 1234567 is not on the branch"],
           str(p))
-    p = nr.mechanics_problems(required, good.replace("test_sim.py", "test_nope.py", 1), tonight, ancestor, has_file)
+    p = nr.mechanics_problems(required, good.replace("test_sim.py", "test_nope.py", 1), *checks)
     check("'fixed tonight' naming a test file the branch hasn't", p == ["cavernam 3: crag daemon wave: no "
                                                                        "harness/test_nope.py on the branch"], str(p))
-    p = nr.mechanics_problems(required, good.replace("under lag 49.9/h", "under lag 50/h"), tonight, ancestor, has_file)
+    p = nr.mechanics_problems(required, good.replace("under lag 49.9/h", "under lag 50/h"), *checks)
     check("'fixed by' still 50/h or more under the live lag: a gap",
           p == ["cavernam 3: silicite shards: still 50/h under lag (>= 50): a gap"], str(p))
-    p = nr.mechanics_problems(required, good.replace("6 moments, 5 now", "3 moments, 5 now"), tonight, ancestor,
-                              has_file)
+    p = nr.mechanics_problems(required, good.replace("6 moments, 5 now", "3 moments, 5 now"), *checks)
     check("'fixed by' with more avoided than replayed", p == ["cavernam 3: silicite shards: replayed 3 moments, 5 "
                                                               "avoided"], str(p))
     dup = good.replace("Mechanics:\n", "Mechanics:\n- cavernam 2: avalanche => unavoidable: twice\n")
-    check("two lines for one key", nr.mechanics_problems(required, dup, tonight, ancestor, has_file)
-          == ["cavernam 2: avalanche: 2 lines"])
-    check("no Mechanics section: every key", len(nr.mechanics_problems(required, "Runner: x\n", tonight, ancestor,
-                                                                       has_file)) == 4)
+    check("two lines for one key", nr.mechanics_problems(required, dup, *checks) == ["cavernam 2: avalanche: 2 lines"])
+    check("no Mechanics section: every key", len(nr.mechanics_problems(required, "Runner: x\n", *checks)) == 4)
+
+
+def test_merge_block():
+    print("== the merge: a finished review with a passed test gate, unsolved mechanics or not ==")
+    unsolved = "Runner: x\nMechanics:\n- cavernam 2: avalanche => open\n"
+    check("a report with an unsolved mechanic: merged", nr.merge_block(unsolved, True, False, False) is None)
+    check("tests failed: not", nr.merge_block(unsolved, False, False, False) == "not merged: tests failed")
+    check("the agent cut off before its report: not", "did not finish" in (nr.merge_block("", True, False, False) or ""))
+    check("a branch deleting captures: not", "logs/" in (nr.merge_block(unsolved, True, False, True) or ""))
 
 
 def test_teardown_guard():
@@ -311,6 +323,7 @@ def main():
     test_gate()
     test_todos()
     test_mechanics_gate()
+    test_merge_block()
     test_teardown_guard()
     test_teardown_empty_leftover()
     test_remove_db_copies()

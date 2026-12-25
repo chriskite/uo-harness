@@ -68,8 +68,49 @@ moves to "Done" with the date, the answer and its counts; it is never deleted.
   Logan on level 3 188 -> 157 an hour, pet deaths 32 -> 30; on level 2 on the way
   6,493 -> 6,472 points in 5.9 -> 5.6 h (level); 18 walks refused; 12 of the 24 runs the same to the point.
   Level 2 has only its before (48 runs: 3 with a death, 208,998 an hour, 521 damage an hour): its
-  after was stopped for level 3's, not run. Both on. Left: the 384 pairs on levels 2 and 3 (docs/SIM.md "Tidal Tomb: the two deaths on level
-  2").
+  after was stopped for level 3's, not run. Both on (docs/SIM.md "Tidal Tomb: the two deaths on level 2").
+  2026-12-25 (main session, before merging nightly/20261225): the whole branch's runner against main's (a9602931), the
+  branch's simulator and data in both arms, 384 paired seeds each: level 2 runs with a Logan death 10 -> 5, value -3 %;
+  level 3 2 -> 3, damage on Logan 25 -> 17 a run, value +20 %. The 384 pairs are done. Left: the live check, whether
+  either comes back in the next Tidal Tomb runs (their run reviews, "stand-off" and "to a hurt pet" lines); close it
+  after 10 trips without.
+
+### tt1-noughtilus-ooze: FIX: the oozing noughtilus's ooze on Tidal Tomb level 1's walk in
+
+- **Added**: 2026-12-25, left open by the nightly review of that day (its report, "Mechanics").
+- **Where**: tidal_tomb 1; oozing noughtilus (animation action 10).
+- **Question**: how does the walk in stay out of the ooze while something else holds Logan there?
+- **Until then**: he keeps 4 off an awake one (24a6b1f4). 51 an hour on him under the live lags (96 runs, 163 damage in
+  3.2 h on level 1), live 46 since 2026-12-20, the damage review's row 103 over its week.
+- **Look**: the worst live one, 12-22 08:49:12 (26 while held by a bottomfeeder), not rebuilt yet; the moments of the
+  coming runs.
+- **Decide**: a rule that brings it under 50 an hour under lag and avoids the replayed moments. Tried, not kept: 5 off
+  (51 -> 33, runs with a death 7 -> 3 of 96, but worse on one half of the seeds and two replayed moments broke;
+  docs/SIM.md).
+
+### time-headless-slam: FIX: the greater headless's ground slam on Logan (Time Dungeon level 1)
+
+- **Added**: 2026-12-25, left open by the nightly review of that day (its report, "Mechanics").
+- **Where**: time 1; greater headless.
+- **Question**: how does Logan get it off him before its slam once it is on him (21 of the 46 left)?
+- **Until then**: he waits 6 off where it meets the pets till its first slam is past (`SLAM_MEET`, f4ae85bb): 543 -> 178
+  an hour on Logan under the live lags (64 runs); the line is 50.
+- **Look**: docs/SIM.md "what is left of the headless's slam"; the saved patch logs/nightly/20261225/Slam/kite4.patch
+  (Logan runs from it: 105-125 an hour, but 8-13 runs with a death and 2-7 % less value): why it costs value.
+- **Decide**: under 50 an hour under lag with no more runs with a Logan death and the value level.
+
+### sim-share-gaps: sources of the damage on Logan the simulator has too much or too little of
+
+- **Added**: 2026-12-25, left open by the nightly review of that day (its report, "Mechanics").
+- **Where**: tidal_tomb 3, winterlands normal, time 1.
+- **Question**: which of these gaps hold with more live numbers?
+- **Until then**: live share / simulated (with the live hours' rules): Tidal Tomb 3 greater frenzyfin 0.047 / 0.074,
+  greater razorfin 0.015 / 0.071, colossal pincer crab 0.021 / 0.074, colossal scourgeon 0.014 / 0.108 (1-5 live numbers
+  each but the frenzyfin); Winterlands bleed 0.138 / 0.23 (the outrider's harpoon bleeds 5 ticks a hit simulated, 2.6
+  live), wintergrip 0.093 / 0.045; Time Dungeon 1 apostate soldier 0.072 / 0.023.
+- **Look**: each key's live numbers in the night's window; why the outrider's bleed stops early live.
+- **Decide**: a source with 10 or more live numbers still off by more than 1.5 x: fix its rate or damage in the
+  scenario. Fewer: only the count goes here.
 
 ### greater-voidfin-strike-on-logan: what does a greater voidfin's strike take off Logan?
 

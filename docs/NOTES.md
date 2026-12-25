@@ -2252,8 +2252,8 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   `nightly-sim-review` (.omp/skills/nightly-sim-review/SKILL.md) in a fresh worktree `../uo-harness-nightly` on branch
   `nightly/YYYYMMDD`, gates the branch on `run_tests.py -j 8`, posts the agent's report as a `system` chat row (viz
   Seer chat; Telegram silently) and merges into `main` and pushes once no task runs (up to 4 h).
-- **Window:** from meta `nightly_review_until` (set only when the agent exited 0, wrote its report and the Mechanics
-  gate passed) to now, at most 7 days back. `--since/--until` override; `--dry-run` prints the digest's totals
+- **Window:** from meta `nightly_review_until` (set only when the agent exited 0, wrote its report and answered every
+  Mechanics key) to now, at most 7 days back. `--since/--until` override; `--dry-run` prints the digest's totals
   (written to `logs/nightly/dry-run-digest.json`) and posts nothing; `--no-merge` leaves the branch.
 - **Outputs:** `logs/nightly/<day>/` (`digest.json`, `omp.log`, `report.txt`, `tests.log`, the agent's batches),
   `logs/nightly/nightly.log`, the omp sessions in `logs/nightly/sessions` (`omp --session-dir ... --resume <id>`; the
@@ -2270,7 +2270,13 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   worktree whose `logs` isn't a junction; a branch that deletes anything under `logs/` is never merged.
 - **Gate:** a test file failing on the branch is rerun once, then run on the branch's base in a second detached
   worktree; failing there too is "pre-existing" and doesn't block.
-- **The Mechanics gate** (since 2026-12-17; user approval of the proposal after the crag daemon's wave: the 12-17 night
+- **What a merge asks** (`merge_block`, since 2026-12-25; user: "fix the merge check so the nightly stops getting
+  blocked"): the agent's report (none: it was cut off), the test gate, no deleted captures. Not the Mechanics check: from
+  2026-12-19 to 12-25 that alone blocked seven finished nights and kept a week of tested fixes from the live runner.
+  An unsolved mechanic says nothing about whether the night's commits are safe. The weak spot left: the test gate reads
+  whole files, and test_sim.py, test_loop_hunt.py and eight others fail on main too, so a new failure inside them
+  doesn't block; the agent runs test_sim's tests one by one itself and reports them against main's.
+- **The Mechanics check** (since 2026-12-17; user approval of the proposal after the crag daemon's wave: the 12-17 night
   listed it at 417 an hour telegraphed, called it "fixed" by f2c85c7 because a commit named it, and parked its parity
   gap, 38 % live against 18 % sim, under "Open"; the first wave at the wake was still in the runner, docs/NOTES.md
   "Cavernam: the crag daemon's first wave"). Before the agent, the driver runs `damage_review.py --window
@@ -2282,9 +2288,10 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   (`share_rows`). The report's `Mechanics:` section answers each with exactly one `- <key> => <verdict>` line:
   `fixed tonight <sha> <test file>` (a commit of the branch not on its base, the file on the branch), `fixed by <sha>:
   replayed <n> moments, <k> now avoided; under lag <x>/h` (an ancestor of the branch, 0 < n, k <= n, x < 50: the
-  mechanic's damage on Logan an hour in the batch with `sim.link` `ANIM_LAG_S`, `WAR_LAG_S` and `EMOTE_LAG_S` on) or
-  `unavoidable: <why>`. A key without one is a blocked merge ("not merged: mechanics without a verdict: ..."), listed
-  in the post, and `nightly_review_until` stays, so the next night takes the window again. `--check-mechanics <out>`
+  mechanic's damage on Logan an hour in the batch with `sim.link` `ANIM_LAG_S`, `WAR_LAG_S` and `EMOTE_LAG_S` on),
+  `unavoidable: <why>` or, since 2026-12-25, `open <todo id>: <why>` (an open item of the branch's
+  docs/NIGHTLY_TODO.md, so nothing is noticed and left). A key without one is listed in the post and
+  `nightly_review_until` stays, so the next night takes the window again. `--check-mechanics <out>`
   runs the check alone (the agent's, in its worktree). On the 12-17 night's own data (its 15 runner-stretch reviews
   and the Cavernam 3 parity) the gate asks 20 keys (14 flagged rows, 6 shares) and its report, with no Mechanics
   section, fails it. test_nightly `test_mechanics_gate`.
@@ -2332,14 +2339,15 @@ Dir: `ClassicUO/Data/Plugins/Assistant/` = `Profiles/*.xml` + `chars.lst`, `Scri
   test_pathfind, test_world_replay and test_viz fail on main too (the client's art data grew to 75,854 records against
   the tests' 71,292; [INFERENCE] the walked-tile and replay failures follow from the same client update), so they
   don't block. Merged and pushed as 46f65a0.
-- **The share keys keep the window open (2026-12-19 to 12-23):** the Mechanics gate (the damage review's flagged rows
+- **The share keys kept the window open and the merges out (2026-12-19 to 12-25; solved by the `open` verdict and
+  `merge_block` above, nightly/20261225 merged by hand):** the Mechanics gate (the damage review's flagged rows
   plus every `parity.py --shares` source off live's share by more than 1.5 x) has blocked every merge since 2026-12-19.
   The share keys have run 5-19 a night, against 3-8 flagged rows. Most are simulator-calibration gaps: a source the
   simulator puts more or less of on Logan than live, often with n too small to measure. None of the three verdict forms
   fits those honestly, and a source near 1.5 x flips in and out between batches of the same code (2026-12-23 Winterlands:
   gift trap out, gift bleed and winter storm in after a 14 -> 8 s cadence change). Each night re-merges the last
   branch (2026-12-23: `git merge nightly/20261222`, 62 commits, no conflicts) so the work carries, but none of it reaches
-  `main` or the live runner. The user's call: a verdict form for a simulator gap, or merging a branch by hand.
+  `main` or the live runner.
 
 ## Two computers (memory store handoff, since 2026-10-04)
 

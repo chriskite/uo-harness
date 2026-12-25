@@ -12,9 +12,11 @@ Seer chat; Telegram silently); the merge into main and the push once no task run
 review's end (meta `nightly_review_until`, at most 7 days back) to now. The worktree's `logs` is a junction to the
 main checkout's live captures; teardown removes the junction before the worktree and refuses a `logs` that isn't one.
 docs/NIGHTLY_TODO.md carries the day's questions to the agent (the skill's "Day TODOs"); the posts name the open ones.
-The Mechanics gate: before the agent, the damage review over each runner stretch names the mechanics Logan stood in
+The merge asks for a finished review (a report) and a passed test gate, nothing else (merge_block).
+The Mechanics check: before the agent, the damage review over each runner stretch names the mechanics Logan stood in
 (out/mechanics/required.json); after it, each of them and each off parity share (the agent's parity.py --shares files)
-needs one verdict line in the report's "Mechanics:" section, else no merge and the window stays for the next night.
+needs one verdict line in the report's "Mechanics:" section, an unsolved one naming its open TODO; one without is listed
+in the post and keeps the window for the next night. It doesn't hold the merge back.
 `--check-mechanics OUT` runs that check alone (the agent's, before it ends).
 After the agent, every SQLite database left in the night's directory (a copy of the store the agent read from: 10.9 GB
 on 2026-12-18) is deleted with its -wal/-shm/-journal; the post says how much went.
@@ -306,9 +308,9 @@ def todo_ids(text: str) -> list[str]:
     return ids
 
 
-def open_todos(ref: str = "main") -> list[str]:
-    """The open TODO ids as of git `ref` (the nightly branch after the agent, else main)."""
-    r = git("show", f"{ref}:{TODO_FILE}")
+def open_todos(ref: str = "main", cwd: str = MAIN) -> list[str]:
+    """The open TODO ids as of git `ref` (the nightly branch after the agent, else main) in the checkout `cwd`."""
+    r = git("show", f"{ref}:{TODO_FILE}", cwd=cwd)
     return todo_ids(r.stdout) if r.returncode == 0 else []
 
 
@@ -316,13 +318,15 @@ def todo_line(ids: list[str]) -> str:
     return f"TODOs open: {len(ids)} ({TODO_FILE})" + (": " + ", ".join(ids) if ids else "")
 
 
-# ------------------------------------------------------------------ the Mechanics gate
+# ------------------------------------------------------------------ the Mechanics check
 # Every mechanic Logan stood in gets a verdict (user 2026-12-17, after the crag daemon's wave was noticed two nights and
 # left: docs/NOTES.md "Nightly sim review"). Before the agent, the driver runs the damage review over each runner
 # stretch itself (mechanics_reviews): each (level, signature) flagged MECH_FLAGS at MECH_PER_H or more an hour is
 # required; so is each source of the damage on Logan whose simulated share parity puts off live's by SHARE_RATIO
 # (share_rows, from the agent's `parity.py --shares` files). The report's "Mechanics:" section answers each with one line
-# `- <key> => <verdict>` (VERDICTS); a key without exactly one good line blocks the merge and keeps the window.
+# `- <key> => <verdict>` (VERDICTS); a key without exactly one good line is named in the post and keeps the window. It
+# blocked the merge too till 2026-12-25: seven nights of tested fixes never reached main for want of a verdict on what
+# was still unsolved.
 MECH_FLAGS = ("telegraphed", "new", "beyond radius")
 MECH_PER_H = 100              # damage on Logan an hour on that level
 LAG_MAX_PER_H = 50            # a "fixed by" mechanic still this much an hour on Logan under the live lag is still a gap
@@ -334,9 +338,10 @@ VERDICTS = {
     "by": re.compile(r"fixed by (?P<sha>[0-9a-f]{7,40}): replayed (?P<n>\d+) moments?, (?P<k>\d+) now avoided; "
                      r"under lag (?P<x>\d+(?:\.\d+)?)/h"),
     "unavoidable": re.compile(r"unavoidable: (?P<why>.*\S.*)"),
+    "open": re.compile(r"open (?P<todo>[^\s:]+): (?P<why>.*\S.*)"),
 }
 VERDICT_FORMS = ("fixed tonight <sha> <test file>", "fixed by <sha>: replayed <n> moments, <k> now avoided; under lag "
-                 "<x>/h", "unavoidable: <why>")
+                 "<x>/h", "unavoidable: <why>", "open <todo id>: <why>")
 
 
 def mechanic_rows(reviews: list[dict]) -> dict:
@@ -391,9 +396,10 @@ def parse_mechanics(text: str) -> dict:
     return out
 
 
-def check_verdict(verdict: str, tonight, ancestor, has_file) -> str | None:
-    """Why `verdict` doesn't close its mechanic, None when it does. `tonight(sha)`: a commit of the branch's own;
-    `ancestor(sha)`: an ancestor of the branch; `has_file(path)`: on the branch."""
+def check_verdict(verdict: str, tonight, ancestor, has_file, has_todo) -> str | None:
+    """Why `verdict` doesn't answer its mechanic, None when it does. `tonight(sha)`: a commit of the branch's own;
+    `ancestor(sha)`: an ancestor of the branch; `has_file(path)`: on the branch; `has_todo(id)`: an open item of the
+    branch's TODO_FILE."""
     if m := VERDICTS["tonight"].fullmatch(verdict):
         if not tonight(m["sha"]):
             return f"{m['sha']} is not a commit of tonight's branch"
@@ -407,24 +413,26 @@ def check_verdict(verdict: str, tonight, ancestor, has_file) -> str | None:
         return f"still {x:g}/h under lag (>= {LAG_MAX_PER_H}): a gap" if x >= LAG_MAX_PER_H else None
     if VERDICTS["unavoidable"].fullmatch(verdict):
         return None
+    if m := VERDICTS["open"].fullmatch(verdict):
+        return None if has_todo(m["todo"]) else f"no open TODO {m['todo']} in the branch's {TODO_FILE}"
     return "no verdict" if not verdict else f"not a verdict ({' | '.join(VERDICT_FORMS)})"
 
 
-def mechanics_problems(required: dict, report: str, tonight, ancestor, has_file) -> list[str]:
-    """`<key>: <why>` for each required key without exactly one line closing it (check_verdict) in `report`."""
+def mechanics_problems(required: dict, report: str, tonight, ancestor, has_file, has_todo) -> list[str]:
+    """`<key>: <why>` for each required key without exactly one line answering it (check_verdict) in `report`."""
     got, out = parse_mechanics(report), []
     for key in sorted(required):
         lines = got.get(key, [])
         why = ("no line" if not lines else f"{len(lines)} lines" if len(lines) > 1
-               else check_verdict(lines[0], tonight, ancestor, has_file))
+               else check_verdict(lines[0], tonight, ancestor, has_file, has_todo))
         if why:
             out.append(f"{key}: {why}")
     return out
 
 
 def git_checks(branch: str, base: str, cwd: str = MAIN):
-    """(tonight, ancestor, has_file) for check_verdict on `branch` (its own commits: those not on `base`), in the
-    checkout `cwd`."""
+    """(tonight, ancestor, has_file, has_todo) for check_verdict on `branch` (its own commits: those not on `base`), in
+    the checkout `cwd`."""
     def ancestor(sha):
         return git("merge-base", "--is-ancestor", sha, branch, cwd=cwd).returncode == 0
 
@@ -433,7 +441,10 @@ def git_checks(branch: str, base: str, cwd: str = MAIN):
 
     def has_file(path):
         return git("cat-file", "-e", f"{branch}:{path.replace(os.sep, '/')}", cwd=cwd).returncode == 0
-    return tonight, ancestor, has_file
+
+    def has_todo(todo):
+        return todo in open_todos(branch, cwd)
+    return tonight, ancestor, has_file, has_todo
 
 
 def mechanics_reviews(digest: dict, out: str) -> list[dict]:
@@ -482,7 +493,7 @@ def read_report(out: str) -> str:
 
 
 def check_mechanics(out: str, branch: str = "HEAD", base: str = "main", cwd: str = MAIN) -> list[str]:
-    """The gate over a night's directory as the driver runs it after the agent (--check-mechanics: the agent's own
+    """The check over a night's directory as the driver runs it after the agent (--check-mechanics: the agent's own
     check before it ends, in its worktree)."""
     return mechanics_problems(required_mechanics(out), read_report(out), *git_checks(branch, base, cwd))
 
@@ -547,6 +558,18 @@ def gate(base: str, out: str) -> dict:
     return {**gate_result(failed, again, on_base), "files": files}
 
 
+def merge_block(report: str, gate_passed: bool, no_merge: bool, deletes_logs: bool) -> str | None:
+    """Why a night's commits don't go into main, None when they do. `report`: the agent's own (empty: it was cut off,
+    its last commit perhaps half a change). What it left unsolved is no reason: that is the post's and the TODOs'."""
+    if not report.strip():
+        return "not merged: the review did not finish (no report)"
+    if not gate_passed:
+        return "not merged: tests failed"
+    if no_merge:
+        return "not merged: --no-merge"
+    return "not merged: the branch deletes files under logs/" if deletes_logs else None
+
+
 def merge(branch: str) -> str:
     """Merge `branch` into main in the main checkout and push: the outcome in a line."""
     head = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
@@ -602,7 +625,7 @@ def main(argv=None) -> int:
     ap.add_argument("--no-merge", action="store_true", help="leave the branch unmerged")
     ap.add_argument("--max-time", default="3h", help="the agent's time limit (omp --max-time: 3h, 90m, 600)")
     ap.add_argument("--check-mechanics", metavar="OUT", default=None,
-                    help="only the Mechanics gate over a night's directory (its mechanics/required.json, shares_*.json "
+                    help="only the Mechanics check over a night's directory (its mechanics/required.json, shares_*.json "
                          "and report.txt) against this checkout's HEAD; exit 1 with the keys left")
     a = ap.parse_args(argv)
     if a.check_mechanics:
@@ -683,21 +706,15 @@ def review(a) -> int:
     text = report_text(out, day, rc, a.max_time, base, branch)
     todos = todo_line(open_todos(branch))
     # the report the agent wrote, not report_text's stand-in for a missing one
-    unanswered = mechanics_problems(required_mechanics(out, mech_rows), read_report(out), *git_checks(branch, base))
+    report = read_report(out)
+    unanswered = mechanics_problems(required_mechanics(out, mech_rows), report, *git_checks(branch, base))
 
     if not commits:
         git("branch", "-D", branch)
         status = "no changes"
-    elif not result["passed"]:
-        status = "not merged: tests failed"
-    elif unanswered:
-        status = f"not merged: mechanics without a verdict: {'; '.join(unanswered)}"
-    elif a.no_merge:
-        status = "not merged: --no-merge"
-    elif git("diff", "--name-only", "--diff-filter=D", f"{base}..{branch}", "--", "logs").stdout.strip():
-        status = "not merged: the branch deletes files under logs/"
     else:
-        status = None
+        deletes = git("diff", "--name-only", "--diff-filter=D", f"{base}..{branch}", "--", "logs").stdout.strip()
+        status = merge_block(report, result["passed"], a.no_merge, bool(deletes))
     running = alive_tasks() if status is None else []
     if status is None and not running:
         status = merge(branch)
