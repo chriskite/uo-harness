@@ -9994,10 +9994,16 @@ landing home, seeds 17-80, per hour on the level (value a game hour):
 | the simulator before the correction, no rule (seeds 17-64) | 48 | 9 | 309 + 26 | 777 | 6.7 | 69.2 | 116,998 |
 | corrected, no rule | 64 | 9 | 496 + 47 | 896 | 6.0 | 71.9 | 122,979 |
 | the rule (shipped) | 64 | 7 | **163 + 15** | **572** | 7.7 | 71.9 | 123,993 |
+| ... and no walk to a hurt pet while the slam is due (out) | 64 | 10 | 122 + 11 | 532 | 6.7 | 71.4 | 122,159 |
 
 With its slam where it lands live, the runner of 2026-12-24 takes more of it, not less (live 377 an hour, on an older
 runner). What is left (16 runs read, 46 hits): 18 with the headless on Logan himself, and most of the others a walk or a
-stand-off crossing its ring as it reached the pets. Never pulling it (P25) wasn't batched: it is 39 of the crawl's 68 kills
+stand-off crossing its ring as it reached the pets. The slam
+is not under the 50 an hour aimed at. Its clock (15.0 s at least) was tried on the walk to a hurt pet beside it: none till
+its first cue, nor from 13 s after its last. Less of the slam, but 3 more of 64 runs with a Logan death and 1.5 % less
+value: left out. Tried before the rule on 8 seeds each (17-24, the corrected simulator, its slam and wall hit on Logan an
+hour, 429 without): a keep of 5 round where it will meet the pets 377, 'All Kill' at its waking 474, both 407, the pets sent
+alone by 'All Patrol' and Logan 7 off 336 with a Logan death in 3 of the 8. Never pulling it (P25) wasn't batched: it is 39 of the crawl's 68 kills
 an hour, some 78,000 of its 123,000 gold at the live 1,821-2,120 a corpse [INFERENCE].
 
 ### Time Dungeon: a locked cell's door is no tile to step onto (nightly 2026-12-25)
