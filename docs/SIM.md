@@ -4508,7 +4508,106 @@ the simulator spent 0.32-0.35 of its hits' damage in crawl zone 5, live 0.13. No
 on level 3 at a median 196 stones (the threshold's stones less the gold the pack still holds, 123 "return threshold"
 lines, 48-410), but the simulated walk in loots until the pack is full (seed 17: 437 of 450 after 14 min on levels 1 and 2),
 so with (196, 450), and with Logan's weight at home, (60, 450), every visit of a 64-run batch went home on arriving.
-Tidal Tomb 3's batches run without one. Open: why the simulated walk in kills and loots so much more than live's.
+That night's batches ran without one. The cause, half the spawns down live, and (60, 450) in use: "Tidal Tomb: half the
+spawns up (nightly 2026-12-25)" below.
+
+### Tidal Tomb: half the spawns up (nightly 2026-12-25)
+
+Left open the night before (above, "The batch's pack"): the simulated walk in kills and loots far more than live's, so
+no pack weight could be used and the simulated visits to level 3 ran six times as long as live's.
+
+**The cause: every spawn was up.** In the window 2026-12-18T04:00:02 to 12-25T04:00:02 (10 captures) Logan walked in
+through level 2 173 times, a median 213 s: he saw 18.8 of its monsters a crossing (mean), where a mean of 45.5 spawns lie
+within 18 tiles of the tiles he walked. For each spawn on the three levels: of the visits on which he came within 12
+tiles of it, the share with one of its type up within 8 of it by then.
+
+| level | arrivals | spawns with 25 passes or more | of those up at 0.06 or less | the others, pooled |
+|---|---|---|---|---|
+| 1 | 141 | 18 | 0 | 0.54 |
+| 2 | 177 | 47 | 12 | 0.41 |
+| 3 | 162 | 25 | 4 | 0.54 |
+
+The giant astral zoa by level 3's arrival was up at 85 of 159 arrivals. It isn't our own kills: up at 0.57 of the 23
+arrivals 30 minutes or more after our last visit, 0.54 of the 85 under 8 minutes; the walk in saw 19.7 monsters after an
+hour or more (n=18), 19.0 under 5 minutes (n=129). [INFERENCE: other hunters.] The 16 spawns hardly ever up are first
+sightings of October, one of them each, of monsters that had walked there (the giant combustive zoa at (7116, 2057): 0 of 38).
+
+- **The simulator:** each spawn of the three levels has its share as `fill` (its own from 25 passes on, else its level's
+  pooled one), and the scenario `unseen_fill`: run.py then has the level's other hunters take the idle ones out of
+  Logan's view so that each is up its share of the time (`World._unseen_start`, `_unseen_tick`, as the Winterlands'),
+  with no other player shown. `--set sim.world.UNSEEN_FILL=False` is the world before; a test's own `World` has no hunters
+  unless its scenario says `unseen_on`.
+- **The pack weight works now:** Tidal Tomb 3's batch takes `--set "sim.world.PACK_WEIGHT=(60,450)"` (Logan's weight at
+  home) beside the RESUPPLY.
+- **Test:** `test_tidal_spawn_fill` (a third of the 37 spawns in view of the way through level 2 up at once, the zoa by
+  the arrival about half the time, the zoa at (7116, 2057) hardly ever).
+
+- **Level 3 had no spawn where some of its monsters stand most.** On 177 visits a colossal pincer crab was first seen
+  within 6 tiles of (7128, 2134) on 70, a giant astral zoa of (7109, 2101) on 49, a colossal scourgeon of (7221, 2140) on
+  35, a greater frenzyfin of (7192, 2090) and a greater voidfin of (7184, 2088) on 30 each, all more than 12 tiles from
+  the type's other spawns. The 24 such places seen on 8 visits or more are spawns now, with their `fill`.
+- **The zoas' first single spell.** The simulator's came at the wake, every wake, at Logan when it woke on him: 41 by level
+  3's arrival in 232 visits, live 13 in 170. Live (263 wakes seen) the giant astral, combustive and toxic zoas' first
+  one came within 4 s of the war flag in 0.16, 0.23 and 0.18 of them, within 10 s in 0.33, 0.51 and 0.47 (n=142, 104, 17);
+  their first spell of all was the tile spell's mark in 103, 73 and 10. `ranged_observed` `first_early`, that share 2.5-3 s
+  after the wake, else `first_s` [4, 30] / [4, 19] / [6, 17] (`World._attack`). Test: `test_tidal_zoa_first_single`.
+
+The visits, medians (one tree; live 170 visits):
+
+| | walk in s | visit min | gold a visit | kills a visit | visits an hour on the level |
+|---|---|---|---|---|---|
+| live | 307 | 6.4 | 20,061 | 10 | 8.9 |
+| every spawn up, no pack weight (48 runs) | 715 | 42.4 | 167,627 | 70 | 1.5 |
+| `fill`, pack weight (48 runs) | 324 | 5.1 | 16,053 | 8 | 12.1 |
+| ... and the 24 spawns, main's rules (32 runs) | 319 | 5.4 | 17,153 | 9 | 11.6 |
+
+**The giant astral zoa's share.** Its live damage on Logan by spell (170 an hour over 19.1 h on the level, 90 numbers):
+
+| spell | casts | on Logan | an hour on Logan | where he stood |
+|---|---|---|---|---|
+| volley (each of us within 6 of its target) | 69 | 41 | 74 | 4 from the struck pet in 33 of the 41; 5 from the zoa in 28 |
+| lightning (within 4 of its target) | 58 | 28 | 50 | 4 from the struck pet in 25 |
+| single | 262 | 14 | 30 | 12 of them its first spell, he 1-19 off it, 11 by the arrival |
+| tile spell (within 3 of the marked tile) | 677 | 7 | 16 | within 3 of the mark at 38 landings, 4 off it at 291 |
+
+So the marked tile is a tenth of it. Main's runner of those days knew only its lightning's reach round a pet
+(`TARGET_AREA_FAR` (12, 5), not past `--vet-range` 5), so it stood `TARGET_AREA`'s 4 from the pets, inside the volley's 6
+and the lightning's 4; at the giant combustive zoa, whose volley was in the data, it stood 7 off (live's commonest distance
+there). The volley entry of 129c7758 made the astral zoa's (12, 7) too, which main's runner never had.
+
+**The shares** (share of the damage on Logan, an hour on the level in brackets; level 3, `--runs 48 --seed 17`, RESUPPLY
+140/45, the box; "main's" with the rules main's runner had not switched off by `--set`: `GROUND_MARKS` without "astral" and
+"toxin", the zoas' and the serpent's area tables as main had them on the day, `STANDOFF_HIT_ONLY`, `STANDOFF_STUCK_S`,
+`PATROL_HOLD`, `PATROL_EYE_KEEP_S`, `SHOT_ON_S`, `RETREAT_PACK`, `BARD_STEP_HURT_UNSHOT`, `PATROL_ROUND_SHOT`, `SHOT_BOX_N`,
+`PASSED_KEEP`, `SHOT_AT_US`, `LEAVE_IDLE_R` off, `PREFER_REST_S` 120, `GOLD_ROOM_HOME_KILLS` 0.02; the newer rules with no switch stayed on). Live had the box on 87
+of its 170 visits; the interval is a bootstrap over those.
+
+| source | live | live with the box (95 %) | before, tonight's rules | `fill`, tonight's rules | `fill`, main's | ... and the 24 spawns, no opening single, main's (32) |
+|---|---|---|---|---|---|---|
+| giant astral zoa | 0.465 (169) | 0.525 (0.39-0.67) | 0.125 (20) | 0.122 (13) | **0.622 (177)** | 0.396 (74) |
+| giant combustive zoa | 0.143 (52) | 0.106 (0.04-0.19) | 0.191 (31) | 0.231 (24) | 0.132 (37) | 0.061 (11) |
+| bleed | 0.104 (38) | 0.096 (0.02-0.18) | 0.037 (6) | 0.121 (13) | 0.062 (18) | 0.027 (5) |
+| greater frenzyfin | 0.047 (17) | 0.019 (0-0.06) | 0.117 (19) | 0.205 (22) | 0.033 (9) | 0.091 (17) |
+| giant toxic zoa | 0.043 (16) | 0.054 (0-0.14) | 0.103 (17) | 0 | 0.023 (7) | 0.105 (20) |
+| drowned swashbuckler | 0.038 (14) | 0.059 (0.01-0.13) | 0.023 (4) | 0.008 (1) | 0 | 0 |
+| greater voidfin | 0.035 (13) | 0.016 (0-0.06) | 0.058 (9) | 0 | 0 | 0.039 (7) |
+| colossal pincer crab | 0.021 (8) | 0 (0 numbers) | 0.085 (14) | 0.103 (11) | 0.037 (11) | 0.074 (14) |
+| drowned buccaneer | 0.019 (7) | 0 (0 numbers) | 0.007 (1) | 0 | 0 | 0 |
+| greater razorfin | 0.015 (5) | 0.010 (0-0.03) | 0.022 (4) | 0.057 (6) | 0.049 (14) | 0.078 (15) |
+| colossal scourgeon | 0.014 (5) | 0.025 (0-0.09) | 0.126 (21) | 0.057 (6) | 0.029 (8) | 0.059 (11) |
+| on Logan an hour | 364 | 328 | 163 | 106 | 284 | 187 |
+
+The runs with a Logan death: 5, 1, 0 of 48 and 3 of 32. The astral zoa's gap was the runner's rules and the visits' shape
+together: with both as live, 177 an hour to live's 169; tonight's rules alone take it to 13 (one volley in 38 on him, no
+lightning in 42; main's rules 36 in 94 and 26 in 90). [INFERENCE: the keep of 7 is what did it; the
+rules were switched together.]
+
+Still open: with the 24 spawns and no opening single main's rules give 74 an hour (its area spells 64 to live's 140, its
+singles 10 to live's 30): one 32-run batch, no cause found. The last column ran before `first_early`, with every first
+single 2.5-24 s after the wake; the batch with it is not run. Unexplained too: the swashbuckler (met 0.6 an hour, live
+3.9), the razorfin's melee (15 an hour, live 5) and the crab's (14, live 8: 7 numbers), the bleed, the stand-offs (104 an
+hour, live 29). The buccaneer's live numbers came by the box (274 of its 333 damage), as 252 of the voidfin's 311: runs
+without it. Most of these rest on ten live numbers or fewer.
 
 ### Tidal Tomb: the smallshell's Defense Reduction (nightly 2026-12-25)
 
