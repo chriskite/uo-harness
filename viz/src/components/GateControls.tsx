@@ -55,7 +55,8 @@ export function GateControls({ gate, live }: { gate: Gate | undefined; live: boo
       <Badge kind={badge.kind} title={gate.reason ?? "agent injections pass"}>
         {badge.label}
       </Badge>
-      {gate.reason && (
+      {/* a break's reason is only its end time, which the countdown below shows */}
+      {gate.reason && gate.state !== "break" && (
         <span className="gate-reason dim" title={gate.reason}>
           {gate.reason}
         </span>

@@ -196,7 +196,7 @@ h4 {
   --left-w: 340px;
   --right-w: 460px;
   grid-template-columns: var(--left-w) 20px minmax(0, 1fr) 20px var(--right-w);
-  grid-template-rows: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "header header header header header"
     "left lrail map rrail right"
@@ -490,13 +490,16 @@ button.side-rail {
 
 /* ---------------------------------------------------------------- header */
 
-/* the top bar: dark leather with a gold rule, like the Outlands menu bar */
+/* the top bar: dark leather with a gold rule, like the Outlands menu bar. One 44px row
+ * that wraps whenever its groups don't fit (what it holds varies with the gate state) */
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  min-height: 44px;
+  gap: 4px 10px;
   margin: 0 -6px;
-  padding: 0 12px;
+  padding: 4px 12px;
   background:
     var(--grain),
     linear-gradient(180deg, #2e2013 0%, #1d140b 60%, #120c07 100%);
@@ -567,12 +570,14 @@ button.side-rail {
 }
 /* gate groups keep their content width: a squeezed group would let its buttons spill over
  * the next one (2026-10-09, with the character picker). When the bar gets too narrow the
- * header sheds its least useful parts in steps (below) instead of overlapping */
+ * header sheds its least useful parts in steps (below) and wraps instead of overlapping */
 .gate {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   flex-shrink: 0;
+  max-width: 100%;
 }
 .gate > * {
   white-space: nowrap;
@@ -591,13 +596,13 @@ button.side-rail {
   font-size: 13.5px;
 }
 /* the event counter goes first (a debug figure; world_errors is also in the Diagnostics
- * panel), then the title text (the ankh stays), then the bar wraps to two rows */
-@media (max-width: 1760px) {
+ * panel), then the title text (the ankh stays) */
+@media (max-width: 2160px) {
   .header-stats {
     display: none;
   }
 }
-@media (max-width: 1560px) {
+@media (max-width: 1919px) {
   .title {
     font-size: 0;
     margin-right: 0;
@@ -605,22 +610,6 @@ button.side-rail {
   .title::before {
     font-size: 20px;
     margin-right: 0;
-  }
-}
-@media (max-width: 1340px) and (min-width: 901px) {
-  .app {
-    grid-template-rows: auto minmax(0, 1fr) auto;
-  }
-  .header,
-  .app-jobs > header.header,
-  .app-nystul > header.header,
-  .app-razor > header.header,
-  .app-sim > header.header {
-    height: auto;
-    min-height: 44px;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    padding: 4px 12px;
   }
 }
 button.danger {
@@ -1446,6 +1435,7 @@ ol.lines {
 
 .page-switch {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
   border: 1px solid #4a3620;
@@ -1811,7 +1801,6 @@ ol.lines {
 }
 .app-nystul > .header {
   flex: none;
-  height: 44px;
 }
 .nystul-page {
   flex: 1;
@@ -2291,7 +2280,6 @@ button.ny-approve {
 }
 .app-jobs > .header {
   flex: none;
-  height: 44px;
 }
 .jobs {
   flex: 1;
@@ -2850,13 +2838,8 @@ tr.spot-out td {
   .jobs {
     overflow: visible;
   }
-  .header,
-  .app-jobs > .header,
-  .app-nystul > .header,
-  .app-sim > .header {
+  .header {
     flex: none;
-    height: auto;
-    flex-wrap: wrap;
     gap: 6px 10px;
     padding: 6px 10px;
     margin: 0 -6px;
@@ -2975,9 +2958,9 @@ tr.spot-out td {
 
 /* Razor hotkeys page */
 .app-razor { display: flex; flex-direction: column; height: 100vh; }
-.app-razor > .header { flex: none; height: 44px; }
+.app-razor > .header,
+.app-sim > .header { flex: none; margin: 0; } /* these pages have no side padding to bleed over */
 .app-sim { display: flex; flex-direction: column; height: 100vh; }
-.app-sim > .header { flex: none; height: 44px; }
 .razor {
   flex: 1; min-height: 0; overflow-y: auto; display: grid;
   grid-template-columns: minmax(0, 1fr) 360px; gap: 10px; padding: 10px; align-content: start;
