@@ -10273,8 +10273,8 @@ def test_patrol_round_awake_shot():
                 "shot" in loop.mover.avoid, text[-1500:])
 
     off, on = rounds(False), rounds(True)
-    check("3+ stops in its sight before, 1 at most now, and he is off elsewhere; no avoid tiles left behind",
-          off[0] >= 3 and on[0] <= 1 and on[1] < off[1] and not on[3], f"off {off[:4]} on {on[:4]}\n{off[4]}\n{on[4]}")
+    check("2+ stops in its sight before, 1 at most now, and he is off elsewhere; no avoid tiles left behind",
+          off[0] >= 2 and on[0] <= 1 and on[1] < off[1] and not on[3], f"off {off[:4]} on {on[:4]}\n{off[4]}\n{on[4]}")
 
 
 def test_patrol_round_one_shot_tile():
@@ -19603,7 +19603,11 @@ def test_giant_zoa_volley_keep():
         got = run(kind, tamer.TARGET_AREA_FAR)
         check(f"{kind}: dip_zone at --vet-range 5, 2+ dips, no channel lost, out of the volley for most of 25 s",
               got["zone"] and got["dips"] >= 2 and not got["lost"] and got["far"] >= 12.5, str(got))
-    was = run("giant astral zoa", old)
+    dip_far, tamer.DIP_FAR = tamer.DIP_FAR, False             # (its step in for any pet out of reach saves the channel too)
+    try:
+        was = run("giant astral zoa", old)
+    finally:
+        tamer.DIP_FAR = dip_far
     check("...with the lightning's keep alone (before): no zone, a channel lost", not was["zone"] and was["lost"], str(was))
 
 

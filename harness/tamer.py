@@ -7437,6 +7437,8 @@ class Team:
         Inferno level 2): a firestorm's Charge landed on the pets one off him, -28 (CHARGE_LAND_S). A mechanical charge
         on us first (shock_step)."""
         self.update(st)
+        if self.grip_kill(st):
+            return True                       # held by a gripper no step goes: the pets at it before one is tried
         if self.shock_step(st):
             return True
         hot = self.windup_on_us(st)
