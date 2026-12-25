@@ -673,6 +673,11 @@ LEAD_EYES = True              # a switch for the simulator
 # its bait: 19 of the 137 'All Kill' leads of 2026-12-20 to 24 ended with it on him, no pet seeing it in any of the 19.
 # 'All Guard Me' instead, and the walk's fight from its wake on (lead_pets)
 LEAD_GUARD = True             # a switch for the simulator
+# The hold behind an 'All Kill' ends too on a hit on us and on another awake monster coming, not on an attacker known alone:
+# live 2026-12-19 18:24:58-25:08 (hunt-20261219-182310-3522) a noughtilus ahead, a bottomfeeder and a nest crab awake
+# behind; replayed on the pets-first walk the feeder walked up during the 6 s hold, bit, gripped and fed on Logan, 100 to 44,
+# no 'All Guard Me' till the hold ran out (its war flag comes up to 1.9 s late; P1, P7)
+LEAD_HEAR = True              # a switch for the simulator
 LEAD_HOLD_S = 6.0             # the wake's 1.9-2.55 s in the simulator (live p90 3.2 s for the shy ones), a margin
 # No step-back tile (the pets on follow trail us, out of its range while we are in it): 'All Kill' at it from where we
 # stopped, short of its reach, and held up to LEAD_HOLD_S for the pets on it (Team.engaged), instead of walking on into
@@ -8637,20 +8642,20 @@ class HuntLoop:
             self.walk_hurt_t = time.monotonic()
         return fell
 
-    def coming(self, st) -> str | None:
+    def coming(self, st, but: int | None = None) -> str | None:
         """A planned walk out's stop (leave_by_gate) and what keeps its stand going (walk_in_fight): a monster in war
         mode within COMING_R that sees us, fights no one else (Team.elsewhere) and comes on (not aggro.shy: it shoots from
         where it stands), while it comes nearer (nearer than ever within the last COMING_S) -> "<kind> in war mode N
         tiles off", the nearest, else None. Live 2026-10-28 22:53:04.5-09.2 (hunt-20261028-222328-f677): the time-up
         walk's route ran north-east up a lowtide scavenger's way, in war mode from 10 tiles; three steps took Logan
-        beside it with the pets on follow behind him, and he died there 12.7 s later."""
+        beside it with the pets on follow behind him, and he died there 12.7 s later. `but`: not this one."""
         if self.team is None:
             return None
         v, world, now = self.team.view(st), st["world"], time.monotonic()
         best = None
         for m in v.mobs:
             d = cheb(m["pos"], v.pos)
-            if not m["war"] or m["shy"] or d > COMING_R or not v.sees(m, v.pos, COMING_R) \
+            if not m["war"] or m["shy"] or m["serial"] == but or d > COMING_R or not v.sees(m, v.pos, COMING_R) \
                     or self.team.elsewhere(st, world["mobiles"].get(key_of(m["serial"])) or {}):
                 continue
             t, least = self.coming_seen.get(m["serial"], (now, d))
@@ -8958,10 +8963,21 @@ class HuntLoop:
             self.doing("hold", f"Sending the pets at the {m['kind']} ahead", tuple(v.pos[:2]), serial)
             self.count("lead_kills")
             self.team.all_kill(serial)
-            st = self.lead_wait(lambda s: bool(self.attackers(s)) or key not in s["world"]["mobiles"], LEAD_HOLD_S)
-            log(f"{label}: the {m['kind']} " + ("on us" if st is not None and self.attackers(st) else
-                                                "gone" if st is not None else
-                                                f"still up after {LEAD_HOLD_S:.0f} s"))
+            hits1, other = self.link.state()["world"]["self"].get("hits") or 0, None
+
+            def over(s):
+                nonlocal other
+                if self.attackers(s) or key not in s["world"]["mobiles"]:
+                    return True
+                if not LEAD_HEAR:
+                    return False
+                other = self.coming(s, but=serial)
+                return other is not None or (s["world"]["self"].get("hits") or 0) < hits1
+            st = self.lead_wait(over, LEAD_HOLD_S)
+            log(f"{label}: " + (f"{other} coming" if other is not None and st is not None else f"the {m['kind']} " + (
+                "on us" if st is not None and self.attackers(st) else "still up after "
+                f"{LEAD_HOLD_S:.0f} s" if st is None else "gone" if key not in st["world"]["mobiles"] else
+                "still up, a hit on us")))
             return
         tile, path, pet, gap = plan
         self.count("leads")

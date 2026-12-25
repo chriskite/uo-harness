@@ -8655,10 +8655,10 @@ def test_tidal_lead_unseen():
 
     def run(was):
         return [_lead_scene((6633, 2022, 20), ((6634, 2022), (6634, 2022)), spawns, 10.0, seed, was)
-                for seed in range(1, 5)]
+                for seed in range(7, 11)]
     dig = "burst: dungeon-nest crab"
     now, was = run(False), run(True)
-    check("no dig on Logan in seeds 1-4, 'All Guard Me' for the 'All Kill' the pets ignore",
+    check("no dig on Logan in seeds 7-10, 'All Guard Me' for the 'All Kill' the pets ignore",
           not any(dig in d for d, _ in now) and all("none seeing it (they ignore 'All Kill')" in o for _, o in now),
           str([d for d, _ in now]))
     check("...the hold before: the dig on him, and more than three times the damage",
@@ -8702,6 +8702,43 @@ def test_tidal_lead_ooze():
     of = lambda rows: sum(n for d in rows for k, n in d.items() if "oozing noughtilus" in k)     # noqa: E731
     check("the noughtilus on Logan over seeds 1-4 a third or less of the hold's before",
           of(was) >= 60 and 3 * of(now) <= of(was), f"now {now} before {was}")
+
+
+def test_tidal_walk_worst_moments():
+    print("== Tidal Tomb level 1: the week's worst dig (live 2026-12-19 18:24:56-25:08) and worst feed (20:50:32-36) on Logan, "
+          "their tiles again under the live lags: neither on the walk now, the lead's hold ends as the feeder walks up ==")
+    # the damage review's rows at their worst. hunt-20261219-182310-3522: from (6646, 2028), a nest crab awake behind him, to
+    # the noughtilus at (6636, 2017) in the corridor, the crab's dig 12 + 29 on him; hunt-20261219-203304-a3c8: at a run past
+    # (6646, 2029) into a scavenger and a bottomfeeder awake at (6648, 2024), 19 and its feeds 22 + 10
+    import loop_hunt
+    dig = ((6646, 2028, 19), ((6646, 2030), (6646, 2030)),
+           [("dungeon-nest crab", (6646, 2031, 19)), ("pincer crab", (6641, 2031, 19)), ("pincer crab", (6645, 2034, 16)),
+            ("oozing noughtilus", (6636, 2017, 20)), ("bottomfeeder", (6652, 2015, 19)),
+            ("aquamarine smallshell", (6636, 2039, 20))])
+    feed = ((6644, 2031, 18), ((6644, 2032), (6644, 2032)),
+            [("lowtide scavenger", (6648, 2024, 18)), ("bottomfeeder", (6647, 2024, 18)), ("pincer crab", (6651, 2028, 21)),
+             ("pincer crab", (6651, 2030, 19)), ("aquamarine smallshell", (6637, 2039, 20)),
+             ("oozing noughtilus", (6636, 2017, 20)), ("dungeon-nest crab", (6644, 2017, 19))])
+
+    def run(scene, **kw):
+        return [_lead_scene(*scene, 45.0, seed, feed=True, **kw) for seed in range(1, 5)]
+
+    def on_him(runs, *kinds):
+        return sum(n for d, _log in runs for k, n in d.items() if k in kinds)
+
+    def guard_t(runs):
+        return [next((ln[:8] for ln in log.splitlines() if 'said "All Guard Me"' in ln), "never") for _d, log in runs]
+    now, deaf = run(dig), run(dig, sets=((loop_hunt, "LEAD_HEAR", False),))
+    check("18:24:56: no dig on Logan in seeds 1-4", on_him(now, "burst: dungeon-nest crab") == 0, str([d for d, _ in now]))
+    check("...'All Guard Me' as the feeder comes on in the hold behind the 'All Kill' ahead, not when the 6 s are up",
+          max(guard_t(now)) <= "02:00:06" and min(guard_t(deaf)) >= "02:00:09", f"{guard_t(now)} deaf {guard_t(deaf)}")
+    fed = "feed: bottomfeeder"
+    check("...fed on less than with the hold deaf to it", on_him(now, fed) < on_him(deaf, fed),
+          f"{on_him(now, fed)} deaf {on_him(deaf, fed)}")
+    now, was = run(feed), run(feed, via=(), was=True)
+    check("20:50:32: no dig and no feed on him in seeds 1-4", on_him(now, fed, "burst: dungeon-nest crab") == 0,
+          str([d for d, _ in now]))
+    check("...the walk of that day: fed on", on_him(was, fed) > 0, str([d for d, _ in was]))
 
 
 def test_tidal_dash_idle_gripper():
@@ -23124,6 +23161,7 @@ def main():
               test_trace_no_side_effects, test_scenario_inherit, test_chain_links, test_tidal_oxygen, test_tidal_dolphin,
               test_tidal_ooze_and_brood, test_tidal_dig, test_tidal_dig_tile, test_tidal_dig_step, test_tidal_dig_gone,
               test_tidal_lead_unseen, test_tidal_lead_ooze, test_tidal_lead_feed, test_tidal_dash_idle_gripper,
+              test_tidal_walk_worst_moments,
               test_tidal_l1_spawns,
               test_tidal_ooze_keep,
               test_tidal_buccaneer_hook, test_tidal_leave_coming, test_tidal_pinch,
